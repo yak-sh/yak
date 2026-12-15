@@ -1799,7 +1799,7 @@ let directoryAt = (env: Env) =>
 /** A preview's space and app with the role its person stands at there: their
  * seat's, or an owner's for the platform's admin, who stands as one in every
  * space without a seat (tool.ts `roleIn`). */
-let targetOf = async (
+export let targetOf = async (
   dir: Pick<Directory, 'target' | 'platform' | 'sitting'>,
   space: string,
   person: string,

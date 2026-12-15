@@ -64,8 +64,6 @@ let sites = await seeded({
   deploy: site,
   feedback: site,
   recovers: site,
-  written: site,
-  first: site,
   admin: site,
   burst: site,
   beside: site,
@@ -577,53 +575,10 @@ test('an app_deploy handle recovers the committed release after a restart', asyn
   }
 })
 
-test('a write to a previewed draft builds its state before the next preview asks', async () => {
-  let builds: { source: string; wait: number }[] = []
-  let built: PromiseWithResolvers<void> | undefined
-  await lend({}, (env) => {
-    outlasts(env)
-    let outlast = env.OUTLAST!
-    env.OUTLAST = {
-      idFromName: (name) => outlast.idFromName(name),
-      get: (id) => ({
-        ...outlast.get(id),
-        preparePreview: async (work, wait) => {
-          if ('branch' in work) return apart(() => buildPreview(env, work))
-          builds.push({ source: work.source, wait })
-          let out = await apart(() => buildPreview(env, work))
-          if (!wait) built?.resolve()
-          return out
-        },
-      }),
-    }
-  })
-  let { space, cookie } = sites.written
-  let agent = connector(k, cookie)
-  let scope = { space, app: 'site' }
-  let write = (content: string, draft?: string) =>
-    agent.answer('app_files', {
-      ...scope,
-      path: 'index.html',
-      content,
-      draft,
-    })
-  let draft = String((await write('<h1>Before</h1>')).value?.draft)
-  let show = () =>
-    agent.answer('app_preview', { ...scope, draft, screenshot: false })
-  await show()
-  builds = []
-  built = Promise.withResolvers()
-  await write('<h1>After</h1>', draft)
-  await built.promise
-  assertEquals(builds.map((b) => b.wait), [0])
-  let preview = await show()
-  assertEquals(builds.length, 1, preview.text)
-  let link = new URL(String(preview.value?.url))
-  let page = await k.at(link.host, link.pathname)
-  assertStringIncludes(await page.text(), '<h1>After</h1>')
-})
-
-test('a write to a draft nobody previewed builds its state before its first preview asks', async () => {
+// The platform's admin holds no seat in the space, and stands as its owner
+// at the preview's doors: the job's and the link's (preview.ts `targetOf`,
+// checked in preview-target_test.ts).
+test('a write builds its draft’s state before a preview asks, previewed or not, for the platform admin in a space it holds no seat in', async () => {
   let builds: number[] = []
   await lend({}, (env) => {
     outlasts(env)
@@ -633,62 +588,46 @@ test('a write to a draft nobody previewed builds its state before its first prev
       get: (id) => ({
         ...outlast.get(id),
         preparePreview: (work, wait) => {
-          if (!('branch' in work)) builds.push(wait)
+          if ('branch' in work) return apart(() => buildPreview(env, work))
+          builds.push(wait)
           return apart(() => buildPreview(env, work))
         },
-      }),
-    }
-  })
-  let { space, cookie } = sites.first
-  let agent = connector(k, cookie)
-  let scope = { space, app: 'site' }
-  let wrote = await agent.answer('app_files', {
-    ...scope,
-    path: 'index.html',
-    content: '<h1>First</h1>',
-  })
-  await k.settled()
-  let started = builds.length
-  assertEquals(started > 0 && builds.every((wait) => wait == 0), true)
-  let preview = await agent.answer('app_preview', {
-    ...scope,
-    draft: wrote.value?.draft,
-    screenshot: false,
-  })
-  assertEquals(builds.length, started, preview.text)
-  let link = new URL(String(preview.value?.url))
-  let page = await k.at(link.host, link.pathname)
-  assertStringIncludes(await page.text(), '<h1>First</h1>')
-})
-
-test('the platform admin previews its draft of an app in a space it holds no seat in', async () => {
-  await lend({}, (env) => {
-    outlasts(env)
-    let outlast = env.OUTLAST!
-    env.OUTLAST = {
-      idFromName: (name) => outlast.idFromName(name),
-      get: (id) => ({
-        ...outlast.get(id),
-        preparePreview: (work) => apart(() => buildPreview(env, work)),
       }),
     }
   })
   let { space } = sites.admin
   let admin = connector(k, k.owner.cookie)
   let scope = { space, app: 'site' }
-  let wrote = await admin.answer('app_files', {
-    ...scope,
-    path: 'index.html',
-    content: '<h1>Makeover</h1>',
-  })
-  let preview = await admin.answer('app_preview', {
-    ...scope,
-    draft: wrote.value?.draft,
-    screenshot: false,
-  })
-  let link = new URL(String(preview.value?.url))
-  let page = await k.at(link.host, link.pathname)
-  assertStringIncludes(await page.text(), '<h1>Makeover</h1>')
+  let write = async (content: string, draft?: string) => {
+    let wrote = await admin.answer('app_files', {
+      ...scope,
+      path: 'index.html',
+      content,
+      draft,
+    })
+    // The write's build runs behind its answer.
+    await k.settled()
+    return String(wrote.value?.draft)
+  }
+  let show = async (draft: string, content: string) => {
+    let preview = await admin.answer('app_preview', {
+      ...scope,
+      draft,
+      screenshot: false,
+    })
+    let link = new URL(String(preview.value?.url))
+    let page = await k.at(link.host, link.pathname)
+    assertStringIncludes(await page.text(), content, preview.text)
+  }
+  // Nobody has previewed the draft its first write makes.
+  let draft = await write('<h1>First</h1>')
+  assertEquals(builds, [0])
+  await show(draft, '<h1>First</h1>')
+  assertEquals(builds, [0])
+  await write('<h1>After</h1>', draft)
+  assertEquals(builds, [0, 0])
+  await show(draft, '<h1>After</h1>')
+  assertEquals(builds, [0, 0])
 })
 
 test('a burst of writes builds its draft once, after the last, and the preview after it compiles nothing', async () => {
