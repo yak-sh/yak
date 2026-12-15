@@ -745,11 +745,23 @@ export type Clock = {
   after: (ms: number, callback: () => void) => () => void
 }
 
-/** The runtime's clock: `Date.now` and `setTimeout`. */
+// The longest delay one runtime timer holds, about 24.8 days: a longer one
+// is cut to a millisecond and fires at once.
+let LONGEST = 2 ** 31 - 1
+
+/** The runtime's clock: `Date.now` and `setTimeout`, set again as many times
+ * as a delay longer than one timer holds takes. */
 export let system: Clock = {
   now: () => Date.now(),
   after: (ms, callback) => {
-    let timer = setTimeout(callback, ms)
+    let timer: ReturnType<typeof setTimeout>
+    let wait = (left: number) => {
+      timer = setTimeout(
+        () => left > LONGEST ? wait(left - LONGEST) : callback(),
+        Math.min(left, LONGEST),
+      )
+    }
+    wait(ms)
     return () => clearTimeout(timer)
   },
 }
