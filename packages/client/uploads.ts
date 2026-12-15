@@ -73,7 +73,8 @@ let stopping = (signal: AbortSignal) =>
 // A space out of room takes the file once its owner makes room: it is kept
 // and asked again every five minutes, saying why it waits.
 let full = (error: unknown) =>
-  (error as NetworkError | null)?.code == 'space_full'
+  (error as NetworkError | null)?.code == 'space_full' ||
+  error instanceof Error && error.name == 'space_full'
 let FULL = 5 * 60_000
 
 // Only the door refusing a file fails it. Anything else that went wrong (a
@@ -99,8 +100,8 @@ export type UploadOptions = {
   ask: (
     path: Parameters<Ask>[0],
     init: Parameters<Ask>[1],
-    eid: Eid | undefined,
-    file: UploadRow['upload'],
+    eid?: Eid,
+    file?: UploadRow['upload'],
   ) => ReturnType<Ask>
   /** Send small files whole when the host accepts only file bodies (default: parts). */
   parts?: boolean
@@ -368,7 +369,7 @@ export let uploadQueue = (
       !online() || signal.aborted || gone || full(error) || !refused(error)
     ) {
       if (
-        !signal.aborted && !transient(error) &&
+        !signal.aborted && !transient(error) && !full(error) &&
         !(error as NetworkError)?.code &&
         !attempts.get(eid)
       ) report(error)

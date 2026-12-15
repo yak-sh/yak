@@ -373,12 +373,15 @@ test('cancel clears cached files and reopening names a file missing from the cac
 })
 
 test('one refused pending upload leaves the rest of its batch free to register and send', async () => {
-  let kept = photo(1), refused = photo(2)
+  let kept = photo(1), refused = photo(2), waiting = photo(3)
+  let time = clock()
+  let full = true
   let { ask } = fixtures()
   let saved: string[] = []
   let queue = uploads({
     ...disk(),
     scope: 'batch',
+    clock: time,
     store: () => ({
       by: 'owner',
       readOnce: () => Promise.resolve([]),
@@ -392,6 +395,12 @@ test('one refused pending upload leaves the rest of its batch free to register a
             message: 'Choose a different name.',
           })
         }
+        if (full && names.includes(waiting.name)) {
+          throw new WriteRefused(rows, {
+            error: 'space_full',
+            message: 'Your space is full.',
+          })
+        }
         saved.push(...names)
         return Promise.resolve()
       },
@@ -399,16 +408,26 @@ test('one refused pending upload leaves the rest of its batch free to register a
     ask,
   })
   try {
-    let [one, two] = await queue.add([kept, refused])
+    let [one, two, three] = await queue.add([kept, refused, waiting])
     let rows = await until(
       queue,
-      (rows) => rows.every((row) => row.upload_result || row.upload_failed),
+      (rows) =>
+        rows.every((row) =>
+          row.upload_result || row.upload_failed || row.upload_waiting
+        ),
     )
     equal(saved, [kept.name])
     ok(rows.find((row) => row.entity.eid === one)?.upload_result)
     let failed = rows.find((row) => row.entity.eid === two)!
     equal(uploadProgress(failed, true).state, 'failed')
     equal((await queue.file(two))?.size, refused.size)
+    let deferred = rows.find((row) => row.entity.eid === three)!
+    equal(uploadProgress(deferred, true).state, 'retrying')
+    ok(uploadProgress(deferred, true).message.includes('space is full'))
+    full = false
+    await time.advance(300_000)
+    await until(queue, (rows) => complete(rows) === 2)
+    equal(saved, [kept.name, waiting.name])
   } finally {
     queue.close()
   }
