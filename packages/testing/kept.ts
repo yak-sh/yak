@@ -100,6 +100,15 @@ export let put = (text: string, store: string, copy?: string): void => {
 export let write = (all: unknown, store: string): void =>
   put(JSON.stringify(all), store)
 
+let there = (path: string) => {
+  try {
+    io.lstatSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
 // A file's status: its inode, size, and modified and changed times.
 type Status = [number, number, number, number]
 
@@ -109,7 +118,9 @@ type Status = [number, number, number, number]
  * the second before it was read could change again within its times' grain,
  * so it is not kept. `save` writes the store when what it holds changed: a
  * file read anew, or one it held and no longer does. A file not asked of
- * stays held when it lies `beyond` what the caller looked at.
+ * stays held when it lies `beyond` what the caller looked at, and while it is
+ * there: an example a run writes beside its page is gone by the next, and a
+ * machine's store kept two million of them, until it was too long to write.
  */
 export let byStatus = <T>(store?: string): {
   of: (path: string, s: io.FileInfo, read: () => T) => T
@@ -135,7 +146,7 @@ export let byStatus = <T>(store?: string): {
     },
     save: (beyond: (path: string) => boolean = () => false) => {
       for (let [path, was] of Object.entries(before)) {
-        if (!(path in after) && beyond(path)) after[path] = was
+        if (!(path in after) && beyond(path) && there(path)) after[path] = was
       }
       if (
         store &&

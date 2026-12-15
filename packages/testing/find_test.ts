@@ -63,6 +63,8 @@ test('discovery retains the same runnable pages and shares their parsed examples
 test('a page keeps what it was scanned for until its status changes, and a store keeps pages a run did not walk', async () => {
   let store = `${dir}/.pages.json`
   let page = `${dir}/guide.md`
+  // A page beyond the walk, which is there still.
+  let elsewhere = Deno.makeTempFileSync({ suffix: '.ts' })
   let s = Deno.statSync(page)
   let status = [s.ino, s.size, s.mtime!.getTime(), s.ctime!.getTime()]
   let kept = { fenced: [], lines: [{ line: 1, skip: false, code: 'kept()' }] }
@@ -70,12 +72,13 @@ test('a page keeps what it was scanned for until its status changes, and a store
     store,
     JSON.stringify({
       [page]: [...status, kept],
-      'elsewhere/a.ts': [0, 0, 0, 0, 0],
+      [elsewhere]: [0, 0, 0, 0, 0],
     }),
   )
   equal((await discover([dir], store)).parsed!.get(page), kept)
   let held = JSON.parse(Deno.readTextFileSync(store))
-  equal([held[page][4], held['elsewhere/a.ts']], [kept, [0, 0, 0, 0, 0]])
+  equal([held[page][4], held[elsewhere]], [kept, [0, 0, 0, 0, 0]])
+  Deno.removeSync(elsewhere)
   Deno.writeTextFileSync(page, '```ts\nchanged()\n```')
   equal(
     (await discover([dir], store)).parsed!.get(page)!.fenced[0].code,
