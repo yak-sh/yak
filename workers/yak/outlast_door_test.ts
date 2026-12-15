@@ -65,7 +65,6 @@ let sites = await seeded({
   recovers: site,
   admin: site,
   burst: site,
-  beside: site,
   remade: site,
   moved: site,
   resumes: site,
@@ -649,78 +648,6 @@ test('a burst of writes builds its draft once, after the last, and the preview a
   assertEquals(asks.filter((a) => a == 'branch').length, 1)
 })
 
-test('a first draft preview sets up its branch while the draft compiles', async () => {
-  let asks: string[] = []
-  let compiling = Promise.withResolvers<void>()
-  let held = Promise.withResolvers<void>()
-  await lend({}, (env) => {
-    outlasts(env)
-    let outlast = env.OUTLAST!
-    env.OUTLAST = {
-      idFromName: (name) => outlast.idFromName(name),
-      get: (id) => ({
-        ...outlast.get(id),
-        preparePreview: (work, wait, after) => {
-          if (wait) asks.push('branch' in work ? 'branch' : 'files')
-          return outlast.get(id).preparePreview(work, wait, after)
-        },
-      }),
-    }
-    let assets = env.ASSETS
-    env.ASSETS = {
-      fetch: (req) =>
-        new URL(req.url).pathname == '/_compiler/packages.json'
-          ? Promise.resolve(Response.json({}))
-          : assets.fetch(req),
-    }
-    env.ESBUILD = {
-      strip,
-      warm: () => Promise.resolve(),
-      compiled: compiledFile,
-      fetch: async () => {
-        compiling.resolve()
-        await held.promise
-        return Response.json({
-          pages: { 'main.ts': 'export {}' },
-          assets: {},
-          installed: [],
-          notes: [],
-          errors: [],
-        })
-      },
-    }
-  })
-  try {
-    let { space, cookie } = sites.beside
-    let agent = connector(k, cookie)
-    let scope = { space, app: 'site' }
-    let wrote = await agent.answer('app_files', {
-      ...scope,
-      files: [
-        {
-          path: 'index.html',
-          content: '<script type="module" src="main.ts"></script>',
-        },
-        { path: 'main.ts', content: 'let n: number = 1' },
-      ],
-    })
-    let preview = agent.answer('app_preview', {
-      ...scope,
-      draft: wrote.value?.draft,
-      screenshot: false,
-    })
-    await compiling.promise
-    await until(() => asks.includes('branch'), {
-      label: 'the branch asked for while the draft compiles',
-    })
-    held.resolve()
-    let shown = await preview
-    assertEquals(shown.value?.draft, wrote.value?.draft, shown.text)
-  } finally {
-    held.resolve()
-  }
-})
-
 test('a draft preview keeps the state it built when its serving release is made again', async () => {
   let asks: string[] = []
   let compiles = 0
@@ -883,7 +810,7 @@ test('app_preview follows the same draft after an edit supersedes its build', as
   assertStringIncludes(await page.text(), '<h1>After</h1>')
 })
 
-test('a draft preview handle resumes preparation after a restart', async () => {
+test('a first draft preview sets up its branch while the draft compiles, and its handle resumes preparation after a restart', async () => {
   let time = clock(Date.now())
   let compiling = Promise.withResolvers<void>()
   let compiled = Promise.withResolvers<void>()
@@ -894,6 +821,7 @@ test('a draft preview handle resumes preparation after a restart', async () => {
   let asked = Promise.withResolvers<void>()
   let previewing = false
   let replaced = false
+  let asks: string[] = []
   let restart: ReturnType<typeof outlasts>
   await lend({}, (env) => {
     restart = outlasts(env, {
@@ -905,6 +833,17 @@ test('a draft preview handle resumes preparation after a restart', async () => {
       },
       time,
     })
+    let outlast = env.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => outlast.idFromName(name),
+      get: (id) => ({
+        ...outlast.get(id),
+        preparePreview: (work, wait, after) => {
+          if (wait) asks.push('branch' in work ? 'branch' : 'files')
+          return outlast.get(id).preparePreview(work, wait, after)
+        },
+      }),
+    }
     let assets = env.ASSETS
     env.ASSETS = {
       fetch: (req) =>
@@ -979,6 +918,9 @@ test('a draft preview handle resumes preparation after a restart', async () => {
         throw Error(text)
       }),
     ])
+    await until(() => asks.includes('branch'), {
+      label: 'the branch asked for while the draft compiles',
+    })
     compiled.resolve()
     let preview = await result
     assertStringIncludes(String(preview.value?.url), '/site/~')
