@@ -416,13 +416,15 @@ change, the Operator waits for the reader to ask for it in their own words.
   in and come back to the page. Keep what they typed first (`drafts`, or
   `sessionStorage`), so it is still there when they return.
 
-To let the reader speak as themselves, so the Operator can change the app for
-them, every app page already offers its owners and editors the note button in
-the bottom-right corner, beside the pencil. It opens a page of yaks.app's own in
-a window of its own, quoting the text they selected, and sends their words with
-the page, its title, the selection, the heading it is under and the release when
-they press Send there. That window is yaks.app's, so no code on the app's page
-can fill it in or press Send, and the window goes on to their conversation.
+Owners and editors can ask for a change directly. Open **Chat with the
+Operator** in the yaks.app pill on the app page. The chat opens in a panel
+served by yaks.app. It includes the page address, title and release, and can
+include selected text and its section heading. The person writes and sends the
+message in the panel.
+
+The pill and chat use the skin the person chose in
+[Profile](https://yaks.app/manage/account/profile). The app keeps its own
+styles.
 
 ### outbox
 
