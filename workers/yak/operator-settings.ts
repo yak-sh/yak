@@ -1,5 +1,9 @@
 import type { Space } from '@yaks/platform/directory-types'
-import type { Settings as PageSettings } from '@yaks/platform/operator-settings'
+import type {
+  ReadSettings,
+  Settings as PageSettings,
+} from '@yaks/platform/operator-settings'
+import type { Env } from './env.ts'
 
 /** The Operator's settings, as its page and its door speak them. Its persona
  * keeps them as its own words: the name is its `doc{title}`, the voice its
@@ -34,3 +38,19 @@ export let wearing = (space: Space): PageSettings => ({
   voice: space.voice ?? null,
   voice_speed: space.voice_speed ?? null,
 })
+
+/** The persona's settings and the choices they can be changed to. */
+export let choicesFor = async (
+  env: Env,
+  space: Space,
+): Promise<ReadSettings> => {
+  let [{ offered }, { keyed }] = await Promise.all([
+    import('./speech.ts'),
+    import('./platform-keys.ts'),
+  ])
+  let { setup: { voice, pace }, voices, paces } = offered(
+    await keyed(env),
+    space,
+  )
+  return { ...wearing(space), offer: { setup: { voice, pace }, voices, paces } }
+}

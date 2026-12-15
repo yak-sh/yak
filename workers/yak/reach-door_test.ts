@@ -113,7 +113,7 @@ import { manage } from './manage.ts'
 import { pageGraph, WHO } from './reach-door.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { KERNEL } from '@yaks/platform/meta'
-import { SEAT, seatOf, SPACE } from './build-door.ts'
+import { SEAT, seated, seatOf, SPACE } from './build-door.ts'
 import {
   connector,
   dnsTxt,
@@ -967,6 +967,48 @@ let linked = (
   server.close = end
   return Object.assign(client, { close: end })
 }
+
+test('a Builder settings subscription supplies its voice choices', async () => {
+  await using runtime = platform()
+  let { space } = await seeded(runtime.env)
+  let builder = runtime.builder(space.eid)
+  let undo = installPair()
+  try {
+    let response = await builder.fetch(
+      new Request('https://builder/api/waiting/ws', {
+        headers: {
+          upgrade: 'websocket',
+          ...seated(space, { person: ADA, role: 'owner' }),
+        },
+      }),
+    )
+    equal(response.status, 101)
+    let pair = made.at(-1)!
+    let ws = linked(
+      pair,
+      (data) => runtime.hold(builder.webSocketMessage(pair[1], data)),
+      () => runtime.hold(builder.webSocketClose(pair[1])),
+    )
+    try {
+      let read = Promise.withResolvers<Bundle[]>()
+      ws.addEventListener('message', ({ data }) => {
+        let frame = JSON.parse(String(data)) as Frame
+        if (frame.id == 'settings' && frame.bundles) read.resolve(frame.bundles)
+      })
+      ws.send(
+        JSON.stringify({
+          subscribe: operatorSettings(space.eid),
+          id: 'settings',
+        }),
+      )
+      ok(settingsOf(await read.promise)?.offer?.voices.length)
+    } finally {
+      ws.close()
+    }
+  } finally {
+    undo()
+  }
+})
 
 test('a tab’s socket is held by its person’s object, for whom its session says, whatever else the browser says', async () => {
   await using runtime = platform()

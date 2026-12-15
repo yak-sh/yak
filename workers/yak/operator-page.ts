@@ -142,7 +142,7 @@ import {
   versionView,
 } from '@yaks/platform/version-view'
 import { personRows } from './side.ts'
-import { wearing } from './operator-settings.ts'
+import { choicesFor } from './operator-settings.ts'
 import { vapidOf } from './operator-alerts.ts'
 import { alertsRow, declinedRow, pushRow } from '@yaks/notify/alerts'
 import { publicKey } from '@yaks/push'
@@ -241,7 +241,6 @@ import {
   updateRows,
 } from '@yaks/platform/update-rows'
 import { updatesAt, updatesControls } from '@yaks/platform/updates-view'
-import { keyed } from './platform-keys.ts'
 
 // What this page draws, as markup: the edge where its parts become text.
 let html = (node: Node) => renderToString(h(Fragment, null, node))
@@ -1270,7 +1269,6 @@ export let operatorBody = async (
   let at = managePath('operator', seen.slug)
   let person = who.person ?? ''
   let [
-    { offered },
     { operatorSettingsView },
     settings,
     { pa, beyond },
@@ -1280,9 +1278,7 @@ export let operatorBody = async (
     texting,
     account,
     chats,
-    keys,
   ] = await Promise.all([
-    import('./speech.ts'),
     import('@yaks/platform/operator-settings-view'),
     full ? settingsAt(env, seen, who) : undefined,
     reachOf(dir, walkTo(seen.slug, seen.eid), person),
@@ -1303,11 +1299,12 @@ export let operatorBody = async (
         },
       )
       : Promise.resolve([]),
-    full ? keyed(env) : env,
   ])
   let space = settings ?? seen
   let rows = [
-    ...settings ? [settingsRow(space.eid, wearing(settings))] : [],
+    ...settings
+      ? [settingsRow(space.eid, await choicesFor(env, settings))]
+      : [],
     ...alerting,
     ...texting,
     ...account,
@@ -1328,7 +1325,6 @@ export let operatorBody = async (
     sub: subdomainMail(env, space),
     from: phone?.number,
     call: platform?.calling ? platform.number : undefined,
-    ...settings && { offer: offered(keys, settings) },
     key: pushKey(env),
     chats: chats.map(({ platform, bot, user, kept, servers }) => ({
       platform: {

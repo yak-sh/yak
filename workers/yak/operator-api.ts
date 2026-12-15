@@ -30,7 +30,11 @@ import {
   draftsSpace,
   operatorWrite,
 } from '@yaks/platform/operator-drafts'
-import { settingsRow, settingsSpace } from '@yaks/platform/operator-settings'
+import {
+  type ReadSettings,
+  settingsRow,
+  settingsSpace,
+} from '@yaks/platform/operator-settings'
 import { talkAsked } from '@yaks/platform/operator-talk'
 import {
   type Matches,
@@ -83,6 +87,8 @@ export type Seating = {
   /** the person's conversations, as their chat pages watch them
    * (operator-host.ts `operatorFrames`); none are answered without */
   talks?: Reached
+  /** The space persona as it reads on its base, with the offered voices. */
+  settings?: (space: string) => Promise<ReadSettings | undefined>
 }
 
 let inputs = [
@@ -120,7 +126,8 @@ let personal = (asked: string) =>
 export let operatorApi = (
   store: OperatorStore,
   ctx: Hibernation,
-  { seat, report, clock = system, hold, arm, talks }: Seating,
+  { seat, report, clock = system, hold, arm, talks, settings: choices }:
+    Seating,
 ) => {
   let subs = subscriptions(store.g)
   let renewals = arm && socketRenewals(arm, { now: clock.now, keep: hold })
@@ -159,16 +166,24 @@ export let operatorApi = (
   // The Operator's name and voice, off its persona, as its settings page
   // draws them (@yaks/platform/operator-settings): read again when a write
   // may have moved the persona, by the page or by the Operator itself.
+  let persona: string | undefined
   let settings = computed(store.g, {
     affects: (bundles) =>
-      bundles.some((b) => 'doc' in b || 'speech' in b || 'persona' in b),
+      bundles.some((b) =>
+        b.entity.eid === persona &&
+        ('doc' in b || 'speech' in b || 'persona' in b || 'tombstone' in b)
+      ),
     hold,
     clock,
     read: async (asked, read) => {
       let space = await spaceOf(store)
       if (!read?.person || !space || settingsSpace(asked) != space) return []
-      let { settingsIn } = await import('./operator-persona.ts')
-      return [settingsRow(space, await settingsIn(store.g.storage, space))]
+      let { personaFor, settingsIn } = await import('./operator-persona.ts')
+      persona = personaFor(space)
+      let settings = choices
+        ? await choices(space)
+        : await settingsIn(store.g.storage, space)
+      return settings ? [settingsRow(space, settings)] : []
     },
     tags: { request: 'Operator settings' },
   })

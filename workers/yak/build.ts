@@ -1057,6 +1057,21 @@ export class Builder extends Durable {
         // runtime kept while the object was away are watching again.
         let door = operatorApi(store, this.#ctx, {
           talks: this.#frames.talks,
+          settings: async (eid) => {
+            let [space, { held, heldBases }, { choicesFor }] = await Promise
+              .all([
+                dirPart.directoryAt(this.#env).at(eid),
+                import('./operator-persona.ts'),
+                import('./operator-settings.ts'),
+              ])
+            if (!space) return
+            let { space: worn } = await held(
+              store.g.storage,
+              heldBases(this.#env),
+              space,
+            )
+            return choicesFor(this.#env, worn)
+          },
           clock: this.#env.CLOCK,
           hold: (work) => this.#ctx.waitUntil?.(work),
           arm: this.clock.arm,
