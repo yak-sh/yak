@@ -110,6 +110,9 @@ ran, which is not an assertion.
   Await asynchronous work's completion directly. `tick` and `until` belong where
   an integration depends on the runtime itself progressing, rather than to tests
   of time behavior.
+- Tests run React's production build, where React has no `act`. Drive a
+  React view with @yaks/react/testing's `act` and await it: it resolves once
+  the renders and effects it started have finished.
 - A helper that stands in for a door behaves like the door. One that skips a
   header or a check the door sends lets the test pass where production fails: a
   store called without its access-mode header once read every app as public.

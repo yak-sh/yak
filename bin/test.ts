@@ -191,7 +191,13 @@ export let runtime = (shared: string = denoDir()) => ({
     '--preload',
     new URL('./test-runtime.ts', import.meta.url).pathname,
   ],
-  env: { DENO_DIR: runtimeDir(shared), [SHARED]: shared },
+  // React's production build: its development build's checks and warnings
+  // cost seconds of a run, and @yaks/react/testing's act settles either.
+  env: {
+    DENO_DIR: runtimeDir(shared),
+    [SHARED]: shared,
+    NODE_ENV: 'production',
+  },
 })
 
 // Deno prints a test's name before running it, then finishes the same line

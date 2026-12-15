@@ -5723,7 +5723,8 @@
             "npm:@yaks/testing@0.2.41",
             "npm:@yaks/vocab@0.2.41",
             "npm:react-dom@19.3.0",
-            "npm:react@19.3.0"
+            "npm:react@19.3.0",
+            "npm:scheduler@0.28.0"
           ]
         }
       },

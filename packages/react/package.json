@@ -28,11 +28,13 @@
   },
   "peerDependencies": {
     "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "react-dom": "^19.3.0",
+    "scheduler": "^0.28.0"
   },
   "devDependencies": {
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "scheduler": "0.28.0",
     "@yaks/dom": "0.2.41",
     "@yaks/testing": "0.2.41"
   }
