@@ -10,16 +10,30 @@
 // A sender's `Undeliverable` knows the text as written can never go, such as
 // one its sender's budget cannot pay: it bounces with that reason, the
 // writer's to read, and reports nothing, as a letter's does.
+//
+// A sender's `Unsure` does not know whether the text left, as when its
+// provider's answer timed out. The text keeps its claim and is marked
+// `deliver.unsure`; the run comes back every minute to ask the sender's
+// `went` whether its provider lists it, and delivers it when it does. A text
+// still unlisted after LOOK has its fault bounced and reported; it is never
+// handed over again.
 
 import type { Bundle, Comp, Entity, ReadTx } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
-import type { Handler } from '@yaks/effects'
-import { Undeliverable, Unsent } from '@yaks/host/senders'
+import type { Attempt, Handler } from '@yaks/effects'
+import { Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
 import { OPTED_OUT } from './recipients.js'
 import { returnPath } from './reply.ts'
-import { Blocked, consented, Denied, type Sender, stoppedBy } from './text.ts'
+import {
+  Blocked,
+  consented,
+  Denied,
+  type Receipt,
+  type Sender,
+  stoppedBy,
+} from './text.ts'
 
 /** How the effect is built. */
 export type Texting = {
@@ -50,6 +64,26 @@ export let owed = (text: Bundle | undefined): boolean =>
   comp(text, 'deliver')?.tried == null && !comp(text, 'delivered') &&
   !comp(text, 'bounced')
 
+/** How long a text its sender was unsure of is looked for among what its
+ * provider lists as sent, before it is called failed. */
+export let LOOK = 60 * 60_000
+
+// How often an unsure text is looked for again.
+let AGAIN = 60_000
+
+/** Whether a text was handed to a sender that could not say whether it took
+ * it, and has no outcome yet: it is looked for, never handed over again. */
+export let unsure = (text: Bundle | undefined): boolean =>
+  !!comp(text, 'deliver')?.unsure && !comp(text, 'delivered') &&
+  !comp(text, 'bounced')
+
+// Come back to a run later without spending an attempt, where the pool
+// lends a way; else fail it with a wait, which spends one.
+let later = async (attempt: Attempt | undefined, why: string) => {
+  if (attempt?.defer) return await attempt.defer(AGAIN, why)
+  throw new Unsent(why, AGAIN)
+}
+
 /**
  * The `text_post` handler: hand an outbound text to the sender and write
  * back what became of it. A {@link Blocked} or `Undeliverable` text is
@@ -58,15 +92,53 @@ export let owed = (text: Bundle | undefined): boolean =>
  */
 export let sending =
   ({ sender, now = () => new Date().toISOString() }: Texting): Handler =>
-  async (event, tx, write) => {
+  async (event, tx, write, attempt) => {
     let entity: Entity = event.entity
     let text = await get(tx, entity.eid)
-    if (!owed(text)) return
-    let deliver = comp(text, 'deliver')!
-    let said = comp(text, 'text')!
+    let deliver: Comp = comp(text, 'deliver') ?? {}
+    let said: Comp = comp(text, 'text') ?? {}
     let settle = (out: Record<string, Comp>) => write([{ entity, ...out }])
     let bounce = (reason: string) =>
       settle({ bounced: { at: now(), reason: reason.slice(0, 500) } })
+    let fault = (why: string) =>
+      bounce(
+        `This text could not be sent because of a fault on our side, which has been reported. (${why})`,
+      )
+    let delivered = (to: string, receipt: Receipt) =>
+      settle({
+        text: {
+          to,
+          ...(receipt.via ? { via: receipt.via } : {}),
+          ...(receipt.from ? { from: receipt.from } : {}),
+          ...(receipt.id ? { message_id: receipt.id } : {}),
+        },
+        delivered: { at: now() },
+      })
+    let body = String(comp(text, 'doc')?.body ?? '')
+    if (unsure(text)) {
+      let to = String(said.to ?? '')
+      let asked = {
+        to,
+        text: body,
+        ...(said.from ? { from: String(said.from) } : {}),
+      }
+      let receipt = await sender.went?.(asked, String(deliver.tried))
+        .catch((error) => {
+          if (error instanceof Unsent) return null
+          throw error
+        }) ?? null
+      if (receipt) return await delivered(to, receipt)
+      let since = Date.parse(String(deliver.unsure))
+      if (Date.parse(now()) - since < LOOK) {
+        return await later(attempt, 'looking for it among the texts sent')
+      }
+      let why = `its provider never listed it as sent within ${
+        LOOK / 60_000
+      } minutes of not answering, and it was not sent again`
+      await fault(why)
+      throw new Error(`text ${entity.eid}: ${why}`)
+    }
+    if (!owed(text)) return
     let recipient = await get(tx, String(deliver.to ?? ''))
     let path = said.reply_to == deliver.to ? returnPath(recipient) : undefined
     if (
@@ -110,10 +182,14 @@ export let sending =
     try {
       receipt = await sender.send({
         to,
-        text: String(comp(text, 'doc')?.body ?? ''),
+        text: body,
         ...(said.from ? { from: String(said.from) } : {}),
       })
     } catch (error) {
+      if (error instanceof Unsure && sender.went) {
+        await write([{ entity, text: { to }, deliver: { unsure: now() } }])
+        return await later(attempt, error.message)
+      }
       if (error instanceof Unsent) {
         await write([{
           entity,
@@ -128,21 +204,9 @@ export let sending =
       // Only a carrier's no, a text that can never go and a refused key are
       // said as they are; any other failure is ours, reported below, and
       // said so.
-      await bounce(
-        expected || error instanceof Denied
-          ? why
-          : `This text could not be sent because of a fault on our side, which has been reported. (${why})`,
-      )
+      await (expected || error instanceof Denied ? bounce(why) : fault(why))
       if (expected) return
       throw error
     }
-    await settle({
-      text: {
-        to,
-        ...(receipt.via ? { via: receipt.via } : {}),
-        ...(receipt.from ? { from: receipt.from } : {}),
-        ...(receipt.id ? { message_id: receipt.id } : {}),
-      },
-      delivered: { at: now() },
-    })
+    await delivered(to, receipt)
   }

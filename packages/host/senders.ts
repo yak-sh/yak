@@ -129,6 +129,11 @@ export type TextReceipt = {
  * as a {@link Sender} does for a letter. */
 export type Texter = {
   send: (text: Text) => Promise<TextReceipt>
+  /** Whether a text handed over at `since` (an ISO time) that ended
+   * {@link Unsure} went, as the provider lists what it sent: its receipt,
+   * or null while it lists none. Rejects when the provider cannot say yet.
+   * Absent, an unsure text can never be found, and fails. */
+  went?: (text: Text, since: string) => Promise<TextReceipt | null>
   /** Why it cannot send yet, such as a credential not set; asked before each
    * text, so the text waits instead. Absent or empty, it can send. */
   waiting?: () => string | undefined
@@ -183,6 +188,20 @@ export class Unsent extends Error {
   constructor(message: string, after = 1000) {
     super(message)
     this.name = 'Unsent'
+    this.retry = { after }
+  }
+}
+
+/** A rejection that does not know whether the text left: the provider may
+ * have taken it before its answer was lost, as a call that timed out may
+ * have. Sending is at most once, so it is never handed over again; whether
+ * it went is asked of {@link Texter.went} later, no sooner than
+ * `retry.after` milliseconds. */
+export class Unsure extends Error {
+  retry: { after: number }
+  constructor(message: string, after = 60_000) {
+    super(message)
+    this.name = 'Unsure'
     this.retry = { after }
   }
 }

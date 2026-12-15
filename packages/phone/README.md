@@ -63,6 +63,12 @@ chose one, or rejects:
   reason, as a letter is, and reports nothing.
 - `Unsent` (@yaks/host/senders): the text never left (no connection, a 429, a
   5xx), so it is tried again.
+- `Unsure` (@yaks/host/senders): the provider may have taken the text before its
+  answer was lost, as when a call timed out. The text is marked `deliver.unsure`
+  and never handed over again; the sender's `went(text, since)` is asked every
+  minute whether the provider lists it as sent, and it is delivered once it
+  does. One still unlisted after an hour (`LOOK`) is bounced as our fault and
+  reported.
 - `Denied`: the provider refused the credentials (a wrong key, or an address its
   allowlist does not name). Its message says how the account's owner mends it;
   it is bounced and reported like any other error, and a host that holds the

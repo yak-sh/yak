@@ -17,9 +17,10 @@ says it when it is fetched.
 A text goes at most once. voip.ms often takes a text and answers after the
 call's 15 seconds are up. The text is then never handed over again: whether it
 went is what voip.ms lists as sent from that number to that person since the
-send began (`getSMS`, or `getMMS` for a long one, in UTC), asked at once and
-again ten seconds later. A text it lists is delivered with its id; one it does
-not, or cannot say, fails as an error.
+send began (`getSMS`, or `getMMS` for a long one, in UTC), asked at once. A text
+it lists is delivered with its id; one it does not list yet fails as `Unsure`
+(@yaks/host/senders), and `went(text, since)` asks the same list later, as
+@yaks/phone does every minute for an hour while voip.ms lags.
 
 [voip.ms API](https://voip.ms/m/apidocs.php)
 

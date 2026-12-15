@@ -1,6 +1,6 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { Unsent } from '@yaks/host/senders'
+import { Unsent, Unsure } from '@yaks/host/senders'
 import { Blocked, Denied } from '@yaks/phone'
 import { called, connected, numbers, TEXTING, voipms } from './mod.ts'
 import { requester } from './request.ts'
@@ -342,8 +342,8 @@ test('a method voip.ms is slow to answer is Unsent, but a text it may have taken
   await pass(sending.time, 60_000)
   let error = await sent
   assertEquals(
-    [error instanceof Unsent, error.message],
-    [false, 'voip.ms did not answer sendSMS in time'],
+    [error instanceof Unsent, error instanceof Unsure, error.message],
+    [false, true, 'voip.ms did not answer sendSMS in time'],
   )
   assertEquals(sending.asked.filter((m) => m == 'sendSMS').length, 1)
 })
@@ -380,10 +380,12 @@ let late = (
   }, time)
   let sent = line.send({ to: '+12695550142', text })
     .then((r) => r, (e: Error) => e.message)
-  return { sent, time, asked, at }
+  let since = new Date(time.now()).toISOString()
+  let again = () => line.went!({ to: '+12695550142', text }, since)
+  return { sent, again, time, asked, at }
 }
 
-test('a text voip.ms answers late is delivered when it lists it as sent, and never asked again', async () => {
+test('a text voip.ms answers late is delivered when it lists it as sent, looked for again while it lags, and never asked again', async () => {
   let row = (id: string, date: string, message = 'Join') => ({
     id,
     date,
@@ -402,12 +404,15 @@ test('a text voip.ms answers late is delivered when it lists it as sent, and nev
   let older = late(() => [row('9000', '2026-11-26 09:00:00')])
   await pass(older.time, 60_000)
   assertEquals(await older.sent, 'voip.ms did not answer sendSMS in time')
-  assertEquals(older.asked, ['sendSMS', 'getSMS', 'getSMS'])
+  assertEquals(older.asked, ['sendSMS', 'getSMS'])
+  assertEquals(await older.again(), null)
 
   let later = 0
   let second = late((now) => later++ ? [row('9002', now)] : [])
   await pass(second.time, 60_000)
-  assertEquals(await second.sent, { id: '9002' })
+  assertEquals(await second.sent, 'voip.ms did not answer sendSMS in time')
+  assertEquals(await second.again(), { id: '9002' })
+  assertEquals(second.asked, ['sendSMS', 'getSMS', 'getSMS'])
 
   let long = 'x'.repeat(161)
   let mms = late((now) => [row('9003', now, long)], long)
@@ -640,6 +645,7 @@ test("a person's own account asks voip.ms for only its integration's methods, an
     'media',
     'point',
     'send',
+    'went',
   ])
   await line.point('+12695550100', 'https://yaks.app/voipms/t')
   await assertRejects(

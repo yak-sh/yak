@@ -162,6 +162,13 @@
           "format": "date-time",
           "stamped": true,
           "description": "when the letter was handed to the sender — one with this and no outcome may have left, so it is never handed over again"
+        },
+        "unsure": {
+          "$id": "urn:uuid:f17134a8-d13c-4e88-8de3-9394860d7d9e",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the sender could not say whether it took the letter, as when its answer timed out: until the sender lists it as sent, or a bounded while passes, it is looked for again and never handed over again"
         }
       }
     },

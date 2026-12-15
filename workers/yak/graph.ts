@@ -2215,8 +2215,8 @@ export class Store extends Durable {
         ),
         ...meta
           ? {
-            platform: {
-              send: async (text: import('@yaks/phone').Text) => {
+            platform: (() => {
+              let phone = async () => {
                 let [{ phoneAt }, { inStore }, { Unsent }] = await Promise.all([
                   import('./phones.ts'),
                   import('./facets/directory-effects.ts'),
@@ -2224,9 +2224,17 @@ export class Store extends Durable {
                 ])
                 let phone = await phoneAt(env as Env, undefined, inStore(at))
                 if (!phone) throw new Unsent('waiting for a configured phone')
-                return await phone.send(text)
-              },
-            },
+                return phone
+              }
+              return {
+                send: async (text: import('@yaks/phone').Text) =>
+                  await (await phone()).send(text),
+                went: async (
+                  text: import('@yaks/phone').Text,
+                  since: string,
+                ) => await (await phone()).went?.(text, since) ?? null,
+              }
+            })(),
           }
           : {},
       },

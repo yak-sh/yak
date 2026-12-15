@@ -59,3 +59,20 @@ test('a pass is slow only where its provider answered none of it', async () => {
   await within(env, {}, () => again.settle(env, now))
   equal([await told('mixed'), await told('down')], [0, 1])
 })
+
+test('a callback the provider was too slow to fill in is answered 503 for it to call again, reporting nothing', async () => {
+  let { slowly } = await import('./number-door.ts')
+  let answer = await within(
+    env,
+    {},
+    () => slowly(env, 'laggard', () => Promise.reject(slow)),
+  )
+  equal(answer.status, 503)
+  equal(await told('laggard'), 0)
+  let ok = await slowly(
+    env,
+    'laggard',
+    () => Promise.resolve(new Response('ok')),
+  )
+  equal(await ok.text(), 'ok')
+})

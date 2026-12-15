@@ -7,10 +7,10 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc, docs } from '@yaks/doc'
 import { mailDoc } from '@yaks/mail'
-import { Undeliverable } from '@yaks/host/senders'
+import { Undeliverable, Unsure } from '@yaks/host/senders'
 import { arrivalEid, consentEid, phoneDoc, type Sender, stash } from './mod.ts'
 import { effects } from './effects.ts'
-import { sending } from './send.ts'
+import { LOOK, sending } from './send.ts'
 import { lent, routes } from './plugin.ts'
 import { runs } from './tools.ts'
 import { markOf } from '@yaks/mail/sent'
@@ -88,6 +88,71 @@ test('a failure that is not a carrier’s no is bounced in plain words, with the
     true,
   )
   assertEquals(reason.endsWith('(the sender fell over)'), true)
+})
+
+// A text whose sender times out, run by hand: `listed` is what the provider
+// lists as sent, `at` the clock, and each run says whether it came back
+// later.
+let unsure = async () => {
+  let at = Date.parse('2026-12-15T00:00:00Z')
+  let handed = 0
+  let listed: { id: string } | null = null
+  let sender: Sender = {
+    send: () => (handed++, Promise.reject(new Unsure('did not answer'))),
+    went: (t, since) =>
+      Promise.resolve(t.to == ANA && Date.parse(since) <= at ? listed : null),
+  }
+  let vocab = loadVocab([docDoc, mailDoc, phoneDoc])
+  let g = graph({ storage: ram(vocab), vocab, plugins: [docs()] })
+  let eid = crypto.randomUUID()
+  await g.apply([...person, outbound(eid)])
+  let post = sending({ sender, now: () => new Date(at).toISOString() })
+  let run = async () => {
+    let later = false
+    let attempt = {
+      last: () => false,
+      progressed: () => Promise.resolve(),
+      defer: () => (later = true, Promise.resolve()),
+    }
+    await post(
+      { entity: { eid } } as never,
+      g as never,
+      (b) => g.apply(b, { trusted: true }),
+      attempt,
+    )
+    return later
+  }
+  return {
+    run,
+    row: () => one(g, eid),
+    handed: () => handed,
+    list: (id: string) => void (listed = { id }),
+    pass: (ms: number) => void (at += ms),
+  }
+}
+
+test('a text its sender is unsure of is looked for until listed, then delivered, and never handed over again', async () => {
+  let text = await unsure()
+  assertEquals(await text.run(), true)
+  assertEquals(!!(await text.row())?.deliver?.unsure, true)
+  text.pass(60_000)
+  assertEquals(await text.run(), true)
+  text.list('9002')
+  assertEquals(await text.run(), false)
+  let row = (await text.row())!
+  assertEquals([row.text?.message_id, !!row.delivered], ['9002', true])
+  assertEquals(text.handed(), 1)
+})
+
+test('a text its sender is unsure of and never lists is bounced as our fault after a while, not sent again', async () => {
+  let text = await unsure()
+  await text.run()
+  text.pass(LOOK)
+  let failed = await text.run().then(() => null, (e: Error) => e.message)
+  assertEquals(failed?.includes('never listed it as sent'), true)
+  let reason = String((await text.row())?.bounced?.reason)
+  assertEquals(reason.includes('fault on our side'), true)
+  assertEquals(text.handed(), 1)
 })
 
 test('a text to someone who has not agreed is bounced and never handed over', async () => {

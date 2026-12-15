@@ -6,6 +6,7 @@ import type { Own, Sender } from '@yaks/phone'
 import { apex } from '@yaks/platform/host'
 import type { Env } from './env.ts'
 import { opened, seal } from '@yaks/platform/token'
+import { Unsent } from '@yaks/host/senders'
 
 let secretOf = (env: Env) => {
   if (!env.SESSION_SECRET) throw new Error('SESSION_SECRET is not set')
@@ -55,4 +56,30 @@ export let heldDoor = async (
     await arrived(env, { ...arrival, via })
   }
   return new Response('ok', { headers: { 'content-type': 'text/plain' } })
+}
+
+/**
+ * A callback door's answer, where the provider was too slow to say what the
+ * text brought (`Unsent`, such as its pictures not listed in time): a 503
+ * instead of `ok`, so the provider calls again later with the same text (a
+ * number is pointed with its callback's retry on, voipms `point`). Nothing is
+ * reported for one; the provider's run of slow answers is noted
+ * (phone-slow.ts), which reports one that stays slow.
+ */
+export let slowly = async (
+  env: Env,
+  via: string,
+  door: () => Promise<Response>,
+): Promise<Response> => {
+  try {
+    return await door()
+  } catch (error) {
+    if (!(error instanceof Unsent)) throw error
+    let { noted } = await import('./phone-slow.ts')
+    await noted(env, via, error)
+    return new Response('slow; call again', {
+      status: 503,
+      headers: { 'content-type': 'text/plain', 'retry-after': '60' },
+    })
+  }
 }

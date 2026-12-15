@@ -7,7 +7,7 @@
 // as its docs and an account's answers name them)
 
 import { type Clock, lazy, system } from '@yaks/fp'
-import { Unsent } from '@yaks/host/senders'
+import { Unsent, Unsure } from '@yaks/host/senders'
 import {
   type Account,
   type Arrival,
@@ -168,8 +168,9 @@ let sentSince = async (
  * the account's owner mends, with {@link Denied}; a connection that failed
  * or a 5xx with `Unsent`; anything else with an Error carrying voip.ms's
  * words. voip.ms often takes a text and answers after the call's time is
- * up: the text is then never handed over again, and whether it went is what
- * voip.ms lists as sent, asked at once and again ten seconds later.
+ * up: the text is then never handed over again. Whether it went is what
+ * voip.ms lists as sent, asked at once; one it does not list yet is `Unsure`,
+ * and `went` asks again later.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -218,6 +219,12 @@ export let voipms = (
       return line.number
     })
   )
+  // What voip.ms is asked to send a text as, and to find it by.
+  let params = async ({ to, text, from: given }: Text): Promise<Params> => ({
+    did: ten(given ?? await from()),
+    dst: ten(to),
+    message: text,
+  })
   return {
     lines,
     from,
@@ -231,24 +238,29 @@ export let voipms = (
       let method = sms ? 'sendSMS' : 'sendMMS'
       // A text goes at most once: one voip.ms may have taken before its
       // answer timed out is never handed over again, so it is no Unsent.
-      // Whether it went is what voip.ms lists as sent since it was asked.
-      let asked = {
-        did: ten(given ?? await from()),
-        dst: ten(to),
-        message: text,
-      }
+      // Whether it went is what voip.ms lists as sent since it was asked:
+      // asked at once, and through `went` later while voip.ms lags.
+      let asked = await params({ to, text, from: given })
       let since = time.now()
       let said = await call(method, asked).catch(async (error) => {
         if (!(error instanceof TimedOut)) throw error
-        let look = () => sentSince(call, sms, asked, since, time.now())
-        let id = await look().catch(() => null) ??
-          await new Promise((go) => time.after(10_000, () => go(null)))
-            .then(look).catch(() => null)
+        let id = await sentSince(call, sms, asked, since, time.now())
+          .catch(() => null)
         if (id) return { [sms ? 'sms' : 'mms']: id }
-        throw new Error(`voip.ms did not answer ${method} in time`)
+        throw new Unsure(`voip.ms did not answer ${method} in time`)
       })
       let id = said[sms ? 'sms' : 'mms']
       return id == null ? {} : { id: String(id) }
+    },
+    went: async (asked: Text, since: string): Promise<Receipt | null> => {
+      let id = await sentSince(
+        call,
+        asked.text.length <= VOIPMS.sms,
+        await params(asked),
+        Date.parse(since),
+        time.now(),
+      )
+      return id ? { id } : null
     },
   }
 }
@@ -604,7 +616,7 @@ let opened = (
  * import { equal, ok } from '@yaks/testing'
  * import { connected } from '@yaks/voipms'
  * let line = connected({ via: 'voipms', user: 'u', key: 'k', methods: [] })
- * equal(Object.keys(line).sort(), ['from', 'lines', 'media', 'point', 'send'])
+ * equal(Object.keys(line).sort(), ['from', 'lines', 'media', 'point', 'send', 'went'])
  * ok(!('release' in line))
  * ```
  */

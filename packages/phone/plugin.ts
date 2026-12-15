@@ -97,6 +97,11 @@ let phone = (via: string, provider: Provider, options: () => Lent): Phone => {
   return {
     transport,
     send: async (text) => await made().send(text),
+    went: async (text, since) => {
+      let sender = made()
+      if (!sender.went) throw new Error(`${via} cannot say which texts it sent`)
+      return await sender.went(text, since)
+    },
     from: () =>
       waiting()
         ? Promise.resolve(undefined)

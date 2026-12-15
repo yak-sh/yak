@@ -26,7 +26,7 @@ equal(stopped(), true)
 | `@yaks/host`                                  | `assembly`, facet contracts, `Host`, `Config`, `Configured`, `Options`, `Plug`, `Role`, `Feed`, `MigrationMonitor`, `Message`, `Receipt`, `Sender`, `ROLES`, `every`                        |
 | `@yaks/host/assembly`                         | `assembly`, `prepare`, `assemble`, `Prepared`, `Assembly`, `AssemblyOpts`, `Binding`, `Meaning`                                                                                             |
 | `@yaks/host/roles`                            | Role and facet selection data without loading the assembly runtime                                                                                                                          |
-| `@yaks/host/senders`                          | `Message`, `Receipt`, `Sender`, `Built`, `afresh`, `Unsent`, `Undeliverable`, `Notice`, `Notices`, `Unsigned`, `Arrival`, `Incoming`, `MailDomains`, `MailDomain`, `DomainRecord`           |
+| `@yaks/host/senders`                          | `Message`, `Receipt`, `Sender`, `Built`, `afresh`, `Unsent`, `Unsure`, `Undeliverable`, `Notice`, `Notices`, `Unsigned`, `Arrival`, `Incoming`, `MailDomains`, `MailDomain`, `DomainRecord` |
 | `@yaks/host/lending`                          | `lending`, `Lends`: what plugins lend a host by name                                                                                                                                        |
 | `@yaks/host/payments`                         | `Payments`, `Plans`, `Shops`, `Door`, `Heard`, `Subscription`, `Checkout`, `Sale`, `Paid`, …: a payment provider's contract; `packed` and `unpacked`, a cart as it rides an order's `items` |
 | `@yaks/host/words`                            | Vocabulary assembly, `wordsOf`, `taking`, `Words`, `Declared`, `Taken`                                                                                                                      |
@@ -180,9 +180,11 @@ supplies the receiving server's verdicts separately from the author's headers:
 for the From domain. The assembly passes this capability to plugin factories
 through `Binding.host` or `Binding.ready`. A sender rejects with `Unsent`
 (`@yaks/host/senders`) when the message certainly never left, so mail tries it
-again instead of bouncing it, and with `Undeliverable` when its provider refused
-an address on the letter, so mail bounces it as the letter's outcome rather than
-a failure of the sender.
+again instead of bouncing it; a texter rejects with `Unsure` when its provider
+may have taken the text without saying so, and answers later through `went`
+whether it did; and a sender rejects with `Undeliverable` when its provider
+refused an address on the letter, so mail bounces it as the letter's outcome
+rather than a failure of the sender.
 
 ```ts
 import type { Host, Message } from '@yaks/host'

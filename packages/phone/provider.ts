@@ -2,7 +2,7 @@
 // events; a provider package gives its `Provider` as data, and a plugin built
 // from it (./plugin.ts) lends it under its own name.
 import { ours, refusal, type Scheme } from '@yaks/hook'
-import type { Arrival, Outcome, Sender } from './text.ts'
+import type { Arrival, Outcome, Receipt, Sender, Text } from './text.ts'
 import type { Transport } from './options.ts'
 import type { Caller, Line, Ring } from './call.ts'
 import type { Numbers } from './numbers.ts'
@@ -109,17 +109,27 @@ export let sender = (options: Transport, transport: Provider): Sender => {
   // provider says, where it can.
   let from = options.number
   let own = from ? () => Promise.resolve(from) : built.from
+  let by = (text: Text) => text.from ?? from
+  let as = (text: Text): Text => {
+    let at = by(text)
+    return { ...text, ...(at ? { from: at } : {}) }
+  }
+  let stamped = (receipt: Receipt, text: Text): Receipt => {
+    let at = receipt.from ?? by(text)
+    return { ...receipt, via: options.via, ...(at ? { from: at } : {}) }
+  }
+  let went = built.went
   return {
     ...(own ? { from: own } : {}),
     ...(built.media ? { media: built.media } : {}),
-    send: async (text) => {
-      let by = text.from ?? from
-      let receipt = await built.send({ ...text, ...(by ? { from: by } : {}) })
-      return {
-        ...receipt,
-        via: options.via,
-        ...(receipt.from || by ? { from: receipt.from ?? by } : {}),
+    send: async (text) => stamped(await built.send(as(text)), text),
+    ...went
+      ? {
+        went: async (text: Text, since: string) => {
+          let receipt = await went(as(text), since)
+          return receipt && stamped(receipt, text)
+        },
       }
-    },
+      : {},
   }
 }

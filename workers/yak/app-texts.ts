@@ -33,6 +33,7 @@ import {
   replies,
   type Sender,
   stoppedBy,
+  type Text,
 } from '@yaks/phone'
 import { appStore, directoryOf } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
@@ -61,8 +62,10 @@ export let appTexter = (
   number: () => string | null,
   space: () => string | null,
   app: () => string | null,
-): Sender => ({
-  send: async (text) => {
+): Sender => {
+  // The line a text goes by, chosen the same way for its send and for
+  // asking later whether a send its provider did not answer went.
+  let route = async (text: Text) => {
     let dir = directoryOf(env.STORE)
     let at = await dir.at(space() ?? '')
     if (!at) throw new Error('this store cannot name its space')
@@ -79,16 +82,25 @@ export let appTexter = (
     }
     let { lineFor } = await import('./operator-line.ts')
     let { phone, paid } = await lineFor(env, at, from ?? '', via)
-    let receipt = await (paid ? charged(env, at, phone) : phone).send({
-      to: text.to,
-      text: text.text,
-      ...(from ? { from } : {}),
-    }).catch((error) => {
-      throw unpaid(error) ? new Undeliverable(error.message) : error
-    })
-    return { ...receipt, ...(from ? { from } : {}) }
-  },
-})
+    let asked = { to: text.to, text: text.text, ...(from ? { from } : {}) }
+    return { at, from, phone, paid, asked }
+  }
+  return {
+    send: async (text) => {
+      let { at, from, phone, paid, asked } = await route(text)
+      let receipt = await (paid ? charged(env, at, phone) : phone).send(asked)
+        .catch((error) => {
+          throw unpaid(error) ? new Undeliverable(error.message) : error
+        })
+      return { ...receipt, ...(from ? { from } : {}) }
+    },
+    went: async (text, since) => {
+      let { from, phone, asked } = await route(text)
+      let receipt = await phone.went?.(asked, since) ?? null
+      return receipt && { ...receipt, ...(from ? { from } : {}) }
+    },
+  }
+}
 
 /**
  * `GET ./api/line`: the number the app texts from, as the directory gives
