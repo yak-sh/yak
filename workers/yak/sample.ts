@@ -27,13 +27,7 @@ import { filesAt } from './release.ts'
 import { applying } from './release-seed.ts'
 import { seedy } from '@yaks/platform/files'
 import { addressed } from '@yaks/platform/versions'
-import {
-  resampled,
-  type Sample,
-  sampleAt,
-  sampling,
-  seedOf,
-} from '@yaks/platform/visits'
+import { resampled, type Sample, sampleAt, seedOf } from '@yaks/platform/visits'
 
 let decoder = new TextDecoder()
 
@@ -80,9 +74,9 @@ let alone = async (
 }
 
 /**
- * The app's sample, made or kept, and written on the app as `demo`. `head`
+ * The app’s sample, made or kept. `head`
  * vouches for the publisher, who the seed rows are written by. Answers the
- * sample, or null where the app keeps none.
+ * sample for the directory to attach if this publication still stands.
  */
 export let sampled = async (
   env: Env,
@@ -90,11 +84,7 @@ export let sampled = async (
   space: Space,
   app: App,
   head: Record<string, string>,
-): Promise<Sample | null> => {
-  if (!sampling(app)) {
-    await unsampled(env, dir, app)
-    return null
-  }
+): Promise<Sample> => {
   let number = app.published!.version
   let version = await dir.deployAt(app, number)
   if (!version) throw new Error(`published v${number} has no kept release`)
@@ -118,12 +108,7 @@ export let sampled = async (
   )
   let seed = seedOf(declared, files)
   let next = resampled(app.demo, { seed, version: number, release })
-  if (next.to == 'kept') return next.sample
-  if (next.to == 'moved') {
-    let demo = next.sample
-    await dir.stamp({ entities: [{ entity: { eid: app.eid }, demo }] })
-    return demo
-  }
+  if (next.to != 'made') return next.sample
   let store = sampleAt(storeName(space, app), crypto.randomUUID())
   let serving = storeAt(space, app, env).app
   let draft = storeOf(env.STORE, store, { ...serving, release, base: '0' })
@@ -153,17 +138,7 @@ export let sampled = async (
   await asked(storeOf(env.STORE, store, { ...serving, release }), '/vocab', {
     method: 'GET',
   }, head)
-  let demo = { store, seed, version: number, release }
-  await dir.stamp({ entities: [{ entity: { eid: app.eid }, demo }] })
-  if (app.demo) await cleared(env, app.demo.store)
-  return demo
-}
-
-/** The app's sample taken off it and emptied, where it has one. */
-export let unsampled = async (env: Env, dir: Directory, app: App) => {
-  if (!app.demo) return
-  await dir.stamp({ entities: [{ entity: { eid: app.eid }, demo: null }] })
-  await cleared(env, app.demo.store)
+  return { store, seed, version: number, release }
 }
 
 /** A sample store's rows and state gone (erase.ts `emptied` does the same for

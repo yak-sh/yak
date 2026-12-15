@@ -61,7 +61,10 @@ import type { Level } from '@yaks/member'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { Stale } from '@yaks/graph/errors'
-import { sha256 } from '@yaks/graph/sha256'
+import { sha256, token } from '@yaks/graph/sha256'
+import { mint } from '@yaks/graph/mint'
+import type { Handlers } from '@yaks/effects'
+import { progress, type Run } from '@yaks/effects/progress'
 import { edgeEid, link } from '@yaks/edge'
 import { cookieValue } from './cookie.ts'
 import { seedy } from './files.ts'
@@ -96,6 +99,87 @@ export type Offered = {
  * app is one store everyone already shares. */
 export let sampling = (app: Pick<Offered, 'access' | 'published'>) =>
   app.access == 'private' && !!app.published
+
+/** The publisher's byline follows the seed into the sample store. */
+export type Publisher = {
+  person: string | null
+  actor?: string
+  via?: string
+}
+
+type SampleRequest = Publisher & { id: string }
+
+/** Attach this to the offer's write. Withdrawing a sample takes effect at
+ * commit, even when the store that must be emptied is unavailable. */
+export let sampleOrder = (who: Publisher | null) =>
+  who
+    ? {
+      sample_request: {
+        id: mint(),
+        person: who.person,
+        actor: who.actor ?? null,
+        via: who.via ?? null,
+      },
+    }
+    : { sample_request: null, demo: null }
+
+export let sampleProgress = (run: Run) =>
+  progress(run, {
+    pending: 'We’re preparing the sample visitors can try.',
+    retrying:
+      'The new sample isn’t ready. We’ll retry preparing it automatically.',
+    failed:
+      'The new sample couldn’t be prepared. Publish again to retry or publish with demo: false to turn off samples.',
+  })
+
+/** An obsolete run can never attach a sample over a newer publication.
+ * Old stores are retired with the swap so cleanup can retry independently. */
+export let sampleEffects = <A extends { app: Offered }>(host: {
+  current: (eid: string) => Promise<A | null>
+  stage: (at: A, publisher: Publisher) => Promise<Sample>
+  clear: (store: string) => Promise<void>
+}): Handlers => {
+  let retire = (store: string) => ({
+    entity: { eid: mint() },
+    retired_sample: { store },
+  })
+  return {
+    make_sample: async ({ entity }, tx, write) => {
+      let [row] = await tx.get([entity.eid], ['sample_request'])
+      let order = row?.sample_request as SampleRequest | undefined
+      if (!order) return
+      let at = await host.current(entity.eid)
+      if (!at) return
+      let prior = at.app.demo?.store
+      let demo = sampling(at.app) ? await host.stage(at, order) : null
+      try {
+        await write([{
+          entity,
+          $was: { sample_request: { id: token(order.id) } },
+          sample_request: null,
+          demo,
+        }, ...demo && prior && prior != demo.store ? [retire(prior)] : []])
+      } catch (error) {
+        if (!(error instanceof Stale && error.comp == 'sample_request')) {
+          throw error
+        }
+        if (demo && demo.store != prior) await write([retire(demo.store)])
+      }
+    },
+    clear_sample: async ({ entity, before, name }, tx, write) => {
+      if (name == 'demo') {
+        let demo = before?.demo as Sample | undefined
+        if (demo) await host.clear(demo.store)
+        return
+      }
+      let [row] = await tx.get([entity.eid], ['retired_sample'])
+      let retired = row?.retired_sample as { store: string } | undefined
+      if (!retired) return
+      await host.clear(retired.store)
+      await write([{ entity, $delete: true }])
+    },
+  }
+}
 
 /** Whether a stranger can open the app: one everyone shares, or a private
  * one that keeps a sample for them. */

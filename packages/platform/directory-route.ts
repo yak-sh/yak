@@ -25,6 +25,7 @@ export let APP_PARTS: string[] = [
   'preview',
   'seeded',
   'demo',
+  'sample_request',
   'trashed',
   'untrashed',
   'created',

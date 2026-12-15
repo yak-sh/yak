@@ -885,19 +885,18 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
       content: '<h1>No picture</h1>',
     })
     await agent.tool('app_deploy', { space: mine, app: 'draft' })
-    assertStringIncludes(
-      (await assertRejects(
-        () =>
-          agent.tool('app_publish', {
-            space: mine,
-            app: 'draft',
-            name: draft,
-            gallery: true,
-          }),
-        Error,
-      )).message,
-      'needs a screenshot before gallery review',
-    )
+    let partial = await agent.tool('app_publish', {
+      space: mine,
+      app: 'draft',
+      name: draft,
+      gallery: true,
+    })
+    assertStringIncludes(partial, `published ${draft} v1`)
+    assertStringIncludes(partial, 'needs a screenshot before gallery review')
+    assertStringIncludes(partial, 'app_set')
+    let offered = (await k.dir.offered(draft))!.app
+    assertEquals(offered.published?.version, 1)
+    assertEquals(offered.gallery, null)
 
     // An app of the platform's own people (an owner of the meta space owns its
     // space) asks the platform's owner at once: no code review comes first.

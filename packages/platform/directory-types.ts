@@ -264,6 +264,7 @@ export type AppInfo = {
   // published version's seed and nothing else. Null for every app that keeps
   // none.
   demo?: Sample | null
+  preparingSample?: true
   // In the trash, and since when (erase.ts, T-34430). Null for every app that
   // is not — which is almost all of them — and every reader of an app asks
   // it: a trashed app serves nothing, declares nothing, is nobody's front

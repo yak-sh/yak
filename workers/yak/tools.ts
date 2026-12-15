@@ -390,7 +390,7 @@ import {
   seedPath,
   sownSaid,
 } from './release-seed.ts'
-import { sampled, unsampled } from './sample.ts'
+import { part, type Progress, progress } from '@yaks/effects/progress'
 import { acting, vouched, type Who } from './session.ts'
 import { type Clock, clock } from './timing.ts'
 import { addressee, canon } from './signin.ts'
@@ -480,6 +480,7 @@ import {
   crossedPaths,
   deployDraftRefusal,
   draftPaths,
+  previewRowsId,
   toolDraft,
 } from '@yaks/platform/draft-choice'
 import {
@@ -565,7 +566,15 @@ import { connectionTools } from './connection-tools.ts'
 import { attachTools } from './attach-tools.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import { step } from './funnel.ts'
-import { adopt, unadopt, type Visit, visitOf } from '@yaks/platform/visits'
+import {
+  adopt,
+  sampleOrder,
+  sampleProgress,
+  sampling,
+  unadopt,
+  type Visit,
+  visitOf,
+} from '@yaks/platform/visits'
 import { ledgerOf } from './visit.ts'
 import { Stale } from '@yaks/graph/errors'
 import { sendable } from '@yaks/mail'
@@ -2284,7 +2293,13 @@ let published = async (
   if (!deployed.ready) {
     throw refuse(
       'unavailable',
-      `app_deploy did not deploy the worker: ${deployed.lines.join('; ')}`,
+      progress({ state: 'failed' }, {
+        kept: closing ? `Draft ${closing.eid} was kept.` : undefined,
+        pending: '',
+        failed: `app_deploy did not deploy the worker: ${
+          deployed.lines.join('; ')
+        }. Retry app_deploy after resolving the worker issue.`,
+      }).message,
     )
   }
   let worker = deployed.worker
@@ -2432,8 +2447,12 @@ let published = async (
     let live = { ...app, version, declaration: pointer }
     let merging = branched && rows == 'all'
       ? await after(async () => {
-        let { draftReleased } = await import('./draft-merge.ts')
-        return await draftReleased(ctx.env, space, live, branched, who)
+        let { keptMerged } = await import('./draft-merge.ts')
+        return await keptMerged(ctx.env, ctx.dir, space, live, {
+          ...branched,
+          draft: branched.eid,
+          eid: previewRowsId(app.eid, branched.eid),
+        }, who)
       })
       : undefined
     let left = branched && rows != 'all'
@@ -2445,12 +2464,14 @@ let published = async (
           space,
           live,
           branched,
-          version,
           who,
           counted,
         )
       })
       : undefined
+    if (branched && merging == null && left == null) {
+      ran += previewRecovery(space, app, branched.eid, rows)
+    }
     if (tooled.views) await after(() => viewsMoved(ctx, space))
     // A published app's offer does not move with a deploy: publishing is the
     // owner's deliberate act and pins the version strangers install, so an
@@ -2480,7 +2501,8 @@ let published = async (
                 }),
             })
           ),
-      ) ?? ''
+      ) ??
+        '\nWe couldn’t confirm the test results. Run app_test to check this release.'
       : ''
     let serves = parsed.config.assets?.directory
     return {
@@ -2548,6 +2570,15 @@ let published = async (
   return await c.time('after', finish)
 }
 
+let previewRecovery = (space: Space, app: App, draft: string, rows?: Rows) =>
+  '\n' + progress({ state: 'failed' }, {
+    pending: '',
+    failed: (rows == 'all'
+      ? 'We couldn’t confirm the preview data was merged.'
+      : 'The preview data stayed separate. We couldn’t count the rows.') +
+      ` To merge without deploying again, use app_deploy(app: '${space.slug}/${app.slug}', draft: '${draft}', rows: 'all').`,
+  }).message
+
 // What a release said of the rows its draft's preview left on its branch
 // (draft-merge.ts `draftKept`), and how to merge or drop them.
 let keptSaid = (
@@ -2566,7 +2597,8 @@ let keptSaid = (
 // `n` of `thing`, the plural where it is not one.
 let plural = (n: number, thing: string, things = `${thing}s`) =>
   `${n} ${n == 1 ? thing : things}`
-let them = (n: number) => n == 1 ? 'it' : 'them'
+let rowCount = (n: number | null) => n == null ? 'rows' : plural(n, 'row')
+let them = (n: number | null) => n == 1 ? 'it' : 'them'
 
 // What a release said of its draft's preview rows (draft-merge.ts).
 let mergedSaid = (
@@ -4657,6 +4689,7 @@ export type Listed = {
     version: number
     access: Access
     errors: number
+    sample?: Progress
     home: boolean
     drafts?: string[]
     usage: { requests: number; bytes: number } | null
@@ -5848,7 +5881,7 @@ let OURS: Row[] = [
           let { keptDiscarded } = await import('./draft-merge.ts')
           await keptDiscarded(ctx.env, ctx.dir, space, app, kept, who)
           return {
-            text: `discarded the ${plural(kept.rows, 'row')} released draft ` +
+            text: `discarded the ${rowCount(kept.rows)} released draft ` +
               `${named}'s preview left on its branch of ` +
               `${space.slug}/${app.slug}; the live app never had ` +
               them(kept.rows),
@@ -6868,7 +6901,7 @@ let OURS: Row[] = [
           throw refuse(
             'arguments',
             `draft ${named} was released as v${kept.version}; the ` +
-              `${plural(kept.rows, 'row')} its preview wrote ` +
+              `${rowCount(kept.rows)} its preview wrote ` +
               `${kept.rows == 1 ? 'stays' : 'stay'} on its branch: rows: ` +
               `'all' merges ${them(kept.rows)} into the live app`,
           )
@@ -6952,7 +6985,16 @@ let OURS: Row[] = [
         }
       }
       if (version == 1) {
-        step(ctx.env, 'first_deploy', undefined, await stepper(ctx))
+        await part(
+          async () =>
+            step(ctx.env, 'first_deploy', undefined, await stepper(ctx)),
+          (e) =>
+            caught(e, {
+              request: 'first_deploy',
+              space: space.slug,
+              app: app.slug,
+            }),
+        )
       }
       return deployedAnswer(
         ctx,
@@ -6978,6 +7020,14 @@ let OURS: Row[] = [
         await unheld(ctx.dir, space, app, deployHolder(call), who)
         return
       }
+      let preview = release.draft && await part(
+        () => ctx.dir.draftRows(app, release.draft!),
+        (error) =>
+          caught(error, {
+            tool: 'app_deploy',
+            request: 'recover preview rows',
+          }),
+      )
       return deployedAnswer(
         ctx,
         space,
@@ -6985,7 +7035,14 @@ let OURS: Row[] = [
         release.version,
         release.draft,
         '\nRecovered from the release history after a restart.' +
-          (args.rows == 'all'
+          (preview && preview.ok && preview.value
+            ? previewRecovery(
+              space,
+              app,
+              preview.value.draft,
+              args.rows as Rows,
+            )
+            : args.rows == 'all'
             ? ' The release committed, but this does not confirm the draft rows were merged.'
             : ''),
       )
@@ -8159,6 +8216,13 @@ let OURS: Row[] = [
       // (erase.ts, T-34430).
       let living = every.filter((a) => !a.trashed)
       let alive = new Set(living.map((a) => a.eid))
+      let preparing = living.filter((a) => a.preparingSample).map((a) => a.eid)
+      let samples = preparing.length
+        ? await part(
+          () => ctx.dir.sampleRuns(preparing),
+          (e) => caught(e, { tool: 'app_list', request: 'samples' }),
+        )
+        : null
       // Who is in each space the caller owns and in each of its apps, and who
       // has yet to accept (people.ts): the owner's to read, as on their
       // dashboard's People page.
@@ -8239,6 +8303,17 @@ let OURS: Row[] = [
             ...draftList(app),
             access: mode(app.access),
             errors: broken.get(app.eid) ?? 0,
+            ...app.preparingSample && samples
+              ? {
+                sample: samples.ok
+                  ? sampleProgress(samples.value.get(app.eid) ?? {})
+                  : {
+                    state: 'waiting' as const,
+                    message:
+                      'We couldn’t check the sample. Check app_list again.',
+                  },
+              }
+              : {},
             // The one the space's bare address opens (T-32947).
             home: app.home,
             usage: its
@@ -8330,6 +8405,7 @@ let OURS: Row[] = [
                   : '',
                 heldAloud(a.held),
                 sharing(apps[i]!),
+                a.sample?.message,
               ].filter(Boolean).join(', ')
             }`,
             ...named == null ? [] : [
@@ -8592,35 +8668,15 @@ let OURS: Row[] = [
         price_cents: price?.cents ?? null,
         interval: price?.interval ?? null,
       }
-      // The sample a stranger reads, made from what is being published. It is
-      // staged after the answer, as held work (defects.ts `background`): its
-      // first write is usually a brand-new store's cold start, which alone
-      // took 1943 ms of a 2599 ms publish (bug ff114abd), and nothing the
-      // answer says depends on it. The offer stands either way: a sample that
-      // could not be made reports to the tracker and is ours to fix, and
-      // strangers find the sign-in page until it is. A sample staged for an
-      // offer whose write then failed is harmless: a stranger is shown a
-      // sample only on a published app (visits.ts `opens`), and the next
-      // publish keeps or replaces it.
-      let offered: App = {
-        ...app,
-        published: { name, version, at: published.at, about, price },
-      }
-      let by = sample ? await byCaller(ctx, who) : undefined
-      background(
-        (sample
-          ? sampled(ctx.env, ctx.dir, space, offered, by!).then(() => {})
-          : unsampled(ctx.env, ctx.dir, offered))
-          .catch((e) =>
-            caught(e, {
-              tool: 'app_publish',
-              space: space.slug,
-              app: app.slug,
-            })
-          ),
-      )
-      await ctx.dir.apply({
-        entities: [{ entity: { eid: app.eid }, published }],
+      let prepare = sample && sampling({ access: app.access, published })
+      let withdraw = show == false && onGallery(app) != 'no'
+      await ctx.dir.stamp({
+        entities: [{
+          entity: { eid: app.eid },
+          published,
+          ...sampleOrder(prepare ? who : null),
+          ...withdraw ? { gallery: null, code_review: null } : {},
+        }],
       }, vouched(who))
       // What the answer has to carry is whether the name moved, because that
       // is the half nobody can see: a rename strands every link and every
@@ -8644,24 +8700,38 @@ let OURS: Row[] = [
       // an existing listing refreshes its demo on republish. Read back first — the
       // letter names the offer as it now stands, and on a first publish the
       // app in hand has no offer on it at all.
-      let shown: string | null = null
+      let shown = withdraw ? saying('no', ctx.env) : ''
       if (show || (show == null && onGallery(app) == 'listed')) {
-        let now: App
-        if (ctx.reopen) {
-          let current = await reacquire(ctx, space, app, true, !!skip)
-          space = current.space
-          who = current.who
-          now = current.app!
-        } else now = (await ctx.dir.app(space, app.slug))!
-        shown = await toGallery(ctx, space, now, skip)
-      } else if (show == false && onGallery(app) != 'no') {
-        await unGallery(ctx.env, app)
-        shown = saying('no', ctx.env)
+        let gallery = await part(async () => {
+          let current = ctx.reopen
+            ? await reacquire(ctx, space, app, true, !!skip)
+            : { space, app: await ctx.dir.app(space, app.slug) }
+          return await toGallery(ctx, current.space, current.app!, skip)
+        }, (e) => {
+          if (e instanceof CallError) {
+            shown = e.summary
+            return
+          }
+          caught(e, {
+            tool: 'app_publish',
+            request: 'gallery',
+            space: space.slug,
+            app: app.slug,
+          })
+        })
+        shown = gallery.ok ? gallery.value : progress({ state: 'failed' }, {
+          pending: '',
+          failed: (shown || 'We couldn’t confirm the gallery listing.') +
+            ` Retry just the gallery with app_set(app: '${space.slug}/${app.slug}', gallery: true).`,
+        }).message
       }
       return {
         text: `published ${name} v${version} from ${space.slug}/${app.slug}` +
           (about ? ` — ${about}` : '') + said + costs +
           `\nits page, to open it or make a copy: ${pageAt(name, ctx.env)}` +
+          (prepare
+            ? `\n${sampleProgress({}).message} Check app_list for progress.`
+            : '') +
           (shown ? `\n${shown}` : ''),
         space,
       }
@@ -8682,20 +8752,18 @@ let OURS: Row[] = [
       if (!app.published) {
         throw refuse('conflict', `${space.slug}/${app.slug} is not published`)
       }
-      // A component off an entity, which is a null beside its name — the app
-      // itself is untouched, and so is everyone who installed it.
-      await ctx.dir.apply(
-        { entities: [{ entity: { eid: app.eid }, published: null }] },
-        vouched(who),
-      )
-      // And its sample: an app nobody can install shows strangers nothing.
-      await unsampled(ctx.env, ctx.dir, app)
-      // And the gallery with it (gallery.ts): the page shows what a person can
-      // install, so an app nobody can install is not on it. The word comes
-      // off rather than being remembered — being shown is a thing we agreed
-      // to, and a later publish asks again.
+      // Withdraw the listing and its sample with the offer itself. The
+      // sample store can be emptied independently after the commit.
       let was = onGallery(app)
-      if (was != 'no') await unGallery(ctx.env, app)
+      await ctx.dir.stamp({
+        entities: [{
+          entity: { eid: app.eid },
+          published: null,
+          ...sampleOrder(null),
+          gallery: null,
+          code_review: null,
+        }],
+      }, vouched(who))
       return {
         text: `${app.published.name} is no longer offered — whoever ` +
           'installed it keeps their copy, data and all' +

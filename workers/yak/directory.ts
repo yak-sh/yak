@@ -619,6 +619,7 @@ export type Row = MeteredRow & {
   app_icon?: { drawn?: string | null; requested?: string | null }
   app_splash?: { key?: string | null; dark?: boolean | null }
   seeded?: { at?: string | null; version?: number | null }
+  sample_request?: { id: string }
   demo?: {
     store?: string | null
     seed?: string | null
@@ -694,7 +695,9 @@ export type Row = MeteredRow & {
   badge_hidden?: Record<string, never>
   platform_news?: { body?: string | null } | null
   face_recognition?: { by: Id; at: string; terms: string }
-  effect?: { handler: string; target: Id }
+  effect?:
+    & { handler: string; target: Id }
+    & import('@yaks/effects/progress').Run
   operator?: {
     name?: string | null
     voice?: string | null
@@ -1702,6 +1705,7 @@ export let appAbout = (r: Row): AppInfo => ({
   seeded: r.seeded
     ? { at: r.seeded.at ?? '', version: r.seeded.version ?? 0 }
     : null,
+  ...r.sample_request ? { preparingSample: true as const } : {},
   demo: r.demo?.store
     ? {
       store: r.demo.store,
@@ -1854,7 +1858,7 @@ export let draftRowsOf = (r: Row) => ({
   draft: r.draft_rows!.draft,
   branch: r.draft_rows!.branch,
   version: r.draft_rows!.version ?? null,
-  rows: r.draft_rows!.rows ?? 0,
+  rows: r.draft_rows!.rows ?? null,
   by: r.draft_rows!.by ? idOf(r.draft_rows!.by) : null,
   at: r.draft_rows!.at ?? null,
 })
@@ -4036,6 +4040,12 @@ export let directoryRows = (rows: {
         }
       }
       return null
+    },
+    sampleRuns: async (apps: string[]) => {
+      let runs = await query(
+        line`.effect.handler=make_sample&.effect.target=${apps}&.order=effect.at`,
+      )
+      return new Map(runs.map(({ effect }) => [idOf(effect!.target), effect!]))
     },
     appAt: async (eid: string) => {
       if (!eid || eid.includes(',')) return null

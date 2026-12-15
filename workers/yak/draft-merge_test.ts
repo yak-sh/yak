@@ -222,3 +222,35 @@ test('a release whose draft added a property gives the live rows its column', as
   await liveWrite([{ entity: { eid: d }, note: { text: 'calm', mood: 1 } }])
   equal((await texts())[d], 'calm')
 })
+
+test('a release keeps the preview branch reachable when storing the row count fails', async () => {
+  let id = crypto.randomUUID()
+  let { draft, branch } = await drafted('Recovered', [note(id, 'kept')])
+  let original = ctx.dir
+  ctx.dir = {
+    ...dir,
+    stamp: (mutation, headers) => {
+      if (
+        mutation.entities.some((row) =>
+          (row.draft_rows as { rows?: number })?.rows
+        )
+      ) {
+        throw Error('Count write interrupted')
+      }
+      return dir.stamp(mutation, headers)
+    },
+  }
+  let out: string
+  try {
+    out = await release()
+  } finally {
+    ctx.dir = original
+  }
+  ok(out.includes(`draft: '${draft}', rows: 'all'`), out)
+  equal((await dir.draftRows(app, draft))?.branch, branch)
+  let version = app.version
+  await run('app_deploy', { app: 'notes', draft, rows: 'all' })
+  equal((await texts())[id], 'kept')
+  equal((await dir.app(space, 'notes'))!.version, version)
+  equal(await dir.draftRows(app, draft), null)
+})

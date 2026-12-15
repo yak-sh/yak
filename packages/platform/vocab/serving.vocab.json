@@ -3,6 +3,65 @@
   "title": "directory-serving",
   "reserved": false,
   "$defs": {
+    "sample_request": {
+      "$id": "urn:uuid:94be94cb-9b01-4b56-8add-2bff51ea7b3e",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "The publication still owed a private sample store. A new request replaces the previous one and only the current request can attach its sample.",
+      "properties": {
+        "id": {
+          "$id": "urn:uuid:0700d934-45c4-447e-9e7a-ab3bb3d3aeef",
+          "type": "string",
+          "stamped": true
+        },
+        "person": {
+          "$id": "urn:uuid:e3ff4b2e-eda6-4b85-9254-e36f8fbb85e8",
+          "type": "string",
+          "stamped": true
+        },
+        "actor": {
+          "$id": "urn:uuid:f8803e6e-f4c0-4db2-97bd-64ad22303f48",
+          "type": "string",
+          "stamped": true
+        },
+        "via": {
+          "$id": "urn:uuid:8cf4eb68-6ede-44b3-a4b5-8ea9903278d5",
+          "type": "string",
+          "stamped": true
+        }
+      }
+    },
+    "make_sample": {
+      "effect": true,
+      "created": ["sample_request"],
+      "changed": ["sample_request.id"],
+      "tries": 12,
+      "description": "Stage a private app's published seed and attach its sample once ready."
+    },
+    "retired_sample": {
+      "$id": "urn:uuid:18dfc79b-44fd-4b01-aeb3-34d99272095c",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "description": "A replaced sample store awaiting deletion.",
+      "properties": {
+        "store": {
+          "$id": "urn:uuid:8bfaa4d1-fc45-4d3c-85f7-f664093032d6",
+          "type": "string",
+          "stamped": true
+        }
+      }
+    },
+    "clear_sample": {
+      "effect": true,
+      "removed": ["demo"],
+      "created": ["retired_sample"],
+      "tries": 12,
+      "description": "Empty an app sample withdrawn or replaced by a newer publication."
+    },
     "rooted": {
       "$id": "urn:uuid:272796a4-e5f8-429e-82af-54580773fd87",
       "description": "An app whose pages in folders resolve relative URLs from the app's root.",

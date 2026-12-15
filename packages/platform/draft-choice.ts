@@ -1,3 +1,4 @@
+import { derivedEid } from '@yaks/graph/identity'
 import { relative } from '@yaks/ui/relative'
 import { type Clock, system } from '@yaks/fp'
 import { SHORT } from '@yaks/id'
@@ -22,6 +23,28 @@ export type AppDraft = {
    * stored. */
   behind?: true
 }
+
+/** A release takes the draft and leaves a way back to its preview rows in
+ * the same transaction. A later count or merge can then fail independently. */
+export let previewRows = (
+  app: string,
+  draft: Pick<AppDraft, 'eid' | 'by' | 'branch'>,
+  version: number,
+  at: string,
+) => ({
+  entity: { eid: previewRowsId(app, draft.eid) },
+  draft_rows: {
+    app,
+    draft: draft.eid,
+    branch: draft.branch,
+    version,
+    by: draft.by,
+    at,
+  },
+})
+
+export let previewRowsId = (app: string, draft: string) =>
+  derivedEid(`draft_rows|${app}|${draft}`)
 
 /** Keep a draft named by older app rows until it has a row of its own. */
 export let withLegacy = (

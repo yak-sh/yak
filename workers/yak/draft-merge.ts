@@ -21,6 +21,7 @@
 // about again rather than written over.
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { previewRowsId } from '@yaks/platform/draft-choice'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Choice, Conflict } from '@yaks/journal'
 import type { Door } from '@yaks/durable-object/door'
@@ -45,7 +46,7 @@ export type DraftRows = {
   branch: number
   version: number | null
   /** each an entity the preview changed */
-  rows: number
+  rows: number | null
   by: string | null
   at: string | null
 }
@@ -258,7 +259,7 @@ export let ask = async (
  * gone; otherwise the person is asked about each conflict, and none being
  * there to ask, the branch waits.
  */
-export let draftReleased = async (
+let draftReleased = async (
   env: Env,
   space: Space,
   app: App,
@@ -289,11 +290,8 @@ export let draftReleased = async (
 }
 
 /**
- * Draft `draft`'s branch kept out of the live rows by a release of it as
- * `version` that did not ask for them: its row (`draft_rows`) names the
- * branch and how many rows the preview wrote there, `counted` (a caller that
- * began counting already passes it). A branch that wrote nothing is dropped
- * behind the answer, and nothing is kept. Answers that count.
+ * The release already saved the branch. Record the count of preview rows,
+ * or drop an empty branch. A caller that began counting passes `counted`.
  */
 export let draftKept = async (
   env: Env,
@@ -301,13 +299,14 @@ export let draftKept = async (
   space: Space,
   app: App,
   draft: Branched,
-  version: number,
   caller: Who,
   counted?: Promise<number>,
 ): Promise<number> => {
   let store = appStore(env.STORE, space, app, env)
   let rows = await (counted ?? rowsOn(store, draft.branch))
+  let eid = previewRowsId(app.eid, draft.eid)
   if (!rows) {
+    await unkept(dir, { eid }, caller)
     background(
       dropBranch(store, draft.branch).catch((e) =>
         caught(e, { request: 'drop branch', space: space.slug, app: app.slug })
@@ -316,25 +315,14 @@ export let draftKept = async (
     return 0
   }
   await dir.stamp({
-    entities: [{
-      entity: { eid: derivedEid(`draft_rows|${app.eid}|${draft.eid}`) },
-      draft_rows: {
-        app: app.eid,
-        draft: draft.eid,
-        branch: draft.branch,
-        version,
-        rows,
-        ...draft.by ? { by: draft.by } : {},
-        at: new Date().toISOString(),
-      },
-    }],
+    entities: [{ entity: { eid }, draft_rows: { rows } }],
   }, vouched(caller))
   return rows
 }
 
 /** Kept rows `kept` let go of: their row deleted, so app_deploy and a
  * discard no longer find them. */
-let unkept = (dir: Directory, kept: DraftRows, caller: Who) =>
+let unkept = (dir: Directory, kept: Pick<DraftRows, 'eid'>, caller: Who) =>
   dir.stamp(
     { entities: [{ entity: { eid: kept.eid }, $delete: true }] },
     vouched(caller),
@@ -349,7 +337,7 @@ export let keptMerged = async (
   dir: Directory,
   space: Space,
   app: App,
-  kept: DraftRows,
+  kept: Pick<DraftRows, 'eid' | 'draft' | 'by' | 'branch'>,
   caller: Who,
 ) => {
   let m = await draftReleased(env, space, app, {

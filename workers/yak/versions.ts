@@ -24,7 +24,7 @@ import type { Files, Version } from '@yaks/platform/versions'
 import { acting, vouched, type Who } from './session.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { refuse } from '@yaks/tools/arguments'
-import type { AppDraft } from './written.ts'
+import { type AppDraft, previewRows } from '@yaks/platform/draft-choice'
 import {
   type Bound,
   held,
@@ -366,6 +366,7 @@ export let releaseRecord = async (
   ]
   let own = (git?: Git): Bundle[] => [
     ...rows,
+    ...taken?.branch != null ? [previewRows(app.eid, taken, version, at)] : [],
     ...taken && !taken.legacy
       ? [{
         entity: { eid: taken.eid },
