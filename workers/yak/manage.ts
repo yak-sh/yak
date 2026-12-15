@@ -1389,7 +1389,9 @@ let desk = async (
             person: owner,
             space: { eid: space.eid, slug: space.slug },
           }),
-        ).map((l) => personRows(dir, owner, l, env)),
+        ).map((l) =>
+          personRows(dir, owner, l, env, { inviteApp: shown.peopleInvite?.app })
+        ),
       ).then((all) => all.flat())
       : view == 'selling' || view == 'billing'
       ? paymentDrawn(env, dir, space, owner, view)

@@ -72,6 +72,7 @@ import {
   appRoleRow,
   holderRows,
   holdersSpace,
+  initialRoleApps,
   INVITABLE,
   type Invitable,
   invitableRows,
@@ -194,6 +195,7 @@ export let personRows = async (
   person: string,
   line: string,
   env: Env,
+  opening?: { inviteApp?: string },
 ): Promise<Bundle[]> => {
   if (line == ACCOUNT) {
     let [name, email, hidden, panes] = await Promise.all([
@@ -297,7 +299,7 @@ export let personRows = async (
     )
   }
   let people = holdersSpace(line) ?? admittedSpace(line)
-  if (people) return await peopleRows(dir, person, line, people, env)
+  if (people) return await peopleRows(dir, person, line, people, env, opening)
   // What an owner must set up before something in the space works; none
   // to anyone else.
   let blocked = blockersSpace(line)
@@ -431,17 +433,22 @@ let peopleRows = async (
   line: string,
   eid: string,
   env: Env,
+  opening?: { inviteApp?: string },
 ): Promise<Bundle[]> => {
   let space = await ownedBy(dir, person, eid)
   if (!space) return []
   let walk = walkTo(space.slug, space.eid)
   if (holdersSpace(line)) {
-    let [people, apps] = await Promise.all([
+    let [people, live] = await Promise.all([
       dir.people(walk, person),
       dir.live(space),
     ])
+    // Each definition read wakes an app store. Keep the initial document
+    // independent of unrelated stores, including on a speculative menu fetch.
+    let apps = live.filter((app) => !app.trashed)
+    if (opening) apps = initialRoleApps(apps, people.held, opening.inviteApp)
     let roles = await Promise.all(
-      apps.filter((app) => !app.trashed).map(async (app) => {
+      apps.map(async (app) => {
         try {
           return (await appRoleRows(env, space, app)).flatMap((row) => {
             let name = (row.app_role as { name?: string } | undefined)?.name

@@ -14,7 +14,13 @@ import {
   SPACE,
   watched,
 } from './people_fixture_test.ts'
-import { admitted, holderRows, holders, invitableRows } from './people-rows.ts'
+import {
+  admitted,
+  appRoleRow,
+  holderRows,
+  holders,
+  invitableRows,
+} from './people-rows.ts'
 
 let names = (root: Element) =>
   [...root.querySelectorAll('.Rows_Name')].map((n) => n.textContent)
@@ -66,6 +72,34 @@ test('until its rows are in, the People page stays as the server drew it', () =>
   let before = root.innerHTML
   bindPeople(root, graph((b) => Promise.resolve(b)))
   equal(root.innerHTML, before)
+})
+
+test('an app without grants gains its custom choices while the invitation stays intact', async () => {
+  let rows = watched()
+  let at = bound(rows)
+  let email = at.root.querySelector<HTMLInputElement>('[name=invite]')!
+  email.value = 'di@example.com'
+  let select = at.root.querySelector<HTMLSelectElement>('#invite-app')!
+  for (let o of select.querySelectorAll('option')) {
+    o.toggleAttribute('selected', o.getAttribute('value') == DIARY.slug)
+  }
+  select.dispatchEvent(new at.window.Event('change', { bubbles: true }))
+  await flush()
+  at.g.set(holders(SPACE.eid), [
+    ...rows.holders,
+    appRoleRow({ app: DIARY.eid, name: 'writer', title: 'Writer' }),
+  ])
+  let form = at.root.querySelector<HTMLFormElement>('[data-people=memberAdd]')!
+  for (let role of form.querySelectorAll('[name=roles]')) {
+    role.toggleAttribute('checked', role.getAttribute('value') == 'writer')
+  }
+  await press(at, form)
+  equal(at.g.wrote[0][0].memberAdd, {
+    space: SPACE.eid,
+    app: DIARY.slug,
+    email: 'di@example.com',
+    roles: 'writer',
+  })
 })
 
 test('a failed Operator query keeps the drawn rows and the forms working', async () => {

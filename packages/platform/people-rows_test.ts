@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { invitableTo } from './people-rows.ts'
+import { initialRoleApps, invitableTo } from './people-rows.ts'
 
 let people = ['bo', 'cy', 'di', 'fay'].map((name) => ({
   person: `person-${name}`,
@@ -18,4 +18,14 @@ test('invite suggestions leave out whoever already holds or is offered a place i
   equal(names(), ['di', 'fay'])
   equal(names('app-diary'), ['fay'])
   equal(names('app-notes'), ['di', 'fay'])
+})
+
+test('People opens only the stores needed for assignments and the invitation in progress', () => {
+  let apps = ['diary', 'notes', 'kitchen'].map((slug) => ({
+    eid: 'app-' + slug,
+    slug,
+  }))
+  equal(initialRoleApps(apps, held), [apps[0]])
+  equal(initialRoleApps(apps, held, 'notes'), apps.slice(0, 2))
+  equal(initialRoleApps(apps, []), [])
 })

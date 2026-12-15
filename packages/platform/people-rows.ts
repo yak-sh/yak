@@ -280,6 +280,17 @@ export type AppRole = {
   body?: string
 }
 
+/** Role definitions needed to draw the initial member lists and an invitation
+ * returned by a plain form. The live query fills in the other apps' choices. */
+export let initialRoleApps = <T extends { eid: string; slug: string }>(
+  apps: T[],
+  held: Pick<Holder, 'on'>[],
+  inviting?: string,
+): T[] => {
+  let listed = new Set(held.map((row) => row.on))
+  return apps.filter((app) => listed.has(app.eid) || app.slug == inviting)
+}
+
 export let appRoleRow = (role: AppRole): Bundle => ({
   entity: { eid: derivedEid(JSON.stringify(['appRole', role.app, role.name])) },
   appRole: role,
