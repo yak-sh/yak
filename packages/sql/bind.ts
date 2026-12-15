@@ -1614,6 +1614,10 @@ let WORN = 1024
  * (`indexedRelation`): past it both are many, and the equality drives. */
 let TALLIED = 4096
 
+/** The most rows of a required component counted against a range past
+ * `TALLIED` on both sides (`rangeFirst`): past it the window drives. */
+let COMPARED = 1 << 15
+
 /** The most owners a presence spine may hold for a seekable presence path
  * beside its shape to be a test of those owners rather than the drive
  * (`sifted`). */
@@ -4435,21 +4439,51 @@ type Root = {
 
 // An uncensused, two-sided range can drive without counting the required
 // component's whole history. Measure at most TALLIED rows of the indexed
-// window and ask whether the component holds at least that many; favor the
-// window if both reach the cap.
-let rangeFirst = (range: Select, stored: string): Cond => {
-  let span = select({
-    cols: [count()],
-    from: from({ ...range, limit: lit(TALLIED) }),
-  })
-  // An empty required table answers no rows on either road, so probing
-  // its first row when the window is empty is enough.
-  return exists(select({
-    cols: [lit(1)],
-    from: raw(stored),
-    limit: lit(1),
-    offset: fn('max', lit(0), op('-', sub(span), lit(1))),
-  }))
+// window and ask whether the component holds at least that many. Past the cap
+// on both sides, count the component as far as COMPARED and drive the window
+// only if it holds no more: a month of the Operator's stamps (28,357) drove
+// its 4,369 usages' page and read 164,600 rows (bug 29b996f5).
+let rangeFirst = (
+  ctx: Ctx,
+  range: Select,
+  stored: string,
+): { first: Cond; with: Cte[] } => {
+  // Each count is a materialized CTE: read once, and only when a CASE arm
+  // before it could not decide. SQLite takes no outer column in an OFFSET.
+  let counted = (q: Select, cap: number, prefix: string): [Cte, Cond] => {
+    let c = select({
+      cols: [as(count(), 'n')],
+      from: from({ ...q, limit: lit(cap) }),
+    })
+    let name = fresh(ctx, [render(c, ctx.v).sql], prefix)
+    return [
+      { name, q: c, materialized: true },
+      sub(select({ cols: [col('n')], from: table(name) })),
+    ]
+  }
+  let holds = (n: Cond) =>
+    exists(select({
+      cols: [lit(1)],
+      from: raw(stored),
+      limit: lit(1),
+      offset: n,
+    }))
+  let [spanCte, span] = counted(range, TALLIED, '__road_span_')
+  let [heldCte, held] = counted(
+    select({ cols: [lit(1)], from: raw(stored) }),
+    COMPARED,
+    '__road_held_',
+  )
+  return {
+    with: [spanCte, heldCte],
+    first: when([
+      // An empty required table answers no rows on either road, so probing
+      // its first row when the window is empty is enough.
+      [lt(span, lit(TALLIED)), holds(fn('max', lit(0), op('-', span, lit(1))))],
+      [not(holds(lit(TALLIED - 1))), FALSE],
+      [not(lt(held, lit(COMPARED))), TRUE],
+    ], not(exists({ ...range, limit: lit(1), offset: held }))),
+  }
 }
 
 let indexedRelation = (
@@ -5018,13 +5052,13 @@ let indexedRelation = (
       if (!kept && twoSided) {
         // COUNT(*) reads the entire component in a Durable Object. Bound
         // both probes, and use their answer for both arms of the statement.
-        let first = rangeFirst(range, stored)
+        let { first, with: counts } = rangeFirst(ctx, range, stored)
         let name = fresh(ctx, [render(first, ctx.v).sql], '__road_choice_')
         let chosen = sub(select({ cols: [col('first')], from: table(name) }))
         return roads(ctx, s, from, root.comp, page, [
           [owning(), not(chosen)],
           [indexed, chosen],
-        ], [{
+        ], [...counts, {
           name,
           q: select({ cols: [as(first, 'first')] }),
           materialized: true,

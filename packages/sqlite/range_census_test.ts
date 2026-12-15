@@ -133,3 +133,30 @@ test('an EID page in a usage window does not count the entry history', () => {
   let cost = steps() - start
   ok(cost < 80_000, `${cost} VM steps`)
 })
+
+// Past the cap on both sides, the smaller side drives. A month of the
+// Operator's stamps (28,357) drove its page of 4,369 usages, and read 164,600
+// rows for 500 (bug 29b996f5).
+test('an EID page drives the usages when the window holds more', () => {
+  let { driver, steps } = stepping()
+  let s = storage(driver, vocab)
+  s.install()
+  let eid = (i: number) => `entry-${String(i).padStart(5, '0')}`
+  let window = Array.from({ length: 24_000 }, (_, i) => ({
+    entity: { eid: eid(i) },
+    entry: {},
+    ...i % 5 == 0 ? { usage: { tokens: 1 } } : {},
+    created: { at: at(2, i % 60) },
+  }))
+  seed(s, window)
+  let q = `.usage .entry .created.at>=${at(2, 0)} .created.at<${at(3, 0)}` +
+    ` .order=entity.eid .after=${eid(1000)} .limit=500` +
+    ' .fields=usage.tokens,created.at'
+  s.rows(q)
+  let start = steps()
+  let page = s.rows(q)
+  equal(page.length, 500)
+  equal(page[0].eid, eid(1005))
+  let cost = steps() - start
+  ok(cost < 800_000, `${cost} VM steps`)
+})
