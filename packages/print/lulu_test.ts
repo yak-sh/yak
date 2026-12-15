@@ -139,6 +139,30 @@ test('Lulu signs in with the key and secret as one Basic credential', async () =
   equal(String(sent?.body), 'grant_type=client_credentials')
 })
 
+test('Lulu signs in once while its token lasts, and again once it expires', async () => {
+  let signIns = 0, at = 0
+  let printer = () =>
+    lulu({
+      key: 'k-reuse',
+      secret: 's',
+      base: 'https://api.sandbox.lulu.com',
+      now: () => at,
+      fetch: ((url: string) => {
+        if (!url.endsWith('/token')) {
+          return Promise.resolve(json({ count: 0, results: [] }))
+        }
+        signIns++
+        return Promise.resolve(json({ access_token: 't', expires_in: 3600 }))
+      }) as typeof fetch,
+    })
+  await Promise.all([printer().find('a'), printer().find('b')])
+  await printer().find('c')
+  equal(signIns, 1)
+  at = 3600 * 1000
+  await printer().find('d')
+  equal(signIns, 2)
+})
+
 test('Lulu rejects malformed quote costs instead of silently quoting zero', async () => {
   let printer = adapter(() =>
     json({

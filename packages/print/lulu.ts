@@ -241,20 +241,23 @@ let destination = (input: Print) => {
   return { shipping_address: input.address, shipping_level: input.shipping }
 }
 
+// Lulu's tokens, by where they were asked and with which credentials, kept
+// until a minute before they expire: Lulu answers a sign-in per call with 429
+// once a quote asks a few shipping levels at once.
+let tokens = new Map<string, { token: Promise<string>; until: number }>()
+
 /** Credentials may be platform sentinels; only outbound fetch resolves them. */
 export let lulu = (config: {
   key: string
   secret: string
   base: 'https://api.sandbox.lulu.com' | 'https://api.lulu.com'
   fetch: typeof fetch
+  now?: () => number
 }): Printer => {
   // Called bare: a Worker's fetch refuses `config` as its `this`.
   let send = config.fetch
-  let call = async <T = Wire>(
-    path: string,
-    method = 'GET',
-    body?: Json,
-  ): Promise<T> => {
+  let now = config.now ?? Date.now
+  let signIn = async () => {
     // The key and secret go as one Basic credential, as Lulu's docs and the
     // lulu integration say; the egress swaps the sentinel in either half.
     let token = await send(
@@ -273,10 +276,37 @@ export let lulu = (config: {
     if (!auth.access_token) {
       throw new ProviderError('Lulu authentication returned no token')
     }
+    let life = Number(auth.expires_in)
+    return {
+      token: auth.access_token as string,
+      // Seconds Lulu gives it, less a minute; none said, none kept.
+      for: Number.isFinite(life) && life > 120 ? (life - 60) * 1000 : 0,
+    }
+  }
+  let at = `${config.base}\n${config.key}\n${config.secret}`
+  let bearer = () => {
+    let kept = tokens.get(at)
+    if (kept && kept.until > now()) return kept.token
+    // Asks while one sign-in is out share it.
+    let mine = { token: Promise.resolve(''), until: Infinity }
+    tokens.set(at, mine)
+    let asked = signIn()
+    asked.then(
+      (got) => mine.until = now() + got.for,
+      () => tokens.get(at) == mine && tokens.delete(at),
+    )
+    return mine.token = asked.then((got) => got.token)
+  }
+  let call = async <T = Wire>(
+    path: string,
+    method = 'GET',
+    body?: Json,
+  ): Promise<T> => {
+    let token = await bearer()
     let response = await send(`${config.base}${path}`, {
       method,
       headers: {
-        authorization: `Bearer ${auth.access_token}`,
+        authorization: `Bearer ${token}`,
         'content-type': 'application/json',
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
