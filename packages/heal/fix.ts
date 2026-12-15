@@ -32,7 +32,7 @@ export type Options = {
   subscriptionAvailable?: (using: Comp, now: number) => Promise<boolean>
   /** the home project; `nofix` on it mutes every fixer */
   project?: string
-  /** the most fixers running at once (default 2) */
+  /** the most of heal's own fixers running at once (default 2) */
   cap?: number
   /** how long after a fixer starts before another starts for the same fault
    * (ms, default 30 minutes) */
@@ -174,7 +174,7 @@ type Pass = {
   muted: (project: string) => Promise<boolean>
   /** the fixers requested for a bug, with their lifecycle (`reading`) */
   fixers: (bug: string) => Promise<Bundle[]>
-  /** every fixer without an exit, with its lifecycle */
+  /** heal's own fixers without an exit, with their lifecycle */
   unexited: () => Promise<Bundle[]>
   /** The default request, and whose plan can start it in this pass. */
   offering: () => Promise<{ using: Comp; full: boolean }>
@@ -231,7 +231,16 @@ export let fixing = (g: Graph, options: Options = {}) => {
         : b
     )
   }
-  let unexited = and(present('fixer'), absent('exit'))
+  // The cap is heal's own. Heal's writes name no actor, so a fixer somebody
+  // made (a trial's, say) is theirs to bound and holds none of heal's slots.
+  let unexited = and(
+    present('fixer'),
+    absent('exit'),
+    ...g.vocab.prop('created', 'by') ? [absent('created.by')] : [],
+  )
+  // Fixers requested so far by any pass: one that read the slots before
+  // another's request reads them again.
+  let requests = 0
   let deployed = async () => {
     if (!g.vocab.prop('deployed', 'live')) return ''
     let [latest] = await g.read(and(
@@ -442,7 +451,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let mutes = new Map<string, Promise<boolean>>()
     let held = new Map<string, Bundle[]>()
     let together: Promise<void> | undefined
-    let running: Promise<Bundle[]> | undefined
+    let running: { of: number; rows: Promise<Bundle[]> } | undefined
     let lastDeploy: Promise<string> | undefined
     let offering: ReturnType<Pass['offering']> | undefined
     let pass: Pass = {
@@ -475,7 +484,12 @@ export let fixing = (g: Graph, options: Options = {}) => {
         }
         return known
       },
-      unexited: () => running ??= reading(unexited),
+      unexited: () => {
+        if (running?.of != requests) {
+          running = { of: requests, rows: reading(unexited) }
+        }
+        return running.rows
+      },
       offering: () =>
         offering ??= defaultUsing(g).then(async (using) => {
           let now = (options.now ?? Date.now)()
@@ -492,7 +506,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
         let { asked, said } = await request(work, pass)
         if (asked.length) {
           held.delete(work.bug)
-          running = undefined
+          requests++
         }
         let rows = [
           ...(work.writes ?? []),
@@ -502,6 +516,16 @@ export let fixing = (g: Graph, options: Options = {}) => {
         if (rows.length) await g.apply(rows, { trusted: true })
         return rows.length > 0
       })
-    return { fix, home: pass.home, fixers: pass.fixers }
+    // When a bug last had a fixer's turn since it opened, '' for never: a
+    // fixer's start, or the deploy its last prompt told it of.
+    let turn = async (bug: string, opening = '') =>
+      (await pass.fixers(bug))
+        .filter((f) => str(comp(f, 'created')?.at) >= opening)
+        .flatMap((f) => [
+          str(comp(f, 'created')?.at),
+          str(comp(f, 'fixer')?.deployed),
+        ])
+        .sort().at(-1) ?? ''
+    return { fix, home: pass.home, fixers: pass.fixers, turn }
   }
 }

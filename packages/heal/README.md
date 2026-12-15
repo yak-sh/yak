@@ -55,10 +55,13 @@ that tracker by id with its marks; a periodic pass also reads by id what the
 box's open work is about (`about` edges from tasks neither completed nor
 cancelled), so a bug closed while no pass heard it, before a restart say, still
 closes its work. The platform's bugs reach people, so each pass takes them
-first, and after a restart no other tracker's bug takes a fixer slot until the
-platform's first poll settles (answered or failed, within a minute). The Worker
-has no page, so their tasks link the bug's page on the first configured tracker
-web (`/?.bug&side=yaks.app&bug=<eid>`), or with none name
+first, then each space's, then the box's. A bug no fixer has had since it opened
+takes a slot before one that has, and those take turns by whose last fixer start
+or prompt was longest ago, so a fixer that fails again, or wakes at each deploy,
+never keeps the rest waiting. After a restart no other tracker's bug takes a
+fixer slot until the platform's first poll settles (answered or failed, within a
+minute). The Worker has no page, so their tasks link the bug's page on the first
+configured tracker web (`/?.bug&side=yaks.app&bug=<eid>`), or with none name
 `yak bug show <eid> --source yaks.app`. Its marks carry no precondition. The
 tracker web role serves that query independently of intake. One process holds
 the `@yaks/heal` service lease: the subscription and the serial fixer decisions
@@ -121,9 +124,10 @@ work.
 Three gates precede the request; a gate refusing it still leaves the task filed:
 
 - muted: `nofix` on the task's project or on the home project;
-- at cap: `cap` fixers running: native transcripts in `pending`, `running` or
-  `queued`, or managed fixers with no `exit` and a process or a start under five
-  minutes old;
+- at cap: `cap` of heal's own fixers running (one somebody made, whose `created`
+  names an actor, holds none of heal's slots): native transcripts in `pending`,
+  `running` or `queued`, or managed fixers with no `exit` and a process or a
+  start under five minutes old;
 - cooling down: a fixer for the bug started within `cooldown`.
 
 A native fixer remains active beyond five minutes without a process. A `settled`
@@ -259,7 +263,8 @@ own graph transport or clock.
 
 `await follow(graph, options)(bugs, url, tracker.mutate)` reads the pass's work
 for `bugs` and answers `(bug) => Promise<void>`, which reconciles one of them
-through the same acknowledged write door.
+through the same acknowledged write door; its `turn(bug)` is when the bug last
+had a fixer's turn since it opened, `''` for never.
 
 `@yaks/fts` has a `heal()` that rebuilds a full-text index. That is a different
 act.

@@ -120,6 +120,12 @@ let take = async (
   }], [bug.regressed ?? null, bug.taken ?? null])
 }
 
+/** Reconciles one bug of a pass. `turn` is when the bug last had a fixer's
+ * turn since it opened, '' for never, which a caller orders a pass by. */
+export type Settle = ((bug: Bundle) => Promise<void>) & {
+  turn: (bug: Bundle) => Promise<string>
+}
+
 /** Reconcile one tracker's answer a pass at a time: a pass reads the work of
  * all its bugs at once and answers how to reconcile each. The caller retries
  * either store's failed writes. */
@@ -131,7 +137,7 @@ export let follow = (
   url: string,
   mutate: Client['mutate'],
   scope?: string,
-) => Promise<(bug: Bundle) => Promise<void>> => {
+) => Promise<Settle> => {
   let decide = fixing(g, options)
   // What a decision reads off a task, never its computed components.
   let parts = [
@@ -209,7 +215,7 @@ export let follow = (
     ].filter(Boolean).join('\n\n')
   return async (bugs, url, mutate, scope) => {
     bugs = bugs.filter((bug) => bug.bug)
-    let { fix, home, fixers } = decide(
+    let { fix, home, fixers, turn } = decide(
       bugs.filter((bug) => !bug.resolved && !bug.archived)
         .map((bug) => bug.entity.eid),
     )
@@ -469,7 +475,7 @@ export let follow = (
     // after, so a tracker that cannot take the mark yet (an older Worker
     // during a deploy) never holds back a fixer. A later pass sends what
     // failed. A bug the pass was not given is located alone.
-    return async (bug: Bundle) => {
+    let settle = async (bug: Bundle) => {
       if (!bug.bug) return
       if (!candidates.has(bug.entity.eid)) await locate([bug.entity.eid])
       let eids = candidates.get(bug.entity.eid)!
@@ -482,5 +488,9 @@ export let follow = (
       if (bug.resolved || bug.archived) return
       await take(g, bug, await taskIn(eids), fixers, mutate)
     }
+    return Object.assign(settle, {
+      turn: (bug: Bundle) =>
+        turn(bug.entity.eid, str(comp(bug, 'regressed')?.at)),
+    })
   }
 }

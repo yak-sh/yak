@@ -41,7 +41,7 @@ import {
   Unavailable,
 } from '@yaks/tracker/remote'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
-import { follow, owed } from './follow.ts'
+import { follow, owed, type Settle } from './follow.ts'
 import type { Options as FixOptions } from './fix.ts'
 
 export { follow, taskEid } from './follow.ts'
@@ -350,6 +350,14 @@ export let service = async (
           await fail('space list', PLATFORM, error)
         }
       }
+      // Every tracker's due bugs, settled together below.
+      let queue: {
+        bug: Bundle
+        key: string
+        row?: string
+        turn: string
+        settle: Settle
+      }[] = []
       for (let name of urls()) {
         if (!once && signal.aborted) return
         let scope = scopes.get(name)
@@ -421,20 +429,28 @@ export let service = async (
             marks(name, watch.mutate),
             scope,
           )
-          for (let { bug, key, row } of due) {
-            if (!once && signal.aborted) return
-            try {
-              await settle(bug)
-              if (row) replayed.set(key, row)
-              fine('reconcile', key)
-            } catch (error) {
-              replayed.delete(key)
-              await fail('reconcile', key, error)
-            }
+          for (let each of due) {
+            queue.push({ ...each, settle, turn: await settle.turn(each.bug) })
           }
         } catch (error) {
           covered = false
           await fail(step, name, error)
+        }
+      }
+      // A bug no fixer has had since it opened takes a slot first, then the
+      // one whose turn was longest ago, so a fixer that fails again, or wakes
+      // at each deploy, cannot keep the rest of the bugs waiting. Among equals
+      // the trackers' order stands.
+      queue.sort((a, b) => a.turn < b.turn ? -1 : a.turn > b.turn ? 1 : 0)
+      for (let { bug, key, row, settle } of queue) {
+        if (!once && signal.aborted) return
+        try {
+          await settle(bug)
+          if (row) replayed.set(key, row)
+          fine('reconcile', key)
+        } catch (error) {
+          replayed.delete(key)
+          await fail('reconcile', key, error)
         }
       }
       if (all && covered) whole = began

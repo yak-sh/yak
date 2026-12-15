@@ -1450,6 +1450,40 @@ test('a native fixer still holds the cap after five minutes without a process', 
   ok(!(await f.g.get([taskEid(bug)]))[0].claim)
   f.close()
 })
+let theirs = await nativeCase(false)
+await put(theirs.f.g, [{
+  entity: { eid: theirs.holder },
+  fixer: { bug: identityEid('bug', ['another-bug']) },
+  created: { by: project },
+}])
+test('a fixer somebody made holds none of heal’s slots', async () => {
+  let { f } = theirs
+  await f.replay()
+  equal(await count(f.g, 'fixer'), 2)
+  f.close()
+})
+// The tracker answers first the bug a fixer was already spent on.
+let turns = await off({ cap: 1 })
+let untried = identityEid('bug', ['untried'])
+await put(turns.tracker, [{
+  entity: { eid: untried },
+  bug: { fault: 'untried', hits: 1, last: '2026-10-02T00:00:01Z' },
+  doc: { title: 'untried' },
+}])
+await turns.run()
+await put(turns.g, [{ entity: { eid: project }, nofix: null }, {
+  entity: { eid: crypto.randomUUID() },
+  session: {},
+  fixer: { bug },
+  exit: {},
+  created: { at: '2026-10-02T00:00:02Z' },
+}])
+test('a bug no fixer has had takes the slot before one that had its turn', async () => {
+  await turns.run()
+  let tasks = await turns.g.get([taskEid(bug), taskEid(untried)])
+  equal(tasks.map((task) => !!task.claim), [false, true])
+  turns.close()
+})
 let nativeStopped = await nativeCase(true)
 let { f: stoppedFixture } = nativeStopped
 await put(stoppedFixture.g, [{
