@@ -21,6 +21,7 @@ import {
 } from './ast.ts'
 import { alike, type Derived, type DerivedProp } from './derived.ts'
 import { inline, q } from './render.ts'
+import { setOf } from './listed.ts'
 import { type Dialect, field } from './sqlite.ts'
 
 // No row, with the owner column and every stored property's column, or only
@@ -50,34 +51,69 @@ let empty = (v: Vocab, comp: string, cols?: readonly string[]): string => {
 export let absentFrom = (v: Vocab, tables: ReadonlySet<string>): string[] =>
   v.all.filter((c) => c != 'entity' && !v.comp(c)?.computed && !tables.has(c))
 
-/** The dialect `d`, with each component in `absent` read as an empty
+/** What a lowering asks of the file it reads, a name at a time: whether it
+ * holds no table for a component, and whether it lacks an index. Asked rather
+ * than handed over whole, so that a caller keeping statements by shape
+ * (./kept.ts) learns which answers a statement rests on: a store that has
+ * written other components than the one a statement was lowered for reads it
+ * too. */
+export type Schema = {
+  absent: (comp: string) => boolean
+  unindexed: (index: string) => boolean
+}
+
+/** The schema a lowering under `opts` asks: its own, else the one its lists
+ * of absent components and missing indexes name.
+ *
+ * ```ts
+ * import { schemaOf } from '@yaks/sql'
+ * import { equal } from '@yaks/testing'
+ *
+ * let file = schemaOf({ absent: ['ask'], missingIndexes: ['ask_by_at'] })
+ * equal([file.absent('ask'), file.absent('doc')], [true, false])
+ * equal(file.unindexed('ask_by_at'), true)
+ * ```
+ */
+export let schemaOf = (opts: {
+  schema?: Schema
+  absent?: readonly string[]
+  missingIndexes?: readonly string[]
+}): Schema => {
+  if (opts.schema) return opts.schema
+  let { absent, missingIndexes } = opts
+  return {
+    absent: (comp) => !!absent?.length && setOf(absent).has(comp),
+    unindexed: (index) =>
+      !!missingIndexes?.length && setOf(missingIndexes).has(index),
+  }
+}
+
+/** The dialect `d`, with each component `absent` names read as an empty
  * relation of its table's columns. */
 export let absentDialect = (
   d: Dialect,
   v: Vocab,
-  absent?: readonly string[],
+  absent: Schema['absent'],
 ): Dialect => {
-  if (!absent?.length) return d
-  let gone = new Set(absent)
   let named = (comp: string, cols?: readonly string[]) =>
     `${empty(v, comp, cols)} as ${q(comp)}`
   let { indexed, joined, owned } = d
   return {
     ...d,
     table: (comp, cols) =>
-      gone.has(comp) ? named(comp, cols) : d.table(comp, cols),
+      absent(comp) ? named(comp, cols) : d.table(comp, cols),
     source: (comp) =>
-      gone.has(comp) ? empty(v, comp) : d.source?.(comp) ?? q(comp),
+      absent(comp) ? empty(v, comp) : d.source?.(comp) ?? q(comp),
     ...joined && {
       joined: (comp, cols) =>
-        gone.has(comp) ? named(comp, cols) : joined(comp, cols),
+        absent(comp) ? named(comp, cols) : joined(comp, cols),
     },
     ...indexed && {
       indexed: (comp, index) =>
-        gone.has(comp) ? named(comp) : indexed(comp, index),
+        absent(comp) ? named(comp) : indexed(comp, index),
     },
     ...owned && {
-      owned: (comp) => gone.has(comp) ? named(comp) : owned(comp),
+      owned: (comp) => absent(comp) ? named(comp) : owned(comp),
     },
   }
 }
@@ -118,24 +154,51 @@ export let absentDerived = (
   derived: Derived,
   absent?: readonly string[],
 ): Derived => {
-  if (!absent?.length) return derived
+  if (!absent?.length) return original(derived)
   // Every read of a store rewrites its registry again, and the registry its
   // options hold was made for the very list they hold.
   if (madeFor.get(derived) === absent) return derived
+  let base = original(derived)
   let key = [...absent].sort().join(' ')
-  let held = rewritten.get(derived) ?? new Map<string, Derived>()
-  rewritten.set(derived, held)
+  let held = rewritten.get(base) ?? new Map<string, Derived>()
+  rewritten.set(base, held)
   let got = held.get(key)
-  if (got) {
-    madeFor.set(got, absent)
-    return got
+  if (!got) {
+    let gone = new Set(absent)
+    held.set(key, got = derivedAsking(v, base, (comp) => gone.has(comp)))
   }
-  let gone = new Set(absent)
+  madeFor.set(got, absent)
+  return got
+}
+
+// The registry each rewritten one was made from, and each property.
+let origins = new WeakMap<Derived, Derived>()
+let sources = new WeakMap<DerivedProp, DerivedProp>()
+
+/** The read override `p` was rewritten from for a file's absent components
+ * (`absentDerived`), or `p` itself. */
+export let declared = (p: DerivedProp): DerivedProp => sources.get(p) ?? p
+
+/** The registry `derived` was rewritten from for a file's absent components
+ * (`absentDerived`), or `derived` itself. */
+export let original = (derived: Derived): Derived =>
+  origins.get(derived) ?? derived
+
+/** `derived` as `absentDerived` rewrites it, asking `absent` of each table an
+ * expression names as the expression is read, and of each table a property
+ * rests on as that is read: a lowering asks only of the tables it reads
+ * (`Schema`). */
+export let derivedAsking = (
+  v: Vocab,
+  derived: Derived,
+  absent: Schema['absent'],
+): Derived => {
+  let base = original(derived)
   let walk = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(walk)
     if (!value || typeof value != 'object' || isRaw(value)) return value
     let o = value as Record<string, unknown>
-    if (o.t == 'table' && !o.args && gone.has(o.name as string)) {
+    if (o.t == 'table' && !o.args && absent(o.name as string)) {
       return from(nothing(v, o.name as string), (o.as as string) ?? o.name)
     }
     return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, walk(x)]))
@@ -144,27 +207,36 @@ export let absentDerived = (
   // Every way a prop is read: its value, its text, and the select and test a
   // filter on it compiles to; and what it rests on, which a read joins, less
   // the tables it now reads none of.
-  got = Object.fromEntries(
-    Object.entries(derived).map(([k, p]): [string, DerivedProp] => [k, {
-      ...p,
-      ...p.deps ? { deps: p.deps.filter((d) => !gone.has(d)) } : {},
-      expr: (...args: Parameters<DerivedProp['expr']>) => swap(p.expr(...args)),
-      ...p.text ? { text: (stored: Expr) => swap(p.text!(stored)) } : {},
-      ...p.select
-        ? {
-          select: (...args: Parameters<NonNullable<DerivedProp['select']>>) =>
-            swap(p.select!(...args)),
-        }
-        : {},
-      ...p.test
-        ? {
-          test: (...args: Parameters<NonNullable<DerivedProp['test']>>) =>
-            swap(p.test!(...args)),
-        }
-        : {},
-    }]),
+  let got: Derived = Object.fromEntries(
+    Object.entries(base).map(([k, p]): [string, DerivedProp] => {
+      let rewrote: DerivedProp = {
+        ...p,
+        expr: (...args: Parameters<DerivedProp['expr']>) =>
+          swap(p.expr(...args)),
+        ...p.text ? { text: (stored: Expr) => swap(p.text!(stored)) } : {},
+        ...p.select
+          ? {
+            select: (...args: Parameters<NonNullable<DerivedProp['select']>>) =>
+              swap(p.select!(...args)),
+          }
+          : {},
+        ...p.test
+          ? {
+            test: (...args: Parameters<NonNullable<DerivedProp['test']>>) =>
+              swap(p.test!(...args)),
+          }
+          : {},
+      }
+      if (p.deps) {
+        Object.defineProperty(rewrote, 'deps', {
+          get: () => p.deps!.filter((d) => !absent(d)),
+          enumerable: true,
+        })
+      }
+      sources.set(rewrote, declared(p))
+      return [k, rewrote]
+    }),
   )
-  held.set(key, got)
-  madeFor.set(got, absent)
-  return alike(derived, got)
+  origins.set(got, base)
+  return alike(base, got)
 }

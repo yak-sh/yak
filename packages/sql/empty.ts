@@ -6,7 +6,7 @@ import type { And, Clause } from '@yaks/query/core'
 import type { Vocab } from '@yaks/vocab'
 import type { BindOpts } from './bind.ts'
 import { literals } from './ident.ts'
-import { setOf } from './listed.ts'
+import { schemaOf } from './absent.ts'
 import { as, lit, type Select, select, table } from './ast.ts'
 
 let vacant = select({
@@ -22,8 +22,7 @@ export let empty = (
 ): Select | undefined => {
   // An extension may replace the built-in predicate (./extend.ts).
   if (opts.extend?.some((e) => e.compile.pred)) return undefined
-  if (!opts.references && !opts.absent?.length) return undefined
-  let absent = setOf(opts.absent)
+  let { absent } = schemaOf(opts)
   let visit = (c: Clause): boolean | undefined => {
     if (c.kind == 'and' || c.kind == 'or') {
       let arms = c.clauses.map(visit)
@@ -41,7 +40,7 @@ export let empty = (
     ) return undefined
     let ids = literals(c.value)
     if (!ids?.length) return undefined
-    if (absent.has(comp)) return true
+    if (absent(comp)) return true
     if (
       !opts.references || p.category != 'ref' || vocab.comp(p.ref!)?.computed
     ) return undefined

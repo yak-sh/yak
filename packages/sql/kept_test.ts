@@ -242,6 +242,55 @@ test('a kept shape binds its call without beginning an extension', () => {
   equal(begun, 2)
 })
 
+// How many times each read lowers its query, as an extension counts the
+// queries it begins: a kept statement begins none.
+let lowerings = () => {
+  let begun = 0
+  let extension: Extension = { name: 'kept', compile: {}, begin: () => begun++ }
+  return (q: ReturnType<typeof and>, opts: BindOpts) => {
+    let was = begun
+    agrees(
+      compile(q, vocab, { ...opts, extend: [extension] }),
+      render(bind(q, vocab, opts)),
+    )
+    return begun - was
+  }
+}
+
+// A store's file lacks the tables nothing has written yet (`absent`): one
+// statement serves every file that answers alike for the tables it reads,
+// however many others each lacks.
+test('a kept statement serves each file that lacks the same tables it reads', () => {
+  let read = lowerings()
+  let q = and(or(eq('mark.owner', eid(1)), eq('link.left', eid(1))), limit(3))
+  let files = [
+    ['one'],
+    ['one'],
+    ['one'],
+    ['one', 'two'],
+    [],
+    ['mark'],
+    [
+      'mark',
+      'one',
+    ],
+    ['mark', 'two'],
+    ['link'],
+  ]
+  equal(
+    files.map((absent) => read(q, { absent, references: { [eid(1)]: 1 } })),
+    [1, 1, 0, 0, 0, 1, 1, 0, 1],
+  )
+})
+
+test('a kept statement serves each reader its scope names', () => {
+  let read = lowerings(), q = and(present('one'), limit(4))
+  let scope = (n: number) => ({
+    visibility: { entity: and(eq('mark.owner', eid(n))) },
+  })
+  equal([5, 6, 7, 8].map((n) => read(q, scope(n))), [1, 1, 0, 0])
+})
+
 let words = loadVocab([...vocab.docs, {
   $defs: {
     virtual: {

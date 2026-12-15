@@ -5,6 +5,7 @@ import type { Vocab } from '@yaks/vocab'
 import type { BindOpts } from './bind.ts'
 import { and, cond, join, notNull, raw, type Select, select } from './ast.ts'
 import type { Dialect } from './sqlite.ts'
+import { schemaOf } from './absent.ts'
 
 export let presence = (
   query: And,
@@ -25,7 +26,7 @@ export let presence = (
   if (
     comp == 'entity' || p?.category != 'ref' || p.computed ||
     vocab.comp(comp)?.computed || vocab.comp(p.ref!)?.computed ||
-    opts.derived?.[`${comp}.${prop}`] || opts.absent?.includes(comp)
+    opts.derived?.[`${comp}.${prop}`] || schemaOf(opts).absent(comp)
   ) return undefined
   let value = d.col(comp, prop, vocab)
   if (!value) return undefined

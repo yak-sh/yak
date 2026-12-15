@@ -7,10 +7,11 @@
 //
 // A shape is the AST with every generated id it compares against, and every
 // whole number a numeric property is compared above or below, stood in for by
-// its place, plus every input the lowering reads: the options' data, the
-// registries by identity, the extensions' hooks, the archetype catalog's
-// answers, and the census's choices of road (./bind.ts `walks`, `sorts`,
-// `crowded`, `numbered`, `rarest`).
+// its place, as are those its scope compares (`visibility`: a reader's scope
+// names the reader), plus every input the lowering reads: the options' data,
+// the registries by identity, the extensions' hooks, the archetype catalog's
+// answers, the file's schema, and the census's choices of road (./bind.ts
+// `walks`, `sorts`, `crowded`, `numbered`, `rarest`).
 // The values a kept statement binds anew are the clock, the root candidates
 // (`eids`), those ids and numbers, the integer ids the ids resolve to, and the
 // store's tags (./derived.ts `Tags`), so one statement serves every store of a
@@ -37,9 +38,12 @@
 // its `origin`: the observers that read it read structure (tables, verbs),
 // never the values (./ast.ts `Raw`), and the structure is the shape's.
 //
-// The catalog and the census are asked again on each call, every question in
-// the order the lowering asked it: a statement is kept only while each answer
-// stands.
+// The catalog, the census and the file's schema are asked again on each call,
+// every question in the order the lowering asked it: a statement is kept only
+// while each answer stands. The schema is asked a table or an index at a time
+// (./absent.ts `Schema`), so a statement serves every store that answers alike
+// for the tables it reads, however many others each has raised; and a shape
+// keeps a statement for each way its stores answer (`VARIANTS`).
 
 import { vacant } from './vacant.ts'
 import {
@@ -68,11 +72,11 @@ import {
   walks,
 } from './bind.ts'
 import type { ArchetypeSet } from './archetype.ts'
+import { original, type Schema, schemaOf } from './absent.ts'
 import { idOf } from './derived.ts'
 import { type Extension, ranking, type Site } from './extend.ts'
 import { render as renderIn } from './render.ts'
 import { empty } from './empty.ts'
-import { listed } from './listed.ts'
 import type { Compiled } from './query.ts'
 
 // The values one call binds into a kept statement.
@@ -96,6 +100,8 @@ type Asked =
   | { numbered: string; answer: boolean | undefined }
   | { rarest: string[]; answer: string | undefined }
   | { counts: string | undefined }
+  | { absent: string; answer: boolean }
+  | { unindexed: string; answer: boolean }
 type Kept = {
   sql: string
   params: (Param | Bind)[]
@@ -110,7 +116,10 @@ type Kept = {
 type Seen = { first: Raw; call: Call; asked: Asked[] }
 // A shape that is lowered on every call.
 type Lowered = null
-type Shelf = Map<string, Kept | Seen | Lowered>
+// A shape's statements, one for each way the stores asking it answered,
+// the last used first; or none, for a shape lowered on every call.
+type Shape = (Kept | Seen)[] | Lowered
+type Shelf = Map<string, Shape>
 // A statement begun from its AST and options, hearing the catalog, the census
 // and the extensions as `heard` relays them: a query, or a scope's screen.
 type Begin = (ast: And, opts: BindOpts, heard: Heard) => Prepared
@@ -122,6 +131,7 @@ type Begin = (ast: And, opts: BindOpts, heard: Heard) => Prepared
 // nodes (./render.ts `seen`), until it exited.
 let SHELF = 512
 let SHELVES = 16
+let VARIANTS = 8
 let shelves = new Map<Vocab, Shelf>()
 // Text written with the names `v` stores its words under (./render.ts).
 let render = (n: Stmt | Expr, v: Vocab): Raw =>
@@ -138,7 +148,7 @@ let shelf = (v: Vocab): Shelf => {
   shelves.set(v, found)
   return found
 }
-let put = (s: Shelf, key: string, entry: Kept | Seen | Lowered) => {
+let put = (s: Shelf, key: string, entry: Shape) => {
   s.delete(key)
   if (s.size >= SHELF) s.delete(s.keys().next().value!)
   s.set(key, entry)
@@ -218,6 +228,43 @@ let choosing = (
     }
     : {}
 
+// The options a lowering begins under: the file's schema asked a name at a
+// time, each answer written down once, and the read overrides as written
+// (./absent.ts `original`), so each table an expression names is asked too.
+// The caller's options are read through, not copied: an extension's `begin`
+// may change them, and a screen asked later reads them as it left them.
+let questioned = (opts: BindOpts, log: Asked[]): BindOpts => {
+  let file = schemaOf(opts)
+  let ask = (q: 'absent' | 'unindexed') => {
+    let answers = new Map<string, boolean>()
+    return (name: string) => {
+      let answer = answers.get(name)
+      if (answer === undefined) {
+        answers.set(name, answer = file[q](name))
+        log.push(
+          q == 'absent'
+            ? { absent: name, answer }
+            : { unindexed: name, answer },
+        )
+      }
+      return answer
+    }
+  }
+  let schema: Schema = { absent: ask('absent'), unindexed: ask('unindexed') }
+  let own = (k: string | symbol) => k == 'schema' || k == 'derived'
+  let read = (o: BindOpts, k: string | symbol) =>
+    k == 'schema' ? schema : o.derived && original(o.derived)
+  return new Proxy(opts, {
+    get: (o, k) => own(k) ? read(o, k) : Reflect.get(o, k),
+    has: (o, k) => k == 'schema' || Reflect.has(o, k),
+    ownKeys: (o) => [...new Set([...Reflect.ownKeys(o), 'schema'])],
+    getOwnPropertyDescriptor: (o, k) =>
+      own(k)
+        ? { value: read(o, k), enumerable: true, configurable: true }
+        : Reflect.getOwnPropertyDescriptor(o, k),
+  })
+}
+
 // Where each value first stands in a list, found once rather than searched
 // for each value: a call can name thousands of ids.
 let places = new WeakMap<readonly unknown[], Map<unknown, number>>()
@@ -235,9 +282,14 @@ let alike = (a?: readonly number[], b?: readonly number[]) =>
 
 // Whether the catalog and the census still answer every question as they did.
 let stands = (asked: Asked[], opts: BindOpts): boolean => {
-  let census = filed(opts.census, opts.absent)
+  let file = schemaOf(opts)
+  let census = filed(opts.census, file.absent)
   return asked.every((a) =>
-    'walks' in a
+    'absent' in a
+      ? file.absent(a.absent) === a.answer
+      : 'unindexed' in a
+      ? file.unindexed(a.unindexed) === a.answer
+      : 'walks' in a
       ? walks(census, a.walks, a.page) === a.answer
       : 'sorts' in a
       ? sorts(census, a.sorts, a.page) === a.answer
@@ -261,7 +313,12 @@ let tablesOf = (c: Counts | undefined) => c && `${c.population} ${c.membership}`
 let agree = (a: Asked[], b: Asked[]) =>
   a.length == b.length && a.every((x, i) => {
     let y = b[i]
-    return 'walks' in x
+    return 'absent' in x
+      ? 'absent' in y && x.absent == y.absent && x.answer === y.answer
+      : 'unindexed' in x
+      ? 'unindexed' in y && x.unindexed == y.unindexed &&
+        x.answer === y.answer
+      : 'walks' in x
       ? 'walks' in y && x.walks == y.walks && x.page === y.page &&
         x.answer === y.answer
       : 'sorts' in x
@@ -406,6 +463,27 @@ let renamed = (
   })
 }
 
+// A read's scope with its ids renamed as its AST's are: a reader's scope
+// names the reader (`.created.by=<person>`), and every reader's reads are one
+// shape.
+let scoped = (
+  visibility: BindOpts['visibility'],
+  vocab: Vocab,
+  name: (id: string) => string,
+): BindOpts['visibility'] => {
+  let one = <T extends string | And | undefined>(q: T) =>
+    q && typeof q != 'string' ? renamed(q, vocab, name) : q
+  return visibility && {
+    ...visibility,
+    entity: one(visibility.entity),
+    ...visibility.components && {
+      components: Object.fromEntries(
+        Object.entries(visibility.components).map(([c, q]) => [c, one(q)]),
+      ),
+    },
+  }
+}
+
 // A stand-in for an id or a number, of its form, unlike any in use. `family`
 // keeps the two probes apart.
 let stand = (id: string, family: number, k: number): string => {
@@ -442,14 +520,16 @@ let called = (
 ) => {
   let o = opts
   let place = new Map<string, number>(), operands: string[] = []
-  let shape = renamed(ast, vocab, (id) => {
+  let name = (id: string) => {
     let k = place.get(id)
     if (k == null) {
       place.set(id, k = operands.length)
       operands.push(id)
     }
     return `\u0000${k}`
-  })
+  }
+  let shape = renamed(ast, vocab, name)
+  let visibility = scoped(o.visibility, vocab, name)
   let tags = Object.keys(opts.backed ?? {}).flatMap((c) =>
     opts.tags?.[c] ? [opts.tags[c]] : []
   )
@@ -491,11 +571,9 @@ let called = (
     o.unordered ?? null,
     opts.graves ?? null,
     o.exactIds ?? null,
-    listed(o.missingIndexes),
-    o.visibility ?? null,
-    listed(opts.absent),
+    visibility ?? null,
     opts.population ?? null,
-    identify(opts.derived),
+    identify(opts.derived && original(opts.derived)),
     identify(opts.backed),
     Object.keys(opts.tags ?? {}).sort(),
     ext.map((e) => [
@@ -646,25 +724,23 @@ let proven = (
         if (refs[k] !== undefined) references![operands[k]] = refs[k]!
       })
     }
+    let standing = (id: string) => operands[firsts(asking.operands).get(id)!]
     let out = within(touched, () =>
       render(
         begin(
-          renamed(
-            ast,
-            vocab,
-            (id) => operands[firsts(asking.operands).get(id)!],
-          ),
-          {
+          renamed(ast, vocab, standing),
+          questioned({
             ...opts,
+            visibility: scoped(opts.visibility, vocab, standing),
             now,
             eids: opts.eids && roots,
             references,
             tags: Object.fromEntries(named.map((c, k) => [c, tags[k]])),
-          },
+          }, asked),
           {
             archetypes: recorded(opts.archetypes, asked),
             extend: watched(opts.extend, false),
-            ...choosing(filed(opts.census, opts.absent), asked),
+            ...choosing(filed(opts.census, schemaOf(opts).absent), asked),
           },
         ).lower(),
         vocab,
@@ -795,37 +871,42 @@ let kept = (
   }
   let shaped = called(kind, ast, vocab, opts)
   let s = shelf(vocab), held = shaped && s.get(shaped.key)
-  if (held && 'sql' in held && stands(held.asked, opts)) {
-    put(s, shaped!.key, held)
-    return bound(held, { ...shaped!.call, now: opts.now ?? Date.now() })
+  let at = held ? held.findIndex((v) => stands(v.asked, opts)) : -1
+  let found = held && held[at]
+  // The statements the shape keeps, `v` in place of `found` and first.
+  let front = (v: Kept | Seen) => [v, ...(held || []).filter((_, i) => i != at)]
+  if (found && 'sql' in found) {
+    put(s, shaped!.key, at ? front(found) : held!)
+    return bound(found, { ...shaped!.call, now: opts.now ?? Date.now() })
   }
   let asked: Asked[] = [], touched = { any: false }
   let p = within(
     touched,
     () =>
-      begin(ast, opts, {
+      begin(ast, questioned(opts, asked), {
         archetypes: recorded(opts.archetypes, asked),
         extend: watched(opts.extend, true),
-        ...choosing(filed(opts.census, opts.absent), asked),
+        ...choosing(filed(opts.census, schemaOf(opts).absent), asked),
       }),
   )
   let lowered = () => within(touched, () => render(p.lower(), vocab))
   if (!shaped || held === null) return lowered()
   // The clock the lowering read.
   let { key } = shaped, call = { ...shaped.call, now: p.opts.now! }
-  // Seen once, under a catalog that still answers as it did: prove it.
-  if (held && 'first' in held && stands(held.asked, opts)) {
-    let proof = proven(begin, ast, vocab, opts, held, call)
-    put(s, key, proof)
+  // Seen once, under a file that still answers as it did: prove it.
+  if (found) {
+    let proof = proven(begin, ast, vocab, opts, found, call)
+    put(s, key, proof && front(proof))
     return proof ? bound(proof, call) : lowered()
   }
-  let first = lowered()
+  let out = lowered()
   put(
     s,
     key,
-    touched.any
-      ? null
-      : { first: raw(first.sql, first.params, first.table), call, asked },
+    touched.any ? null : [
+      { first: raw(out.sql, out.params, out.table), call, asked },
+      ...held ?? [],
+    ].slice(0, VARIANTS),
   )
-  return first
+  return out
 }

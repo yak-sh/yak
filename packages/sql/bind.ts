@@ -184,7 +184,13 @@ import { groupBy } from '@yaks/fp'
 import { walk as walked } from './walk.ts'
 import { Unsupported, whole } from './unsupported.ts'
 import { backedDialect, backingOf, computed, hasComputed } from './spine.ts'
-import { absentDerived, absentDialect } from './absent.ts'
+import {
+  absentDialect,
+  declared,
+  derivedAsking,
+  type Schema,
+  schemaOf,
+} from './absent.ts'
 import { type ArchetypeSet, entryIs } from './archetype.ts'
 
 export type BindOpts = {
@@ -209,6 +215,10 @@ export type BindOpts = {
   /** Component tables the file does not hold yet, for a reader no writer has
    * caught up: each reads as an empty relation (./absent.ts). */
   absent?: readonly string[]
+  /** What the lowering asks of the file, in place of `absent` and
+   * `missingIndexes`: a caller that keeps statements by shape asks them as
+   * they are asked of it (./kept.ts). */
+  schema?: Schema
   /** Tables the file keeps that are no words of this vocabulary (a store's
    * archetype descriptors, where the vocabulary declares none): an entity
    * holding a row in one is the store's bookkeeping, and no query sees it. */
@@ -297,31 +307,29 @@ export type Census = {
   counts?: () => Counts | undefined
 }
 
-/** `census` as a read over a file lacking the tables of `absent` sees it:
- * each holds no rows, so a plan never looks into a table that is not there
- * (./absent.ts).
+/** `census` as a read over a file lacking the tables `absent` names sees
+ * it: each holds no rows, so a plan never looks into a table that is not
+ * there (./absent.ts).
  *
  * ```ts
  * import { filed } from '@yaks/sql'
  * import { equal } from '@yaks/testing'
  * let census = { held: () => undefined, largest: () => 9, exceeds: () => true }
- * equal(filed(census, ['ask'])!.exceeds!('ask', 64), false)
- * equal(filed(census, ['ask'])!.exceeds!('entry', 64), true)
- * equal(filed(census, ['ask'])!.held('ask'), 0)
+ * let absent = (comp: string) => comp == 'ask'
+ * equal(filed(census, absent)!.exceeds!('ask', 64), false)
+ * equal(filed(census, absent)!.exceeds!('entry', 64), true)
+ * equal(filed(census, absent)!.held('ask'), 0)
  * ```
  */
 export let filed = (
   census: Census | undefined,
-  absent: readonly string[] | undefined,
+  absent: Schema['absent'],
 ): Census | undefined =>
-  census && absent?.length
-    ? {
-      ...census,
-      held: (comp) => absent.includes(comp) ? 0 : census.held(comp),
-      exceeds: (comp, n) =>
-        !absent.includes(comp) && !!census.exceeds?.(comp, n),
-    }
-    : census
+  census && {
+    ...census,
+    held: (comp) => absent(comp) ? 0 : census.held(comp),
+    exceeds: (comp, n) => !absent(comp) && !!census.exceeds?.(comp, n),
+  }
 
 /** Whether any entity holding `comp` has a number, as the store tells it:
  * `false` only where none does. */
@@ -493,9 +501,11 @@ type Ctx = {
    * back, by path (`boundReads`) */
   fields?: Map<string, Field>
   derived: Derived
-  /** the components the file holds no table for (./absent.ts) */
+  /** the components the file holds no table for, as an extension is told
+   * them (`Site.absent`) */
   absent?: readonly string[]
-  missingIndexes?: readonly string[]
+  /** what the lowering asks of the file (./absent.ts) */
+  schema: Schema
   compounds?: readonly string[]
   backed: Backings
   tags: Tags
@@ -1169,7 +1179,7 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
       throw new Unknown(hop.comp, unknownWord(ctx.v, hop.comp))
     }
     // Nor can it wear one the file holds no table for (./absent.ts).
-    if (!worn(ctx, hop.comp) || ctx.absent?.includes(hop.comp)) {
+    if (!worn(ctx, hop.comp) || ctx.schema.absent(hop.comp)) {
       return unworn(op, null, '')
     }
     let present = op == '~' || op == EXISTS
@@ -1204,7 +1214,7 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
   // every query keeps them.
   if (
     !worn(ctx, hop.comp) ||
-    ctx.absent?.includes(hop.comp) &&
+    ctx.schema.absent(hop.comp) &&
       ctx.derived[`${hop.comp}.${hop.prop}`]?.worn !== false
   ) return unworn(op, p.value, hop.prop)
   let stored = ctx.v.prop(hop.comp, hop.prop)
@@ -1425,7 +1435,7 @@ let reachable = (ctx: Ctx, hops: Hop[]): boolean => {
   if (!worn(ctx, hops[0].comp)) return false
   if (
     hops.some((h) =>
-      ctx.absent?.includes(h.comp) &&
+      ctx.schema.absent(h.comp) &&
       ctx.derived[`${h.comp}.${h.prop}`]?.worn !== false
     )
   ) return false
@@ -1467,7 +1477,7 @@ let chain = (ctx: Ctx, hops: Hop[], start: string): string => {
 
 let availableIndex = (ctx: Ctx, comp: string, props: readonly string[]) => {
   let name = indexName(ctx.v, comp, props)
-  return ctx.missingIndexes?.includes(name) ? undefined : name
+  return ctx.schema.unindexed(name) ? undefined : name
 }
 
 // The available index that leads with a property and covers every row.
@@ -1734,7 +1744,7 @@ let lackOf = (ctx: Ctx, c: Clause): Hop[] | undefined => {
   let leaf = hops?.at(-1)
   if (
     !hops || !leaf || leaf.prop || leaf.comp == 'entity' ||
-    computed(ctx.v, leaf.comp) || ctx.absent?.includes(leaf.comp) ||
+    computed(ctx.v, leaf.comp) || ctx.schema.absent(leaf.comp) ||
     !(ctx.d.scoped || readsStored(ctx.d, ctx.v, leaf.comp)) ||
     !hops.slice(0, -1).every((h) =>
       isRef(ctx.v, h.comp, h.prop) && !lands(ctx.v, h.comp, h.prop)
@@ -2044,19 +2054,29 @@ let backlinks = (alts: Clause[]): Clause[] => {
 // read nothing and still cost the statement its operations, and a store that
 // has written few of its components drew more than workerd's 25,000 (an
 // "out of memory" refusal) for a visitor's `.refs=`. They are fixed for a
-// vocabulary and the list of what is absent, so they are cut once rather than
-// on every backlink read.
+// vocabulary and what of it is absent, so they are cut once rather than on
+// every backlink read.
 type Arms = [string, string][][]
-let refArms = new WeakMap<Vocab, { all?: Arms; less: WeakMap<object, Arms> }>()
-let refGroups = (v: Vocab, absent?: readonly string[]): Arms => {
+let refArms = new WeakMap<Vocab, { comps: string[]; less: Map<string, Arms> }>()
+let refGroups = (v: Vocab, absent: Schema['absent']): Arms => {
   let held = refArms.get(v)
-  if (!held) refArms.set(v, held = { less: new WeakMap() })
-  if (!absent?.length) return held.all ??= cut(v.refProps(), ARMS)
-  let got = held.less.get(absent)
+  if (!held) {
+    refArms.set(
+      v,
+      held = {
+        comps: [...new Set(v.refProps().map(([c]) => c))],
+        less: new Map(),
+      },
+    )
+  }
+  let gone = held.comps.filter(absent)
+  let key = gone.join(' ')
+  let got = held.less.get(key)
   if (!got) {
-    let gone = new Set(absent)
-    got = cut(v.refProps().filter(([c]) => !gone.has(c)), ARMS)
-    held.less.set(absent, got)
+    if (held.less.size >= 64) held.less.clear()
+    let less = new Set(gone)
+    got = cut(v.refProps().filter(([c]) => !less.has(c)), ARMS)
+    held.less.set(key, got)
   }
   return got
 }
@@ -2119,7 +2139,7 @@ let referrers = (
   values: string[],
   pairs = false,
 ): Frag | undefined => {
-  let groups = refGroups(ctx.v, ctx.absent)
+  let groups = refGroups(ctx.v, ctx.schema.absent)
   if (!groups[0].length) return
   let addressed = values.length == 1
     ? render(eq(col('eid'), val(values[0])), ctx.v)
@@ -2291,6 +2311,10 @@ let byKey = (
       ...branch,
       tables: new Set(),
       absent: [...ctx.absent ?? [], comp],
+      schema: {
+        ...ctx.schema,
+        absent: (c) => c == comp || ctx.schema.absent(c),
+      },
     }, x)
     keyed.push(or(row(where), and(none, not(row(TRUE)))))
   }
@@ -3130,7 +3154,7 @@ let rungs = (ctx: Ctx, c: Clause): Clause | null => {
     ctx.v.comp(hop.comp)?.ladder
   let key = `${hop.comp}.status`
   if (!l || !worn(ctx, hop.comp)) return null
-  if (ctx.derived[key] !== ladders(ctx.v)[key]) return null
+  if (!readsLadder(ctx, key)) return null
   // Only the vocabulary's expansion is kept. Current query values, database
   // IDs and caller overrides are read anew, including edits to a built AST.
   let value = JSON.stringify(c.value)
@@ -3682,8 +3706,14 @@ let addressed = (
 // A ladder's status is presence and absence, which the arms are given anyway.
 let carried = (ctx: Ctx, c: Pred): boolean => {
   let key = c.path.join('.')
-  return !ctx.derived[key] || ctx.derived[key] === ladders(ctx.v)[key]
+  return !ctx.derived[key] || readsLadder(ctx, key)
 }
+
+// Whether `key` is read through the vocabulary's ladder (./derived.ts
+// `ladders`), however a file lacking some of its rungs reads them
+// (./absent.ts), rather than through a caller's own expression.
+let readsLadder = (ctx: Ctx, key: string): boolean =>
+  !!ctx.derived[key] && declared(ctx.derived[key]) === ladders(ctx.v)[key]
 
 // One filter clause compiled to a condition. Directives are removed before this
 // runs.
@@ -3790,6 +3820,7 @@ let clause = (ctx: Ctx, c: Clause): Cond => {
       let owner = raw(chain(ctx, hops, refKey(ctx, root.comp, root.prop)))
       let opts = {
         absent: ctx.absent,
+        schema: ctx.schema,
         compounds: ctx.compounds,
         backed: ctx.backed,
         tags: ctx.tags,
@@ -3984,7 +4015,7 @@ let selectionScreen = (
         !opts.derived?.[c.path.join('.')] && !opts.backed?.[comp] &&
         vocab.indexes(comp).some(({ props, present }) =>
           !present && props[0] == prop &&
-          !opts.missingIndexes?.includes(indexName(vocab, comp, props))
+          !schemaOf(opts).unindexed(indexName(vocab, comp, props))
         )
   })
   // A `~=` test a substring index finds few owners for seeks them too: a
@@ -5314,32 +5345,30 @@ export let prepared = (
   // identity is read from its table, never a table named for the identity.
   ast = asHeld(idFragments(ast), vocab)
   d = storedIn(d, vocab)
-  let census = filed(opts.census, opts.absent)
+  let schema = schemaOf(opts)
+  let census = filed(opts.census, schema.absent)
   let vacant = empty(ast, vocab, opts)
   if (vacant && !reads.length) {
     return { opts, lower: () => ({ ...vacant, from: raw(d.spine) }) }
   }
   // An index the file is still owed is never named: its table is read
   // unhinted, and SQLite picks among the indexes the file has.
-  if (opts.missingIndexes?.length) {
-    let original = d
-    let missing = new Set(opts.missingIndexes)
-    d = {
-      ...d,
-      indexed: original.indexed &&
-        ((comp, index) =>
-          missing.has(index)
-            ? original.table(comp)
-            : original.indexed!(comp, index)),
-      archetypeSource: original.archetypeSource &&
-        ((v, keyed) =>
-          original.archetypeSource!(
-            v,
-            keyed || missing.has(original.archetypeIndex?.(v) ?? ''),
-          )),
-    }
+  let original = d
+  d = {
+    ...d,
+    indexed: original.indexed &&
+      ((comp, index) =>
+        schema.unindexed(index)
+          ? original.table(comp)
+          : original.indexed!(comp, index)),
+    archetypeSource: original.archetypeSource &&
+      ((v, keyed) =>
+        original.archetypeSource!(
+          v,
+          keyed || schema.unindexed(original.archetypeIndex?.(v) ?? ''),
+        )),
   }
-  d = absentDialect(d, vocab, opts.absent)
+  d = absentDialect(d, vocab, schema.absent)
   if (opts.bookkeeping?.length && !d.discreet) {
     let { live } = d
     let kept = opts.bookkeeping
@@ -5394,11 +5423,11 @@ export let prepared = (
     // as worn by nobody, as the dialect does.
     derived: unkept(
       vocab,
-      absentDerived(vocab, derivedOf(vocab, opts.derived), opts.absent),
+      derivedAsking(vocab, derivedOf(vocab, opts.derived), schema.absent),
       opts.bookkeeping,
     ),
     absent: opts.absent,
-    missingIndexes: opts.missingIndexes,
+    schema,
     compounds: opts.compounds,
     backed,
     tags,
@@ -5423,7 +5452,7 @@ export let prepared = (
     // (@yaks/sqlite's counts keep the archetypes they wear), so a read that
     // keeps the deleted asks it nothing.
     numbered: (comp) =>
-      opts.absent?.includes(comp)
+      schema.absent(comp)
         ? false
         : opts.graves
         ? undefined
@@ -5442,7 +5471,7 @@ export let prepared = (
     return hops ? [hops] : []
   })
   let captured: BindOpts = {
-    ...opts.missingIndexes ? { missingIndexes: opts.missingIndexes } : {},
+    schema,
     ...opts.compounds ? { compounds: opts.compounds } : {},
     ...opts.graves ? { graves: true } : {},
     derived: scope?.derived ?? ctx.derived,
