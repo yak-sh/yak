@@ -27,12 +27,16 @@ try {
     let value = await reveal(vault, name, { env: (key) => Deno.env.get(key) })
     if (value) env[name] = value
   }
+  let unit = `yak-backup-${Deno.pid}.scope`
   let child = new Deno.Command(restoring ? script : 'timeout', {
     args: restoring ? Deno.args : [
       '-k',
       '30',
       Deno.env.get('YAK_BACKUP_TIMEOUT') || '3600',
       capped,
+      `--unit=${unit}`,
+      'env',
+      `YAK_CAPPED_PARENT=${unit}`,
       script,
       ...Deno.args,
     ],

@@ -9,6 +9,11 @@
 # swap (T-133666). cron sets no XDG_RUNTIME_DIR, and systemd-run needs it to find
 # the user's manager.
 set -eu
+# A nested scope can have a different I/O budget but ends with its owner.
+# The outer command vouches for its own unit through the child environment.
+if [ -n "${YAK_CAPPED_PARENT:-}" ]; then
+  set -- -p "BindsTo=$YAK_CAPPED_PARENT" -p "After=$YAK_CAPPED_PARENT" "$@"
+fi
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 exec systemd-run --user --scope --quiet --collect \
   -p MemoryHigh=512M -p MemorySwapMax=0 "$@"
