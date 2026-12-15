@@ -40,6 +40,23 @@ export let command = (argv: readonly string[]): string => {
 }
 let WORD = /^[a-z][a-z-]*$/
 
+/// scratch('file:///c/.scratch/t-1/a.ts', 'file:///c/') -> true
+/// scratch('file:///c/$deno$eval.mts', 'file:///c/') -> true
+/// scratch('file:///work/scripts/book.ts', 'file:///c/') -> true
+/// scratch('file:///c/bin/backup-run.ts', 'file:///c/') -> false
+/// scratch('file:///mine/app.ts', 'https://jsr.io/@yaks/cli/1.0.0/') -> false
+/** Whether the main module is an agent's experiment rather than the product
+ * the checkout at `root` ships: an eval, a script in a `.scratch/`, or a file
+ * outside the checkout that imports its packages. Its failures are said on
+ * stderr to the one running it and file no bug. A host run from a package
+ * registry runs someone's product, so only a checkout judges. */
+export let scratch = (main: string, root: string): boolean =>
+  main.includes('$deno$') ||
+  root.startsWith('file:') && main.startsWith('file:') &&
+    (!main.startsWith(root) || main.slice(root.length).includes('.scratch/'))
+
+let ROOT = new URL('../../', import.meta.url).href
+
 // What a report is told about its failure, or a promise of it while the
 // caller is still learning: the reporter's close waits for that too.
 type Told = Partial<Context> | Promise<Partial<Context>>
@@ -55,7 +72,7 @@ export let reporter = (
   (error: unknown, context?: Told): Promise<void>
   close: () => Promise<void>
 } => {
-  let file = config.tracker
+  let file = config.tracker && !scratch(system.mainModule, ROOT)
     ? spool(files(config.tracker.spool).append)
     : undefined
   let pending = new Set<Promise<void>>()

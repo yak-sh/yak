@@ -76,24 +76,30 @@ export let ships = (
  * package it does not itself import (a plugin a config names, the views of a
  * component another plugin declared), so the name goes to JSR at the release
  * at the version this CLI's release pins it to (./release.ts `pinned`), which
- * keeps every plugin and view one coherent set. `resolve` is
- * `import.meta.resolve`, which throws for a name nothing maps.
+ * keeps every plugin and view one coherent set. A checkout's import map names
+ * every package it has, so there a name it cannot resolve throws the
+ * resolver's own error, which says why, and never reaches for JSR, which
+ * would refuse a release under a day old and the checkout's frozen lockfile
+ * besides. `resolve` is `import.meta.resolve`, which throws for a name
+ * nothing maps.
  *
  * ```ts
- * import { assertEquals } from '@std/assert'
+ * import { assertEquals, assertThrows } from '@std/assert'
  * let none = (): string => {
  *   throw new TypeError('not a dependency')
  * }
  * let at = { '@yaks/tools': '1.2.3' }
- * assertEquals(located('@yaks/tools/views', none, at), 'jsr:@yaks/tools@1.2.3/views')
+ * assertEquals(located('@yaks/tools/views', none, at, false), 'jsr:@yaks/tools@1.2.3/views')
  * assertEquals(located('@yaks/tools/views', (s) => s, at), '@yaks/tools/views')
  * assertEquals(located('./plugins/mail/vocab', none, at), './plugins/mail/vocab')
+ * assertThrows(() => located('@yaks/tools/views', none, at, true), TypeError, 'not a dependency')
  * ```
  */
 export let located = (
   spec: string,
   resolve: (spec: string) => string = import.meta.resolve,
   release: Readonly<Record<string, string>> = versions,
+  checkout: boolean = !Object.keys(exports).length,
 ): string => {
   if (!spec.startsWith('@yaks/')) return spec
   try {
@@ -101,6 +107,7 @@ export let located = (
     return spec
   } catch (error) {
     if (String(error).includes('ERR_PACKAGE_PATH_NOT_EXPORTED')) return spec
+    if (checkout) throw error
     let [scope, name, ...rest] = spec.split('/')
     let version = release[`${scope}/${name}`] ?? cli.version
     return ['jsr:' + scope, `${name}@${version}`, ...rest].join('/')

@@ -163,6 +163,35 @@ test('Lulu signs in once while its token lasts, and again once it expires', asyn
   equal(signIns, 2)
 })
 
+test('Lulu asks a sign-in it was too busy for once more, and fails on a second no', async () => {
+  for (
+    let [answers, ok] of [[[429], true], [[500], true], [[500, 503], false], [[
+      401,
+    ], false]] as const
+  ) {
+    let left = [...answers], waited = 0
+    let printer = lulu({
+      key: `k-busy-${answers.join('-')}`,
+      secret: 's',
+      base: 'https://api.sandbox.lulu.com',
+      wait: () => Promise.resolve(void waited++),
+      fetch: ((url: string) => {
+        if (!url.endsWith('/token')) {
+          return Promise.resolve(json({ count: 0, results: [] }))
+        }
+        let status = left.shift()
+        return Promise.resolve(
+          status
+            ? json({}, status)
+            : json({ access_token: 't', expires_in: 3600 }),
+        )
+      }) as typeof fetch,
+    })
+    let found = await printer.find('a').then(() => true, () => false)
+    equal([found, waited], [ok, answers[0] == 401 ? 0 : 1])
+  }
+})
+
 test('Lulu rejects malformed quote costs instead of silently quoting zero', async () => {
   let printer = adapter(() =>
     json({

@@ -1140,7 +1140,7 @@
         },
         "to": {
           "type": "string",
-          "description": "the local file to write, read against cwd when relative"
+          "description": "the local file to write, or a directory to write it into under the blob's eid, read against cwd when relative"
         },
         "cwd": {
           "type": "string",

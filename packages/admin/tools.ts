@@ -1179,6 +1179,10 @@ export let runs = (
         throw new CallError('not_found', `${where} keeps no blob ${eid}`)
       }
       let to = within(word(a, 'cwd'), word(a, 'to') ?? eid)
+      // A directory named as the place keeps the blob under its eid.
+      if (await fs.stat(to).then((s) => s.isDirectory, () => false)) {
+        to = `${to.replace(/\/+$/, '')}/${eid}`
+      }
       await fs.writeFile(to, bytes)
       return [said(call, `${to} — ${bytes.length} bytes`)]
     }),

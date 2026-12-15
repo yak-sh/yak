@@ -411,15 +411,18 @@ let rolesOf = (
   })) ?? ROLES
 
 /// replaced(ROLES, ['web', 'yak-work']) ~> new Set(['yak-web', 'yak-work'])
+/// replaced(ROLES, ['web,work']) ~> new Set(['yak-web', 'yak-work'])
 /// replaced(ROLES) ~> new Set()
-/** The units `replace` names among `roles`, by unit or shorthand (`web`), or
- * a refusal naming the roles there are for a name that is none of them. */
+/** The units `replace` names among `roles`, by unit or shorthand (`web`), one
+ * name or several joined by commas, or a refusal naming the roles there are
+ * for a name that is none of them. */
 export let replaced = (roles: Role[], replace: string[] = []): Set<string> => {
   let units = new Set(roles.map((role) => role.unit))
   let asked = new Set(
-    replace.map((name) =>
-      !units.has(name) && units.has(`yak-${name}`) ? `yak-${name}` : name
-    ),
+    replace.flatMap((names) => names.split(',')).map((name) => name.trim())
+      .filter(Boolean).map((name) =>
+        !units.has(name) && units.has(`yak-${name}`) ? `yak-${name}` : name
+      ),
   )
   let unknown = [...asked].filter((name) => !units.has(name))
   if (unknown.length) {

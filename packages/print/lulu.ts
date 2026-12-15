@@ -253,24 +253,35 @@ export let lulu = (config: {
   base: 'https://api.sandbox.lulu.com' | 'https://api.lulu.com'
   fetch: typeof fetch
   now?: () => number
+  /** How a sign-in Lulu was too busy for waits before asking again. */
+  wait?: (ms: number) => Promise<void>
 }): Printer => {
   // Called bare: a Worker's fetch refuses `config` as its `this`.
   let send = config.fetch
   let now = config.now ?? Date.now
-  let signIn = async () => {
-    // The key and secret go as one Basic credential, as Lulu's docs and the
-    // lulu integration say; the egress swaps the sentinel in either half.
-    let token = await send(
-      `${config.base}/auth/realms/glasstree/protocol/openid-connect/token`,
-      {
-        method: 'POST',
-        headers: {
-          authorization: `Basic ${btoa(`${config.key}:${config.secret}`)}`,
-          'content-type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({ grant_type: 'client_credentials' }),
+  let wait = config.wait ??
+    ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
+  // The key and secret go as one Basic credential, as Lulu's docs and the
+  // lulu integration say; the egress swaps the sentinel in either half.
+  let ask = () =>
+    send(`${config.base}/auth/realms/glasstree/protocol/openid-connect/token`, {
+      method: 'POST',
+      headers: {
+        authorization: `Basic ${btoa(`${config.key}:${config.secret}`)}`,
+        'content-type': 'application/x-www-form-urlencoded',
       },
-    )
+      body: new URLSearchParams({ grant_type: 'client_credentials' }),
+    })
+  let signIn = async () => {
+    let token = await ask()
+    // Lulu's sign-in answers a burst with 429, and now and then a 500 of its
+    // own, and answers the same ask a moment later: it is asked once more.
+    if (token.status == 429 || token.status >= 500) {
+      await token.body?.cancel()
+      let after = Number(token.headers.get('retry-after'))
+      await wait(after > 0 && after <= 5 ? after * 1000 : 1000)
+      token = await ask()
+    }
     if (!token.ok) throw await failure(token, 'Lulu authentication')
     let auth = await token.json()
     if (!auth.access_token) {
