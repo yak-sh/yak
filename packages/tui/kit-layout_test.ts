@@ -2,17 +2,43 @@ import { test } from '@yaks/testing'
 import { assertStringIncludes } from '@std/assert'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { everforest, kit, kits, rosepine, sheet, stylesheet } from '@yaks/ui'
+import {
+  Button,
+  everforest,
+  kits,
+  rosepine,
+  Rows,
+  Section,
+  sheet,
+  stylesheet,
+  Tabs,
+  Toolbar,
+} from '@yaks/ui'
 import { print } from './print.ts'
 
 test('compact sections and split rows carry words and controls in both themes and both doors', async () => {
   let node = h(
     'section',
     {},
-    kit.Toolbar.specimens()[0][1],
-    kit.Tabs.specimens()[0][1],
-    kit.Section.specimens()[0][1],
-    kit.Rows.specimens()[0][1],
+    h(Toolbar, { as: 'div', mod: 'plain' }, h(Button, {}, 'Refresh')),
+    h(Tabs, {}, h(Tabs.Tab, { mod: 'line' }, 'Selected')),
+    h(
+      Section,
+      { mod: 'compact' },
+      h(Section.Title, { mod: 'compact' }, 'Available'),
+      h(
+        Rows,
+        {},
+        h(
+          Rows.Item,
+          { as: 'article', mod: 'split' },
+          h('div', {}, 'An item'),
+          h(Button, { type: 'button' }, 'Hide'),
+          h(Rows.Detail, { mod: 'inset' }, 'More about this item.'),
+        ),
+        h(Rows.Note, {}, '2 more'),
+      ),
+    ),
   )
   for (let theme of [everforest, rosepine]) {
     let composition = { kits, theme }
@@ -22,6 +48,7 @@ test('compact sections and split rows carry words and controls in both themes an
       let text of [
         'Available',
         'An item',
+        'Hide',
         'More about this item.',
         'Refresh',
         'Selected',

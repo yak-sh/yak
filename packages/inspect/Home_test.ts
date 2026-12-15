@@ -93,6 +93,12 @@ let unanswered: Record<string, Answer> = {
 
 type Step = { open: string } | { tab: string } | 'remount'
 
+let cellText = (cell: Element) => {
+  let copy = cell.cloneNode(true) as Element
+  for (let mark of copy.querySelectorAll('[aria-hidden="true"]')) mark.remove()
+  return copy.textContent!.trim()
+}
+
 // Draw the map in a page graph of its own, take the steps a reader would,
 // and read what shows. The census answers when `census` says so.
 let page = async (
@@ -150,10 +156,9 @@ let page = async (
       })
     }
   }
-  let rowsOf = () =>
-    [...root.querySelectorAll('.Table_Body [role="row"]')].map((r) =>
-      [...r.querySelectorAll('[role="cell"]')].map((c) => c.textContent!.trim())
-    )
+  let rows = () => [...root.querySelectorAll('.Table_Body [role="row"]')]
+  let cells = (row: Element) =>
+    [...row.querySelectorAll('[role="cell"]')].map(cellText)
   try {
     act(draw)
     for (let step of steps) {
@@ -167,17 +172,17 @@ let page = async (
           ) as HTMLElement | undefined,
         )
       } else {
-        let row = [...root.querySelectorAll('[role="row"]')].find((r) =>
-          r.querySelector('[role="cell"]')?.textContent?.trim() == step.open
+        let row = rows().find((row) => cells(row)[0] == step.open)
+        await press(
+          row?.querySelector('button[aria-expanded]') as HTMLElement | null,
         )
-        await press(row?.querySelector('.Table_Toggle') as HTMLElement | null)
       }
     }
     return {
       facts: root.querySelector('.Head_Facts')?.textContent ?? '',
       tab: root.querySelector('.Tabs_Tab-on')?.textContent,
       heading: root.querySelector('.Section_Title')?.textContent ?? '',
-      rows: rowsOf(),
+      rows: rows().map(cells),
       levels: [...root.querySelectorAll('[aria-level]')].map((r) =>
         r.getAttribute('aria-level')
       ),
