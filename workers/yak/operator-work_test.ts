@@ -125,6 +125,7 @@ await store.g.apply([
 
 let helper = await setting({ helper: 'Check the weekly records.' })
 let helperRun = await ring(helper)
+let [assignment] = await store.g.get([helperInput(helperRun.entity.eid)])
 let checked = await setting({
   tool: 'code_mode',
   args: { script: 'return {upserted: 3}' },
@@ -274,6 +275,13 @@ test('weekly helpers run fresh and a checking helper receives the call outcome',
   ok(JSON.stringify(checkInput).includes('upserted'))
   ok(JSON.stringify(checkInput).includes('Call outcome'))
   ok(models.length >= 3)
+})
+
+test('a scheduled helper without a preceding call receives only its assignment and time', () => {
+  let brief = String((assignment.content as Comp).body)
+  ok(brief.includes('Check the weekly records.'))
+  ok(brief.includes(String((helperRun.occurrence as Comp).at)))
+  ok(!brief.includes('Call outcome'))
 })
 
 test('a script failure reaches the tracker and Operator even when its checking helper succeeds', () => {

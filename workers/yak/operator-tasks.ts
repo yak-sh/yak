@@ -31,7 +31,8 @@ import { kernelDoc } from '@yaks/kernel/vocab'
 import { runs as commentRuns } from '@yaks/kernel/tools'
 import { derivedEid, minted } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import { conversationTask, taskWord } from '@yaks/platform/task-rows'
+import { conversationTasks, openTasks } from '@yaks/platform/operator-tasks'
+import { taskWord } from '@yaks/platform/task-rows'
 import { writes } from '@yaks/member'
 import type { Held } from './build-door.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
@@ -125,15 +126,6 @@ export let working = async (
   }
   return out
 }
-
-let OPEN_WORK =
-  line`.task.status=open,wip&(!decision|!decided)&.fields=doc.title,task.status,decision.question,blocked.on,filed`
-
-let conversationTasks = (links: Bundle[]) =>
-  new Set(links.flatMap((link) => {
-    let { from, to } = link.edge as { from: string; to: string }
-    return from == conversationTask(to) ? [from] : []
-  }))
 
 let detailOf = async (store: OperatorStore, who: Held, item: string) => {
   if (!minted(item)) return null
@@ -234,21 +226,9 @@ export let tasksFromPage = async (
   }
   if (typeof item == 'string') return detailOf(store, who, item)
   let graph = seenBy(store, { person: who.person, member: true })
-  let [tasks, goals, links, repairs] = await Promise.all([
-    graph.read(OPEN_WORK),
+  let [tasks, goals] = await Promise.all([
+    openTasks(store.g, graph),
     graph.read(line`.goal ?doc`),
-    // A private conversation can have an older task anchor with no owner mark.
-    store.g.read(
-      line`.contains&.edge.to.operator_session&.fields=edge.from,edge.to`,
-    ),
-    store.g.read(
-      line`.contains&.edge.to.operator_session.channel=error&.fields=edge.from`,
-    ),
   ])
-  let conversations = conversationTasks(links)
-  for (let link of repairs) conversations.add(String((link.edge as Comp).from))
-  return [
-    ...goals,
-    ...tasks.filter((task) => !conversations.has(task.entity.eid)),
-  ]
+  return [...goals, ...tasks]
 }

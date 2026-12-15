@@ -24,11 +24,12 @@ type Firing = Bundle & {
  * it names none of them. */
 export let WATCHED = 'Watch changes'
 
-export let ownCommits = (stirred: () => void): Plugin => ({
+export let ownCommits = (stirred: (changes: Bundle[]) => void): Plugin => ({
   name: 'yak/subscriptions',
   hooks: {
     effect: (bundles) => {
-      if (composed(bundles).some((b) => !b.wake && !b.operator_watch)) stirred()
+      let changes = composed(bundles)
+      if (changes.some((b) => !b.wake && !b.operator_watch)) stirred(changes)
       return bundles
     },
   },

@@ -442,6 +442,7 @@ let FROM: Record<string, (request: Request) => string | undefined> = {
   [THREAD]: (r) => `your thread with ${r.address}`,
   [PAGE]: (r) => `the app ${r.app}'s page`,
   decision: () => 'the system',
+  tasks: () => 'the system (space tasks)',
   wake: () => 'the system (your wake-up)',
   subscription: () => 'the system (your subscription)',
   error: () => 'the system',
@@ -1494,6 +1495,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     // A wake-up's stays in its chat: the run tells the person what it means
     // them to read with notification_send, and one that could not finish is
     // told for it (operator.ts `stoppedNotice`).
+    tasks: () => Promise.resolve({}),
     wake: () => Promise.resolve({}),
     subscription: () => Promise.resolve({}),
     // And a note another thread sent: the turn tells its person itself.
@@ -1787,6 +1789,7 @@ export let ANSWERING = new Set(['letter', 'texted', 'signup', 'group'])
  * bears on the space's apps (@yaks/platform/platform-news), and a call to
  * write notes of (`NOTES`). */
 export let OWN = new Set([
+  'tasks',
   'error',
   NOTES,
   'escalated',
@@ -1806,7 +1809,13 @@ export let OWN = new Set([
  * what an app told, a wake-up that fired and a subscription that matched. A
  * break to fix (`error`) and what another conversation raised (`escalated`)
  * run at once, as the person's own words do. */
-export let UNASKED = new Set(['machine', 'app', 'wake', 'subscription'])
+export let UNASKED = new Set([
+  'machine',
+  'app',
+  'wake',
+  'subscription',
+  'tasks',
+])
 
 /** The channels whose words carry no authority of anyone in the space,
  * because someone outside it can choose them: the rows a subscription saw
@@ -1838,6 +1847,7 @@ export let HEARSAY = new Set(['subscription', 'error', THREAD, PAGE])
  * every channel of `HEARSAY`. A privileged act of a turn they start waits for
  * the person's tap (operator-approvals.ts `steering`). */
 export let RELAYED = new Set([
+  'tasks',
   'escalated',
   HANDOFF,
   'app',

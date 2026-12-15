@@ -607,19 +607,20 @@ export let fired = async (
     by: space,
   })
   if (!ran) return
-  let { occurrence, error } = ran
-  let text = row.call ? ran.text : 'Scheduled work finished.'
-  await fire(store, space, row, 'wake', at, `Call outcome:\n${text}`)
+  let { occurrence, error, text } = ran
+  let outcome = row.call
+    ? `Call outcome${error ? ' (failed)' : ''}:\n${text}`
+    : ''
+  await fire(store, space, row, 'wake', at, outcome)
   let [current] = await store.g.get([occurrence])
   if (error) await failed(store, current, text, error)
   if (wake.brief) {
+    let brief = `${wake.brief}\n\nScheduled occurrence: ${at}`
     try {
       await capabilities.helper(
         occurrence,
         ask,
-        `${wake.brief}\n\nScheduled occurrence: ${at}\nCall outcome${
-          error ? ' (failed)' : ''
-        }:\n${text}`,
+        outcome ? `${brief}\n${outcome}` : brief,
         heard,
       )
       return

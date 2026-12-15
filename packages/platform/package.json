@@ -156,6 +156,7 @@
     "./updates-view": "./updates-view.ts",
     "./tasks-view": "./tasks-view.ts",
     "./task-rows": "./task-rows.ts",
+    "./operator-tasks": "./operator-tasks.ts",
     "./operator-task-text": "./operator-task-text.ts",
     "./updates-list-browser": "./updates-list-browser.ts",
     "./talk-views": "./talk-views.ts",

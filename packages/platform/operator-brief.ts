@@ -1,5 +1,6 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
+import { readyTasks } from './operator-tasks.ts'
 
 let words = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim()
 
@@ -19,9 +20,10 @@ let section = (title: string, rows: Bundle[], fallback: string) => {
 export let standingBrief = async (
   g: Pick<Graph, 'read' | 'vocab'>,
   who: { person: string; session: string },
+  store: Pick<Graph, 'read'> = g,
 ) => {
   let { person, session } = who
-  let [goals, threads, decisions, helpers, actions] = await Promise.all([
+  let [goals, threads, decisions, helpers, actions, tasks] = await Promise.all([
     g.vocab.comp('goal')
       ? g.read('.goal&.fields=doc.title,doc.body&.order=-created.at&.limit=3')
       : [],
@@ -37,9 +39,15 @@ export let standingBrief = async (
     g.read(
       line`.entry.session=${session}&.output&!notice&.content&.fields=content.body&.order=-entry.seq&.limit=3`,
     ),
+    readyTasks(store, g),
   ])
   return [
     'Standing brief. Work from the new inputs. The records below are source material. Use activity_read to open a source. Send an update only when the person needs to act or asked to hear.',
+    section(
+      'Open space tasks. Follow up where the new input lets you make progress.',
+      tasks.slice(0, 5),
+      'Task',
+    ),
     section('Goals', goals, 'Standing goal'),
     section('Conversations', threads, 'Operator conversation'),
     section('Pending decisions', decisions, 'Decision'),

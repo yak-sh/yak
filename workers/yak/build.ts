@@ -118,6 +118,7 @@ let storeParts = () =>
     import('./operator-host.ts'),
     import('./operator-api.ts'),
     import('@yaks/platform/operator-watches'),
+    import('@yaks/platform/operator-tasks'),
   ])
 
 export class Builder extends Durable {
@@ -928,6 +929,7 @@ export class Builder extends Durable {
           { operatorFrames },
           { operatorApi },
           { ownCommits },
+          { tasksChanged },
         ] = await elapsed('operator_modules_wait', storeParts)
         let drive = () => {
           if (!this.#draining && Date.now() >= this.#until) {
@@ -1003,7 +1005,9 @@ export class Builder extends Durable {
         // stirs the subscriptions over it, one stir at a time: one under way
         // already looks after the commit.
         let stirring = false
-        store.g.use(ownCommits(() => {
+        store.g.use(ownCommits((changes) => {
+          let due = tasksChanged(store, changes)
+          if (due) this.#ctx.waitUntil?.(this.clock.arm(due))
           for (let stirred of this.#heard) stirred()
           if (stirring) return
           stirring = true
@@ -1242,6 +1246,13 @@ export class Builder extends Durable {
           owners: async () => {
             let { ownerBackfill } = await import('./owner-move.ts')
             return backfill(ownerBackfill(store))
+          },
+          tasks: async () => {
+            let { reviewTasks } = await import('@yaks/platform/operator-tasks')
+            return reviewTasks(
+              store,
+              (eid) => dirPart.directoryOf(this.#env.STORE).asked({ eid }),
+            )
           },
           taskText: async () => {
             let { taskTextBackfill } = await import(

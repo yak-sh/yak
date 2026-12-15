@@ -29,6 +29,11 @@ export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
         'operator_watch',
         'goal',
         'decision',
+        'task',
+        'filed',
+        'blocked',
+        'created',
+        'updated',
         'session',
       ])
       : []
@@ -172,7 +177,7 @@ export let operatorActivity = async (
       line`.delivery&.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.order=-created.at&.limit=12&.fields=delivery,created.at,content.body`,
     ),
     g.read(
-      line`.operator_request.person=${person}&.operator_request.channel=machine,subscription,wake,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_request,doc,created.at,failed`,
+      line`.operator_request.person=${person}&.operator_request.channel=tasks,machine,subscription,wake,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_request,doc,created.at,failed`,
     ),
     g.read(
       line`.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,

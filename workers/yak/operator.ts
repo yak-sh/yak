@@ -3581,6 +3581,7 @@ export let operating = (
         await g.apply([{
           entity: { eid: input },
           entry: { session, from: 'the system' },
+          channel: { name: 'wake' },
           content: {
             body:
               `You are a scheduled helper. Do this work here and give a short report. Your report stays with this run and reaches nobody: when the person should hear something, tell them yourself with notification_send.\n\n${brief}`,
@@ -3776,6 +3777,7 @@ export let operating = (
             member: writes(ctx.role),
           }),
           { person: ctx.person, session },
+          store.g,
         )
         return reached('turn_items', [{ kind: 'instruction', text }])
       }
