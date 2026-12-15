@@ -185,10 +185,11 @@ The module also exports these functions.
   when `controls` is true.
 
 `store(base)` returns the same store interface bound to the address you pass.
-Call `close()` when you are done with that client. Every app in a space shares
-one hostname, so a sibling app (another app in the same space) is addressed by
-its path, with or without the trailing slash. The sibling answers according to
-its own `access` setting, whoever is asking:
+Call `close()` when you are done with that client: a read it was still asking
+again stops and rejects, and nothing of it is left waiting. Every app in a space
+shares one hostname, so a sibling app (another app in the same space) is
+addressed by its path, with or without the trailing slash. The sibling answers
+according to its own `access` setting, whoever is asking:
 
     import { store } from './api/client.js'
 
@@ -196,10 +197,10 @@ its own `access` setting, whoever is asking:
     lending.subscribe('.loan', drawLoans)
 
 `store(base, {clock})` keeps the store's waits on `clock` instead of the
-browser's timers: the outbox's and an upload's retries, and the socket's
-reconnects. `clock.after(ms, fn)` calls `fn` once `ms` milliseconds have passed
-and returns a function that cancels it, so a test of a page moves the store's
-time itself.
+browser's timers: a read's, the outbox's and an upload's retries, and the
+socket's reconnects. `clock.after(ms, fn)` calls `fn` once `ms` milliseconds
+have passed and returns a function that cancels it, so a test of a page moves
+the store's time itself.
 
 ## Client functions
 
