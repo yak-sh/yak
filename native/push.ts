@@ -64,13 +64,19 @@ let projectId = () =>
 /** Say this phone's push token to yaks.app for the signed-in person, through
  * `space`'s Operator door (any space of theirs: the token is the person's).
  * Where they just allowed notifications, they also choose them as how their
- * Operators reach them. True once yaks.app took it; false where the phone
- * does not allow notifications. */
-export let register = async (space: Space): Promise<boolean> => {
+ * Operators reach them. `device` is the token iOS handed the shell, asked
+ * for where none is given. Answers the device token yaks.app took, or null
+ * where the phone does not allow notifications. */
+export let register = async (
+  space: Space,
+  device?: Notifications.DevicePushToken,
+): Promise<string | null> => {
   let { granted, fresh } = await allowed()
-  if (!granted) return false
+  if (!granted) return null
+  device ??= await Notifications.getDevicePushTokenAsync()
   let { data: token } = await Notifications.getExpoPushTokenAsync({
     projectId: projectId(),
+    devicePushToken: device,
   })
   let door = `${APEX}/manage/${space.slug}/operator`
   let r = await fetch(`${door}?push=1`, {
@@ -96,7 +102,7 @@ export let register = async (space: Space): Promise<boolean> => {
       })
     }
   }
-  return true
+  return String(device.data)
 }
 
 /**
@@ -111,16 +117,30 @@ export let usePush = (space: Space, open: (url: string) => void) => {
   let taken = useRef(false)
   let opened = Notifications.useLastNotificationResponse()
   useEffect(() => {
-    let say = () =>
-      register(space).then(
-        (ok) => void (taken.current = ok),
+    // The device token yaks.app took, and the saying under way.
+    let said: string | null = null
+    let saying: Promise<void> | null = null
+    let say = (device?: Notifications.DevicePushToken) =>
+      saying ??= register(space, device).then(
+        (token) => {
+          said = token
+          taken.current = token != null
+        },
         (e) => {
           taken.current = false
           report(e)
         },
-      )
+      ).finally(() => void (saying = null))
     say()
-    let changed = Notifications.addPushTokenListener(() => void say())
+    // iOS tells this listener every token it hands out, the one each saying
+    // asks for included, so only a token unlike the one taken is said again,
+    // and said as given, which asks iOS for none. Live, each saying's own
+    // token said it again, thousands of directory writes in minutes while the
+    // shell was in front (bug 73244693, 2026-12-15 02:10 UTC).
+    let changed = Notifications.addPushTokenListener(async (device) => {
+      await saying
+      if (String(device.data) != said) say(device)
+    })
     let back = AppState.addEventListener('change', (state) => {
       if (state == 'active' && !taken.current) say()
     })
