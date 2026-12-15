@@ -94,11 +94,12 @@ export interface Host {
   cwd?: () => string
   /** Bounded reads of local logs on a host that can read them. */
   tailText?: TextTail
-  /** Read into the graph now what a session has said so far, on a host that
-   * keeps its transcripts on disk (@yaks/session `caught`): for a reader that
-   * needs words said a moment ago, which the transcript duty reads in only at
-   * its next look. Absent where a session's words are written as said. */
-  hear?: (session: string) => Promise<void>
+  /** Find and keep one matching authored input from a session's unread log.
+   * Absent where the session's words are written as said. */
+  hear?: (
+    session: Eid,
+    input: { by: Eid; matches: (body: string) => boolean },
+  ) => Promise<Bundle | undefined>
   /** Already-observed composition metadata; never imports a lazy facet. */
   anatomy: () => Anatomy
   /** Already-loaded metadata only; never triggers an import or a factory. */

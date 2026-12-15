@@ -8,7 +8,7 @@ import { toolEid } from '@yaks/tools'
 import { ids, locked, pages, store, transcriptGraph } from './testing.ts'
 import { sessions } from './plugin.ts'
 import { claude, gemini } from './readers.ts'
-import { callOf, pull, rest, tail } from './tail.ts'
+import { callOf, pull, quote, rest, tail } from './tail.ts'
 
 let c = (b: Bundle | undefined, name: string) => b?.[name] as Comp | undefined
 
@@ -135,6 +135,68 @@ test('a transcript file becomes the session it names, at full depth', () =>
     assertEquals(c(made, 'execution'), { state: 'done', by: s.entity.eid })
     let [tool] = await g.get([toolEid('Bash')])
     assertEquals(c(tool, 'tool')?.name, 'Bash')
+  }))
+
+test('a quote keeps one unread authored line for the duty to append in order', () =>
+  file(async (g, log, path) => {
+    let session = ids.run1
+    log(typed('read earlier'))
+    let t = await tail(g, path, { session })
+    await pull(g, t, claude, { person: ids.ada })
+    log(
+      reply({ type: 'text', text: 'keep this phrase' }),
+      {
+        type: 'system',
+        subtype: 'compact_boundary',
+        timestamp: '2026-09-02T00:00:00.000Z',
+      },
+      typed('keep this phrase'),
+      typed('another new input', '2026-09-03T00:00:00.000Z'),
+      typed('please keep this phrase', '2026-09-03T00:01:00.000Z'),
+    )
+    let read = (event: Record<string, unknown>) => {
+      if ((event.message as Comp | undefined)?.content == 'read earlier') {
+        throw Error('decoded the consumed prefix')
+      }
+      return claude(event)
+    }
+    let resumedTail = await tail(g, path, { session })
+    let matches = (text: string) => text.includes('keep this phrase')
+    assertEquals(
+      await quote(
+        g,
+        { ...resumedTail, operator: false },
+        read,
+        ids.ada,
+        matches,
+      ),
+      undefined,
+    )
+    let kept = await quote(
+      g,
+      resumedTail,
+      read,
+      ids.ada,
+      matches,
+    )
+    assertEquals(c(kept, 'content')?.body, 'please keep this phrase')
+    assertEquals(c(kept, 'created')?.by, ids.ada)
+    assertEquals(c(kept, 'created')?.at, '2026-09-03T00:01:00.000Z')
+    assertEquals(c(kept, 'lines')?.start, 6)
+    assertEquals(kept?.entry, undefined)
+    let resumed = await tail(g, path, { session })
+    assertEquals(resumed.line, 1)
+    await pull(g, resumed, claude, { person: ids.ada })
+    let entries = await g.read(
+      line`.entry.session=${session} .order=entry.seq *`,
+    )
+    assertEquals(entries.map((b) => c(b, 'content')?.body), [
+      'read earlier',
+      'keep this phrase',
+      'another new input',
+      'please keep this phrase',
+    ])
+    assertEquals(entries.at(-1)?.entity.eid, kept?.entity.eid)
   }))
 
 test('lines read in one write are each dated by their own line, and a refused one is left out', async () => {

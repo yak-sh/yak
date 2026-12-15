@@ -198,9 +198,16 @@ test('words said a moment ago are read in from the session, then marked', async 
   // that session in.
   let asked: string[] = []
   let hearing = runs({
-    hear: async (session) => {
+    hear: async (session, input) => {
       asked.push(session)
-      await write(g, [said('s1', 1, 'drop the goals page')], jeff)
+      assertEquals(input.by, 'jeff')
+      assertEquals(input.matches('Please drop the goals page.'), true)
+      let [source] = await write(
+        g,
+        [said('s1', 1, 'drop the goals page')],
+        jeff,
+      )
+      return source
     },
   })
   let saving = { ...call({ said: 'drop the goals page', feedback: 'jeff' }) }
@@ -434,6 +441,23 @@ test('forgetting a memory deletes its own words, and only the mark on an entry',
     'use grams, never cups',
   )
   await assertRejects(() => forget('s1.1'), Refused, 'no memory: s1.1')
+})
+
+test('a mark on an input stays a mark before the transcript assigns its entry', async () => {
+  let g = fresh()
+  await writers(g)
+  let eid = 'pending-input'
+  await write(g, [{ entity: { eid }, content: { body: 'use grams' } }], jeff)
+  await save({ on: eid }, g, agent)
+  await assertRejects(
+    () => ask('memory_save', { id: eid, said: 'use cups' }, g),
+    Refused,
+    'never replaces those words',
+  )
+  await write(g, await ask('memory_forget', { id: eid }, g), agent)
+  let source = await read(g, eid)
+  assertEquals(part(source, 'content').body, 'use grams')
+  assertEquals(source.memory, undefined)
 })
 
 // Two memories, the older a correction, saved once at load: a recall only

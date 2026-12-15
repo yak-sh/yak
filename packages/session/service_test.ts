@@ -7,6 +7,7 @@ import {
   BATCH,
   type Home,
   look,
+  quoted,
   recounted,
   type Seen,
   service,
@@ -165,6 +166,32 @@ test('a recent transcript is followed in full; an old one is read in later, its 
       'thought 0',
       'said 0',
     ])
+  }))
+
+test('the host keeps only a matching input by its configured person', () =>
+  projects({ one: { text: lines('read earlier') } }, async (dir) => {
+    let g = locked(store())
+    let seen: Seen = { tails: new Map(), done: new Set() }
+    await read(g, dir, seen, { person: ids.ada })
+    let [s] = await g.read(line`.session.id=one`)
+    Deno.writeTextFileSync(
+      `${dir}/-home-me-code/one.jsonl`,
+      lines('please keep these words'),
+      { append: true },
+    )
+    let matches = (body: string) => body == 'please keep these words'
+    let wrong = await quoted(
+      g,
+      s.entity.eid,
+      { by: ids.run1, matches },
+      ids.ada,
+    )
+    assertEquals(wrong, undefined)
+    let kept = await quoted(g, s.entity.eid, { by: ids.ada, matches }, ids.ada)
+    assertEquals(kept?.content, { body: 'please keep these words' })
+    let again = await quoted(g, s.entity.eid, { by: ids.ada, matches }, ids.ada)
+    assertEquals(again?.entity.eid, kept?.entity.eid)
+    assertEquals(await told(g, 'one'), ['read earlier', 'thought 0', 'said 0'])
   }))
 
 test('a backfill reads in what the duty has not read yet, then measures it', () =>

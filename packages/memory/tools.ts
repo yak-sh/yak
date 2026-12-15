@@ -66,6 +66,11 @@ let str = (v: unknown): string => v == null ? '' : String(v)
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
 
+// An imported input can hold its source text before the transcript assigns
+// its position. Only a memory's own document can be replaced or removed.
+let isMemoryDoc = (g: Graph, b: Bundle): boolean =>
+  !!b.doc && g.vocab.kindOf(b) == MEMORY
+
 let ids = (v: unknown): string[] =>
   Array.isArray(v) ? v.map(str).filter(Boolean) : []
 
@@ -134,10 +139,8 @@ export let runs = (
   host: Ranking = {},
   { space }: { space?: string } = {},
 ): Runs => {
-  // Where the graph holds what `by` said. Words said in the session saving
-  // them a moment ago may not be read in from its transcript yet, so a save
-  // that finds nothing has the host read that session in, and looks again:
-  // the words are marked where they were said, never copied.
+  // Words said a moment ago may still be in the transcript file. Ask the
+  // host for that input so the mark can go on the original words.
   let heard = async (
     graph: Graph,
     said: string,
@@ -145,9 +148,12 @@ export let runs = (
     via: string,
   ): Promise<Bundle | undefined> => {
     let found = await holding(graph, said, by, space)
-    if (found || !via || !host.hear) return found
-    await host.hear(via)
-    return await holding(graph, said, by, space)
+    if (found || !via || space) return found
+    let want = flat(said)
+    return await host.hear?.(via, {
+      by,
+      matches: (body) => flat(body).includes(want),
+    })
   }
   return {
     memory_save: async (call, graph): Promise<Bundle[]> => {
@@ -193,7 +199,7 @@ export let runs = (
       if (args.title != null) doc.title = str(args.title)
       if (args.said != null) doc.body = str(args.said)
       let said = args.said != null
-      if (said && graph.vocab.kindOf(was) != MEMORY) {
+      if (said && !isMemoryDoc(graph, was)) {
         throw new Refused(
           `${named} is a mark on what was said there, and a memory never ` +
             'replaces those words',
@@ -246,7 +252,7 @@ export let runs = (
       if (!was) throw new Refused(`no memory: ${named}`)
       let entity = { eid: was.entity.eid }
       return [
-        graph.vocab.kindOf(was) == MEMORY
+        isMemoryDoc(graph, was)
           ? { entity, $delete: true }
           : { entity, [MEMORY]: null, [FEEDBACK]: null },
       ]

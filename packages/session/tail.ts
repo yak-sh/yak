@@ -402,6 +402,51 @@ let parsed = (text: string): Record<string, unknown> | undefined => {
   }
 }
 
+/** Keep one authored line where the importer will find it. The duty still
+ * owns transcript order and the cursor, so it adds the entry in sequence. */
+export let quote = async (
+  g: Graph,
+  t: Tail,
+  read: Reader,
+  person: Eid,
+  matches: (body: string) => boolean,
+): Promise<Bundle | undefined> => {
+  if (!t.session || t.operator === false) return
+  for await (let batch of batches(t)) {
+    for (let raw of batch) {
+      let line = ++t.line
+      let event = parsed(raw)
+      if (!event) continue
+      let said = fresh(read(event), t)
+      if (
+        !said.entries.some((c) => typed(c) && matches(String(c.content.body)))
+      ) {
+        continue
+      }
+      let rows = imported(said, {
+        session: t.session,
+        file: t.file.entity.eid,
+        path: t.path,
+        own: t.own,
+        person,
+        line,
+      })
+      let input = rows.find((b) =>
+        b.$actor?.by == person && matches(String(comp(b, 'content')?.body))
+      )
+      if (!input) continue
+      let [existing] = await g.get([input.entity.eid])
+      if (existing?.[TOMBSTONE] != null) continue
+      if (existing?.content) return existing
+      let { entry: _entry, ...source } = input
+      let [kept] = await g.apply([
+        { ...source, ...said.at ? { $at: said.at } : {} },
+      ], { trusted: true })
+      return kept
+    }
+  }
+}
+
 // What reading to `line` writes beside the line's own entities: how far the
 // file is read, and, the first time, the file itself and whose transcript it
 // holds; the session learns its first file, and that a person typed into it.

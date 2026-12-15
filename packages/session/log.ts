@@ -22,7 +22,7 @@ export let after = async (path: string, lines: number): Promise<number> => {
     return 0 // never written: there is nothing to skip
   }
   try {
-    let buf = new Uint8Array(64 * 1024), at = 0, seen = 0
+    let buf = new Uint8Array(1024 * 1024), at = 0, seen = 0
     for (let n = await f.read(buf); n; n = await f.read(buf)) {
       let text = buf.subarray(0, n)
       for (let i = text.indexOf(10); i >= 0; i = text.indexOf(10, i + 1)) {

@@ -65,6 +65,7 @@ import {
   behind,
   callOf,
   pull,
+  quote,
   recount,
   rest,
   type Tail,
@@ -824,6 +825,40 @@ export let caught = async (
     now: Date.now(),
     signal: o.signal,
   })
+}
+
+/** A save only needs the matching input, not the rest of the transcript.
+ * Only the configured person's actual Claude input can be signed this way. */
+export let quoted = async (
+  g: Graph,
+  session: Eid,
+  input: Parameters<NonNullable<Host['hear']>>[1],
+  configured?: string,
+): Promise<Bundle | undefined> => {
+  if (!configured) return
+  let named = await g.address([configured, input.by])
+  let person = named.get(configured) ?? configured
+  if (person != (named.get(input.by) ?? input.by)) return
+  let fields = [
+    'session.id',
+    'session.transcript',
+    ...g.vocab.comp('process') ? ['process'] : [],
+  ]
+  let [s] = await g.read(line`.entity.eid=${session} .fields=${fields}`)
+  let { id, transcript } = (s?.[SESSION] ?? {}) as Comp
+  if (s?.process || typeof id != 'string' || typeof transcript != 'string') {
+    return
+  }
+  let [file] = await g.get([transcript], ['file'])
+  let path = file && await absolute(g, file)
+  if (!path?.endsWith(`/${id}.jsonl`)) return
+  return await quote(
+    g,
+    await tail(g, path, { id, session }),
+    claude,
+    person,
+    input.matches,
+  )
 }
 
 /**
