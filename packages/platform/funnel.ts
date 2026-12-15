@@ -157,6 +157,20 @@ export let cameSays = (
     p.invited && `invited by ${p.invited}`,
   ].filter(Boolean).join(', ')
 
+/** The first sign-ins and first apps of people with a verified signup source. */
+export type SignupSourceCounts = {
+  source: string
+  signins: number
+  apps: number
+}
+
+export let signupSourceFacts = (
+  counts: SignupSourceCounts,
+): [string, string][] => [
+  ['First sign-ins', String(counts.signins)],
+  ['First apps', String(counts.apps)],
+]
+
 export type Funnel = {
   /** Where the window starts, as an ISO time; it runs to now. */
   since: string
@@ -179,6 +193,7 @@ export type Funnel = {
    * Worker older than these has none. */
   badges?: FunnelFollowed[]
   badgeReferrals?: BadgeReferralCount[]
+  signupSources?: SignupSourceCounts[]
   /** Every trial of the Plus plan (./trial.ts `tally`), read from the
    * spaces' own rows. A Worker older than these has none. */
   trials?: Tally
@@ -302,6 +317,13 @@ export let funnelLines = (f: Funnel): string[] => {
       'Badge referrals, by app:',
       f.badgeReferrals ?? [],
       (r) => `  ${r.label}: ${badgeReferralSays(r)}`,
+    ),
+    ...(f.signupSources ?? []).flatMap((source) =>
+      group(
+        `Verified sign-up source ${source.source}:`,
+        signupSourceFacts(source),
+        ([say, n]) => `  ${say}: ${n}`,
+      )
     ),
     ...group('By campaign:', f.campaigns, split),
     ...group('By home page variant:', f.variants, split),

@@ -117,10 +117,13 @@ import { adminVisitsView } from '@yaks/platform/admin-visits-view'
 import { appVisits, botsAt, botTabs } from '@yaks/platform/visits-view'
 import { type Funnel, funnel, STEPS } from './funnel.ts'
 import { arrivals } from './arrivals.ts'
+import { firstAppRows, signupSourceCounts } from '@yaks/platform/firsts'
+import { GRAPH } from './operator-graph.ts'
 import {
   badgeReferralCounts,
   badgeReferralSays,
   followedSays,
+  signupSourceFacts,
   splitSays,
   stopped,
 } from '@yaks/platform/funnel'
@@ -132,7 +135,7 @@ import {
 } from '@yaks/platform/provider-credits'
 import { ELEVENLABS } from '@yaks/speech'
 import { keyed as withPlatformKeys } from './platform-keys.ts'
-import { operatorDoor } from './build-door.ts'
+import { builderOf, operatorDoor } from './build-door.ts'
 import { type Listed, listed, type Worked } from '@yaks/platform/operator-view'
 import {
   ADMIN,
@@ -2135,6 +2138,14 @@ let funnelPage = (
           facts(f.badgeReferrals.map((r) => [r.label, badgeReferralSays(r)])),
         )
         : null,
+      ...(f.signupSources ?? []).map((source) =>
+        h(
+          Fragment,
+          { key: source.source },
+          h(Group, null, `Verified sign-up source ${source.source}`),
+          facts(signupSourceFacts(source)),
+        )
+      ),
       ...([
         ['Came from campaigns', f.campaigns],
         ['Home page variants', f.variants],
@@ -2210,9 +2221,57 @@ let badgeReferrals = async (dir: Directory, since: string) => {
   return badgeReferralCounts(entries, since, (app) => labels.get(app) ?? app)
 }
 
+// Verified sources come from the directory's proof, not the visit analytics.
+let signupSources = async (env: Env, dir: Directory, since: string) => {
+  let source = 'yak.sh'
+  let people = await dir.read(
+    line`.person&.signup_source.source=${source}&?email&?test&?newcomer&?signed_in&.fields=signup_source.source,email.address,test,newcomer.client,signed_in.first`,
+  ) as Row[]
+  if (!people.length) return [{ source, signins: 0, apps: 0 }]
+  let platform = await dir.platform()
+  if (!platform) throw Error('the directory holds no platform space')
+  let evidence = await firstAppRows(
+    { meta: platform.eid, people },
+    (q) => dir.read(q),
+    async (queries) => {
+      let reads = [...queries].map(async ([space, q]) => {
+        let answer = await builderOf(env, space)(
+          () =>
+            new Request(`https://builder${GRAPH}`, {
+              method: 'POST',
+              headers: {
+                'x-yak-kernel': '1',
+                'content-type': 'application/json',
+              },
+              body: JSON.stringify({ q }),
+            }),
+          { replayable: true },
+        )
+        if (!answer.ok) {
+          await answer.body?.cancel()
+          throw Error(
+            `first app attribution for ${space}: Operator returned ${answer.status}`,
+          )
+        }
+        return await answer.json() as Row[]
+      })
+      return (await Promise.all(reads)).flat()
+    },
+  )
+  return [signupSourceCounts(evidence, source, since)]
+}
+
 let funnelOf = async (env: Env, dir: Directory, window: number | Date) => {
   let f = await funnel(env, window, spaceOfApp(dir))
-  return f && { ...f, badgeReferrals: await badgeReferrals(dir, f.since) }
+  if (!f) return null
+  let [badges, sources] = await Promise.all([
+    badgeReferrals(dir, f.since),
+    signupSources(env, dir, f.since).catch((e) => {
+      caught(e, { request: 'funnel signup sources' })
+      return undefined
+    }),
+  ])
+  return { ...f, badgeReferrals: badges, signupSources: sources }
 }
 
 let refused = (status: number, code: string, message: string) =>

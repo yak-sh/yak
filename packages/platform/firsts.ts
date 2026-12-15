@@ -22,10 +22,11 @@
 // Beside each week's count is where its people came from: the directory's
 // `arrived` on each person's row (workers/yak arrivals.ts), named by the most
 // telling thing it holds (`cameFrom`).
-import { BOT } from './bots.ts'
-import { doorSays } from './funnel.ts'
+import { type Built, line } from '@yaks/query'
+import { type Account, BOT, testIs } from './bots.ts'
+import { doorSays, type SignupSourceCounts } from './funnel.ts'
 
-type Row = { entity: { eid: string } } & Record<string, unknown>
+type Row = { entity: { eid: string } } & Account & Record<string, unknown>
 
 /** The directory's rows the count reads: every person, with their address
  * and where they came from (`arrived`), member, app and agent, and the eid of
@@ -195,6 +196,55 @@ export let firstApps = (d: Directory): Map<string, string> => {
     if (!was || at < was) first.set(who, at)
   }
   return first
+}
+
+/** Read the evidence `firstApps` uses through the directory and the Operator
+ * stores. `people` can be a cohort, so only Operators in its spaces are read. */
+export let firstAppRows = async (
+  about:
+    | Pick<Directory, 'meta' | 'people'>
+    | Promise<Pick<Directory, 'meta' | 'people'>>,
+  read: (query: Built) => Promise<Row[]>,
+  sessionsIn: (queries: Map<string, Built>) => Promise<Row[]>,
+): Promise<Directory> => {
+  let [directory, members, apps, agents] = await Promise.all([
+    about,
+    read(line`.member&.fields=member.space,member.person,member.role`),
+    read(
+      line`.app&?created&?installed&.fields=app.space,app.slug,created.at,created.by,created.via,installed.of`,
+    ),
+    read(line`.acts_for`),
+  ])
+  let d: Directory = { ...directory, members, apps, agents, sessions: [] }
+  let queries = new Map(
+    [...asking(d)].map((
+      [space, ids],
+    ) => [space, line`.entity.eid=${ids}&.fields=owner.person`]),
+  )
+  return queries.size ? { ...d, sessions: await sessionsIn(queries) } : d
+}
+
+/** First sign-ins and first apps by outside people with a verified signup
+ * source. A reply can precede the first sign-in or lead to an app by email. */
+export let signupSourceCounts = (
+  d: Directory,
+  source: string,
+  since: string,
+): SignupSourceCounts => {
+  let { theirs } = read(d)
+  let people = d.people.filter((p) =>
+    theirs.has(p.entity.eid) && !testIs(p) &&
+    comp(p, 'signup_source')?.source == source
+  )
+  let firsts = firstApps({ ...d, people })
+  let start = Date.parse(since)
+  let inWindow = (at: unknown) =>
+    typeof at == 'string' && Date.parse(at) >= start
+  return {
+    source,
+    signins: people.filter((p) => inWindow(comp(p, 'signed_in')?.first)).length,
+    apps: [...firsts.values()].filter(inWindow).length,
+  }
 }
 
 /**

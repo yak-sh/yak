@@ -14,7 +14,8 @@ import {
   step,
   type Who,
 } from './funnel.ts'
-import { stopped } from '@yaks/platform/funnel'
+import { funnelLines, stopped } from '@yaks/platform/funnel'
+import { funnelDoor } from './admin.ts'
 import { FUNNEL, isHome, type Visited } from './view-point.ts'
 import { VARIANTS } from './variant.ts'
 import { analytics, dataset } from './testing.ts'
@@ -733,6 +734,73 @@ test("signing in through the doors in a browser counts a person's steps, and a t
     'signed_in browser',
     'signup browser',
   ])
+})
+
+test('the admin funnel counts verified yak.sh first sign-ins and apps beside its existing totals', async () => {
+  let k = await kernel()
+  let now = new Date().toISOString()
+  let old = new Date(Date.now() - 7 * 86_400_000).toISOString()
+  let source = { signup_source: { source: 'yak.sh' } }
+  let verified = await signIn(k, `${unique('yak-signup')}@example.com`)
+  let earlier = await signIn(k, `${unique('yak-earlier')}@example.com`)
+  let bot = await signIn(k, `${unique('yak-probe')}@bot.yak.sh`)
+  let referral = await signIn(k, `${unique('yak-referrer')}@example.com`)
+  await k.dir.stamp({
+    entities: [
+      { entity: { eid: verified.person }, ...source },
+      { entity: { eid: earlier.person }, ...source, signed_in: { first: old } },
+      { entity: { eid: bot.person }, ...source },
+      { entity: { eid: k.owner.person }, ...source, signed_in: { first: now } },
+      {
+        entity: { eid: referral.person },
+        arrived: {
+          at: now,
+          door: 'login',
+          campaign: 'yak.sh//setup',
+        },
+      },
+    ],
+  })
+  for (let maker of [verified, earlier, referral, bot]) {
+    await connector(k, maker.cookie).tool('app_new', {
+      slug: unique('first'),
+      title: 'First',
+    })
+  }
+  await connector(k, verified.cookie).tool('app_new', {
+    slug: unique('second'),
+    title: 'Second',
+  })
+  let sql = analytics((q) =>
+    q.includes('GROUP BY step')
+      ? [{ step: 'signup', n: 8 }, { step: 'first_app', n: 4 }]
+      : []
+  )
+  try {
+    let req = new Request(`https://${k.host}/api/funnel?days=1`, {
+      headers: { cookie: k.owner.cookie },
+    })
+    let ans = await funnelDoor(req, {
+      ...k.env,
+      CF_ANALYTICS_TOKEN: 't',
+      CF_ACCOUNT: 'a',
+    })
+    assertEquals(ans.status, 200)
+    let f = await ans.json()
+    assertEquals(f.signupSources, [{ source: 'yak.sh', signins: 1, apps: 2 }])
+    assertEquals(
+      f.steps.filter((s: { name: string }) =>
+        ['signup', 'first_app'].includes(s.name)
+      ).map((s: { n: number }) => s.n),
+      [8, 4],
+    )
+    assertStringIncludes(
+      funnelLines(f).join('\n'),
+      'Verified sign-up source yak.sh:\n  First sign-ins: 1\n  First apps: 2',
+    )
+  } finally {
+    sql.done()
+  }
 })
 
 // What the funnel's counts would answer for the steps the kernel wrote: a
