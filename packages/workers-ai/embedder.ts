@@ -29,7 +29,7 @@ import {
   retrying,
   space,
 } from '@yaks/embedding'
-import { type Clock, sleep } from '@yaks/fp'
+import type { Clock } from '@yaks/fp'
 
 /** The slice of a Worker's `AI` binding the embedder calls. */
 export type Ai = {
@@ -100,7 +100,7 @@ export let embedder = (said: Embeds): Batched => {
           )
         },
         said.waits,
-        said.clock && ((ms) => sleep(ms, undefined, said.clock)),
+        said.clock,
       ),
       context ? { retries: 1, shortest: 1 } : undefined,
     ),

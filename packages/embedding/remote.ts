@@ -34,6 +34,7 @@
 // bare setTimeout(0) takes about 2 ms under Deno 2.9, and every search's one
 // embedding waited on it.
 
+import { type Clock, sleep, system } from '@yaks/fp'
 import { type Embedder, Refused, Unanswered, Withheld } from './embedder.ts'
 import { unit } from './vector.ts'
 
@@ -74,6 +75,8 @@ export type Remote = {
   fetch?: Fetch
   /** pauses before resending a failed call, in milliseconds */
   waits?: readonly number[]
+  /** the clock those pauses are kept on (default the runtime's) */
+  clock?: Clock
 } & Load
 
 // Where each server takes an embedding request, and where it puts the answer.
@@ -282,9 +285,10 @@ export let batched = (
 export type Ask = (input: string[]) => Promise<Float32Array[]>
 
 /**
- * `ask`, sent again after each of `waits` (default {@link retries}) while it
- * fails other than {@link Refused}, since a refused input is refused every
- * time. A failure that outlasts them throws once, as {@link Unanswered}.
+ * `ask`, sent again after each of `waits` (default {@link retries}) on
+ * `clock` while it fails other than {@link Refused}, since a refused input is
+ * refused every time. A failure that outlasts them throws once, as
+ * {@link Unanswered}.
  *
  * ```ts
  * import { assertEquals, assertRejects } from '@std/assert'
@@ -307,7 +311,7 @@ export let retrying = (
   model: string,
   ask: Ask,
   waits: readonly number[] = retries.waits,
-  wait = (ms: number): Promise<void> => new Promise((go) => setTimeout(go, ms)),
+  clock: Clock = system,
 ): Ask =>
 async (input) => {
   for (let sent = 1;; sent++) {
@@ -320,7 +324,7 @@ async (input) => {
         throw new Unanswered(provider, { model, texts, tries }, error)
       }
       let pause = waits[sent - 1]
-      if (pause > 0) await wait(pause)
+      if (pause > 0) await sleep(pause, undefined, clock)
     }
   }
 }
@@ -385,7 +389,7 @@ export let remote = (said: Remote): Batched => {
   }
   return batched(
     said.space ?? space(said),
-    halving(retrying(said.api, said.model, ask, said.waits)),
+    halving(retrying(said.api, said.model, ask, said.waits, said.clock)),
     said,
   )
 }

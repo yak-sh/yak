@@ -1,9 +1,9 @@
 // The HTTP embedder: two servers, one sentence — and what a fault does.
 
-import { test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
-import { cut, type Fetch, remote } from './remote.ts'
-import { Refused } from './embedder.ts'
+import { cut, type Fetch, remote, retrying } from './remote.ts'
+import { Refused, Unanswered } from './embedder.ts'
 
 // Float32 stores what it can: compare a vector at the precision it has.
 let round = (v: Float32Array) => [...v].map((n) => Math.round(n * 1e6) / 1e6)
@@ -157,4 +157,27 @@ test('a text refused past the model context is asked again as its opening half',
   })
   assertEquals([...await e.embed('x'.repeat(1000))], [1])
   assertEquals(sent, [1000, 500, 250])
+})
+
+test('a failing embedder is asked again on its clock, after each pause', async () => {
+  let time = clock()
+  let sent = 0
+  let down = retrying(
+    'workers-ai',
+    '@cf/m',
+    () => {
+      sent++
+      return Promise.reject(Error('3040: Capacity temporarily exceeded'))
+    },
+    [500, 2_000],
+    time,
+  )
+  let outcome = down(['x']).then(() => 'answered', (e) => e)
+  let at = async (ms: number) => {
+    await time.advance(ms)
+    return sent
+  }
+  equal([await at(0), await at(499), await at(1)], [1, 1, 2])
+  equal([await at(1_999), await at(1)], [2, 3])
+  assert(await outcome instanceof Unanswered)
 })
