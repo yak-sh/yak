@@ -264,3 +264,25 @@ test('a narrowed grant reaches one space and no other', async () => {
   assertEquals(await stable.spaces('p-1'), [moved])
   assertEquals(await stable.own('p-1'), moved)
 })
+
+// The platform's admin working in a space they hold no seat in (an Operator
+// opened administratively, operator-context.ts) stands there as its owner,
+// so their listing holds that space and its apps (T-7598).
+test('an administrative narrowing lists the space its holder has no seat in', async () => {
+  let platform = { eid: 'e-yak', slug: 'yak' } as unknown as Space
+  let asked: string[][] = []
+  let admins = {
+    ...dir,
+    at: (eid: string) => Promise.resolve(spaces.find((s) => s.eid == eid)),
+    platform: () => Promise.resolve(platform),
+    sitting: () => Promise.resolve(new Map([['e-yak', 'owner']])),
+    seats: () => Promise.resolve([]),
+    listingIn: (seats: { space: Space; role: string }[]) => {
+      asked.push(seats.map((s) => `${s.space.slug}:${s.role}`))
+      return Promise.resolve({ seats })
+    },
+  } as unknown as Directory
+  await narrowed(admins, undefined, 'e-dana', true).listing('p-1')
+  await narrowed(admins, undefined, 'e-dana', false).listing('p-1')
+  assertEquals(asked, [['dana:owner'], []])
+})

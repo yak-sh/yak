@@ -457,9 +457,24 @@ export let narrowed = (
         : null
     },
     // A listing is its seats here, which no one read of the whole directory
-    // says, so they are asked first and the rest in one read over them.
-    listing: async (person: string) =>
-      dir.listingIn(await self.seats(person), person),
+    // says, so they are asked first and the rest in one read over them. An
+    // administrative holder stands in the narrowed space as `role` says even
+    // with no seat there, so its listing holds that space and its apps, as
+    // every other door reading the space does (`reachHere`).
+    listing: async (person: string) => {
+      let seats = await self.seats(person)
+      if (!over || seats.some((s) => matches(s.space))) {
+        return dir.listingIn(seats, person)
+      }
+      let space = eid ? await dir.at(eid) : await dir.space(slug!)
+      let role = space && await ownRole(space, person)
+      return dir.listingIn(
+        space && role
+          ? [...seats, { space, role, seat: '', own: false }]
+          : seats,
+        person,
+      )
+    },
     spaces: async (person: string, role?: Role) => [
       ...(await dir.spaces(person, role)).filter(matches),
       ...(await also(role)).map((r) => r.space),
