@@ -26,8 +26,15 @@ export type Ran = {
 }
 
 /** What overlapped a window: the heaviest few, said, every row they read
- * between them, and the most rows one of them read (`heaviest`). */
-export type During = { named: string[]; rows: number; heaviest: number }
+ * between them, the most rows one of them read (`heaviest`), and whole, the
+ * statement of theirs that read the most (`statement`), which a name cuts
+ * short: a cut statement names a table, never which query it was. */
+export type During = {
+  named: string[]
+  rows: number
+  heaviest: number
+  statement?: string
+}
 
 /** How many pieces of work an object remembers, and how many clock ticks
  * of their reads. */
@@ -69,6 +76,7 @@ export let HEAVY = 512
  *   ],
  *   rows: 4300,
  *   heaviest: 4000,
+ *   statement: 'select apps',
  * })
  * // A request sent at 0 and taken at 1500, after a socket message at 50.
  * let late = work.begin('GET /query', 1500)
@@ -102,7 +110,7 @@ export let held = (keep = KEEP) => {
       else if (ticks.push({ one, at, rows }) > TICKS) ticks.shift()
       if (shape && rows >= HEAVY && rows > (one.most ?? 0)) {
         one.most = rows
-        one.shape = shape().slice(0, SHAPE)
+        one.shape = shape()
       }
     },
     end: (one: Ran, at: number) => void (one.end = at),
@@ -123,10 +131,15 @@ export let held = (keep = KEEP) => {
       let over = ran
         .filter((r) => r != except && r.at <= to && (r.end ?? to) >= from)
         .sort((a, b) => b.rows - a.rows || span(b, to) - span(a, to))
+      let most = over.reduce<Ran | undefined>(
+        (m, r) => (r.most ?? 0) > (m?.most ?? 0) ? r : m,
+        undefined,
+      )
       return {
         named: over.slice(0, NAMED).map((r) => said(r, to)),
         rows: over.reduce((n, r) => n + r.rows, 0),
         heaviest: over[0]?.rows ?? 0,
+        ...most?.shape ? { statement: most.shape } : {},
       }
     },
   }
@@ -137,7 +150,7 @@ let span = (r: Ran, now: number) => (r.end ?? now) - r.at
 let said = (r: Ran, now: number) =>
   `${r.what}${r.about ? ` ${r.about}` : ''} ${r.rows} rows ${span(r, now)} ms` +
   (r.end == null ? ' running' : '') +
-  (r.shape ? `, ${r.most} in one: ${r.shape}` : '')
+  (r.shape ? `, ${r.most} in one: ${r.shape.slice(0, SHAPE)}` : '')
 
 /**
  * How late a request reached an object, and how much of that was before the

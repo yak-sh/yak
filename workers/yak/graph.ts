@@ -6180,6 +6180,7 @@ export class Store extends Durable {
             : undefined,
           ran_rows: String(ran.rows),
           ran: ran.named.join('; ') || 'nothing',
+          statement: ran.statement,
         },
         { fault: DIRECTORY_STALL },
       )
