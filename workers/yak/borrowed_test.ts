@@ -24,6 +24,7 @@ import { appStore, storeName } from './directory.ts'
 import type { App } from '@yaks/platform/directory-types'
 import { ACROSS, HEED_OPERATOR } from '@yaks/platform/door'
 import { KERNEL } from '@yaks/platform/meta'
+import { sampleAt } from '@yaks/platform/visits'
 import { homesOf } from './homes.ts'
 import { fetch as serve } from './apps.ts'
 import { fetch as preview } from './preview.ts'
@@ -191,8 +192,7 @@ test('a stylesheet-only draft loads its borrowed vocabulary and rows from their 
 // A page of `app` watching the books it borrows, as the door that let its
 // socket in vouched `who`, with the app as the directory has it now: the
 // next `n` answers it is sent.
-let watching = async (slug: string, who: Record<string, string>) => {
-  let app = (await dir.app(space, slug))!
+let watching = async (app: App, who: Record<string, string>) => {
   let undo = installPair()
   let opened = await appStore(env.STORE, space, app, env)(
     '/ws',
@@ -222,7 +222,7 @@ let watching = async (slug: string, who: Record<string, string>) => {
 
 // Ada's loans page watches the books its app borrows from the shelf.
 let name = storeName(space, loans)
-let { ws, heard } = await watching('loans', ADA_OWNS)
+let { ws, heard } = await watching((await dir.app(space, 'loans'))!, ADA_OWNS)
 
 // It was answered before Kim was written, and again once she was.
 test('a watch of a borrowed word is answered from its home', async () =>
@@ -396,20 +396,29 @@ test("the app's worker can rehearse its own writes and has no standing at a priv
 })
 
 test('a sample visitor watching a word from a private home is refused', async () => {
-  // A stranger views a private app on offer at its sample, which is the store
-  // their socket opened (@yaks/platform/visits `visitorRole`).
+  // Keep the sample independent of the live Store, as in a publication.
+  // Give this sample a borrowed declaration to check the visitor's standing
+  // at its home, even though a newly published sample brings its own schema.
+  let sample = sampleAt(name, crypto.randomUUID())
   let offered = {
     entity: { eid: loans.eid },
     published: { name: 'loans', version: 1 },
-    demo: { store: name },
+    demo: { store: sample },
   }
   await dir.apply({ entities: [offered] }, KERNEL)
+  let app = { ...(await dir.app(space, 'loans'))!, store: sample }
+  await appStore(env.STORE, space, app, env).consume(
+    '/uses',
+    async (r) => equal((await r.json()).uses, ['book']),
+    { method: 'POST', body: JSON.stringify({ book: 'shelf' }) },
+    KERNEL,
+  )
   let viewer = {
     'x-yak-via': crypto.randomUUID(),
     'x-yak-role': 'viewer',
     'x-yak-visit': '1',
   }
-  equal(await (await watching('loans', viewer)).heard(), [UNLENT])
+  equal(await (await watching(app, viewer)).heard(), [UNLENT])
   await dir.apply({
     entities: [{ entity: { eid: loans.eid }, published: null, demo: null }],
   }, KERNEL)
@@ -418,7 +427,7 @@ test('a sample visitor watching a word from a private home is refused', async ()
 test('a home made private leaves the next answer of a watch it fed', async () => {
   await access('loans', 'public')
   await access('shelf', 'public')
-  let guest = await watching('loans', {})
+  let guest = await watching((await dir.app(space, 'loans'))!, {})
   equal(await guest.heard(), [['Dune', 'Emma', 'Kim']])
   await access('shelf', 'private')
   await shelved('Ulysses')
@@ -427,8 +436,8 @@ test('a home made private leaves the next answer of a watch it fed', async () =>
 })
 
 test("a read of a word borrowed from a home made private says it can't be read now", async () => {
-  let read = () =>
-    appStore(env.STORE, space, loans, env).consume(
+  let read = async () =>
+    appStore(env.STORE, space, (await dir.app(space, 'loans'))!, env).consume(
       '/query?q=.book&listing=1',
       (r) => r.json(),
       {},
