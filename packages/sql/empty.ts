@@ -10,9 +10,11 @@ import { literals } from './ident.ts'
 import { schemaOf } from './absent.ts'
 import { as, lit, type Select, select, table } from './ast.ts'
 
-// The directives that shape a selection's rows, and so leave no rows none:
-// an aggregate's answer is a row even of nothing.
-let rowwise = new Set(['order', 'fields', 'every', 'limit', 'after'])
+// The directives that take a page of a selection's rows, and so leave no rows
+// none, and that no file refuses. An aggregate's answer is a row even of
+// nothing, and an order or a projection the vocabulary cannot read is refused
+// by its lowering, whatever the file holds.
+let rowwise = new Set(['every', 'limit', 'after'])
 
 // Whether only an entity wearing the predicate's component can pass it, as a
 // statement reads it (./bind.ts `needs`): it is there, or compares a value.

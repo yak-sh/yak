@@ -62,7 +62,8 @@ test('a value of a component no table holds yet selects nothing', () => {
 
 // A new store's rule asks for rows of words it has never written, a page at a
 // time: it finds none without lowering a statement, as an extension told of
-// each query it begins counts them. An aggregate still answers its row.
+// each query it begins counts them. An aggregate still answers its row, and
+// an order is lowered, to be refused where the vocabulary cannot read it.
 let lowered = (query: string): [unknown, number] => {
   let begun = 0
   let extend = [{ name: 'counting', compile: {}, begin: () => void begun++ }]
@@ -73,7 +74,8 @@ let unworn: [string, [unknown, number]][] = [
   ['.link', [[], 0]],
   ['.link.to', [[], 0]],
   ['.link&!entity.eid .fields=* .limit=50 .after=one', [[], 0]],
-  ['(.link&.entity.eid=two)|(.link.to .order=entity.eid)', [[], 0]],
+  ['(.link&.entity.eid=two)|.link.to .limit=3', [[], 0]],
+  ['.link .order=link.to', [[], 1]],
   ['.link.to<a|.link.to>a|.link.to~=a', [[], 0]],
   ['.link.to!=a', [undefined, 1]],
   ['.link|.entity.eid=two', [undefined, 1]],
