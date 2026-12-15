@@ -21,6 +21,7 @@
     "npm:@gabrielbryk/jq-ts@1.7.0": "1.7.0_typescript@7.0.2",
     "npm:@huggingface/tokenizers@0.2.0": "0.2.0",
     "npm:@hyzyla/pdfium@3.0.0": "3.0.0",
+    "npm:@jridgewell/trace-mapping@~0.3.31": "0.3.31",
     "npm:@jsquash/webp@1.5.0": "1.5.0",
     "npm:@jsr/luca__esbuild-deno-loader@0.11.1": "0.11.1",
     "npm:@jsr/std__assert@1": "1.0.19",
@@ -108,6 +109,7 @@
     "npm:rollup@4.65.1": "4.65.1",
     "npm:rrule@2.8.1": "2.8.1",
     "npm:rrweb-player@2.3.1": "2.3.1",
+    "npm:scheduler@0.28.0": "0.28.0",
     "npm:semver@7.8.5": "7.8.5",
     "npm:sharp@0.35.5": "0.35.5",
     "npm:smol-toml@^1.9.1": "1.9.1",
@@ -3586,6 +3588,7 @@
         "npm:@gabrielbryk/jq-ts@1.7.0",
         "npm:@huggingface/tokenizers@0.2.0",
         "npm:@hyzyla/pdfium@3.0.0",
+        "npm:@jridgewell/trace-mapping@~0.3.31",
         "npm:@jsquash/webp@1.5.0",
         "npm:@jsr/luca__esbuild-deno-loader@0.11.1",
         "npm:@jsr/std__assert@1",
@@ -3973,6 +3976,7 @@
             "npm:@yaks/alias@0.2.41",
             "npm:@yaks/api@0.2.41",
             "npm:@yaks/blob@0.2.41",
+            "npm:@yaks/cloudflare@0.2.0",
             "npm:@yaks/code@0.2.41",
             "npm:@yaks/connections@0.2.41",
             "npm:@yaks/doc@0.2.41",
@@ -6283,6 +6287,7 @@
       "packages/tracker": {
         "packageJson": {
           "dependencies": [
+            "npm:@jridgewell/trace-mapping@~0.3.31",
             "npm:@yaks/api@0.2.41",
             "npm:@yaks/blob@0.2.41",
             "npm:@yaks/code@0.2.41",

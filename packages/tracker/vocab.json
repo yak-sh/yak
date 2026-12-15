@@ -519,7 +519,7 @@
       "noun": "bug",
       "verb": "show",
       "title": "Show bugs",
-      "description": "Read a bug, its marks and its newest retained occurrences in full, with the requests they ran during. Answers source-labelled rows, occurrences (how many it retains) and, where older ones remain, next: pass it as after to read the next page. Text and output.value for either store.",
+      "description": "Read a bug, its marks and its newest retained occurrences in full, with the requests they ran during. A yaks.app frame names the source line it was built from (source) where its Worker version's maps were kept. Answers source-labelled rows, occurrences (how many it retains) and, where older ones remain, next: pass it as after to read the next page. Text and output.value for either store.",
       "input": {
         "bug": {
           "type": "string",

@@ -16,6 +16,9 @@ export type Frame = {
   app?: boolean
   module?: string
   symbol?: string
+  /** where a bundle's frame was built from: `path:line:column` at the
+   * occurrence's commit (./bundled.ts) */
+  source?: string
 }
 export type Crumb = { at: string; category: string; message: string }
 export let comp = (row: Bundle | undefined, name: string): Comp =>

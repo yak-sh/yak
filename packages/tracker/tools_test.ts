@@ -214,6 +214,38 @@ test("a space's bug shows from its tracker, the scope its letter names", async (
   }, box)
   equal([asked?.get('scope'), asked?.get('bug')], [scope, ids[1]])
 })
+test('a platform bug shows its frames through the maps its version shipped with', async () => {
+  let occurrence = {
+    entity: { eid: ids[3] },
+    error: { tags: { script: 'yak', version: 'v1' } },
+    exception: { frames: [{ file: 'chunk-A.js', line: 1, column: 11 }] },
+  }
+  let worker = (() =>
+    Promise.resolve(
+      Response.json({ rows: [occurrence], occurrences: 1 }),
+    )) as typeof fetch
+  let bundles = () =>
+    Promise.resolve({
+      sha: 'abc',
+      maps: {
+        'chunk-A.js': {
+          version: 3,
+          sources: ['packages/a.ts'],
+          names: [],
+          mappings: 'AAAA,UAEI',
+        },
+      },
+    })
+  let [said] = await runs({}, { ...config, bundles }, worker).bug_show({
+    entity: { eid: ids[4] },
+    call: { args: { source: 'yaks.app', bug: ids[1] } },
+  }, box)
+  let [row] = (said.output as { value: { rows: Bundle[] } }).value.rows
+  equal(
+    (row.exception as { frames: { source?: string }[] }).frames[0].source,
+    'packages/a.ts:3:5',
+  )
+})
 test("a space's bug is resolved in its tracker, the scope its letter names", async () => {
   let asked: URL | undefined
   let worker = ((url: URL) => {

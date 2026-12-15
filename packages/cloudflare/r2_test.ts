@@ -53,3 +53,20 @@ test('put writes the object at its key', async () => {
     'PUT /accounts/a/r2/buckets/b/objects/.platform-assets/_yak/x.js',
   ])
 })
+
+test('get answers the object, or nothing where there is none', async () => {
+  let was = globalThis.fetch
+  globalThis.fetch = ((url: string) =>
+    Promise.resolve(
+      url.endsWith('/here')
+        ? new Response('bytes')
+        : new Response(null, { status: 404 }),
+    )) as typeof fetch
+  try {
+    let b = bucket({ CF_ACCOUNT: 'a', WORKERS_API: 'https://cf.test' }, 'b', {})
+    assertEquals(new TextDecoder().decode(await b.get('here')), 'bytes')
+    assertEquals(await b.get('gone'), undefined)
+  } finally {
+    globalThis.fetch = was
+  }
+})

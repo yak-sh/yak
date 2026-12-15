@@ -1,6 +1,6 @@
 // One R2 bucket through the account API, for code with no binding to it: a
 // deploy door keeping files in a bucket its Worker reads.
-import { type Account, accountUrl, answered, resent } from './api.ts'
+import { type Account, accountUrl, answered, failure, resent } from './api.ts'
 
 type Listed = { key: string }[]
 type Page = { result_info?: { cursor?: string; is_truncated?: boolean } }
@@ -13,6 +13,8 @@ export let bucket = (env: Account, name: string, headers: HeadersInit) => {
     env,
     `/r2/buckets/${encodeURIComponent(name)}/objects`,
   )
+  let path = (key: string) =>
+    `${objects}/${key.split('/').map(encodeURIComponent).join('/')}`
   return {
     /** Every key under `prefix`, a thousand to a call. */
     keys: async (prefix: string): Promise<Set<string>> => {
@@ -30,10 +32,20 @@ export let bucket = (env: Account, name: string, headers: HeadersInit) => {
         cursor = page.result_info.cursor
       }
     },
+    /** The object at `key` as bytes, or undefined where there is none. */
+    get: async (key: string): Promise<Uint8Array<ArrayBuffer> | undefined> => {
+      let r = await resent(path(key), { headers })
+      if (r.status == 404) return void await r.body?.cancel()
+      if (!r.ok) {
+        await r.body?.cancel()
+        throw failure(r.status, `R2 ${name} ${key} answered ${r.status}`)
+      }
+      return new Uint8Array(await r.arrayBuffer())
+    },
     put: async (key: string, body: BodyInit) =>
       void await answered(
         await resent(
-          `${objects}/${key.split('/').map(encodeURIComponent).join('/')}`,
+          path(key),
           { method: 'PUT', headers, body },
         ),
       ),

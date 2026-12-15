@@ -41,7 +41,16 @@ repository's.
   Cloudflare never answers a secret's value back.
 - `./r2`: `bucket({CF_ACCOUNT, WORKERS_API?}, name, headers)` is one R2 bucket
   for code with no binding to it: `keys(prefix)` lists every key under a prefix,
-  a thousand to a call, and `put(key, body)` writes one object.
+  a thousand to a call, `get(key)` reads one object's bytes (undefined where
+  there is none), and `put(key, body)` writes one object.
+- `./source-maps`: a Worker version's source maps after Cloudflare stops
+  answering them (it answers only the newest upload's).
+  `keepMaps(bucket,
+  script, sha, dir, root)` keeps a bundle's maps under its
+  Worker and commit, sources named from `root` and their text left out (Git has
+  it at the commit); `keptMaps(account, bucket, headers)` reads a version's back
+  by its id, through the commit its message leads with, or says why there are
+  none.
 - `./durable-transfer` builds the migration for the Worker receiving an existing
   namespace. It reads ownership by namespace ID, so returning the namespace or
   resuming a partial transfer uses the same operation. It also rewrites bindings

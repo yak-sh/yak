@@ -60,3 +60,19 @@ test('lending tracker capabilities keeps configured values live', () => {
   token = 'second'
   equal(options.token, 'second')
 })
+
+test('a configured maps bucket lends bug_show its bundles reader', () => {
+  let asked: unknown[] = []
+  let bundles = (maps: unknown, cwd: string) => {
+    asked.push([maps, cwd])
+    return () => Promise.resolve({ missing: 'none' })
+  }
+  let maps = { account: 'acc', bucket: 'blobs' }
+  let options = trackerOptions(
+    { code, maps },
+    undefined,
+    undefined,
+    bundles,
+  ) as { bundles?: unknown }
+  equal([typeof options.bundles, asked], ['function', [[maps, '/checkout']]])
+})

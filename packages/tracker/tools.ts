@@ -31,6 +31,7 @@ import { type Explanation, explanation } from './resolution.ts'
 import { survivor } from './merge.ts'
 import { occurring } from './reading.ts'
 import { bugsIn, everywhere } from './everywhere.ts'
+import { type Bundles, unbundledRow } from './bundled.ts'
 
 /** The part of a store the bug tools read and mark: this graph, or the box
  * tracker's graph over its wire. */
@@ -191,6 +192,9 @@ export type ToolOptions = Options & {
    * `http://127.0.0.1:5175`; without it the box is this graph */
   box?: string
   commits?: (sha: string) => Promise<string[]>
+  /** the maps each yaks.app Worker version shipped with, which bug_show
+   * reads its occurrences' frames through */
+  bundles?: Bundles
 }
 
 export let runs = (
@@ -325,8 +329,14 @@ export let runs = (
             ...cursor ? { after: cursor } : {},
             ...args.scope ? { scope: str(args.scope) } : {},
           }),
-        )
-        return answer(call, shown as Shown, 'yaks.app')
+        ) as Shown
+        let { bundles } = options
+        if (bundles) {
+          shown.rows = await Promise.all(
+            shown.rows.map((row) => unbundledRow(row, bundles)),
+          )
+        }
+        return answer(call, shown, 'yaks.app')
       }
       return answer(call, await bug(box(g), str(args.bug), size, cursor))
     },

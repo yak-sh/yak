@@ -342,6 +342,12 @@ expired, the page saves its visible view with the service worker and reloads
 once at its current address. Operator drafts use the synced draft store and its
 local recovery copies.
 
+A deploy also keeps each Worker's source maps in the `yak-blobs` bucket, under
+`.source-maps/<worker>/<commit>.json.gz` (about 5 MB for the kernel), so
+`bug_show` can name the source line of a stack frame from a version that no
+longer serves. The `source-map-retention` lifecycle rule expires them after 30
+days.
+
 The sandbox tools use the Cloudflare provider in
 [@yaks/machine](../../packages/machine/README.md#cloudflare-containers).
 `sandbox.ts` checks allowances, supplies the caller's scoped grant, and counts

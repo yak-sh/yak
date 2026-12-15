@@ -146,6 +146,13 @@ export let reads = (
 export let shaIn = (message?: string): string | undefined =>
   message?.match(/^([a-f\d]{40})\b/i)?.[1].toLowerCase()
 
+/// commitIn('inputs:x\n739f56b25cae820c8541a8b4a1ade2f7a6c7e9be\ngraph:y') -> '739f56b25cae820c8541a8b4a1ade2f7a6c7e9be'
+/// commitIn('739f56b25cae820c8541a8b4a1ade2f7a6c7e9be A subject') -> '739f56b25cae820c8541a8b4a1ade2f7a6c7e9be'
+/** The commit a deploy message names: the kernel's starts with it, an object
+ * host's carries it on a line of its own. */
+export let commitIn = (message: string): string | undefined =>
+  /^([a-f\d]{40})\b/im.exec(message)?.[1].toLowerCase()
+
 /// messageOf({ annotations: { 'workers/message': 'm' } }) -> 'm'
 /// messageOf(undefined) -> ''
 /** A version's or deployment's message, or nothing. */

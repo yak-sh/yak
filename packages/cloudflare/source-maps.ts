@@ -1,0 +1,151 @@
+// A Worker version's source maps, kept where a reader of its stacks finds
+// them. Cloudflare takes a version's maps with its upload but answers only the
+// newest upload's, and a build renames nearly every module, so a frame of an
+// older version names a module no map Cloudflare gives back covers. A deploy
+// keeps its bundle's maps under its Worker and commit; a reader finds a
+// version's commit in its message (./deployed `commitIn`) and reads them back.
+//
+// The maps are kept without the sources they carry: Git holds each source at
+// the commit, and the maps alone are a third of the bytes.
+
+import * as io from '@yaks/file/io'
+import { join, relative, resolve } from 'node:path'
+import { type Account, accountUrl, answered, resent } from './api.ts'
+import { bucket } from './r2.ts'
+import { commitIn, messageOf } from './deployed.ts'
+
+/** One module's source map, its sources named from the repository's root. */
+export type SourceMap = {
+  version: number
+  sources: string[]
+  names: string[]
+  mappings: string
+  file?: string
+}
+
+/** A bundle's maps by the file name its modules' stack frames carry. */
+export type Maps = Record<string, SourceMap>
+
+/// mapsKey('yak-store', 'abc') -> '.source-maps/yak-store/abc.json.gz'
+/** Where a Worker's maps at a commit are kept. */
+export let mapsKey = (script: string, sha: string) =>
+  `.source-maps/${script}/${sha}.json.gz`
+
+let squeezed = (
+  bytes: Uint8Array<ArrayBuffer>,
+  stream: CompressionStream | DecompressionStream,
+) => new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()
+
+/** Maps packed to keep: JSON, gzipped. */
+export let packed = async (maps: Maps): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(
+    await squeezed(
+      new TextEncoder().encode(JSON.stringify(maps)),
+      new CompressionStream('gzip'),
+    ),
+  )
+
+/** Maps read back from what {@link packed} made. */
+export let unpacked = async (
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<Maps> =>
+  JSON.parse(
+    new TextDecoder().decode(
+      await squeezed(bytes, new DecompressionStream('gzip')),
+    ),
+  )
+
+/** The maps a bundler wrote beside the modules in `dir`, by module file name,
+ * each source named from `root` and the sources' text left out. */
+export let bundleMaps = (dir: string, root: string): Maps => {
+  let maps: Maps = {}
+  for (let { name, isFile } of io.readDirSync(dir)) {
+    if (!isFile || !name.endsWith('.js.map')) continue
+    let raw = JSON.parse(io.readTextFileSync(join(dir, name)))
+    let base = resolve(dir, raw.sourceRoot ?? '')
+    maps[name.slice(0, -'.map'.length)] = {
+      version: raw.version,
+      sources: (raw.sources as string[]).map((source) =>
+        relative(root, resolve(base, source))
+      ),
+      names: raw.names ?? [],
+      mappings: raw.mappings,
+    }
+  }
+  return maps
+}
+
+type Blobs = ReturnType<typeof bucket>
+
+/** Keep the maps of the bundle in `dir` for `script` deployed at `sha`.
+ * Answers how many modules' maps it kept. */
+export let keepMaps = async (
+  blobs: Pick<Blobs, 'put'>,
+  script: string,
+  sha: string,
+  dir: string,
+  root: string,
+): Promise<number> => {
+  let maps = bundleMaps(dir, root)
+  let count = Object.keys(maps).length
+  if (count) {
+    await blobs.put(mapsKey(script, sha), new Blob([await packed(maps)]))
+  }
+  return count
+}
+
+/** What a reader of kept maps answers for a Worker's version: its maps, or
+ * why there are none. */
+export type Kept = { maps: Maps; sha: string } | { missing: string }
+
+/** A reader of the maps deploys kept in `name`, by Worker and version id,
+ * through the account's API with `headers`. The last few versions' maps
+ * stay read, since one bug's occurrences mostly share a version. */
+export let keptMaps = (
+  env: Account,
+  name: string,
+  headers: () => Promise<HeadersInit>,
+  keep = 4,
+) => {
+  let read = new Map<string, Promise<Kept>>()
+  let shaOf = async (script: string, version: string) => {
+    let r = await resent(
+      accountUrl(
+        env,
+        `/workers/scripts/${encodeURIComponent(script)}/versions/${
+          encodeURIComponent(version)
+        }`,
+      ),
+      { headers: await headers() },
+    )
+    return commitIn(
+      messageOf(await answered(r) as Parameters<typeof messageOf>[0]),
+    )
+  }
+  let load = async (script: string, version: string): Promise<Kept> => {
+    let sha = await shaOf(script, version)
+    if (!sha) {
+      return { missing: `${script} ${version}'s message names no commit` }
+    }
+    let bytes = await bucket(env, name, await headers()).get(
+      mapsKey(script, sha),
+    )
+    if (!bytes) return { missing: `no maps kept for ${script} at ${sha}` }
+    return { maps: await unpacked(bytes), sha }
+  }
+  return (script: string, version: string): Promise<Kept> => {
+    let key = `${script}@${version}`
+    let got = read.get(key)
+    if (!got) {
+      got = load(script, version)
+      got.catch(() => read.delete(key))
+    }
+    read.delete(key)
+    read.set(key, got)
+    for (let old of read.keys()) {
+      if (read.size <= keep) break
+      read.delete(old)
+    }
+    return got
+  }
+}

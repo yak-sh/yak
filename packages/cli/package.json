@@ -68,6 +68,7 @@
     "@yaks/alias": "0.2.41",
     "@yaks/api": "0.2.41",
     "@yaks/blob": "0.2.41",
+    "@yaks/cloudflare": "0.2.0",
     "@yaks/code": "0.2.41",
     "@yaks/edge": "0.2.41",
     "@yaks/effects": "0.2.41",

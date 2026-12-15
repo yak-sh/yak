@@ -41,6 +41,7 @@ import { WATCHED } from '@yaks/admin/watched'
 import { pendingFixes } from '@yaks/admin/deploy-fixes'
 import { workers } from '@yaks/cloudflare/staged-worker'
 import { bucket } from '@yaks/cloudflare/r2'
+import { keepMaps } from '@yaks/cloudflare/source-maps'
 import { DASHBOARD_WARM_VERSION } from '@yaks/platform/routes'
 import {
   bindObjectHosts,
@@ -52,6 +53,7 @@ import {
   objectScript,
 } from '@yaks/platform/object-hosts'
 import {
+  commitIn,
   commits,
   credentials,
   environment as namedEnvironment,
@@ -60,6 +62,7 @@ import {
   type Reads,
   reads,
   script,
+  shaIn,
   sole,
 } from '@yaks/cloudflare/deployed'
 export { stale } from '@yaks/cli/dependencies'
@@ -148,6 +151,46 @@ export let archiveScripts = async (
     if (result.status == 'rejected') throw result.reason
   }
   return count
+}
+
+/** Keep the source maps of the bundle in `output`, which the Worker `name`
+ * is deployed with, under the commit the deploy's message leads with.
+ * Cloudflare answers only the newest upload's maps, so bug_show reads an
+ * older version's frames through these (@yaks/cloudflare/source-maps). Every
+ * environment's are kept in production's BLOBS bucket, where one reader
+ * finds them. A deploy whose maps could not be kept still goes live: the
+ * failure is said in its log, and a reader of that version's frames is told
+ * no maps were kept. */
+export let keepSourceMaps = async (
+  argv: string[],
+  output: string,
+  name: string,
+) => {
+  let sha = shaIn(argv[argv.indexOf('--message') + 1])
+  if (!sha || argv.includes('--dry-run')) return
+  try {
+    let toml = io.readTextFileSync(join(dir, 'wrangler.toml'))
+    let blobs = (parse(toml) as R2Config).r2_buckets
+      ?.find(({ binding }) => binding == 'BLOBS')?.bucket_name
+    let { account } = script(toml)
+    if (!blobs || !account) {
+      throw new Error('wrangler.toml names no BLOBS bucket')
+    }
+    let kept = await keepMaps(
+      bucket({ CF_ACCOUNT: account }, blobs, await deployHeaders()),
+      name,
+      sha,
+      output,
+      repo,
+    )
+    console.log(`Source maps: kept ${kept} modules' for ${name} at ${sha}`)
+  } catch (error) {
+    console.error(
+      `Source maps: not kept for ${name} at ${sha}: ${
+        (error as Error).message
+      }`,
+    )
+  }
 }
 
 // A promise started now and awaited later: its failure reaches the step that
@@ -627,11 +670,6 @@ let graphDigest = async (root: string, meta: string) => {
 }
 
 let graphOf = (message: string) => /^graph:([a-f0-9]{64})$/m.exec(message)?.[1]
-
-/** The commit a deploy message names: the kernel's starts with it, an object
- * host's carries it on a line of its own (`siblingMessage`). */
-let commitIn = (message: string) =>
-  /^([a-f\d]{40})\b/im.exec(message)?.[1].toLowerCase()
 
 /** One fact read from what serves: from its deployment summary, else from
  * its version's full annotation, which a summary cut at 50 characters lacks. */
@@ -1424,6 +1462,7 @@ let uploadObjectHost = async (
   let digest = inputsOf(stringify(config), [], contents(output, shipped))
   let file = preparedConfig(path, config, { entry, output })
   try {
+    let kept = keepSourceMaps(argv, output, config.name)
     let step = await hostStep(
       relative(dir, file),
       {
@@ -1433,7 +1472,9 @@ let uploadObjectHost = async (
       },
       (served) => urgent(served, graph),
     )
-    return step ? await run(step, true) : 0
+    let code = step ? await run(step, true) : 0
+    await kept
+    return code
   } finally {
     io.removeSync(file)
   }
@@ -2106,10 +2147,17 @@ if (import.meta.main) {
                 built.output && command(args) == 'deploy' &&
                 !args.includes('--dry-run')
               ) {
-                await timed(
-                  'Browser module archive',
-                  () => archiveScripts(args),
-                )
+                await Promise.all([
+                  timed('Browser module archive', () => archiveScripts(args)),
+                  keepSourceMaps(
+                    argv,
+                    built.output,
+                    script(
+                      io.readTextFileSync(join(dir, 'wrangler.toml')),
+                      at,
+                    ).name!,
+                  ),
+                ])
               }
               return args
             }),

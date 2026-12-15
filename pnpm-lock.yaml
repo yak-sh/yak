@@ -225,6 +225,9 @@ importers:
       '@hyzyla/pdfium':
         specifier: 3.0.0
         version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
+      '@jridgewell/trace-mapping':
+        specifier: ^0.3.31
+        version: 0.3.31
       '@jsquash/webp':
         specifier: 1.5.0
         version: 1.5.0
@@ -1173,6 +1176,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.41
         version: link:../blob
+      '@yaks/cloudflare':
+        specifier: 0.2.0
+        version: link:../cloudflare
       '@yaks/code':
         specifier: 0.2.41
         version: link:../code
@@ -6435,6 +6441,9 @@ importers:
 
   packages/tracker:
     dependencies:
+      '@jridgewell/trace-mapping':
+        specifier: ^0.3.31
+        version: 0.3.31
       '@yaks/api':
         specifier: 0.2.41
         version: link:../api

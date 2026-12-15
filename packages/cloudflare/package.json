@@ -15,6 +15,7 @@
     "./wrangler": "./wrangler.ts",
     "./scripts": "./scripts.ts",
     "./r2": "./r2.ts",
+    "./source-maps": "./source-maps.ts",
     "./hostnames": "./hostnames.ts"
   },
   "license": "Apache-2.0",

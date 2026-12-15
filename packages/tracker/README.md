@@ -25,6 +25,7 @@ every row it captures, so no bug title, occurrence, letter or digest quotes one.
 | `./effects`    | `error_group`, `error_frames`, `bug_settle`, `bug_digest`                                           |
 | `./views`      | Bug pages, list rows, error frames and the Bugs destination                                         |
 | `./tools`      | `bug_list`, `bug_show`, `bug_resolve`, `bug_archive`, `bug_reopen`, `tracker_retry`, `tracker_drop` |
+| `./bundled`    | A bundle's frames mapped to their sources through the maps its Worker version shipped with          |
 | `./service`    | Spool record admission and acknowledgement                                                          |
 | `./remote`     | Signed remote reads, bug marks and durable error delivery                                           |
 | `./poll`       | A polled watch of the platform tracker's bugs, or a space tracker's, with marks                     |
@@ -595,7 +596,13 @@ URL, so its door asks the box who that run is and a mark records the agent in
 `by` and its session in `via`, whether it came this way or from
 `yak --config ~/.yak/tracker.json`. So one set of tools serves both trackers.
 The `code.cwd` option names the checkout a resolution's commits are read from,
-so `--since` and `--fix` take a short sha as Git reads it:
+so `--since` and `--fix` take a short sha as Git reads it. The `maps` option
+names the bucket Worker deploys keep their source maps in
+(@yaks/cloudflare/source-maps): `bug show --source yaks.app` then gives each
+minified frame its `source`, `path:line:column` at the commit the occurrence's
+Worker version was built from (the exception's `sources`), or says in the
+exception's `maps` why that version has none. It reads them with Wrangler's own
+sign-in (./bundled.ts maps; @yaks/cli lends the reader):
 
 ```json
 {
@@ -605,6 +612,7 @@ so `--since` and `--fix` take a short sha as Git reads it:
     "source": "yaks.app",
     "box": "http://127.0.0.1:5175",
     "code": { "cwd": "/home/me/code/yak" },
+    "maps": { "account": "<cloudflare account id>", "bucket": "yak-blobs" },
     "remote": {
       "url": "https://tracker.example",
       "secret": { "secret": "TRACKER_SECRET" }
