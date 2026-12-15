@@ -23,6 +23,10 @@ import { digest } from '@yaks/graph/sha256'
 
 let k = await kernel()
 
+// What a deploy naming a closed draft is told, by what is open and what
+// released it, is draft-choice.ts `deployDraftRefusal`'s
+// (draft-choice_test.ts); here, that the deploy reads both and its retry
+// releases the replacement.
 test('deploying a closed draft names its replacement and keeps it open for retry', async () => {
   let space = unique('replacement')
   let app = { space, app: 'notes' }
@@ -33,30 +37,13 @@ test('deploying a closed draft names its replacement and keeps it open for retry
       .value!.draft
   let stale = await write('<h1>First</h1>')
   await agent.tool('app_deploy', { ...app, draft: stale })
-  let missing = await assertRejects(
-    () => agent.tool('app_deploy', { ...app, draft: 'null' }),
-    Error,
-    'There are no open drafts for notes. The live version is v1.',
-  )
-  assertStringIncludes(
-    missing.message,
-    'write the change with app_files first',
-  )
-  let closed = await assertRejects(
-    () => agent.tool('app_deploy', { ...app, draft: stale }),
-    Error,
-    `Draft ${stale} of notes was released as v1, the live version, so ` +
-      'its change is already live.',
-  )
-  assertStringIncludes(closed.message, 'no open drafts')
-
   let draft = await write('<h1>Replacement</h1>')
   let replaced = await assertRejects(
     () => agent.tool('app_deploy', { ...app, draft: stale }),
     Error,
-    'The current draft',
+    `Draft ${stale} of notes was released as v1, the live version`,
   )
-  assertStringIncludes(replaced.message, String(draft))
+  assertStringIncludes(replaced.message, `The current draft is ${draft}`)
   let live = await k.at(`${space}.yaks.app`, '/notes/')
   assertStringIncludes(await live.text(), '<h1>First</h1>')
   let retry = replaced.message.split('\n').find((line) =>
