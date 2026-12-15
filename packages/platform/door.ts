@@ -20,7 +20,7 @@ import { type Clock, system } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'
 import { drifts, parse } from '@yaks/query'
 import { answerBy } from '@yaks/workerd/fetch'
-import { kept as keptRead, type Stored } from '@yaks/workerd/cache'
+import { kept as keptRead, noStore, type Stored } from '@yaks/workerd/cache'
 import type { Wait } from '@yaks/workerd/waits'
 import {
   ambient,
@@ -484,7 +484,10 @@ let admissionOf = (headers: Headers) => {
  * key, as what a query means is the release's. */
 export let keptKey = (name: string, req: Request): Request | undefined => {
   let url = new URL(req.url)
-  if (req.method != 'GET' || url.pathname != '/query') return
+  if (
+    req.method != 'GET' || url.pathname != '/query' ||
+    url.searchParams.get('live') == '1' || noStore(req)
+  ) return
   if ([...SOMEONE, BRANCH].some((header) => req.headers.has(header))) return
   // The former keys could hold answers to a browser instrument's queries.
   let key = new URL(`https://yaks.app/_kept/public/${encodeURIComponent(name)}`)
@@ -895,7 +898,9 @@ export let storeOf = (
         clock,
       )
     }
-    let key = !write && kept ? keptKey(name, req) : undefined
+    let key = !write && kept && app?.access == 'public'
+      ? keptKey(name, req)
+      : undefined
     if (key && kept) {
       return keptRead(
         kept,

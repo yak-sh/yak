@@ -1,3 +1,4 @@
+import { noStore } from '@yaks/workerd/cache'
 import type { Given, Handed } from '@yaks/platform/app-command'
 import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
@@ -207,6 +208,7 @@ import { platformPath } from './router.ts'
 import { covered } from '@yaks/platform/home-router'
 import {
   browsing,
+  newcomer,
   nobody,
   sessionPerson,
   sessionReading,
@@ -2241,6 +2243,7 @@ let queryStore = async (
     )
     if (friends) return friends
     let live = url.searchParams.get('live') == '1'
+    if (noStore(req)) headers['cache-control'] = 'no-store'
     return Response.json(
       await queried(env, space, app, who, line, live, headers),
     )
@@ -3038,7 +3041,7 @@ export let query = (req: Request, env: Env): Promise<Response> =>
     )
     return access instanceof Response
       ? access
-      : queryAnswer(env, dir, c, step, access)
+      : queryAnswer(env, dir, c, step, access, visitor)
   })
 
 // A store of a stranger's own, born for their first write,
@@ -3557,12 +3560,19 @@ let queryAnswer = async (
     Awaited<ReturnType<typeof appAccess>>,
     Response
   >,
+  visitor: Request,
 ) => {
   let walls = sandboxed(original)
+  // The browser still receives its new seal. Its first public read has no
+  // standing on that instrument yet, so Store sees the same read as Site.
+  let reader = !itself && !opened && app == original && !who.person &&
+      who.via && newcomer(visitor, who.via) && publicData(app, req, path)
+    ? { ...who, via: undefined }
+    : who
   let answer = await apiAllowed(req, path, who.person, !!itself, env.API_RATE)
     ? await c.time('api', () =>
       queryStore(
-        apiAsk(req, env, dir, space, app, '/query', who),
+        apiAsk(req, env, dir, space, app, '/query', reader),
         dir,
         c,
         !itself && !opened?.attached && (!walls || !!opened),
@@ -4129,7 +4139,7 @@ let served = async (
   if (to.to == 'api') {
     let apiPath = to.door
     if (apiPath == '/query') {
-      if (!edge) return queryAnswer(env, dir, c, step, access)
+      if (!edge) return queryAnswer(env, dir, c, step, access, visitor)
       if (!data) return passed(true)
       let answer = await queryStore(
         apiAsk(req, env, dir, space, app, apiPath, who),

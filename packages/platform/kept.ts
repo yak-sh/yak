@@ -65,6 +65,7 @@ import { matches } from '@yaks/blob/serve'
 import { addressed } from '@yaks/blob'
 import { sha256 } from '@yaks/graph/sha256'
 import { mode } from '@yaks/member/words'
+import { noStore } from '@yaks/workerd/cache'
 import { COOKIE, cookieValue, HOST_COOKIE } from './cookie.ts'
 import { type Assets, declared, decoded, page, workerFirst } from './files.ts'
 import { apex, type Host, url } from './host.ts'
@@ -604,10 +605,7 @@ export let publicRead = (path: string): PublicRead | null => {
  * edge lifetime. Explicit live queries and no-store requests bypass it. */
 export let dataAtEdge = (req: Request, path = new URL(req.url).pathname) => {
   let read = publicRead(path)
-  if (
-    !read || req.method != 'GET' || req.cache == 'no-store' ||
-    /(?:^|,)\s*no-store\s*(?:,|$)/i.test(req.headers.get('cache-control') ?? '')
-  ) return false
+  if (!read || req.method != 'GET' || noStore(req)) return false
   return read != 'query' || new URL(req.url).searchParams.get('live') != '1'
 }
 

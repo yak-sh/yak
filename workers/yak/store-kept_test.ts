@@ -1,0 +1,163 @@
+import { clock, equal, ok, test, tick } from '@yaks/testing'
+import { ACROSS, objectOf } from '@yaks/platform/door'
+import { pageAt } from '@yaks/platform/kept'
+import { KERNEL } from '@yaks/platform/meta'
+import { within } from '@yaks/workerd/defects'
+import { appStore, storeName } from './directory.ts'
+import { fetch as gateway } from './apps.ts'
+import { fetch as site } from './site.ts'
+import { COOKIE } from '@yaks/platform/cookie'
+import { SECRET, seeded, visit } from './serving-data-probe.ts'
+import { preparedPlatform } from './testing.ts'
+import type { Env } from './env.ts'
+
+for (let route of ['Site', 'gateway'] as const) {
+  test(`a paused app Store answers a public query through ${route}`, async () => {
+    await using p = preparedPlatform(SECRET)
+    let { app, dir, space } = await seeded(p.env)
+    let eid = crypto.randomUUID()
+    let wrote = await appStore(p.env.STORE, space, app, p.env)('/apply', {
+      body: JSON.stringify([{ entity: { eid }, doc: { title: 'Soup' } }]),
+      method: 'POST',
+    }, KERNEL)
+    equal(wrote.status, 200, await wrote.text())
+    await p.settled()
+
+    let time = clock(), paused = false, reads: Request[] = []
+    let shelf = new Map<string, Response>(), held: Promise<void>[] = []
+    let primary = p.env.STORE, target = objectOf(storeName(space, app))
+    let env: Env = {
+      ...p.env,
+      SITE: undefined,
+      CLOCK: time,
+      STORE: {
+        idFromName: (name) => primary.idFromName(name),
+        get: (id, opts) => ({
+          fetch: (req) => {
+            if (id == target && new URL(req.url).pathname == '/query') {
+              reads.push(req)
+              if (paused) {
+                return new Promise<Response>((_, fail) => {
+                  let stop = () => fail(req.signal.reason)
+                  if (req.signal.aborted) stop()
+                  else {req.signal.addEventListener('abort', stop, {
+                      once: true,
+                    })}
+                })
+              }
+            }
+            return primary.get(id, opts).fetch(req)
+          },
+        }),
+      },
+      KEPT_ANSWERS: () =>
+        Promise.resolve({
+          match: (req) => Promise.resolve(shelf.get(req.url)?.clone()),
+          put: (req, answer) =>
+            Promise.resolve(void shelf.set(req.url, answer)),
+        }),
+    }
+    let path = '/cookbook/api/query'
+    let query = `?q=${
+      encodeURIComponent(`.entity.eid=${eid}&.fields=doc.title`)
+    }`
+    let ask = (search = query, init?: RequestInit) =>
+      route == 'Site'
+        ? site(
+          new Request(pageAt('ada.yaks.app', path, null, undefined, search)),
+          env,
+        )
+        : gateway(visit(path + search, init), env)
+    let run = async (request: () => Promise<Response>) => {
+      let result: { answer?: Response; error?: unknown } = {}
+      let started = time.now(), before = reads.length
+      void within({}, {}, request, time, { retain: (work) => held.push(work) })
+        .then(
+          (answer) => result.answer = answer,
+          (error) => result.error = error,
+        )
+      for (
+        let turn = 0;
+        !result.answer && !result.error && turn < 1_000;
+        turn++
+      ) {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        // Advance on the stalled Store, once route and seal verification have
+        // completed. They use real crypto scheduling, outside the test clock.
+        if (
+          paused && reads.length > before && !result.answer && !result.error
+        ) {
+          if (time.now() - started >= 20_000) break
+          await time.advance(1_000)
+          await tick()
+        }
+      }
+      if (result.error) throw result.error
+      let answer = result.answer
+      if (!answer) {
+        throw new Error(
+          'the request did not finish before the fixture deadline',
+        )
+      }
+      await Promise.all(held.splice(0))
+      return [answer, time.now() - started] as const
+    }
+
+    let [warm] = await run(ask)
+    equal(warm.status, 200)
+    equal(reads.at(-1)!.headers.get('x-yak-via'), null)
+    let expected = await warm.text()
+    ok(expected.includes('Soup'), expected)
+    equal(shelf.size, 1)
+    paused = true
+    let before = reads.length
+    let [answer, elapsed] = await run(ask)
+    equal(answer.status, 200)
+    equal(await answer.text(), expected)
+    ok(
+      reads.length > before,
+      'the primary app Store received the paused request',
+    )
+    ok(elapsed < 10_000, `kept answer took ${elapsed} ms`)
+
+    let [live] = await run(() => ask(query + '&live=1'))
+    if (route == 'Site') {
+      equal(live.status, 204)
+    } else {
+      equal(live.status, 504)
+      let noStore = { headers: { 'cache-control': 'no-store' } }
+      let [fresh] = await run(() => ask(query, noStore))
+      equal(fresh.status, 504)
+      equal(reads.at(-1)!.headers.get('cache-control'), 'no-store')
+      let cookie = warm.headers.get('set-cookie')?.split(';')[0]
+      ok(cookie?.startsWith(`${COOKIE}=`), 'the browser receives its new seal')
+      let [returning] = await run(() =>
+        ask(query, { headers: { cookie: cookie! } })
+      )
+      equal(returning.status, 504)
+      ok(reads.at(-1)!.headers.has('x-yak-via'), 'the returning seal is scoped')
+
+      let door = appStore(env.STORE, space, app, env)
+      let [direct] = await run(() =>
+        door(`/query${query}&listing=1`, noStore, { [ACROSS]: '1' })
+      )
+      equal(direct.status, 504)
+      equal(reads.at(-1)!.headers.has('x-yak-via'), false)
+      paused = false
+      let [uncached] = await run(() =>
+        door(`/query${query}&live=1&listing=1`, {}, { [ACROSS]: '1' })
+      )
+      equal(uncached.status, 200)
+      await uncached.body?.cancel()
+      equal(shelf.size, 1)
+      paused = true
+    }
+
+    await dir.stamp({
+      entities: [{ entity: { eid: app.eid }, app: { access: 'private' } }],
+    })
+    let [hidden] = await run(ask)
+    equal(hidden.status, route == 'Site' ? 204 : 401)
+    ok(!(await hidden.text()).includes('Soup'))
+  })
+}

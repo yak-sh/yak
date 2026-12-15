@@ -47,6 +47,11 @@ let HITS = ['HIT', 'UPDATING', 'STALE']
 export let hit = (res: Response): boolean =>
   HITS.includes(res.headers.get('cf-cache-status') ?? '')
 
+/** Whether the caller explicitly bypassed the response cache. */
+export let noStore = (req: Request): boolean =>
+  req.cache == 'no-store' ||
+  /(?:^|,)\s*no-store\s*(?:,|$)/i.test(req.headers.get('cache-control') ?? '')
+
 /** A service binding to an entrypoint. */
 export type Bound = { fetch(req: Request): Promise<Response> }
 
