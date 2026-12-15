@@ -2,7 +2,7 @@
 
 `start(product, draft)` creates a serializable preparation checkpoint. Each
 `advance(checkpoint, io)` completes one stage: one ordered source page, eight
-immutable PDF fragments, or four page previews. Persist the returned checkpoint
+immutable PDF fragments, or one page preview. Persist the returned checkpoint
 and schedule the next command. Only a result carrying `revision` is a complete
 manifest; pending work cannot be reviewed, quoted or purchased. A failed stage
 retries from the last checkpoint without restarting completed stages. At most
