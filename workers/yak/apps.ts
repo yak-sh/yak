@@ -2650,10 +2650,17 @@ export let storeApi = async (
     if (req.method != 'GET' && req.method != 'POST') {
       return json(405, 'method_not_allowed')
     }
-    return store('/storage', {
-      method: req.method,
-      body: req.method == 'POST' ? await req.text() : undefined,
-    }, headers)
+    let body = req.method == 'POST'
+      ? await readBody(req).catch((e) =>
+        rejection(e, {
+          request: 'POST /api/storage',
+          space: space.slug,
+          app: app.slug,
+        })
+      )
+      : undefined
+    if (body instanceof Response) return body
+    return store('/storage', { method: req.method, body }, headers)
   }
   if (path == '/face/matches') {
     if (req.method != 'GET') return json(405, 'method_not_allowed')
