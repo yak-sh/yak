@@ -3,7 +3,7 @@
 import { script } from '@yaks/ui/script'
 
 import { present, selectSideLink, type Sidebar } from '@yaks/ui/side-nav'
-export { present, type Sidebar }
+export { present, selectSideLink, type Sidebar }
 
 /** Resolve an address in the new navigation tree. Nested pages can name a
  * parent tab on the server. A shell from another address has no such say. */
