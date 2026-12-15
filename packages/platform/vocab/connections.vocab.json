@@ -50,6 +50,14 @@
           "$id": "urn:uuid:8aa2644f-abee-4897-96e0-d7eae74e8201",
           "type": "string"
         },
+        "unavailable": {
+          "$id": "urn:uuid:c7ae6aa9-9417-4ea6-baca-770f82a308a9",
+          "type": "array"
+        },
+        "updates": {
+          "$id": "urn:uuid:95a947d1-71b1-4034-bf21-d96970d6c50f",
+          "type": "array"
+        },
         "trash": {
           "$id": "urn:uuid:859dc768-2f6d-4129-92ab-ab75ebebf796",
           "type": "array"

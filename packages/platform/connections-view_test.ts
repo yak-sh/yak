@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import {
   askOf,
+  bindingProgress,
   connectionsPage,
   inspected,
   type McpServer,
@@ -329,4 +330,30 @@ test('a card says Connected only once a call through it worked, and the service�
       ?.textContent,
     'turned said: Invalid token.',
   )
+})
+
+test('a missing section is distinguished from an empty one while connection updates are retried', () => {
+  let root = page(
+    undefined,
+    connections({
+      unavailable: ['saved credentials in the trash', 'MCP servers'],
+      updates: [
+        bindingProgress('Notes', {
+          count: 1,
+          next: new Date(100).toISOString(),
+        }),
+      ],
+    }),
+  )
+  let messages = root.querySelector('[data-connections]')!.textContent!
+  equal(messages.includes('No saved credentials in the trash'), false)
+  equal(messages.includes('couldn’t load MCP servers'), true)
+  equal(messages.includes('Your connection settings are saved.'), true)
+  equal(
+    messages.includes(
+      'Notes hasn’t received the update yet. We’ll try again automatically.',
+    ),
+    true,
+  )
+  equal(messages.includes('weather'), true)
 })

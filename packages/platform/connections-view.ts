@@ -608,7 +608,7 @@ let connection = (
     : standsAs(c)
   let notice = c.failed
     ? noticed(
-      `${c.face.title} could not be connected. Try connecting again.`,
+      `We couldn’t save the new credentials for ${c.face.title}. Enter them again to retry.`,
       true,
     )
     : c.standing.reason
@@ -2316,6 +2316,15 @@ export let connectionsView = (
           'The requested connection is unavailable. Choose a connection below.',
         )
         : null,
+      c.unavailable?.map((section) =>
+        noticed(
+          `We couldn’t load ${section}. You can still manage the connections shown here. Reload to try again.`,
+          true,
+        )
+      ),
+      c.updates?.map((update) =>
+        noticed(update.message, update.state == 'failed')
+      ),
       c.plan ? full(view.space.slug, c.plan, !!inspection) : null,
       c.mcp?.ask ? sourceAsk(c.mcp.ask, action, env) : null,
       c.mcp?.friends?.length ? friendsAccess(c.mcp.friends, action) : null,
@@ -2343,7 +2352,8 @@ export let connectionsView = (
           h(More.Body, null, grid(trashedServers.map(serverTile))),
         )
         : null,
-      c.on || trashOpen
+      (c.on || trashOpen) &&
+        !c.unavailable?.includes('saved credentials in the trash')
         ? credentialTrash(
           trashOpen ? ordinary : withTrash,
           trashOpen,

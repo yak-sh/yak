@@ -50,7 +50,6 @@ import {
   holdOf,
   lending,
   outsiders,
-  rebound,
   spaceConnections,
 } from './connections.ts'
 
@@ -222,7 +221,6 @@ let CONNECTIONS: Row[] = [
       })
       let link = edgeEid(app.eid, USES, connection)
       if (bundles.length) await c.graph.apply(bundles)
-      await rebound(ctx.env, [app.eid])
       let [l] = await c.graph.read(line`.entity.eid=${link}&.${USES}`)
       let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
       return {

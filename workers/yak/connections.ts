@@ -17,18 +17,22 @@ import {
 } from '@yaks/platform/gmail-mailbox'
 import { friendPermissions } from '@yaks/platform/app-friends'
 import {
+  bindingProgress,
   type Borrowed,
   type Catalog,
   type CatalogEntry,
+  connectionParts,
   type Connections,
   type Face,
   inspected,
   type McpPage,
   type Offered,
   pageRow,
+  type Section,
   type Service,
   SHOWN,
   type Shown,
+  UNCONFIRMED,
   type Using,
 } from '@yaks/platform/connections-page'
 // Connections on yaks.app (D-38019): what the dashboard's connections page
@@ -369,7 +373,6 @@ let settled = async (
       }
       if (!out.length) return 0
       await ready(env, b.entity.eid)
-      await rebound(env, await usersOf(env, b.entity.eid))
       return 1
     } catch (e) {
       caught(e, { request: 'settle', integration: i.name })
@@ -431,6 +434,7 @@ export let rebind = async (
   space: Space,
   app: App,
   gone: string[] = [],
+  connections = ctxOf(env),
 ) => {
   if (!hasAppAccount(env) || !vaulted(env)) return
   let { dropSecret, secrets, setSecret } = await import('./dispatch.ts')
@@ -440,8 +444,8 @@ export let rebind = async (
     if (!app.worker) return
     throw Error(`${space.slug}/${app.slug}'s worker ${script} is not there`)
   }
-  let want = await connectedEnv(env, app)
-  let read = readOf(env)
+  let want = await envOf(connections, app.eid)
+  let read = connections.graph.read
   let links = await read(line`.edge.from=${app.eid}&.${USES}&*`)
   let held = links.length
     ? await read(
@@ -529,20 +533,12 @@ export let carried = async (
   }
 }
 
-// The apps that use a connection, asked before it changes: a connection ended
-// takes its links with it, and its apps are linked to a new one.
-let usersOf = async (env: Env, connection: string): Promise<string[]> =>
-  (await readOf(env)(line`.edge.to=${connection}&.${USES}&*`))
-    .map((l) => String(comp(l, 'edge').from))
-
 /** End connection `eid` and rebind its apps. Carrier callback cleanup is
  * best-effort after revoking access. A bot stops when its token goes. */
 export let ended = async (
   env: Env,
   eid: string,
-  apps?: string[],
 ) => {
-  apps ??= await usersOf(env, eid)
   let { unlining } = await import('./operator-line.ts')
   let callbacks = await unlining(env, eid)
   let chat = await import('./chat.ts')
@@ -553,25 +549,7 @@ export let ended = async (
     await chat.quiet(env, bot)
       .catch((e) => caught(e, { request: 'chat quiet', connection: eid }))
   }
-  await rebound(env, apps)
   return callbacks ? await callbacks() : 'Disconnected.'
-}
-
-// The same for each of those apps: after a key is kept, a sign-in finished,
-// or a connection ended. The person's act is done either way, so a worker
-// that could not be brought up to date is ours to hear about, not theirs.
-export let rebound = async (env: Env, apps: string[]) => {
-  let dir = dirOf(env)
-  await Promise.all(
-    apps.map(async (eid) => {
-      let at = await dir.appAt(eid)
-      if (at) {
-        await rebind(env, at.space, at.app).catch((e) =>
-          caught(e, { request: 'rebind', app: at.app.slug })
-        )
-      }
-    }),
-  )
 }
 
 /** The testing integrations a page was opened for: `?enable=<name>`, several
@@ -582,6 +560,7 @@ export let enabled = (req: Request): string[] =>
 /** Who is asking for a space's connections, and about what. */
 type Asked = {
   trash?: boolean
+  optional?: ReturnType<typeof connectionParts>
   readOnly?: boolean
   /** Whether to read the integrations and outside servers offered on the page. */
   catalog?: boolean
@@ -639,6 +618,12 @@ let mcpRows = async (read: Read, person: string): Promise<McpRows> => {
   return { servers, permissions }
 }
 
+let parts = (unavailable: Set<Section>) =>
+  connectionParts(
+    unavailable,
+    (error, section) => caught(error, { request: 'Connections', section }),
+  )
+
 /** What a connections page is drawn from (`connectionsOf`), asked by the
  * space and the person all at once, so it travels as one trip
  * (directory-copy.ts `gathered`). A page asks it ahead of learning its space
@@ -648,8 +633,15 @@ export let connectionsAsked = async (
   env: Env,
   space: Space | Promise<Space>,
   person: string,
-  { own, add, dir = dirOf(env), by, catalog = true, servers = catalog }: Asked =
-    {},
+  {
+    own,
+    add,
+    dir = dirOf(env),
+    by,
+    catalog = true,
+    servers = catalog,
+    optional = parts(new Set()),
+  }: Asked = {},
 ) => {
   let read = readOn(dir)
   let eid = Promise.resolve(space).then((s) => s.eid)
@@ -662,12 +654,22 @@ export let connectionsAsked = async (
         ? read(line`.${PUBLISHED}&.${INTEGRATION}&.fields=entity.eid`)
         : [],
       own ? list(read, person) : [],
-      catalog ? catalogOf(env)(read) : [],
+      catalog
+        ? optional('the connection catalog', () => catalogOf(env)(read))
+        : [],
       add ? known(read, add) : undefined,
       own ?? false,
       // The MCP servers the person keeps, of which the page shows those in
       // this space (@yaks/connections/mcp `reachedIn`).
-      servers ? mcpRows(read, person) : { servers: [], permissions: [] },
+      servers
+        ? optional('MCP servers', () => mcpRows(read, person))
+        : { servers: [], permissions: [] },
+      optional('app updates', async () =>
+        read(
+          by
+            ? line`.app.space${sub(by)}&.connection_binding`
+            : line`.app.space=${await eid}&.connection_binding`,
+        )),
       // Which of its Gmail connections the space chose as its mailbox.
       read(
         by ? line`.gmail_mailbox.space${sub(by)}&*` : mailboxQuery(await eid),
@@ -701,8 +703,10 @@ export let connectionsOf = async (
   } = {},
 ): Promise<Connections> => {
   let { enable = [], dir = dirOf(env) } = at
-  // Awaited only on the person's own space.
-  at.services?.catch(() => {})
+  let unavailable = new Set<Section>()
+  let optional = parts(unavailable)
+  let services = at.services &&
+    optional('authorized services', () => at.services!)
   let read = readOn(dir)
   let month = monthOf(Date.now())
   // Only what those answers name outside this space is asked after.
@@ -712,19 +716,19 @@ export let connectionsOf = async (
     ahead,
     listing,
     theirs,
-    built,
+    built = [],
     byName,
     own,
     mcpRead,
+    bindings = [],
     boxes,
   ] = reached(
     'connections_read',
-    await connectionsAsked(env, space, person, { ...at, dir }),
+    await connectionsAsked(env, space, person, { ...at, dir, optional }),
   )
   // A service a built integration stands in for is added as that one.
   let wanted = at.add && standIn(built, at.add, BROKER) || byName
-  let mcp = at.mcp?.(mcpRead)
-  mcp?.catch(() => {})
+  let mcp = at.mcp && mcpRead && optional('MCP servers', () => at.mcp!(mcpRead))
   let mine = own ? theirs : []
   let [apps, held, out] =
     !walked || walked.some((b) => b.entity.eid == here.eid)
@@ -732,11 +736,11 @@ export let connectionsOf = async (
       : await ownedBy(dir, here.eid)
   let roster = apps.filter((app) => app.space == here.eid)
   let ours = new Set(roster.map((app) => app.eid))
-  let loansRead = borrowed(
-    read,
-    out.filter((l) => ours.has(String(comp(l, 'edge').from))),
-  ).then((loans) => reached('connections_loans', loans))
-  loansRead.catch(() => {})
+  let loansRead = optional('borrowed connections', () =>
+    borrowed(
+      read,
+      out.filter((l) => ours.has(String(comp(l, 'edge').from))),
+    ).then((loans) => reached('connections_loans', loans)))
   // The live apps of this space, which a connection of its own may be given.
   let available = roster.filter((app) => !app.trashed)
     .map((app) => ({ app: app.eid, title: app.title || app.slug }))
@@ -768,16 +772,22 @@ export let connectionsOf = async (
   )
   let vault = vaulted(env) ? vaultOf(env) : null
   let configured = vault && at.catalog !== false
-    ? configuredConnections(read, built, [BROKER])
+    ? optional(
+      'the connection catalog',
+      () => configuredConnections(read, built, [BROKER]),
+    )
     : undefined
-  configured?.catch(() => {})
   let offered = async (i: Integration) => {
     if (taken.has(i.name) || i.testing && !enable.includes(i.name)) {
       return false
     }
     if (connectable(i) || !vault) return connectable(i)
     if (!(await configured)?.integrations.has(i.name)) return false
-    return !i.chat_grant || !!await signsInWith(vault, read, i)
+    return !i.chat_grant ||
+      !!await optional(
+        'the connection catalog',
+        () => signsInWith(vault, read, i),
+      )
   }
   let card = async (i: Integration): Promise<Offered> => ({
     name: i.name,
@@ -786,46 +796,48 @@ export let connectionsOf = async (
   })
   // What is offered, each client read from the vault at once and beside the
   // reads below.
-  let offers = Promise.all(
-    built.filter((i) => i.built).map(async (i) =>
-      await offered(i) ? [await card(i)] : []
-    ),
-  ).then((each) => each.flat().sort((a, b) => a.name.localeCompare(b.name)))
-  offers.catch(() => {})
+  let offers = optional('the connection catalog', () =>
+    Promise.all(
+      built.filter((i) => i.built).map(async (i) =>
+        await offered(i) ? [await card(i)] : []
+      ),
+    ).then((each) => each.flat().sort((a, b) => a.name.localeCompare(b.name))))
   // The catalog, beside them: a built one is offered as above, and one only
   // the catalog lists where its broker or the vault can take it.
-  let catalog = (async (): Promise<[Catalog, Offer[]]> => {
-    if (at.catalog == false) {
+  let catalog = optional(
+    'the connection catalog',
+    async (): Promise<[Catalog, Offer[]]> => {
+      if (at.catalog == false) {
+        return [{
+          q: '',
+          featured: [],
+          kinds: [],
+          found: [],
+          matched: 0,
+        }, []]
+      }
+      let [all, offered = [], brokered] = await Promise.all([
+        offersOf(env, built),
+        offers,
+        configured?.then((settings) => settings?.brokers.has(BROKER)),
+      ])
+      let ready = new Set(offered.map((b) => b.name))
+      let can = all.filter((o) =>
+        o.built ? ready.has(o.name) : !taken.has(o.name) &&
+          (o.broker ? brokered : vaulted(env))
+      )
+      let q = at.find?.trim() ?? ''
+      let found = q ? find(can, q) : []
       return [{
-        q: '',
-        featured: [],
-        kinds: [],
-        found: [],
-        matched: 0,
-      }, []]
-    }
-    let [all, offered, brokered] = await Promise.all([
-      offersOf(env, built),
-      offers,
-      configured?.then(({ brokers }) => brokers.has(BROKER)),
-    ])
-    let ready = new Set(offered.map((b) => b.name))
-    let can = all.filter((o) =>
-      o.built ? ready.has(o.name) : !taken.has(o.name) &&
-        (o.broker ? brokered : vaulted(env))
-    )
-    let q = at.find?.trim() ?? ''
-    let found = q ? find(can, q) : []
-    return [{
-      q,
-      featured: can.filter((o) => o.featured).map(catalogEntry),
-      kinds: kinds(can).map((name) => ({ name, label: kind(name) })),
-      found: found.slice(0, SHOWN).map(catalogEntry),
-      matched: found.length,
-    }, can]
-  })()
-  catalog.catch(() => {})
-  let loans = await loansRead
+        q,
+        featured: can.filter((o) => o.featured).map(catalogEntry),
+        kinds: kinds(can).map((name) => ({ name, label: kind(name) })),
+        found: found.slice(0, SHOWN).map(catalogEntry),
+        matched: found.length,
+      }, can]
+    },
+  )
+  let loans = await loansRead ?? []
   let links = all.filter((b) => b[USES])
   // Each app's space and name: this space's from its roster, and an app
   // elsewhere borrowing from it, or lending to it, from the directory.
@@ -952,7 +964,8 @@ export let connectionsOf = async (
   // integration directory: a built one offered here, a custom one its owner
   // listed, or one the catalog offers here.
   reached('connections_shown', shown)
-  let [shelf, can] = reached('connections_catalog', await catalog)
+  let [shelf, can] = reached('connections_catalog', await catalog) ??
+    [undefined, []]
   let listedHere = wanted && !taken.has(wanted.name) &&
     (wanted.built
       ? await offered(wanted)
@@ -974,23 +987,39 @@ export let connectionsOf = async (
     ? { ...await card(described), available: false }
     : undefined
   reached('connections_asked', asked)
+  let updates = bindings.flatMap((b) => {
+    let app = roster.find((a) => !a.trashed && b.entity.eid == a.eid)
+    return app && b.connection_binding
+      ? [bindingProgress(
+        app.title || app.slug,
+        b.connection_binding as { count: number; next?: string },
+      )]
+      : []
+  })
+  let trash = at.trash &&
+    await optional(
+      'saved credentials in the trash',
+      () => retainedCredentials(env, dir, here, own ? person : undefined),
+    )
+  let servers = await mcp
+  let authorized = own ? await services : []
+  if (!own) unavailable.delete('authorized services')
   return reached('connections_drawn', {
+    ...unavailable.size ? { unavailable: [...unavailable].sort() } : {},
+    ...updates.length ? { updates } : {},
     on: vaulted(env),
-    ...at.trash
+    ...trash
       ? {
-        trash: (await retainedCredentials(
-          env,
-          dir,
-          here,
-          own ? person : undefined,
-        )).map((
-          { id, integration, at },
-        ) => ({ id, integration, at })),
+        trash: trash.map(({ id, integration, at }) => ({
+          id,
+          integration,
+          at,
+        })),
       }
       : {},
     list: shown.sort((a, b) => a.integration.localeCompare(b.integration)),
-    services: own ? await at.services ?? [] : [],
-    ...mcp ? { mcp: await mcp } : {},
+    services: authorized ?? [],
+    ...servers ? { mcp: servers } : {},
     borrowed: await Promise.all(
       loans.filter((l) => l[USES]).map(async (l): Promise<Borrowed> => {
         let eid = String(comp(l, 'edge').to)
@@ -1009,8 +1038,8 @@ export let connectionsOf = async (
         }
       }),
     ),
-    built: (await offers).filter((b) => b.name != asked?.name),
-    ...at.catalog !== false
+    built: (await offers ?? []).filter((b) => b.name != asked?.name),
+    ...at.catalog !== false && shelf
       ? {
         catalog: shelf,
       }
@@ -1105,21 +1134,7 @@ export let lending = async (
     { app, integration, cap, binding },
     ownersOf(env),
   )
-  // A source may have replaced its own connection since lending to a copy.
-  // Read the changed links before tombstoning them so those copies rebind too.
-  let was = bundles.length
-    ? await c.graph.read(
-      line`.entity.eid=${bundles.map((b) => b.entity.eid)}&.${USES}&*`,
-    )
-    : []
-  let apps = [
-    ...new Set(
-      [...was, ...bundles].filter((b) => b.edge && b[USES])
-        .map((b) => String(comp(b, 'edge').from)),
-    ),
-  ]
   await c.graph.apply(bundles)
-  await rebound(env, apps)
 }
 
 // A connected mark is written beside the credential, before the vault has
@@ -1161,7 +1176,6 @@ let attached = async (
     binding,
   })
   if (bundles.length) await c.graph.apply(bundles)
-  await rebound(env, [app])
 }
 
 /** What a POST from the page answers, when it is not a redirect. */
@@ -1619,7 +1633,7 @@ export let connecting = async (
     } catch (e) {
       if (e instanceof CallError) return no(e.message)
       return no(
-        'The server connection could not be changed. Try again.',
+        UNCONFIRMED,
         caughtAs(e, pressOf(form)),
       )
     }
@@ -1832,7 +1846,6 @@ export let connecting = async (
       await host.graph.apply(
         await recall(host.graph.read, { connection: eid, app }, ownersOf(env)),
       )
-      await rebound(env, [app])
       return {
         say: 'Stopped lending to that copy; it needs its own connection now.',
         no: false,
@@ -1846,7 +1859,6 @@ export let connecting = async (
         binding: field('binding') || undefined,
       })
       if (bundles.length) await c.graph.apply(bundles)
-      await rebound(env, [app])
       let at = (await dirOf(env).appAt(app))!.app
       return {
         say: `${at.title || at.slug} can now use ${integrationOf(b)}.`,
@@ -1931,14 +1943,21 @@ export let connecting = async (
         given,
       ))
     await timing.time('connection_ready', () => ready(env, eid))
-    bindBehind(env, eid)
     // A person's own number is set up once its key is kept, where a phone
     // connects one through this integration (operator-line.ts).
     let [number] = login ? [] : await Promise.all([
       timing.time('connection_check', async () => {
         let { lined } = await import('./operator-line.ts')
         return await lined(env, integration, eid)
-      }),
+      }).catch((error) =>
+        no(
+          'We saved your credentials but couldn’t check the phone numbers on this account. We’ve reported the problem.',
+          caughtAs(error, {
+            request: 'check connection numbers',
+            connection: eid,
+          }),
+        )
+      ),
       ...i?.chat ? [timing.time('connection_chat', () => heard(env, eid))] : [],
     ])
     if (number) return number
@@ -1957,7 +1976,7 @@ export let connecting = async (
     let said = e instanceof BrokerError && e.answered < 500 &&
         e.answered != 429
       ? 'The sign-in could not start. We’ve been told and are fixing it.'
-      : 'The connection could not be changed. Try again.'
+      : UNCONFIRMED
     // Which press it was and what the page said, so support reads both, and
     // the page's trail joins it there.
     return no(said, caughtAs(e, { ...pressOf(form), shown: said }))
@@ -1979,18 +1998,6 @@ let pressOf = (form: FormData) => {
 // The directory the doors below ask, as apps.ts asks it.
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
 
-// Rebind the apps linked by the finished write, including any whose pending
-// asks it answered. The key is already sealed when this begins.
-let bindBehind = (env: Env, eid: string) => {
-  if (!hasAppAccount(env)) return
-  background(
-    apart(() => usersOf(env, eid).then((apps) => rebound(env, apps)))
-      .catch((e) =>
-        caught(e, { request: 'rebind connection', connection: eid })
-      ),
-  )
-}
-
 /** Finish the hosted work for a saved OAuth connection. */
 export let finishConnection = async (env: Env, saved: Bundle[], app?: {
   who: Who
@@ -2003,9 +2010,7 @@ export let finishConnection = async (env: Env, saved: Bundle[], app?: {
   await ready(env, eid)
   if (app) await attached(env, app.who, app.space, app.eid, eid, app.binding)
   // The person is sent back as soon as the connection stands: its bot starts
-  // listening and its apps are bound to it after the answer, each failure
-  // reported where it happens.
-  bindBehind(env, eid)
+  // listening after the answer. Sealing the credential queued each app update.
   background(apart(() => heard(env, eid)))
 }
 
@@ -2319,7 +2324,6 @@ let approving = async (req: Request, env: Env): Promise<Response> => {
       return nothing()
     }
     await ready(env, asked.connection)
-    await rebound(env, await usersOf(env, asked.connection))
     return page(env, {
       title: 'Connected',
       lead: `Your ${service} is connected to ${space}.`,

@@ -1,0 +1,50 @@
+{
+  "$id": "urn:uuid:93deb96e-46bc-4a88-bbc8-da2f82dad476",
+  "$defs": {
+    "connection_sealed": {
+      "effect": true,
+      "removed": ["provisional"],
+      "target": ".connection&.secret.value",
+      "description": "Once a credential is sealed, update every app using it independently."
+    },
+    "connection_linked": {
+      "effect": true,
+      "created": ["uses"],
+      "changed": ["uses.binding", "uses.direct", "uses.lender"],
+      "description": "Refresh the app after it changes which connections it uses."
+    },
+    "connection_binding": {
+      "$id": "urn:uuid:c532e493-5699-4241-84cc-8fdded742bd3",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "fence": "none",
+      "description": "An app waiting for its running code to receive its current connections. Cleared on delivery.",
+      "properties": {
+        "request": {
+          "$id": "urn:uuid:2e936848-dc62-49ef-a19f-cbe0bc0484cb",
+          "type": "string",
+          "stamped": true
+        },
+        "count": {
+          "$id": "urn:uuid:8f22dec6-73f0-42b1-8c50-0fd984f29406",
+          "type": "integer",
+          "stamped": true
+        },
+        "next": {
+          "$id": "urn:uuid:86cbbc6d-148c-4e98-aac8-99f8a3fbb1e2",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        }
+      }
+    },
+    "bind_connections": {
+      "effect": true,
+      "created": ["connection_binding"],
+      "changed": ["connection_binding.request"],
+      "description": "Apply the current bindings to one app, retrying independently of other apps."
+    }
+  }
+}

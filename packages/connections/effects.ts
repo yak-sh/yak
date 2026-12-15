@@ -24,7 +24,14 @@
 // permanent deletion of the vault version.
 
 import { effectInvocation, type Handlers } from '@yaks/effects'
-import { type Bundle, type Comp, type Graph, mint } from '@yaks/graph'
+import {
+  type Bundle,
+  type Comp,
+  type Graph,
+  mint,
+  type ReadTx,
+} from '@yaks/graph'
+import { token } from '@yaks/graph/sha256'
 import { purgeEntities } from '@yaks/graph/trash'
 import type { Sealed } from '@yaks/secrets'
 import { line } from '@yaks/query'
@@ -158,3 +165,74 @@ export let effects = (host: Host): Handlers => ({
     }
   },
 })
+
+// A platform that delivers credentials to running apps records one request per
+// app. Only the app id is needed. Each attempt reads today's links and vault.
+export let bindingEffects = (
+  bind: (app: string) => Promise<void>,
+): Handlers => {
+  let requests = async (links: Bundle[], tx: ReadTx) => {
+    let apps = [
+      ...new Set(links.flatMap((b) => {
+        let edge = b.edge as Comp | undefined
+        return edge?.from && !(b.uses as Comp)?.each ? [String(edge.from)] : []
+      })),
+    ]
+    if (!apps.length) return []
+    return (await tx.get(apps, ['app'])).flatMap(({ entity, app }) =>
+      app
+        ? [{
+          entity,
+          connection_binding: { request: mint(), count: 0, next: null },
+        }]
+        : []
+    )
+  }
+  return {
+    connection_sealed: async ({ entity }, tx, write) => {
+      let [current] = await tx.get([entity.eid], [
+        'connection',
+        'secret',
+        'provisional',
+        'failed',
+      ])
+      if (
+        !current?.connection || !current.secret || current.provisional ||
+        current.failed
+      ) return
+      let links = await tx.read(line`.edge.to=${entity.eid}&.uses&.edge`)
+      let rows = await requests(links, tx)
+      if (rows.length) await write(rows)
+    },
+    connection_linked: async ({ entity }, tx, write) => {
+      let links = await tx.get([entity.eid], ['edge', 'uses'])
+      let rows = await requests(links.filter((b) => b.uses), tx)
+      if (rows.length) await write(rows)
+    },
+    bind_connections: async ({ entity }, tx, _write, attempt) => {
+      let [app] = await tx.get([entity.eid], ['connection_binding'])
+      let previous = app?.connection_binding as {
+        request: string
+        count: number
+        next?: string
+      } | undefined
+      if (!previous) return
+      if (!attempt?.perform) {
+        throw Error('Binding an app needs a durable effect pool')
+      }
+      await attempt.perform({
+        previous,
+        tries: 12,
+        backoff: { baseMs: 5_000, capMs: 300_000 },
+        run: () => bind(entity.eid),
+        record: ({ state, attempt }) => ({
+          connection_binding: state == 'succeeded' ? null : {
+            count: attempt.count,
+            next: attempt.next,
+          },
+          $was: { connection_binding: { request: token(previous.request) } },
+        }),
+      })
+    },
+  }
+}

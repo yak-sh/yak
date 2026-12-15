@@ -1305,6 +1305,7 @@ test(
         Response.json({ success: true, result: r.method == 'GET' ? [] : {} }),
       async (sent) => {
         await s.post({ do: 'key', connection: eid, key: 'sk-hub' })
+        await s.p.settled()
         bound = sent
       },
     )
@@ -2283,4 +2284,42 @@ test('the connection owner can upload and replace their custom service icon', as
     '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>',
   )
   assert(first != second)
+})
+
+test('an unavailable server list and service grants leave saved connections usable', async () => {
+  let s = await setup()
+  await s.post({
+    do: 'add',
+    integration: 'Weather',
+    hosts: 'api.weather.test',
+    key: 'kept',
+  })
+  let reports: Bundle[] = []
+  s.p.env.ERRORS = {
+    send: (rows) => (reports.push(...rows), Promise.resolve()),
+  }
+  let pending: Promise<void>[] = []
+  let page = await within(
+    s.p.env,
+    {},
+    () =>
+      connectionsOf(s.p.env, s.space, s.person, {
+        own: true,
+        services: Promise.reject(Error('grants unavailable')),
+        mcp: () => {
+          throw Error('server list unavailable')
+        },
+      }),
+    undefined,
+    { retain: (work) => pending.push(work) },
+  )
+  await Promise.all(pending)
+  assertEquals(page.unavailable, ['MCP servers', 'authorized services'])
+  assertEquals(page.list.map((c) => [c.integration, c.held]), [[
+    'Weather',
+    true,
+  ]])
+  assert(!JSON.stringify(page).includes('server list unavailable'))
+  assertStringIncludes(JSON.stringify(reports), 'grants unavailable')
+  assertStringIncludes(JSON.stringify(reports), 'server list unavailable')
 })

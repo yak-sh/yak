@@ -22,6 +22,7 @@
  * @module
  */
 import type { Bundle } from '@yaks/graph'
+import { part, type Progress, progress } from '@yaks/effects/progress'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import type { VocabDoc } from '@yaks/vocab'
@@ -261,8 +262,52 @@ export type McpPage = {
   }
 }
 
+export let UNCONFIRMED =
+  'We couldn’t confirm the connection change. Refresh Connections to see what was saved before trying again.'
+
+export type Section =
+  | 'MCP servers'
+  | 'authorized services'
+  | 'the connection catalog'
+  | 'borrowed connections'
+  | 'saved credentials in the trash'
+  | 'app updates'
+
+/** Optional reads fail independently. A failed section has no data to draw
+ * and stays distinguishable from a successful empty read. */
+export let connectionParts = (
+  unavailable: Set<Section>,
+  report: (error: unknown, section: Section) => void,
+): <T>(section: Section, read: () => Promise<T>) => Promise<T | undefined> =>
+async (section, read) => {
+  let answer = await part(read, (error) => {
+    unavailable.add(section)
+    report(error, section)
+  })
+  if (answer.ok) return answer.value
+}
+
+/** Only an app's name and retry schedule cross the page boundary. */
+export let bindingProgress = (
+  app: string,
+  mark: { count: number; next?: string },
+): Progress =>
+  progress({
+    state: mark.count && !mark.next ? 'failed' : 'pending',
+    next: mark.next,
+  }, {
+    kept: 'Your connection settings are saved.',
+    pending: `We’re updating ${app} to use them.`,
+    retrying:
+      `${app} hasn’t received the update yet. We’ll try again automatically.`,
+    failed:
+      `${app} couldn’t receive the update after several attempts. We’ve reported the problem.`,
+  })
+
 /** What the Connections page is drawn from. */
 export type Connections = {
+  unavailable?: Section[]
+  updates?: Progress[]
   trash?: { id: string; integration: string; at: number }[]
   /** whether this deploy can keep a key at all */
   on: boolean

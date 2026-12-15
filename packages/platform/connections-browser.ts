@@ -45,6 +45,7 @@ import {
   connectionsWords,
   pageOf,
   sentOf,
+  UNCONFIRMED,
 } from './connections-page.ts'
 import {
   chosen,
@@ -250,7 +251,7 @@ export let bindConnections = (
     showError(
       notice(null),
       watch?.refused
-        ? 'Connections could not refresh. Reload the page to try again.'
+        ? 'These are the last connections we could load. Reload the page to see newer changes.'
         : refused?.at === null
         ? refused.words
         : '',
@@ -290,14 +291,14 @@ export let bindConnections = (
     } catch (error) {
       throw new CallError(
         'arguments',
-        actionFailure(error, 'The connection could not be changed. Try again.'),
+        actionFailure(error, UNCONFIRMED),
       )
     }
     let acted = actedOf(answer)
     if (acted?.no) {
       throw new CallError(
         'arguments',
-        acted.say ?? 'The connection could not be changed. Try again.',
+        acted.say ?? UNCONFIRMED,
       )
     }
     if (acted?.go) (tab ?? win).location.assign(acted.go)
@@ -407,7 +408,7 @@ export let bindConnections = (
       tab?.close()
       let words = error instanceof CallError ? error.message : actionFailure(
         error,
-        'The connection could not be changed. Try again.',
+        UNCONFIRMED,
       )
       if (away) refused = { at, words }
       tell(said, words, true)

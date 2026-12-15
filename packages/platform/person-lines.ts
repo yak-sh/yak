@@ -187,6 +187,9 @@ let releaseOnly = (b: Bundle) =>
 export let personChanges = (bundles: Bundle[]) => {
   let apps = bundles.filter((b) => 'app' in b || 'last_deploy' in b)
   let releases = apps.filter(releaseOnly).map((b) => b.entity.eid)
+  let bindings = bundles.filter((b) => 'connection_binding' in b).map((b) =>
+    b.entity.eid
+  )
   let reachability = apps.length != releases.length
   // A release names the open draft it closed. Its tombstone only moves
   // the released app's draft and the listings already scoped by the release.
@@ -228,6 +231,10 @@ export let personChanges = (bundles: Bundle[]) => {
     bundles.filter((b) => 'meter' in b || 'overage' in b)
       .map((b) => b.entity.eid),
   )
+  let invoices = new Set(
+    bundles.filter((b) => 'plan_invoice' in b || 'invoice_attempt' in b)
+      .map((b) => b.entity.eid),
+  )
   let loans = bundles.some((b) => 'donation_loan' in b)
   let presence = [
     ...new Set(
@@ -241,7 +248,7 @@ export let personChanges = (bundles: Bundle[]) => {
   return {
     scopedApps: other && connections
       ? []
-      : [...new Set([...releases, ...homed])],
+      : [...new Set([...releases, ...homed, ...bindings])],
     presence: other ? [] : presence,
     credentials: other && connections ? [] : [
       ...new Set(
@@ -279,7 +286,8 @@ export let personChanges = (bundles: Bundle[]) => {
       ) return true
       let payment = paymentPart(line)
       return other || !!payment &&
-          (spending.has(payment.space) || payment.part == 'selling' && loans)
+          (spending.has(payment.space) || payment.part == 'selling' && loans ||
+            payment.part == 'planCard' && invoices.has(payment.space))
     },
   }
 }

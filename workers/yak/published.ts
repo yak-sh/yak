@@ -211,10 +211,10 @@ let ROWS: Row[] = [
       if (refused) throw refuse('access', refused)
       await c.graph.apply(asked)
       await connect(c, eid, { key: value })
-      await rebind(ctx.env, space, app)
       return {
         space,
-        text: `${space.slug}/${app.slug}: ${name} is set — worker.js reads ` +
+        text:
+          `${space.slug}/${app.slug}: ${name} is set. Once the app updates, worker.js reads ` +
           `it as env.${name}, and nothing can read it back`,
       }
     },
@@ -506,14 +506,11 @@ let CONNECTIONS: Row[] = [
             './api/fetch?url=…; only they call out through it.' + how,
         }
       }
-      if (connected) {
-        await rebind(ctx.env, space, app)
-      }
       return {
         space,
         text: `${space.slug}/${app.slug} ${said(u, 'worker.js')}. ` +
           (connected
-            ? `It is connected, and env.${u.binding} answers now.`
+            ? `It is connected. The app receives env.${u.binding} when its bindings update.`
             : `It is not connected yet: the person pastes the key or signs ` +
               `in at ${
                 pageOf(ctx.env, space.slug)
