@@ -434,7 +434,7 @@ test('an app says who may read it and who may write it', async () => {
     let agent = connector(k, cookie)
     await owned(k, person, club70, `Book ${club70}`)
     let born = (slug: string, access?: string) =>
-      agent.tool('app_new', {
+      agent.answer('app_new', {
         space: club70,
         slug,
         title: slug,
@@ -443,17 +443,15 @@ test('an app says who may read it and who may write it', async () => {
     // Every tool that sets access says what it means where it is felt: what
     // happens when the person sends someone the link.
     assertStringIncludes(
-      await born('list', 'public'),
+      (await born('list', 'public')).text,
       'only its members can change it',
     )
     assertStringIncludes(
-      await born('vote', 'open'),
+      (await born('vote', 'open')).text,
       'anyone with the link can use it',
     )
-    assertStringIncludes(
-      await born('diary'),
-      'only its members can see it',
-    )
+    let diary = await born('diary')
+    assertStringIncludes(diary.text, 'only its members can see it')
     await assertRejects(
       () => born('junk', 'sideways'),
       Error,
@@ -511,35 +509,21 @@ test('an app says who may read it and who may write it', async () => {
       content: '<!doctype html><h1>the diary</h1>',
     })
     await agent.tool('app_deploy', { space: club70, app: 'diary' })
-    let stranger = await k.at(`${club70}.yaks.app`, '/diary/', {
-      redirect: 'manual',
-    })
-    assertEquals(stranger.status, 303)
-    assertMatch(
-      stranger.headers.get('location') ?? '',
-      /^https:\/\/yaks\.app\/login\?return=.*%2Fdiary%2F$/,
-    )
-    assertEquals(
-      (await k.at(`${club70}.yaks.app`, '/diary/', { headers: { cookie } }))
-        .status,
-      200,
-    )
-    // A pretty path inside it is the same page, so it is hidden the same way:
-    // the fallback is served behind the access rule, never around it.
-    let deeper = await k.at(`${club70}.yaks.app`, '/diary/entries/7', {
-      redirect: 'manual',
-    })
-    assertEquals(deeper.status, 303)
-    assertMatch(
-      deeper.headers.get('location') ?? '',
-      /^https:\/\/yaks\.app\/login\?return=/,
-    )
-    assertEquals(
-      (await k.at(`${club70}.yaks.app`, '/diary/entries/7', {
-        headers: { cookie },
-      })).status,
-      200,
-    )
+    // A pretty path inside the app also goes through the access rule.
+    let host = `${club70}.yaks.app`
+    for (let path of ['/diary/', '/diary/entries/7']) {
+      let stranger = await k.at(host, path, { redirect: 'manual' })
+      assertEquals(stranger.status, 303)
+      let login = new URL(stranger.headers.get('location') ?? '')
+      assertEquals(login.origin, 'https://yaks.app')
+      assertEquals(login.pathname, '/login')
+      assertEquals(login.searchParams.get('return'), `https://${host}${path}`)
+      assertEquals(login.searchParams.get('from_app'), diary.value?.eid)
+      assertEquals(
+        (await k.at(host, path, { headers: { cookie } })).status,
+        200,
+      )
+    }
     // What a browser may keep of each of them (T-33176). A private app's
     // bytes must never sit in a shared cache — access is decided per viewer,
     // so a proxy holding one member's copy would hand it to a stranger — and
