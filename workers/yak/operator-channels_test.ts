@@ -36,7 +36,7 @@ import {
   receive,
 } from './operator-channels.ts'
 import { operating, operatorContext } from './operator.ts'
-import { answering, operatorRequest } from './operator-host.ts'
+import { answering, conversationOf, operatorRequest } from './operator-host.ts'
 import { drain } from './operator-store.ts'
 import { type OperatorStore } from '@yaks/platform/operator-store'
 import { inputOf } from '@yaks/session/intake'
@@ -1306,20 +1306,21 @@ let barnScript = [
     { kind: 'assistant', text } as Item,
   ]),
 ]
-// The room as its bot reads it back.
-let barnReader: Reader = {
+// A room as its bot reads it back, holding what `said` gives, oldest first.
+let roomReader = (said: () => Said[]): Reader => ({
   recent: (_, { before, limit }) =>
     Promise.resolve(
-      room.filter((s) => Number(s.id) < Number(before)).slice(-limit),
+      said().filter((s) => Number(s.id) < Number(before)).slice(-limit),
     ),
-  message: (_, id) => Promise.resolve(room.find((s) => s.id == id)),
+  message: (_, id) => Promise.resolve(said().find((s) => s.id == id)),
   basics: (at, people) =>
     Promise.resolve({
       room: { id: at.room, name: 'barn' },
       people: people.map((id) => ({ id, name: id, roles: [] })),
     }),
   name: () => Promise.resolve('barn'),
-}
+})
+let barnReader = roomReader(() => room)
 let barnOperator = operating(barn, f.env, {
   ...operatorModel((req) => {
     barnAsks.push(req)
@@ -1521,4 +1522,82 @@ test("in a room heard in full, a member's words keep that member's tools, and a 
     ql`.entry&.intake&.order=entry.seq&.limit=1&.fields=created.by`,
   )
   assertEquals((first.created as { by: string }).by, f.person)
+})
+
+// The room a member's words came from is one line of their conversation,
+// just before their newest words there (operator-host.ts `conversationOf`):
+// the platform, the room's name, how many messages it holds and the newest,
+// opening on everyone's and the Operator's answers, posted. Their own words
+// stay lines of their own.
+test("a member's conversation lists the room their words came from as one line", async () => {
+  let said = [roomSaid('9', 'Bo', "I'll bring pie")]
+  let posts = 0
+  let porch = operatorMemory(undefined, {}, {}, {
+    discord: { post: () => Promise.resolve({ id: `p${++posts}` }) },
+  })
+  let answers = ['Pie, then.', 'Hello.']
+  let porchOperator = operating(porch, f.env, {
+    ...operatorModel((req) =>
+      Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: [{ kind: 'assistant', text: answers.shift()! }],
+        cost: 0,
+      })
+    ),
+    directory: () => f.dir,
+    reader: roomReader(() => said),
+  })
+  handleChannels(porchOperator, f.env, { discord: () => Promise.resolve({}) })
+  for (let [id, text] of [['10', 'thoughts?'], ['11', 'say hello']]) {
+    let r = await chatHeard(porchOperator, f.env, f.space, f.person, {
+      via: 'discord',
+      connection: 'porch-bot',
+      said: {
+        ...roomSaid(id, 'Ann', text),
+        at: `2026-11-20T05:4${id.at(-1)}:00.000Z`,
+        addressed: 'mention',
+      },
+    })
+    await r.body?.cancel()
+    await drain(porch)
+  }
+  let [one] = await porch.g.read(
+    ql`.entry.session&.intake&.limit=1&.fields=entry.session`,
+  )
+  let session = String((one.entry as { session: string }).session)
+  let page = await conversationOf(porch, '/manage/clerk/operator', session)
+  let doc = parseHTML(`<div>${page.html}</div>`).document
+  let rows = [...doc.querySelectorAll('.Transcript_Row')]
+  let rooms = rows.filter((row) =>
+    row.querySelector('summary')?.textContent?.startsWith('Discord')
+  )
+  assertEquals(rooms.length, 1)
+  assertEquals(
+    rooms[0].querySelector('summary')!.textContent,
+    'Discord, barn · 5 messages · the Operator: Hello.',
+  )
+  assertEquals(
+    [...rooms[0].querySelectorAll('.Quote')].map((q) => [
+      q.querySelector('.Quote_Text')!.textContent,
+      q.querySelector('.Quote_By span')!.textContent,
+    ]),
+    [
+      ["I'll bring pie", 'Bo'],
+      ['thoughts?', 'Ann'],
+      ['say hello', 'Ann'],
+      ['Pie, then.', 'the Operator'],
+      ['Hello.', 'the Operator'],
+    ],
+  )
+  let bubbles = rows.map((row) => row.querySelector('.Transcript_Bubble'))
+  let at = rows.indexOf(rooms[0])
+  assertEquals(bubbles[at + 1]?.textContent?.endsWith('say hello'), true)
+  assertEquals(bubbles.some((b) => b?.textContent?.endsWith('thoughts?')), true)
+  assertEquals(
+    rows.filter((row) => row.querySelector('.Transcript_Bubble')).map((row) =>
+      row.querySelector('.Transcript_Via')?.getAttribute('data-tip')
+    ),
+    ['By Discord · barn', 'By Discord · barn'],
+  )
 })

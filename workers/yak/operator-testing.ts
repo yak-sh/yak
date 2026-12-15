@@ -146,7 +146,8 @@ let clock: Clock = {
 
 let plan = await memoryPlan()
 
-/** Session decisions use the same graph composition over rows in memory. */
+/** Session decisions use the same graph composition over rows in memory,
+ * lent `senders`, and `chatters` for the chat platforms it posts on. */
 export let operatorMemory = (
   storage: Storage = ram(operatorVocab, {
     number: NUMBERS,
@@ -154,10 +155,12 @@ export let operatorMemory = (
   }),
   options: Bound['effects'] = {},
   senders: Bound['senders'] = {},
+  chatters: Bound['chatters'] = {},
 ) => ({
   ...operatorGraph(plan, {
     storage: () => storage,
     senders,
+    chatters,
     effects: { clock, ...options },
   }),
   storage,
