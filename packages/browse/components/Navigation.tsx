@@ -66,14 +66,18 @@ export let titleAt = (at: string): Place | undefined => {
 // Whether the sidebar is slid over a phone's page: page state, never kept
 // past the page, so every load starts with it folded.
 let sidebarEid = derivedEid('Sidebar|browse')
-let held = front.watch(`.Sidebar .entity.eid=${sidebarEid}`)
+let held = front.watch(`.BrowseSidebar .entity.eid=${sidebarEid}`)
 let open = signal(false)
 held.subscribe((rows) => {
-  open.value = !!(rows[0]?.Sidebar as { open?: boolean } | undefined)?.open
+  open.value = !!(rows[0]?.BrowseSidebar as { open?: boolean } | undefined)
+    ?.open
 })
 export let sidebarOpen = (): boolean => open.value
 export let openSidebar = (yes: boolean): void =>
-  void front.mutate([{ entity: { eid: sidebarEid }, Sidebar: { open: yes } }])
+  void front.mutate([{
+    entity: { eid: sidebarEid },
+    BrowseSidebar: { open: yes },
+  }])
 
 /** The bar's menu: where a window is narrow, the way to the sidebar. */
 export let SidebarMenu = () => {

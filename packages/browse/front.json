@@ -18,7 +18,7 @@
         }
       }
     },
-    "Sidebar": {
+    "BrowseSidebar": {
       "component": true,
       "type": "object",
       "sync": "none",
