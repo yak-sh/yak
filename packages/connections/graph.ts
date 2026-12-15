@@ -9,7 +9,17 @@
 // needs only the names (./identity.ts), never the connection actions.
 
 import { line } from '@yaks/query'
-import type { Bundle, Comp, Eid } from '@yaks/graph'
+import {
+  type Bundle,
+  type Comp,
+  dead,
+  type Eid,
+  mint,
+  type Plugin,
+  TOMBSTONE,
+} from '@yaks/graph'
+import { hook } from '@yaks/graph/plugin'
+import { after } from '@yaks/fp'
 import type { Reply } from '@yaks/tools'
 import type { Read } from './integrations.ts'
 import { CONNECTION, INTEGRATION, integrationEid, USES } from './identity.ts'
@@ -50,3 +60,62 @@ export let through = async (
  * through, but for those it already carries. */
 export let reply = (host: Host): Reply => (_call, answer) =>
   through(host.graph.read, answer)
+
+/** Reconcile an app's bindings. A key rotation preserves any earlier removals
+ * the app has not received. */
+export let updateBindings = (eid: Eid, gone?: string[]): Bundle => ({
+  entity: { eid },
+  connection_binding: {
+    request: mint(),
+    count: 0,
+    next: null,
+    ...gone ? { gone } : {},
+  },
+})
+
+/** A detached key's name disappears with its link. Carry it into the app's
+ * pending update in the same transaction, even when another key is removed
+ * before the previous delivery finishes. */
+export let detachedBindings = (): Plugin => ({
+  name: 'connections/detach',
+  admission: () => true,
+  hooks: {
+    rules: hook([TOMBSTONE, '$delete', USES], (bundles, tx) => {
+      let killed = new Set(bundles.filter(dead).map((b) => b.entity.eid))
+      let changed = bundles.filter((b) => dead(b) || b[USES] === null).map(
+        (b) => b.entity.eid,
+      )
+      if (!changed.length) return bundles
+      return after(tx.get(changed, ['edge', USES]), (links) => {
+        let removed = new Map<string, string[]>()
+        for (let link of links) {
+          let app = (link.edge as Comp | undefined)?.from
+          let use = link[USES] as Comp | undefined
+          if (
+            typeof app != 'string' || killed.has(app) || use?.each ||
+            typeof use?.binding != 'string'
+          ) continue
+          removed.set(app, [...removed.get(app) ?? [], use.binding])
+        }
+        if (!removed.size) return bundles
+        return after(
+          tx.get([...removed.keys()], ['app', 'connection_binding']),
+          (apps) => [
+            ...bundles,
+            ...apps.flatMap(({ entity, app, connection_binding }) => {
+              let prior =
+                (connection_binding as { gone?: string[] } | undefined)?.gone
+              return app
+                ? [
+                  updateBindings(entity.eid, [
+                    ...new Set([...prior ?? [], ...removed.get(entity.eid)!]),
+                  ]),
+                ]
+                : []
+            }),
+          ],
+        )
+      })
+    }),
+  },
+})

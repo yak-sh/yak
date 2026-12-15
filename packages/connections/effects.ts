@@ -32,6 +32,9 @@ import {
   type ReadTx,
 } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
+import { Stale } from '@yaks/graph/errors'
+import { locks } from '@yaks/fp'
+import { updateBindings } from './graph.ts'
 import { purgeEntities } from '@yaks/graph/trash'
 import type { Sealed } from '@yaks/secrets'
 import { line } from '@yaks/query'
@@ -169,8 +172,9 @@ export let effects = (host: Host): Handlers => ({
 // A platform that delivers credentials to running apps records one request per
 // app. Only the app id is needed. Each attempt reads today's links and vault.
 export let bindingEffects = (
-  bind: (app: string) => Promise<void>,
+  bind: (app: string, gone: string[]) => Promise<void>,
 ): Handlers => {
+  let lock = locks()
   let requests = async (links: Bundle[], tx: ReadTx) => {
     let apps = [
       ...new Set(links.flatMap((b) => {
@@ -180,12 +184,7 @@ export let bindingEffects = (
     ]
     if (!apps.length) return []
     return (await tx.get(apps, ['app'])).flatMap(({ entity, app }) =>
-      app
-        ? [{
-          entity,
-          connection_binding: { request: mint(), count: 0, next: null },
-        }]
-        : []
+      app ? [updateBindings(entity.eid)] : []
     )
   }
   return {
@@ -209,30 +208,38 @@ export let bindingEffects = (
       let rows = await requests(links.filter((b) => b.uses), tx)
       if (rows.length) await write(rows)
     },
-    bind_connections: async ({ entity }, tx, _write, attempt) => {
-      let [app] = await tx.get([entity.eid], ['connection_binding'])
-      let previous = app?.connection_binding as {
-        request: string
-        count: number
-        next?: string
-      } | undefined
-      if (!previous) return
-      if (!attempt?.perform) {
-        throw Error('Binding an app needs a durable effect pool')
-      }
-      await attempt.perform({
-        previous,
-        tries: 12,
-        backoff: { baseMs: 5_000, capMs: 300_000 },
-        run: () => bind(entity.eid),
-        record: ({ state, attempt }) => ({
-          connection_binding: state == 'succeeded' ? null : {
-            count: attempt.count,
-            next: attempt.next,
-          },
-          $was: { connection_binding: { request: token(previous.request) } },
-        }),
-      })
-    },
+    bind_connections: ({ entity }, tx, _write, attempt) =>
+      lock(entity.eid, async () => {
+        let [app] = await tx.get([entity.eid], ['connection_binding'])
+        let previous = app?.connection_binding as {
+          request: string
+          gone?: string[]
+          count: number
+          next?: string
+        } | undefined
+        if (!previous) return
+        if (!attempt?.perform) {
+          throw Error('Binding an app needs a durable effect pool')
+        }
+        await attempt.perform({
+          previous,
+          tries: 12,
+          backoff: { baseMs: 5_000, capMs: 300_000 },
+          run: () => bind(entity.eid, previous.gone ?? []),
+          record: ({ state, attempt }) => ({
+            connection_binding: state == 'succeeded' ? null : {
+              count: attempt.count,
+              next: attempt.next,
+            },
+            $was: { connection_binding: { request: token(previous.request) } },
+          }),
+        }).catch((error) => {
+          // A newer request already owes an update with the current links.
+          if (
+            !(error instanceof Stale && error.eid == entity.eid &&
+              error.comp == 'connection_binding')
+          ) throw error
+        })
+      }),
   }
 }

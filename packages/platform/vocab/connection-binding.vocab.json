@@ -27,6 +27,13 @@
           "type": "string",
           "stamped": true
         },
+        "gone": {
+          "$id": "urn:uuid:9196d211-4030-433c-85a4-0034714923ca",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Names on detached links still to remove from the running app.",
+          "stamped": true
+        },
         "count": {
           "$id": "urn:uuid:8f22dec6-73f0-42b1-8c50-0fd984f29406",
           "type": "integer",

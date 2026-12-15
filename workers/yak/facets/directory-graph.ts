@@ -30,6 +30,7 @@ import { Refused } from '@yaks/graph/errors'
 import { dead, TOMBSTONE } from '@yaks/graph/bundle'
 import { after, each, together } from '@yaks/fp'
 import { line } from '@yaks/query'
+import { detachedBindings } from '@yaks/connections/graph'
 import { sharing } from '@yaks/connections/mcp'
 import { orphans, retirement, retiring } from '@yaks/connections/mcp-retirement'
 import { spaceHost } from '@yaks/platform/host'
@@ -418,6 +419,7 @@ let directSeat = (tx: Tx, { via, account }: Comp) => {
 }
 
 export let plugins = (_host: unknown, options: Options): Plugin[] => [
+  detachedBindings(),
   {
     name: 'yak/build-queue',
     requests: [BOOK_BUILD],

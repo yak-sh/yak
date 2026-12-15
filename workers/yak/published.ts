@@ -29,14 +29,7 @@ import {
 } from '@yaks/connections'
 import type { Bundle, Comp, NamedTool } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
-import {
-  barred,
-  connectionsOf,
-  ctxOf,
-  holdOf,
-  pageOf,
-  rebind,
-} from './connections.ts'
+import { barred, connectionsOf, ctxOf, holdOf, pageOf } from './connections.ts'
 import type { Using } from '@yaks/platform/connections-page'
 import { CWD, TIMEOUT } from '@yaks/sandbox/cloudflare'
 import { vaulted } from '@yaks/platform/vault'
@@ -270,10 +263,10 @@ let ROWS: Row[] = [
           tombstone: {},
         }])
       }
-      await rebind(ctx.env, space, app, [name])
       return {
         space,
-        text: `${space.slug}/${app.slug}: worker.js no longer reads ` +
+        text:
+          `${space.slug}/${app.slug}: once updated, worker.js no longer reads ` +
           `env.${name}. The key is kept: connection_list shows it, and the ` +
           'person forgets it on their connections page',
       }

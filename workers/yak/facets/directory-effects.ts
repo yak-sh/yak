@@ -145,7 +145,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     }
   }
   return {
-    ...bindingEffects(async (eid) => {
+    ...bindingEffects(async (eid, gone) => {
       let target = await dir().appAt(eid)
       if (!target || target.app.trashed) return
       let env = at.env as Env
@@ -153,7 +153,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         env,
         target.space,
         target.app,
-        [],
+        gone,
         ctxOf(env, undefined, {
           read: (query) => at.graph.read(query as Taken),
           apply: (rows) => at.graph.apply(rows, { trusted: true }),
