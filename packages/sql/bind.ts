@@ -6034,6 +6034,15 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
     let hops = c.kind == 'pred' ? pathSeek(ctx, c) : undefined
     return hops ? [reaching(ctx, hops, c as Pred).owners] : []
   })[0]
+  // A few required owners already bound the page. Read their paths by key
+  // instead of measuring every entry the reference reaches.
+  if (
+    sought && driven &&
+    ctx.crowded?.(driven, Math.min(Math.max(64, limit.n * FEW), PREFIX)) ===
+      false
+  ) {
+    return render(page({ walk: null, bounded: true }, [], limit.n), ctx.v)
+  }
   let seeking = (walked: Frag): Frag => {
     if (!sought) return walked
     let reached = render(sought, ctx.v)
