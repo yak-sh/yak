@@ -1133,7 +1133,11 @@ let direct = (
   options?: Parameters<typeof vale>[1],
 ) => vale(answer, { deploy: false, ...options })
 
-test('a family follows newly catalogued releases and charges their price, while a pinned transcript stays on its release', async () => {
+// Which release a family is asked of, and that a continuation or a release
+// named for itself stays where it is, are checked in
+// packages/platform/app-models_test.ts; here a transcript is asked of a
+// release catalogued after it began, at that release's price.
+test('a family follows newly catalogued releases and charges their price', async () => {
   let old = 'gpt-6.3-astra', next = 'gpt-6.10-astra'
   let posted: string[] = []
   let usage = { input_tokens: 100, output_tokens: 10, cache_write_tokens: 0 }
@@ -1198,13 +1202,10 @@ test('a family follows newly catalogued releases and charges their price, while 
     assertEquals(res.status, 200, await res.text())
     await v.settled()
   }
-  let start = (id: string, model: string, provider?: string) => {
-    let rows = asking(id, model)
-    rows[1].using = { model, ...provider ? { provider } : {} }
-    rows[1].sending = { tokens: 32 }
-    return rows
-  }
-  await asked(start(session, 'astra'))
+  let rows = asking(session, 'astra')
+  rows[1].using = { model: 'astra' }
+  rows[1].sending = { tokens: 32 }
+  await asked(rows)
   let price = { input: 12, output: 48 }
   await appMeta(v.env).apply([{
     entity: { eid: identityEid('model', [next]) },
@@ -1221,8 +1222,7 @@ test('a family follows newly catalogued releases and charges their price, while 
     entry: { session },
     content: { body: 'Continue the discussion.' },
   }])
-  await asked(start(crypto.randomUUID(), old, 'openai'))
-  assertEquals(posted, [old, next, old])
+  assertEquals(posted, [old, next])
   let asks = await v.read(`.entry.session=${session}&.ask&.order=entry.seq&*`)
   assertEquals(asks.map((row) => (row.ask as Comp).to), [
     identityEid('model', [old]),
@@ -1234,7 +1234,7 @@ test('a family follows newly catalogued releases and charges their price, while 
   ])
   assertAlmostEquals(
     (await v.spent()).meter!.models,
-    2 * weigh(listPrice(old)!, usage) + weigh(price, usage),
+    weigh(listPrice(old)!, usage) + weigh(price, usage),
   )
 })
 
