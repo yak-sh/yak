@@ -8,7 +8,14 @@
 // in.
 import { test, until } from '@yaks/testing'
 import { assert, assertEquals, assertMatch } from '@std/assert'
-import { browser, connector, kernel, seed, unique } from './probe.ts'
+import {
+  browser,
+  connector,
+  type Kernel,
+  kernel,
+  seed,
+  unique,
+} from './probe.ts'
 import { START } from '@yaks/blob'
 import * as mod from '@yaks/platform/client'
 import { unsent, uploads } from '@yaks/client/uploads'
@@ -159,6 +166,21 @@ type Row = {
   image?: { w: number; h: number }
 }
 
+// A page's fetch to `host`, through the kernel as `cookie`. A store handed it
+// opens no socket of the platform's (@yaks/platform/client `store`).
+let through = (k: Kernel, host: string, cookie: string) =>
+(
+  url: URL,
+  init?: RequestInit,
+) => {
+  let headers = new Headers(init?.headers)
+  headers.set('cookie', cookie)
+  return k.at(host, url.pathname + url.search, {
+    ...init,
+    headers: Object.fromEntries(headers),
+  })
+}
+
 // A 3×2 JPEG with synthetic EXIF camera, date, orientation and GPS tags.
 let taggedJpeg = Uint8Array.fromBase64(
   '/9j/4QEKRXhpZgAASUkqAAgAAAAFAA8BAgANAAAAngAAABABAgAMAAAAqwAAABIBAwABAAAABgAA' +
@@ -181,14 +203,7 @@ test('a private upload retains EXIF and shares one metadata row across copies', 
   let agent = connector(k, them.cookie)
   await agent.tool('app_set', { space: slug, app: 'photos', access: 'private' })
   let page = mod.store(`https://${host}/photos/api/`, {
-    fetch: (url, init) => {
-      let headers = new Headers(init?.headers)
-      headers.set('cookie', them.cookie)
-      return k.at(host, url.pathname + url.search, {
-        ...init,
-        headers: Object.fromEntries(headers),
-      })
-    },
+    fetch: through(k, host, them.cookie),
   })
   let upload = (name: string) =>
     page.upload(new File([taggedJpeg], name, { type: 'image/jpeg' }))
@@ -295,14 +310,7 @@ test('a browser without its upload cache recovers the app’s pending list', asy
   let held = Promise.withResolvers<void>()
   let open = (indexedDB: IDBFactory, pause = false) =>
     mod.store(base, {
-      fetch: (url, init) => {
-        let headers = new Headers(init?.headers)
-        headers.set('cookie', them.cookie)
-        return k.at(host, url.pathname + url.search, {
-          ...init,
-          headers: Object.fromEntries(headers),
-        })
-      },
+      fetch: through(k, host, them.cookie),
       loadUploads: () =>
         Promise.resolve({
           unsent: () => Promise.resolve([]),
@@ -408,28 +416,15 @@ test('a page sends what an earlier visit left, unasked, and keeps a photo chosen
   let them = await seed(k, [{ slug, apps: ['photos'] }])
   let host = `${slug}.yaks.app`
   let indexedDB = new IDBFactory()
+  let kernelFetch = through(k, host, them.cookie)
   // `reach` is what of the app the connection gets to.
   let open = (reach: (path: string) => boolean) =>
     mod.store(`https://${host}/photos/api/`, {
       indexedDB,
-      // Uploads go by fetch; the live socket stays connecting.
-      connect: () => ({
-        readyState: 0,
-        send: () => {},
-        close: () => {},
-        addEventListener: () => {},
-      }),
-      fetch: (url, init) => {
-        if (!reach(url.pathname)) {
-          return Promise.reject(new TypeError('Failed to fetch'))
-        }
-        let headers = new Headers(init?.headers)
-        headers.set('cookie', them.cookie)
-        return k.at(host, url.pathname + url.search, {
-          ...init,
-          headers: Object.fromEntries(headers),
-        })
-      },
+      fetch: (url, init) =>
+        reach(url.pathname)
+          ? kernelFetch(url, init)
+          : Promise.reject(new TypeError('Failed to fetch')),
       loadUploads: () => Promise.resolve({ unsent, uploads }),
     })
   let photo = (name: string, bytes: Uint8Array<ArrayBuffer>) =>
@@ -474,12 +469,7 @@ test('a named upload committed during a reload reopens as completed', async () =
   let open = (interrupt = false) =>
     mod.store(`https://${host}/photos/api/`, {
       fetch: async (url, init) => {
-        let headers = new Headers(init?.headers)
-        headers.set('cookie', them.cookie)
-        let answer = await k.at(host, url.pathname + url.search, {
-          ...init,
-          headers: Object.fromEntries(headers),
-        })
+        let answer = await through(k, host, them.cookie)(url, init)
         // The receipt: where a file in parts stands, once it is whole.
         let receipt = /\/api\/blob\/[0-9a-f]{64}$/.test(url.pathname) &&
           init?.method == 'POST' && !!(await answer.clone().json()).attachment

@@ -156,8 +156,9 @@ export type WireOpts = {
   resay?: () => void
   /** the server's base URL — `https://…` or `http://…` */
   url: string
-  /** the socket constructor (default: the global `WebSocket`) */
-  connect?: Connect
+  /** the socket constructor (default: the global `WebSocket`); `null` for
+   * none, when subscriptions are read by `fetch` alone */
+  connect?: Connect | null
   /** names each reconnect attempt, sent as `yak_socket` so the server's
    * trace and the outage's report can find it (default: a random UUID) */
   identify?: () => string
@@ -349,7 +350,7 @@ type Attempt = {
  * what left the set while it was away.
  */
 export let wire = (opts: WireOpts): Wire => {
-  let connect = opts.connect ?? global()
+  let connect = opts.connect === undefined ? global() : opts.connect
   let identify = opts.identify ?? (() => crypto.randomUUID())
   let timer = opts.timer ?? ((fn, ms) => setTimeout(fn, ms))
   let first = opts.wait ?? 250

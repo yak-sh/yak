@@ -112,8 +112,9 @@ export type SyncOpts = {
   cancelTimer?: (handle: unknown) => void
   /** Local epoch milliseconds for clock measurement (default: monotonic epoch). */
   time?: () => number
-  /** how the socket is opened (default: the global `WebSocket`) */
-  connect?: Connect
+  /** how the socket is opened (default: the global `WebSocket`); `null` for
+   * no socket */
+  connect?: Connect | null
   /** how a reconnect, and a relayed value's pace, is timed (default:
    * `setTimeout`) */
   timer?: Timer

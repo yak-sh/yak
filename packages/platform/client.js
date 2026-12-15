@@ -320,10 +320,15 @@ let retrying =
   }
 
 /**
+ * The store at `base`. Its way there is the platform's `fetch` and
+ * `WebSocket`, or the `fetch` it is handed and only the socket it is handed
+ * beside it: a store given its own `fetch` (a test's kernel) and no `connect`
+ * opens no socket, and reads by `fetch` alone.
+ *
  * @param {string | URL} base
  * @param {{
  *   clock?: import('@yaks/fp').Clock,
- *   connect?: (url: URL) => import('@yaks/sync').Socket,
+ *   connect?: ((url: URL) => import('@yaks/sync').Socket) | null,
  *   fetch?: (input: URL, init?: RequestInit) => Promise<Response>,
  *   events?: EventTarget,
  *   loadUploads?: (url: URL) => Promise<Pick<typeof import('@yaks/client/uploads'), 'uploads' | 'unsent'>>,
@@ -332,12 +337,13 @@ let retrying =
  */
 export let store = (base, {
   clock = system,
-  connect = (url) => new WebSocket(url),
-  fetch = (input, init) => globalThis.fetch(input, init),
+  fetch: handed,
+  connect = handed ? null : (url) => new WebSocket(url),
   events = /** @type {EventTarget} */ (globalThis),
   loadUploads = () => import(new URL(UPLOAD_CLIENT, import.meta.url).href),
   indexedDB = globalThis.indexedDB,
 } = {}) => {
+  let fetch = handed ?? ((input, init) => globalThis.fetch(input, init))
   base = based(base)
   let once = door(base, fetch)
   let closing = new AbortController()
@@ -542,12 +548,12 @@ export let store = (base, {
   let client = appClient({
     url: base.href,
     clock,
-    connect: (address) => {
+    connect: connect && ((address) => {
       let url = new URL(address)
       let version = pageVersion(base)
       if (version != null) url.searchParams.set('version', version)
       return connect(url)
-    },
+    }),
     fetch: (request) => fetch(new URL(request.url), request),
     line: (filter) => lineOf(new URL(queryPath(filter), base)) ?? '',
     read,

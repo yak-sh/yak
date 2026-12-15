@@ -9,7 +9,7 @@ import {
 } from '@yaks/api'
 import { type Bundle, graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { clock, equal, test, throws } from '@yaks/testing'
+import { clock, equal, lend, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { parseHTML } from 'linkedom'
 import { pair } from '../sync/testing.ts'
@@ -363,6 +363,28 @@ test('a page uses its kept vocabulary only at its own store', async () => {
     archive.close()
     if (prior) Object.defineProperty(globalThis, 'document', prior)
     else Reflect.deleteProperty(globalThis, 'document')
+  }
+})
+
+test('a store handed its own fetch reaches its store through that alone', async () => {
+  let sockets: string[] = [], asked: string[] = []
+  let back = lend('WebSocket', (url: URL) => sockets.push(url.href))
+  let page = store('https://alone.test/api/', {
+    events: new EventTarget(),
+    fetch: (url) => {
+      asked.push(url.pathname)
+      return Promise.resolve(Response.json([]))
+    },
+  })
+  try {
+    equal(await page.subscribe('.doc', () => {}).ready, [])
+    equal(
+      [sockets, asked.filter((path) => !path.endsWith('/who')).sort()],
+      [[], ['/api/query', '/api/vocab.json']],
+    )
+  } finally {
+    page.close()
+    back()
   }
 })
 

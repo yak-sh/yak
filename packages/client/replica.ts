@@ -72,8 +72,9 @@ export type ClientOpts = {
   url?: string
   /** how bundles are POSTed to `/apply` (default: the global `fetch`) */
   fetch?: Fetch
-  /** how the WebSocket is opened (default: the global `WebSocket`) */
-  connect?: Connect
+  /** how the WebSocket is opened (default: the global `WebSocket`); `null`
+   * for no socket */
+  connect?: Connect | null
   /** how a timer is set — a reconnect, a relayed value's pace (default:
    * `setTimeout`) */
   timer?: Timer
