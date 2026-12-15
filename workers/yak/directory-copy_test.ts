@@ -451,3 +451,37 @@ test('a write of an object the runtime reset holds no turn or fence of the next 
   clearTimeout(timer)
   assertEquals([settled, first], [[3], 'written at 1'])
 })
+
+test('a rejected write answers while the serving copy restores its prior revision', async () => {
+  let { state, copy } = fixture(), turns = fenceTurns()
+  state.put(0, 'page', 'before')
+  let release = Promise.withResolvers<void>(), kept: Promise<void>[] = []
+  let refused = new Error('write rejected')
+  let answer = within(
+    {},
+    {},
+    () =>
+      turns.fenced({
+        ...copy,
+        revision: () => release.promise.then(() => state.revision),
+        settle: (at, committed) => Promise.resolve(state.settle(at, committed)),
+      }, () => {
+        throw refused
+      }, () => 0).catch((e) => e),
+    undefined,
+    {
+      retain: (work) => {
+        kept.push(work)
+      },
+    },
+  )
+  let said: unknown
+  void answer.then((e) => said = e)
+  await flush()
+  let during = [said, state.revision, kept.length]
+  release.resolve()
+  await answer
+  await Promise.all(kept)
+  assertEquals(during, [refused, 1, 1])
+  assertEquals(state.get('page'), 'before')
+})

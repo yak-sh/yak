@@ -255,7 +255,8 @@ export class Unfenced extends Error {
 // mends the fence itself when it ends. A write that fails mends as it leaves, and a signed
 // read whose answer the copy refuses at a revision it still fences asks the
 // directory to mend (MEND), so a fence is up for as long as a write holds it
-// and never longer.
+// and never longer. A refused write changed no answer the copy held, so it
+// answers the writer while the copy mends in the background.
 //
 // A write holds its fence from the `begin` that raises it until it commits
 // (`released`, the directory's commit hook) or fails, and not while its effects
@@ -437,7 +438,7 @@ export let fenceTurns = (): FenceTurns => {
     } finally {
       activity?.end()
       turn.end()
-      if (failed) await mend(copy, readCommitted)
+      if (failed) background(apart(() => mend(copy, readCommitted)))
     }
   }
 
