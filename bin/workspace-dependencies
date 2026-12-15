@@ -1,5 +1,11 @@
 #!/bin/sh
 # Updating a checkout also updates its node_modules, before its code runs.
+#
+# git runs this from .githooks. Claude Code makes its worktrees with git's
+# hooks off (`core.hooksPath=/dev/null`), so .claude/settings.json runs it when
+# a session or subagent starts in one of them. Without its own node_modules, a
+# checkout under .claude/worktrees resolves `@yaks/*` through the main
+# checkout's node_modules around it, and runs main's code instead of its own.
 set -eu
 root=$(git rev-parse --show-toplevel)
 [ -f "$root/pnpm-lock.yaml" ] || exit 0

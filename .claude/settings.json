@@ -4,5 +4,29 @@
     "deny": ["AskUserQuestion"],
     "defaultMode": "bypassPermissions"
   },
-  "enableArtifact": false
+  "enableArtifact": false,
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"$PWD\" in */.claude/worktrees/*) [ -x bin/workspace-dependencies ] && bin/workspace-dependencies >/dev/null ;; esac; exit 0",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"$PWD\" in */.claude/worktrees/*) [ -x bin/workspace-dependencies ] && bin/workspace-dependencies >/dev/null ;; esac; exit 0",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
 }
