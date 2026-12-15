@@ -274,7 +274,7 @@ test('an app names no app, and the copy works at its own address', async () => {
 // one without changing the kept deploys.
 test('a deploy is a version, and one word puts it back', async () => {
   let space = unique('undo31')
-  let { cookie } = await seed(k, [{ slug: space, apps: ['recipes'] }])
+  let { cookie, eids } = await seed(k, [{ slug: space, apps: ['recipes'] }])
   let agent = connector(k, cookie)
   let app = { space, app: 'recipes' }
   let served = async (path: string) => {
@@ -336,10 +336,15 @@ test('a deploy is a version, and one word puts it back', async () => {
   assertEquals((await served('broken.js')).status, 404)
 
   // History is not rewritten: two versions, and v2 is still there to go
-  // forward to by name.
+  // forward to by name. The list names the live kept version and its pointer
+  // move, and the deploy rows still say only what they changed (T-32910,
+  // C-32905 items 5 and 6).
   let after = await agent.tool('app_versions', app)
   assertStringIncludes(after, `${space}/recipes: 2 versions`)
-  assertStringIncludes(after, 'v1 (live)')
+  assertMatch(after, /- v1 \(live\) 20\d\d-\d\d-\d\dT/)
+  assertStringIncludes(after, 'moved v2 → v1')
+  assert(!/- v2 .*restored/.test(after), 'v2 restored nothing')
+  assert(!/- v1 .*restored/.test(after), 'v1 restored nothing')
   assertMatch(
     await agent.tool('app_rollback', { ...app, version: 2 }),
     new RegExp(`put ${space}/recipes back to v2, live now`),
@@ -485,7 +490,8 @@ test('a deploy is a version, and one word puts it back', async () => {
   // anything, and the refusal names the window rather than saying no.
   assertStringIncludes(
     (await assertRejects(
-      () => agent.tool('store_restore', { ...app, at: '2020-01-01T00:00:00Z' }),
+      () =>
+        agent.tool('store_restore', { ...app, at: '2020-01-01T00:00:00Z' }),
       Error,
     )).message,
     'outside the 30-day window',
@@ -496,6 +502,30 @@ test('a deploy is a version, and one word puts it back', async () => {
     await agent.tool('store_restore', { space, operator: true }),
     `${space}'s Operator can be put back`,
   )
+
+  // And the list says it right after the write. The directory's read cache is
+  // 30 seconds wide and private to an isolate, so a deploy made anywhere else
+  // is invisible to an ordinary read — which is why the tool tier reads fresh
+  // (directory.ts). Serving the app warms the read cache; a version bump
+  // through the graph tier is NOT the door that empties it, so the kernel is
+  // now holding a version the app has moved past — exactly as it is in the
+  // seconds after somebody else's deploy.
+  await (await k.at(`${space}.yaks.app`, '/recipes/')).body?.cancel()
+  await meta(k).apply([
+    { entity: { eid: eids[`${space}/recipes`] }, app: { version: 4 } },
+    {
+      entity: { eid: '$deploy' },
+      deploy: {
+        app: eids[`${space}/recipes`],
+        version: 4,
+        files: '{"index.html":"beef"}',
+        worker: '',
+      },
+    },
+  ])
+  let bumped = await agent.tool('app_versions', app)
+  assertStringIncludes(bumped, 'v4 (live)')
+  assert(!bumped.includes('v2 (live)'), 'the answer is not a cache old')
 })
 
 test('a failed rollback leaves the served files and deploy unchanged', async () => {
@@ -657,70 +687,6 @@ test('a rolled back app keeps serving through app and space renames', async () =
   let page = await k.at(`${space}-new.yaks.app`, '/renamed/')
   assertStringIncludes(await page.text(), 'first')
 })
-
-// After a rollback the answers agree (T-32910, C-32905 items 5 and 6): the
-// list says which version is live and which one this version put back, and it
-// says it right after the write. The directory's read cache is 30 seconds
-// wide and private to an isolate, so a deploy made anywhere else is invisible
-// to an ordinary read — which is why the tool tier reads fresh (directory.ts).
-test(
-  'after a rollback, the list says what is live and what came back',
-  async () => {
-    let space = unique('back32')
-    let { cookie, eids } = await seed(k, [{
-      slug: space,
-      apps: ['recipes'],
-    }])
-    let agent = connector(k, cookie)
-    let app = { space, app: 'recipes' }
-    let file = (content: string) =>
-      agent.tool('app_files', {
-        ...app,
-        files: [{ path: 'index.html', content }],
-      })
-
-    await file('<h1>lemon cake</h1>')
-    await agent.tool('app_deploy', app)
-    await file('<h1>OOPS</h1>')
-    await agent.tool('app_deploy', app)
-    assertStringIncludes(
-      await agent.tool('app_rollback', app),
-      'back to v1, live now',
-    )
-
-    // The list names the live kept version and its pointer move.
-    let list = await agent.tool('app_versions', app)
-    assertMatch(
-      list,
-      /- v1 \(live\) 20\d\d-\d\d-\d\dT/,
-    )
-    assertStringIncludes(list, 'moved v2 → v1')
-    // The deploy rows still say only what they changed.
-    assert(!/- v2 .*restored/.test(list), 'v2 restored nothing')
-    assert(!/- v1 .*restored/.test(list), 'v1 restored nothing')
-
-    // Serving the app warms the read cache; a version bump through the graph
-    // tier is NOT the door that empties it, so the kernel is now holding a
-    // version the app has moved past — exactly as it is in the seconds after
-    // somebody else's deploy.
-    await (await k.at(`${space}.yaks.app`, '/recipes/')).body?.cancel()
-    await meta(k).apply([
-      { entity: { eid: eids[`${space}/recipes`] }, app: { version: 4 } },
-      {
-        entity: { eid: '$deploy' },
-        deploy: {
-          app: eids[`${space}/recipes`],
-          version: 4,
-          files: '{"index.html":"beef"}',
-          worker: '',
-        },
-      },
-    ])
-    let after = await agent.tool('app_versions', app)
-    assertStringIncludes(after, 'v4 (live)')
-    assert(!after.includes('v3 (live)'), 'the answer is not a cache old')
-  },
-)
 
 // A deploy after a rollback goes out over the version the rollback restored,
 // and putting it back returns there, never to the version the person left.
