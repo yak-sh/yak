@@ -581,9 +581,9 @@ test('a dashboard page reads the directory in one trip', async () => {
   ) {
     assertEquals(await trips(managePath(view, slug)), '1', view)
   }
-  // People also asks each app store for the roles it defines.
+  // People also reads roles from the app with the guest's grant.
   let people = await timing(managePath('people', slug))
-  assertEquals(/hops;dur=(\d+)/.exec(people)?.[1], '3')
+  assertEquals(/hops;dur=(\d+)/.exec(people)?.[1], '2')
   assertMatch(people, /directory_wait;dur=\d+/)
   assertMatch(people, /store_wait;dur=\d+/)
   // The Operator's settings page also asks its store once, beside the

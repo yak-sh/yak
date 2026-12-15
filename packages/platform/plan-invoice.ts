@@ -5,7 +5,7 @@ import type { Handlers } from '@yaks/effects'
 import { type Progress, progress } from '@yaks/effects/progress'
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/guard'
-import { type Line, line } from '@yaks/query'
+import { type Line, line, sub } from '@yaks/query'
 import type { Space } from './directory-types.ts'
 
 type At = Pick<Space, 'eid' | 'plan'>
@@ -36,12 +36,19 @@ export let requestInvoice = (
   },
 })
 
+/** Invoice progress by space identity, or by address when read alongside
+ * the dashboard's admission. Only the attempt belongs in the read result. */
 export let invoicing = async (
   dir: { read(q: Line): Promise<Bundle[]> },
-  space: string,
+  space: string | { slug: string },
 ): Promise<Progress | null> => {
+  let at = typeof space == 'string'
+    ? line`.entity.eid=${space}`
+    : line`.space.slug=${space.slug}`
   let [row] = await dir.read(
-    line`.entity.eid=${space}&.plan_invoice&?invoice_attempt`,
+    line`${
+      sub(at)
+    }&.plan_invoice&?invoice_attempt&.fields=invoice_attempt.count,invoice_attempt.next`,
   )
   if (!row) return null
   let tried = row.invoice_attempt as Tried | undefined

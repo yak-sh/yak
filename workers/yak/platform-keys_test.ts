@@ -12,6 +12,7 @@ import { line } from '@yaks/query'
 import { secretEid } from '@yaks/secrets'
 import { ELEVENLABS } from '@yaks/speech'
 import { clock, test } from '@yaks/testing'
+import { within } from '@yaks/workerd/defects'
 import { d1, interceptAll } from '../../packages/d1/testing.ts'
 import { comp, connecting, ctxOf } from './connections.ts'
 import {
@@ -20,7 +21,7 @@ import {
   seeding,
   stamp,
 } from './directory.ts'
-import { STALL } from './directory-copy.ts'
+import { FENCE_WAIT } from './directory-copy.ts'
 import { servingCopy } from './serving-probe.ts'
 import { endpoints } from './endpoints.ts'
 import { meta } from './speaks.ts'
@@ -146,19 +147,26 @@ test('platform credentials use the vault while their directory metadata answers 
   }
   let time = clock(Date.now())
   let paused = false
-  let resume = Promise.withResolvers<void>()
+  let retained: Promise<void>[] = []
+  // A paused route returns only after the copy had its entire read window.
   let env = fresh({
     CLOCK: time,
     DIRECTORY: {
       fetch: (req: Request) =>
         paused
-          ? resume.promise.then(() => directoryFetch(req, p.env))
+          ? time.advance(FENCE_WAIT).then(() =>
+            new Response('directory still paused', { status: 504 })
+          )
           : directoryFetch(req, p.env),
     },
     SERVING_COPY: { idFromName: (name: string) => name, get: () => copy },
   })
-  assertEquals((await platformKeys(env)).PROBE_COPY, 'earlier')
-  await p.settled()
+  let keys = () =>
+    within(env, {}, () => platformKeys(env), undefined, {
+      retain: (work) => void retained.push(work),
+    })
+  assertEquals((await keys()).PROBE_COPY, 'earlier')
+  await Promise.all(retained)
   assert(bodies.length > 0)
   assert(bodies.every((body) => !body.includes('earlier')))
 
@@ -168,20 +176,7 @@ test('platform credentials use the vault while their directory metadata answers 
   assert(saved)
   await vault.seal(eid, { ...saved, value: 'rotated' })
   paused = true
-  let read = false
-  let keys = platformKeys(env).then((rows) => {
-    read = true
-    return rows
-  })
-  try {
-    for (let step = 0; step < 8 && !read; step++) await time.advance(STALL)
-    assert(read, 'the copy answers without the directory')
-    assertEquals((await keys).PROBE_COPY, 'rotated')
-  } finally {
-    paused = false
-    resume.resolve()
-    await keys
-  }
+  assertEquals((await keys()).PROBE_COPY, 'rotated')
 })
 
 test('a cold key refresh reads the vault once and keeps other bindings when one key cannot open', async () => {

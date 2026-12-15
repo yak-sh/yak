@@ -26,8 +26,8 @@ let fixture = async () => {
     guarded(g, [
       requestInvoice(space, { email, name: 'Acme' }, 'owner@example.test'),
     ], { trusted: true })
-  let status = () =>
-    invoicing({ read: async (q) => await g.read(q) }, space.eid)
+  let status = (target: string | { slug: string } = space.eid) =>
+    invoicing({ read: async (q) => await g.read(q) }, target)
   // A different worker handles each attempt.
   let pass = async (outage: boolean) => {
     let worker = effects(vocab, {
@@ -54,6 +54,7 @@ let retry = await fixture()
 let email = 'billing@example.test'
 await retry.ask(email)
 let pending = await retry.status()
+let atAddress = await retry.status({ slug: 's' })
 let accepted = await retry.ask('other@example.test')
 let interrupted = await retry.pass(true)
 await retry.time.advance(5000)
@@ -61,6 +62,7 @@ let sent = await retry.pass(false)
 test('a saved invoice survives an outage and a repeat submit without changing its recipient or provider key', () => {
   equal(accepted, false)
   match(pending, { state: 'pending', message: /saved your invoice request/ })
+  equal(atAddress, pending)
   equal(retry.faults.length, 1)
   match(interrupted, { state: 'retrying', message: /try again automatically/ })
   equal(JSON.stringify(interrupted).includes('private response'), false)

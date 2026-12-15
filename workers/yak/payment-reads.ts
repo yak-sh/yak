@@ -57,15 +57,16 @@ export let ownedSpace = async (
     s.space.eid == eid && !s.space.trashed && s.role == 'owner'
   )?.space
 
-let report = (space: Space, request: string) => (error: unknown) =>
-  caught(error, { request, space: space.slug })
+let report =
+  (space: Pick<Space, 'slug'>, request: string) => (error: unknown) =>
+    caught(error, { request, space: space.slug })
 
 export let invoiceProgress = async (
   dir: Directory,
-  space: Space,
+  space: Pick<Space, 'slug'> & Partial<Pick<Space, 'eid'>>,
 ): Promise<Progress | null> => {
   let read = await readPart(
-    () => invoicing(dir, space.eid),
+    () => invoicing(dir, space.eid ?? space),
     report(space, 'read invoice request'),
   )
   return read.ok ? read.value : {

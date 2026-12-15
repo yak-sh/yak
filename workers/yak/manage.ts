@@ -28,7 +28,7 @@ import {
   connectionsAsked,
   connectionsRow,
 } from './connections.ts'
-import { paymentRead } from './payment-reads.ts'
+import { invoiceProgress, paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/platform/payment-rows'
 import { type DeskPage, nothingHere, page, sentence } from './pages.ts'
 import { appWindow } from '@yaks/platform/app-window-view'
@@ -1031,6 +1031,7 @@ let rowsAhead = (
     return [
       dir.domainOrders(walk),
       dir.freeBudget(),
+      invoiceProgress(dir, { slug: at.slug }),
       supportFor(at.env, walk, dir),
     ]
   }
@@ -1514,13 +1515,17 @@ let paymentDrawn = async (
   person: string,
   view: 'selling' | 'billing',
 ) => {
-  let parts: Exclude<Part, 'allowances'>[] = view == 'selling'
-    ? ['planCard', 'selling']
-    : ['planCard']
-  let lines = view == 'billing' ? [allowancesLine(space.eid)] : []
+  if (view == 'selling') {
+    let parts: Exclude<Part, 'allowances'>[] = ['planCard', 'selling']
+    return (await Promise.all(
+      parts.map((part) => paymentRead(env, dir, space, part)),
+    )).flat()
+  }
   return (await Promise.all([
-    ...parts.map((part) => paymentRead(env, dir, space, part)),
-    ...lines.map((line) => personRows(dir, person, line, env)),
+    invoiceProgress(dir, { slug: space.slug }).then((invoicing) =>
+      paymentRead(env, dir, { ...space, invoicing }, 'planCard')
+    ),
+    personRows(dir, person, allowancesLine(space.eid), env),
   ])).flat()
 }
 
