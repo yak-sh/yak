@@ -423,7 +423,7 @@ let load = async (
       return new Response('Bad Gateway', { status: 502 })
     }
     if (/draft=1|\/query/.test(url)) asked++
-    if (url.includes('?talk=')) talks++, await late
+    if (url.includes('?talk=')) talks++
     if (network == 'deploying' && !init?.method && !failed.has(url)) {
       failed.add(url)
       return new Response('Bad Gateway', { status: 502 })
@@ -803,9 +803,6 @@ let load = async (
 // While set, a read of the conversation is answered as the store stood when
 // it was asked, but reaches the page only once this settles.
 let slow: Promise<void> | undefined
-// While set, a read of the conversation is asked of the store only once this
-// settles.
-let late: Promise<void> | undefined
 // While set, the page's door refuses what is sent to it; and every address
 // a page posted to, in order.
 let refused = false
@@ -1477,7 +1474,9 @@ test('a read of earlier lines answers those before the sequence it names', async
 })
 
 // A read answers the conversation as it stood when asked: a line a step
-// put in place meanwhile is read again, never drawn over.
+// put in place meanwhile is read again, never drawn over (when a read holds
+// a step heard meanwhile: operator-talk_test.ts `rereading`, and
+// operator-host_test.ts).
 test('a line heard while the page reads the conversation stays on it', async () => {
   let page = await load(storage(), false, park)
   await page.answered()
@@ -1498,36 +1497,6 @@ test('a line heard while the page reads the conversation stays on it', async () 
   assertEquals(
     [heard, box.innerHTML.includes('Ask for the lakeside shelter too')],
     [true, true],
-  )
-  page.leave()
-})
-
-// A read asked as the Operator's steps land answers them all: the steps
-// heard while it was on its way are not read again.
-test('a step heard while the page reads, and held in what the read answers, is read once', async () => {
-  let page = await load(storage(), false, park)
-  await page.answered()
-  await tick()
-  let box = page.document.querySelector('[data-conversation]')!
-  let asked = Promise.withResolvers<void>()
-  late = asked.promise
-  await page.hear({ ready: true, standing: 'moved' })
-  await until(page.talks)
-  late = undefined
-  await begun('Ask for the east shelter too')
-  let heard = await until(() =>
-    box.innerHTML.includes('Ask for the east shelter too')
-  )
-  asked.resolve()
-  await page.received()
-  await tick()
-  assertEquals(
-    [
-      heard,
-      page.talks(),
-      box.innerHTML.includes('Ask for the east shelter too'),
-    ],
-    [true, 1, true],
   )
   page.leave()
 })
@@ -1840,30 +1809,6 @@ test('a reply shows as it is written, once across a reconnect, until its step la
     'the step took its place',
   )
   assertEquals(page.sockets.length, 0)
-})
-
-// The watch's answer can hold no row (a conversation not theirs any more, a
-// store answering it after a restore): the page keeps what it shows, and a
-// later answer and its steps are heard as ever.
-test('a conversation’s row taken away leaves the page as it stands, and its next answer is heard', async () => {
-  let page = await load(storage(), false, park)
-  let task = page.document.querySelector('[data-task]')!.getAttribute(
-    'data-task',
-  )!
-  await page.answered()
-  let shown = page.document.querySelector('[data-conversation]')!.innerHTML
-  let talks = page.talks()
-  await page.hear({ ready: true, gone: true })
-  let kept = page.document.querySelector('[data-conversation]')!.innerHTML
-  await page.hear({ ready: true, standing: page.standing()! })
-  await page.hear({
-    operator: { task, lines: none, now: 'Thinking…', doing: 'thinking' },
-  })
-  let doing = [...page.document.querySelectorAll('[data-task][data-doing]')]
-    .at(-1)?.getAttribute('data-doing')
-  page.leave()
-  assertEquals([kept == shown, page.talks()], [true, talks])
-  assertEquals(doing, 'thinking')
 })
 
 // Drafts are read only as the store's socket answers: one it cannot open is

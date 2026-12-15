@@ -283,6 +283,26 @@ test('a tool in flight stays in the activity slot until its result joins the ear
   equal(p.box.querySelector('[data-now]')?.textContent, 'Thinking…')
 })
 
+test('a step under way says what the Operator is doing, until one says it is done', () => {
+  using p = page([asked, answer])
+  let doing = () =>
+    p.box.querySelector('[data-task]')?.getAttribute('data-doing') ?? null
+  let none = { lines: [], entries: [], helpers: [], offers: {}, tools: {} }
+  p.talk.heard({
+    task: 'task-1',
+    lines: none,
+    now: 'Thinking…',
+    doing: 'thinking',
+  })
+  equal([doing(), p.talk.doing(), p.talk.working()], [
+    'thinking',
+    'thinking',
+    true,
+  ])
+  p.talk.heard({ task: 'task-1', lines: none, now: '' })
+  equal(p.talk.working(), false)
+})
+
 test('a reply as it is written is drawn as a settled reply, until its step lands', () => {
   using p = page([asked])
   p.talk.typed('It is the ')

@@ -3109,7 +3109,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, takeTurn, turnClock } from '${
+import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, rereading, selfDrawn, showError, showing, sleep, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3630,11 +3630,6 @@ let conversation = pageTalk('${space.eid}', '${who.person}', open == 'new' ? und
 // time the page graph's watch of it is answered whole, and the page reads it
 // again only when that moved.
 let standing = ${JSON.stringify(standing)}
-// One read at a time; a step heard during one reads once more after it
-// when what the read answered predates the line the step put in place
-// (each step says where its session stands, \`at\`).
-let reading, again = false, heard = []
-let behind = (got) => again || heard.some((at) => !covers(got.standing, at))
 // Keep reading from where this page began, so a growing transcript never
 // slides its oldest displayed entries out of the next read.
 // Words of theirs the page showed are never taken off it: one a read left
@@ -3652,38 +3647,33 @@ let left = async (ids) => {
   for (let id of ids) if (there.has(id)) globalThis.reportError?.(new Error('The Operator chat page left out words of the person it had shown: ' + id))
   redrawn()
 }
-let read = async () => {
-  if (signal.aborted || open == 'new') return
-  if (reading) return void (again = true)
-  reading = (async () => {
-    let got
-    do {
-      again = false, heard = []
-      let from = selectedApp ? null : talk.from()
-      got = await talked(encodeURIComponent(open) + (from == null ? '' : '&from=' + encodeURIComponent(from)), 'The conversation read again')
-      if (signal.aborted) return
-      standing = got.standing
-      if (got.html) {
-        let missing = talk.read(got.html)
-        redrawn()
-        if (missing.length && !behind(got)) await left(missing)
-        if (signal.aborted) return
-      }
-      if (got.aside && aside()) {
-        // The ways to reach the Operator are drawn once, and stay below the helpers.
-        let reach = aside().querySelector('[data-reach]')
-        happening = got.aside, aside().replaceWith(asideDrawn(document, happening))
-        if (reach) aside().querySelector('[data-helpers]').after(reach)
-        shown(), show()
-      }
-      if (got.title) titled(got.title)
-      dates(document)
-    } while (behind(got))
-  })()
-  try { await reading } finally { reading = undefined }
-  // Asked for again as the last read ended, after it looked: read once more.
-  if (again) return read()
-}
+// One read at a time (@yaks/platform/operator-talk \`rereading\`); a step
+// heard during one reads once more after it when what the read answered
+// predates the line the step put in place (each step says where its session
+// stands, \`at\`).
+let reads = rereading(async () => {
+  let from = selectedApp ? null : talk.from()
+  let got = await talked(encodeURIComponent(open) + (from == null ? '' : '&from=' + encodeURIComponent(from)), 'The conversation read again')
+  if (signal.aborted) return
+  standing = got.standing
+  if (got.html) {
+    let missing = talk.read(got.html)
+    redrawn()
+    if (missing.length && !reads.behind(got)) await left(missing)
+    if (signal.aborted) return
+  }
+  if (got.aside && aside()) {
+    // The ways to reach the Operator are drawn once, and stay below the helpers.
+    let reach = aside().querySelector('[data-reach]')
+    happening = got.aside, aside().replaceWith(asideDrawn(document, happening))
+    if (reach) aside().querySelector('[data-helpers]').after(reach)
+    shown(), show()
+  }
+  if (got.title) titled(got.title)
+  dates(document)
+  return got
+})
+let read = () => signal.aborted || open == 'new' ? Promise.resolve() : reads.read()
 // Each step the Operator takes arrives on the conversation's row as the
 // lines it changed, each as the entries it draws, which the conversation
 // draws as the server does (operator-talk.ts); a conversation the page has
@@ -3709,7 +3699,7 @@ let hear = (o) => {
   standing = undefined
   talk.heard(o)
   dates(document)
-  if (reading) heard.push(o.at)
+  reads.heard(o.at)
   doing(o.caption ? talk.doing() : o.doing)
   keepChat()
 }
@@ -3722,22 +3712,14 @@ let chatShowing = () => !signal.aborted && !box.closest('[hidden], [inert]')
 box.closest('[data-talk-view]')?.addEventListener('yak-viewed', () => {
   if (!chatShowing()) turns.obscured()
 }, { signal })
-let answer, stepped = 0, replying = ''
+let heeded = { n: 0 }, replying = ''
 let unhear = conversation.hear((told) => {
-  if (told.opened != answer) {
-    answer = told.opened
-    stepped = told.n
-    offer(told.step, true)
-    if (told.standing == null || told.standing !== standing) refresh()
-  } else if (told.n > stepped) {
-    let skipped = told.n > stepped + 1
-    stepped = told.n
-    if (told.step) hear(told.step)
-    if (skipped) {
-      conversation.recover()
-      refresh()
-    }
-  }
+  let { at, read, recover, step, offered } = heed(heeded, told, standing)
+  heeded = at
+  if (offered) offer(offered, true)
+  if (step) hear(step)
+  if (recover) conversation.recover()
+  if (read) refresh()
   talk.hearing(told.captions)
   if (!told.typing) return void (replying = '')
   let mark = told.writingChat

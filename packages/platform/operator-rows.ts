@@ -66,12 +66,12 @@ export { afterPaint, leaving } from '@yaks/ui/navigate'
 export { sleep } from '@yaks/fp'
 
 // The page's store, asked through @yaks/api (yaks.app's operator-api.ts), and the
-// person's drafts and conversation in it, kept in the page graph, and
-// whether a read of it holds a step heard meanwhile.
+// person's drafts and conversation in it, kept in the page graph, what the
+// page does with its conversation's row, and its reads of it.
 export { operatorAt } from './operator-api-page.ts'
 export { keptOffline, pageDrafts } from './operator-drafts-browser.ts'
 export { pageTalk } from './operator-talk-browser.ts'
-export { covers } from './operator-talk.ts'
+export { heed, rereading } from './operator-talk.ts'
 
 export { keepTurn, takeTurn, turnClock } from './operator-timing-browser.ts'
 

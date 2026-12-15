@@ -158,3 +158,102 @@ export let covers = (standing?: string, at?: string): boolean => {
     s.startsWith(`${session}:`) && seq(s) >= seq(at)
   )
 }
+
+/** Where a page is on its conversation's row: the whole answer it heard
+ * last (`opened`) and the step it heard last (`n`). */
+export type Heeded = { opened?: string; n: number }
+
+/**
+ * What a page does with its conversation's row as it hears it (`told`), at
+ * `was`, its conversation as it drew it standing at `standing` (none once a
+ * step moved it): a whole answer, its watch opened again, reads the
+ * conversation again (`read`) unless it stands where the page drew it, and
+ * any move it recovered is offered (`offered`); each step after it is the
+ * page's to hear (`step`), and one that skips a step reads the conversation
+ * and opens the watch again (`recover`).
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let told = { opened: 'a', n: 0, standing: 's:1' }
+ * let { at, read } = heed({ n: 0 }, told, 's:1')
+ * equal([at, read], [{ opened: 'a', n: 0 }, false])
+ * equal(heed(at, { ...told, n: 1, step: { task: 't' } }, undefined), {
+ *   at: { opened: 'a', n: 1 }, read: false, recover: false, step: { task: 't' },
+ * })
+ * equal(heed(at, { ...told, n: 3 }, 's:1').recover, true)
+ * equal(heed(at, { ...told, opened: 'b' }, 's:2').read, true)
+ * ```
+ */
+export let heed = (
+  was: Heeded,
+  told: Told,
+  standing: string | undefined,
+): {
+  at: Heeded
+  read: boolean
+  recover: boolean
+  step?: Record<string, unknown>
+  offered?: Record<string, unknown>
+} => {
+  if (told.opened != was.opened) {
+    return {
+      at: { opened: told.opened, n: told.n },
+      read: told.standing == null || told.standing !== standing,
+      recover: false,
+      ...told.step ? { offered: told.step } : {},
+    }
+  }
+  if (told.n <= was.n) return { at: was, read: false, recover: false }
+  let skipped = told.n > was.n + 1
+  return {
+    at: { ...was, n: told.n },
+    read: skipped,
+    recover: skipped,
+    ...told.step ? { step: told.step } : {},
+  }
+}
+
+/**
+ * A page's reads of its conversation, one at a time (`read`, answering where
+ * what it read stands, or nothing once the page is gone). One asked for while
+ * another is under way is read once that ends; a step heard meanwhile
+ * (`heard`, where its session stands after it) reads once more, unless what
+ * the read answered holds it ({@link covers}), which `behind` says of an
+ * answer while it is taken in.
+ */
+export let rereading = (
+  read: () => Promise<{ standing?: string } | undefined>,
+): {
+  read: () => Promise<void>
+  heard: (at?: string) => void
+  behind: (got: { standing?: string }) => boolean
+} => {
+  let reading: Promise<void> | undefined, again = false
+  let heard: (string | undefined)[] = []
+  let behind = (got: { standing?: string }) =>
+    again || heard.some((at) => !covers(got.standing, at))
+  let go = async (): Promise<void> => {
+    if (reading) return void (again = true)
+    reading = (async () => {
+      let got
+      do {
+        again = false, heard = []
+        got = await read()
+        if (!got) return
+      } while (behind(got))
+    })()
+    try {
+      await reading
+    } finally {
+      reading = undefined
+    }
+    // Asked for again as the last read ended, after it looked: read once more.
+    if (again) return go()
+  }
+  return {
+    read: go,
+    heard: (at) => void (reading && heard.push(at)),
+    /** whether the read under way, answering `got`, is read once more */
+    behind,
+  }
+}

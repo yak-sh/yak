@@ -3,8 +3,9 @@
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { TAKE } from '@yaks/ux/conversation'
-import { conversationOf, standingAt } from './operator-host.ts'
-import { operatorMemory } from './operator-testing.ts'
+import { covers } from '@yaks/platform/operator-talk'
+import { conversationOf, operatorFrames, standingAt } from './operator-host.ts'
+import { operatorMemory, talking } from './operator-testing.ts'
 
 // A conversation past a page's first read: a step, the person's words, then
 // more steps than a read of the newest lines holds.
@@ -90,4 +91,27 @@ test('what a helper is told anew adds no line to the conversation that started i
     again.html.includes('The context the helper was given changed here'),
     false,
   )
+})
+
+// A page that hears a step while it reads reads once more only when what
+// the read answered does not hold the step (operator-talk.ts `rereading`):
+// each step says where its session stands after it, and a read where its
+// conversation stands.
+let frames = operatorFrames(store)
+let watch = talking(frames, person, space, growing)
+await watch.ready()
+let stepped = async (text: string) => {
+  await store.g.apply([line(text, true)], { trusted: true })
+  await frames.tell(growing)
+  return watch.steps().at(-1)?.at as string
+}
+let before = await stepped('A step the read holds')
+let read = await conversationOf(store, '/operator', growing, { from: 1 })
+let after = await stepped('A step after the read')
+
+test('a read holds the steps that landed before it, and none after', () => {
+  equal([covers(read.standing, before), covers(read.standing, after)], [
+    true,
+    false,
+  ])
 })
