@@ -1,4 +1,5 @@
 // Tool identities and invocation receipts, shared by recorded work and reads.
+import { type Built, line as query } from '@yaks/query'
 import type { Bundle, Comp, Declared, Eid, Ready, Tool } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { namedTool } from '@yaks/graph/call'
@@ -25,8 +26,16 @@ export let RULES: Declared[] = effectsIn(toolsDoc)
 /** Every call claimed and not yet answered: the identities explicit recovery
  * asks for beside the rules, which owe nothing for a claimed call. A call its
  * writer runs by an effect of its own (`tool_async`, @yaks/session) is that
- * effect's to recover, as it is that effect's to run (`call_ready`). */
-export let HELD = '$call .call, .execution, !results, !tool_async'
+ * effect's to recover, as it is that effect's to run (`call_ready`). A call
+ * that answered wears `returned`, and one cut off `interrupted`, so the store
+ * answers from the calls still open rather than every call it ever ran;
+ * `!results` keeps a call answered before endings were marked out too. */
+export let HELD =
+  '$call .call, .execution, !returned, !interrupted, !results, !tool_async'
+
+/** The calls still open, as a query: what {@link HELD} asks for, the marks
+ * first so the store never visits a call that ended. */
+export let OPEN: Built = query`.execution&!returned&!interrupted`
 
 /** The rule that selects a call due now — the one whose emit names the result
  * entity. */
@@ -502,7 +511,8 @@ export let results = (
   }
 
   // What ends a claimed call: the result the rule names, worded from what it
-  // said, and the claim moved on from `running`, refused if another hand
+  // said, the call marked `returned` (or `interrupted`) so it leaves the open
+  // calls, and the claim moved on from `running`, refused if another hand
   // moved it first.
   // How long it ran is left out where nobody saw it start.
   let ending = (
@@ -524,7 +534,11 @@ export let results = (
     {
       entity: { eid: call.entity.eid },
       execution: { by: (call.execution as Comp)?.by ?? null },
-      ...(state == 'interrupted' ? { interrupted: { code: 'transport' } } : {}),
+      ...(state == 'interrupted'
+        ? { interrupted: { code: 'transport' } }
+        : vocab.comp('returned')
+        ? { returned: {} }
+        : {}),
       $was: {
         execution: {
           by: before == null ? null : token((call.execution as Comp)?.by),

@@ -47,6 +47,7 @@ let INVOCATION = [
   'call',
   'result',
   'execution',
+  'returned',
   'content',
   'output',
   'refusal',

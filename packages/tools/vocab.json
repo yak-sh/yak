@@ -206,6 +206,23 @@
         }
       }
     },
+    "returned": {
+      "$id": "urn:uuid:b3772435-3fe8-4347-b298-41c45c101fac",
+      "component": true,
+      "fence": "own",
+      "journal": false,
+      "type": "object",
+      "description": "A recorded tool invocation that answered, whether it succeeded or failed: the runner's mark that takes it out of the calls still open, so a store finds those without visiting every call it ever ran. A call cut off wears `interrupted` instead.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:19a9dcef-40a4-41ee-8e7e-70fc135c8d91",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when it answered"
+        }
+      }
+    },
     "tool": {
       "$id": "urn:uuid:05a09cbb-4bde-4e55-b4ff-ef684129f51f",
       "component": true,

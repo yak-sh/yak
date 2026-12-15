@@ -193,6 +193,7 @@ export let directoryConfig: Config = {
         'output',
         'refusal',
         'execution',
+        'returned',
         'tool',
         'call_ready',
         'call_woken',

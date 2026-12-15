@@ -940,11 +940,11 @@ The complete list of reserved names:
     register_writes registration relationship release_remake release_view
     renew_domain_order renew_domains renew_transferred_domain replay
     replay_click report report_refusals repository representation requires
-    restored result retired revision role_free_spaces rtc rtc_lapse runtime
-    sale_access sale_artifact satisfies screen screenshot secret seeded
-    seller sender sending serves service_checkout service_quote session
-    session_access session_input session_result session_resume session_run
-    sessions_ended sfu shared shell signed_in signin signin_miss
+    restored result retired returned revision role_free_spaces rtc rtc_lapse
+    runtime sale_access sale_artifact satisfies screen screenshot secret
+    seeded seller sender sending serves service_checkout service_quote
+    session session_access session_input session_result session_resume
+    session_run sessions_ended sfu shared shell signed_in signin signin_miss
     signup_source skill sms_consent space space_logo speech speech_hear
     spend staged standing_link started starter step step_due step_fire
     step_run stop stream_item submitted subscribed subscription supersedes

@@ -397,7 +397,7 @@ import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { workerAnatomy } from './anatomy.ts'
 import { answerOf, toolEid } from '@yaks/tools/result'
-import { runner } from '@yaks/tools'
+import { OPEN, runner } from '@yaks/tools'
 import { commands, type ToolDef, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/platform/app-commands'
 import { soonest, tick, type Ticked } from '@yaks/wake'
@@ -2660,10 +2660,15 @@ export class Store extends Durable {
     this.#effects = fx
     // Calls an earlier incarnation left claimed are taken up by the alarm
     // (`#works.calls`), which nothing else may have armed. Only a store
-    // holding one arms it: an idle store still sleeps.
+    // holding one arms it: an idle store still sleeps. It looks among the
+    // calls still open (@yaks/tools `OPEN`), never the ones that ended: a
+    // store whose schedule fires every minute holds 100,000 of those
+    // (bug 8c264d7a).
     if (!this.#recovered && storeKind(name) == 'app') {
       this.#ctx.waitUntil?.(
-        Promise.resolve(g.read('.execution.state=running .limit=1'))
+        Promise.resolve(
+          g.read(line`${sub(OPEN)}&.execution.state=running&.limit=1`),
+        )
           .then((held) =>
             held.length ? this.#arm(this.#soon(), 'calls') : undefined
           )
