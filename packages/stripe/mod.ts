@@ -4,7 +4,7 @@
 //
 // No SDK: the whole surface used is a few form-encoded POSTs and GETs, and an
 // SDK would be a build step for less code than this.
-import { type Clock, sleep } from '@yaks/fp'
+import { type Clock, pause } from '@yaks/fp'
 
 let API = 'https://api.stripe.com'
 
@@ -150,6 +150,6 @@ export let ask = async (
       return out as Record<string, unknown>
     }
     await r?.body?.cancel()
-    await sleep(500 * n, undefined, at.clock)
+    await pause(500 * n, at.clock)
   }
 }

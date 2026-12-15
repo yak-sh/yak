@@ -357,6 +357,11 @@ export let preparedPlatform = (secret: string, vars: Partial<Env> = {}) => {
   return p
 }
 
+/** A test kernel's clock until a test hands it one: the runtime's time and
+ * timers, and a retry's pause (@yaks/fp `pause`) passed at once, since the
+ * fakes a kernel's retries ask fail the same way however long they wait. */
+export let kernelTime: Clock = { ...system, pause: () => Promise.resolve() }
+
 /** All standard probe kernels serve the same version of this checkout. */
 export const PROBE_DEPLOY = '00000000-0000-4000-8000-000000000001'
 
@@ -581,6 +586,7 @@ export let lasting = (
       }),
     },
     BUILDER: build.namespace,
+    CLOCK: kernelTime,
     ...vars,
   })
   let { env, files } = runtime

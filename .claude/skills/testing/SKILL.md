@@ -239,7 +239,9 @@ check our decisions by handing that boundary controlled inputs.
 
 In workers/yak, `kernel()` and `fresh()` from probe.ts compose in-memory
 kernels. Tests on a shared kernel keep apart through their own fixture accounts,
-spaces and hostnames. For live platform checks, `end-to-end-checks` covers
+spaces and hostnames. A test kernel's `CLOCK` (testing.ts `kernelTime`) passes
+a retry's pause at once: code that retries waits through @yaks/fp `pause` on
+its clock, never a bare sleep, and a test of the pauses hands its own `clock()`. For live platform checks, `end-to-end-checks` covers
 dedicated test accounts and fixture apps in `checks`. Test payment decisions through the payment interface with
 controlled responses; tests never charge a sandbox or obtain credentials. A
 kernel answers without a network hop, so work a request leaves running (a

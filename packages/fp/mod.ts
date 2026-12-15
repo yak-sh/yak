@@ -743,6 +743,10 @@ export let backoff = (attempts: number): number =>
 export type Clock = {
   now: () => number
   after: (ms: number, callback: () => void) => () => void
+  /** How a retry waits before it asks again ({@link pause}); unset, `ms`
+   * passes on `after`. A clock over fakes that fail the same way however long
+   * they wait, as a test kernel's do, passes it at once. */
+  pause?: (ms: number) => Promise<void>
 }
 
 // The longest delay one runtime timer holds, about 24.8 days: a longer one
@@ -921,6 +925,13 @@ export let sleep = (
     signal?.addEventListener('abort', done, { once: true })
     if (signal?.aborted) done()
   })
+
+/** A retry's wait of `ms` before it asks again: the clock's own `pause`,
+ * else a {@link sleep} on it. */
+/// let skipped = { ...system, pause: () => Promise.resolve() }
+/// await pause(60_000, skipped) -> undefined
+export let pause = (ms: number, clock: Clock = system): Promise<void> =>
+  clock.pause ? clock.pause(ms) : sleep(ms, undefined, clock)
 
 /** Where `sharing` keeps answers by key: a Map, a WeakMap, or any store of
  * the same four calls. It holds values, never a promise. */

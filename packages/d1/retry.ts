@@ -1,4 +1,4 @@
-import { type Clock, sleep, system } from '@yaks/fp'
+import { type Clock, pause, system } from '@yaks/fp'
 
 // The D1 errors whose recommended action is "Retry the operation", from the
 // List of D1_ERRORs in Cloudflare's docs
@@ -78,8 +78,8 @@ export let retry = async <T>(
       last = e
     }
     until ??= clock.now() + retryFor
-    let pause = BACKOFF[attempt] * (1 + Math.random())
-    if (clock.now() + pause >= until) throw last
-    await sleep(pause, undefined, clock)
+    let wait = BACKOFF[attempt] * (1 + Math.random())
+    if (clock.now() + wait >= until) throw last
+    await pause(wait, clock)
   }
 }

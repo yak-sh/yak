@@ -345,7 +345,7 @@ let boot = async (
 ) => {
   let [
     { handler, email },
-    { ai, dataset, emailed, lasting, PROBE_DEPLOY },
+    { ai, dataset, emailed, kernelTime, lasting, PROBE_DEPLOY },
     { within },
   ] = await Promise
     .all([
@@ -361,7 +361,7 @@ let boot = async (
   let model = ai([]) as Env['AI']
   let prepared = (env: Env) =>
     signed?.directory ??
-      (!load && !env.CLOCK && env.AI == model &&
+      (!load && env.CLOCK == kernelTime && env.AI == model &&
         env.CF_VERSION_METADATA?.id == PROBE_DEPLOY)
   let p = lasting(
     secret,
@@ -397,7 +397,7 @@ let boot = async (
   if (send) {
     p.env.ERRORS = {
       send: (rows) => {
-        reported.push(...unTimed(rows, p.env))
+        reported.push(...unTimed(rows, p.env.CLOCK != kernelTime))
         return send(rows)
       },
     }
@@ -1843,8 +1843,8 @@ export let registered = async (k: Pick<Kernel, 'cloudflare'>) =>
  * box's load, not the code under test, so a busy box files one in any test.
  * A test that drives `CLOCK` times the directory itself and hears every
  * stall. */
-let unTimed = (rows: Bundle[], env: Env): Bundle[] => {
-  if (env.CLOCK) return rows
+let unTimed = (rows: Bundle[], driven: boolean): Bundle[] => {
+  if (driven) return rows
   let stalls = rows.filter((row) =>
     (row.error as { fault?: string } | undefined)?.fault == DIRECTORY_STALL
   )

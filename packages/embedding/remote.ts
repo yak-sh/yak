@@ -34,7 +34,7 @@
 // bare setTimeout(0) takes about 2 ms under Deno 2.9, and every search's one
 // embedding waited on it.
 
-import { type Clock, sleep, system } from '@yaks/fp'
+import { type Clock, pause, system } from '@yaks/fp'
 import { type Embedder, Refused, Unanswered, Withheld } from './embedder.ts'
 import { unit } from './vector.ts'
 
@@ -323,8 +323,8 @@ async (input) => {
         let texts = String(input.length), tries = String(sent)
         throw new Unanswered(provider, { model, texts, tries }, error)
       }
-      let pause = waits[sent - 1]
-      if (pause > 0) await sleep(pause, undefined, clock)
+      let wait = waits[sent - 1]
+      if (wait > 0) await pause(wait, clock)
     }
   }
 }

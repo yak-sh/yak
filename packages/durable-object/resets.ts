@@ -11,7 +11,7 @@
 // out of retries, and that is a failure; so is a reset our own code caused: a
 // storage operation over its timeout, or a kill for the CPU or memory limit.
 
-import { type Clock, sleep, system } from '@yaks/fp'
+import { type Clock, pause, system } from '@yaks/fp'
 
 let MOVED = [
   'Durable Object instance is no longer active',
@@ -370,9 +370,10 @@ export let backoff: { pauses: number[]; crowded: number[] } = {
 }
 
 /** How `retried` waits out a pause: half of it or more, so calls that failed
- * together do not return together, on `clock` (the runtime's by default). */
+ * together do not return together, on `clock` (the runtime's by default;
+ * @yaks/fp `pause`). */
 export let jittered = (clock: Clock = system) => (ms: number): Promise<void> =>
-  sleep(ms / 2 + Math.random() * ms / 2, undefined, clock)
+  pause(ms / 2 + Math.random() * ms / 2, clock)
 
 /**
  * Send one replayable call again while it fails in words `retry` knows,
