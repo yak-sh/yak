@@ -141,6 +141,7 @@ test('the list is what the server answers, in its order, the first ten shown and
 })
 
 test('a choice pressed beside a decision is the person’s own answer on their machine', async () => {
+  await connect([needs])
   let { server } = await one()
   await answered(env, ada, space.eid, server, decision, 'Friday')
   let [it] = await box.graph.get([decision], ['decided'])
@@ -149,6 +150,7 @@ test('a choice pressed beside a decision is the person’s own answer on their m
 })
 
 test('their own words under “Other” are their answer on their machine, and a decision there rides beside their words to the Operator', async () => {
+  await connect([needs])
   let own = mint()
   await box.graph.apply([{
     entity: { eid: own },
@@ -177,6 +179,7 @@ test('their own words under “Other” are their answer on their machine, and a
 })
 
 test('a person who does not own the machine’s space reaches nothing, and a machine that is off is said to be', async () => {
+  await connect([needs])
   let { server } = await one()
   await assertRejects(() =>
     answered(env, bob, space.eid, server, decision, 'Monday')
@@ -210,7 +213,7 @@ test('another space’s Operator page lists nothing of the machine', async () =>
 })
 
 test('lists are read in their order, and only those that wait are counted, where an alert can open', async () => {
-  let wip = { query: '.task.status=open&.order=-doc.title&.limit=2' }
+  let wip = { query: '.task.status=open&!decision&.order=-doc.title&.limit=2' }
   await connect([needs, {
     title: 'Working now',
     tool: 'task_list',
