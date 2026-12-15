@@ -8188,6 +8188,9 @@ export class Store extends Durable {
     ) return
     let signed = signedQuery(store, request)
     if (!signed) return
+    // Hosts that lend only the directory's older serving door cannot
+    // validate a protected answer. Leave their app mutation path alone.
+    if (!copyOf(this.#bind as Env)?.current) return
     let line = new URL(request.url).searchParams.get('q') ?? ''
     // Only local reads belong to this epoch. Even if a borrowed home is
     // currently unavailable, a later read could need its rows and authority.
