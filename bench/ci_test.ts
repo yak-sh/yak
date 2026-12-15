@@ -124,8 +124,9 @@ test('a failure on a commit before its resolution’s fix is explained by it', a
 // Reports through `reporting`, whose doors answer from `logs` (the failing
 // tests of a run by id, each `name file`), `commits` (each commit's paths) and
 // `fix` (a fault's resolution); b was landed by session s for task t. The log
-// of each run in `unread` fails its first read. Says each report's message,
-// and the last one's context in `context`.
+// of each run in `unread` fails its first read, and each run in `stopped` was
+// cancelled rather than failed. Says each report's message, and the last
+// one's context in `context`.
 let context: Record<string, unknown> = {}
 let told = async (
   ticks: string[][],
@@ -136,10 +137,12 @@ let told = async (
     fix = {} as Record<string, string>,
     imports = {} as Record<string, string[]>,
     unread = [] as number[],
+    stopped = [] as number[],
   } = {},
 ) => {
   let sent: string[] = [], order = Object.keys(commits), tried = new Set()
   let doors: Doors = {
+    cancelled: (r) => Promise.resolve(stopped.includes(r.databaseId)),
     log: (r) =>
       unread.includes(r.databaseId) && !tried.has(r.databaseId)
         ? (tried.add(r.databaseId), Promise.reject(new Error('gh 502')))
@@ -318,6 +321,15 @@ test('a log that cannot be read is read again next pass, not reported without de
       b: ['w/x.ts'],
     }, { unread: [2] }),
     ['gate failed on main: lens (w/lens_test.ts); since b (b) run/2'],
+  )
+})
+
+test('a run stopped rather than failed reports nothing', async () => {
+  equal(
+    await told([['ok', 'red', 'red']], {}, { a: [], b: [], c: [] }, {
+      stopped: [2],
+    }),
+    ['gate failed on main without failure details run/3'],
   )
 })
 

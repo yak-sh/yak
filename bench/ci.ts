@@ -356,9 +356,20 @@ export let said = (
 }
 
 /** What reporting a red run reads, and where it sends the report. */
+/// stopped(['success', 'cancelled', 'skipped']) -> true
+/// stopped(['success', 'failure', 'cancelled']) -> false
+/// stopped(['success']) -> false
+/** Whether a run's steps, by conclusion, say it was stopped: one was
+ * cancelled and none failed. */
+export let stopped = (steps: string[]): boolean =>
+  steps.includes('cancelled') && !steps.includes('failure')
+
 export type Doors = {
   /** the log of a run's failed steps */
   log: (run: Run) => Promise<string>
+  /** whether a run GitHub concluded failed was stopped instead: a step of it
+   * was cancelled and none failed */
+  cancelled: (run: Run) => Promise<boolean>
   /** `git log --format=%x00%H%x09%s --name-only` after `from` up to `to` */
   history: (from: string | undefined, to: string) => Promise<string>
   /** the files a test file imports, as paths from the repository's root */
@@ -374,7 +385,9 @@ export type Doors = {
 
 /** A pass's `report` for `watch`. Each run's log is read once. When it gives
  * no failure details, report the workflow failure without attributing a
- * cause to a commit. A log that cannot be read is not one without details:
+ * cause to a commit, unless the run was stopped rather than failed (a
+ * cancelled step, which GitHub concludes as failure): nothing failed, so
+ * nothing is reported. A log that cannot be read is not one without details:
  * the report throws, and `watch` reads it again next pass. A failure on a
  * commit that predates its fix is already explained by that fix. */
 export let reporting = (doors: Doors) => {
@@ -439,6 +452,7 @@ export let reporting = (doors: Doors) => {
     // Older monitors recorded every missing log under the same empty name.
     delete next['']
     if (!all.length) {
+      if (await doors.cancelled(run)) return next
       await doors.send(
         new Error(
           `${workflow} failed on main without failure details ${run.url}`,
@@ -524,6 +538,18 @@ if (import.meta.main) {
   let report = reporting({
     log: (run) =>
       output('gh', ['run', 'view', String(run.databaseId), '--log-failed']),
+    cancelled: async (run) => {
+      let { jobs } = JSON.parse(
+        await output('gh', [
+          'run',
+          'view',
+          String(run.databaseId),
+          '--json',
+          'jobs',
+        ]),
+      ) as { jobs: { steps: { conclusion: string }[] }[] }
+      return stopped(jobs.flatMap((j) => j.steps.map((s) => s.conclusion)))
+    },
     imports: async (file) => {
       let root = `${Deno.cwd()}/`
       let { modules } = JSON.parse(
