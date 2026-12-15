@@ -17,9 +17,7 @@ import {
 import { admitted, holderRows, holders, invitableRows } from './people-rows.ts'
 
 let names = (root: Element) =>
-  [...root.querySelectorAll('.SideNav_Label')].map((n) =>
-    n.firstChild?.textContent
-  )
+  [...root.querySelectorAll('.Rows_Name')].map((n) => n.textContent)
 
 // The page bound to a graph holding `rows`, its writes answered by `answer`.
 let bound = (
@@ -322,7 +320,7 @@ test('people search keeps filtering incoming rows without disturbing an invitati
     field.dispatchEvent(new window.Event('input', { bubbles: true }))
   }
   let shown = () =>
-    [...root.querySelectorAll('.People_Member:not([hidden]) .SideNav_Label')]
+    [...root.querySelectorAll('[data-search-text]:not([hidden]) .Rows_Name')]
       .map((row) => row.firstChild?.textContent)
   search('CY@example.com viewer')
   equal(shown(), [])

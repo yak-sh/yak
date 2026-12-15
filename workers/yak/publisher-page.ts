@@ -17,15 +17,20 @@ import { type Directory, NO_UPTAKE, type SkillOffer } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { card, listed, openable, type Shown } from './gallery.ts'
-import { pageAt, PUBLISHER, publisherAt } from '@yaks/platform/routes'
+import {
+  integrationLogo,
+  pageAt,
+  PUBLISHER,
+  publisherAt,
+} from '@yaks/platform/routes'
 import { type Reputation, reputation, reputationOf } from './gallery-row.ts'
 import { type Rated, rating } from './integrations.ts'
 import { paged, skillAt } from './skill-page.ts'
 import { createElement as h, type ReactNode } from 'react'
-import { Card } from '@yaks/ui/parts'
+import { Card, Logo, Rows } from '@yaks/ui/parts'
 import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
 import { spaceReferralLink } from '@yaks/platform/app-referral'
-import { logo, lost } from './pages.ts'
+import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
 
 /** A skill as its publisher's page lists it. */
@@ -135,8 +140,7 @@ let small = (...said: ReactNode[]) =>
 let times = (n: number, one: string, many = `${one}s`) =>
   `${n} ${n == 1 ? one : many}`
 
-// A skill or an integration as a card: an integration's logo, its name, linked to where it is
-// listed, what it is, and what yaks.app says of it.
+// The title opens the listing. Its description and reputation stay visible.
 let item = (
   title: string,
   href: string,
@@ -145,15 +149,15 @@ let item = (
   mark: ReactNode = null,
 ) =>
   h(
-    Card,
-    {
-      as: 'li',
-      mark,
-      titleAs: 'h3',
-      title: h(Card.Link, { href }, title),
-      subtitle: about,
-    },
-    said,
+    Rows.Item,
+    { as: 'li', key: href },
+    mark ? h(Rows.Mark, { as: 'span' }, mark) : null,
+    h(
+      Rows.Main,
+      null,
+      h(Rows.Name, { as: 'h3' }, h(Rows.Open, { href }, title)),
+    ),
+    h(Rows.Detail, { mod: 'plain' }, about || null, said),
   )
 
 let section = (id: string, title: string, list: ReactNode) =>
@@ -230,8 +234,8 @@ export let page = (p: Published, env: Host = {}) => {
             'skills',
             'Skills',
             h(
-              'ul',
-              { className: 'Publisher_List' },
+              Rows,
+              { as: 'ul' },
               p.skills.map(({ skill, reputation }) =>
                 item(
                   skill.title,
@@ -248,8 +252,8 @@ export let page = (p: Published, env: Host = {}) => {
             'integrations',
             'Integrations',
             h(
-              'ul',
-              { className: 'Publisher_List' },
+              Rows,
+              { as: 'ul' },
               p.integrations.map((i) =>
                 item(
                   i.title || i.name,
@@ -258,7 +262,7 @@ export let page = (p: Published, env: Host = {}) => {
                   reputationOf(i.reputation, [
                     'Listed by its owner, not reviewed by yaks.app',
                   ]),
-                  logo(i, env),
+                  h(Logo.Mark, { src: integrationLogo(i, env) }),
                 )
               ),
             ),

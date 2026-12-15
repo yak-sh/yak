@@ -238,3 +238,45 @@ export let block = <K extends string>(
       ) => [k, el(t, `${base}_${k}`)]),
     ) as Record<K, Part>,
   )
+
+type DrawPart<Node, Child> = (
+  props: (Attrs & { as?: string; mod?: Props['mod'] }) | null,
+  ...children: Child[]
+) => Node
+
+/** A kit block for hosts drawing nodes directly. */
+export type DrawBlock<Key extends string> = <Node, Child>(
+  draw: (tag: string, props: Attrs, ...children: Child[]) => Node,
+) => DrawPart<Node, Child> & Record<Key, DrawPart<Node, Child>>
+
+/** Use the same tags, part names and variants as the React block. */
+export let drawBlock = <Key extends string>(
+  tag: string,
+  base: string,
+  tags: Record<Key, string>,
+): DrawBlock<Key> =>
+<Node, Child>(
+  draw: (tag: string, props: Attrs, ...children: Child[]) => Node,
+) => {
+  let part =
+    (tag: string, name: string): DrawPart<Node, Child> =>
+    (attrs, ...children) => {
+      let { as = tag, mod, class: extra, className, ...props } = attrs ?? {}
+      let names = classes(
+        name,
+        mod,
+        [className, extra].filter(Boolean).join(' '),
+      )
+      return draw(
+        props.href ? 'a' : as,
+        { ...props, class: names },
+        ...children,
+      )
+    }
+  let members = Object.fromEntries(
+    Object.entries<string>(tags).map((
+      [key, tag],
+    ) => [key, part(tag, `${base}_${key}`)]),
+  ) as Record<Key, DrawPart<Node, Child>>
+  return Object.assign(part(tag, base), members)
+}

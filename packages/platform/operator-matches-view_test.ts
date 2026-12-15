@@ -17,11 +17,12 @@ test('the rounds each link to their own page with what is left to pick, and none
   equal(
     [...listed.querySelectorAll('li')].map((li) => [
       li.querySelector('a')?.getAttribute('href'),
-      text(li),
+      text(li.querySelector('a')),
+      text(li.querySelector('.Rows_Meta')),
     ]),
     [
-      ['/ada/matches?round=covers', 'Covers · 2 to pick'],
-      ['/ada/matches?round=menus', 'A round · nothing left to pick'],
+      ['/ada/matches?round=covers', 'Covers', '2 to pick'],
+      ['/ada/matches?round=menus', 'A round', 'Nothing left to pick'],
     ],
   )
   equal(
@@ -85,5 +86,6 @@ test('a round with nothing left says the picks settle it, and where each side st
     ),
     true,
   )
-  equal(text(drawn.querySelector('ol')), 'Side A: First of 2')
+  equal(text(drawn.querySelector('ol strong')), 'Side A')
+  equal(text(drawn.querySelector('ol .Rows_Meta')), 'First of 2')
 })

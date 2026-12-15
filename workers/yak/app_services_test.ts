@@ -194,7 +194,13 @@ test('service customers retain their identity and lose authority after revocatio
     "frame-ancestors 'none'",
   )
   let document = parseHTML(await consentPage.text()).document
-  assertEquals(document.querySelector('li strong')?.textContent, 'order')
+  let operation = document.querySelector('li')!
+  assertEquals(operation.querySelector('strong')?.textContent, 'order')
+  assertStringIncludes(operation.textContent!, 'This customer order')
+  assertStringIncludes(
+    operation.textContent!,
+    'Checkout required for purchases',
+  )
   assertStringIncludes(
     document.body.textContent!,
     'https://ada.yaks.app/cookbook/',

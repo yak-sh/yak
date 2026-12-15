@@ -146,9 +146,13 @@ let draftList = (app: string, drafts: ShownDraft[]): Node => [
             null,
             d.edited ? editedLabel(d.edited) : 'Edit time unknown',
           ),
-          d.behind
-            ? h('span', null, h(Chip, { mod: 'quiet' }, 'Behind live'))
-            : null,
+        ),
+        d.behind
+          ? h(Rows.Status, null, h(Chip, { mod: 'quiet' }, 'Behind live'))
+          : null,
+        h(
+          Rows.Detail,
+          { mod: 'plain' },
           h(Rows.Meta, null, d.paths.join(', ') || 'No files changed'),
           d.crossed.length
             ? h(

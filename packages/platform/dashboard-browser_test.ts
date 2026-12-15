@@ -168,12 +168,13 @@ test('the Dashboard draws its apps most opened first, what its agents did, its s
     ],
   )
   equal(texts('.Dash_Now'), ['Working now: fixing a break in Roster'])
-  equal(texts('.Dash_DidTitle'), [
+  equal(texts('.Dash_Work .Rows_Name'), [
     'Hazel fixed a break in Packing List',
-    'Claude Code updated Roster ×2',
+    'Claude Code updated Roster',
     'yak made Packing List',
   ])
-  equal(texts('.Dash_Did .Dash_DidMeta'), ['Saves wait now.'])
+  equal(texts('.Dash_Work .Badge'), ['×2'])
+  equal(texts('.Dash_Work .Rows_Meta'), ['Saves wait now.'])
   equal(
     [...root.querySelectorAll('.Dash_Suggest a')].map((a) =>
       a.getAttribute('href')
@@ -183,11 +184,17 @@ test('the Dashboard draws its apps most opened first, what its agents did, its s
       '/ada/operator?say=How+do+I+add+Packing+List%3F',
     ],
   )
-  equal(texts('.Dash_UpdateTitle'), [
+  equal(texts('.Dash_Updates .Rows_Name'), [
     'Maya asked to join Roster.',
     'Township had 112 visitors yesterday.',
   ])
-  equal(root.querySelectorAll('.Dash_Needs').length, 1)
+  equal(
+    [...root.querySelectorAll('[data-inbox-card] .Rows_Open')].map((a) =>
+      a.getAttribute('href')
+    ),
+    ['/ada/updates#u-u1', '/ada/updates#u-u2'],
+  )
+  equal(root.querySelectorAll('[aria-label="Needs you"]').length, 1)
   equal(
     [...root.querySelectorAll('[data-inbox-action="choose"] button')].map((b) =>
       b.getAttribute('value')
@@ -200,7 +207,7 @@ test('the Dashboard draws its apps most opened first, what its agents did, its s
 test('each line of Recent work opens what it made: a fix its conversation, a release its newest version', () => {
   let { root } = bound()
   equal(
-    [...root.querySelectorAll('.Dash_DidTitle')].map((a) =>
+    [...root.querySelectorAll('.Dash_Work .Rows_Open')].map((a) =>
       a.getAttribute('href')
     ),
     ['/ada/operator/q', '/ada/versions/roster/5', '/ada/versions/packing/1'],
@@ -252,7 +259,7 @@ test('a release that lands is in Recent work at once', () => {
     ]),
     ...work,
   ])
-  equal(texts('.Dash_DidTitle')[0], 'Hazel updated Notes')
+  equal(texts('.Dash_Work .Rows_Name')[0], 'Hazel updated Notes')
 })
 
 test('a Dashboard keeps its drawn apps while live reads open, then takes new rows', () => {
@@ -319,9 +326,9 @@ test('the fetched Dashboard keeps its app tiles and Ask draft as activity arrive
   equal(root.querySelectorAll('.Dash_Suggest a').length, 2)
   equal(root.querySelector('.Dash_App'), firstTile)
   g.set(agentWork(SPACE), work)
-  equal(root.querySelectorAll('.Dash_Did').length, 2)
+  equal(root.querySelectorAll('.Dash_Work .Rows_Item').length, 2)
   g.set(updateCards(SPACE), news)
-  equal(root.querySelectorAll('.Dash_UpdateTitle').length, 2)
+  equal(root.querySelectorAll('.Dash_Updates .Rows_Name').length, 2)
   equal(root.querySelector('.Dash_AskBox'), ask)
   equal(ask.value, 'My draft')
 

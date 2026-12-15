@@ -15,7 +15,7 @@ import {
 } from './support-contracts.ts'
 import { possessive } from '@yaks/text'
 import { type Built, joined, line, sub } from '@yaks/query'
-import { Form, Head } from '@yaks/ui/parts'
+import { detailRow, linkedRow, listCard } from '@yaks/platform/page-parts'
 // The platform admin's directory (T-124291): every person, space and app on
 // yaks.app and what each uses, at /admin on the apex. A person's row says
 // what the spaces they own spent this month (each against its own budget), the
@@ -99,7 +99,17 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
-import { Card, Empty, Group, Search, Stack } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  Empty,
+  Form,
+  Group,
+  Head,
+  Rows,
+  Search,
+  Stack,
+} from '@yaks/ui/parts'
 import { day, esc, markup, raw } from './html.ts'
 import { lost, oops, shell } from './pages.ts'
 import { deskFrame } from './desk-pages.ts'
@@ -804,12 +814,8 @@ let ordered = (d: Reading, rows: Row[]) =>
   )
 
 // A list on one card, each row drawn by the worker's registry.
-let card = (drawings: string[]) =>
-  h(
-    Card,
-    { as: 'ul', className: 'Directory' },
-    drawings.map((html) => h('li', { className: 'Directory_Item' }, raw(html))),
-  )
+let card = (drawings: string[]) => listCard(raw(drawings.join('')))
+
 // What a page says where it has nothing to show.
 let empty = (said: ReactNode) => h(Empty, null, h(Empty.Title, null, said))
 
@@ -1011,24 +1017,15 @@ let lettersPage = (d: Reading, trials: Row[]) =>
       ]),
       h(Group, null, 'Trials'),
       trials.length
-        ? h(
-          Card,
-          { as: 'ul', className: 'Directory' },
-          trials.map((r) =>
-            h(
-              'li',
-              { className: 'Directory_Item' },
-              h(
-                'a',
-                { href: `${PATH}/letters/${r.entity.eid}` },
-                `${day(String(r.created?.at ?? ''))}: ${
-                  firstLine(r.outreach_trial?.changelog)
-                }`,
-              ),
-              h('div', null, trialState(r)),
-            )
-          ),
-        )
+        ? listCard(trials.map((r) =>
+          linkedRow(
+            `${PATH}/letters/${r.entity.eid}`,
+            `${day(String(r.created?.at ?? ''))}: ${
+              firstLine(r.outreach_trial?.changelog)
+            }`,
+            trialState(r),
+          )
+        ))
         : empty('No trial has been run yet'),
     ),
   )
@@ -1705,8 +1702,8 @@ let sessionsPage = async (
           Fragment,
           null,
           h(Group, null, 'Could not be read'),
-          card(unread.map(({ r, items }) =>
-            esc(`${r.space!.slug}: ${(items as Error).message}`)
+          listCard(unread.map(({ r, items }) =>
+            detailRow(r.space!.slug, (items as Error).message)
           )),
         )
         : null,
@@ -1936,33 +1933,33 @@ let replaysPage = async (d: Reading, env: Env) => {
       null,
       h(Search, { label: 'Search pages and sessions', items: 'li' }),
       h(Group, null, `Pages, last ${REPLAY_DAYS} days`),
-      h(
-        'ul',
-        null,
-        pages.map(([path, n]) =>
+      listCard(pages.map(([path, n]) =>
+        h(
+          Rows.Item,
+          { as: 'li', key: path },
           h(
-            'li',
-            { key: path },
-            h('code', null, path),
-            ` · ${n} ${n == 1 ? 'view' : 'views'} · heatmap: `,
-            h('a', { href: heatHref(path, 'desktop') }, 'desktop'),
-            ' · ',
-            h('a', { href: heatHref(path, 'phone') }, 'phone'),
-          )
-        ),
-      ),
+            Rows.Main,
+            null,
+            h(Rows.Name, null, path),
+            h(Rows.Meta, null, `${n} ${n == 1 ? 'view' : 'views'}`),
+          ),
+          h(
+            Rows.Actions,
+            null,
+            'Heatmap',
+            h(Button, { href: heatHref(path, 'desktop') }, 'Desktop'),
+            h(Button, { href: heatHref(path, 'phone') }, 'Phone'),
+          ),
+        )
+      )),
       h(Group, null, 'Sessions'),
-      h(
-        'ul',
-        null,
+      listCard(
         sessions.slice(0, 200).map((s) =>
-          h(
-            'li',
-            { key: s.session },
-            h('a', { href: `${REPLAYS}/${s.session}` }, when(s.views[0].at)),
-            ` · ${s.views.map((v) => v.path).join(' → ')} · ${
-              seconds(lasted(s))
-            } · ${s.views[0].width} px wide`,
+          linkedRow(
+            `${REPLAYS}/${s.session}`,
+            when(s.views[0].at),
+            s.views.map((v) => v.path).join(' → '),
+            `${seconds(lasted(s))} · ${s.views[0].width} px wide`,
           )
         ),
       ),
@@ -2606,20 +2603,13 @@ export let answer = async (
       rows.length
         ? [
           h(Search, { label: 'Search support contracts', items: 'li' }),
-          h(
-            'ul',
-            null,
-            rows.map((r) =>
-              h('li', null, [
-                h(
-                  'a',
-                  { href: `${PATH}/${r.contract.space}#support-contract` },
-                  r.slug,
-                ),
-                ' · ' + supportHours(r),
-              ])
-            ),
-          ),
+          listCard(rows.map((r) =>
+            linkedRow(
+              `${PATH}/${r.contract.space}#support-contract`,
+              r.slug,
+              supportHours(r),
+            )
+          )),
         ]
         : empty('No support contracts'),
     )

@@ -75,7 +75,7 @@ let ACCESS = {
 // A glyph that stands for a word: said to a screen reader and in a tooltip.
 let glyph = (of: IconNode, words: string) =>
   h(
-    Rows.Meta,
+    Rows.Signal,
     { role: 'img', 'aria-label': words, 'data-tip': words },
     h(Icon, { of }),
   )
@@ -97,7 +97,6 @@ export let app: ComponentRenderer = {
     // The space's host, which its homepage opens at.
     let space = ctx.host || (ctx.at ? new URL(String(ctx.at)).host : '')
     let errors = Number(ctx.errors ?? 0)
-    let broke = errors ? `${errors} ${errors == 1 ? 'error' : 'errors'}` : ''
     let changed = (ctx.deployed ?? ctx.made) as Stamp | null | undefined
     let names = (ctx.writers ?? new Map()) as Writers
     let by = changed?.by && changed.by != ctx.me
@@ -107,8 +106,9 @@ export let app: ComponentRenderer = {
     let actions = appActions(a.slug, ctx as AppAround)
     let menu = appMenuId(b.entity.eid)
     let offer = { id: menu, label: title, actions }
-    // What public/sift.js finds and orders the row by.
+    // The app keeps its row as its name, activity and position change.
     let sift = {
+      'data-key': b.entity.eid,
       'data-words': `${title} ${a.slug}`.toLowerCase(),
       'data-name': title,
       'data-changed': changed?.at ?? '',
@@ -130,14 +130,13 @@ export let app: ComponentRenderer = {
         null,
         h(
           Rows.Name,
-          { mod: 'line' },
+          null,
           h(
             Rows.Open,
             { ...actionProps(actions.open!), [WARM]: appWarmAt(at) },
             title,
           ),
         ),
-        // Where it lives and when it changed wraps on a phone, never cut.
         h(
           Rows.Meta,
           null,
@@ -152,23 +151,40 @@ export let app: ComponentRenderer = {
           ctx.gallery ? ` · ${ctx.gallery}` : null,
         ),
       ),
+      ctx.manage || actions.errors
+        ? h(
+          Rows.Status,
+          { mod: 'count' },
+          actions.errors
+            ? h(
+              Badge,
+              {
+                ...actionProps(actions.errors),
+                'aria-label': actions.errors.label,
+                'data-tip': 'See what broke',
+              },
+              errors,
+              h(Rows.Unit, null, errors == 1 ? ' error' : ' errors'),
+            )
+            : null,
+        )
+        : null,
       h(
         Rows.Actions,
-        null,
-        broke
-          ? h(
-            Badge,
-            { ...actionProps(actions.errors!), 'data-tip': 'See what broke' },
-            broke,
-          )
-          : null,
+        { mod: 'compact' },
         b.home
           ? glyph(
             House,
             `The homepage: it opens at ${space || 'the space’s address'}`,
           )
+          : ctx.manage || access
+          ? h(Rows.Signal, null)
           : null,
-        access ? glyph(access[0], access[1]) : null,
+        access
+          ? glyph(access[0], access[1])
+          : ctx.manage
+          ? h(Rows.Signal, null)
+          : null,
         ctx.editor
           ? h(MoreMenu, { ...offer, triggerLabel: `More for ${title}` })
           : h(ActionMenu, offer),

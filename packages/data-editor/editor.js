@@ -8,7 +8,7 @@
  *
  * @module
  */
-import { drawButton, drawField, drawTitleBar } from '@yaks/ui/parts'
+import { drawButton, drawField, drawRows, drawTitleBar } from '@yaks/ui/parts'
 import { described, drawForm, el, MAX, notice, title } from './form.js'
 
 export { patch, title, valued } from './form.js'
@@ -17,6 +17,16 @@ export { patch, title, valued } from './form.js'
 export let open = ({ root, client, kinds: all, accepts, view, files }) => {
   let doc = root.ownerDocument
   let h = el(doc)
+  let Rows = drawRows(h)
+  let item = (href, name, ...meta) =>
+    Rows.Item(
+      { as: 'li' },
+      Rows.Main(
+        null,
+        Rows.Name(null, Rows.Open({ href }, name)),
+        meta.length ? Rows.Meta(null, ...meta) : null,
+      ),
+    )
   let me = client.me()
   let drafts = me.then((m) => m.person ? client.drafts({ by: m.person }) : null)
   let drawn = 0
@@ -52,27 +62,13 @@ export let open = ({ root, client, kinds: all, accepts, view, files }) => {
       )
     paint(card(
       { title: 'What this app keeps' },
-      h(
-        'ul',
-        { class: 'Rows' },
+      Rows(
+        { as: 'ul' },
         shown.map((k) =>
-          h(
-            'li',
-            { class: 'Rows_Item' },
-            h(
-              'div',
-              { class: 'Rows_Main' },
-              h(
-                'a',
-                { class: 'Rows_Name', href: `#${k.name}` },
-                k.label,
-              ),
-              h(
-                'span',
-                { class: 'Rows_Meta' },
-                `${k.count} ${k.count == 1 ? 'row' : 'rows'}`,
-              ),
-            ),
+          item(
+            `#${k.name}`,
+            k.label,
+            `${k.count} ${k.count == 1 ? 'row' : 'rows'}`,
           )
         ),
       ),
@@ -86,7 +82,7 @@ export let open = ({ root, client, kinds: all, accepts, view, files }) => {
       me,
     ])
     if (at != drawn) return
-    let items = h('ul', { class: 'Rows' })
+    let items = Rows({ as: 'ul' })
     let fill = (words = '') => {
       let matching = rows.filter((r) =>
         JSON.stringify([r.doc, r[kind.name]]).toLowerCase()
@@ -94,19 +90,10 @@ export let open = ({ root, client, kinds: all, accepts, view, files }) => {
       )
       items.replaceChildren(
         ...matching.map((r) =>
-          h(
-            'li',
-            { class: 'Rows_Item' },
-            h(
-              'div',
-              { class: 'Rows_Main' },
-              h(
-                'a',
-                { class: 'Rows_Name', href: `#${kind.name}/${r.entity.eid}` },
-                title(r, kind.name, kind.fields),
-              ),
-              h('span', { class: 'Rows_Meta' }, ...described(doc, kind, r)),
-            ),
+          item(
+            `#${kind.name}/${r.entity.eid}`,
+            title(r, kind.name, kind.fields),
+            ...described(doc, kind, r),
           )
         ),
       )

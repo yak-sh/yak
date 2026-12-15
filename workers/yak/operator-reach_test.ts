@@ -133,7 +133,7 @@ let letIn = await press('operatorAdmit', {
   operator: shopSpace.eid,
   role: 'viewer',
 })
-let listed = await (await page(people)).text()
+let listed = parseHTML(await (await page(people)).text()).document
 let during = await reach()
 // Within one request, the spaces the Operator reaches come with their apps:
 // what it then asks of their apps is answered from that read, through any
@@ -283,7 +283,12 @@ test("a space's Operator reaches no other space until that space lets it in", ()
 
 test('let in from the People page, it works there with the role given, for a writer at home with no seat there', () => {
   assertEquals(letIn, { status: 200, said: 'Saved.' })
-  assertStringIncludes(listed, `${possessive(shop)} Operator · only looks`)
+  let row = listed.querySelector('[data-people=operatorOut]')!.closest('li')!
+  assertEquals(
+    row.querySelector('.Rows_Name')?.textContent,
+    `${possessive(shop)} Operator`,
+  )
+  assertEquals(row.querySelector('.Rows_Meta')?.textContent, 'only looks')
   assertEquals(during.there, books)
   assertEquals(during.role, 'viewer')
   assertEquals(during.apps, ['list'])

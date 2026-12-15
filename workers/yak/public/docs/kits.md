@@ -393,9 +393,15 @@ let Book = () =>
               Rows.Main,
               {},
               h(Rows.Name, {}, n.signature.name),
-              h(Rows.Meta, {}, n.signature.message),
             ),
-            n.created ? h(Stamp, {}, relative(n.created.at, Date.now())) : null,
+            n.created
+              ? h(
+                Rows.Status,
+                {},
+                h(Stamp, {}, relative(n.created.at, Date.now())),
+              )
+              : null,
+            h(Rows.Detail, { mod: 'plain' }, n.signature.message),
           )
         ),
       ),
@@ -453,12 +459,19 @@ A list read from the store is drawn through `Answer` from `@yaks/ux`, given
 with the store's reason when it refused, so the page draws only the rows. Rows
 already on screen stay while the next answer comes.
 
-A list of entries is `Rows`, one `Rows.Item` each: `Rows.Main` holding the
-entry's `Rows.Name` over its `Rows.Meta`, and `Rows.Actions` for buttons that
-act on it. A list to pick from holds `Tile`s, each with `Tile.Title` and
-`Tile.Sub`, the picked one with `mod: 'on'`. Use `Empty` for an empty-state
-heading and a line saying how to start. Progress toward a number is `Meter`; a
-series over days is `sparkline` or `columns` from `@yaks/ui/chart`; a table
-whose columns sort is `Sort` from `@yaks/ux` over `Table`. Every part is listed
-with its pieces and variants in the @yaks/ui README at
-<https://jsr.io/@yaks/ui>.
+Use one `Rows.Item` per entry in `Rows`. Inside `Rows.Main`, put the title in
+`Rows.Name` and a short description in `Rows.Meta`. Each truncates to one line.
+Put longer text in `Rows.Detail` so readers can see the full message, as in the
+visitors' book above.
+
+Place `Rows.Mark` before `Rows.Main` for an icon. Follow `Rows.Main` with
+`Rows.Status` and `Rows.Actions` to align status and controls across the list. A
+`Rows.Open` link inside `Rows.Name` opens the entry from anywhere on the row
+while the controls keep their own actions.
+
+For a list of choices, use `Tile` with `Tile.Title` and `Tile.Sub`, and set
+`mod: 'on'` on the selected tile. Use `Empty` for an empty-state heading and a
+line saying how to start. Progress toward a number is `Meter`; a series over
+days is `sparkline` or `columns` from `@yaks/ui/chart`; a table whose columns
+sort is `Sort` from `@yaks/ux` over `Table`. Every part is listed with its
+pieces and variants in the @yaks/ui README at <https://jsr.io/@yaks/ui>.

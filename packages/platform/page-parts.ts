@@ -18,6 +18,7 @@ import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Modal } from '@yaks/ui/Modal'
 import { Notice } from '@yaks/ui/Notice'
+import { Rows } from '@yaks/ui/Rows'
 import { State } from '@yaks/ui/State'
 
 /** A sentence out of a lowercase line: what a failed seal wrote beside it.
@@ -38,6 +39,38 @@ export let sentence = (text: string) =>
 /** A form's hidden field, only when there is something to carry. */
 export let held = (name: string, value?: string | null) =>
   value ? h(Form.Hidden, { name, value }) : null
+
+/** A card holding one list. */
+export let listCard = (rows: Kids) => h(Card, null, h(Rows, { as: 'ul' }, rows))
+
+/** A row whose whole surface opens its link. */
+export let linkedRow = (href: string, name: Kids, meta: Kids, status?: Kids) =>
+  h(
+    Rows.Item,
+    { as: 'li', key: href },
+    h(
+      Rows.Main,
+      null,
+      h(Rows.Name, null, h(Rows.Open, { href }, name)),
+      h(Rows.Meta, null, meta),
+    ),
+    status == null ? null : h(Rows.Status, null, status),
+  )
+
+/** A row with details to read in full, including prices and instructions. */
+export let detailRow = (
+  name: string,
+  detail: Kids,
+  status?: Kids,
+  key = name,
+) =>
+  h(
+    Rows.Item,
+    { as: 'li', key },
+    h(Rows.Main, null, h(Rows.Name, { mod: 'wrap' }, name)),
+    status == null ? null : h(Rows.Status, null, status),
+    h(Rows.Detail, { mod: 'plain' }, detail),
+  )
 
 /** A field: its label, its control, and what explains it under both. */
 export let labeled = (

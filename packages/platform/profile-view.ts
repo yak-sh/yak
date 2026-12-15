@@ -139,10 +139,9 @@ export let profileView = (
 let signOut = (
   session: string,
   label: string,
-  as: typeof Rows.Form = Form,
 ) =>
   h(
-    as,
+    Form,
     {
       method: 'post',
       action: managePath('profile'),
@@ -226,8 +225,8 @@ let passkeyRow = (k: Key) =>
       ),
     ),
     h(
-      Rows.Form,
-      { method: 'post', action: PASSKEY_REMOVE },
+      Rows.Actions,
+      { as: 'form', mod: 'compact', method: 'post', action: PASSKEY_REMOVE },
       h(Form.Hidden, { name: 'passkey', value: k.eid }),
       send('Remove'),
     ),
@@ -260,7 +259,7 @@ let browserRow = (b: Browser, here: boolean) =>
         ]),
       ),
     ),
-    signOut(b.eid, 'Sign out', Rows.Form),
+    h(Rows.Actions, { mod: 'compact' }, signOut(b.eid, 'Sign out')),
   )
 
 let joined = (parts: Kids[]) =>

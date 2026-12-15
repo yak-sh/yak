@@ -4,7 +4,7 @@ import { matches } from '@yaks/ux/search'
 /**
  * A space's Apps page (`/manage/<space>/apps`), drawn from rows
  * (./space-apps.ts): the space's apps, one row each, every row opening its
- * app and the errors it has opening over the page; above them, the way to
+ * app and the errors it has opening over the page; below them, the way to
  * connect an agent while none is; with no app, the way to make one. The server
  * draws it for the first paint, and the browser draws it again as the rows
  * move and as a person searches or orders the list
@@ -56,7 +56,12 @@ export type AppsView = {
 
 /** The rows the page is drawn from: the apps, each with its open breaks, and
  * how many agents the person connected, undefined until it is known. */
-export type AppsRows = { apps: Broken[]; agents?: number }
+export type AppsRows = {
+  apps: Broken[]
+  agents?: number
+  /** A live refresh keeps the order already on screen. */
+  order?: ReadonlyMap<string, number>
+}
 
 // When an app last changed: its last deploy, or else when it was made.
 let changed = (a: Listed) => (a.deployed ?? a.made)?.at ?? ''
@@ -69,15 +74,23 @@ let ORDERS = [
 ] as const
 
 /** The apps whose name or address holds every word of `q`, newest change
- * first, or with `sort` 'name', by name. */
+ * first, or with `sort` 'name', by name. An existing order keeps each app
+ * in place and adds new matches at the end. */
 /// sifted([], 'x', 'name') -> []
-export let sifted = <T extends Listed>(apps: T[], q = '', sort = ''): T[] => {
+export let sifted = <T extends Listed>(
+  apps: T[],
+  q = '',
+  sort = '',
+  order?: AppsRows['order'],
+): T[] => {
+  let rank = (a: Listed) => order?.get(a.eid) ?? order?.size ?? 0
   return apps
     .filter((a) => matches(q, a.title, a.slug))
-    .toSorted(
-      sort == 'name'
-        ? (a, b) => named(a).localeCompare(named(b))
-        : (a, b) => changed(b).localeCompare(changed(a)),
+    .toSorted((a, b) =>
+      rank(a) - rank(b) ||
+      (sort == 'name'
+        ? named(a).localeCompare(named(b))
+        : changed(b).localeCompare(changed(a)))
     )
 }
 
@@ -192,8 +205,8 @@ export let fixing = (a: Broken, space: string) => {
                   ? [`, ${e.times == 1 ? '' : 'last '}`, h(Time, { at: e.at })]
                   : null,
               ),
-              operated(e, space),
             ),
+            e.operator && h(Rows.Detail, { mod: 'plain' }, operated(e, space)),
           )
         ),
       ),
@@ -295,10 +308,10 @@ let trashed = ({ app, say }: NonNullable<AppsView['undoTrash']>) =>
   })
 
 // The host is the space’s, the same on every row.
-let listed = (view: AppsView, apps: Broken[]) => {
+let listed = (view: AppsView, { apps, order }: AppsRows) => {
   let { slug } = view.space
   let n = apps.length
-  let shown = sifted(apps, view.sift.q, view.sift.sort)
+  let shown = sifted(apps, view.sift.q, view.sift.sort, order)
   let writers = writersOf(apps)
   return [
     h(
@@ -375,6 +388,9 @@ export let appsView = (view: AppsView, rows: AppsRows): Kids =>
     null,
     finding(view.sift),
     view.undoTrash && trashed(view.undoTrash),
+    // The connection check can finish after first paint. Keep the prompt
+    // below an existing list and first on the empty page.
+    rows.apps.length ? listed(view, rows) : null,
     connectCard(rows.agents, view.agent),
-    rows.apps.length ? listed(view, rows.apps) : none(view, rows.agents),
+    rows.apps.length ? null : none(view, rows.agents),
   )

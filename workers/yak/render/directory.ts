@@ -13,7 +13,7 @@ import { NAMES as NAMED } from '@yaks/ui/navigate'
 import { type Days, sparkline } from '@yaks/ui/chart'
 import type { Child, Context, H, Renderer } from '@yaks/render'
 import { compedSpace, NAMES } from '@yaks/platform/plans'
-import { time } from '@yaks/ui/parts'
+import { drawRows, time } from '@yaks/ui/parts'
 import {
   personName,
   type Stamp,
@@ -101,7 +101,7 @@ let trended = <N>(h: H<N>, value: string, days?: Days, noun?: string) =>
 let tag = <N>(h: H<N>, text: string, warn = false) =>
   h(
     'span',
-    { class: warn ? 'State State-negative' : 'Chip' },
+    { class: warn ? 'State State-negative' : 'Chip Directory_Tag' },
     warn ? h('span', { class: 'Dot Dot-negative' }) : null,
     text,
   )
@@ -140,24 +140,18 @@ let row = <N>(
   sub: string,
   marks: Child<N>[],
   figures: [string, Child<N>][],
-) =>
-  h(
-    'div',
-    { class: 'Directory_Row' },
-    h(
-      'div',
-      { class: 'Directory_Who' },
-      h(
-        'a',
-        { class: 'Directory_Open', href: at(ctx, eid), [NAMED]: name },
-        h('strong', null, name),
-      ),
-      h('span', { class: 'Directory_Sub' }, sub),
-      h('div', { class: 'Chips' }, ...marks),
+) => {
+  let Rows = drawRows(h)
+  return Rows.Item(
+    { as: 'li' },
+    Rows.Main(
+      null,
+      Rows.Name(null, Rows.Open({ href: at(ctx, eid), [NAMED]: name }, name)),
+      Rows.Meta(null, sub),
     ),
-    h(
-      'dl',
-      { class: 'Directory_Uses' },
+    marks.some(Boolean) ? Rows.Status(null, ...marks) : null,
+    Rows.Detail(
+      { as: 'dl', mod: 'plain', class: 'Directory_Uses' },
       ...figures.map(([key, value]) =>
         h(
           'div',
@@ -168,6 +162,7 @@ let row = <N>(
       ),
     ),
   )
+}
 
 let link = <N>(h: H<N>, ctx: Context, r: Ref) =>
   h('a', { href: at(ctx, r.eid), [NAMED]: r.name }, r.name)

@@ -1,7 +1,14 @@
-/* A list of rows, close together. A nested list hangs off a rule. */
+/* A list fills its host, including when drawn as a prose list element. */
 .Rows {
   display: grid;
-  gap: 1px;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  --row-inset: 0px;
+  --row-pad: .75rem;
+  --row-space: var(--gap);
   min-width: 0;
 }
 .Rows-nested {
@@ -10,7 +17,18 @@
   border-left: 1px solid var(--border2);
 }
 .Rows_Item {
+  --control-height: var(--control-small);
+  --control-pad-inline: .7rem;
   min-width: 0;
+}
+.Rows_Item:where(:has(> :is(.Rows_Main, .Rows_Name, .Rows_Line))) {
+  padding-block: var(--row-pad);
+}
+.Rows:not(.Rows-ruled) > .Rows_Item:where(:has(> :is(.Rows_Main, .Rows_Link, .More-row))) {
+  border-block-start: 1px solid var(--border);
+  &:first-child {
+    border-block-start-color: transparent;
+  }
 }
 .Rows_More {
   font-size: var(--small);
@@ -29,7 +47,7 @@
 
 /* A feed of unlike things: each entry has its own edge and breathing room. */
 .Rows-ruled > .Rows_Item {
-  padding: var(--half-gap) 0;
+  padding-block: var(--row-pad);
   border-bottom: 1px solid var(--border2);
 }
 .Rows_Kind {
@@ -46,13 +64,12 @@
   text-decoration: none;
   min-width: 0;
 }
-.Rows_Link,
-.Rows_Item > .More-row > .More_Summary {
-  border-radius: var(--radius);
-}
+
 @media (hover: hover) and (pointer: fine) {
   :is(.Rows_Link, .Rows_Toggle, .Rows_Item:has(.Rows_Open), .Rows_Item > .More-row > .More_Summary):hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
+    background-image: linear-gradient(light-dark(
+      color-mix(in srgb, var(--press-wash) 80%, transparent), var(--hover)
+    ) 0 0);
   }
 }
 :is(.Rows_Link, .Rows_Toggle, .Rows_Item:has(.Rows_Open), .Rows_Item > .More-row > .More_Summary):active:not(:disabled) {
@@ -81,8 +98,9 @@
 }
 .Rows_Item > .Rows_Link,
 .Rows_Item > .More-row > .More_Summary {
-  margin-inline: -.6rem;
-  padding: .5rem .6rem;
+  margin-inline: calc(-1 * var(--row-inset));
+  padding: var(--row-pad) var(--row-inset);
+  line-height: 1.35;
 }
 .Rows_Link:has(+ .More) > .Rows_Meta {
   padding-right: 4rem;
@@ -91,7 +109,7 @@
   grid-area: 1 / 1;
   justify-self: end;
   align-self: end;
-  padding-bottom: .5rem;
+  padding-bottom: var(--row-pad);
 }
 .Rows_Item > .Rows_Link + .More[open] {
   grid-area: 2 / 1;
@@ -142,6 +160,7 @@
    parts side by side. */
 .Rows_Detail {
   display: grid;
+  grid-column: 1 / -1;
   flex-basis: 100%;
   gap: var(--half-gap);
   margin: var(--half-gap) 0 var(--gap) var(--gap);
@@ -150,53 +169,128 @@
   min-width: 0;
 }
 
-/* A row of like things: a thing's name over what describes it, and what
-   acts on it at the far side, under it where there is no room beside. */
+/* All rows share the widths of the mark, status and actions. Only the
+   words shrink. An omitted column takes no space anywhere in the list. */
+.Rows:has(> .Rows_Item > .Rows_Main) {
+  container: rows / inline-size;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(30%) fit-content(48%);
+}
+.Rows > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
 .Rows_Item:where(:has(> .Rows_Main)) {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--half-gap) var(--gap);
+  row-gap: var(--half-gap);
+}
+.Rows_Mark {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-inline-end: var(--row-space);
+  border-radius: calc(var(--radius) + 2px);
+  object-fit: cover;
 }
 .Rows_Main {
+  flex: 1;
+  grid-area: 1 / 2;
   display: grid;
-  flex: 1 1 12rem;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   min-width: 0;
+  line-height: 1.35;
   overflow-wrap: anywhere;
+}
+/* Keep the same height even if some entries have no subtitle. */
+.Rows:has(> .Rows_Item > .Rows_Main > .Rows_Meta) > .Rows_Item > .Rows_Main {
+  min-block-size: calc((var(--size) + var(--small)) * 1.35 + 2px);
+  align-content: center;
 }
 .Rows_Name {
   color: var(--text);
   font-weight: 700;
 }
-/* A name or what describes it kept to one line, cut short where it runs
-   past. */
+.Rows_Meta {
+  color: var(--muted);
+  font-size: var(--small);
+}
 .Rows_Name-line,
-.Rows_Meta-line {
+.Rows_Meta-line,
+:is(.Rows_Main, .Rows_Link) > :is(.Rows_Name, .Rows_Meta):not(.Rows_Name-wrap) {
   display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.Rows_Meta {
-  color: var(--muted);
-  font-size: var(--small);
-}
+.Rows_Status,
 .Rows_Actions {
+  grid-area: 1 / 4;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
   gap: var(--half-gap);
-  margin-left: auto;
+  margin-inline-start: var(--row-space);
 }
-.Rows_Form {
+.Rows_Status {
+  flex: none;
+  grid-column: 3;
+  color: var(--muted);
+  font-size: var(--small);
+}
+/* A count or signal arriving after the first paint keeps its place. */
+.Rows_Status-count {
+  block-size: 1.4em;
+  inline-size: 6.5em;
+}
+.Rows_Signal {
+  display: grid;
+  place-items: center;
+  inline-size: 1.1em;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.Rows_Actions-compact,
+.Rows_Actions-feedback {
+  justify-self: end;
+}
+.Rows_Actions-compact {
+  flex-wrap: nowrap;
+}
+.Rows_Form,
+.Form.Rows_Form {
   display: contents;
+}
+.Rows_Detail:empty {
+  display: none;
+}
+.Rows_Detail-plain {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+@container rows (width < 32rem) {
+  .Rows_Item {
+    --row-space: var(--half-gap);
+  }
+  .Rows_Status-count {
+    inline-size: 2.25em;
+  }
+  .Rows_Unit {
+    display: none;
+  }
+  .Rows_Item > .Rows_Actions:not(.Rows_Actions-compact, .Rows_Actions-feedback) {
+    grid-area: auto / 1 / auto / -1;
+    margin-inline-start: 0;
+  }
 }
 
 /* Action feedback can use the part of the row beside the controls. */
-.Rows_Item-feedback {
-  container-type: inline-size;
-}
 .Rows_Actions-feedback {
   position: relative;
 }
@@ -238,7 +332,6 @@
    sits above that target, so each action is pressed on its own. */
 .Rows_Item:has(.Rows_Open) {
   position: relative;
-  flex-wrap: nowrap;
 }
 .Rows_Open {
   color: inherit;
@@ -256,18 +349,16 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.Rows_Item:has(.Rows_Open) .Rows_Actions {
+.Rows_Item:has(.Rows_Open) > .Rows_Actions,
+.Rows_Item:has(.Rows_Open) > .Rows_Status > :is(.Badge, [data-tip]) {
   position: relative;
-  flex-wrap: nowrap;
 }
-.Rows_Mark {
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  border-radius: calc(var(--radius) + 2px);
-  object-fit: cover;
+.Rows_Signal:empty {
+  visibility: hidden;
 }
-.Rows_Item[hidden] {
+.Rows_Item[hidden],
+.Rows_Actions[hidden],
+.Rows_Status[hidden] {
   display: none;
 }
 
@@ -275,6 +366,6 @@
    five rows of a name, a line under it and a press, so what loads into it
    moves nothing after it. */
 .Rows-held {
-  min-height: calc(2rem + 5 * 3.5rem);
+  min-height: calc(2rem + 5 * (2.875rem + 2 * var(--row-pad)));
   align-content: start;
 }

@@ -122,7 +122,11 @@ test('a pick refused is said under the pair, which stays to pick in', async () =
 test('a pick made elsewhere redraws the round, and a round followed from the list is drawn at once from the rows held', () => {
   let { root, held, moved } = bound()
   held('', { rounds: [{ round: 'covers', title: 'Covers', left: 0, of: 1 }] })
-  equal(words(root).includes('Covers · nothing left to pick'), true)
+  equal(root.querySelector('li a')?.textContent, 'Covers')
+  equal(
+    root.querySelector('li .Rows_Meta')?.textContent,
+    'Nothing left to pick',
+  )
   root.querySelector<HTMLElement>('a[href*="round=covers"]')!.click()
   equal(moved, ['/ada/matches?round=covers'])
   equal(

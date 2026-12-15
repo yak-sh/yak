@@ -17,7 +17,7 @@ test('both short and long lists can be searched and ordered, newest change first
   equal(names(long), [...NAMES].reverse())
   equal(
     [...long.querySelectorAll('h2')].map((t) => t.textContent),
-    ['Connect your agent', '10 apps'],
+    ['10 apps', 'Connect your agent'],
   )
 })
 

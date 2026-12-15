@@ -1,5 +1,5 @@
 import { createElement as h } from 'react'
-import { Glyph, More } from '@yaks/ui/parts'
+import { Glyph, More, Rows } from '@yaks/ui/parts'
 import { Disclosure } from '@yaks/ux/conversation'
 
 /** The Operator's conversation panel keeps this fold with its other work. */
@@ -8,31 +8,46 @@ export let ConnectedAgents = () =>
     className: 'ConnectedAgents',
     summary: 'Connected agents',
     children: h(
-      'div',
+      Rows,
       { 'data-connected-agents': '' },
-      h('p', { className: 'ConnectedAgents_Status' }, 'Loading activity…'),
+      h(Rows.Note, null, 'Loading activity…'),
     ),
   })
 
-let part = (tag: string, name: string, field: string) =>
-  h(tag, { className: name, [`data-connected-${field}`]: '' })
+let field = (name: string, className?: string) => ({
+  className,
+  [`data-connected-${name}`]: '',
+})
 
 export let ConnectedConversation = () =>
   h(
-    More,
-    { className: 'ConnectedConversation' },
+    Rows.Item,
+    null,
     h(
-      More.Summary,
-      { className: 'ConnectedConversation_Summary' },
-      part('strong', 'ConnectedConversation_Name', 'name'),
-      part('time', 'ConnectedConversation_Age', 'age'),
-      part('span', 'ConnectedConversation_Latest', 'latest'),
+      More,
+      { mod: 'row', className: 'ConnectedConversation' },
+      h(
+        More.Summary,
+        null,
+        h(
+          Rows.Main,
+          { as: 'span' },
+          h(Rows.Name, field('name', 'ConnectedConversation_Name')),
+          h(Rows.Meta, field('latest')),
+        ),
+        h(
+          Rows.Status,
+          { as: 'span' },
+          h('time', field('age', 'ConnectedConversation_Age')),
+        ),
+      ),
+      h(Rows, {
+        as: 'ol',
+        mod: 'nested',
+        'data-connected-steps': '',
+        role: 'list',
+      }),
     ),
-    h('ol', {
-      className: 'ConnectedConversation_Steps',
-      'data-connected-steps': '',
-      role: 'list',
-    }),
   )
 
 /** What a call did, drawn as its step's icon word: the same glyph an
@@ -42,31 +57,43 @@ export let ConnectedAction = ({ icon }: { icon: string }) =>
 
 export let ConnectedCall = () =>
   h(
-    'li',
-    { className: 'ConnectedCall' },
+    Rows.Item,
+    { as: 'li', className: 'ConnectedCall' },
     h(
       More,
-      null,
+      { mod: 'row' },
       h(
         More.Summary,
-        { className: 'ConnectedCall_Summary' },
-        part('time', 'ConnectedCall_Time', 'time'),
-        part('span', 'ConnectedCall_Icon', 'icon'),
-        part('span', 'ConnectedCall_Action', 'action'),
-        h('a', {
-          className: 'ConnectedCall_Target',
-          'data-connected-target': '',
-          target: '_blank',
-          rel: 'noopener',
-        }),
-        part('span', 'ConnectedCall_Result', 'result'),
+        null,
+        h(Rows.Mark, { as: 'span', 'data-connected-icon': '' }),
+        h(
+          Rows.Main,
+          { as: 'span' },
+          h(Rows.Name, field('action')),
+          h(
+            Rows.Meta,
+            null,
+            h('time', field('time', 'ConnectedCall_Time')),
+            ' ',
+            h('a', {
+              'data-connected-target': '',
+              target: '_blank',
+              rel: 'noopener',
+            }),
+          ),
+        ),
+        h(
+          Rows.Status,
+          { as: 'span', ...field('status', 'ConnectedCall_Result') },
+          h(Rows.Meta, { mod: 'line', 'data-connected-result': '' }),
+        ),
       ),
       h(
         More.Body,
         { className: 'ConnectedCall_Body' },
-        part('code', 'ConnectedCall_Tool', 'tool'),
-        part('span', 'ConnectedCall_Details', 'details'),
+        h('code', field('tool', 'ConnectedCall_Tool')),
+        h('span', field('details')),
       ),
     ),
-    part('div', 'ConnectedCall_Viewer', 'viewer'),
+    h('div', field('viewer', 'ConnectedCall_Viewer')),
   )

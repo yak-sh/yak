@@ -85,8 +85,8 @@ let listed = (agents: Agent[], pressed: Pressed) =>
             Rows.Main,
             null,
             h(Rows.Name, null, agent.name),
-            h(State, { mod: 'positive' }, 'Connected'),
           ),
+          h(Rows.Status, null, h(State, { mod: 'positive' }, 'Connected')),
           h(
             Rows.Actions,
             null,

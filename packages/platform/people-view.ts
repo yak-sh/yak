@@ -30,7 +30,7 @@ import {
   menuOf,
   MoreMenu,
 } from '@yaks/ux/context-menu'
-import { Badge, More, Pills, Select, Stack } from '@yaks/ui/parts'
+import { Chip, More, Pills, Select, Stack } from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -39,7 +39,6 @@ import { Form } from '@yaks/ui/Form'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Identity } from '@yaks/ui/Identity'
 import { Rows } from '@yaks/ui/Rows'
-import { SideNav } from '@yaks/ui/SideNav'
 import { Time } from '@yaks/ui/Time'
 import type { Bundle } from '@yaks/graph'
 import {
@@ -393,49 +392,55 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
   )
 })
 
-// One person's row, as the friends list's and the sidebar's are: their
-// initial, their name, then their address and role under it, and whether
-// their invitation waits.
+// An invitation's state comes first so even a long address leaves it visible.
 let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
   let name = p.name || p.email || 'Someone'
-  // Each part whole on its line, an address cut short before a role is lost.
-  let where = [p.email, roles ? '' : p.role].filter(Boolean)
-    .flatMap((part, i) => [
-      i ? ' · ' : '',
-      h('span', { key: i, className: 'People_Part' }, part),
-    ])
+  let email = p.email != name ? p.email : null
+  let waiting = p.held == 'invite'
   return [
     h(
-      SideNav.Mark,
-      { key: 'mark' },
-      h(
-        Identity.Avatar,
-        { mod: 'small', person: p.person },
-        (name.trim()[0] ?? '?').toUpperCase(),
-      ),
+      Identity.Avatar,
+      { key: 'mark', as: Rows.Mark, person: p.person, 'aria-hidden': true },
+      (name.trim()[0] ?? '?').toUpperCase(),
     ),
     h(
-      SideNav.Label,
-      { key: 'label' },
-      name,
-      where.length ? h(SideNav.Note, null, where) : null,
-      p.held == 'invite'
+      Rows.Main,
+      { key: 'main' },
+      h(Rows.Name, null, name),
+      waiting || email
         ? h(
-          SideNav.Note,
-          { className: 'People_Waiting' },
-          p.sent
-            ? ['Invited ', h(Time, { at: p.sent }), ', not accepted yet']
-            : 'Invited, not accepted yet',
+          Rows.Meta,
+          { 'data-tip': email },
+          waiting && h(
+            'span',
+            { className: 'People_Waiting' },
+            p.sent
+              ? [
+                'Invited ',
+                h(Time, { key: 'sent', at: p.sent }),
+                ', not accepted yet',
+              ]
+              : 'Invited, not accepted yet',
+          ),
+          waiting && email ? ` · ${email}` : email,
         )
         : null,
     ),
-    roles?.map((name) =>
-      h(
-        Badge,
-        { key: name },
-        [...app?.roles ?? [], ...defaults].find((role) => role.name == name)
-          ?.title ?? `${name} (removed)`,
-      )
+    h(
+      Rows.Status,
+      { key: 'roles' },
+      roles
+        ? roles.map((role) => {
+          let title = [...app?.roles ?? [], ...defaults].find((r) =>
+            r.name == role
+          )?.title ?? `${role} (removed)`
+          return h(Chip, {
+            key: role,
+            className: 'People_Role',
+            'data-tip': title,
+          }, title)
+        })
+        : h(Rows.Meta, null, p.role),
     ),
   ]
 }
@@ -483,7 +488,7 @@ let pressing = (
   acting(
     at,
     act,
-    { class: 'Rows_Form', id },
+    { as: Rows.Form, id },
     fields,
     h(Button, { ...actionProps(a), 'aria-label': aria }, a.label),
     said('', false, 'side'),
@@ -543,12 +548,12 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
   let id = ids(p)
   let actions = memberActions(p, app)
   let { role, again, off } = actions
+  let enabled = role || again || off
   return h(
-    SideNav.Link,
+    Rows.Item,
     {
       as: 'li',
-      className: 'People_Member',
-      ...menuOf(id.menu),
+      ...enabled && menuOf(id.menu),
       'data-search-text': [
         p.name,
         p.email,
@@ -560,47 +565,39 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
       ].join(' '),
     },
     holding(p, roles, app),
-    role
-      ? h(Button, {
+    enabled && h(
+      Rows.Actions,
+      { mod: ['feedback', 'compact'], className: 'People_Actions' },
+      role && h(Button, {
         ...actionProps(role),
         'aria-label': `Change ${possessive(p.name || p.email!)} ${
           app ? 'roles' : 'role'
         }`,
-      }, role.label)
-      : null,
-    again || off
-      ? h(
-        Rows.Actions,
-        { mod: 'feedback' },
-        again
-          ? pressing(
-            at,
-            'inviteAgain',
-            hidden('again', p.place),
-            again,
-            id.again,
-            `Send the invitation to ${them} again`,
-          )
-          : null,
-        off
-          ? pressing(
-            at,
-            'memberRemove',
-            [hidden('remove', p.email), hidden('app', app?.slug)],
-            off,
-            id.off,
-            p.held == 'invite'
-              ? `Withdraw the invitation to ${them}`
-              : `Remove ${them}`,
-          )
-          : null,
-      )
-      : null,
-    h(MoreMenu, {
-      id: id.menu,
-      label: `What to do with ${them}`,
-      actions,
-    }),
+      }, role.label),
+      again && pressing(
+        at,
+        'inviteAgain',
+        hidden('again', p.place),
+        again,
+        id.again,
+        `Send the invitation to ${them} again`,
+      ),
+      off && pressing(
+        at,
+        'memberRemove',
+        [hidden('remove', p.email), hidden('app', app?.slug)],
+        off,
+        id.off,
+        p.held == 'invite'
+          ? `Withdraw the invitation to ${them}`
+          : `Remove ${them}`,
+      ),
+      h(MoreMenu, {
+        id: id.menu,
+        label: `What to do with ${them}`,
+        actions,
+      }),
+    ),
     role ? roleDialog(at, p, roles, app) : null,
   )
 })
@@ -622,8 +619,8 @@ let list = (
     { key, title, 'data-members': '' },
     groups.length
       ? h(
-        SideNav,
-        { as: 'ul', mod: ['alone', 'column'], 'aria-label': title },
+        Rows,
+        { as: 'ul', 'aria-label': title },
         groups.map(([p, ...more]) =>
           h(HolderRow, {
             ...p,
@@ -663,19 +660,17 @@ let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) =>
     Rows.Item,
     {
       as: 'li',
-      mod: 'feedback',
       'data-search-text': `${named(o)} ${o.slug} Operator ${o.role}`,
     },
     h(
-      'span',
+      Rows.Main,
       null,
-      `${possessive(named(o))} Operator · ${
-        o.role == 'viewer' ? 'only looks' : 'changes things'
-      }`,
+      h(Rows.Name, null, `${possessive(named(o))} Operator`),
+      h(Rows.Meta, null, o.role == 'viewer' ? 'only looks' : 'changes things'),
     ),
     h(
       Rows.Actions,
-      { mod: 'feedback' },
+      { mod: ['feedback', 'compact'] },
       pressing(
         at,
         'operatorOut',

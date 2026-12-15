@@ -18,7 +18,13 @@
 
 import type { Sheet } from './sheet.ts'
 import { createElement as h, type FunctionComponent } from 'react'
-import { block, type Part, type Props } from './el.ts'
+import {
+  block,
+  type DrawBlock,
+  drawBlock,
+  type Part,
+  type Props,
+} from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
 import { drawNativeInput, Field } from './Field.ts'
@@ -48,33 +54,12 @@ export let Form:
     },
   )
 
-type FormDraw<Node, Child> = (
-  props: Record<string, unknown> | null,
-  ...children: Child[]
-) => Node
-
 /** The same form parts for a host that builds DOM nodes directly. */
-export let drawFormParts = <Node, Child>(
-  draw: (
-    tag: string,
-    props: Record<string, unknown>,
-    ...children: Child[]
-  ) => Node,
-): FormDraw<Node, Child> & Record<keyof typeof tags, FormDraw<Node, Child>> => {
-  let part =
-    (tag: string, name: string): FormDraw<Node, Child> =>
-    (attrs, ...children) => {
-      let { as = tag, class: extra, ...props } = attrs ?? {}
-      return draw(String(as), {
-        ...props,
-        class: extra ? `${name} ${extra}` : name,
-      }, ...children)
-    }
-  let members = Object.fromEntries(
-    Object.entries(tags).map(([key, tag]) => [key, part(tag, `Form_${key}`)]),
-  ) as Record<keyof typeof tags, FormDraw<Node, Child>>
-  return Object.assign(part('form', 'Form'), members)
-}
+export let drawFormParts: DrawBlock<keyof typeof tags> = drawBlock(
+  'form',
+  'Form',
+  tags,
+)
 
 /** What it is, in a line. */
 export let description =

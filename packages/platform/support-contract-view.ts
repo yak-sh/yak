@@ -7,6 +7,7 @@ import {
   Form,
   Group,
   Modal,
+  Rows,
   Select,
 } from '@yaks/ui/parts'
 import {
@@ -17,6 +18,7 @@ import {
   type TimeEntry,
 } from './support-contract.ts'
 import { nextRenewal, type Setup } from './support-contract-service.ts'
+import { listCard } from './page-parts.ts'
 
 export type Usage = { used: number; left: number; entries: TimeEntry[] }
 
@@ -173,13 +175,15 @@ export let contractAdmin = (
     h(Group, null, 'Support contract'),
     usage && h('p', null, [usage.providerName, ' · ', supportHours(usage)]),
     usage?.entries.length
-      ? h(
-        'ul',
-        null,
-        usage.entries.map((e) =>
-          h('li', null, `${e.day} · ${hours(e.minutes)} h · ${e.note}`)
-        ),
-      )
+      ? listCard(usage.entries.map((e, key) =>
+        h(
+          Rows.Item,
+          { as: 'li', key },
+          h(Rows.Main, null, h(Rows.Name, null, e.day)),
+          h(Rows.Status, null, `${hours(e.minutes)} h`),
+          h(Rows.Detail, { mod: 'plain' }, e.note),
+        )
+      ))
       : null,
     h(Button, { type: 'button', popovertarget: TERMS }, opens),
     dialog(

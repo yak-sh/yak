@@ -1,4 +1,5 @@
-import { Form } from '@yaks/ui/parts'
+import { Form, Rows } from '@yaks/ui/parts'
+import { detailRow, listCard } from '@yaks/platform/page-parts'
 // A page requests service access; only the platform's consent form grants it.
 import { createElement as h } from 'react'
 import { CallError, refused } from '@yaks/tools/errors'
@@ -181,20 +182,12 @@ export let serviceConsent = async (req: Request, env: Env) => {
       },
       h('p', null, 'App: ', backTo(env, source)),
       h('p', null, 'Service: ', backTo(env, target)),
-      h(
-        'ul',
-        null,
-        ask.operations.map((name) =>
-          h(
-            'li',
-            { key: name },
-            h('strong', null, name),
-            ': ',
-            tools[name].description,
-            h('p', null, tools[name].service!.pricing),
-          )
-        ),
-      ),
+      listCard(ask.operations.map((name) =>
+        detailRow(name, [
+          tools[name].description,
+          h(Rows.Meta, { key: 'pricing' }, tools[name].service!.pricing),
+        ])
+      )),
       h(
         Form,
         { method: 'post', action: DOOR },

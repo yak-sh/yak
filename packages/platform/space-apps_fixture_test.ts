@@ -2,6 +2,7 @@ import type { Bundle } from '@yaks/graph'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
+import { drawnRows } from './page-graph.ts'
 import { type AppsView, appsView } from './space-apps-view.ts'
 import { AGENTS, agentsOf, agentsRow } from './agents.ts'
 import {
@@ -99,6 +100,11 @@ export let page = (
         apps: listedOf(all, SPACE, all),
         agents: agentsOf(all)?.length,
       }),
+      h(
+        'script',
+        { type: 'application/json', 'data-page-graph': '' },
+        drawnRows(view.person, all),
+      ),
     ),
   )
   let { document } = parseHTML(`<html><body>${html}</body></html>`)

@@ -170,9 +170,9 @@ let people = await get('/admin/people')
 let spaces = await get('/admin/spaces')
 let jeffs = await get(`/admin/${jeff}`)
 let tile = (d: ParentNode, name: string) =>
-  [...d.querySelectorAll('.Directory_Row')]
+  [...d.querySelectorAll('.Rows_Item')]
     .find((r) => r.querySelector('strong')?.textContent == name)
-    ?.querySelector('.Directory_Sub')?.textContent
+    ?.querySelector('.Rows_Meta')?.textContent
 test("the admin's lists and a person's page draw each row the directory keeps", () => {
   assertEquals(
     [tile(people.document, 'Jeff'), tile(spaces.document, 'clerk')],
@@ -205,7 +205,7 @@ let opened = await Promise.all(
 let notYours = await get('/admin/sessions', jeff)
 test("the sessions page lists every space's Operator conversations, each by its space, opening on its page", () => {
   assertEquals(sessions.status, 200)
-  assertEquals(texts(sessions.document, '.Rows_Name'), [
+  assertEquals(texts(sessions.document, 'a.Rows_Link .Rows_Name'), [
     'Add a calendar.',
     'Conversation with Jeff',
   ])
@@ -220,17 +220,19 @@ test("the sessions page lists every space's Operator conversations, each by its 
   )
   // Each says its space, its state, and when it last changed.
   assertEquals(
-    [...sessions.document.querySelectorAll('.Rows_Meta')].map((meta) => {
-      let time = meta.querySelector('time')!
-      assertEquals(
-        Number.isFinite(Date.parse(time.getAttribute('datetime')!)),
-        true,
-      )
-      assertEquals(!!time.textContent, true)
-      let copy = meta.cloneNode(true) as Element
-      copy.querySelector('time')!.textContent = 'when'
-      return copy.textContent
-    }),
+    [...sessions.document.querySelectorAll('a.Rows_Link .Rows_Meta')].map(
+      (meta) => {
+        let time = meta.querySelector('time')!
+        assertEquals(
+          Number.isFinite(Date.parse(time.getAttribute('datetime')!)),
+          true,
+        )
+        assertEquals(!!time.textContent, true)
+        let copy = meta.cloneNode(true) as Element
+        copy.querySelector('time')!.textContent = 'when'
+        return copy.textContent
+      },
+    ),
     ['clerk · when', 'clerk · when'],
   )
   assertEquals(

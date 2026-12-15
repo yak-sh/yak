@@ -14,10 +14,10 @@
  */
 import { inPage } from '@yaks/ui/in-page'
 import { fragment } from '@yaks/html/dom'
-import type { Client } from '@yaks/client'
+import type { Client, Watch } from '@yaks/client'
 import { copying, shown } from '@yaks/ui/copy-browser'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { pageGraph } from './page-graph.ts'
+import { drawn, pageGraph } from './page-graph.ts'
 import { AGENTS, agentsOf, agentsWords } from './agents.ts'
 import {
   brokenApps,
@@ -59,16 +59,30 @@ export let bindApps = (
     broken: graph.watch(brokenApps(space)),
     agents: graph.watch(AGENTS),
   }
-  // Nothing until the apps are in; what is broken and the agents fill in
-  // as each answers.
-  let draw = () => {
-    if (!watches.apps.ready) return
+  // Each watch settles independently. Keep the page's answer for each
+  // until its own first reply, including while a search is edited.
+  let initial = drawn(view.person, root)?.rows
+  let waiting = new Set(Object.values(watches))
+  let read = (w: Watch) => {
+    if (w.ready) waiting.delete(w)
+    return initial && waiting.has(w) ? initial : w.value
+  }
+  let draw = (refresh = true) => {
+    if (!watches.apps.ready && !initial) return
+    let list = root.querySelector('#apps')
+    let order = list && refresh
+      ? new Map(
+        [...list.querySelectorAll<HTMLElement>(':scope > [data-key]')]
+          .map((row, i) => [row.dataset.key!, i]),
+      )
+      : undefined
     let next = root.cloneNode(false) as HTMLElement
     next.append(fragment(
       root.ownerDocument,
       appsView(view, {
-        apps: listedOf(watches.apps.value, space, watches.broken.value),
-        agents: agentsOf(watches.agents.value)?.length,
+        apps: listedOf(read(watches.apps), space, read(watches.broken)),
+        agents: agentsOf(read(watches.agents))?.length,
+        order,
       }),
     ))
     morph(root, next, KEPT)
@@ -88,14 +102,14 @@ export let bindApps = (
       '',
       asked(view.sift, win.location.href),
     )
-    draw()
+    draw(false)
   }
   let all = Object.values(watches)
-  let off = all.map((w) => w.subscribe(draw))
+  let off = all.map((w) => w.subscribe(() => draw()))
   root.addEventListener('input', sift)
   root.addEventListener('submit', sift)
   let uncopy = copying(root)
-  draw()
+  if (all.some((w) => w.ready)) draw()
   return () => {
     root.removeEventListener('input', sift)
     root.removeEventListener('submit', sift)

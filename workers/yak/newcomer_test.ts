@@ -666,9 +666,10 @@ test("the admin's Visitor builds page says today's builds against the day's, and
     `5 of ${DAILY}`,
     '2 of 3',
   ])
-  let rows = [...builds.querySelectorAll('.Directory_Row')].map((row) => [
+  let rows = [...builds.querySelectorAll('.Rows_Item')].map((row) => [
     row.querySelector('strong')!.textContent,
-    [...row.querySelectorAll('.Chips > *')].map((t) => t.textContent).join(),
+    [...row.querySelectorAll('.Rows_Status > *')].map((t) => t.textContent)
+      .join(),
     said(row)['Kept by'],
     said(row)['Spent this month'].replace(/^\$[\d.]+ of /, ''),
   ])
@@ -682,7 +683,7 @@ test("the admin's Visitor builds page says today's builds against the day's, and
 
 test("the admin's Visitor builds page leaves a test account's build off unless asked for tests", () => {
   let slugs = (d: Document) =>
-    [...d.querySelectorAll('.Directory_Row strong')].map((s) => s.textContent)
+    [...d.querySelectorAll('.Rows_Item strong')].map((s) => s.textContent)
   for (let test of [checkedSpace, scriptedSpace]) {
     assertEquals(slugs(builds).includes(test.slug), false)
     assertEquals(slugs(withTests).includes(test.slug), true)

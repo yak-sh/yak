@@ -17,7 +17,7 @@ import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
-import { Chip, Chips, Pills } from '@yaks/ui/parts'
+import { Chip, Chips, Dot, Pills, Rows } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { MarkdownInline } from '@yaks/markdown'
 import type { Bundle } from '@yaks/graph'
@@ -35,7 +35,7 @@ import {
 import { INVITE_CODE } from './site-nav.ts'
 import { INVITE_PANE } from './invite-view.ts'
 import { type Broken, listedOf } from './space-apps.ts'
-import { type Update, updatesIn } from './update-rows.ts'
+import { type Update, updateAnchor, updatesIn } from './update-rows.ts'
 import {
   appMarkImage,
   chatPath,
@@ -293,33 +293,40 @@ let opening = (
   return slug && versionPath(view.space.slug, slug, o.version)
 }
 
-let didLine = (d: Did, href?: string) =>
-  h(
-    'li',
-    { className: 'Dash_Did' },
+let didLine = (d: Did, href?: string) => {
+  let title = `${d.who} ${d.does} ${d.app}`
+  return h(
+    Rows.Item,
+    { as: 'li' },
     h(
-      href ? 'a' : 'span',
-      { className: 'Dash_DidTitle', href },
-      `${d.who} ${d.does} ${d.app}`,
-      d.times > 1
-        ? [
-          ' ',
-          h(Badge, {
-            mod: 'quiet',
-            'data-tip': `${d.times} times in a row`,
-          }, `×${d.times}`),
-        ]
+      Rows.Main,
+      null,
+      h(
+        Rows.Name,
+        null,
+        href ? h(Rows.Open, { href }, title) : title,
+      ),
+      d.said
+        ? h(
+          Rows.Meta,
+          null,
+          h(MarkdownInline, { source: d.said, flat: true }),
+        )
         : null,
     ),
-    d.said
-      ? h(
-        'span',
-        { className: 'Dash_DidMeta' },
-        h(MarkdownInline, { source: d.said, flat: true }),
-      )
-      : null,
-    h(Time, { at: d.at, className: 'Dash_When' }),
+    h(
+      Rows.Status,
+      null,
+      d.times > 1
+        ? h(Badge, {
+          mod: 'quiet',
+          'data-tip': `${d.times} times in a row`,
+        }, `×${d.times}`)
+        : null,
+      h(Time, { at: d.at, short: true }),
+    ),
   )
+}
 
 let workPart = (view: DashboardView, read: Dashboard) => {
   let slugs = new Map(read.apps.map((a) => [a.eid, a.slug]))
@@ -342,8 +349,8 @@ let workPart = (view: DashboardView, read: Dashboard) => {
       : null,
     read.did.length || read.pending
       ? h(
-        'ul',
-        { className: 'Dash_List' },
+        Rows,
+        { as: 'ul' },
         read.did.map((d) => didLine(d, opening(view, slugs, d.opens))),
       )
       : h(
@@ -361,16 +368,9 @@ let SHOWN = 4
 
 // An update's one action in place: the choice it recommends, taken as the
 // Updates page takes it (@yaks/inbox actions); else a way to it there.
-let act = (view: DashboardView, u: Update) => {
-  if (!u.needs) return null
+let act = (view: DashboardView, u: Update, href: string) => {
   let choice = u.recommended && u.choices?.find((c) => c.label == u.recommended)
-  if (!choice) {
-    return h(
-      Button,
-      { mod: 'go', href: `${view.updates}#u-${u.eid}` },
-      'Answer',
-    )
-  }
+  if (!choice) return h(Button, { mod: 'go', href }, 'Answer')
   return h(
     Form,
     {
@@ -395,38 +395,57 @@ let updateLine = (
   titles: Map<string, string>,
 ) => {
   let app = u.about && titles.get(u.about)
+  let href = `${view.updates}#${updateAnchor(u.eid)}`
   return h(
-    'li',
+    Rows.Item,
     {
-      className: 'Dash_Update',
+      as: 'li',
+      key: u.eid,
       'data-inbox-card': u.eid,
       'data-inbox-waits': u.needs ? view.space.slug : undefined,
     },
-    u.needs ? h('span', { className: 'Dash_Needs', title: 'Needs you' }) : null,
+    u.needs
+      ? h(
+        Rows.Mark,
+        {
+          as: 'span',
+          role: 'img',
+          'aria-label': 'Needs you',
+          'data-tip': 'Needs you',
+        },
+        h(Dot, { mod: 'accent' }),
+      )
+      : null,
     h(
-      'span',
-      { className: 'Dash_UpdateText' },
+      Rows.Main,
+      null,
       h(
-        'a',
-        { className: 'Dash_UpdateTitle', href: `${view.updates}#u-${u.eid}` },
-        h(MarkdownInline, {
-          source: u.subject || summary(u.words, 90),
-          flat: true,
-        }),
+        Rows.Name,
+        null,
+        h(
+          Rows.Open,
+          { href },
+          h(MarkdownInline, {
+            source: u.subject || summary(u.words, 90),
+            flat: true,
+          }),
+        ),
       ),
       h(
-        'span',
-        { className: 'Dash_DidMeta' },
+        Rows.Meta,
+        null,
         app ? [h('b', null, app), ' · '] : null,
         h(Time, { at: u.at }),
       ),
+      h('output', { 'data-inbox-status': '', tabIndex: -1, hidden: true }),
     ),
-    h(
-      'span',
-      { className: 'Dash_UpdateActs', 'data-inbox-pending': '' },
-      act(view, u),
-    ),
-    h('output', { 'data-inbox-status': '', hidden: true }),
+    u.needs
+      ? h(
+        Rows.Actions,
+        { mod: 'compact', 'data-inbox-pending': '' },
+        act(view, u, href),
+      )
+      : null,
   )
 }
 
@@ -450,8 +469,8 @@ let updatesPart = (view: DashboardView, read: Dashboard) => {
     },
     read.updates.length || read.pending
       ? h(
-        'ul',
-        { className: 'Dash_List' },
+        Rows,
+        { as: 'ul' },
         read.updates.slice(0, SHOWN).map((u) => updateLine(view, u, titles)),
       )
       : h('p', { className: 'Dash_None' }, 'Nothing new.'),

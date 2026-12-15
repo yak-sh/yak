@@ -107,7 +107,7 @@
     color: var(--muted);
     font-size: var(--small);
   }
-  .Card :is(.Card_Item, .Body_Item, .Rows_Item, .Directory_Item, .Files_Item)::marker {
+  .Card :is(.Card_Item, .Body_Item, .Rows_Item, .Files_Item)::marker {
     color: var(--accent);
     font-weight: 700;
   }
@@ -560,15 +560,6 @@
   .Connection_Section > .Card_Sub {
     margin: 0;
   }
-  .Connection_Apps {
-    gap: var(--gap);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .Connection_Apps > .Section + .Section {
-    margin: 0;
-  }
   .Connection_Section > .Connection_Attach {
     margin-block-start: var(--half-gap);
   }
@@ -670,59 +661,30 @@
     white-space: nowrap;
   }
 
-  /* A member's row (@yaks/platform/people-view): a row as the sidebar's
-     links are (@yaks/ui SideNav), not pressed itself, its buttons small and
-     at the right, and the form that changes their roles under it. */
-  .People_Member {
-    --control-height: var(--control-small);
-    --control-pad-inline: .7rem;
-    container-type: inline-size; /* its actions' feedback fits beside them */
-    flex-wrap: wrap;
-  }
-  /* Their words keep room enough to say every part of them, and the
-     buttons go under them on a narrow row. */
-  .People_Member > .SideNav_Label {
-    flex: 1 1 8rem;
-  }
-  .People_Member .SideNav_Note {
-    white-space: normal;
-  }
-  .People_Part {
-    display: inline-block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    vertical-align: bottom;
-  }
-  .People_Member > :is(.Badge, .Button, .Rows_Actions) {
-    margin-left: auto;
-  }
-  .People_Member > :is(.Badge, .Button) ~ :is(.Button, .Rows_Actions) {
-    margin-left: 0;
-  }
-  /* Its menu's ⋯ stands for its buttons where a phone has no room for them,
-     the line saying what a press came to kept. */
-  .People_Member > .Menu_More {
+  /* A member's menu sends the same forms as the buttons it replaces. */
+  .People_Actions > .Menu_More {
     display: none;
   }
-  @media (max-width: 700px) {
-    .People_Member > .Button,
-    .People_Member > .Rows_Actions .Button {
+  @container rows (max-width: 40rem) {
+    .People_Actions > .Button,
+    .People_Actions > .Rows_Form > .Button {
       display: none;
     }
-    .People_Member > .Menu_More {
+    .People_Actions > .Menu_More {
       display: grid;
     }
+  }
+  .People_Role {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* An invitation not yet taken, in a person's row. */
   .People_Waiting {
     color: var(--negative);
   }
 
-  /* The admin's directory (admin.ts): a search bar, and one card of rows with
-     hairlines between them, as the style guide draws .Rows, each saying what
-     it uses, each figure under the word for it; one column on a phone. */
+  /* The admin's directory search, tags and usage figures. */
   .Directory_Bar {
     display: flex;
     flex-wrap: wrap;
@@ -734,68 +696,11 @@
   .Directory_Toggle {
     font-size: .9rem;
   }
-  /* A card of rows edge to edge, a hairline between each. Each row sits in
-     its own <li>, and the end rows round off with the card. */
-  .Directory {
-    display: grid;
-    gap: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .Directory > .Directory_Item + .Directory_Item {
-    border-top: 1px solid var(--border);
-  }
-  .Directory > .Directory_Item:first-child > .Directory_Row {
-    border-top-left-radius: var(--radius);
-    border-top-right-radius: var(--radius);
-  }
-  .Directory > .Directory_Item:last-child > .Directory_Row {
-    border-bottom-left-radius: var(--radius);
-    border-bottom-right-radius: var(--radius);
-  }
-  .Directory_Row {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr);
-    align-items: center;
-    gap: .5rem 1.5rem;
-    padding: .85rem 1.25rem;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .Directory_Row:hover:not(:active) {
-      background: var(--hover);
-    }
-  }
-  .Directory_Row:active {
-    background: var(--pressed);
-  }
-  .Directory_Who {
-    display: grid;
-    gap: .1rem;
-    min-width: 0;
-  }
-  .Directory_Open {
-    color: var(--text);
-    text-decoration: none;
+  .Directory_Tag {
+    font-family: inherit;
+    white-space: normal;
     overflow-wrap: anywhere;
-  }
-  .Directory_Open::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-  .Directory_Open:focus-visible {
-    outline: 0;
-  }
-  .Directory_Open:focus-visible::after {
-    outline: 3px solid var(--accent);
-    outline-offset: 3px;
-  }
-  .Directory_Sub {
-    color: var(--muted);
-    font-size: .85rem;
-    overflow-wrap: anywhere;
+    text-align: center;
   }
   .Directory_Uses {
     display: grid;
@@ -830,9 +735,6 @@
     color: var(--muted);
   }
   @media (max-width: 700px) {
-    .Directory_Row {
-      grid-template-columns: minmax(0, 1fr);
-    }
     .Directory_Uses {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -1071,86 +973,10 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--positive, #3a8a4a) 25%,
       transparent);
   }
-  .Dash_List {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-  }
-  .Dash_Did,
-  .Dash_Update {
-    padding: .55rem 0;
-  }
-  .Dash_Did + .Dash_Did,
-  .Dash_Update + .Dash_Update {
-    border-top: 1px solid var(--border);
-  }
   .Dash_None {
     margin: 0;
     font-size: var(--small);
     color: var(--muted);
-  }
-  .Dash_Did {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: .75rem;
-  }
-  .Dash_DidTitle {
-    font-weight: 700;
-    font-size: var(--small);
-  }
-  a.Dash_DidTitle {
-    color: var(--text);
-    text-decoration: none;
-  }
-  a.Dash_DidTitle:hover,
-  a.Dash_DidTitle:focus-visible {
-    text-decoration: underline;
-  }
-  .Dash_DidMeta {
-    grid-column: 1;
-    font-size: var(--fine);
-    color: var(--muted);
-  }
-  .Dash_DidMeta b {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .Dash_When {
-    grid-column: 2;
-    grid-row: 1;
-    font-size: var(--fine);
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .Dash_Update {
-    display: flex;
-    align-items: center;
-    gap: .6rem;
-  }
-  .Dash_UpdateText {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-  }
-  .Dash_UpdateTitle {
-    font-size: var(--small);
-    font-weight: 600;
-    color: var(--text);
-    text-decoration: none;
-  }
-  .Dash_Needs {
-    flex: none;
-    width: .5rem;
-    height: .5rem;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-  .Dash_Update:not(:has(.Dash_Needs)) .Dash_UpdateText {
-    padding-left: 1.1rem;
-  }
-  .Dash_UpdateActs .Button {
-    font-size: var(--small);
   }
   /* The conversation, at a reading width in the middle of the page. */
   .Talk_Column,

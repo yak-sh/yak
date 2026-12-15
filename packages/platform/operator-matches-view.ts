@@ -17,13 +17,14 @@
  */
 import { Search } from '@yaks/ui/Search'
 import { createElement as h } from 'react'
-import { said } from './page-parts.ts'
+import { linkedRow, said } from './page-parts.ts'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Empty } from '@yaks/ui/Empty'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Preview } from '@yaks/ui/Preview'
+import { Rows } from '@yaks/ui/Rows'
 import { Stack } from '@yaks/ui/Stack'
 import { markdown } from '@yaks/session/prose'
 import { talkPath } from './routes.ts'
@@ -148,10 +149,19 @@ let standing = (t: Tapping) =>
       Card,
       { className: 'Update', title: 'So far' },
       h(
-        'ol',
-        { className: 'Update_Choices' },
+        Rows,
+        { as: 'ol' },
         t.places.map((p) =>
-          h('li', null, h('b', null, p.label), `: ${p.measured}`)
+          h(
+            Rows.Item,
+            { as: 'li', key: p.eid },
+            h(
+              Rows.Main,
+              null,
+              h(Rows.Name, null, p.label),
+              h(Rows.Meta, { 'data-tip': p.measured }, p.measured),
+            ),
+          )
         ),
       ),
     )
@@ -176,18 +186,13 @@ export let matchesView = (view: MatchesView, read: Matches) => {
             `${space.operator} asks you to choose a draft before release.`,
           ),
           h(
-            'ul',
-            { className: 'Update_Choices' },
+            Rows,
+            { as: 'ul' },
             read.rounds.map((r) =>
-              h(
-                'li',
-                null,
-                h(
-                  'a',
-                  { href: matchesAt(space, r.round) },
-                  r.title || 'A round',
-                ),
-                r.left ? ` · ${r.left} to pick` : ' · nothing left to pick',
+              linkedRow(
+                matchesAt(space, r.round),
+                r.title || 'A round',
+                r.left ? `${r.left} to pick` : 'Nothing left to pick',
               )
             ),
           ),

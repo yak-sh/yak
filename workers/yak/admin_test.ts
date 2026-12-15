@@ -196,7 +196,7 @@ test('an app says when it was deployed, changed and broke, and who owns it', () 
   let row = drawn(c.apps[0], 'Directory.List.Tile', { uses: a1, space: 'ann' })
   let { document } = parseHTML(row)
   assertEquals(
-    document.querySelector('.Directory_Sub')?.textContent,
+    document.querySelector('.Rows_Meta')?.textContent,
     'ann/notes · ann',
   )
   let facts = figures(document)
@@ -551,12 +551,12 @@ let page = async (path: string) => {
     let group = [...document.querySelectorAll('h2.Group')]
       .find((h) => h.textContent == heading)
     return [
-      ...group?.nextElementSibling?.querySelectorAll('.Directory_Row') ?? [],
+      ...group?.nextElementSibling?.querySelectorAll('.Rows_Item') ?? [],
     ].map((row) => [
-      row.querySelector('.Directory_Open')?.getAttribute('href'),
+      row.querySelector('.Rows_Open')?.getAttribute('href'),
       row.querySelector('strong')?.textContent,
-      row.querySelector('.Directory_Sub')?.textContent,
-      ...[...row.querySelectorAll('.Chips > *, .Directory_Uses dd')]
+      row.querySelector('.Rows_Meta')?.textContent,
+      ...[...row.querySelectorAll('.Rows_Status > *, .Directory_Uses dd')]
         .map(value),
     ])
   }
@@ -665,7 +665,7 @@ test('the Letters page lists each trial, and a trial its letters beside what eac
   )
   let open = list.querySelector('a[href="/admin/letters/t1"]')!
   assertStringIncludes(open.textContent!, 'I can text you now.')
-  assertStringIncludes(open.parentElement!.textContent!, '1 letter, $0.01')
+  assertStringIncludes(open.closest('li')!.textContent!, '1 letter, $0.01')
   let trialPage = await read('/admin/letters/t1')
   let entry = trialPage.querySelector('article.Card')!
   assertEquals(entry.querySelector('h3')?.textContent, 'jeff')

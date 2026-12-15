@@ -57,7 +57,7 @@ test('an app made, renamed or trashed elsewhere redraws the list without a reloa
   let { root, set } = bound([kite])
   equal(names(root), ['Kite'])
   set([{ ...kite, title: 'Kites' }, ark])
-  equal(names(root), ['Ark', 'Kites'])
+  equal(names(root), ['Kites', 'Ark'])
   equal(root.querySelector('h2:not(:first-child)'), null)
   set([ark])
   equal(names(root), ['Ark'])
@@ -134,4 +134,58 @@ test('until the apps are in, the page stays as the server drew it', () => {
   g.set(brokenApps(SPACE), [])
   g.set(AGENTS, [])
   equal(names(root), ['Ark', 'Kite'])
+})
+
+test('late watches update the painted apps in place, including a new release and its menu', () => {
+  let [kite, ark] = apps(2)
+  let snapshot = { a1: [broke('missing a page')] }
+  let view = appsAt()
+  let root = page(view, [kite, ark], snapshot, 0)
+  let rows = () => [...root.querySelectorAll('#apps > li')]
+  let [first, second] = rows()
+  let menu = second.querySelector('[aria-label="More for Kite"]')
+  equal(!!menu, true)
+  let g = graph((b: Bundle[]) => Promise.resolve(b))
+  let stop = bindApps(root, g)
+  let at = '2026-12-11T00:00:00Z'
+  g.set(
+    ...lines([
+      { ...kite, deployed: { at, by: 'agent', name: 'Grace' } },
+      ark,
+    ])[0],
+  )
+  equal(names(root), ['Ark', 'Kite'])
+  equal(rows()[0] === first && rows()[1] === second, true)
+  equal(second.querySelector('time')!.getAttribute('datetime'), at)
+  equal(first.querySelector('.Badge')?.textContent, '1 error')
+  equal(
+    root.querySelector('[data-disconnected]')!.hasAttribute('hidden'),
+    false,
+  )
+  g.set(...lines([kite, ark], { a0: [broke('new error')] })[1])
+  equal(first.querySelector('.Badge'), null)
+  equal(second.querySelector('.Badge')?.textContent, '1 error')
+  equal(second.querySelector('[aria-label="More for Kite"]') === menu, true)
+  stop()
+  equal(g.open, [])
+})
+
+test('sorting uses the latest changes and the search stays usable as apps leave', () => {
+  let listed = apps(10)
+  let { root, ask, set } = bound(listed)
+  let latest = {
+    ...listed[0],
+    deployed: { at: '2026-12-11T00:00:00Z', by: null },
+  }
+  set([latest, ...listed.slice(1)])
+  equal(names(root), [...NAMES].reverse())
+  ask('sort', 'name')
+  equal(names(root), NAMES.toSorted())
+  ask('sort', 'changed')
+  equal(names(root)[0], latest.title)
+  ask('q', 'Elm')
+  set(listed.slice(0, 8))
+  equal(names(root), [])
+  ask('q', '')
+  equal(names(root), NAMES.slice(0, 8).reverse())
 })

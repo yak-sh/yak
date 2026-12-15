@@ -61,6 +61,7 @@ let stepIn = (doc: Document, id: string) => {
   let icon = field(node, 'icon')
   let action = field(node, 'action')
   let target = field<HTMLAnchorElement>(node, 'target')
+  let status = field(node, 'status')
   let result = field(node, 'result')
   let summary = node.querySelector('summary')!
   let details = field(node, 'details')
@@ -102,7 +103,7 @@ let stepIn = (doc: Document, id: string) => {
       ? 'Refused'
       : said.replace(/^(\d+ rows?) returned$/, '$1')
     result.dataset.tip = said
-    result.hidden = !said
+    status.hidden = !said
     tool.textContent = step.tool
     details.textContent = [step.summary, said].filter(Boolean).join(' · ')
     summary.dataset.tip = details.textContent
@@ -131,8 +132,8 @@ let stepIn = (doc: Document, id: string) => {
 }
 
 let foldIn = (doc: Document, draw: () => void) => {
-  let node = fragment(doc, h(ConnectedConversation))
-    .firstElementChild as HTMLDetailsElement
+  let item = fragment(doc, h(ConnectedConversation)).firstElementChild!
+  let node = item.querySelector('details')!
   let name = field(node, 'name')
   let latest = field(node, 'latest')
   let age = field<HTMLTimeElement>(node, 'age')
@@ -142,6 +143,7 @@ let foldIn = (doc: Document, draw: () => void) => {
   node.addEventListener('toggle', draw)
   return {
     node,
+    item,
     list: field<HTMLOListElement>(node, 'steps'),
     update(step: ActivityStep, active: boolean) {
       working = active
@@ -172,7 +174,7 @@ let foldIn = (doc: Document, draw: () => void) => {
     },
     destroy() {
       node.removeEventListener('toggle', draw)
-      node.remove()
+      item.remove()
     },
   }
 }
@@ -266,7 +268,7 @@ export let mountConnected = (
         group[0],
         live && group.some((step) => runningActivity(step, now)),
       )
-      place(root, fold.node, i++)
+      place(root, fold.item, i++)
       for (let [index, step] of group.entries()) {
         let row = calls.get(step.id)
         if (!row) calls.set(step.id, row = stepIn(doc, step.id))

@@ -66,10 +66,10 @@ let row = (space: string, item: TaskItem, group: string) => {
         h(Rows.Open, entityLink(actions.open!.href!), item.title),
       ),
     ),
+    item.state ? h(Rows.Status, null, h(State, null, item.state)) : null,
     h(
       Rows.Actions,
-      null,
-      item.state ? h(State, null, item.state) : null,
+      { mod: 'compact' },
       // A long press on its link is the phone's menu for a link; its ⋯ is
       // the row's own.
       h(MoreMenu, { id: menu, label: `More for ${item.title}`, actions }),

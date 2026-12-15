@@ -133,10 +133,16 @@ test('a completion updates its open fold and a viewer lives only while open', ()
       'yak CLI · office',
     )
     equal(fold.querySelector('[data-connected-age]')?.textContent, 'Now')
-    let older = fold.nextElementSibling!
+    let older = root.querySelectorAll('[data-connected-name]')[1].closest(
+      'details',
+    )!
     equal(older.querySelector('[data-connected-name]')?.textContent, 'ChatGPT')
     equal(older.hasAttribute('data-idle'), true)
     equal(older.textContent?.includes('Finished'), false)
+    equal(
+      older.querySelector('[data-connected-status]')?.hasAttribute('hidden'),
+      true,
+    )
     equal(root.textContent?.includes('Conversation unavailable'), false)
     equal(
       line?.querySelector('time')?.textContent?.match(/^\d\d:\d\d$/)?.length,

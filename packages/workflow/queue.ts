@@ -602,8 +602,8 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                 h(Rows.Meta, {}, h(State, {}, status(row, now))),
               ),
               h(
-                'div',
-                { style: { flexBasis: '100%', minWidth: 0 } },
+                Rows.Detail,
+                { mod: 'plain' },
                 h(LookupBrief, { row, details: props.lookupDetails, source }),
                 lookup,
                 worklist && requests

@@ -642,10 +642,14 @@ let connection = (
         ),
       )
       : h(
-        Section,
+        Rows.Item,
         { as: 'li' },
-        only ? null : h(Rows.Name, null, a.title),
-        appAccess(a, `your ${accessCredential(c)}`, c.each),
+        only ? null : h(Rows.Main, null, h(Rows.Name, null, a.title)),
+        h(
+          Rows.Detail,
+          { mod: 'plain' },
+          appAccess(a, `your ${accessCredential(c)}`, c.each),
+        ),
       )
   // The space's own apps first, then the copies borrowing it.
   let rows = [...c.apps].sort((a, b) =>
@@ -665,7 +669,7 @@ let connection = (
     : rows.length
     ? h(
       Rows,
-      { as: 'ul', className: 'Connection_Apps' },
+      { as: 'ul' },
       rows.map((a) => using(a, !!only)),
     )
     : h(Card.Sub, null, 'No apps use the connection yet.')

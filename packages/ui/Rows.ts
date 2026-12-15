@@ -1,8 +1,15 @@
 /**
  * A list of rows, one `Rows.Item` each, and a `Rows.More` saying what was
  * left out. A row of like things is a `Rows.Main`, a thing's `Rows.Name`
- * over the `Rows.Meta` that describes it, then the `Rows.Actions` that act
- * on it, at the far side. A list of things to pick from holds its `Tile`s directly, each
+ * over the `Rows.Meta` that describes it, each on one line. `Rows.Status`
+ * and `Rows.Actions` line up across the list. On a narrow list, actions sit
+ * below the name unless marked `compact` for a menu or short control.
+ * `Status-count` reserves space for a count even while empty, and
+ * `Rows.Signal` holds one status icon beside the actions.
+ * A count can drop its visible `Rows.Unit` on narrow lists. Give the
+ * control its full label for screen readers.
+ * Put longer content in `Rows.Detail` (`plain` for no inset).
+ * A list of things to pick from holds its `Tile`s directly, each
  * pressed to pick it, the one picked `on`. `Rows-nested` hangs the list off
  * what it belongs to, indented under a rule. `Rows-quiet` is a list of what
  * is kept but no longer live (archived), muted, its links too. `Rows-held`
@@ -33,7 +40,13 @@
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { withContents } from './container.ts'
-import { block, type Part, type Props } from './el.ts'
+import {
+  block,
+  type DrawBlock,
+  drawBlock,
+  type Part,
+  type Props,
+} from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Dot } from './Dot.ts'
 import { Tile } from './Tile.ts'
@@ -47,58 +60,46 @@ import lock from 'lucide/dist/esm/icons/lock.mjs'
 // @ts-types="./lucide.d.ts"
 import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 
-let parts = block(
-  'div',
-  'Rows',
-  {
-    Item: 'div',
-    More: 'div',
-    Note: 'p',
-    Kind: 'div',
-    Link: 'div',
-    Line: 'div',
-    Toggle: 'button',
-    Detail: 'div',
-    Main: 'div',
-    Name: 'strong',
-    Meta: 'span',
-    Actions: 'div',
-    Mark: 'img',
-    Open: 'a',
-    Form: 'form',
-  },
-)
+let tags = {
+  Item: 'div',
+  More: 'div',
+  Note: 'p',
+  Kind: 'div',
+  Link: 'div',
+  Line: 'div',
+  Toggle: 'button',
+  Detail: 'div',
+  Main: 'div',
+  Name: 'strong',
+  Meta: 'span',
+  Status: 'div',
+  Unit: 'span',
+  Signal: 'span',
+  Actions: 'div',
+  Mark: 'img',
+  Open: 'a',
+  Form: 'form',
+}
 
+let parts = block('div', 'Rows', tags)
 let list = withContents(parts)
 
 /** A list of rows. */
-export let Rows:
-  & Part
-  & Record<
-    | 'Item'
-    | 'More'
-    | 'Note'
-    | 'Kind'
-    | 'Link'
-    | 'Line'
-    | 'Toggle'
-    | 'Detail'
-    | 'Main'
-    | 'Name'
-    | 'Meta'
-    | 'Actions'
-    | 'Mark'
-    | 'Open'
-    | 'Form',
-    Part
-  > = Object.assign(
-    (props: Props) =>
-      h(list, {
-        empty: [props.mod].flat().includes('held') || undefined,
-        ...props,
-      }),
-    parts,
-  )
+export let Rows: Part & Record<keyof typeof tags, Part> = Object.assign(
+  (props: Props) =>
+    h(list, {
+      empty: [props.mod].flat().includes('held') || undefined,
+      ...props,
+    }),
+  parts,
+)
+
+/** The same parts for hosts building DOM nodes directly. */
+export let drawRows: DrawBlock<keyof typeof tags> = drawBlock(
+  'div',
+  'Rows',
+  tags,
+)
 
 /** What it is, in a line. */
 export let description = 'A list of rows, and what was left out.'
@@ -115,8 +116,12 @@ export let sheet = (c: Colors): Sheet => ({
   Rows_Toggle: { fg: c.muted, width: 2 },
   Rows_Detail: { indent: 2 },
   Rows_Main: { spaced: true },
-  Rows_Meta: { fg: c.muted },
+  Rows_Meta: { fg: c.muted, ellipsis: true },
+  Rows_Signal: { fg: c.muted },
+  Rows_Status: { fg: c.muted, spaced: true },
   Rows_Actions: { spaced: true },
+  Rows_Name: { bold: true, ellipsis: true },
+  'Rows_Detail-plain': { indent: 0 },
   Rows_Mark: { hidden: true },
 })
 
@@ -156,8 +161,8 @@ let person = (name: string, meta: string, ...actions: string[]) =>
     h(
       Rows.Main,
       {},
-      h(Rows.Name, { mod: 'line' }, name),
-      h(Rows.Meta, { mod: 'line' }, meta),
+      h(Rows.Name, null, name),
+      h(Rows.Meta, null, meta),
     ),
     actions.length > 0 &&
       h(
@@ -182,17 +187,26 @@ let opens = (name: string, meta: string, fill: string, errors = 0) =>
     h(
       Rows.Main,
       {},
-      h(Rows.Name, { mod: 'line' }, h(Rows.Open, { href: '#' }, name)),
-      h(Rows.Meta, { mod: 'line' }, meta),
+      h(Rows.Name, null, h(Rows.Open, { href: '#' }, name)),
+      h(Rows.Meta, null, meta),
+    ),
+    h(
+      Rows.Status,
+      { mod: 'count' },
+      errors
+        ? h(
+          Badge,
+          { as: 'button', type: 'button', 'aria-label': `${errors} errors` },
+          errors,
+          h(Rows.Unit, null, ' errors'),
+        )
+        : null,
     ),
     h(
       Rows.Actions,
-      {},
-      errors
-        ? h(Badge, { as: 'button', type: 'button' }, `${errors} errors`)
-        : null,
+      { mod: 'compact' },
       h(
-        Rows.Meta,
+        Rows.Signal,
         { role: 'img', 'aria-label': 'Private', 'data-tip': 'Private' },
         h(Icon, { of: lock }),
       ),
@@ -223,7 +237,7 @@ export let specimens = (): Specimen[] => [
       h(
         Item,
         { as: 'article', mod: 'split' },
-        h('div', {}, 'An item', h(Rows.Meta, {}, 'Available')),
+        h('div', {}, 'An item', h(Rows.Meta, { mod: 'line' }, 'Available')),
         h(Button, { type: 'button' }, 'Hide'),
         h(Rows.Detail, { mod: 'inset' }, 'More about this item.'),
       ),
@@ -231,16 +245,47 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
-    'Rows, Item, Mark, Name, Open, Meta, Actions',
+    'Rows, Item, Mark, Name, Open, Meta, Status, Actions-compact',
     h(
       Rows,
       {},
       opens('Recipes', 'ada.yaks.app/recipes · changed 2 days ago', '#4f7a5a'),
       opens(
         'Book club',
-        'ada.yaks.app/books · changed 1 hour ago',
+        'ada.yaks.app/books · changed 4 minutes ago by an agent',
         '#3f6b8a',
         2,
+      ),
+      opens(
+        'The neighbourhood garden and community seed exchange',
+        'ada.yaks.app/garden · changed 3 days ago',
+        '#845b3c',
+        12,
+      ),
+    ),
+  ],
+  [
+    'Rows, Name-wrap, Detail-plain',
+    h(
+      Rows,
+      {},
+      h(
+        Item,
+        {},
+        h(
+          Rows.Main,
+          null,
+          h(
+            Rows.Name,
+            { mod: 'wrap' },
+            'Community garden membership and seed exchange',
+          ),
+        ),
+        h(
+          Rows.Detail,
+          { mod: 'plain' },
+          'Membership includes seeds and access to the shared garden.',
+        ),
       ),
     ),
   ],
@@ -278,11 +323,11 @@ export let specimens = (): Specimen[] => [
     'Error beside a row action',
     h(
       Rows,
-      null,
+      { style: { inlineSize: '30rem', maxInlineSize: '100%' } },
       h(
         Item,
-        { mod: 'feedback', style: { minBlockSize: '5rem' } },
-        h(Rows.Main, null, h(Rows.Name, null, 'Dana')),
+        { style: { minBlockSize: '5rem' } },
+        h(Rows.Main, null, h(Rows.Name, { mod: 'line' }, 'Dana')),
         h(
           Rows.Actions,
           { mod: 'feedback' },

@@ -11,11 +11,7 @@ import {
 
 // The buttons beside a row, or the items of its menu.
 let buttons = (li: Element) =>
-  [
-    ...li.querySelectorAll(
-      ':scope > button:not(.Menu_More), :scope > .Rows_Actions button:not([hidden])',
-    ),
-  ]
+  [...li.querySelectorAll(':scope > .Rows_Actions .Button:not([hidden])')]
     .map((b) => b.textContent)
 let menu = (li: Element) =>
   [...li.querySelectorAll('[role=menuitem]')].map((b) => b.textContent)
@@ -29,8 +25,7 @@ let cards = (root: HTMLElement) =>
       c.querySelector('.Card_Title')?.textContent,
       ...[...c.querySelectorAll('li')].map((li) =>
         [
-          li.querySelector('.SideNav_Label')?.firstChild?.textContent ??
-            li.querySelector('span')?.textContent,
+          li.querySelector('.Rows_Name')?.textContent,
           ...buttons(li),
         ].join(' | ')
       ),
@@ -42,6 +37,7 @@ test('the People page lists members and app guests with their available actions'
       holder('bo', 'editor'),
       holder('cy', 'viewer', 'invite'),
       holder('ann', 'editor', 'grant', DIARY.eid),
+      { ...holder('ann', 'retired', 'grant', DIARY.eid), place: 'former' },
     ),
   }))
   equal(cards(root).slice(1), [
@@ -57,6 +53,12 @@ test('the People page lists members and app guests with their available actions'
   // opening the same dialog.
   let rows = [...root.querySelectorAll('li[data-context-menu]')]
   equal(rows.map(menu), rows.map(buttons))
+  equal(
+    [...rows.at(-1)!.querySelectorAll('.Rows_Status .Chip')].map((r) =>
+      r.textContent
+    ),
+    ['Editor', 'retired (removed)'],
+  )
   for (let item of root.querySelectorAll('[role=menuitem]')) {
     let to = item.getAttribute('form') ?? item.getAttribute('popovertarget')
     equal(!!root.querySelector(`#${to}`), true)
@@ -75,7 +77,10 @@ test('the People page lists members and app guests with their available actions'
     'bo@example.com',
   )
   let cy = [...root.querySelectorAll('li')][2]
-  equal(cy.textContent!.includes('not accepted yet'), true)
+  equal(cy.querySelector('.Rows_Status')?.textContent, 'viewer')
+  let note = cy.querySelector('.Rows_Meta')!.textContent!
+  equal(note.includes('not accepted yet'), true)
+  equal(note.includes('cy@example.com'), true)
   equal(
     cy.querySelector('[data-people=inviteAgain] [name=again]')
       ?.getAttribute('value'),
@@ -127,7 +132,7 @@ test('an Operator let in is listed with a Remove, and only spaces not already in
   let operators = cards(root).find((c) => c[0] == 'Operators from other spaces')
   equal(operators, [
     'Operators from other spaces',
-    'Farm’s Operator · only looks | Remove',
+    'Farm’s Operator | Remove',
   ])
   equal(
     [...root.querySelectorAll('[name=operator] option')].map((o) => [

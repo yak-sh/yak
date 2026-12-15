@@ -524,10 +524,12 @@ let gaugeRow = (name: string, figure: string, hint: string, part: number) =>
       h(Rows.Name, { as: 'span' }, name),
       h(Rows.Meta, null, figure, hint ? ` · ${hint}` : ''),
     ),
-    part >= 1
-      ? status('At the limit', 'negative')
-      : part >= WARN
-      ? status('Near the limit', 'negative')
+    part >= WARN
+      ? h(
+        Rows.Status,
+        null,
+        status(part >= 1 ? 'At the limit' : 'Near the limit', 'negative'),
+      )
       : null,
   )
 
@@ -611,13 +613,17 @@ let donationAccounts = ({ borrowed, canLend, lent }: Donations) =>
                 h(Rows.Name, { as: 'span' }, loan.title),
                 h(Rows.Meta, null, `Designated: ${loan.designation}`),
               ),
-              withFeedback(
-                h(Button, {
-                  type: 'button',
-                  'data-donation-withdraw': loan.borrower,
-                  'aria-label': `Withdraw donation access for ${loan.title}`,
-                }, 'Withdraw'),
-                true,
+              h(
+                Rows.Actions,
+                { mod: 'compact' },
+                withFeedback(
+                  h(Button, {
+                    type: 'button',
+                    'data-donation-withdraw': loan.borrower,
+                    'aria-label': `Withdraw donation access for ${loan.title}`,
+                  }, 'Withdraw'),
+                  true,
+                ),
               ),
             )
           ),
@@ -753,9 +759,9 @@ let fact = (name: Kids, meta: Kids) =>
     h(
       Rows.Main,
       null,
-      h(Rows.Name, { as: 'span' }, name),
-      h(Rows.Meta, null, meta),
+      h(Rows.Name, { as: 'span', mod: 'wrap' }, name),
     ),
+    h(Rows.Detail, { mod: 'plain' }, h(Rows.Meta, null, meta)),
   )
 
 let offered = (by: string) =>

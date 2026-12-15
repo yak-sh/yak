@@ -1,5 +1,6 @@
 import { createElement as h } from 'react'
 import type { TurnPart } from '@yaks/timing/operator'
+import { linkedRow, listCard } from './page-parts.ts'
 
 let ms = (value: number | undefined) =>
   value == null ? '—' : `${Math.round(value).toLocaleString('en-US')} ms`
@@ -29,20 +30,16 @@ export let operatorTimingView = (
         latest.set(part.turn, part)
       }
     }
-    return h(
-      'ul',
-      {},
-      [...latest.values()].map((part) =>
-        h(
-          'li',
-          { key: part.turn },
-          h('a', { href: `${path}?turn=${part.turn}` }, part.at),
-          ' · ',
+    return listCard([...latest.values()].map((part) =>
+      linkedRow(
+        `${path}?turn=${part.turn}`,
+        part.at,
+        [
           part.phase == 'first word' ? `First word ${ms(part.ms)}` : part.phase,
-          part.space ? ` · ${part.space}` : '',
-        )
-      ),
-    )
+          part.space,
+        ].filter(Boolean).join(' · '),
+      )
+    ))
   }
   return h(
     'section',

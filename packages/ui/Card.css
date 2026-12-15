@@ -165,10 +165,11 @@ h1.Card_Title {
 
 /* Rows in a card run to its edges. */
 .Card > .Rows {
-  margin-inline: calc(-1 * var(--pad-inline));
+  --row-inset: var(--pad-inline);
+  margin-inline: calc(-1 * var(--row-inset));
 }
-.Card > .Rows > .Rows_Item {
-  padding-inline: var(--pad-inline);
+.Card > .Rows > :is(.Rows_Item, .Rows_Note, .Rows_More) {
+  padding-inline: var(--row-inset);
 }
 
 /* A whole card can be pressed. Cards without a header center their contents. */

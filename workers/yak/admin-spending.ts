@@ -1,3 +1,4 @@
+import { detailRow, listCard } from '@yaks/platform/page-parts'
 // The admin's Spending page (T-151607): where the platform's dollars went
 // over the last thirty days. Each day's dollars, by what sold them and by who
 // covered them, come from the directory's space rows (`trend`, meter.ts
@@ -687,17 +688,9 @@ export let spendingBody = (
     unread.length
       ? section(
         'Could not be read',
-        h(
-          Card,
-          { as: 'ul', className: 'Directory' },
-          unread.map((a) =>
-            h(
-              'li',
-              { className: 'Directory_Item' },
-              `${a.space.slug}: ${(a.spending as Error).message}`,
-            )
-          ),
-        ),
+        listCard(unread.map((a) =>
+          detailRow(a.space.slug, (a.spending as Error).message)
+        )),
       )
       : null,
   )

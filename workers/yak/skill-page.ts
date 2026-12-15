@@ -33,7 +33,8 @@ import {
 import { builderOf, SPACE } from './build-door.ts'
 import { RESULTS } from './operator-skills.ts'
 import { createElement as h, type ReactNode } from 'react'
-import { Card } from '@yaks/ui/parts'
+import { Card, Rows } from '@yaks/ui/parts'
+import { detailRow } from '@yaks/platform/page-parts'
 import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
 import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
@@ -77,22 +78,22 @@ let small = (...said: ReactNode[]) =>
   h('p', { className: 'Note Note-small' }, ...said)
 let times = (n: number, one: string) => `${n} ${one}${n == 1 ? '' : 's'}`
 
-// A variant as a line: its title and what it believes, and where it came
-// from when it was not written here.
+// Keep the licence and source with the theory they describe.
 let variant = (r: Measured, v: Measured['variants'][number]) =>
-  h(
-    'li',
-    null,
-    h('strong', null, v.title || 'Untitled'),
-    v.eid == r.winner ? ' (won)' : '',
-    v.theory ? ` — ${v.theory}` : '',
-    h(
-      'span',
-      { className: 'Note-small' },
-      ` Chosen in ${v.preferred} of ${times(v.shown, 'comparison')}.`,
-      v.source ? ` From ${v.source}` : '',
-      v.licence ? ` (${v.licence})` : '',
-    ),
+  detailRow(
+    v.title || 'Untitled',
+    [
+      v.theory,
+      h(
+        Rows.Meta,
+        { key: 'source' },
+        `Chosen in ${v.preferred} of ${times(v.shown, 'comparison')}.`,
+        v.source ? ` From ${v.source}` : '',
+        v.licence ? ` (${v.licence})` : '',
+      ),
+    ],
+    v.eid == r.winner ? ' (won)' : null,
+    v.eid,
   )
 
 // One case with every output written for it, each under its variant.
@@ -143,7 +144,7 @@ let round = (r: Measured) =>
       '.',
     ),
     h('h4', null, 'Compared'),
-    h('ul', null, r.variants.map((v) => variant(r, v))),
+    h(Rows, { as: 'ul' }, r.variants.map((v) => variant(r, v))),
     h('h4', null, 'Cases and outputs'),
     ...r.cases.map((c) => kase(r, c)),
   )

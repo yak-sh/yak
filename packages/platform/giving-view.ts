@@ -350,64 +350,64 @@ let fundRow = (
     Rows.Item,
     { as: 'li', key: `${app}/${eid}` },
     h(
-      Rows.Line,
+      Rows.Main,
       null,
+      h(Rows.Name, null, fund.title),
       h(
-        Rows.Main,
+        Rows.Meta,
         null,
-        h(Rows.Name, null, fund.title),
-        h(
-          Rows.Meta,
-          null,
-          [
-            fund.autoLive
-              ? fund.test
-                ? 'Test until the shared account is live'
-                : 'Live on the shared account'
-              : fund.test
-              ? 'Test'
-              : 'Live',
-            appTitle && `Used in ${appTitle}`,
-            giftCount(gifts, 'gift'),
-            testGifts ? giftCount(testGifts, 'test gift') : null,
-          ].filter(Boolean).join(' · '),
-        ),
-      ),
-      h(
-        Rows.Actions,
-        null,
-        h(
-          Form,
-          { method: 'post', action: manage },
-          h(Form.Hidden, { name: 'act', value: 'mode' }),
-          h(Form.Hidden, { name: 'app', value: app }),
-          h(Form.Hidden, { name: 'fund', value: eid }),
-          h(
-            Button,
-            {
-              type: 'submit',
-              name: 'mode',
-              value: switchTo.toLowerCase(),
-              disabled: fund.test && !canLive,
-              'aria-label': `Switch ${fund.title} to ${switchTo}`,
-            },
-            `Switch to ${switchTo}`,
-          ),
-          issue?.body.get('act') == 'mode'
-            ? said(issue.words, true, 'end')
-            : null,
-        ),
+        [
+          fund.autoLive
+            ? fund.test
+              ? 'Test until the shared account is live'
+              : 'Live on the shared account'
+            : fund.test
+            ? 'Test'
+            : 'Live',
+          appTitle && `Used in ${appTitle}`,
+          giftCount(gifts, 'gift'),
+          testGifts ? giftCount(testGifts, 'test gift') : null,
+        ].filter(Boolean).join(' · '),
       ),
     ),
     h(
-      More,
-      { open: !!saving },
-      h(More.Summary, null, 'Fund settings'),
+      Rows.Actions,
+      null,
       h(
-        More.Body,
-        null,
-        h('p', null, h('a', { href: give.href }, 'Open giving page')),
-        fundForm(fund, eid, app, manage, saving),
+        Form,
+        { method: 'post', action: manage },
+        h(Form.Hidden, { name: 'act', value: 'mode' }),
+        h(Form.Hidden, { name: 'app', value: app }),
+        h(Form.Hidden, { name: 'fund', value: eid }),
+        h(
+          Button,
+          {
+            type: 'submit',
+            name: 'mode',
+            value: switchTo.toLowerCase(),
+            disabled: fund.test && !canLive,
+            'aria-label': `Switch ${fund.title} to ${switchTo}`,
+          },
+          `Switch to ${switchTo}`,
+        ),
+        issue?.body.get('act') == 'mode'
+          ? said(issue.words, true, 'end')
+          : null,
+      ),
+    ),
+    h(
+      Rows.Detail,
+      { mod: 'plain' },
+      h(
+        More,
+        { open: !!saving },
+        h(More.Summary, null, 'Fund settings'),
+        h(
+          More.Body,
+          null,
+          h('p', null, h('a', { href: give.href }, 'Open giving page')),
+          fundForm(fund, eid, app, manage, saving),
+        ),
       ),
     ),
   )

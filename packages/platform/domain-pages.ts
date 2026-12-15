@@ -123,9 +123,10 @@ export let offers = (
           ),
           offer.first && checkout
             ? h(
-              Rows.Form,
+              Rows.Actions,
               {
-                className: 'Rows_Actions',
+                as: 'form',
+                mod: 'compact',
                 method: 'post',
                 action: path,
                 'data-domain-buy': '',
@@ -295,6 +296,10 @@ export let ownedDomain = (
         null,
         domain.status || destination,
       ),
+    ),
+    h(
+      Rows.Detail,
+      { mod: 'plain' },
       domain.ownership && h(Rows.Meta, null, `Ownership · ${domain.ownership}`),
       domain.dns && h(Rows.Meta, null, `DNS · ${domain.dns}`),
       domain.certificate &&
@@ -345,9 +350,9 @@ export let ownedDomain = (
     ),
     domain.canPoint
       ? h(
-        Rows.Form,
+        Rows.Actions,
         {
-          className: 'Rows_Actions',
+          as: 'form',
           method: 'post',
           action: path,
           'data-domain-target': '',
@@ -565,7 +570,7 @@ export let domainRenewals = (space: string, domains: Domain[]) =>
             h(
               Rows.Name,
               null,
-              h('a', {
+              h(Rows.Open, {
                 href: `${managePath('domains', space)}#${
                   encodeURIComponent(domain.name)
                 }`,

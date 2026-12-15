@@ -349,7 +349,7 @@ test('a row is added, listed, edited, linked, given a file and removed', async (
   await p.go('')
   assertStringIncludes(p.text(), 'Announcement1 row')
   await p.go('#announcement')
-  let eid = p.root.querySelector('.Rows_Name')!.getAttribute('href')!
+  let eid = p.root.querySelector('li a[href]')!.getAttribute('href')!
   await p.go(eid)
   await p.press('Delete')
   assertEquals(
@@ -402,7 +402,7 @@ test('someone who may only read sees the rows and no way to change them', async 
   await p.go('#meeting')
   assertEquals(p.rows(), ['October meeting'])
   assert(!p.text().includes('Add'))
-  await p.go(p.root.querySelector('.Rows_Name')!.getAttribute('href')!)
+  await p.go(p.root.querySelector('li a[href]')!.getAttribute('href')!)
   assertEquals(p.root.querySelectorAll('button').length, 0)
   assert(p.field('meeting.attendance').disabled)
 })

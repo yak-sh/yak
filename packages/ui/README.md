@@ -14,6 +14,7 @@ guide.
 | Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values.                                                                                                                                     |
 | Dialog                   | `Modal` for a native dialog holding a card, or `Layer` for a side or bottom sheet.                                                                                                                                                                                                                               |
 | Card                     | Give `Card` a `title`, `subtitle` and `actions` made of `Card.Action` buttons. Use `Card.Frame` for a surface with its own layout.                                                                                                                                                                               |
+| List of entries          | [Rows](#list-rows) with one `Rows.Item` per entry.                                                                                                                                                                                                                                                               |
 | Page header or toolbar   | `Head` for an entity, `AppShell.Bar` for an app toolbar.                                                                                                                                                                                                                                                         |
 | Page search              | `Search` with a descriptive `label`. Give it `items` to filter local rows with [@yaks/ux](../ux/README.md#behavior-lookup).                                                                                                                                                                                      |
 | Button                   | `Button` or `IconButton` with a label.                                                                                                                                                                                                                                                                           |
@@ -183,9 +184,24 @@ equal(
 )
 ```
 
-For actions inside a list row, put `ErrorNotice.Slot mod="side"` inside
-`Rows.Actions mod="feedback"` within `Rows.Item mod="feedback"`. The notice uses
-the width beside the action group, and the group's controls stay clear.
+## List rows
+
+Put `Rows` directly inside `Card` for a list that fills the card. Each
+`Rows.Item` can have a leading `Rows.Mark`, a `Rows.Main` text column,
+`Rows.Status` and `Rows.Actions`. The columns align across the list. `Rows.Name`
+and `Rows.Meta` in `Rows.Main` each truncate to one line. Use
+`Rows.Detail mod="plain"` below the columns for text that needs to wrap.
+
+Put `Rows.Open` inside `Rows.Name` to make the whole row a link. Buttons in
+`Rows.Actions` stay independently clickable. Use `mod="compact"` on
+`Rows.Actions` to keep a menu beside the name even on narrow screens. For
+feedback beside a control, put `ErrorNotice.Slot mod="side"` inside
+`Rows.Actions mod="feedback"`.
+
+When a count loads separately, render `Rows.Status mod="count"` from the start
+to reserve its space. Wrap the unit in `Rows.Unit` to hide it on narrow screens
+and give the control an accessible label that includes the unit. `Rows.Signal`
+reserves space for one icon beside the actions.
 
 ## Motion
 
@@ -273,7 +289,7 @@ and a toast to replay. Each plays with no script, so it is judged there.
 | `Value`       | a stored value                                                                                                                                                                         | shapes `text` `num` `bool` `id` `time` `json` `nil`                                                                                                       |
 | `Pairs`       | `Key`, `Value`                                                                                                                                                                         |                                                                                                                                                           |
 | `Tile`        | `Icon`, `Id`, `Kind`, `Title`, `Note`, `Count`, `Sub`, `End`                                                                                                                           | `on` (the one picked), `hover`, `dim`; `Sub-negative`; `Icon` tones `info` `active` `positive` `negative` `caution` `accent` `special`                    |
-| `Rows`        | `Item`, `More`, `Note`, `Main`, `Name`, `Meta`, `Actions`, `Form`, `Line`, `Toggle`, `Detail`                                                                                          | `nested`, `Item-split`, `Detail-inset`                                                                                                                    |
+| `Rows`        | `Item`, `Mark`, `Main`, `Name`, `Open`, `Meta`, `Status`, `Unit`, `Signal`, `Actions`, `Form`, `Detail`, `Link`, `Line`, `Toggle`, `Kind`, `More`, `Note`                              | `held`, `nested`, `ordered`, `quiet`, `ruled`, `Status-count`, `Actions-compact`, `Actions-feedback`, `Item-split`, `Detail-inset`, `Detail-plain`        |
 | `Card`        | `TitleBar`, `Action`, `Form`, `Mark`, `Link`, `Head`, `Name`, `Title`, `Status`, `Actions`, `Sub`                                                                                      |                                                                                                                                                           |
 | `Report`      | `Total`, `Unit`, `Plot`, `Span`, `Tops`, `Column`, `Heading`, `List`, `Item`, `Label`, `Value`: a card that counts something                                                           |                                                                                                                                                           |
 | `Group`       | a heading over a run of cards                                                                                                                                                          |                                                                                                                                                           |
