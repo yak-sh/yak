@@ -358,6 +358,7 @@ export let kept = (
               store,
               (error) => report(error, env, ctx, 'front wake', req),
               env.CLOCK?.now(),
+              env.CLOCK,
             ),
           )
         }

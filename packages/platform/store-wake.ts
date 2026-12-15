@@ -114,6 +114,7 @@ export let wakeRecentStores = async (
   read: (query: Built) => Bundle[] | Promise<Bundle[]>,
   report: (error: unknown, store: string) => void,
   now = Date.now(),
+  clock: Clock = system,
 ): Promise<void> => {
   let since = new Date(now - ACTIVE).toISOString()
   let rows = await read(
@@ -126,7 +127,13 @@ export let wakeRecentStores = async (
   for (let at = 0; at < stores.length; at += TOGETHER) {
     await Promise.all(
       stores.slice(at, at + TOGETHER).map((store) =>
-        wakeStore(ns, store, (error) => report(error, store))
+        wakeStore(
+          ns,
+          store,
+          (error) => report(error, store),
+          clock.now(),
+          clock,
+        )
       ),
     )
   }

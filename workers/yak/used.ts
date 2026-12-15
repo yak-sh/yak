@@ -250,7 +250,13 @@ export let wake = (
       env,
       tags,
       () =>
-        wakeStore(ns, store, (error) => defect(error, tags), env.CLOCK?.now()),
+        wakeStore(
+          ns,
+          store,
+          (error) => defect(error, tags),
+          env.CLOCK?.now(),
+          env.CLOCK,
+        ),
     ),
   )
 }

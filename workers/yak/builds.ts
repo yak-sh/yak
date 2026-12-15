@@ -438,6 +438,7 @@ let started = (env: Env) => {
       (q) => dir.query(q),
       (error, store) => caught(error, { request: 'deploy store wake', store }),
       env.CLOCK?.now(),
+      env.CLOCK,
     ),
     toolkitCompiled(env).catch((error) =>
       caught(error, { request: 'deploy toolkit compile' })
