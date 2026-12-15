@@ -99,7 +99,8 @@ export type UploadOptions = {
   ask: (
     path: Parameters<Ask>[0],
     init: Parameters<Ask>[1],
-    eid?: Eid,
+    eid: Eid | undefined,
+    file: UploadRow['upload'],
   ) => ReturnType<Ask>
   /** Send small files whole when the host accepts only file bodies (default: parts). */
   parts?: boolean
@@ -299,6 +300,7 @@ export let uploadQueue = (
     // The write may wait on the connection as long as it takes; this file's
     // turn (and its lock) ends when it is stopped.
     if (!row.registered) {
+      signal.throwIfAborted()
       let batch = registering.get(eid)
       let stop = stopping(signal)
       if (!batch || !await Promise.race([batch, stop])) {
@@ -309,7 +311,7 @@ export let uploadQueue = (
     signal.throwIfAborted()
     await publish([row], 'sending')
     let send = uploading((path, init) =>
-      opts.ask(path, init, saved ? eid : undefined)
+      opts.ask(path, init, saved ? eid : undefined, row.upload)
     )
     let result = await send(file, {
       name: row.upload.name,
