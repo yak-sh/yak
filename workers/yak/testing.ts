@@ -465,7 +465,7 @@ export let lasting = (
       name,
       time.after(Math.max(0, at - time.now()), () => {
         timers.delete(name)
-        if (disposed || ringing.has(name)) return
+        if (disposed || closing || ringing.has(name)) return
         let work = event(() => deliver(name))
         states.get(name)!.waitUntil(work)
         void work.catch((error) => {
@@ -627,7 +627,7 @@ export let lasting = (
   }
   let disposed = false
   let ring = async (): Promise<void> => {
-    if (disposed) return
+    if (disposed || closing) return
     if (failed.length) throw failed.shift()
     let now = time.now()
     let due: Promise<void>[] = []
@@ -681,11 +681,11 @@ export let lasting = (
   }
   let close = () => {
     if (closing) return closing
+    for (let name of timers.keys()) cancel(name)
     // A closed platform holds none of its objects: a test module that keeps
     // its kernel keeps only that, beside every file the runtime loads after.
     let release = () => {
       disposed = true
-      for (let name of timers.keys()) cancel(name)
       for (let ctx of stores) ctx.storage[Symbol.dispose]()
       stores.length = 0
       retained.clear()

@@ -85,6 +85,30 @@ test('platform disposal waits for store work before releasing storage', async ()
   }
 })
 
+test('platform disposal drains active work without starting a scheduled alarm', async () => {
+  let time = clock()
+  let p = lasting('probe', { CLOCK: { now: time.now, after: time.after } })
+  let name = 'ada/closing'
+  let object = p.object(name)
+  let delivered = false
+  object.alarm = () => {
+    delivered = true
+    return Promise.resolve()
+  }
+  let { storage, waitUntil } = p.states.get(name)!
+  await storage.setAlarm(10)
+  let active = Promise.withResolvers<void>()
+  waitUntil(active.promise)
+  let closing = p[Symbol.asyncDispose]()
+  try {
+    await time.advance(10)
+  } finally {
+    active.resolve()
+    await closing
+  }
+  assertEquals(delivered, false)
+})
+
 test('disposal sees a clock installed by setup and a wait scheduled during teardown', async () => {
   let p = lasting('probe')
   let time = clock()
