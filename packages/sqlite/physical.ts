@@ -306,30 +306,50 @@ export let columnsBy = (
 }
 
 /** The columns a table requires a value for: not null, with no default, as
- * the file holds them. Asked once a table while the connection's schema
- * stands. */
+ * the file holds them. Asked once a table while its columns stand: a table,
+ * index or trigger made beside it, as a first write raises them
+ * (./raise.ts), leaves them. */
 let requirements = new WeakMap<
   object,
   { at: number; v?: Vocab; tables: Map<string, string[]> }
 >()
-
-export let required = (driver: Driver, name: string): string[] => {
-  let at = revision(driver, 'schema')
+let requirementsOf = (driver: Driver) => {
+  let at = revision(driver, 'columns')
   let key = driver.connection ?? driver
   let held = requirements.get(key), v = driver.stored?.v
   if (v) v = fullLayout(v)
   if (held?.at != at || held.v != v) {
     requirements.set(key, held = { at, v, tables: new Map() })
   }
-  let need = held.tables.get(name)
+  return held.tables
+}
+
+export let required = (driver: Driver, name: string): string[] => {
+  let tables = requirementsOf(driver)
+  let need = tables.get(name)
   if (!need) {
-    need = driver.query({ t: 'pragma', name: 'table_info', arg: name })
-      .filter((r) =>
-        r.name != 'entity' && Number(r.notnull) != 0 && r.dflt_value == null
-      ).map((r) => String(r.name))
-    held.tables.set(name, need)
+    let cols = driver.query({ t: 'pragma', name: 'table_info', arg: name })
+    need = cols.filter((r) =>
+      r.name != 'entity' && Number(r.notnull) != 0 && r.dflt_value == null
+    ).map((r) => String(r.name))
+    // A table not made yet may be made with columns of its own.
+    if (cols.length) tables.set(name, need)
   }
   return need
+}
+
+/** What the tables `made` just made require (`required`), known from the
+ * statements that made them rather than asked of the file. */
+export let requiring = (driver: Driver, made: readonly Stmt[]): void => {
+  let tables = requirementsOf(driver)
+  for (let s of made) {
+    if (s.t != 'create table') continue
+    tables.set(
+      s.name,
+      s.cols.filter((c) => c.name != 'entity' && c.notNull && !c.default)
+        .map((c) => c.name),
+    )
+  }
 }
 
 /**

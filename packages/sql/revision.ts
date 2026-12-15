@@ -19,6 +19,7 @@ type Tokens = {
 }
 type State = Tokens & {
   outside: number
+  columns: number
   /** writes by this connection's statements to each table, by its name */
   tables: Map<string, number>
   /** what moves every table's token: data changed in a way no table names */
@@ -59,7 +60,17 @@ let wrapped = new WeakSet<Driver>()
 // another connection's commit, a loaded library, a template, and an `alter`
 // or `drop`. A table, index, trigger or view this connection makes is a
 // statement it saw, and moves no row.
-type Scope = 'schema' | 'catalog' | 'data' | 'descriptors' | 'outside'
+// `columns` moves only where a table that stood may have changed its columns
+// or gone: an `alter` or a `drop` of a table, a rollback over a schema
+// change, and whatever moves the schema from outside. Making a table, index,
+// trigger or view leaves every other table's columns as they were.
+type Scope =
+  | 'schema'
+  | 'catalog'
+  | 'data'
+  | 'descriptors'
+  | 'outside'
+  | 'columns'
 
 // Whether a statement moves a descriptor, an `archetype` row: one on that
 // table's rows, or on the table itself. No reference cascades, so an entity
@@ -87,6 +98,7 @@ let stateOf = (driver: Driver): State => {
       data: 0,
       descriptors: 0,
       outside: 0,
+      columns: 0,
       tables: new Map(),
       wrote: 0,
       scopes: [],
@@ -116,6 +128,7 @@ export let tracked = <D extends Driver>(driver: D): D => {
     current.data++
     if (described) current.descriptors++
     current.outside++
+    current.columns++
     current.wrote++
   }
   // Making a table, index, trigger or view moves no table's rows, nor does
@@ -128,7 +141,7 @@ export let tracked = <D extends Driver>(driver: D): D => {
     current.data++
   }
   let undo = (at: Tokens) => {
-    if (current.schema != at.schema) current.schema++
+    if (current.schema != at.schema) current.schema++, current.columns++
     if (current.catalog != at.catalog) current.catalog++
     if (current.data != at.data) current.data++, current.wrote++
     if (current.descriptors != at.descriptors) current.descriptors++
@@ -271,6 +284,7 @@ export function revision(
         state.data++
         state.descriptors++
         state.outside++
+        state.columns++
         state.wrote++
       }
       if (inside) state.seen.schema = true

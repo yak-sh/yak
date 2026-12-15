@@ -21,6 +21,7 @@ import { mem } from './testing.ts'
 import { meta, TABLES } from './meta.ts'
 import { reader } from './reader.ts'
 import { SMALL, storage } from './mod.ts'
+import { required } from './physical.ts'
 
 let words = {
   $defs: {
@@ -113,6 +114,39 @@ test('a first write makes its component, with its indexes, and reads it back', a
   equal((await g.read('.doc.loud=RED')).map((b) => b.entity.eid), ['a'])
   await throws(() => g.apply([{ entity: { eid: 'b' }, tag: { name: 'red' } }]))
   equal(meta(d).get(TABLES), 'archetype doc retired tag tombstone')
+})
+
+test('a table a first write makes requires what the file says, unasked', async () => {
+  let jobs = loadVocab({
+    $defs: {
+      job: {
+        component: true,
+        properties: {
+          name: { type: 'string' },
+          size: { type: 'integer', default: 1 },
+          note: { type: 'string' },
+        },
+        required: ['name', 'size'],
+      },
+      tag: { component: true, properties: { name: { type: 'string' } } },
+    },
+  })
+  let d = mem(), s = storage(d, jobs)
+  s.install()
+  let asked = 0, query = d.query
+  d.query = (stmt) => {
+    if (stmt.t == 'pragma' && stmt.arg == 'job') asked++
+    return query(stmt)
+  }
+  await s.tx((tx) => tx.patch([{ entity: { eid: 'a' }, job: { name: 'one' } }]))
+  // Another table made beside it leaves what it requires known.
+  await s.tx((tx) => tx.patch([{ entity: { eid: 'a' }, tag: { name: 'red' } }]))
+  await s.tx((tx) => tx.patch([{ entity: { eid: 'b' }, job: { name: 'two' } }]))
+  equal(asked, 0)
+  let said = query({ t: 'pragma', name: 'table_info', arg: 'job' })
+    .filter((r) => r.name != 'entity' && r.notnull && r.dflt_value == null)
+  equal(required(d, 'job'), said.map((r) => r.name))
+  equal(s.get(['a'])[0].job, { name: 'one', size: 1 })
 })
 
 test('what a host keeps over two tables is made once both stand', async () => {

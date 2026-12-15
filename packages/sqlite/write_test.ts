@@ -387,7 +387,7 @@ test('partial updates and bare tags respect required columns and SQL defaults', 
   assertEquals(await s.tx((tx) => tx.get(['bad'])), [])
 })
 
-test('a table is asked what it requires once while its schema stands', async () => {
+test('a table is asked what it requires once while its columns stand', async () => {
   let asked = 0
   let d = spy(mem(), (sql) => {
     if (sql.includes('table_info')) asked++
@@ -400,10 +400,14 @@ test('a table is asked what it requires once while its schema stands', async () 
     await write(s, bundles)
     return asked
   }
-  assertEquals(await cost([{ entity: { eid: 'a' }, product: { price: 1 } }]), 1)
-  assertEquals(await cost([{ entity: { eid: 'b' }, product: { price: 2 } }]), 0)
+  // What a table the store raised requires, the statement making it said.
+  assertEquals(await cost([{ entity: { eid: 'a' }, product: { price: 1 } }]), 0)
+  // A table made beside it changes no column of its; one dropped may have.
   d.query({ t: 'create table', name: 'aside', cols: [{ name: 'x' }] })
-  assertEquals(await cost([{ entity: { eid: 'c' }, product: { price: 3 } }]), 1)
+  assertEquals(await cost([{ entity: { eid: 'c' }, product: { price: 3 } }]), 0)
+  d.query({ t: 'drop', kind: 'table', name: 'aside' })
+  assertEquals(await cost([{ entity: { eid: 'd' }, product: { price: 4 } }]), 1)
+  assertEquals(await cost([{ entity: { eid: 'e' }, product: { price: 5 } }]), 0)
 })
 
 // A Durable Object's SQLite binds at most 100 parameters per statement, so a

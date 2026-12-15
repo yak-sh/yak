@@ -31,7 +31,7 @@ import {
 import { indexed, tabled } from './ddl.ts'
 import type { Vocab } from '@yaks/vocab'
 import { tables } from './layout.ts'
-import { componentTables } from './physical.ts'
+import { componentTables, requiring } from './physical.ts'
 import { meta, TABLES, tablesAt } from './meta.ts'
 
 /** The revision of when a component's objects are made: part of every
@@ -305,7 +305,10 @@ export let raise = (
   let raised = stmts.filter((_, i) =>
     on[i].some((c) => made.has(c)) && on[i].every((c) => stands.has(c))
   )
-  erect(driver, [...unmade(driver, stmts, on, raised), ...raised])
+  requiring(
+    driver,
+    erect(driver, [...unmade(driver, stmts, on, raised), ...raised]),
+  )
   let now = new Set([...held(driver) ?? componentTables(driver), ...fresh])
   meta(driver).set(TABLES, [...now].sort().join(' '))
   let to = revision(driver, 'schema')

@@ -216,7 +216,8 @@ export let catalogue = (driver: Driver): readonly SchemaObject[] =>
  * the schema already holds by that name and kind, which SQLite would leave as
  * it is. One over a name another kind holds runs, and SQLite refuses it (an
  * index named for a table). The schema is read once, before the first; what
- * the statements themselves make and drop is counted as they go.
+ * the statements themselves make and drop is counted as they go. Answers the
+ * statements it ran.
  *
  * ```ts
  * import { catalogue, erect, revision, type Stmt } from '@yaks/sql'
@@ -235,8 +236,9 @@ export let catalogue = (driver: Driver): readonly SchemaObject[] =>
  * equal(catalogue(db), [])
  * ```
  */
-export let erect = (driver: Driver, stmts: readonly Stmt[]): void => {
+export let erect = (driver: Driver, stmts: readonly Stmt[]): Stmt[] => {
   let held = new Map(stmts.length ? read(driver).kinds : [])
+  let ran: Stmt[] = []
   for (let s of stmts) {
     let made = s.t.startsWith('create ') && 'name' in s ? s.name : null
     let as = kind(s.t.slice('create '.length))
@@ -244,7 +246,9 @@ export let erect = (driver: Driver, stmts: readonly Stmt[]): void => {
       continue
     }
     driver.query(s)
+    ran.push(s)
     if (made != null) held.set(made, as)
     if (s.t == 'drop') held.delete(s.name)
   }
+  return ran
 }
