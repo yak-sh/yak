@@ -1,5 +1,5 @@
 /// <reference lib="deno.ns" />
-import { equal, test } from '@yaks/testing'
+import { equal, test, tick } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import type { Bundle, Graph } from '@yaks/graph'
 import { entering, runs, type Serving } from './tools.ts'
@@ -141,6 +141,62 @@ test('a dedicated listener sets ingress authority even when callers omit or repl
     await work
   }
   equal(closed.sort(), [5173, 5174])
+})
+
+test('an idle listener closing leaves another listener time to finish its reply', async () => {
+  let stopping = new AbortController()
+  let handlers = new Map<number, Incoming>()
+  let drained = Promise.withResolvers<void>()
+  let reply = Promise.withResolvers<void>()
+  let listen: Listen = ({ port }, handle) => {
+    handlers.set(port, handle)
+    let finished = Promise.withResolvers<void>()
+    return {
+      finished: finished.promise,
+      shutdown: async () => {
+        if (port == 5174) await drained.promise
+        finished.resolve()
+      },
+    }
+  }
+  let cancelled = false
+  let host = {
+    config: { port: 5173 },
+    stopping: stopping.signal,
+    duties: () => Promise.resolve(),
+    handler: () =>
+      new Response(
+        new ReadableStream({
+          async start(output) {
+            await reply.promise
+            if (cancelled) return
+            output.enqueue(new TextEncoder().encode('final reply'))
+            output.close()
+          },
+          cancel: () => void (cancelled = true),
+        }),
+      ),
+  } as unknown as Serving
+  let work = runs(host, { listeners: [{ port: 5174 }] }, listen).serve(
+    { entity: { eid: 'serve' } },
+    {} as Graph,
+  )
+  try {
+    let answer = await handlers.get(5174)!(
+      new Request('http://box/operator/turn', { method: 'POST' }),
+      { remoteAddr: { hostname: '127.0.0.1', port: 1 } },
+    )
+    let body = answer.text()
+    stopping.abort()
+    await tick()
+    reply.resolve()
+    equal(await body, 'final reply')
+  } finally {
+    stopping.abort()
+    reply.resolve()
+    drained.resolve()
+    await work
+  }
 })
 
 test("a listener's marked request still upgrades to a socket that answers", async () => {

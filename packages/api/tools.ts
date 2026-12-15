@@ -281,7 +281,14 @@ export let runs = (
       // through leave these roles to a host that stays up.
       // Not awaited: it returns when the host closes.
       if (!host.stopping.aborted) void host.duties()
-      await Promise.race([...servers.map((s) => s.finished), graced])
+      // A listener that goes away while serving ends the host. During an
+      // orderly stop, an idle listener can close before another has drained
+      // its response bodies. Give those listeners the same grace.
+      let closed = Promise.race(servers.map((s) => s.finished))
+      await Promise.race([
+        closed.then(() => host.stopping.aborted ? server.finished : undefined),
+        graced,
+      ])
     } finally {
       // Already stopping unless saying it was ready failed; never awaited,
       // since a shutdown settles only once every request has.
