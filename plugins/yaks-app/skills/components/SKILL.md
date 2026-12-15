@@ -881,15 +881,16 @@ The complete list of reserved names:
     app_permission app_role app_splash app_splash_draw app_transfer
     app_transfer_answer approving archetype archived arrived artifact ask
     asks attachment attempt attribute_writes authorship badge_hidden bcc
-    belief binding blob bounced browser browser_clock browser_login
-    browser_run browser_session budget build build_of build_slot builder
-    builder_answer builder_dep builder_edit builder_model_answer
-    builder_open builder_ring built byline call call_ready call_woken called
-    calls cancel cancelled chat_account chat_hears chat_message chat_post
-    chat_private chat_room chat_serves checkout chosen cites
-    clear_face_templates cli_grant code_review comment commit comp compat
-    completed connection connection_given connection_gone
-    connection_hold_lapse connection_holds connection_owner_gone contains
+    belief bind_connections binding blob bounced browser browser_clock
+    browser_login browser_run browser_session budget build build_of
+    build_slot builder builder_answer builder_dep builder_edit
+    builder_model_answer builder_open builder_ring built byline call
+    call_ready call_woken called calls cancel cancelled chat_account
+    chat_hears chat_message chat_post chat_private chat_room chat_serves
+    checkout chosen cites clear_face_templates cli_grant code_review comment
+    commit comp compat completed connection connection_binding
+    connection_given connection_gone connection_hold_lapse connection_holds
+    connection_linked connection_owner_gone connection_sealed contains
     content conversation cost counted created credential_purge
     credential_purged decided decision decision_ask delegates
     delete_retired_files delete_upload deliver delivered demo deploy
@@ -912,31 +913,32 @@ The complete list of reserved names:
     friend_invite fund fund_receipt fundraiser_confirmed fundraiser_offer
     fundraiser_page fundraiser_published fundraiser_purchase
     fundraiser_released fundraiser_revision gallery geocode gift
-    git_backfill gitobj gmail_cursor gmail_mailbox gmail_poll grant
-    grants_listed handoff_spent heard heard_turn hearing held history_pruned
-    holds home hook hostname identified image inference install installed
-    integration integration_install interrupted invite inviting key
-    keyword_replies knock last_deploy lease lent lines located made mail
-    mail_answered mail_copy mail_dismissed mail_domain mail_post mail_task
-    mcp_list mcp_server member member_letter member_letter_proof
-    member_letter_prove member_letter_send member_letter_sent memory
-    mentions metadata metadata_extract meter miss model model_estimate
-    model_reservation model_result need newcomer newcomer_builds notice
-    notice_confirmed notice_letter notice_posted notice_subscription
-    notified notify_deaths notify_trash oauth_grant occupancy occurrence
-    offer openai opened openrouter operator operator_alerts operator_funds
-    operator_reach order output output_of outreach_batch outreach_letter
-    outreach_read outreach_trial outreach_write outreach_written overage
-    own_number page_purge parent pass passkey pending pending_upload
+    git_backfill gitobj gmail_cursor gmail_mailbox gmail_outbox gmail_poll
+    grant grants_listed handoff_spent heard heard_turn hearing held
+    history_pruned holds home hook hostname identified image inference
+    install installed integration integration_install interrupted invite
+    inviting invoice_attempt issue_plan_invoice key keyword_replies knock
+    last_deploy lease lent lines located made mail mail_answered mail_copy
+    mail_dismissed mail_domain mail_post mail_task mcp_list mcp_server
+    member member_letter member_letter_proof member_letter_prove
+    member_letter_send member_letter_sent memory mentions metadata
+    metadata_extract meter miss model model_estimate model_reservation
+    model_result need newcomer newcomer_builds notice notice_confirmed
+    notice_letter notice_posted notice_subscription notified notify_deaths
+    notify_trash oauth_grant occupancy occurrence offer openai opened
+    openrouter operator operator_alerts operator_funds operator_reach order
+    output output_of outreach_batch outreach_letter outreach_read
+    outreach_trial outreach_write outreach_written overage own_number
+    page_purge parent pass passkey pending pending_upload
     pending_upload_failed person person_name persona phone phone_line
     phone_login phone_release phone_slow photo_copy photo_indexed
-    photo_scanned photo_signature plan platform_news play_invite pool_pair
-    portrait preview price pro_grant process product project proposed
-    provider provisional public_file published purge_pages push_device
-    push_loss push_receipts push_subscription push_ticket quarantined
-    question questions rating read reads recalled recipient reconnecting ref
-    referenced refund_failed refund_request refund_retry refund_sale
-    refund_sent refusal refusal_report refused register_domain
+    photo_scanned photo_signature plan plan_invoice platform_news
+    play_invite pool_pair portrait preview price pro_grant process product
+    project proposed provider provisional public_file published purge_pages
+    push_device push_loss push_receipts push_subscription push_ticket
+    quarantined question questions rating read reads recalled recipient
+    reconnecting ref referenced refund_failed refund_request refund_retry
+    refund_sale refund_sent refusal refusal_report refused register_domain
     register_writes registration relationship release_remake release_view
     renew_domain_order renew_domains renew_transferred_domain replay
     replay_click report report_refusals repository representation requires
