@@ -28,6 +28,7 @@ import type { App } from '@yaks/platform/directory-types'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import {
+  apiRead,
   arrived,
   choose,
   connected,
@@ -740,6 +741,78 @@ test("a room is read back by its connection's bot, only in the servers it serves
   } finally {
     globalThis.fetch = was
   }
+})
+
+// `api_call` on Discord (chat.ts `apiRead`): one GET of anything a member of
+// a room the Operator was addressed in sees there, as the room's bot, in its
+// own server alone: never a room only some members see that nobody talking
+// was in, nor a path its API does not read.
+test("Discord's API is read as the bot, for what a member of the room sees, in its own server alone", async () => {
+  let p = hosted('a probe secret', {
+    VAULT: d1() as unknown as D1Like,
+    VAULT_KEY: KEY,
+  })
+  let ours = heldEid('connection:barn-api')
+  await meta(p.env).apply([
+    registration('discord', { id: 'app', secret: 's', bot: 'BOT' }),
+    heldConnection(
+      { integration: 'discord', account: 'barn', owner: crypto.randomUUID() },
+      'connection:barn-api',
+    ),
+  ], KERNEL)
+  let view = String(1 << 10)
+  let everyone = { id: 'barn', name: '@everyone', permissions: view }
+  let api: Record<string, unknown> = {
+    'channels/general': { id: 'general', type: 0, guild_id: 'barn' },
+    'channels/loft': {
+      id: 'loft',
+      type: 0,
+      guild_id: 'barn',
+      permission_overwrites: [{ id: 'barn', allow: '0', deny: view }],
+    },
+    'channels/general/messages/pins': [{ content: 'Pinned: bring chairs' }],
+    'guilds/barn': { id: 'barn', name: 'Barn Folk', roles: [everyone] },
+    'guilds/barn/roles': [everyone],
+  }
+  let asked: string[] = []
+  let was = globalThis.fetch
+  globalThis.fetch = (input) => {
+    let path = String(input instanceof Request ? input.url : input)
+      .replace('https://discord.com/api/v10/', '')
+    asked.push(path)
+    return Promise.resolve(Response.json(api[path] ?? {}))
+  }
+  let read = (path: string) =>
+    apiRead(p.env, 'discord', { connection: ours, rooms: ['general'] }, path)
+      .then((r) => r.body, (e: Error) => e.message)
+  try {
+    assertStringIncludes(
+      await read('/channels/general/messages/pins'),
+      'Pinned: bring chairs',
+    )
+    assertStringIncludes(await read('/guilds/barn/roles'), '@everyone')
+    assertEquals(
+      await read('/channels/loft/messages'),
+      'Room loft is one only some members see, and nobody talking to you was in it.',
+    )
+    assertStringIncludes(
+      await read('/users/@me/guilds'),
+      "Discord's API reads only",
+    )
+    assertEquals(
+      await read('/guilds/999/roles'),
+      "Server 999 is not one this space's Discord bot serves.",
+    )
+  } finally {
+    globalThis.fetch = was
+  }
+  assertEquals(
+    asked.filter((a) =>
+      !a.startsWith('channels/') && !a.startsWith('guilds/barn')
+    ),
+    [],
+  )
+  assertEquals(asked.includes('channels/loft/messages'), false)
 })
 
 // yaks.app's bot goes by the Operator's name in each server a space added it

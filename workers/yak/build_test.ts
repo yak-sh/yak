@@ -753,9 +753,8 @@ let offers = (asked: string, name: string) =>
 // A Discord server o's space added the bot to, its room BARN holding `room`
 // (newest first) as the bot reads it back. `asked` gathers each read and
 // post, `says` brings Ann's words there, and `restore` puts fetch back.
-let SERVER = '81384788765712384', BARN = '1310777', LOFT = '1310999'
-// What the bot reads of the server and its rooms: the barn every member
-// sees, and the loft only moderators do.
+let SERVER = '81384788765712384', BARN = '1310777'
+// What the bot reads of the server and its room.
 let VIEW = String(1 << 10)
 let PLACE: Record<string, unknown> = {
   [`/channels/${BARN}`]: {
@@ -765,16 +764,6 @@ let PLACE: Record<string, unknown> = {
     name: 'barn',
     topic: 'party planning',
   },
-  [`/channels/${LOFT}`]: {
-    id: LOFT,
-    type: 0,
-    guild_id: SERVER,
-    name: 'loft',
-    permission_overwrites: [{ id: SERVER, allow: '0', deny: VIEW }],
-  },
-  [`/guilds/${SERVER}/roles`]: [
-    { id: SERVER, name: '@everyone', permissions: VIEW, position: 0 },
-  ],
   [`/guilds/${SERVER}`]: {
     id: SERVER,
     name: 'Barn Folk',
@@ -829,8 +818,6 @@ let roomed = async (
         ? place
         : member
         ? { user: { id: member, username: member }, roles: ['mod'] }
-        : url.pathname.endsWith('/pins')
-        ? [{ ...messages()[0], content: 'Pinned: bring chairs' }]
         : one
         ? messages().find((m) => m.id == one)
         : url.pathname.endsWith('/messages') && before
@@ -967,9 +954,21 @@ test('a Discord mention from a guest is heard, and answered in its room', async 
     `On Discord in #barn (room ${BARN}, message 10, replying to 9), naming you, from Ann ${stranger}: when does the barn open?`,
   )
   assertStringIncludes(asked[0], `(message 9) Bo ${stranger}: I'll bring pie`)
-  // A guest keeps the general tools, and nothing that changes or sends.
+  // It opens with what anyone there sees, read by the bot (Discord's
+  // `basics`, @yaks/chat `setting`).
+  assertStringIncludes(
+    asked[0],
+    `Where this is: the Discord server “Barn Folk” (id ${SERVER}; its icon is https://cdn.discordapp.com/icons/${SERVER}/abc.png?size=512), in #barn (id ${BARN}), whose topic is “party planning”.\\nTalking here, with their roles in the server: `,
+  )
+  assertStringIncludes(asked[0], `Bo ${stranger}, id Bo: Mod`)
+  // A guest keeps the general tools, api_call reading what a member there
+  // sees among them (chat_test.ts), and nothing that changes or sends.
   for (
-    let [door, held] of [['feedback', true], ['graph_apply', false]] as const
+    let [door, held] of [
+      ['feedback', true],
+      ['api_call', true],
+      ['graph_apply', false],
+    ] as const
   ) {
     assertEquals(offers(asked[0], door), held, door)
   }
@@ -1173,55 +1172,6 @@ test('a web turn told to handle a Discord request answers it in its room, replyi
   assertEquals(
     said.map((b) => (b.content as { body: string }).body).at(-1),
     'Replied to Matt in #barn.',
-  )
-})
-
-// Each turn in a room opens with what anyone there sees (the server, its
-// icon, the room, its topic, who is talking and their roles), and api_call
-// reads anything else a member could, as the bot, in its own server alone.
-test('a turn in a room opens with its basics, and api_call reads what a member there sees', async () => {
-  let o = await roomOperator([
-    {
-      calls: [
-        `/channels/${BARN}/messages/pins`,
-        `/guilds/${SERVER}/roles`,
-        `/channels/${LOFT}/messages`,
-        '/users/@me/guilds',
-        '/guilds/999/roles',
-      ].map((path) => ({
-        name: 'api_call',
-        arguments: { integration: 'discord', path },
-      })),
-    },
-    { text: 'Chairs.' },
-  ])
-  let r = await roomed(o, [{ id: '9', name: 'Bo', content: 'hi' }])
-  try {
-    await r.says('10', 'what is pinned?')
-  } finally {
-    r.restore()
-  }
-  let [first, second] = r.model()
-  assertStringIncludes(
-    first,
-    `Where this is: the Discord server “Barn Folk” (id ${SERVER}; its icon is https://cdn.discordapp.com/icons/${SERVER}/abc.png?size=512), in #barn (id ${BARN}), whose topic is “party planning”.\\nTalking here, with their roles in the server: Ann (unverified: a Discord account linked to nobody here; not a member of ada), id Ann: Mod; Bo (unverified: a Discord account linked to nobody here; not a member of ada), id Bo: Mod.`,
-  )
-  assert(offers(first, 'api_call'))
-  assertStringIncludes(second, 'Pinned: bring chairs')
-  assertStringIncludes(second, '@everyone')
-  assertStringIncludes(
-    second,
-    `Room ${LOFT} is one only some members see, and nobody talking to you was in it.`,
-  )
-  assertStringIncludes(second, "Discord's API reads only")
-  assertStringIncludes(
-    second,
-    "Server 999 is not one this space's Discord bot serves.",
-  )
-  assert(
-    !r.asked.some((a) =>
-      a == 'guilds' || a.startsWith('messages?') && !a.includes('before')
-    ),
   )
 })
 
