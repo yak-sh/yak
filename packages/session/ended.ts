@@ -45,32 +45,37 @@ let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
 
 /** The session ids Claude's processes run now, from the files in `dir`, one per
  * process. A file outlives a crash, so its pid is asked too. Nothing where
- * there is no such directory, so a computer without one ends nothing. */
+ * there is no such directory, so a computer without one ends nothing. Read
+ * without holding the thread: on a busy disk, reading them in turn held the
+ * box's main thread 5.6 s (T-7711). */
 export let runningSessions = async (
   dir: string,
   alive: (pid: number) => Promise<boolean> = runs,
 ): Promise<Set<string> | undefined> => {
   let names: string[]
   try {
-    names = [...fs.readDirSync(dir)].map((f) => f.name)
+    names = (await Array.fromAsync(fs.readDir(dir))).map((f) => f.name)
   } catch (e) {
     if (fs.isNotFound(e)) return undefined
     throw e
   }
-  let ids = new Set<string>()
-  for (let name of names.filter((n) => n.endsWith('.json'))) {
-    let text: string
-    try {
-      text = fs.readTextFileSync(`${dir}/${name}`)
-    } catch (e) {
-      if (fs.isNotFound(e)) continue // it just ended
-      throw e
-    }
-    let { pid, sessionId } = JSON.parse(text)
-    if (!pid || !sessionId) throw new Error(`${name} names no running session`)
-    if (await alive(Number(pid))) ids.add(String(sessionId))
-  }
-  return ids
+  let running = await Promise.all(
+    names.filter((n) => n.endsWith('.json')).map(async (name) => {
+      let text: string
+      try {
+        text = await fs.readTextFile(`${dir}/${name}`)
+      } catch (e) {
+        if (fs.isNotFound(e)) return // it just ended
+        throw e
+      }
+      let { pid, sessionId } = JSON.parse(text)
+      if (!pid || !sessionId) {
+        throw new Error(`${name} names no running session`)
+      }
+      if (await alive(Number(pid))) return String(sessionId)
+    }),
+  )
+  return new Set(running.filter((id) => id != undefined))
 }
 
 let mtime = (path: string): number | undefined => {
