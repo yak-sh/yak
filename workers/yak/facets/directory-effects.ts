@@ -35,7 +35,8 @@ import {
 } from '@yaks/connections/mcp-retirement'
 import { letterRows } from '../mail.ts'
 import { vaultOf } from '@yaks/platform/vault'
-import { ctxOf } from '../connections.ts'
+import { ctxOf, rebind } from '../connections.ts'
+import { bindingEffects } from '@yaks/connections/effects'
 import type { PushTicket } from '../operator-alerts.ts'
 
 /** What the directory is born holding: a schedule for each sweep. */
@@ -140,6 +141,21 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     }
   }
   return {
+    ...bindingEffects(async (eid) => {
+      let target = await dir().appAt(eid)
+      if (!target || target.app.trashed) return
+      let env = at.env as Env
+      await rebind(
+        env,
+        target.space,
+        target.app,
+        [],
+        ctxOf(env, undefined, {
+          read: (query) => at.graph.read(query as Taken),
+          apply: (rows) => at.graph.apply(rows, { trusted: true }),
+        }),
+      )
+    }),
     gmail_poll: async ({ entity }, tx, write) => {
       let [row] = await tx.get([entity.eid], ['gmail_mailbox', 'gmail_cursor'])
       let { pollMailbox } = await import('../gmail-mailbox.ts')
