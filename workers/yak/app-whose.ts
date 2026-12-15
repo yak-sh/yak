@@ -1,6 +1,6 @@
 // Who an app's model call is for, read from its transcript in the app's store
 // (meter.ts `Whose`).
-import type { Comp } from '@yaks/graph'
+import type { Comp, Graph } from '@yaks/graph'
 import { type Level, writes } from '@yaks/member'
 import { grantEid } from '@yaks/platform/app-writes'
 import type { Whose } from './meter.ts'
@@ -23,7 +23,7 @@ import type { Stored } from './graph.ts'
  * spent as a member's.
  */
 export let whoseOf = async (
-  at: Stored,
+  at: Pick<Stored, 'app' | 'manifest'> & { graph: Pick<Graph, 'get'> },
   transcript?: string,
 ): Promise<Whose> => {
   if (!transcript) return {}

@@ -1063,7 +1063,7 @@ test('a visitor asks an app for a turn only where it opens its models', async ()
 
 // T-144737: what visitors spend together is a share of the space's month,
 // which its owner sets; past it a visitor is told plainly, on both doors, and
-// a member goes on.
+// a member goes on. How a share holds is checked in model-spend_test.ts.
 test('visitors spend only the share an owner sets for them', async () => {
   let v = await vale(() => ({
     response: 'hello',
@@ -1090,17 +1090,9 @@ test('visitors spend only the share an owner sets for them', async () => {
   assertEquals(status, 429)
   assert(no.error.message.startsWith(plain), no.error.message)
   assertEquals(v.asked.length, 0)
-  // A member is not held to it.
-  let ada = crypto.randomUUID()
-  await v.send('/apply', asking(ada, FLASH))
-  await v.landed(`.entry.session=${ada}&.output&*`)
+  // A member is not held to it, nor is the app's own automation: whose a
+  // transcript's turn is, is checked in app-whose_test.ts.
   assertEquals((await v.run({ model: FLASH, input: {} })).status, 200)
-  // Nor is the app's own automation: a transcript nobody wrote, as a
-  // scheduled call's is.
-  let own = crypto.randomUUID()
-  assertEquals((await v.kernel('/apply', asking(own, FLASH))).status, 200)
-  await v.landed(`.entry.session=${own}&.output&*`)
-  assertEquals(await v.read(`.entry.session=${own}&.refusal`), [])
   assertEquals((await v.spent()).meter!.visitors ?? 0, 0)
   // Given a share, the visitor is answered, and counted in it.
   await share(50)
