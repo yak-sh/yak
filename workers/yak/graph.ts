@@ -20,6 +20,7 @@ import {
 } from './store-schema.ts'
 export { fitOf, KV, shapeOf, stands } from './store-schema.ts'
 import {
+  appCopyOf,
   COPY,
   copyOf,
   EPOCH,
@@ -59,6 +60,7 @@ import {
   priorSeed,
   redeclared,
   selectDeclaration,
+  selectingDeclaration,
   stageDeclaration,
 } from './app-declarations.ts'
 import { sowing } from '@yaks/platform/reseed'
@@ -457,6 +459,7 @@ import {
   left,
   placed,
   SENT,
+  signedQuery,
   STATIC_QUERY,
   STORE_TIMEOUT,
   WAKE,
@@ -924,6 +927,7 @@ type Listening = 'borrowers' | 'operators'
 
 type Word =
   | 'directory-revision'
+  | 'app-copy-revision'
   // The eid filter this store last made and told (eid-filter.ts `Kept`).
   | 'eids'
   | 'eids-remake'
@@ -1720,15 +1724,16 @@ export class Store extends Durable {
     if (name == PLATFORM_STORE) this.ceiling.spare()
     else this.#paying(name)
     await this.#prepare(name)
-    this.#atomic(() => {
-      // The waking request supplies the capabilities the first binding needs.
-      // Remember them before building, rather than replacing that binding in
-      // #ready when the same request teaches it its app and access mode.
-      let heard = new Map(request ? this.#heard(request) : [])
-      for (let [key, value] of heard) this.#put(key, value)
-      this.#build()
-      told(heard, { read: (k) => this.#get(k), mode: (m) => this.#mode(m) })
-    })
+    await this.#mutateApp('open app data', () =>
+      this.#atomic(() => {
+        // The waking request supplies the capabilities the first binding needs.
+        // Remember them before building, rather than replacing that binding in
+        // #ready when the same request teaches it its app and access mode.
+        let heard = new Map(request ? this.#heard(request) : [])
+        for (let [key, value] of heard) this.#put(key, value)
+        this.#build()
+        told(heard, { read: (k) => this.#get(k), mode: (m) => this.#mode(m) })
+      }))
     if (!this.#refused && this.#get('copied') != null) await this.#forgiven()
   }
 
@@ -2518,6 +2523,28 @@ export class Store extends Durable {
                 },
               }]
               : []),
+            ...(!meta && app && this.#bind.SERVING_COPY
+              ? [{
+                name: 'yak/app-serving-fence',
+                hooks: {
+                  commit: (bundles: Bundle[]) => {
+                    if (
+                      !this.#appCopy() || this.#copyBatch.getStore() != null
+                    ) {
+                      return bundles
+                    }
+                    let at = this.#copyWrite.getStore()
+                    if (at == null) {
+                      throw new Unraised('App write needs its serving fence')
+                    }
+                    if (at <= this.#committed()) throw new Unfenced('App write')
+                    this.#put('app-copy-revision', String(at))
+                    this.#turns.released(at)
+                    return bundles
+                  },
+                },
+              }]
+              : []),
             ...options.plugins ?? [],
             ...catalogue,
             // The Store lends the caller's standing.
@@ -2558,12 +2585,38 @@ export class Store extends Durable {
             this.#kernelling = was
           }
         }
-        let apply = g.apply, admit = g.admit
+        let apply = g.apply, admit = g.admit, book = g.book
+        if (!meta && app && this.#bind.SERVING_COPY) {
+          g.book = (...args) =>
+            this.#mutateApp('book app data', () => {
+              let written = book(...args)
+              if (isPromise(written)) {
+                throw new Error('App bookkeeping must be synchronous')
+              }
+              return written
+            })
+        }
         g.apply = (bundles, opts) => {
           applyOptions(opts)
           let run = () =>
             this.#forgetting(() => trusted(opts, () => apply(bundles, opts)))
-          if (!meta) return run()
+          if (!meta) {
+            if (
+              !app || opts?.check || opts?.branch != null ||
+              this.#copyBatch.getStore() != null
+            ) return run()
+            let copy = this.#appCopy()
+            let fenced = () => {
+              let copy = this.#appCopy()
+              if (!copy) return Promise.resolve(run())
+              return this.#fenced(
+                copy,
+                (at) => this.#copyWrite.run(at, run),
+                fenceWrite(vocab, bundles),
+              )
+            }
+            return copy ? fenced() : refenced(run, fenced)
+          }
           let under = (revision: number) => this.#copyWrite.run(revision, run)
           let batch = this.#copyBatch.getStore()
           if (batch != null) return under(batch)
@@ -3047,6 +3100,57 @@ export class Store extends Durable {
       () => this.#put('serving-copy', COPY),
     )
 
+  #appCopy = (): ServingCopyDoor | undefined => {
+    if (!this.#bind.SERVING_COPY || this.#get('app-copy-revision') == null) {
+      return
+    }
+    let store = this.#get('name')
+    if (!store || storeKind(store) != 'app') return
+    return appCopyOf(this.#bind.SERVING_COPY, store)
+  }
+
+  #copyClosed = false
+  async #forgetAppCopy(store?: string) {
+    let copy = store && storeKind(store) == 'app'
+      ? appCopyOf(this.#bind.SERVING_COPY, store)
+      : !store
+      ? this.#appCopy()
+      : undefined
+    if (!copy) return
+    this.#copyClosed = true
+    try {
+      await copy.begin(this.#sql && !store ? this.#committed() : undefined)
+    } catch (error) {
+      this.#copyClosed = false
+      throw error
+    }
+  }
+
+  /** The Store's synchronous mutations that do not enter through graph.apply. */
+  #mutateApp = <T extends Settled>(
+    name: string,
+    write: () => T,
+  ): T | Promise<T> => {
+    let copy = this.#appCopy()
+    if (!copy || this.#copyBatch.getStore() != null) return write()
+    return this.#fenced(copy, (at) => {
+      let result = this.#copyBatch.run(
+        at,
+        () =>
+          this.#forgetting(() =>
+            this.#tx(() => {
+              if (at <= this.#committed()) throw new Unfenced('App write')
+              this.#put('app-copy-revision', String(at))
+              return write()
+            })
+          ),
+      )
+      this.#turns.released(at)
+      this.#turns.committed(at)
+      return result
+    }, name)
+  }
+
   get #regional(): RegionalAuthority {
     return this.#regionalRoutes ??= new RegionalAuthority({
       read: () => {
@@ -3079,6 +3183,15 @@ export class Store extends Durable {
       this.#fenceWaits.set(doing, waits = fenceWaits(this.#now))
     }
     waits?.mine(activity)
+    if (this.#get('name') != PLATFORM_STORE) {
+      return this.#turns.fenced(
+        copy,
+        write,
+        this.#committed,
+        clockOf(this.#time),
+        { activity, waits },
+      )
+    }
     // The regional copies are fenced beside the write's turn, not in it: a
     // trip to each region holding a lease, across an ocean, which every write
     // queued behind this one would wait on too. The hold taken first keeps
@@ -3117,8 +3230,11 @@ export class Store extends Durable {
   /** The revision the directory holds committed, read past a rolled-back
    * write's memory of it. */
   #committed = () => {
-    this.#kv.delete('directory-revision')
-    return Number(this.#get('directory-revision') ?? 0)
+    let key: Word = this.#get('name') == PLATFORM_STORE
+      ? 'directory-revision'
+      : 'app-copy-revision'
+    this.#kv.delete(key)
+    return Number(this.#get(key) ?? 0)
   }
 
   // A copy owes none of the work its source owed (relocate.ts `copy`): every
@@ -3234,41 +3350,46 @@ export class Store extends Durable {
   // and the release before is built again, since the failed build may have
   // replaced part of this incarnation's graph. The store stays open, so the
   // deploy that fixes the release is staged and selected like any other.
-  #select(req: Request): {
-    deploymentMoved: boolean
-    effects: (() => void | Promise<void>)[]
-  } {
+  #select(req: Request) {
     if (
       req.headers.has(ROUTE_MEMORY) &&
       Number(req.headers.get('x-yak-policy')) < Number(this.#get('policy'))
     ) {
       req.headers.delete('x-yak-release')
     }
-    return selectDeclaration(req, {
-      read: (key) => this.#get(key as Word),
-      write: (key, value) => this.#put(key as Word, value),
+    let standing = {
+      read: (key: string) => this.#get(key as Word),
       own: ownStore(this.#name() ?? ''),
       unselectable: this.#unselectable,
-      deployed: () => this.#deployedOnce(),
-      prepare: (next) => this.#prepared(next),
-      bind: () => this.#build(),
-      seed: (bundles, actor, effects, previous) => {
-        this.#providing()
-        return this.#asIs(
-          signed(sowing(this.#graph, bundles, previous).bundles, actor),
-          { deferEffects: (run) => effects.push(run) },
-        )
-      },
-      atomic: (run, failed) => this.#releasing(() => this.#atomic(run, failed)),
-      failed: (error, release) => {
-        defect(error, {
-          request: 'select release',
-          store: this.#name(),
-          release,
-        })
-        this.#boot()
-      },
-    })
+    }
+    let select = () =>
+      selectDeclaration(req, {
+        ...standing,
+        write: (key, value) => this.#put(key as Word, value),
+        deployed: () => this.#deployedOnce(),
+        prepare: (next) => this.#prepared(next),
+        bind: () => this.#build(),
+        seed: (bundles, actor, effects, previous) => {
+          this.#providing()
+          return this.#asIs(
+            signed(sowing(this.#graph, bundles, previous).bundles, actor),
+            { deferEffects: (run) => effects.push(run) },
+          )
+        },
+        atomic: (run, failed) =>
+          this.#releasing(() => this.#atomic(run, failed)),
+        failed: (error, release) => {
+          defect(error, {
+            request: 'select release',
+            store: this.#name(),
+            release,
+          })
+          this.#boot()
+        },
+      })
+    return selectingDeclaration(req, standing)
+      ? this.#mutateApp('serve release', select)
+      : select()
   }
 
   async #enter(draft: boolean): Promise<() => void> {
@@ -5267,16 +5388,17 @@ export class Store extends Durable {
     let failed: unknown
     try {
       await this.#prepare(this.#name() ?? '')
-      this.#atomic(() => {
-        requires(this.#sql, [versions.use])
-        this.#build()
-      }, (e) => failed = e)
+      await this.#mutateApp('enable branch versions', () =>
+        this.#atomic(() => {
+          requires(this.#sql, [versions.use])
+          this.#build()
+        }, (e) => failed = e))
     } catch (e) {
       failed ??= e
     }
     if (failed === undefined) return
     this.#versioned = false
-    this.#boot()
+    await this.#mutateApp('restore serving schema', () => this.#boot())
     throw failed
   }
 
@@ -5558,7 +5680,7 @@ export class Store extends Durable {
               }))
           s = copy
             ? await this.#fenced(copy, moved, `move ${rule.mark}`)
-            : moved()
+            : await this.#mutateApp(`move ${rule.mark}`, moved)
           if (s.moved > (was?.moved ?? 0)) left--
         } catch (e) {
           this.#kv.clear()
@@ -6070,6 +6192,7 @@ export class Store extends Durable {
   #relocation = relocation({
     storage: () => this.#ctx.storage as unknown as Relocating,
     object: (name) => placed(this.#bind.STORE!, name),
+    beforeHold: (store) => this.#forgetAppCopy(store),
     leave: async () => {
       await this.#sleep()
       // Made durable first: a restart drops what is still being written. The
@@ -6078,6 +6201,7 @@ export class Store extends Durable {
       this.#ctx.abort?.('Durable Object reset because the store is moving')
     },
     resume: () => {
+      this.#copyClosed = false
       this.#dormant = null
       this.#moveOnly = false
     },
@@ -6344,6 +6468,7 @@ export class Store extends Durable {
     })
     this.#recoverListingAlarm(listing.graph, shape)
     if (wake) return new Response(null, { status: 204 })
+    let keep = await this.#readForCopy(request, listing.graph)
     let answer = await this.#listed(request)
     // A full request could have taken over while authorization or reading
     // yielded. It may have selected different words or replayed a write.
@@ -6352,6 +6477,7 @@ export class Store extends Durable {
       if (this.#unwritten.size) this.#behind(this.#writeHeld)
       return null
     }
+    keep?.(answer)
     if (
       answer.ok && (request.headers.has('x-yak-person') ||
         request.headers.has('x-yak-via'))
@@ -6526,6 +6652,7 @@ export class Store extends Durable {
         }
       }
       if (kernel && path == '/' && request.method == 'DELETE') {
+        await this.#forgetAppCopy(name ?? '')
         await clearStorage(this.#ctx.storage)
         return json({ ok: true })
       }
@@ -6633,7 +6760,7 @@ export class Store extends Durable {
               // refused, so fixed code can heal it on the next incarnation.
               let refused = this.#refused
               this.#refused = null
-              this.#select(
+              await this.#select(
                 new Request('http://store/', {
                   headers: { 'x-yak-release': base },
                 }),
@@ -6710,7 +6837,7 @@ export class Store extends Durable {
     )
     await this.#learn(request)
     if (this.#refused) return this.#stalled()
-    let selected = this.#select(request)
+    let selected = await this.#select(request)
     if (this.#refused) return this.#stalled()
     // A read does not owe deployment work. App declarations, descriptions and
     // shipped rows are installed by deployment POSTs, never by an eviction.
@@ -7203,6 +7330,15 @@ export class Store extends Durable {
         kernel ? this.#kernelGraph(this.#graph) : this.#graph,
         this.#get('name') == PLATFORM_STORE,
         (shas) => this.#dropUploads(shas),
+        (write) => {
+          if (!this.#appCopy()) return write()
+          return this.#mutateApp('purge app history', () => {
+            let done = write()
+            if (isPromise(done)) {
+              throw new Error('App purge must be synchronous')
+            }
+          })
+        },
       )
     }
     if (path == '/signup' && kernel) {
@@ -7986,11 +8122,15 @@ export class Store extends Durable {
     let revision = this.#get('name') == PLATFORM_STORE
       ? this.#get('directory-revision') ?? '0'
       : null
+    let keep = revision == null
+      ? await this.#readForCopy(request, this.#graph)
+      : undefined
     let answer = await (this.#get('name') == PLATFORM_STORE &&
         request.headers.get(STATIC_QUERY) == '1'
       ? this.#directoryRead(request)
       : this.#directoryAsked(request))
     if (revision == null) {
+      keep?.(answer)
       return answer
     }
     let route = answer.ok && this.#bind.SERVING_COPY &&
@@ -8018,15 +8158,66 @@ export class Store extends Durable {
     tags: () => this.#tags(),
   })
 
+  // A finite read of stored rows can fill only the epoch it began at.
+  #readForCopy = async (request: Request, graph: Graph) => {
+    let store = this.#get('name')
+    if (
+      this.#copyClosed || !store || !this.#bind.SERVING_COPY ||
+      storeKind(store) != 'app' ||
+      this.#get('app') !== request.headers.get('x-yak-app') ||
+      this.#get('release') !== request.headers.get('x-yak-release')
+    ) return
+    let signed = signedQuery(store, request)
+    if (!signed) return
+    let line = new URL(request.url).searchParams.get('q') ?? ''
+    // Only local reads belong to this epoch. Even if a borrowed home is
+    // currently unavailable, a later read could need its rows and authority.
+    if (request.headers.get(ACROSS) == '1' && borrows(line, this.#uses())) {
+      return
+    }
+    try {
+      if (
+        !await storedWindow(graph, wholeLine(line), this.#callerRead(request))
+      ) return
+      if (this.#get('app-copy-revision') == null) {
+        this.#put('app-copy-revision', '0')
+        await this.#mutateApp('open app query copy', () => {})
+      }
+    } catch (error) {
+      caught(error, { request: 'open app query copy' })
+      return
+    }
+    let copy = this.#appCopy()
+    if (!copy) return
+    let at = this.#committed(), { key } = signed
+    return (answer: Response) => {
+      if (!answer.ok || at !== this.#committed() || this.#copyClosed) return
+      let snapshot = answer.clone()
+      this.#ctx.waitUntil?.(
+        apart(async () => {
+          let body = await snapshot.text()
+          if (body.length > 64 * 1024 || this.#copyClosed) return
+          if (await copy.put(at, key, body)) return
+          await this.#mend(copy)
+          await copy.put(at, key, body)
+        }).catch((error) => caught(error, { request: 'app copy fill' })),
+      )
+    }
+  }
+
   // One mend at a time: the reads that ask for one while it runs join it. A
   // fenced deploy's blob reads each refill the copy and each asks for a mend,
   // and 31 of them sent 31 `revision` and `settle` calls to the copy at once,
   // which kept every one waiting 670-750 ms (T-4201). `mend` never throws.
   #mending: Promise<void> | null = null
   #mend = (copy: ServingCopyDoor): Promise<void> =>
-    this.#mending ??= this.#turns.mend(copy, this.#committed).finally(() => {
-      this.#mending = null
-    })
+    this.#copyClosed
+      ? Promise.resolve()
+      : (this.#mending ??= this.#turns.mend(copy, this.#committed).finally(
+        () => {
+          this.#mending = null
+        },
+      ))
 
   #directoryRead = queryCache(
     () => revision(this.#sql, 'data'),
@@ -8253,7 +8444,12 @@ export class Store extends Durable {
       request,
       word,
       (key) => this.#get(key as Word),
-      (key, value) => this.#releasing(() => this.#put(key as Word, value)),
+      (key, value) =>
+        this.#releasing(() =>
+          key == 'uses' || key == 'tools'
+            ? this.#mutateApp(`declare ${word}`, () => this.#put(key, value))
+            : this.#put(key as Word, value)
+        ),
     )
   }
 
@@ -8284,6 +8480,7 @@ export class Store extends Durable {
   // with it, so the name it answers to is written back before it boots — that
   // word is what says which vocabulary it speaks.
   async #erase(): Promise<Response> {
+    await this.#forgetAppCopy()
     if (this.#lexis) {
       let store = this.#name() ?? ''
       await lexiconOf(this.#bind.LEXICON!).forget(store).catch((e) =>
@@ -8295,6 +8492,7 @@ export class Store extends Durable {
       close: (page) => this.#live.close(page),
       clear: () => clearStorage(this.#ctx.storage),
       plant: (name) => {
+        this.#copyClosed = false
         this.#kv.clear()
         // The erased database's connection is gone. Bind the empty file
         // before planting its schema.
@@ -8340,7 +8538,10 @@ export class Store extends Durable {
       this.#ctx.storage,
       request,
       name,
-      () => this.#forgetLexicon(),
+      async () => {
+        await this.#forgetAppCopy()
+        await this.#forgetLexicon()
+      },
     )
   }
 
@@ -8392,6 +8593,7 @@ export class Store extends Durable {
       // lacks: it names none until the store makes one of the rows it holds.
       let keeps = this.#keepsEids()
       this.#rewinding = true
+      await this.#forgetAppCopy()
       if (keeps) await this.#eids.forgot()
       await this.#forgetLexicon()
       this.#put('rewind', JSON.stringify({ id }))
@@ -8399,6 +8601,7 @@ export class Store extends Durable {
       await rewind.save(id, salesForRestore(this.#graph))
     } catch (error) {
       this.#rewinding = false
+      this.#copyClosed = false
       this.#restored.forget()
       this.#rewindRead = undefined
       caught(error, { request: 'prepare app rewind', store: this.#name() })
@@ -8592,22 +8795,23 @@ export class Store extends Durable {
           )
         } else {
           // The declaration and its DDL roll back together on boot failure.
-          this.#releasing(() =>
-            this.#atomic(() => {
-              let declared = JSON.stringify(doc)
-              stageDeclaration(
-                request,
-                'vocab',
-                declared,
-                (key, value) => this.#put(key as Word, value),
-              )
-              prepare()
-              // A declaration already bound here needs its deployment pass,
-              // while its graph and host capabilities can keep their lifetime.
-              if (this.#shape(declared).vocab != this.#vocab) {
-                this.#build()
-              }
-            })
+          await this.#releasing(() =>
+            this.#mutateApp('declare vocabulary', () =>
+              this.#atomic(() => {
+                let declared = JSON.stringify(doc)
+                stageDeclaration(
+                  request,
+                  'vocab',
+                  declared,
+                  (key, value) => this.#put(key as Word, value),
+                )
+                prepare()
+                // A declaration already bound here needs its deployment pass,
+                // while its graph and host capabilities can keep their lifetime.
+                if (this.#shape(declared).vocab != this.#vocab) {
+                  this.#build()
+                }
+              }))
           )
           if (this.#refused) return this.#stalled()
           await this.#deployed('run')

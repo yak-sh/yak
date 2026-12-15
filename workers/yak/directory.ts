@@ -71,6 +71,7 @@ export type { RecordedReferral as Referral } from '@yaks/platform/referral'
 import type { DeclarationStorage } from './declaration.ts'
 import { jittered } from '@yaks/durable-object/resets'
 import {
+  appCopyOf,
   copyOf,
   EPOCH,
   MEND,
@@ -153,7 +154,6 @@ import type {
 } from '@yaks/platform/domain-transfer'
 import { type Fetcher, STATIC_QUERY } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
-import type { Stored } from '@yaks/workerd/cache'
 import { type Door, type Namespace, received } from '@yaks/durable-object/door'
 import {
   PLATFORM_SPACE,
@@ -2044,10 +2044,14 @@ export let appStore = (
   env?:
     & HostEnv
     & Partial<DeclarationStorage>
-    & { KEPT_ANSWERS?: () => Promise<Stored> },
+    & Pick<Env, 'KEPT_ANSWERS' | 'SERVING_COPY'>,
 ): Door => {
   let at = storeAt(space, app, env)
   let blobs = env?.BLOBS
+  let directoryCopy = env && copyOf(env)
+  let serving = directoryCopy?.current
+    ? appCopyOf(env?.SERVING_COPY, at.name)
+    : undefined
   let vocab = blobs && (async () => {
     let [{ declarationOf }, { appVocab }] = await Promise.all([
       import('./declaration.ts'),
@@ -2065,6 +2069,35 @@ export let appStore = (
     vocab,
     env?.CLOCK,
     env?.KEPT_ANSWERS,
+    serving?.read && (async ({ key, person, role }) => {
+      let answer = await serving.read!(key)
+      if (!answer) return null
+      let fresh = directory({
+        fetch: (req) =>
+          fetch(req, { STORE: ns, CLOCK: env?.CLOCK }, 'invocation'),
+      }, { copy: directoryCopy, time: env?.CLOCK })
+      let page = await fresh.page(space.slug, app.slug, person)
+      if (
+        !page.space || page.space.trashed || !page.app || page.app.trashed ||
+        page.app.eid != app.eid ||
+        page.app.access != app.access ||
+        releaseOf(page.app) != at.app.release ||
+        storeName(page.space, page.app) != at.name
+      ) return null
+      let standing = appStanding(page.role, page.grants?.get(app.eid))
+      if (standing.roles || standing.role != role) return null
+      let [current, allowed] = await Promise.all([
+        serving.current!(answer.revision),
+        page.app.policy != null && directoryCopy!.current!(page.app.policy),
+      ])
+      if (!current || !allowed) return null
+      return new Response(answer.body, {
+        headers: {
+          'content-type': 'application/json',
+          'cache-control': 'private, no-store',
+        },
+      })
+    }),
   )
 }
 

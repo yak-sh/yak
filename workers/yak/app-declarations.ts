@@ -96,15 +96,26 @@ type Host = {
   failed: (error: unknown, release: string) => void
 }
 
+/** The release this request would select, if it would change the Store. */
+export let selectingDeclaration = (
+  request: Request,
+  host: Pick<Host, 'read' | 'own' | 'unselectable'>,
+): string | null => {
+  if (candidate(request) || host.own || branchCall(request)) return null
+  let release = request.headers.get('x-yak-release')
+  if (release == null || !/^[a-z0-9-]+$/.test(release)) return null
+  return host.read('release') == release || host.unselectable.has(release)
+    ? null
+    : release
+}
+
 /** Select the directory's release, rolling back the whole transition on failure. */
 export let selectDeclaration = (request: Request, host: Host) => {
   let unchanged = () => ({ deploymentMoved: false, effects: [] as Deferred })
-  if (candidate(request) || host.own || branchCall(request)) return unchanged()
-  let release = request.headers.get('x-yak-release')
-  if (release == null || !/^[a-z0-9-]+$/.test(release)) return unchanged()
+  let release = selectingDeclaration(request, host)
+  if (release == null) return unchanged()
   let { read, write } = host
   let active = read('release')
-  if (active == release || host.unselectable.has(release)) return unchanged()
   let deploymentMoved = false, selected = true
   let effects: Deferred = []
   host.atomic(() => {
@@ -161,7 +172,7 @@ export let declarationSlot = async (
   request: Request,
   word: 'uses' | 'tools',
   read: Read,
-  write: Write,
+  write: (key: string, value: string) => void | Promise<void>,
 ): Promise<Response> => {
   if (request.method == 'GET') {
     return Response.json(JSON.parse(heldDeclaration(request, word, read)))
@@ -186,8 +197,9 @@ export let declarationSlot = async (
     )
   }
   let now = JSON.stringify(held)
-  if (now != read(declarationKey(request, word))) {
-    stageDeclaration(request, word, now, write)
+  let key = declarationKey(request, word)
+  if (now != read(key)) {
+    await write(key, now)
   }
   return json({ ok: true, [word]: Object.keys(held) })
 }

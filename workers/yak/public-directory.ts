@@ -90,6 +90,9 @@ export class PublicDirectoryStore extends Durable {
   valid(revision: number) {
     return this.#at('valid', (c) => c.valid(revision))
   }
+  current(revision: number) {
+    return this.#at('current', (c) => c.current(revision))
+  }
   publish(revision: number, key: string, body: string) {
     return this.#at('publish', (c) => c.publish(revision, key, body))
   }
@@ -99,8 +102,8 @@ export class PublicDirectoryStore extends Durable {
   read(key: string) {
     return this.#at('read', (c) => unavailable(() => c.read(key)))
   }
-  begin(committed?: number) {
-    return this.#at('begin', (c) => c.begin(committed))
+  begin(committed?: number, standing?: boolean) {
+    return this.#at('begin', (c) => c.begin(committed, standing))
   }
   revision() {
     return this.#at('revision', (c) => c.revision)

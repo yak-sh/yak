@@ -10,6 +10,7 @@ import type { Stored } from '@yaks/workerd/cache'
 import {
   type QueryVocab,
   type Served,
+  type SignedRead,
   storeOf as door,
 } from '@yaks/platform/door'
 import {
@@ -42,6 +43,7 @@ export let storeOf = (
   vocab?: QueryVocab,
   clock?: Clock,
   kept?: () => Promise<Stored>,
+  signed?: SignedRead,
 ): Door =>
   door(
     ns,
@@ -51,4 +53,5 @@ export let storeOf = (
     name == PLATFORM_STORE ? speaks : vocab,
     clock,
     kept,
+    signed,
   )

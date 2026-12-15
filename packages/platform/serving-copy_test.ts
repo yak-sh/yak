@@ -299,10 +299,21 @@ test('serving copy: a fence standing past PAUSED answers from the revision befor
   f.pass(1)
   equal(f.copy.read('app'), { revision: 3, body: 'three' })
   equal([f.copy.valid(3), f.copy.valid(4)], [true, false])
+  equal(f.copy.current(3), false)
   unavailable(f.copy, 'other')
   // A later fence over a paused one keeps what stood before both.
   equal(f.copy.begin(3), 5)
   equal(f.copy.read('app'), { revision: 3, body: 'three' })
+})
+
+test('a strict data fence cannot revive a protected answer after a pause or rollback', () => {
+  let f = fixture()
+  f.copy.put(0, 'app', 'before')
+  let pending = f.copy.begin(0, false)
+  f.pass(PAUSED)
+  unavailable(f.copy, 'app')
+  equal(f.copy.settle(pending, 0), true)
+  unavailable(f.copy, 'app')
 })
 
 test('serving copy: standing answers end with their fence', () => {

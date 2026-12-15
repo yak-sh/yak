@@ -106,7 +106,7 @@ export class ServingCopy {
    * fence is newer than what the directory says it has committed too, so a
    * copy left behind it still grants a fence the commit accepts.
    */
-  begin(committed = 0): number {
+  begin(committed = 0, standing = true): number {
     let revision = Math.max(this.#revision, committed) + 1
     if (!Number.isSafeInteger(revision)) {
       throw new RangeError('Serving copy revision exhausted')
@@ -116,12 +116,15 @@ export class ServingCopy {
     // aside, and none stand once the directory has committed past them or
     // the copy is retired.
     if (!this.#blocked) {
-      this.#standing = { revision: this.#revision, answers: this.#answers }
+      this.#standing = standing
+        ? { revision: this.#revision, answers: this.#answers }
+        : null
       this.#fencedAt = this.#clock.now()
       this.#answers = new Map()
     }
     if (
-      (this.#standing?.revision ?? Infinity) < committed || revision == RETIRED
+      !standing || (this.#standing?.revision ?? Infinity) < committed ||
+      revision == RETIRED
     ) this.#standing = null
     this.#revision = revision
     this.#blocked = true
@@ -225,8 +228,12 @@ export class ServingCopy {
 
   /** Serving authority, checked even for a warm directory response. */
   valid(revision: number): boolean {
-    return !this.#blocked && revision === this.#revision ||
-      this.#paused?.revision === revision
+    return this.current(revision) || this.#paused?.revision === revision
+  }
+
+  /** The revision still open, with no fence up. */
+  current(revision: number): boolean {
+    return !this.#blocked && revision === this.#revision
   }
 
   read(key: string): { revision: number; body: string } {

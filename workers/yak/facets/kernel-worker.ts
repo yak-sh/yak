@@ -74,6 +74,7 @@ export let WIRE = [
 ] as const
 export let PUBLIC_DIRECTORY = [
   'valid',
+  'current',
   'publish',
   'publishes',
   'read',

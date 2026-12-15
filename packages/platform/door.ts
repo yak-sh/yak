@@ -16,7 +16,9 @@ import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/app-authority'
 // object's graph and failed that check. That class is gone (T-33807).
 import { ARRIVED_HEADER } from '@yaks/platform/arrival'
 import type { Caller } from '@yaks/egress'
-import type { Clock } from '@yaks/fp'
+import { type Clock, system } from '@yaks/fp'
+import { sha256 } from '@yaks/graph/sha256'
+import { drifts, parse } from '@yaks/query'
 import { answerBy } from '@yaks/workerd/fetch'
 import { kept as keptRead, type Stored } from '@yaks/workerd/cache'
 import type { Wait } from '@yaks/workerd/waits'
@@ -492,6 +494,123 @@ export let keptKey = (name: string, req: Request): Request | undefined => {
   return new Request(key)
 }
 
+/** A signed query's address inside its Store's private serving copy. */
+export type SignedQuery = { key: string; person: string; role: string | null }
+
+// A time-limited pass or a friend, visitor, instrument delegation, draft or
+// administrative scope has its own admission beyond the ordinary app grant.
+let OTHER_SCOPES = [
+  BRANCH,
+  FRIEND_READER,
+  PASSES,
+  'x-yak-actor',
+  'x-yak-administrative',
+  'x-yak-base-release',
+  'x-yak-kernel',
+  'x-yak-observe',
+  'x-yak-visit',
+  APP_ROLES,
+  'authorization',
+  'cookie',
+]
+
+/** The exact finite signed query, excluding scopes that need additional
+ * admission. The copy key contains no readable identity or query text. */
+export let signedQuery = (
+  store: string,
+  req: Request,
+): SignedQuery | undefined => {
+  let url = new URL(req.url)
+  let headers = req.headers
+  if (
+    req.method != 'GET' || url.pathname != '/query' ||
+    url.searchParams.get('live') == '1' ||
+    url.searchParams.has('trusted') ||
+    OTHER_SCOPES.some((name) => headers.has(name))
+  ) return
+  let person = headers.get('x-yak-person')
+  let app = headers.get('x-yak-app')
+  let release = headers.get('x-yak-release')
+  let policy = headers.get('x-yak-policy')
+  if (
+    !person || !app || person == app || !release || !policy ||
+    !/^\d+$/.test(policy)
+  ) return
+  if (!Number.isSafeInteger(Number(policy))) return
+  let role = headers.get('x-yak-role')
+  try {
+    if (drifts(parse(url.searchParams.get('q') ?? ''), () => 'time')) return
+  } catch {
+    return
+  }
+  let standing = [
+    'x-yak-space',
+    'x-yak-access',
+    'x-yak-browsers',
+    'x-yak-via',
+    'x-yak-speaks',
+    ACROSS,
+  ].map((name) => headers.get(name))
+  return {
+    person,
+    role,
+    key: sha256(JSON.stringify([
+      store,
+      app,
+      release,
+      person,
+      role,
+      standing,
+      url.search,
+    ])),
+  }
+}
+
+/** A private fallback supplies its own authority and data validation. */
+export type SignedRead = (at: SignedQuery) => Promise<Response | null>
+
+let signedRead = (
+  primary: (signal: AbortSignal) => Promise<Response>,
+  copy: () => Promise<Response | null>,
+  stood: () => void,
+  failed: (error: unknown) => void,
+  clock: Clock = system,
+): Promise<Response> => {
+  let stop = new AbortController()
+  let answered = false
+  let cancel = () => {}
+  let standIn = new Promise<Response>((resolve) => {
+    cancel = clock.after(KEPT_WAIT, async () => {
+      if (answered) return
+      let answer = await Promise.resolve().then(copy).catch((error) => {
+        if (!answered) failed(error)
+        return null
+      })
+      if (!answer || answered) return void answer?.body?.cancel()
+      answered = true
+      stood()
+      resolve(answer)
+      stop.abort()
+    })
+  })
+  let normal = primary(stop.signal).then(
+    (answer) => {
+      if (answered) {
+        void answer.body?.cancel()
+        return standIn
+      }
+      answered = true
+      return answer
+    },
+    (error) => {
+      if (answered) return standIn
+      answered = true
+      throw error
+    },
+  ).finally(() => cancel())
+  return Promise.race([normal, standIn])
+}
+
 /** The fault a directory request held a second or more is filed under: the
  * directory is one object every request of the platform waits on, so a
  * second there is a second for whoever asked (graph.ts `#slow`). */
@@ -643,6 +762,7 @@ export let storeOf = (
   vocab?: QueryVocab,
   clock?: Clock,
   kept?: () => Promise<Stored>,
+  signed?: SignedRead,
 ): Door => {
   let send = (req: Request) => {
     let stub = placed(ns, name)
@@ -752,6 +872,29 @@ export let storeOf = (
         },
         clock,
       )
+    let protectedQuery = !write && signed ? signedQuery(name, req) : undefined
+    if (protectedQuery && signed) {
+      return signedRead(
+        (stop) =>
+          bounded(
+            new Request(req, {
+              signal: AbortSignal.any([stop, req.signal]),
+            }),
+          ),
+        () => signed(protectedQuery),
+        () =>
+          filed(
+            Error(
+              'The Store did not answer a read in time; its serving copy answered',
+            ),
+            { request: 'store /query', store: name, admission: 'signed-in' },
+            { fault: STORE_KEPT, level: 'warning' },
+          ),
+        (error) =>
+          caught(error, { request: 'signed app copy read', store: name }),
+        clock,
+      )
+    }
     let key = !write && kept ? keptKey(name, req) : undefined
     if (key && kept) {
       return keptRead(

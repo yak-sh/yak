@@ -36,11 +36,12 @@ import {
 export type ServingCopyDoor = {
   read?(key: string): Promise<{ revision: number; body: string } | null>
   valid?(revision: number): Promise<boolean>
+  current?(revision: number): Promise<boolean>
   publish?(revision: number, key: string, body: string): Promise<boolean>
   /** Many answers in one trip, each said as `publish` says it. */
   publishes?(answers: Filled[]): Promise<boolean[]>
   /** A fence newer than the copy's revision and than `committed`. */
-  begin(committed?: number): Promise<number>
+  begin(committed?: number, standing?: boolean): Promise<number>
   /** The newest fence raised, committed or not. */
   revision?(): Promise<number>
   finish(revision: number): Promise<boolean>
@@ -81,6 +82,24 @@ export let copyOf = (env: Pick<Env, 'SERVING_COPY' | 'CLOCK'>) => {
   let copy = copies?.get(copies.idFromName(COPY))
   return copy &&
     remembered(timedCopy(copy), toldTo(copies!), env.CLOCK ?? system)
+}
+
+/** The copy for a single Store, separate from the app's other Stores. */
+export let appCopyOf = (
+  copies: ServingCopies | undefined,
+  store: string,
+): ServingCopyDoor | undefined => {
+  let copy = copies?.get(copies.idFromName(`app/${store}`))
+  return copy && timedCopy({
+    read: (key) => copy.read!(key),
+    current: (revision) => copy.current!(revision),
+    revision: () => copy.revision!(),
+    settle: (revision, committed) => copy.settle!(revision, committed),
+    begin: (committed) => copy.begin(committed, false),
+    finish: (revision) => copy.finish(revision),
+    put: (revision, key, body) => copy.put(revision, key, body),
+    get: (key) => copy.get(key),
+  })
 }
 
 // The directory moves to a new copy by retiring the one it fenced before, and
@@ -208,10 +227,11 @@ let remembered = (
 let timedCopy = (copy: ServingCopyDoor): ServingCopyDoor => {
   let timed = <T>(call: () => Promise<T>, what?: string) =>
     elapsed('copy_wait', call, what?.slice(0, 120))
-  let { read, valid, publish, publishes, revision, settle } = copy
+  let { read, valid, current, publish, publishes, revision, settle } = copy
   return {
     ...read && { read: (key) => timed(() => copy.read!(key), `read ${key}`) },
     ...valid && { valid: (at) => timed(() => copy.valid!(at), `valid ${at}`) },
+    ...current && { current: (at) => timed(() => copy.current!(at)) },
     ...publish && {
       publish: (at, key, body) => timed(() => copy.publish!(at, key, body)),
     },

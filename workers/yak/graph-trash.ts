@@ -34,6 +34,9 @@ export let trashDoor = async (
   graph: Graph,
   directory: boolean,
   drop?: (shas: string[]) => Promise<number>,
+  purge: (write: () => void | Promise<void>) => void | Promise<void> = (
+    write,
+  ) => write(),
 ): Promise<Response> => {
   let url = new URL(request.url)
   let kernel = request.headers.get('x-yak-kernel') == '1'
@@ -82,7 +85,8 @@ export let trashDoor = async (
     if (!graph.storage.purgeTrash) {
       throw new Refused('this store cannot purge trash')
     }
-    await purgeEntities(graph, eidsOf(eids))
+    let entities = eidsOf(eids)
+    await purge(() => purgeEntities(graph, entities))
     return json({ ok: true })
   }
   if (typeof id != 'string' || !id) {
@@ -96,7 +100,7 @@ export let trashDoor = async (
     if (!graph.storage.purgeTrash) {
       throw new Refused('this store cannot purge trash')
     }
-    await graph.storage.purgeTrash(id)
+    await purge(() => graph.storage.purgeTrash!(id))
     return json({ ok: true })
   }
   let notices: string[] = []

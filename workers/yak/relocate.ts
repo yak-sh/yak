@@ -204,6 +204,7 @@ export let relocation = (o: {
   storage: () => Relocating
   object: (name: string) => { fetch(req: Request): Promise<Response> }
   leave: () => Promise<void>
+  beforeHold?: (name: string) => Promise<void>
   resume: () => void
   report: (e: unknown, store: string) => void
 }) => {
@@ -332,6 +333,7 @@ export let relocation = (o: {
     copying ??= (async () => {
       let storage = o.storage()
       try {
+        await o.beforeHold?.(leaving.store)
         await storage.put('relocating', {
           ...leaving,
           tries: leaving.tries + 1,
