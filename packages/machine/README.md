@@ -94,7 +94,13 @@ belongs to explicit resource disposal.
 A target's optional `limits` are systemd properties each command's scope
 carries, such as `['MemoryMax=6G', 'MemorySwapMax=0']`: a command that grows
 past its cap is the one the kernel ends, not its neighbours. `output(id, from)`
-answers the bytes a command printed from byte `from` on, and
+answers the retained output bytes from byte `from` on. A receipt keeps the first
+256 KiB as it arrives. Beyond that, it appends a truncation notice and keeps at
+most the last 64 KiB when the output stream closes. It never rewrites bytes
+already read. The receipt drains the pipe throughout, so a command may continue
+and return its exit code after reaching the receipt's limit. Write large
+artifacts to workspace files when you need their full contents.
+
 `follow(workspace,
 id, write)`, exported at `@yaks/machine`, hands `write` each
 new stretch as it appears and answers the process once it ends: a terminal's

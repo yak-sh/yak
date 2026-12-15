@@ -18,8 +18,8 @@ export type Workspace = {
   look(id: string): Promise<Proc | null>
   /** the last `n` lines it printed */
   tail(id: string, n: number): Promise<string[]>
-  /** what it printed from byte `from` on, as far as it has printed; empty
-   * for an id the machine does not know */
+  /** retained output from byte `from` on, with stable offsets; empty for
+   * an id the machine does not know */
   output?: (id: string, from: number) => Promise<Uint8Array>
   /** asks it to end */
   kill(id: string, signal: 'SIGTERM' | 'SIGKILL'): Promise<void>
@@ -122,12 +122,11 @@ export let settle = async (
   }
 }
 
-/** The process once it has ended, or null for an id the machine does not
- * know, handing `write` what it prints as it prints it: a terminal's view of
- * a command on another computer. Each look reads what is new since the last;
- * the first gap is the machine's `poll` and each quiet one half again as long,
- * up to a second, so a run's last words come within a second of its end. An
- * abort ends only the following, never the command. */
+/** Stream retained command output to `write` and return the process once
+ * it has ended, or null for an unknown id. Each look reads what is new since
+ * the last. The first gap is the machine's `poll` and each quiet one half
+ * again as long, up to a second. An abort ends only the following, never the
+ * command. */
 export let follow = async (
   m: Pick<Workspace, 'look' | 'poll'> & Pick<Required<Workspace>, 'output'>,
   id: string,

@@ -46,6 +46,16 @@ let identity =
 owned() { local boot= start=; pid=; test -f "$d/pid" && test -f "$d/birth" || return 1; read -r pid < "$d/pid" || :; case "$pid" in ''|*[!0-9]*) return 1;; esac; { read -r boot && read -r start; } < "$d/birth" || return 1; test -n "$boot" && token "$pid" && test "$born" = "$boot
 $start"; }`
 
+// Keep a stable prefix for byte-offset readers, then drain the rest for a
+// bounded tail. A command never loses its pipe because its receipt is full.
+let capture = `capture() {
+  head -c ${256 * 1024}
+  if IFS= LC_ALL=C read -r -n 1 -d '' overflow; then
+    printf '\\n[Workspace output truncated after 256 KiB; up to 64 KiB follows at exit.]\\n'
+    tail -c ${64 * 1024}
+  fi
+}`
+
 /** Bind a concrete workspace to an explicitly connected Linux computer.
  * bash, setsid, flock, base64 and /proc are required at the target. No default
  * computer or caller-relative receipt directory is inferred. */
@@ -159,8 +169,9 @@ printf '%s' "$$" > "$d/pid"
 token "$$" && printf '%s\n' "$born" > "$d/birth"
 touch "$d/launched"
 set +e
-(cd -- ${quote(directory)} && bash -c ${quote(command)})
-code=$?
+${capture}
+(cd -- ${quote(directory)} && bash -c ${quote(command)}) 2>&1 | capture
+code=\${PIPESTATUS[0]}
 printf '%s' "$code" > "$d/exit.tmp"
 mv -- "$d/exit.tmp" "$d/exit"`
       // flock serializes competing workers at the original target. A claim is
