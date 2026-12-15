@@ -103,9 +103,10 @@ let whole = (vocab: Vocab) => (f: FieldSel): FieldSel[] => {
   }
   let leaf = vocab.aim(f.path.join('.')).at(-1)
   let props = leaf && !leaf.prop
-    ? vocab.props(leaf.comp).filter((p) =>
-      vocab.def(leaf.comp)?.properties?.[p]?.whole !== false
-    )
+    ? vocab.props(leaf.comp).filter((p) => {
+      let prop = vocab.def(leaf.comp)?.properties?.[p]
+      return !prop?.computed || prop.whole !== false
+    })
     : []
   return props.length ? props.map((p) => ({ ...f, path: [...f.path, p] })) : [f]
 }

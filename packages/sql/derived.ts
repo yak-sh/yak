@@ -230,8 +230,9 @@ export let derivedOf = (v: Vocab, derived: Derived = empty): Derived => {
     got = { ...ladders(v), ...derived }
     for (let [path, expr] of Object.entries(got)) {
       let [comp, prop] = path.split('.')
+      let declared = v.def(comp)?.properties?.[prop]
       if (
-        expr.whole == null && v.def(comp)?.properties?.[prop]?.whole === false
+        expr.whole == null && declared?.computed && declared.whole === false
       ) {
         got[path] = { ...expr, whole: false }
       }
