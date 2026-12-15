@@ -78,7 +78,7 @@ test('hashed pages load text modules of public files and keep server text privat
       assets: { public: ['style.css', 'seed.json'] },
     }),
     'browser.js': `import kit from '@yaks/kit/derived.css' with { type: 'text' }
-import local from './style.css' with { type: 'text' }
+import local from './style.css' with /* } */ { /* } */ type: 'text', }
 export default kit + local`,
     'worker.js': `import config from './private.txt' with { type: 'text' }
 import seed from './seed.json' with { type: 'text' }

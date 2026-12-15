@@ -11,7 +11,7 @@
 // needs no linking: it is itself.
 import { type ImportSpecifier, parse } from 'es-module-lexer/js'
 import type { Keep } from './file.ts'
-import { attributesAt, startsIn } from './graph.ts'
+import { attributesEnd, startsIn } from './graph.ts'
 import { moved } from './module-url.ts'
 
 // A module's imports as the lexer reads them; null when it does not parse.
@@ -209,13 +209,13 @@ export let textImports = async (
     if (n == null || d != -1 || attributes?.length != 1) continue
     let [[key, type]] = attributes
     if (key != 'type' || type != 'text') continue
-    let start = attributesAt(code, imported)
-    if (start < 0) continue
+    let end = attributesEnd(code, imported)
+    if (end < 0) continue
     typed = true
     let to = await address(n)
     if (to == null) continue
     out += code.slice(at, s - 1) + JSON.stringify(to)
-    at = code.indexOf('}', start) + 1
+    at = end
   }
   if (typed) return out + code.slice(at)
 }
@@ -250,13 +250,12 @@ export let unattributed = (
     let { n, e, d, at: said } = imported
     if (!said?.length) continue
     let type = said.find(([key]) => key == 'type')?.[1]
-    let a = attributesAt(code, imported)
-    if (n == null || d != -1 || a < 0 || !type || !VALUES[type]) return null
+    let end = attributesEnd(code, imported)
+    if (n == null || d != -1 || end < 0 || !type || !VALUES[type]) return null
     typed[n] = type
     // From after the specifier's closing quote through the attributes' brace.
-    let close = code.indexOf('}', a)
     out += code.slice(at, e + 1)
-    at = close + 1
+    at = end
   }
   return { code: out + code.slice(at), typed }
 }

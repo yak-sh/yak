@@ -86,8 +86,28 @@ export let attributesAt = (
   { e, a, d, at }: ImportSpecifier,
 ): number => {
   if (a >= 0 || d != -1 || !at?.length) return a
-  let said = /^['"]\s*(?:with|assert)\s*\{/.exec(code.slice(e))
+  let said =
+    /^['"](?:\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\r\n]*)*(?:with|assert)(?:\s|\/\*(?:[^*]|\*(?!\/))*\*\/|\/\/[^\r\n]*)*\{/
+      .exec(code.slice(e))
   return said ? e + said[0].length - 1 : -1
+}
+
+/** The first character after a static import's attributes. */
+export let attributesEnd = (
+  code: string,
+  imported: ImportSpecifier,
+): number => {
+  let start = attributesAt(code, imported)
+  if (start < 0) return -1
+  if (imported.se > start) return imported.se
+  // The lexer may report attributes with a trailing comma but omit their
+  // span. A quote or comment can contain a brace without closing the block.
+  let tokens =
+    /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|\}/g
+  for (let token of code.slice(start + 1).matchAll(tokens)) {
+    if (token[0] == '}') return start + token.index + 2
+  }
+  return -1
 }
 
 type Imported = { specifier: string; text: boolean }

@@ -22,7 +22,7 @@ export let COMPILER = 3
 /** What compiling one of an app's files makes (./strip.ts `compiled`), as a
  * number, apart from `COMPILER`, which names every package's modules too:
  * a file kept under another is compiled again. */
-export let FILE_COMPILER = 3
+export let FILE_COMPILER = 4
 
 /** What a pack of an app's own modules makes (./pack.ts), as a number: a
  * pack kept under another is made again. Raise it whenever the same modules
