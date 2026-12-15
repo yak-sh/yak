@@ -109,6 +109,48 @@ test('a read spans members as one bundle per eid', async () => {
   )
 })
 
+// The composition answers what one member answers: the kind the word the
+// filter required says, whichever clause is typed first, and every component,
+// wherever it lives, at `*`.
+test('a composed row is the kind its required word says, and every component at *', async () => {
+  // Members that call each row by its kind, as a store's answer does.
+  let kinded = (
+    at: string,
+    word: string,
+    props: Record<string, PropSchema>,
+  ) => {
+    let own: VocabDoc = {
+      $defs: { [word]: { component: true, kind: true, properties: props } },
+    }
+    let vocab = loadVocab([core, own])
+    let one = member(at, own)
+    return {
+      ...one,
+      read: async (line: string) => {
+        let out = await one.read(line)
+        return Array.isArray(out)
+          ? out.map((b: Bundle) => ({ ...b, kind: vocab.kindOf(b) }))
+          : out
+      },
+    } as Member
+  }
+  let both = [
+    kinded('me/books', 'book', { pages: { type: 'number' } }),
+    kinded('me/loans', 'loan', { to: text }),
+  ]
+  let fan = reach({ core: loadVocab([core]) })
+  await fan.written(both, undefined, [
+    { entity: { eid: 'dune' }, book: { pages: 412 }, loan: { to: 'Ann' } },
+  ])
+  let rows = async (line: string) => await fan.read(both, line) as Bundle[]
+  let kinds = async (line: string) => (await rows(line)).map((b) => b.kind)
+  assertEquals(await kinds('.book&?loan'), ['book'])
+  assertEquals(await kinds('?loan&.book'), ['book'])
+  assertEquals(await kinds('.loan&?book'), ['loan'])
+  let [dune] = await rows('.entity.eid=dune&*')
+  assertEquals([dune.book, dune.loan], [{ pages: 412 }, { to: 'Ann' }])
+})
+
 test('grouped alternatives route borrowed paths, not quoted values', () => {
   let uses = { book: 'books', loan: 'loans' }
   assertEquals(borrowed('(.book|.loan.to=".book")&.limit=2', uses), [

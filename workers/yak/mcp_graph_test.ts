@@ -842,37 +842,189 @@ test('graph_query and graph_schema read the forms agents write', async () => {
   )
 })
 
+// Two apps of one person's, each with a word of its own, which the write and
+// read cases below share. The write's entity dies at its end, so the read
+// finds only its own rows.
+let spanner = await k.account()
+let spanning = connector(k, spanner.cookie)
+let wordy = async (
+  who: ReturnType<typeof connector>,
+  slug: string,
+  comp: string,
+  props: Record<string, unknown>,
+  access?: string,
+) => {
+  await who.tool('app_new', {
+    blank: true,
+    slug,
+    title: slug,
+    ...(access ? { access } : {}),
+  })
+  await who.tool('app_files', {
+    app: slug,
+    files: [{ path: 'vocab.json', content: vocabFile({ [comp]: props }) }],
+  })
+  await who.tool('app_deploy', { app: slug })
+}
+await wordy(spanning, 'recipes', 'recipe', { serves: num })
+await wordy(spanning, 'lending', 'loan', { to: txt })
+
+// A write is routed by component (T-32700): each one goes to the app that
+// declares it, a shared one to the app named or the app the entity already
+// lives in, and the parts are admitted everywhere before any of them commits.
+test('a write with no app routes each component to its own app', async () => {
+  let agent = spanning
+  let rows = async (filter: string, app?: string) =>
+    JSON.parse(
+      await agent.tool('graph_query', { filter, ...(app ? { app } : {}) }),
+    ) as {
+      entity: { eid: string }
+      doc?: { title: string }
+      recipe?: { serves: number }
+      loan?: { to: string }
+      created?: { by: string | { eid: string; name: string } }
+      _stores?: Record<string, string>
+    }[]
+
+  // A new entity with one app's word: the title rides with it, because a
+  // shared word with nowhere else to go belongs to the app whose own words
+  // are in the same bundle.
+  let said = await agent.tool('graph_apply', {
+    entities: [{
+      entity: { eid: '$cake' },
+      doc: { title: 'Lemon cake' },
+      recipe: { serves: 4 },
+    }],
+  })
+  let cake = minted(said, '$cake')
+  assertEquals(
+    (await rows(`.doc&id=${cake}`, 'recipes')).map((r) => r.entity.eid),
+    [cake],
+  )
+  assertEquals((await rows(`.doc&id=${cake}`, 'lending')).length, 0)
+
+  // A rehearsal answers what the kept write would have, name resolved, and
+  // keeps none of it: not in the app's store, not anywhere.
+  let pie = minted(
+    await agent.tool('graph_apply', {
+      bundles: [{
+        entity: { eid: '$pie' },
+        doc: { title: 'Apple pie' },
+        recipe: { serves: 6 },
+      }],
+      check: true,
+    }),
+    '$pie',
+  )
+  assert(pie != '$pie')
+  assertEquals(
+    (await rows(`.doc&id=${cake},${pie}`, 'recipes')).map((r) => r.entity.eid),
+    [cake],
+  )
+
+  // One bundle wearing two apps' words: the loan is the lending app's row,
+  // the retitle lands where the title already lives, and the call is one.
+  let spans = JSON.parse(
+    await agent.tool('graph_apply', {
+      entities: [{
+        entity: { eid: cake },
+        doc: { title: 'Lemon drizzle' },
+        loan: { to: 'Maya' },
+      }],
+    }),
+  ) as {
+    entity: { eid: string }
+    doc?: { title: string }
+    loan?: { to: string }
+    $actor?: unknown
+  }[]
+  // And one bundle back, though two stores each answered their own half
+  // (T-34294) — with none of the `$` words the pipeline speaks in.
+  assertEquals(spans.length, 1)
+  assertEquals(spans[0].entity.eid, cake)
+  assertEquals(spans[0].doc!.title, 'Lemon drizzle')
+  assertEquals(spans[0].loan!.to, 'Maya')
+  assertEquals(spans[0].$actor, undefined)
+  // Where each half landed is what the stores themselves say.
+  assertEquals(
+    (await rows(`id=${cake}`, 'recipes'))[0].doc!.title,
+    'Lemon drizzle',
+  )
+  assertEquals((await rows(`id=${cake}`, 'lending'))[0].loan!.to, 'Maya')
+  let [bundle] = await rows(`id=${cake}`)
+  assertEquals(bundle.recipe!.serves, 4)
+  assertEquals(bundle.loan!.to, 'Maya')
+  assertMatch(bundle._stores!.doc, /\/recipes$/)
+  assertMatch(bundle._stores!.loan, /\/lending$/)
+
+  // A routed write carries the same vouch a page's write does, so a store
+  // it lands in — one that had never met this person — mints them with a
+  // name and the byline reads as one: `created.by` is {eid, name} in the
+  // lending store, and the fan-out says the same (C-32800 item 5).
+  for (
+    let by of [
+      (await rows('.loan&.created', 'lending'))[0].created!.by,
+      (await rows('.loan&.created'))[0].created!.by,
+    ]
+  ) {
+    assertEquals(typeof by == 'string' ? by : by.name, spanner.name)
+  }
+
+  // A refusal in one store leaves the other unwritten: every part is
+  // admitted before any of them commits.
+  await assertRejects(
+    () =>
+      agent.tool('graph_apply', {
+        entities: [{
+          entity: { eid: cake },
+          recipe: { serves: 12 },
+          loan: { to: 'Bo' },
+          was: { loan: { to: 'f'.repeat(64) } },
+        }],
+      }),
+    Error,
+    'lending',
+  )
+  assertEquals((await rows(`id=${cake}`))[0].recipe!.serves, 4)
+  assertEquals((await rows(`id=${cake}`))[0].loan!.to, 'Maya')
+
+  // A shared word on a new entity that two apps could equally claim is a
+  // question, not a guess.
+  await assertRejects(
+    () =>
+      agent.tool('graph_apply', {
+        entities: [{
+          entity: { eid: '$zester' },
+          doc: { title: 'Zester' },
+          recipe: { serves: 1 },
+          loan: { to: 'Bo' },
+        }],
+      }),
+    Error,
+    'which app should doc go in?',
+  )
+
+  // Arguments sent as a string are the caller's mistake, answered as one.
+  await assertRejects(
+    () => agent.tool('graph_apply', JSON.stringify({ bundles: [] })),
+    Error,
+    'not a string',
+  )
+
+  // Death is the whole entity's: it clears every store holding a piece.
+  await agent.tool('graph_apply', {
+    entities: [{ entity: { eid: cake }, tombstone: {} }],
+  })
+  assertEquals((await rows(`id=${cake}`)).length, 0)
+  assertEquals((await rows(`id=${cake}`, 'recipes')).length, 0)
+  assertEquals((await rows(`id=${cake}`, 'lending')).length, 0)
+})
+
 // An entity spans apps (T-32699): a read that names no app asks every store
 // the caller can reach and answers one bundle per eid — and only the stores
 // they can reach.
 test('a read with no app composes every app the caller can reach', async () => {
-  let jeff = await k.account()
-  let agent = connector(k, jeff.cookie)
-  // Two apps of his own, each with a word of its own.
-  let made = async (
-    who: ReturnType<typeof connector>,
-    slug: string,
-    comp: string,
-    props: Record<string, unknown>,
-    access?: string,
-  ) => {
-    await who.tool('app_new', {
-      blank: true,
-      slug,
-      title: slug,
-      ...(access ? { access } : {}),
-    })
-    await who.tool('app_files', {
-      app: slug,
-      files: [{
-        path: 'vocab.json',
-        content: vocabFile({ [comp]: props }),
-      }],
-    })
-    await who.tool('app_deploy', { app: slug })
-  }
-  await made(agent, 'recipes', 'recipe', { serves: num })
-  await made(agent, 'lending', 'loan', { to: txt })
+  let agent = spanning
 
   // One entity, its title and recipe in one app, its loan in the other:
   // the eid is minted by the caller, so it names the same thing in both.
@@ -972,13 +1124,9 @@ test('a read with no app composes every app the caller can reach', async () => {
     ),
     [4, 2],
   )
-  // And the kind follows the component the filter required, never the
-  // clause the caller happened to type first: a recipe is a recipe either
-  // way round, exactly as the recipes store alone calls it.
-  assertEquals(
-    (await rows('?loan&.recipe')).map((r) => r.kind),
-    (await rows('.recipe', agent, 'recipes')).map((r) => r.kind),
-  )
+  // The kind follows the component the filter required, whichever clause
+  // comes first, and `*` is every component wherever it lives: @yaks/reach
+  // mod_test.ts's.
   // A stamp named in the filter comes back from the fan-out too: the
   // listing rule is cut by the caller's own line, not by the `id=` the
   // composition gathers with, which dropped every byline (item 4).
@@ -998,10 +1146,6 @@ test('a read with no app composes every app the caller can reach', async () => {
       .map((r) => r.doc!.title),
     ['Lemon cake', 'Pancakes', 'Lemon zester'],
   )
-  // `*` is the debugging form: every component, wherever it lives.
-  let [whole] = await rows(`.doc.title~="Lemon cake"&*`)
-  assertEquals(whole.recipe!.serves, 4)
-  assertEquals(whole.loan!.to, 'Maya')
   // A word nobody planted is nobody's, and the store's own sentence says so
   // rather than an empty answer.
   await assertRejects(
@@ -1069,7 +1213,7 @@ test('a read with no app composes every app the caller can reach', async () => {
   // bundle he reads — even though it is written on the same eid.
   let maya = await k.account()
   let hers = connector(k, maya.cookie)
-  await made(hers, 'diary', 'entryline', { note: txt }, 'private')
+  await wordy(hers, 'diary', 'entryline', { note: txt }, 'private')
   await hers.tool('graph_apply', {
     app: 'diary',
     entities: [{ entity: { eid: cake }, entryline: { note: 'he baked it' } }],
@@ -1086,175 +1230,6 @@ test('a read with no app composes every app the caller can reach', async () => {
     'unknown prop: .recipe',
   )
   assertEquals((await rows(`id=${cake}`, hers))[0].entity.eid, cake)
-})
-
-// A write is routed by component (T-32700): each one goes to the app that
-// declares it, a shared one to the app named or the app the entity already
-// lives in, and the parts are admitted everywhere before any of them commits.
-test('a write with no app routes each component to its own app', async () => {
-  let jeff = await k.account()
-  let agent = connector(k, jeff.cookie)
-  let made = async (
-    slug: string,
-    comp: string,
-    props: Record<string, unknown>,
-  ) => {
-    await agent.tool('app_new', { blank: true, slug, title: slug })
-    await agent.tool('app_files', {
-      app: slug,
-      files: [{
-        path: 'vocab.json',
-        content: vocabFile({ [comp]: props }),
-      }],
-    })
-    await agent.tool('app_deploy', { app: slug })
-  }
-  await made('recipes', 'recipe', { serves: num })
-  await made('lending', 'loan', { to: txt })
-  let rows = async (filter: string, app?: string) =>
-    JSON.parse(
-      await agent.tool('graph_query', { filter, ...(app ? { app } : {}) }),
-    ) as {
-      entity: { eid: string }
-      doc?: { title: string }
-      recipe?: { serves: number }
-      loan?: { to: string }
-      created?: { by: string | { eid: string; name: string } }
-      _stores?: Record<string, string>
-    }[]
-
-  // A new entity with one app's word: the title rides with it, because a
-  // shared word with nowhere else to go belongs to the app whose own words
-  // are in the same bundle.
-  let said = await agent.tool('graph_apply', {
-    entities: [{
-      entity: { eid: '$cake' },
-      doc: { title: 'Lemon cake' },
-      recipe: { serves: 4 },
-    }],
-  })
-  let cake = minted(said, '$cake')
-  assertEquals(
-    (await rows(`.doc&id=${cake}`, 'recipes')).map((r) => r.entity.eid),
-    [cake],
-  )
-  assertEquals((await rows(`.doc&id=${cake}`, 'lending')).length, 0)
-
-  // A rehearsal answers what the kept write would have, name resolved, and
-  // keeps none of it: not in the app's store, not anywhere.
-  let pie = minted(
-    await agent.tool('graph_apply', {
-      bundles: [{
-        entity: { eid: '$pie' },
-        doc: { title: 'Apple pie' },
-        recipe: { serves: 6 },
-      }],
-      check: true,
-    }),
-    '$pie',
-  )
-  assert(pie != '$pie')
-  assertEquals(
-    (await rows(`.doc&id=${cake},${pie}`, 'recipes')).map((r) => r.entity.eid),
-    [cake],
-  )
-
-  // One bundle wearing two apps' words: the loan is the lending app's row,
-  // the retitle lands where the title already lives, and the call is one.
-  let spans = JSON.parse(
-    await agent.tool('graph_apply', {
-      entities: [{
-        entity: { eid: cake },
-        doc: { title: 'Lemon drizzle' },
-        loan: { to: 'Maya' },
-      }],
-    }),
-  ) as {
-    entity: { eid: string }
-    doc?: { title: string }
-    loan?: { to: string }
-    $actor?: unknown
-  }[]
-  // And one bundle back, though two stores each answered their own half
-  // (T-34294) — with none of the `$` words the pipeline speaks in.
-  assertEquals(spans.length, 1)
-  assertEquals(spans[0].entity.eid, cake)
-  assertEquals(spans[0].doc!.title, 'Lemon drizzle')
-  assertEquals(spans[0].loan!.to, 'Maya')
-  assertEquals(spans[0].$actor, undefined)
-  // Where each half landed is what the stores themselves say.
-  assertEquals(
-    (await rows(`id=${cake}`, 'recipes'))[0].doc!.title,
-    'Lemon drizzle',
-  )
-  assertEquals((await rows(`id=${cake}`, 'lending'))[0].loan!.to, 'Maya')
-  let [bundle] = await rows(`id=${cake}`)
-  assertEquals(bundle.recipe!.serves, 4)
-  assertEquals(bundle.loan!.to, 'Maya')
-  assertMatch(bundle._stores!.doc, /\/recipes$/)
-  assertMatch(bundle._stores!.loan, /\/lending$/)
-
-  // A routed write carries the same vouch a page's write does, so a store
-  // it lands in — one that had never met this person — mints them with a
-  // name and the byline reads as one: `created.by` is {eid, name} in the
-  // lending store, and the fan-out says the same (C-32800 item 5).
-  for (
-    let by of [
-      (await rows('.loan&.created', 'lending'))[0].created!.by,
-      (await rows('.loan&.created'))[0].created!.by,
-    ]
-  ) {
-    assertEquals(typeof by == 'string' ? by : by.name, jeff.name)
-  }
-
-  // A refusal in one store leaves the other unwritten: every part is
-  // admitted before any of them commits.
-  await assertRejects(
-    () =>
-      agent.tool('graph_apply', {
-        entities: [{
-          entity: { eid: cake },
-          recipe: { serves: 12 },
-          loan: { to: 'Bo' },
-          was: { loan: { to: 'f'.repeat(64) } },
-        }],
-      }),
-    Error,
-    'lending',
-  )
-  assertEquals((await rows(`id=${cake}`))[0].recipe!.serves, 4)
-  assertEquals((await rows(`id=${cake}`))[0].loan!.to, 'Maya')
-
-  // A shared word on a new entity that two apps could equally claim is a
-  // question, not a guess.
-  await assertRejects(
-    () =>
-      agent.tool('graph_apply', {
-        entities: [{
-          entity: { eid: '$zester' },
-          doc: { title: 'Zester' },
-          recipe: { serves: 1 },
-          loan: { to: 'Bo' },
-        }],
-      }),
-    Error,
-    'which app should doc go in?',
-  )
-
-  // Arguments sent as a string are the caller's mistake, answered as one.
-  await assertRejects(
-    () => agent.tool('graph_apply', JSON.stringify({ bundles: [] })),
-    Error,
-    'not a string',
-  )
-
-  // Death is the whole entity's: it clears every store holding a piece.
-  await agent.tool('graph_apply', {
-    entities: [{ entity: { eid: cake }, tombstone: {} }],
-  })
-  assertEquals((await rows(`id=${cake}`)).length, 0)
-  assertEquals((await rows(`id=${cake}`, 'recipes')).length, 0)
-  assertEquals((await rows(`id=${cake}`, 'lending')).length, 0)
 })
 
 // The meter as the agent reads it (T-32757): the hourly sweep's rows, seeded
