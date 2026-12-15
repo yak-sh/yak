@@ -1505,6 +1505,8 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     // And so is a conversation a fixed yaks.app bug had stopped, taken up
     // again (operator-rerun.ts).
     fixed: () => Promise.resolve({}),
+    // Platform news is private work whose answer stays in the Operator record.
+    [PLATFORM]: () => Promise.resolve({}),
     // Someone replying to the Operator's text is answered from the number
     // they texted, signed as it was (operator-line.ts `phoneSend`).
     texted: async (request, answer, _, sent) => {

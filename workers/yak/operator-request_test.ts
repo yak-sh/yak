@@ -16,6 +16,8 @@ import { operating } from './operator.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import { connected } from './located.ts'
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
+import { CHANNEL as PLATFORM } from '@yaks/platform/platform-news'
+import { answering } from './operator-host.ts'
 import type { Ctx } from './tools.ts'
 
 let CEILING = 10_000
@@ -52,6 +54,34 @@ await receive(store, {
   channel: 'chat',
 }, 'Find me a phone number and add it to my app.')
 await drain(store)
+
+test('a platform news reply stays in the Operator record', async () => {
+  let privateStore = operatorMemory()
+  let reply = 'I kept the changes with the app.'
+  let operator = operating(
+    privateStore,
+    env,
+    operatorModel((req) =>
+      Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: [{ kind: 'assistant', text: reply }],
+      })
+    ),
+  )
+  handleChannels(operator, env)
+  let id = await receive(
+    privateStore,
+    { space, person, channel: PLATFORM },
+    'The platform guide changed.',
+  )
+  await drain(privateStore)
+
+  let [answer] = await answering(privateStore, await privateStore.g.get([id]))
+  equal((answer.operator_answer as { text?: string })?.text, reply)
+  ok(answer.delivered)
+  equal(await privateStore.g.read('(.mail | .text | .notification)'), [])
+})
 
 let tokens = (req: Ask) =>
   Math.ceil(
