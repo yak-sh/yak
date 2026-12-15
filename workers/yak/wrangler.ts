@@ -275,10 +275,16 @@ let deploying = (args: string[]) =>
   command(args) == 'deploy' ||
   (command(args) == 'versions' && args.includes('deploy'))
 
+// A staged deploy's last step (`staged` triggers) applies its crons, queue
+// consumers and routes after its version went live: it rides out an outage
+// or a throttled API as the steps before it do.
+let applying = (args: string[]) =>
+  command(args) == 'triggers' && args.includes('deploy')
+
 /** Run one Wrangler step, keeping its arguments and exit code. The command
  * boundary supplies diagnostics; the timer and signal belong to the caller.
- * Deploys get {@link DEPLOY_ATTEMPTS}; permanent failures and other commands
- * get one.
+ * Deploys and a deploy's triggers get {@link DEPLOY_ATTEMPTS}; permanent
+ * failures and other commands get one.
  * Each attempt that would change what serves first asks `allowed`, the deploy
  * guard as it stands then; one it refuses deploys nothing and exits 0. */
 export let runStep = async (
@@ -295,7 +301,11 @@ export let runStep = async (
     if (signal?.aborted) return { code: 130, output: '' }
     if (promotes && allowed && !await allowed()) return { code: 0, output: '' }
     return await execute(args)
-  }, { wait, signal, attempts: deploying(args) ? DEPLOY_ATTEMPTS : 1 })
+  }, {
+    wait,
+    signal,
+    attempts: deploying(args) || applying(args) ? DEPLOY_ATTEMPTS : 1,
+  })
   return code
 }
 
@@ -1927,7 +1937,7 @@ if (import.meta.main) {
       }: starting at ${((performance.now() - started) / 1000).toFixed(3)}s`,
     )
     let [cmd, ...args] = unpinned ? withoutPins(wrangler) : wrangler
-    let capture = deploying(argv) ||
+    let capture = deploying(argv) || applying(argv) ||
       command(argv) == 'versions' && argv.includes('upload')
     // Every other command talks to the person at the terminal as wrangler
     // itself would: `secret put` reads the secret from stdin, and with none

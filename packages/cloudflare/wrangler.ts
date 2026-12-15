@@ -72,6 +72,14 @@ let UNREACHED = /^\s*fetch failed\b/
 // Worker that is in fact gone costs only the retries.
 let RACED = /\[code: (?:10007|100146|100312)\]/
 
+// Cloudflare asking for a slower pace: HTTP 429, whose JSON error is 971
+// ("Please wait and consider throttling your request speed"). Deploys landing
+// minutes apart share the account API's rate limit, and a deploy's reads (its
+// queues, its versions) spend from it like any other call, so a later process
+// gets past it after the backoff's wait, as @yaks/cloudflare/api `passing`
+// sends a 429 again.
+let THROTTLED = /\[code: 971\]/
+
 // Asset uploads are authorized by the upload session's own JWT, not the
 // deploy's token: their 401 refuses the session, and a new process opens
 // another.
@@ -90,7 +98,7 @@ let transient = ({ output, log = '' }: StepResult) => {
     output,
   )
   if (!malformed && !failed) return false
-  if (failed && RACED.test(output)) return true
+  if (failed && (RACED.test(output) || THROTTLED.test(output))) return true
   let request = REQUEST.exec(output)
   if (request?.[2] == '401' && SESSION.test(request[1])) return true
   let status = request?.[2]
@@ -105,7 +113,8 @@ let transient = ({ output, log = '' }: StepResult) => {
       .at(-1)?.[1]
   }
   return status
-    ? status.startsWith('5') || (malformed && Number(status) < 400)
+    ? status.startsWith('5') || status == '429' ||
+      (malformed && Number(status) < 400)
     : malformed
 }
 

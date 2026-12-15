@@ -107,6 +107,20 @@ for (let status of [500, 502, 503, 504, 524, 599]) {
   })
 }
 
+test("a deploy's triggers wait out Cloudflare throttling its queues read", async () => {
+  let output =
+      'A request to the Cloudflare API (/accounts/a/queues) failed.\n  Please wait and consider throttling your request speed [code: 971]',
+    calls = 0
+  let code = await runStep(
+    ['triggers', 'deploy', '-c', 'b.toml'],
+    () => Promise.resolve({ code: ++calls == 1 ? 1 : 0, output }),
+    {
+      wait: () => Promise.resolve(),
+    },
+  )
+  assertEquals({ code, calls }, { code: 0, calls: 2 })
+})
+
 test('a container deployment retries the SDK API failure that omits the resource name', async () => {
   let output = 'A request to the Cloudflare API failed.', calls = 0
   let code = await runStep(['deploy'], () =>

@@ -2,7 +2,7 @@
 // what a failed run throws.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { command, failure } from './wrangler.ts'
+import { command, failure, retried } from './wrangler.ts'
 
 test('the subcommand is the first argument past the --env flag, wherever it sits', () => {
   for (
@@ -46,4 +46,39 @@ test("Cloudflare's API failing is one fault whichever endpoint met it", () => {
     [signedOut.message, 'fault' in signedOut],
     ['wrangler deployments exited 1: Not logged in.', false],
   )
+})
+
+test("Cloudflare asking for a slower pace is waited out, not a deploy's failure", async () => {
+  let throttled = {
+    code: 1,
+    output:
+      '\x1b[31m✘ [ERROR]\x1b[0m A request to the Cloudflare API (/accounts/a/queues) failed.\n\n  Please wait and consider throttling your request speed [code: 971]\n',
+  }
+  let logOnly = {
+    code: 1,
+    output:
+      '✘ [ERROR] A request to the Cloudflare API (/accounts/a/queues) failed.\n',
+    log:
+      '-- START CF API RESPONSE: Too Many Requests 429\nA request to the Cloudflare API (/accounts/a/queues) failed.',
+  }
+  assertEquals(
+    [throttled, logOnly].map((r) =>
+      (failure(['deploy'], r) as { fault?: string }).fault
+    ),
+    ['cloudflare api failed', 'cloudflare api failed'],
+  )
+  let results = [throttled, { code: 0, output: 'ok' }]
+  let waits: number[] = []
+  let done = await retried(
+    ['deploy'],
+    () => Promise.resolve(results.shift()!),
+    {
+      wait: (ms: number) => {
+        waits.push(ms)
+        return Promise.resolve()
+      },
+      attempts: 3,
+    },
+  )
+  assertEquals([done.code, waits], [0, [1000]])
 })
