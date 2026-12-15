@@ -22,7 +22,9 @@ let view = (
   pane.scrollTop = 48
   let browser = new window.EventTarget()
   let network = { onLine: load?.online ?? true }
+  let reported: unknown[] = []
   Object.assign(browser, {
+    reportError: (error: unknown) => reported.push(error),
     [Symbol.for('yaks.resource-load')]: () =>
       load && {
         ...load,
@@ -73,13 +75,17 @@ let view = (
     browser.addEventListener.bind(browser),
     (url: string) => {
       asked.push(url)
-      return Promise.resolve(new Response(null, { status }))
+      // Status 0 is a probe the network never answered.
+      return status
+        ? Promise.resolve(new Response(null, { status }))
+        : Promise.reject(new TypeError('Failed to fetch'))
     },
     window.CustomEvent,
     (frame: () => void) => frame(),
   )
   return {
     asked,
+    reported,
     disk,
     pane,
     location,
@@ -166,4 +172,12 @@ test('a startup asset that failed offline is probed after the connection returns
   page.online()
   await page.reload.promise
   equal(page.asked, ['https://yaks.app' + chunk])
+})
+
+test('a probe the network never answers is neither recovered nor reported', async () => {
+  let page = view(undefined, 0)
+  page.failed()
+  await new Promise((done) => setTimeout(done))
+  equal(page.asked, ['https://yaks.app' + chunk])
+  equal([page.reported, page.loads(), page.disk.size], [[], 0, 0])
 })

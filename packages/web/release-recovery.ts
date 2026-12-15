@@ -54,8 +54,11 @@ export let recoveryProgram: string =
       await new Promise((done) => addEventListener('online', done, { once: true }))
     }
     if (left || moving || path() != at) return
+    // A probe with no answer is the connection, which also explains the file
+    // that failed: there is nothing to recover, and nothing broke.
     let found = await fetch(url.href, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) })
-    if (left || moving || path() != at) return
+      .catch(() => null)
+    if (!found || left || moving || path() != at) return
     if (found.status != 404 && found.status != 410 && !(startup && found.ok)) return
     let address = location.pathname + location.search
     if (sessionStorage.getItem(retry) == address) return
