@@ -11,9 +11,11 @@ import { bucketObjects } from '@yaks/blob'
 import { memoryBucket } from '../../packages/blob/testing.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { testing } from './app-tests-probe.ts'
 import { received } from './drop.ts'
 import {
   connector,
+  fresh,
   kernel,
   type Packed,
   seed,
@@ -391,6 +393,38 @@ test('a failed upload release keeps the draft diagnostics for its Operator', asy
     assertEquals(tags.user_id, person)
     assertStringIncludes(JSON.stringify(reports[0]), 'lost-module.js')
     assert(!page.includes(draft.eid))
+  } finally {
+    await k.stop()
+  }
+})
+
+test('a test failure after upload reaches the Operator on behalf of the uploader', async () => {
+  let k = await fresh(testing().bindings)
+  try {
+    let slug = unique('upload')
+    let { cookie, person } = await seed(k, [{ slug, apps: [] }])
+    let out = await drops(
+      k,
+      `${slug}.yaks.app`,
+      await zip('notes.zip', [
+        { path: 'index.html', content: '<p>Notes</p>' },
+        {
+          path: 'notes_test.ts',
+          content: "test('save', () => { throw Error('failed to save') })",
+        },
+      ]),
+      'notes',
+      cookie,
+    )
+    let page = await out.text()
+    assertEquals(out.status, 200, page)
+    assert(!page.includes('failed to save'), page)
+    let reports = k.reported.filter((row) => row.exception)
+    assertEquals(reports.length, 1)
+    let tags = (reports[0].error as { tags: Record<string, string> }).tags
+    assertEquals(tags.request, 'app_deploy tests')
+    assertEquals(tags.user_id, person)
+    assertStringIncludes(JSON.stringify(reports[0].exception), 'failed to save')
   } finally {
     await k.stop()
   }

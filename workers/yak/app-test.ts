@@ -229,7 +229,13 @@ export let testsLanded = async (
   let report = (message: string, stack?: string) =>
     noted(
       { request: 'app_deploy tests', version, message, stack, mirror: false },
-      { env: ctx.env, space, app, entrypoint: 'tests' },
+      {
+        env: ctx.env,
+        space,
+        app,
+        request: ctx.memberRequest,
+        entrypoint: 'tests',
+      },
     ).catch((e) => caught(e, { request: 'app tests report', app: app.slug }))
   let run: Ran
   try {

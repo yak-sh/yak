@@ -77,6 +77,9 @@ export type Ctx = {
    * person granted it and the connections it uses that they may call out
    * through (declared.ts `grants`). */
   app?: { space: Space; app: App; level?: Level | null }
+  /** The page request when a member runs the tool directly. A failure on
+   * an agent's own turn did not reach the member it works for. */
+  memberRequest?: Request
   /** The invocation whose work a forwarded store call records as its source. */
   call?: string
   /** The script invocation whose file mount opens one draft across its calls. */
