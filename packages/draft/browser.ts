@@ -183,9 +183,10 @@ export type BrowserDrafts = Desk & {
   follow: (fn: () => void) => () => void
 }
 
-/** Bind fields with one line; all merging, receipts and recovery belong to desk. */
+/** Bind fields with one line. A page without a store passes null to keep
+ * guest drafts in the browser, ready to type in immediately. */
 export let browserDrafts = (
-  client: Store,
+  client: Store | null,
   scope: string,
   opts: BrowserOpts = {},
 ): BrowserDrafts => {
@@ -221,6 +222,10 @@ export let browserDrafts = (
     }
     current.value = desk({
       mutate: async (bundles) => {
+        if (!client) {
+          if (bundles.length) throw new Error('No store to receive this edit')
+          return []
+        }
         let receipt = await client.apply(bundles)
         if (receipt.pending) {
           throw new Error('The store has not confirmed this draft yet')
@@ -230,7 +235,7 @@ export let browserDrafts = (
       watch: (query) => {
         let value: Bundle[] = []
         let listeners = new Set<(rows: Bundle[]) => void>()
-        let close = client.subscribe(query, (rows) => {
+        let close = client?.subscribe(query, (rows) => {
           value = rows
           for (let hear of listeners) hear(rows)
         })
@@ -260,8 +265,8 @@ export let browserDrafts = (
   // read-only until me answers, not an editable field whose first keystrokes
   // can disappear before it is safe to persist them.
   let ready: Promise<void>
-  if (opts.by) {
-    make(opts.by)
+  if (!client || opts.by) {
+    make(client ? opts.by : undefined)
     ready = Promise.resolve()
   } else {ready = client.me().then((me) => make(me.person ?? undefined))
       .catch(report)}

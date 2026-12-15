@@ -718,7 +718,6 @@ let OWN_WORDS = new Set([
   'member_remove',
   'grant',
   'screen_pair',
-  'feedback',
   'guide',
   'about',
   'operator_remove',

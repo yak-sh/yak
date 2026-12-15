@@ -7,6 +7,8 @@ import * as dirPart from './directory.ts'
 import { type Directory, directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
+import { screenshot } from '@yaks/feedback/page'
+import { r2RawObjects } from './lib/objects.ts'
 import { meta } from './speaks.ts'
 import { vouched } from './session.ts'
 import {
@@ -105,6 +107,9 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   }
   let t = await read(store, eid)
   if (!t) return no(404, 'no_thread', `no thread ${eid}`)
+  if (!form && said('screenshot')) {
+    return screenshot(t.page?.screenshot, r2RawObjects(env.BLOBS))
+  }
   if (!form) return Response.json(await shown(dir, show, t))
   let reply_to = said('reply_to')
   if (reply_to && !t.messages.some((m) => m.eid == reply_to)) {

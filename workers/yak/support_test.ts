@@ -29,6 +29,7 @@ import { carrying } from './support-reply.ts'
 import { talkPath } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
 import { short } from '@yaks/id'
+import { type FeedbackInput, sendFeedback } from '@yaks/feedback/browser'
 
 // ---- who reads a thread ----------------------------------------------------
 
@@ -313,6 +314,118 @@ test('a thread lookup accepts only an eid before querying the store', async () =
       `${eid}\n`,
     ]
   ) equal(await read(store, id), null, id)
+})
+
+test('the page chat follows one support thread from receipt to progress and a fix in Updates', async () => {
+  let me = await signIn(k)
+  let chat = (input: FeedbackInput) =>
+    sendFeedback('', input, (url, init) =>
+      k.at(k.host, String(url), {
+        ...init,
+        headers: {
+          ...init?.headers,
+          cookie: me.cookie,
+          origin: 'https://' + k.host,
+        },
+      }))
+  let text = 'The last entry is hidden.'
+  let openedChat = await chat({ text, trail: ['press: Show all'] })
+  let { thread } = openedChat
+  equal(openedChat.words, text)
+  equal(openedChat.messages.map((m) => m.from), ['platform'])
+  ok((await letterOf(thread))?.delivered)
+  let progress = 'We found a problem with the bottom margin.'
+  equal((await support({ thread, text: progress })).status, 200)
+  let following = await chat({ thread })
+  equal(following.messages.at(-1)?.words, progress)
+  equal(following.completed, null)
+  let extra = 'It also happens on a phone.'
+  equal((await chat({ thread, text: extra })).messages.at(-1)?.words, extra)
+  let done = 'The last entry now scrolls into view.'
+  let fix = crypto.randomUUID()
+  equal(
+    (await support({ thread, text: done, fix, complete: 'true' })).status,
+    200,
+  )
+  let resolved = await chat({ thread })
+  ok(resolved.completed)
+  equal(resolved.messages.at(-1)?.fixes, [fix])
+  equal(resolved.messages.slice(1).map((m) => m.words), [progress, extra, done])
+  await k.settled()
+  let own = await k.dir.own(me.person)
+  let updates = await opened(talkPath('updates', own.slug), me.cookie)
+  let words = updates.document.body.textContent ?? ''
+  for (let reply of [progress, done]) assertStringIncludes(words, reply)
+  ok(updates.document.querySelector(`a[href$="/support/${thread}"]`))
+})
+
+let visitorFeedback = (body: object, host = k.host, base = '/') =>
+  k.at(host, base + 'api/feedback', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'https://' + host },
+    body: JSON.stringify(body),
+  })
+
+test('a signed-out page keeps a private chat receipt and evidence for support', async () => {
+  let trail = ['press: Print', 'page: /settings']
+  let bytes = new Uint8Array([255, 216, 255, 224, 255, 217])
+  let sent = await visitorFeedback({
+    text: 'Printing failed.',
+    trail,
+    screenshot: 'data:image/jpeg;base64,' + bytes.toBase64(),
+    person: ana.person,
+    app: 'board',
+    space: them.slug,
+  })
+  equal(sent.status, 200)
+  let { receipt, thread } = await sent.json()
+  ok(receipt)
+  let t = await (await k.at(k.host, `/api/support?thread=${thread}`, {
+    headers: { cookie: k.owner.cookie },
+  })).json()
+  equal([t.person, t.app, t.space], [null, null, null])
+  equal(t.page?.trail, trail)
+  let path = t.page!.screenshot!
+  let sentBody = String((await letterOf(thread))?.doc.body)
+  assertStringIncludes(sentBody, trail[0])
+  assertStringIncludes(sentBody, path)
+  let image = (url: string, cookie: string) =>
+    k.at(k.host, url, { headers: { cookie } })
+  let adminPath = `/api/support?thread=${thread}&screenshot=1`
+  for (let url of [path, adminPath]) {
+    let picture = await image(url, k.owner.cookie)
+    equal(picture.headers.get('content-type'), 'image/jpeg')
+    equal(new Uint8Array(await picture.arrayBuffer()), bytes)
+    equal((await image(url, ana.cookie)).status, url == path ? 404 : 403)
+  }
+  equal((await visitorFeedback({ thread })).status, 403)
+  equal(
+    (await visitorFeedback(
+      { thread: receipt },
+      `${them.slug}.yaks.app`,
+      '/board/',
+    )).status,
+    404,
+  )
+  await support({ thread, text: 'Which printer?' })
+  let poll = await (await visitorFeedback({ thread: receipt })).json()
+  equal(poll.messages.at(-1).words, 'Which printer?')
+  equal(poll.page, undefined)
+  let reply =
+    await (await visitorFeedback({ thread: receipt, text: 'The first one.' }))
+      .json()
+  equal(reply.messages.at(-1).words, 'The first one.')
+})
+
+test('a page may only attach a screenshot of its own, never a file reference', async () => {
+  for (
+    let screenshot of [
+      '/support/something/screenshot.jpg',
+      'data:image/jpeg;base64,AAAA',
+    ]
+  ) {
+    equal((await visitorFeedback({ text: 'Hi', screenshot })).status, 400)
+  }
 })
 
 test('a thread is opened, answered and read in the same place', async () => {

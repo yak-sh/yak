@@ -53,6 +53,11 @@ test('app web is member-only even for open apps; mounts the store and signed-in 
   assert(html.includes('"api":"/cookbook/api"'))
   assert(html.includes('crossorigin="use-credentials"'))
   assert(html.includes('src="/cookbook/_web/web/app.js?v='))
+  assert(
+    html.includes(
+      'data-yak-sidecar="_feedback-pill.js" data-yak-at="/cookbook/"',
+    ),
+  )
   assertEquals(await (await get('/cookbook/_web/owner', cookie)).json(), {
     owner: ADA,
   })

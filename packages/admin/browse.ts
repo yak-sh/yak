@@ -1,3 +1,4 @@
+import { receiveScreenshot } from './screenshot.ts'
 import * as fs from '@yaks/file/io'
 import { type Clock, sleep, system } from '@yaks/fp'
 import { streamingFetch } from '@yaks/process/http'
@@ -38,33 +39,6 @@ let scratch = async (to: string) => {
   return await fs.makeTempDir({ dir: to, prefix: '.browse-' })
 }
 
-let receive = async (
-  path: string | undefined,
-  body: ReadableStream<Uint8Array>,
-  signal: AbortSignal,
-) => {
-  using file = path == null ? undefined : await fs.open(path, {
-    createNew: true,
-    write: true,
-    mode: 0o600,
-  }).catch(missing)
-  await body.pipeTo(
-    new WritableStream<Uint8Array>({
-      async write(chunk) {
-        // Keep reading the browser's reply even if the caller's scratch is gone.
-        if (!file) return
-        for (let at = 0; at < chunk.length;) {
-          let wrote = await file.write(chunk.subarray(at))
-          if (!wrote) throw new Error('Could not write the screenshot')
-          at += wrote
-        }
-      },
-    }),
-    { signal },
-  )
-  return file != null
-}
-
 let screenshots = async (
   source: ReadableStream<Uint8Array> | null,
   to: string,
@@ -89,7 +63,13 @@ let screenshots = async (
         if (!name.endsWith('.jpg')) name += '.png'
         let slot = next++
         progress(`receiving screenshot ${name}`)
-        if (!await receive(staging && `${staging}/${slot}`, body, signal)) {
+        if (
+          !await receiveScreenshot(
+            staging && `${staging}/${slot}`,
+            body,
+            signal,
+          )
+        ) {
           staging = undefined
         }
         files.push([name, slot])

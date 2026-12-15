@@ -29,6 +29,8 @@
 // each platform answer is carried to whoever the thread is for
 // (support-reply.ts).
 import { joined, line, sub } from '@yaks/query'
+import { forApp } from '@yaks/feedback/routing'
+import type { Capture, Page } from '@yaks/feedback/page'
 import { type Bundle, mint, minted } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link as linked } from '@yaks/edge'
@@ -61,6 +63,7 @@ export type Said = {
 
 /** Where they stood when they opened a thread. */
 export type Standing = {
+  capture?: Capture
   space?: string | null
   app?: string | null
   version?: number | null
@@ -92,6 +95,7 @@ export type Fix = { eid: string; title: string | null; href: string | null }
 /** A thread as read: its opening words and context, every message after them
  * oldest first, and its outcome. */
 export type Thread = {
+  page?: Page
   eid: string
   title: string
   words: string
@@ -185,6 +189,7 @@ let letterRows = (
   let lines = [
     ...letter.lines,
     `thread \`${thread}\``,
+    'Reply in this thread as work progresses. When fixed, explain the change and link the fix with --fix and --complete.',
     `answer: \`yak admin support ${thread} '<reply>' [--fix <id>] [--complete]\``,
   ]
   return toPlatform(FEEDBACK, derived('letter', about), {
@@ -201,10 +206,12 @@ export let opening = (
   where: Standing,
   letter: Letter | null,
 ): Bundle[] => {
-  let eid = said.call ? derived('thread', said.call) : mint()
+  let eid = where.capture?.eid ??
+    (said.call ? derived('thread', said.call) : mint())
   let thread: Bundle = {
     entity: { eid },
     conversation: {},
+    ...where.capture ? { feedback_page: where.capture.page } : {},
     doc: { title: title(said.words), body: said.words },
     report: {
       app: where.app ?? null,
@@ -218,7 +225,9 @@ export let opening = (
   }
   return [
     thread,
-    ...letter ? letterRows(eid, eid, said.words, letter) : [],
+    ...letter && !(where.capture && where.app)
+      ? letterRows(eid, eid, said.words, letter)
+      : [],
   ]
 }
 
@@ -332,6 +341,7 @@ export let threadOf = (
       .map((to) => fixOf(to, kept.find((k) => k.entity.eid == to)))
   return {
     eid: row.entity.eid,
+    ...row.feedback_page ? { page: row.feedback_page as Page } : {},
     title: str(doc.title) ?? '',
     words: str(doc.body) ?? '',
     person: ref(support.person),
@@ -370,13 +380,13 @@ export let threadOf = (
 export type Asking = {
   person: string
   narrowed?: string | null
-  member: (space: string) => Promise<boolean>
+  member: (space: string, owner: boolean) => Promise<boolean>
   admin: () => Promise<boolean>
 }
 
 /**
  * Whether a thread opens to this caller: the person it is theirs, a member of
- * the space it was said in today, or the platform's admin; never anybody
+ * the space it was said in today (only its owner for page captures), or the platform's admin; never anybody
  * signed out, and a credential narrowed to one space reaches only that
  * space's threads, admin or not.
  */
@@ -384,11 +394,12 @@ export let opens = async (t: Thread, a: Asking): Promise<boolean> => {
   if (!a.person) return false
   if (a.narrowed && a.narrowed != t.space) return false
   if (t.person && t.person == a.person) return true
-  if (t.space && await a.member(t.space)) return true
+  if (t.space && await a.member(t.space, !!t.page)) return true
   return await a.admin()
 }
 
-let THREAD = line`.conversation&.report&?doc&?support&?completed&?created`
+let THREAD =
+  line`.conversation&.report&?doc&?support&?feedback_page&?completed&?created`
 
 // The eid a thread id names: itself, or the one thread whose eid a handle
 // starts (@yaks/id `short`); null for anything else, which never reaches a
@@ -514,7 +525,7 @@ export let transcript = (
 ): string => {
   let who = (m: { from: string; person: string | null }) =>
     m.from == 'platform'
-      ? 'yaks.app'
+      ? forApp(t) ? 'App support' : 'yaks.app'
       : m.person && m.person == me
       ? 'you'
       : 'they'
@@ -592,8 +603,12 @@ export let noted = (t: Thread, m: Message | undefined, env: Host): string =>
 export let told = (t: Thread, m: Message | undefined, env: Host): string =>
   [
     m
-      ? `yaks.app answered your feedback “${t.title}”: ${m.words}`
-      : `yaks.app marked your feedback “${t.title}” done.`,
+      ? `${
+        forApp(t) ? 'App support' : 'yaks.app'
+      } answered your feedback “${t.title}”: ${m.words}`
+      : `${
+        forApp(t) ? 'App support' : 'yaks.app'
+      } marked your feedback “${t.title}” done.`,
     [
       ...m?.fixes.length ? [`Fix: ${m.fixes.map(marked).join(', ')}.`] : [],
       ...m && t.completed ? ['It is marked done.'] : [],
@@ -628,9 +643,10 @@ export let asking = (
 ): Asking => ({
   person,
   narrowed,
-  member: async (space) => {
+  member: async (space, owner) => {
     let at = await dir.at(space)
-    return !!at && !!await dir.role(at, person)
+    let role = at && await dir.role(at, person)
+    return owner ? role == 'owner' : !!role
   },
   admin: () => admin({ dir, person }),
 })
@@ -685,6 +701,7 @@ export let adding = async (
   said: Said,
   headers: Record<string, string>,
 ): Promise<string> => {
+  if (forApp(t)) return await say(store, t.eid, said, null, headers)
   let [me, target] = await Promise.all([
     signer(dir, said.person),
     t.app ? reportedApp(dir, t.app) : null,

@@ -23,6 +23,20 @@ let offline = {
   apply: () => new Promise<{ bundles: never[] }>(() => {}),
   subscribe: () => () => {},
 }
+
+test('a page without a store recovers guest drafts until sent', async () => {
+  let storage = stash()
+  let page = () => browserDrafts(null, 'feedback', { stash: storage })
+  let first = page()
+  first.type('new', 'Please keep this.')
+  first.close()
+  let next = page()
+  equal(next.text('new'), 'Please keep this.')
+  equal(await next.spend('new'), true)
+  next.close()
+  equal(storage.length, 0)
+})
+
 let keep = (
   storage: Stash,
   by: string,

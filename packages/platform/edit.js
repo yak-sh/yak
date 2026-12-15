@@ -1,5 +1,5 @@
-// yaks.app's side-car on an app's pages, for a member who may write the app
-// (page-script.ts, apps.ts `editOf`): the yak, the pencil that turns edit
+// yaks.app's side-car. Every visitor can give feedback. A member who may
+// write the app also gets the yak, the pencil that turns edit
 // mode on, the person's friends, the gift that adds one and the Operator's
 // chat (app-sidecar.ts, at the app's
 // `./api/_sidecar.js`, which carries the side-car's look). It stands in the
@@ -17,7 +17,7 @@
   if (document.documentElement[once]) return
   document.documentElement[once] = true
   let script = document.currentScript
-  let at = script?.dataset.yakAt || '/'
+  let at = script?.dataset.yakAt || ''
   let api = script?.dataset.yakApi || at
   let ask = script?.dataset.yakEdit || 'https://yaks.app/'
   let report = script?.dataset.yakInteraction
@@ -27,6 +27,9 @@
   // A framed app's side-car is the screen's only one: it tells the page
   // around it, which puts its own away while the frame shows (public/frames.js).
   let framer = globalThis.parent
+  // The platform's embedded friends and Operator panes already sit
+  // inside the app's sidecar.
+  if (!api && framer && framer != globalThis) return
   let drawn = () => {
     if (!framer || framer == globalThis) return
     let tell = (origin = '*') =>
@@ -41,13 +44,13 @@
   // Read against the page: this script is served from the platform, and an
   // import from it reads a relative address against its own.
   let file = script?.dataset.yakSidecar || '_sidecar.js'
-  let sidecar = new URL(api + 'api/' + file, document.baseURI).href
+  let sidecar = new URL((api ? api + 'api/' : '/') + file, location.href).href
   withBody(() =>
     import(sidecar).then(({ appSidecar, look }) => {
       // Filters and textures share the page's origin. Home has the site
       // files at its root, a hosted app under its mounted editor.
       let files = new URL(
-        api === at ? at + '_web/assets/' : '/',
+        at && api === at ? at + '_web/assets/' : '/',
         document.baseURI,
       )
       let css = look.css.replaceAll('url("_ui/', 'url("' + files.href + '_ui/')
@@ -55,7 +58,7 @@
       root.append(document.createRange().createContextualFragment(look.html))
       inCorner(host)
       appSidecar({ root, host, at, api, ask, report, version })
-      drawn()
+      if (script?.dataset.yakEdit) drawn()
     }).catch((error) => {
       // The reporter (report.js) hears it.
       if (document.visibilityState != 'hidden') globalThis.reportError?.(error)

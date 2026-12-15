@@ -144,6 +144,17 @@ await pageScript(ASSETS, '/', 0, { badge: 'https://yaks.app/' })
 
 // ---- the tests -------------------------------------------------------------
 
+// Every visitor script shares the app mount, including the feedback pill.
+let visitorScripts = (html: string, mount: string) => {
+  let tags = [...html.matchAll(/<script [^>]*data-yak-at="([^"]*)"[^>]*>/g)]
+  assertEquals(tags.map((t) => t[1]), Array(8).fill(mount))
+  let pill = tags.filter(([tag]) => tag.includes('data-yak-sidecar='))
+  assertEquals(pill.length, 1)
+  assertStringIncludes(pill[0][0], 'data-yak-sidecar="_feedback-pill.js"')
+  assert(!pill[0][0].includes('data-yak-edit='))
+  return tags.length
+}
+
 test('a page is served with its base and its reporter', async () => {
   await using scenario = platform()
   let { env, files } = scenario
@@ -158,7 +169,7 @@ test('a page is served with its base and its reporter', async () => {
   assert(html.includes('<base href="/cookbook/">'), html)
   // The opening inline, and the platform's other scripts by address.
   assertEquals(woven(html).length, 1, html)
-  assertEquals(html.split('data-yak-at="/cookbook/"').length - 1, 7, html)
+  visitorScripts(html, '/cookbook/')
   assertStringIncludes(html, 'data-yak-at="/cookbook/" data-yak-version="1"')
   // And the client an app imports is the platform's own, beside the doors it
   // wraps.
@@ -1876,9 +1887,8 @@ test('worker HTML carries its reporter without changing its page or headers', as
       )
       let body = await page.text()
       let scripts = woven(body)
-      assertEquals(scripts.length, 7)
+      assertEquals(scripts.length, visitorScripts(body, at))
       assertEquals(body.includes('_app-'), false)
-      assertEquals(body.split(`data-yak-at="${at}"`).length - 1, 7)
       assertStringIncludes(unwoven(body), html)
       // The worker's own policy still holds, and lets the platform's inline
       // scripts run by their hashes and nothing else.
@@ -1893,7 +1903,7 @@ test('worker HTML carries its reporter without changing its page or headers', as
     })
     let page = await k.at('/cookbook/menu')
     let body = await page.text()
-    assertEquals(body.split('data-yak-at="/cookbook/"').length - 1, 7)
+    visitorScripts(body, '/cookbook/')
     assertStringIncludes(unwoven(body), html)
   }
 })
@@ -3324,7 +3334,7 @@ test("a visitor's page wears the bar that keeps what they made", async () => {
     tags,
     'data-yak-keep="https://yaks.app/install?name=notes" data-yak-keep-says="Keep it"',
   )
-  assertEquals(hashes.length, 7)
+  assertEquals(hashes, await Promise.all(woven(tags).map(hashed)))
 })
 
 // The badge is a door (T-131901): a published app's opens its own page on

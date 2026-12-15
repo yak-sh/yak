@@ -11,7 +11,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Taken } from '@yaks/graph'
 import { purgeEntities } from '@yaks/graph/trash'
 import { line } from '@yaks/query'
-import type { Handlers } from '@yaks/effects'
+import type { Handler, Handlers } from '@yaks/effects'
 import type { Options } from './store.ts'
 import { seeded, type Wake } from '../wake.ts'
 import { DAILY as GIT } from '../git.ts'
@@ -23,7 +23,7 @@ import { appStore, directoryRows, idOf, type Row } from '../directory.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { rewarding } from '@yaks/platform/referral-reward'
 import { plans } from '../payments.ts'
-import { carry } from '../support-reply.ts'
+import { carry, toOperator } from '../support-reply.ts'
 import type { Env } from '../env.ts'
 import { retired } from '../file-retirement.ts'
 import { r2RawObjects } from '../lib/objects.ts'
@@ -114,6 +114,31 @@ export let effects = (_host: unknown, options: Options): Handlers => {
   if (!at.meta) return {}
   let dir = () => inStore(at)
   let stores = at.env.STORE
+  let support = (send: typeof carry): Handler =>
+  async (
+    { entity },
+    _tx,
+    _write,
+    attempt,
+  ) => {
+    try {
+      await send(
+        at.env as Env,
+        {
+          query: async (q) => await at.graph.read(q as Taken),
+          apply: async (rows) => await at.graph.apply(rows, { trusted: true }),
+        },
+        entity.eid,
+        dir(),
+      )
+    } catch (error) {
+      await attempt?.progressed()
+      throw Object.assign(
+        error instanceof Error ? error : new Error(String(error)),
+        { retry: { after: 60000 } },
+      )
+    }
+  }
   return {
     gmail_poll: async ({ entity }, tx, write) => {
       let [row] = await tx.get([entity.eid], ['gmail_mailbox', 'gmail_cursor'])
@@ -258,26 +283,8 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           let { linkedNow } = await import('../chat.ts')
           await linkedNow(at.env as Env, at.graph, event.entity.eid)
         },
-        support_reply: async (event, _tx, _write, attempt) => {
-          try {
-            await carry(
-              at.env as Env,
-              {
-                query: async (q) =>
-                  await at.graph.read(q as Taken),
-                apply: async (rows) =>
-                  await at.graph.apply(rows, { trusted: true }),
-              },
-              event.entity.eid,
-            )
-          } catch (error) {
-            await attempt?.progressed()
-            throw Object.assign(
-              error instanceof Error ? error : new Error(String(error)),
-              { retry: { after: 60000 } },
-            )
-          }
-        },
+        app_feedback: support(toOperator),
+        support_reply: support(carry),
       } satisfies Handlers
       : {}),
     reward_referral: async (event) =>

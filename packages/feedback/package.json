@@ -5,11 +5,56 @@
   "exports": {
     ".": "./mod.ts",
     "./hosted": "./hosted.ts",
-    "./session": "./session.ts"
+    "./session": "./session.ts",
+    "./browser": "./browser.ts",
+    "./capture": "./capture.ts",
+    "./limits": "./limits.ts",
+    "./page": "./page.ts",
+    "./page-image": "./page-image.ts",
+    "./routing": "./routing.ts",
+    "./sidecar": "./sidecar.ts",
+    "./sidecar-view": "./sidecar-view.ts"
   },
   "license": "Apache-2.0",
   "description": "The feedback tool and support thread workflow for yak and yaks.app.",
   "dependencies": {
-    "@yaks/tools": "0.2.41"
+    "@yaks/api": "0.2.41",
+    "@yaks/draft": "0.2.41",
+    "@yaks/fp": "0.2.41",
+    "@yaks/graph": "0.2.41",
+    "@yaks/react": "0.2.41",
+    "@yaks/tools": "0.2.41",
+    "@yaks/tracker": "0.2.41",
+    "@yaks/ui": "0.2.41",
+    "@yaks/ux": "0.2.41",
+    "html2canvas-pro": "2.6.6",
+    "lucide": "1.31.0"
+  },
+  "runs": {
+    "./browser": [
+      "browser"
+    ],
+    "./capture": [
+      "browser"
+    ],
+    "./page-image": [
+      "browser"
+    ],
+    "./sidecar": [
+      "browser"
+    ],
+    "./sidecar-view": [
+      "browser"
+    ]
+  },
+  "devDependencies": {
+    "@yaks/testing": "0.2.41",
+    "linkedom": "^0.18.12",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0",
+    "react-dom": "^18.3.0 || ^19.0.0"
   }
 }

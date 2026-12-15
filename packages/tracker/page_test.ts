@@ -49,6 +49,7 @@ let page = (
   scripts: Script[] = [],
   builtins: { Array: unknown } = { Array },
   dom?: Dom,
+  yakTrail?: string,
 ) => {
   let asked: string[] = []
   let sent: Blob[] = []
@@ -109,7 +110,9 @@ let page = (
   }
   let scope = {
     document: {
-      currentScript: { dataset: { yakAt: '/cookbook/', yakVersion: '5' } },
+      currentScript: {
+        dataset: { yakAt: '/cookbook/', yakVersion: '5', yakTrail },
+      },
       baseURI: at,
       scripts,
       documentElement: dom?.root,
@@ -772,6 +775,15 @@ test('a press and what the page then showed go with the next report, and nothing
       'shown: The sign-in could not start.',
     ],
   )
+})
+
+test('a preview keeps a local feedback trail without starting error reporting', () => {
+  let { document } = parseHTML('<a href="/cookbook/menu">Menu</a>')
+  let p = page({}, [], { Array }, undefined, '')
+  p.heard.get('click')!({ target: document.querySelector('a') })
+  let context = Reflect.get(p.win, Symbol.for('yaks.report-context'))
+  equal(context(), [{ category: 'press', message: 'Menu to /cookbook/menu' }])
+  equal(p.heard.has('error'), false)
 })
 
 test('what the person pressed and was shown is the context the Operator reads', () => {

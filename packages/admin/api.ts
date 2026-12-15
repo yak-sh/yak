@@ -629,6 +629,7 @@ export let setFreeSpaces = (
 export type SupportThread = {
   eid: string
   title: string
+  page?: { trail: string[]; screenshot?: string }
   /** the words that opened it, whole */
   words?: string
   link: string
@@ -668,6 +669,25 @@ export let supportNow = (
   thread: string,
 ): Promise<SupportThread> =>
   said(sent(apex(`${SUPPORT}?thread=${encodeURIComponent(thread)}`), session))
+
+/** The private JPEG attached to a thread, fetched only on request. */
+export let supportScreenshot = async (
+  session: string,
+  thread: string,
+): Promise<ReadableStream<Uint8Array>> => {
+  let query = new URLSearchParams({ thread, screenshot: '1' })
+  let r = await sent(apex(`${SUPPORT}?${query}`), session)
+  if (r.status == 404) {
+    await r.body?.cancel()
+    throw new CallError('not_found', `No screenshot for thread ${thread}.`)
+  }
+  if (!r.ok) return said<never>(Promise.resolve(r))
+  if (!r.body || r.headers.get('content-type') != 'image/jpeg') {
+    await r.body?.cancel()
+    throw new Error('The support service did not return a JPEG.')
+  }
+  return r.body
+}
 
 /** The platform's answer in a thread: its words, the message it answers, the
  * fix it links with what this graph holds of it (a commit's message, or

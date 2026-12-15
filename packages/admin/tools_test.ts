@@ -382,6 +382,53 @@ test('support lists threads with their outcome and fixes, narrowed on request, a
   }
 })
 
+test('support reads the page trail and fetches the private screenshot only on request', async () => {
+  let { host, kept, ask } = await box()
+  let cwd = Deno.makeTempDirSync()
+  let bytes = new Uint8Array([255, 216, 255, 217])
+  try {
+    await kept('own@example.com', 'own-bearer')
+    await answering((url, init) => {
+      equal(
+        new Headers(init?.headers).get('authorization'),
+        'Bearer own-bearer',
+      )
+      let q = new URL(url).search
+      if (q == '?thread=t1&screenshot=1') {
+        return new Response(bytes, {
+          headers: { 'content-type': 'image/jpeg' },
+        })
+      }
+      equal(q, '?thread=t1')
+      return Response.json({
+        eid: 't1',
+        text: 'Missing chart.',
+        page: {
+          trail: ['Opened chart', 'Clicked draw'],
+          screenshot: '/private.jpg',
+        },
+        link: 'L',
+      })
+    }, async () => {
+      let read = body(await ask('admin_support', { thread: 't1' }))
+      ok(read.includes('Opened chart\nClicked draw'))
+      ok(read.includes('--screenshot'))
+      let args = { thread: 't1', cwd, screenshot: 'feedback.jpg' }
+      let to = body(await ask('admin_support', args))
+      equal(to, `${cwd}/feedback.jpg`)
+      equal(Deno.readFileSync(to), bytes)
+      await assertRejects(
+        () => ask('admin_support', args),
+        CallError,
+        'already exists',
+      )
+    })
+  } finally {
+    await host.close()
+    Deno.removeSync(cwd, { recursive: true })
+  }
+})
+
 test("each support conversation is copied to the owner as its own thread, both sides, once, and never the owner's own or a test account's", async () => {
   let copy = { copy: ['jeff@example.com'], copyFrom: 'support@box.test' }
   let thread = (

@@ -8,6 +8,7 @@ import { type Host, url } from '@yaks/platform/host'
 import { createElement as h } from 'react'
 import { markup } from '@yaks/html'
 import { SiteDashboard } from '@yaks/platform/site-header'
+import { FEEDBACK_PILL } from '@yaks/platform/skins'
 import { island } from '@yaks/platform/site-nav'
 import { DATA_TIMING } from '@yaks/platform/ladder'
 import { INTERACTION_PATH, OPEN_PATH } from '@yaks/timing/interaction'
@@ -142,6 +143,7 @@ export let links = (
     names = NAMES,
     base,
     reported = false,
+    sidecar = reported,
     favicon = true,
     beforeSheet = '',
     skins,
@@ -149,6 +151,7 @@ export let links = (
     names?: typeof NAMES
     base?: string
     reported?: boolean
+    sidecar?: boolean
     favicon?: boolean
     beforeSheet?: string
     skins?: Record<string, string>
@@ -185,12 +188,21 @@ export let links = (
         openScript(undefined, undefined, programs?.open)
       }</script>`
   }${interaction(env, names, base)}${base ? '' : replay(env, names)}
+${sidecar ? '' : feedbackTag(at('edit.js'), base?.split('_web/assets/')[0])}
 ${icon}
 <link rel="preload" href="${at(FONT)}" as="font" type="font/woff2" crossorigin>
 ${beforeSheet ? beforeSheet + '\n' : ''}<link rel="stylesheet" href="${
     at(sheet)
   }"${choices}>`
 }
+
+/** The feedback-only pill for pages with no other sidecar. */
+export let feedbackTag = (script: string, mount?: string) =>
+  `<script src="${
+    esc(script)
+  }" defer fetchpriority="low" data-yak-sidecar="${FEEDBACK_PILL}"${
+    mount ? ` data-yak-at="${esc(mount)}"` : ''
+  }></script>`
 
 // The platform's scripts an app's page is woven (page-script.ts), the
 // reporter first: the home app's pages come with them (site.ts `HOME`).

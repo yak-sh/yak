@@ -57,7 +57,8 @@ let page = (
   given = lines(3),
   reduced = false,
   news?: (line: Line) => boolean,
-  { below = 2700, bring, display, lag = false }: {
+  { below = 2700, bring, display, lag = false, fitViewport }: {
+    fitViewport?: boolean
     below?: number
     bring?: (take: number) => { lines: Line[]; more: boolean }
     display?: ConversationProps['display']
@@ -196,6 +197,7 @@ let page = (
         more,
         now,
         pane: () => pane,
+        fitViewport,
         news,
         display,
       }),
@@ -437,6 +439,13 @@ test('the page is held to what a person sees while a keyboard covers part of it 
   equal(seen({ height: 508, scale: 1, offsetTop: 336 }, 0, false, 844), {
     top: true,
   })
+})
+
+test('a floating conversation leaves the surrounding page where its reader scrolled', () => {
+  using p = page('', lines(3), false, undefined, { fitViewport: false })
+  p.type()
+  p.keyboard(300)
+  equal([p.pageY(), p.frame()], [300, 844])
 })
 
 test('a keyboard opening shortens its pane at the newest, and the page stays at its top', () => {

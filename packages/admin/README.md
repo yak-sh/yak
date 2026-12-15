@@ -217,7 +217,15 @@ yak admin comp ada plus 'partner site' --as admin@bot.yak.sh
 yak admin comp ada revoke --as admin@bot.yak.sh
 ```
 
-## The owner's copy of a support conversation
+## Support conversations
+
+`yak admin support <thread>` shows the conversation and the page trail shared
+with the opening message. When the person included a screenshot, use
+`yak admin support <thread> --screenshot .scratch/feedback.jpg` to save the
+private JPEG to a new file in an existing directory. Reading the thread and
+downloading its screenshot both require a platform owner.
+
+### The owner's copy
 
 `support` with text, a fix or `--complete` reaches the thread's person on
 yaks.app. With `copy` set, the box sends the first address listed a copy of the

@@ -4,6 +4,7 @@ import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { markup } from '@yaks/html'
 import { SiteDashboard } from './site-header.ts'
+import { FEEDBACK_PILL } from './skins.ts'
 import { INVITE_CODE, island } from './site-nav.ts'
 
 let page = (
@@ -111,6 +112,14 @@ test('a home app page draws the pencil its sign-in check answers, and only that 
     tag: ['/edit.js', '/home/', '7'],
   })
   assertEquals(await drawn(), { asked: '/login/who?dashboard', tag: null })
+})
+
+test('a visitor to the shared home page gets feedback without editing tools', async () => {
+  let { document } = page(false, { signedIn: false }, '/edit.js')
+  await new Promise((done) => setTimeout(done))
+  let tag = document.querySelector('script[data-yak-sidecar]')!
+  assertEquals(tag.getAttribute('data-yak-sidecar'), FEEDBACK_PILL)
+  assertEquals(tag.hasAttribute('data-yak-edit'), false)
 })
 
 // What only a person signed in may see (their invite code) is asked for only

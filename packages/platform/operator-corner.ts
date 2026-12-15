@@ -6,6 +6,7 @@
  *
  * @module
  */
+import { camera } from '@yaks/feedback/capture'
 import type { Bound, Change } from '@yaks/ux/sidecar'
 import { slideAddress } from '@yaks/ui/slide'
 import { attentive, editing } from './operator-go-browser.ts'
@@ -50,6 +51,7 @@ export let operatorCorner = (
   let isEditing = editing(doc, new AbortController().signal)
   let key = 'yaks:operator-panel:' + ask
   let snapshot = snapshotOf(doc, ask)
+  let picture = camera(doc, api)
   let unread = tab.querySelector<HTMLElement>('.Sidecar_Unread')
   let label = tab.getAttribute('aria-label') ?? ''
   let frame = doc.createElement('iframe')
@@ -88,7 +90,7 @@ export let operatorCorner = (
     page = at
     open = next
     if (open) {
-      painter().catch((error) => globalThis.reportError?.(error))
+      void picture.warm()
       waiting(false)
     }
     try {
@@ -96,28 +98,12 @@ export let operatorCorner = (
     } catch { /* optional storage */ }
     if (ready) post()
   }
-  // What draws the page's picture, fetched as the panel opens, so the first
-  // message's picture does not wait for it.
-  let painting: Promise<typeof import('./operator-page-image.ts')> | undefined
-  let painter = () =>
-    painting ??= import(
-      new URL(api + 'api/_operator-page-image.js', doc.baseURI).href
-    ).catch((error) => {
-      painting = undefined
-      throw error
-    })
   let capture = async (id: string) => {
     let current = context()
     let detail = snapshot.capture(
       current.page == page.page ? { ...page, ...current } : current,
     )
-    let image = await Promise.race([
-      painter().then(({ pageImage }) => pageImage(doc)).catch((error) => {
-        globalThis.reportError?.(error)
-        return null
-      }),
-      new Promise<null>((done) => setTimeout(() => done(null), 3000)),
-    ])
+    let image = await picture.take()
     frame.contentWindow?.postMessage({
       name: PANEL_MESSAGE,
       type: 'snapshot',

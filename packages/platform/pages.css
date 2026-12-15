@@ -1202,6 +1202,18 @@
   .Support_Input {
     width: 100%;
   }
+  .Support_Page {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .Support_Page img {
+    max-width: 100%;
+  }
+  .Support_Actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
   /* A new chat's ways to start (operator-page.ts `chatPage`), just over the
      box, which sits at the foot as in any chat. */
   .Talk_Starts {

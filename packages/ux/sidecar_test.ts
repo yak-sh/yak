@@ -153,6 +153,22 @@ test('a tab with no pane asks the page, and edit mode lights it', () => {
   )
 })
 
+test('a press inside a closed shadow root stays inside its open pane', () => {
+  let { document, press, shown } = page()
+  press('[data-item=friends]')
+  let pane = document.querySelector<HTMLElement>('[data-pane~=friends]')!
+  let click = new document.defaultView!.Event('pointerdown', { bubbles: true })
+  // At the document a closed root exposes only its outer host.
+  pane.addEventListener('pointerdown', () => {
+    Object.defineProperty(click, 'target', { value: document.body })
+    Object.defineProperty(click, 'composedPath', {
+      value: () => [document.body],
+    })
+  })
+  pane.dispatchEvent(click)
+  equal(shown(), ['friends'])
+})
+
 test('a press elsewhere on the page shuts the open pane', () => {
   let { document, root, press, shown } = page()
   press('[data-item=friends]')

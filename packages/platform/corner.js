@@ -55,7 +55,7 @@ export let cornerTools = () => {
   top: calc(8px + env(safe-area-inset-top, 0px)) !important;
   flex-direction: column-reverse !important;
   --yaks-corner-stack: column-reverse !important;
-  --yaks-corner-panel: 0 calc(100% + 6px) auto auto !important;
+  --yaks-corner-panel: calc(100% + .75rem) 0 auto auto !important;
 }
 :host([at=br]), :host([at=tr]), :host([at=raised]) {
   right: calc(8px + env(safe-area-inset-right, 0px)) !important;
@@ -63,10 +63,10 @@ export let cornerTools = () => {
 :host([at=bl]), :host([at=tl]) {
   left: calc(8px + env(safe-area-inset-left, 0px)) !important;
   align-items: flex-start !important;
-  --yaks-corner-panel: auto auto 0 calc(100% + 6px) !important;
+  --yaks-corner-panel: auto auto calc(100% + .75rem) 0 !important;
 }
 :host([at=tl]) {
-  --yaks-corner-panel: 0 auto auto calc(100% + 6px) !important;
+  --yaks-corner-panel: calc(100% + .75rem) auto auto 0 !important;
 }
 :host([at=hidden]) { display: none !important }
 @media print {

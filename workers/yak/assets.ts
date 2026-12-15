@@ -35,6 +35,7 @@ import {
 } from '@yaks/platform/home/assets'
 import { playerStyle } from '@yaks/replay/assets'
 import {
+  FEEDBACK_PILL,
   kitSheet,
   nativeSkin,
   pageSheet,
@@ -149,19 +150,24 @@ export let ASSETS: Asset[] = [
     name: nativeSkin(name),
     body: () => JSON.stringify(nativeLooks(name)),
   })),
-  ...SKINS.map(({ name }): Asset => ({
-    name: sidecarScript(name),
+  { name: '_feedback.js', bundle: of('@yaks/feedback/browser') },
+  ...[...SKINS, { name: '' }].map(({ name }): Asset => ({
+    name: name ? sidecarScript(name) : FEEDBACK_PILL,
     body: async (signal) => {
       let code = await make({
-        name: sidecarScript(name),
-        bundle: of('@yaks/platform/app-sidecar'),
+        name: name ? sidecarScript(name) : FEEDBACK_PILL,
+        bundle: of(
+          name
+            ? '@yaks/platform/app-sidecar'
+            : '@yaks/platform/feedback-corner',
+        ),
       }, signal)
       let { appSidecarLook } = await import('@yaks/platform/app-sidecar-view')
       let text = typeof code == 'string'
         ? code
         : new TextDecoder().decode(code as Uint8Array)
       return `${text}\nexport let look = ${
-        JSON.stringify(await appSidecarLook(name))
+        JSON.stringify(await appSidecarLook(name, !name))
       };\n`
     },
   })),

@@ -8,6 +8,7 @@ import { aloneOf, editOf, seenBadge } from './apps.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { pageScript } from './page-script.ts'
 import { assets } from './binding-probe.ts'
+import { FEEDBACK_PILL } from '@yaks/platform/skins'
 import { chatPath } from '@yaks/platform/routes'
 
 let ASSETS = assets()
@@ -60,7 +61,10 @@ test('the side-car is woven after the badge, saying where the chat is', async ()
   ok(!pencil.hasAttribute('data-yak-note'))
   ok(scripts.at(-2)!.hasAttribute('data-yak-badge'))
   equal(hashes.length, scripts.length)
-  ok(!(await woven()).scripts.some((s) => s.textContent == code))
+  let visitor = (await woven()).scripts.find((s) => s.textContent == code)!
+  equal(visitor.getAttribute('data-yak-sidecar'), FEEDBACK_PILL)
+  equal(visitor.getAttribute('data-yak-at'), '/cookbook/')
+  ok(!visitor.hasAttribute('data-yak-edit'))
 })
 
 let box = (left: number, top: number, right: number, bottom: number) =>

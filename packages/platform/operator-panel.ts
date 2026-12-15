@@ -1,14 +1,15 @@
 /** An Operator chat framed beside a page, an app’s or a browser extension’s side panel’s, and the page’s context. @module */
 
+import { snapshotScale } from '@yaks/feedback/limits'
+export { snapshotScale }
+
 export let PANEL = '/_operator-panel'
 export let PANEL_START = '/operator/panel'
 /** The name each message between the frame and its parent carries: an app's
  * page, or the yaks.app extension's side panel, whose half of them is
  * @yaks/extension/frame. */
 export { FRAME as PANEL_MESSAGE } from '@yaks/extension/frame'
-/** The most a page snapshot sent with a message may weigh, in bytes: the
- * visible page at the device's pixel ratio, as a JPEG. */
-export let SNAPSHOT_BYTES = 3_000_000
+export { SNAPSHOT_BYTES } from '@yaks/feedback/limits'
 
 /** Why the panel shows no chat: its session ended (`signin`), the person
  * opened it signed out (`signedout`), it could not connect, or its ticket is
@@ -65,12 +66,6 @@ export type PageContext = {
   screenshot?: string
   sameAs?: string
 }
-
-/** How many pixels a picture of a page draws per CSS pixel, on a screen of
- * `ratio` device pixels to one: as many as the screen shows, so its words
- * read as sharp as they do there, up to 3. */
-export let snapshotScale = (ratio = 1): number =>
-  Math.min(3, Math.max(1, ratio || 1))
 
 /** What the picture a page takes of itself is marked with among a message's
  * files, apart from the files the person chose: the page's title, else the

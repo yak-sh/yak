@@ -1929,6 +1929,17 @@ let serve = async (
     headers,
     ...signal ? { signal: AbortSignal.any([req.signal, signal]) } : {},
   })
+  // A draft link identifies the app. The visitor gets their own private
+  // chat receipt, even when the link itself names a signed-in writer.
+  if (path == '/api/feedback') {
+    let { pageFeedback } = await import('./feedback.ts')
+    return privateResponse(
+      await pageFeedback(req, env, dir, {
+        app: { space, app: found.app },
+        person: null,
+      }),
+    )
+  }
   if (path.startsWith(FORM) && req.method == 'GET') {
     if (found.of && found.of.branch == null) return no(503)
     let { forms } = await import('./forms.ts')

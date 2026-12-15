@@ -2,7 +2,14 @@
 // this door only mounts that page onto the app's existing API and identity.
 import type { Env } from './env.ts'
 import type { Hosting } from '../../packages/browse/hosting.ts'
-import { assetFile, interaction, named } from './sheets.ts'
+import { reportTag } from '@yaks/platform/early-report'
+import {
+  asset as namedAsset,
+  assetFile,
+  feedbackTag,
+  interaction,
+  named,
+} from './sheets.ts'
 import { ADDRESS } from '@yaks/platform/routes'
 
 /** The data editor's skin beside its page, by `name` (@yaks/platform/ladder
@@ -86,13 +93,17 @@ export let webPage = async (
     'rel="manifest" crossorigin="use-credentials"',
   )
   // JSON lives as data, never executable text supplied by an app or person.
+  let base = host.page + '/assets/'
+  let file = (name: string) => namedAsset(env, name, undefined, base)
   let data = JSON.stringify(
     host,
   ).replaceAll('<', '\\u003c')
   page = page.replace(
     '<head>',
     `<head><script>globalThis.YAK_WEB=${data}</script>${
-      interaction(env, undefined, host.page + '/assets/')
+      reportTag(file('report.js'), at + '/')
+    }${feedbackTag(file('edit.js'), at + '/')}${
+      interaction(env, undefined, base)
     }`,
   )
   return new Response(req.method == 'HEAD' ? null : page, {

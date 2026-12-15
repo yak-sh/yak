@@ -1,4 +1,5 @@
 import { AHEAD, READY } from '@yaks/ui/navigate'
+import { FEEDBACK_PILL } from './skins.ts'
 import { MANAGE } from './routes.ts'
 
 export let WHO = '/login/who'
@@ -50,20 +51,21 @@ export let island = (module: string, pencil?: string) =>
   let who
   checking.then((answer) => {
     who = answer
+    if (${!!pencil}) {
+      let tag = document.createElement('script')
+      let release = document.querySelector('script[data-yak-version]')?.dataset.yakVersion
+      if (release) tag.dataset.yakVersion = release
+      let attributes = who?.pencil ?? { 'data-yak-sidecar': '${FEEDBACK_PILL}' }
+      for (let [name, value] of Object.entries(attributes)) tag.setAttribute(name, value)
+      tag.src = ${JSON.stringify(pencil ?? '')}
+      document.head.append(tag)
+    }
     if (!who) return
     mark(who.signedIn)
     try {
       who.signedIn ? localStorage.setItem(key, '1') : localStorage.removeItem(key)
     } catch {}
     if (!who.signedIn) linkToOpen()?.removeAttribute('${READY}')
-    if (who.pencil && ${!!pencil}) {
-      let tag = document.createElement('script')
-      let release = document.querySelector('script[data-yak-version]')?.dataset.yakVersion
-      if (release) tag.dataset.yakVersion = release
-      for (let [name, value] of Object.entries(who.pencil)) tag.setAttribute(name, value)
-      tag.src = ${JSON.stringify(pencil ?? '')}
-      document.head.append(tag)
-    }
   }).catch((error) => globalThis.reportError?.(error))
   let warm = async () => {
     let to = remembered ? '${MANAGE}' : (await checking)?.dashboard

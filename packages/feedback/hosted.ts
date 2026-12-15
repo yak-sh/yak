@@ -20,10 +20,13 @@ export type Support<T extends Thread> = {
   login: string
   email: string
   receipt?: Receipt
+  /** Issue a private receipt for a signed-out browser conversation. */
+  page?: boolean
   read: (eid: string) => Promise<T | null>
   opens: (thread: T) => Promise<boolean>
   open: (words: string, yak?: string) => Promise<{ thread: T; where: string }>
   add: (thread: T, words: string) => Promise<T>
+  respond?: (thread: T, words: string, complete: boolean) => Promise<T>
   recent: (adding: boolean) => Promise<number>
   within: () => Promise<boolean>
   answer: (thread: T, lead: string, receipt?: string) => Reply
@@ -102,13 +105,26 @@ export let submit = async <T extends Thread>(
   args: Record<string, unknown>,
 ): Promise<Reply> => {
   let words = args.text == null ? '' : text(args.text, 'text').trim()
+  let responding = args.reply === true || args.complete === true
+  if (responding && (!words || !args.thread)) {
+    throw new CallError('arguments', 'Name the thread and give the reply text.')
+  }
   if (args.thread != null) {
     let thread = await reading(support, text(args.thread, 'thread'))
+    if (responding) {
+      if (!support.respond || !support.signedIn) {
+        throw new CallError('access', 'Only the app’s space owner can answer.')
+      }
+      return support.answer(
+        await support.respond(thread, words, args.complete === true),
+        'Replied in the support thread.',
+      )
+    }
     if (!words) return support.answer(thread, 'The thread as it stands:')
     await admitted(support, true)
     return support.answer(
       await support.add(thread, words),
-      'Added to the thread. The people who run yaks.app are told.',
+      'Added to the thread. Support is notified.',
     )
   }
   if (!words) {
@@ -120,7 +136,7 @@ export let submit = async <T extends Thread>(
   let yak = yakVersion(args.yak_version)
   await admitted(support, false)
   let { thread, where } = await support.open(words, yak)
-  let receipt = !support.signedIn && yak
+  let receipt = !support.signedIn && (yak || support.page)
     ? await support.receipt?.seal(thread.eid)
     : undefined
   let reply = 'Kept as a thread for the people who run yaks.app' +

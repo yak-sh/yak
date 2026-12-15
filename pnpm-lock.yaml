@@ -2313,9 +2313,52 @@ importers:
 
   packages/feedback:
     dependencies:
+      '@yaks/api':
+        specifier: 0.2.41
+        version: link:../api
+      '@yaks/draft':
+        specifier: 0.2.41
+        version: link:../draft
+      '@yaks/fp':
+        specifier: 0.2.41
+        version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.41
+        version: link:../graph
+      '@yaks/react':
+        specifier: 0.2.41
+        version: link:../react
       '@yaks/tools':
         specifier: 0.2.41
         version: link:../tools
+      '@yaks/tracker':
+        specifier: 0.2.41
+        version: link:../tracker
+      '@yaks/ui':
+        specifier: 0.2.41
+        version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.41
+        version: link:../ux
+      html2canvas-pro:
+        specifier: 2.6.6
+        version: 2.6.6
+      lucide:
+        specifier: 1.31.0
+        version: 1.31.0
+    devDependencies:
+      '@yaks/testing':
+        specifier: 0.2.41
+        version: link:../testing
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/file:
     dependencies:
@@ -4589,6 +4632,9 @@ importers:
       '@yaks/extension':
         specifier: 0.2.41
         version: link:../extension
+      '@yaks/feedback':
+        specifier: 0.2.41
+        version: link:../feedback
       '@yaks/file':
         specifier: 0.2.41
         version: link:../file
@@ -4748,9 +4794,6 @@ importers:
       fast-png:
         specifier: 8.0.0
         version: 8.0.0
-      html2canvas-pro:
-        specifier: 2.6.6
-        version: 2.6.6
       idiomorph:
         specifier: 0.8.0
         version: 0.8.0

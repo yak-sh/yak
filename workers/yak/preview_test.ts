@@ -108,6 +108,22 @@ test('a legacy page filename redirects within its draft preview', async () => {
   equal((await request('about/?lang=en')).status, 200)
 })
 
+test('feedback on a shared draft belongs to the visitor holding its receipt', async () => {
+  let post = (body: object) =>
+    request('api/feedback', {
+      method: 'POST',
+      headers: { origin: 'null', 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  let res = await post({ text: 'The preview needs more contrast.' })
+  equal(res.status, 200)
+  equal(res.headers.get('access-control-allow-origin'), '*')
+  let { thread, receipt } = await res.json()
+  ok(receipt)
+  equal((await post({ thread })).status, 403)
+  equal((await (await post({ thread: receipt })).json()).thread, thread)
+})
+
 for (let q of ['.draft_note%7C.draft_image', '(.draft_note%7C.draft_image)']) {
   test(`a preview answers an escaped OR query: ${q}`, async () => {
     let res = await request('api/query?' + q)

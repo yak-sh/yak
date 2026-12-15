@@ -11,6 +11,9 @@ export let skin = (name?: string | null) => skinChoice(SKINS, name).name
 
 export let nativeSkin = (name?: string | null) => `_skin-${skin(name)}.json`
 
+/** The visitor's feedback button, without any editor tools. */
+export let FEEDBACK_PILL = '_feedback-pill.js'
+
 // Keep answering the original path for apps already open.
 export let sidecarScript = (name?: string | null) =>
   skin(name) === SKINS[0].name ? '_sidecar.js' : `_sidecar-${skin(name)}.js`

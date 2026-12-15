@@ -116,6 +116,8 @@ part draws which control.
   in Chrome's side panel, signed in as the person is on yaks.app, with a small
   bridge that lets the Operator read and act on the tab beside it.
 - **@yaks/face**: Finds faces in uploaded photos and stores portrait crops.
+- **@yaks/feedback**: The feedback tool and support thread workflow for yak and
+  yaks.app.
 - **@yaks/file**: Files as entities: a path read in a root (a repository's tree,
   or a volume a machine mounts), the lines of a file an entity sits at, and what
   fills each volume of a machine, day by day.

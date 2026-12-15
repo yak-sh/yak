@@ -57,7 +57,7 @@
  *
  * @module
  */
-import { sidecarScript, SKINS } from './skins.ts'
+import { FEEDBACK_PILL, sidecarScript, SKINS } from './skins.ts'
 import { CLIENT_MODULES } from './client-modules.ts'
 import { EDIT_CLIENT } from './edit-client-path.ts'
 import { UPLOAD_CLIENT } from './upload-client-path.ts'
@@ -527,6 +527,13 @@ export let personal = (url: string): boolean =>
 export let scope = (host: string, mount: string | null, at: string): string =>
   `${host} ${mount ?? ''} ${at}`
 
+/** The three modules a visitor can load on any app or preview. */
+export let FEEDBACK_MODULES = [
+  '/' + FEEDBACK_PILL,
+  '/_feedback.js',
+  '/_operator-page-image.js',
+]
+
 /** The platform's modules an app's pages import from its `/api/`: one file
  * for every app. */
 export let CLIENT: string[] = [
@@ -540,7 +547,7 @@ export let CLIENT: string[] = [
   '/_wire.js',
   '/_edit.js',
   ...SKINS.map(({ name }) => '/' + sidecarScript(name)),
-  '/_operator-page-image.js',
+  ...FEEDBACK_MODULES,
 ]
 
 /** The store client under a name of its bytes, the address a page of

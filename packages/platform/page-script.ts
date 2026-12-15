@@ -28,7 +28,7 @@ import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { openScript } from '@yaks/platform/open-script'
 import { EARLY_REPORT } from '@yaks/platform/early-report'
 import { holdProgram } from '@yaks/platform/hold'
-import { sidecarScript } from './skins.ts'
+import { FEEDBACK_PILL, sidecarScript } from './skins.ts'
 import { SEEN } from '@yaks/platform/ladder'
 
 type Assets = { fetch: (req: Request) => Promise<Response> }
@@ -148,6 +148,8 @@ export let pageScript = async (
       scripts.map((s): Script | Sourced => files ? { src: files(s.file) } : s)
     if (draft) {
       return tagged(at, version, [
+        [report, { 'data-yak-trail': '' }],
+        [pencil, { 'data-yak-sidecar': FEEDBACK_PILL }],
         [location],
         [release, { 'data-yak-draft': draft }],
       ])
@@ -196,6 +198,9 @@ export let pageScript = async (
         'data-yak-interaction': timings,
         ...doors,
       }])
+    } else if (!api) {
+      // The home app's island chooses its sidecar after checking sign-in.
+      worn.push([pencil, { 'data-yak-sidecar': FEEDBACK_PILL }])
     }
     if (bar) {
       worn.push([barred, {

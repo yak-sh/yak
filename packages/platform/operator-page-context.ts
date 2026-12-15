@@ -1,8 +1,6 @@
 // Page context is gathered outside the frame. Control values stay on the page.
+import { PRIVATE, trailOf } from '@yaks/feedback/capture'
 import type { PageContext } from './operator-panel.ts'
-
-export let PRIVATE =
-  'input, textarea, select, [contenteditable], [data-private], [data-sensitive]'
 
 let words = (text: string | null | undefined) =>
   text?.trim().replace(/\s+/g, ' ').slice(0, 120) ?? ''
@@ -67,15 +65,6 @@ let recentOf = (win: Window, key: string) => {
 let safe = (el: Element | null) =>
   el && !el.closest('yaks-corner, yaks-operator-chat') ? el : null
 
-type Crumbs = { category: string; message: string }[]
-let crumbKey = Symbol.for('yaks.report-context')
-let trailOf = (win: Window) => {
-  let host = win as Window & { [crumbKey]?: () => Crumbs }
-  return (host[crumbKey]?.() ?? [])
-    .slice(-12)
-    .map(({ category, message }) => `${category}: ${message}`)
-}
-
 /** The window a page is seen in: its size, which a picture of it is made
  * at, and whether it is a phone's and dark. */
 export let viewportOf = (
@@ -135,7 +124,7 @@ export let snapshotOf = (doc: Document, key: string) => {
         ...(surroundings ? { surroundings } : {}),
         pointer: pointer?.isConnected ? pathOf(pointer) : '',
         focus: focus?.isConnected ? pathOf(focus) : '',
-        trail: trailOf(win),
+        trail: trailOf(win).slice(-12),
         recentPages: recent(),
       }
     },

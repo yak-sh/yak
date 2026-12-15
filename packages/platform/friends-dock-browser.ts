@@ -1,3 +1,4 @@
+import { feedbackCorner } from './feedback-corner.ts'
 import { searchLists } from '@yaks/ux/search'
 import { inPage } from '@yaks/ui/in-page'
 import { tips } from '@yaks/ui/parts'
@@ -472,12 +473,23 @@ export let start = (
     hold(root, VIEW, () => {
       let o = docking(person)
       let off = bindDock(root, o)
+      let drafts: ReturnType<typeof settingsDrafts> | undefined
+      let feedback = feedbackCorner(
+        root.closest<HTMLElement>('.Sidecar')!,
+        '',
+        () => {
+          drafts = settingsDrafts({ scope: 'feedback', by: person })
+          return { person, drafts, api: '' }
+        },
+      )
       let pane = doc.getElementById(INVITE_PANE)
       let unpane = pane ? bindInvitePane(pane, () => o.graph) : () => {}
       stop = () => {
         stop = () => {}
         off()
         unpane()
+        feedback()
+        drafts?.close()
       }
       return () => stop()
     })

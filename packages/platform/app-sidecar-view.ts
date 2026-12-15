@@ -10,6 +10,7 @@
  */
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { feedbackPane, feedbackTab } from '@yaks/feedback/sidecar-view'
 import { Icon } from '@yaks/ui/Icon'
 import { item, pane, Sidecar, yak } from '@yaks/ui/Sidecar'
 // @ts-types="@yaks/ui/lucide"
@@ -50,6 +51,7 @@ export let appSidecarView = () =>
         'aria-label': 'Chat with the Operator',
         'data-pane': CHAT,
       }),
+      feedbackPane(),
     ),
     h(
       Sidecar.Bar,
@@ -72,7 +74,26 @@ export let appSidecarView = () =>
           face: h(Icon, { of: message }),
           waits: h(Sidecar.Unread, { hidden: true }),
         }),
+        feedbackTab(),
         h(Sidecar.Edit, { role: 'group', 'aria-label': 'Edit mode' }),
+      ),
+    ),
+  )
+
+/** A visitor's pill has just the feedback tab. It needs no identity,
+ * friends or permission to edit the app. */
+let visitor = () =>
+  h(
+    Sidecar,
+    { mod: 'held' },
+    h(Sidecar.Panes, null, feedbackPane()),
+    h(
+      Sidecar.Bar,
+      null,
+      h(
+        Sidecar.Pill,
+        { role: 'tablist', 'aria-label': 'Support' },
+        feedbackTab(),
       ),
     ),
   )
@@ -90,6 +111,10 @@ let OWN = `
 }
 .Sidecar {
   z-index: 2147483647;
+}
+.Sidecar_Panes {
+  position: absolute;
+  inset: var(--yaks-corner-panel, auto 0 calc(100% + .75rem) auto);
 }
 .Sidecar_Pane > iframe {
   display: block;
@@ -118,6 +143,15 @@ let WORN = [
   'Overlay',
   'Sidecar',
   'Tip',
+  'Dock',
+  'Composer',
+  'Form',
+  'ErrorNotice',
+  'Notice',
+  'Drop',
+  'Transcript',
+  'Time',
+  'Check',
 ]
 
 /** The chosen skin and the parts it holds, every sheet's `:root` the shadow
@@ -134,7 +168,7 @@ export let appSidecarCss = async (name?: string) =>
 
 /** The markup and the look, as the deploy writes them beside the side-car's
  * script. */
-export let appSidecarLook = async (name?: string) => ({
-  html: renderToStaticMarkup(appSidecarView()),
+export let appSidecarLook = async (name?: string, guest = false) => ({
+  html: renderToStaticMarkup(guest ? visitor() : appSidecarView()),
   css: await appSidecarCss(name),
 })

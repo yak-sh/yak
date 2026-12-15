@@ -1,17 +1,27 @@
 import { description, feedback } from '@yaks/feedback'
+import {
+  acknowledgement,
+  type Capture,
+  receive,
+  screenshot,
+} from '@yaks/feedback/page'
+import { canAnswer, pageLines } from '@yaks/feedback/routing'
+import { CallError } from '@yaks/tools/errors'
 import { RECEIPT, submit, type Support } from '@yaks/feedback/hosted'
 import { line } from '@yaks/query'
 import { replyTo, url as hostUrl } from '@yaks/platform/host'
-import { within } from '@yaks/workerd/rate'
+import { source, within } from '@yaks/workerd/rate'
 import { caught, failing } from '@yaks/workerd/defects'
 import { opened, seal } from '@yaks/platform/token'
 import { meta } from './speaks.ts'
 import { EITHER } from './preauth.ts'
 import { VERSION } from '@yaks/platform/running'
-import { titling, vouched } from './session.ts'
+import { sessionAt, titling, vouched } from './session.ts'
+import { r2RawObjects } from './lib/objects.ts'
 import { lastApp } from './stream.ts'
 import {
   adding,
+  answer,
   appLines,
   asking,
   lately,
@@ -105,10 +115,15 @@ let receipt = (secret: string) => ({
     ))?.eid ?? null,
 })
 
-let support = (ctx: Ctx, args: Args): Support<Thread> => {
+let support = (
+  ctx: Ctx,
+  args: Args,
+  capture?: () => Capture,
+): Support<Thread> => {
   let { dir, env, person } = ctx
   let met: Bundle[] | null = null
   let store = meta(env)
+  let address = (path: string) => hostUrl(env, path)
   let headers = async () => ({
     ...vouched(asCaller(ctx, null)),
     ...await titling(dir, person),
@@ -124,8 +139,15 @@ let support = (ctx: Ctx, args: Args): Support<Thread> => {
     login: hostUrl(env, '/login'),
     email: replyTo(env),
     receipt: env.SESSION_SECRET ? receipt(env.SESSION_SECRET) : undefined,
-    read: (eid) => read(store, eid),
+    read: async (eid) => {
+      let t = await read(store, eid)
+      if (capture && (!t?.page || t.app != (ctx.app?.app.eid ?? null))) {
+        return null
+      }
+      return t
+    },
     opens: async (thread) => {
+      if (capture) return thread.person == person
       let narrowed = ctx.who?.spaceEid ??
         (ctx.who?.space
           ? (await dir.space(ctx.who.space))?.eid ?? ctx.who.space
@@ -145,6 +167,13 @@ let support = (ctx: Ctx, args: Args): Support<Thread> => {
     },
     within: () =>
       within(env.FEEDBACK_RATE, ctx.source ?? '', failing('rate limit')),
+    respond: async (thread, words, complete) => {
+      if (ctx.app || !await canAnswer(thread, person, dir.role)) {
+        throw new CallError('access', 'Only the app’s space owner can answer.')
+      }
+      await answer(store, thread.eid, { words, complete }, await headers())
+      return (await read(store, thread.eid))!
+    },
     add: async (thread, words) => {
       await adding(
         store,
@@ -157,52 +186,108 @@ let support = (ctx: Ctx, args: Args): Support<Thread> => {
       return (await read(store, thread.eid))!
     },
     open: async (words, yak) => {
-      let { space, app } = await location(ctx, args)
-      met = await metLately(ctx, space)
+      let picture = capture?.()
+      let { space, app } = picture
+        ? ctx.app ?? { space: null, app: null }
+        : await location(ctx, args)
+      if (picture?.bytes && picture.page.screenshot) {
+        await r2RawObjects(env.BLOBS).put(
+          picture.page.screenshot,
+          picture.bytes,
+        )
+      }
+      if (!picture) met = await metLately(ctx, space)
       let at = new Date().toISOString()
-      let me = await signer(dir, person)
+      let me = app && picture ? null : await signer(dir, person)
       let where = app && space
         ? `${space.slug}/${app.slug}${app.version ? ` v${app.version}` : ''}`
         : space?.slug ?? ''
-      let eid = await open(store, { words, ...evidence }, {
-        app: app?.eid ?? null,
-        space: space?.eid ?? null,
-        version: app?.version ?? null,
-        release: VERSION,
-        yak,
-        at,
-      }, {
-        subject: `feedback: ${title(words)}`,
-        lines: [
-          me.from,
-          ...app && space
-            ? appLines(space, app, app.version, env)
-            : where
-            ? [`space ${where}`]
-            : [],
-          ...yak ? [`yak ${yak}`] : [],
-          `yaks.app ${VERSION} · ${at}`,
-          ...!met
-            ? []
-            : met.length
-            ? ['what reached them in the last day:', ...metLines(met)]
-            : ['nothing failed for them in the last day'],
-        ],
-      }, await headers())
+      let eid = await open(
+        store,
+        { words, ...evidence },
+        {
+          capture: picture,
+          app: app?.eid ?? null,
+          space: space?.eid ?? null,
+          version: app?.version ?? null,
+          release: VERSION,
+          yak,
+          at,
+        },
+        !me ? null : {
+          subject: `feedback: ${title(words)}`,
+          lines: [
+            me.from,
+            ...picture ? pageLines(picture.page, address) : [],
+            ...app && space
+              ? appLines(space, app, app.version, env)
+              : where
+              ? [`space ${where}`]
+              : [],
+            ...yak ? [`yak ${yak}`] : [],
+            `yaks.app ${VERSION} · ${at}`,
+            ...!met
+              ? []
+              : met.length
+              ? ['what reached them in the last day:', ...metLines(met)]
+              : ['nothing failed for them in the last day'],
+          ],
+        },
+        await headers(),
+      )
       return { thread: (await read(store, eid))!, where }
     },
-    answer: (thread, lead, receipt) => ({
-      text: `${lead}\n\n${transcript(thread, person)}` + seen(met) +
-        (receipt
-          ? `\n\nKeep this private receipt to read replies with yak feedback --thread '${receipt}'`
-          : person
-          ? `\n\nRead it again with feedback(thread: '${thread.eid}'), or at ${
-            link(env, thread.eid)
-          }`
-          : ''),
-      value: { ...valueOf(thread, env), ...receipt ? { receipt } : {} },
-    }),
+    answer: (thread, lead, receipt) => {
+      let value = valueOf(thread, env)
+      if (capture) value.messages.unshift(acknowledgement(thread))
+      let details = !capture && thread.page
+        ? '\n\n' + pageLines(thread.page, address).join('\n')
+        : ''
+      return {
+        text: `${lead}\n\n${transcript(thread, person)}` + details + seen(met) +
+          (receipt
+            ? `\n\nKeep this private receipt to read replies with yak feedback --thread '${receipt}'`
+            : person
+            ? `\n\nRead it again with feedback(thread: '${thread.eid}'), or at ${
+              link(env, thread.eid)
+            }`
+            : ''),
+        value: { ...value, ...receipt ? { receipt } : {} },
+      }
+    },
   }
+}
+
+/** Use the routing decision that served the page to address its feedback. */
+export let pageFeedback = async (
+  req: Request,
+  env: Ctx['env'],
+  dir: Ctx['dir'],
+  from?: { app: NonNullable<Ctx['app']>; person: string | null },
+) => {
+  let person = from ? from.person : (await sessionAt(req, env))?.person
+  let ctx = {
+    env,
+    dir,
+    app: from?.app,
+    person: person ?? '',
+    source: source(req),
+  }
+  return receive(req, (capture) => support(ctx, {}, capture))
+}
+
+export let pageScreenshot = async (
+  req: Request,
+  env: Ctx['env'],
+  dir: Ctx['dir'],
+  path: string,
+) => {
+  let person = (await sessionAt(req, env))?.person
+  let id = path.split('/')[2]
+  let t = req.method == 'GET' && person && await read(meta(env), id)
+  let mayRead = t && t.page?.screenshot == path &&
+    await opens(t, asking(dir, person!))
+  return screenshot(mayRead ? path : undefined, r2RawObjects(env.BLOBS))
 }
 
 // What the person did and saw before failures that reached them, for their
@@ -228,6 +313,15 @@ export let hostedFeedback: Row = {
     properties: {
       ...feedback.input.properties,
       space: SPACE,
+      reply: {
+        type: 'boolean',
+        description:
+          'As the owner of an app’s space, answer visitor feedback in thread with text. Post progress here as you work.',
+      },
+      complete: {
+        type: 'boolean',
+        description: 'Send the reply and mark the app feedback resolved.',
+      },
       yak_version: {
         type: 'string',
         description: 'The yak release sending this feedback.',

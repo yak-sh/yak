@@ -10,6 +10,7 @@
  * @module
  */
 import { createElement as h } from 'react'
+import { feedbackPane, feedbackTab } from '@yaks/feedback/sidecar-view'
 import { Sidecar, yak } from '@yaks/ui/Sidecar'
 import { setupPane, setupTab } from './blockers-view.ts'
 import {
@@ -32,7 +33,14 @@ export let sidecarView = (friends: DockView) =>
   h(
     Sidecar,
     { id: SIDECAR, 'data-kept': '' },
-    h(Sidecar.Panes, null, setupPane(), dock(friends), invitePane()),
+    h(
+      Sidecar.Panes,
+      null,
+      setupPane(),
+      dock(friends),
+      invitePane(),
+      feedbackPane(),
+    ),
     dockToasts(),
     h(
       Sidecar.Bar,
@@ -44,6 +52,7 @@ export let sidecarView = (friends: DockView) =>
         setupTab(),
         friendsTab(),
         inviteTab(),
+        feedbackTab(),
       ),
     ),
   )

@@ -133,7 +133,7 @@ export let bindSidecar = (root: HTMLElement): Bound => {
     let was = capsule.isConnected
       ? capsule.getBoundingClientRect?.()
       : undefined
-    on.prepend(capsule)
+    on.insertBefore(capsule, on.firstChild)
     let now = capsule.getBoundingClientRect?.()
     let style = win?.getComputedStyle?.(root)
     if (!was?.width || !now?.width || !capsule.animate || !style) return
@@ -251,11 +251,15 @@ export let bindSidecar = (root: HTMLElement): Bound => {
       }),
     )
   }
-  // A press anywhere but the side-car shuts what is open.
+  // A closed shadow root hides its descendants from composedPath() at
+  // the document. Remember the press while the sidecar can still see it.
+  let inside: Event | undefined
+  let within = (e: Event) => {
+    inside = e
+  }
   let away = (e: Event) => {
     if (!state.open) return
-    let path = e.composedPath?.() ?? []
-    if (path.includes(root) || root.contains(e.target as Node)) return
+    if (inside === e) return
     move({ type: 'close' })
   }
   let last = win?.scrollY ?? 0
@@ -272,7 +276,7 @@ export let bindSidecar = (root: HTMLElement): Bound => {
   let yak = root.querySelector<HTMLElement>('.Sidecar_Yak')
   let mark = yak?.querySelector<HTMLElement>('.Badge') ??
     Object.assign(doc.createElement('span'), { className: 'Badge' })
-  if (yak && !mark.isConnected) yak.append(mark)
+  if (yak && !mark.isConnected) yak.appendChild(mark)
   let waits = () => {
     let shown = shownItems()
     let n = shown.flatMap((el) => [...el.querySelectorAll('.Badge')])
@@ -306,8 +310,9 @@ export let bindSidecar = (root: HTMLElement): Bound => {
   waits()
   root.addEventListener('click', click)
   root.addEventListener('animationend', ended)
+  root.addEventListener('pointerdown', within)
   doc.addEventListener('pointerdown', away)
-  win?.addEventListener('scroll', scrolled, { passive: true })
+  if (yak) win?.addEventListener('scroll', scrolled, { passive: true })
   for (let pane of root.querySelectorAll<HTMLElement>(PANE)) {
     pane.hidden = !answers(pane, state.open)
   }
@@ -323,6 +328,7 @@ export let bindSidecar = (root: HTMLElement): Bound => {
       changed?.disconnect()
       root.removeEventListener('click', click)
       root.removeEventListener('animationend', ended)
+      root.removeEventListener('pointerdown', within)
       doc.removeEventListener('pointerdown', away)
       win?.removeEventListener('scroll', scrolled)
     },

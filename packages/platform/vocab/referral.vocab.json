@@ -266,6 +266,14 @@
       "description": "re-read what a chat account's guest raised as its person's once they link it, so a request within their role goes on without waiting for anyone",
       "$comment": "A person's own chat account linked: what its guest raised before is re-read as theirs in each space they sit in (chat.ts `linkedNow`)."
     },
+    "app_feedback": {
+      "effect": true,
+      "created": [
+        "support"
+      ],
+      "target": "(.feedback_page .report.app|.comment.target.feedback_page .comment.target.report.app)",
+      "description": "Tell the space's Operator when a visitor leaves feedback on an app or adds to that conversation."
+    },
     "support_reply": {
       "effect": true,
       "created": [

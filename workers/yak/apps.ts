@@ -1538,6 +1538,13 @@ let appDoor = async (
 ): Promise<Response | null> => {
   let { env, req, path, space, app, who, refuse, json } = asked
   let mayUse = appReads(app.access, who)
+  if (path == '/feedback') {
+    if (!mayUse || itsApp(who, app)) return refuse('not_a_reader')
+    return (await import('./feedback.ts')).pageFeedback(req, env, dir, {
+      person: who.person,
+      app: { space, app },
+    })
+  }
   let fingerprint = fingerprintPath(path)
   if (fingerprint) {
     if (req.method != 'GET' && req.method != 'HEAD') {

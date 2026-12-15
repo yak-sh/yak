@@ -1100,6 +1100,28 @@
       },
       "description": "the `refusal_report` a tool refusal was counted in; one without it waits for the next report, and is never deleted"
     },
+    "feedback_page": {
+      "$id": "urn:uuid:c1e89188-6a9a-4002-bb21-ae5870e45f41",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "properties": {
+        "trail": {
+          "$id": "urn:uuid:d7769b46-01ef-40fb-bfd7-8e74a26dc2b5",
+          "type": "array",
+          "items": { "type": "string" },
+          "stamped": true,
+          "description": "the page's recent breadcrumb trail at the time the person opened feedback"
+        },
+        "screenshot": {
+          "$id": "urn:uuid:ab96987e-cb1c-4bee-8c21-8a4c6cb58719",
+          "type": "string",
+          "stamped": true,
+          "description": "the private path of the JPEG the person chose to share"
+        }
+      },
+      "description": "the context sent with a support thread opened from a page"
+    },
     "support": {
       "$id": "urn:uuid:2140a62f-24b4-4865-9bc2-35e7f338ec27",
       "component": true,

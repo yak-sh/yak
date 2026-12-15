@@ -79,6 +79,7 @@ import {
   supportAnswer,
   supportContracts,
   supportNow,
+  supportScreenshot,
   type SupportThread,
   supportThreads,
   tellNews,
@@ -89,6 +90,7 @@ import {
 } from './api.ts'
 import { documentAt, mockupAt } from './browse-files.ts'
 import { visit } from './browse.ts'
+import { receiveScreenshot } from './screenshot.ts'
 import { frameAt, type Timing } from '@yaks/platform/browser-visit'
 import {
   deploymentReport,
@@ -170,6 +172,17 @@ let listing = (t: SupportThread) => {
     ...fixes.length ? [`fix ${fixes.join('; ')}`] : [],
   ].join('  ·  ')
 }
+
+let conversation = (t: SupportThread) => [
+  t.text,
+  ...t.page?.trail.length ? ['Page trail', ...t.page.trail] : [],
+  ...t.page?.screenshot
+    ? [
+      `Screenshot available with yak admin support ${t.eid} --screenshot <path>`,
+    ]
+    : [],
+  t.link,
+]
 
 let out = (line: string) => console.log(line)
 // A sweep's lines, printed as they come and kept for its answer, which is all a
@@ -878,6 +891,13 @@ export let runs = (
         throw new CallError('thread', 'name the thread to answer')
       }
       let writes = !!(text || reply_to || named || complete)
+      let screenshot = word(a, 'screenshot')
+      if (screenshot && (!thread || writes)) {
+        throw new CallError(
+          'screenshot',
+          'Read one thread to save its screenshot.',
+        )
+      }
       let at = await (writes ? writing(a) : acting(a))
       if (!thread) {
         let { threads } = await supportThreads(at.bearer, {
@@ -894,13 +914,21 @@ export let runs = (
             : 'no thread',
         )]
       }
+      if (screenshot) {
+        let to = within(word(a, 'cwd'), screenshot)
+        let image = await supportScreenshot(at.bearer, thread)
+        if (!await receiveScreenshot(to, image)) {
+          throw new CallError('screenshot', `No directory for ${to}.`)
+        }
+        return [said(call, to)]
+      }
       let fix = named
         ? (await graph.address([named])).get(named) ?? named
         : undefined
       let [row] = fix ? await graph.get([fix]) : []
       if (!writes) {
         let t = await supportNow(at.bearer, thread)
-        return [said(call, [t.text, t.link])]
+        return [said(call, conversation(t))]
       }
       let t = await supportAnswer(at.bearer, thread, {
         text,
@@ -915,7 +943,7 @@ export let runs = (
         said: !!(text || fix),
         complete,
       })
-      return [said(call, [t.text, t.link]), ...copies]
+      return [said(call, conversation(t)), ...copies]
     }),
 
     // A trial of every Operator's email between visits

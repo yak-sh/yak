@@ -322,6 +322,15 @@ export let answer = async (req: Request, env: Env, path: string) => {
   // Shep's answers to support threads (support-door.ts), the owner's
   // door, before the connector for the same reason as the fee's.
   if (path == support.PATH) return support.fetch(req, env)
+  if (
+    path == '/api/feedback' || /^\/support\/[^/]+\/screenshot\.jpg$/.test(path)
+  ) {
+    let { pageFeedback, pageScreenshot } = await import('./feedback.ts')
+    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+    return path == '/api/feedback'
+      ? pageFeedback(req, env, dir)
+      : pageScreenshot(req, env, dir, path)
+  }
   // A support thread's own page (support-page.ts), signed in: the link the
   // feedback tool answers with and the person's Updates lead to.
   if (path.startsWith(`${supportPage.PATH}/`)) {

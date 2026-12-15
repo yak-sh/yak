@@ -301,6 +301,7 @@ test('sheets: a static page names every file of the site it fetches by its bytes
           'apple-touch-icon.png',
           'idle.js',
           'cta.js',
+          'edit.js',
           '_interaction.js',
           '_replay.js',
         ])

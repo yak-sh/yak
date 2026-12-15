@@ -1,4 +1,5 @@
 import { SAYS } from '@yaks/feedback/hosted'
+import { canAnswer, forApp } from '@yaks/feedback/routing'
 // A support thread's page (support.ts), at `/support/<thread>`, the link the
 // feedback tool answers with and the person's Updates lead to
 // (support-reply.ts): what was told yaks.app, every answer after it with the
@@ -24,6 +25,7 @@ import { listingOf } from './operator-lists.ts'
 import { admin } from './tool.ts'
 import {
   adding,
+  answer as respond,
   asking,
   type Fix,
   lately,
@@ -38,19 +40,23 @@ import {
 export let PATH = SUPPORT
 
 /** How a thread stands, in a sentence. */
+let team = (t: Thread) => forApp(t) ? 'App support' : 'yaks.app'
+
 export let standing = (t: Thread) =>
   t.completed
-    ? 'yaks.app closed the support request.'
+    ? `${team(t)} closed the support request.`
     : t.messages.some((m) => m.from == 'platform')
-    ? 'yaks.app replied. The support request is still open.'
-    : 'Waiting for an answer from yaks.app.'
+    ? `${team(t)} replied. The support request is still open.`
+    : `Waiting for an answer from ${team(t)}.`
 
 // Who said one message, to `me` reading it.
-let speaker = (m: Pick<Message, 'from' | 'person'>, me: string) =>
+let speaker = (t: Thread, m: Pick<Message, 'from' | 'person'>, me: string) =>
   m.from == 'platform'
-    ? 'yaks.app'
+    ? team(t)
     : m.person && m.person == me
     ? 'You'
+    : forApp(t)
+    ? 'Visitor'
     : 'Someone in its space'
 
 // A fix as the person reads it: a commit links to its page in the public
@@ -63,13 +69,14 @@ let fixed = (f: Fix) =>
 
 // One message: who said it and when, its words, and the fix it links.
 let message = (
+  t: Thread,
   m: Pick<Message, 'from' | 'person' | 'at' | 'words' | 'fixes'>,
   me: string,
 ) =>
   h(
     Card,
     {
-      title: speaker(m, me),
+      title: speaker(t, m, me),
       subtitle: m.at ? h(Time, { at: m.at }) : null,
     },
     h('div', { className: 'Support_Words' }, markdown(m.words)),
@@ -85,18 +92,43 @@ let message = (
 
 /** The thread as `me` reads it: what opened it, each message after it, how
  * it ended, and the box that adds to it. */
-export let view = (t: Thread, me: string, say?: string, no?: boolean) =>
+export let view = (
+  t: Thread,
+  me: string,
+  say?: string,
+  no?: boolean,
+  owner = false,
+) =>
   h(
     'div',
-    { className: 'Support' },
-    message({
+    { className: 'Support', 'data-replay-block': '' },
+    message(t, {
       from: 'person',
       person: t.person,
       at: t.at,
       words: t.words,
       fixes: [],
     }, me),
-    t.messages.map((m) => message(m, me)),
+    t.page && (t.page.screenshot || t.page.trail.length > 0)
+      ? h(
+        'details',
+        { className: 'Support_Page', 'data-private': '' },
+        h('summary', null, 'What the visitor saw'),
+        t.page.screenshot
+          ? h(
+            'a',
+            { href: t.page.screenshot },
+            h('img', {
+              src: t.page.screenshot,
+              alt: 'Screenshot sent with the feedback',
+              loading: 'lazy',
+            }),
+          )
+          : null,
+        h('ol', null, t.page.trail.map((step) => h('li', null, step))),
+      )
+      : null,
+    t.messages.map((m) => message(t, m, me)),
     t.completed
       ? h(
         'p',
@@ -117,7 +149,25 @@ export let view = (t: Thread, me: string, say?: string, no?: boolean) =>
         required: true,
         'aria-label': 'Add to the thread',
       }),
-      h(Button, { mod: 'go', type: 'submit' }, 'Send'),
+      owner
+        ? h(
+          'div',
+          { className: 'Support_Actions' },
+          h(
+            Button,
+            { mod: 'go', type: 'submit', name: 'act', value: 'reply' },
+            'Reply as support',
+          ),
+          h(
+            Button,
+            { type: 'submit', name: 'act', value: 'complete' },
+            'Reply and resolve',
+          ),
+          t.person == me
+            ? h(Button, { type: 'submit' }, 'Add as yourself')
+            : null,
+        )
+        : h(Button, { mod: 'go', type: 'submit' }, 'Send'),
     ),
   )
 
@@ -154,7 +204,7 @@ let drawn = async (
     h(
       Host.Provider,
       { value: await refsFor(env, dir, me) },
-      view(t, me, say, status != 200),
+      view(t, me, say, status != 200, await canAnswer(t, me, dir.role)),
     ),
   )
 
@@ -181,8 +231,18 @@ export let answer = async (
   let t = await read(store, eid)
   if (!t || !await opens(t, asking(dir, person))) return lost(env)
   if (req.method != 'POST') return drawn(env, dir, t, person)
-  let words = String((await req.formData()).get('text') ?? '').trim()
+  let form = await req.formData()
+  let words = String(form.get('text') ?? '').trim()
   if (!words) return drawn(env, dir, t, person, 'Say something to add.', 400)
+  let act = form.get('act')
+  if (act == 'reply' || act == 'complete') {
+    if (!await canAnswer(t, person, dir.role)) return lost(env)
+    await respond(store, t.eid, { words, complete: act == 'complete' }, {
+      ...vouched({ person, role: null }),
+      ...await titling(dir, person),
+    })
+    return new Response(null, { status: 303, headers: { location: path } })
+  }
   let held = await lately(store, person)
   if (held >= SAYS) {
     return drawn(

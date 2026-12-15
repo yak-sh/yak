@@ -149,6 +149,9 @@ export type ConversationProps = {
   more?: boolean
   /** what scrolls it: the nearest scrolling place around it, or the page */
   pane?: () => HTMLElement | null
+  /** Set false for a floating conversation over an independently scrolling
+   * page. Fitting a full-page chat would move that page back to its top. */
+  fitViewport?: boolean
   /** whether a line arriving below a reader away from the newest is news to
    * them, which the way back to the newest says ("New message"): every line,
    * unless told */
@@ -373,6 +376,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     earlier,
     more,
     pane,
+    fitViewport = true,
     news,
     ...rest
   }: ConversationProps,
@@ -501,7 +505,9 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     if (!el || !win) return
     let p = pane?.() ?? scroller(el)
     at.current.pane = p
-    let unfit = p == paged(el.ownerDocument) ? () => {} : fit(el.ownerDocument)
+    let unfit = fitViewport && p != paged(el.ownerDocument)
+      ? fit(el.ownerDocument)
+      : () => {}
     let list = anchored(p, {
       content: el,
       rows: () => rowsOf(el),

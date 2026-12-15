@@ -118,6 +118,10 @@
     })
   }
 
+  // A private preview has no error intake. Its trail stays in the page
+  // until the visitor chooses to include it in feedback.
+  if (script.dataset.yakTrail != null) return
+
   // Pages are written in ES2023, the language of the oldest browsers they
   // support, Safari 16 and Chrome 110 (check-platform.ts `LIBS`), and
   // `toSorted` is among its newest built-ins. In a browser without it, a page
@@ -212,7 +216,7 @@
 
   // Where a src points, or nothing if the browser handed us something that is
   // not an address: a reporter that throws is worse than one that misses.
-  let at = (url) => {
+  function at(url) {
     try {
       return new URL(url, document.baseURI)
     } catch {

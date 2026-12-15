@@ -423,7 +423,7 @@ export let tell: Answer = async ({ env, req, path, space, app, who, json }) => {
 export let appNotice = async (
   env: Env,
   space: Space,
-  app: App,
+  app: Pick<App, 'eid' | 'slug'>,
   owner: string,
   key: string,
   say: string,

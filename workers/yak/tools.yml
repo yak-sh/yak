@@ -1899,7 +1899,7 @@ screen_pair:
     their screens at yaks.app/tv/pair, where they can also type the code
     themselves. Returns a confirmation, or says the code matches no screen.
 feedback:
-  title: Send feedback about yaks.app
+  title: Send feedback or reply to a visitor
   step:
     doing: 'Sending feedback to the yaks.app team…'
     done: 'Sent feedback to the yaks.app team'
@@ -1908,6 +1908,8 @@ feedback:
     {{feedback}} Pass app when it is known. When omitted, a signed-in MCP
     session uses the app it most recently opened through app_new, app_deploy,
     app_files, or app_preview.
+    Space owners can answer visitor feedback with thread, text and reply: true.
+    Post progress in that thread and include complete: true with the final reply.
     Use app_errors for errors in the app you are building.
     You can send feedback signed out. Sign in to read replies to account threads.
     Documentation is at https://yaks.app/docs/errors.

@@ -24,12 +24,14 @@
 //
 // A thread said signed out has nobody to carry it to.
 import { line } from '@yaks/query'
+import { forApp, notice } from '@yaks/feedback/routing'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { directoryOf, ownOf, type Row, seatsLine } from './directory.ts'
 import {
+  link,
   type Message,
   noted,
   owns,
@@ -95,6 +97,37 @@ export let carried = (
   },
 })
 
+let threadAt = async (store: Pick<Meta, 'query'>, eid: string) => {
+  let [row] = await store.query(line`.entity.eid=${eid}&?comment`)
+  let target = (row?.comment as Comp | undefined)?.target
+  return await read(store, typeof target == 'string' ? target : eid)
+}
+
+/** Relay visitor input as app information, which never asks a model to
+ * act on the visitor's words with the permissions of the app owner. */
+export let toOperator = async (
+  env: Env,
+  store: Pick<Meta, 'query'>,
+  eid: string,
+  dir = directoryOf(env.STORE),
+): Promise<void> => {
+  let t = await threadAt(store, eid)
+  let report = t && notice(t, eid, link(env, t.eid))
+  if (!report) return
+  let [space, at, [owner]] = await Promise.all([
+    dir.at(report.space),
+    dir.appAt(report.app),
+    dir.owners({ eid: report.space }),
+  ])
+  if (!space || space.trashed || !owner) return
+  // A transfer must not deliver a visitor's earlier words to new owners.
+  let app = at?.space.eid == report.space
+    ? at.app
+    : { eid: report.app, slug: report.app }
+  let { appNotice } = await import('./app-operator.ts')
+  await appNotice(env, space, app, owner, report.key, report.words)
+}
+
 /**
  * Carry what `eid`, a platform message or a completed thread, owes its
  * person. It throws when a place it goes did not take it, so the pool runs
@@ -104,20 +137,20 @@ export let carry = async (
   env: Env,
   store: Pick<Meta, 'query' | 'apply'>,
   eid: string,
+  dir = directoryOf(env.STORE),
 ): Promise<void> => {
-  let [row] = await store.query(line`.entity.eid=${eid}&?comment`)
-  let target = (row?.comment as Comp | undefined)?.target
-  let t = await read(store, typeof target == 'string' ? target : eid)
+  let t = await threadAt(store, eid)
   let what = t && carrying(t, eid)
   if (!t || !what) return
   let c = carried(t, eid, what.m, env)
-  let dir = directoryOf(env.STORE)
-  if (await owns(dir, t.person, await dir.emailAt(t.person!))) {
+  if (!forApp(t) && await owns(dir, t.person, await dir.emailAt(t.person!))) {
     await store.apply(relayed(env, t, what.m, eid), KERNEL)
   }
-  let space = t.space ?? await own(store, c.person)
+  let space = t.space && (!t.page || await dir.role({ eid: t.space }, c.person))
+    ? t.space
+    : await own(store, c.person)
   let heard = space ? await deliverUpdate(env, space, c) : null
-  if (heard) return
+  if (heard || t.page) return
   let { owe } = await import('./stream.ts')
   await owe(env, c.person, {
     agent: t.agent ?? '',

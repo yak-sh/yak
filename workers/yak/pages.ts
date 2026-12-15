@@ -200,6 +200,7 @@ ${
         )
         : undefined,
       base: assets,
+      sidecar: main.includes('data-friends-dock='),
       favicon: !head.includes('rel="icon"'),
     })
   }${

@@ -1607,11 +1607,20 @@
       "noun": "admin",
       "verb": "support",
       "title": "Read or answer yaks.app support threads",
-      "description": "The support threads people and their agents open with feedback, kept in the platform's own store. With no thread, the recent ones, newest first, each with whether it is completed and the fixes it was answered with; open narrows them to those not yet completed, words to those whose words contain it, person to those someone opened, by their email. With a thread, the whole conversation: where it was said from, the words that opened it, and every message with the id a reply names. Text answers in the thread as you, the platform's answer its person reads with feedback(thread); reply_to names the message it answers, fix links the task or commit that fixes it, and complete marks the thread done. An answer starts from what yaks.app recorded: the letter's record of what reached the person, admin_errors, store_trace and the space's rows say what they pressed and what we showed them, so it asks them only what they wanted. Answered only to the platform role.\n\n  yak admin support --as admin@bot.yak.sh\n  yak admin support --words kit --person jeff@yak.sh --as admin@bot.yak.sh\n  yak admin support 6f1c… --as admin@bot.yak.sh\n  yak admin support 6f1c… 'Renaming is app_set(slug); the guide now says so.' --fix T-153200 --complete --as admin@bot.yak.sh",
+      "description": "The support threads people and their agents open with feedback, kept in the platform's own store. With no thread, the recent ones, newest first, each with whether it is completed and the fixes it was answered with; open narrows them to those not yet completed, words to those whose words contain it, person to those someone opened, by their email. With a thread, read where it was said from, the words that opened it, the page trail and each message with its id. Pass screenshot to save the attached JPEG instead. Text answers in the thread as you, the platform's answer its person reads with feedback(thread); reply_to names the message it answers, fix links the task or commit that fixes it, and complete marks the thread done. An answer starts from what yaks.app recorded: the letter's record of what reached the person, admin_errors, store_trace and the space's rows say what they pressed and what we showed them, so it asks them only what they wanted. Answered only to the platform role.\n\n  yak admin support --as admin@bot.yak.sh\n  yak admin support --words kit --person jeff@yak.sh --as admin@bot.yak.sh\n  yak admin support 6f1c… --as admin@bot.yak.sh\n  yak admin support 6f1c… 'Renaming is app_set(slug); the guide now says so.' --fix T-153200 --complete --as admin@bot.yak.sh",
       "input": {
         "thread": {
           "type": "string",
           "description": "the thread's id, as feedback's letter or the list names it; leave it out to list the threads"
+        },
+        "screenshot": {
+          "type": "string",
+          "description": "save the thread’s private JPEG to this new file"
+        },
+        "cwd": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "working directory for a relative screenshot path, supplied by the CLI"
         },
         "open": {
           "type": "boolean",

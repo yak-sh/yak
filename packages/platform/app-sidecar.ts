@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { feedbackCorner } from './feedback-corner.ts'
 import { sidecar } from '@yaks/ux/sidecar'
 import { tips } from '@yaks/ui/parts'
 import { CHAT, operatorCorner } from './operator-corner.ts'
@@ -48,6 +49,7 @@ export let appSidecar = (o: Opening) => {
   tips(root)
   let car = root.querySelector<HTMLElement>('.Sidecar')!
   let side = sidecar(car)
+  feedbackCorner(car, api == at ? api : '')
   let chat = car.querySelector<HTMLElement>(`[data-item="${CHAT}"]`)!
   let pane = car.querySelector<HTMLElement>(`[data-pane="${CHAT}"]`)!
   let strip = car.querySelector<HTMLElement>('.Sidecar_Edit')!

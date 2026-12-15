@@ -4495,7 +4495,21 @@
       "packages/feedback": {
         "packageJson": {
           "dependencies": [
-            "npm:@yaks/tools@0.2.41"
+            "npm:@yaks/api@0.2.41",
+            "npm:@yaks/draft@0.2.41",
+            "npm:@yaks/fp@0.2.41",
+            "npm:@yaks/graph@0.2.41",
+            "npm:@yaks/react@0.2.41",
+            "npm:@yaks/testing@0.2.41",
+            "npm:@yaks/tools@0.2.41",
+            "npm:@yaks/tracker@0.2.41",
+            "npm:@yaks/ui@0.2.41",
+            "npm:@yaks/ux@0.2.41",
+            "npm:html2canvas-pro@2.6.6",
+            "npm:linkedom@~0.18.12",
+            "npm:lucide@1.31.0",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0"
           ]
         }
       },
@@ -5493,6 +5507,7 @@
             "npm:@yaks/embedding@0.2.41",
             "npm:@yaks/esbuild@0.2.41",
             "npm:@yaks/extension@0.2.41",
+            "npm:@yaks/feedback@0.2.41",
             "npm:@yaks/file@0.2.41",
             "npm:@yaks/fp@0.2.41",
             "npm:@yaks/fts@0.2.41",
@@ -5548,7 +5563,6 @@
             "npm:es-module-lexer@2.3.2",
             "npm:exifreader@4.56.0",
             "npm:fast-png@8.0.0",
-            "npm:html2canvas-pro@2.6.6",
             "npm:idiomorph@0.8.0",
             "npm:isbot@5.2.4",
             "npm:linkedom@~0.18.12",
