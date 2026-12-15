@@ -18,6 +18,7 @@ import { apiCall, integrationsTold } from './operator-integrations.ts'
 import { spansOf, tallying, traced } from '@yaks/workerd/hops'
 import {
   eventBody,
+  googleTold,
   googleTools,
   labelIds,
   letterOf,
@@ -34,7 +35,7 @@ import {
 // Nango are faked at the fetch they are called through.
 let SECRET = 'operator-google'
 let vault = counting()
-let { env } = platform(SECRET, {
+let { env, settled } = platform(SECRET, {
   VAULT: vault.db as unknown as D1Like,
   VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
 })
@@ -68,6 +69,7 @@ let held = { person, role: 'owner' as const, space: eid }
 
 // Google: its token door, the calendar and Gmail.
 let asked: Request[] = []
+let limited = false
 let real = globalThis.fetch
 afterAll(() => globalThis.fetch = real)
 let id_token = `e30.${
@@ -121,6 +123,9 @@ globalThis.fetch = (input, init) => {
     return Promise.resolve(
       Response.json({ access_token: 'A1', refresh_token: 'R1', id_token }),
     )
+  }
+  if (limited && url.pathname.endsWith('/messages/send')) {
+    return Promise.resolve(new Response(null, { status: 429 }))
   }
   if (url.pathname.endsWith('/events') && r.method == 'GET') {
     return Promise.resolve(Response.json({
@@ -279,6 +284,7 @@ await receive(
   'Put the dentist on my calendar Tuesday at 3 to 4, and email the front desk at front@dentist.example that I will be there.',
 )
 await service.drain()
+await settled()
 let names = callable
 
 test('before they connect, the Operator is told where to, and holds no Google tool', () => {
@@ -349,6 +355,85 @@ test('connected from the page, each names its account, and the Operator uses bot
   assertStringIncludes(
     new TextDecoder().decode(Uint8Array.from(body, (c) => c.charCodeAt(0))),
     `Jeff will see you Tuesday at 3.\n\n${mailedFor(space, 'Jeff Peterson')}`,
+  )
+})
+
+test('Gmail can withdraw a rate-limited email and replay its call without another send', async () => {
+  let ctx = await operatorContext(env, { person }, space)
+  let tools = await googleTools(env, ctx, space)
+  let caller = {
+    session: crypto.randomUUID(),
+    call: { entity: { eid: crypto.randomUUID() } },
+    entries: [],
+  }
+  let run = async (name: string, args: Record<string, unknown>) =>
+    JSON.parse(
+      String(await tools.find((t) => t.name == name)!.run(args, caller)),
+    )
+  let letter = {
+    to: ['one@example.com', 'two@example.com'],
+    cc: ['three@example.com'],
+    subject: 'A note',
+    text: '*Plain* text',
+  }
+  let sends = () => to('/messages/send').length
+  let before = sends()
+  limited = true
+  try {
+    let saved = await run('gmail_send', letter)
+    assertEquals(saved.state, 'pending')
+    assertEquals(saved.id, undefined)
+    await settled()
+    let lookup = { letter: saved.letter }
+    let waiting = await run('gmail_delivery', lookup)
+    assertEquals([waiting.state, waiting.canWithdraw], ['waiting', true])
+    let withdrawn = await run('gmail_unsend', lookup)
+    assertEquals(withdrawn.to, letter.to)
+    assertEquals(withdrawn.draft.cc, letter.cc)
+    assertStringIncludes(withdrawn.draft.text, letter.text)
+    assertEquals(withdrawn.canWithdraw, false)
+    assertEquals(await run('gmail_send', letter), withdrawn)
+    await settled()
+    assertEquals(sends() - before, 1)
+  } finally {
+    limited = false
+  }
+})
+
+test('Gmail confirms its message id, and a late withdrawal leaves it sent', async () => {
+  let ctx = await operatorContext(env, { person }, space)
+  let tools = await googleTools(env, ctx, space)
+  let run = async (name: string, args: Record<string, unknown>) =>
+    JSON.parse(String(await tools.find((t) => t.name == name)!.run(args)))
+  let { letter } = await run('gmail_send', {
+    to: ['one@example.com'],
+    subject: 'Hi',
+    text: 'Hello!',
+  })
+  await settled()
+  let delivered = await run('gmail_delivery', { letter })
+  assertEquals([delivered.state, delivered.id, delivered.canWithdraw], [
+    'done',
+    'm1',
+    false,
+  ])
+  assertEquals(await run('gmail_unsend', { letter }), delivered)
+})
+
+test('an unavailable account lookup withholds Google tools without stopping instructions', async () => {
+  let ctx = await operatorContext(env, { person }, space)
+  let missing = {
+    ...ctx,
+    dir: {
+      ...ctx.dir,
+      role: () => Promise.reject(new Error('directory unavailable')),
+    },
+  }
+  assertEquals(await googleTools(env, missing, space), [])
+  assertStringIncludes(await googleTold(env, missing, space), 'unavailable')
+  assertStringIncludes(
+    await integrationsTold(env, missing, space),
+    'unavailable',
   )
 })
 

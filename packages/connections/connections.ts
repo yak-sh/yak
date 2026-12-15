@@ -2463,11 +2463,14 @@ export let refresh = async (
  * credential as the bearer: over https to a host its integration names, and
  * to no other, following no redirect. A service that refuses the access token
  * (401) is asked once more with a refreshed one. What the service says of the
- * credential is marked on the connection (./answers.ts). */
+ * credential is marked on the connection (./answers.ts). A queued write can
+ * check that the saved account is still connected and distinguish a failure
+ * getting its token from losing a receipt after handover. */
 export let call = async (
   c: Ctx,
   connection: Eid,
   req: Request,
+  beforeSend?: (connection: Bundle) => void,
 ): Promise<Response> => {
   let b = await held(c.graph.read, connection)
   let name = String(comp(b, CONNECTION).integration)
@@ -2479,7 +2482,7 @@ export let call = async (
       `${name} sends its credential to no ${url.host}`,
     )
   }
-  return sent(c, b, i, req)
+  return sent(c, b, i, req, true, beforeSend)
 }
 
 /** Whether a connection's credential works, by its integration's check
@@ -2517,6 +2520,7 @@ let sent = async (
   i: Integration,
   req: Request,
   renew = true,
+  beforeSend?: (connection: Bundle) => void,
 ): Promise<Response> => {
   let connection = b.entity.eid
   let bearer = await credential(c, connection)
@@ -2524,7 +2528,8 @@ let sent = async (
     throw new CallError('missing', `${i.name} holds no credential yet`)
   }
   let body = req.body ? await req.arrayBuffer() : undefined
-  let send = (token: string) => {
+  let send = async (token: string) => {
+    if (beforeSend) beforeSend(await held(c.graph.read, connection))
     let headers = new Headers(req.headers)
     headers.set('authorization', `Bearer ${token}`)
     return (c.fetch ?? fetch)(req.url, {

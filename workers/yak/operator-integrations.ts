@@ -19,6 +19,8 @@
 //
 // Every connected service is said to the Operator in one line on each ask
 // (`integrationsTold`), so it reaches for one without being told to.
+import { part } from '@yaks/effects/progress'
+import { caught } from '@yaks/workerd/defects'
 import type { Bundle, Comp } from '@yaks/graph'
 import {
   CONNECTION,
@@ -131,7 +133,14 @@ export let integrationsTold = async (
   ctx: Pick<Ctx, 'person' | 'dir'>,
   space: Pick<Space, 'eid'>,
 ): Promise<string> => {
-  let all = await connectedFor(env, ctx, space)
+  let connected = await part(
+    () => connectedFor(env, ctx, space),
+    (error) => caught(error, { request: 'operator connected services' }),
+  )
+  if (!connected.ok) {
+    return 'The list of connected services is temporarily unavailable.'
+  }
+  let all = connected.value
   return all.length
     ? `Services connected for the person you work for, which you use for them as their assistant. Beside the tools made for each, api_call reaches any endpoint of its API as that connection (load it with tool_load), so whatever its API offers you can read or do:\n${
       all.map(told).join('\n')

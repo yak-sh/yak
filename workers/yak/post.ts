@@ -275,7 +275,16 @@ export let platformPost = (env: Delivery): Sender => {
   let platform = outgoing(env, {}, posts.platform), apps = outgoing(env)
   let at = '@' + apex(env)
   return {
-    send: (m) => (m.from.toLowerCase().endsWith(at) ? apps : platform).send(m),
+    send: async (m) => {
+      if (!m.connection) {
+        return (m.from.toLowerCase().endsWith(at) ? apps : platform).send(m)
+      }
+      let [{ gmailPost }, { ctxOf }] = await Promise.all([
+        import('@yaks/platform/gmail-outbox'),
+        import('./connections.ts'),
+      ])
+      return diverted(gmailPost(ctxOf(env as Env)), env).send(m)
+    },
   }
 }
 

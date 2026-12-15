@@ -21,6 +21,24 @@ let word = (text: string) =>
   /^[\x20-\x7e]*$/.test(text) ? text : `=?UTF-8?B?${encoded(text)}?=`
 let address = (text: string) => text.trim().toLowerCase()
 
+/** The plain text message a Gmail account sends as itself, or saves as a draft. */
+export let plainLetter = (a: {
+  to: string[]
+  cc?: string[]
+  subject: string
+  text: string
+}): string =>
+  toBase64url(utf8([
+    `To: ${a.to.map(line).join(', ')}`,
+    ...a.cc?.length ? [`Cc: ${a.cc.map(line).join(', ')}`] : [],
+    `Subject: ${word(line(a.subject))}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    body(a.text),
+  ].join('\r\n')))
+
 /** The raw MIME Gmail sends, including the headers used to thread replies. */
 export let gmailLetter = (m: Message, id?: string): string => {
   let boundary = 'yak-' + crypto.randomUUID()
@@ -139,6 +157,34 @@ export let gmailAddresses = async (
       .filter((one) => one.isPrimary || one.verificationStatus == 'accepted')
       .map((one) => address(one.sendAsEmail)),
   )
+}
+
+/** A connection granted only gmail.send cannot list aliases. Send as the
+ * signed-in account and preserve Gmail's message id for follow-up reads. */
+export let gmailSend = async (
+  call: Call,
+  mail: Message,
+): Promise<{ id: string }> => {
+  let raw = plainLetter({
+    to: [mail.to].flat(),
+    cc: mail.cc ? [mail.cc] : [],
+    subject: mail.subject,
+    text: mail.text,
+  })
+  try {
+    let sent = await ask<{ id?: string }>(call, '/messages/send', {}, { raw })
+    if (!sent.id) throw new Error('Gmail did not confirm the message id')
+    return { id: sent.id }
+  } catch (e) {
+    if (e instanceof GmailError) {
+      if (e.status == 429) throw new Unsent('Gmail is limiting sends', 60_000)
+      if (e.status == 401) throw new Unsent('Reconnect Gmail to send.', 60_000)
+      if (e.status == 400) {
+        throw new Undeliverable('Gmail declined the message.')
+      }
+    }
+    throw e
+  }
 }
 
 export let gmailSender = (call: Call, expected: string): Sender => ({

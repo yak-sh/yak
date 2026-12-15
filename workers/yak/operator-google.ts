@@ -15,7 +15,9 @@
 // (D-151626, M-20), whose verified Google apps grant the whole mailbox,
 // calendar and drive; a connection made directly keeps working as it was
 // made.
-import { toBase64, toBase64url } from '@yaks/fp'
+import { part } from '@yaks/effects/progress'
+import { GMAIL, plainLetter as letterOf } from '@yaks/mail/gmail'
+import { gmailTools } from '@yaks/platform/gmail-outbox'
 import type { Bundle, Comp } from '@yaks/graph'
 import {
   call,
@@ -41,8 +43,7 @@ import { meta } from './speaks.ts'
 
 /** The integrations a person's calendar, mail and files connect through. */
 export let CALENDAR = 'google-calendar'
-import { GMAIL } from '@yaks/mail/gmail'
-export { GMAIL }
+export { GMAIL, letterOf }
 export let DRIVE = 'google-drive'
 
 /** The Gmail scopes that change mail, drafting and labelling it; any one in
@@ -141,32 +142,6 @@ export let eventBody = (a: {
     ? { attendees: a.invite.map((email) => ({ email })) }
     : {},
 })
-
-let utf8 = (s: string) => new TextEncoder().encode(s)
-// A header's words, in RFC 2047's encoding where they are not plain ASCII.
-let worded = (s: string) =>
-  /^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${toBase64(utf8(s))}?=`
-// A header never carries a line break of its own.
-let line = (s: string) => s.replace(/[\r\n]+/g, ' ').trim()
-
-/** A letter as Gmail sends it: an RFC 5322 message, base64url. */
-export let letterOf = (a: {
-  to: string[]
-  cc?: string[]
-  subject: string
-  text: string
-}) => {
-  let headers = [
-    `To: ${a.to.map(line).join(', ')}`,
-    ...a.cc?.length ? [`Cc: ${a.cc.map(line).join(', ')}`] : [],
-    `Subject: ${worded(line(a.subject))}`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
-  ]
-  let body = toBase64(utf8(a.text)).replace(/.{76}/g, '$&\r\n')
-  return toBase64url(utf8(`${headers.join('\r\n')}\r\n\r\n${body}`))
-}
 
 /** A message Gmail answered, as the Operator reads it: who, when, what, and
  * its text where the message was asked for in full. */
@@ -282,22 +257,23 @@ export let googleAccounts = (
   recall(
     PLATFORM_STORE,
     `operator google ${ctx.person} ${space.eid}`,
-    async () => {
-      // A sign-in finished at a broker is theirs from this ask on: the
-      // connections are read beside it, and again only once one settled.
-      let names = [CALENDAR, GMAIL, DRIVE]
-      let { read } = ctxOf(env).graph
-      let [made, built, held] = await Promise.all([
-        settling(env, [ctx.person, space.eid], names),
-        knownAll(read, names),
-        ownConnections(env, ctx, space),
-      ])
-      let own = made ? await ownConnections(env, ctx, space) : held
-      return names.map((name) => ({
-        i: knownIn(built, name),
-        held: own.get(name),
-      }))
-    },
+    () =>
+      part(async () => {
+        // A sign-in finished at a broker is theirs from this ask on: the
+        // connections are read beside it, and again only once one settled.
+        let names = [CALENDAR, GMAIL, DRIVE]
+        let { read } = ctxOf(env).graph
+        let [made, built, held] = await Promise.all([
+          settling(env, [ctx.person, space.eid], names),
+          knownAll(read, names),
+          ownConnections(env, ctx, space),
+        ])
+        let own = made ? await ownConnections(env, ctx, space) : held
+        return names.map((name) => ({
+          i: knownIn(built, name),
+          held: own.get(name),
+        }))
+      }, (error) => caught(error, { request: 'operator Google accounts' })),
   )
 
 /** The person's Google tools, each while its connection is connected. */
@@ -306,11 +282,9 @@ export let googleTools = async (
   ctx: Ctx,
   space: Space,
 ): Promise<Tool[]> => {
-  let [{ held: calendar }, { held: mail, i: gmail }] = await googleAccounts(
-    env,
-    ctx,
-    space,
-  )
+  let accounts = await googleAccounts(env, ctx, space)
+  if (!accounts.ok) return []
+  let [{ held: calendar }, { held: mail, i: gmail }] = accounts.value
   return [
     ...calendar ? toolsOf(env, ctx, space, calendar, undefined) : [],
     ...mail ? toolsOf(env, ctx, space, mail, gmail) : [],
@@ -345,7 +319,14 @@ let toolsOf = (
   if (name == CALENDAR) return calendarTools(env, ctx, held)
   if (name != GMAIL) return []
   return [
-    gmailSend(env, ctx, space, held),
+    ...gmailTools(ctxOf(env), held, ctx.person ?? space.eid, async (text) => {
+      let me = ctx.person && await part(
+        () => ctx.dir.known(ctx.person!),
+        (error) => caught(error, { request: 'Gmail sender name' }),
+      )
+      let name = me && me.ok && me.value?.name
+      return `${text}\n\n${mailedFor(space, name || 'the sender')}`
+    }),
     ...grants(held, i, READS) ? [gmailRead(env, held)] : [],
     ...grants(held, i, CHANGES)
       ? [gmailDraft(env, held), gmailLabel(env, held)]
@@ -378,13 +359,22 @@ export let connectionTools = async (
  * connected is said with every other service (operator-integrations.ts
  * `integrationsTold`). */
 export let googleTold = async (env: Env, ctx: Ctx, space: Space) => {
-  let accounts = await googleAccounts(env, ctx, space)
-  let available = vaulted(env)
-    ? await configuredSignIns(
-      ctxOf(env).graph.read,
-      accounts.flatMap(({ i, held }) => i && !held ? [i] : []),
-    )
-    : new Set<string>()
+  let result = await googleAccounts(env, ctx, space)
+  if (!result.ok) {
+    return 'Google account details are unavailable. Retry the lookup on the next turn.'
+  }
+  if (!vaulted(env)) return ''
+  let accounts = result.value
+  let signIns = await part(
+    () =>
+      configuredSignIns(
+        ctxOf(env).graph.read,
+        accounts.flatMap(({ i, held }) => i && !held ? [i] : []),
+      ),
+    (error) => caught(error, { request: 'operator Google sign-ins' }),
+  )
+  if (!signIns.ok) return 'Google sign-in options are unavailable right now.'
+  let available = signIns.value
   let lines = accounts.flatMap(({ i, held }) => {
     if (!i || held || !available.has(i.name)) return []
     return [
@@ -565,65 +555,6 @@ let calendarTools = (env: Env, ctx: Sender, connection: Bundle): Tool[] => [{
 /** How mail the Operator sends from a person's address is signed. */
 export let mailedFor = (space: Space, name: string) =>
   `— ${space.operator}, ${name}’s AI assistant`
-
-let gmailSend = (
-  env: Env,
-  ctx: Sender,
-  space: Space,
-  connection: Bundle,
-): Tool => ({
-  name: 'gmail_send',
-  title: 'Send from their Gmail',
-  step: { doing: 'Emailing %{to}…', done: 'Emailed %{to}', icon: 'send' },
-  description:
-    'Send an email from the Gmail of the person you work for, as if they wrote it, signed as their AI assistant. Write it as a draft in the conversation first and send it once they say to, unless they asked you to send something already worded. It goes from their address, so a reply reaches their inbox, not you. To write to the person themselves, use mail_send.',
-  parameters: {
-    type: 'object',
-    properties: {
-      to: {
-        type: 'array',
-        items: { type: 'string' },
-        description: 'The email addresses it goes to.',
-      },
-      cc: {
-        type: 'array',
-        items: { type: 'string' },
-        description: 'Addresses to copy.',
-      },
-      subject: { type: 'string', description: 'Its subject.' },
-      text: {
-        type: 'string',
-        description: 'What it says, in plain text. It is signed for you.',
-      },
-    },
-    required: ['to', 'subject', 'text'],
-  },
-  run: async (args) => {
-    let to = list(args.to), cc = list(args.cc)
-    let subject = str(args.subject), text = str(args.text)
-    if (!to.length || [...to, ...cc].some((a) => !a.includes('@'))) {
-      throw refuse('arguments', 'Give the email addresses it goes to.')
-    }
-    if (!text) throw refuse('arguments', 'Say what the email says.')
-    let me = ctx.person ? await ctx.dir.known(ctx.person) : null
-    let sent = await askGoogle(env, connection, `${GMAIL_API}/messages/send`, {
-      method: 'POST',
-      body: JSON.stringify({
-        raw: letterOf({
-          to,
-          cc,
-          subject,
-          text: `${text}\n\n${mailedFor(space, me?.name || 'the sender')}`,
-        }),
-      }),
-    })
-    return JSON.stringify({
-      id: sent.id,
-      from: str(comp(connection, CONNECTION).account),
-      to,
-    })
-  },
-})
 
 let gmailRead = (env: Env, connection: Bundle): Tool => ({
   name: 'gmail_read',
