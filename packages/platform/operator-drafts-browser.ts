@@ -8,6 +8,7 @@
  * @module
  */
 import { draftDoc } from '@yaks/draft/vocab'
+import { type Clock, system } from '@yaks/fp'
 import { pageGraph } from './page-graph.ts'
 import {
   draftStore,
@@ -28,5 +29,42 @@ export let pageDrafts = (space: string, person: string, open = pageGraph) => {
       fn(graph.wire?.connected() ?? false)
       return off
     },
+  }
+}
+
+/** What the page says under its box while its drafts cannot reach the store. */
+export let KEPT = 'Your draft is kept on this device until syncing returns.'
+
+/** A box that says something under itself (./operator-box-browser.ts). */
+type Saying = {
+  said: () => string
+  set: (change: { said: string; error?: string }) => void
+}
+
+/**
+ * The page's word under its box (`box`, once it is mounted) while the page
+ * graph's socket is closed: once it has stayed closed `wait` ms, that the
+ * draft is kept on this device, unless the box says something already; and
+ * nothing once the socket opens again. Told by `connected`
+ * ({@link pageDrafts}); what it answers stops it.
+ */
+export let keptOffline = (
+  connected: (fn: (open: boolean) => void) => () => void,
+  box: () => Saying | undefined,
+  { clock = system, wait = 10_000 }: { clock?: Clock; wait?: number } = {},
+): () => void => {
+  let waiting: (() => void) | undefined
+  let off = connected((open) => {
+    waiting?.()
+    waiting = undefined
+    if (!open) {
+      waiting = clock.after(wait, () => {
+        if (!box()?.said()) box()?.set({ said: KEPT })
+      })
+    } else if (box()?.said() == KEPT) box()!.set({ said: '', error: '' })
+  })
+  return () => {
+    waiting?.()
+    off()
   }
 }

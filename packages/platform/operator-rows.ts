@@ -69,7 +69,7 @@ export { sleep } from '@yaks/fp'
 // person's drafts and conversation in it, kept in the page graph, and
 // whether a read of it holds a step heard meanwhile.
 export { operatorAt } from './operator-api-page.ts'
-export { pageDrafts } from './operator-drafts-browser.ts'
+export { keptOffline, pageDrafts } from './operator-drafts-browser.ts'
 export { pageTalk } from './operator-talk-browser.ts'
 export { covers } from './operator-talk.ts'
 

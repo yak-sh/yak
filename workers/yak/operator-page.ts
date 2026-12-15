@@ -3109,7 +3109,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, keepTurn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, takeTurn, turnClock } from '${
+import { afterPaint, asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3195,17 +3195,9 @@ let failedSend = 'The message could not be sent. Your draft is kept. Try again.'
 // again. They are never read on a timer: what is typed here is kept on the
 // device and written whether or not a read answered.
 // While its socket cannot reach the store, the page says the draft is kept.
-let KEPT = 'Your draft is kept on this device until syncing returns.'
 let page = pageDrafts('${space.eid}', '${who.person}')
 let store = operatorAt(location.origin + '${at}', signal)
-let disconnected
-let unheard = page.connected((open) => {
-  cancel(disconnected)
-  if (!open) disconnected = after(() => {
-    if (!boxed?.said()) boxed?.set({ said: KEPT })
-  }, WAIT)
-  else if (boxed?.said() == KEPT) boxed.set({ said: '', error: '' })
-})
+let unheard = keptOffline(page.connected, () => boxed, { wait: WAIT })
 // A draft sent with the words it holds is spent by the same request that
 // takes the words in.
 let submission

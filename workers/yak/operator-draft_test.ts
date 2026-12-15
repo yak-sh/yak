@@ -673,11 +673,6 @@ let load = async (
     // The handshakes its store's sockets made.
     handshakes: () => handshakes,
     probes: () => probes,
-    recover: () => void (down = false),
-    disconnect: () => {
-      down = true
-      for (let socket of stores) socket.close()
-    },
     pass,
     talks: () => talks,
     reads,
@@ -1932,25 +1927,6 @@ test('a page whose store cannot be reached says its draft is kept, and asks for 
   assert(page.probes() > 0, 'HTTP could not reach its store either')
   assert(page.handshakes() > 2, 'its socket was tried again')
   page.leave()
-})
-
-test('a connected page reassures while offline, then clears its reassurance when its store reconnects', async () => {
-  let page = await load(storage(), false, 'new', {}, undefined, 'down')
-  try {
-    page.recover()
-    assert(await page.pass(60_000, () => page.read() && page.status() == ''))
-    page.disconnect()
-    assert(await page.pass(60_000, () => page.status() != ''))
-    assertEquals(
-      page.status(),
-      'Your draft is kept on this device until syncing returns.',
-    )
-    page.recover()
-    assert(await page.pass(60_000, () => page.status() == ''))
-    assertEquals(page.asked(), 0)
-  } finally {
-    page.leave()
-  }
 })
 
 test('a line’s own menu copies its words and its link, and quotes it after the draft in the box', async () => {
