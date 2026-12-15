@@ -44,6 +44,7 @@ let page = () => {
   let tabs = [
     { name: 'setup', label: 'Finish setting up', face: 'S' },
     { name: 'friends', label: 'Friends', face: 'F' },
+    { name: 'invite', label: 'Add a friend', face: 'G', pane: 'friends' },
     { name: 'edit', label: 'Edit', face: 'E', mode: true },
   ]
   let { document } = parseHTML(
@@ -56,7 +57,7 @@ let page = () => {
             Sidecar.Panes,
             null,
             h(Sidecar.Pane, { 'data-pane': 'setup' }, 'Steps'),
-            h(Sidecar.Pane, { 'data-pane': 'friends' }, 'People'),
+            h(Sidecar.Pane, { 'data-pane': 'friends invite' }, 'People'),
           ),
           h(
             Sidecar.Bar,
@@ -75,7 +76,7 @@ let page = () => {
     )
   let shown = () =>
     [...document.querySelectorAll<HTMLElement>('.Sidecar_Pane')]
-      .filter((p) => !p.hidden).map((p) => p.dataset.pane)
+      .filter((p) => !p.hidden).map((p) => p.dataset.pane!.split(' ')[0])
   return { document, root, press, shown, bound: bindSidecar(root) }
 }
 
@@ -108,6 +109,32 @@ test('pressing tabs shows one pane at a time, selected in the pill', () => {
     [],
     true,
   ])
+})
+
+test('a pane two tabs share stays open as the capsule moves between them', () => {
+  let { document, root, press, shown } = page()
+  let pane = document.querySelector<HTMLElement>('[data-pane~=invite]')!
+  equal(
+    document.querySelector('[data-item=invite]')!.getAttribute('aria-controls'),
+    document.querySelector('[data-item=friends]')!.getAttribute(
+      'aria-controls',
+    ),
+  )
+  press('[data-item=invite]')
+  equal([root.getAttribute('data-open'), shown()], ['invite', ['friends']])
+  press('[data-item=friends]')
+  equal(
+    [root.getAttribute('data-open'), shown(), pane.hasAttribute('data-going')],
+    ['friends', ['friends'], false],
+  )
+  equal(
+    root.querySelector('[data-item=friends] .Sidecar_Capsule') != null,
+    true,
+  )
+  press('[data-item=setup]')
+  equal(shown(), ['setup'])
+  press('[data-item=setup]')
+  equal(shown(), [])
 })
 
 test('a tab with no pane asks the page, and edit mode lights it', () => {

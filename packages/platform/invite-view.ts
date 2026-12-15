@@ -175,12 +175,15 @@ export let INVITE_PANE = pane(INVITE_TAB)
 /** Where the pane's invite is drawn, holding its `InviteView`. */
 export let INVITE_BODY = 'data-invite-view'
 
-/** The gift tab of the side-car's pill, which opens the invite. */
-export let inviteTab = () =>
+/** The gift tab of the side-car's pill, which opens the invite: in its own
+ * pane, or in the `pane` it shares with friends (an app's side-car, whose
+ * one frame holds both). */
+export let inviteTab = (pane?: string) =>
   item({
     name: INVITE_TAB,
     label: 'Add a friend',
     face: h(Icon, { of: gift }),
+    pane,
   })
 
 /** The invite pane as a page draws it, shut: the box a friend's email goes

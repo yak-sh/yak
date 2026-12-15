@@ -2,7 +2,7 @@
  * at the shown one's, including frames drawn later. A screen shows one
  * side-car: while a frame whose app drew its own (packages/platform/edit.js)
  * is on screen, the page's own (`#sidecar`) is put away, as the app's holds
- * the yak, the friends, the Operator's chat and edit mode.
+ * the yak, the friends, the gift, the Operator's chat and edit mode.
  * @param {Window} win
  * @param {Document} document
  * @param {AbortSignal} [signal]

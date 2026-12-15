@@ -184,7 +184,14 @@ export let cornerTools = () => {
       let rect = host.getBoundingClientRect()
       return rect.top >= 0 && !under(rect, targets, pins)
     }
+    // The corner's pieces are the page's own: where another view stands over
+    // it in the same document (@yaks/web/ready's signed-in workspace, which
+    // wears its own side-car), the page is inert and the corner is put away,
+    // so the screen shows the one side-car.
+    let away = () =>
+      !!page.querySelector('[data-site-home]')?.closest('[inert]')
     let place = () => {
+      if (away()) return host.setAttribute('at', 'hidden')
       let pins = new Map()
       let targets = controls(pins)
       for (let at of spots) {
@@ -207,7 +214,9 @@ export let cornerTools = () => {
       addEventListener('resize', again)
       addEventListener('load', again)
       new MutationObserver((changes) => {
-        if (changes.some(({ target }) => target != host)) again()
+        let moved = changes.filter(({ target }) => target != host)
+        if (moved.some(({ attributeName }) => attributeName == 'inert')) place()
+        else if (moved.length) again()
       }).observe(page, { childList: true, subtree: true, attributes: true })
       place()
     }

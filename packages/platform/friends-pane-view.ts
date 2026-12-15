@@ -1,15 +1,17 @@
 /**
  * The friends dock's page framed in an app's side-car (./friends-pane.ts):
- * a side-car of its own holding the dock's pane (./friends-dock-view.ts),
- * which fills the frame, and its friends tab, out of sight, which the dock
- * draws the tab's face into for the app's page to show. A person yaks.app
- * does not know here is asked to sign in.
+ * a side-car of its own holding the dock's pane (./friends-dock-view.ts)
+ * and the invite's (./invite-view.ts), the open one filling the frame, and
+ * their tabs, out of sight, the friends tab wearing the face the dock draws
+ * for the app's page to show. A person yaks.app does not know here is asked
+ * to sign in.
  *
  * @module
  */
 import { createElement as h } from 'react'
 import { Sidecar } from '@yaks/ui/Sidecar'
 import { dock, type DockView, friendsTab } from './friends-dock-view.ts'
+import { invitePane, inviteTab } from './invite-view.ts'
 
 /** The class the page's body wears. */
 export let FRIENDS_PANE_LAYOUT = 'FriendsPane'
@@ -21,7 +23,7 @@ export let friendsPaneView = (view: DockView | null, login: string) =>
     ? h(
       Sidecar,
       { mod: 'held' },
-      h(Sidecar.Panes, null, dock(view)),
+      h(Sidecar.Panes, null, dock(view), invitePane(view)),
       h(
         Sidecar.Bar,
         { hidden: true },
@@ -29,6 +31,7 @@ export let friendsPaneView = (view: DockView | null, login: string) =>
           Sidecar.Pill,
           { role: 'tablist', 'aria-label': 'yaks.app' },
           friendsTab(),
+          inviteTab(),
         ),
       ),
     )

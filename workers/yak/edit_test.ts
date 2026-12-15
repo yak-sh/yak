@@ -67,10 +67,14 @@ let box = (left: number, top: number, right: number, bottom: number) =>
   ({ left, top, right, bottom }) as DOMRect
 
 let drawn = (
-  { position = 'static', barBottom = 800, pageHeight = 800 } = {},
+  { position = 'static', barBottom = 800, pageHeight = 800, home = '' } = {},
 ) => {
+  let page =
+    `<h2>Dues</h2><p>Paid in May.</p><footer><button>Save</button></footer>`
   let win = parseHTML(
-    `<html><head><script data-yak-at="/cookbook/" data-yak-badge="https://yaks.app/"></script></head><body><h2>Dues</h2><p>Paid in May.</p><footer><button>Save</button></footer></body></html>`,
+    `<html><head><script data-yak-at="/cookbook/" data-yak-badge="https://yaks.app/"></script></head><body>${
+      home ? `<div data-site-home ${home}>${page}</div>` : page
+    }</body></html>`,
   )
   let doc = win.document
   Object.defineProperty(doc, 'currentScript', {
@@ -88,6 +92,7 @@ let drawn = (
   control.getClientRects = () => [box(300, 755, 390, 800)] as never
   doc.elementsFromPoint = () => [doc.querySelector('yaks-corner')!]
   let stored = new Map<string, string>()
+  let observed: ((changes: unknown[]) => void)[] = []
   let roots = new Map<Element, ShadowRoot>()
   let attach = win.HTMLElement.prototype.attachShadow
   win.HTMLElement.prototype.attachShadow = function (this: HTMLElement) {
@@ -114,6 +119,9 @@ let drawn = (
     },
     addEventListener: () => {},
     MutationObserver: class {
+      constructor(heard: (changes: unknown[]) => void) {
+        observed.push(heard)
+      }
       observe() {}
     },
     getComputedStyle: (el: Element) => ({
@@ -131,7 +139,10 @@ let drawn = (
     win.HTMLElement.prototype.attachShadow = attach
   }
   let host = doc.querySelector<HTMLElement>('yaks-corner')!
-  return { doc, host, root: roots.get(host)!, roots }
+  // What the page's observer hears when `target`'s attribute `name` moved.
+  let changed = (target: Element, attributeName: string) =>
+    observed.forEach((heard) => heard([{ target, attributeName }]))
+  return { doc, host, root: roots.get(host)!, roots, changed }
 }
 
 test('it draws beside the body, where a page redrawing its body leaves it', () => {
@@ -140,6 +151,19 @@ test('it draws beside the body, where a page redrawing its body leaves it', () =
   equal(host.getAttribute('at'), 'br')
   doc.body.innerHTML = '<p>Redrawn</p>'
   equal(doc.querySelector('yaks-corner'), host)
+})
+
+test('the corner is put away while another view stands over the page, and back when it goes', () => {
+  equal(drawn({ home: 'inert' }).host.getAttribute('at'), 'hidden')
+  let { doc, host, changed } = drawn({ home: 'data-shown' })
+  equal(host.getAttribute('at'), 'br')
+  let home = doc.querySelector('[data-site-home]')!
+  home.setAttribute('inert', '')
+  changed(home, 'inert')
+  equal(host.getAttribute('at'), 'hidden')
+  home.removeAttribute('inert')
+  changed(home, 'inert')
+  equal(host.getAttribute('at'), 'br')
 })
 
 test('the corner stands above a pinned bottom bar', () => {

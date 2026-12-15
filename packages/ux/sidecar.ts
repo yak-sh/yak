@@ -9,9 +9,10 @@
  * moving by it, on a page or inside an app's shadow root alike: it marks
  * the root (`data-open`, `data-tucked`, `data-editing`), the tabs and the
  * panes, slides the capsule under the open tab and the panes the way the
- * tabs run, and has the yak play the opened tab's turn. A tab with no pane
- * of its own (edit) is the page's to answer: pressing it sends `sidecar-press`
- * naming it. Every change sends `sidecar` with what is open, and what was.
+ * tabs run, and has the yak play the opened tab's turn. A pane may answer
+ * more than one tab, its `data-pane` naming each: it stays open as the
+ * capsule moves between them. A tab with no pane (edit) is the page's to
+ * answer: pressing it sends `sidecar-press` naming it. Every change sends `sidecar` with what is open, and what was.
  * Every script on a page that moves the one side-car shares one binding of
  * it (`sidecar`).
  *
@@ -88,6 +89,10 @@ let FOLD = 80
 let PANE = '.Sidecar_Pane'
 let ITEM = '.Sidecar_Item'
 
+// Whether `pane` answers the tab `name`, one of those its `data-pane` names.
+let answers = (pane: HTMLElement, name?: string) =>
+  !!name && (pane.dataset.pane ?? '').split(/\s+/).includes(name)
+
 /** Keep the side-car `root` moving as its person presses and scrolls,
  * starting as its marks say. */
 export let bindSidecar = (root: HTMLElement): Bound => {
@@ -100,7 +105,7 @@ export let bindSidecar = (root: HTMLElement): Bound => {
   let items = () => [...root.querySelectorAll<HTMLElement>(ITEM)]
   let shownItems = () => items().filter((el) => !el.hidden)
   let paneOf = (name: string) =>
-    root.querySelector<HTMLElement>(`${PANE}[data-pane="${name}"]`)
+    root.querySelector<HTMLElement>(`${PANE}[data-pane~="${name}"]`)
   let state: SidecarState = {
     open: root.dataset.open || undefined,
     tucked: root.hasAttribute('data-tucked'),
@@ -162,7 +167,7 @@ export let bindSidecar = (root: HTMLElement): Bound => {
     let gone = () => {
       if (!pane.hasAttribute('data-going')) return
       pane.removeAttribute('data-going')
-      if (pane.dataset.pane != state.open) pane.hidden = true
+      if (!answers(pane, state.open)) pane.hidden = true
     }
     if (!ends.length) return gone()
     void Promise.all(ends.map((a) => a.finished.catch(() => {}))).then(gone)
@@ -194,14 +199,16 @@ export let bindSidecar = (root: HTMLElement): Bound => {
       if (open && was.open) root.dataset.slide = b > a ? 'right' : 'left'
       else delete root.dataset.slide
       let leaving = was.open ? paneOf(was.open) : null
-      if (leaving) going(leaving)
+      let coming = open ? paneOf(open) : null
+      if (leaving && leaving != coming) going(leaving)
       unlayer?.()
       unlayer = undefined
-      let coming = open ? paneOf(open) : null
       if (coming) {
-        coming.removeAttribute('data-going')
-        coming.hidden = false
-        from(coming, open!)
+        if (coming != leaving) {
+          coming.removeAttribute('data-going')
+          coming.hidden = false
+          from(coming, open!)
+        }
         unlayer = layer(coming, () => move({ type: 'close' }), {
           opener: items().find((el) => el.dataset.item == open) ?? null,
           blur: false,
@@ -302,7 +309,7 @@ export let bindSidecar = (root: HTMLElement): Bound => {
   doc.addEventListener('pointerdown', away)
   win?.addEventListener('scroll', scrolled, { passive: true })
   for (let pane of root.querySelectorAll<HTMLElement>(PANE)) {
-    pane.hidden = pane.dataset.pane != state.open
+    pane.hidden = !answers(pane, state.open)
   }
   draw({ ...state, open: undefined })
 

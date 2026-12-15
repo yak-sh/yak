@@ -252,8 +252,10 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   }
 
   // Add a friend: the side-car's invite, where a friend is asked by their
-  // email or sent the invite (./invite-view.ts). A side-car with none (a
-  // dock framed in an app's) opens the Invite page in a tab of its own.
+  // email or sent the invite (./invite-view.ts); in a dock framed in an
+  // app's side-car, the frame's, which turns the app's to its gift tab
+  // (./friends-pane-browser.ts). A side-car with none opens the Invite page
+  // in a tab of its own.
   let ask = (e: Event, link: HTMLElement) => {
     e.preventDefault()
     if (car.querySelector(`#${INVITE_PANE}`)) {

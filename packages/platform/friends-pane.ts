@@ -2,13 +2,16 @@
  * Friends in an app's side-car (./app-sidecar.ts): an app at
  * `<space>.yaks.app/<app>/` cannot reach the person's friends, presence and
  * messages, which live in yaks.app's page graph, so its friends pane frames
- * a yaks.app page that holds the friends dock alone (./friends-dock-view.ts),
- * and the two talk by postMessage, each message named `FRIENDS_MESSAGE`:
+ * a yaks.app page that holds the friends dock (./friends-dock-view.ts) and
+ * the invite that adds a friend (./invite-view.ts), the pane the friends tab
+ * and the gift tab share. The two talk by postMessage, each message named
+ * `FRIENDS_MESSAGE`:
  *
- * - the frame says `ready`, then the tab's words and face (`tab`), how tall
- *   its pane would stand (`size`), and `close` when the person shut it
- *   (Escape);
- * - the app's page says whether the pane is open (`view`).
+ * - the frame says `ready`, then the friends tab's words and face (`tab`),
+ *   how tall its pane would stand (`size`), `open` naming the tab whose pane
+ *   it turned to (Add a friend turns the dock to the invite), and `close`
+ *   when the person shut it (Escape);
+ * - the app's page says which of the two is open, or none (`view`).
  *
  * The page is framed only by the platform's own hostnames, whose pages carry
  * the person's yaks.app session, and it says everything to the one it named.
@@ -31,8 +34,14 @@ export let FACE = 'data-dock-face'
 /** What the frame says to its parent, beside the name. */
 export type Told =
   | { type: 'ready' | 'close' }
+  | { type: 'open'; tab: string }
   | { type: 'tab'; label: string; face: string }
   | { type: 'size'; tall: boolean; height: number }
+
+/** The tab the app's page says is open (`view`): its name, or none. A page
+ * from before the gift shared the pane says only whether friends is. */
+export let viewed = (open: unknown): string | undefined =>
+  open === true ? FRIENDS_TAB : typeof open == 'string' ? open : undefined
 
 /** The frame's address for the app's page at `origin`, on the platform at
  * `platform`. */

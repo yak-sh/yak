@@ -29,7 +29,7 @@ let corner = async (origin = 'https://acme.yaks.app') => {
   let car = document.querySelector<HTMLElement>('.Sidecar')!
   let side = sidecar(car)
   let tab = car.querySelector<HTMLElement>('[data-item="friends"]')!
-  let pane = car.querySelector<HTMLElement>('[data-pane="friends"]')!
+  let pane = car.querySelector<HTMLElement>('[data-pane~="friends"]')!
   friendsCorner({ pane, tab, side, platform: PLATFORM + '/' })
   let frame = pane.querySelector('iframe')
   if (frame) Object.defineProperty(frame, 'contentWindow', { value: inside })
@@ -81,14 +81,39 @@ test('the frame is told when the pane opens and shuts once it is ready, and shut
   equal(c.told, [])
   c.say({ type: 'ready' })
   c.side.move({ type: 'close' })
-  let view = (open: boolean) => ({ name: FRIENDS_MESSAGE, type: 'view', open })
-  equal(c.told, [view(true), view(false)])
+  let view = (open: string | null) => ({
+    name: FRIENDS_MESSAGE,
+    type: 'view',
+    open,
+  })
+  equal(c.told, [view('friends'), view(null)])
   c.side.move({ type: 'tab', name: 'friends' })
   c.say({ type: 'close' })
   equal(c.side.state().open, undefined)
 })
 
-test('a page on its own domain has no friends tab', async () => {
+test('the gift tab opens the same frame at the invite, and the frame turns the pane between them', async () => {
+  let c = await corner()
+  let gift = c.side.root.querySelector<HTMLElement>('[data-item="invite"]')!
+  c.say({ type: 'ready' })
+  c.side.move({ type: 'tab', name: 'invite' })
+  equal([c.pane.hidden, c.told.at(-1)], [false, {
+    name: FRIENDS_MESSAGE,
+    type: 'view',
+    open: 'invite',
+  }])
+  c.say({ type: 'open', tab: 'friends' })
+  equal(c.side.state().open, 'friends')
+  // The frame turns only the pane it fills, and only while it is open.
+  c.say({ type: 'open', tab: 'chat' })
+  equal(c.side.state().open, 'friends')
+  c.side.move({ type: 'close' })
+  c.say({ type: 'open', tab: 'invite' })
+  equal([c.side.state().open, gift.hidden], [undefined, false])
+})
+
+test('a page on its own domain has neither the friends tab nor the gift', async () => {
   let c = await corner('https://shop.example.com')
-  equal([c.tab.hidden, c.frame], [true, null])
+  let gift = c.side.root.querySelector<HTMLElement>('[data-item="invite"]')!
+  equal([c.tab.hidden, gift.hidden, c.frame], [true, true, null])
 })

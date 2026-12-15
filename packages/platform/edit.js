@@ -1,6 +1,7 @@
 // yaks.app's side-car on an app's pages, for a member who may write the app
-// (page-script.ts, apps.ts `editOf`): the yak, the Operator's chat and the
-// pencil that turns edit mode on (app-sidecar.ts, at the app's
+// (page-script.ts, apps.ts `editOf`): the yak, the pencil that turns edit
+// mode on, the person's friends, the gift that adds one and the Operator's
+// chat (app-sidecar.ts, at the app's
 // `./api/_sidecar.js`, which carries the side-car's look). It stands in the
 // fixed corner the platform's scripts share (corner.js), which moves it off
 // the app's own controls.
@@ -10,6 +11,11 @@
 // own `api/` is when it is not under the mount (`data-yak-api`): the home
 // app's at yaks.app, whose `/api/` is the platform's.
 ;(() => {
+  // One side-car to a document, however many copies of this script run (a
+  // page naming it from two releases).
+  let once = Symbol.for('yaks.sidecar')
+  if (document.documentElement[once]) return
+  document.documentElement[once] = true
   let script = document.currentScript
   let at = script?.dataset.yakAt || '/'
   let api = script?.dataset.yakApi || at

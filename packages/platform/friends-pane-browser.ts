@@ -1,10 +1,12 @@
 /**
  * The friends dock's page framed in an app's side-car (./friends-pane.ts),
- * its half of the talk with the app's page: the dock itself is drawn and
- * moved as on every page (./friends-dock-browser.ts), in a side-car of the
- * frame's own whose pane fills it; this opens and shuts that pane as the
- * app's says, and tells the app's page what its tab says and shows, how tall
- * the pane would stand, and that the person shut it.
+ * its half of the talk with the app's page: the dock and the invite are
+ * drawn and moved as on every page (./friends-dock-browser.ts), in a
+ * side-car of the frame's own whose open pane fills it; this opens the one
+ * the app's page says (friends or the gift) and shuts it, and tells the
+ * app's page what the friends tab says and shows, how tall the pane would
+ * stand, which tab the person turned it to (Add a friend), and that they
+ * shut it.
  *
  * @module
  */
@@ -16,6 +18,7 @@ import {
   FRIENDS_TAB,
   paneParent,
   type Told,
+  viewed,
 } from './friends-pane.ts'
 
 /** Keep the frame's dock answering the app's page that framed it; the
@@ -29,9 +32,11 @@ export let relay = (doc: Document = document): () => void => {
   )
   if (!car || !to || win.parent == win) return () => {}
   let side = sidecar(car)
-  let pane = car.querySelector<HTMLElement>(`[data-pane="${FRIENDS_TAB}"]`)!
+  let panes = [...car.querySelectorAll<HTMLElement>('.Sidecar_Pane')]
   let tab = car.querySelector<HTMLElement>(`[data-item="${FRIENDS_TAB}"]`)!
-  let wanted = false
+  let paneOf = (name?: string) => panes.find((p) => p.dataset.pane == name)
+  // The tab the app's page has open, as far as this frame knows.
+  let wanted: string | undefined
   let tell = (told: Told) =>
     win.parent.postMessage({ name: FRIENDS_MESSAGE, ...told }, to)
   // What the tab and the pane's size last said, each said again only once
@@ -50,7 +55,8 @@ export let relay = (doc: Document = document): () => void => {
       face: tab.querySelector(`[${FACE}]`)?.innerHTML ?? '',
     })
   let size = () => {
-    if (pane.hidden) return
+    let pane = paneOf(side.state().open)
+    if (!pane || pane.hidden) return
     say({
       type: 'size',
       tall: !!pane.getAttribute('data-dock-on'),
@@ -62,19 +68,17 @@ export let relay = (doc: Document = document): () => void => {
       e.source != win.parent || e.origin != to ||
       e.data?.name != FRIENDS_MESSAGE || e.data.type != 'view'
     ) return
-    wanted = e.data.open === true
-    let open = side.state().open == FRIENDS_TAB
-    if (wanted != open) {
-      side.move(
-        wanted ? { type: 'open', name: FRIENDS_TAB } : { type: 'close' },
-      )
+    let open = viewed(e.data.open)
+    wanted = paneOf(open) ? open : undefined
+    if (wanted != side.state().open) {
+      side.move(wanted ? { type: 'open', name: wanted } : { type: 'close' })
     }
   }
   let moved = (e: Event) => {
     let { state } = (e as CustomEvent<Change>).detail
-    if (state.open != FRIENDS_TAB && wanted) {
-      wanted = false
-      tell({ type: 'close' })
+    if (state.open != wanted && wanted) {
+      wanted = state.open
+      tell(wanted ? { type: 'open', tab: wanted } : { type: 'close' })
     }
     size()
   }
@@ -83,12 +87,14 @@ export let relay = (doc: Document = document): () => void => {
     size()
   })
   seen.observe(tab, { attributes: true, childList: true, subtree: true })
-  seen.observe(pane, {
-    attributes: true,
-    attributeFilter: ['data-dock-on', 'hidden'],
-  })
+  for (let pane of panes) {
+    seen.observe(pane, {
+      attributes: true,
+      attributeFilter: ['data-dock-on', 'hidden'],
+    })
+  }
   let grown = win.ResizeObserver ? new win.ResizeObserver(size) : undefined
-  grown?.observe(pane)
+  for (let pane of panes) grown?.observe(pane)
   win.addEventListener('message', heard)
   car.addEventListener('sidecar', moved)
   tell({ type: 'ready' })

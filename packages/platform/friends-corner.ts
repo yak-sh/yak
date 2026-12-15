@@ -1,14 +1,16 @@
 /**
  * Friends on an app's page, in the side-car's friends pane (./app-sidecar.ts):
- * yaks.app's page of the person's friends dock in a frame (./friends-pane.ts),
- * told when the pane opens and shuts. The frame says what the tab says and
- * shows (who is online, how many messages wait), which the tab wears as on
- * every yaks.app page, and how tall its pane stands: as tall as its friends
- * while it lists them, as tall as it may while a conversation is open.
+ * yaks.app's page of the person's friends dock and invite in a frame
+ * (./friends-pane.ts), told which of the tabs sharing the pane (friends, the
+ * gift) is open, or none. The frame says what the friends tab says and shows
+ * (who is online, how many messages wait), which the tab wears as on every
+ * yaks.app page, how tall its pane stands (as tall as its friends while it
+ * lists them, as tall as it may while a conversation is open), and which tab
+ * the person turned it to.
  *
  * Only a page on one of the platform's own hostnames holds it, as only those
- * carry the person's yaks.app session; a page on its own domain has no
- * friends tab.
+ * carry the person's yaks.app session; a page on its own domain has neither
+ * tab.
  *
  * @module
  */
@@ -22,9 +24,10 @@ import {
 } from './friends-pane.ts'
 
 type Corner = {
-  /** The side-car's friends pane, which the frame fills. */
+  /** The side-car's friends pane, which the frame fills, naming each tab it
+   * answers. */
   pane: HTMLElement
-  /** The tab that opens it, which wears the frame's face. */
+  /** The friends tab, which wears the frame's face. */
   tab: HTMLElement
   /** The side-car, which opens and shuts the pane. */
   side: Bound
@@ -38,8 +41,12 @@ export let friendsCorner = ({ pane, tab, side, platform }: Corner) => {
   let win = doc.defaultView!
   let origin = new URL(platform).origin
   let face = tab.querySelector<HTMLElement>(`[${FACE}]`)
+  let names = (pane.dataset.pane ?? FRIENDS_TAB).split(/\s+/)
   if (!paneParent(win.location.origin, new URL(platform).hostname)) {
-    tab.hidden = true
+    for (let name of names) {
+      let each = side.root.querySelector<HTMLElement>(`[data-item="${name}"]`)
+      if (each) each.hidden = true
+    }
     return
   }
   let frame = doc.createElement('iframe')
@@ -50,10 +57,12 @@ export let friendsCorner = ({ pane, tab, side, platform }: Corner) => {
     'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation',
   )
   let ready = false
-  let open = () => side.state().open == FRIENDS_TAB
+  // Of the tabs sharing the pane, `open` if it is one, and the one open.
+  let ours = (open?: string) => open && names.includes(open) ? open : null
+  let opened = () => ours(side.state().open)
   let post = () =>
     ready && frame.contentWindow?.postMessage(
-      { name: FRIENDS_MESSAGE, type: 'view', open: open() },
+      { name: FRIENDS_MESSAGE, type: 'view', open: opened() },
       origin,
     )
   let heard = (e: MessageEvent) => {
@@ -77,8 +86,13 @@ export let friendsCorner = ({ pane, tab, side, platform }: Corner) => {
           ? ''
           : `${d.height}px`
         break
+      case 'open':
+        if (opened() && names.includes(d.tab)) {
+          side.move({ type: 'open', name: d.tab })
+        }
+        break
       case 'close':
-        if (open()) {
+        if (opened()) {
           side.move({ type: 'close' })
           tab.focus()
         }
@@ -87,7 +101,7 @@ export let friendsCorner = ({ pane, tab, side, platform }: Corner) => {
   }
   let turned = (e: Event) => {
     let { state, was } = (e as CustomEvent<Change>).detail
-    if ((state.open == FRIENDS_TAB) != (was.open == FRIENDS_TAB)) post()
+    if (ours(state.open) != ours(was.open)) post()
   }
   win.addEventListener('message', heard)
   side.root.addEventListener('sidecar', turned)

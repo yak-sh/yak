@@ -2,16 +2,22 @@ import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { appSidecarLook } from './app-sidecar-view.ts'
 
-test("an app's side-car holds the edit tab, friends, the Operator's chat nearest the yak, and their panes, shut", async () => {
+test("an app's side-car holds the edit tab, friends, the gift, the Operator's chat, and their panes, shut", async () => {
   let { html, css } = await appSidecarLook()
   let { document } = parseHTML(`<html><body>${html}</body></html>`)
   let tabs = [...document.querySelectorAll<HTMLElement>('.Sidecar_Item')]
-  equal(tabs.map((t) => t.dataset.item), ['edit', 'friends', 'chat'])
+  equal(tabs.map((t) => t.dataset.item), ['edit', 'friends', 'invite', 'chat'])
   equal(tabs[0].getAttribute('aria-pressed'), 'false')
-  for (let name of ['friends', 'chat']) {
+  for (
+    let [name, panes] of [
+      ['friends', 'friends invite'],
+      ['invite', 'friends invite'],
+      ['chat', 'chat'],
+    ]
+  ) {
     let tab = tabs.find((t) => t.dataset.item == name)!
     let pane = document.getElementById(tab.getAttribute('aria-controls')!)!
-    equal([pane.hidden, pane.dataset.pane], [true, name])
+    equal([pane.hidden, pane.dataset.pane], [true, panes])
   }
   equal(!!document.querySelector('.Sidecar_Bar > .Sidecar_Yak'), true)
   // Its look is its shadow root's alone: no sheet of it reaches the page.

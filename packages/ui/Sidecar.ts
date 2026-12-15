@@ -7,7 +7,9 @@
  * under the pointer. A tab opens its `Pane`, which rises over the pill out
  * of the tab, one at a time, with no head of its own: the open tab is a
  * raised `Capsule` under it, sliding from tab to tab as another opens, and
- * the pill is the pane's tab bar. `Toasts`
+ * the pill is the pane's tab bar. A pane may answer more than one tab, its
+ * `data-pane` naming each, and stays open as the capsule moves between them.
+ * `Toasts`
  * over the pill holds a quiet word about what just came (a Dock `Toast`).
  *
  * What it shows is on the root, so a page draws it and @yaks/ux/sidecar
@@ -118,12 +120,15 @@ export type Tab = {
   waits?: ReactNode
   /** a mode it turns on and off (edit), not a pane it opens */
   mode?: boolean
+  /** the pane it opens where another tab's answers it too, whose
+   * `data-pane` names them both */
+  pane?: string
 }
 
 /** A tab of the pill: a pane's tab, or a mode's toggle, `on` when its
  * pane is open, the capsule in it, or its mode is. */
 export let item = (
-  { name, label, face, waits, mode }: Tab,
+  { name, label, face, waits, mode, pane: opens = name }: Tab,
   on = false,
 ): ReactNode =>
   h(
@@ -136,7 +141,7 @@ export let item = (
       ...mode ? { 'aria-pressed': String(on) } : {
         role: 'tab',
         'aria-selected': String(on),
-        'aria-controls': pane(name),
+        'aria-controls': pane(opens),
       },
     },
     on && !mode ? h(Sidecar.Capsule, { 'aria-hidden': 'true' }) : null,

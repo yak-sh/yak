@@ -1,8 +1,9 @@
 /**
  * yaks.app's side-car on an app's pages, for a member who may write the app
  * (public/edit.js loads this, apps.ts `editOf`): the yak, the Operator's
- * chat in its pane (./operator-corner.ts), the person's friends in theirs
- * (./friends-corner.ts), and the edit tab. Pressed, edit
+ * chat in its pane (./operator-corner.ts), the person's friends and the
+ * gift that adds one sharing theirs (./friends-corner.ts), and the edit tab.
+ * Pressed, edit
  * loads edit mode (./edit-mode.ts, at the app's `./api/_edit.js`) and the
  * app's store client, and edit mode has the pill while it is on: how many
  * changes, the release's message, Save and Done. Edit mode stays on across
@@ -118,7 +119,7 @@ export let appSidecar = (o: Opening) => {
     context: given,
   })
   friendsCorner({
-    pane: car.querySelector<HTMLElement>(`[data-pane="${FRIENDS_TAB}"]`)!,
+    pane: car.querySelector<HTMLElement>(`[data-pane~="${FRIENDS_TAB}"]`)!,
     tab: car.querySelector<HTMLElement>(`[data-item="${FRIENDS_TAB}"]`)!,
     side,
     platform: ask,

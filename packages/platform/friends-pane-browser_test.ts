@@ -116,6 +116,24 @@ test("the framed dock opens and shuts as the app's page says, and says when the 
   equal(f.told().slice(said).some((m) => m.type == 'close'), false)
 })
 
+test('the frame turns to the invite as the gift tab says, and tells the app’s page when Add a friend turned it', async () => {
+  let f = await framed()
+  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'invite' })
+  equal(f.car().state().open, 'invite')
+  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'friends' })
+  equal(f.car().state().open, 'friends')
+  // Add a friend in the dock opens the frame's invite.
+  f.car().move({ type: 'open', name: 'invite' })
+  equal(f.told().at(-1), { name: true, type: 'open', tab: 'invite' })
+  // The app's page agreeing moves nothing more.
+  let said = f.told().length
+  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'invite' })
+  equal(f.told().slice(said).some((m) => m.type == 'open'), false)
+  // A tab the frame has no pane for shuts it.
+  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'chat' })
+  equal(f.car().state().open, undefined)
+})
+
 test('a page framed by a hostname not the platform’s tells it nothing', async () => {
   let f = await framed('https://shop.example.com')
   equal(f.told(), [])
