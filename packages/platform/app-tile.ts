@@ -139,7 +139,7 @@ export let app: ComponentRenderer = {
           changed
             ? [
               ' · changed ',
-              h(Time, { at: changed.at }),
+              h(Time, { key: 'changed', at: changed.at }),
               by ? ` by ${by}` : null,
             ]
             : null,

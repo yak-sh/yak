@@ -90,9 +90,13 @@ export let listedRows = (
 export type ListedApp = Listed & { repair?: string }
 
 /** The apps of `space` that `rows` hold. */
-export let listedOf = (rows: Bundle[], space: string): ListedApp[] => {
+export let listedOf = (
+  rows: Bundle[],
+  space: string,
+  reports = rows,
+): ListedApp[] => {
   let repairs = new Map<string, string>()
-  for (let row of rows) {
+  for (let row of reports) {
     let r = row.appRepair as
       | { space: string; app: string; says: string }
       | undefined

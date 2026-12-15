@@ -5,7 +5,13 @@ import { parseHTML } from 'linkedom'
 import { drawnRows } from './page-graph.ts'
 import { type AppsView, appsView } from './space-apps-view.ts'
 import { AGENTS, agentsOf, agentsRow } from './agents.ts'
-import { type Listed, listedOf, listedRows, spaceApps } from './space-apps.ts'
+import {
+  appRepairs,
+  type Listed,
+  listedOf,
+  listedRows,
+  spaceApps,
+} from './space-apps.ts'
 
 export let SPACE = 'space-ada'
 export let ADA = 'person-ada'
@@ -51,8 +57,10 @@ export let apps = (n: number): Listed[] =>
 export let lines = (
   listed: Listed[],
   agents?: number,
+  repairs: Bundle[] = [],
 ): [string, Bundle[]][] => [
   [spaceApps(SPACE), listedRows(ADA, SPACE, listed)],
+  [appRepairs(SPACE), repairs],
   [
     AGENTS,
     agents == undefined ? [] : [

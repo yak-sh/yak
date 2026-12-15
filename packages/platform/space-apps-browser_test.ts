@@ -146,9 +146,10 @@ test('until the apps are in, the page stays as the server drew it', () => {
 
 test('late watches update the painted apps in place, including a new release and its menu', () => {
   let [kite, ark] = apps(2)
-  let snapshot = { a1: [broke('missing a page')] }
+  let repairing = (app: string) =>
+    repairRows('ada', SPACE, new Map([[app, 'Working on it.']]))
   let view = appsAt()
-  let root = page(view, [kite, ark], snapshot, 0)
+  let root = page(view, [kite, ark], 0, repairing('a1'))
   let rows = () => [...root.querySelectorAll('#apps > li')]
   let [first, second] = rows()
   let menu = second.querySelector('[aria-label="More for Kite"]')
@@ -165,14 +166,14 @@ test('late watches update the painted apps in place, including a new release and
   equal(names(root), ['Ark', 'Kite'])
   equal(rows()[0] === first && rows()[1] === second, true)
   equal(second.querySelector('time')!.getAttribute('datetime'), at)
-  equal(first.querySelector('.Badge')?.textContent, '1 error')
+  equal(first.querySelector('[role=status]')?.textContent, 'Working on it.')
   equal(
     root.querySelector('[data-disconnected]')!.hasAttribute('hidden'),
     false,
   )
-  g.set(...lines([kite, ark], { a0: [broke('new error')] })[1])
-  equal(first.querySelector('.Badge'), null)
-  equal(second.querySelector('.Badge')?.textContent, '1 error')
+  g.set(appRepairs(SPACE), repairing('a0'))
+  equal(first.querySelector('[role=status]'), null)
+  equal(second.querySelector('[role=status]')?.textContent, 'Working on it.')
   equal(second.querySelector('[aria-label="More for Kite"]') === menu, true)
   stop()
   equal(g.open, [])
