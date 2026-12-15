@@ -205,6 +205,7 @@ import {
   styleGuideRead,
 } from '@yaks/platform/routes'
 import { platformPath } from './router.ts'
+import { APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { covered } from '@yaks/platform/home-router'
 import {
   browsing,
@@ -914,11 +915,15 @@ export let editOf = (space: Space, app: App, env: Host, who: Who) =>
     }`
     : null
 
+let sidecarOf = (who: Who) =>
+  who.session && !who.render ? { person: who.person, sidecar: who.sidecar } : {}
+
 /** The address the edit mode uses for the Operator and its app chat panel. */
 export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
   edit: editOf(space, app, env, who),
   repair: !!who.role && !who.guest && !sandboxed(app),
   ...who.skin ? { skin: who.skin } : {},
+  ...sidecarOf(who),
 })
 
 /** What the corner of the app at `at` offers the person `req`'s session
@@ -935,7 +940,7 @@ export let cornerAt = async (
     } | null
   >,
 ) => {
-  let none = { edit: null, skin: undefined }
+  let none = { edit: null, skin: undefined, person: null, sidecar: undefined }
   let person = await sessionPerson(req, env)
   if (!person) return none
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
@@ -943,13 +948,17 @@ export let cornerAt = async (
     copy: copyOf(env),
     time: env.CLOCK,
   })
-  let [page] = await Promise.all([
+  let [page, session] = await Promise.all([
     target(dir).then((at) =>
       at && dir.page(at.space.slug, at.app.slug, person)
     ),
     sessionReading(req, env, dir),
   ])
-  if (!page?.space || !page.app) return none
+  if (!page?.space || !page.app) {
+    return session && !session.render && !session.space
+      ? { ...none, person, sidecar: (await dir.panes(person)).sidecar }
+      : none
+  }
   let { space, app, role } = page
   let who = await whoIs(
     req,
@@ -958,7 +967,11 @@ export let cornerAt = async (
     space.eid,
     dir,
   )
-  return cornerOf(space, app, env, { ...who, skin: page.skin })
+  return cornerOf(space, app, env, {
+    ...who,
+    skin: page.skin,
+    sidecar: page.sidecar,
+  })
 }
 
 /** Site shares a page drawn without a seat check among strangers. */
@@ -3425,8 +3438,8 @@ let appAccess = async (
     let changed = writeOwnerRefusal(req, who.person)
     if (changed) return changed
   }
-  if (person && who.person == person && routing.skin) {
-    who = { ...who, skin: routing.skin }
+  if (person && who.person == person) {
+    who = { ...who, skin: routing.skin, sidecar: routing.sidecar }
   }
   if (path.startsWith('/api/') && !itsApp(who, app)) {
     if (person && who.person == person) who = { ...who, title: routing.title }
@@ -3840,6 +3853,14 @@ let served = async (
   let { front, bare } = step
   let app = step.app
   let path = step.path
+  if (path == '/api/' + APP_SIDECAR_FOLD) {
+    if (edge) return passed()
+    let [{ sidecarFold }, who] = await Promise.all([
+      import('./sidecar-fold.ts'),
+      whoIs(req, env, () => Promise.resolve(null), space.eid, dir),
+    ])
+    return sidecarFold(req, dir, who.session ? who.person : null, env.CLOCK)
+  }
   // The app's own MCP server (app-mcp.ts), ahead of its worker and its
   // access: its caller signs in through OAuth for this app, and is admitted
   // command by command (@yaks/platform/app-command `admits`).
@@ -3961,6 +3982,9 @@ let served = async (
       ))
   if (open) {
     if (open.headers.get('content-type')?.startsWith('text/html')) {
+      let signed = person && !edge
+        ? await whoIs(req, env, () => Promise.resolve(null), space.eid, dir)
+        : nobody
       open = pinnedPage(
         pageWithPartials(open, partialsFor(env, space, app)),
         bare,
@@ -3982,6 +4006,7 @@ let served = async (
         app.version ?? 0,
         {
           ...badged(space, app, env, req.headers.get(ADDRESS)),
+          ...sidecarOf({ ...signed, sidecar: routing.sidecar }),
           app: app.eid,
         },
         APP,

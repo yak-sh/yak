@@ -80,8 +80,7 @@ export let appSidecarView = () =>
     ),
   )
 
-/** A visitor's pill has just the feedback tab. It needs no identity,
- * friends or permission to edit the app. */
+/** The feedback pill has a fold control when used by a signed-in visitor. */
 let visitor = () =>
   h(
     Sidecar,
@@ -90,6 +89,11 @@ let visitor = () =>
     h(
       Sidecar.Bar,
       null,
+      h(
+        'template',
+        { 'data-sidecar-yak': '' },
+        yak('https://yaks.app/yak.webp'),
+      ),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'Support' },

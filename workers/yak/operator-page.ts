@@ -1590,6 +1590,7 @@ let talkPage = (
       friends: who.person && !who.visit
         ? { person: who.person, apex: apex(env) }
         : undefined,
+      sidecar: beside.panes?.sidecar,
       blockers: who.person && !who.visit
         ? {
           space: space.eid,

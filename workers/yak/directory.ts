@@ -1,4 +1,5 @@
 import type { Env } from './env.ts'
+import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import { builtIn, roleLevel } from '@yaks/member'
 import {
   ABOUT,
@@ -805,6 +806,7 @@ export type Row = MeteredRow & {
   operator_alerts?: { channel?: Alerting | null; declined?: string | null }
   desk_skin?: { name?: string | null }
   desk_sidebar?: { collapsed?: boolean | null }
+  desk_sidecar?: SidecarFold
   desk_aside?: { shut?: boolean | null; width?: number | null }
   dismissed_suggestions?: { keys?: string[] | null }
   presence?: { hidden?: boolean | null }
@@ -3433,7 +3435,7 @@ export let directoryRows = (rows: {
             line`|(.invite.to.space.slug=${slug}&.invite.person=${person})`,
             line`|(.invite.to.app.space.space.slug=${slug}&.invite.person=${person})`,
             line`|(.browser.by=${person})`,
-            line`|(.entity.eid=${person}&?doc&?email&?desk_skin)`,
+            line`|(.entity.eid=${person}&?doc&?email&?desk_skin&?desk_sidecar)`,
           ],
           ...over
             ? [
@@ -3488,6 +3490,7 @@ export let directoryRows = (rows: {
         browsers?: string[]
         title?: string | null
         skin?: string
+        sidecar?: SidecarFold
         releaseViews?: NonNullable<Row['release_view']>[]
       } = page
       if (views) {
@@ -3507,6 +3510,7 @@ export let directoryRows = (rows: {
           ...said,
           title: callerName(caller),
           ...caller?.desk_skin?.name ? { skin: caller.desk_skin.name } : {},
+          ...caller?.desk_sidecar ? { sidecar: caller.desk_sidecar } : {},
           browsers: rows.filter((row) =>
             row.browser?.by && idOf(row.browser.by) == person
           ).map((row) => instrumentEid(row.entity.eid)),
@@ -5423,6 +5427,7 @@ export let directoryRows = (rows: {
       let width = row?.desk_aside?.width
       return {
         ...row?.desk_skin?.name ? { skin: row.desk_skin.name } : {},
+        ...row?.desk_sidecar ? { sidecar: row.desk_sidecar } : {},
         collapsed: !!row?.desk_sidebar?.collapsed,
         shut: !!row?.desk_aside?.shut,
         ...width ? { width } : {},

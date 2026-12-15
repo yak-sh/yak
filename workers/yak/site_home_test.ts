@@ -16,6 +16,8 @@ import { answer } from './apex.ts'
 import { edged, fetch as appsFetch } from './apps.ts'
 import { unfound } from '@yaks/platform/asset-url'
 import { aim } from '@yaks/platform/routes'
+import { ACCOUNT_SIDECAR_FOLD } from '@yaks/platform/names'
+import { FEEDBACK_PILL } from '@yaks/platform/skins'
 
 // A page, of the drawing `drawn` where one is given (drawing.ts).
 let html = (body: string, drawn?: string) =>
@@ -229,7 +231,15 @@ let visit = async (path: string, cookie?: string) => {
     text: await got.text(),
   }
 }
-let owner = await as(ADA), outsider = await as(crypto.randomUUID())
+let reader = crypto.randomUUID()
+await home.dir.apply({
+  entities: [{
+    entity: { eid: reader },
+    person: {},
+    desk_sidecar: { tucked: true, at: 1 },
+  }],
+}, OWNS)
+let owner = await as(ADA), outsider = await as(reader)
 let [mine, myPricing, strangers, outsiders] = await Promise.all([
   visit('/', owner),
   visit('/pricing', owner),
@@ -252,6 +262,7 @@ let [myPencil, outsidersPencil, strangersPencil] = await Promise.all([
 test("the home app's pages at the apex are the page everyone is, its writers' too", () => {
   for (let page of [mine, myPricing, strangers, outsiders]) {
     assert(!page.text.includes('data-yak-edit='), page.text)
+    assert(!page.text.includes('data-sidecar-person='), page.text)
     assertStringIncludes(page.kept, 'public')
   }
   for (let page of [mine, strangers, outsiders]) {
@@ -265,7 +276,15 @@ test('a member who may write the home app is answered its pencil, whose doors ar
   // Its doors are the app's own `api/`, which the apex's `/api/` is not.
   assertEquals(myPencil?.['data-yak-api'], '/home/')
   assertEquals(myPencil?.['data-yak-at'], '/')
-  assertEquals([outsidersPencil, strangersPencil], [null, null])
+  assertEquals(strangersPencil, null)
+})
+
+test('a signed-in reader gets the saved fold with the home app’s feedback pill', () => {
+  assertEquals(outsidersPencil?.['data-yak-sidecar'], FEEDBACK_PILL)
+  assertEquals(outsidersPencil?.['data-yak-edit'], undefined)
+  assertEquals(outsidersPencil?.['data-sidecar-person'], reader)
+  assertEquals(outsidersPencil?.['data-sidecar-fold'], 'true')
+  assertEquals(outsidersPencil?.['data-sidecar-save'], ACCOUNT_SIDECAR_FOLD)
 })
 
 // A release check from a tab left open on yaks.app, by a browser with no

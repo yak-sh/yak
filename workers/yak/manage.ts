@@ -68,7 +68,7 @@ import {
 import { type UpdateFilter, updateFilter } from '@yaks/platform/update-rows'
 import type { Roster } from '@yaks/platform/directory-route'
 import { REACH } from '@yaks/platform/page-graph'
-import { SLUG } from '@yaks/platform/names'
+import { ACCOUNT_SIDECAR_FOLD, SLUG } from '@yaks/platform/names'
 import { vouched, type Who, whoIs } from './session.ts'
 import { asking, bearerIn } from './asking.ts'
 import { upgrading } from './protocol.ts'
@@ -248,6 +248,12 @@ export let manage = async (
 ): Promise<Response> => {
   let url = new URL(req.url)
   let dirOf = () => directoryAt(env, env)
+  if (url.pathname == ACCOUNT_SIDECAR_FOLD) {
+    let { sidecarFold } = await import('./sidecar-fold.ts')
+    let dir = dirOf()
+    let who = await whoIs(req, env, () => Promise.resolve(null), null, dir)
+    return sidecarFold(req, dir, who.session ? who.person : null, env.CLOCK)
+  }
   // The page graph's door (reach-door.ts), as the browser's own session.
   if (url.pathname.startsWith(`${REACH}/`)) {
     let { reachDoor } = await import('./reach-door.ts')

@@ -38,6 +38,7 @@ import {
 
 import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/app-authority'
 import type { ServiceAuthority } from '@yaks/connections'
+import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 
 export type Who = {
   /** A customer operation, never merchant store membership. */
@@ -48,6 +49,7 @@ export type Who = {
   /** Display name, when it arrived with this person’s routing snapshot. */
   title?: string | null
   skin?: string
+  sidecar?: SidecarFold
   /** Earlier guest instruments this person claimed, freshly read from the directory. */
   browsers?: string[]
   /** The writer credited for work authorized by this person. */

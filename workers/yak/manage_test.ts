@@ -35,6 +35,7 @@ import {
 } from '@yaks/platform/routes'
 import { WAKE } from '@yaks/platform/door'
 import { DASHBOARD, WHO } from '@yaks/platform/site-nav'
+import { ACCOUNT_SIDECAR_FOLD, APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { type CanvasSlot, SLOT } from '@yaks/platform/app-canvas-view'
 import { AHEAD, FRAME, NAVIGATE } from '@yaks/ui/navigate'
 import { system } from '@yaks/fp'
@@ -633,6 +634,78 @@ test('the side collapses to its icons on every settings page, and opens again', 
       to(profile),
     )
   }
+})
+
+let secondBrowser = await signIn(k, them.email)
+
+test('the pill fold follows the person between platform pages and hosted apps', async () => {
+  let save = (
+    hostname: string,
+    path: string,
+    cookie: string,
+    tucked: boolean,
+  ) =>
+    k.at(hostname, path, {
+      method: 'POST',
+      headers: {
+        cookie,
+        origin: `https://${hostname}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ person: them.person, tucked }),
+    })
+  let shown = async (response: Promise<Response>, selector: string) => {
+    let page = await response
+    assertEquals(page.status, 200)
+    let pill = parseHTML(await page.text()).document.querySelector(selector)
+    assert(pill, selector)
+    return pill
+  }
+  let platform = (path: string, cookie = secondBrowser.cookie) =>
+    shown(get(path, cookie), '#sidecar')
+  let hosted = (path: string) =>
+    shown(
+      k.at(host, path, { headers: { cookie: secondBrowser.cookie } }),
+      'script[data-yak-sidecar]',
+    )
+
+  let hidden = await save('yaks.app', ACCOUNT_SIDECAR_FOLD, them.cookie, true)
+  assert(hidden.ok, await hidden.text())
+  let shared = await get(ACCOUNT_SIDECAR_FOLD, secondBrowser.cookie)
+  assertEquals(shared.headers.get('cache-control'), 'private, no-store')
+  let { person, tucked } = await shared.json()
+  assertEquals({ person, tucked }, { person: them.person, tucked: true })
+  assertEquals((await get(ACCOUNT_SIDECAR_FOLD, '')).status, 401)
+  for (let path of [profile, home, apps]) {
+    let pill = await platform(path)
+    assert(pill.hasAttribute('data-tucked'), path)
+    assertEquals(
+      pill.querySelector('.Sidecar_Yak')?.getAttribute('aria-expanded'),
+      'false',
+    )
+  }
+  for (let path of ['/', '/manage/']) {
+    assertEquals((await hosted(path)).getAttribute('data-sidecar-fold'), 'true')
+  }
+  assert(!(await platform(profile, other.cookie)).hasAttribute('data-tucked'))
+  let anotherPerson = await save(
+    'yaks.app',
+    ACCOUNT_SIDECAR_FOLD,
+    other.cookie,
+    false,
+  )
+  assertEquals(anotherPerson.status, 409)
+  assert((await platform(profile)).hasAttribute('data-tucked'))
+
+  let opened = await save(
+    host,
+    `/manage/api/${APP_SIDECAR_FOLD}`,
+    secondBrowser.cookie,
+    false,
+  )
+  assert(opened.ok, await opened.text())
+  assert(!(await platform(profile, them.cookie)).hasAttribute('data-tucked'))
+  assertEquals((await hosted('/')).getAttribute('data-sidecar-fold'), 'false')
 })
 
 // What sits at the right of the conversation (frame.ts `Aside`) is put away

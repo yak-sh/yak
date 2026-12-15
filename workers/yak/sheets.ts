@@ -9,6 +9,7 @@ import { createElement as h } from 'react'
 import { markup } from '@yaks/html'
 import { SiteDashboard } from '@yaks/platform/site-header'
 import { FEEDBACK_PILL } from '@yaks/platform/skins'
+import { ACCOUNT_SIDECAR_FOLD, APP_SIDECAR_FOLD } from '@yaks/platform/names'
 import { island } from '@yaks/platform/site-nav'
 import { DATA_TIMING } from '@yaks/platform/ladder'
 import { INTERACTION_PATH, OPEN_PATH } from '@yaks/timing/interaction'
@@ -202,7 +203,9 @@ export let feedbackTag = (script: string, mount?: string) =>
     esc(script)
   }" defer fetchpriority="low" data-yak-sidecar="${FEEDBACK_PILL}"${
     mount ? ` data-yak-at="${esc(mount)}"` : ''
-  }></script>`
+  } data-sidecar-save="${
+    mount ? esc(`${mount}api/${APP_SIDECAR_FOLD}`) : ACCOUNT_SIDECAR_FOLD
+  }"></script>`
 
 // The platform's scripts an app's page is woven (page-script.ts), the
 // reporter first: the home app's pages come with them (site.ts `HOME`).

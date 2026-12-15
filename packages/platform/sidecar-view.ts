@@ -12,6 +12,12 @@
 import { createElement as h } from 'react'
 import { feedbackPane, feedbackTab } from '@yaks/feedback/sidecar-view'
 import { Sidecar, yak } from '@yaks/ui/Sidecar'
+import { FIRST_PAINT } from '@yaks/ui/navigate'
+import {
+  type SidecarFold,
+  sidecarFoldAttrs,
+  sidecarFoldScript,
+} from '@yaks/ux/sidecar-fold'
 import { setupPane, setupTab } from './blockers-view.ts'
 import {
   dock,
@@ -20,6 +26,7 @@ import {
   friendsTab,
 } from './friends-dock-view.ts'
 import { invitePane, inviteTab } from './invite-view.ts'
+import { ACCOUNT_SIDECAR_FOLD } from './names.ts'
 
 /** The side-car's element. */
 export let SIDECAR = 'sidecar'
@@ -29,10 +36,18 @@ export let YAK = '/yak.webp'
 
 /** The side-car for `friends`' person, its panes shut and its rows not in
  * yet. */
-export let sidecarView = (friends: DockView) =>
+export let sidecarView = (
+  friends: DockView,
+  fold: SidecarFold = { tucked: false },
+) =>
   h(
     Sidecar,
-    { id: SIDECAR, 'data-kept': '' },
+    {
+      id: SIDECAR,
+      'data-kept': '',
+      'data-tucked': fold.tucked ? '' : undefined,
+      ...sidecarFoldAttrs(friends.person, fold, ACCOUNT_SIDECAR_FOLD),
+    },
     h(
       Sidecar.Panes,
       null,
@@ -45,7 +60,7 @@ export let sidecarView = (friends: DockView) =>
     h(
       Sidecar.Bar,
       null,
-      yak(YAK),
+      yak(YAK, undefined, fold.tucked),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
@@ -55,4 +70,8 @@ export let sidecarView = (friends: DockView) =>
         feedbackTab(),
       ),
     ),
+    h('script', {
+      [FIRST_PAINT]: '',
+      dangerouslySetInnerHTML: { __html: sidecarFoldScript() },
+    }),
   )

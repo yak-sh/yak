@@ -31,6 +31,8 @@ import { EARLY_REPORT } from '@yaks/platform/early-report'
 import { holdProgram } from '@yaks/platform/hold'
 import { FEEDBACK_PILL, sidecarScript } from './skins.ts'
 import { SEEN } from '@yaks/platform/ladder'
+import { type SidecarFold, sidecarFoldAttrs } from '@yaks/ux/sidecar-fold'
+import { APP_SIDECAR_FOLD } from './names.ts'
 
 type Assets = { fetch: (req: Request) => Promise<Response> }
 
@@ -62,6 +64,8 @@ export type Scripts = {
   repair?: boolean
   repairKey?: string
   skin?: string
+  person?: string | null
+  sidecar?: SidecarFold
   /** Where the app's own `api/` is for this browser, where it is not under
    * the mount (@yaks/platform/routes `API_AT`): the release listener's and
    * the pencil's doors. */
@@ -153,6 +157,8 @@ export let pageScript = async (
     repair,
     repairKey,
     skin,
+    person,
+    sidecar,
     api,
     files,
     referral,
@@ -177,9 +183,12 @@ export let pageScript = async (
       let script = scripts.get(file)
       if (script) worn.push([script, attrs])
     }
+    let fold = person
+      ? sidecarFoldAttrs(person, sidecar, `${api || at}api/${APP_SIDECAR_FOLD}`)
+      : {}
     if (draft) {
       add('report.js', { 'data-yak-trail': '' })
-      add('edit.js', { 'data-yak-sidecar': FEEDBACK_PILL })
+      add('edit.js', { 'data-yak-sidecar': FEEDBACK_PILL, ...fold })
       add('location.js')
       add('release.js', { 'data-yak-draft': draft })
       return tagged(at, version, worn)
@@ -232,11 +241,12 @@ export let pageScript = async (
         'data-yak-edit': edit,
         'data-yak-sidecar': sidecarScript(skin),
         'data-yak-interaction': timings,
+        ...fold,
         ...doors,
       })
     } else if (!api) {
       // The home app's island chooses its sidecar after checking sign-in.
-      add('edit.js', { 'data-yak-sidecar': FEEDBACK_PILL })
+      add('edit.js', { 'data-yak-sidecar': FEEDBACK_PILL, ...fold })
     }
     if (bar) {
       add('visit.js', {

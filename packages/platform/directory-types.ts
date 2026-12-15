@@ -13,6 +13,7 @@ import type { Drawn } from './splash.ts'
 import type { OnFail } from './app-tests.ts'
 import type { Tunnel } from '@yaks/tunnel/hosted'
 import type { UsedCredit } from '@yaks/domains'
+import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 
 /** How a person keeps the panes of their pages (frame.ts): the side
  * collapsed to its icons (`desk_sidebar{collapsed}`), and what sits at the
@@ -21,6 +22,7 @@ export type Panes = {
   collapsed: boolean
   shut: boolean
   width?: number
+  sidecar?: SidecarFold
   /** The skin the person chose for these pages. */
   skin?: string
 }

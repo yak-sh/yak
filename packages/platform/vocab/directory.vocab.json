@@ -1272,6 +1272,24 @@
       },
       "$comment": "desk-pages.ts `deskFrame`, operator-page.ts `side`"
     },
+    "desk_sidecar": {
+      "$id": "urn:uuid:d049205f-934e-42dc-b139-aa722affed29",
+      "component": true,
+      "type": "object",
+      "description": "How a person keeps the pill menu across pages and devices.",
+      "properties": {
+        "tucked": {
+          "$id": "urn:uuid:a576563d-f461-44af-8266-74f681ddc87c",
+          "type": "boolean",
+          "description": "the person chose to hide the tabs"
+        },
+        "at": {
+          "$id": "urn:uuid:f72d63cf-90c9-44fd-a6a9-94e0c300a4e3",
+          "type": "integer",
+          "description": "when the choice was saved, in Unix milliseconds"
+        }
+      }
+    },
     "desk_aside": {
       "$id": "urn:uuid:3f6aadb7-e460-4261-8438-935175f882b5",
       "component": true,

@@ -18,6 +18,7 @@
  */
 import { feedbackCorner } from './feedback-corner.ts'
 import { sidecar } from '@yaks/ux/sidecar'
+export { prepareSidecarFold } from '@yaks/ux/sidecar-fold'
 import { tips } from '@yaks/ui/parts'
 import { CHAT, operatorCorner } from './operator-corner.ts'
 import { friendsCorner } from './friends-corner.ts'

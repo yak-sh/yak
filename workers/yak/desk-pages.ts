@@ -1,5 +1,6 @@
 import { contents, Loading, Shell, Stack } from '@yaks/ui/parts'
 import { Head } from '@yaks/ui/parts'
+import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
 import { deskSide } from './desk-sidebar.ts'
@@ -114,6 +115,7 @@ export let deskFrame = (
     class?: string
     person?: string
     apex?: string
+    sidecar?: SidecarFold
     /** The frames drawn immediately when opening one of their paths. */
     framed?: DeskFrame[]
     /** the space the page is of, by its eid and its address */
@@ -124,6 +126,7 @@ export let deskFrame = (
     friends: at.person && at.apex
       ? { person: at.person, apex: at.apex }
       : undefined,
+    sidecar: at.sidecar,
     blockers: at.person && at.space
       ? {
         space: at.space.eid,
@@ -548,6 +551,7 @@ export let desk = (
       sidebar: deskSide(at, view, env, !!inspection),
       person: at.person,
       apex: apex(env),
+      sidecar: at.panes?.sidecar,
       space: at.spaceEid
         ? {
           eid: at.spaceEid,

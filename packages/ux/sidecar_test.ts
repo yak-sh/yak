@@ -4,6 +4,13 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { item, Sidecar, yak } from '@yaks/ui/Sidecar'
 import { bindSidecar, type SidecarState, step } from './sidecar.ts'
+import {
+  prepareSidecarFold,
+  type SaveFold,
+  type SidecarFold,
+  sidecarFoldAttrs,
+  sidecarFoldScript,
+} from './sidecar-fold.ts'
 
 let at = (s: Partial<SidecarState> = {}): SidecarState => ({
   tucked: false,
@@ -40,7 +47,7 @@ test('scrolling folds the tabs only while nothing is open or being edited', () =
   )
 })
 
-let page = () => {
+let page = (fold?: SidecarFold, send?: SaveFold) => {
   let tabs = [
     { name: 'setup', label: 'Finish setting up', face: 'S' },
     { name: 'friends', label: 'Friends', face: 'F' },
@@ -52,7 +59,7 @@ let page = () => {
       renderToStaticMarkup(
         h(
           Sidecar,
-          null,
+          fold ? sidecarFoldAttrs('ada', fold, '/fold') : null,
           h(
             Sidecar.Panes,
             null,
@@ -77,8 +84,86 @@ let page = () => {
   let shown = () =>
     [...document.querySelectorAll<HTMLElement>('.Sidecar_Pane')]
       .filter((p) => !p.hidden).map((p) => p.dataset.pane!.split(' ')[0])
-  return { document, root, press, shown, bound: bindSidecar(root) }
+  return { document, root, press, shown, bound: bindSidecar(root, send) }
 }
+
+test('a saved fold survives scrolling and temporarily opened panes', () => {
+  let { root, bound, shown } = page({ tucked: true, at: 1 })
+  try {
+    equal(root.hasAttribute('data-tucked'), true)
+    equal(root.querySelector('[data-item=setup]')?.hasAttribute('inert'), true)
+    bound.move({ type: 'scroll', down: false })
+    equal(bound.state().tucked, true)
+    bound.move({ type: 'open', name: 'friends' })
+    equal(shown(), ['friends'])
+    equal(bound.state().tucked, false)
+    bound.move({ type: 'close' })
+    equal(bound.state().tucked, true)
+    bound.move({ type: 'edit', on: true })
+    equal(bound.state().tucked, false)
+    bound.move({ type: 'edit', on: false })
+    equal(bound.state().tucked, true)
+  } finally {
+    bound.stop()
+  }
+})
+
+test('the yak alone saves the choice, in the order it was made', async () => {
+  let sent: [string, string, boolean][] = []
+  let answers: ((fold: SidecarFold) => void)[] = []
+  let send: SaveFold = (path, person, tucked) => {
+    sent.push([path, person, tucked])
+    return new Promise((done) => answers.push(done))
+  }
+  let { bound, press } = page({ tucked: false }, send)
+  try {
+    bound.move({ type: 'scroll', down: true })
+    bound.move({ type: 'scroll', down: false })
+    bound.move({ type: 'tuck' })
+    equal(sent, [])
+    press('.Sidecar_Yak')
+    press('.Sidecar_Yak')
+    equal(sent, [['/fold', 'ada', false]])
+    equal(bound.state().tucked, true)
+    answers[0]({ tucked: false, at: 1 })
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+    equal(sent, [['/fold', 'ada', false], ['/fold', 'ada', true]])
+    answers[1]({ tucked: true, at: 2 })
+  } finally {
+    bound.stop()
+  }
+})
+
+test('a sidecar mounts folded and a kept picture hides stale open tabs', () => {
+  let { document } = parseHTML(`<html><body>
+    <template id=hosted><div class=Sidecar><div class=Sidecar_Bar>
+      <template data-sidecar-yak><button class=Sidecar_Yak></button></template>
+      <button class=Sidecar_Item></button>
+    </div></div></template>
+    <script data-sidecar-person=ada data-sidecar-fold=true data-sidecar-at=2
+      data-sidecar-save=/fold></script>
+  </body></html>`)
+  let hosted = document.querySelector<HTMLTemplateElement>('#hosted')!.content
+  let tag = document.querySelector('script')!
+  let root = hosted.querySelector('.Sidecar')!
+  prepareSidecarFold(hosted, tag)
+  equal(root.isConnected, false)
+  equal(root.hasAttribute('data-tucked'), true)
+  equal(
+    root.querySelector('.Sidecar_Yak')?.getAttribute('aria-expanded'),
+    'false',
+  )
+  document.body.appendChild(hosted)
+  root.setAttribute('data-sidecar-fold', 'false')
+  let beforePaint = new Function('document', 'window', sidecarFoldScript())
+  beforePaint(document, document.defaultView)
+  equal(root.hasAttribute('data-tucked'), false)
+  document.documentElement.setAttribute('data-kept', '')
+  beforePaint(document, document.defaultView)
+  equal(root.hasAttribute('data-tucked'), true)
+})
 
 test('pressing tabs shows one pane at a time, selected in the pill', () => {
   let { root, press, shown } = page()

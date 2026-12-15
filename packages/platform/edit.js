@@ -46,20 +46,29 @@
   let file = script?.dataset.yakSidecar || '_sidecar.js'
   let sidecar = new URL((api ? api + 'api/' : '/') + file, location.href).href
   withBody(() =>
-    import(sidecar).then(({ appSidecar, look }) => {
-      // Filters and textures share the page's origin. Home has the site
-      // files at its root, a hosted app under its mounted editor.
-      let files = new URL(
-        at && api === at ? at + '_web/assets/' : '/',
-        document.baseURI,
-      )
-      let css = look.css.replaceAll('url("_ui/', 'url("' + files.href + '_ui/')
-      let root = shade(host, css)
-      root.append(document.createRange().createContextualFragment(look.html))
-      inCorner(host)
-      appSidecar({ root, host, at, api, ask, report, version })
-      if (script?.dataset.yakEdit) drawn()
-    }).catch((error) => {
+    import(sidecar).then(
+      async ({ appSidecar, look, prepareSidecarFold, resolveSidecarFold }) => {
+        if (script?.dataset.sidecarSave && !script.dataset.sidecarPerson) {
+          await resolveSidecarFold?.(script)
+        }
+        // Filters and textures share the page's origin. Home has the site
+        // files at its root, a hosted app under its mounted editor.
+        let files = new URL(
+          at && api === at ? at + '_web/assets/' : '/',
+          document.baseURI,
+        )
+        let css = look.css.replaceAll(
+          'url("_ui/',
+          'url("' + files.href + '_ui/',
+        )
+        let root = shade(host, css)
+        root.append(document.createRange().createContextualFragment(look.html))
+        prepareSidecarFold?.(root, script)
+        inCorner(host)
+        appSidecar({ root, host, at, api, ask, report, version })
+        if (script?.dataset.yakEdit) drawn()
+      },
+    ).catch((error) => {
       // The reporter (report.js) hears it.
       if (document.visibilityState != 'hidden') globalThis.reportError?.(error)
     })

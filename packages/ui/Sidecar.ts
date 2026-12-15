@@ -152,7 +152,7 @@ export let pane = (name: string) => `sidecar-${name}`
 
 /** The yak, folding the tabs away and back, with `waits` on it while they
  * are folded: its picture at `src`, or set once the page knows where. */
-export let yak = (src?: string, waits?: ReactNode): ReactNode =>
+export let yak = (src?: string, waits?: ReactNode, tucked = false): ReactNode =>
   h(
     Sidecar.Yak,
     {
@@ -160,7 +160,7 @@ export let yak = (src?: string, waits?: ReactNode): ReactNode =>
       'data-yak-button': '',
       'aria-label': 'yaks.app',
       'data-tip': 'yaks.app',
-      'aria-expanded': 'true',
+      'aria-expanded': String(!tucked),
     },
     h(Sidecar.Mark, { src: src || undefined, alt: '', width: 44, height: 44 }),
     waits ?? null,
@@ -248,7 +248,7 @@ let drawn = (
     h(
       Sidecar.Bar,
       null,
-      yak(YAK, tucked ? h(Badge, null, '2') : null),
+      yak(YAK, tucked ? h(Badge, null, '2') : null, tucked),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },

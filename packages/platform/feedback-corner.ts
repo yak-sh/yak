@@ -1,6 +1,7 @@
 /** The feedback pane of a hosted page's sidecar. @module */
 import { feedbackSidecar } from '@yaks/feedback/sidecar'
 import { sidecar } from '@yaks/ux/sidecar'
+export { prepareSidecarFold, resolveSidecarFold } from '@yaks/ux/sidecar-fold'
 import type { Opening } from './app-sidecar.ts'
 
 /** The app's API is under its mount. The platform's pages (including

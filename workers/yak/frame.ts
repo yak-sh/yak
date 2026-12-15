@@ -49,6 +49,7 @@ import { OWN, SCROLL } from '@yaks/web/picture'
 import { icons } from '@yaks/platform/icons'
 import type { DockView } from '@yaks/platform/friends-dock-view'
 import { sidecarView } from '@yaks/platform/sidecar-view'
+import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import { blockersSlot, type BlockersView } from '@yaks/platform/blockers-view'
 import { acrossBadge } from './sidebar.ts'
 import type { Across } from '@yaks/platform/side-parts'
@@ -288,6 +289,7 @@ export let frame = (at: {
   skip?: [string, string]
   // whose friends the page holds over it, for a signed-in person's page
   friends?: DockView
+  sidecar?: SidecarFold
   // the space whose blockers the page holds a slot for, and whose tab it is
   blockers?: BlockersView
 }) => {
@@ -373,6 +375,6 @@ export let frame = (at: {
       at.beside,
     ),
     at.blockers ? blockersSlot(at.blockers) : null,
-    at.friends ? sidecarView(at.friends) : null,
+    at.friends ? sidecarView(at.friends, at.sidecar) : null,
   ]
 }

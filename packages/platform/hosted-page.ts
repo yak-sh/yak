@@ -155,6 +155,16 @@ export let reported = async (
       headers,
     })
   }
+  if (worn.person) {
+    let headers = new Headers(page.headers)
+    headers.set('cache-control', 'private, no-store')
+    headers.delete('etag')
+    page = new Response(page.body, {
+      status: page.status,
+      statusText: page.statusText,
+      headers,
+    })
+  }
   let html = new HTMLRewriter()
     .on('head', { element: (el) => once((s, o) => el.prepend(s, o)) })
     .on('body', { element: (el) => once((s, o) => el.prepend(s, o)) })

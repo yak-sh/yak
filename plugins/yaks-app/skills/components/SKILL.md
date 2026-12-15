@@ -898,14 +898,14 @@ The complete list of reserved names:
     content conversation cost counted created credential_purge
     credential_purged decided decision decision_ask delegates
     delete_retired_files delete_upload deliver delivered demo deploy
-    desk_aside desk_sidebar desk_skin directions directory_indexed
-    directory_order dismissed_suggestions dispatch doc document_extract
-    document_page document_text domain_choice domain_courtesy
-    domain_credit_used domain_order domain_refunded domain_refused
-    domain_registered domain_renewal domain_renewal_paid domain_renewals_due
-    domain_transfer domain_transfer_answer donation_loan done draft
-    draft_rows draft_writer drops durable_retirement edge effect email
-    entity entry error event exception execution exit face face_copy
+    desk_aside desk_sidebar desk_sidecar desk_skin directions
+    directory_indexed directory_order dismissed_suggestions dispatch doc
+    document_extract document_page document_text domain_choice
+    domain_courtesy domain_credit_used domain_order domain_refunded
+    domain_refused domain_registered domain_renewal domain_renewal_paid
+    domain_renewals_due domain_transfer domain_transfer_answer donation_loan
+    done draft draft_rows draft_writer drops durable_retirement edge effect
+    email entity entry error event exception execution exit face face_copy
     face_embed_request face_embed_work face_embedded face_group face_import
     face_index_batch face_index_expand face_index_request face_index_work
     face_merged face_name_request face_name_suggestion face_note

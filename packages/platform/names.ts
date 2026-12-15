@@ -113,6 +113,10 @@ export let INVITED = '/i/'
  * can be named `account` ({@link RESERVED}), so it is no space's page. */
 export let REACH = '/manage/account/reach'
 
+/** The pill's saved fold, on the person's row. */
+export let ACCOUNT_SIDECAR_FOLD = '/manage/account/sidecar-fold'
+export let APP_SIDECAR_FOLD = '_sidecar-fold'
+
 /** The header on writes and the query parameter on socket upgrades identifying
  * the person the tab was drawn for. The door compares it with the session. */
 export let TAB_PERSON = 'x-yak-tab-person'

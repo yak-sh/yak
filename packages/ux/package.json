@@ -35,6 +35,7 @@
     "./sidebar": "./sidebar.ts",
     "./sidebar-browser": "./sidebar-browser.ts",
     "./sidecar": "./sidecar.ts",
+    "./sidecar-fold": "./sidecar-fold.ts",
     "./resize": "./resize.ts",
     "./image-fallback": "./image-fallback.ts",
     "./upload": "./upload-browser.ts",

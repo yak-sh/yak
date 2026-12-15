@@ -19,6 +19,7 @@
  * @module
  */
 import { layer } from './keys.ts'
+import { bindFold, presentFold, type SaveFold } from './sidecar-fold.ts'
 
 /** Which pane is open, whether the tabs are folded into the yak, and
  * whether edit mode has the pill. */
@@ -26,6 +27,7 @@ export type SidecarState = {
   open?: string
   tucked: boolean
   editing: boolean
+  fold?: boolean
 }
 
 /** What moves it: a tab pressed (one that opens a pane), the yak pressed,
@@ -39,6 +41,7 @@ export type Move =
   | { type: 'close' }
   | { type: 'open'; name: string }
   | { type: 'edit'; on: boolean }
+  | { type: 'fold'; tucked: boolean }
 
 /** The state after `move`. A tab opens its pane, or shuts it if it is the
  * one open. The yak folds the tabs, shutting any open pane, and unfolds
@@ -49,12 +52,12 @@ export let step = (s: SidecarState, move: Move): SidecarState => {
   switch (move.type) {
     case 'tab':
       return s.open == move.name
-        ? shut
+        ? { ...shut, tucked: s.fold || s.tucked }
         : { ...s, open: move.name, tucked: false }
     case 'open':
       return { ...s, open: move.name, tucked: false }
     case 'close':
-      return shut
+      return { ...shut, tucked: s.fold || s.tucked }
     case 'tuck':
       return { ...shut, tucked: true }
     case 'yak':
@@ -62,10 +65,16 @@ export let step = (s: SidecarState, move: Move): SidecarState => {
         ? { ...shut, tucked: true }
         : { ...s, tucked: false }
     case 'scroll':
-      if (!move.down) return s.tucked ? { ...s, tucked: false } : s
+      if (!move.down) return s.tucked && !s.fold ? { ...s, tucked: false } : s
       return s.open || s.editing || s.tucked ? s : { ...s, tucked: true }
     case 'edit':
-      return { ...s, editing: move.on, tucked: false }
+      return { ...s, editing: move.on, tucked: !move.on && !s.open && !!s.fold }
+    case 'fold':
+      return {
+        ...s,
+        fold: move.tucked,
+        tucked: !s.open && !s.editing && move.tucked,
+      }
   }
 }
 
@@ -95,7 +104,7 @@ let answers = (pane: HTMLElement, name?: string) =>
 
 /** Keep the side-car `root` moving as its person presses and scrolls,
  * starting as its marks say. */
-export let bindSidecar = (root: HTMLElement): Bound => {
+export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
   let doc = root.ownerDocument
   let win = doc.defaultView
   let pill = root.querySelector<HTMLElement>('.Sidecar_Pill')
@@ -182,17 +191,13 @@ export let bindSidecar = (root: HTMLElement): Bound => {
     let { open, tucked, editing } = state
     if (open) root.setAttribute('data-open', open)
     else root.removeAttribute('data-open')
-    root.toggleAttribute('data-tucked', tucked)
+    presentFold(root, tucked)
     root.toggleAttribute('data-editing', editing)
     for (let el of items()) {
       if (el.hasAttribute('aria-pressed')) {
         el.setAttribute('aria-pressed', String(editing))
       } else el.setAttribute('aria-selected', String(el.dataset.item == open))
     }
-    root.querySelector('.Sidecar_Yak')?.setAttribute(
-      'aria-expanded',
-      String(!tucked),
-    )
     line()
     if (open != was.open) {
       let a = order(was.open), b = order(open)
@@ -225,6 +230,10 @@ export let bindSidecar = (root: HTMLElement): Bound => {
   let move = (m: Move) => {
     let was = state
     state = step(state, m)
+    if (m.type == 'yak' && fold) {
+      state.fold = state.tucked
+      fold.choose(state.tucked)
+    }
     if (
       state.open == was.open && state.tucked == was.tucked &&
       state.editing == was.editing
@@ -236,6 +245,13 @@ export let bindSidecar = (root: HTMLElement): Bound => {
       }),
     )
   }
+
+  let fold = bindFold(
+    root,
+    (tucked) => move({ type: 'fold', tucked }),
+    sendFold,
+  )
+  if (fold) state = { ...state, tucked: fold.tucked, fold: fold.tucked }
 
   let click = (e: Event) => {
     let hit = (e.target as Element).closest?.(`${ITEM}, .Sidecar_Yak`) as
@@ -323,6 +339,7 @@ export let bindSidecar = (root: HTMLElement): Bound => {
     move,
     state: () => state,
     stop: () => {
+      fold?.stop()
       unlayer?.()
       watch?.disconnect()
       changed?.disconnect()

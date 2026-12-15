@@ -123,6 +123,7 @@ export let tasksPage = async (
       sub: space.title,
       person: who.person,
       apex: apex(env),
+      sidecar: beside?.panes?.sidecar,
       head: h(Head.Page, {
         className: 'Desk_Head',
         eyebrow: space.title,

@@ -12,7 +12,9 @@ import { copyOf } from './directory-copy.ts'
 // app serves (page-cache.ts, @yaks/platform/kept), keyed by the address it
 // answers. The uncached gateway sends only canonical,
 // uncredentialed requests here.
-import { sidecarScript } from '@yaks/platform/skins'
+import { FEEDBACK_PILL, sidecarScript } from '@yaks/platform/skins'
+import { ACCOUNT_SIDECAR_FOLD } from '@yaks/platform/names'
+import { sidecarFoldAttrs } from '@yaks/ux/sidecar-fold'
 import { cornerAt, edged } from './apps.ts'
 import {
   isGuide,
@@ -156,23 +158,27 @@ export let homeTarget = async (dir: Pick<dirPart.Directory, 'platform'>) => {
  * `API_AT`), carried to the app as any `<space>.yaks.app/<app>/api/` is. */
 export let HOME_API = `/${HOME.slug}/`
 
-/** The pencil's tag (public/edit.js) for the person `req`'s session names,
- * where they may write the home app (apps.ts `cornerAt`): its attributes,
- * which the site's sign-in check answers and its island draws the pencil with
- * (@yaks/platform/site-nav `island`), or null. */
+/** The corner's tag (edit.js) for the person `req`'s session names. The
+ * site's sign-in check supplies it to the otherwise shared home app. */
 export let pencil = async (
   req: Request,
   env: Env,
 ): Promise<Record<string, string> | null> => {
-  let { edit, skin } = await cornerAt(req, env, homeTarget)
+  let { edit, skin, person, sidecar } = await cornerAt(req, env, homeTarget)
+  let fold = person
+    ? sidecarFoldAttrs(person, sidecar, ACCOUNT_SIDECAR_FOLD)
+    : null
   return edit
     ? {
+      ...fold,
       'data-yak-at': '/',
       'data-yak-edit': edit,
       'data-yak-sidecar': sidecarScript(skin),
       'data-yak-api': HOME_API,
       'data-yak-interaction': INTERACTION_PATH,
     }
+    : fold
+    ? { ...fold, 'data-yak-sidecar': FEEDBACK_PILL }
     : null
 }
 
