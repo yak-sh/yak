@@ -45,6 +45,7 @@ import { meta } from './speaks.ts'
 import type { Env } from './env.ts'
 import { changeNote, own, pins, same } from '@yaks/platform/versions'
 import { background, caught, failing } from '@yaks/workerd/defects'
+import { apart } from '@yaks/workerd/hops'
 import { writerName } from './stamps.ts'
 import { directoryPages } from '@yaks/platform/directory-pages'
 import {
@@ -347,7 +348,9 @@ let manifestStore = (env: Bound) =>
 let keepManifest = (env: Bound, sha: string, files: Record<string, string>) => {
   let stored = manifestStore(env)
   if (stored) {
-    background(stored.put(sha, files).catch(failing('keep Git manifest')))
+    background(
+      apart(() => stored.put(sha, files).catch(failing('keep Git manifest'))),
+    )
   }
 }
 
