@@ -149,6 +149,12 @@ by side. The preview reads the app's live rows as they stood when the draft was
 first previewed, in the draft's vocabulary, and what its pages write stays on
 the draft's branch.
 
+**Send feedback** in the pill menu starts a support conversation with the app's
+Operator. Feedback goes to the Operator even when the draft is read-only. Each
+visitor gets a private receipt in their tab. Sharing the preview link doesn't
+share the conversation. See
+[Feedback from a page](errors.md#feedback-from-a-page).
+
 Releasing the draft releases its files, vocabulary and worker; the rows its
 pages wrote stay on the branch, out of the live app, and the answer says how
 many. They merge only when asked for: `app_deploy` with `rows: 'all'` merges
