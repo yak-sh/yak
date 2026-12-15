@@ -11,6 +11,7 @@ import { createElement as h, type ReactElement } from 'react'
 import { esc, markup } from './html.ts'
 import { apex, type Host } from '@yaks/platform/host'
 import { asset, links, styleHint } from './sheets.ts'
+import { importMap } from './page-imports.ts'
 import { island } from '@yaks/platform/site-nav'
 import { SiteHeader } from '@yaks/platform/site-header'
 import { said } from './site/copy.ts'
@@ -41,6 +42,7 @@ ${
   }<link rel="canonical" href="${esc(at)}">
 ${previewTags(env, { title, description, at, image })}
 <link rel="apple-touch-icon" href="${asset(env, 'apple-touch-icon.png')}">
+${importMap((name) => asset(env, name))}
 ${links(env, SHEET, { beforeSheet: island(asset(env, '_ready.js')) })}
 <script src="${asset(env, 'idle.js')}" defer></script>
 <script type="module" src="${asset(env, 'away.js')}" data-home="${

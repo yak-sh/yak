@@ -371,6 +371,21 @@ test('one press on a friend whose messages wait opens their conversation, which 
   equal(d.root.querySelector(`${cy} .Badge`), null)
 })
 
+test('a friend link opens their conversation and leaves a stranger out', async () => {
+  let d = await bound(
+    said('m1', ME, 'person-cy', 'Hello'),
+    (doc, event) => phone(doc, event, false, '#friend-person-cy'),
+  )
+  equal(d.car().state().open, 'friends')
+  equal(d.lines(), ['> Hello'])
+  let win = d.document.defaultView!
+  equal(win.location.hash, '')
+  win.location.hash = '#friend-someone-else'
+  win.dispatchEvent(new Event('hashchange'))
+  equal(d.lines(), ['> Hello'])
+  d.stop()
+})
+
 let inviteLink = `a[aria-controls="${INVITE_PANE}"]`
 
 test('Add a friend opens the sidecar’s invite pane', async () => {

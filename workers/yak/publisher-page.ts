@@ -17,14 +17,11 @@ import { type Directory, NO_UPTAKE, type SkillOffer } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { card, listed, openable, type Shown } from './gallery.ts'
-import {
-  integrationLogo,
-  pageAt,
-  PUBLISHER,
-  publisherAt,
-} from '@yaks/platform/routes'
+import { integrationLogo, PUBLISHER, publisherAt } from '@yaks/platform/routes'
 import { type Reputation, reputation, reputationOf } from './gallery-row.ts'
-import { type Rated, rating } from './integrations.ts'
+import { INTEGRATIONS, type Rated, rating } from './integrations.ts'
+import { integrationDirectory } from './catalog.ts'
+import { listingResults, publishedPages } from '@yaks/platform/jump-listings'
 import { paged, skillAt } from './skill-page.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card, Logo, Rows } from '@yaks/ui/parts'
@@ -106,32 +103,48 @@ export let publishedBy = async (
   }
 }
 
-/** Every page drawn from the directory, for the sitemap (seo.ts): each
- * listed app's, then the app itself at its own address where a stranger can
- * open it (its space's robots file names this sitemap, seo.ts `spaceRobots`),
- * each listed skill's, and each publisher's. */
-export let addresses = async (dir: Directory, env: Host = {}) => {
+// Site search and the sitemap use the same published pages. Each reads the
+// directory beside the public integrations, some with a publisher of their own.
+let publications = async (
+  dir: Directory,
+  env: Host,
+  services: ReturnType<Directory['integrations']>,
+) => {
   let [apps, skills, integrations] = await Promise.all([
     listed(dir, env),
     paged(dir),
-    dir.integrations(),
+    services,
   ])
   let owners = new Set(integrations.flatMap((i) => i.owner ?? []))
-  let spaces = new Map<string, string>([
-    ...apps.map((a) => [a.space.eid, a.space.slug] as const),
-    ...skills.map((s) => [s.space.eid, s.space.slug] as const),
+  let spaces = new Map([
+    ...apps.map((a) => [a.space.eid, a.space] as const),
+    ...skills.map((s) => [s.space.eid, s.space] as const),
   ])
-  for (let eid of owners) {
-    if (spaces.has(eid)) continue
-    let space = await dir.at(eid)
-    if (space && !space.trashed) spaces.set(eid, space.slug)
+  let missing = [...owners].filter((eid) => !spaces.has(eid))
+  for (let space of await Promise.all(missing.map((eid) => dir.at(eid)))) {
+    if (space && !space.trashed) spaces.set(space.eid, space)
   }
-  return [
-    ...apps.map((a) => pageAt(a.name, env)),
-    ...apps.filter((a) => openable(a, env)).map((a) => a.at),
-    ...skills.map((s) => skillAt(s.skill.published.name, env)),
-    ...[...spaces.values()].map((slug) => publisherAt(slug, env)),
-  ]
+  let pages = publishedPages(
+    env,
+    { apps, skills, spaces: [...spaces.values()] },
+    openable,
+    skillAt,
+  )
+  return { pages, integrations }
+}
+
+/** Every public app, skill and publisher page for the sitemap. */
+export let addresses = async (dir: Directory, env: Host = {}) =>
+  (await publications(dir, env, dir.integrations())).pages.map((p) => p.href)
+
+/** The public directory's matches, including only integrations offered on its page. */
+export let listedPages = async (dir: Directory, env: Env, q: string) => {
+  let { pages, integrations } = await publications(
+    dir,
+    env,
+    integrationDirectory(env, dir, { compact: true }),
+  )
+  return listingResults(q, pages, integrations, INTEGRATIONS.path)
 }
 
 let note = (...said: ReactNode[]) => h('p', { className: 'Note' }, ...said)

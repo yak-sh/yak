@@ -46,6 +46,7 @@ import {
 import { ACCOUNT, ADMIN, MANAGE, managePath } from '@yaks/platform/routes'
 import { FRAME, TITLE } from '@yaks/ui/navigate'
 import { OWN, SCROLL } from '@yaks/web/picture'
+import { SearchButton } from '@yaks/platform/site-header'
 import { icons } from '@yaks/platform/icons'
 import type { DockView } from '@yaks/platform/friends-dock-view'
 import { sidecarView } from '@yaks/platform/sidecar-view'
@@ -341,6 +342,7 @@ export let frame = (at: {
               : null,
           ),
           pageParts(at.search, { controls: 'content' }),
+          h(SearchButton, { besideFilter: !!at.search }),
           at.tools,
           at.aside ? asideTools(at.aside) : null,
         ),

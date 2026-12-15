@@ -3,6 +3,9 @@
   "version": "0.2.41",
   "type": "module",
   "exports": {
+    "./jump": "./jump.ts",
+    "./palette": "./palette.ts",
+    "./palette-keys": "./palette-keys.ts",
     ".": "./mod.ts",
     "./views": "./views.ts",
     "./vocab": "./vocab.ts",
@@ -43,6 +46,15 @@
     "./face-tagger": "./face/FaceTagger.ts"
   },
   "runs": {
+    "./jump": [
+      "browser"
+    ],
+    "./palette": [
+      "browser"
+    ],
+    "./palette-keys": [
+      "browser"
+    ],
     ".": [
       "browser"
     ],

@@ -190,6 +190,13 @@ export let links = (
       }</script>`
   }${interaction(env, names, base)}${base ? '' : replay(env, names)}
 ${sidecar ? '' : feedbackTag(at('edit.js'), base?.split('_web/assets/')[0])}
+${
+    base
+      ? ''
+      : `<script type="module" src="${
+        at('_jump.js')
+      }" fetchpriority="low"></script>`
+  }
 ${icon}
 <link rel="preload" href="${at(FONT)}" as="font" type="font/woff2" crossorigin>
 ${beforeSheet ? beforeSheet + '\n' : ''}<link rel="stylesheet" href="${

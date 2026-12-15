@@ -74,7 +74,7 @@ export let chatAt = (space: Pick<Spot, 'slug'>, u: Pick<Update, 'from'>) => {
 // The inbox, All updates and a search or archive can share one document.
 // Browser commands (popover targets and submit buttons) resolve ids across
 // that document, including hidden views. Only the inbox owns the public link.
-let ids = ({ space, scope }: At, u: Update) => {
+let ids = ({ space, scope }: Pick<At, 'space' | 'scope'>, u: Update) => {
   let anchor = updateAnchor(u.eid)
   let card = scope ? `${scope}-${space.slug}-${anchor}` : anchor
   return {
@@ -650,6 +650,14 @@ export let updatesAt = (base: string, { q, archived }: UpdateFilter = {}) =>
     : archived
     ? `${base}${base.includes('?') ? '&' : '?'}dismissed`
     : base
+
+/** A matching card may be archived or older than the live inbox. Open the
+ * same search that found it, at the card in that view. */
+export let updateResultAt = (q: string, u: Placed): string => {
+  let { space } = u
+  let base = updatesAt(talkPath('updates', space.slug), { q })
+  return `${base}#${ids({ space, scope: 'history' }, u).card}`
+}
 
 /** Inbox and archive navigation and one search across both. Each view is
  * kept ready (`READY`): every space's reads every Operator, too slow for a

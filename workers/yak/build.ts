@@ -704,7 +704,8 @@ export class Builder extends Durable {
     let space = access.space
     if (!space) return no(404, 'that space is gone')
     let role = access.administrative ? 'owner' as const : access.role ?? null
-    let tasks = new URL(request.url).pathname == '/operator/tasks'
+    let path = new URL(request.url).pathname
+    let tasks = path == '/operator/tasks' || path == '/operator/search'
     if (!writes(role) && !(tasks && role == 'viewer')) {
       return no(403, NOT_A_WRITER)
     }
@@ -766,7 +767,17 @@ export class Builder extends Durable {
       )
     }
     let args = await request.json() as Record<string, unknown>
-    let path = new URL(request.url).pathname
+    if (path == '/operator/search') {
+      let { operatorJump } = await import('@yaks/platform/operator-jump')
+      return Response.json(
+        await operatorJump(
+          read.store,
+          space,
+          { person, role },
+          String(args.q ?? ''),
+        ),
+      )
+    }
     if (path == '/operator/turn-timing') {
       let part = browserPart(args)
       if (part && recording(this.#env)) {

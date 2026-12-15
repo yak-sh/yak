@@ -51,6 +51,10 @@ export type Holder = {
   sent: string | null
 }
 
+/** The People page draws all of a guest's app roles in one row. */
+export let memberId = (p: Pick<Holder, 'on' | 'person' | 'held'>): string =>
+  `member-${p.on}-${p.held}-${p.person}`
+
 /** A person an invitation may name. An email names someone from a roster. */
 export type Invitable = {
   person: string

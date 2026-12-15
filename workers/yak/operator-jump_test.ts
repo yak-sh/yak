@@ -1,0 +1,115 @@
+// Exercise the Operator store's indexed search with its ownership rules.
+import { mint } from '@yaks/graph'
+import { equal, test } from '@yaks/testing'
+import { durable } from '../../packages/durable-object/testing.ts'
+import { operatorStore } from './operator-store.ts'
+import { operatorJump } from '@yaks/platform/operator-jump'
+import { conversationTask } from '@yaks/platform/task-rows'
+import { chatPath, taskEntityPath } from '@yaks/platform/routes'
+
+let store = await operatorStore(durable())
+let space = { slug: 'ada', eid: mint(), trashed: null }
+let person = mint(), other = mint(), task = mint()
+let session = mint(),
+  repair = mint(),
+  line = mint(),
+  anchor = conversationTask(session)
+let editor = { person, role: 'editor' } as const
+let viewer = { person, role: 'viewer' } as const
+let owner = { person: other, role: 'owner' } as const
+let jump = (q: string, who: Parameters<typeof operatorJump>[2] = editor) =>
+  operatorJump(store, space, who, q)
+
+await store.g.apply([
+  { entity: { eid: person }, person: {} },
+  { entity: { eid: other }, person: {} },
+  {
+    entity: { eid: task },
+    task: { status: 'done' },
+    doc: { title: 'Print the bulletin', body: 'Use pink paper.' },
+  },
+  {
+    entity: { eid: mint() },
+    task: {},
+    decision: { question: 'Approve printing?' },
+    filed: { assignee: person },
+  },
+  {
+    entity: { eid: session },
+    session: {},
+    operator_session: { person, space: space.eid },
+    doc: { title: 'Office supplies' },
+  },
+  {
+    entity: { eid: line },
+    entry: { session, seq: 3 },
+    content: { body: 'Buy more stationery' },
+  },
+  {
+    entity: { eid: mint() },
+    entry: { session, seq: 4 },
+    content: { body: 'Private instruction' },
+    prompt: {},
+  },
+  {
+    entity: { eid: anchor },
+    task: {},
+    doc: { title: 'Private anchor' },
+    $actor: { by: person },
+  },
+  {
+    entity: { eid: mint() },
+    edge: { from: anchor, to: session },
+    contains: {},
+  },
+  {
+    entity: { eid: repair },
+    session: {},
+    operator_session: { person, space: space.eid, channel: 'error' },
+    doc: { title: 'Hidden repair' },
+  },
+  {
+    entity: { eid: mint() },
+    entry: { session: repair, seq: 1 },
+    content: { body: 'Hidden stack' },
+  },
+], { trusted: true })
+
+test('members find a completed task by title prefix, body or number and open its detail', async () => {
+  for (let q of ['bull', 'pink paper', 'T-1']) {
+    equal((await jump(q, viewer)).map((d) => d.href), [
+      taskEntityPath(space.slug, task),
+    ])
+  }
+  equal(await jump('bulletin', { person, role: null }), [])
+})
+
+test('viewers can find decisions reserved for them', async () => {
+  equal((await jump('Approve', viewer)).map((d) => d.title), [
+    'Approve printing?',
+  ])
+  equal(await jump('Approve', owner), [])
+})
+
+test('a conversation title opens the chat and a matching message opens to its line', async () => {
+  let chat = chatPath(space.slug, session)
+  equal((await jump('office')).map((d) => d.href), [chat])
+  equal((await jump('stationery')).map((d) => d.href), [
+    chat + '?from=2#row-' + line,
+  ])
+})
+
+test('viewers and other owners cannot find a private conversation', async () => {
+  for (let who of [viewer, owner]) {
+    equal(await jump('office', who), [])
+    equal(await jump('stationery', who), [])
+  }
+  equal(await jump('anchor', owner), [])
+})
+
+test('site search excludes prompts and private repairs, and treats query syntax as words', async () => {
+  equal(await jump('instruction'), [])
+  equal(await jump('hidden'), [])
+  equal(await jump('.task|.entry'), [])
+  equal(await jump('"'), [])
+})

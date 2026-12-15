@@ -3,7 +3,9 @@
  * notices read. Chat and repair requests with an ID keep one
  * request across sends. */
 export let operatorCall = (path: string, args: unknown) => {
-  if (path == 'work' || path == 'repairs') return { readOnly: true }
+  if (path == 'work' || path == 'repairs' || path == 'search') {
+    return { readOnly: true }
+  }
   // The person's words an outside assistant passed on are kept once by
   // their own eid (./person-said.ts).
   if (path == 'conversation' || path == 'tasks' || path == 'said') {

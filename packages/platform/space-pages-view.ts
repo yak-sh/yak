@@ -29,11 +29,13 @@ import {
   addressBox,
   empty,
   fieldsOf,
+  heading,
   labeled,
   MOVES,
   option,
   said,
   saving,
+  section,
   send,
 } from './page-parts.ts'
 import { logoUpload, managePath, type MarkedApp } from './routes.ts'
@@ -51,6 +53,16 @@ import {
 import type { Domain } from './domain-pages.ts'
 import { appsOf } from './side-rows.ts'
 import type { Bundle } from '@yaks/graph'
+
+export let settingsSections = {
+  logo: section('logo', 'Logo', 'icon image'),
+  general: section('general', 'General', 'branding badge byline'),
+  home: section('your-home', 'Front page', 'home app'),
+  name: section('space-title', 'Space name', 'rename'),
+  address: section('your-address', 'Address', 'subdomain slug'),
+  faces: section('face-recognition', 'Face recognition'),
+  remove: section('delete-this-space', 'Delete this space', 'remove'),
+}
 
 /** Which of a space's pages. */
 export type SpacePage = 'settings' | 'domains' | 'trash'
@@ -145,7 +157,7 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
   h(
     Card,
     {
-      title: 'Logo',
+      ...heading(settingsSections.logo),
       subtitle: 'Shown beside the space’s name. A square picture looks best.',
     },
     h(
@@ -231,7 +243,7 @@ let recognition = (view: SpaceView, slug: string, enabled: boolean) =>
     managePath('settings', slug),
     h(
       Card,
-      { title: 'Face recognition' },
+      heading(settingsSections.faces),
       h(
         'p',
         null,
@@ -295,15 +307,15 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
       managePath('settings', s.slug),
       h(
         Card,
-        { title: 'General' },
+        heading(settingsSections.general),
         fieldsOf(
           labeled(
-            'your-home',
-            'Front page',
+            settingsSections.home.id,
+            settingsSections.home.title,
             h(
               Select,
               {
-                id: 'your-home',
+                id: settingsSections.home.id,
                 name: 'home',
                 'data-saved-home': s.home,
                 'data-save-if-changed': '',
@@ -316,10 +328,10 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
             `Choose what opens at ${host}, then save your changes.`,
           ),
           labeled(
-            'space-title',
+            settingsSections.name.id,
             'Name',
             h(Field, {
-              id: 'space-title',
+              id: settingsSections.name.id,
               placeholder: 'e.g. Oak Street Church',
               name: 'title',
               maxlength: 60,
@@ -327,9 +339,9 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
             }),
           ),
           labeled(
-            'your-address',
-            'Address',
-            addressBox('your-address', 'space', s.slug, view.apex),
+            settingsSections.address.id,
+            settingsSections.address.title,
+            addressBox(settingsSections.address.id, 'space', s.slug, view.apex),
             [
               MOVES,
               ' ',
@@ -352,7 +364,7 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
       Card,
       {
         mod: 'danger',
-        title: 'Delete this space',
+        ...heading(settingsSections.remove),
         subtitle: 'Its apps, people and data stay recoverable in the trash.',
         empty: true,
         actions: h(Card.Action, {

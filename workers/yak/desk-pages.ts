@@ -13,6 +13,7 @@ import {
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
+import { SearchButton } from '@yaks/platform/site-header'
 import { deskSide } from './desk-sidebar.ts'
 import {
   accountFrame,
@@ -71,7 +72,7 @@ import {
   chatPath,
   MANAGE,
   managePath,
-  type Setting,
+  viewTitles as titles,
 } from '@yaks/platform/routes'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
 import { type ProfileView, profileView } from '@yaks/platform/profile-view'
@@ -90,6 +91,7 @@ import {
 import { appsOf, pickedOf } from '@yaks/platform/side-rows'
 import { domainRenewals } from '@yaks/platform/domain-pages'
 import {
+  donationFunds,
   paymentOf,
   type PaymentView,
   paymentView,
@@ -465,25 +467,6 @@ export let desk = (
 ) => {
   let view = at.view ?? 'apps'
   let site = `https://${spaceHost(env, at.space)}`
-  let titles = {
-    profile: 'Profile',
-    friends: 'Friends',
-    invite: 'Invite a friend',
-    agents: 'Agents',
-    shared: 'Shared with you',
-    space: 'New space',
-    operator: 'Operator',
-    apps: 'Apps',
-    people: 'People',
-    connections: 'Connections',
-    new: 'New app',
-    visits: 'Visits',
-    selling: 'Selling',
-    settings: 'Space settings',
-    billing: 'Billing',
-    domains: 'Domains',
-    trash: 'Trash',
-  } satisfies Record<Setting, string>
   // The line over the title names whose the page is: the person's own, or
   // the space it changes.
   let space = accountView(view) ? null : picked(at)
@@ -544,22 +527,7 @@ export let desk = (
   if (view == 'selling') {
     body = [
       payment(at, env, 'selling'),
-      at.donation
-        ? h(
-          Stack,
-          {
-            as: 'section',
-            id: 'donation-funds',
-            'aria-labelledby': 'funds-title',
-          },
-          h(
-            'h2',
-            { id: 'funds-title' },
-            'Donation funds',
-          ),
-          at.donation,
-        )
-        : null,
+      at.donation ? donationFunds(at.donation) : null,
     ]
   }
   if (view == 'settings' || view == 'domains' || view == 'trash') {
@@ -641,14 +609,15 @@ export let desk = (
           className: 'Desk_Head',
           eyebrow: whose,
           title: titles[view],
-          actions: view == 'operator'
-            ? h(
+          actions: [
+            h(SearchButton, { key: 'search' }),
+            view == 'operator' && h(
               Button,
-              { mod: 'go', href: chatPath(at.space) },
+              { key: 'chat', mod: 'go', href: chatPath(at.space) },
               h(Icon, { of: icons['message-circle'] }),
               'Open chat',
-            )
-            : undefined,
+            ),
+          ],
         },
       ),
       content: [

@@ -30,10 +30,19 @@ import { NameCard } from '@yaks/persona/ui'
 import { type Offer, VoiceCard } from '@yaks/speech/ui'
 import { CONSENT } from './consent.ts'
 import { chatPath, enabling } from './routes.ts'
-import { labeled, said } from './page-parts.ts'
+import { labeled, said, section } from './page-parts.ts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Loading } from '@yaks/ui/Loading'
 import type { Alerting, ReadSettings, Texting } from './operator-settings.ts'
+
+// Name and voice usually arrive after paint. Load them with the page
+// when linked directly, before the browser follows the fragment.
+export let operatorSections = {
+  name: section('name', 'Operator name', 'rename', '?settings=full'),
+  voice: section('voice', 'Voice', 'speed pace', '?settings=full'),
+  alerts: section('alerts', 'Alerts', 'notifications push email'),
+  texts: section('texts', 'Texts and calls', 'phone number SMS'),
+}
 
 /** A space the Operator also works in, and the role it has there. */
 export type Elsewhere = { slug: string; title: string; role: string }
@@ -271,10 +280,10 @@ export let alertsCard = (
   ]
   return setting(
     at,
-    'alerts',
+    operatorSections.alerts.id,
     h(
       Card,
-      { title: 'Alerts' },
+      { title: operatorSections.alerts.title },
       h(
         'p',
         null,
@@ -398,10 +407,10 @@ export let textsCard = (
 ) =>
   setting(
     at,
-    'texts',
+    operatorSections.texts.id,
     h(
       Card,
-      { title: 'Texts and calls' },
+      { title: operatorSections.texts.title },
       h(
         'p',
         null,
@@ -594,19 +603,25 @@ export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
     null,
     h(ErrorNotice, { 'data-operator-status': '' }),
     about(view, operator),
-    settings ? setting(at, 'name', h(NameCard, { name: operator })) : h(
-      Fragment,
-      null,
-      h(Loading, { state: 'conversation' }, 'Loading name and voice…'),
-      h(
-        'noscript',
+    settings
+      ? setting(at, operatorSections.name.id, h(NameCard, { name: operator }))
+      : h(
+        Fragment,
         null,
-        h('a', { href: `${at}?settings=full` }, 'Open name and voice settings'),
+        h(Loading, { state: 'conversation' }, 'Loading name and voice…'),
+        h(
+          'noscript',
+          null,
+          h(
+            'a',
+            { href: `${at}?settings=full` },
+            'Open name and voice settings',
+          ),
+        ),
       ),
-    ),
     settings && offer && setting(
       at,
-      'voice',
+      operatorSections.voice.id,
       h(VoiceCard, {
         name: operator,
         offer: voiceOffer(offer, settings),

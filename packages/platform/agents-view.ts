@@ -27,10 +27,27 @@ import ExternalLink from 'lucide/dist/esm/icons/external-link.mjs'
 import { type Agent, DESTINATIONS } from './agents.ts'
 import { doors } from './agent-guide.ts'
 import { type Host, spaceHost } from './host.ts'
-import { dropZone, firstAsk, pasteLink, state } from './page-parts.ts'
+import {
+  dropZone,
+  firstAsk,
+  heading,
+  pasteLink,
+  section,
+  state,
+} from './page-parts.ts'
 import type { Note } from './domain-pages.ts'
 import { managePath } from './routes.ts'
 import { connectCard } from './space-apps-view.ts'
+
+export let connectAgent = section(
+  'connect-agent',
+  'Connect an agent',
+  'setup MCP',
+)
+export let newSections = {
+  ask: section('ask-your-operator', 'Ask your Operator', 'build create'),
+  upload: section('upload-your-website', 'Upload your website', 'deploy'),
+}
 
 /** What the page says beside the row: whose it is, which page, the
  * platform's apex (`env`), the link a person pastes into their agent, and on
@@ -134,7 +151,7 @@ export let agentsPage = (
     ),
     h(
       'section',
-      { className: 'Connect_Setup' },
+      { className: 'Connect_Setup', id: connectAgent.id },
       h(Group, state(true, n), 'Connect another agent'),
       pasteLink(view.agent),
       h('p', null, 'Or follow the connection steps for your app.'),
@@ -152,7 +169,7 @@ let asking = (space: string) =>
   h(
     Card,
     {
-      title: 'Ask your Operator',
+      ...heading(newSections.ask),
       subtitle:
         'Say what the app is for. Your Operator builds it in your conversation.',
     },
@@ -219,7 +236,7 @@ export let newAppPage = (view: AgentsView, agents?: Agent[]): Kids => {
       asking(space),
       h(
         Card,
-        { title: 'Upload your website' },
+        heading(newSections.upload),
         dropZone(undefined, `https://${spaceHost(view.env, space)}/deploy`),
       ),
     ),

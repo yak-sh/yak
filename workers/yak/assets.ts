@@ -368,6 +368,12 @@ export let ASSETS: Asset[] = [
   { name: '_resize.js', bundle: of('@yaks/ux/resize'), named: true },
   // A form the browser sends shows it is sending (pages.ts `documented`).
   { name: '_sending.js', bundle: of('@yaks/ux/sending'), named: true },
+  {
+    name: '_jump.js',
+    bundle: of('@yaks/platform/jump-browser'),
+    named: true,
+    ...paged,
+  },
   { name: '_search.js', bundle: of('@yaks/ux/search-browser'), named: true },
   {
     name: '_composer.js',

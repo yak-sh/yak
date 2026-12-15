@@ -830,6 +830,12 @@ test('a search over a held catalog reads the prose of the rows holding its words
   let whole = found
   let held = catalogHeld()
   await listing(read, 'warm', held)
+  found = 0
+  assertEquals(
+    names(await listing(read, { compact: true }, held)),
+    names(every),
+  )
+  assert(found < whole / 2)
   for (
     let words of [
       'esv',

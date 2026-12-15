@@ -1,7 +1,9 @@
 /** The navigation shared by yaks.app's generated and request-rendered pages. @module */
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { WARM } from '@yaks/ui/ahead'
-import { AppShell, Button } from '@yaks/ui/parts'
+// @ts-types="@yaks/ui/lucide"
+import ScanSearch from 'lucide/dist/esm/icons/scan-search.mjs'
+import { AppShell, Button, Glyph, Icon } from '@yaks/ui/parts'
 import { MANAGE } from './routes.ts'
 
 let NAV = [
@@ -26,6 +28,20 @@ let warmed = (href: string) => href.includes('#') ? {} : { [WARM]: href }
  * their Dashboard, the page `/manage` opens. */
 export let SiteDashboard = (): ReactElement =>
   h(Button, { mod: 'go', className: 'Nav_Open', href: MANAGE }, 'Dashboard')
+
+/** The title bar carries a page filter into site search, when present. */
+export let SearchButton = (
+  { besideFilter = false }: { besideFilter?: boolean },
+): ReactElement =>
+  h(Button, {
+    type: 'button',
+    mod: ['quiet', 'round'],
+    'data-jump': '',
+    'aria-label': 'Search everywhere',
+    'aria-haspopup': 'dialog',
+    'aria-keyshortcuts': 'Meta+K Control+K /',
+    'data-tip': 'Search everywhere (/)',
+  }, besideFilter ? h(Icon, { of: ScanSearch }) : h(Glyph, { of: 'search' }))
 
 export let SiteHeader = (
   { path, sections, mark, text, attr }: {
@@ -69,6 +85,7 @@ export let SiteHeader = (
           ...text(`frame.nav.${home && key == 'how' ? 'how-home' : key}`),
         })
       ),
+      h(SearchButton, null),
       h('a', {
         className: 'Nav_Link Nav_SignIn',
         href: '/login',

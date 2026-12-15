@@ -584,7 +584,7 @@ let MARKS = line`&?${PUBLISHED}&?unchecked&?${FEATURED}`
 
 // What a listing is drawn from: the rows it may list, and the built
 // integrations, which decide what a described row stands in for (`standIn`).
-type Drawn = { rows: Bundle[]; built: Marked[] }
+type Drawn = { rows: Bundle[]; built: Marked[]; titles?: Marked[] }
 
 // Every row, read whole.
 let every = async (read: Read): Promise<Drawn> => {
@@ -612,6 +612,8 @@ let searched = async (
       )
     ),
   ])
+  let built = held.filter((i) => i.built)
+  if (!terms.length) return { rows: custom, built, titles: held }
   let inProse = prose.map((rows) => new Set(rows.map((b) => b.entity.eid)))
   let eids = held.filter((i) =>
     terms.every((t, n) =>
@@ -624,9 +626,13 @@ let searched = async (
   let got = new Set(whole.map((b) => b.entity.eid))
   return {
     rows: [...whole, ...custom.filter((b) => !got.has(b.entity.eid))],
-    built: held.filter((i) => i.built),
+    built,
   }
 }
+
+/** The compact list uses the same visibility rules with the cached catalog
+ * titles and the published custom integrations. It omits lengthy prose. */
+export type ListingQuery = string | { compact: true }
 
 /**
  * The integration directory: host catalog services outside testing and custom
@@ -637,23 +643,24 @@ let searched = async (
  */
 export let listing = async (
   read: Read,
-  words = '',
+  words: ListingQuery = '',
   catalog: Catalog = catalogued,
 ): Promise<Listed[]> => {
-  let terms = words.toLowerCase().split(/\s+/).filter(Boolean)
-  let { rows, built } = terms.length
+  let query = typeof words == 'string' ? words : ''
+  let terms = query.toLowerCase().split(/\s+/).filter(Boolean)
+  let { rows, built, titles } = terms.length || typeof words != 'string'
     ? await searched(read, terms, catalog)
     : await every(read)
+  let visible = (i: Marked) =>
+    !i.testing && !i.owner &&
+    (i.built || Array.isArray(i.categories) && !standIn(built, i.name))
   let all = rows.flatMap(
     (b) => {
       let i = marked(b)
       let at = (b[PUBLISHED] as { at?: string } | undefined)?.at
       // A listing whose owner is gone is nobody's to keep, or take down; one
       // a built integration stands in for is that one.
-      return (!i.testing && !i.owner &&
-          (i.built ||
-            Array.isArray(i.categories) && !standIn(built, i.name))) ||
-          (b[PUBLISHED] && i.owner)
+      return visible(i) || (b[PUBLISHED] && i.owner)
         ? [{
           ...i,
           ...at ? { published: at } : {},
@@ -662,6 +669,7 @@ export let listing = async (
         : []
     },
   )
+  if (titles) all.push(...titles.filter(visible))
   return all.filter((i) => terms.every((t) => text(i).includes(t)))
     .sort((a, b) =>
       cmp((a.title || a.name).toLowerCase(), (b.title || b.name).toLowerCase())

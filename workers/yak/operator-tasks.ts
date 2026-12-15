@@ -16,7 +16,7 @@ import type { Bundle, Comp, Graph, NamedTool } from '@yaks/graph'
 import { loadTools } from '@yaks/graph/tools'
 import type { Meta } from '@yaks/sqlite'
 import { invoke } from '@yaks/tools'
-import { ownerOf, type Reader, seenBy } from '@yaks/platform/operator-access'
+import { type Reader, seenBy } from '@yaks/platform/operator-access'
 import { caught } from '@yaks/workerd/defects'
 import { refuse } from '@yaks/tools/arguments'
 import { toolsIn } from '@yaks/vocab/tools'
@@ -31,7 +31,7 @@ import { kernelDoc } from '@yaks/kernel/vocab'
 import { runs as commentRuns } from '@yaks/kernel/tools'
 import { derivedEid, minted } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import { conversationTasks, openTasks } from '@yaks/platform/operator-tasks'
+import { opensItem, openTasks } from '@yaks/platform/operator-tasks'
 import { taskWord } from '@yaks/platform/task-rows'
 import { writes } from '@yaks/member'
 import type { Held } from './build-door.ts'
@@ -149,20 +149,8 @@ let detailOf = async (store: OperatorStore, who: Held, item: string) => {
     'prompt',
     'notice',
   ])
-  if (!row) return null
-  if (
-    (row.task || row.entry) && (await ownerOf(store, item))?.channel == 'error'
-  ) return null
-  if (row.memory || row.entry || row.comment) {
-    if (!writes(who.role) || row.prompt || row.notice) return null
-  }
+  if (!row || !await opensItem(store, who, row)) return null
   if (!row.task) return { row: (await store.readable([row]))[0] }
-  if ((row.created as Comp | undefined)?.by != who.person) {
-    let links = await store.g.read(
-      line`.contains&.edge.from=${item}&.fields=edge.from,edge.to`,
-    )
-    if (conversationTasks(links).has(item)) return null
-  }
   let [request] = await graph.read(
     line`.operator_request.task=${item}&.operator_request.person=${who.person}&.fields=entity.eid&.limit=1`,
   )

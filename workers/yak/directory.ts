@@ -143,6 +143,7 @@ import {
   type Catalog,
   type Listed,
   listing,
+  type ListingQuery,
 } from '@yaks/connections/integrations'
 import { integrationEid } from '@yaks/connections/identity'
 import { identityEid, minted } from '@yaks/graph/identity'
@@ -4272,17 +4273,27 @@ export let directoryRows = (rows: {
       let space = skill ? await self.at(skill.space) : null
       return skill && space && !space.trashed ? { space, skill } : null
     },
-    // Every skill on offer, newest first, with its space.
-    skillOffers: async (): Promise<{ space: Space; skill: SkillOffer }[]> => {
+    // Every skill on offer, newest first, with its space. Public lists
+    // read only offers the gallery accepted.
+    skillOffers: async (
+      scope: 'published' | 'listed' = 'published',
+    ): Promise<{ space: Space; skill: SkillOffer }[]> => {
+      let gallery = scope == 'listed'
+        ? line`.gallery.listed_at`
+        : line`?gallery`
       let skills = (await query(
-        line`.published&.skill&?doc&?content&?gallery&?upstream&?code_review&?featured`,
+        line`.published&.skill&?doc&?content&${
+          sub(gallery)
+        }&?upstream&?code_review&?featured`,
       ))
         .flatMap((r) => skillOfferOf(r) ?? [])
         .sort((a, b) => b.published.at.localeCompare(a.published.at))
-      let spaces = new Map<string, Space | null>()
-      for (let { space } of skills) {
-        if (!spaces.has(space)) spaces.set(space, await self.at(space))
-      }
+      let owners = [...new Set(skills.map((s) => s.space))]
+      let spaces = new Map(
+        await Promise.all(
+          owners.map(async (id) => [id, await self.at(id)] as const),
+        ),
+      )
       return skills.flatMap((skill) => {
         let space = spaces.get(skill.space)
         return space && !space.trashed ? [{ space, skill }] : []
@@ -4469,7 +4480,10 @@ export let directoryRows = (rows: {
     // custom one its owner listed, which anyone may read, signed in or not
     // (integrations.ts); with `words`, those holding them, the catalog's
     // rows found in what `catalog` holds of it (catalog.ts `catalogOf`).
-    integrations: (words?: string, catalog?: Catalog): Promise<Listed[]> =>
+    integrations: (
+      words?: ListingQuery,
+      catalog?: Catalog,
+    ): Promise<Listed[]> =>
       // `listing` asks lines of text it writes itself.
       listing((q) => query(q as Line) as Promise<Bundle[]>, words, catalog),
     // An app's moves of its live pointer, its `switched` rows.

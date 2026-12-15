@@ -31,7 +31,7 @@ import {
 } from '@yaks/platform/side-rows'
 import type { Env } from './env.ts'
 import { visitDayRows, visitRows } from './views.ts'
-import { appRoleRows, type Directory, walkTo } from './directory.ts'
+import { appRoleRows, type Directory, type Seat, walkTo } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { warmApps } from './app-warm.ts'
 import { type Listed, listedRows, listedSpace } from '@yaks/platform/space-apps'
@@ -93,7 +93,8 @@ import { donationAccountsFor, invoiceProgress } from './payment-reads.ts'
 import { provider } from './payments.ts'
 import { draftedApp, draftedRow } from '@yaks/platform/app-canvas'
 import { withLegacy } from '@yaks/platform/draft-choice'
-import { movedRow, movedSpace } from '@yaks/platform/connections-page'
+import { movedRow, movedSpace, pageOf } from '@yaks/platform/connections-page'
+import { connectionLinks, directoryLinks } from '@yaks/platform/directory-jump'
 import { gauges } from '@yaks/platform/standing'
 import { budget, spent } from '@yaks/platform/meter'
 import type { Who } from './session.ts'
@@ -151,10 +152,10 @@ export let shared = async (
 export let pickable = async (
   dir: Directory,
   person: string,
-): Promise<(Picked & { eid: string })[]> => {
-  let kept = (await dir.seated(person)).filter((s) =>
-    !s.space.trashed && writes(s.role)
-  )
+): Promise<(Picked & { eid: string })[]> => picks(await dir.seated(person))
+
+export let picks = (seats: Seat[]): (Picked & { eid: string })[] => {
+  let kept = seats.filter((s) => !s.space.trashed && writes(s.role))
     .sort((a, b) =>
       Number(b.own) - Number(a.own) ||
       Number(b.role == 'owner') - Number(a.role == 'owner')
@@ -168,6 +169,41 @@ export let pickable = async (
     operator: s.space.operator,
     logo: logoPath(s.space),
   }))
+}
+
+/** The directory behind site search, without warming the listed apps or
+ * asking their stores for the People page's role definitions. */
+export let directoryResults = (
+  env: Env,
+  dir: Directory,
+  person: string,
+  seats: Seat[],
+) =>
+  directoryLinks(env, seats, {
+    listing: async (seats) => {
+      let listing = await dir.listingIn(seats, person)
+      return { apps: listing.apps, people: ranked(listing) }
+    },
+    grants: () => dir.granted(person),
+    friends: () => friendsOf(dir, person),
+    visible: (apps, role) => shelf(apps, { person, role }).mine,
+  })
+
+/** Read the owner's connections without opening the service catalog or
+ * settling sign-ins. Only the card labels and links leave the directory. */
+export let connectionResults = async (
+  env: Env,
+  dir: Directory,
+  person: string,
+  { space, role }: Seat,
+) => {
+  if (role != 'owner' || space.trashed) return []
+  let { connectionsRow } = await import('./connections.ts')
+  let row = await connectionsRow(env, dir, { person, role }, space, '', {
+    readOnly: true,
+    catalog: false,
+  })
+  return connectionLinks(space, pageOf([row])!)
 }
 
 /** The apps of `space` that `who` may open from the side, none of them in

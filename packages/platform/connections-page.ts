@@ -515,3 +515,19 @@ export let actedRow = (eid: string, acted: Acted): Bundle => ({
 /** What came of the act `rows` answer, if they do. */
 export let actedOf = (rows: Bundle[]): Acted | undefined =>
   rows.find((r) => r.connectionActed)?.connectionActed as Acted | undefined
+
+export let serviceKey = (name: string) => `service:${name}`
+
+export let mcpKey = (s: McpPage['servers'][number]) => `mcp:${s.id}`
+// The link a card's button follows: this page, opened on one thing.
+export let openedOn = (action: string, value: string) =>
+  `${action}#${encodeURIComponent(value)}`
+
+// An MCP server's OAuth connection supplies its grant. The server owns its
+// card and dialog, including links from agents that name the credential.
+export let serverOf = (c: Connections, one: Shown) =>
+  c.mcp?.servers.find((s) =>
+    s.connection == one.eid || mcpKey(s) == one.integration
+  )
+export let integrationsOf = (c: Connections) =>
+  c.list.filter((one) => !serverOf(c, one))

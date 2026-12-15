@@ -19,6 +19,7 @@
  * @module
  */
 import { knocks } from '@yaks/git/address'
+import { type Level, writes } from '@yaks/member/words'
 import { upgrading } from './app-outbound.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
 import { fill, letter } from './monogram.ts'
@@ -61,72 +62,80 @@ export let UPDATES = '/updates'
  * number alone (yaks.app's operator-approvals.ts). */
 export let APPROVE = '/approve'
 export let ACCOUNT = 'account'
+// The router, headings, sidebar and site search read the same page names.
+let accountPages = {
+  profile: 'Profile',
+  friends: 'Friends',
+  invite: 'Invite a friend',
+  agents: 'Agents',
+  shared: 'Shared with you',
+  space: 'New space',
+}
+let talkPages = {
+  dashboard: 'Dashboard',
+  updates: 'Updates',
+  tasks: 'Tasks',
+  matches: 'Matches',
+}
+let spacePages = {
+  apps: 'Apps',
+  new: 'New app',
+  operator: 'Operator',
+  ...talkPages,
+  people: 'People',
+  connections: 'Connections',
+  visits: 'Visits',
+  selling: 'Selling',
+  billing: 'Billing',
+  domains: 'Domains',
+  settings: 'Space settings',
+  trash: 'Trash',
+}
+
 /** A page of one space's. */
-export type SpaceView =
-  | 'apps'
-  | 'new'
-  | 'operator'
-  | 'dashboard'
-  | 'updates'
-  | 'tasks'
-  | 'matches'
-  | 'people'
-  | 'connections'
-  | 'visits'
-  | 'selling'
-  | 'billing'
-  | 'domains'
-  | 'settings'
-  | 'trash'
-  | 'versions'
+export type SpaceView = keyof typeof spacePages | 'versions'
 /** A page of the person's own, the same in every space. `space` makes one. */
-export type AccountView =
-  | 'profile'
-  | 'friends'
-  | 'invite'
-  | 'agents'
-  | 'shared'
-  | 'space'
+export type AccountView = keyof typeof accountPages
 export type ManageView = SpaceView | AccountView
 /** A page of a space's Operator, at the space's own address. */
-export type Talk = 'updates' | 'matches' | 'dashboard' | 'tasks'
-let TALK: string[] = [
-  'updates',
-  'matches',
-  'dashboard',
-  'tasks',
-] satisfies Talk[]
-let talks = (view: string): view is Talk => TALK.includes(view)
+export type Talk = keyof typeof talkPages
+let talks = (view: string): view is Talk => Object.hasOwn(talkPages, view)
 /** A settings page: every page of a person's spaces but their Operator's
  * and an app's versions'. */
 export type Setting = Exclude<ManageView, Talk | 'versions'>
 /** Every page of a space but an app's versions'. */
-export let SPACE_VIEWS: Exclude<SpaceView, 'versions'>[] = [
-  'apps',
-  'new',
-  'operator',
-  'dashboard',
-  'updates',
-  'tasks',
-  'matches',
-  'people',
-  'connections',
-  'visits',
-  'selling',
-  'billing',
-  'domains',
-  'settings',
-  'trash',
-]
+export let SPACE_VIEWS = Object.keys(spacePages) as (keyof typeof spacePages)[]
 /** Every page of the person's own. */
-export let ACCOUNT_VIEWS: AccountView[] = [
-  'profile',
-  'friends',
-  'invite',
-  'agents',
-  'shared',
-  'space',
-]
+export let ACCOUNT_VIEWS = Object.keys(accountPages) as AccountView[]
+export let viewTitles: Record<Exclude<ManageView, 'versions'>, string> = {
+  ...accountPages,
+  ...spacePages,
+}
+
+export let operatorOnly = (view: SpaceView): view is Talk | 'versions' =>
+  talks(view) || view == 'versions'
+
+/** What a space's page `view` is to someone of role `role` there, `reading`
+ * it or pressing on it: drawn for them (`page`); sent on to the space's
+ * Operator, where a member who may change a space they do not own goes from
+ * any of its settings (`operator`); sent to the space's own address, which
+ * brings a space in the trash back (`restore`); or nothing of theirs (null).
+ * The Operator's own pages are open to everyone who may change a space out
+ * of the trash, its tasks to every member, its settings to its owners. */
+export let admits = (
+  view: SpaceView,
+  role: Level | null,
+  { trashed, reading }: { trashed: boolean; reading: boolean },
+): 'page' | 'operator' | 'restore' | null => {
+  if (view == 'tasks') return role && !trashed ? 'page' : null
+  let talk = view == 'operator' || operatorOnly(view)
+  if (talk && writes(role) && !trashed) return 'page'
+  if (role != 'owner') {
+    return !talk && writes(role) && !trashed && reading ? 'operator' : null
+  }
+  return trashed ? 'restore' : talk ? null : 'page'
+}
+
 export let accountView = (view: ManageView): view is AccountView =>
   (ACCOUNT_VIEWS as string[]).includes(view)
 // The pages before the space moved into the path, `/manage/<page>` with

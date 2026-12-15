@@ -7,19 +7,25 @@ import { render } from '@yaks/react/draw'
 import { type Built, joined, line } from '@yaks/query'
 import { Rows, Time } from '@yaks/ui/parts'
 import { matches, searchFor } from '@yaks/ux/search'
-import { spoken } from './operator-draw.ts'
 import { CONVERSATION_RESULTS } from './talk-views.ts'
+import {
+  atMessage,
+  excerpt,
+  MESSAGE_FIELDS,
+  MESSAGES,
+  saved,
+} from './operator-messages.ts'
 
 let TAKE = 40
 
 // Only messages in this conversation, newest first, including archived ones.
 let messages = (task: string, q: string): Built =>
   joined([
-    line`.entry.session=${task}&!prompt&!ask&!system&!call&!result&!reasoning&!tool_progress&(!notice|.output|.operator_call)`,
+    line`.entry.session=${task}`,
+    MESSAGES,
     ...q.trim().split(/\s+/).map((word) => line`.content.body~=${word}`),
-    line`.order=-entry.seq&.limit=${
-      TAKE + 1
-    }&.fields=entry.seq,content.body,created.at,intake.source,channel.framing,operator_channel.framing`,
+    line`.order=-entry.seq&.limit=${TAKE + 1}`,
+    MESSAGE_FIELDS,
   ], '&')
 
 type Hit = { id: string; text: string; at?: string; seq?: number }
@@ -40,27 +46,9 @@ let present = (box: HTMLElement): Hit[] =>
         : []
     })
 
-let saved = (row: Bundle): Hit => ({
-  id: row.entity.eid,
-  text: spoken(row, (row.content as { body: string }).body),
-  at: (row.created as { at: string } | undefined)?.at,
-  seq: (row.entry as { seq: number }).seq,
-})
-
-let excerpt = (text: string, q: string) => {
-  let start = Math.max(
-    0,
-    text.toLowerCase().indexOf(q.toLowerCase().split(/\s+/)[0]) - 50,
-  )
-  return (start ? '…' : '') + text.slice(start, start + 180) +
-    (text.length > start + 180 ? '…' : '')
-}
-
 // A mounted message is reachable in place. For one outside this window,
 // the same conversation opens at its sequence with the app still beside it.
 let result = ({ id, text, at, seq }: Hit, q: string, search: string) => {
-  let where = new URLSearchParams(search)
-  if (seq) where.set('from', String(seq - 1))
   return h(
     Rows.Item,
     { key: id },
@@ -69,7 +57,7 @@ let result = ({ id, text, at, seq }: Hit, q: string, search: string) => {
       {},
       h(
         Rows.Open,
-        { href: `${seq ? '?' + where : ''}#row-${id}` },
+        { href: atMessage(id, seq, search) },
         excerpt(text, q),
       ),
       at ? h(Rows.Meta, {}, h(Time, { at })) : null,

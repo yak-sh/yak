@@ -21,6 +21,22 @@ import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
 import { State } from '@yaks/ui/State'
 
+/** One addressable part of a page, for its markup and site search. */
+export type PageSection = {
+  id: string
+  title: string
+  keywords: string
+  query: string
+}
+export let section = (
+  id: string,
+  title: string,
+  keywords = '',
+  query = '',
+): PageSection => ({ id, title, keywords, query })
+
+export let heading = ({ id, title }: PageSection) => ({ titleId: id, title })
+
 /** A sentence out of a lowercase line: what a failed seal wrote beside it.
  * An email address that opens it stays as it was typed.
  *

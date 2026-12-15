@@ -255,7 +255,13 @@ import {
   signedOut,
 } from './session.ts'
 import type { SessionSeed } from './browser-sessions.ts'
-import { DASHBOARD, INVITE_CODE, PENCIL, WHO } from '@yaks/platform/site-nav'
+import {
+  DASHBOARD,
+  INVITE_CODE,
+  PENCIL,
+  SEARCH,
+  WHO,
+} from '@yaks/platform/site-nav'
 import { versionOf } from '@yaks/platform/running'
 import {
   background,
@@ -1876,6 +1882,10 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       demo: field('demo'),
       step: field('step'),
     })
+  }
+
+  if (path == SEARCH && req.method == 'GET') {
+    return (await import('./jump.ts')).search(req, env, dirOf(env))
   }
 
   // The site's navigation learns the Dashboard it opens, and wakes that

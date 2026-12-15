@@ -1,0 +1,50 @@
+// Compose search with the same reads used to draw the destinations.
+import { searchResponse } from '@yaks/platform/jump'
+import { publicPages } from '@yaks/platform/jump-docs'
+import type { Destination } from '@yaks/ux/jump'
+import { caught } from '@yaks/workerd/defects'
+import { type Directory, type Seat } from './directory.ts'
+import type { Env } from './env.ts'
+import { sessionAt } from './session.ts'
+import { connectionResults, directoryResults, picks } from './side.ts'
+import { updatesAcross } from './updates.ts'
+import { operatorDoor } from './build-door.ts'
+import { admin } from './tool.ts'
+import { supportFor } from './support-contracts.ts'
+import { shops } from './payments.ts'
+import { PAGES } from './guide.ts'
+import { pathOf } from './docs.ts'
+import { PATHS } from './variant.ts'
+import { RENDERED, SITE } from './seo.ts'
+import { listedPages } from './publisher-page.ts'
+
+export let search = async (req: Request, env: Env, dir: Directory) => {
+  let session = await sessionAt(req, env, null, dir)
+  let person = session?.person
+  let seat = ({ space, role }: Seat) => ({
+    space,
+    who: { person: person!, role, until: session!.exp },
+  })
+  return searchResponse<Seat>(new URL(req.url).searchParams, {
+    pages: () => publicPages([...SITE, ...PATHS], RENDERED, PAGES, pathOf),
+    listings: (q) => listedPages(dir, env, q),
+    report: caught,
+    reader: person
+      ? {
+        seats: () => dir.seated(person),
+        picks,
+        admin: () => admin({ dir, person }),
+        shops: async () => (await shops(env)).on(),
+        directory: (seats) => directoryResults(env, dir, person, seats),
+        support: async (space) => !!await supportFor(env, space, dir),
+        connections: (s) => connectionResults(env, dir, person, s),
+        operator: (s, q) =>
+          operatorDoor(env, s.space, seat(s).who, 'search', { q }) as Promise<
+            Destination[]
+          >,
+        updates: (seats, q) =>
+          updatesAcross(env, seats.map(seat), { filter: { q }, dir }),
+      }
+      : undefined,
+  })
+}

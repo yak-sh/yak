@@ -116,7 +116,13 @@ import { lost, oops, shell } from './pages.ts'
 import { deskFrame } from './desk-pages.ts'
 import { adminFrame, FRAMED } from './frame.ts'
 import { LIVE } from '@yaks/web/picture'
-import { type IconName, icons } from '@yaks/platform/icons'
+import { icons } from '@yaks/platform/icons'
+import {
+  type AdminPage,
+  adminPages,
+  directoryLists as LISTS,
+  type List,
+} from '@yaks/platform/admin-nav'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { DAYS, NOT_ON, platformOf, statsFor, statsOf } from './views.ts'
 import {
@@ -199,14 +205,7 @@ export let staff = async (req: Request, env: Env, dir: Directory) => {
   return await admin({ dir, person }) ? person : ''
 }
 
-type List = 'people' | 'spaces' | 'apps'
-let KEYS: List[] = ['people', 'spaces', 'apps']
-let LISTS: Record<List, { title: string; icon: IconName }> = {
-  people: { title: 'People', icon: 'users' },
-  spaces: { title: 'Spaces', icon: 'globe' },
-  apps: { title: 'Apps', icon: 'layout-grid' },
-}
-let isList = (s: string): s is List => KEYS.some((k) => k == s)
+let isList = (s: string): s is List => Object.hasOwn(LISTS, s)
 
 export type { Census }
 
@@ -1169,20 +1168,7 @@ let tested = (d: Reading) => d.tests ? '?tests=1' : ''
 let desk = (
   d: Reading,
   heading: string | { title: string; tabs?: ReactNode; search?: ReactNode },
-  current:
-    | List
-    | 'sessions'
-    | 'spending'
-    | 'operator-timings'
-    | 'calls'
-    | 'support-contracts'
-    | 'funnel'
-    | 'visits'
-    | 'invites'
-    | 'builds'
-    | 'letters'
-    | 'replays'
-    | null,
+  current: AdminPage | null,
   body: ReactNode,
   kicker: ReactNode = null,
   status = 200,
@@ -1190,82 +1176,18 @@ let desk = (
   let { title, tabs, search } = typeof heading == 'string'
     ? { title: heading }
     : heading
-  let link = (
-    key: string,
-    href: string,
-    icon: IconName,
-    label: string,
-    count?: number,
-  ): Item => ({
+  let nav = adminPages(d.tests).map(({ key, href, icon, title }): Item => ({
     href,
     icon: icons[icon],
-    label,
-    names: label,
-    // Each list is a census read: held as the browser idles, every visit
-    // would read them all. A press draws its frame at once instead.
+    label: title,
+    names: title,
+    // Each list is a census read. A press draws its frame at once.
     held: false,
-    count,
+    count: isList(key) || key == 'invites' || key == 'builds'
+      ? d.counts[key]
+      : undefined,
     current: current == key,
-  })
-  let nav = [
-    ...KEYS.map((key) =>
-      link(
-        key,
-        `${PATH}/${key}${tested(d)}`,
-        LISTS[key].icon,
-        LISTS[key].title,
-        d.counts[key],
-      )
-    ),
-    link(
-      'sessions',
-      `${PATH}/sessions${tested(d)}`,
-      'message-square',
-      'Sessions',
-    ),
-    link(
-      'spending',
-      `${PATH}/spending${tested(d)}`,
-      'receipt',
-      'Spending',
-    ),
-    link(
-      'operator-timings',
-      `${PATH}/operator-timings`,
-      'message-square',
-      'Operator timings',
-    ),
-    link('calls', `${PATH}/calls`, 'phone', 'Calls'),
-    link(
-      'support-contracts',
-      `${PATH}/support-contracts`,
-      'receipt',
-      'Support contracts',
-    ),
-    link(
-      'funnel',
-      `${PATH}/funnel`,
-      'chart-no-axes-column-increasing',
-      'Funnel',
-    ),
-    link('visits', `${PATH}/visits`, 'eye', 'Visits'),
-    link(
-      'invites',
-      `${PATH}/invites${tested(d)}`,
-      'qr-code',
-      'Invites',
-      d.counts.invites,
-    ),
-    link(
-      'builds',
-      `${PATH}/builds${tested(d)}`,
-      'bot',
-      'Visitor builds',
-      d.counts.builds,
-    ),
-    link('letters', `${PATH}/letters`, 'mail', 'Letters'),
-    link('replays', REPLAYS, 'eye', 'Replays'),
-  ]
+  }))
   return shell(
     d.env,
     esc(title),
@@ -2534,7 +2456,7 @@ let inspectConnections = async (
       { person, role: 'owner' },
       space,
       askOf(asked.searchParams),
-      true,
+      { readOnly: true },
     ),
     dir.nameAt(person),
     pickable(dir, person),

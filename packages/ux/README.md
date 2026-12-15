@@ -41,6 +41,7 @@ never into the one screen that needs it first.
 | rows put in order, or an entity moved between lists, by dragging      | `Order`, `drag`                                                             |
 | a table sorted by a column                                            | `Sort` (`@yaks/ux/sort`)                                                    |
 | a live search on the right of the title bar, before page actions      | `Search` + `controls` and `items` with `@yaks/ux/search-browser`            |
+| a keyboard search across pages and plugins                            | [Search across pages](#search-across-pages)                                 |
 | several values picked by typing                                       | `TokenPicker` (`@yaks/ux/token-picker`), `completion` for what is offered   |
 | Enter keeping and Escape cancelling in an editor of no one property   | `editKeys` (`@yaks/ux/edit-keys`)                                           |
 | one choice among several, walked by key and found by typing           | `selecting` (`@yaks/ux/select`) over @yaks/ui `Select`                      |
@@ -451,6 +452,35 @@ let html = renderToString(h(Conversation.Box, {
 equal(html.includes('Add it to Sunday</textarea>'), true)
 equal(stopped('session-1'), { entity: { eid: 'session-1' }, Stop: {} })
 ```
+
+## Search across pages
+
+Give each page or plugin a source. A `list` returns the destinations the person
+may open. The palette reads it once per opening and filters it on each
+keystroke. A `find(query, signal)` can search an index for matches outside those
+lists. Check permissions before returning even a title.
+
+```ts
+import { jump } from '@yaks/ux/jump'
+import { equal } from '@yaks/testing'
+
+let source = {
+  list: () => [
+    { title: 'Profile', href: '/profile', group: 'Account', keywords: 'name' },
+  ],
+}
+let search = jump([source])()
+await search('name', new AbortController().signal, (links) => {
+  equal(links[0].href, '/profile')
+})
+```
+
+In a browser, call `palette(document, jump(sources))` from `@yaks/ux/palette`.
+Give the returned opener to `bindPalette(document, open)` from
+`@yaks/ux/palette-keys`. It binds Cmd-K, Ctrl-K, `/` outside fields, and buttons
+marked `data-jump`. A button in a Toolbar starts with the words in its search
+field. Arrow keys select a result, Enter follows its link, and Escape returns to
+the page.
 
 ## Anchored lists
 

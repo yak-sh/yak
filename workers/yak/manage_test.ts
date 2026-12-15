@@ -24,12 +24,14 @@ import {
   spaceAct,
 } from './probe.ts'
 import {
+  admits,
   chatPath,
   dashboardPath,
   LOGOUT,
   MANAGE,
   managePath,
   type Setting,
+  type SpaceView,
   talkPath,
   windowPath,
 } from '@yaks/platform/routes'
@@ -42,8 +44,6 @@ import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
 import { mint } from '@yaks/graph'
 import { fetch as directoryFetch } from './directory.ts'
-import { admits } from './manage.ts'
-import type { SpaceView } from '@yaks/platform/routes'
 
 // Who opens which of a space's pages: its owners its settings, everyone who
 // may change it its Operator's pages and the rest of them sent there, every

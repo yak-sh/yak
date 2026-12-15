@@ -50,6 +50,7 @@ import { inFlight } from './lib/shared.ts'
 import { apart, elapsed } from '@yaks/workerd/hops'
 import { running } from '@yaks/platform/running'
 import { within } from '@yaks/fp'
+import type { ListingQuery } from '@yaks/connections/integrations'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { refuse } from '@yaks/tools/arguments'
@@ -250,7 +251,7 @@ export let offersOf = async (
 export let integrationDirectory = async (
   env: Env,
   dir: Pick<Directory, 'integrations'>,
-  words?: string,
+  words?: ListingQuery,
 ): Promise<Listed[]> => {
   // The broker's list is read beside the directory's rows, not after them.
   let [all] = await Promise.all([

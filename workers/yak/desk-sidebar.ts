@@ -12,6 +12,7 @@ import {
   LOGOUT,
   managePath,
   type Setting,
+  viewTitles,
 } from '@yaks/platform/routes'
 
 let icons = {
@@ -43,10 +44,10 @@ export let deskSide = (
     owner: !at.member,
     own: false,
   }
-  let item = (key: keyof typeof icons, label: string): Item => ({
+  let item = (key: keyof typeof icons): Item => ({
     href: managePath(key, at.space),
-    label,
-    names: label,
+    label: viewTitles[key],
+    names: viewTitles[key],
     icon: glyphs[icons[key]],
     current: view == key || (view == 'new' && key == 'apps'),
     count: key == 'trash' ? at.binned || undefined : undefined,
@@ -75,20 +76,20 @@ export let deskSide = (
         heading: true,
         items: at.member
           ? [
-            item('operator', 'Operator'),
-            ...(at.supportAvailable ? [item('billing', 'Billing')] : []),
+            item('operator'),
+            ...(at.supportAvailable ? [item('billing')] : []),
           ]
           : [
-            item('apps', 'Apps'),
-            item('people', 'People'),
-            item('operator', 'Operator'),
-            item('connections', 'Connections'),
-            item('visits', 'Visits'),
-            ...(at.shops ? [item('selling', 'Selling')] : []),
-            item('billing', 'Billing'),
-            item('settings', 'Space settings'),
-            item('domains', 'Domains'),
-            item('trash', 'Trash'),
+            item('apps'),
+            item('people'),
+            item('operator'),
+            item('connections'),
+            item('visits'),
+            ...(at.shops ? [item('selling')] : []),
+            item('billing'),
+            item('settings'),
+            item('domains'),
+            item('trash'),
           ],
       }],
     },
@@ -97,10 +98,10 @@ export let deskSide = (
       label: 'Your account',
       heading: true,
       items: [
-        item('profile', 'Profile'),
-        item('friends', 'Friends'),
-        item('agents', 'Agents'),
-        item('shared', 'Shared with you'),
+        item('profile'),
+        item('friends'),
+        item('agents'),
+        item('shared'),
       ],
     }],
     footer: [{

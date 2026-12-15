@@ -1,16 +1,38 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import type { Meta } from '@yaks/sqlite'
-import { seenBy } from './operator-access.ts'
-import { spaceOf } from './operator-root.ts'
-import { conversationTask } from './task-rows.ts'
+import { type Level, writes } from '@yaks/member'
+import { ownerOf, seenBy } from './operator-access.ts'
+import { spaceOf, type Store } from './operator-root.ts'
+import { conversationTask, taskPart } from './task-rows.ts'
 
 export let conversationTasks = (links: Bundle[]) =>
   new Set(links.flatMap((link) => {
     let { from, to } = link.edge as { from: string; to: string }
     return from == conversationTask(to) ? [from] : []
   }))
+
+/** What opens on the Tasks page, among rows seen by this person. A
+ * conversation's old anchor may have been kept before ownership marks. */
+export let opensItem = async (
+  store: Store,
+  who: { person: string; role: Level | null },
+  row: Bundle,
+): Promise<boolean> => {
+  let item = row.entity.eid
+  if (
+    (row.task || row.entry) && (await ownerOf(store, item))?.channel == 'error'
+  ) return false
+  if (
+    (row.memory || row.entry || row.comment) &&
+    (!writes(who.role) || row.prompt || row.notice)
+  ) return false
+  if (!row.task || taskPart(row, 'created')?.by == who.person) return true
+  let links = await store.g.read(
+    line`.contains&.edge.from=${item}&.fields=edge.from,edge.to`,
+  )
+  return !conversationTasks(links).has(item)
+}
 
 // The Tasks page and the Operator work from the same list. Only the store
 // can identify another person's old chat anchors. Read the work itself with
@@ -54,7 +76,6 @@ export let readyTasks = async (
 
 let NEXT = 'operator:tasks:next'
 let SEEN = 'operator:tasks:seen'
-type Store = { g: Graph; marks?: Pick<Meta, 'get' | 'set'> }
 
 let seen = (marks: NonNullable<Store['marks']>) =>
   new Set<string>(JSON.parse(marks.get(SEEN) ?? '[]'))

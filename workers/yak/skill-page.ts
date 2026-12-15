@@ -48,7 +48,7 @@ export let skillAt = (name: string, env: Host = {}) =>
 
 /** The skills that have a page: every one listed, newest first. */
 export let paged = async (dir: Directory) =>
-  (await dir.skillOffers()).filter((s) => standing(s.skill) == 'listed')
+  (await dir.skillOffers('listed')).filter((s) => standing(s.skill) == 'listed')
 
 /** What the rounds of a skill measured, asked of its space's Operator. */
 export let measuredOf = async (

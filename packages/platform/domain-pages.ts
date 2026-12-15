@@ -12,10 +12,20 @@ import {
   Stack,
 } from '@yaks/ui/parts'
 import { Answer } from '@yaks/ux'
-import { copyable } from './page-parts.ts'
+import { copyable, section } from './page-parts.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
 import { amount } from './price.ts'
 import { managePath } from './routes.ts'
+
+export let domainSections = {
+  owned: section('owned-domains', 'Your domains', 'renew transfer'),
+  attach: section(
+    'domain-attach',
+    'Use a domain you already own',
+    'attach custom',
+  ),
+  find: section('domain-search', 'Find a domain', 'buy register'),
+}
 
 export type Domain = {
   name: string
@@ -404,8 +414,8 @@ let attachCard = (
   h(
     Card,
     {
-      id: 'domain-attach',
-      title: 'Use a domain you already own',
+      id: domainSections.attach.id,
+      title: domainSections.attach.title,
       subtitle:
         'Keep it at the registrar you bought it from, and add the DNS records shown here.',
     },
@@ -467,7 +477,11 @@ export let domainsPage = (
   return [
     h(
       Card,
-      { id: 'owned-domains', title: 'Your domains', subtitle: DOMAIN_RENEWAL },
+      {
+        id: domainSections.owned.id,
+        title: domainSections.owned.title,
+        subtitle: DOMAIN_RENEWAL,
+      },
       page.renewed && h(
         Notice,
         { role: 'status' },
@@ -493,8 +507,8 @@ export let domainsPage = (
     h(
       Card,
       {
-        id: 'domain-search',
-        title: 'Find a domain',
+        id: domainSections.find.id,
+        title: domainSections.find.title,
         subtitle:
           'Pay the registrar’s price for the first year, with no markup.',
       },

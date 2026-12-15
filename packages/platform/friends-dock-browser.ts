@@ -43,6 +43,7 @@ import { type Change, sidecar } from '@yaks/ux/sidecar'
 import {
   accountWords,
   FRIEND_MESSAGES,
+  friendHash,
   FRIENDS,
   friendsOf,
   messagesOf,
@@ -265,8 +266,16 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     return true
   }
   let fromAddress = () => {
-    if (win?.location?.hash == `#${INVITE_PANE}` && invite()) {
-      win.location.replace('#')
+    let hash = win?.location?.hash
+    if (!hash) return
+    if (hash == `#${INVITE_PANE}` && invite()) win!.location.replace('#')
+    if (hash.startsWith('#friend-')) {
+      let friend = listed()?.find((f) =>
+        !f.asking && friendHash(f.person) == hash
+      )
+      if (!friend) return
+      win!.location.replace('#')
+      open(friend.person, friend.name)
     }
   }
 
@@ -404,7 +413,10 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   }
 
   let off = [
-    friends.subscribe(draw),
+    friends.subscribe(() => {
+      fromAddress()
+      draw()
+    }),
     messages.subscribe(() => {
       heard()
       draw()

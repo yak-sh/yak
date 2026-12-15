@@ -64,7 +64,14 @@ import {
   PAST_RATE_SAID,
   share,
 } from './standing.ts'
-import { labeled, said, status, withFeedback } from './page-parts.ts'
+import {
+  heading,
+  labeled,
+  said,
+  section,
+  status,
+  withFeedback,
+} from './page-parts.ts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import type {
   Allowances,
@@ -83,6 +90,27 @@ import {
   planOf,
   sellingOf,
 } from './payment-rows.ts'
+
+export let billingSections = {
+  plan: section(
+    'plan',
+    'Plan',
+    'subscription upgrade invoice receipts overage storage',
+  ),
+  month: section(
+    'this-month',
+    'This month',
+    'usage budget limits models voice',
+  ),
+}
+export let sellingSections = {
+  donations: section('donation-funds', 'Donation funds', 'giving'),
+  products: section(
+    'what-you-can-sell',
+    'What you can sell',
+    'products subscriptions payments',
+  ),
+}
 
 /** What the page says beside the rows: whose it is, which page of which
  * space, the zone the space answers under, and what the page shows while a
@@ -118,6 +146,18 @@ export let paymentOf = (
     missing: missingParts(rows),
   }
 }
+
+export let donationFunds = (content: Kids) =>
+  h(
+    Stack,
+    {
+      as: 'section',
+      id: sellingSections.donations.id,
+      'aria-labelledby': 'funds-title',
+    },
+    h('h2', { id: 'funds-title' }, sellingSections.donations.title),
+    content,
+  )
 
 /** Where Selling's donation funds are read from once the page has painted
  * (./payment-browser.ts `fill`). Each fund lives in its app's own store, so
@@ -295,7 +335,11 @@ let planCard = (
       : 'month')
   return h(
     Card,
-    { className: 'Bill', id: 'plan', title: 'Plan' },
+    {
+      className: 'Bill',
+      id: billingSections.plan.id,
+      title: billingSections.plan.title,
+    },
     plan.trial ? h('p', null, 'Trial until you subscribe') : null,
     plan.ends
       ? h(
@@ -572,7 +616,7 @@ let allowances = (view: PaymentView, month: Allowances) => {
   return h(
     Card,
     {
-      title: 'This month',
+      ...heading(billingSections.month),
       subtitle: `What ${
         spaceHost(hostOf(view), view.space.slug)
       } has used since the 1st, counted hourly${read}. Each starts again on the 1st, except what the space holds.`,
@@ -788,7 +832,7 @@ let fact = (name: Kids, meta: Kids) =>
 let offered = (by: string) =>
   h(
     Card,
-    { title: 'What you can sell' },
+    heading(sellingSections.products),
     h(
       Rows,
       { as: 'ul' },
@@ -804,7 +848,7 @@ let offered = (by: string) =>
         'Donations',
         h(
           'a',
-          { href: '#donation-funds' },
+          { href: '#' + sellingSections.donations.id },
           'Donation funds for one-time or monthly gifts',
         ),
       ),

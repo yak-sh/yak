@@ -46,6 +46,7 @@ import { CallError } from '@yaks/tools/errors'
 import {
   type AccountView,
   accountView,
+  admits,
   backTo,
   chatPath,
   DASHBOARD_WARM_VERSION,
@@ -58,6 +59,7 @@ import {
   managed,
   managePath,
   type ManageView,
+  operatorOnly,
   renamed,
   signInReturn,
   spaced,
@@ -1081,33 +1083,6 @@ let rowsAhead = (
       },
     ),
   ]
-}
-
-// Who a dashboard page is drawn for: a person signed in, who owns the space.
-// A page only the space's Operator draws, never one of its settings.
-let operatorOnly = (view: SpaceView): view is Talk | 'versions' =>
-  view == 'updates' || view == 'dashboard' || view == 'matches' ||
-  view == 'tasks' || view == 'versions'
-
-/** What a space's page `view` is to someone of role `role` there, `reading`
- * it or pressing on it: drawn for them (`page`); sent on to the space's
- * Operator, where a member who may change a space they do not own goes from
- * any of its settings (`operator`); sent to the space's own address, which
- * brings a space in the trash back (`restore`); or nothing of theirs (null).
- * The Operator's own pages are open to everyone who may change a space out
- * of the trash, its tasks to every member, its settings to its owners. */
-export let admits = (
-  view: SpaceView,
-  role: Who['role'],
-  { trashed, reading }: { trashed: boolean; reading: boolean },
-): 'page' | 'operator' | 'restore' | null => {
-  if (view == 'tasks') return role && !trashed ? 'page' : null
-  let talk = view == 'operator' || operatorOnly(view)
-  if (talk && writes(role) && !trashed) return 'page'
-  if (role != 'owner') {
-    return !talk && writes(role) && !trashed && reading ? 'operator' : null
-  }
-  return trashed ? 'restore' : talk ? null : 'page'
 }
 
 type Owner = Who & { person: string }

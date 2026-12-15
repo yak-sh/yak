@@ -1065,7 +1065,8 @@ export let connectionsRow = async (
   who: Who & { person: string },
   space: Space,
   ask: string,
-  readOnly = false,
+  { readOnly = false, catalog = true }: Pick<Asked, 'readOnly' | 'catalog'> =
+    {},
 ): Promise<Bundle> => {
   let q = new URLSearchParams(ask)
   let { person } = who
@@ -1073,6 +1074,7 @@ export let connectionsRow = async (
   let c = await connectionsOf(env, space, person, {
     dir,
     readOnly,
+    catalog,
     servers: true,
     by: walkTo(space.slug, space.eid).path,
     own: personalSpace(dir, space, person),

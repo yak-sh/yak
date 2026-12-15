@@ -55,12 +55,28 @@ import {
   invitableOf,
   invitableTo,
   matchInvitable,
+  memberId,
   type PeopleAct,
   type PeopleFields,
 } from './people-rows.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
-import { dialog, keepCard, labeled, option, said, send } from './page-parts.ts'
+import {
+  dialog,
+  heading,
+  keepCard,
+  labeled,
+  option,
+  said,
+  section,
+  send,
+} from './page-parts.ts'
 import { managePath } from './routes.ts'
+
+export let inviteSection = section(
+  'invite-someone',
+  'Invite someone',
+  'member share access',
+)
 
 /** What the page says about itself beside the rows: whose it is, and which
  * space's. */
@@ -305,7 +321,7 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
   }
   return h(
     Card,
-    { title: 'Invite someone', 'data-invite-person': '' },
+    { ...heading(inviteSection), 'data-invite-person': '' },
     acting(
       at,
       'memberAdd',
@@ -553,6 +569,7 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
     Rows.Item,
     {
       as: 'li',
+      id: app && p.held == 'seat' ? undefined : memberId(p),
       ...enabled && menuOf(id.menu),
       'data-search-text': [
         p.name,

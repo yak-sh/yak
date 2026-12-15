@@ -179,7 +179,10 @@ test('Manage is one side: back to the Operator, the space you manage, then your 
     document.querySelector('.Card-accent .Button')?.getAttribute('href'),
     managePath('agents'),
   )
-  assertEquals(document.querySelector('.Head_Eyebrow')?.textContent, 'dana')
+  let bar = document.querySelector('.Frame_Bar')!
+  assertEquals(bar.querySelector('.Toolbar_Sub')?.textContent, 'dana')
+  assert(bar.querySelector('[aria-label="Search apps"] input'))
+  assert(bar.querySelector('[data-jump]'))
   assertEquals(
     document.querySelector('.Sidebar_Foot form')?.getAttribute('action'),
     'https://yaks.app/logout',

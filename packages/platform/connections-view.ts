@@ -64,6 +64,7 @@ import {
   held,
   labeled,
   said as told,
+  section,
   sentence,
   status,
 } from './page-parts.ts'
@@ -80,6 +81,13 @@ import {
   siteLogin,
   technical,
 } from './connect-parts.ts'
+import {
+  integrationsOf,
+  mcpKey,
+  openedOn,
+  serverOf,
+  serviceKey,
+} from './connections-page.ts'
 import type {
   Borrowed,
   CatalogEntry,
@@ -92,6 +100,12 @@ import type {
   Shown,
   Using,
 } from './connections-page.ts'
+
+export let availableSection = section(
+  'find',
+  'Available connections',
+  'integrations API keys MCP servers',
+)
 
 /** What the page says beside its row: whose and which space's it is, where
  * yaks.app answers, and the spaces the person owns, which a service opened
@@ -1116,7 +1130,6 @@ let card = (
     h(Offered, { id: menuId(key), label: face.title, actions }),
   )
 
-let serviceKey = (name: string) => `service:${name}`
 let serviceFace = (name: string) => ({
   name,
   title: name,
@@ -1128,10 +1141,6 @@ let serviceLine = (s: Service) => [
   h(Time, { at: new Date(s.connectedAt * 1000).toISOString() }),
   '.',
 ]
-
-// The link a card's button follows: this page, opened on one thing.
-let openedOn = (action: string, value: string) =>
-  `${action}#${encodeURIComponent(value)}`
 
 type Retained = NonNullable<Connections['trash']>[number]
 
@@ -1371,8 +1380,6 @@ let mcpForm = (
     held('server', id),
     kids,
   )
-
-let mcpKey = (s: McpPage['servers'][number]) => `mcp:${s.id}`
 
 let mcpStatus = (s: McpPage['servers'][number]) =>
   s.trashed
@@ -1673,14 +1680,6 @@ export let holds = (c: Connections, opened: string): boolean =>
   !!c.trash?.some((one) => retainedKey(one) == opened) ||
   [c.asked, ...c.built].some((i) => i?.name == opened)
 
-// An MCP server's OAuth connection supplies its grant. The server owns its
-// card and dialog, including links from agents that name the credential.
-let serverOf = (c: Connections, one: Shown) =>
-  c.mcp?.servers.find((s) =>
-    s.connection == one.eid || mcpKey(s) == one.integration
-  )
-let integrationsOf = (c: Connections) =>
-  c.list.filter((one) => !serverOf(c, one))
 // A connection's dialog is named by its service, or by its eid when the
 // space holds more than one of that service.
 let keyIn = (integrations: Shown[], one: Shown) =>
@@ -2287,8 +2286,8 @@ export let connectionsView = (
   let results = h(Stack, { 'data-found': '' }, found)
   let catalog = h(
     Stack,
-    { id: 'find' },
-    h(Group, null, 'Available connections'),
+    { id: availableSection.id },
+    h(Group, null, availableSection.title),
     q ? results : null,
     c.on
       ? group(

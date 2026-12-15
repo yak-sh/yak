@@ -97,7 +97,7 @@ let skillIn = (space: string, title: string, body: string) =>
     doc: { title, body: 'Write a pitch for a product page' },
     content: { body },
   }])
-await skillIn(kitchen, 'pitch-copy', 'Lead with what the reader gets.\n')
+let pitch = 'Lead with what the reader gets.\n'
 let run = async (ctx: Ctx, name: string, args: Record<string, unknown>) =>
   (await call(ctx, name, args)).text
 let refused = async (
@@ -111,7 +111,7 @@ let refused = async (
     says,
   )
 // Both answers to a review: a stranger's skill is read by an agent first.
-let reviewed = async (skill = 'pitch-copy') => {
+let reviewed = async (skill: string) => {
   await run(admin, 'gallery_code_review', {
     skill,
     verdict: 'approve',
@@ -119,7 +119,21 @@ let reviewed = async (skill = 'pitch-copy') => {
   })
   await run(admin, 'gallery_review', { skill, decision: 'approve' })
 }
-let copy = (title = 'pitch-copy') => skillText(storeOf(shop).g, title)
+// Each case owns the skill it changes, so filtered runs start in the same state.
+let listedSkill = async (skill: string) => {
+  await skillIn(kitchen, skill, pitch)
+  await run(maker, 'app_publish', {
+    space: 'kitchen',
+    skill,
+    about: 'Pitches that lead with the reader',
+  })
+  await reviewed(skill)
+}
+let installedSkill = async (name: string) => {
+  await listedSkill(name)
+  await run(taker, 'app_install', { space: 'shop', name })
+}
+let copy = (title: string) => skillText(storeOf(shop).g, title)
 let page = async (name: string) => {
   let path = `${skillPage.PATH}${name}`
   let answer = await skillPage.answer(
@@ -132,6 +146,7 @@ let page = async (name: string) => {
 }
 
 test('a published skill is installable only once yaks.app has reviewed it', async () => {
+  await skillIn(kitchen, 'pitch-copy', pitch)
   assertStringIncludes(
     await run(maker, 'app_publish', {
       space: 'kitchen',
@@ -162,7 +177,7 @@ test('a published skill is installable only once yaks.app has reviewed it', asyn
     Error,
   )
   assertEquals(pending.message.includes('pitch-copy'), false)
-  await reviewed()
+  await reviewed('pitch-copy')
   await refused(
     taker,
     'app_published',
@@ -179,15 +194,16 @@ test('a published skill is installable only once yaks.app has reviewed it', asyn
 })
 
 test("a listed skill's page shows its text, and what a person picked in the platform's runs of it", async () => {
+  await listedSkill('page-copy')
   assertEquals((await page('nothing-here')).status, 404)
-  let before = await page('pitch-copy')
+  let before = await page('page-copy')
   assertEquals(before.status, 200)
   assertStringIncludes(before.html, 'Lead with what the reader gets.')
   assertStringIncludes(before.html, 'No trial results yet.')
 
   // A round of the skill the platform ran, a row it did not, and a pick.
   let g = storeOf(kitchen).g
-  let [mine] = await g.read('.skill')
+  let [mine] = await g.read(line`.skill&.doc.title=page-copy`)
   let [round, none, lead, office, plain, led, forged] = Array.from(
     { length: 7 },
     () => crypto.randomUUID(),
@@ -229,7 +245,7 @@ test("a listed skill's page shows its text, and what a person picked in the plat
     $actor: { by: maker.person },
   })
   await g.apply([tap(led), tap(forged)], { trusted: true })
-  let after = (await page('pitch-copy')).html
+  let after = (await page('page-copy')).html
   assertStringIncludes(after, '1 pick by 1 person')
   assertStringIncludes(after, 'Lead with the reader')
   assertStringIncludes(after, ' (won)')
@@ -245,59 +261,69 @@ test("a listed skill's page shows its text, and what a person picked in the plat
     ...ran,
   }], { trusted: true })
   assertStringIncludes(
-    (await page('pitch-copy')).html,
+    (await page('page-copy')).html,
     'Lead with the reader</strong>, which won Round one',
   )
 
   // Every listed skill's page is in the sitemap, and so is its publisher's.
-  assertEquals(await publisherPage.addresses(dir, env), [
-    skillPage.skillAt('pitch-copy', env),
-    publisherAt('kitchen', env),
-  ])
+  let addresses = await publisherPage.addresses(dir, env)
+  assertEquals(addresses.includes(skillPage.skillAt('page-copy', env)), true)
+  assertEquals(addresses.includes(publisherAt('kitchen', env)), true)
 })
 
 test('an installed skill is a copy pinned to the version it took', async () => {
+  await listedSkill('shop-copy')
   assertStringIncludes(
-    await run(taker, 'app_install', { space: 'shop', name: 'pitch-copy' }),
-    'installed the skill pitch-copy (pitch-copy v1) in shop',
+    await run(taker, 'app_install', { space: 'shop', name: 'shop-copy' }),
+    'installed the skill shop-copy (shop-copy v1) in shop',
   )
-  let had = await copy()
+  let had = await copy('shop-copy')
   assertEquals(had?.body, 'Lead with what the reader gets.\n')
   assertEquals(had?.installed?.version, 1)
   // Credited to kitchen once, however often shop installs it (T-131912).
-  await run(taker, 'app_install', { space: 'shop', name: 'pitch-copy' })
+  await run(taker, 'app_install', { space: 'shop', name: 'shop-copy' })
   assertStringIncludes(
-    await run(taker, 'app_published', { name: 'pitch-copy' }),
+    await run(taker, 'app_published', { name: 'shop-copy' }),
     'Installed by 1 other space',
   )
   await refused(taker, 'app_publish', {
     space: 'shop',
-    skill: 'pitch-copy',
+    skill: 'shop-copy',
   }, 'theirs to offer')
 })
 
 test('what yaks.app says of a skill, and its featured mark, shows to a person and to an agent', async () => {
-  let reviewedOn = `Reviewed by yaks.app on ${
-    new Date().toISOString().slice(0, 10)
-  }, version 1`
-  let { html } = await page('pitch-copy')
+  await installedSkill('featured-copy')
+  let offer = await dir.skillOffered({ name: 'featured-copy' })
+  let date = offer!.skill.gallery!.reviewedAt!.slice(0, 10)
+  let reviewedOn = `Reviewed by yaks.app on ${date}, version 1`
+  let { html } = await page('featured-copy')
   assertStringIncludes(html, reviewedOn)
   assertStringIncludes(html, 'Installed by 1 other space')
-  let listed = () => run(taker, 'app_published', { words: 'pitch-copy' })
+  let listed = () => run(taker, 'app_published', { words: 'featured-copy' })
   assertStringIncludes(await listed(), reviewedOn)
   // Only the platform admin features, and featuring its space features it.
   await refused(taker, 'gallery_feature', {
-    skill: 'pitch-copy',
+    skill: 'featured-copy',
     featured: true,
   }, 'platform admin')
   await run(admin, 'gallery_feature', { space: 'kitchen', featured: true })
   assertStringIncludes(await listed(), 'Featured by yaks.app')
-  assertStringIncludes((await page('pitch-copy')).html, 'Featured by yaks.app')
+  assertStringIncludes(
+    (await page('featured-copy')).html,
+    'Featured by yaks.app',
+  )
   await run(admin, 'gallery_feature', { space: 'kitchen', featured: false })
   assertEquals((await listed()).includes('Featured'), false)
-  await run(admin, 'gallery_feature', { skill: 'pitch-copy', featured: true })
+  await run(admin, 'gallery_feature', {
+    skill: 'featured-copy',
+    featured: true,
+  })
   assertStringIncludes(await listed(), 'Featured by yaks.app')
-  await run(admin, 'gallery_feature', { skill: 'pitch-copy', featured: false })
+  await run(admin, 'gallery_feature', {
+    skill: 'featured-copy',
+    featured: false,
+  })
   assertEquals((await listed()).includes('Featured'), false)
   await refused(admin, 'gallery_feature', {
     integration: 'nothing-here',
@@ -319,11 +345,12 @@ test('what yaks.app says of a skill, and its featured mark, shows to a person an
 })
 
 test('a rating counts the latest from each space that installed it', async () => {
+  await installedSkill('rated-copy')
   let rate = (ctx: Ctx, space: string, stars: number) =>
-    run(ctx, 'app_rate', { space, name: 'pitch-copy', stars })
+    run(ctx, 'app_rate', { space, name: 'rated-copy', stars })
   let rated = async () => [
-    await run(taker, 'app_published', { name: 'pitch-copy' }),
-    (await page('pitch-copy')).html,
+    await run(taker, 'app_published', { name: 'rated-copy' }),
+    (await page('rated-copy')).html,
   ]
   assertStringIncludes(await rate(taker, 'shop', 3), 'Rated 3 of 5 by 1 space')
   assertStringIncludes(await rate(taker, 'shop', 5), 'Rated 5 of 5 by 1 space')
@@ -339,13 +366,13 @@ test('a rating counts the latest from each space that installed it', async () =>
   for (let said of await rated()) {
     assertStringIncludes(said, 'Rated 5 of 5 by 1 space')
   }
-  await run(stranger, 'app_install', { space: 'cafe', name: 'pitch-copy' })
+  await run(stranger, 'app_install', { space: 'cafe', name: 'rated-copy' })
   for (let said of await rated()) {
     assertStringIncludes(said, 'Rated 3 of 5 by 2 spaces')
   }
   await refused(taker, 'app_rate', {
     space: 'shop',
-    name: 'pitch-copy',
+    name: 'rated-copy',
     stars: 6,
   }, 'from 1 to 5')
   // An integration is installed by holding a connection through it.
@@ -360,27 +387,33 @@ test('a rating counts the latest from each space that installed it', async () =>
 })
 
 test('a new version waits for review, and an update names what changed', async () => {
-  let [mine] = await storeOf(kitchen).g.read('.skill')
+  await installedSkill('version-copy')
+  let [mine] = await storeOf(kitchen).g.read(
+    line`.skill&.doc.title=version-copy`,
+  )
   await storeOf(kitchen).g.apply([{
     entity: { eid: mine.entity.eid },
     content: { body: 'Lead with what the reader gets.\nEnd on one ask.\n' },
   }])
   assertStringIncludes(
-    await run(maker, 'app_publish', { space: 'kitchen', skill: 'pitch-copy' }),
+    await run(maker, 'app_publish', {
+      space: 'kitchen',
+      skill: 'version-copy',
+    }),
     'reader\nawaiting review',
   )
   assertStringIncludes(
-    await run(taker, 'app_update', { space: 'shop', skill: 'pitch-copy' }),
-    'v2 of pitch-copy is awaiting review; pitch-copy stays at v1',
+    await run(taker, 'app_update', { space: 'shop', skill: 'version-copy' }),
+    'v2 of version-copy is awaiting review; version-copy stays at v1',
   )
-  await reviewed()
+  await reviewed('version-copy')
   assertEquals(
-    await run(taker, 'app_update', { space: 'shop', skill: 'pitch-copy' }),
-    'updated pitch-copy from v1 to v2 of pitch-copy:\n+ End on one ask.',
+    await run(taker, 'app_update', { space: 'shop', skill: 'version-copy' }),
+    'updated version-copy from v1 to v2 of version-copy:\n+ End on one ask.',
   )
-  assertEquals((await copy())?.installed?.version, 2)
+  assertEquals((await copy('version-copy'))?.installed?.version, 2)
   assertStringIncludes(
-    await run(taker, 'app_update', { space: 'shop', skill: 'pitch-copy' }),
+    await run(taker, 'app_update', { space: 'shop', skill: 'version-copy' }),
     'already at v2',
   )
 })
@@ -438,12 +471,13 @@ test("a skill's review link decides only the version it was sent for", async () 
 })
 
 test('a published name is one thing on the whole platform', async () => {
+  await listedSkill('other-copy')
   await skillIn(shop, 'pitches', 'Another way.\n')
   await refused(taker, 'app_publish', {
     space: 'shop',
     skill: 'pitches',
-    name: 'pitch-copy',
-  }, "kitchen's skill pitch-copy")
+    name: 'other-copy',
+  }, "kitchen's skill other-copy")
 })
 
 // Someone else's skill, kept in kitchen as it was found (T-161785).

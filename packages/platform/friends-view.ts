@@ -14,21 +14,28 @@ import { Card } from '@yaks/ui/Card'
 import { Select } from '@yaks/ui/Select'
 import { Form } from '@yaks/ui/Form'
 import type { Account } from './account-rows.ts'
-import { fieldsOf, labeled, option, saving } from './page-parts.ts'
+import { fieldsOf, labeled, option, saving, section } from './page-parts.ts'
 import { managePath } from './routes.ts'
+
+export let presenceSection = section(
+  'presence-friends',
+  'Show when I’m online',
+  'status presence privacy',
+)
 
 /** What the Friends page says about itself beside the rows: whose it is. */
 export type FriendsView = { person: string }
 
 // "Show when I'm online": the person's `presence{hidden}`, the same one
 // choice Profile has, saved as it changes.
-export let showing = (hidden: boolean, page: 'friends' | 'profile') =>
-  labeled(
-    `presence-${page}`,
-    'Show when I’m online',
+export let showing = (hidden: boolean, page: 'friends' | 'profile') => {
+  let id = page == 'friends' ? presenceSection.id : 'presence-profile'
+  return labeled(
+    id,
+    presenceSection.title,
     h(
       Select,
-      { id: `presence-${page}`, name: 'presence' },
+      { id, name: 'presence' },
       option('shown', 'Yes', !hidden),
       option('hidden', 'No', hidden),
     ),
@@ -36,6 +43,7 @@ export let showing = (hidden: boolean, page: 'friends' | 'profile') =>
       ? 'Your friends don’t see when you’re on yaks.app, and you don’t see when they are.'
       : 'Your friends see when you’re on yaks.app or when you last were, and which of your apps they could open themselves. Nobody else does.',
   )
+}
 
 /** Friends (Your account): where friends are, and "Show when I'm online". */
 export let friendsView = (

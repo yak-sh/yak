@@ -33,7 +33,7 @@ type ListProps = {
   options: readonly Suggestion[]
   active: number
   onChoose: (value: string, index: number) => void
-  onDismiss: () => void
+  onDismiss?: () => void
   onHover?: (index: number) => void
   side?: FloatProps['side']
   /** the choices are code, set in the code face */
@@ -42,6 +42,7 @@ type ListProps = {
 }
 
 let optionId = (list: string, index: number) => list + '-' + index
+let Inline = ({ children }: ListFloatProps) => h(Fragment, null, children)
 
 /** Wires a separately hosted field to its suggestion list. */
 export let comboboxAttrs = (
@@ -81,7 +82,7 @@ let List = (
   let list = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     list.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })
-  }, [active])
+  }, [active, options[active]?.value])
   return options.length
     ? h<ListFloatProps>(
       Floating,
@@ -138,6 +139,8 @@ type Props = FieldProps & {
   active?: number
   onActive?: (index: number) => void
   onKey?: (e: KeyboardEvent<HTMLInputElement>) => void
+  /** Keep the choices in the layout. A dialog around them owns dismissal. */
+  inline?: boolean
 }
 
 let nativeKey = (
@@ -155,6 +158,7 @@ let Input = (
     active,
     onActive,
     onKey,
+    inline,
     ...props
   }: Props,
 ): ReactElement => {
@@ -164,7 +168,7 @@ let Input = (
   let anchor = elRef ?? own
   let [open, setOpen] = useState(!!props.autoFocus)
   let [index, setIndex] = useState(0)
-  let shown = open && !props.disabled ? options : []
+  let shown = (inline || open) && !props.disabled ? options : []
   let pick = Math.min(active ?? index, Math.max(0, shown.length - 1))
   let move = onActive ?? setIndex
   let choose = (value: string, index: number) => {
@@ -191,7 +195,7 @@ let Input = (
       onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
         let native = nativeKey(e)
         if (native.isComposing) return
-        if (e.key == 'Escape' && shown.length) {
+        if (e.key == 'Escape' && shown.length && !inline) {
           escapeOverlay(e.currentTarget.ownerDocument, native)
           if (!native.defaultPrevented) {
             e.preventDefault()
@@ -219,7 +223,8 @@ let Input = (
       options: shown,
       active: pick,
       onChoose: choose,
-      onDismiss: () => setOpen(false),
+      Float: inline ? Inline : undefined,
+      onDismiss: inline ? undefined : () => setOpen(false),
     }),
   )
 }

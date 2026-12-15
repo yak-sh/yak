@@ -2,6 +2,7 @@ import { AHEAD, READY } from '@yaks/ui/navigate'
 import { FEEDBACK_PILL } from './skins.ts'
 import { MANAGE } from './routes.ts'
 
+export let SEARCH = '/login/search'
 export let WHO = '/login/who'
 /** The site's sign-in check also answers the Dashboard the nav opens, and
  * wakes its Operator, whose part the Dashboard waits on. */

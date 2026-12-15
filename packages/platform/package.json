@@ -3,6 +3,15 @@
   "version": "0.2.41",
   "type": "module",
   "exports": {
+    "./jump": "./jump.ts",
+    "./jump-browser": "./jump-browser.ts",
+    "./jump-listings": "./jump-listings.ts",
+    "./jump-pages": "./jump-pages.ts",
+    "./jump-docs": "./jump-docs.ts",
+    "./jump-updates": "./jump-updates.ts",
+    "./directory-jump": "./directory-jump.ts",
+    "./operator-jump": "./operator-jump.ts",
+    "./admin-nav": "./admin-nav.ts",
     "./reference-files": "./reference-files.ts",
     "./reference-probe": "./reference-probe.ts",
     "./skins": "./skins.ts",
@@ -448,6 +457,9 @@
     "./operator-updates": "./operator-updates.ts"
   },
   "runs": {
+    "./jump-browser": [
+      "browser"
+    ],
     ".": [
       "browser"
     ],

@@ -3,7 +3,8 @@
 // and nothing for a space that shares nothing.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { addresses, answer } from './publisher-page.ts'
+import { addresses, answer, listedPages } from './publisher-page.ts'
+import { keepListings } from './catalog.ts'
 import type { Directory, Host, SkillOffer } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -203,4 +204,24 @@ test('the sitemap lists each listed app, skill and publisher', async () => {
       publisherAt('acme'),
     ],
   )
+})
+
+test('public search opens listed pages and omits private app URLs and unlisted offers', async () => {
+  let env = { BLOBS: { put: async () => {} } } as unknown as Env
+  await keepListings(env, [])
+  let dir = held({
+    spaces: [space(), space({ eid: 'owner', slug: 'acme', title: 'Acme' })],
+    apps: [
+      app({ gallery: live, access: 'private' }),
+      app({ title: 'Hidden', eid: 'hidden' }),
+    ],
+    skills: [skill(), skill({ gallery: null, title: 'Hidden', eid: 'other' })],
+    integrations: [{ name: 'acme', owner: 'owner', published: listedAt }],
+  })
+  let hits = async (q: string) =>
+    (await listedPages(dir, env, q)).map((r) => r.href)
+  assertEquals(await hits('hidden'), [])
+  assertEquals(await hits('recipe'), [pageAt('recipes')])
+  assertEquals(await hits('pitch'), [skillAt('pitch-copy')])
+  assertEquals(await hits('acme'), [publisherAt('acme'), '/integrations#acme'])
 })

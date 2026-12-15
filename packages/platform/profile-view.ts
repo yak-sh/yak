@@ -20,7 +20,16 @@ import { Select } from '@yaks/ui/Select'
 import { Time } from '@yaks/ui/Time'
 import type { Account, ChatLink, OwnPasskey, SignedIn } from './account-rows.ts'
 import { showing } from './friends-view.ts'
-import { fieldsOf, labeled, option, said, saving, send } from './page-parts.ts'
+import {
+  fieldsOf,
+  heading,
+  labeled,
+  option,
+  said,
+  saving,
+  section,
+  send,
+} from './page-parts.ts'
 import {
   MANAGE,
   managePath,
@@ -31,6 +40,22 @@ import {
 import type { Picked } from './side-rows.ts'
 import { browserName } from './signed-in.ts'
 import { skin, SKINS } from './skins.ts'
+
+export let profileSections = {
+  name: section('your-name', 'Your name', 'display name email'),
+  skin: section('your-skin', 'Skin', 'appearance theme dark mode'),
+  passkeys: section('passkeys', 'Passkeys', 'security sign in fingerprint'),
+  browsers: section(
+    'signed-in-browsers',
+    'Signed-in browsers',
+    'sessions devices sign out',
+  ),
+}
+export let openFirst = section(
+  'your-first',
+  'Open first',
+  'default starting space',
+)
 
 /** What the Profile page says about itself beside the rows: whose it is, the
  * zone its spaces answer under, and the browser it is open in. */
@@ -70,10 +95,10 @@ export let profileView = (
         { title: 'Profile' },
         fieldsOf(
           labeled(
-            'your-name',
-            'Your name',
+            profileSections.name.id,
+            profileSections.name.title,
             h(Field, {
-              id: 'your-name',
+              id: profileSections.name.id,
               name: 'name',
               maxlength: 60,
               autocomplete: 'name',
@@ -89,11 +114,11 @@ export let profileView = (
             h('p', null, account.email),
           ),
           labeled(
-            'your-skin',
-            'Skin',
+            profileSections.skin.id,
+            profileSections.skin.title,
             h(
               Select,
-              { id: 'your-skin', name: 'skin' },
+              { id: profileSections.skin.id, name: 'skin' },
               SKINS.map(({ name, label }) =>
                 option(name, label, name == chosen)
               ),
@@ -103,11 +128,11 @@ export let profileView = (
           showing(account.hidden, 'profile'),
           mine.length > 1
             ? labeled(
-              'your-first',
-              'Open first',
+              openFirst.id,
+              openFirst.title,
               h(
                 Select,
-                { id: 'your-first', name: 'first' },
+                { id: openFirst.id, name: 'first' },
                 mine.map((s) => option(s.slug, named(s), s.slug == first)),
               ),
               `The space ${view.apex}${MANAGE} opens.`,
@@ -120,7 +145,7 @@ export let profileView = (
     ...links.map(linkCard),
     h(
       Card,
-      { title: 'Signed-in browsers' },
+      heading(profileSections.browsers),
       h(
         Rows,
         null,
@@ -185,7 +210,7 @@ let linkCard = (l: ChatLink) =>
 let passkeyCard = (passkeys: Key[]) =>
   h(
     Card,
-    { title: 'Passkeys' },
+    heading(profileSections.passkeys),
     h(
       'p',
       null,
