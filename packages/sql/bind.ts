@@ -5998,8 +5998,9 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
     let named: Pred = { kind: 'pred', path: [unnamed], op: '!', value: null }
     return inOrder({ ...ast, clauses: [named, ...ast.clauses] }, ctx)
   }
+  let pending = pendingPresence(ctx, filters, comp, limit.n)
   let sparse = (ordered: Frag): Frag => {
-    let presence = indexedPresence(ctx, filters, comp, limit.n)
+    let presence = pending ?? indexedPresence(ctx, filters, comp, limit.n)
     if (!presence) return ordered
     let { walk, crowded } = presence
     return render(
@@ -6084,7 +6085,7 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
   )
   let stops = ends && !!driven &&
     ctx.crowded?.(driven, limit.n * FEW) !== false
-  if (driven && tested && !stops && ctx.sorts?.(driven, limit.n)) {
+  if (driven && tested && !pending && !stops && ctx.sorts?.(driven, limit.n)) {
     let few = lower(
       {
         kind: 'and',
@@ -6286,6 +6287,38 @@ let indexedPresence = (ctx: Ctx, cs: Clause[], ordered: string, n: number) => {
     }))
     return { walk: { comp, index }, crowded }
   }
+}
+
+// An ordered page of pending work can seek the shapes that still wear it.
+// Test the size of that set, not the history already marked as finished.
+let pendingPresence = (
+  ctx: Ctx,
+  filters: Clause[],
+  ordered: string,
+  n: number,
+) => {
+  if (
+    ctx.d.scoped || ctx.archetypes?.pending || !ctx.d.archetypeSource ||
+    ctx.visibility
+  ) return
+  let all: string[] = [], none: string[] = []
+  for (let c of flattened(filters)) {
+    let facet = facetOf(ctx, c)
+    if (!facet) return
+    let named = facet.present ? all : none
+    named.push(facet.comp)
+  }
+  if (!all.includes(ordered) || !none.length) return
+  let shape = byArchetype(ctx, { all, none })
+  if (!shape) return
+  let crowded = exists(select({
+    cols: [lit(1)],
+    from: raw(ctx.d.archetypeSource(ctx.v)),
+    where: and(shape, cond(ctx.d.live())),
+    limit: lit(1),
+    offset: lit(Math.min(Math.max(64, n * FEW), PREFIX)),
+  }))
+  return { walk: null, crowded }
 }
 
 // One arm of a page read in parts: the ids of the rows `clauses` admit, in
