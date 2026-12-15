@@ -94,7 +94,9 @@ let planned = (shapes: number) => {
     ...Object.fromEntries(tags.map((t, b) => [t, i >> b & 1 ? {} : null])),
   })))
   let plan = () => store.rows('.note&!t0')
-  plan()
+  // The first plan reads the descriptors. One of `note` would read none: no
+  // entity wears it yet (@yaks/sql `empty`).
+  store.rows('.run&!t0')
   g.book([{ entity: { eid: 'run' }, $delete: true }])
   g.apply([{ entity: { eid: 'e1' }, note: {} }])
   store.rows('.count')

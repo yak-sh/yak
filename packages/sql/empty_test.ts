@@ -59,3 +59,29 @@ test('a value of a component no table holds yet selects nothing', () => {
   )
   equal(compile(parse('!link.to'), vocab, absent).answer, undefined)
 })
+
+// A new store's rule asks for rows of words it has never written, a page at a
+// time: it finds none without lowering a statement, as an extension told of
+// each query it begins counts them. An aggregate still answers its row.
+let lowered = (query: string): [unknown, number] => {
+  let begun = 0
+  let extend = [{ name: 'counting', compile: {}, begin: () => void begun++ }]
+  let { answer } = compile(parse(query), vocab, { absent: ['link'], extend })
+  return [answer, begun]
+}
+let unworn: [string, [unknown, number]][] = [
+  ['.link', [[], 0]],
+  ['.link.to', [[], 0]],
+  ['.link&!entity.eid .fields=* .limit=50 .after=one', [[], 0]],
+  ['(.link&.entity.eid=two)|(.link.to .order=entity.eid)', [[], 0]],
+  ['.link.to<a|.link.to>a|.link.to~=a', [[], 0]],
+  ['.link.to!=a', [undefined, 1]],
+  ['.link|.entity.eid=two', [undefined, 1]],
+  ['!link', [undefined, 1]],
+  ['.link .count', [undefined, 1]],
+]
+for (let [query, answer] of unworn) {
+  test(`a component no table holds yet is worn by nobody: ${query}`, () => {
+    equal(lowered(query), answer)
+  })
+}
