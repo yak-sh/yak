@@ -1,7 +1,7 @@
 // The follower reads a separate RAM tracker and writes a RAM box with no bug
 // vocabulary or spawn handlers. Tests observe committed requests, never agents.
 
-import { clock, equal, ok, test, throws } from '@yaks/testing'
+import { clock, equal, ok, test, throws, tick, until } from '@yaks/testing'
 import type { Clock } from '@yaks/fp'
 import {
   type Bundle,
@@ -709,6 +709,7 @@ let blips = async (
       return watch
     },
     wait: async () => {
+      await tick()
       if (pass == 1) await between()
       await time.advance(60_000)
       if (++pass > passes) stop.abort()
@@ -1283,6 +1284,7 @@ for (let between of [true, false]) {
     ...f.config,
     // The tracker's answer moves a moment after the write: pass until then.
     wait: async () => {
+      await tick()
       if (between && ++waits == 1) await resolve()
       else if (!between || waits > 20 || (await task()).completed) stop.abort()
     },
@@ -1293,6 +1295,54 @@ for (let between of [true, false]) {
     equal(completed, { at: '2026-10-02T00:00:02Z' })
   })
 }
+
+test('a held history read does not delay a new open bug’s task', async () => {
+  let f = await off()
+  await f.run()
+  await put(f.tracker, [{ entity: { eid: bug }, resolved: {} }])
+  let stop = new AbortController()
+  let held = false
+  let release = Promise.withResolvers<void>()
+  let newer = identityEid('bug', ['file while history is held'])
+  let running = service(f.host, {
+    ...f.config,
+    open: (address) => {
+      let watch = f.config.open!(address)
+      let get = watch.get
+      watch.get = async (eids) => {
+        if (eids.includes(bug)) {
+          held = true
+          await release.promise
+        }
+        return await get(eids)
+      }
+      return watch
+    },
+    wait: (ms) =>
+      ms == 1000
+        ? Promise.resolve()
+        : new Promise<void>((resolve) =>
+          stop.signal.addEventListener('abort', () => resolve(), { once: true })
+        ),
+  }, stop.signal)
+  let task = async (eid: string) => (await f.g.get([taskEid(eid)]))[0]
+  try {
+    await until(() => held)
+    await put(f.tracker, [{
+      entity: { eid: newer },
+      bug: { fault: 'new failure', hits: 1 },
+    }])
+    await until(async () => !!(await task(newer))?.task)
+    ok(!(await task(bug)).completed)
+    release.resolve()
+    await until(async () => !!(await task(bug)).completed)
+  } finally {
+    stop.abort()
+    release.resolve()
+    await running
+    f.close()
+  }
+})
 
 let heldRegression = await fixture({ cooldown: 0, cap: 0 })
 await heldRegression.run()

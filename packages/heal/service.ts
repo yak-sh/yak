@@ -226,7 +226,7 @@ export let service = async (
   // periodic pass. Replaying every open bug for each new hit made cap checks
   // spend the whole worker on the same fixer transcripts.
   let replayed = new Map<string, string>()
-  // The open bugs each tracker answered at its last pass.
+  // Open bugs and those whose departure still needs a terminal mark read.
   let members = new Map<string, Set<string>>()
   let whole = -Infinity
   // A changed answer ends the wait at once; the timer re-checks tasks and gates.
@@ -318,29 +318,92 @@ export let service = async (
             )
           },
         }))
+  let stopped = () => !once && signal.aborted
+  let settling = async (
+    settle: Settle,
+    bug: Bundle,
+    key: string,
+    row?: string,
+  ) => {
+    try {
+      await settle(bug)
+      if (row) replayed.set(key, row)
+      fine('reconcile', key)
+      return true
+    } catch (error) {
+      replayed.delete(key)
+      await fail('reconcile', key, error)
+      return false
+    }
+  }
+  let readHistory = async (scan: boolean) => {
+    let owing: string[] = []
+    if (scan) {
+      // Recover a closure that happened while the follower was offline.
+      try {
+        owing = await owed(host.graph)
+        fine('owed read', 'the box')
+      } catch (error) {
+        await fail('owed read', 'the box', error)
+      }
+      let known = new Set([...members.values()].flatMap((held) => [...held]))
+      owing = owing.filter((eid) => !known.has(eid))
+    }
+    for (let name of urls()) {
+      if (stopped()) return
+      let watch = watches.get(name)
+      let seen = members.get(name)
+      if (!watch?.ready || !seen) continue
+      let held = new Set(watch.value.map((bug) => bug.entity.eid))
+      let left = [...seen].filter((eid) => !held.has(eid))
+      let asked = [...new Set([...left, ...owing])].filter((eid) =>
+        !held.has(eid)
+      )
+      if (!asked.length) continue
+      let step = 'read by id'
+      try {
+        let rows = await watch.get(asked)
+        if (stopped()) return
+        if (watches.get(name) != watch || !watch.ready) continue
+        fine(step, name)
+        step = 'reconcile'
+        let closed = rows.filter((bug) => bug.resolved || bug.archived)
+        let scope = scopes.get(name)
+        let settle = await reconcile(
+          closed,
+          scope ? PLATFORM : name,
+          marks(name, watch.mutate),
+          scope,
+        )
+        let retry = new Set<string>()
+        for (let bug of closed) {
+          if (stopped()) return
+          let eid = bug.entity.eid
+          if (watch.value.some((open) => open.entity.eid == eid)) continue
+          if (!await settling(settle, bug, `${name} ${eid}`)) {
+            retry.add(eid)
+          }
+        }
+        held = new Set(watch.value.map((bug) => bug.entity.eid))
+        for (let eid of left) {
+          if (!held.has(eid) && !retry.has(eid)) seen.delete(eid)
+        }
+        fine(step, name)
+      } catch (error) {
+        if (stopped()) return
+        await fail(step, name, error)
+      }
+    }
+  }
+  let history: Promise<void> | undefined
+  let historyDue = false
   try {
     do {
       let moved = changed()
       let began = now()
       let all = began - whole >= every
       let covered = true
-      // A whole pass also asks the trackers after what the box's open work is
-      // about, so a bug resolved or archived while no pass heard it, before a
-      // restart say, still closes its work.
-      let owing: string[] = []
-      if (all) {
-        try {
-          owing = await owed(host.graph)
-          fine('owed read', 'the box')
-        } catch (error) {
-          covered = false
-          await fail('owed read', 'the box', error)
-        }
-      }
-      // A bug some tracker answers is asked by id only there, once it leaves.
-      owing = owing.filter((eid) =>
-        ![...members.values()].some((held) => held.has(eid))
-      )
+      let departed = false
       if (platform && (all || feed)) {
         try {
           for (let scope of await list()) scopes.set(keyOf(scope), scope)
@@ -354,12 +417,12 @@ export let service = async (
       let queue: {
         bug: Bundle
         key: string
-        row?: string
+        row: string
         turn: string
         settle: Settle
       }[] = []
       for (let name of urls()) {
-        if (!once && signal.aborted) return
+        if (stopped()) return
         let scope = scopes.get(name)
         let url = scope ? PLATFORM : name
         let step = 'open'
@@ -387,41 +450,31 @@ export let service = async (
             continue
           }
           let held = new Set(watch.value.map((bug) => bug.entity.eid))
-          // A bug that left the answer was resolved or archived: its marks
-          // are read by id at once, to close its work. One whose read fails
-          // stays a member, so the next pass asks again.
-          let left = [...members.get(name) ?? []].filter((eid) =>
-            !held.has(eid)
-          )
-          let asked = [...new Set([...left, ...owing])]
-            .filter((eid) => !held.has(eid))
-          step = 'read by id'
-          let closed = asked.length ? await watch.get(asked) : []
-          if (asked.length) fine(step, name)
+          let seen = members.get(name)
+          if (!seen) members.set(name, held)
+          else {
+            for (let eid of seen) {
+              if (held.has(eid)) continue
+              replayed.delete(`${name} ${eid}`)
+              departed = true
+            }
+            for (let eid of held) seen.add(eid)
+          }
           step = 'reconcile'
-          members.set(name, held)
-          for (let eid of left) replayed.delete(`${name} ${eid}`)
-          let due = [
-            ...watch.value.flatMap((bug) => {
-              let key = `${name} ${bug.entity.eid}`
-              // Each new report can wake this bug's waiting fixer. The
-              // periodic pass retries outstanding work and sees live deploys.
-              let tracked = bug.bug as Record<string, unknown>
-              let row = JSON.stringify([
-                tracked.fault,
-                tracked.hits,
-                bug.doc,
-                bug.regressed,
-                bug.taken,
-              ])
-              return all || replayed.get(key) != row ? [{ bug, key, row }] : []
-            }),
-            ...closed.map((bug) => ({
-              bug,
-              key: `${name} ${bug.entity.eid}`,
-              row: undefined,
-            })),
-          ]
+          let due = watch.value.flatMap((bug) => {
+            let key = `${name} ${bug.entity.eid}`
+            // Each new report can wake this bug's waiting fixer. The
+            // periodic pass retries outstanding work and sees live deploys.
+            let tracked = bug.bug as Record<string, unknown>
+            let row = JSON.stringify([
+              tracked.fault,
+              tracked.hits,
+              bug.doc,
+              bug.regressed,
+              bug.taken,
+            ])
+            return all || replayed.get(key) != row ? [{ bug, key, row }] : []
+          })
           if (!due.length) continue
           let settle = await reconcile(
             due.map(({ bug }) => bug),
@@ -443,17 +496,18 @@ export let service = async (
       // the trackers' order stands.
       queue.sort((a, b) => a.turn < b.turn ? -1 : a.turn > b.turn ? 1 : 0)
       for (let { bug, key, row, settle } of queue) {
-        if (!once && signal.aborted) return
-        try {
-          await settle(bug)
-          if (row) replayed.set(key, row)
-          fine('reconcile', key)
-        } catch (error) {
-          replayed.delete(key)
-          await fail('reconcile', key, error)
-        }
+        if (stopped()) return
+        await settling(settle, bug, key, row)
       }
       if (all && covered) whole = began
+      // A single history pass can be in flight. Even when a tracker is slow
+      // to answer it, watch changes still reach the fair open-bug queue.
+      historyDue ||= all
+      if (!history && (historyDue || departed)) {
+        history = readHistory(historyDue).finally(() => history = undefined)
+        historyDue = false
+        if (once) await history
+      }
       if (signal.aborted) return
       // A flood of hits changes the answer constantly: a second's floor.
       let wait = options.wait ?? sleep
@@ -466,5 +520,6 @@ export let service = async (
     for (let watch of watches.values()) watch.close()
     feed?.close()
     thread?.close()
+    await history
   }
 }
