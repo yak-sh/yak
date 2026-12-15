@@ -860,16 +860,13 @@ test('a person makes a space, opens it first, and signs out', async () => {
 
 // The Billing page (T-131895), through the kernel: the space's own allowances.
 test('billing shows the space’s allowances', async () => {
-  let ada = await signIn(k)
   let slug = `b${crypto.randomUUID().slice(0, 6)}`
-  let other = await owned(k, ada.person, slug, 'Books')
+  let other = await owned(k, them.person, slug, 'Books')
   let month = new Date().toISOString().slice(0, 7)
   await meta(k).apply([
     { entity: { eid: other }, meter: { month, emails: 30 } },
   ])
-  let html = await (await k.at('yaks.app', managePath('billing', slug), {
-    headers: { cookie: ada.cookie },
-  })).text()
+  let html = await (await get(managePath('billing', slug))).text()
   for (
     let text of [
       'Nothing is billed.',
@@ -947,47 +944,43 @@ test('an app chat switch follows the chosen space’s installed copy', async () 
     entity: { eid: String(copy.value?.eid) },
     installed: { of: source.entity.eid, version: 1 },
   }])
-  for (
-    let [app, destination] of [
-      ['site', `${chatPath(target)}?app=kitchen`],
-      ['private-notes', chatPath(target)],
-    ]
-  ) {
-    let { document } = parseHTML(await (await get(`${home}?app=${app}`)).text())
-    let choice = document.querySelector(`[data-space-choice="${target}"]`)
-    let href = choice!.getAttribute('href')!
-    let response = await get(href)
-    assertEquals(response.status, 302)
-    assertEquals(response.headers.get('location'), to(destination))
+  // Where a switch from an app no copy of which is there goes is
+  // @yaks/platform/space-switch_test.ts's ('app absent').
+  let destination = `${chatPath(target)}?app=kitchen`
+  let { document } = parseHTML(await (await get(`${home}?app=site`)).text())
+  let choice = document.querySelector(`[data-space-choice="${target}"]`)
+  let href = choice!.getAttribute('href')!
+  let response = await get(href)
+  assertEquals(response.status, 302)
+  assertEquals(response.headers.get('location'), to(destination))
 
-    let frame = await k.at('yaks.app', href, {
-      headers: { cookie: them.cookie, [NAVIGATE]: '1', [AHEAD]: 'prefetch' },
-    })
-    assertEquals(frame.status, 200)
-    assertEquals(frame.headers.get('content-location'), destination)
-    let { document: opened } = parseHTML(await frame.text())
-    let slot = opened.querySelector('[data-operator-opening]')!
-    assert(slot)
-    assert(!slot.hasAttribute('data-operator-stream'))
-    let conversation = new URL(destination, to('/'))
-    conversation.searchParams.set('conversation', '1')
-    let full = slot.getAttribute('data-operator-opening')!
-    assertEquals(new URL(full, to('/')).pathname, conversation.pathname)
-    assertEquals(
-      Object.fromEntries(new URL(full, to('/')).searchParams),
-      Object.fromEntries(conversation.searchParams),
-    )
-    let loaded = await get(full)
-    assertEquals(loaded.status, 200)
-    let { document: filled } = parseHTML(await loaded.text())
-    assert(filled.querySelector('script[data-operator-chat]'))
-    assertEquals(
-      filled.querySelector('[data-view="app-canvas"]')?.getAttribute(
-        'data-app',
-      ),
-      conversation.searchParams.get('app') ?? undefined,
-    )
-  }
+  let frame = await k.at('yaks.app', href, {
+    headers: { cookie: them.cookie, [NAVIGATE]: '1', [AHEAD]: 'prefetch' },
+  })
+  assertEquals(frame.status, 200)
+  assertEquals(frame.headers.get('content-location'), destination)
+  let { document: opened } = parseHTML(await frame.text())
+  let slot = opened.querySelector('[data-operator-opening]')!
+  assert(slot)
+  assert(!slot.hasAttribute('data-operator-stream'))
+  let conversation = new URL(destination, to('/'))
+  conversation.searchParams.set('conversation', '1')
+  let full = slot.getAttribute('data-operator-opening')!
+  assertEquals(new URL(full, to('/')).pathname, conversation.pathname)
+  assertEquals(
+    Object.fromEntries(new URL(full, to('/')).searchParams),
+    Object.fromEntries(conversation.searchParams),
+  )
+  let loaded = await get(full)
+  assertEquals(loaded.status, 200)
+  let { document: filled } = parseHTML(await loaded.text())
+  assert(filled.querySelector('script[data-operator-chat]'))
+  assertEquals(
+    filled.querySelector('[data-view="app-canvas"]')?.getAttribute(
+      'data-app',
+    ),
+    'kitchen',
+  )
 })
 
 test('an app chat navigation can draw before fetching the conversation', async () => {
@@ -1038,6 +1031,7 @@ let sharedPicker = await (async () => {
   ])
   await site.settled()
   return {
+    host,
     reads,
     slug: shared.slug,
     open: () =>
@@ -1141,14 +1135,14 @@ test('the yak space’s owner finds it in the selector, and its pages open', asy
 test('every manage page’s side lists the same entries', async () => {
   // Selling shows only where the platform takes sellers, as `site`, with a
   // key for its payment provider, does.
-  let { cookie, email } = await signIn(site)
+  let { cookie } = sharedPicker.host
   let side = async (path: string) => {
     let res = await site.at('yaks.app', path, { headers: { cookie } })
     let { document } = parseHTML(await res.text())
     return [...document.querySelectorAll('[aria-labelledby="side-space"] a')]
       .map((a) => a.textContent?.trim())
   }
-  let space = await side(managePath('settings', email.split('@')[0]))
+  let space = await side(managePath('settings', sharedPicker.slug))
   assert(space.includes('Selling'), String(space))
   assertEquals(await side(managePath('profile')), space)
 })
