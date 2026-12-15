@@ -299,11 +299,8 @@ test(
   },
 )
 
-// A break is pushed to whoever is listening as it lands (T-33006, V-32361):
-// `notifications/message` on the members' streams — and the push marks
-// nothing, so the unseen block still carries it on the next tool reply.
 test(
-  'a break is pushed as notifications/message and still rides the reply',
+  'a break stays off member streams and remains available to the connected agent',
   async () => {
     let k = await kernel()
     let ear: ReturnType<typeof hearing> | undefined
@@ -335,15 +332,8 @@ test(
         })).status,
         204,
       )
-      await until(() => ear!.said().includes('notifications/message'), {
-        timeout: 10_000,
-        poll: 50,
-        label: 'the break to reach the stream',
-      })
-      assertStringIncludes(ear.said(), '"level":"error"')
-      assertStringIncludes(ear.said(), `"logger":"${jeff53}/recipes"`)
-      assertStringIncludes(ear.said(), 'boom is not a function')
-      // Unmarked by the push: served-in-a-reply stays the only mark.
+      await k.settled()
+      assertEquals(ear.said().includes('boom is not a function'), false)
       let told = await agent.tool('app_files', {
         space: jeff53,
         app: 'recipes',

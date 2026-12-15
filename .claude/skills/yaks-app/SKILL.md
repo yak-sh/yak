@@ -813,11 +813,14 @@ is how T-161675 measured 80 of them.
   admin@bot.yak.sh` puts its spaces in the
   trash now. Nothing is purged by either path; permanent erasure is the person's
   choice through confirmation.
-- An app's own errors surface through `app_errors` and the unseen block
-  (`unseen.ts`). Each distinct one starts its space's Operator (unseen.ts `fix`,
-  one request per break by `fixOf`), and the owner's Apps page shows its state
-  beside the error; `operator_read` with the space reads its work. The
-  Operator's tool `platform_bug` files what yaks.app got wrong in our tracker.
+- The space's Operator handles app errors. Tracker intake starts the repair
+  (`@yaks/platform/app-recovery`). Read its work with `operator_read` and
+  diagnostics with `app_errors`. Report a platform cause with `platform_bug`.
+  A member who encounters a problem sees progress in the app and on its card.
+  Use `repairStatus` in app-errors.ts for that person's active repair or
+  verified fix. Keep code, traces, counts, IDs and test output with the
+  Operator, including on deploy, in chat and in Updates. Ask the person for
+  action only when needed, in one plain sentence.
 - An HTTP handler still awaiting its response after 60 seconds reports to the
   tracker once, with its route and pending named I/O waits
   (`defects-runtime.ts`, `lib/waits.ts`). The request keeps running; a streamed

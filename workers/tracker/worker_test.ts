@@ -3,7 +3,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { equal, test, throws } from '@yaks/testing'
 import { canaryHeaders } from './auth.ts'
-import { type Stub, worker } from './worker.ts'
+import { type Env, type Stub, worker } from './worker.ts'
 import { backoff } from '@yaks/durable-object'
 import { type Clock, system } from '@yaks/fp'
 
@@ -22,7 +22,7 @@ let unavailable = () =>
   })
 
 let hash = 'a'.repeat(64)
-let fixture = (doors: Partial<Stub> = {}) => {
+let fixture = (doors: Partial<Stub> = {}, KERNEL?: Env['KERNEL']) => {
   let sent: Bundle[][] = [], behind: Promise<unknown>[] = []
   let fail = () => Promise.reject(unavailable())
   let stub: Stub = {
@@ -41,6 +41,7 @@ let fixture = (doors: Partial<Stub> = {}) => {
   let w = worker(
     {
       BUNDLE_HASH: hash,
+      KERNEL,
       CANARY_SECRET: 'canary-secret',
       TRACKER_SECRET: 'scratch',
       CF_VERSION_METADATA: { id: '00000000-0000-4000-8000-000000000012' },
@@ -286,4 +287,41 @@ test('a platform object on the release before enroll is enrolled by a later requ
   await ask()
   await settled()
   equal([enrolled, sent.length], [[scope], 0])
+})
+
+test('the queue retries a missed Operator handoff after storing the app error', async () => {
+  let events: string[] = []
+  let space = crypto.randomUUID(), app = crypto.randomUUID()
+  let failure = {
+    entity: { eid: crypto.randomUUID() },
+    during: { space, app },
+    error: {},
+  }
+  let away = true
+  let { w } = fixture({
+    ingest: (rows) => {
+      if (rows[0].entity.eid == failure.entity.eid) events.push('stored')
+      return Promise.resolve()
+    },
+    enroll: () => Promise.resolve(),
+  }, {
+    rerun: () => Promise.resolve(),
+    repair: (scope, rows) => {
+      equal([scope, rows], [space, [failure]])
+      events.push('repair')
+      return away
+        ? Promise.reject(Error('Operator unavailable'))
+        : Promise.resolve()
+    },
+  })
+  let send = () =>
+    w.queue([{
+      body: [failure, { entity: { eid: crypto.randomUUID() }, request: {} }],
+      ack: () => events.push('ack'),
+      retry: () => events.push('retry'),
+    }])
+  await send()
+  away = false
+  await send()
+  equal(events, ['stored', 'repair', 'retry', 'stored', 'repair', 'ack'])
 })

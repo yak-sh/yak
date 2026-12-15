@@ -1,5 +1,6 @@
 // The independent Worker routes authenticated reads/RPC, a public deployment
-// canary, and trusted queue deliveries. It has no directory or yak binding.
+// canary, and trusted queue deliveries.
+import { appReports } from '@yaks/tracker/intake'
 
 import type { Bundle, Comp } from '@yaks/graph'
 import { minted } from '@yaks/graph/identity'
@@ -457,6 +458,11 @@ export let worker = (
           ingest: async (rows) => {
             await call(scope, (stub) => stub.ingest(rows))
             enroll(scope)
+            let reports = appReports(rows)
+            if (reports.length) {
+              if (!env.KERNEL) throw Error('App recovery is unavailable')
+              await env.KERNEL.repair(scope, reports)
+            }
           },
         }),
         (error) => {

@@ -49,6 +49,12 @@ UI; they're ambiguous". Use "Role" for an invitation's role field and name the
 space in the option for access to the whole space. Labels, empty states and
 refusals should make sense when read on their own.
 
+On yaks.app, the space's Operator handles app failures. A person who runs
+into one should see the Operator's progress in the app and on its card.
+Use `repairStatus` (see `yaks-app`) so the message follows the work. Keep
+diagnostics, code, test output, counts and IDs out of member views and
+messages. When the person needs to act, ask in one plain sentence.
+
 ## Feel
 
 We want screens that feel instant and light, the way a great native app does.

@@ -1,4 +1,4 @@
-# Independent error intake, stores and delivery. No binding points to yak.
+# Independent error intake, stores and delivery.
 name = "yak-tracker"
 main = "index.ts"
 compatibility_date = "2026-07-01"
@@ -16,9 +16,7 @@ redact_query_string = true
 enabled = true
 invocation_logs = true
 
-# The kernel's `Reruns` entrypoint (workers/yak): a bug the platform tracker
-# resolves hands each Operator run it stopped back to its space to run again
-# (@yaks/tracker/effects `settle`).
+# The kernel starts app repairs and resumes work a platform bug interrupted.
 [[services]]
 binding = "KERNEL"
 service = "yak"

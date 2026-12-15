@@ -354,6 +354,7 @@
     "./publishing-graph": "./publishing-graph.ts",
     "./operator-vocab": "./operator-vocab.ts",
     "./operator-watches": "./operator-watches.ts",
+    "./app-recovery": "./app-recovery.ts",
     "./operator-brief": "./operator-brief.ts",
     "./operator-timing-view": "./operator-timing-view.ts",
     "./operator-timing-browser": "./operator-timing-browser.ts",

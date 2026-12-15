@@ -93,6 +93,7 @@ export type Settings = {
   /** yak's `Reruns` entrypoint: the kernel, which hands an Operator run a
    * resolved bug stopped back to its space to run again (`rerun`). */
   KERNEL?: {
+    repair: (scope: string, rows: Bundle[]) => Promise<void>
     rerun: (
       space: string,
       faults: string[],

@@ -1482,7 +1482,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     // Words sent from their Updates are answered in the chat they open.
     update: () => Promise.resolve({}),
     decision: () => Promise.resolve({}),
-    // A break's request is answered beside the break, on the dashboard.
+    // The repair report stays in the Operator's task.
     error: () => Promise.resolve({}),
     // A wake-up's stays in its chat: the run tells the person what it means
     // them to read with notification_send, and one that could not finish is

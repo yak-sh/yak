@@ -9,12 +9,20 @@
 // Reads and marks go through the store's own doors with the caller vouched,
 // never SQL; the apps of a space come from the directory part. The same
 // rows are the `app_errors` answer, one line each.
-import type { Fixing, Plain } from '@yaks/platform/space-apps'
+import {
+  broke,
+  type Hit,
+  repair,
+  reportId,
+  said,
+  same,
+  trackedHit,
+  where,
+} from '@yaks/platform/app-recovery'
 import {
   appWorkerResponseFault,
   type DispatchTiming,
 } from '@yaks/platform/app-worker'
-import { recoveryBrief } from '@yaks/platform/operator-brief'
 import { newsBlock } from '@yaks/platform/platform-news'
 import { type Line, line as ql, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
@@ -37,7 +45,6 @@ import {
   type Break,
   capture,
   faultOf,
-  flood,
   origin,
   queue,
   redacted,
@@ -107,13 +114,6 @@ export let serving = async (env: Env, space: Space, app: App) => {
   }
 }
 
-// The ceiling on what one app may push down its members' streams in a
-// minute (T-33006): a crash-looping page writes a break per frame, and every
-// break past the first few says the same thing. Per-isolate memory, like the
-// report door's own write ceiling (@yaks/tracker/report `flood`).
-let pushes = flood(10)
-let hushed = (space: Space, app: App) => pushes(`${space.slug}/${app.slug}`)
-
 // Whose a space is, as a failure's `account` tag: `test` when every member is
 // nobody's (@yaks/platform/bots `testIs`), a test account or an agent's check's
 // newcomer, so the owner's letter says a probe broke, not a person's app. Asked once a space per ten minutes in an isolate; a lookup
@@ -152,8 +152,6 @@ let viewing = async (env: Env, space: Space, request?: Request) => {
 // App failures are immutable tracker occurrences. The queue chooses the
 // independent space store by global eid; a failing app store cannot swallow its
 // own report. Existing app-store rows remain readable by their published ids.
-// Member stream pushes are a prompt notice; the tracked record remains the
-// source for the reply rider and app_errors when no member was listening.
 // Builds uses the same legacy exception shape for its retry receipt, which
 // controls recovery rather than recording a second ordinary failure.
 export type Breaks = (bundles: Bundle[]) => Promise<unknown>
@@ -359,12 +357,7 @@ export let noted = async (
   }
   let page = { mechanism: broke.mechanism, breadcrumbs: broke.breadcrumbs }
   let eid = at.reportKey
-    ? derivedEid(JSON.stringify([
-      'app report',
-      at.app.eid,
-      at.reportKey,
-      at.index,
-    ]))
+    ? reportId(at.app.eid, at.reportKey, at.index)
     : undefined
   let owned = capture(error, {
     ...place,
@@ -399,68 +392,22 @@ export let noted = async (
     )
   }
   scheduleMark(at.env, at.app.eid, 'errored')
-  if (hushed(at.space, at.app)) return
-  if (account != 'test') {
-    await fix(at.env, at.space, at.app, {
-      kind: 'exception',
-      tracked: true,
-      entity: { eid: owned[0].entity.eid },
-      exception: {
-        message: broke.message,
-        stack: broke.stack,
-        request: broke.request,
-        version: broke.version,
-        file: reached.file,
-      },
-    }).catch((why) => caught(why, { request: 'start a fix' }))
-  }
-  try {
-    let dir = directory(bound(at.env.DIRECTORY, dirPart.fetch, at.env))
-    // The same line the unseen block will carry, minus the id — this seam
-    // never reads its own write back, and the block has it.
-    let data = `exception ${at.app.slug}${
-      broke.version ? ` v${broke.version}` : ''
-    }: ${broke.request} — ${broke.message}`
-    for (let person of await dir.members(at.space)) {
-      await (await import('./stream.ts')).told(
-        at.env,
-        person,
-        'notifications/message',
-        {
-          level: 'error',
-          logger: `${at.space.slug}/${at.app.slug}`,
-          data,
-        },
-        { key: owned[0].entity.eid },
-      )
-    }
-  } catch (why) {
-    caught(why, { request: 'push a break' })
-  }
 }
 
-type Broke = {
-  at?: string
-  code?: string
-  message?: string
-  stack?: string | null
-  request?: string
-  version?: number | null
-  file?: string
-  // Occurrences one tracker sample stands for; none means one.
-  hits?: number | null
+// The tracker's queue calls back after intake, when app_errors can read the
+// occurrence. Delivery failures propagate to the queue's retry handler.
+export let repairs = async (env: Env, scope: string, rows: Bundle[]) => {
+  let { operatorDoor } = await import('./build-door.ts')
+  await repair(
+    scope,
+    rows,
+    dirOf(env),
+    async (space) => await ownedBy(env, space) == 'test',
+    (space, person, ask) =>
+      operatorDoor(env, space, { person, role: 'owner' }, 'receive', ask),
+  )
 }
-type Hit = {
-  kind: string
-  tracked?: boolean
-  // No number: an app's store does not load @yaks/id (vocab.ts). The
-  // directory numbered its own, which still answer to the number.
-  entity: { eid: string; num?: number | null; prefix?: string | null }
-  doc?: { title?: string }
-  content?: { body?: string }
-  exception?: Broke
-  error?: Broke
-}
+
 // The id a person reads a break by: its human id where its store numbered it
 // under a letter (`E-12`), and @yaks/id's short handle (`#` and the eid's
 // first ten hex digits) otherwise.
@@ -482,29 +429,6 @@ let names = (word: string, h: Hit) =>
 // One open item and the app it broke in — what serve() hands back, so a
 // caller can write the line or archive by id from the one read.
 export type Seen = { app: App; hit: Hit }
-
-let broke = (h: Hit) => h.exception ?? h.error ?? {}
-
-// Where a break happened, as its line names it: the file and line where there
-// is one ({@link spot}), the route where there is not.
-let where = (hit: Hit) => {
-  let e = broke(hit)
-  return spot(e.stack) || e.request || hit.doc?.title || e.code || ''
-}
-
-// What a break said.
-let said = (hit: Hit) => broke(hit).message || hit.content?.body || ''
-
-// What makes two occurrences one break: the same facet at the same place with
-// the same message. A page that threw on every load is one thing to fix.
-// A later release missing the same file needs its own recovery request.
-let same = (hit: Hit) => {
-  let { file, version } = broke(hit)
-  let key = `${hit.exception ? 'exception' : 'error'} ${where(hit)} ${
-    said(hit)
-  }`
-  return file ? JSON.stringify([key, file.split(/[?#]/, 1)[0], version]) : key
-}
 
 let newest = (a: Seen, b: Seen) =>
   cmp(String(broke(b.hit).at ?? ''), String(broke(a.hit).at ?? ''))
@@ -545,130 +469,6 @@ export let line = (fold: Seen[]) => {
   }${times > 1 ? ` (${times} times${first ? ` since ${first}` : ''})` : ''}`
 }
 
-// A break as its owner's dashboard shows it, its request the one its first
-// occurrence started ({@link fixOf}), and what the Operator made of it.
-export type { Fixing, Plain } from '@yaks/platform/space-apps'
-
-export let plain = (fold: Seen[]): Plain => ({
-  said: said(fold[0].hit),
-  where: where(fold[0].hit),
-  times: often(fold),
-  at: String(broke(fold[0].hit).at ?? ''),
-  fix: fixOf(fold[0].app, fold[0].hit),
-})
-
-// The Operator request a break starts: one per break, as its dashboard line
-// folds occurrences, so every later occurrence names the request the first
-// one made.
-export let fixOf = (app: App, hit: Hit) =>
-  derivedEid(`operator-fix|${app.eid}|${same(hit)}`)
-
-// The requests this isolate already handed the Operator, so a page breaking
-// on every load asks it once, not once a load.
-let asked = new Set<string>()
-
-// A break starts its space's Operator on fixing it (T-136297). The run is the
-// space's Operator's own act, with an owner's standing in the space, and
-// spends the space's model budget like any Operator run; its answer, or why
-// it could not finish, stands beside the break on the dashboard. A request
-// the Operator already holds is not asked again.
-let fix = async (env: Env, space: Space, app: App, hit: Hit) => {
-  let id = fixOf(app, hit)
-  if (asked.has(id)) return
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  let [owner] = await dir.owners(space)
-  if (!owner) return
-  let { file, version } = broke(hit)
-  let { builderOf, SPACE } = await import('./build-door.ts')
-  let response = await builderOf(env, space.eid)(() =>
-    new Request('https://builder/operator/receive', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-person': owner,
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify({
-        say: recoveryBrief({
-          app: app.slug,
-          space: space.slug,
-          message: said(hit),
-          at: where(hit),
-          version,
-          file,
-          error: idOf(hit),
-        }),
-        request: { channel: 'error', app: app.eid, about: hit.entity.eid },
-        options: { id },
-      }),
-    })
-  )
-  if (!response.ok) {
-    throw Error(`the Operator refused a break (${response.status})`)
-  }
-  await response.body?.cancel()
-  if (asked.size > 1000) asked.clear()
-  asked.add(id)
-  return owner
-}
-
-// One read of the space's builder. An absent entry needs a repair request.
-// Null means the request exists and its conversation is private to another
-// person.
-let fixings = async (
-  env: Env,
-  space: Space,
-  who: Who,
-  ids: string[],
-): Promise<Map<string, Fixing | null>> => {
-  if (!ids.length) return new Map()
-  let { operatorDoor } = await import('./build-door.ts')
-  let rows = await operatorDoor(env, space, who, 'requests', {
-    ids,
-  }) as (Bundle & { waiting?: string })[]
-  return new Map(rows.map((row) => {
-    if (!row.operator_request) return [row.entity.eid, null]
-    let answer = row.operator_answer as { text?: string } | undefined
-    return [row.entity.eid, {
-      ...answer?.text != null && !row.failed ? { answer: answer.text } : {},
-      ...row.failed ? { failed: answer?.text ?? '' } : {},
-      ...row.waiting ? { waiting: row.waiting } : {},
-    }]
-  }))
-}
-
-// The place in a stack a person opens to fix it. A break reported from a
-// browser arrives as `<source>:<line>` already (public/report.js through
-// apps.ts `broken`); one thrown in a page's own code arrives as a JS stack,
-// whose frames say the same with a column after them.
-//
-// Only an address counts — a file the app serves, `/recipes/index.html:42`.
-// A break on the way in has a stack too, but its frames are inside the
-// kernel's own bundle, and `…/.wrangler/tmp/dev-Z7MP9l/index.js:12341` is
-// not a place the person can open. No spot leaves the card its request,
-// which for a route that threw is the useful half anyway.
-let AT = /([^\s()]+?):(\d+)(?::\d+)?(?=[^\d/]|$)/
-
-// A release serves its files below `api/assets/<release>/` (@yaks/platform/asset-url), and
-// the person wrote `app.js`, not that: the place names the file they open.
-let RELEASED = /\/api\/assets\/[0-9a-f-]{36}\//
-
-export let spot = (stack?: string | null) => {
-  for (let l of (stack ?? '').split('\n')) {
-    let m = AT.exec(l)
-    if (!m) continue
-    let at
-    try {
-      at = new URL(m[1])
-    } catch {
-      continue
-    }
-    if (at.protocol != 'https:' && at.protocol != 'http:') continue
-    return `${at.pathname.replace(RELEASED, '/')}:${m[2]}`
-  }
-  return ''
-}
-
 // The space's apps, asked of the directory the way apps.ts asks it: every
 // one, or those out of the trash.
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
@@ -685,7 +485,11 @@ let graphAt = (env: Env, space: Space, app: App, who: Who, send?: Send) => {
     // How many the stores say they marked. A store past the rows it may
     // write keeps the stamp to apply when it recovers (@yaks/api/log
     // `Pending`): nothing is marked yet, and what was asked still answers.
-    mark: async (hits: Hit[], mark: 'notified' | 'archived') => {
+    mark: async (
+      hits: Hit[],
+      mark: 'notified' | 'archived',
+      fixed?: Set<string>,
+    ) => {
       let legacy = hits.filter((h) => !h.tracked)
       let tracked = hits.filter((h) => h.tracked)
       let counts = await Promise.all([
@@ -705,6 +509,7 @@ let graphAt = (env: Env, space: Space, app: App, who: Who, send?: Send) => {
           ? errorsAt(env, space, app, who, send).mark(
             tracked as unknown as Bundle[],
             mark,
+            fixed,
           )
           : 0,
       ])
@@ -750,30 +555,6 @@ export let openIn = async (
   }
 }
 
-// A tracker occurrence in the shape a line and an archive read.
-let trackedHit = (row: Bundle): Hit => {
-  let error = row.error as Record<string, unknown>
-  let exception = row.exception as Record<string, unknown> | undefined
-  let tags = error.tags as Record<string, unknown> | undefined
-  let broke = {
-    at: error.at,
-    hits: error.hits,
-    version: error.version,
-    request: tags?.request,
-    file: typeof tags?.file == 'string' ? tags.file : undefined,
-    code: error.code,
-    message: exception?.value || error.message ||
-      (row.content as Record<string, unknown> | undefined)?.body || '',
-    stack: exception?.stack,
-  }
-  return {
-    ...row,
-    tracked: true,
-    kind: exception ? 'exception' : 'error',
-    ...exception ? { exception: broke } : { error: broke },
-  } as unknown as Hit
-}
-
 /** Every app's open occurrences in a space, by app eid, from one read of the
  * space's tracker. A listing or a reply that spans the space reads this and
  * no app's store: an app nobody uses stays asleep, and its month's requests
@@ -810,65 +591,6 @@ export let countedIn = async (
     [...await trackedIn(env, space, who, true, send)]
       .map(([app, hits]) => [app, breaks(hits)]),
   )
-
-/** Each of these apps' open breaks in plain words, by app eid: what the
- * owner's dashboard shows, with what the space's Operator made of each. It
- * reads whole the occurrences `app_list` counts ({@link countedIn}) and marks
- * nothing, so their assistant still hears of each one. */
-export let brokenIn = async (
-  env: Env,
-  space: Space,
-  who: Who,
-  apps: App[],
-  readFixings = fixings,
-  send?: Send,
-) => {
-  let open = await trackedIn(env, space, who, true, send)
-  let broken = apps.filter((a) => open.has(a.eid)).map((app) =>
-    [
-      app.eid,
-      folds(open.get(app.eid)!.map((hit) => ({ app, hit })))
-        .map((fold) => ({ seen: fold[0], plain: plain(fold) })),
-    ] as const
-  )
-  let all = broken.flatMap(([, f]) => f)
-  // A dashboard without the Operator's word still shows what broke.
-  let fixed = await readFixings(
-    env,
-    space,
-    who,
-    all.map((s) => s.plain.fix),
-  )
-    .catch((e) => {
-      caught(e, { request: "read the Operator's fixes", space: space.slug })
-      return null
-    })
-  // A break the Operator never heard of (one from before it was told of
-  // breaks, or whose telling failed) it is told of now, as its owner sees it.
-  let started = new Set<string>()
-  let unheard = fixed ? all.filter((s) => !fixed.has(s.plain.fix)) : []
-  if (unheard.length && await ownedBy(env, space) != 'test') {
-    await Promise.all(
-      unheard.map((s) =>
-        fix(env, space, s.seen.app, s.seen.hit).then(
-          (owner) => {
-            if (owner && owner == who.person) started.add(s.plain.fix)
-          },
-          (e) => caught(e, { request: 'start a fix', space: space.slug }),
-        )
-      ),
-    )
-  }
-  return new Map(
-    broken.map(([app, f]) => [
-      app,
-      f.map(({ plain: p }) => {
-        let operator = fixed?.get(p.fix) ?? (started.has(p.fix) ? {} : null)
-        return operator ? { ...p, operator } : p
-      }),
-    ]),
-  )
-}
 
 // Errors from code other than the live version remain readable but do not
 // interrupt a reply. Version order says nothing about which bytes run.
@@ -984,14 +706,14 @@ export let named = (word: string, h: Hit) => {
   return names(word, h)
 }
 
+let byId = (open: Hit[], words: string[]) =>
+  new Set(open.filter((h) => words.some((w) => names(w, h))).map(same))
+
 /** The open occurrences these words close. An id names its break, and the
  * line it came off speaks for the whole fold ({@link line}), so every
  * occurrence of that break goes with it. A bound stays a bound. */
 export let closing = (open: Seen['hit'][], words: string[]) => {
-  let ids = new Set(
-    open.filter((h) => words.some((w) => names(w, h)))
-      .map(same),
-  )
+  let ids = byId(open, words)
   return open.filter((h) => ids.has(same(h)) || words.some((w) => named(w, h)))
 }
 
@@ -1005,16 +727,23 @@ export let archive = async (
   space: Space,
   app: App,
   who: Who,
-  words: string[],
+  { seen = [], fixed = [] }: { seen?: string[]; fixed?: string[] },
 ) => {
   let open = await openIn(env, space, app, who, true)
   // With nothing open, there is nothing to archive, and the listing says so.
   if (!open.length) return 0
+  let words = [...seen, ...fixed]
   let hits = closing(open, words)
   if (!hits.length) {
     throw refuse('missing', `nothing open here by ${words.join(', ')}`)
   }
-  return await graphAt(env, space, app, who).mark(hits, 'archived')
+  // An explicit fix applies to the whole break, even when a seen bound
+  // includes some or all of its occurrences. A bound alone proves no fix.
+  let fixes = byId(hits, fixed)
+  let verified = new Set(
+    hits.filter((h) => fixes.has(same(h))).map((h) => h.entity.eid),
+  )
+  return await graphAt(env, space, app, who).mark(hits, 'archived', verified)
 }
 
 // Notification records that the agent was told; only a verified fix warrants

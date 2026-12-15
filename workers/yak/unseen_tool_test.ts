@@ -6,12 +6,11 @@ import { appStore } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
-import { ADA, seeded } from './serving-data-probe.ts'
+import { ADA, as, SECRET, seeded, visit } from './serving-data-probe.ts'
 import { platform } from './deploy-probe.ts'
 import { stores } from './app-store-probe.ts'
 import { call } from './tools.ts'
 import {
-  brokenIn,
   closing,
   countedIn,
   folds,
@@ -23,7 +22,8 @@ import {
 } from './unseen.ts'
 import type { Who } from './session.ts'
 import { tallying } from '@yaks/workerd/hops'
-import type { Send } from './app-errors.ts'
+import { repairStatus, type Send } from './app-errors.ts'
+import { FIXED, FIXING } from '@yaks/platform/app-recovery'
 import { parked } from '@yaks/api/log'
 
 test('app_errors lists a break whose stored stack is null', async () => {
@@ -68,6 +68,92 @@ test('app_errors lists a break whose stored stack is null', async () => {
     })).text.split('\n')[0],
     'no open errors',
   )
+})
+
+test('only the person who met a failure sees its active repair', async () => {
+  let ids: string[] = []
+  await using p = platform(SECRET, {
+    BUILDER: {
+      idFromName: (name) => name,
+      get: () => ({
+        fetch: async (r: Request) => {
+          let body = await r.json() as {
+            ids: string[]
+            options: { id: string }
+          }
+          if (new URL(r.url).pathname == '/operator/receive') {
+            ids.push(body.options.id)
+            return Response.json({})
+          }
+          return Response.json(
+            body.ids.filter((id: string) => ids.includes(id)),
+          )
+        },
+      }),
+    },
+  })
+  let { env } = p
+  let { space, app } = await seeded(env)
+  let request = visit('/cookbook/api/report', {
+    headers: { cookie: await as(ADA) },
+  })
+  let reportKey = crypto.randomUUID()
+  await noted({
+    request: 'page /cookbook/',
+    stack: 'Error: missing\n at https://ada.yaks.app/cookbook/index.js:42:1',
+    message: 'missing',
+    version: 1,
+    mirror: false,
+  }, { env, space, app, request, reportKey, index: 0 })
+  let exact = (person: string, index = 0) =>
+    repairStatus(env, space, { ...ada, person }, app.eid, { reportKey, index })
+  assertEquals([...await repairStatus(env, space, ada)], [[app.eid, FIXING]])
+  assertEquals((await exact(ADA)).get(app.eid), FIXING)
+  assertEquals((await exact(ADA, 1)).size, 0)
+  assertEquals((await exact(crypto.randomUUID())).size, 0)
+  ids.length = 0
+  assertEquals((await exact(ADA)).size, 0)
+})
+
+test('app_errors reports a fix for the named break and its repeats, even alongside seen', async () => {
+  await using p = platform(SECRET)
+  let { env } = p
+  let { dir, space, app } = await seeded(env)
+  let request = visit('/cookbook/api/report', {
+    headers: { cookie: await as(ADA) },
+  })
+  let reportKey = crypto.randomUUID()
+  for (let [index, message] of ['broken', 'stale', 'broken'].entries()) {
+    await noted({
+      request: 'page /cookbook/',
+      message,
+      version: 1,
+      mirror: false,
+    }, { env, space, app, request, reportKey, index })
+  }
+  let errors = (args = {}) =>
+    call({ env, dir, person: ADA }, 'app_errors', {
+      space: space.slug,
+      app: app.slug,
+      ...args,
+    })
+  let lines = (await errors()).text.split('\n')
+  let id = (message: string) =>
+    lines.find((line) => line.includes(message))!.split(' ')[1]
+  let archived = await errors({
+    fixed: [id('broken')],
+    seen: [id('stale'), 'v1'],
+  })
+  assertEquals(archived.text.split('\n')[0], 'archived 3')
+  let status = async (index: number) =>
+    (await repairStatus(env, space, ada, app.eid, { reportKey, index })).get(
+      app.eid,
+    )
+  assertEquals(await Promise.all([0, 1, 2].map(status)), [
+    FIXED,
+    undefined,
+    FIXED,
+  ])
 })
 
 test('app_errors archives with nothing open by saying there is none', async () => {
@@ -307,13 +393,6 @@ test("a write's reply carries its fresh break and marks it told", async () => {
   })
 })
 
-let dashboard = tracker([
-  ...[1, 2, 3].map((n) =>
-    row(`e${n}`, cook, 'boom', 'page /cookbook/', `2026-01-0${n}`)
-  ),
-  row('e4', cook, 'bang', 'page /cookbook/new', '2026-01-04'),
-])
-
 // app_list counts each app's breaks from one ask of the space's tracker,
 // however many times they happened.
 test("app_list's count folds occurrences into breaks in one ask", async () => {
@@ -375,26 +454,4 @@ test('a break told once reads back told', async () => {
   let open = (await trackedIn(env, space, owner, true)).get(app.eid)!
   assertEquals(open.map((h) => 'notified' in h), [true])
   assertEquals((open[0].exception ?? open[0].error)?.message, 'boom')
-})
-
-test('brokenIn says each break plainly and leaves it news', async () => {
-  let { env, asked, send } = dashboard
-  let said = (await brokenIn(
-    env,
-    space,
-    ada,
-    [cook],
-    (_env, _space, _who, ids) =>
-      Promise.resolve(new Map(ids.map((id) => [id, {}]))),
-    send,
-  )).get(cook.eid)!
-  assertEquals(
-    said.map(({ said, where, times }) => ({ said, where, times })),
-    [
-      { said: 'bang', where: 'page /cookbook/new', times: 1 },
-      { said: 'boom', where: 'page /cookbook/', times: 3 },
-    ],
-  )
-  // Nothing was marked: the assistant still hears of both.
-  assertEquals(asked.filter((r) => r.init.method == 'POST'), [])
 })

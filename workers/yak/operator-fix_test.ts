@@ -1,7 +1,3 @@
-// An app's break starts its space's Operator on fixing it (T-136297): a page
-// writing a component its vocab.json never declared is one break, however
-// often it happens, and one Operator run declares it, deploys, and says so
-// beside the break on the dashboard.
 import { BROWSER_UA } from './report-testing.ts'
 import { test, until } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
@@ -40,26 +36,7 @@ test('a break starts one Operator run that fixes the app', async () => {
     { text: 'I investigated once the cap was raised.' },
   ]
   let model = ai(script)
-  // A builder that, while `away`, cannot take a request: a break that
-  // happens then reaches the Operator when its owner next opens the
-  // dashboard.
-  let away = false
-  let k = await fresh({ AI: model as Env['AI'] }, (env) => {
-    let builders = env.BUILDER
-    env.BUILDER = {
-      ...builders,
-      get: (id: Parameters<Env['BUILDER']['get']>[0]) => {
-        let one = builders.get(id)
-        return {
-          ...one,
-          fetch: (r: Request) =>
-            away && new URL(r.url).pathname == '/operator/receive'
-              ? Promise.resolve(new Response(null, { status: 409 }))
-              : one.fetch(r),
-        }
-      },
-    } as Env['BUILDER']
-  })
+  let k = await fresh({ AI: model as Env['AI'] })
   try {
     let slug = unique('fixme')
     let { cookie, eids } = await seed(k, [{ slug, apps: ['msp'] }])
@@ -94,30 +71,12 @@ test('a break starts one Operator run that fixes the app', async () => {
       assertStringIncludes(await r.text(), 'asm_share')
     }
 
-    // The dashboard says what the Operator did, beside the break, once it
-    // has done it.
-    // The dashboard's row for the break that says this.
-    let row = async (said: string) => {
-      let page = await (await k.at('yaks.app', managePath('apps', slug), {
-        headers: { cookie },
-      })).text()
-      let at = page.indexOf(said)
-      return at < 0
-        ? ''
-        : page.slice(page.lastIndexOf('<li', at), page.indexOf('</li>', at))
-    }
-    let seen = (said: string, state: RegExp) =>
+    let answered = (n: number) =>
       until(async () => {
         await k.settled()
-        let shown = await row(said)
-        return state.test(shown) ? shown : null
-      }, { timeout: 10_000 })
-    let answered = (said: string) => seen(said, /The Operator(:| could not)/)
-    let said = await answered('unknown component: asm_share')
-    assertStringIncludes(
-      said,
-      'The Operator: Declared asm_share in vocab.json and deployed.',
-    )
+        return model.asked.length >= n
+      })
+    await answered(3)
     assertEquals(model.asked.length, 3, 'one run, three turns')
     let tasks = JSON.parse(
       String((await agent.answer('operator_read', { space: slug })).text),
@@ -147,27 +106,15 @@ test('a break starts one Operator run that fixes the app', async () => {
     // The app keeps what it was refused before.
     assertEquals((await write()).status, 200)
 
-    // A break the Operator was never told of is started as the dashboard
-    // shows it, once.
-    away = true
     let missing = await k.at(`${slug}.yaks.app`, '/msp/api/query?.nothing', {
       headers: { cookie, 'x-yak-version': '1' },
     })
     assertEquals(missing.status, 400)
     await missing.body?.cancel()
-    // Filed after the answer: the builder is back only once it was turned
-    // away.
-    await k.settled()
-    away = false
-    let unheard = () => row('unknown prop: .nothing')
+    await answered(4)
     assertStringIncludes(
-      await unheard(),
-      'The Operator is fixing it.',
-      JSON.stringify(k.reported.filter((r) => r.exception).slice(-3)),
-    )
-    assertStringIncludes(
-      await answered('unknown prop: .nothing'),
-      'The Operator: Investigated the unknown property.',
+      JSON.stringify(model.asked[3].input),
+      'unknown prop: .nothing',
     )
     // It is taken up in the app's one task, where the first fix is in view,
     // never a second run of its own beside it (T-3724).
@@ -184,8 +131,7 @@ test('a break starts one Operator run that fixes the app', async () => {
     })
     assertStringIncludes(files, 'asm_share')
 
-    // A space that spent its month's model budget: the Operator still takes
-    // the break, and says beside it why the run is waiting.
+    // A space that spent its model budget keeps the repair until funds return.
     let now = new Date()
     let space = await k.dir.withBudget((await k.dir.at(eids[slug]))!)
     await k.dir.stamp({
@@ -202,14 +148,7 @@ test('a break starts one Operator run that fixes the app', async () => {
       headers: { cookie, 'x-yak-version': '1' },
     })
     await broke.body?.cancel()
-    let spent = await seen(
-      'unknown prop: .spent',
-      /The Operator is waiting for more budget\./,
-    )
-    assertStringIncludes(
-      spent,
-      'model and voice budget for this month is spent',
-    )
+    await k.settled()
     assertEquals(model.asked.length, asked)
 
     // Its owner lets it spend past its plan, billed on its subscription.
@@ -225,10 +164,10 @@ test('a break starts one Operator run that fixes the app', async () => {
         overage: { cap: 10 },
       }],
     })
+    await answered(asked + 1)
     assertStringIncludes(
-      await answered('unknown prop: .spent'),
-      'The Operator: I investigated once the cap was raised.',
-      JSON.stringify(k.reported.filter((r) => r.exception).slice(-5)),
+      JSON.stringify(model.asked.at(-1)!.input),
+      'unknown prop: .spent',
     )
     assertEquals(model.asked.length, asked + 1)
 
@@ -242,7 +181,7 @@ test('a break starts one Operator run that fixes the app', async () => {
     })
     assertEquals(page.status, 200)
     let shown = await page.text()
-    assertStringIncludes(shown, 'unknown component: asm_share')
+    assertEquals(shown.includes('unknown component: asm_share'), false)
     assertEquals(shown.includes('See what it did'), false)
   } finally {
     await k.stop()

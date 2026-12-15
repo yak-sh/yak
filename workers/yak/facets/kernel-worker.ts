@@ -25,6 +25,7 @@ import type { EntryCache } from '@yaks/workerd/cache'
 import type { Assets } from '@yaks/platform/fingerprint'
 import type { Conversion } from '../arrival.ts'
 import type { builds } from '../builds.ts'
+import type { Bundle } from '@yaks/graph'
 import type { Explanation } from '@yaks/tracker/resolution'
 
 import {
@@ -388,37 +389,44 @@ export let classes: Record<string, Deferred> = {
       }
     },
   ),
-  // The platform tracker, handing back the Operator runs a bug it resolved
-  // had stopped (operator-rerun.ts, @yaks/tracker/effects `settle`), and
-  // asking where trials stand for its daily digest (admin.ts
-  // `trialsSince`). Only its KERNEL binding reaches this entrypoint.
-  Reruns: entered(WorkerEntrypoint, ['rerun', 'trials'], async (_ctx, env) => {
-    let { reruns } = await import('../operator-rerun.ts')
-    return {
-      rerun: (
-        space: string,
-        faults: string[],
-        bug: string,
-        said?: Explanation,
-      ) => reruns(env, space, { faults, bug, said }),
-      trials: async (now: number) => {
-        let [{ trialsSince }, { directory, fetch }, { bound }, { tallyLines }] =
-          await Promise.all([
+  // The tracker's private KERNEL binding.
+  Reruns: entered(
+    WorkerEntrypoint,
+    ['repair', 'rerun', 'trials'],
+    async (_ctx, env) => {
+      let { reruns } = await import('../operator-rerun.ts')
+      return {
+        repair: async (scope: string, rows: Bundle[]) =>
+          (await import('../unseen.ts')).repairs(env, scope, rows),
+        rerun: (
+          space: string,
+          faults: string[],
+          bug: string,
+          said?: Explanation,
+        ) => reruns(env, space, { faults, bug, said }),
+        trials: async (now: number) => {
+          let [
+            { trialsSince },
+            { directory, fetch },
+            { bound },
+            { tallyLines },
+          ] = await Promise.all([
             import('../admin.ts'),
             import('../directory.ts'),
             import('../env.ts'),
             import('@yaks/platform/trial'),
           ])
-        let since = new Date(now - 86_400_000).toISOString()
-        let t = await trialsSince(
-          directory(bound(env.DIRECTORY, fetch, env)),
-          Date.parse(since),
-          now,
-        )
-        return [`## yaks.app trials\n\n${tallyLines(t, since).join('\n')}`]
-      },
-    }
-  }),
+          let since = new Date(now - 86_400_000).toISOString()
+          let t = await trialsSince(
+            directory(bound(env.DIRECTORY, fetch, env)),
+            Date.parse(since),
+            now,
+          )
+          return [`## yaks.app trials\n\n${tallyLines(t, since).join('\n')}`]
+        },
+      }
+    },
+  ),
   // No public route reaches this entrypoint. Each executor callback is
   // vouched again against the ask and its immutable private request before
   // doing work.

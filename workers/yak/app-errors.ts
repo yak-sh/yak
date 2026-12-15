@@ -9,6 +9,8 @@ import type { Who } from './session.ts'
 import { elapsed, recall, writing } from '@yaks/workerd/hops'
 import { platform } from '@yaks/tracker/remote'
 import { metBy } from '@yaks/tracker/met'
+import { repairMessages, reportId } from '@yaks/platform/app-recovery'
+import { caught } from '@yaks/workerd/defects'
 
 /** One decoded tracker request. The transport owns credentials, HTTP and its deadline. */
 export type Send = (path: string, init: RequestInit) => Promise<unknown>
@@ -205,15 +207,21 @@ export let errorsAt = (
     opened(env, space, who, line`.during.app=${app.eid}`, all, send),
   // How many occurrences the tracker says it marked, which is all a caller
   // may report: never the count it asked for.
-  mark: async (rows: Bundle[], mark: 'notified' | 'archived') => {
+  mark: async (
+    rows: Bundle[],
+    mark: 'notified' | 'archived',
+    fixed?: Set<string>,
+  ) => {
     let marked = 0
     for (let at = 0; at < rows.length; at += 100) {
+      let eids = rows.slice(at, at + 100).map((row) => row.entity.eid)
       let said = await request(env, space, who, '/app-errors', {
         method: 'POST',
         body: JSON.stringify({
           app: app.eid,
-          eids: rows.slice(at, at + 100).map((row) => row.entity.eid),
+          eids,
           mark,
+          fixed: fixed?.size ? eids.filter((eid) => fixed.has(eid)) : undefined,
         }),
       }, send) as { marked?: unknown }
       if (typeof said?.marked != 'number') {
@@ -250,4 +258,38 @@ export let metIn = async (
   ])).flat()
   let at = (b: Bundle) => String((b.error as { at?: string })?.at ?? '')
   return rows.sort((a, b) => at(b).localeCompare(at(a))).slice(0, 12)
+}
+
+/** Only recent reports from this viewer. Send the page just the sentence. */
+export let repairStatus = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  app?: string,
+  report?: { reportKey: string; index: number },
+): Promise<Map<string, string>> => {
+  if (!who.person || space.trashed) return new Map()
+  let which = app ? line` .during.app=${app}` : line` .during.app`
+  let exact = app && report
+    ? line` .entity.eid=${reportId(app, report.reportKey, report.index)}`
+    : line``
+  let fields = [...LINE, 'archived.at', 'archived.reason']
+  let query = line`.reached.person=${who.person} .error.at>=1-day-ago${
+    sub(which)
+  }${sub(exact)} .fields=${fields} .order=-error.at .limit=${app ? 1 : 100}`
+  try {
+    let recent = await request(
+      env,
+      space,
+      who,
+      `/query?q=${encodeURIComponent(query)}`,
+    ) as Bundle[]
+    return await repairMessages(space.eid, recent, async (ids) => {
+      let { operatorDoor } = await import('./build-door.ts')
+      return await operatorDoor(env, space, who, 'repairs', { ids }) as string[]
+    })
+  } catch (error) {
+    caught(error, { request: 'read app repair status', space: space.slug })
+    return new Map()
+  }
 }

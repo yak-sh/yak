@@ -2,8 +2,10 @@
 
 An independent Worker consumes `yak-errors` into one Durable Object graph for
 `platform` and one per space's global eid. It imports the same vocabulary,
-reporter, grouping, effects and resolution as `@yaks/tracker`. It has no binding
-to yak; queue intake does not depend on a directory or authentication lookup.
+reporter, grouping, effects and resolution as `@yaks/tracker`. The queue stores
+each app report before calling the kernel's private `Reruns.repair` method. It
+acknowledges the delivery once the Operator has accepted the work. A failed
+handoff retries with the same occurrence and repair request IDs.
 
 Each object says in the Worker's logs what an invocation's SQL read and wrote
 when one costs 500 rows or more, line `tracker rows`: its entry point
@@ -96,7 +98,9 @@ with a separately signed `ingest: true` capability; ordinary read tickets cannot
 submit captures. Box reporters retain their outbox until this intake admits
 their records. Retrying a capture preserves its global eid and counts it once.
 `POST /app-errors` requires both admin and intake capabilities. It accepts
-`{app, eids, mark}` to add `notified` or `archived` to the app's occurrences;
+`{app, eids, mark}` to add `notified` or `archived` to the app's occurrences.
+For an archive, the optional `fixed` array names the subset of `eids` verified
+as fixed. Only those occurrences receive `archived.reason` of `Fixed`.
 `remove: true` removes that mark, allowing an incorrectly archived occurrence to
 reopen without changing its report or delivery history.
 

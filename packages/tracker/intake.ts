@@ -1,9 +1,19 @@
 // Intake keeps every immutable reporter bundle once. Grouping adds its receipt
 // to that same occurrence; retention can later move it into recoverable trash.
 
-import type { Bundle, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { PROVENANCE } from '@yaks/graph/provenance'
+
+// Only app occurrences belong to an app's Operator. The platform copy and
+// companion rows travel the same queue.
+export let appReports = (rows: Bundle[]): Bundle[] =>
+  rows.filter((row) => {
+    let during = row.during as Comp | undefined
+    let tags = (row.error as Comp | undefined)?.tags as Comp | undefined
+    return row.error && during?.space && during.app && !row.probe &&
+      tags?.account != 'test'
+  })
 
 export type Record = {
   rows: Bundle[]

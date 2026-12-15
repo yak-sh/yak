@@ -1,0 +1,58 @@
+import { equal, test, throws } from '@yaks/testing'
+import { type Bundle, mint } from '@yaks/graph'
+import type { App, Space } from './directory-types.ts'
+import { FIXED, FIXING, repair, repairMessages } from './app-recovery.ts'
+
+let space = { slug: 'garden', eid: mint() } as Space
+let app = { slug: 'seeds', eid: mint() } as App
+let owner = mint()
+let directory = {
+  appAt: () => Promise.resolve({ space, app }),
+  owners: () => Promise.resolve([owner]),
+}
+let report = (message: string, version = 1): Bundle => ({
+  entity: { eid: mint() },
+  error: { version, tags: { request: 'page /seeds' } },
+  exception: { value: message },
+  during: { app: app.eid, space: space.eid },
+})
+let send = (seen: string[], rows: Bundle[], away = false) =>
+  repair(
+    space.eid,
+    rows,
+    directory,
+    () => Promise.resolve(false),
+    (target, person, ask) => {
+      equal([target.eid, person], [space.eid, owner])
+      seen.push(ask.options.id)
+      return away ? Promise.reject(Error('offline')) : Promise.resolve()
+    },
+  )
+
+test('a failed delivery retries, repeats share work and later releases get a fresh repair', async () => {
+  let seen: string[] = []
+  let failure = report('failed')
+  await throws(() => send(seen, [failure], true), 'offline')
+  await send(seen, [failure, report('failed'), report('failed', 2)])
+  equal(seen.length, 3)
+  equal(seen[0], seen[1])
+  equal(seen[1] == seen[2], false)
+  let status = async (rows: Bundle[], active: string[]) =>
+    (await repairMessages(
+      space.eid,
+      rows,
+      (ids) => Promise.resolve(ids.filter((id) => active.includes(id))),
+    )).get(app.eid)
+  equal(await status([failure], []), undefined)
+  equal(await status([failure], [seen[2]]), undefined)
+  equal(await status([failure], [seen[1]]), FIXING)
+  let fixed = { ...failure, archived: { reason: 'Fixed by yaks.app' } }
+  equal(await status([fixed], []), FIXED)
+  equal(await status([report('another issue'), fixed], []), undefined)
+})
+
+test('a burst of distinct app failures reaches the Operator in full', async () => {
+  let seen: string[] = []
+  await send(seen, Array.from({ length: 12 }, (_, i) => report('failure ' + i)))
+  equal(new Set(seen).size, 12)
+})

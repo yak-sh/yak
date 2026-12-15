@@ -4,8 +4,7 @@
 // GET the client holds open as Server-Sent Events — and what goes down the
 // GET is news the server has between calls: `notifications/<list>/
 // list_changed` when an app of the person's own moves what they can reach
-// (declared.ts), `notifications/message` when something of theirs broke
-// (unseen.ts), and the release news below (`crossed`) when the platform
+// (declared.ts), and the release news below (`crossed`) when the platform
 // itself moved. The person's agent listed the tools once at connect; this is
 // how it learns to list them again.
 //

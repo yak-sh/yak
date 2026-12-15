@@ -92,7 +92,7 @@ Operator.
     try { await apply(bundle) }
     catch (e) {
       if (e.signIn) location = e.signIn
-      else show('Your changes haven’t been saved yet. Please try again.')
+      else show('Please try saving your changes again.')
     }
 
 `e.message` is the endpoint's `message` whole, with no status in front of it, or

@@ -13,6 +13,7 @@ import {
   vocab as trackerVocab,
 } from '../tracker/core.ts'
 import { door as trackerDoor } from '../tracker/door.ts'
+import { appReports } from '@yaks/tracker/intake'
 import { batch as trackerBatch } from '../tracker/queue.ts'
 import { scopeOf } from '../tracker/worker.ts'
 import type { Env, Inbound, Vars } from './env.ts'
@@ -416,6 +417,11 @@ export let bindings = (secret: string, vars: Vars = {}) => {
         let { scope } = trackerBatch(rows)
         let target = tracker(scope)
         await target.ingest(rows)
+        let reports = appReports(rows)
+        if (reports.length) {
+          let { repairs } = await import('./unseen.ts')
+          await repairs(env, scope, reports)
+        }
         for (let row of rows.filter((row) => row.error)) {
           await group(
             target.graph,
