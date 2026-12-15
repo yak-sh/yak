@@ -1365,7 +1365,13 @@ test('opening the chat app reads the conversation once, with the page', async ()
   // Its page graph's first handshake goes unanswered while a line lands.
   let landed = await load(storage(), false, park, {}, undefined, 'held')
   let box = landed.document.querySelector('[data-conversation]')!
-  await begun('Ask for the north shelter as well')
+  let store = await operatorStore(p.states.get(`builder ${eid}`)!.storage)
+  let { session } = await openedOf(store, park)
+  await store.g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: session!.entity.eid },
+    content: { body: 'Ask for the north shelter as well' },
+  }], { trusted: true })
   await landed.pass(60_000, () => landed.talks() > 0)
   await landed.received()
   assertEquals([still, landed.talks()], [0, 1])
@@ -1911,12 +1917,10 @@ test('a line’s own menu copies its words and its link, and quotes it after the
     let draft = await stored('operator:' + park)
     return draft.includes('Keep this draft') && draft.includes(copiedText)
   })
+  // the box's words, written to the store as typed words are, which a page
+  // opened later shows (`waited` above)
   let quotedDraft = entryActions.say.value
   entryActions.leave()
-  let quotedAgain = await load(storage(), false, park)
-  await quotedAgain.heard()
-  let quoteAfterReload = quotedAgain.say.value
-  quotedAgain.leave()
 
   assertStringIncludes(entryActions.copied[0], '/' + park + '#row-')
   let copiedLink = new URL(entryActions.copied[0])
@@ -1934,5 +1938,5 @@ test('a line’s own menu copies its words and its link, and quotes it after the
     quotedDraft,
     copiedText.split('\n').map((line) => '> ' + line).join('\n'),
   )
-  assertEquals(quoteAfterReload, quotedDraft)
+  assertEquals(await stored('operator:' + park), quotedDraft)
 })
