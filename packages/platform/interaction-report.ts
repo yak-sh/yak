@@ -53,6 +53,22 @@ let navigationOf = (value: unknown): Navigation | undefined => {
 }
 
 let STAGE = /^[a-z]{1,16}$/
+
+// At most eight stages, each a name and when it was reached.
+let stagesOf = (value: unknown): Record<string, number> | undefined => {
+  if (!OBJECT(value)) return
+  let named = Object.entries(value)
+  if (
+    !named.length || named.length > 8 ||
+    !named.every(([name, at]) => STAGE.test(name) && duration(at))
+  ) return
+  return Object.fromEntries(named) as Record<string, number>
+}
+
+// When the bootstrap reached each stage, as a line, in order.
+let stagesLine = (stages: Record<string, number>) =>
+  Object.entries(stages).sort(([, a], [, b]) => a - b)
+    .map(([name, at]) => `${name} ${Math.round(at)}`).join('; ')
 let PATH = /^\/[^\s]{0,511}$/
 
 // The page left, as its kind: the path it came as is never kept.
@@ -206,6 +222,7 @@ let opening = (value: unknown): Open | undefined => {
   let waited = waitedOf(value.waited)
   let busy = busyOf(value.busy)
   let moves = movesOf(value.moves)
+  let stages = stagesOf(value.stages)
   return {
     source,
     picture,
@@ -222,6 +239,7 @@ let opening = (value: unknown): Open | undefined => {
     ...navigation ? { navigation } : {},
     ...ray ? { ray } : {},
     ...stage == null ? {} : { stage },
+    ...stages ? { stages } : {},
     ...left ? { left } : {},
     ...hidden ? { hidden } : {},
     ...headStart == null ? {} : { headStart },
@@ -428,6 +446,7 @@ let slowOpen = (
         ...open.controlled == null ? {} : { controlled: open.controlled },
         ...open.usable == null ? { usable: null } : {},
         ...open.stage == null ? {} : { stage: open.stage },
+        ...open.stages ? { stages: stagesLine(open.stages) } : {},
         ...open.left ? { left: true } : {},
         ...open.hidden ? { hidden: true } : {},
         ...open.waited ? { waited: waitedLine(open.waited) } : {},

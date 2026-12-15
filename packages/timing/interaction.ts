@@ -126,6 +126,8 @@ export type Open = {
   // How far a picture's bootstrap came (@yaks/web/picture), and whether the
   // open was sent as the page was left before it was usable, and hidden.
   stage?: string
+  // When the bootstrap reached each stage, by its name.
+  stages?: Record<string, number>
   left?: boolean
   hidden?: boolean
   // When the first document's earliest head script and then its open

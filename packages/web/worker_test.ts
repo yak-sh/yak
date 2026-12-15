@@ -10,7 +10,14 @@ import {
   routes,
   type Scope,
 } from './worker.ts'
-import { BUILD_HEADER, FRESH, FRESH_URL, KEPT, SHELL } from './picture.ts'
+import {
+  BUILD_HEADER,
+  FRESH,
+  FRESH_URL,
+  HELD_FILE,
+  KEPT,
+  SHELL,
+} from './picture.ts'
 
 // The address a request names, a Request or a string.
 let key = (r: RequestInfo | URL) =>
@@ -111,6 +118,7 @@ let worker = (
       destination?: RequestDestination
       method?: string
       fresh?: boolean
+      headers?: Record<string, string>
       preloadResponse?: Promise<Response | undefined>
     } = {},
   ) => {
@@ -120,7 +128,10 @@ let worker = (
       mode: o.mode ?? 'cors',
       destination: o.destination ?? (o.mode == 'navigate' ? 'document' : ''),
       method: o.method ?? 'GET',
-      headers: new Headers(o.fresh ? { [FRESH]: '1' } : {}),
+      headers: new Headers({
+        ...o.fresh ? { [FRESH]: '1' } : {},
+        ...o.headers,
+      }),
     } as Request
     let e: FetchLike = {
       request,
@@ -589,6 +600,24 @@ test('a stylesheet starts its normal fetch without waiting for Cache Storage', a
       .then((res) => res?.text()),
     'body{color:red}',
   )
+})
+
+test('a file a picture holds its page for starts its normal fetch without waiting for Cache Storage', async () => {
+  let script = '/_yak/head.js'
+  let release = Promise.withResolvers<void>()
+  let w = worker(2, { fileWait: 60_000 }, {
+    match: (name) => name == FILES ? release.promise : Promise.resolve(),
+  })
+  w.site.set(script, 'go()')
+  let response = w.respond(script, { headers: { [HELD_FILE]: '1' } })!
+  try {
+    equal(w.asked, [script])
+    equal(await (await response).text(), 'go()')
+  } finally {
+    release.resolve()
+    await response
+    await w.settled()
+  }
 })
 
 test('only the actual stylesheet can outrun a kept copy', async () => {

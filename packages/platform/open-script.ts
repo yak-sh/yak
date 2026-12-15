@@ -447,7 +447,12 @@ export let openProgram: string = `(endpoint, source) => {
       // way, from the frame it drew.
       settle,
       // How far a picture's bootstrap came (@yaks/web/picture).
-      step: (stage) => open.stage = stage,
+      // Each stage's time too, so a slow open says which of them held it.
+      step: (stage) => {
+        open.stage = stage
+        open.stages ??= {}
+        open.stages[stage] ??= performance.now()
+      },
       swapping: () => replaced = performance.now(),
       waited: (ms, gateway, ray) => {
         open.server = ms

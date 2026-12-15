@@ -55,6 +55,7 @@ import {
   FRESH,
   FRESH_URL,
   FRESH_WAIT,
+  HELD_FILE,
   LEARN,
   NETWORK,
   picture,
@@ -701,12 +702,17 @@ export let keeping = (
   let whole = (res: Response) =>
     res.ok && !res.redirected &&
     !/\bno-store\b/.test(res.headers.get('cache-control') ?? '')
-  // Files usually prefer the kept bytes. Start a stylesheet's normal fetch
-  // alongside the lookup, though: the page cannot paint without the sheet,
-  // and the browser's HTTP cache can answer before Cache Storage does.
+  // Files usually prefer the kept bytes. Start the normal fetch of a
+  // stylesheet, or of a file a picture's bootstrap holds the page for
+  // (`HELD_FILE`), alongside the lookup, though: the page cannot paint without
+  // it, and the browser's HTTP cache can answer before Cache Storage does.
+  // A bootstrap's held files waited on an iPhone's Cache Storage after a
+  // release (T-7577).
   let fileWait = opts.fileWait ?? FILE_WAIT
   let file = async (req: Request, event?: FetchLike) => {
-    let network = req.destination == 'style' ? scope.fetch(req) : undefined
+    let network = req.destination == 'style' || req.headers.has(HELD_FILE)
+      ? scope.fetch(req)
+      : undefined
     let files = caches.open(FILES)
     let lookup = files.then((files) => files.match(req, { ignoreVary: true }))
       .catch((error) => {

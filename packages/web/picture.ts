@@ -64,6 +64,13 @@ export let FRESH = 'x-yak-fresh'
 export let FRESH_WAIT = 'x-yak-fresh-wait'
 export let FRESH_URL = 'x-yak-fresh-url'
 
+/** The header on the bootstrap's fetch of each file its page waits on before
+ * it can paint, which a service worker asks the network for beside its kept
+ * copy, as it does a page's own sheet (`@yaks/web/worker`): a phone's Cache
+ * Storage can take a second to answer, and the picture stays until they are
+ * in. */
+export let HELD_FILE = 'x-yak-held'
+
 /** What a picture's bootstrap sends its worker to have the next open of its
  * page come from the network (`@yaks/web/worker`). */
 export let NETWORK = 'network'
@@ -255,7 +262,8 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
         .map((at) => new URL(at, url || location.href))
         .filter((at) => at.origin == location.origin)
       let had = await Promise.all(held.map(async (at) => {
-        let file = await fetch(at.href).catch(() => null)
+        let file = await fetch(at.href, { headers: { '${HELD_FILE}': '1' } })
+          .catch(() => null)
         if (!file) return false
         if (!file.ok) {
           await file.body?.cancel()

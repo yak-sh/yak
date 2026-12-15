@@ -757,13 +757,16 @@ test('a shell paints on the picture budget and is usable on the cold one', async
 test('a picture left before its page is usable says how far its bootstrap came', async () => {
   let b = browser()
   let held = b.run('picture')
-  held.step('files')
+  held.step('asked')
   b.parsed(30)
+  held.step('files')
   b.frame(600, 590)
   b.window.dispatchEvent(new Event('pagehide'))
   equal(
-    b.sent.map(({ open }) => [open?.usable, open?.stage, open?.left]),
-    [[null, 'files', true]],
+    b.sent.map((
+      { open },
+    ) => [open?.usable, open?.stage, open?.left, open?.stages]),
+    [[null, 'files', true, { asked: 0, files: 30 }]],
   )
   let rows = await reported(b, {
     page: 'operator',
@@ -782,8 +785,9 @@ test('a picture left before its page is usable says how far its bootstrap came',
       tags.parsed,
       tags.frame,
       tags.estimated,
+      tags.stages,
     ],
-    [null, 'files', true, 30, 600, false],
+    [null, 'files', true, 30, 600, false, 'asked 0; files 30'],
   )
 })
 
