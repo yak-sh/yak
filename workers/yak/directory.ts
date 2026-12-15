@@ -153,6 +153,7 @@ import type {
 } from '@yaks/platform/domain-transfer'
 import { type Fetcher, STATIC_QUERY } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
+import type { Stored } from '@yaks/workerd/cache'
 import { type Door, type Namespace, received } from '@yaks/durable-object/door'
 import {
   PLATFORM_SPACE,
@@ -2036,7 +2037,10 @@ export let appStore = (
   ns: Namespace,
   space: Space,
   app: App,
-  env?: HostEnv & Partial<DeclarationStorage>,
+  env?:
+    & HostEnv
+    & Partial<DeclarationStorage>
+    & { KEPT_ANSWERS?: () => Promise<Stored> },
 ): Door => {
   let at = storeAt(space, app, env)
   let blobs = env?.BLOBS
@@ -2049,7 +2053,15 @@ export let appStore = (
       (await declarationOf({ ...env, BLOBS: blobs }, space, app)).vocab,
     )
   })
-  return storeOf(ns, at.name, at.app, jittered(env?.CLOCK), vocab, env?.CLOCK)
+  return storeOf(
+    ns,
+    at.name,
+    at.app,
+    jittered(env?.CLOCK),
+    vocab,
+    env?.CLOCK,
+    env?.KEPT_ANSWERS,
+  )
 }
 
 /** Read an app's role definitions through the kernel's trusted query. */

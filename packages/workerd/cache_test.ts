@@ -1,6 +1,6 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { purging, stored, storedBytes, through } from './cache.ts'
+import { kept, purging, stored, storedBytes, through } from './cache.ts'
 
 let publicAnswer = (body = 'bytes') =>
   new Response(body, { headers: { 'cache-control': 'public, max-age=30' } })
@@ -328,4 +328,74 @@ test('an entrypoint purges through its lent cache, and with none refuses', async
   assertEquals(await purging(lent)(['app:a']), { success: true, errors: [] })
   assertEquals(sent, [['app:a']])
   assertEquals((await purging()(['app:a'])).success, false)
+})
+
+// A shelf, an origin that answers once told to, and a read through `kept`.
+let keeping = (url: string) => {
+  let shelf = new Map<string, Response>(), held: Promise<void>[] = []
+  let cache = {
+    match: (req: Request) => Promise.resolve(shelf.get(req.url)?.clone()),
+    put: (req: Request, res: Response) =>
+      Promise.resolve(void shelf.set(req.url, res)),
+  }
+  let time = clock(1_000)
+  let ages: number[] = [], ended: unknown[] = []
+  let read = (draw: (signal: AbortSignal) => Promise<Response>) =>
+    kept(cache, new Request(url), draw, {
+      clock: time,
+      wait: 5_000,
+      hold: (work) => held.push(work),
+      failed: (error) => {
+        throw error
+      },
+      stood: (age) => ages.push(age),
+    })
+  // An origin that has stopped running: it answers only its abort.
+  let paused = (signal: AbortSignal) =>
+    new Promise<Response>((_, fail) =>
+      signal.addEventListener('abort', () => {
+        ended.push(signal.reason)
+        fail(signal.reason)
+      })
+    )
+  return { read, held, time, ages, ended, paused, shelf }
+}
+
+test('a paused origin is answered from its last kept answer, which nobody else keeps', async () => {
+  let k = keeping('https://kept.invalid/a')
+  await k.read(() => Promise.resolve(Response.json({ rows: 1 })))
+  await Promise.all(k.held)
+  await k.time.advance(30_000)
+  let reading = k.read(k.paused)
+  await k.time.advance(5_000)
+  let answer = await reading
+  assertEquals(await answer.json(), { rows: 1 })
+  assertEquals(answer.headers.get('cache-control'), 'no-store')
+  assertEquals(k.ages, [35_000])
+  assertEquals(k.ended.length, 1)
+})
+
+test('without a kept answer a read waits on its origin, and only a 200 is kept', async () => {
+  let k = keeping('https://kept.invalid/b')
+  await k.read(() => Promise.resolve(new Response('gone', { status: 500 })))
+  await Promise.all(k.held)
+  assertEquals(k.shelf.size, 0)
+  let late = Promise.withResolvers<Response>()
+  let reading = k.read(() => late.promise)
+  await k.time.advance(5_000)
+  late.resolve(new Response('slow'))
+  assertEquals(await (await reading).text(), 'slow')
+  assertEquals(k.ages, [])
+})
+
+test('an origin that answers in time is its own answer', async () => {
+  let k = keeping('https://kept.invalid/c')
+  await k.read(() => Promise.resolve(new Response('old')))
+  await Promise.all(k.held)
+  assertEquals(
+    await (await k.read(() => Promise.resolve(new Response('new')))).text(),
+    'new',
+  )
+  await k.time.advance(5_000)
+  assertEquals(k.ages, [])
 })

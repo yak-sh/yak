@@ -16,6 +16,8 @@
  * - {@link through} asks the inner entrypoint through its binding, and where
  *   the runtime can't take that hop, or the cache fails, answers in-process.
  * - {@link hit} says whether an answer came from the cache.
+ * - {@link kept} answers a read its origin has not answered in time from
+ *   the last answer kept for it, for an origin that can stop running.
  * - {@link purging} is the `purge(tags)` the inner entrypoint answers, the
  *   only place its own cache can be purged from (`@yaks/workerd/purge`).
  *
@@ -33,7 +35,7 @@
  * @module
  */
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
-import { type Clock, within } from '@yaks/fp'
+import { type Clock, system, within } from '@yaks/fp'
 import type { Purged } from './purge.ts'
 
 // What `cf-cache-status` says of an answer the cache gave: a fresh one, or a
@@ -230,6 +232,133 @@ export let through = async (
     if ((e as Error | null)?.name != 'DataCloneError') throw e
   }
   return await local(req)
+}
+
+/** How {@link kept} waits on its origin and keeps what it answers. */
+export type Keeping = Shelving & {
+  /** how long the origin may take before a kept answer stands in, in ms */
+  wait: number
+  /** told how old, in ms, the kept answer that stood in was */
+  stood?: (age: number) => void
+}
+
+/** The header a kept answer says when it was kept with, in ms since the
+ * epoch. */
+export let KEPT_AT = 'x-yak-kept-at'
+
+// The most one kept answer holds, and how often one isolate keeps a key's
+// answer again: a read answered a hundred times a minute is kept once.
+let KEPT_SIZE = 256 * 1024
+let KEEP_EVERY = 60_000
+let keptLately = new Map<string, number>()
+
+/**
+ * `draw`'s answer, keeping each whole 200 under `key`; or, when `draw` has
+ * not answered within `wait`, the answer kept last, if the cache holds one,
+ * which ends `draw` through the signal it was handed. An origin that has
+ * stopped running (Cloudflare pauses a Durable Object now and then, for
+ * minutes) is read around this way. Only an answer that is the same for every
+ * caller may be kept: the key says whose it is, and the caller decides.
+ * Without a kept answer the read waits on `draw` as it would have.
+ *
+ * ```ts
+ * import { kept } from '@yaks/workerd/cache'
+ * import { assertEquals } from '@std/assert'
+ * let shelf = new Map<string, Response>(), held: Promise<void>[] = []
+ * let cache = {
+ *   match: async (req: Request) => shelf.get(req.url)?.clone(),
+ *   put: async (req: Request, res: Response) => void shelf.set(req.url, res),
+ * }
+ * let key = new Request('https://kept.invalid/rows')
+ * let keeping = { wait: 10, hold: (w: Promise<void>) => held.push(w), failed: () => {} }
+ * await kept(cache, key, async () => new Response('rows'), keeping)
+ * await Promise.all(held)
+ * let paused = (signal: AbortSignal) =>
+ *   new Promise<Response>((_, fail) => signal.onabort = () => fail(signal.reason))
+ * assertEquals(await (await kept(cache, key, paused, keeping)).text(), 'rows')
+ * ```
+ */
+export let kept = (
+  cache: Stored | (() => Promise<Stored>),
+  key: Request,
+  draw: (signal: AbortSignal) => Promise<Response>,
+  { hold, failed, clock, patience = GLANCE, wait, stood }: Keeping,
+): Promise<Response> => {
+  let now = () => (clock ?? system).now()
+  let shelf = () =>
+    typeof cache == 'function' ? cache() : Promise.resolve(cache)
+  let stop = new AbortController()
+  let answered = false
+  let drawn = draw(stop.signal).then((answer) => {
+    // Late, after a kept answer stood in: nobody reads it.
+    if (stop.signal.aborted) {
+      void answer.body?.cancel()
+      return answer
+    }
+    answered = true
+    let at = now()
+    if (
+      answer.status == 200 &&
+      at - (keptLately.get(key.url) ?? -Infinity) >= KEEP_EVERY
+    ) {
+      keptLately.delete(key.url)
+      keptLately.set(key.url, at)
+      if (keptLately.size > 1024) {
+        keptLately.delete(keptLately.keys().next().value!)
+      }
+      let copy = answer.clone()
+      hold(
+        (async () => {
+          let body = await copy.arrayBuffer()
+          if (body.byteLength > KEPT_SIZE) return
+          let headers = new Headers(copy.headers)
+          headers.set('cache-control', 'public, max-age=86400')
+          headers.set(KEPT_AT, String(at))
+          headers.delete('set-cookie')
+          await (await shelf()).put(key, new Response(body, { headers }))
+        })().catch((error) => {
+          keptLately.delete(key.url)
+          failed(error)
+        }),
+      )
+    }
+    return answer
+  })
+  let standIn = new Promise<Response>((resolve) => {
+    let cancel = (clock ?? system).after(wait, async () => {
+      if (answered) return
+      try {
+        let found = await within(
+          shelf().then((s) => s.match(key)),
+          patience,
+          clock,
+        )
+        if (!found || answered) return void found?.body?.cancel()
+        let age = Math.max(
+          0,
+          now() - Number(found.headers.get(KEPT_AT) ?? now()),
+        )
+        answered = true
+        stood?.(age)
+        stop.abort()
+        // Kept for this cache alone: whoever reads it keeps no copy.
+        let headers = new Headers(found.headers)
+        headers.set('cache-control', 'no-store')
+        resolve(new Response(found.body, { status: found.status, headers }))
+      } catch (error) {
+        failed(error)
+      }
+    })
+    drawn.then(cancel, cancel)
+  })
+  return Promise.race([
+    drawn.catch((error) => {
+      // An answer that stood in ended the draw: that is not its failure.
+      if (stop.signal.aborted) return standIn
+      throw error
+    }),
+    standIn,
+  ])
 }
 
 /** What the runtime lends an entrypoint whose cache is on: `ctx.cache`. */

@@ -269,3 +269,72 @@ test('Store policy is carried only from Served, never visitor headers', async ()
   )
   assertEquals(seen, [null, '12'])
 })
+
+// A store that answers its first read and then stops running, as Cloudflare
+// stops an object now and then; and the warnings and bugs its readers file.
+let pausing = async (headers: Record<string, string>) => {
+  let time = clock(), rows: Bundle[] = [], held: Promise<void>[] = []
+  let shelf = new Map<string, Response>()
+  let running = true
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: (req: Request) =>
+        running ? Promise.resolve(Response.json([{ title: 'Soup' }])) : (
+          new Promise<Response>((_, fail) =>
+            req.signal.addEventListener('abort', () => fail(req.signal.reason))
+          )
+        ),
+    }),
+  }
+  let kept = () =>
+    Promise.resolve({
+      match: (req: Request) => Promise.resolve(shelf.get(req.url)?.clone()),
+      put: (req: Request, res: Response) =>
+        Promise.resolve(void shelf.set(req.url, res)),
+    })
+  let store = door(
+    ns,
+    `ada/cookbook.${crypto.randomUUID().slice(0, 6)}`,
+    { eid: 'app', access: 'public', release: '3' },
+    undefined,
+    undefined,
+    time,
+    kept,
+  )
+  let env = {
+    ERRORS: {
+      send: (batch: Bundle[]) => Promise.resolve(void rows.push(...batch)),
+    },
+  }
+  let read = () => store('/query?q=.recipe', {}, headers)
+  await within(env, {}, read, time, { retain: (work) => held.push(work) })
+  // Its answer is kept behind it.
+  await Promise.all(held)
+  running = false
+  let answer = await within(env, {}, async () => {
+    let reading = read()
+    await time.advance(5_000)
+    await time.advance(5_000)
+    return await reading
+  }, time)
+  let level = (row: Bundle) => (row.error as Comp | undefined)?.level
+  return {
+    status: answer.status,
+    body: answer.ok ? await answer.json() : undefined,
+    levels: rows.filter((row) => row.error).map(level),
+  }
+}
+
+test('a paused store answers a read anybody may make from its kept answer, with a warning', async () => {
+  assertEquals(await pausing({}), {
+    status: 200,
+    body: [{ title: 'Soup' }],
+    levels: ['warning'],
+  })
+})
+
+test("a paused store's signed-in read still waits out its deadline", async () => {
+  let { status, levels } = await pausing({ 'x-yak-person': 'ada' })
+  assertEquals([status, levels], [504, ['error']])
+})

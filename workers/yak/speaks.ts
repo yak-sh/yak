@@ -6,6 +6,7 @@
 // no vocabulary it never reads (T-37974).
 import type { Clock } from '@yaks/fp'
 import type { Door, Namespace } from '@yaks/durable-object/door'
+import type { Stored } from '@yaks/workerd/cache'
 import {
   type QueryVocab,
   type Served,
@@ -40,5 +41,14 @@ export let storeOf = (
   wait?: (ms: number) => Promise<void>,
   vocab?: QueryVocab,
   clock?: Clock,
+  kept?: () => Promise<Stored>,
 ): Door =>
-  door(ns, name, app, wait, name == PLATFORM_STORE ? speaks : vocab, clock)
+  door(
+    ns,
+    name,
+    app,
+    wait,
+    name == PLATFORM_STORE ? speaks : vocab,
+    clock,
+    kept,
+  )

@@ -18,6 +18,7 @@ import { ARRIVED_HEADER } from '@yaks/platform/arrival'
 import type { Caller } from '@yaks/egress'
 import type { Clock } from '@yaks/fp'
 import { answerBy } from '@yaks/workerd/fetch'
+import { kept as keptRead, type Stored } from '@yaks/workerd/cache'
 import type { Wait } from '@yaks/workerd/waits'
 import {
   apart,
@@ -390,6 +391,57 @@ let STORE_WAIT = 'store_wait'
  * that met it. */
 export let STORE_TIMEOUT = 'store graph timeout'
 
+/** The fault a read answered from its kept answer is filed under, as a
+ * warning: its store did not answer it in {@link KEPT_WAIT}. */
+export let STORE_KEPT = 'store answered from kept copy'
+
+/** How long a read anybody may make waits on its store before the answer
+ * kept for it stands in. Cloudflare now and then stops running an object for
+ * a minute or more (yourname/recipes, 2026-12-15 11:29 to 11:31 UTC: every
+ * request cancelled with no CPU spent); five seconds is far past any read a
+ * running store answers, and leaves a reader half the wait it had. */
+export let KEPT_WAIT = 5_000
+
+// What makes a read someone's, so that its answer may differ from anybody
+// else's: who asks, with what standing, which vocabulary or branch, or the
+// kernel, which reads past every policy.
+let SOMEONE = [
+  'x-yak-person',
+  'x-yak-actor',
+  'x-yak-role',
+  APP_ROLES,
+  'x-yak-administrative',
+  FRIEND_READER,
+  'x-yak-visit',
+  PASSES,
+  'x-yak-kernel',
+  'x-yak-speaks',
+  STATIC_QUERY,
+  'x-yak-base-release',
+  'authorization',
+  'cookie',
+]
+
+/// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-release': '7' } }))?.url -> 'https://yaks.app/_kept/jeff%2Frecipes?q=.recipe&release=7&across='
+/// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-person': 'p' } })) -> undefined
+/// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe&branch=1', { headers: { 'x-yak-branch': '2' } })) -> undefined
+/** Where the answer to a read of store `name` is kept (`storeOf`'s `kept`),
+ * or nothing when the read is someone's: only a read whose answer is the
+ * same for anybody who may make it is kept, so a kept answer standing in can
+ * show nobody what another may not see, and nobody misses a write of their
+ * own, since a read anybody makes carries no writer. The release is in the
+ * key, as what a query means is the release's. */
+export let keptKey = (name: string, req: Request): Request | undefined => {
+  let url = new URL(req.url)
+  if (req.method != 'GET' || url.pathname != '/query') return
+  if ([...SOMEONE, BRANCH].some((header) => req.headers.has(header))) return
+  let key = new URL(`https://yaks.app/_kept/${encodeURIComponent(name)}`)
+  key.search = url.search
+  key.searchParams.set('release', req.headers.get('x-yak-release') ?? '')
+  key.searchParams.set('across', req.headers.get(ACROSS) ?? '')
+  return new Request(key)
+}
+
 /** The fault a directory request held a second or more is filed under: the
  * directory is one object every request of the platform waits on, so a
  * second there is a second for whoever asked (graph.ts `#slow`). */
@@ -530,7 +582,9 @@ let storeAnswer = async (
  * page resending after a 202) names the idempotency key, and the door keeps
  * it. `wait` waits out each pause before a resend. `vocab` is what the store
  * speaks, which a refusal an older store gave mid-deploy is checked against;
- * without it, that refusal is answered as the skew it came in. */
+ * without it, that refusal is answered as the skew it came in. `kept` is
+ * where an app's reads anybody may make keep their answers (`keptKey`): one
+ * its store has not answered in {@link KEPT_WAIT} is answered from there. */
 export let storeOf = (
   ns: Namespace,
   name: string,
@@ -538,6 +592,7 @@ export let storeOf = (
   wait?: (ms: number) => Promise<void>,
   vocab?: QueryVocab,
   clock?: Clock,
+  kept?: () => Promise<Stored>,
 ): Door => {
   let send = (req: Request) => {
     let stub = placed(ns, name)
@@ -589,59 +644,93 @@ export let storeOf = (
     let headers: number | undefined
     let now = () => clock?.now() ?? Date.now()
     let sent: Promise<Response>
-    return answerBy(
-      (signal) => {
-        let started = now()
-        sent = answer(write ? req : cancelled(req, signal), () => {
-          headers = now() - started
-        })
-        return sent
-      },
-      GRAPH_WAIT,
-      (ms) => {
-        let error = Error('The Store did not answer its graph request in time')
-        let tags = {
-          request: `store ${path}`,
-          store: name,
-          elapsed_ms: String(ms),
-          headers_ms: headers == null ? undefined : String(headers),
-        }
-        let occurrence = filed(error, tags, { fault: STORE_TIMEOUT })
-        if (occurrence) {
-          // Workers Logs attaches the runtime trace to this line. Use the
-          // retained tracker occurrence to find its invocation without logging
-          // the Store name or query.
-          console.warn({
-            message: STORE_TIMEOUT,
-            occurrence: occurrence.entity.eid,
-            elapsed_ms: tags.elapsed_ms,
-            headers_ms: tags.headers_ms,
+    let bounded = (req: Request) =>
+      answerBy(
+        (signal) => {
+          let started = now()
+          sent = answer(write ? req : cancelled(req, signal), () => {
+            headers = now() - started
           })
-        }
-        if (write) {
-          background(apart(() =>
-            sent.then(
-              () => {},
-              (error) =>
-                caught(error, { request: `store ${path}`, store: name }),
-            )
-          ))
-        }
-        return Response.json({
-          error: 'StoreTimeout',
-          message: write
-            ? 'The Store has not confirmed the write. Check its state before trying again.'
-            : 'The Store is taking longer than usual. Try again shortly.',
-        }, {
-          status: 504,
-          headers: {
-            'cache-control': 'no-store',
-            ...occurrence ? { [FILED]: '1' } : {},
-          },
-        })
-      },
-      clock,
-    )
+          return sent
+        },
+        GRAPH_WAIT,
+        (ms) => {
+          let error = Error(
+            'The Store did not answer its graph request in time',
+          )
+          let tags = {
+            request: `store ${path}`,
+            store: name,
+            elapsed_ms: String(ms),
+            headers_ms: headers == null ? undefined : String(headers),
+          }
+          let occurrence = filed(error, tags, { fault: STORE_TIMEOUT })
+          if (occurrence) {
+            // Workers Logs attaches the runtime trace to this line. Use the
+            // retained tracker occurrence to find its invocation without logging
+            // the Store name or query.
+            console.warn({
+              message: STORE_TIMEOUT,
+              occurrence: occurrence.entity.eid,
+              elapsed_ms: tags.elapsed_ms,
+              headers_ms: tags.headers_ms,
+            })
+          }
+          if (write) {
+            background(apart(() =>
+              sent.then(
+                () => {},
+                (error) =>
+                  caught(error, { request: `store ${path}`, store: name }),
+              )
+            ))
+          }
+          return Response.json({
+            error: 'StoreTimeout',
+            message: write
+              ? 'The Store has not confirmed the write. Check its state before trying again.'
+              : 'The Store is taking longer than usual. Try again shortly.',
+          }, {
+            status: 504,
+            headers: {
+              'cache-control': 'no-store',
+              ...occurrence ? { [FILED]: '1' } : {},
+            },
+          })
+        },
+        clock,
+      )
+    let key = !write && kept ? keptKey(name, req) : undefined
+    if (key && kept) {
+      return keptRead(
+        kept,
+        key,
+        (stop) =>
+          bounded(
+            new Request(req, { signal: AbortSignal.any([stop, req.signal]) }),
+          ),
+        {
+          wait: KEPT_WAIT,
+          clock,
+          hold: background,
+          failed: (error) =>
+            caught(error, { request: 'kept answers', store: name }),
+          stood: (age) =>
+            filed(
+              Error(
+                'The Store did not answer a read in time; its kept answer stood in',
+              ),
+              {
+                request: `store ${path}`,
+                store: name,
+                kept_age_ms: String(age),
+              },
+              { fault: STORE_KEPT, level: 'warning' },
+            ),
+        },
+      )
+    }
+    return bounded(req)
   }
   return relaying(resending(doorOf(open, name, app), {
     report: (e, path) =>
