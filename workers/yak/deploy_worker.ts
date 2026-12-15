@@ -23,8 +23,15 @@ import { caught } from '@yaks/workerd/defects'
 import { connectedEnv } from './connections.ts'
 import { scriptName } from './dispatch.ts'
 import { barred } from '@yaks/tunnel/hosted'
-import { retirementRequested } from './durable-retirement.ts'
+import { type Pending, retirementRequested } from './durable-retirement.ts'
 import type { Clock } from './timing.ts'
+
+type Deployment = {
+  worker: string
+  ready: boolean
+  lines: string[]
+  retirement?: Pending | null
+}
 
 type Read = (path: string) => Promise<Uint8Array<ArrayBuffer> | null>
 
@@ -67,7 +74,7 @@ export let deployWorker = async (
   clock?: Clock,
   /** The app's bindings, when the caller asked for them ahead. */
   asked: ReturnType<typeof bindings> = bindings(env, app),
-) => {
+): Promise<Deployment> => {
   let store = storeName(space, app)
   let target = scriptOf(space, app)
   let { config, report } = parsed
