@@ -27,7 +27,7 @@ test('Profile lists its cards in its contents and names this browser first', asy
   let root = nav.closest('[data-contents-root]')!
   assertEquals(
     headings(root, nav.dataset.contents!).map((e) => e.label),
-    ['Profile', 'Signed-in browsers'],
+    ['Profile', 'Passkeys', 'Signed-in browsers'],
   )
   let rows = [...document.querySelectorAll('.Rows_Item')]
   assertEquals(rows.length, 1)
