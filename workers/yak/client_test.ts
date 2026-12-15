@@ -7,12 +7,25 @@ import {
   assertRejects,
   assertStringIncludes,
 } from '@std/assert'
-import { stub } from '@std/testing/mock'
 import { client as keeper } from '@yaks/client'
 import * as mod from '@yaks/platform/client'
 import { loadVocab } from '@yaks/vocab'
 import { test } from '@yaks/testing'
 import { browser, client, connector, kernel, seed, unique } from './probe.ts'
+
+// Keep each page's socket connecting so the first rows must arrive by
+// HTTP. Closing the page also stops its reconnect timer when the test ends.
+let open = (base: string) => {
+  let page = mod.store(base, {
+    connect: () => ({
+      readyState: 0,
+      send() {},
+      addEventListener() {},
+      close() {},
+    }),
+  })
+  return Object.assign(page, { [Symbol.dispose]: page.close })
+}
 
 // A row as a page reads one: the kind that names it, the spine, and a
 // component per name — what `query()` answers with, and what `subscribe()`
@@ -86,7 +99,7 @@ test('the served client: a page saves, lists and watches', async () => {
       mod.qr(`${mine.origin}/recipes/`, 'Scan to open Recipes'),
       'aria-label="Scan to open Recipes"',
     )
-    let store = mod.store(`${mine.origin}/recipes/api/`)
+    using store = open(`${mine.origin}/recipes/api/`)
 
     // Who is looking, asked before anything is asked of them (T-32679): the
     // page shapes itself on load instead of learning from a refusal after
@@ -113,7 +126,8 @@ test('the served client: a page saves, lists and watches', async () => {
     assertEquals((await wrongOwner.json()).error.code, 'write_owner_changed')
     assertEquals(await store.query('.doc'), [])
     assertEquals(owner.signIn, null) // already in; nowhere to send them
-    let guest = await mod.store(`${anyone.origin}/recipes/api/`).me()
+    using visitor = open(`${anyone.origin}/recipes/api/`)
+    let guest = await visitor.me()
     assertEquals([guest.person, guest.name, guest.role], [null, null, null])
     // A `public` app: a stranger reads and does not write, and is told where
     // signing in happens, holding this page as its return address (T-32593).
@@ -139,9 +153,6 @@ test('the served client: a page saves, lists and watches', async () => {
     // query on the connection the page already has. Keep the socket in its
     // connecting state in process so only HTTP can supply those first rows.
     {
-      using _socket = stub(globalThis, 'WebSocket', function () {
-        return { readyState: 0, addEventListener() {}, close() {} }
-      })
       let painted: Row[] | undefined
       let stop = store.subscribe('.doc', (rows: Row[]) => painted = rows)
       try {
@@ -168,9 +179,6 @@ test('the served client: a page saves, lists and watches', async () => {
     assertEquals(rows.length, 1)
     assertEquals(rows[0].entity.eid, cake)
     assertEquals(rows[0].filed.priority, 1)
-    using _socket = stub(globalThis, 'WebSocket', function () {
-      return { readyState: 0, addEventListener() {}, close() {} }
-    })
     let stop = store.subscribe(filter, () => {})
     try {
       assertEquals(await stop.ready, rows)
@@ -292,7 +300,7 @@ test('the served client: a page saves, lists and watches', async () => {
     // not a machine word (C-32574 item 2) — and, when signing in is the way
     // through, the door that does it, carrying this page back (T-32593).
     let strangers = await assertRejects(
-      () => mod.store(`${anyone.origin}/recipes/api/`).apply({ doc: {} }),
+      () => visitor.apply({ doc: {} }),
       Error,
       'sign in to change this app',
     )
@@ -311,8 +319,9 @@ test('the served client: a page saves, lists and watches', async () => {
     // A store at an address no app answers is refused in JSON, and the page
     // hears the refusal's own words, with the status beside them — never a
     // document quoted in its error line (C-32574 item 4).
+    using missing = open(`${mine.origin}/nowhere/api/`)
     let dumped = await assertRejects(
-      () => mod.store(`${mine.origin}/nowhere/api/`).query('.doc'),
+      () => missing.query('.doc'),
       Error,
       'no app at that address',
     )
@@ -365,20 +374,22 @@ test('the client at a pretty path, and a sibling app by path', async () => {
       configurable: true,
     })
     try {
-      await mod.store(`${mine.origin}/lending/api/`)
-        .apply({ doc: { title: 'Piranesi, lent' } })
+      using shelf = open(`${mine.origin}/lending/api/`)
+      await shelf.apply({ doc: { title: 'Piranesi, lent' } })
       // The guide's exact line: a path, not a URL. `new URL` takes no bare
       // path as a base, so the documented call threw `Invalid base URL`.
-      let lending = mod.store('/lending/api/')
+      using lending = open('/lending/api/')
       assertEquals(
         (await lending.query('.doc')).map((r: Row) => r.doc.title),
         ['Piranesi, lent'],
       )
       // The doors hang under that address, so a path that names the api
       // directory without the slash still means the directory.
-      assertEquals((await mod.store('/lending/api').query('.doc')).length, 1)
+      using short = open('/lending/api')
+      assertEquals((await short.query('.doc')).length, 1)
       // And the page's own app is a path like any other.
-      assertEquals(await mod.store('/reading/api/').query('.doc'), [])
+      using reading = open('/reading/api/')
+      assertEquals(await reading.query('.doc'), [])
     } finally {
       Reflect.deleteProperty(globalThis, 'location')
       if (held) Object.defineProperty(globalThis, 'location', held)
