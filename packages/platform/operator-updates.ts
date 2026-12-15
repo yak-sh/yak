@@ -343,9 +343,14 @@ let placesOf = async (
     String(comp(b, 'notification')?.from ?? '')
   let viaOf = (b: Bundle | undefined) => String(comp(b, 'created')?.via ?? '')
   let atOf = (b: Bundle | undefined) => String(comp(b, 'created')?.at ?? '')
-  let sources = [...new Set(rows.map(fromOf).filter(Boolean))]
+  // Repair sessions keep the error and the Operator's investigation. A
+  // request for help opens the person's own chat instead, including notices
+  // written before repair sessions became private.
+  let sources = [
+    ...new Set(rows.flatMap((b) => [fromOf(b), viaOf(b)]).filter(Boolean)),
+  ]
   let bySource = new Map(
-    (await store.g.get(sources, ['entry', 'result']))
+    (await store.g.get(sources, ['entry', 'result', 'operator_session']))
       .filter(Boolean).map((b) => [b.entity.eid, b]),
   )
   let beside = (b: Bundle | undefined) => {
@@ -379,9 +384,10 @@ let placesOf = async (
     }
   }
   return Promise.all(rows.map(async (b) => {
+    let via = viaOf(b), at = atOf(b)
+    if (comp(bySource.get(via), 'operator_session')?.channel == 'error') return
     let source = await placed(store, bySource.get(fromOf(b)))
     if (source) return source
-    let via = viaOf(b), at = atOf(b)
     if (via) {
       let found = await entryAt((seq) => before(store, via, seq), at)
       return await placed(store, found) ?? { chat: via }

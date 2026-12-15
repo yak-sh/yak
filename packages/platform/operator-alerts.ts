@@ -25,7 +25,7 @@ export type Notifying = (
 ) => Promise<{ notification: string; reaches: string }>
 
 /** The `notification_send` tool, kept by `notify`. */
-export let notificationSend = (notify: Notifying): Tool => ({
+export let notificationSend = (notify: Notifying, repair?: string): Tool => ({
   name: 'notification_send',
   title: 'Notify them',
   step: {
@@ -33,24 +33,29 @@ export let notificationSend = (notify: Notifying): Tool => ({
     done: 'Sent you a notification',
     icon: 'send',
   },
-  description:
-    'Tell the person you work for something when they are not in this conversation: when work they are waiting on finishes, or when they asked to be told. Nothing else you do outside a conversation with them reaches them; your last words in a run stay in its chat. A notice is shown alone on their Updates page, read later by someone who has not seen this conversation and may not be a programmer: one line saying what happened, with a link to the thing itself (the page, the app, the preview), never a report of your work, which stays in this chat it links to. No file names, tool names, ids or error messages. An ask is never a notice: a choice between things, or something only they can give or settle, is a decision_new of its own, one per ask. Write as yourself, in the first person (“I finished your [recipe page](…)”), and call them by the name they gave you. It reaches them the way they chose to be alerted on the Operator page: a notification on the browsers they allowed, a text, an email, or Updates alone; a reply to a text or an email reaches you here. Answers with how it reaches them. A text is paid from the space’s budget, an email counts against its mail.',
+  description: repair
+    ? 'Use once only if you need the person to act to finish the repair. Ask for that action in one plain sentence. Leave code, diagnostics and progress reports in your private work. This reaches their Updates and their chosen alert channel.'
+    : 'Tell the person you work for something when they are not in this conversation: when work they are waiting on finishes, or when they asked to be told. Nothing else you do outside a conversation with them reaches them; your last words in a run stay in its chat. A notice is shown alone on their Updates page, read later by someone who has not seen this conversation and may not be a programmer: one line saying what happened, with a link to the thing itself (the page, the app, the preview), never a report of your work, which stays in this chat it links to. No file names, tool names, ids or error messages. An ask is never a notice: a choice between things, or something only they can give or settle, is a decision_new of its own, one per ask. Write as yourself, in the first person (“I finished your [recipe page](…)”), and call them by the name they gave you. It reaches them the way they chose to be alerted on the Operator page: a notification on the browsers they allowed, a text, an email, or Updates alone; a reply to a text or an email reaches you here. Answers with how it reaches them. A text is paid from the space’s budget, an email counts against its mail.',
   parameters: {
     type: 'object',
     properties: {
       subject: {
         type: 'string',
-        description:
-          'One line naming the app and what happened, in plain words, as "Recipe box: the print button works again".',
+        description: repair
+          ? 'Name the app that needs their help.'
+          : 'One line naming the app and what happened, in plain words, as "Recipe box: the print button works again".',
       },
       text: {
         type: 'string',
-        description:
-          'One plain line to them in your own voice, standing on its own, with a Markdown link to the thing it tells of: "Your [recipe page](…) prints again."',
+        description: repair
+          ? 'What they need to do, in one sentence.'
+          : 'One plain line to them in your own voice, standing on its own, with a Markdown link to the thing it tells of: "Your [recipe page](…) prints again."',
       },
-      about: {
-        type: 'string',
-        description: 'The eid of the app or task it is about, if one.',
+      ...repair ? {} : {
+        about: {
+          type: 'string',
+          description: 'The eid of the app or task it is about, if one.',
+        },
       },
     },
     required: ['subject', 'text'],
@@ -58,12 +63,13 @@ export let notificationSend = (notify: Notifying): Tool => ({
   run: async (args, context) => {
     let words = String(args.text ?? '').trim()
     let subject = String(args.subject ?? '').trim()
+    let about = repair ?? args.about
     if (!words) throw new CallError('arguments', 'Say what to tell them.')
     return JSON.stringify(
       await notify({
         words,
         ...subject ? { subject } : {},
-        ...args.about ? { about: String(args.about) } : {},
+        ...about ? { about: String(about) } : {},
         ...context?.session ? { via: context.session } : {},
         ...context?.call ? { from: context.call.entity.eid } : {},
       }),

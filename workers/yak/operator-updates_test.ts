@@ -213,8 +213,8 @@ let FIXING = {
   memory_save: false,
 }
 
-test('a fixed break tells its person only what the Operator wrote them, linked to its chat', async () => {
-  let subscription = crypto.randomUUID()
+test('a repair asks for help in Updates without exposing its report or linking the repair chat', async () => {
+  let subscription = crypto.randomUUID(), app = crypto.randomUUID()
   await store.g.apply([{
     entity: { eid: subscription },
     wake: { for: ada },
@@ -224,17 +224,17 @@ test('a fixed break tells its person only what the Operator wrote them, linked t
     call('tool_load', { names: ['code_mode', 'subscription_cancel'] }),
     call('subscription_cancel', { subscription }),
     call('notification_send', {
-      subject: 'Recipes: printing works again',
-      text: 'The print button stopped working. I fixed it; nothing to do.',
+      subject: 'Recipes needs your help',
+      text: 'Please reconnect your printer so I can finish fixing Recipes.',
     }),
     call('task_update', { status: 'done' }),
     said('Fixed print.ts; app_deploy answered 200.'),
   )
-  await receive(store, {
+  let request = await receive(store, {
     space: eid,
     person: ada,
     channel: 'error',
-    app: 'recipes',
+    app,
   }, 'Fix this error in recipes')
   await service.drain()
   // Its words may be a visitor's: it changes and releases the app that
@@ -254,17 +254,26 @@ test('a fixed break tells its person only what the Operator wrote them, linked t
     false,
   )
   // It closes the app's break task, the one task it can update.
-  let [task] = await store.g.get([breakTask('recipes')])
+  let [task] = await store.g.get([breakTask(app)])
   assertEquals((task?.task as { status?: string } | undefined)?.status, 'done')
+  // Older versions also wrote the entire report into Updates.
+  await store.g.apply([notification({
+    to: ada,
+    words: 'print.ts:32 Error: connection refused',
+    id: request,
+  })], { trusted: true })
   let all = (await read(ada)).updates
-  let fixed = all.find((u) => u.subject == 'Recipes: printing works again')!
-  // It opens its run's chat at the call that wrote it, and that call is a
-  // line there the address scrolls to.
-  let [ran, wrote] = await store.g.get([fixed.from!.chat, fixed.from!.entry!])
-  assertEquals(!!ran.session, true)
-  assertEquals((wrote.call as { name: string }).name, 'notification_send')
-  assertEquals(await lands(fixed), true)
-  assertEquals(all.some((u) => u.words.includes('print.ts')), false)
+  let help = all.find((u) => u.subject == 'Recipes needs your help')!
+  assertEquals(
+    help.words,
+    'Please reconnect your printer so I can finish fixing Recipes.',
+  )
+  assertEquals(help.about, app)
+  assertEquals(chatAt({ slug: 'club' }, help), chatPath('club'))
+  let [kept] = await store.g.get([help.eid])
+  let [wrote] = await store.g.get([String((kept.notification as Comp).from)])
+  assertEquals((wrote.call as Comp).name, 'notification_send')
+  assertEquals(JSON.stringify(all).includes('print.ts'), false)
   assertEquals(await words(bo), [[false, 'Just for Bo.', true]])
 })
 
@@ -554,15 +563,15 @@ test('Updates hold only what was written to the person: no task state and no run
 })
 
 test('an old notice with only its run opens that run at the entry written last before it', async () => {
-  let fixed = (await read(ada)).updates
-    .find((u) => u.subject == 'Recipes: printing works again')!
-  let [row] = await store.g.get([fixed.eid])
+  let follow = (await read(ada)).updates
+    .find((u) => u.words == 'I set up the reminders.')!
+  let [row] = await store.g.get([follow.eid])
   let old = crypto.randomUUID()
   await store.g.apply([{
     entity: { eid: old },
     notification: { to: ada },
     doc: { body: 'Recipes prints again.' },
-    $actor: { by: eid, via: fixed.from!.chat },
+    $actor: { by: eid, via: follow.from!.chat },
   }], { trusted: true })
   let [kept] = await store.g.get([old])
   assertEquals(
@@ -570,7 +579,7 @@ test('an old notice with only its run opens that run at the entry written last b
     true,
   )
   let told = (await read(ada)).updates.find((u) => u.eid == old)!
-  assertEquals(told.from?.chat, fixed.from!.chat)
+  assertEquals(told.from?.chat, follow.from!.chat)
   assertEquals(typeof told.from?.entry, 'string')
   assertEquals(await lands(told), true)
 })
@@ -666,7 +675,7 @@ test("every notice links to the conversation it came from, the person's own wher
 
 test('a dismissed notice leaves the page and its count, shows under what was dismissed, and a question cannot be', async () => {
   let notice = (await read(ada)).updates
-    .find((u) => u.subject == 'Recipes: printing works again')!
+    .find((u) => u.subject == 'Recipes needs your help')!
   let before = (await read(ada)).waiting
   await updating(store, as(ada), { dismiss: notice.eid })
   let after = await read(ada)
@@ -685,7 +694,7 @@ test('a dismissed notice leaves the page and its count, shows under what was dis
   assertEquals((kept.doc as Comp).body, notice.words)
   assertEquals((attention.archived as Comp).by, ada)
   assertEquals((await cards(true)).map((c) => [c.subject, c.dismiss]), [
-    ['Recipes: printing works again', false],
+    ['Recipes needs your help', false],
   ])
   assertEquals((await cards()).every((c) => c.dismiss), true)
   await store.g.apply([{

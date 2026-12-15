@@ -3274,7 +3274,7 @@ export let operating = (
         : [],
       ...!heard && (channel == 'chat' || channel == 'voice') ? [goTo] : [],
       platformBug(ctx, space),
-      textSend(env, ctx, space, store),
+      ...channel == 'error' ? [] : [textSend(env, ctx, space, store)],
       whereaboutsShow(env, ctx.person!, space.eid, dir),
       updatesList({ store, space: space.eid, person: ctx.person!, dir: dir() }),
       activitySource(
@@ -3285,7 +3285,7 @@ export let operating = (
         ? [nameSet(() => kernelDir(env), ctx.person, space.eid)]
         : [],
       contactAdd(env, ctx, space, store),
-      notificationSend(ctx, space, store),
+      notificationSend(ctx, space, store, recovery?.app),
       mailSend(env, ctx, space, store),
       phoneSend(env, ctx, space, store),
       phoneNumbers(env, ctx, space, store),

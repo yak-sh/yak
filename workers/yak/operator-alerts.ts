@@ -594,7 +594,12 @@ let assignee = (row: Bundle) => String(part(row, 'filed')?.assignee ?? '')
 /** The Operator's `notification_send` (@yaks/platform/operator-alerts):
  * words for the person it works for, in their Updates and told to them the
  * way they chose (`alert`). */
-export let notificationSend = (ctx: Ctx, space: Space, store: Store): Tool =>
+export let notificationSend = (
+  ctx: Ctx,
+  space: Space,
+  store: Store,
+  repair?: string,
+): Tool =>
   told(async ({ words, subject, about, via, from }) => {
     let { notification } = await import('@yaks/platform/operator-updates')
     let row = notification({
@@ -617,4 +622,4 @@ export let notificationSend = (ctx: Ctx, space: Space, store: Store): Tool =>
     }
     let route = await routeFor(ctx.dir, ctx.person)
     return { notification: row.entity.eid, reaches: route?.by ?? 'updates' }
-  })
+  }, repair)
