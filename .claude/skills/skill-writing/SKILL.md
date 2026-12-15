@@ -1,11 +1,10 @@
 ---
 name: skill-writing
 description: >
-  Use when creating, editing, reviewing, renaming, splitting or merging
-  skills and their scripts/descriptions, fixing skill triggers, recording
-  durable lessons, or deciding whether knowledge belongs in a skill,
-  persona, README, comment or task. One agent’s brief is agent-briefs; prose
-  guides are writing-documentation.
+  Use when editing persona instructions, creating, editing, reviewing,
+  renaming, splitting or merging skills, fixing skill triggers, recording
+  durable lessons, or deciding where knowledge belongs. One agent’s brief
+  is agent-briefs; prose guides are writing-documentation.
 ---
 
 # Writing skills
@@ -204,11 +203,16 @@ or widen it. Add one only where nothing there caused the miss, and then say what
 good looks like, not what to avoid: a rule written for one case is how the next
 case goes wrong (M-58, M-4404, M-14769).
 
-The bar for an edit is the one it is scored by: the agent wearing the persona
-behaves as well or better, on this failure and on cases nobody showed you, and
-the persona is shorter than the one you were handed. For every instruction
-there is a way to say it in fewer words. Models tend to take the owner's words
-and expand on them; distill them instead (M-118).
+An edit carries forward the choices and actions each line teaches. A concrete
+example can settle a choice that the general rule leaves open. For instance,
+a host-wide change with a tested rollback is reversible (M-4492). Keep that
+distinction when you shorten the wording.
+
+Compare the original and edited persona with `yak trial` when useful
+(`packages/trial/README.md`, prompt-writing cases). Score the behavior that
+prompted the edit and held-out cases for behavior it should preserve. Prefer
+the shorter wording when it carries the same behavior. Keep the owner's words
+in their source and distill the instructions agents wear (M-118).
 
 ## Which agents load a skill
 
