@@ -48,10 +48,11 @@ that depends on texts, or move to the Plus plan.
 US carriers block texts to many people from a number that is not approved for
 business texting. A local number needs a 10DLC campaign, which `number_assign`
 records, and a toll-free number needs a verification, which `number_verify`
-files. `number_status` says what each number is approved for. Until then the
-number texts people who know it, and a text a carrier refuses is bounced with
-the carrier's reason. The page can ask `GET ./api/line` for `{number, campaign}`
-(either may be null) and warn its owner before a send to many people.
+files. `number_status(space)` lists what each number the space holds is approved
+for. Until then the number texts people who know it, and a text a carrier
+refuses is bounced with the carrier's reason. The page can ask `GET ./api/line`
+for `{number, campaign}` (either may be null) and warn its owner before a send
+to many people.
 
 What a number costs, and what it is approved to text, is on
 [Phone Numbers](https://yaks.app/docs/numbers.md).

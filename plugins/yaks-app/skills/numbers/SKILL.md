@@ -44,8 +44,10 @@ app's texts go from it and texts to it arrive in the app's store. On the space,
 the Operator texts from it and texts to it reach the Operator. A number is in
 one place at a time: assigning it moves it off wherever it was.
 
-`number_status` with `number` and `login: true` gives an owner the sign-in a
-softphone uses to make and take calls on a local number.
+Call `number_status(space)` without `number` to list what the space holds. To
+check one number, pass its E.164 number from that list, not one on offer from
+`number_find`. With a held `number` and `login: true`, an owner gets the sign-in
+a softphone uses to make and take calls on a local number.
 
 A person can also connect a number they already have, from their own voip.ms
 account, on the connections page, and their Operator texts from it. yaks.app

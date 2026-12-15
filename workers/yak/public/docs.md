@@ -520,8 +520,9 @@ provider's rate plus 25%, and texts $0.01 per segment, sent or received.
 
 A number texts people who know it. Texts to many people need carrier approval: a
 toll-free number's verification, which `number_verify` files, or a local
-number's 10DLC campaign, which `number_assign` records. `number_status` says
-what each number is approved for, and gives an owner a softphone's sign-in.
+number's 10DLC campaign, which `number_assign` records. `number_status(space)`
+lists what the space holds and what each number is approved for. With one of
+those numbers and `login: true`, it gives an owner a softphone's sign-in.
 `number_release` puts a number in the trash, where it keeps its monthly price
 until an owner confirms returning it; nothing returns it on its own. A person
 can also connect a number they already have from their own voip.ms account on
