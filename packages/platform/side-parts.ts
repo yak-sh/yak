@@ -297,7 +297,16 @@ export let choice = (
   }
   if (all.length < 2) {
     return [
-      h(Identity, { title: named(here) }, box(here, '', 'small')),
+      h(
+        Identity,
+        {
+          role: 'group',
+          'aria-label': named(here),
+          'data-tip': named(here),
+          tabIndex: 0,
+        },
+        box(here, '', 'small'),
+      ),
       make
         ? h(
           Identity.Add,
@@ -314,7 +323,7 @@ export let choice = (
     h(
       Select.Button,
       {
-        'data-tip': `Change space: ${named(here)}`,
+        'data-tip': named(here),
         'aria-label': `Change space: ${named(here)}`,
         'aria-haspopup': 'listbox',
       },

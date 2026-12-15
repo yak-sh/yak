@@ -94,7 +94,12 @@ export let Sidebar = (at: Sidebar) => {
           { className: 'Sidebar_Top' },
           h(
             'a',
-            { className: 'Sidebar_Brand', href: at.home, [HOLD]: '' },
+            {
+              className: 'Sidebar_Brand',
+              'data-tip': 'yaks.app',
+              href: at.home,
+              [HOLD]: '',
+            },
             h(Idle, { base: at.base, size: 36 }),
             worded('yaks.app'),
           ),

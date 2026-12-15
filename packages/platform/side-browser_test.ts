@@ -3,6 +3,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { client } from '@yaks/client'
+import { tips } from '@yaks/ui/parts'
 import { PAGE, SHOWN } from '@yaks/ui/navigate'
 import { ITEM, WANTED } from '@yaks/ux/context-menu'
 import type { Bundle } from '@yaks/graph'
@@ -100,6 +101,36 @@ let said = (root: Element) => ({
       .filter((b) => !b.hasAttribute('hidden'))
       .map((b) => [b.dataset.across || 'all', b.textContent]),
   ),
+})
+
+test('a collapsed side names existing and new app icons on hover and keyboard focus', async () => {
+  let root = drawn(talk, [ada])
+  let doc = root.ownerDocument
+  let { Event } = doc.defaultView!
+  let time = clock()
+  tips(doc, time)
+  root.classList.add('Sidebar-rail')
+  drawSide(root, talk, rows([ada], [app('notes', 'Notes')]))
+  let current = root.querySelector('.SideNav-rail a')!
+  let tip = () => doc.querySelector('[role=tooltip]')?.textContent
+  current.querySelector('img')!.dispatchEvent(
+    Object.assign(new Event('pointerover', { bubbles: true }), {
+      pointerType: 'mouse',
+    }),
+  )
+  await time.advance(300)
+  equal(tip(), 'Notes')
+  current.dispatchEvent(
+    Object.assign(new Event('pointerout', { bubbles: true }), {
+      pointerType: 'mouse',
+    }),
+  )
+  drawSide(root, talk, rows([ada], [app('notes'), app('lists', 'Lists')]))
+  let added = root.querySelector('.SideNav-rail a[data-key="lists"]')!
+  added.dispatchEvent(new Event('focusin', { bubbles: true }))
+  await time.advance(0)
+  equal(tip(), 'Lists')
+  equal(added.querySelector('.SideNav_Label')?.textContent, 'Lists')
 })
 
 test('the side draws the apps its rows hold: one made, one renamed, one gone', () => {

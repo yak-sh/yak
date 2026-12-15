@@ -1607,6 +1607,10 @@
      the current tab can cross the pencil line within its scrollport. */
   .Sidebar_Scroll {
     --overlap: calc(var(--stroke) + 6px);
+    /* Keep a permanent scrollbar on the outer edge, clear of the join.
+       Only the scrollport changes direction. */
+    direction: rtl;
+    scrollbar-width: thin;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -1615,7 +1619,31 @@
     overflow: hidden auto;
     overscroll-behavior: contain;
   }
+  /* Leave the scrollbar usable at either width. While folding, hide the
+     thumb without changing how much room it takes from the links. Two
+     names restart the animation if the person reverses the fold. */
+  @media (min-width: 701px) {
+    @keyframes Sidebar_Narrow {
+      from,
+      to {
+        scrollbar-color: transparent transparent;
+      }
+    }
+    @keyframes Sidebar_Widen {
+      from,
+      to {
+        scrollbar-color: transparent transparent;
+      }
+    }
+    .Sidebar_Scroll {
+      animation: Sidebar_Widen var(--motion-slow);
+    }
+    .Sidebar-rail .Sidebar_Scroll {
+      animation-name: Sidebar_Narrow;
+    }
+  }
   .Sidebar_Paper {
+    direction: ltr;
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
@@ -1675,18 +1703,31 @@
     display: grid;
     gap: .4rem;
   }
-  /* The space switcher's name starts where the links' labels below it do:
-     the links' pad, their 1.5rem slot for its tile, and their gap (pencil
-     SideNav.css). */
+  /* A long space name or a closed menu must never set the width of
+     the whole group. Give each label only what the icon leaves it. */
+  .Sidebar_Space,
+  .Sidebar_Section,
+  .Sidebar_Whose {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .Sidebar_Whose > :is(.Identity, .Identity_Add),
   .Sidebar_Whose .Select_Button {
-    --control-pad-inline: .6rem;
-    gap: .65rem;
+    display: grid;
+    align-items: center;
+    justify-content: center;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    column-gap: .65rem;
+    padding-inline: .6rem;
+  }
+  .Sidebar_Whose .Select_Button {
+    grid-template-columns: 1.5rem minmax(0, 1fr) 1em;
     font-weight: 700;
   }
   .Sidebar_Whose > .Identity {
-    grid-template-columns: 1.5rem minmax(0, 1fr);
-    column-gap: .65rem;
-    padding: .45rem .6rem;
+    padding-block: .45rem;
+  }
+  .Sidebar_Whose > .Identity_Add .Icon {
+    justify-self: center;
   }
   /* The connect dialog's space switcher is sized to the space it shows. */
   .Connect_Space {
@@ -1862,12 +1903,22 @@
       margin: 0;
     }
     .Sidebar_Whose .Select_Button,
-    .Sidebar_Whose > .Identity {
-      transition: padding-inline var(--motion-slow) var(--ease-out);
+    .Sidebar_Whose > :is(.Identity, .Identity_Add) {
+      transition: grid-template-columns var(--motion-slow) var(--ease-out),
+        column-gap var(--motion-slow) var(--ease-out);
     }
-    .Sidebar-rail .Sidebar_Whose .Select_Button,
-    .Sidebar-rail .Sidebar_Whose > .Identity {
-      padding-inline: 1rem 0;
+    .Sidebar-rail .Sidebar_Whose > :is(.Identity, .Identity_Add),
+    .Sidebar-rail .Sidebar_Whose .Select_Button {
+      column-gap: 0;
+      grid-template-columns: 1.5rem minmax(0, 0fr);
+    }
+    /* Keep the whole row pressable, leaving only the avatar in view. */
+    .Sidebar-rail .Sidebar_Whose .Select_Button {
+      --well: transparent;
+      grid-template-columns: 1.5rem minmax(0, 0fr) 0;
+      border-color: transparent;
+      box-shadow: none;
+      filter: none;
     }
     .Sidebar-rail .Sidebar_Whose > .Identity .Identity_Text {
       height: 1.5rem;

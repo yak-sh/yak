@@ -73,6 +73,7 @@ test('a fitted list keeps whole rows in its box and reveals the rest on request'
   assertEquals(at.said(), five)
   press()
   assertEquals(at.said(), [...all, 'Less'])
+  assertEquals(at.more.dataset.tip, 'Less')
   assertEquals(at.more.getAttribute('aria-expanded'), 'true')
   at.resize(230)
   changed()

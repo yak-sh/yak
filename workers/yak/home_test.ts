@@ -117,7 +117,7 @@ test('the side’s top keeps its words to one line, and the selector has no Chan
   )
   assertEquals(
     pick.getAttribute('data-tip'),
-    'Change space: Loch Lomond Allotments',
+    'Loch Lomond Allotments',
   )
   assertEquals(pick.querySelector('.Select_Caret')?.textContent, '')
   assert(pick.querySelector('.Select_Caret .Icon'))

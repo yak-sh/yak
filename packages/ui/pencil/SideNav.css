@@ -106,6 +106,6 @@
     transition: margin-right var(--motion-slow) var(--ease-out);
   }
   .SideNav-rail .SideNav_Link {
-    padding-inline: .6rem;
+    padding-inline: .6rem calc(.6rem + var(--nav-inset, 0px));
   }
 }
