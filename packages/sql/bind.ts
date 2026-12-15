@@ -1523,11 +1523,26 @@ let pointsAt = (ctx: Ctx, c: Pred): boolean =>
 let holdsLeading = (present: string[] | undefined, prop: string) =>
   present?.length == 1 && present[0] == prop
 
+// A partial index holds only the rows holding its `present` properties. It
+// answers a reference equality on its leading one, which only a holder can
+// meet, and any query that requires every one of them (`held`):
+// `.knock.target=P&.knock.at&.order=-knock.at` seeks `knock(target, at)` over
+// sent messages, where `knock(target)` read every message to P to sort them.
 let covers = (
   present: string[] | undefined,
   prop: string,
   populated: boolean,
-) => !present || populated && holdsLeading(present, prop)
+  held: (prop: string) => boolean = () => false,
+) => !present || populated && holdsLeading(present, prop) || present.every(held)
+
+// Whether a mandatory test of `comp` in `cs` needs a value of a property.
+let required = (ctx: Ctx, comp: string, cs: Clause[]) => {
+  let props = new Set(
+    localValues(ctx, comp, cs).filter((c) => needs(opOf(c), c.value))
+      .map((c) => c.path[1]),
+  )
+  return (prop: string) => props.has(prop)
+}
 
 // A compound seek consumes equalities before its first range. Indexes with
 // the same leading property can therefore ask very different amounts of work.
@@ -1539,6 +1554,7 @@ let indexFor = (
   populated = false,
 ) => {
   let predicates = localValues(ctx, comp, cs)
+  let held = required(ctx, comp, cs)
   let order = find<Order>(cs, 'order')?.value.replace(/^-/, '')
   let score = (props: string[]) => {
     let eq = 0
@@ -1566,7 +1582,7 @@ let indexFor = (
   // The first of the best, each index scored once.
   let best: { name: string; n: number } | undefined
   for (let { props, present } of ctx.v.indexes(comp)) {
-    if (props[0] != prop || !covers(present, prop, populated)) continue
+    if (props[0] != prop || !covers(present, prop, populated, held)) continue
     let name = availableIndex(ctx, comp, props)
     if (!name) continue
     let n = score(props)
@@ -3989,7 +4005,7 @@ let seeksPage = (ctx: Ctx, cs: Clause[]): boolean => {
       return comp != 'entity' && !!p && !p.computed &&
         !computed(ctx.v, comp) && !ctx.derived[c.path.join('.')] &&
         ctx.v.indexes(comp).some((i) =>
-          covers(i.present, prop, pointsAt(ctx, c)) &&
+          covers(i.present, prop, pointsAt(ctx, c), required(ctx, comp, cs)) &&
           i.props[0] == prop &&
           `${comp}.${i.props[1]}` == order &&
           !!availableIndex(ctx, comp, i.props)
