@@ -2283,8 +2283,7 @@ export class Store extends Durable {
             throw new Refused('The app is unavailable.')
           }
           let authority = this.#authority(actor)
-          let person = authority?.person ?? actor?.by ??
-            (actor?.via ? null : app)
+          let person = runsAs(app, actor, authority?.person, false)
           let level = person == app
             ? 'editor' as const
             : person && !authority?.visit
