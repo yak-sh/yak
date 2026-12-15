@@ -3381,7 +3381,21 @@ let shapeOr = (
 
 // Equalities of one stored reference share one indexed read. Keeping them
 // as an OR builds a union of whole histories before a text hit can test the
-// reference on its own row.
+// reference on its own row. The query is rewritten once, before any of it is
+// planned: a list only some steps saw drove its statement from the whole
+// component in order, with no index seeking the list (T-7543).
+let referenceLists = (ctx: Ctx, cs: Clause[]): Clause[] => {
+  let out = cs.map((c) => {
+    if (c.kind != 'and' && c.kind != 'or') return c
+    let clauses = referenceLists(ctx, c.clauses)
+    return referenceList(
+      ctx,
+      clauses == c.clauses ? c : { ...c, clauses } as Clause,
+    )
+  })
+  return out.every((c, i) => c == cs[i]) ? cs : out
+}
+
 let referenceList = (ctx: Ctx, c: Clause): Clause => {
   if (c.kind != 'or' || claims(ctx, 'pred')) return c
   let [first] = c.clauses
@@ -3413,7 +3427,7 @@ let conjuncts = (ctx: Ctx, clauses: Clause[]): Cond[] => {
     string,
     { clause: Pred; sql: string; required: boolean }[]
   >()
-  let siblings = flattened(clauses).map((c) => referenceList(ctx, c))
+  let siblings = flattened(clauses)
   for (let c of siblings) {
     if (
       c.kind != 'pred' || c.not || c.where || c.path.length != 2 ||
@@ -4140,7 +4154,7 @@ let beginning = (
   ctx.bounded = finite != null || named(ctx, ast)
   ctx.narrowed = narrowed(ctx, ast.clauses)
   ctx.few = few(ctx, ast.clauses)
-  ctx.worn = wornBy(flattened(ast.clauses).map((c) => referenceList(ctx, c)))
+  ctx.worn = wornBy(ast.clauses)
   for (let e of ctx.ext) {
     let preparing = false
     let view = (read: (e: Extension) => Raw | null): Screen => {
@@ -5466,6 +5480,8 @@ export let prepared = (
     references: opts.references,
     visibility: scope?.visibility ?? opts.visibility,
   }
+  let clauses = referenceLists(ctx, ast.clauses)
+  if (clauses != ast.clauses) ast = { ...ast, clauses }
   ctx.lacks = flattened(ast.clauses).flatMap((c) => {
     let hops = lackOf(ctx, c)
     return hops ? [hops] : []
