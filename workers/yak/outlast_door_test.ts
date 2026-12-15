@@ -42,6 +42,43 @@ let lend = async (bindings: Partial<Env>, prepare?: (env: Env) => void) => {
   })
 }
 
+// Each case's own person and space, seeded as the file loads, with an app
+// named site where the case works on one.
+let seeded = async (apps: Record<string, string[]>) => {
+  let made: Record<
+    string,
+    { space: string } & Awaited<ReturnType<typeof seed>>
+  > = {}
+  for (let [name, its] of Object.entries(apps)) {
+    let space = unique(name)
+    made[name] = { space, ...await seed(k, [{ slug: space, apps: its }]) }
+  }
+  return made
+}
+let site = ['site']
+let sites = await seeded({
+  lostRun: [],
+  writeBegun: [],
+  refusal: site,
+  cut: site,
+  deploy: site,
+  feedback: site,
+  recovers: site,
+  written: site,
+  first: site,
+  admin: site,
+  burst: site,
+  beside: site,
+  remade: site,
+  moved: site,
+  resumes: site,
+  pins: site,
+  sandbox: [],
+  parallel: site,
+  link: site,
+  sandboxWait: [],
+})
+
 let scriptOf =
   (agent: ReturnType<typeof connector>) => async (script: string) => {
     let out = await agent.call('tools/call', {
@@ -83,8 +120,7 @@ test('the gateway does not repeat a code_mode write after losing its run', async
     }
   })
   try {
-    let space = unique('outlast')
-    let { cookie } = await seed(k, [{ slug: space, apps: [] }])
+    let { space, cookie } = sites.lostRun
     let agent = connector(k, cookie)
     let answer = scriptOf(agent)(
       `let result = await tools.yaks.app_new({
@@ -258,8 +294,7 @@ test('a write begun after the handle was issued is never replayed on pickup', as
     }
   })
   try {
-    let space = unique('outlast')
-    let { cookie } = await seed(k, [{ slug: space, apps: [] }])
+    let { space, cookie } = sites.writeBegun
     let agent = connector(k, cookie)
     let first = scriptOf(agent)(`
       let reply = await tools.yaks.app_new({
@@ -320,8 +355,7 @@ test('a preview refusal is readable by the same handle after the host restarts',
     },
   }, (env) => restart = outlasts(env, { time }))
   try {
-    let space = unique('outlast')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let { space, cookie } = sites.refusal
     let agent = connector(k, cookie)
     await agent.tool('app_files', {
       space,
@@ -383,8 +417,7 @@ test('a draft preview handle opens its page again after a restart cuts the brows
     },
   }, (env) => restart = outlasts(env, { time }))
   try {
-    let space = unique('outlast')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let { space, cookie } = sites.cut
     let agent = connector(k, cookie)
     await agent.tool('app_files', {
       space,
@@ -424,8 +457,7 @@ test('app_deploy through the door runs in its caller’s object and answers its 
     {},
     (env) => outlasts(env, { named: (name) => void names.push(name) }),
   )
-  let space = unique('outlast')
-  let { cookie, person } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let { space, cookie, person } = sites.deploy
   let agent = connector(k, cookie)
   assertStringIncludes(
     await agent.tool('app_deploy', { space, app: 'site' }),
@@ -440,8 +472,7 @@ test('app_deploy through the door runs in its caller’s object and answers its 
 // which keeps the app the run opened for the session that asked.
 test('feedback keeps the last app opened by app_new, outlasting preview', async () => {
   await lend({}, (env) => outlasts(env))
-  let space = unique('feedback-app')
-  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let { space, cookie } = sites.feedback
   let agent = connector(k, cookie)
   await agent.call('initialize', HELLO)
   let say = (text: string) => agent.tool('feedback', { text })
@@ -484,8 +515,7 @@ test('an app_deploy handle recovers the committed release after a restart', asyn
     },
   }, (env) => restart = outlasts(env, { time }))
   try {
-    let space = unique('outlast')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let { space, cookie } = sites.recovers
     let agent = connector(k, cookie)
     let target = { space, app: 'site' }
     let staged = await agent.answer('app_files', {
@@ -567,8 +597,7 @@ test('a write to a previewed draft builds its state before the next preview asks
       }),
     }
   })
-  let space = unique('preview-written')
-  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let { space, cookie } = sites.written
   let agent = connector(k, cookie)
   let scope = { space, app: 'site' }
   let write = (content: string, draft?: string) =>
@@ -610,8 +639,7 @@ test('a write to a draft nobody previewed builds its state before its first prev
       }),
     }
   })
-  let space = unique('preview-first')
-  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let { space, cookie } = sites.first
   let agent = connector(k, cookie)
   let scope = { space, app: 'site' }
   let wrote = await agent.answer('app_files', {
@@ -645,8 +673,7 @@ test('the platform admin previews its draft of an app in a space it holds no sea
       }),
     }
   })
-  let space = unique('preview-admin')
-  await seed(k, [{ slug: space, apps: ['site'] }])
+  let { space } = sites.admin
   let admin = connector(k, k.owner.cookie)
   let scope = { space, app: 'site' }
   let wrote = await admin.answer('app_files', {
@@ -702,8 +729,7 @@ test('a burst of writes builds its draft once, after the last, and the preview a
         })),
     }
   })
-  let space = unique('preview-burst')
-  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let { space, cookie } = sites.burst
   let agent = connector(k, cookie)
   let scope = { space, app: 'site' }
   await k.settled()
@@ -785,8 +811,7 @@ test('a first draft preview sets up its branch while the draft compiles', async 
     }
   })
   try {
-    let space = unique('preview-beside')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let { space, cookie } = sites.beside
     let agent = connector(k, cookie)
     let scope = { space, app: 'site' }
     let wrote = await agent.answer('app_files', {
@@ -867,8 +892,7 @@ test('a draft preview keeps the state it built when its serving release is made 
         })),
     }
   })
-  let space = unique('preview-remade')
-  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let { space, cookie } = sites.remade
   let agent = connector(k, cookie)
   let scope = { space, app: 'site' }
   let first = await agent.answer('app_files', {
@@ -942,8 +966,7 @@ test('app_preview follows the same draft after an edit supersedes its build', as
       }),
     }
   })
-  let space = unique('preview-moved')
-  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let { space, cookie } = sites.moved
   let agent = connector(k, cookie)
   let scope = { space, app: 'site' }
   let write = (content: string, draft?: string) =>
@@ -1028,8 +1051,7 @@ test('a draft preview handle resumes preparation after a restart', async () => {
     }
   })
   try {
-    let space = unique('outlast')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let { space, cookie } = sites.resumes
     let agent = connector({
       host: k.host,
       at: async (...args) => {
@@ -1129,8 +1151,7 @@ test('draft previews reuse the compile and npm pins after edits', async () => {
       },
     }
   })
-  let space = unique('preview-compile')
-  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let { space, cookie } = sites.pins
   let agent = connector(k, cookie)
   let scope = { space, app: 'site' }
   let first = await agent.answer('app_files', {
@@ -1216,8 +1237,7 @@ test('a sandbox command handle recovers its process without launching it twice',
     }
   })
   try {
-    let space = unique('outlast')
-    let { cookie } = await seed(k, [{ slug: space, apps: [] }])
+    let { space, cookie } = sites.sandbox
     let agent = connector(k, cookie)
     let cmd = 'echo kept output'
     let first = agent.answer('sandbox_exec', { cmd, space, timeout: 5 })
@@ -1272,11 +1292,7 @@ test('parallel Operator previews return handles and keep each viewport and scree
     outlasts(env, { time })
   })
   try {
-    let space = unique('outlast')
-    let { person, cookie, eids } = await seed(k, [{
-      slug: space,
-      apps: ['site'],
-    }])
+    let { space, person, cookie, eids } = sites.parallel
     let agent = connector(k, cookie)
     let files = await agent.answer('app_files', {
       space,
@@ -1390,8 +1406,7 @@ test('a private preview link reports preparation while draft files build', async
     }
   })
   try {
-    let space = unique('link')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let { space, cookie } = sites.link
     let agent = connector(k, cookie)
     let args = { space, app: 'site' }
     let first = await agent.answer('app_preview', {
@@ -1503,8 +1518,7 @@ test('sandbox_wait and sandbox_exec report progress and resume after workbench p
     }
   })
   try {
-    let space = unique('outlast')
-    let { cookie } = await seed(k, [{ slug: space, apps: [] }])
+    let { space, cookie } = sites.sandboxWait
     let agent = connector(k, cookie)
     let pause = async (tool: string, args: Record<string, unknown>) => {
       let wake = Promise.withResolvers<void>()
