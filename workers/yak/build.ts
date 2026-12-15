@@ -134,6 +134,9 @@ export class Builder extends Durable {
   // What the pages watching the Operator are told, once it is at work.
   #frames?: ReturnType<typeof import('./operator-host.ts').operatorFrames>
   #arming?: Promise<void>
+  // Those waiting in this object on its store's commits, each told as one
+  // lands (operator-conversations.ts `settled`).
+  #heard = new Set<() => void>()
   #revivals = 0
   // When the Operator's work stops starting runs (the alarm's slice),
   // and whether the alarm's drain is working it: beside a drain a write's
@@ -900,7 +903,13 @@ export class Builder extends Durable {
         held,
         space,
         args,
-        (s) => settled(operator.store.g, s),
+        (s) =>
+          settled(operator.store.g, s, {
+            heard: (stirred) => {
+              this.#heard.add(stirred)
+              return () => this.#heard.delete(stirred)
+            },
+          }),
       ),
     )
   }
@@ -991,10 +1000,12 @@ export class Builder extends Durable {
           return logosOf(ctxOf(this.#env).graph.read, this.#env, named)
         }
         owing(store.fx, () => this.#work())
-        // A commit here stirs the subscriptions over this store, one stir at
-        // a time: one under way already looks after the commit.
+        // A commit here wakes those waiting on this store's commits, and
+        // stirs the subscriptions over it, one stir at a time: one under way
+        // already looks after the commit.
         let stirring = false
         store.g.use(ownCommits(() => {
+          for (let stirred of this.#heard) stirred()
           if (stirring) return
           stirring = true
           this.#ctx.waitUntil?.(

@@ -14,7 +14,7 @@ import {
   taskSession,
   transcriptBack,
 } from '@yaks/session'
-import { changes } from '@yaks/session/wait'
+import { changes, type Heard } from '@yaks/session/wait'
 import type { Space } from '@yaks/platform/directory-types'
 import { attachedOf, type File } from '@yaks/platform/operator-files'
 import { attachmentRows } from '@yaks/blob/attachment'
@@ -101,14 +101,19 @@ export let ended = async (g: Graph, session: string) =>
   ENDED.has(await entryStatus(g, session))
 
 /** Until the conversation `session` ends, or `timeout` passes, read again
- * as the store writes while its own alarm works it. */
+ * as the store writes while its own alarm works it: as each commit lands,
+ * where the store's process tells of them (`heard`). */
 export let settled = async (
   g: Graph,
   session: string,
-  o: { timeout?: number; clock?: Clock } = {},
+  o: { timeout?: number; clock?: Clock; heard?: Heard } = {},
 ) => {
   for await (
-    let done of changes(g, { timeout: o.timeout ?? 25_000, clock: o.clock })
+    let done of changes(g, {
+      timeout: o.timeout ?? 25_000,
+      clock: o.clock,
+      heard: o.heard,
+    })
   ) if (done || await ended(g, session)) return
 }
 

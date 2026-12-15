@@ -94,3 +94,48 @@ test('an already-aborted wait still makes its final read', async () => {
   }
   assertEquals(seen, [true])
 })
+
+// The store's own commits, as a process that holds it tells of them.
+let commits = () => {
+  let heard = new Set<() => void>()
+  return {
+    heard: (
+      stirred: () => void,
+    ) => (heard.add(stirred), () => heard.delete(stirred)),
+    commit: () => heard.forEach((stirred) => stirred()),
+    get hearing() {
+      return heard.size
+    },
+  }
+}
+
+test('a commit heard in process is read at once, not on the next beat', async () => {
+  let time = clock(), revision = 1, store = commits()
+  let it = changes({ storage: { revision: () => revision } }, {
+    every: 60_000,
+    clock: time,
+    heard: store.heard,
+  })
+  assertEquals((await it.next()).value, false)
+  let next = it.next()
+  await flush()
+  revision++
+  store.commit()
+  assertEquals((await next).value, false)
+  await it.return(undefined)
+  assertEquals(store.hearing, 0)
+})
+
+test('a commit heard during the caller read is not missed', async () => {
+  let time = clock(), revision = 1, store = commits()
+  let it = changes({ storage: { revision: () => revision } }, {
+    every: 60_000,
+    clock: time,
+    heard: store.heard,
+  })
+  assertEquals((await it.next()).value, false)
+  revision++
+  store.commit()
+  assertEquals((await it.next()).value, false)
+  await it.return(undefined)
+})
