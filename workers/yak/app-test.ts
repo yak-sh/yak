@@ -2,6 +2,7 @@
 // store. The Dynamic Worker gets the branch's query and apply operations.
 import { type Evaluate, HOSTED_LIMITS } from '@yaks/code-mode'
 import { mint } from '@yaks/graph'
+import { eq, stringify } from '@yaks/query'
 import {
   type Answered,
   ENTRY,
@@ -34,8 +35,12 @@ import { anew, drafting, draftsOf, selecting } from './written.ts'
 import { configured } from './deploy_worker.ts'
 import { clock } from './timing.ts'
 
-// The read that warms a branch before its tests.
-let WARM = '.entity .limit=1'
+// The read that warms a branch before its tests: one entity sought by an eid
+// no row holds, which reads the store's words and schema and no row. Any
+// entity (`.entity .limit=1`) is a scan where its reader may see none:
+// PrintBound's test branch screened 113,403 rows to answer nothing (bug
+// 1320bf32).
+let warm = () => stringify(eq('entity.eid', mint()))
 
 // A count the store's answer carries in a header (graph.ts `countedAnswer`).
 let counted = (response: Response, name: string) =>
@@ -158,7 +163,7 @@ export let suiteRan = async (
             // What a branch's first read costs (its schema read, the
             // isolate's first look at its words) varies with what the
             // isolate already did, so it is spent here, counted for nobody.
-            await call('query', JSON.stringify({ q: WARM }))
+            await call('query', JSON.stringify({ q: warm() }))
             return { call, drop }
           } catch (error) {
             await drop()

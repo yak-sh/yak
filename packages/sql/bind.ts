@@ -3083,6 +3083,12 @@ let requiredOwners = (ctx: Ctx, c: Clause): string[] => {
 // page's rows are and in what order never turns on it.
 let wanted = (c: Clause): boolean => c.kind == 'pred' && opOf(c) == 'want'
 
+// Whether a clause is a component's bare presence (`.app`), testing nothing
+// its holders hold.
+let presenceOnly = (c: Clause): boolean =>
+  c.kind == 'pred' && !c.not && !c.where && c.path.length == 1 &&
+  c.op == '!' && c.value == null
+
 // Whether no entity a clause admits has a number, as the store tells it
 // (`Census.numbered`): a conjunction's where one of its parts', an
 // alternation's where each arm's, and a test's where the component it needs
@@ -5793,7 +5799,11 @@ let halved = (ast: And, ctx: Ctx): Frag | undefined => {
     : after
     ? holders(ctx, filters)
     : undefined
-  if (!held) return
+  // Few holders are read whole from their component and put in order. The
+  // number's walk probes every numbered entity to fill its page: a search of
+  // the directory's few models (`.model.name~=gpt`) read 224,124 of them for
+  // the two it found (bug 625f0460).
+  if (!held || ctx.crowded?.(held, PREFIX) === false) return
   let directives = after ? [limit, after] : [limit]
   let page = (half: Ctx['half'], has: Pred): Query => {
     let q = lower({ kind: 'and', clauses: [...filters, has, ...directives] }, {
@@ -5816,7 +5826,13 @@ let halved = (ast: And, ctx: Ctx): Frag | undefined => {
     op,
     value: op == '=' ? { kind: 'scalar', raw: '' } : null,
   })
-  let shapes = filters.filter((c) => !wanted(c)).length == 1
+  // Each shape's numberless holders are read off the number's index with no
+  // test: only a page of bare holders (`.app`) is that. A test on them
+  // (`.model.name~=gpt`) is read from the component, where it is run; read
+  // off the shapes, every numberless model answered a search that matched
+  // none of them.
+  let lone = filters.filter((c) => !wanted(c))
+  let shapes = lone.length == 1 && presenceOnly(lone[0])
     ? shaped(ctx, held)
     : undefined
   let rest = shapes
