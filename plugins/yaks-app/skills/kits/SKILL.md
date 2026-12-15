@@ -82,7 +82,7 @@ lists named parts. For example, use
 | Action menu              | `Menu` and `Menu.Item`. For server-rendered menus, `menus()` binds a `data-menu-trigger` to the menu.                                                                        |
 | Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values. |
 | Dialog                   | `Modal` for a native dialog holding a card, or `Layer` for a side or bottom sheet.                                                                                           |
-| Card                     | `Card` with `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub`.                                                                                                        |
+| Card or section          | `Card` or `Section` for a title, actions and body. `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub` are available for custom layouts.                                |
 | Header                   | `AppShell.Bar` for the app toolbar, `Head` for an entity.                                                                                                                    |
 | Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |
@@ -107,6 +107,18 @@ never writes its own scrolling, draft keeping or Enter handling:
 The
 [@yaks/ux behavior lookup](https://github.com/yak-sh/yak/blob/main/packages/ux/README.md#behavior-lookup)
 lists the rest.
+
+## Empty containers
+
+Give `Card` or `Section` a `title`, `actions` and body children. The title and
+actions form the heading. The container collapses when its body is empty, and an
+enclosing kit container can collapse with it. Pass `empty` with a message or
+action to show an empty state. Use `empty={true}` to keep the heading and its
+actions visible on their own.
+
+`Rows` also accepts `empty`. Empty containers stay mounted in the browser, so
+adding rows later reveals the list and its enclosing containers. Use `Answer`
+for data that is loading or could not be read from the store.
 
 ## Packages
 
@@ -423,9 +435,9 @@ already on screen stay while the next answer comes.
 A list of entries is `Rows`, one `Rows.Item` each: `Rows.Main` holding the
 entry's `Rows.Name` over its `Rows.Meta`, and `Rows.Actions` for buttons that
 act on it. A list to pick from holds `Tile`s, each with `Tile.Title` and
-`Tile.Sub`, the picked one with `mod: 'on'`. An empty list is `Empty` with an
-`Empty.Title` and a line saying how to start. Progress toward a number is
-`Meter`; a series over days is `sparkline` or `columns` from `@yaks/ui/chart`; a
-table whose columns sort is `Sort` from `@yaks/ux` over `Table`. Every part is
-listed with its pieces and variants in the @yaks/ui README at
+`Tile.Sub`, the picked one with `mod: 'on'`. Use `Empty` for an empty-state
+heading and a line saying how to start. Progress toward a number is `Meter`; a
+series over days is `sparkline` or `columns` from `@yaks/ui/chart`; a table
+whose columns sort is `Sort` from `@yaks/ux` over `Table`. Every part is listed
+with its pieces and variants in the @yaks/ui README at
 <https://jsr.io/@yaks/ui>.
