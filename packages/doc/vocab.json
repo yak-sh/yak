@@ -17,6 +17,7 @@
           "type": "string",
           "search": true,
           "contains": "property",
+          "index": true,
           "description": "the one line an entity is known by"
         },
         "body": {
