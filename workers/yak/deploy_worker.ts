@@ -18,6 +18,8 @@ import { type Config, idReport, parse, type Parsed } from './wrangler_app.ts'
 import type { Compiled } from './esbuild.ts'
 import { meta } from './speaks.ts'
 import { refuse } from '@yaks/tools/arguments'
+import { CallError } from '@yaks/tools/errors'
+import { part } from '@yaks/effects/progress'
 import { caught } from '@yaks/workerd/defects'
 import { connectedEnv } from './connections.ts'
 import { scriptName } from './dispatch.ts'
@@ -171,8 +173,28 @@ export let deployWorker = async (
     )
     return { release, classes: classes ?? release }
   }
-  let { release, classes } =
-    await (clock ? clock.time('worker_upload', send) : send())
+  let uploaded = await part(
+    () => clock ? clock.time('worker_upload', send) : send(),
+    (error) => {
+      if (error instanceof CallError) throw error
+      caught(error, {
+        request: 'worker upload',
+        space: space.slug,
+        app: app.slug,
+      })
+    },
+  )
+  if (!uploaded.ok) {
+    return {
+      worker,
+      ready: false,
+      lines: [
+        ...report,
+        'The worker host didn’t confirm the upload. The live version hasn’t changed.',
+      ],
+    }
+  }
+  let { release, classes } = uploaded.value
   worker = release.worker || scriptName(target)
   let retirement = await retirementRequested(
     env,

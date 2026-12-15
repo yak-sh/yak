@@ -618,6 +618,25 @@ test('a refused provisioning scope keeps draft files private and uploads no work
   }
 })
 
+test('an interrupted worker upload names the kept draft and allows the same release to be retried', async () => {
+  let k = await fixture()
+  try {
+    await k.write({})
+    let [draft] = await k.dir.drafts(k.app)
+    k.state.fail = '/scripts/'
+    let error = await assertRejects(() => k.tool('app_deploy'), Error)
+    assertStringIncludes(error.message, draft.eid)
+    assertStringIncludes(error.message, 'upload')
+    assertEquals(error.message.includes('test-token'), false)
+    assertEquals((await k.dir.deploys(k.app)).length, 0)
+    k.state.fail = ''
+    await k.tool('app_deploy', { draft: draft.eid })
+    assertEquals((await k.dir.deploys(k.app)).length, 1)
+  } finally {
+    await k.done()
+  }
+})
+
 test('a missing explicit main refuses before resource creation, upload or deletion', async () => {
   let k = await fixture()
   try {

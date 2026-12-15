@@ -2296,9 +2296,9 @@ let published = async (
       progress({ state: 'failed' }, {
         kept: closing ? `Draft ${closing.eid} was kept.` : undefined,
         pending: '',
-        failed: `app_deploy did not deploy the worker: ${
+        failed: `app_deploy did not activate this release. ${
           deployed.lines.join('; ')
-        }. Retry app_deploy after resolving the worker issue.`,
+        } Retry app_deploy after resolving the worker issue.`,
       }).message,
     )
   }

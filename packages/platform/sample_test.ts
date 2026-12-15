@@ -53,8 +53,9 @@ let fixture = async () => {
         await prepare?.()
         return demo
       },
-      clear: async (store) => {
+      clear: (store) => {
         cleared.push(store)
+        return Promise.resolve()
       },
     }))
     await worker.work(g, undefined, 1)
