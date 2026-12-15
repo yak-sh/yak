@@ -51,6 +51,11 @@ binding = "KERNEL"
 service = "yak"
 
 [[services]]
+binding = "RELEASE_ASSETS"
+service = "yak"
+entrypoint = "ReleaseAssets"
+
+[[services]]
 binding = "QUERY"
 service = "yak-query"
 
@@ -143,6 +148,11 @@ dataset = "yak_route_memory_staging"
 [[env.staging.services]]
 binding = "KERNEL"
 service = "yak-staging"
+
+[[env.staging.services]]
+binding = "RELEASE_ASSETS"
+service = "yak-staging"
+entrypoint = "ReleaseAssets"
 
 [[env.staging.services]]
 binding = "QUERY"

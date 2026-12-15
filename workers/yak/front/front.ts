@@ -89,13 +89,14 @@ import {
   type Bound,
   budgeted,
   hedged,
+  readable,
   readWithFallback,
   resending,
 } from '@yaks/workerd/fetch'
 import { workerWaits } from '@yaks/platform/app-worker'
 import { gzipped } from '@yaks/workerd/gzip'
 import { pageKind } from '@yaks/platform/interaction'
-import { releaseFile } from '@yaks/web/release-assets'
+import { releaseFile, releaseScript } from '@yaks/web/release-assets'
 import { wakeStore } from '@yaks/platform/store-wake'
 import { visitorLocation } from '@yaks/platform/visitor-location'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -114,6 +115,7 @@ export type Lent = { waitUntil: (work: Promise<unknown>) => void }
 export type FrontEnv = Host & {
   // The uncached gateway, cached Site, and the Store named by a kept page.
   KERNEL: Bound
+  RELEASE_ASSETS?: Bound
   QUERY?: Pick<Fetcher, 'fetch'>
   SITE: Pick<Fetcher, 'fetch'>
   PUBLIC_SITE?: Pick<Fetcher, 'fetch'>
@@ -509,6 +511,57 @@ let report = (
   )
 }
 
+// The static asset router can answer without starting the kernel, so its
+// failure needs a separate door to the bytes archived before promotion.
+let recoverModule = async (
+  req: Request,
+  res: Response,
+  env: FrontEnv,
+  ctx: Lent,
+  signal: AbortSignal,
+): Promise<Response> => {
+  let path = new URL(req.url).pathname
+  if (
+    !env.RELEASE_ASSETS || !readable(req) || !releaseScript.test(path) ||
+    hostOf(req, env) != apex(env)
+  ) return res
+  let tags = { asset: path, status: String(res.status) }
+  report(
+    new Error(`Release asset origin answered ${res.status}`),
+    env,
+    ctx,
+    'front release asset',
+    req,
+    tags,
+    'release asset origin error',
+  )
+  let archived = await env.RELEASE_ASSETS.fetch(
+    new Request(req, {
+      signal: AbortSignal.any([req.signal, signal]),
+    }),
+  ).catch((error) => {
+    if (!req.signal.aborted && !signal.aborted) {
+      report(
+        error,
+        env,
+        ctx,
+        'front release archive',
+        req,
+        tags,
+        'release asset archive error',
+      )
+    }
+    return null
+  })
+  if (!archived) return res
+  if (archived.status != 200 && archived.status != 304) {
+    await archived.body?.cancel()
+    return res
+  }
+  await res.body?.cancel()
+  return archived
+}
+
 // A platform page's redirect is a decision, so its answer should leave at
 // once: the edge's own 303 for a signed-out Manage visit takes 2 ms. Its time
 // is judged here, where it is known, because the browser's open timing cannot
@@ -831,6 +884,9 @@ let serving = async (
       env.CLOCK,
     )
     : await resending(env.KERNEL, forwarded, env.CLOCK, retry))
+  if (!fallback && !query && res.status >= 500) {
+    res = await recoverModule(forwarded, res, env, ctx, signal)
+  }
   if (!fallback && !query && res.headers.has('server-timing')) {
     let started = res.headers.get('server-timing')
         ?.includes('dashboard_version;')

@@ -35,7 +35,19 @@ export let releaseAsset = async (
   let page = await assets.fetch(req)
   if (page.status != 404) return page
   await page.body?.cancel()
-  let kept = await archive.get(releaseAssetKey(new URL(req.url).pathname))
+  return archivedReleaseAsset(req, archive)
+}
+
+/** Serve a public module without asking the current deployment's assets. */
+export let archivedReleaseAsset = async (
+  req: Request,
+  archive: Archive,
+): Promise<Response> => {
+  let path = new URL(req.url).pathname
+  let kept = (req.method == 'GET' || req.method == 'HEAD') &&
+      releaseScript.test(path)
+    ? await archive.get(releaseAssetKey(path))
+    : null
   if (!kept) {
     return new Response(null, {
       status: 404,

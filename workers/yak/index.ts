@@ -31,6 +31,7 @@ export default {
 export let {
   Store,
   ObjectAssets,
+  ReleaseAssets,
   AppDispatch,
   GitPacks,
   Wire,

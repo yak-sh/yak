@@ -1348,6 +1348,48 @@ test('a release file whose kernel hop stalls is asked for again at half a second
   first.resolve(new Response(null))
 })
 
+test('a failed immutable module can be read from the release archive', async () => {
+  let address = 'https://yaks.app/_yak/_friends.2cbf9b4156.js'
+  let f = front(() => page(), () => new Response(null, { status: 500 }))
+  let archived: Request[] = []
+  f.env.RELEASE_ASSETS = {
+    fetch: (req) => {
+      archived.push(req)
+      return Promise.resolve(new Response('archived module'))
+    },
+  }
+  let res = await f.go(address)
+  assertEquals([res.status, await res.text()], [200, 'archived module'])
+  assertEquals(archived.map(({ url, method }) => [url, method]), [
+    [address, 'GET'],
+  ])
+  assertEquals(f.forwarded.length, 1)
+})
+
+test('only a failed platform module uses the release archive', async () => {
+  let status = 200
+  let f = front(
+    () => new Response(null, { status: 204 }),
+    () => new Response('origin', { status }),
+  )
+  let archived: string[] = []
+  f.env.RELEASE_ASSETS = {
+    fetch: (req) => {
+      archived.push(req.url)
+      return Promise.resolve(new Response(null, { status: 404 }))
+    },
+  }
+  let path = '/_yak/_friends.2cbf9b4156.js'
+  let address = 'https://yaks.app' + path
+  assertEquals(await (await f.go(address)).text(), 'origin')
+  status = 500
+  let foreign = await f.go('https://ada.yaks.app' + path)
+  assertEquals([foreign.status, await foreign.text()], [500, 'origin'])
+  let res = await f.go(address)
+  assertEquals([res.status, await res.text()], [500, 'origin'])
+  assertEquals(archived, [address])
+})
+
 test('a Connections save stays on its original kernel request', async () => {
   let time = clock(), saved = Promise.withResolvers<Response>()
   let f = front(() => page(), () => saved.promise)
