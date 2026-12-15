@@ -1,5 +1,6 @@
 import { memoryBucket } from '../blob/testing.ts'
-import { equal, ok, test, throws } from '@yaks/testing'
+import { clock, equal, ok, test, throws } from '@yaks/testing'
+import { HEDGE } from '@yaks/blob/object'
 import { handoff } from './rewind.ts'
 
 let pages = async function* () {
@@ -48,4 +49,19 @@ test('a restart during capture can clear every staged page', async () => {
   equal(capture.count, undefined)
   await restarted.clear(capture)
   equal(held.size, 0)
+})
+
+test('a read of the capture the bucket sits on is asked again', async () => {
+  let { bucket } = memoryBucket()
+  await handoff(bucket, 'shop').save('restore', pages())
+  let asked = 0
+  let stalled = {
+    ...bucket,
+    get: (key: string) =>
+      ++asked == 1 ? new Promise<never>(() => {}) : bucket.get(key),
+  }
+  let time = clock()
+  let held = handoff(stalled, 'shop', time).read()
+  await time.advance(HEDGE)
+  equal(ok(await held).count, 2)
 })

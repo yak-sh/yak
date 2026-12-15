@@ -1,4 +1,5 @@
-import { type Bucket, DELETES, patient } from '@yaks/blob/object'
+import { type Bucket, DELETES, loadObject, patient } from '@yaks/blob/object'
+import { type Clock, system } from '@yaks/fp'
 
 /** The handoff lives outside the SQLite file that is about to move. A pointer
  * without a count names an incomplete capture. Keep a completed capture
@@ -22,21 +23,24 @@ export type Rewind = {
 
 /** Durable pages for one store's rewind. The caller serializes prepare and
  * replay with the store's normal writers. */
-export let handoff = (bucket: BucketDoor, name: string): Rewind => {
+export let handoff = (
+  bucket: BucketDoor,
+  name: string,
+  time: Clock = system,
+): Rewind => {
   let key = `.store-rewinds/${name}`
   let prefix = (id: string) => `${key}/${id}/`
   let page = (id: string, i: number) => `${prefix(id)}${i}`
   let encoder = new TextEncoder()
+  let decoder = new TextDecoder()
   let put = (key: string, value: unknown) => {
     let bytes = encoder.encode(JSON.stringify(value))
     return patient(() => bucket.put(key, bytes))
   }
   let drop = (keys: string | string[]) => patient(() => bucket.delete(keys))
   let read = async <T>(key: string): Promise<T | null> => {
-    return await patient(async () => {
-      let held = await bucket.get(key)
-      return held ? await new Response(held.body).json() as T : null
-    })
+    let held = await loadObject(bucket, key, undefined, time)
+    return held ? JSON.parse(decoder.decode(held.bytes)) as T : null
   }
   let clear = async ({ id, pages, count }: Handoff) => {
     if (count == null) {

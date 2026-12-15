@@ -229,16 +229,15 @@ type Pause = (ms: number) => Promise<void>
 /** How long a whole read waits before asking the bucket a second time. */
 export let HEDGE = 1000
 
-// Consume a buffered read inside the retry: an R2 body can fail after GET
-// has answered, and sending GET again gives that read a fresh body. A read
-// still unanswered after `HEDGE` is sent again beside it (@yaks/fp `hedge`):
-// a slow bucket's tail held one preview read 9.3 s (T-5020).
-let load = (
+/** Load a whole object, replaying a failed read from the start and asking
+ * again beside one still unanswered after {@link HEDGE}. A body can fail
+ * after GET has answered, so the read stays inside the retry. */
+export let loadObject = (
   bucket: Pick<Bucket, 'get'>,
   key: string,
-  pause: Pause,
+  pause: Pause = sleep,
   time: Clock = system,
-) =>
+): Promise<Loaded | null> =>
   patient(
     () =>
       hedge(
@@ -402,7 +401,7 @@ export let objectBlobs = (
   has: async (sha) =>
     (await patient(() => bucket.head(prefix + sha), pause)) != null,
   get: async (sha) => {
-    let found = await load(bucket, prefix + sha, pause)
+    let found = await loadObject(bucket, prefix + sha, pause)
     return found?.bytes
   },
   open: (sha) => open(bucket, prefix + sha, pause),
@@ -649,10 +648,11 @@ export let bucketObjects = (
   publish: bucket.createMultipartUpload && bucket.resumeMultipartUpload
     ? publishing(bucket, pause, discard)
     : undefined,
-  read: async (key) => (await load(bucket, key, pause, time))?.bytes ?? null,
-  load: (key) => load(bucket, key, pause, time),
+  read: async (key) =>
+    (await loadObject(bucket, key, pause, time))?.bytes ?? null,
+  load: (key) => loadObject(bucket, key, pause, time),
   get: async (key) => {
-    let object = await load(bucket, key, pause, time)
+    let object = await loadObject(bucket, key, pause, time)
     if (!object) throw new Error(`no object at ${key}`)
     return object.bytes
   },
