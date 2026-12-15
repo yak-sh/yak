@@ -14,6 +14,8 @@ let vocab = loadVocab([{
   $defs: {
     record: { component: true, properties: { title: { type: 'string' } } },
     person: { component: true, properties: {} },
+    invoice: { component: true, properties: {} },
+    shipment: { component: true, properties: {} },
     _privacy: {
       component: true,
       journal: false,
@@ -60,6 +62,12 @@ main.tx((tx) =>
       _privacy: { floor: 'member' },
     })),
     { entity: { eid: 'bare' }, record: { title: 'bare' } },
+    { entity: { eid: 'invoice' }, invoice: {}, _privacy: { floor: 'member' } },
+    {
+      entity: { eid: 'shipment' },
+      shipment: {},
+      _privacy: { floor: 'member' },
+    },
     {
       entity: { eid: 'shut' },
       record: { title: 'shut' },
@@ -86,4 +94,20 @@ test("a privacy screen on a branch reads no other entity's privacy", () => {
     equal(rows.length, want, q)
     ok(cost < N, `${q}: ${cost} rows scanned for ${want}`)
   }
+})
+
+// Privacy readiness is an unordered probe for any entity still missing its
+// privacy. Each arm has its own small input, even on a branch with no gaps.
+test('privacy readiness on a branch reads the holders of each alternative', () => {
+  let read = () =>
+    side.read(
+      '(.invoice&!_privacy)|(.shipment&!_privacy) .limit=1 .fields=entity.eid',
+      { unordered: true },
+      ['entity'],
+    )
+  let before = scanned()
+  equal(read(), [])
+  ok(scanned() - before < N, `${scanned() - before} rows scanned`)
+  side.tx((tx) => tx.patch([{ entity: { eid: 'shipment' }, _privacy: null }]))
+  equal(read().map((b) => b.entity.eid), ['shipment'])
 })

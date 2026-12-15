@@ -2448,7 +2448,12 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
     if (lists.every((ids) => ids != null)) {
       return archetypeList(ctx, [...new Set(lists.flat())], true)
     }
-    return or(...branches.map((b) => b.where))
+    // Even without joins, a presence-and-absence arm can start at its own
+    // component. A branch's privacy check otherwise scans every entity and
+    // repeatedly reads the branch's privacy relation to test the separate arms.
+    if (!ctx.unordered || branches.some(({ branch }) => !branch.present)) {
+      return or(...branches.map((b) => b.where))
+    }
   }
   // A page in storage order reads each arm past its cursor, which the arm's
   // own rows seek: unbounded, the page sorted every owner of every arm, and
