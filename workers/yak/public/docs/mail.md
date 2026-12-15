@@ -307,10 +307,9 @@ entity as one of two components:
 - `delivered{at}`: it was sent. The email's `mail.message_id` is then the
   Message-ID it was sent with, which other emails reference to reply in the same
   thread.
-- `bounced{at, reason}`: it was not sent. `reason` is the refusal, in the words
-  of whatever refused it: a provider's `550 mailbox unavailable`,
-  `no address on file for <eid>` when the recipient has no `email.address`,
-  `this deploy has no mail binding`.
+- `bounced{at, reason}` records a refusal or a failure to confirm delivery. If
+  the provider may have accepted the email, check before sending another copy.
+  Keep provider diagnostics out of the message you show the person.
 
 Query them like any other component:
 
@@ -332,11 +331,31 @@ Two rules:
   the `deliver` next week, and it is sent next week: the send reads the whole
   entity, not only the patch that triggered it.
 
-The mailbox is rows, not a log file: an email with neither component yet is one
-whose outcome has not been written yet, which usually happens a moment later.
-The outcome is an ordinary write to the store, so a page subscribed to the email
-receives it when it is written: draw the row, and the outcome arrives without
-any further request.
+### Delivery progress and Unsend
+
+Subscribe to the whole outgoing row, including
+`deliver{to, waiting, tried,
+stopped, withdrawn}`. With
+`"@yaks/mail": "platform"` in the app's `package.json`, use the shared helper
+for either an email or a text.
+
+    import { deliveryProgress, withdraw } from '@yaks/mail/delivery'
+    import { apply } from './api/client.js'
+
+    let { message, canWithdraw } = deliveryProgress(row, 'the mail service')
+
+Show `message` beside the saved item and offer Unsend when `canWithdraw` is
+true. On that button's click, read the latest row and submit the conditional
+patch.
+
+    let patch = withdraw(row)
+    if (patch) await apply(patch, { server: true })
+
+After the store accepts the patch, the recipient and words remain as a draft
+with `deliver.withdrawn`. If delivery started first, the patch cannot withdraw
+the message. Read the updated status before offering another action. A wait can
+end with automatic retries stopped (`deliver.stopped`) or with a handoff
+(`deliver.tried`). Only the receipt confirms success.
 
 ## Receiving email
 

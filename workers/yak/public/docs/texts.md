@@ -164,9 +164,9 @@ the same row as one of:
 - `delivered{at}`: it was handed to the carrier. `text.from` is then the number
   it left from, `text.to` the number it went to, and `text.message_id` the
   provider's id.
-- `bounced{at, reason}`: it was not sent, and `reason` says why in words a
-  person can read: no consent, a STOP, the carrier's refusal, no number of the
-  app's own yet, or the space's budget.
+- `bounced{at, reason}` records a refusal or a failure to confirm delivery. A
+  carrier may have accepted a text even if confirmation never arrived. Check
+  before sending another copy.
 
   let stuck = await query('.text&.bounced&?doc')
 
@@ -175,6 +175,11 @@ again, so writing the same rows twice does not text twice. When the carrier
 takes a text but is slow to say so, the row carries `deliver.unsure` and no
 outcome for up to an hour, while yaks.app looks for it among the carrier's sent
 texts; it is never sent a second time.
+
+Use [delivery progress and Unsend](./mail.md#delivery-progress-and-unsend) on
+each outgoing text. Withdrawing a queued text keeps its recipient and words as a
+draft. In a group send, each recipient has a separate outcome. A delay for one
+person leaves the others free to receive their texts.
 
 ## What a text costs
 
