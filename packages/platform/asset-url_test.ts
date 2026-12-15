@@ -1,5 +1,5 @@
 import { equal, ok, test } from '@yaks/testing'
-import { assetMaps, assetUrl, withPack } from './asset-url.ts'
+import { assetMaps, assetUrl, unfoundSaid, withPack } from './asset-url.ts'
 import { type Assets, IMPORTS } from './fingerprint.ts'
 
 let P = 'https://yaks.app/__m/p.js'
@@ -163,4 +163,51 @@ test("a packed page's map names what its pack may load", () => {
     'marked',
   ])
   equal(named(page, packed()).length, 11)
+})
+
+// What a refused release says of each file it lacks: where else the file is,
+// in the live release and in the other open drafts.
+test('a release missing a file says where else the file is', () => {
+  let queue = {
+    file: 'admin/admin.js',
+    ref: './queue.js',
+    missing: 'admin/queue.js',
+    imports: true,
+  }
+  let said = (
+    version: number | null,
+    live: Record<string, string>,
+    siblings: [string, Record<string, string>][],
+  ) => unfoundSaid([queue], version, live, siblings, 'd1').split('\n')[1]
+  let held = { 'admin/queue.js': 'sha' }
+  let lacks = 'admin/admin.js imports ./queue.js, and there is no ' +
+    'admin/queue.js in the release candidate.'
+  equal(
+    said(1, {}, [['d2', {}]]),
+    `${lacks} Absent in live v1. Absent from every other open draft.`,
+  )
+  equal(
+    said(1, {}, [['d2', held], ['d3', {}]]),
+    `${lacks} Absent in live v1. Present in open draft d2.`,
+  )
+  equal(
+    said(2, held, [['d2', held], ['d3', held]]),
+    `${lacks} Present in live v2. Present in open drafts d2, d3.`,
+  )
+  equal(
+    said(null, {}, []),
+    `${lacks} There is no live release. Absent from every other open draft.`,
+  )
+  let many = Array.from({ length: 22 }, (_, i) => ({ ...queue, ref: `${i}` }))
+  let lines = unfoundSaid(many, 1, {}, [], 'd1').split('\n')
+  equal(
+    lines[0],
+    'nothing went live: this release is missing files its pages load:',
+  )
+  equal(lines.at(-2), 'and 2 more')
+  equal(
+    lines.at(-1),
+    "Write each one with app_files (draft: 'd1'), or change the reference, " +
+      'then app_deploy again.',
+  )
 })

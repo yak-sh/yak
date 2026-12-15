@@ -490,8 +490,7 @@ test('a deploy is a version, and one word puts it back', async () => {
   // anything, and the refusal names the window rather than saying no.
   assertStringIncludes(
     (await assertRejects(
-      () =>
-        agent.tool('store_restore', { ...app, at: '2020-01-01T00:00:00Z' }),
+      () => agent.tool('store_restore', { ...app, at: '2020-01-01T00:00:00Z' }),
       Error,
     )).message,
     'outside the 30-day window',
@@ -785,7 +784,9 @@ test('deploy keeps every break open until explicitly fixed', async () => {
 // Bug 2badcf95: a module importing a file nobody deployed broke /admin/ for
 // every visitor until one of them reported it. The deploy reads what its pages
 // load and refuses the release that lacks one, naming the file and the
-// reference, and what was live keeps serving.
+// reference, and what was live keeps serving. What it says of each file is
+// asset-url.ts `unfoundSaid`'s (packages/platform/asset-url_test.ts); here,
+// that the deploy reads the live release and the other drafts for it.
 test('a deploy whose page loads a file it lacks is refused, and the live release serves on', async () => {
   let space = unique('unfound')
   let { cookie } = await seed(k, [{ slug: space, apps: ['math'] }])
@@ -808,24 +809,19 @@ test('a deploy whose page loads a file it lacks is refused, and the live release
   })
   let draft = String(value?.draft)
   let deploy = () => agent.tool('app_deploy', { ...app, draft })
-  let refusal = () =>
-    assertRejects(
-      deploy,
-      Error,
-      'admin/admin.js imports ./queue.js, and there is no admin/queue.js',
-    )
-  assertStringIncludes(
-    (await refusal()).message,
-    'Absent in live v1. Absent from every other open draft.',
-  )
   let queue = { path: 'admin/queue.js', content: 'export let q = []' }
   let sibling = await agent.answer('app_files', {
     ...app,
     draft: 'new',
     files: [queue],
   })
+  let refusal = await assertRejects(
+    deploy,
+    Error,
+    'admin/admin.js imports ./queue.js, and there is no admin/queue.js',
+  )
   assertStringIncludes(
-    (await refusal()).message,
+    refusal.message,
     `Absent in live v1. Present in open draft ${sibling.value?.draft}.`,
   )
   let served = async () => {
