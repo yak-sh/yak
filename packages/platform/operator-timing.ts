@@ -61,9 +61,10 @@ export let WAITED = 'waited'
  * on its own budget, so the caller's budget does not count them. */
 export let CALLED = 'calls'
 
-/** The stage a script reports for the time it drove the browser it
- * launched, beside its nested calls: page loads and waits the script asked
- * for, as app_preview's are, so its budget does not count them. */
+/** The stage a tool reports for the time a browser spent loading the pages
+ * it was asked to drive: a code_mode script's run beside its nested calls,
+ * and app_preview's load of the app's page. The page's load is the app's
+ * time, not the tool's, so its budget does not count it. */
 export let BROWSED = 'browser'
 
 /** The stage a sandbox tool reports for waking its container: starting it,

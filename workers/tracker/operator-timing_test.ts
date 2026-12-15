@@ -30,14 +30,15 @@ let parts = [
       'tool_open;dur=2400, tool_hops;dur=0, tool_total;dur=2500',
     ),
   }),
-  // Over budget only by the waits it was asked for: no bug.
+  // Over budget only by the app's page load and the waits it was asked for:
+  // no bug.
   turnRows(turn, {
     at,
     phase: 'tool',
-    ms: 20_000,
+    ms: 30_000,
     name: 'app_preview',
     key: 'tool|asked-waits',
-    stages: stagesOf('tool_browser_page;dur=17000, tool_waited;dur=12000'),
+    stages: stagesOf('tool_browser;dur=17000, tool_waited;dur=12000'),
   }),
   // Over budget only by the tools its script called, each a part of its own.
   turnRows(turn, {
@@ -115,7 +116,7 @@ test('a slow step several turns share is one occurrence, its waits aside', () =>
     ms: 30_000,
     name: 'app_preview',
     key: `tool|${crypto.randomUUID()}|${at}`,
-    stages: 'browser_page;dur=29000, waited;dur=9000',
+    stages: 'preview_files_job;dur=21000, waited;dur=9000',
   }
   let errors = turns.flatMap((turn) => turnRows({ turn }, step))
     .filter((row) => row.error)

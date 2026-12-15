@@ -65,7 +65,7 @@ import { bound, type Env } from './env.ts'
 import { answered } from '@yaks/platform/meta'
 import { report } from '@yaks/platform/preview-audit'
 import { fitted } from '@yaks/platform/preview-fit'
-import { WAITED } from '@yaks/platform/operator-timing'
+import { BROWSED, WAITED } from '@yaks/platform/operator-timing'
 import { firstPreview, toolDraft } from '@yaks/platform/draft-choice'
 import { mode, reads, writes } from '@yaks/member'
 import { ours } from './asking.ts'
@@ -1355,10 +1355,12 @@ let rendering = async (
             },
             { space: space.slug, app: app.slug },
             // A refused visit says where its time went too: a step that
-            // waited out its element is the browser's longest stage.
+            // waited out its element is the browser's longest stage. The
+            // page's own load is the app's time, not the tool's, so the
+            // tool's budget leaves it out (operator-timing.ts `BROWSED`).
             ({ opening, page, diagnostics, waited }) =>
               ctx.clock?.include(
-                `browser_opening;dur=${opening}, browser_page;dur=${page}, browser_diagnostics;dur=${diagnostics}, ${WAITED};dur=${waited}`,
+                `browser_opening;dur=${opening}, ${BROWSED};dur=${page}, browser_diagnostics;dur=${diagnostics}, ${WAITED};dur=${waited}`,
               ),
           )
         },

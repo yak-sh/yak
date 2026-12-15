@@ -59,7 +59,7 @@ await consume(
 )
 await g.drain()
 
-test('a browser batch records exact thresholds, and makes one bug per page and target only past twice its budget', async () => {
+test('a browser batch records exact thresholds, and a slow sample opens no bug however slow', async () => {
   equal(batch(fast[0]).scope, platform)
   equal(ack, 3)
   let timing = interactionSummary(await g.graph.read('.timing *'))
@@ -69,12 +69,11 @@ test('a browser batch records exact thresholds, and makes one bug per page and t
     ['home → open-pricing', 26],
   ])
   let bugs = await g.bugs()
-  equal(bugs.length, 1)
-  equal((bugs[0].bug as Comp).hits, 1)
+  equal(bugs.length, 0)
   let occurrences = await g.graph.read('.error *')
   let filed = ({ error }: Bundle) =>
     `${(error as Comp).level} ${!!(error as Comp).bug}`
-  equal(occurrences.map(filed).sort(), ['error true', 'warning false'])
+  equal(occurrences.map(filed).sort(), ['warning false', 'warning false'])
   for (let { error } of occurrences) {
     let tags = (error as Comp).tags as Comp
     equal([tags.page, tags.target, tags.server, tags.render, tags.input], [
@@ -93,7 +92,6 @@ test('the platform digest includes interactions from its tracker store', async (
   let body = String((mail.doc as Comp).body)
   ok(body.includes('16.7% under 16 ms and 50.0% under 100 ms'))
   ok(body.includes('| home → open-gallery | 5 | 230 ms | 100 ms |'))
-  ok(body.includes('Slow interaction'))
 })
 
 test('unrecognized coordinates cannot put someone’s contents in the tracker', async () => {
@@ -122,14 +120,14 @@ test('a reload nobody chose is filed to the tracker with its cause', async () =>
   }
 })
 
-test('a sample past its budget is a warning, and past twice its budget an error', async () => {
+test('a sample past its budget is a warning however far past, and a reload nobody chose an error', async () => {
   let levels = async (points: unknown[]) =>
     (await send(points))[0].flatMap((r) =>
       r.error ? [(r.error as Comp).level] : []
     )
-  equal(await levels([point('open-admin', 107), point('open-admin', 201)]), [
+  equal(await levels([point('open-admin', 107), point('open-admin', 2001)]), [
     'warning',
-    'error',
+    'warning',
   ])
   equal(await levels([point('reload-discarded', 40)]), ['error'])
 })

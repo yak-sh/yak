@@ -297,12 +297,15 @@ let batch = (
   if (safe.every((p) => p != null)) return { id, at, points: safe }
 }
 
-// A sample past its budget is slow, and past twice its budget it is a
-// failure. Within that, a phone's busy frame is enough to cross the line: a
-// warning, which the tracker files under no bug and the daily digest's chart
-// counts.
-let graded = (ms: number, budget: number): Context['level'] =>
-  ms > 2 * budget ? 'error' : 'warning'
+// A sample past its budget is slow: a warning, which the tracker files under
+// no bug and the daily digest's chart counts, however far past it. One
+// visitor's sample is their phone and their network as much as the site: a
+// sample past twice its budget filed a bug for a 113 ms press and a 2.2 s
+// phone paint alike, and over two weeks 51 such bugs stood open with no
+// defect behind them (T-7711). The digest's table of each kind's samples is
+// where a page that got slower shows. A server's own slowness is its own
+// report (Slow turn, Slow redirect, Scan, the deadline).
+let SLOW_LEVEL: Context['level'] = 'warning'
 
 type Reporting = {
   sink: Sink
@@ -398,7 +401,7 @@ let slowOpen = (
       environment,
       eid: derivedEid(`open|${seen.id}|${name}`),
       at: new Date(seen.at).toISOString(),
-      level: graded(ms, budget),
+      level: SLOW_LEVEL,
       fault: `interaction|${kind}`,
       during: { kind: 'browser interaction' },
       tags: {
@@ -482,7 +485,7 @@ let rows = (
       environment,
       eid: derivedEid(`interaction|${seen.id}|${i}`),
       at: new Date(seen.at).toISOString(),
-      level: cause ? 'error' : graded(took, budget),
+      level: cause ? 'error' : SLOW_LEVEL,
       fault: `interaction|${name}`,
       during: { kind: 'browser interaction' },
       tags: {

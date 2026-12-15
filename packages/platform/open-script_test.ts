@@ -283,8 +283,8 @@ test('a cold Home open still files slow responses after the request starts', asy
   equal(
     incidents(rows).map(({ level, tags }) => [level, Math.round(tags.ms)]),
     [
-      ['error', 5724],
-      ['error', 7624],
+      ['warning', 5724],
+      ['warning', 7624],
     ],
   )
 })
@@ -355,8 +355,8 @@ test('a cold open with a worker or missing request time keeps the full budget in
     let b = coldHome(7182.8, 9452, 9824.1, change)
     let rows = await reported(b, { page: 'home' })
     equal(incidents(rows).map(({ level, tags }) => [level, tags.ms]), [
-      ['error', 9452],
-      ['error', 9824.1],
+      ['warning', 9452],
+      ['warning', 9824.1],
     ])
   }
 })
@@ -669,9 +669,9 @@ test('a picture the browser read without its worker grades from its request', as
     ])
   }
   equal(await graded(928, {}), [])
-  equal(await graded(1780, {}), [['error', 1209, 1780, 138_240, 580.2]])
+  equal(await graded(1780, {}), [['warning', 1209, 1780, 138_240, 580.2]])
   equal(await graded(928, { workerStart: 300 }), [[
-    'error',
+    'warning',
     928,
     undefined,
     138_240,
