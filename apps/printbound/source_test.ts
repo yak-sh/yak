@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from '@std/assert'
-import { test } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import manifest from './storefront-vocab.json' with { type: 'json' }
 import { type Document, type Service, studio } from './source.ts'
 import { memory } from './storefront_fixture.ts'
@@ -142,7 +142,7 @@ test('an edit racing preparation preserves the edit and does not attach a stale 
   )
   let row = await desk.save(text, alice),
     pending = desk.prepare(row.entity.eid, alice)
-  while (!finish) await Promise.resolve()
+  await until(() => finish, { label: 'preparation reaching its service' })
   await desk.save(
     { ...text, id: row.entity.eid, markdown: 'The newer text' },
     alice,

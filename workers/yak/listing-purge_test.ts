@@ -4,7 +4,7 @@
 // them kept and takes out only its card's picture, and a change to what they
 // show of it takes them out. A delete takes out what its row could have been
 // on, and a row no page shows takes nothing (T-148652).
-import { test } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { connector, fresh, meta, recording, signIn } from './probe.ts'
 
@@ -67,9 +67,9 @@ test('a release answers once its purge has reached every colo, not before', asyn
   let deploying = deploy().then(() => answered = true)
   try {
     // The release is live while its purge is still spreading.
-    while ((await k.dir.app(space, 'trip'))?.version != 2) {
-      await new Promise((go) => setTimeout(go, 5))
-    }
+    await until(async () => (await k.dir.app(space, 'trip'))?.version == 2, {
+      label: 'the second release live',
+    })
     await k.settled()
     assertEquals(answered, false)
   } finally {

@@ -11,7 +11,15 @@ import { whereaboutsEid } from '@yaks/notify/whereabouts'
 import { secretEid } from '@yaks/secrets'
 import { storage as sqliteStorage } from '@yaks/sqlite'
 import { select, table } from '@yaks/sql'
-import { cleanup, type Clock, clock, equal, ok, test } from '@yaks/testing'
+import {
+  cleanup,
+  type Clock,
+  clock,
+  equal,
+  ok,
+  test,
+  until,
+} from '@yaks/testing'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { doorOf } from '@yaks/platform/door'
 import { within } from '@yaks/workerd/defects'
@@ -1339,7 +1347,7 @@ await proof(
     let release!: () => void
     f.onFinish(() => new Promise<void>((r) => release = r))
     let running = f.live(patch)
-    while (!release) await new Promise((r) => setTimeout(r, 0))
+    await until(() => release, { label: 'the write held' })
     f.core().begin()
     let mended = await f.read(true)
     let epoch = Number(mended.headers.get(EPOCH))
@@ -1361,7 +1369,7 @@ await proof(
     let release!: () => void
     f.onBegin(() => new Promise<void>((r) => release = r))
     let writing = f.live(patch)
-    while (!release) await new Promise((r) => setTimeout(r, 0))
+    await until(() => release, { label: 'the write held' })
     await (await f.read(true)).body?.cancel()
     let blocked = f.fence().blocked
     release()

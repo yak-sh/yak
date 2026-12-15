@@ -1,4 +1,4 @@
-import { test } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
@@ -51,11 +51,12 @@ test('a machine runs what its space asks with its own CLI, and its report lands 
     every: 1,
     signal: stop.signal,
   })
-  let report: Bundle | undefined
-  while (!report) {
-    ;[report] = await g.read(line`.comment.target=${TASK}&*`)
-    await new Promise((go) => setTimeout(go, 1))
-  }
+  let report = await until(
+    async () => (await g.read(line`.comment.target=${TASK}&*`))[0],
+    {
+      label: 'the report on the task',
+    },
+  )
   stop.abort()
   await looping
   assertEquals(started.length, 1)

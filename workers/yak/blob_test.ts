@@ -262,6 +262,20 @@ let pageDoor = await (async () => {
   }
   return { k, jeff5, them, mine, anyone }
 })()
+// Until `fact` holds of a watch kept live by a subscription.
+let watched = async (
+  watch: { subscribe: (on: () => void) => () => void },
+  fact: () => unknown,
+  label: string,
+) => {
+  let off = watch.subscribe(() => {})
+  try {
+    await until(fact, { label })
+  } finally {
+    off()
+  }
+}
+
 let pngSha = await hex(png)
 let page = new TextEncoder().encode('<h1>hi</h1>')
 let pageSha = await hex(page)
@@ -320,10 +334,10 @@ test('a browser without its upload cache recovers the app’s pending list', asy
     ])
     // The pending list is written as the files wait, not before `add`
     // answers: the page stays open until the store holds it.
-    for (let n = 0; (await first.query('.pending_upload')).length < 3; n++) {
-      assert(n < 400, 'the pending list never reached the store')
-      await new Promise((on) => setTimeout(on, 25))
-    }
+    await until(
+      async () => (await first.query('.pending_upload')).length >= 3,
+      { timeout: 10_000, label: 'the pending list in the store' },
+    )
     let guest = await k.at(host, '/dropbox/api/query?.pending_upload')
     assertEquals(guest.status, 200)
     assertEquals(await guest.json(), [])
@@ -334,12 +348,7 @@ test('a browser without its upload cache recovers the app’s pending list', asy
     let recovered = await fresh.uploads()
     await recovered.ready
     let missing = recovered.watch()
-    await new Promise<void>((shown) => {
-      let off = missing.subscribe((rows) => {
-        if (rows.length == 3) shown(off())
-      })
-      if (missing.value.length == 3) shown(off())
-    })
+    await watched(missing, () => missing.value.length == 3, 'the pending list')
     assertEquals(
       missing.value.map((b) => [
         b.upload.path,
@@ -440,12 +449,11 @@ test('a page sends what an earlier visit left, unasked, and keeps a photo chosen
     second.close()
 
     // Back online, a page that never opens its uploads sends both.
-    third = open(() => true)
-    let sent: unknown[] = []
-    for (let n = 0; n < 200 && sent.length < 2; n++) {
-      await new Promise((on) => setTimeout(on, 25))
-      sent = await third.query('.attachment')
-    }
+    let online = third = open(() => true)
+    let sent = await until(async () => {
+      let sent = await online.query('.attachment')
+      return sent.length >= 2 && sent
+    }, { timeout: 5_000, label: 'both attachments sent' })
     assertEquals(sent.length, 2)
   } finally {
     first.close()
@@ -508,10 +516,11 @@ test('a named upload committed during a reload reopens as completed', async () =
     let reopened = await next.uploads('crop-photos')
     await reopened.ready
     let watch = reopened.watch()
-    await new Promise<void>((done) => {
-      let off = watch.subscribe(([row]) => row?.upload_result && done(off()))
-      if (watch.value[0]?.upload_result) done(off())
-    })
+    await watched(
+      watch,
+      () => watch.value[0]?.upload_result,
+      'the upload result',
+    )
     let [row] = watch.value
     assertEquals(row.entity.eid, eid)
     assertEquals(row.upload_result, {

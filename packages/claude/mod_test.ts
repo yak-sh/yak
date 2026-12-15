@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from '@std/assert'
-import { clock, test } from '@yaks/testing'
+import { clock, test, until } from '@yaks/testing'
 import { ModelError } from '@yaks/model'
 import type { Reply, Request, TextDelta } from '@yaks/model'
 import { execPath } from 'node:process'
@@ -212,12 +212,11 @@ let faked = async (signIn?: Options['signIn']) => {
     }),
     booted,
     /** Until `n` processes have booted. */
-    until: async (n: number) => {
-      while ((await booted()).length < n) {
-        await new Promise((r) => setTimeout(r, 5))
-      }
-      return await booted()
-    },
+    until: (n: number) =>
+      until(async () => {
+        let pids = await booted()
+        return pids.length >= n ? pids : undefined
+      }, { timeout: 10_000, label: `${n} processes booted` }),
     [Symbol.asyncDispose]: () => Deno.remove(log),
   }
 }
