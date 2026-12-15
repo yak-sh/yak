@@ -54,6 +54,7 @@ import type { Packed, PackJob } from '@yaks/esbuild/pack'
 import { reached } from './asset-url.ts'
 import { type Assets, IMPORTS, type Pack, type Packing } from './fingerprint.ts'
 import { keptPack, packKey, PACKS, Unpacked } from './packs.ts'
+import { publicTextModules, TEXT } from './text-modules.ts'
 export type { Pack, Packing } from './fingerprint.ts'
 import { script } from './files.ts'
 import { type Files, LOCK, own } from './versions.ts'
@@ -283,16 +284,28 @@ export let compiledModules = async (
   files: Parameters<typeof compiledFiles>[0],
   options: FileOptions = {},
   previous?: Pick<Hashed, 'modules' | 'batches'> | null,
+  linkText?: (path: string, code: string) => Promise<string | undefined>,
 ): Promise<{
   names: Map<string, string>
   fresh: Map<string, string>
   batches: Record<string, string>
 }> => {
   let known = new Set(Object.values(previous?.modules ?? {}))
-  let { names, fresh } = await compiledFiles(files, modules.compile, {
+  let { names, fresh: compiled } = await compiledFiles(files, modules.compile, {
     known,
     options,
   })
+  let fresh = new Map<string, string>()
+  await Promise.all([...names].map(async ([path, name]) => {
+    let code = compiled.get(name)
+    if (code == null) return
+    let linked = await linkText?.(path, code)
+    if (linked != null) {
+      name = await addressOf(`text imports\0${linked}`)
+      names.set(path, name)
+    }
+    fresh.set(name, linked ?? code)
+  }))
   let batch = await keptBatch(modules.store, fresh)
   let batches: Record<string, string> = {}
   for (let name of names.values()) {
@@ -545,6 +558,14 @@ export let hashedModules = async (
   let keeping = standing ? null : keep()
   keeping?.catch(() => {})
   let options = { jsxImportSource: setup.jsxImportSource }
+  let valueModules = publicTextModules(
+    modules,
+    Object.fromEntries(
+      packages.flatMap(([name, , toolkit]) => toolkit ? [[name, toolkit]] : []),
+    ),
+    files,
+    text,
+  )
   let { names: named, fresh: output, batches } = await compiledModules(
     modules,
     scripts.map((path) => ({
@@ -554,7 +575,9 @@ export let hashedModules = async (
     })),
     options,
     previous,
+    valueModules.link,
   )
+  let values = await valueModules.keep()
   let fresh = await Promise.all(
     scripts.filter((path) => output.has(named.get(path)!))
       .map(async (path) => [path, (await text(path))!] as const),
@@ -625,12 +648,21 @@ export let hashedModules = async (
     standing?.later &&
     [...wanted].every((spec) => spec in standing.imports || unmapped(spec))
   ) {
-    let graph = { ...packagesOf(standing.graph), ...ownGraph }
-    let nodes = reach(graph, standing.imports)
+    let imports = {
+      ...Object.fromEntries(
+        Object.entries(standing.imports).filter(([spec]) =>
+          !spec.startsWith(TEXT)
+        ),
+      ),
+      ...values.imports,
+    }
+    let graph = { ...packagesOf(standing.graph), ...ownGraph, ...values.graph }
+    let nodes = reach(graph, imports)
     if (nodes.every((node) => graph[node])) {
       return linked({
         ...standing,
         modules: Object.fromEntries(named),
+        imports,
         graph: Object.fromEntries(nodes.map((node) => [node, graph[node]])),
         later: { ...packagesOf(standing.later), ...ownLater },
       })
@@ -642,8 +674,15 @@ export let hashedModules = async (
     ...previous?.subpaths ?? [],
   ])
   let compiled = [...kept, ...subpaths.map(([, got]) => got)]
-  let imports = bareMap(compiled, setup.aliases, modules.origin)
-  let graph = { ...packageLinks(compiled, modules.origin), ...ownGraph }
+  let imports = {
+    ...bareMap(compiled, setup.aliases, modules.origin),
+    ...values.imports,
+  }
+  let graph = {
+    ...packageLinks(compiled, modules.origin),
+    ...ownGraph,
+    ...values.graph,
+  }
   return linked({
     modules: Object.fromEntries(named),
     imports,

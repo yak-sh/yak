@@ -1,6 +1,14 @@
 // A release's pages packed together (./hashed.ts `packsFor`).
-import { equal, test } from '@yaks/testing'
-import { packsFor } from './hashed.ts'
+import { equal, ok, test } from '@yaks/testing'
+import { addressOf, appModules, heldIn, MODULES } from '@yaks/esbuild/file'
+import { specifiersOf } from '@yaks/esbuild/link'
+import {
+  type Hashed,
+  hashedModules,
+  type Modules,
+  packsFor,
+  serverModules,
+} from './hashed.ts'
 import { Unpacked } from './packs.ts'
 
 let a = { sha: '', original: '', type: '' }
@@ -59,4 +67,99 @@ test('a release’s pages pack in one compile, and one that will not pack leaves
     asked: [['main.ts', 'odd.ts'], ['main.ts'], ['odd.ts']],
     packs: [['main.ts'], { refused: 'odd.ts computes' }],
   })
+})
+
+test('hashed pages load text modules of public files and keep server text private', async () => {
+  let sources: Record<string, string> = {
+    'package.json': JSON.stringify({
+      dependencies: { '@yaks/kit': 'platform' },
+    }),
+    'wrangler.jsonc': JSON.stringify({
+      assets: { public: ['style.css', 'seed.json'] },
+    }),
+    'browser.js': `import kit from '@yaks/kit/derived.css' with { type: 'text' }
+import local from './style.css' with { type: 'text' }
+export default kit + local`,
+    'worker.js': `import config from './private.txt' with { type: 'text' }
+import seed from './seed.json' with { type: 'text' }
+export default config + seed`,
+    'style.css': 'p { color: orange }',
+    'private.txt': 'only the worker reads this',
+    'seed.json': '[]',
+  }
+  let kept = new Map<string, Uint8Array>()
+  let modules: Modules = {
+    compile: (_, code) => code,
+    store: {
+      read: (key) => Promise.resolve(kept.get(key) ?? null),
+      has: (key) => Promise.resolve(kept.has(key)),
+      put: (key, bytes) => Promise.resolve(void kept.set(key, bytes)),
+    },
+    catalog: async () => ({
+      '@yaks/kit': {
+        files: {
+          'package.json': JSON.stringify({
+            exports: { './*.css': './*.css' },
+          }),
+          'derived.css': 'b { color: red }',
+        },
+        dependencies: {},
+        version: `sha256:${await addressOf('kit')}`,
+      },
+    }),
+    pack: () =>
+      Promise.resolve({
+        entries: {},
+        modules: {},
+        imports: [],
+        links: {},
+      }),
+    origin: 'https://platform.test',
+  }
+  let read = (path: string) => Promise.resolve(sources[path] ?? null)
+  let release = async (previous?: Hashed) => {
+    let files = Object.fromEntries(
+      await Promise.all(
+        Object.entries(sources).map(
+          async ([path, code]) => [path, await addressOf(code)],
+        ),
+      ),
+    )
+    let hashed = (await hashedModules(modules, files, read, previous))!
+    let code = (await appModules(modules.store)(
+      heldIn(hashed.batches, hashed.modules['browser.js']),
+    ))!
+    let imports = specifiersOf(code).map((spec) => hashed.imports[spec])
+    let values = imports.map((url) =>
+      new TextDecoder().decode(kept.get(MODULES + url.split('/').pop()))
+    )
+    return { hashed, imports, values, files }
+  }
+  let one = await release()
+  equal(one.values, [
+    'export default "b { color: red }"',
+    'export default "p { color: orange }"',
+  ])
+  equal(Object.keys(one.hashed.imports).length, 2)
+  let upload = await serverModules(
+    modules,
+    one.hashed,
+    'worker.js',
+    one.files,
+    (path) => Promise.resolve(sources[path]),
+  )
+  equal(
+    upload?.modules.find((module) => module.name == 'private.txt')?.code,
+    'export default "only the worker reads this"',
+  )
+  equal(
+    upload?.modules.find((module) => module.name == 'seed.json')?.code,
+    'export default "[]"',
+  )
+  sources['style.css'] = 'p { color: blue }'
+  let two = await release(one.hashed)
+  equal(two.values, [one.values[0], 'export default "p { color: blue }"'])
+  equal(two.imports[0], one.imports[0])
+  ok(two.imports[1] != one.imports[1])
+  equal(Object.keys(two.hashed.imports).length, 2)
 })

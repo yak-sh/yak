@@ -167,8 +167,8 @@ export let folder = (dir: string): Modules['store'] => {
 // Folders a release's scripts are never in.
 let SKIPPED = new Set([KEPT, 'node_modules', '.git'])
 
-/** What `hashedModules` reads of the release at `dir`: each script's, its
- * package.json's and its lock's address, by path from the directory. */
+/** What `hashedModules` reads of the release at `dir`: which files it holds,
+ * and the address of each script, package manifest and lock. */
 export let sourcesIn = async (dir: string): Promise<Record<string, string>> => {
   let files: Record<string, string> = {}
   let walk = async (path: string) => {
@@ -176,11 +176,10 @@ export let sourcesIn = async (dir: string): Promise<Record<string, string>> => {
       let at = path ? `${path}/${entry.name}` : entry.name
       if (entry.isDirectory) {
         if (!SKIPPED.has(entry.name)) await walk(at)
-      } else if (
-        entry.isFile &&
-        (script.test(at) || at == 'package.json' || at == LOCK)
-      ) {
-        files[at] = await addressOf(await disk.readTextFile(disk.join(dir, at)))
+      } else if (entry.isFile) {
+        files[at] = script.test(at) || at == 'package.json' || at == LOCK
+          ? await addressOf(await disk.readTextFile(disk.join(dir, at)))
+          : ''
       }
     }
   }

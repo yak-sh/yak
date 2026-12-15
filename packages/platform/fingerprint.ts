@@ -116,7 +116,7 @@ export let publicPath = (config: Serving, path: string): boolean =>
 
 // The serving folder and compiled output use the same paths as the files
 // door. The configured worker and the platform's private files stay inside.
-let browserFiles = (
+export let browserFiles = (
   files: Files,
   config: Serving,
   modules: Record<string, string> = {},

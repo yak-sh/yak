@@ -196,6 +196,30 @@ let VALUES: Record<string, (text: string) => string> = {
   text: (text) => `export default ${JSON.stringify(text)}`,
 }
 
+/** Link a browser's static imports of text to JavaScript modules of their
+ * values. Other attributed imports retain their browser semantics. */
+export let textImports = async (
+  code: string,
+  address: (spec: string) => string | undefined | Promise<string | undefined>,
+): Promise<string | undefined> => {
+  let out = '', at = 0
+  let typed = false
+  for (let imported of importsIn(code) ?? []) {
+    let { n, s, d, at: attributes } = imported
+    if (n == null || d != -1 || attributes?.length != 1) continue
+    let [[key, type]] = attributes
+    if (key != 'type' || type != 'text') continue
+    let start = attributesAt(code, imported)
+    if (start < 0) continue
+    typed = true
+    let to = await address(n)
+    if (to == null) continue
+    out += code.slice(at, s - 1) + JSON.stringify(to)
+    at = code.indexOf('}', start) + 1
+  }
+  if (typed) return out + code.slice(at)
+}
+
 /** `code` with the attributes of its static imports dropped, and the type
  * each of those imports named (`json`, `text`), by specifier: the file it
  * names is uploaded as a module of that value. Null when an import names
