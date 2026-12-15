@@ -1866,7 +1866,8 @@
   }
   @media (min-width: 701px) {
     .Sidebar {
-      width: 15rem;
+      --nav-width: 15rem;
+      width: var(--nav-width);
     }
     .Sidebar_Space {
       margin-right: calc(-1 * var(--sidebar-padding));
@@ -1877,18 +1878,67 @@
       --sidebar-padding: .5rem;
       width: 4.5rem;
     }
-    .Sidebar-rail .Sidebar_Top {
-      flex-direction: column;
-      padding: 0;
+    .Sidebar_Paper,
+    .Sidebar_Space {
+      transition: padding-inline var(--motion-slow) var(--ease-out),
+        margin-inline var(--motion-slow) var(--ease-out);
     }
-    .Sidebar-rail :is(.Sidebar_Title, .Sidebar_Group, .Sidebar_None, .Sidebar_Shut) {
+    /* The fold button slides under the yak as the side narrows. */
+    .Sidebar_Top:has(.Sidebar_Fold) {
+      position: relative;
+      justify-content: end;
+      align-items: start;
+    }
+    :where(.Sidebar_Top:has(.Sidebar_Fold)) .Sidebar_Brand {
+      position: absolute;
+      left: .4rem;
+      max-width: max(36px, 100% - var(--control-height) - 1rem);
+      transition: left var(--motion-slow) var(--ease-out);
+    }
+    .Sidebar_Fold {
+      transition: margin-top var(--motion-slow) var(--ease-out);
+    }
+    .Sidebar-rail .Sidebar_Fold {
+      margin-top: calc(36px + .5rem);
+    }
+    .Sidebar-rail .Sidebar_Brand {
+      left: calc(1.75rem - 18px);
+    }
+    .Sidebar_Brand > img {
+      flex: none;
+    }
+    .Sidebar_Label,
+    .Sidebar_Title,
+    .Sidebar_Group,
+    .Sidebar_None,
+    .Sidebar_Whose > .Identity .Identity_Text,
+    .Sidebar_Whose .Select_Button :is(.Select_Value, .Select_Caret) {
+      overflow: hidden;
+      white-space: nowrap;
+      transition: opacity var(--motion-fast) ease var(--motion-fast),
+        height var(--motion-slow) var(--ease-out),
+        margin-block var(--motion-slow) var(--ease-out);
+
+      .Sidebar-rail & {
+        opacity: 0;
+        transition-delay: 0s;
+      }
+    }
+    .Sidebar-rail :is(.Sidebar_Title, .Sidebar_Group, .Sidebar_None) {
+      height: 0;
+      margin-block: 0 -.4rem;
+    }
+    .Sidebar-rail .Sidebar_Title {
+      margin-bottom: -.75rem;
+    }
+    .Sidebar-rail .Sidebar_Shut {
       display: none;
     }
     .Sidebar-rail .Sidebar_Unshut {
       display: inline-block;
     }
     /* A plain count goes with the words; what waits stays, on the icon. */
-    .Sidebar-rail :is(.Sidebar_Label, .Sidebar_Count.Badge-quiet) {
+    .Sidebar-rail :is(.Sidebar_Way, .Sidebar_Count.Badge-quiet) {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -1903,17 +1953,16 @@
       min-width: 1.1rem;
       margin: 0;
     }
-    .Sidebar-rail .Identity {
-      grid-template-columns: 2rem;
-      justify-content: center;
-      padding: .4rem;
+    .Sidebar_Whose .Select_Button,
+    .Sidebar_Whose > .Identity {
+      transition: padding-inline var(--motion-slow) var(--ease-out);
     }
-    .Sidebar-rail .Sidebar_Whose > .Identity .Identity_Text,
-    .Sidebar-rail .Sidebar_Whose .Select_Button :is(.Select_Value, .Select_Caret) {
-      display: none;
+    .Sidebar-rail .Sidebar_Whose .Select_Button,
+    .Sidebar-rail .Sidebar_Whose > .Identity {
+      padding-inline: 1rem 0;
     }
-    .Sidebar-rail .Sidebar_Whose .Select_Button {
-      justify-content: center;
+    .Sidebar-rail .Sidebar_Whose > .Identity .Identity_Text {
+      height: 1.5rem;
     }
   }
   /* On a phone the side stands still under the page, at the left, and the

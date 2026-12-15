@@ -89,17 +89,36 @@
    its icon, its label kept for a screen reader and said by its title. A
    phone's row has its words, whatever the rail. */
 @media (min-width: 701px) {
+  .SideNav_Edge {
+    transition: width var(--motion-slow) var(--ease-out);
+  }
+  /* Keep the icon in its slot while the label fades. On the way back
+     leave room for the words first, so they never wrap during the fold. */
+  .SideNav_Edge .SideNav_Link:has(> .SideNav_Label) {
+    justify-content: center;
+    transition: column-gap var(--motion-slow) var(--ease-out),
+      padding-inline var(--motion-slow) var(--ease-out),
+      margin-inline var(--motion-slow) var(--ease-out);
+  }
+  .SideNav_Edge .SideNav_Label {
+    flex: 0 1 var(--nav-width, 100%);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    transition: opacity var(--motion-fast) ease var(--motion-fast),
+      flex-basis var(--motion-slow) var(--ease-out);
+  }
   .SideNav-rail .SideNav_Link {
     position: relative;
     justify-content: center;
     padding-inline: var(--half-gap);
+    column-gap: 0;
   }
   .SideNav-rail .SideNav_Label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
+    flex-basis: 0;
     overflow: hidden;
-    clip-path: inset(50%);
     white-space: nowrap;
+    opacity: 0;
+    transition-delay: 0s;
   }
 }

@@ -14,7 +14,8 @@
  * space's members): a person's `Identity.Avatar` `small` in the mark, and
  * under the words a `SideNav.Note`, a quieter line cut to fit.
  * `SideNav.Edge` holds a whole sidebar when its edge must run past the
- * links. Set `--nav-inset` to the gutter beside a `SideNav-column` so
+ * links. Give it `--nav-width` for the expanded width so its labels fold
+ * at the same pace as the edge as it narrows to a rail. Set `--nav-inset` to the gutter beside a `SideNav-column` so
  * the current link can meet the panel. `SideNav-alone` leans against
  * no panel, as in a card, and keeps the current link a closed box.
  *

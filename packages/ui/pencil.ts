@@ -31,7 +31,7 @@ export let pencil: Skin = {
       'Tabs_Tab-on': { ...edge(c), backgroundColor: c.card, color: c.accent },
     }),
   },
-  SideNav: { css: at('./pencil/SideNav.css') },
+  SideNav: { over: at('./pencil/SideNav.css') },
   Body: { over: at('./pencil/Body.css') },
   Field: {
     css: at('./pencil/Field.css'),
