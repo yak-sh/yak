@@ -24,8 +24,10 @@ for (
     window.HTMLTextAreaElement.prototype,
   ]
 ) {
-  prototype.selectionStart = 0
-  prototype.selectionEnd = 0
+  // React checks for these properties. Leave the position unset until a
+  // field has a selection so other documents can use the end of their text.
+  prototype.selectionStart = null
+  prototype.selectionEnd = null
   prototype.setSelectionRange = function (start: number, end: number) {
     this.selectionStart = start
     this.selectionEnd = end
