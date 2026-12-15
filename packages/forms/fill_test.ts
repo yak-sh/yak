@@ -1,6 +1,8 @@
 /** Submit draws Locust Grove's Kids Club and membership card forms from
  * their door's answer, as a person on a phone would fill them in. */
-import { equal, test } from '@yaks/testing'
+import { equal, test, until } from '@yaks/testing'
+import { IDBFactory } from 'fake-indexeddb'
+import { type FileOptions } from './file.ts'
 import { type Bundle, mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { client } from '@yaks/client'
@@ -116,6 +118,7 @@ let page = async (
   typed = own(),
   at = '/directory/api/form/kids-club',
   upload?: Upload,
+  files?: FileOptions,
 ) => {
   let prior = Object.getOwnPropertyDescriptor(globalThis, 'document')
   let location = Object.getOwnPropertyDescriptor(globalThis, 'location')
@@ -159,6 +162,7 @@ let page = async (
             queueMicrotask(draw)
           },
           upload,
+          files,
           read: (to) => (reads.push(to), Promise.resolve(door)),
           send: (to, answers, said = {}) => (
             equal(to, at),
@@ -739,4 +743,116 @@ test('an uploaded file answer survives closing its tab', async () => {
     equal(p.state().values, { people: [{ resume: 'kept-file' }] })
     equal(p.$('[name="people.0.resume"]').hasAttribute('required'), false)
   }
+})
+
+test('a draft resumes its own file answers on reopening without holding other edits', async () => {
+  let open = returning(true)
+  let sent: Request[] = []
+  let online = false
+  let sha = '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'
+  let options: FileOptions = {
+    indexedDB: new IDBFactory(),
+    online: () => online,
+    events: new EventTarget(),
+    request: (at, init) => {
+      sent.push(new Request(at, init))
+      return Promise.resolve(
+        Response.json(
+          sent.length == 1
+            ? { part: 8388608, need: [1] }
+            : init?.method == 'PUT'
+            ? { n: 1 }
+            : {
+              eid: sha,
+              attachment: 'use',
+              url: '/private/file',
+              mime: 'text/plain',
+              bytes: 5,
+            },
+        ),
+      )
+    },
+  }
+  let form = {
+    ...files,
+    questions: [...files.questions, ask('note', 'line', 'Note')],
+  }
+  let visit = (owner = open()) =>
+    page(
+      form,
+      undefined,
+      undefined,
+      owner,
+      'https://other.example/app/api/form/signup',
+      undefined,
+      options,
+    )
+  {
+    await using p = await visit()
+    await p.file(
+      'people.0.resume',
+      new File(['hello'], 'exam.txt', { type: 'text/plain' }),
+    )
+    await until(() => p.text().includes('Saved on this device.'))
+    await p.type('note', 'still editing')
+    equal(p.$('[name=note]').disabled, false)
+    equal(p.$('[type=submit]').disabled, true)
+  }
+  online = true
+  {
+    await using p = await visit(own())
+    equal(p.text().includes('exam.txt'), false)
+    equal(sent.length, 0)
+  }
+  await using p = await visit()
+  await until(() =>
+    p.text().includes('File uploaded.') && !p.$('[type=submit]').disabled
+  )
+  equal(
+    sent.map((r) => r.url),
+    [sha, sha + '/1', sha].map((path) =>
+      'https://other.example/app/api/blob/' + path +
+      '?form=signup&question=resume'
+    ),
+  )
+  equal(await sent[1].text(), 'hello')
+  await p.submit()
+  equal(p.sent, [{ note: 'still editing', people: [{ resume: sha }] }])
+})
+
+test('cancelling an offline replacement keeps the previous answer', async () => {
+  let open = returning(true)
+  {
+    await using p = await page(
+      files,
+      undefined,
+      undefined,
+      open(),
+      undefined,
+      () => Promise.resolve({ eid: 'first' }),
+    )
+    await p.file('people.0.resume', new File(['first'], 'first.pdf'))
+  }
+  let options = {
+    indexedDB: new IDBFactory(),
+    online: () => false,
+    events: new EventTarget(),
+  }
+  await using p = await page(
+    files,
+    undefined,
+    undefined,
+    open(),
+    undefined,
+    undefined,
+    options,
+  )
+  await p.file('people.0.resume', new File(['next'], 'replace.pdf'))
+  await until(() => p.text().includes('Cancel upload'))
+  await p.submit()
+  equal(p.sent, [])
+  await p.press('Cancel upload')
+  await until(() => !p.$('[type=submit]').disabled)
+  await p.submit()
+  equal(p.sent, [{ people: [{ resume: 'first' }] }])
 })

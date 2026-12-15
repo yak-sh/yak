@@ -719,6 +719,7 @@ export let uploadQueue = (
       source.close()
       if (ownsGraph) box.close()
       channel?.close()
+      channel = undefined
       disk?.close()
       events.removeEventListener?.('offline', pause)
       events.removeEventListener?.('online', resume)

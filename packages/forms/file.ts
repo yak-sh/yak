@@ -1,4 +1,10 @@
-import { uploading } from '@yaks/blob/browser'
+import { type Ask, uploading } from '@yaks/blob/browser'
+import { caught } from '@yaks/client/caught'
+import {
+  type UploadOptions,
+  type UploadQueue,
+  uploads,
+} from '@yaks/client/uploads'
 import { type Clock, system } from '@yaks/fp'
 
 /** Sends a file to its question's app; resolves to its blob reference or refusal. */
@@ -44,8 +50,11 @@ class Refused extends Error {
 /** An answer that may change if asked again: a server failure, or a door
  * busy for now, which may say how long to wait. */
 class Busy extends Error {
-  constructor(message: string, public after?: number) {
+  constructor(message: string, public status: number, public after?: number) {
     super(message)
+  }
+  get retry() {
+    return { after: this.after }
   }
 }
 let refusal = (text: string) => {
@@ -87,6 +96,54 @@ async <T>(call: () => Promise<T>): Promise<T> => {
 // A door busy for now, or a request that took too long: asked again.
 let BUSY = [408, 425, 429]
 
+let doorFor = (at: string, question: string, request: typeof fetch): Ask => {
+  let door = new URL(blobAt(at, question))
+  return async (path, init) => {
+    let url = new URL(door)
+    url.pathname = door.pathname.replace(/blob$/, path)
+    let r = await request(url.href, init)
+    if (r.ok) return r.json()
+    let text = (await r.text()).trim()
+    // A server failure may pass, and a busy door; each is tried again.
+    if (r.status >= 500 && r.status != 501 || BUSY.includes(r.status)) {
+      let after = Number(r.headers.get('retry-after'))
+      throw new Busy(
+        refusal(text),
+        r.status,
+        after > 0 ? after * 1000 : undefined,
+      )
+    }
+    throw new Refused(refusal(text), r.status)
+  }
+}
+
+/** Browser storage and transport for a form's pending file answers. */
+export type FileOptions =
+  & Pick<UploadOptions, 'indexedDB' | 'events' | 'online' | 'clock'>
+  & { request?: typeof fetch }
+
+/** One draft's uploads. The stored answer path includes each repeat index.
+ * Only its final question id is sent to the form's own blob door. */
+export let fileQueue = (
+  at: string,
+  draft: string,
+  { request = fetch, ...options }: FileOptions = {},
+): UploadQueue => {
+  let address =
+    new URL(at, globalThis.document?.baseURI || globalThis.location?.href).href
+  return uploads({
+    ...options,
+    scope: JSON.stringify(['form', address, draft]),
+    keepReceipts: true,
+    report: (error) => caught(error, 'uploading a form file'),
+    ask: (path, init, _, file) => {
+      if (!file) throw new Error('The upload has no file metadata')
+      let question = JSON.parse(file.path).at(-1)
+      return doorFor(address, question, request)(path, init)
+    },
+  })
+}
+
 /** The default upload: the chosen file's bytes to the form app's blob door,
  * in parts whatever its size (@yaks/blob/browser), each part tried again on
  * its own: a stranger's connection, or a filter on it, can fail a file sent
@@ -103,20 +160,7 @@ export let upload = async (
     online = () => globalThis.navigator?.onLine !== false,
   }: Sending = {},
 ): Promise<{ eid: string } | string> => {
-  let door = new URL(blobAt(at, question))
-  let ask = async (path: string, init: RequestInit) => {
-    let url = new URL(door)
-    url.pathname = door.pathname.replace(/blob$/, path)
-    let r = await request(url.href, init)
-    if (r.ok) return r.json()
-    let text = (await r.text()).trim()
-    // A server failure may pass, and a busy door; each is tried again.
-    if (r.status >= 500 && r.status != 501 || BUSY.includes(r.status)) {
-      let after = Number(r.headers.get('retry-after'))
-      throw new Busy(refusal(text), after > 0 ? after * 1000 : undefined)
-    }
-    throw new Refused(refusal(text), r.status)
-  }
+  let ask = doorFor(at, question, request)
   try {
     let sent = await uploading(ask, patient(clock, events, online))(file, {
       parts: true,

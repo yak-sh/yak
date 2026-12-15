@@ -36,6 +36,8 @@ export type FieldsProps = {
   fields: FieldSpec[]
   values: Values
   disabled?: boolean
+  /** Preserve the path of a file answer while its bytes are in transit. */
+  uploading?: (path: Path) => boolean
   owed?: ReadonlySet<string>
   onChange: (path: Path, value: unknown) => void
   onFile?: (path: Path, chosen: File) => void
@@ -47,8 +49,16 @@ let LISTED = 6
 
 /** Renders typed controls, choice lists and repeat groups. */
 export let Fields = (
-  { at, fields, values, disabled, owed = new Set(), onChange, onFile }:
-    FieldsProps,
+  {
+    at,
+    fields,
+    values,
+    disabled,
+    uploading,
+    owed = new Set(),
+    onChange,
+    onFile,
+  }: FieldsProps,
 ): JSX.Element => {
   let set = (path: Path, value: unknown) => !disabled && onChange(path, value)
   let file = (path: Path, chosen: File) => onFile?.(path, chosen)
@@ -56,17 +66,23 @@ export let Fields = (
     let q = a
     return h(
       Form.Label,
-      as ? { as, id: `${idOf(at, a.path)}-label` } : { for: idOf(at, a.path) },
+      as
+        ? { as, id: `${idOf(at, a.path)}-label` }
+        : { htmlFor: idOf(at, a.path) },
       q.label,
       q.required || q.kind == 'check'
         ? null
-        : [' ', h(Form.Optional, {}, '(optional)')],
+        : [' ', h(Form.Optional, { key: 'optional' }, '(optional)')],
     )
   }
   let after = (a: FieldSpec): ReactNode => [
-    a.hint ? h(Form.Hint, {}, a.hint) : null,
+    a.hint ? h(Form.Hint, { key: 'hint' }, a.hint) : null,
     owed.has(named(a.path))
-      ? h(Notice, { mod: 'negative' }, 'This one needs an answer.')
+      ? h(
+        Notice,
+        { key: 'missing', mod: 'negative' },
+        'This one needs an answer.',
+      )
       : null,
   ]
 
@@ -91,7 +107,7 @@ export let Fields = (
               actions: entries.length > least
                 ? h(Card.Action, {
                   type: 'button',
-                  disabled,
+                  disabled: disabled || uploading?.(path),
                   onClick: () =>
                     set(path, (value as Values[]).filter((_, j) => j != i)),
                 }, 'Remove')
@@ -211,7 +227,7 @@ export let Fields = (
             name,
             type: 'file',
             required: q.required && !text,
-            disabled,
+            disabled: disabled || uploading?.(path),
             onChange: ({ currentTarget }: {
               currentTarget: { files?: ArrayLike<File> | null; value: string }
             }) => {

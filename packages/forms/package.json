@@ -31,6 +31,7 @@
   "dependencies": {
     "@yaks/api": "0.2.41",
     "@yaks/blob": "0.2.41",
+    "@yaks/client": "0.2.41",
     "@yaks/effects": "0.2.41",
     "@yaks/fp": "0.2.41",
     "@yaks/graph": "0.2.41",
@@ -48,12 +49,12 @@
     "@yaks/member": "0.2.41",
     "@yaks/ram": "0.2.41",
     "@yaks/testing": "0.2.41",
-    "@yaks/client": "0.2.41",
     "@yaks/draft": "0.2.41",
     "@yaks/tui": "0.2.41",
     "linkedom": "^0.18.12",
     "react": "19.3.0",
     "@yaks/react": "0.2.41",
+    "fake-indexeddb": "^6.2.2",
     "jsdom": "^26.1.0"
   },
   "peerDependencies": {

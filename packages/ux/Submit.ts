@@ -122,10 +122,10 @@ export let Submit = <T>(
       { className: 'Submit' },
       state.unread
         ? [
-          h(ErrorNotice, null, state.unread),
+          h(ErrorNotice, { key: 'error' }, state.unread),
           h(
             Form.Actions,
-            {},
+            { key: 'retry' },
             h(Button, { type: 'button', onClick: load }, 'Try again'),
           ),
         ]

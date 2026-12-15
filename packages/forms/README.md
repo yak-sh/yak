@@ -355,9 +355,14 @@ What it draws:
   of radios to press, or a list to pick from past six choices; `choices` is a
   box for each; `check` is one box, and unticked is no answer, so a required one
   must be ticked. `file` uploads the chosen file to the form app and keeps its
-  blob reference as the answer. `./file`'s `upload` sends it in parts whatever
-  its size (@yaks/blob/browser), each part tried again on its own, and says how
-  much has arrived to a page that draws its own form.
+  blob reference as the answer. With IndexedDB, `fill` keeps the bytes on this
+  device using [the upload queue](../client/README.md). Reopening the same draft
+  resumes each pending file at the form's own address, including forms in
+  another app. The person can edit other answers, retry a refused file or cancel
+  a pending replacement and keep the previous answer. Sending waits until every
+  upload finishes or is cancelled. A custom `upload` callback controls its own
+  recovery. Without IndexedDB the form uses `./file`'s one-shot `upload`, which
+  retries parts while the page stays open.
 - **Repeat groups.** Each entry of a `repeat` is a card of its own questions,
   numbered from its label ("Child 1"), with Add and Remove. A required repeat
   starts with one entry and keeps at least one.

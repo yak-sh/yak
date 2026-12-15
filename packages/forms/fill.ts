@@ -9,7 +9,8 @@ import {
   type SubmitProps,
   type SubmitState,
 } from '@yaks/ux'
-import { type Upload, upload } from './file.ts'
+import { type FileOptions, type Upload, upload } from './file.ts'
+import { FileAnswers, type Pending } from './pending.ts'
 import {
   type Answers,
   type Asked,
@@ -111,7 +112,7 @@ let paragraphs = (text?: string) =>
     ? h(
       Body,
       {},
-      text.trim().split(/\n\s*\n/).map((p) => h('p', {}, p.trim())),
+      text.trim().split(/\n\s*\n/).map((p, key) => h('p', { key }, p.trim())),
     )
     : null
 
@@ -166,6 +167,7 @@ export type FillProps =
     read?: Read
     send?: Send
     upload?: Upload
+    files?: FileOptions
   }
 
 /** Props for Submit, including visible Fields, validation and native feedback. */
@@ -178,6 +180,7 @@ export let fill = (
     read = get,
     send = post,
     upload: sendFile = upload,
+    files,
   }: FillProps,
 ): SubmitProps<Door> => {
   let base = globalThis.document?.baseURI || globalThis.location?.href
@@ -209,8 +212,24 @@ export let fill = (
       globalThis.history?.replaceState(globalThis.history.state, '', url.href)
       return result
     },
-    render: ({ content, state, change, send, file }) =>
-      drawn(at, content, state, change, send, file),
+    render: ({ content, state, change, send, file }) => {
+      let render = (pending?: Pending) =>
+        drawn(at, content, state, change, send, file, pending)
+      return sendFile === upload &&
+          (files?.indexedDB || 'indexedDB' in globalThis) &&
+          !state.sent && content.open &&
+          content.questions.some((q) => q.question.kind == 'file')
+        ? h(FileAnswers, {
+          key: place,
+          at,
+          place,
+          drafts,
+          files,
+          initial: fresh(content),
+          render,
+        })
+        : render()
+    },
   }
 }
 
@@ -221,6 +240,7 @@ let drawn = (
   emit: (change: SubmitState<Door>) => void,
   send: Send,
   file: (path: (string | number)[], chosen: File) => Promise<void>,
+  pending?: Pending,
 ): JSX.Element => {
   let { doc = {}, form: settings, open, questions } = door
   let rows: Rows = { form: settings, questions }
@@ -262,7 +282,7 @@ let drawn = (
   )
   let submit = async (ev: Event) => {
     ev.preventDefault()
-    if (state.sending) return
+    if (state.sending || pending?.uploading([])) return
     let sending = kept(rows, answers)
     if (missing(rows, sending).length) return emit({ tried: true })
     let trap = (ev.target as HTMLFormElement | null)?.querySelector?.(
@@ -274,6 +294,7 @@ let drawn = (
     }
     emit({ values: answers, tried: true, sending: true, said: undefined })
     let said = await send(at, sending, signs)
+    if (said == null) pending?.sent()
     emit(
       said == null ? { sending: false, sent: true } : { sending: false, said },
     )
@@ -295,7 +316,8 @@ let drawn = (
         owed,
         onChange: (path, value) =>
           emit({ values: put(answers, path, value), said: undefined }),
-        onFile: file,
+        onFile: pending?.add ?? file,
+        uploading: pending?.uploading,
       }),
       // What a person never sees and a bot fills in; the door holds a
       // sign-up that comes with it filled.
@@ -309,19 +331,20 @@ let drawn = (
           h(Field, {
             placeholder: 'Leave blank',
             name: SIGNS.trap,
-            tabindex: '-1',
-            autocomplete: 'off',
+            tabIndex: -1,
+            autoComplete: 'off',
             disabled: state.sending,
           }),
         ),
       ),
+      pending?.notice,
       h(
         Form.Actions,
         {},
         h(Button, {
           type: 'submit',
           mod: 'go',
-          disabled: state.sending,
+          disabled: state.sending || pending?.uploading([]),
         }, state.sending ? 'Sending…' : 'Send'),
       ),
       state.said
