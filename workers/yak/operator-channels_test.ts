@@ -549,10 +549,13 @@ let sendText = async (text: string) => {
 let unagreed = await sendText('Hi').catch((e: Error) => e.message)
 await choose({ number: ANA, agreed: 'yes' })
 texted.splice(0)
-await sendText('Your agenda is up.')
+let queuedText = JSON.parse(String(await sendText('Your agenda is up.')))
+let beforeHandover = texted.length
+await f.drain()
 let first = texted.splice(0)
 test('the Operator texts the person it works for only at the number they agreed to, signing only its first text there', () => {
   assertStringIncludes(String(unagreed), 'not agreed to texts')
+  assertEquals([beforeHandover, queuedText.delivery.state], [0, 'pending'])
   assertEquals([answered[0].text, first], [
     `Which date and time?\n\n${textSigned(f.space)}`,
     [{ from: FREE, to: ANA, text: 'Your agenda is up.' }],
@@ -626,7 +629,10 @@ let toldSpent = texted.splice(0)
 let unpaidAnswer = (await byText()).find((r) =>
   (r.doc as { body: string }).body == 'Post the budget'
 )
-let unpaidSend = await sendText('Hi').catch((e: Error) => e.message)
+let { id: unpaidId } = JSON.parse(String(await sendText('Hi')))
+await f.drain()
+let [unpaidText] = await f.served.g.get([unpaidId])
+let unpaidSend = (unpaidText.bounced as { reason: string }).reason
 let unpaidSent = texted.splice(0)
 await budgetOf(null)
 await telnyxApi.stop()
