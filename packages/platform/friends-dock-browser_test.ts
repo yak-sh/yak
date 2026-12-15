@@ -7,6 +7,7 @@ import { loadVocab } from '@yaks/vocab'
 import { graph as fixture } from './page-graph_fixture_test.ts'
 import { bindDock, PHONE, start, type Typed } from './friends-dock-browser.ts'
 import { DOCK } from './friends-dock-view.ts'
+import { INVITE_PANE } from './invite-view.ts'
 import { SIDECAR, sidecarView } from './sidecar-view.ts'
 import { sidecar } from '@yaks/ux/sidecar'
 import {
@@ -91,7 +92,7 @@ let held = async (rows: Bundle[]) => {
 // px; `typing` moves focus into a field or out. The window is its own, as
 // what is set on linkedom's is set on globalThis; it is the tab's, unless
 // `framed` in another's.
-let phone = (doc: Document, Made: typeof Event, framed = false) => {
+let phone = (doc: Document, Made: typeof Event, framed = false, hash = '') => {
   let steps: unknown[] = [null], at = 0, visible = 844
   let focused: Element | null = null
   let grew: (() => void)[] = []
@@ -102,6 +103,7 @@ let phone = (doc: Document, Made: typeof Event, framed = false) => {
     scale: { value: 1 },
   })
   let target = new EventTarget()
+  let address = new URL(`https://yaks.app/settings${hash}`)
   let win = Object.assign(
     target,
     {
@@ -109,7 +111,9 @@ let phone = (doc: Document, Made: typeof Event, framed = false) => {
       innerHeight: 844,
       scrollY: 0,
       scrollTo: () => {},
-      location: { href: 'https://yaks.app/settings' },
+      location: Object.assign(address, {
+        replace: (to: string) => address.hash = to,
+      }),
       matchMedia: (q: string) => ({ matches: q == PHONE }),
       // The page's own events, as its window makes them.
       CustomEvent: class extends Made {
@@ -367,12 +371,75 @@ test('one press on a friend whose messages wait opens their conversation, which 
   equal(d.root.querySelector(`${cy} .Badge`), null)
 })
 
-test('Add a friend opens the side-car’s invite, where a friend is asked or invited', async () => {
+let inviteLink = `a[aria-controls="${INVITE_PANE}"]`
+
+test('Add a friend opens the sidecar’s invite pane', async () => {
   let d = await bound()
   d.toggle('open')
-  equal(text(d.root.querySelector('[data-dock-ask]')), 'Add a friend')
-  d.press('[data-dock-ask]')
+  equal(text(d.root.querySelector(inviteLink)), 'Add a friend')
+  d.press(inviteLink)
   equal(d.car().state().open, 'invite')
+})
+
+test('an invite link outside Friends opens the pane and closes the phone menu', async () => {
+  let menu: ReturnType<typeof phone> | undefined
+  let d = await bound([], (doc, event) => {
+    menu = phone(doc, event, false, '#menu')
+    doc.body.insertAdjacentHTML(
+      'afterbegin',
+      `<a href="/manage/account/invite" aria-controls="${INVITE_PANE}">Invite a friend</a>`,
+    )
+  })
+  d.press(inviteLink)
+  equal(d.car().state().open, 'invite')
+  equal(menu!.win.location.hash, '')
+})
+
+test('the dashboard address for an invite opens the gift pane on arrival', async () => {
+  let d = await bound(
+    [],
+    (doc, event) => phone(doc, event, false, `#${INVITE_PANE}`),
+  )
+  equal(d.car().state().open, 'invite')
+  equal(d.document.defaultView?.location.hash, '')
+})
+
+test('a friend’s email in Friends asks them, and a refusal says why', async () => {
+  let send = async (answer: (b: Bundle[]) => Promise<Bundle[]>) => {
+    let p = page()
+    let g = fixture(answer)
+    let off = bindDock(p.root, { graph: g, drafts: typed })
+    p.car().move({ type: 'open', name: 'friends' })
+    let form = p.root.querySelector<HTMLFormElement>('[data-friend-ask]')!
+    let input = form.querySelector('input')!
+    input.value = 'bo@example.com'
+    form.dispatchEvent(
+      new p.window.Event('submit', { bubbles: true, cancelable: true }),
+    )
+    await flush()
+    g.set(FRIENDS, friendRows(ME, FRIENDS_NOW))
+    let result = {
+      wrote: g.wrote.flat().map((b) => b.friendAsk),
+      status: text(form.querySelector('[data-said]')),
+      error: text(form.querySelector('[role=alert]')),
+      email: input.value,
+    }
+    off()
+    return result
+  }
+  let asked = await send((b) => Promise.resolve(b))
+  equal(asked.wrote, [{ email: 'bo@example.com' }])
+  equal(
+    asked.status,
+    'Asked bo@example.com. They are in your friends, waiting to say yes.',
+  )
+  equal(asked.email, '')
+  let no = 'Nobody on yaks.app signs in with that email yet.'
+  let refused = await send(() =>
+    Promise.reject(new WriteRefused([], { error: 'arguments', message: no }))
+  )
+  equal(refused.error, no)
+  equal(refused.email, 'bo@example.com')
 })
 
 test('someone asked is listed after the friends, pending until they accept, with nothing to press', async () => {

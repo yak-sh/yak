@@ -258,13 +258,6 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
-  // The Invite page kept current (@yaks/platform/invite-browser).
-  {
-    name: '_invite.js',
-    bundle: of('@yaks/platform/invite-browser'),
-    ...paged,
-    named: true,
-  },
   // The Shared with you page kept current (@yaks/platform/shared-browser).
   {
     name: '_shared.js',

@@ -48,12 +48,10 @@ import { type ProfileView, profileView } from '@yaks/platform/profile-view'
 import {
   accountOf,
   chatLinksOf,
-  inviteOf,
   ownPasskeysOf,
   sharedOf,
   signedInOf,
 } from '@yaks/platform/account-rows'
-import { type InviteView, inviteView } from '@yaks/platform/invite-view'
 import { type SharedView, sharedView } from '@yaks/platform/shared-view'
 import { appsOf, pickedOf } from '@yaks/platform/side-rows'
 import { domainRenewals } from '@yaks/platform/domain-pages'
@@ -159,17 +157,6 @@ let sharedPage = (at: DeskPage, env: Host) => {
     at,
     sharedView(view, sharedOf(at.drawn ?? [])),
   )
-}
-
-// Invite a friend (Your account), drawn from the person's invite and spaces
-// as the browser draws it again (@yaks/platform/invite-view), which the page
-// carries for its first paint (`data-view`).
-let invitePage = (at: DeskPage, env: Host) => {
-  let rows = at.drawn ?? []
-  let invite = inviteOf(rows)
-  if (!invite) return null
-  let view: InviteView = { person: at.person ?? '', apex: apex(env) }
-  return deskView('invite', view, at, inviteView(view, invite, pickedOf(rows)))
 }
 
 // Apps, drawn from the space's rows as the browser draws it again
@@ -488,7 +475,6 @@ export let desk = (
   let body: Kids = null
   if (view == 'profile') body = profile(at, env)
   if (view == 'friends') body = friendsPage(at)
-  if (view == 'invite') body = invitePage(at, env)
   if (view == 'shared') body = sharedPage(at, env)
   if (view == 'space') body = newSpace(at, env)
   if (view == 'apps') body = library(at, env)

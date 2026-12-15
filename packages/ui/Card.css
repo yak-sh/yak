@@ -27,6 +27,7 @@
 /* A narrow head wraps rather than squeezing its title: how it stands goes
    under the title, and the actions under that, still at the right. */
 .Card_Head {
+  justify-self: stretch;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

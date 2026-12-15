@@ -1,161 +1,86 @@
-import { equal, ok, test } from '@yaks/testing'
-import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { createElement as h } from 'react'
+import { equal, test } from '@yaks/testing'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
-import { bindInvite, type Sharer } from './invite-browser.ts'
-import { bindInvitePane } from './invite-binding.ts'
-import { INVITE_PANE } from './invite-view.ts'
+import { bindInvitePane, type Sharer } from './invite-binding.ts'
+import { INVITE_PANE, INVITE_TAB } from './invite-view.ts'
 import { SIDECAR, sidecarView } from './sidecar-view.ts'
 import { sidecar } from '@yaks/ux/sidecar'
-import { WriteRefused } from '@yaks/client'
-import type { Bundle } from '@yaks/graph'
-import { type InviteView, inviteView } from './invite-view.ts'
 import { type Invitation, INVITE_PAGE, inviteRow } from './account-rows.ts'
-import { type Picked, SIDE_SPACES, spaceRows } from './side-rows.ts'
 import { graph } from './page-graph_fixture_test.ts'
+import { qr } from './qr.ts'
 
 let ADA = 'person-ada'
-let view: InviteView = { person: ADA, apex: 'yaks.app' }
-let said = 'Hi yaks.app, sign me up! (invite from Ada, k7q2m)'
 let LINK = 'https://yaks.app/i/k7q2m'
-let invite = (joined = 0, built = 0): Invitation => ({
-  said,
-  link: LINK,
-  text: `sms:+18885550100?&body=${encodeURIComponent(said)}`,
-  mail: `mailto:signup@yaks.app?body=${encodeURIComponent(said)}`,
+let invitation = (link = LINK): Invitation => ({
+  said: 'Hi yaks.app, sign me up! (invite from Ada, k7q2m)',
+  link,
+  share: 'https://yaks.app/?ref=public-code',
+  text: 'sms:+18885550100?body=sign%20me%20up',
+  mail: 'mailto:signup@yaks.app?body=sign%20me%20up',
   address: 'signup@yaks.app',
-  joined,
-  built,
+  joined: 2,
+  built: 1,
 })
-let spaces = (title: string): (Picked & { eid: string })[] => [
-  { eid: 'space-ada', slug: 'ada', title, owner: true, own: true },
-]
 
-// The Invite view as the server draws it, kept drawn from a graph holding
-// the rows it was drawn from, in a browser that shares with `sharer`.
-let bound = (sharer?: Sharer) => {
-  let html = renderToString(
-    h(
-      'div',
-      { 'data-view': 'invite', 'data-invite-view': JSON.stringify(view) },
-      inviteView(view, invite(), spaces('Ada’s')),
-    ),
+let pane = (sharer?: Sharer) => {
+  let html = renderToStaticMarkup(
+    sidecarView({ person: ADA, apex: 'yaks.app' }),
   )
   let { document } = parseHTML(`<html><body>${html}</body></html>`)
-  let root = document.querySelector<HTMLElement>('[data-view]')!
-  let g = graph((b) => Promise.resolve(b))
-  g.set(INVITE_PAGE, [inviteRow(ADA, invite())])
-  g.set(SIDE_SPACES, spaceRows(ADA, spaces('Ada’s')))
-  bindInvite(root, g, sharer)
-  let month = () =>
-    [...root.querySelectorAll('p')].map((p) => p.textContent ?? '')
-      .find((t) => t.startsWith('Each friend')) ?? ''
-  return { root, g, month }
-}
-
-test('each way is a code to scan that opens the words, and what sending agrees to', () => {
-  let { root } = bound()
-  let codes = [...root.querySelectorAll('.Invite_Code')]
-  equal(codes.map((a) => a.getAttribute('href')), [
-    invite().text,
-    invite().mail,
-  ])
-  ok(codes.every((a) => a.querySelector('svg[role=img] path')))
-  equal(root.querySelector('.Invite_Words')?.textContent, said)
-})
-
-test('a friend who signs up and builds is counted at once, for the space renamed elsewhere', () => {
-  let { g, month } = bound()
-  ok(!month().includes('signed up'), month())
-  g.set(INVITE_PAGE, [inviteRow(ADA, invite(2, 1))])
-  g.set(SIDE_SPACES, spaceRows(ADA, spaces('Books')))
-  ok(
-    month().startsWith(
-      'Each friend who signs up and builds their first app gives Books one more free month',
-    ),
-    month(),
-  )
-  ok(
-    month().endsWith(
-      '2 people have signed up through you so far, and 1 built an app.',
-    ),
-    month(),
-  )
-})
-
-test('the link is there to copy, and to share where the browser can', async () => {
-  let shared: ShareData[] = []
-  let { root, g } = bound({
-    share: (d) => (shared.push(d!), Promise.resolve()),
-  })
-  let go = () => root.querySelector<HTMLElement>('.Invite_Share')!
-  equal(root.querySelector('.Invite_Link .Copy_Text')?.textContent, LINK)
-  equal(root.querySelector<HTMLElement>('.Copy_Go')?.hidden, false)
-  equal(go().hidden, false)
-  g.set(INVITE_PAGE, [inviteRow(ADA, invite(1))])
-  equal(go().hidden, false, 'still there once drawn again')
-  go().click()
-  await Promise.resolve()
-  equal(shared.map((d) => d.url), [LINK])
-  equal(bound().root.querySelector<HTMLElement>('.Invite_Share')?.hidden, true)
-})
-
-test('the way chosen stays chosen as the page is drawn again', () => {
-  let { root, g } = bound()
-  let email = () => root.querySelector<HTMLInputElement>('#way-email')!
-  email().checked = true
-  g.set(INVITE_PAGE, [inviteRow(ADA, invite(1))])
-  equal(email().checked, true)
-})
-
-// The side-car's invite: a friend's email over the person's invite, read
-// once the gift tab first opens it.
-let pane = (answer = (b: Bundle[]) => Promise.resolve(b)) => {
-  let html = renderToString(sidecarView(view))
-  let { document, window } = parseHTML(`<html><body>${html}</body></html>`)
   let root = document.getElementById(INVITE_PANE)!
-  let g = graph(answer)
-  g.set(INVITE_PAGE, [inviteRow(ADA, invite())])
-  g.set(SIDE_SPACES, spaceRows(ADA, spaces('Ada’s')))
+  let g = graph((b) => Promise.resolve(b))
+  let set = (link?: string) =>
+    g.set(INVITE_PAGE, [inviteRow(ADA, invitation(link))])
+  set()
   let made = 0
-  bindInvitePane(root, () => (made++, g))
+  bindInvitePane(root, () => (made++, g), sharer)
   let car = sidecar(document.getElementById(SIDECAR)!)
-  let ask = async (email: string) => {
-    let form = root.querySelector<HTMLFormElement>('[data-invite-ask]')!
-    form.querySelector('input')!.value = email
-    form.dispatchEvent(
-      new window.Event('submit', { bubbles: true, cancelable: true }),
-    )
-    await new Promise((r) => setTimeout(r))
-    return root.querySelector('[data-said]')?.textContent ||
-      root.querySelector('.ErrorNotice')?.textContent
-  }
-  return { root, g, car, ask, made: () => made }
+  let toggle = () => car.move({ type: 'tab', name: INVITE_TAB })
+  let code = () => root.querySelector('.Invite_Code')
+  let copy = () => root.querySelector('.Copy_Text')?.textContent
+  let share = () => root.querySelector<HTMLElement>('[data-share]')!
+  return { root, set, toggle, code, copy, share, made: () => made }
 }
 
-test('the gift tab opens the invite, which is read only once it is opened', () => {
-  let { root, car, made } = pane()
-  equal(made(), 0)
-  equal(root.querySelector('.Invite_Code'), null)
-  car.move({ type: 'tab', name: 'invite' })
-  equal(made(), 1)
-  equal(root.querySelectorAll('.Invite_Code').length, 2)
-  equal(root.querySelector('.Invite_Link .Copy_Text')?.textContent, LINK)
-  ok(!root.querySelector('#way-text'), 'its ways are its own, not the page’s')
+test('the gift tab reads one invite on first open, with its link and QR', () => {
+  let p = pane()
+  equal(p.made(), 0)
+  equal(p.code(), null)
+  p.toggle()
+  equal(p.made(), 1)
+  equal(p.root.querySelector('h2')?.textContent, 'A free month for each friend')
+  equal(p.root.querySelectorAll('.Copy').length, 1)
+  equal(p.root.querySelector('form, .Card, [type=radio]'), null)
+  equal(p.copy(), LINK)
+  equal(p.code()?.getAttribute('href'), LINK)
+  equal(
+    p.code()?.querySelector('svg path')?.getAttribute('d'),
+    parseHTML(qr(LINK, '')).document.querySelector('path')?.getAttribute('d'),
+  )
+  equal(
+    p.root.querySelector('figcaption')?.textContent,
+    'Have a friend scan this.',
+  )
+  p.toggle()
+  p.toggle()
+  equal(p.made(), 1)
 })
 
-test('a friend’s email in the invite asks them, and a refusal says why', async () => {
-  let { g, ask } = pane()
-  equal(
-    await ask('bo@example.com'),
-    'Asked bo@example.com. They are in your friends, waiting to say yes.',
-  )
-  equal(g.wrote.flat().map((b) => b.friendAsk), [{ email: 'bo@example.com' }])
-  let no = 'Nobody on yaks.app signs in with that email yet.'
-  let refused = pane((b) =>
-    Promise.reject(
-      new WriteRefused(b, { error: 'missing', message: no } as never),
-    )
-  )
-  equal(await refused.ask('new@example.com'), no)
+test('copy, the QR and Share follow the invite link when it changes', async () => {
+  let shared: ShareData[] = []
+  let p = pane({ share: (d) => (shared.push(d!), Promise.resolve()) })
+  p.toggle()
+  equal(p.root.querySelector<HTMLElement>('.Copy_Go')?.hidden, false)
+  equal(p.share().hidden, false)
+  let next = 'https://yaks.app/i/tbn8j'
+  p.set(next)
+  equal(p.copy(), next)
+  equal(p.code()?.getAttribute('href'), next)
+  equal(p.share().hidden, false)
+  p.share().click()
+  await Promise.resolve()
+  equal(shared.map((d) => d.url), [next])
+  let withoutShare = pane()
+  withoutShare.toggle()
+  equal(withoutShare.share().hidden, true)
 })

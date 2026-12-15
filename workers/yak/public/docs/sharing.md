@@ -292,25 +292,23 @@ that one app and leaves the rest.
 
 ## Inviting a friend to yaks.app
 
-Each person also has their own invite at https://yaks.app/manage/account/invite:
-a QR code that opens a text or an email to yaks.app's sign-up address with their
-invite code already written in. A friend who signs up by sending it gets their
-own free space with $20 of building credit, like anyone signing up free. An
-invitation into a space or an app signs someone new to yaks.app up the same way
-when they accept it.
+Open **Invite a friend** in the gift tab or at
+[yaks.app/manage/account/invite](https://yaks.app/manage/account/invite). Copy
+or share the invite link, or have a friend scan its QR code to open the same
+link. A friend who signs up gets a free space with $20 of building credit.
+Someone new to yaks.app can also sign up by accepting an invitation into a space
+or app.
 
-The Invite page also has a personal yaks.app share link. Copy it to send someone
-to the yaks.app home page. Links to yaks.app from hosted apps and space pages
-credit the space's sole owner, and the Operator uses its space's share link when
-it points someone to yaks.app. The most recent referral link the sign-up browser
-opened is the one credited.
+Links to yaks.app from hosted apps and space pages credit the space's sole
+owner, and the Operator uses its space's share link when it points someone to
+yaks.app. The most recent referral link the sign-up browser opened is the one
+credited.
 
 Each person who signs up through a share link or invite and builds their first
 original app earns the referrer one free month of the Plus plan. A badge gives
 the month to its app's space. A personal referral gives it to the referrer's own
 space. Months stack. For a space already paying for a subscription, the next
-charge moves a month later. The Invite page counts referrals to the person's own
-space and how many of them earned a month.
+charge moves a month later.
 
 ## Letting the people an app lists join it
 

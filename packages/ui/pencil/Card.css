@@ -32,6 +32,7 @@
    rather than squeezing the title: how it stands goes under the title,
    and the actions under that, still at the right. */
 .Card_Head {
+  justify-self: stretch;
   --control-height: var(--control-small);
   --control-pad-inline: 0.7rem;
   display: flex;

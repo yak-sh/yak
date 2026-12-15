@@ -34,6 +34,7 @@ import {
   workingOf,
 } from './dashboard.ts'
 import { INVITE_CODE } from './site-nav.ts'
+import { INVITE_PANE } from './invite-view.ts'
 import { type Broken, listedOf } from './space-apps.ts'
 import { type Update, updatesIn } from './update-rows.ts'
 import {
@@ -263,7 +264,11 @@ let invitePart = () =>
     },
     h(
       'a',
-      { className: 'Dash_InviteCode', href: managePath('invite') },
+      {
+        className: 'Dash_InviteCode',
+        href: managePath('invite'),
+        'aria-controls': INVITE_PANE,
+      },
       h('img', {
         src: INVITE_CODE,
         width: 128,
@@ -285,7 +290,10 @@ let invitePart = () =>
         'Each friend who signs up with your invite and builds their first app gives you a free month of the Plus plan.',
       ),
     ),
-    h(Button, { href: managePath('invite') }, 'Invite a friend'),
+    h(Button, {
+      href: managePath('invite'),
+      'aria-controls': INVITE_PANE,
+    }, 'Invite a friend'),
   )
 
 // Where a line of Recent work leads: a fix to the conversation it was worked

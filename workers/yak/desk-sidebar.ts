@@ -2,6 +2,7 @@
 import { createElement as h } from 'react'
 import { type Item, Sidebar } from './sidebar.ts'
 import { icons as glyphs } from '@yaks/platform/icons'
+import { INVITE_PANE } from '@yaks/platform/invite-view'
 import { sideParts, type SideView } from '@yaks/platform/side-parts'
 import type { DeskPage } from './pages.ts'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
@@ -16,7 +17,6 @@ import {
 let icons = {
   profile: 'user',
   friends: 'users-round',
-  invite: 'qr-code',
   agents: 'bot',
   shared: 'share-2',
   operator: 'bot',
@@ -99,7 +99,6 @@ export let deskSide = (
       items: [
         item('profile', 'Profile'),
         item('friends', 'Friends'),
-        item('invite', 'Invite a friend'),
         item('agents', 'Agents'),
         item('shared', 'Shared with you'),
       ],
@@ -113,6 +112,13 @@ export let deskSide = (
           label: `Open ${host}`,
           icon: glyphs['external-link'],
           target: '_self',
+        },
+        {
+          href: managePath('invite'),
+          label: 'Invite a friend',
+          icon: glyphs.gift,
+          controls: INVITE_PANE,
+          held: false,
         },
         {
           href: url(env, '/help'),

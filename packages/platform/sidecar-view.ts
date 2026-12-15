@@ -32,7 +32,7 @@ export let sidecarView = (friends: DockView) =>
   h(
     Sidecar,
     { id: SIDECAR, 'data-kept': '' },
-    h(Sidecar.Panes, null, setupPane(), dock(friends), invitePane(friends)),
+    h(Sidecar.Panes, null, setupPane(), dock(friends), invitePane()),
     dockToasts(),
     h(
       Sidecar.Bar,

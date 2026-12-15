@@ -60,7 +60,6 @@ import {
 } from './friends-dock-view.ts'
 import { INVITE_PANE, INVITE_TAB } from './invite-view.ts'
 import { bindInvitePane } from './invite-binding.ts'
-import { sideWords } from './side-rows.ts'
 import { pageGraph } from './page-graph.ts'
 import { settingsDrafts } from './settings-drafts-browser.ts'
 
@@ -88,9 +87,6 @@ export type Typed = {
  * when first wanted), and the clock. */
 export type Docking = {
   graph: Pick<Client, 'watch' | 'mutate'>
-  /** the graph the side-car's invite pane draws from, made when it first
-   * opens (./invite-browser.ts `bindInvitePane`) */
-  invites?: () => Pick<Client, 'watch' | 'mutate'>
   drafts: () => Typed
   now?: () => number
   timer?: (fn: () => void, ms: number) => unknown
@@ -111,6 +107,9 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let friends = o.graph.watch(FRIENDS)
   let messages = o.graph.watch(FRIEND_MESSAGES)
   let at: DockAt = {}
+  let askResult: DockAt['ask']
+  let askEmail = ''
+  let askField = () => root.querySelector<HTMLInputElement>('#friend-email')
   let known: Set<string> | undefined
   let asked = new Set<string>()
   let field: { el: HTMLTextAreaElement; stop: () => void } | undefined
@@ -193,7 +192,12 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     let current = at.friend &&
       people?.find((f) => f.person == at.friend && !f.asking)
     if (current) at.name = current.name
-    let drawn = dockView(view, people, rows, at, now())
+    askEmail = askField()?.value ?? askEmail
+    let drawn = dockView(view, people, rows, {
+      ...at,
+      ask: askResult,
+      askEmail,
+    }, now())
     let next = root.cloneNode(false) as HTMLElement
     next.append(fragment(doc, h(Fragment, null, ...drawn.pane)))
     morph(root, next)
@@ -252,16 +256,16 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }
   }
 
-  // Add a friend: the side-car's invite, where a friend is asked by their
-  // email or sent the invite (./invite-view.ts); in a dock framed in an
-  // app's side-car, the frame's, which turns the app's to its gift tab
-  // (./friends-pane-browser.ts). A side-car with none opens the Invite page
-  // in a tab of its own.
-  let ask = (e: Event, link: HTMLElement) => {
-    e.preventDefault()
-    if (car.querySelector(`#${INVITE_PANE}`)) {
-      side.move({ type: 'open', name: INVITE_TAB })
-    } else win?.open((link as HTMLAnchorElement).href, '_blank', 'noopener')
+  // The frame in an app relays this to the app's gift tab, too.
+  let invite = () => {
+    if (!car.querySelector(`#${INVITE_PANE}`)) return false
+    side.move({ type: 'open', name: INVITE_TAB })
+    return true
+  }
+  let fromAddress = () => {
+    if (win?.location?.hash == `#${INVITE_PANE}` && invite()) {
+      win.location.replace('#')
+    }
   }
 
   // A friend removed, or a request withdrawn (./friends-dock-view.ts
@@ -284,21 +288,63 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   // Open chat), opens their conversation: one no longer a friend by the name
   // it was pressed with, to read. Open friends (the account's Friends page)
   // opens the list.
-  let click = (e: Event) => {
+  let click = (e: MouseEvent) => {
+    if (
+      e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey ||
+      e.shiftKey || e.altKey
+    ) {
+      return
+    }
+    let inviteLink = (e.target as Element).closest?.(
+      `a[aria-controls="${INVITE_PANE}"]`,
+    )
+    if (inviteLink && invite()) {
+      e.preventDefault()
+      if (win?.location?.hash == '#menu') win.location.replace('#')
+      return
+    }
     let hit = (e.target as Element).closest?.(
-      '[data-dock-friend], [data-dock-back], [data-dock-ask], [data-friend-remove], [data-dock-open]',
+      '[data-dock-friend], [data-dock-back], [data-friend-remove], [data-dock-open]',
     ) as HTMLElement | null
     let anywhere = hit?.dataset.dockFriend != undefined ||
       hit?.hasAttribute('data-dock-open')
     if (!hit || !root.contains(hit) && !anywhere) return
     if (hit.hasAttribute('data-dock-open')) open(undefined)
-    else if (hit.hasAttribute('data-dock-ask')) ask(e, hit)
     else if (hit.dataset.friendRemove) void remove(hit.dataset.friendRemove)
     else open(hit.dataset.dockFriend, hit.dataset.dockName)
   }
 
+  let ask = async (form: HTMLFormElement) => {
+    let input = form.querySelector<HTMLInputElement>('[name=email]')!
+    let email = input.value.trim()
+    if (!email) return
+    askResult = undefined
+    tell(form, '')
+    try {
+      await o.graph.mutate([{ entity: { eid: mint() }, friendAsk: { email } }])
+      let field = askField()
+      if ((field?.value ?? askEmail).trim() == email) {
+        if (field) field.value = ''
+        askEmail = ''
+      }
+      askResult = {
+        words: `Asked ${email}. They are in your friends, waiting to say yes.`,
+      }
+    } catch (error) {
+      askResult = {
+        words: refusal(error, 'That could not be sent. Try again.'),
+        refused: true,
+      }
+    }
+    draw()
+  }
+
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement
+    if (form.hasAttribute('data-friend-ask')) {
+      e.preventDefault()
+      return ask(form)
+    }
     let to = form.dataset.friendMessage
     if (to === undefined) return
     e.preventDefault()
@@ -367,16 +413,21 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   root.addEventListener('submit', submit)
   car.addEventListener('sidecar', moved)
   win?.addEventListener('popstate', popped)
-  let page = () => draw()
+  let page = () => {
+    fromAddress()
+    draw()
+  }
   doc.addEventListener(PAGE, page)
+  win?.addEventListener('hashchange', fromAddress)
   heard()
-  draw()
+  page()
   return () => {
     doc.removeEventListener(PAGE, page)
     doc.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
     car.removeEventListener('sidecar', moved)
     win?.removeEventListener('popstate', popped)
+    win?.removeEventListener('hashchange', fromAddress)
     list?.held.stop()
     unfit()
     field?.stop()
@@ -392,7 +443,6 @@ let onPage = (): (person: string) => Docking => {
   let drafts: Typed | undefined
   return (person) => ({
     graph: pageGraph([accountWords], person),
-    invites: () => pageGraph([accountWords, sideWords], person),
     drafts: () => drafts ??= settingsDrafts({ scope: 'friends', by: person }),
   })
 }
@@ -421,9 +471,7 @@ export let start = (
       let o = docking(person)
       let off = bindDock(root, o)
       let pane = doc.getElementById(INVITE_PANE)
-      let unpane = pane && o.invites
-        ? bindInvitePane(pane, o.invites)
-        : () => {}
+      let unpane = pane ? bindInvitePane(pane, () => o.graph) : () => {}
       stop = () => {
         stop = () => {}
         off()

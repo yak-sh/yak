@@ -47,6 +47,7 @@ export { aboutPath }
 export type Item = {
   href: string
   label: string
+  controls?: string
   /** What the page it opens is called, where that is known here: the
    * page's title says it the moment the link is pressed (@yaks/ui/navigate
    * `NAMES`). */
@@ -141,6 +142,7 @@ export let link = (at: Item) => {
       ...at.menu ? menuOf(at.menu) : {},
       mod: at.current && 'on',
       'aria-current': at.current ? 'page' : undefined,
+      'aria-controls': at.controls,
       target: at.target,
       rel: at.target == '_blank' ? 'noopener' : undefined,
     },

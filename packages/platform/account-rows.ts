@@ -81,7 +81,7 @@ export type OwnPasskey = { agent: string; used?: string }
 /** An app someone let the reader into, in the space it lives in. */
 export type Shared = { eid: string; slug: string; title: string; space: string }
 
-/** What a person's invite page draws: the words carrying their code, the
+/** A person's referral details: the words carrying their code, the
  * link a friend opens on the web, the links that open the words as a text
  * (where there is a number to text) and as a letter to `address`, and how
  * many people signed up through it and how many of them built an app. */

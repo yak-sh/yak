@@ -107,7 +107,6 @@ import {
   ACCOUNT,
   accountOf,
   CHAT_LINKS,
-  INVITE_PAGE,
   PASSKEYS,
   SHARED_APPS,
   SIGNED_IN,
@@ -440,6 +439,15 @@ export let manage = async (
     )
   }
   if ('account' in at) {
+    if (
+      at.account == 'invite' && (req.method == 'GET' || req.method == 'HEAD')
+    ) {
+      let [{ INVITE_PANE }, own] = await Promise.all([
+        import('@yaks/platform/invite-view'),
+        dir.own(person),
+      ])
+      return redirect(hostUrl(env, `${dashboardPath(own.slug)}#${INVITE_PANE}`))
+    }
     return mine(
       req,
       env,
@@ -970,9 +978,6 @@ let foresee = (
     ...view == 'profile'
       ? [dir.ownConnections(person), passkeysIn(dir, person)]
       : [],
-    // The invite's code is on the person row. Its referral counts need their
-    // own read, in the same trip as that row and the seats.
-    ...view == 'invite' ? [dir.referrals(person)] : [],
     // The chat draws the lists their servers offer (operator-lists.ts), once
     // it knows the conversation is their landing.
     ...view == 'operator' && chat ? [dir.listings(person)] : [],
@@ -1533,7 +1538,6 @@ let paymentDrawn = async (
 let DRAWN: Partial<Record<AccountView, string[]>> = {
   profile: [ACCOUNT, SIDE_SPACES, SIGNED_IN, CHAT_LINKS, PASSKEYS],
   friends: [ACCOUNT],
-  invite: [INVITE_PAGE, SIDE_SPACES],
   shared: [SHARED_APPS],
 }
 

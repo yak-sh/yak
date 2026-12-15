@@ -210,6 +210,15 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
+    'Card, a title above start-aligned contents',
+    h(
+      Card,
+      { style: { justifyItems: 'start' } },
+      heading('Invite a friend'),
+      h(Button, { type: 'button' }, 'Copy link'),
+    ),
+  ],
+  [
     'Card-button',
     h(
       Card,

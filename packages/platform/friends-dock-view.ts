@@ -33,6 +33,7 @@ import { Composer } from '@yaks/ui/Composer'
 import { Dock } from '@yaks/ui/Dock'
 import { Dot } from '@yaks/ui/Dot'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
+import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
 import { IconButton } from '@yaks/ui/parts'
 import { Identity } from '@yaks/ui/Identity'
@@ -68,6 +69,8 @@ export type DockAt = {
   name?: string
   toast?: string
   refused?: string
+  ask?: { words: string; refused?: boolean }
+  askEmail?: string
 }
 
 /** A message as the dock holds it. */
@@ -243,17 +246,39 @@ let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
   )
 }
 
-// The press at the top of the list that adds a friend: it opens the
-// side-car's invite, where a friend on yaks.app is asked by their email and
-// anybody else is sent the invite (./invite-view.ts). Without a script, or
-// where the side-car has no invite (a dock framed in an app's), it is the
-// Invite page.
-let adding = (view: DockView) =>
+let asking = (at: DockAt) =>
+  h(
+    Form,
+    { 'data-friend-ask': '' },
+    h(
+      Form.Field,
+      null,
+      h(Form.Label, { htmlFor: 'friend-email' }, 'Add a friend by email'),
+      h(
+        Composer,
+        null,
+        h(Composer.Field, {
+          id: 'friend-email',
+          name: 'email',
+          type: 'email',
+          defaultValue: at.askEmail,
+          required: true,
+          autoComplete: 'off',
+          spellCheck: false,
+          placeholder: 'Friend’s email',
+        }),
+        h(Composer.Send, { type: 'submit' }, 'Add'),
+      ),
+    ),
+    said(at.ask?.words, at.ask?.refused),
+  )
+
+// The invite opens in the sidecar, or on its account page from an app's dock.
+let inviting = (view: DockView) =>
   h(
     Button,
     {
       href: `https://${view.apex}${managePath('invite')}`,
-      'data-dock-ask': '',
       'aria-controls': INVITE_PANE,
     },
     glyph(UserPlus),
@@ -267,14 +292,15 @@ let list = (
   friends: Befriended[] | undefined,
   messages: Held[],
   now: number,
-  refused?: string,
+  at: DockAt,
 ) => {
   return [
     h(
       Dock.Body,
       null,
-      refused ? h(ErrorNotice, null, refused) : null,
-      adding(view),
+      at.refused ? h(ErrorNotice, null, at.refused) : null,
+      asking(at),
+      inviting(view),
       !friends ? h(Loading, null, 'Finding your friends…') : friends.length
         ? [
           h(
@@ -305,7 +331,7 @@ let list = (
           h(
             'p',
             null,
-            'Add a friend by their email, or show them your invite code. Their requests come to your Updates.',
+            'Friend requests appear in Updates.',
           ),
         ),
     ),
@@ -484,7 +510,7 @@ export let dockView = (
     on: open ? open.person : '',
     pane: open
       ? conversation(view, open, messages, now, !!current)
-      : list(view, friends, messages, now, at.refused),
+      : list(view, friends, messages, now, at),
     toast: from && toast
       ? h(
         Dock.Toast,

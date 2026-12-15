@@ -271,10 +271,6 @@ ${
       ? `<script type="module" src="${module('_passkey.js')}"></script>`
       : ''
   }${
-    main.includes('data-invite-view=')
-      ? `<script type="module" src="${module('_invite.js')}"></script>`
-      : ''
-  }${
     main.includes('data-shared-view=')
       ? `<script type="module" src="${module('_shared.js')}"></script>`
       : ''

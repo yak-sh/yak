@@ -9,6 +9,7 @@ import { spaceIndex } from './pages.ts'
 import { desk } from './desk-pages.ts'
 import { binnedRows, settingsRow } from '@yaks/platform/space-pages'
 import { chatPath, managePath } from '@yaks/platform/routes'
+import { INVITE_PANE } from '@yaks/platform/invite-view'
 import { accountRow } from '@yaks/platform/account-rows'
 import { appRows, spaceRows } from '@yaks/platform/side-rows'
 import { countRows } from '@yaks/platform/visit-counts'
@@ -136,10 +137,15 @@ test('Manage is one side: back to the Operator, the space you manage, then your 
   assertEquals(account, [
     { label: 'Profile', href: '/manage/account/profile' },
     { label: 'Friends', href: '/manage/account/friends' },
-    { label: 'Invite a friend', href: '/manage/account/invite' },
     { label: 'Agents', href: '/manage/account/agents' },
     { label: 'Shared with you', href: '/manage/account/shared' },
   ])
+  let invite = document.querySelector(
+    `[data-side-part="side-help"] a[aria-controls="${INVITE_PANE}"]`,
+  )
+  assertEquals(invite?.textContent, 'Invite a friend')
+  assertEquals(invite?.getAttribute('href'), managePath('invite'))
+  assert(invite?.querySelector('.Icon'))
   // No Dashboard: the space's own address is its chat.
   assertEquals(space, [
     { label: 'Apps', href: '/manage/dana/apps' },
@@ -158,7 +164,6 @@ test('Manage is one side: back to the Operator, the space you manage, then your 
       ['operator', 'Operator'],
       ['connections', 'Connections'],
       ['settings', 'Space settings'],
-      ['invite', 'Invite a friend'],
     ] as const
   ) {
     let { document } = parseHTML(await block({ view, spaces: pip }))
@@ -298,7 +303,7 @@ test('the Operator page is drawn beside the side, which a member sees with only 
   let member = sides(await block({ view: 'operator', member: true }))
   assertEquals(member.space.map((l) => l.label), ['Operator'])
   assertEquals(member.back?.getAttribute('href'), chatPath('dana'))
-  assertEquals(member.account.length, 5)
+  assertEquals(member.account.length, 4)
   // On the person's own space it is the Operator too.
   let own = sides(
     await block({

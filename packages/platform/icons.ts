@@ -87,6 +87,8 @@ import Plus from 'lucide/dist/esm/icons/plus.mjs'
 // @ts-types="@yaks/ui/lucide"
 import QrCode from 'lucide/dist/esm/icons/qr-code.mjs'
 // @ts-types="@yaks/ui/lucide"
+import Gift from 'lucide/dist/esm/icons/gift.mjs'
+// @ts-types="@yaks/ui/lucide"
 import Receipt from 'lucide/dist/esm/icons/receipt.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Settings2 from 'lucide/dist/esm/icons/settings-2.mjs'
@@ -128,6 +130,7 @@ export let icons = {
   user: User,
   'share-2': Share2,
   'qr-code': QrCode,
+  gift: Gift,
   receipt: Receipt,
   'chart-no-axes-column-increasing': ChartNoAxesColumnIncreasing,
   'credit-card': CreditCard,

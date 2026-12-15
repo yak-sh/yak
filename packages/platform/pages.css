@@ -197,48 +197,40 @@
     font-weight: 800;
   }
 
-  /* A person's invite (pages.ts `invitation`), shown to a friend on a phone:
-     the code is what the page is for, so it is centred and as wide as the
-     column allows, up to what a camera reads from across a table. */
-  .Invite_Way {
-    text-align: center;
+  .Invite_Title,
+  .Invite_Benefit {
+    margin: 0;
   }
-  /* The link beside the codes: to copy, and to share where the browser
-     can (@yaks/platform/invite-browser). */
-  .Invite_Link {
-    display: grid;
-    gap: .75rem;
-    justify-items: start;
-  }
-  .Invite_Link .Copy {
-    max-width: 100%;
-  }
-  .Invite_Lead {
-    margin: 0 0 .75rem;
-    color: var(--text);
-    font-size: 1.2rem;
+  .Invite_Title {
+    color: var(--heading);
+    font-size: var(--size);
     font-weight: 800;
+  }
+  .Invite_Benefit {
+    font-size: var(--small);
+  }
+  .Invite_Link {
+    display: flex;
+    align-items: center;
+    gap: var(--half-gap);
+  }
+  .Invite_Scan {
+    display: grid;
+    justify-items: center;
+    gap: var(--half-gap);
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--small);
   }
   .Invite_Code {
     display: block;
-    width: min(100%, 20rem);
-    margin: 0 auto 1rem;
+    width: min(100%, 10rem);
   }
   .Qr {
     display: block;
     width: 100%;
     height: auto;
     border-radius: var(--radius);
-  }
-  .Invite_Words {
-    margin: 0 auto .75rem;
-    max-width: 22rem;
-    color: var(--text);
-    font-weight: 700;
-  }
-  .Invite_Way .Note {
-    max-width: 30rem;
-    margin: 0 auto;
   }
 
   /* The dashboard's frame: the side with the brand and the tabs, and the body
@@ -2087,14 +2079,6 @@
     color: var(--muted);
     font-size: var(--small);
     cursor: pointer;
-  }
-  /* The side-car's invite (@yaks/platform/invite-view `invitePane`): a
-     friend's email over the person's invite, the code a pane wide. */
-  .Invite_Pane .Invite_Code {
-    width: min(100%, 14rem);
-  }
-  .Invite_Pane .Invite_Head {
-    margin: 0;
   }
   .Friend_Avatar {
     position: relative;

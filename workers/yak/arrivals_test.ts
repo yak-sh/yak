@@ -6,7 +6,6 @@
 // since a time.
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { managePath } from '@yaks/platform/routes'
 import { cameSays, type Funnel } from '@yaks/platform/funnel'
 import {
   accepted,
@@ -27,7 +26,9 @@ import { meta } from './speaks.ts'
 import type { Row } from './directory.ts'
 import { monthOn } from '@yaks/platform/referral-reward'
 import { friendsOf } from './friend-reads.ts'
+import { INVITE_PAGE, inviteOf } from '@yaks/platform/account-rows'
 import { shareCodeOf, shareLink } from '@yaks/platform/referral'
+import { personRows } from './side.ts'
 import { analytics } from './testing.ts'
 
 let env!: Env
@@ -103,20 +104,16 @@ let built = await post(START, { say: 'A sign-up sheet' }, church)
 await built.body?.cancel()
 await signUp('fay@example.com', [church, cookieIn(built, COOKIE)].join('; '))
 
-// The owner's invite link, from their invite page; Gil follows it to the
+// The owner's invite link, from their invite graph row. Gil follows it to the
 // sign-in page, and Hal to the box, which builds his first app before he
 // signs up.
 let page = (path: string, cookie = '') =>
   k.at(k.host, path, {
     headers: { 'user-agent': BROWSER, ...cookie ? { cookie } : {} },
   })
-let mine = parseHTML(
-  await (await page(managePath('invite'), owner.cookie)).text(),
-).document
-let link = new URL(mine.querySelector('.Invite_Link .Copy_Text')!.textContent!)
-let sharing = new URL(
-  mine.querySelector('.Invite_Public .Copy_Text')!.textContent!,
-)
+let mine = inviteOf(await personRows(k.dir, owner.person, INVITE_PAGE, env))!
+let link = new URL(mine.link)
+let sharing = new URL(mine.share!)
 let landing = await page(link.pathname)
 let kept = cookieIn(landing, CAME)
 let card = parseHTML(await landing.text()).document
