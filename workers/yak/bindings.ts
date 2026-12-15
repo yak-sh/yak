@@ -4,13 +4,13 @@
 import { line } from '@yaks/query'
 import { sha256, token } from '@yaks/graph/sha256'
 import type { App } from '@yaks/platform/directory-types'
-import type { Env } from './env.ts'
+import { type Env, hasAppAccount } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { type Bound, type Config, requests } from './wrangler_app.ts'
-import { NAMESPACE, namespace } from './dispatch.ts'
+import { appAccountCall, NAMESPACE, namespace } from './dispatch.ts'
 import { refuse } from '@yaks/tools/arguments'
-import { accountUrl, failure, passing, resent } from '@yaks/cloudflare/api'
+import { failure, passing } from '@yaks/cloudflare/api'
 
 export type Binding = Bound & { eid: string; app: string }
 type Request = ReturnType<typeof requests>[number]
@@ -77,20 +77,14 @@ let api = async (
   path = '',
   body?: unknown,
 ): Promise<unknown> => {
-  if (!env.CF_WORKERS_TOKEN) {
+  if (!hasAppAccount(env)) {
     throw new Error(`CF_WORKERS_TOKEN is missing; token scopes: ${SCOPES}`)
   }
-  let r = await resent(
-    accountUrl(env, paths[type] + path),
-    {
-      method,
-      headers: {
-        authorization: `Bearer ${env.CF_WORKERS_TOKEN}`,
-        'content-type': 'application/json',
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    },
-  )
+  let r = await appAccountCall(env, paths[type] + path, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
   if (r.status == 404 && (method == 'GET' || method == 'DELETE')) {
     await r.body?.cancel()
     return null
@@ -105,10 +99,10 @@ let api = async (
     `HTTP ${r.status}`
   // Only error messages leave this seam, and even a reflected credential may
   // not become part of a deploy report or the platform's error log.
-  why = why.replaceAll(env.CF_WORKERS_TOKEN, '[redacted]').replace(
-    /[\r\n]+/g,
-    ' ',
-  )
+  if (env.CF_WORKERS_TOKEN) {
+    why = why.replaceAll(env.CF_WORKERS_TOKEN, '[redacted]')
+  }
+  why = why.replace(/[\r\n]+/g, ' ')
   // A 500 can say "Internal authentication error" too: Cloudflare's own
   // failure, which no scope would mend.
   let denied = !passing(r.status) && ([401, 403].includes(r.status) ||

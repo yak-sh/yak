@@ -56,7 +56,7 @@ import { deleteBindings } from './bindings.ts'
 import { reachable, release } from './domains.ts'
 import { unmail } from './domain-mail.ts'
 import { unmailSpace } from './space-mail.ts'
-import { bound, type Env } from './env.ts'
+import { bound, type Env, hasAppAccount } from './env.ts'
 import { apex, type Host as HostEnv } from '@yaks/platform/host'
 import { confirmation, envelope } from '@yaks/platform/letters'
 import { purgedAll } from './sandbox.ts'
@@ -390,7 +390,7 @@ export let emptied = async (
   }
   // The app's own code, which is not in the bucket: a script left in the
   // dispatch namespace would still answer at an address nothing stands at.
-  if (env.CF_WORKERS_TOKEN) {
+  if (hasAppAccount(env)) {
     if (app.script) await drop(env, app.script, true)
     await drop(env, storeName(space, app), true)
     for (let v of await versions(dir, app)) {

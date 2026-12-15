@@ -69,7 +69,8 @@ import { sha256 } from '@yaks/graph/sha256'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { scriptOf, storeName, url } from './directory.ts'
 import type { Env } from './env.ts'
-import { accountUrl, answered, resent } from '@yaks/cloudflare/api'
+import { answered } from '@yaks/cloudflare/api'
+import { appAccount } from '@yaks/cloudflare/app-account'
 import { oops } from './pages.ts'
 import { ADDRESS, aim, bearing, GRANT, MOUNT } from '@yaks/platform/routes'
 import { ARRIVED_HEADER, heard, packed } from '@yaks/platform/arrival'
@@ -1111,11 +1112,13 @@ export let NEEDS_TOKEN =
   'upload it with (CF_WORKERS_TOKEN) — the files are deployed and serving; ' +
   'the worker is not'
 
-let api = (env: Env, path: string) =>
-  accountUrl(
-    env,
-    `/workers/dispatch/namespaces/${namespace(env)}/scripts${path}`,
-  )
+export let appAccountCall = (
+  env: Env,
+  path: string,
+  init: RequestInit,
+  wait?: (ms: number) => Promise<void>,
+): Promise<Response> =>
+  appAccount(env, env.CF_WORKERS_TOKEN, env.APP_DISPATCH, path, init, wait)
 
 // The account API's envelope, read (@yaks/cloudflare/api `answered`); kept
 // importable from here for the doors that already do.
@@ -1127,16 +1130,10 @@ export let sent = (
   init: RequestInit,
   wait: (ms: number) => Promise<void> = sleep,
 ) =>
-  resent(
-    api(env, path),
-    {
-      ...init,
-      headers: {
-        authorization: `Bearer ${env.CF_WORKERS_TOKEN}`,
-        ...(init.headers as Record<string, string> ?? {}),
-      },
-    },
-    {},
+  appAccountCall(
+    env,
+    `/workers/dispatch/namespaces/${namespace(env)}/scripts${path}`,
+    init,
     wait,
   )
 

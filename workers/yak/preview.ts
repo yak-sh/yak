@@ -61,7 +61,7 @@ import {
   ran,
   upload,
 } from './dispatch.ts'
-import { bound, type Env } from './env.ts'
+import { bound, type Env, hasAppAccount } from './env.ts'
 import { answered } from '@yaks/platform/meta'
 import { report } from '@yaks/platform/preview-audit'
 import { fitted } from '@yaks/platform/preview-fit'
@@ -404,7 +404,7 @@ export let unbranched = async (
     let { dropBranch } = await import('./draft-merge.ts')
     await dropBranch(appStore(env.STORE, space, app, env), d.branch)
   }
-  if (env.CF_WORKERS_TOKEN) {
+  if (hasAppAccount(env)) {
     await drop(env, scriptOf(app.eid, linkFor(app, d)), true)
   }
 }
@@ -561,7 +561,7 @@ let built = async (
   let worker = modules && await fingerprint(modules, config)
   carrying?.('preview_carry')
   if (modules && worker != was?.worker) {
-    if (!ctx.env.CF_WORKERS_TOKEN) {
+    if (!hasAppAccount(ctx.env)) {
       throw refuse(
         'unavailable',
         'This platform has no app worker upload credential',

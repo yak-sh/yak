@@ -20,6 +20,11 @@ repository's.
   `failure(status, message)` throws `Unavailable` for Cloudflare's own failure
   and an `Error` for a refusal; `passing(status)` tells the two apart. An
   `Unavailable` is an outage, not a broken call.
+- `./app-account`: `appAccount` sends script and managed-resource requests
+  locally or through a private service binding. `relayAppAccount` supplies the
+  credential for its dispatch namespace and the D1, R2 and Vectorize endpoints.
+  The relay's callers receive the API response, with reflected credentials
+  removed from failures.
 - `./registrar`: Cloudflare Registrar on the account, as @yaks/domains asks for
   a registry (`registry({CF_ACCOUNT, WORKERS_API?, token})`): `search`, `check`
   (price and whether a name can be registered now, in cents), `register` (sent

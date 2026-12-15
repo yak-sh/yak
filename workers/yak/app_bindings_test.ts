@@ -1,4 +1,5 @@
 import { whole } from '@yaks/query'
+import { relayAppAccount } from '@yaks/cloudflare/app-account'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -153,7 +154,7 @@ let fixture = async (vault = false) => {
       : ['POST', 'PUT'].includes(method)
       ? typeof init?.body == 'string'
         ? JSON.parse(init.body)
-        : await new Request(input, init).json()
+        : await (request ?? new Request(input, init)).json()
       : {}
     calls.push({ method, path, body })
     if (state.fail && path.includes(state.fail)) {
@@ -268,6 +269,44 @@ let fixture = async (vault = false) => {
     },
   }
 }
+
+test('a tokenless host releases a worker and its resources through the account owner', async () => {
+  let k = await fixture()
+  try {
+    let namespace = 'yak-apps-staging'
+    let caller = 'test-token'
+    let send = globalThis.fetch
+    delete k.env.CF_WORKERS_TOKEN
+    k.env.DISPATCH_NAMESPACE = namespace
+    k.env.APP_DISPATCH = {
+      fetch: () => {
+        throw Error('app dispatch is not the account relay')
+      },
+      appAccount: (req) => {
+        assertEquals(req.headers.has('authorization'), false)
+        return relayAppAccount(k.env, caller, namespace, req, (input, init) => {
+          assertEquals(
+            (input as Request).headers.get('authorization'),
+            `Bearer ${caller}`,
+          )
+          return send(input, init)
+        })
+      },
+    }
+    let deployed = await k.worker(sources(configuration))
+    assertEquals(deployed.ready, true)
+    assertEquals(deployed.worker, 'worker-1')
+    assertEquals(k.calls.filter((c) => c.method == 'POST').length, 3)
+    assert(
+      k.calls.some((c) => c.path.includes(`/namespaces/${namespace}/scripts/`)),
+    )
+    let bindings = k.uploads[0].bindings as { name: string }[]
+    assertEquals(bindings.some((b) => b.name == 'APP_DISPATCH'), false)
+    assertEquals(JSON.stringify(k.uploads).includes(caller), false)
+  } finally {
+    await k.done()
+  }
+})
 
 test('app bindings survive redeploy, removal and trash until permanent deletion', async () => {
   let k = await fixture()

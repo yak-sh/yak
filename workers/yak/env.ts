@@ -13,6 +13,7 @@ import type { ServingCopies } from './directory-copy.ts'
 // binding in wrangler.toml and the router calls it instead of the module,
 // with no other change. A part never reaches another except through its
 // handler, and none keeps state another reads.
+import type { AppAccountRelay } from '@yaks/cloudflare/app-account'
 import type { Bucket, Multipart } from '@yaks/blob'
 import type { D1Like } from '@yaks/d1'
 import type { Dispatch, Fetcher } from '@yaks/platform/door'
@@ -33,6 +34,10 @@ import type { Compile } from '@yaks/esbuild/file'
 // bindings out of env.ts, and where a request may be handed is the door's to
 // define (door.ts) so that a Store object can hold one without holding this.
 export type { Fetcher }
+
+/** An object host asks the kernel for app account operations. */
+export let hasAppAccount = (env: Env): boolean =>
+  !!(env.CF_WORKERS_TOKEN || env.APP_DISPATCH)
 
 // One inbound message, as Email Routing hands it to `email()` (facets/kernel-worker.ts).
 // The slice we read: who the envelope said it was from and for, the letter's
@@ -246,7 +251,7 @@ export type Env = {
   // (tunnel.ts), which binds a VPC Service, so it also holds the Connectivity
   // Directory Bind role.
   DISPATCH?: Dispatch
-  APP_DISPATCH?: Fetcher
+  APP_DISPATCH?: Fetcher & AppAccountRelay
   CF_WORKERS_TOKEN?: string
   // The account API is directed to the probe's Cloudflare stand-in in tests.
   WORKERS_API?: string

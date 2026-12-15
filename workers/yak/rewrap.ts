@@ -35,7 +35,7 @@ import { observability, WRAPPER } from './wrangler_app.ts'
 import { uploadLimits } from '@yaks/platform/app-worker'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { defect } from '@yaks/workerd/defects'
-import type { Env } from './env.ts'
+import { type Env, hasAppAccount } from './env.ts'
 import type { Bundle } from '@yaks/graph'
 import { sleep } from '@yaks/fp'
 import { retirementExports } from './app_migrations.ts'
@@ -242,7 +242,7 @@ export let rewrapped = async (
   most = MOST,
   wait: (ms: number) => Promise<void> = sleep,
 ) => {
-  if (!env.CF_WORKERS_TOKEN) return { rewrapped: 0, failed: 0, left: 0 }
+  if (!hasAppAccount(env)) return { rewrapped: 0, failed: 0, left: 0 }
   let stale = (await answered(
     await sent(env, `?tags=${WRAP}:no`, {}, wait),
   ) ?? []) as { id: string }[]

@@ -6,7 +6,7 @@ import { scriptOf, storeName } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { carried, drop, NEEDS_TOKEN, upload } from './dispatch.ts'
 import { WORKER } from '@yaks/platform/files'
-import type { Env } from './env.ts'
+import { type Env, hasAppAccount } from './env.ts'
 import {
   bindingLines,
   bindings,
@@ -106,7 +106,7 @@ export let deployWorker = async (
       lines: [...report, ...ids, ...refused, ...retained(held, {})],
     }
   }
-  if (!env.CF_WORKERS_TOKEN) {
+  if (!hasAppAccount(env)) {
     return {
       worker,
       ready: false,

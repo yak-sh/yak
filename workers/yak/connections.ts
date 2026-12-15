@@ -135,7 +135,7 @@ import { reveal, SECRET } from '@yaks/secrets'
 import { appStore, directory, scriptOf, walkTo } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
-import { bound, type Env } from './env.ts'
+import { bound, type Env, hasAppAccount } from './env.ts'
 import { ceilings } from '@yaks/platform/plans'
 import { atCeiling } from '@yaks/platform/standing'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
@@ -432,7 +432,7 @@ export let rebind = async (
   app: App,
   gone: string[] = [],
 ) => {
-  if (!env.CF_WORKERS_TOKEN || !vaulted(env)) return
+  if (!hasAppAccount(env) || !vaulted(env)) return
   let { dropSecret, secrets, setSecret } = await import('./dispatch.ts')
   let script = scriptOf(space, app)
   let had = await secrets(env, script)
@@ -1982,7 +1982,7 @@ let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
 // Rebind the apps linked by the finished write, including any whose pending
 // asks it answered. The key is already sealed when this begins.
 let bindBehind = (env: Env, eid: string) => {
-  if (!env.CF_WORKERS_TOKEN) return
+  if (!hasAppAccount(env)) return
   background(
     apart(() => usersOf(env, eid).then((apps) => rebound(env, apps)))
       .catch((e) =>

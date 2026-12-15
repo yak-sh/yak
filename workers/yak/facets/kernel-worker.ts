@@ -172,12 +172,21 @@ export let classes: Record<string, Deferred> = {
     let { archivedReleaseAsset } = await import('@yaks/web/release-assets')
     return { fetch: (req: Request) => archivedReleaseAsset(req, env.BLOBS) }
   }),
+  // The object hosts bind this private entrypoint. App requests use fetch;
+  // only the account operation supplies the kernel's upload credential.
   AppDispatch: {
     base: WorkerEntrypoint,
-    methods: ['fetch'],
+    methods: ['fetch', 'appAccount'],
     load: () =>
       Promise.resolve((_ctx: never, env: Env) => ({
         fetch: (req: Request) => dispatchIn(env.DISPATCH!, req),
+        appAccount: async (req: Request) => {
+          let [{ relayAppAccount }, { namespace }] = await Promise.all([
+            import('@yaks/cloudflare/app-account'),
+            import('../dispatch.ts'),
+          ])
+          return relayAppAccount(env, env.CF_WORKERS_TOKEN, namespace(env), req)
+        },
       })),
   },
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {

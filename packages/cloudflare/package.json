@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./api": "./api.ts",
+    "./app-account": "./app-account.ts",
     "./registrar": "./registrar.ts",
     "./analytics": "./analytics.ts",
     "./alarm-logs": "./alarm-logs.ts",
