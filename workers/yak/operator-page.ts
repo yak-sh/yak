@@ -3183,7 +3183,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, rereading, selfDrawn, showError, showing, sleep, takeEarlyDraft, takeTurn, turnClock } from '${
+import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, readConversation, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3366,12 +3366,9 @@ let form = document.querySelector('#ask')
 let refresh = refreshing(() => read(), { signal })
 // The conversation read at \`query\`, or what failed, with its status and
 // what the server said, for the tracker.
-let talked = async (query, what, reading = signal) => {
-  let response = await ask('${at}?talk=' + query + appQuery(), reading)
-  if (response.ok) return response.json()
-  let said = await response.text().catch(() => '')
-  throw new Error(what + ' could not be read: ' + response.status + ' ' + said.slice(0, 500))
-}
+let talked = (query, what, reading = signal) => readConversation(
+  '${at}?talk=' + query + appQuery(), what, reading, { timeout: WAIT },
+)
 mount?.setAttribute('data-yak-loading-stage', 'mounting')
 let talk = mountTalk({
   box,
@@ -3505,29 +3502,6 @@ document.addEventListener('submit', async (event) => {
     showError(contact, 'The number could not be saved. Try again.')
   }
 }, { signal })
-// A read that had no answer in time, or one the platform failed, is asked
-// again after a second, then two, four and eight. The tracker records the
-// failed attempts while the chat gives the read time to recover.
-let ask = async (url, reading = signal) => {
-  let first = crypto.randomUUID()
-  let tries = 0, waited = 0
-  for (let pause of [1000, 2000, 4000, 8000, null]) {
-    reading.throwIfAborted()
-    try {
-      let response = await fetch(url, {
-        headers: {
-          'x-yak-page-request': tries == 0 ? first : crypto.randomUUID(),
-          'x-yak-page-retry': first + ':' + ++tries + ':' + waited,
-        },
-        signal: AbortSignal.any([reading, AbortSignal.timeout(WAIT)]),
-      })
-      if (response.status < 500 || pause == null) return response
-      response.body?.cancel()
-    } catch (e) { if (reading.aborted || pause == null) throw e }
-    await sleep(pause, reading)
-    waited = pause
-  }
-}
 // The box is ready to type in.
 form?.elements.say.focus()
 // An ask another page typed for the person (public/edit.js: \`?say=\`) joins
