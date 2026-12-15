@@ -21,7 +21,11 @@ import { DAILY as WRAP, forward, ROW } from '../rewrap.ts'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
 import { appStore, directoryRows, idOf, type Row } from '../directory.ts'
 import { KERNEL } from '@yaks/platform/meta'
+import { sampleEffects } from '@yaks/platform/visits'
+import { cleared, sampled } from '../sample.ts'
+import { titling, vouched } from '../session.ts'
 import { rewarding } from '@yaks/platform/referral-reward'
+import { issuingInvoices } from '@yaks/platform/plan-invoice'
 import { plans } from '../payments.ts'
 import { carry, toOperator } from '../support-reply.ts'
 import type { Env } from '../env.ts'
@@ -171,10 +175,31 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let { operatorReady } = await import('../build-door.ts')
       await operatorReady(at.env as Env, entity.eid, 'funds')
     },
+    ...issuingInvoices(dir().at, async (space, { email, name, contact }) => {
+      let { invoicePlan } = await import('../billing.ts')
+      let env = at.env as Env
+      await invoicePlan(
+        env,
+        dir(),
+        space,
+        await plans(env),
+        { email, name },
+        contact,
+      )
+    }),
     ...drawingIcons(at, dir()),
     ...drawingSplashes(at, dir()),
     ...stores
       ? {
+        ...sampleEffects({
+          current: dir().appAt,
+          stage: async ({ app, space }, publisher) =>
+            await sampled(at.env as Env, dir(), space, app, {
+              ...vouched({ ...publisher, role: 'owner' }),
+              ...await titling(dir(), publisher.person),
+            }),
+          clear: (store) => cleared(at.env as Env, store),
+        }),
         [CLEAR_FACE_TEMPLATES]: async ({ entity }) => {
           let directory = dir()
           let space = await directory.at(entity.eid)
