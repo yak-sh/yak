@@ -157,11 +157,22 @@ let HOME_TARGETS = [
   'home-sky',
 ]
 /** Why a page reloaded itself, as the script that reloaded it stamps it in
- * `sessionStorage` under `yak-reload` (workers/yak/public, pages.ts): following
- * a preview's draft, the person pressing a release notice's Reload, coming
- * back from signing in elsewhere, a TV moving to what it shows, or recovery
- * after a release module has expired. */
-export let RELOAD_CAUSES = ['draft', 'release', 'away', 'tv', 'assets']
+ * `sessionStorage` under `yak-reload`: following a preview's draft, the
+ * person pressing a release notice's Reload, a page behind the platform's
+ * client or scripts catching up once out of sight (release-browser.js), coming
+ * back from signing in elsewhere (@yaks/web/away), a TV moving to what it
+ * shows (workers/yak/pages.ts), recovery after a release module has expired
+ * (@yaks/web/release-recovery), or a page graph that outlived its deploy
+ * moving onto the new one (./page-graph.ts). */
+export let RELOAD_CAUSES = [
+  'draft',
+  'release',
+  'platform',
+  'away',
+  'tv',
+  'assets',
+  'deploy',
+]
 /** The reloads nobody chose: the page before it never left (`discarded`: the
  * browser or the phone let go of it, or it crashed, and brought it back), or a
  * script stamped a cause not in {@link RELOAD_CAUSES} (`unknown`). Each is

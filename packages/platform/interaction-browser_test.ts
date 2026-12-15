@@ -52,6 +52,13 @@ test('a reload is counted by why it happened: the stamp, a page that never left,
   // The page was let go of without leaving: brought back, it reloads.
   equal(await t.open('reload', 2400), ['reload-discarded', 2400, 90])
   t.leave()
+  // Every script that reloads a page stamps a cause the classifier knows.
+  for (let cause of ['platform', 'deploy']) {
+    t.leave()
+    t.kept.set('yak-reload', cause)
+    equal(await t.open('reload'), [`reload-${cause}`, 640, 90])
+  }
+  t.leave()
   t.kept.set('yak-reload', 'whim')
   equal(await t.open('reload'), ['reload-unknown', 640, 90])
 })

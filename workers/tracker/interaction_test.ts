@@ -101,7 +101,14 @@ test('unrecognized coordinates cannot put someone’s contents in the tracker', 
 
 test('a reload is counted by its cause and files no bug, however long the page stood blank', async () => {
   for (
-    let target of ['reload', 'reload-draft', 'reload-release', 'reload-away']
+    let target of [
+      'reload',
+      'reload-draft',
+      'reload-release',
+      'reload-platform',
+      'reload-away',
+      'reload-deploy',
+    ]
   ) {
     let [rows] = await send([point(target, 900)])
     equal(rows.map((r) => [!!r.timing, !!r.error]), [[true, false]])
