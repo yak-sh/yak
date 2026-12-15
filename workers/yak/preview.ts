@@ -177,7 +177,7 @@ import {
   previewDelay,
   previewSteps,
   previewTime,
-  SCROLL_BUDGET,
+  slowScroll,
   type Step,
   type View,
   type Visit,
@@ -1636,26 +1636,14 @@ let released = async (
       ].filter(Boolean).join('\n'),
     )
   })
-  let scroll = shot.diagnostics.scroll
-  if (scroll && scroll.blocking > SCROLL_BUDGET) {
-    let page = new URL(at).pathname.slice(0, 250)
-    let appName = `${space.slug}/${app.slug}`
-    defect({
-      name: 'Slow interaction',
-      message:
-        `Scrolling ${appName}${page} blocked the main thread for ${scroll.blocking} ms (budget ${SCROLL_BUDGET} ms)`,
-    }, {
-      app: appName,
-      version: String(app.version),
-      page,
-      viewport: String(view.width),
-      distance: String(scroll.distance),
-      tasks: String(scroll.tasks),
-      longest: String(scroll.longest),
-      blocking: String(scroll.blocking),
-      budget: String(SCROLL_BUDGET),
-    }, { fault: `interaction|scroll|${app.eid}|${page}` })
-  }
+  let slow = slowScroll(shot.diagnostics.scroll, {
+    app: `${space.slug}/${app.slug}`,
+    eid: app.eid,
+    version: app.version,
+    page: new URL(at).pathname,
+    viewport: view.width,
+  })
+  if (slow) defect(slow.error, slow.tags, { fault: slow.fault })
   Object.assign(value, shot.diagnostics, { cost: shot.cost })
   if (keep) value.screenshot = await kept(ctx, space, app, who, shot.png)
   return {

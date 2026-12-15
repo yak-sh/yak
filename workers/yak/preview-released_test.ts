@@ -264,6 +264,8 @@ test('a page drawing its own controls is told the kit parts that draw them, at r
   assertStringIncludes(String((await opened('open')).text), kit)
 })
 
+// Which scroll is over budget, and what it files, is browser-scroll.ts
+// `slowScroll`'s (browser-scroll_test.ts); here, that the check files it.
 test('the released page check files an over-budget scroll', async () => {
   let bugs = () =>
     k.reported.filter((row) =>
@@ -271,11 +273,6 @@ test('the released page check files an over-budget scroll', async () => {
     )
   let before = bugs().length
   try {
-    blocking = 100
-    let fine = await opened('open')
-    await k.settled()
-    assertStringIncludes(String(fine.text), '100 ms blocking')
-    equal(bugs().length, before)
     blocking = 120
     let slow = await opened('open')
     await k.settled()

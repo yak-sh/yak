@@ -31,6 +31,52 @@ export let steady = async (
   }
 }
 
+/** Where a scroll was sampled: the app by name and eid, its live version, the
+ * page's path and the viewport's width. */
+export type Scrolled = {
+  app: string
+  eid: string
+  version: number | null
+  page: string
+  viewport: number
+}
+
+/**
+ * The slow interaction a scroll over {@link SCROLL_BUDGET} files, as the
+ * error, tags and fault of a defect; none for a scroll within it.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { slowScroll } from './browser-scroll.ts'
+ * let at = { app: 'a/b', eid: 'e', version: 1, page: '/b/', viewport: 390 }
+ * let scroll = { distance: 500, tasks: 2, longest: 60, blocking: 100 }
+ * equal(slowScroll(scroll, at), null)
+ * ```
+ */
+export let slowScroll = (scroll: Scroll | undefined, at: Scrolled) => {
+  if (!scroll || scroll.blocking <= SCROLL_BUDGET) return null
+  let page = at.page.slice(0, 250)
+  return {
+    error: {
+      name: 'Slow interaction',
+      message: `Scrolling ${at.app}${page} blocked the main thread for ` +
+        `${scroll.blocking} ms (budget ${SCROLL_BUDGET} ms)`,
+    },
+    tags: {
+      app: at.app,
+      version: String(at.version),
+      page,
+      viewport: String(at.viewport),
+      distance: String(scroll.distance),
+      tasks: String(scroll.tasks),
+      longest: String(scroll.longest),
+      blocking: String(scroll.blocking),
+      budget: String(SCROLL_BUDGET),
+    },
+    fault: `interaction|scroll|${at.eid}|${page}`,
+  }
+}
+
 /**
  * The script that sums the main-thread work of a scroll: a function of the
  * distance moved, the scroll's start and end, and the Long Tasks seen. Long

@@ -50,7 +50,7 @@ import {
 export { CONNECT, OPEN, RELEASE } from '@yaks/browser/session'
 export { bounded, BrowserTimeout } from '@yaks/browser/time'
 export { frameAt, frameName, type Recorded } from './browser-record.ts'
-export { SCROLL_BUDGET } from './browser-scroll.ts'
+export { SCROLL_BUDGET, slowScroll } from './browser-scroll.ts'
 
 /** A window: its size, how long to wait after loading, whether it is a
  * phone's (touch events, a mobile viewport), and whether the system asks for
