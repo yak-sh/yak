@@ -201,7 +201,9 @@ test("a turn that threw is filed under its conversation, even with a refusal's s
   let [stall] = await stalled()
   assertEquals(stall.fault, faultOf(filed[0]))
   let page = await conversationOf(store, '/operator', stall.session)
-  assertStringIncludes(page.html, 'taken up again once the problem is fixed')
+  assertStringIncludes(page.html, 'Your message is saved.')
+  assertStringIncludes(page.html, 'Work will resume once the problem is fixed.')
+  assertEquals(page.html.includes(presence), false)
   assertEquals(page.html.includes('Send your message again'), false)
   await run(async () => {
     await rerun(store, space, { faults: [stall.fault], bug: 'b3', said })
