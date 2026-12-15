@@ -1,3 +1,4 @@
+import { caught } from '@yaks/client/caught'
 import { Idiomorph } from 'idiomorph'
 import { unanswered } from './release-fetch.js'
 import { withPageState } from './release-state.js'
@@ -222,7 +223,7 @@ export let pageUpdates = (win, at, link, morph = Idiomorph.morph) => {
       try {
         await runModule(doc, script, signal)
       } catch (error) {
-        win[Symbol.for('yaks.report-caught')]?.(error, 'app module update')
+        caught(error, 'app module update', undefined, win)
         return false
       }
     }

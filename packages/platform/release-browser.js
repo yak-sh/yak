@@ -1,3 +1,4 @@
+import { caught } from '@yaks/client/caught'
 import { followRepair } from './repair-browser.js'
 import { copyControls } from './copy.js'
 import { isCode } from './release-code.js'
@@ -78,8 +79,7 @@ export let listen = (win, updater = pageUpdates) => {
     location.reload()
     return true
   }
-  let report = (error) =>
-    win[Symbol.for('yaks.report-caught')]?.(error, 'app page update')
+  let report = (error) => caught(error, 'app page update', undefined, win)
   let link = script.dataset.yakDraft
   let apply = updater(win, at, link)
   let timer = win.setTimeout.bind(win)

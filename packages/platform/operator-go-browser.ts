@@ -1,3 +1,4 @@
+import { caught } from '@yaks/client/caught'
 /** Offer a destination from a live Operator reply. */
 import { visit } from '@yaks/ui/navigate'
 import { leave } from '@yaks/ui/motion'
@@ -178,7 +179,5 @@ let reportMove = (
     `Navigation missed (${reason})`,
     { cause: new Error(`Reply cursor ${move.at}`) },
   )
-  let report = Reflect.get(globalThis, Symbol.for('yaks.report-caught'))
-  if (report) report(error, 'Operator navigation', tags)
-  else globalThis.reportError?.(error)
+  caught(error, 'Operator navigation', tags)
 }
