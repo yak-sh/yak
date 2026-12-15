@@ -97,7 +97,7 @@ import { tables } from './layout.ts'
 import { TRASH } from './trash.ts'
 import { required } from './physical.ts'
 import { heldBy } from './archetype.ts'
-import { classed, spined } from './memo.ts'
+import { classed, spined, spineOf } from './memo.ts'
 import { isJsonb, jsonb, jsonIn } from './jsonb.ts'
 import { described, get, grave, type Unsettled } from './read.ts'
 import { kept } from './history.ts'
@@ -182,12 +182,7 @@ let stored = (driver: Driver, eids: string[]): Map<string, Spine> =>
           joins: [cross(table('entity', 'e', 'sqlite_autoindex_entity_1'))],
           where: eq(col('eid', 'e'), col('value', '@eids')),
         }),
-    })).map((r) => [String(r.eid), {
-      id: Number(r.id),
-      num: r.num == null ? null : Number(r.num),
-      prefix: r.prefix == null ? null : String(r.prefix),
-      dead: r.dead != null,
-    }]),
+    })).map((r) => [String(r.eid), spineOf(r)]),
   )
 
 /** The entities that are tombstoned, of those named. */

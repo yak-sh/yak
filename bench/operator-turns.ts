@@ -173,6 +173,7 @@ if (SQLTOP) {
 let median = (xs: number[]) =>
   xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)]
 for (let [kind, list] of Object.entries(kept)) {
+  if (!list.length) continue
   console.log(
     `${kind} turn`.padEnd(11),
     `${median(list.map((s) => s.wall)).toFixed(1)} ms`.padStart(9),

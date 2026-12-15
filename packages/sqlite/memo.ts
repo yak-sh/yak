@@ -16,10 +16,13 @@
 //
 // Spines (./write.ts `spines`: an eid's integer id, number and grave) are kept
 // for the connection too, so the patches one transaction makes read each
-// entity's spine once. A statement that may move one lets every spine go,
-// except a plain mint, which this package tells (`spined().learn`), and a
-// write that names its entities (`writes`), which lets just theirs go; those
-// kept during a transaction go if it rolls back.
+// entity's spine once, and an entity a read just found, whole or missing
+// (./read.ts `get`), is not looked up again to be written (`spined().found`).
+// A statement that may move one lets every spine go, except a plain mint,
+// which this package tells (`spined().learn`), and a write that names its
+// entities (`writes`), which lets just theirs go; those kept during a
+// transaction go if it rolls back. An eid found missing is kept until any
+// entity is made, a transaction rolls back or another connection commits.
 //
 // So are the classes births finish in (`classed`): the archetype an entity
 // first written holding some tables was pointed at by the end of its
@@ -173,6 +176,9 @@ export type Spines = {
   ) => Map<string, Spine>
   /** A spine this connection's own statement just minted. */
   learn: (eid: string, spine: Spine) => void
+  /** What a read of these eids' spines found: the spine of each it found, and
+   * no entity for the rest. */
+  found: (eids: string[], spines: Map<string, Spine>) => void
 }
 
 /** What a store's memory of whole entities keeps, in bytes, unless its opener
@@ -431,6 +437,8 @@ type Connection = {
   dirty: Set<string>
   blind: boolean
   spines: Map<string, Spine>
+  /** eids a read found no entity for, since any was made */
+  absent: Set<string>
   /** eids whose spine was kept while a transaction is open */
   since: Set<string>
   /** how many statements have written each table */
@@ -486,6 +494,7 @@ let opened = (): Connection => ({
   dirty: new Set(),
   blind: false,
   spines: new Map(),
+  absent: new Set(),
   since: new Set(),
   classes: new Map(),
   learned: new Set(),
@@ -512,6 +521,7 @@ let ear = (c: Connection): Ear => {
   let undone = () => {
     for (let eid of c.since) c.spines.delete(eid)
     c.since.clear()
+    c.absent.clear()
     for (let shape of c.learned) c.classes.delete(shape)
     c.learned.clear()
     for (let [answers, key] of c.answered) answers.delete(key)
@@ -544,6 +554,7 @@ let ear = (c: Connection): Ear => {
   let unspine = () => {
     c.spines.clear()
     c.since.clear()
+    c.absent.clear()
   }
   // The blob table holds text by its address (@yaks/blob): a row added there
   // is text no entity read before, since an address is written after its
@@ -602,6 +613,8 @@ let ear = (c: Connection): Ear => {
       s = held(s)
       let table = s.t == 'insert' ? s.into : s.t == 'update' ? s.table : s.from
       bump(table)
+      // An entity made may be one a read found missing.
+      if (s.t == 'insert' && table == 'entity') c.absent.clear()
       if (moves(s)) {
         c.shifts++
         // A write that says which entities it wrote (`writes`) lets go of
@@ -645,6 +658,7 @@ let follow = (driver: Driver, c: Connection) => {
     ? since(driver, c.cursor)
     : undefined
   for (let k of c.kept) k.drop(written?.eids)
+  c.absent.clear()
   if (written) {
     for (let eid of written.eids) c.spines.delete(eid)
   } else {
@@ -656,6 +670,23 @@ let follow = (driver: Driver, c: Connection) => {
   c.schema = schema
 }
 
+/** The spine a row of `entity` read as `id`, `eid`, `num`, `prefix` and
+ * `dead` says. */
+export let spineOf = (row: Row): Spine => ({
+  id: Number(row.id),
+  num: row.num == null ? null : Number(row.num),
+  prefix: row.prefix == null ? null : String(row.prefix),
+  dead: row.dead != null,
+})
+
+/** What a read of these eids' spine rows tells the connection `driver` is
+ * (`Spines.found`). */
+export let foundSpines = (driver: Driver, eids: string[], rows: Row[]) =>
+  spined(driver).found(
+    eids,
+    new Map(rows.map((row) => [String(row.eid), spineOf(row)])),
+  )
+
 /** The spines kept for the connection `driver` is. */
 export let spined = (driver: Driver): Spines => {
   let c = connect(driver)
@@ -664,6 +695,18 @@ export let spined = (driver: Driver): Spines => {
     c.spines.set(eid, spine)
     if (c.depth) c.since.add(eid)
   }
+  let trim = () => {
+    if (c.depth) return
+    trimSpines(c)
+    if (c.absent.size > SPINES) c.absent.clear()
+  }
+  let found = (eids: string[], spines: Map<string, Spine>) => {
+    for (let eid of eids) {
+      let spine = spines.get(eid)
+      if (spine) keep(eid, { ...spine })
+      else c.absent.add(eid)
+    }
+  }
   return {
     get: (eids, read) => {
       follow(driver, c)
@@ -671,20 +714,24 @@ export let spined = (driver: Driver): Spines => {
       let missing = eids.filter((eid) => {
         let held = c.spines.get(eid)
         if (held) out.set(eid, { ...held })
-        return !held
+        return !held && !c.absent.has(eid)
       })
       if (missing.length) {
-        for (let [eid, spine] of read(missing)) {
-          out.set(eid, spine)
-          keep(eid, { ...spine })
-        }
-        if (!c.depth) trimSpines(c)
+        let spines = read(missing)
+        for (let [eid, spine] of spines) out.set(eid, spine)
+        found(missing, spines)
+        trim()
       }
       return out
     },
     learn: (eid, spine) => {
       keep(eid, { ...spine })
-      if (!c.depth) trimSpines(c)
+      trim()
+    },
+    found: (eids, spines) => {
+      follow(driver, c)
+      found(eids, spines)
+      trim()
     },
   }
 }

@@ -518,6 +518,21 @@ test('a transaction asks about a spine once, however many patches name it', asyn
   assertEquals(f.s.get(['mob'])[0].position, { x: 2 })
 })
 
+test('a get tells the spines what it found, whole or missing, until an entity is made', async () => {
+  let f = await fixture()
+  let asked = (eids: string[]) => {
+    let read: string[] = []
+    spined(f.d).get(eids, (missing) => (read.push(...missing), new Map()))
+    return read
+  }
+  f.s.get(['hero', 'ghost'])
+  assertEquals(asked(['hero', 'ghost']), [])
+  await f.s.tx((tx) => tx.patch([{ entity: { eid: 'mob' }, player: {} }]))
+  assertEquals(asked(['hero', 'ghost']), ['ghost'])
+  await f.s.tx((tx) => tx.patch([{ entity: { eid: 'ghost' }, player: {} }]))
+  assertEquals(f.s.get(['ghost'])[0].player, {})
+})
+
 test('later rules and patches reuse all the identities a bulk write resolved', async () => {
   let { d, s } = await fixture()
   let ids = Array.from({ length: 10_000 }, (_, i) => String(i))

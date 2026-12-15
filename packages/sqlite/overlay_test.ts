@@ -118,12 +118,13 @@ test('the overlay costs the batch, never the database', () => {
     assertEquals(seen(counted, over, '.product.price>=100000').length, 21)
     return statements
   }
-  // One id lookup, one committed-row read for the one component a patch
-  // folds into, and the read itself. Three, whatever is already in the file:
-  // the CTE names the committed table for every row the batch never touched,
-  // so nothing is copied and nothing is counted.
-  assertEquals(cost(0), 3)
-  assertEquals(cost(100), 3)
+  // One committed-row read for the one component a patch folds into, and the
+  // read itself: the batch's ids, born or not, the first overlay looked up.
+  // Two, whatever is already in the file: the CTE names the committed table
+  // for every row the batch never touched, so nothing is copied and nothing
+  // is counted.
+  assertEquals(cost(0), 2)
+  assertEquals(cost(100), 2)
 })
 
 test('an overlay speaks of an entity the connection knows in its id, unread', () => {

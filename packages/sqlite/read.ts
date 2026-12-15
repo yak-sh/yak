@@ -84,6 +84,7 @@ import { sha256 } from '@yaks/graph/sha256'
 import { tombstoned } from '@yaks/graph/bundle'
 import { catalog, described as learn, descriptor } from './catalog.ts'
 import { unit } from './unit.ts'
+import { foundSpines } from './memo.ts'
 import { decoded, jsonOut, projected } from './jsonb.ts'
 import { tables } from './layout.ts'
 
@@ -855,6 +856,7 @@ let joinedGet = (
     // A read of named components asks the tables it names: only a store
     // that shows archetypes needs the descriptors for it.
     rows = driver.query({ ...statement, params })
+    foundSpines(driver, eids, rows)
     if (!wanted || vocab.comp('archetype')) rows = kinded(driver, rows)
   } catch (err) {
     // A raw schema edit can remove a table from the previous shape. Read the
@@ -1235,6 +1237,7 @@ export let get = (
     let open: { eid: string; id: number; pointed: readonly string[] | null }[] =
       []
     let spines = initial ?? driver.query(namedSpine(vocab, ids))
+    if (!initial) foundSpines(driver, ids, spines)
     // A projection onto one private facet already knows its table. Wider
     // projections use the stored shapes even when readers cannot see them.
     if (!initial && (typed || !comps || names.length > 1)) {
