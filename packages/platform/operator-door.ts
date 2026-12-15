@@ -1,9 +1,9 @@
 /** Whether the Builder can repeat this call if the connection is cut.
- * The work listing only reads. Opening a conversation can also mark its
- * notices read. Chat intake with a request ID keeps the message and its
- * draft spend under that same ID across sends. */
+ * Work and repair listings only read. Opening a conversation can also mark its
+ * notices read. Chat and repair requests with an ID keep one
+ * request across sends. */
 export let operatorCall = (path: string, args: unknown) => {
-  if (path == 'work') return { readOnly: true }
+  if (path == 'work' || path == 'repairs') return { readOnly: true }
   // The person's words an outside assistant passed on are kept once by
   // their own eid (./person-said.ts).
   if (path == 'conversation' || path == 'tasks' || path == 'said') {
@@ -15,7 +15,8 @@ export let operatorCall = (path: string, args: unknown) => {
   } | null
   let id = call?.options?.id
   if (
-    path == 'receive' && call?.request?.channel == 'chat' &&
+    path == 'receive' &&
+    (call?.request?.channel == 'chat' || call?.request?.channel == 'error') &&
     typeof id == 'string' && id.length > 0
   ) return { replayable: true }
 }

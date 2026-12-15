@@ -84,8 +84,6 @@ import { fetch as siteFetch } from './site.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { IDEMPOTENCY } from '@yaks/api/headers'
 import { within } from '@yaks/workerd/defects'
-import { Wire as MemberWire } from './stream.ts'
-import { state } from './testing.ts'
 
 let platform = (vars: Partial<Env> = {}, physical = false) => {
   let runtime = bindings(SECRET, { BUILDER: operators, ...vars })
@@ -1505,37 +1503,32 @@ test("a failed command's answer is not a second report of its break", async () =
   assertEquals(await openIn(env, space, app, who, true), [])
 })
 
-test('a report survives a reset after its member notification was recorded', async () => {
+test('a report survives a reset after its Operator accepted the repair', async () => {
   let time = clock(Date.now())
-  let ctx = state('', false)
-  let wire = new MemberWire(ctx, {})
   let failed = Promise.withResolvers<void>()
-  let keys: (string | null)[] = []
-  let replies: unknown[] = []
+  let keys: string[] = []
   await using scenario = platform({
     CLOCK: time,
-    WIRE: {
-      idFromName: (name) => name,
-      get: () => {
-        let instance = wire
-        return {
-          fetch: async (req) => {
-            let res = await instance.fetch(req)
-            if (new URL(req.url).pathname != '/tell') return res
-            keys.push(req.headers.get(IDEMPOTENCY))
-            replies.push(await res.clone().json())
-            if (keys.length == 1) {
-              wire = new MemberWire(ctx, {})
-              failed.resolve()
-              throw Object.assign(
-                Error('Durable Object reset because its code was updated.'),
-                { retryable: true, remote: true },
-              )
-            }
-            return res
-          },
-        }
-      },
+    BUILDER: {
+      ...operators,
+      get: (id) => ({
+        fetch: async (req) => {
+          if (new URL(req.url).pathname != '/operator/receive') {
+            return operators.get(id).fetch(req)
+          }
+          let { options, request } = await req.json()
+          assertEquals(request.channel, 'error')
+          keys.push(options.id)
+          if (keys.length == 1) {
+            failed.resolve()
+            throw Object.assign(
+              Error('Durable Object reset because its code was updated.'),
+              { retryable: true, remote: true },
+            )
+          }
+          return Response.json({ request: options.id })
+        },
+      }),
     },
   })
   let { env } = scenario
@@ -1566,9 +1559,7 @@ test('a report survives a reset after its member notification was recorded', asy
   assertEquals((await first).status, 204)
   assertEquals((await post()).status, 204)
   assert(keys[0])
-  assertEquals(keys, [keys[0], keys[0], keys[0]])
-  assertEquals(replies, [{ id: 1 }, { id: 1 }, { id: 1 }])
-  assertEquals((await wire.log()).lines.length, 1)
+  assertEquals(keys, [keys[0], keys[0]])
   assertEquals(
     reports.some((row) =>
       String((row.exception as { value?: string } | undefined)?.value)
@@ -3294,11 +3285,13 @@ test('only a signed-out page visitor is offered the app badge', () => {
     badge: 'https://yaks.app/',
     edit: null,
     bar: null,
+    repair: false,
   })
   assertEquals(apps.worn(visit, space(null), app, {}, who), {
     badge: null,
     edit: null,
     bar: null,
+    repair: false,
   })
   assertEquals(
     apps.worn(
@@ -3315,6 +3308,7 @@ test('only a signed-out page visitor is offered the app badge', () => {
       badge: null,
       edit: null,
       bar: null,
+      repair: false,
     },
   )
 })

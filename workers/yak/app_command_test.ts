@@ -23,6 +23,7 @@ import {
   visit,
 } from './serving-data-probe.ts'
 import { platform } from './directory-rows-probe.ts'
+import { operators } from './operator-service-probe.ts'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 
 let ELI = 'e0000000-0000-4000-8000-000000000001'
@@ -69,7 +70,7 @@ let words = {
 }
 
 test('a page invokes declared commands as its owner; the command door refuses an editor', async () => {
-  await using p = platform(SECRET)
+  await using p = platform(SECRET, { BUILDER: operators })
   let { env } = p
   lifecycleStores(env)
   let { dir, space, app } = await seeded(env, 'private', p.dir)
@@ -210,7 +211,7 @@ test('a page invokes declared commands as its owner; the command door refuses an
 })
 
 test('command leaves unseen errors alone on reads and starts reading them before a write', async () => {
-  await using p = platform(SECRET)
+  await using p = platform(SECRET, { BUILDER: operators })
   let { env } = p
   lifecycleStores(env)
   let { dir, space, app } = await seeded(env, 'private', p.dir)
