@@ -258,6 +258,7 @@ import {
   chatSend,
   peopleIn,
   privateIn,
+  type Reader as RoomReader,
   readerOf,
   roomsOf,
   spaceRooms,
@@ -352,6 +353,9 @@ export type Options = {
   // The browsers people lend this Operator (operator-browser.ts): while a
   // person's side panel is open, their sessions are offered its tools.
   browsers?: BrowsersLent
+  // How it reads a chat room back through the bot that heard it, where not
+  // through the platform's API (operator-rooms.ts `readerOf`).
+  reader?: RoomReader
 }
 // Bookkeeping belongs to the invocation's agent and session as much as its
 // calls do. Direct provenance also keeps visibility independent of nesting.
@@ -1973,6 +1977,7 @@ export let operating = (
 ): Operator => {
   let { g, fx, vocab } = store
   let dir = () => options.directory?.() ?? directoryOf(env.STORE)
+  let reader = options.reader ?? readerOf(env)
   let clients = connectedClients()
   let workFor = (session: string) =>
     recallHop(
@@ -3169,7 +3174,7 @@ export let operating = (
     let voiced = rooms.some((r) => r.server && PLATFORMS.get(r.via)?.voice)
     let chat = [
       ...rooms.length
-        ? [chatRead(env, store, readerOf(env), speakersOf(env, space))]
+        ? [chatRead(env, store, reader, speakersOf(env, space))]
         : [],
       // An owner says which rooms are private (operator-route.ts).
       ...rooms.some((r) => r.server) && acts && ctx.role == 'owner'
@@ -4975,6 +4980,7 @@ export let operating = (
       )
     },
     reads,
+    reader,
     listening,
     begunWith,
     ask,
@@ -5084,6 +5090,9 @@ export type Operator = {
     held?: Asker,
     space?: Space,
   ) => Promise<Shown>
+  /** How it reads a chat room back, through the bot that heard it
+   * (operator-rooms.ts `Reader`). */
+  reader: RoomReader
   /** Where words that came for `held` in `space` go, for the session bus to
    * take them in (@yaks/session `take`): their one conversation, begun where
    * it has not been, or the one signing up by text (`signup`, their number);

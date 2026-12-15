@@ -77,7 +77,6 @@ import {
   type Lead,
   leading,
   named,
-  readerOf,
   replying,
   type Speakers,
 } from './operator-rooms.ts'
@@ -820,7 +819,7 @@ let chatFraming = async (
  * is shown so, where the platform's chatter can (@yaks/chat `showing`).
  */
 export let chatHeard = async (
-  operator: Pick<Operator, 'store' | 'listening'>,
+  operator: Pick<Operator, 'store' | 'listening' | 'reader'>,
   env: Env,
   space: Space,
   person: string,
@@ -850,7 +849,7 @@ export let chatHeard = async (
       entity: { eid: derivedEid(`chat-edit|${message.entity.eid}`) },
     }
     : message
-  let read = readerOf(env)
+  let read = operator.reader
   let place = connection ? await named(read, g, room, connection) : {
     ...room,
     chat_room: { ...part<Comp>(room, 'chat_room'), platform_bot: true },
