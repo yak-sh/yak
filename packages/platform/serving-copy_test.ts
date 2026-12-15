@@ -3,6 +3,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import {
   LEASE,
+  PAUSED,
   RETIRED,
   ServingCopy,
   type ServingCopyState,
@@ -11,9 +12,10 @@ import {
 
 function fixture(initial?: ServingCopyState, maxAnswers?: number) {
   let snapshot = initial && JSON.stringify(initial)
-  let reads = 0, writes = 0, fail = false
+  let reads = 0, writes = 0, fail = false, at = 0
   let options = {
     maxAnswers,
+    clock: { now: () => at },
     persistence: {
       read: (): ServingCopyState | undefined => {
         reads++
@@ -33,6 +35,7 @@ function fixture(initial?: ServingCopyState, maxAnswers?: number) {
     state: (): ServingCopyState | undefined =>
       snapshot === undefined ? undefined : JSON.parse(snapshot),
     fail: (value: boolean) => fail = value,
+    pass: (ms: number) => at += ms,
   }
 }
 
@@ -276,4 +279,52 @@ test('serving copy: a retired copy answers nobody and no fence lowers it', () =>
     [restarted.revision, restarted.finish(RETIRED), restarted.valid(RETIRED)],
     [RETIRED, false, false],
   )
+})
+
+// A copy at revision 3 holding one answer, fenced at 4.
+let paused = () => {
+  let f = fixture()
+  f.copy.begin(2)
+  f.copy.finish(3)
+  f.copy.put(3, 'app', 'three')
+  equal(f.copy.begin(3), 4)
+  return f
+}
+
+test('serving copy: a fence standing past PAUSED answers from the revision before it', () => {
+  let f = paused()
+  f.pass(PAUSED - 1)
+  unavailable(f.copy, 'app')
+  equal(f.copy.valid(3), false)
+  f.pass(1)
+  equal(f.copy.read('app'), { revision: 3, body: 'three' })
+  equal([f.copy.valid(3), f.copy.valid(4)], [true, false])
+  unavailable(f.copy, 'other')
+  // A later fence over a paused one keeps what stood before both.
+  equal(f.copy.begin(3), 5)
+  equal(f.copy.read('app'), { revision: 3, body: 'three' })
+})
+
+test('serving copy: standing answers end with their fence', () => {
+  let finished = paused(), settled = paused(), behind = paused()
+  let retired = paused(), restarted = paused()
+  finished.copy.finish(4)
+  settled.copy.settle(4, 4)
+  behind.copy.begin(4)
+  retired.copy.begin(RETIRED - 1)
+  for (let f of [finished, settled, behind, retired]) {
+    f.pass(PAUSED)
+    unavailable(f.copy, 'app')
+  }
+  equal(behind.copy.valid(3), false)
+  unavailable(restarted.restart(), 'app')
+})
+
+test('serving copy: a write rolled back serves the answers that stood aside', () => {
+  let f = paused()
+  equal(f.copy.settle(4, 3), true)
+  equal(f.copy.read('app'), { revision: 3, body: 'three' })
+  let g = paused()
+  g.copy.settle(4, 2)
+  unavailable(g.copy, 'app')
 })

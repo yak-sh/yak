@@ -56,6 +56,7 @@ export class PublicDirectoryStore extends Durable {
   #open() {
     let sql = driver(this.ctx.storage)
     return new ServingCopy({
+      clock: this.env.CLOCK,
       persistence: {
         read: () => {
           sql.query(COPY)

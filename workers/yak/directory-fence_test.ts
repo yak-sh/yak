@@ -32,6 +32,7 @@ import { installPair } from '../../packages/workerd/testing.ts'
 import {
   COPY,
   EPOCH,
+  LOWERED,
   MEND_PATH,
   type ServingCopyDoor,
   signedDirectory,
@@ -811,12 +812,13 @@ await proof(
     f.offer(() => f.initial - 1)
     let error = await refusal(() => f.at.apply(patch, KERNEL))
     let rows = await f.at.query('.entity.eid=app&.app')
-    let blocked = unavailable(f)
+    // Nothing committed: the copy answers again what it held before.
+    let served = !unavailable(f)
     return () => {
       ok(error.includes('Directory write lost its serving fence'), error)
       equal((rows[0].app as { access: string }).access, 'public')
       equal(f.finishes, [])
-      equal(blocked, true)
+      equal(served, true)
     }
   },
 )
@@ -1029,7 +1031,7 @@ await proof(
     let blocked = unavailable(f), valid = f.core().valid(f.initial)
     return () => {
       ok(error.includes('begin answer lost'), error)
-      equal([blocked, valid, f.fence().blocked], [true, true, false])
+      equal([blocked, valid, f.fence().blocked], [false, true, false])
     }
   },
 )
@@ -1291,32 +1293,64 @@ await proof('a failed begin RPC prevents the directory mutation', async () => {
   f.onBegin(() => Promise.reject(new Error('begin RPC lost')))
   let error = await refusal(() => f.at.apply(patch, KERNEL))
   let rows = await f.at.query('.entity.eid=app&.app')
-  let blocked = unavailable(f)
+  let served = !unavailable(f)
   return () => {
     ok(error.includes('begin RPC lost'), error)
     equal((rows[0].app as { access: string }).access, 'public')
     equal(f.committed().epoch, String(f.initial))
     equal(f.finishes, [])
-    equal(blocked, true)
+    equal(served, true)
   }
 })
 
-// A write is answered once it commits under its fence, and the fence is
-// lowered after: a finish still on its way holds the answer back no longer.
+// A write is answered once the copy has lowered its fence: until then nobody
+// has heard of it, so a copy fenced past PAUSED may answer from before it
+// (serving-copy.ts). A finish that never comes holds answers LOWERED at most.
+let held = async (time?: Clock) => {
+  let f = await fixture([], time)
+  let finishing = resolvers<void>(), release = resolvers<void>()
+  f.onFinish(() => {
+    finishing.resolve()
+    return release.promise
+  })
+  let answered = false
+  let applied = f.at.apply(patch, KERNEL).then(() => answered = true)
+  await finishing.promise
+  return { f, applied, release: release.resolve, answered: () => answered }
+}
+
 await proof(
-  'a committed write is answered before its fence is lowered',
+  'a committed write is answered once its fence is lowered',
   async () => {
-    let f = await fixture()
-    let release!: () => void
-    f.onFinish(() => new Promise<void>((r) => release = r))
-    await f.at.apply(patch, KERNEL)
-    let fenced = unavailable(f)
+    let { f, applied, release, answered } = await held()
+    await new Promise((r) => setTimeout(r, 10))
+    let early = answered()
+    release()
+    await applied
+    await f.settle()
+    return () => {
+      equal(early, false)
+      equal(f.finishes, [f.initial + 1])
+      ok(f.core().valid(f.initial + 1))
+    }
+  },
+)
+
+await proof(
+  'a fence never lowered holds an answer LOWERED at most',
+  async () => {
+    let time = clock()
+    let { f, applied, release, answered } = await held(time)
+    await time.advance(LOWERED - 1)
+    let early = answered()
+    await time.advance(1)
+    await applied
+    let read = await f.read()
     release()
     await f.settle()
     return () => {
-      equal(fenced, true)
-      equal(f.finishes, [f.initial + 1])
-      ok(f.core().valid(f.initial + 1))
+      equal(early, false)
+      equal(read.headers.get(EPOCH), String(f.initial + 1))
     }
   },
 )

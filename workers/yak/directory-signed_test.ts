@@ -10,6 +10,7 @@ import {
   COPY,
   EPOCH,
   FENCE_WAIT,
+  LOOK,
   MEND,
   MEND_PATH,
   type ServingCopyDoor,
@@ -24,6 +25,7 @@ import { Store } from './graph.ts'
 import { fetch as mcpFetch } from './mcp.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import {
+  PAUSED,
   ServingCopy,
   type ServingCopyState,
   ServingCopyUnavailable,
@@ -58,13 +60,13 @@ let observing = <T>(work: Promise<T>) => {
     },
   }
 }
-let independent = () => {
+let independent = (time?: Clock) => {
   let saved: ServingCopyState | undefined
   let persistence = {
     read: () => saved,
     write: (next: ServingCopyState) => saved = next,
   }
-  let core = new ServingCopy({ persistence })
+  let core = new ServingCopy({ persistence, clock: time })
   let publications: [number, string, string][] = []
   let loseFinish = false
   let door: ServingCopyDoor = {
@@ -211,6 +213,36 @@ await proof(
       ok(waited)
       equal([one, two], ['one', 'two'])
       ok(revoked.pending(), 'fenced authority must await the directory')
+    }
+  },
+)
+
+// The runtime stops running the directory, a write's fence up inside it: the
+// copy answers from the revision before that fence once it has stood PAUSED.
+await proof(
+  'a directory paused under a fence is answered from before it',
+  async () => {
+    let time = clock(), f = independent(time)
+    f.core().publish(0, 'page', 'before')
+    f.core().begin()
+    let transport = signedDirectory(
+      { fetch: () => new Promise(() => {}) },
+      f.door,
+      time,
+    )
+    let answer = observing(transport.fetch(query('page')))
+    // Asked at STALL and each LOOK after: the first ask past PAUSED answers.
+    let waited = true
+    for (let at = 0; at <= PAUSED; at += LOOK) {
+      waited &&= answer.pending()
+      await time.advance(LOOK)
+      await flush()
+    }
+    let res = answer.answer()
+    let body = await res.text()
+    return () => {
+      ok(waited, 'a fresh fence is waited on')
+      equal([body, res.headers.get(EPOCH)], ['before', '0'])
     }
   },
 )

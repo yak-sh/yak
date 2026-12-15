@@ -13,7 +13,16 @@ import { inFlight } from './lib/shared.ts'
 import { apart, elapsed, spanned } from '@yaks/workerd/hops'
 import { waiting } from '@yaks/workerd/waits'
 import { evicted, jittered, opaque, retried } from '@yaks/durable-object/resets'
-import { type Clock, sleep, system, type Turn, turns, within } from '@yaks/fp'
+import {
+  type Clock,
+  type Resolvers,
+  resolvers,
+  sleep,
+  system,
+  type Turn,
+  turns,
+  within,
+} from '@yaks/fp'
 import { setImmediate } from 'node:timers'
 import { RETIRED } from '@yaks/platform/serving-copy'
 import type { FenceActivity, FenceWaits } from '@yaks/platform/fence'
@@ -272,6 +281,15 @@ export class Unfenced extends Error {
 // reset object never comes back, and a turn it held in module state held
 // every write of the next object for `turns`' five seconds, and kept `mend`
 // from lowering the fence it left (bug 73244693, 2026-12-05 11:08 UTC).
+//
+// The directory answers nobody at a revision before the copy has lowered its
+// fence there (`lowered`, which the Store's door awaits): a fence that stays
+// up is then a write nobody has been told of, and a copy whose fence has
+// stood past PAUSED answers from the revision before it (serving-copy.ts).
+// That is what keeps reads answering when the runtime stops running the
+// directory for minutes (T-7724). The wait is one trip to the copy beside
+// the directory, and is bounded by LOWERED: a write whose request ended never
+// comes back to lower its fence, and must not hold every answer after it.
 
 /** One directory object's fenced writes: `fenced` takes a turn and a fence
  * for a write, `released` ends one at its commit, and `mend` lowers a fence
@@ -286,7 +304,13 @@ export type FenceTurns = {
   ): Promise<T>
   released(revision: number): void
   mend(copy: ServingCopyDoor, committed: () => number): Promise<void>
+  /** Once the copy has lowered every fence committed so far, or LOWERED has
+   * passed; nothing to wait for when none is up. */
+  lowered(clock?: Clock): Promise<void> | undefined
 }
+
+/** How long an answer waits for the copy to lower a committed fence. */
+export let LOWERED = 2_000
 
 /** The fences of one directory object, made with it. */
 export let fenceTurns = (): FenceTurns => {
@@ -296,6 +320,22 @@ export let fenceTurns = (): FenceTurns => {
   // `turns`), and reads the committed revision from storage in its own
   // request before asking the copy for a fence.
   let nextTurn = turns<FenceActivity>()
+  // Committed fences the copy has not lowered yet, each lowered with the
+  // ones below it.
+  let unlowered = new Map<number, Resolvers<void>>()
+  let down = (revision: number) => {
+    for (let [at, { resolve }] of unlowered) {
+      if (at > revision) continue
+      resolve()
+      unlowered.delete(at)
+    }
+  }
+  let lowered = (clock: Clock = system) => {
+    if (!unlowered.size) return
+    let up = [...unlowered.values()].map((r) => r.promise)
+    let top = Math.max(...unlowered.keys())
+    return within(Promise.all(up), LOWERED, clock).then(() => down(top))
+  }
   let writing = () => {
     for (let turn of raising) if (!turn.gone()) return true
     for (let { turn } of held.values()) if (!turn.gone()) return true
@@ -309,6 +349,7 @@ export let fenceTurns = (): FenceTurns => {
     owner?.activity?.end()
     owner?.turn.end()
     held.delete(revision)
+    if (!unlowered.has(revision)) unlowered.set(revision, resolvers())
   }
 
   // Lower an orphaned fence, if there is one. Never throws: a copy that
@@ -318,7 +359,8 @@ export let fenceTurns = (): FenceTurns => {
       if (writing()) return
       let revision = await copy.revision?.()
       if (revision == null || writing()) return
-      await copy.settle?.(revision, committed())
+      let at = committed()
+      if (await copy.settle?.(revision, at)) down(at)
     } catch (e) {
       if (!moving(e)) defect(e, { request: 'serving fence mend' })
     }
@@ -370,7 +412,12 @@ export let fenceTurns = (): FenceTurns => {
         // The fence is lowered after the write is answered: a stalled read
         // waits on the directory meanwhile, and a read of the committed
         // revision lowers it as well (serving-copy.ts `publish`).
-        background(apart(() => lower(copy, revision, committed, wait, mend)))
+        background(
+          apart(() =>
+            lower(copy, revision, committed, wait, mend)
+              .finally(() => down(revision))
+          ),
+        )
         return out
       }
     } finally {
@@ -380,7 +427,7 @@ export let fenceTurns = (): FenceTurns => {
     }
   }
 
-  return { fenced, released, mend }
+  return { fenced, released, mend, lowered }
 }
 
 let lower = async (
@@ -421,6 +468,8 @@ export let FENCE_WAIT = 30_000
  * ask of the copy is trips of its own. Once a read of a request has gone this
  * long, the request's later reads ask at once. */
 export let STALL = 250
+/** How often a read the directory has not answered asks the copy again. */
+export let LOOK = 1_000
 /** The directory's door for many reads in one trip (Store `#reads`). */
 export let READS = '/reads'
 // What fits in one trip's address; what doesn't fit goes in another.
@@ -601,26 +650,31 @@ export let publicDirectory = (
       let direct = reads.fetch(new Request(req, { headers }))
       return new Promise<Response>((resolve, reject) => {
         let settled = false
-        let cancel = time.after(late ? 0 : STALL, () => {
-          late = true
-          void (copy.read
-            ? copy.read(key)
-            : copy.get(key).then((body) =>
-              body == null ? null : { body, revision: undefined }
-            )).then((answer) => {
-              if (answer == null || settled) return
-              settled = true
-              door.stale = true
-              used()
-              resolve(
-                new Response(answer.body, {
-                  headers: answer.revision == null
-                    ? {}
-                    : { [EPOCH]: String(answer.revision) },
-                }),
-              )
-            }, () => {})
-        })
+        let cancel = () => {}
+        let ask = (after: number) => {
+          cancel = time.after(after, () => {
+            late = true
+            void (copy.read
+              ? copy.read(key)
+              : copy.get(key).then((body) =>
+                body == null ? null : { body, revision: undefined }
+              )).then((answer) => {
+                if (settled) return
+                if (answer == null) return ask(LOOK)
+                settled = true
+                door.stale = true
+                used()
+                resolve(
+                  new Response(answer.body, {
+                    headers: answer.revision == null
+                      ? {}
+                      : { [EPOCH]: String(answer.revision) },
+                  }),
+                )
+              }, () => !settled && ask(LOOK))
+          })
+        }
+        ask(late ? 0 : STALL)
         void direct.then((answer) => {
           cancel()
           if (!settled) {
@@ -795,10 +849,16 @@ export let signedDirectory = (
           } catch { /* Wait for the directory on a cold or fenced miss. */ }
           return false
         }
-        let cancel = time.after(late ? 0 : STALL, () => {
-          late = true
-          void fallback()
-        })
+        // Asked again while the directory says nothing: a copy fenced now
+        // answers once its fence has stood past PAUSED (serving-copy.ts).
+        let cancel = () => {}
+        let ask = (after: number) => {
+          cancel = time.after(after, async () => {
+            late = true
+            if (!await fallback() && !settled) ask(LOOK)
+          })
+        }
+        ask(late ? 0 : STALL)
         let headers = new Headers(req.headers)
         headers.set(EPOCH, '1')
         let last = 'the directory read is still pending'

@@ -5979,6 +5979,9 @@ export class Store extends Durable {
                 request.method != 'GET' && request.method != 'HEAD',
                 path == '/query' || path == '/apply',
               )
+              // Nobody hears of a revision before the serving copy has
+              // lowered its fence there (directory-copy.ts `lowered`).
+              await this.#turns.lowered(clockOf(this.#time))
               return await this.#unskewed(request, answer)
             } finally {
               forget?.()

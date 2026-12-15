@@ -11,6 +11,18 @@
 // stands fenced at its ceiling and serves again only once the directory
 // settles it, holding no fence (directory-copy.ts `mend`), or a committed
 // read at the ceiling finishes it.
+//
+// A fence that stays up past PAUSED is a directory the runtime has stopped
+// running (Cloudflare pauses an object now and then, for minutes: 2026-12-11
+// 12:56 UTC, 160 s). The copy then answers from the revision it held before
+// the fence, which it kept aside at `begin` (its standing answers). That
+// keeps read-your-writes because the directory answers nobody at a revision
+// until the copy has lowered its fence there (directory-copy.ts `lowered`):
+// while the fence stands, no caller has been told what the fenced write did,
+// so a read answered from the revision before it is a read that came first.
+// A copy told of a newer committed revision any other way drops them.
+
+import { type Clock, system } from '@yaks/fp'
 
 /** What survives a restart: no fence above `ceiling` was ever granted. */
 export type ServingCopyState = { ceiling: number }
@@ -28,7 +40,14 @@ export type ServingCopyOptions = {
   persistence: ServingCopyPersistence
   /** Insertion-order bound, at most 1000. Defaults to 1000. */
   maxAnswers?: number
+  /** Measures how long a fence has stood. */
+  clock?: Pick<Clock, 'now'>
 }
+
+/** How long a fence stands before the copy answers from the revision before
+ * it: as long as a write's turn may be held (@yaks/fp `turns`), far past any
+ * write the directory runs. */
+export let PAUSED = 5_000
 
 /**
  * The revision a copy the directory fences no longer stands at, once it fences
@@ -55,9 +74,14 @@ export class ServingCopy {
   #answers = new Map<string, string>()
   #units = 0
   #maxAnswers: number
+  // The answers of the revision a fence went up over, and when it went up.
+  #standing: { revision: number; answers: Map<string, string> } | null = null
+  #fencedAt = 0
+  #clock: Pick<Clock, 'now'>
 
   constructor(private readonly options: ServingCopyOptions) {
     this.#maxAnswers = options.maxAnswers ?? 1000
+    this.#clock = options.clock ?? system
     if (
       !Number.isInteger(this.#maxAnswers) || this.#maxAnswers < 1 ||
       this.#maxAnswers > 1000
@@ -87,6 +111,18 @@ export class ServingCopy {
     if (!Number.isSafeInteger(revision)) {
       throw new RangeError('Serving copy revision exhausted')
     }
+    // An open copy holds its revision committed: its answers stand aside
+    // while the fence is up. A copy fenced already keeps the ones it set
+    // aside, and none stand once the directory has committed past them or
+    // the copy is retired.
+    if (!this.#blocked) {
+      this.#standing = { revision: this.#revision, answers: this.#answers }
+      this.#fencedAt = this.#clock.now()
+      this.#answers = new Map()
+    }
+    if (
+      (this.#standing?.revision ?? Infinity) < committed || revision == RETIRED
+    ) this.#standing = null
     this.#revision = revision
     this.#blocked = true
     this.#clear()
@@ -102,6 +138,7 @@ export class ServingCopy {
   finish(revision: number): boolean {
     if (revision !== this.#revision || this.#retired) return false
     this.#blocked = false
+    this.#standing = null
     return true
   }
 
@@ -124,8 +161,14 @@ export class ServingCopy {
       return true
     }
     if (committed >= revision) return this.finish(revision)
+    // Rolled back to the revision its answers stood aside at: they stand.
+    let standing = this.#standing
+    this.#standing = null
     this.#revision = committed
     this.#blocked = false
+    if (standing?.revision === committed) {
+      for (let [key, body] of standing.answers) this.put(committed, key, body)
+    }
     return true
   }
 
@@ -169,19 +212,29 @@ export class ServingCopy {
 
   /** No fallback, registration, timers or recomputation on reads. */
   get(key: string): string {
-    if (this.#blocked) throw new ServingCopyUnavailable()
-    let body = this.#answers.get(key)
-    if (body === undefined) throw new ServingCopyUnavailable()
-    return body
+    return this.read(key).body
+  }
+
+  // The standing answers, once their fence has stood past PAUSED.
+  get #paused() {
+    return this.#blocked && this.#standing &&
+        this.#clock.now() - this.#fencedAt >= PAUSED
+      ? this.#standing
+      : null
   }
 
   /** Serving authority, checked even for a warm directory response. */
   valid(revision: number): boolean {
-    return !this.#blocked && revision === this.#revision
+    return !this.#blocked && revision === this.#revision ||
+      this.#paused?.revision === revision
   }
 
   read(key: string): { revision: number; body: string } {
-    return { revision: this.#revision, body: this.get(key) }
+    let answers = this.#blocked ? this.#paused?.answers : this.#answers
+    let revision = this.#blocked ? this.#paused?.revision : this.#revision
+    let body = answers?.get(key)
+    if (body === undefined) throw new ServingCopyUnavailable()
+    return { revision: revision!, body }
   }
 
   /** Only a read of the committed matching directory epoch can recover a
