@@ -223,9 +223,9 @@ test('the Operator page lists its work by how each stands, each opening on a pag
     [out.task, 'done'],
   ])
 })
-test("a piece of the Operator's work draws its task as its session ran: the words, each tool with what it sent and got in words, and the reply", () => {
+test("a member sees the request, the Operator's actions and the reply without tool arguments", () => {
   let { document } = parseHTML(drawn.html)
-  let summaries = [...document.querySelectorAll('summary')]
+  let summaries = [...document.querySelectorAll('.Transcript_StepText')]
     .map((summary) => summary.textContent ?? '')
   assertStringIncludes(
     document.querySelector('.Transcript_Bubble')?.textContent ?? '',
@@ -241,13 +241,21 @@ test("a piece of the Operator's work draws its task as its session ran: the word
     summaries.some((text) => text.startsWith('Listed the files of notices')),
     true,
   )
+  assertEquals(drawn.html.includes('.doc&'), false)
+  assertEquals(document.querySelector('.Pairs-nested dt'), null)
+  assertStringIncludes(drawn.html, 'notice is posted')
+  assertEquals(drawn.html.includes('data-pending'), false)
+  assertEquals(drawn.task, out.task)
+})
+test("the admin transcript keeps the Operator's tool arguments", async () => {
+  let admin = await conversationOf(f.store, '/admin/clerk/operator', out.task, {
+    everyone: () => Promise.resolve('Clerk'),
+  })
+  let { document } = parseHTML(admin.html)
   let component = [...document.querySelectorAll('dt')]
     .find((key) => key.textContent == 'Component')
   assertEquals(component?.nextElementSibling?.tagName, 'DD')
   assertEquals(component?.nextElementSibling?.textContent, 'doc')
-  assertStringIncludes(drawn.html, 'notice is posted')
-  assertEquals(drawn.html.includes('data-pending'), false)
-  assertEquals(drawn.task, out.task)
 })
 let ctx = await operatorContext(f.env, f.held, f.space, () => f.dir)
 let { reaching } = await import('./agent.ts')

@@ -288,7 +288,7 @@ let talked = async (refused: boolean) => {
 
 test("a helper's end is the Operator's step in the conversation, never the person's words", async () => {
   for (let refused of [false, true]) {
-    let { all } = await talked(refused)
+    let { all, document } = await talked(refused)
     assertEquals(all('.Transcript_Bubble'), ['The page is broken; fix it.'])
     assertEquals(
       all('.More:not(.Transcript_Error > *) > summary').at(-1),
@@ -298,7 +298,10 @@ test("a helper's end is the Operator's step in the conversation, never the perso
       assertEquals(all('.More-no .Transcript_Error > p'), [
         'The Operator stopped before finishing the request.',
       ])
-      assertStringIncludes(all('.Transcript_Error pre').join(), REFUSED)
+      assertEquals(
+        document.querySelector('main')!.innerHTML.includes(REFUSED),
+        false,
+      )
     }
   }
 })
