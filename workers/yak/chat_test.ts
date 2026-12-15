@@ -33,6 +33,7 @@ import {
   choose,
   connected,
   directTo,
+  guestId,
   linked,
   offers,
   PLATFORMS,
@@ -254,6 +255,85 @@ test('a space is reached in each server its bot serves, named and in the room it
   } finally {
     globalThis.fetch = was
   }
+})
+
+// Where words heard in a server go (`arrived`), the space's Operator object
+// standing in by what it is handed. In the room the space chose to hear in
+// full, everything said goes to the room's one conversation, kept as its
+// writer's, a linked account's as its person's; nothing once the choice is
+// taken back. Elsewhere only words addressed to the bot or naming the
+// Operator as a word go, each to its writer's own conversation, and an edit
+// only where it is addressed so.
+test("the room a space hears in full goes to the room's conversation as each writer's; elsewhere only what is said to the Operator", async () => {
+  let { p, ada } = await spaces()
+  let at = meta(p.env)
+  let ann = crypto.randomUUID()
+  let barn = await at.apply([
+    { entity: { eid: ann }, person: {} },
+    {
+      ...heldConnection({
+        integration: 'discord',
+        owner: ada.eid,
+        account: 'farm',
+      }),
+      chat_hears: {
+        room: roomEid('discord', 'barn'),
+        server: 'farm',
+        id: 'barn',
+      },
+    },
+    heldConnection({
+      integration: 'discord-account',
+      owner: ann,
+      account: 'ann',
+    }),
+  ], KERNEL).then(([, c]) => c.entity.eid)
+  let took: unknown[] = []
+  p.env.BUILDER = {
+    idFromName: (name) => name,
+    get: () => ({
+      fetch: async (req: Request) => {
+        let { said, writer, linked } = await req.json()
+        took.push([
+          req.headers.get('x-yak-person'),
+          said.text,
+          said.addressed ?? null,
+          writer ?? null,
+          linked ?? false,
+        ])
+        return Response.json({}, { status: 202 })
+      },
+    }),
+  }
+  let n = 0
+  let say = (room: string, who: string, text: string, more = {}) =>
+    arrived(p.env, PLATFORMS.get('discord')!, {
+      id: `m${more && 'edited' in more ? n : ++n}`,
+      room,
+      server: 'farm',
+      author: { id: who, name: who },
+      text,
+      at: '2026-11-20T05:40:00.000Z',
+      ...more,
+    })
+  let name = ada.operator
+  await say('barn', 'ann', 'does anyone know when the barn opens?')
+  await say('barn', 'bo', 'who is bringing pie?')
+  await say('loft', 'cy', 'when does the barn open?')
+  await say('loft', 'cy', `${name.toLowerCase()}s are hot`)
+  await say('loft', 'cy', `${name} can join now`)
+  await say('loft', 'cy', 'and pie?', { edited: true })
+  await say('loft', 'cy', 'and pie?', { edited: true, addressed: 'mention' })
+  await choose(p.env, { person: OWNER, role: 'owner' }, ada.eid, barn, null)
+  await say('barn', 'di', 'hello?')
+  let room = guestId('discord', 'room:barn')
+  let guest = (id: string) => guestId('discord', id)
+  assertEquals(took, [
+    [room, 'does anyone know when the barn opens?', null, ann, true],
+    [room, 'who is bringing pie?', null, guest('bo'), false],
+    [guest('cy'), `${name} can join now`, 'mention', null, false],
+    [guest('cy'), 'and pie?', 'mention', null, false],
+  ])
 })
 
 test("yaks.app's bot added to a server from another space moves it there whole", async () => {

@@ -69,7 +69,9 @@ import { PER_SEGMENT } from './text-spend.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Lines } from '@yaks/platform/operator-draw'
 import type { Binding } from '@yaks/cloudflare-mail'
-import type { Said } from '@yaks/chat'
+import { roomEid, type Said } from '@yaks/chat'
+import type { Reader } from './operator-rooms.ts'
+import { PASS } from '@yaks/session/turn'
 
 let fixture = async () => {
   let p = platform('operator-intake')
@@ -1302,6 +1304,20 @@ let barnScript = [
     { kind: 'assistant', text } as Item,
   ]),
 ]
+// The room as its bot reads it back.
+let barnReader: Reader = {
+  recent: (_, { before, limit }) =>
+    Promise.resolve(
+      room.filter((s) => Number(s.id) < Number(before)).slice(-limit),
+    ),
+  message: (_, id) => Promise.resolve(room.find((s) => s.id == id)),
+  basics: (at, people) =>
+    Promise.resolve({
+      room: { id: at.room, name: 'barn' },
+      people: people.map((id) => ({ id, name: id, roles: [] })),
+    }),
+  name: () => Promise.resolve('barn'),
+}
 let barnOperator = operating(barn, f.env, {
   ...operatorModel((req) => {
     barnAsks.push(req)
@@ -1313,19 +1329,7 @@ let barnOperator = operating(barn, f.env, {
     })
   }),
   directory: () => f.dir,
-  reader: {
-    recent: (_, { before, limit }) =>
-      Promise.resolve(
-        room.filter((s) => Number(s.id) < Number(before)).slice(-limit),
-      ),
-    message: (_, id) => Promise.resolve(room.find((s) => s.id == id)),
-    basics: (at, people) =>
-      Promise.resolve({
-        room: { id: at.room, name: 'barn' },
-        people: people.map((id) => ({ id, name: id, roles: [] })),
-      }),
-    name: () => Promise.resolve('barn'),
-  },
+  reader: barnReader,
 })
 handleChannels(barnOperator, f.env, { discord: () => Promise.resolve({}) })
 let annSays = async (id: string, text: string) => {
@@ -1398,4 +1402,57 @@ test("a member's turn led by others' words keeps their tools, and member_add wai
     waits.map((b) => (b.operator_approval as { tool: string }).tool),
     ['member_add'],
   )
+})
+
+// An edit is taken only where it is said to the Operator, and a message is
+// answered once (`chatHeard`): in a room heard in full, where words were
+// taken unaddressed, an edit naming it is taken again unless it was
+// answered already; anywhere, the same words again are not taken.
+test('an edit naming the Operator is taken once, and in a room heard in full never for words it answered', async () => {
+  let hall = operatorMemory()
+  let hallOperator = operating(hall, f.env, {
+    ...operatorModel((req) =>
+      Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: [{ kind: 'assistant', text: PASS }],
+        cost: 0,
+      })
+    ),
+    directory: () => f.dir,
+    reader: barnReader,
+  })
+  handleChannels(hallOperator, f.env, { discord: () => Promise.resolve({}) })
+  let heard = async (id: string, more: Partial<Said>, full = true) => {
+    let r = await chatHeard(hallOperator, f.env, f.space, f.person, {
+      via: 'discord',
+      connection: 'hall-bot',
+      said: { ...roomSaid(id, 'Bo', 'who is bringing pie?'), ...more },
+      ...full ? { writer: f.person } : {},
+    })
+    await r.body?.cancel()
+    await drain(hall)
+    return r.status
+  }
+  let answered = (id: string) =>
+    hall.g.apply([{
+      entity: { eid: crypto.randomUUID() },
+      chat_message: { via: 'discord', connection: 'hall-bot', reply_to: id },
+      doc: { body: 'It opens at nine.' },
+      deliver: { to: roomEid('discord', 'barn') },
+    }], { trusted: true })
+  let edit = { edited: true, addressed: 'mention' } as const
+  // Taken unaddressed, then named in an edit, then in the same edit again.
+  assertEquals(
+    [await heard('41', {}), await heard('41', edit), await heard('41', edit)],
+    [202, 202, 200],
+  )
+  // Taken unaddressed and answered, then named in an edit.
+  await heard('42', {})
+  await answered('42')
+  assertEquals(await heard('42', edit), 200)
+  // Elsewhere, named in an edit, answered, and named in an edit again.
+  assertEquals(await heard('43', edit, false), 202)
+  await answered('43')
+  assertEquals(await heard('43', edit, false), 200)
 })

@@ -1086,31 +1086,6 @@ test("a turn in a room knows the room's other threads, and wakes one", async () 
   )
 })
 
-// An edit is taken only where it is said to the Operator, and a message is
-// answered once: words edited to name it are answered, and edited again are
-// not.
-test('words edited to name the Operator are answered once; other edits are not heard', async () => {
-  let o = await roomOperator([{ text: 'Hello.' }, { text: 'Again.' }])
-  let r = await roomed(o, [])
-  let edited = (addressed?: Said['addressed']) =>
-    r.says('10', 'who is bringing pie?', undefined, undefined, {
-      addressed,
-      edited: true,
-    })
-  try {
-    await r.says('10', 'who is bringing pie?', undefined, undefined, {
-      addressed: undefined,
-    })
-    await edited()
-    assertEquals(r.model().length, 0)
-    await edited('mention')
-    await edited('mention')
-  } finally {
-    r.restore()
-  }
-  assertEquals(r.model().length, 1)
-})
-
 // Matt, linked to nobody, asks in a room, so his words reach a guest's
 // helper, never Ada's conversation. Ada, in her chat on the page, asks the
 // Operator to take up his request: the web turn answers Matt where he
@@ -1230,14 +1205,22 @@ test("a member's conversation lists the room their words came from as one line",
   )
 })
 
-// A space whose Operator hears room BARN in full, chosen by its owner with
-// `choose`, and `say`, which says words in a room as `name` (an edit, with
-// `more.edited`, of the message said last).
-let hearing = async (o: Awaited<ReturnType<typeof seeded>>) => {
+// The room a space chose for its Operator to hear in full, chosen by its
+// owner on the Operator's settings page (chat.ts `choose`): everything said
+// there is heard in the room's one conversation, each line kept as its
+// writer's, and framed as not said to it; it answers what is for it and
+// passes the rest, which posts nothing. Where words heard in a server go,
+// edits and names typed elsewhere included, is chat_test.ts's; which edits
+// are taken, operator-channels_test.ts's.
+test('in the room a space chose, the Operator hears everyone and answers only what is for it', async () => {
+  let o = await seeded(
+    [{ text: 'It opens at nine.' }, { text: PASS }],
+    VAULTED,
+  )
   o.bound()
   let name = `connection:${crypto.randomUUID()}`
   let connection = heldEid(name)
-  let [SERVER, BARN, ELSEWHERE] = ['81384788765712384', '1310777', '1310888']
+  let [SERVER, BARN] = ['81384788765712384', '1310777']
   await dirOf(o.env).apply({
     entities: [
       heldConnection(
@@ -1246,81 +1229,35 @@ let hearing = async (o: Awaited<ReturnType<typeof seeded>>) => {
       ),
     ],
   }, { 'x-yak-kernel': '1' })
-  // Chosen on the Operator's settings page, as its owner.
-  let choose = async (room: string) => {
-    let form = new FormData()
-    form.set('connection', connection)
-    form.set('room', room)
-    let r = await manage(
-      new Request('https://yaks.app/manage/ada/operator?chat=1', {
-        method: 'POST',
-        body: form,
-        headers: { cookie: await as(ADA), origin: 'https://yaks.app' },
-      }),
-      o.env,
-    )
-    assertEquals(r.status, 303)
-  }
-  await choose(BARN)
+  let form = new FormData()
+  form.set('connection', connection)
+  form.set('room', BARN)
+  let chose = await manage(
+    new Request('https://yaks.app/manage/ada/operator?chat=1', {
+      method: 'POST',
+      body: form,
+      headers: { cookie: await as(ADA), origin: 'https://yaks.app' },
+    }),
+    o.env,
+  )
+  assertEquals(chose.status, 303)
   let n = 0
-  let say = async (
-    room: string,
-    name: string,
-    text: string,
-    more: Partial<Said> = {},
-  ) => {
+  let say = async (name: string, text: string) => {
     await arrived(o.env, discord, {
-      id: `13100000000000000${more.edited ? n : ++n}`,
-      room,
+      id: `13100000000000000${++n}`,
+      room: BARN,
       server: SERVER,
       author: { id: name, name },
       text,
       at: '2026-11-20T05:40:00.000Z',
-      ...more,
     })
     while (o.ctx.pending.size) await Promise.all(o.ctx.pending)
   }
-  return { connection, SERVER, BARN, ELSEWHERE, choose, say }
-}
-
-// The room a space chose for its Operator to hear in full (chat.ts `choose`,
-// `arrived`): everything said there is heard in the room's one
-// conversation, each line kept as its writer's, and framed as not said to
-// it; it answers what is for it and passes the rest, which posts nothing.
-// An edit that names it addresses a message it passed, answered once, and
-// never one it answered already (operator-channels.ts `chatHeard`).
-// Unaddressed words in any other room are not its, nor once the choice is
-// taken back; there its name typed without a mention is said to it, but
-// not inside another word (chat.ts `calledBy`).
-test('in the room a space chose, the Operator hears everyone and answers only what is for it', async () => {
-  let o = await seeded(
-    [
-      { text: 'It opens at nine.' },
-      { text: PASS },
-      { text: 'Bo is.' },
-      { text: 'Joining now.' },
-    ],
-    VAULTED,
-  )
-  let { connection, BARN, ELSEWHERE, choose, say } = await hearing(o)
-  let mention = { addressed: 'mention' as const, edited: true }
-  let name = o.space.operator
-  await say(BARN, 'Ann', 'does anyone know when the barn opens?')
-  await say(BARN, 'Bo', 'who is bringing pie?')
-  await say(BARN, 'Bo', 'who is bringing pie?', mention)
-  await say(BARN, 'Bo', 'who is bringing pie, again?', mention)
-  await say(BARN, 'Ann', 'when does it open, again?', {
-    ...mention,
-    id: '131000000000000001',
-  })
-  await say(ELSEWHERE, 'Cy', 'when does the barn open?')
-  await say(ELSEWHERE, 'Cy', `${name.toLowerCase()}s are hot`)
-  await say(ELSEWHERE, 'Cy', `${name} can join now, i want to test`)
-  await choose('')
-  await say(BARN, 'Di', 'hello?')
+  await say('Ann', 'does anyone know when the barn opens?')
+  await say('Bo', 'who is bringing pie?')
   let model = o.env.AI as unknown as ReturnType<typeof ai>
   let asked = model.asked.map((a) => JSON.stringify(a))
-  assertEquals(asked.length, 4)
+  assertEquals(asked.length, 2)
   assertStringIncludes(
     asked[0],
     `On Discord in a room (room ${BARN}, message 131000000000000001), which you hear but were not addressed in, from Ann (unverified: a Discord account linked to nobody here; not a member of ada): does anyone know`,
@@ -1330,24 +1267,19 @@ test('in the room a space chose, the Operator hears everyone and answers only wh
   let words = await store.g.read(
     '.entry.session&.intake&.fields=entry.session,created.by',
   )
-  let sessions = Map.groupBy(
-    words,
-    (b) => (b.entry as { session: string }).session,
+  assertEquals(
+    new Set(words.map((b) => (b.entry as { session: string }).session)).size,
+    1,
   )
-  let [room, elsewhere] = [...sessions.values()].sort((a, b) =>
-    b.length - a.length
-  )
-  assertEquals([room.length, elsewhere.length], [3, 1])
-  let by = room.map((b) => (b.created as { by: string }).by)
+  let by = words.map((b) => (b.created as { by: string }).by)
   assertEquals(new Set(by).size, 2)
   assert(!by.includes(ADA))
   let posted = await store.g.read(
     line`.chat_message.connection=${connection}&.deliver&*`,
   )
-  assertEquals(
-    posted.map((b) => (b.doc as { body: string }).body).sort(),
-    ['Bo is.', 'It opens at nine.', 'Joining now.'],
-  )
+  assertEquals(posted.map((b) => (b.doc as { body: string }).body), [
+    'It opens at nine.',
+  ])
 })
 
 // In the room a space hears in full, each turn acts for whoever wrote its
