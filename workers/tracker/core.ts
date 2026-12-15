@@ -316,6 +316,7 @@ export let store = (storage: Storage, config: Config) => {
       eids: string[],
       mark: 'notified' | 'archived',
       remove = false,
+      fixed: string[] = [],
     ) => {
       let found = (await g.get(eids)).filter((row) =>
         row.error && row.during &&
@@ -325,7 +326,11 @@ export let store = (storage: Storage, config: Config) => {
         await g.apply(
           found.map((row) => ({
             entity: row.entity,
-            [mark]: remove ? null : {},
+            [mark]: remove
+              ? null
+              : mark == 'archived' && fixed.includes(row.entity.eid)
+              ? { reason: 'Fixed' }
+              : {},
           })),
           { trusted: true },
         )

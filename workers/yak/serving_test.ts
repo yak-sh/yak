@@ -1626,7 +1626,7 @@ test('seen closes a whole deploy at once (T-34338)', async () => {
     )
   }
   // One word, no ids: everything up to and including the version they are on.
-  assertEquals(await archive(env, space, app, who, ['v1']), 2)
+  assertEquals(await archive(env, space, app, who, { seen: ['v1'] }), 2)
   assertEquals((await openIn(env, space, app, who, true)).length, 0)
 })
 

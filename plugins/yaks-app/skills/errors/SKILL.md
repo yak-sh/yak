@@ -85,20 +85,23 @@ deliberate refusals. A 5xx or a thrown exception is an error.
 
 ## Showing a refusal on the page
 
-`client.js` throws an error that carries the server's own message, so a `catch`
-can show it without composing anything:
+`client.js` throws an error on refusal. Keep the person's input and tell them
+what they can do in one plain sentence. Leave technical details for the
+Operator.
 
     try { await apply(bundle) }
-    catch (e) { e.signIn ? location = e.signIn : show(e.message) }
+    catch (e) {
+      if (e.signIn) location = e.signIn
+      else show('Your changes haven’t been saved yet. Please try again.')
+    }
 
-Those two lines are all a page needs. `e.message` is the endpoint's `message`
-whole, with no status in front of it, or its `code` when there was no message.
-When the body was not a JSON error at all, `e.message` is the status followed by
-the first 120 characters of the body's text with any HTML tags removed. Two
-answers are like that: the plain-text 429 a visitor who is not signed in gets
-past the per-minute rate for an app's data from one place, and the platform's
-HTML error page, a 500, when yaks.app itself fails. `e.status` is the HTTP
-status in every case.
+`e.message` is the endpoint's `message` whole, with no status in front of it, or
+its `code` when there was no message. When the body was not a JSON error at all,
+`e.message` is the status followed by the first 120 characters of the body's
+text with any HTML tags removed. Two answers are like that: the plain-text 429 a
+visitor who is not signed in gets past the per-minute rate for an app's data
+from one place, and the platform's HTML error page, a 500, when yaks.app itself
+fails. `e.status` is the HTTP status in every case.
 
 `e.signIn` is set only when signing in would allow the request, and the login
 page returns to the page they were on. Check it first: a signed-out visitor who
@@ -222,20 +225,16 @@ existing ids and archive arguments; the tool translates those ids through their
 original app store. No letter goes out for each error: the space's Operator
 hears of it as it happens (below).
 
-The person sees them too. Their dashboard (<https://yaks.app/manage>) shows each
-app's count of open errors, lists each one in the same wording `app_errors`
-uses, and suggests they ask you: "Fix the errors in my Chores app on yaks.app".
-Viewing them there does not mark them seen, so you are still told about each
-one.
+The tracker starts the space's Operator on each distinct error in a release. A
+failed handoff retries automatically. The Operator uses the space's model budget
+to find the cause, repair the app and verify the fix. It reports platform
+failures with `platform_bug`. Read its work with `operator_read` before working
+on the same error.
 
-The space's Operator starts on each error as it happens: one run per distinct
-error, however often it recurs, spending the space's model budget like any
-Operator run. It finds the cause, fixes and deploys the app when the app's own
-files are wrong, and reports to the platform tracker when yaks.app is at fault.
-The dashboard shows its state beside the error: working, its answer, or why it
-could not finish, such as a spent budget. An error that happened before the
-Operator heard of it is started when the dashboard shows it. If you are fixing
-the same error, read its work first with `operator_read`.
+A person who encounters a problem can see when the Operator is working on it and
+when the fix has been verified. Keep error details, counts, IDs and test output
+in the agent tools. If you need the person to do something, ask in one plain
+sentence.
 
 ## Unseen errors in tool replies
 
@@ -278,9 +277,9 @@ the errors visible in the list and in the unseen block. An id off a line
 nothing matched, the call is refused and the message says so; that is how you
 learn an error was already archived.
 
-`seen` archives the same way, for errors you are done with whether or not you
-fixed them, and it also accepts a **bound**, so you do not have to list ids one
-by one:
+`seen` archives without recording a fix. Use it for errors you are done with
+whether or not you fixed them, and it also accepts a **bound**, so you do not
+have to list ids one by one:
 
 - `all` — everything open in the app.
 - `v3` — everything up to and including that deploy.

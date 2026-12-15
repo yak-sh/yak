@@ -104,6 +104,7 @@ async (request: Request): Promise<Response> => {
       eids?: unknown
       mark?: unknown
       remove?: unknown
+      fixed?: unknown
     } | null
     try {
       body = await request.json()
@@ -119,6 +120,9 @@ async (request: Request): Promise<Response> => {
         typeof eid != 'string' || !minted(eid)
       ) ||
       !(body.mark === 'notified' || body.mark === 'archived') ||
+      (body.fixed !== undefined &&
+        (!Array.isArray(body.fixed) || body.fixed.length > 100 ||
+          body.fixed.some((eid: unknown) => typeof eid != 'string'))) ||
       (body.remove !== undefined && typeof body.remove != 'boolean')
     ) {
       return json({
@@ -132,6 +136,7 @@ async (request: Request): Promise<Response> => {
         body.eids,
         body.mark,
         body.remove,
+        body.fixed,
       ),
     })
   }

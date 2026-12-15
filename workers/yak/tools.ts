@@ -985,18 +985,17 @@ let list = (v: unknown, what: string) =>
   v == null ? [] : (Array.isArray(v) ? v : [v]).map((one) => text(one, what))
 
 // `seen: true` is "I have seen them all", the same as `all`.
-let errorsToArchive = (
-  args: Args,
-) => [
-  ...list(args.fixed, 'fixed'),
-  ...(args.seen === true ? ['all'] : list(args.seen, 'seen')),
-]
+let errorsToArchive = (args: Args) => {
+  let fixed = list(args.fixed, 'fixed')
+  let seen = args.seen === true ? ['all'] : list(args.seen, 'seen')
+  return fixed.length || seen.length ? { fixed, seen } : undefined
+}
 
 /** The app calls that can use platform-admin standing. The connector's
  * early lookup must ask with the same standing as the tool. */
 export let appAdminStanding = (name: string, args: Args): boolean => {
   if (name == 'app_files') return !writesFiles(opOf(args))
-  if (name == 'app_errors') return !errorsToArchive(args).length
+  if (name == 'app_errors') return !errorsToArchive(args)
   if (name == 'app_deploy') return args.clean_page_links != null
   return name == 'app_versions'
 }
@@ -8034,15 +8033,13 @@ let OURS: Row[] = [
           type: 'array',
           items: { type: 'string' },
           description:
-            'ids of errors that are fixed; each is archived and stops ' +
-            'being listed. Use an id from this listing, or a unique entity id (eid).',
+            'IDs of errors you fixed and verified live. This archives each ' +
+            'error and records it as fixed. Use a listed id or entity id (eid).',
         },
         seen: {
           type: 'array',
           items: { type: 'string' },
-          description:
-            'errors you are done with, whether or not you fixed them: the ' +
-            'same archiving `fixed` does, without listing ids. `all`, ' +
+          description: 'Archive errors without reporting a fix. Use `all`, ' +
             '`v3` for everything up to and including that deploy, or a date ' +
             '(2026-08-14) or a timestamp for everything at or before it. ' +
             'Ids work here too, so one call can mix them.',
@@ -8051,22 +8048,11 @@ let OURS: Row[] = [
       required: ['app'],
     },
     run: async (ctx, args) => {
-      // Two words for one act, because the two sentences differ: `fixed` is
-      // "I have fixed these" and `seen` is
-      // "these are behind me", which is how a page's six breaks from before
-      // its file existed are answered without typing six ids (T-34338). Both
-      // archive, so both go through one door.
       let done = errorsToArchive(args)
       // Archiving is a write, so it wants a writer; reading the list does
       // not, and a viewer of the space still gets to see what is broken.
-      let write = !!done.length
-      let { space, app, who } = await inApp(
-        ctx,
-        args,
-        write,
-        appAdminStanding('app_errors', args),
-      )
-      let gone = done.length ? await archive(ctx.env, space, app, who, done) : 0
+      let { space, app, who } = await inApp(ctx, args, !!done, !done)
+      let gone = done ? await archive(ctx.env, space, app, who, done) : 0
       let [seen, words, icon] = await Promise.all([
         serve(ctx.env, space, who, app, true),
         vocabAt(ctx.env, space, app),
