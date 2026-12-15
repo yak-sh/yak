@@ -5,7 +5,7 @@ import type { Handlers } from '@yaks/effects'
 import { letterEffects, unsubscribeLink } from '@yaks/platform/member-letters'
 import type { Options } from './store.ts'
 import { inStore } from './directory-effects.ts'
-import { codeOf } from '../referral.ts'
+import { codeOf } from '@yaks/platform/referral'
 
 export let effects = (_host: unknown, options: Options): Handlers => {
   let at = options.store

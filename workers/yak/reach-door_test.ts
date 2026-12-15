@@ -100,7 +100,7 @@ import {
 } from '@yaks/platform/operator-matches'
 import { ALL } from './updates.ts'
 import { sessionRow } from './browser-sessions.ts'
-import { referralEid } from './referral.ts'
+import { referralEid } from '@yaks/platform/referral'
 import { client } from '@yaks/client'
 import { loadVocab } from '@yaks/vocab'
 import { installPair, made, type Pair } from '../../packages/workerd/testing.ts'

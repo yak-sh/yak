@@ -6,7 +6,7 @@
 // `toolkit`). One run and one write for all
 // of them, where a run each would cost the release its pool bookkeeping five
 // times over. And the month an invite gives once its invitee builds their
-// first app (reward.ts).
+// first app (referral-reward.ts).
 import { derivedEid } from '@yaks/graph/identity'
 import type { Taken } from '@yaks/graph'
 import { purgeEntities } from '@yaks/graph/trash'
@@ -21,7 +21,7 @@ import { DAILY as WRAP, forward, ROW } from '../rewrap.ts'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
 import { appStore, directoryRows, idOf, type Row } from '../directory.ts'
 import { KERNEL } from '@yaks/platform/meta'
-import { rewarding } from '../reward.ts'
+import { rewarding } from '@yaks/platform/referral-reward'
 import { plans } from '../payments.ts'
 import { carry } from '../support-reply.ts'
 import type { Env } from '../env.ts'

@@ -6,6 +6,7 @@ import { answer, at } from './install.ts'
 import { sign } from '@yaks/platform/token'
 import { dataset } from './testing.ts'
 import { connector, kernel, signIn, unique } from './probe.ts'
+import { mint } from '@yaks/graph'
 
 let auth = platform('install-test')
 await auth.dir.stamp({ entities: [{ entity: { eid: 'person' }, person: {} }] })
@@ -22,13 +23,14 @@ let spaces = ['owner', 'editor', 'reader'].map((role) => ({
   role,
   space: { slug: role, title: role, trashed: null },
 })) as Seat[]
+let app = mint()
 let dir = {
   offered: (name: string) =>
     Promise.resolve(
       name == 'trip-plan'
         ? {
           space: {},
-          app: { title: 'Trip plan', published: { name } },
+          app: { eid: app, title: 'Trip plan', published: { name } },
         }
         : null,
     ),
@@ -68,9 +70,21 @@ test('install sign-in keeps the chosen app as its return address', async () => {
   assertEquals(response.status, 303)
   let login = new URL(response.headers.get('location')!)
   assertEquals(login.pathname, '/login')
+  assertEquals(login.searchParams.get('from_app'), app)
   assertEquals(
     login.searchParams.get('return'),
     'https://yaks.app/install?name=trip-plan&from=sign-in',
+  )
+  let fromBadge = await answer(
+    request('POST', false, 'trip-plan', false, {
+      cookie: `yak_ref=app=${app}&at=5`,
+    }),
+    env,
+    dir,
+  )
+  assertEquals(
+    new URL(fromBadge.headers.get('location')!).searchParams.get('from_app'),
+    null,
   )
 })
 

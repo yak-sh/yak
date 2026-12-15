@@ -5,7 +5,7 @@ import { parseHTML } from 'linkedom'
 import { managePath } from '@yaks/platform/routes'
 import { NAVIGATE } from '@yaks/ui/navigate'
 import { kernel, signIn } from './probe.ts'
-import { codeIn } from './referral.ts'
+import { codeIn } from '@yaks/platform/referral'
 
 let k = await kernel()
 let them = await signIn(k)

@@ -78,8 +78,9 @@ await meta(env).apply([
   link(BASE, 'contains', retired, 99),
 ], KERNEL)
 let first = await said('Hi')
-let otherId = await dir.mint(owner, 'other', 'Other', {
-  'x-yak-person': owner,
+let otherOwner = crypto.randomUUID()
+let otherId = await dir.mint(otherOwner, 'other', 'Other', {
+  'x-yak-person': otherOwner,
   'x-yak-role': 'owner',
 })
 let other = (await dir.at(otherId))!
@@ -95,7 +96,7 @@ let otherOperator = operating(otherStore, env, {
   }),
   name: 'claude-sonnet-5-5',
 })
-await otherOperator.ask(held, other, { say: 'Hi' }, {})
+await otherOperator.ask({ person: otherOwner }, other, { say: 'Hi' }, {})
 await drain(otherStore)
 let otherAsk = asked.at(-1)!
 await meta(env).apply([{
@@ -157,6 +158,19 @@ test("the base's files say the platform's own numbers", async () => {
     `$${PRICE.plus} per month`,
   )
   assert(!String(first.instructions).includes('{{'))
+})
+
+test('each Operator receives a public share link for its own space owner', async () => {
+  let linkIn = (request: Request) =>
+    String(request.instructions).match(/https:\/\/[^\s]+\/\?ref=[a-z0-9]+/)?.[0]
+  for (
+    let [request, person] of [[first, owner], [otherAsk, otherOwner]] as const
+  ) {
+    let link = linkIn(request)
+    assert(link)
+    let code = new URL(link).searchParams.get('ref')!
+    assertEquals(await dir.shareReferrer(code), person)
+  }
 })
 
 test('the base drops what an Operator has replied past', async () => {

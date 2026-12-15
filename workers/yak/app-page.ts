@@ -23,7 +23,8 @@ import { PAGE, pageAt, publisherAt } from '@yaks/platform/routes'
 import { reputationOf } from './gallery-row.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Button, Card, Form } from '@yaks/ui/parts'
-import { type Host, spaceHost } from '@yaks/platform/host'
+import { type Host, spaceHost, url } from '@yaks/platform/host'
+import { appReferralLink } from '@yaks/platform/app-referral'
 import { at as installAt } from './install.ts'
 import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
@@ -116,7 +117,11 @@ export let page = (a: Shown, env: Host = {}) => {
         'p',
         { className: 'Note Listing_Made' },
         'Made with yaks.app, where you build, host and share web apps. ',
-        h('a', { href: '/' }, 'See how it works'),
+        h(
+          'a',
+          { href: appReferralLink('/', a.app.eid, url(env)) },
+          'See how it works',
+        ),
       ),
     ),
   )

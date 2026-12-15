@@ -65,6 +65,7 @@ export type Scripts = {
    * opening alone inline. */
   files?: (name: string) => string
   bar?: Bar | null
+  referral?: { app: string; origin: string }
 }
 
 // A script inline, and the name of its file.
@@ -115,7 +116,7 @@ export let pageScript = async (
   assets: Assets,
   at: string,
   version: number,
-  { badge, draft, bar, preview, byline, edit, api, files }: Scripts,
+  { badge, draft, bar, preview, byline, edit, api, files, referral }: Scripts,
   failed: (error: unknown) => void,
   share: <K, T>(
     kept: Kept<K, T>,
@@ -139,7 +140,16 @@ export let pageScript = async (
       ? INTERACTION_PATH
       : `${at.replace(/\/$/, '')}/_web/assets/interaction`
     let worn: [Script | Sourced, Record<string, string>][] = [
-      [release, { ...doors, 'data-yak-scripts': name }],
+      [release, {
+        ...doors,
+        'data-yak-scripts': name,
+        ...referral
+          ? {
+            'data-yak-referral-app': referral.app,
+            'data-yak-referral-origin': referral.origin,
+          }
+          : {},
+      }],
       [location, {}],
       [install, {}],
     ]

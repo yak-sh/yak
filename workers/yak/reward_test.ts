@@ -1,4 +1,4 @@
-// The month an invite gives (reward.ts), through the directory's own effect
+// The month an invite gives (referral-reward.ts), through the directory's own effect
 // (facets/directory-effects.ts) over a directory in memory, with Stripe
 // stood in by `fetch`: a free space is given the Plus plan free, a month a
 // friend, and a space Stripe bills has its next charge moved a month later.
@@ -8,8 +8,9 @@ import { rows } from './directory-rows-probe.ts'
 import type { Env } from './env.ts'
 import { effects } from './facets/directory-effects.ts'
 import type { Options } from './facets/store.ts'
-import { codeOf, credit, invitation } from './referral.ts'
-import { monthOn } from './reward.ts'
+import { codeOf, credit } from '@yaks/platform/referral'
+import { invitation } from './referral.ts'
+import { monthOn } from '@yaks/platform/referral-reward'
 import { friendsOf } from './friend-reads.ts'
 
 let NOW = Date.now()

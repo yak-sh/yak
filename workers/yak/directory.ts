@@ -66,6 +66,8 @@ import type { Row as WhereaboutsRow } from '@yaks/notify/whereabouts'
 import { christened, named, pick } from '@yaks/persona/name'
 import { calledOf } from './operator-name.ts'
 import type { Door as Entry } from './arrival.ts'
+import type { RecordedReferral as Referral } from '@yaks/platform/referral'
+export type { RecordedReferral as Referral } from '@yaks/platform/referral'
 import type { DeclarationStorage } from './declaration.ts'
 import { jittered } from '@yaks/durable-object/resets'
 import {
@@ -747,7 +749,7 @@ export type Row = MeteredRow & {
     by?: Id | null
   }
   inviting?: { hour?: string | null; sent?: number | null }
-  referral_code?: { code: string }
+  referral_code?: { code?: string; share?: string }
   referral?: { inviter?: Id; invitee: Id }
   badge_referral?: { app: Id; space: Id }
   preview_link?: {
@@ -1426,22 +1428,6 @@ let linkOf = (r: Row | null | undefined): PreviewLink | null => {
       screen: l.screen ?? null,
     }
     : null
-}
-
-/** The invite or app badge that brought someone in, and the month their
- * first app gave. */
-export type Referral = {
-  eid: string
-  inviter: string | null
-  badge: { app: string; space: string } | null
-  invitee: string
-  at: string
-  rewarded: {
-    at: string
-    space: string
-    until: string
-    subscription: string | null
-  } | null
 }
 
 let referralOf = (r: Row): Referral[] =>
@@ -5111,14 +5097,16 @@ export let directoryRows = (rows: {
     // two invitations a second apart must not both read the same count.
     inviting: async (person: string) =>
       (await one(line`.entity.eid=${person}`))?.inviting ?? null,
-    // The code this person's invite carries (referral.ts), or null for one
-    // whose invite page never opened.
-    referralCode: async (person: string) =>
-      (await one(line`.entity.eid=${person}`))?.referral_code?.code ??
-        null,
-    // Whose invite carries this code, by person eid, or null.
+    // The person's stable codes for invites and public share links.
+    referralCodes: async (person: string) =>
+      (await one(line`.entity.eid=${person}`))?.referral_code ?? {},
     referrer: async (code: string) =>
-      (await one(line`.referral_code.code=${code}`))?.entity.eid ??
+      (await one(line`.referral_code.code=${code}&.person&!trashed`))?.entity
+        .eid ??
+        null,
+    shareReferrer: async (code: string) =>
+      (await one(line`.referral_code.share=${code}&.person&!trashed`))?.entity
+        .eid ??
         null,
     // Who signed up through a referral, and the month each one gave once
     // they built an app: those `inviter` invited, or everybody's.

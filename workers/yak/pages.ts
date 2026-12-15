@@ -69,7 +69,7 @@ import { unesc } from '@yaks/platform/escape'
 
 import type { Panes, Role } from '@yaks/platform/directory-types'
 
-import { qr } from './referral.ts'
+import { qr } from '@yaks/platform/qr'
 
 export { esc } from './html.ts'
 
@@ -705,6 +705,7 @@ export type SpacePage = {
   hidden: number
   role: string | null
   person: boolean
+  build?: string
   signIn: string
 }
 
@@ -897,7 +898,7 @@ export let spaceIndex = (at: SpacePage, env: Host = {}) => {
         null,
         'Ask an assistant like Claude or ChatGPT to build a yaks app you can share with anyone.',
       ),
-      h('p', null, h('a', { href: url(env, '/') }, 'Build an app')),
+      h('p', null, h('a', { href: at.build ?? url(env, '/') }, 'Build an app')),
     ),
   ]
   return page(

@@ -7,6 +7,7 @@ import { refusing } from '@yaks/workerd/defects'
 import { createElement as h } from 'react'
 import { Button, Card, Form, Notice, Select } from '@yaks/ui/parts'
 import { url } from '@yaks/platform/host'
+import { appReferralLink } from '@yaks/platform/app-referral'
 import { installAt, isBack, signInAt } from '@yaks/platform/routes'
 import { whoIs } from './session.ts'
 import { drawn, head } from './shell.ts'
@@ -17,6 +18,7 @@ import { ledgerOf } from './visit.ts'
 import { opened, seal } from '@yaks/platform/token'
 import { cookieValue } from '@yaks/platform/cookie'
 import { fromOurs } from './page-report.ts'
+import { referred } from './arrival.ts'
 
 export { INSTALL as PATH, installAt as at } from '@yaks/platform/routes'
 
@@ -153,8 +155,9 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   if (!who.person) {
     let press = req.method == 'POST'
     if (press) step(env, 'install_sign_in', req)
+    let signIn = signInAt(url(env, installAt(name, press)), env)
     return redirect(
-      signInAt(url(env, installAt(name, press)), env),
+      referred(req) ? signIn : appReferralLink(signIn, offer.app.eid, url(env)),
       press && fromOurs(req, env) ? await pressing(env, name) : undefined,
     )
   }

@@ -24,6 +24,7 @@ import { paged, skillAt } from './skill-page.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { Card } from '@yaks/ui/parts'
 import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
+import { spaceReferralLink } from '@yaks/platform/app-referral'
 import { logo, lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
 
@@ -265,7 +266,11 @@ export let page = (p: Published, env: Host = {}) => {
       ),
       note(
         'Shared on yaks.app, where you build, host and share web apps. ',
-        h('a', { href: '/' }, 'See how it works'),
+        h(
+          'a',
+          { href: spaceReferralLink('/', space.eid, siteUrl(env)) },
+          'See how it works',
+        ),
       ),
     ),
   )

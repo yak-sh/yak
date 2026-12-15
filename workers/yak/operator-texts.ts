@@ -34,6 +34,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { onceLink, relink } from './link.ts'
 import { apex } from '@yaks/platform/host'
 import { APPROVE } from '@yaks/platform/routes'
+import { referredBy } from '@yaks/platform/referral-link'
 import { countedTexts } from './meter.ts'
 import { charged, costOf } from './text-spend.ts'
 
@@ -138,7 +139,11 @@ export let signingIn = (env: Env, number: string, text: string) => {
   let code: Promise<string | null> | undefined
   return relink(text, env, async (back) => {
     // A link to approve an act is its own credential, worth that act alone.
-    if (new URL(back).pathname == APPROVE) return null
+    // Public referral links stay usable when the recipient forwards them.
+    let url = new URL(back)
+    if (
+      url.pathname == APPROVE || url.hostname == apex(env) && referredBy(url)
+    ) return null
     let once = await (code ??= mint(meta(env), secret, at))
     return once && onceLink(secret, { email: at, code: once, back }, apex(env))
   })

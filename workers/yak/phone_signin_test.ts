@@ -16,6 +16,7 @@ import { channels } from './operator-channels.ts'
 import { arrived, REPLIES, texts as agreeing } from './operator-texts.ts'
 import { onceLink, type Pass } from './link.ts'
 import { cookieValue, opened, verify } from '@yaks/platform/token'
+import { shareLink } from '@yaks/platform/referral-link'
 
 let FREE = '+18885550100'
 let OLD = '+18885550101'
@@ -93,6 +94,7 @@ let spaces = await k.dir.seats(person, 'owner')
 // first, then the link twice.
 let mine = spaces[0].space
 let PAGE = `https://yaks.app/${mine.slug}`
+let SHARE = shareLink('https://yaks.app/', 'k7q2m')
 await channels(env, { read: () => [] }).text(
   {
     space: mine.eid,
@@ -101,7 +103,10 @@ await channels(env, { read: () => [] }).text(
     address: NUMBER,
     reply_to: FREE,
   },
-  { text: `Your page: ${PAGE}. Mine: https://example.com/x` },
+  {
+    text:
+      `Your page: ${PAGE}. External: https://example.com/x. Share: ${SHARE}`,
+  },
   '',
 )
 let [told] = texts.splice(0)
@@ -234,7 +239,7 @@ test('one visitor gets five texted codes an hour, whichever numbers they type', 
 
 test("a link in the Operator's text signs its person in, once, onto the page it named", () => {
   assert(
-    told.text.startsWith(`Your page: ${link}. Mine: https://example.com/x`),
+    told.text.startsWith(`Your page: ${link}. External: https://example.com/x`),
   )
   assertEquals(pass.once!.email, NUMBER)
   assertEquals(pass.once!.back, PAGE)
@@ -243,6 +248,10 @@ test("a link in the Operator's text signs its person in, once, onto the page it 
   assertEquals(followed.headers.get('location'), PAGE)
   assertEquals(session?.person, person)
   assertEquals(twice.status, 400, 'single use')
+})
+
+test('an Operator text keeps its public referral link ready to forward', () => {
+  assert(told.text.includes(`Share: ${SHARE}`))
 })
 
 test('a group text is answered to everyone in it, its links signing nobody in', () => {

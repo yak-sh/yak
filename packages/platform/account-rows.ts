@@ -83,6 +83,7 @@ export type Shared = { eid: string; slug: string; title: string; space: string }
 export type Invitation = {
   said: string
   link: string
+  share?: string
   text: string | null
   mail: string
   address: string

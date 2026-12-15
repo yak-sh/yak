@@ -7,7 +7,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { managePath } from '@yaks/platform/routes'
-import type { Funnel } from '@yaks/platform/funnel'
+import { cameSays, type Funnel } from '@yaks/platform/funnel'
 import {
   accepted,
   authorizing,
@@ -19,12 +19,15 @@ import {
 } from './probe.ts'
 import type { Env } from './env.ts'
 import { arrivals } from './arrivals.ts'
-import { COOKIE as CAME, REFERRAL } from './arrival.ts'
+import { COOKIE as CAME } from './arrival.ts'
+import { REFERRAL } from '@yaks/platform/referral-link'
 import { COOKIE } from '@yaks/platform/token'
 import { START } from './newcomer.ts'
 import { meta } from './speaks.ts'
 import type { Row } from './directory.ts'
-import { monthOn } from './reward.ts'
+import { monthOn } from '@yaks/platform/referral-reward'
+import { friendsOf } from './friend-reads.ts'
+import { shareCodeOf, shareLink } from '@yaks/platform/referral'
 import { analytics } from './testing.ts'
 
 let env!: Env
@@ -111,6 +114,9 @@ let mine = parseHTML(
   await (await page(managePath('invite'), owner.cookie)).text(),
 ).document
 let link = new URL(mine.querySelector('.Invite_Link .Copy_Text')!.textContent!)
+let sharing = new URL(
+  mine.querySelector('.Invite_Public .Copy_Text')!.textContent!,
+)
 let landing = await page(link.pathname)
 let kept = cookieIn(landing, CAME)
 let card = parseHTML(await landing.text()).document
@@ -147,7 +153,13 @@ test('one read lists each new person since a time and where they came from', asy
       page: 'church',
       campaign: 'meta//pilot',
     },
-    { who: 'bo@example.com', door: 'login', page: 'ask', slug: 'recipes' },
+    {
+      who: 'bo@example.com',
+      door: 'login',
+      page: 'ask',
+      slug: 'recipes',
+      invited: 'owner@example.com',
+    },
     { who: 'cy@example.com', door: 'connector', assistant: 'Claude' },
     { who: 'di@example.com', door: 'invitation', invited: 'owner@example.com' },
     { who: 'eve@example.com', door: 'email' },
@@ -189,7 +201,8 @@ test('a published app badge credits its own space when the referred account buil
     app: slug,
     op: 'write',
     path: 'index.html',
-    content: '<h1>Recipes</h1>',
+    content:
+      `<h1>Recipes</h1><a id="platform" href="https://${k.host}/pricing?utm_source=recipe#plans">Pricing</a>`,
   })
   await agent.tool('app_deploy', { space, app: slug })
   await agent.tool('app_publish', { space, app: slug })
@@ -197,7 +210,8 @@ test('a published app badge credits its own space when the referred account buil
   let own = await k.dir.own(owner.person)
   let ownUntil = own.comped
   let html = await (await k.at(`${space}.${k.host}`, `/${slug}/`)).text()
-  let badge = parseHTML(html).document.querySelector('[data-yak-badge]')
+  let appPage = parseHTML(html).document
+  let badge = appPage.querySelector('[data-yak-badge]')
   let href = new URL(badge!.getAttribute('data-yak-badge')!)
   equal(href.pathname, `/apps/${slug}`)
   let came = await opened(href.pathname + href.search)
@@ -208,6 +222,7 @@ test('a published app badge credits its own space when the referred account buil
   await k.settled()
   let person = (await k.dir.personAt(address))!
   let pending = await k.dir.referral(person)
+  equal(pending?.inviter, owner.person)
   equal(pending?.badge, { app, space: source.eid })
   equal(pending?.rewarded, null)
   equal((await k.dir.at(source.eid))?.comped, null)
@@ -241,6 +256,31 @@ test('a published app badge credits its own space when the referred account buil
       'the family-recipes badge',
     ),
   )
+
+  let platform = new URL(
+    appPage.querySelector('#platform')!.getAttribute('href')!,
+  )
+  equal(platform.searchParams.get('from_app'), app)
+  equal(platform.searchParams.get('utm_source'), 'recipe')
+  equal(platform.hash, '#plans')
+  let appArrival = 'app-link-newcomer@example.com'
+  await signUp(appArrival, await browse(platform.pathname + platform.search))
+  let fromApp = await referralOf(appArrival)
+  equal(fromApp?.inviter, owner.person)
+  equal(fromApp?.badge, null)
+
+  let index =
+    parseHTML(await (await k.at(`${space}.${k.host}`, '/')).text()).document
+  let signInLink = new URL(
+    index.querySelector('a[href*="/login?"]')!.getAttribute('href')!,
+  )
+  equal(signInLink.searchParams.get('from_space'), source.eid)
+  let spaceArrival = 'space-link-newcomer@example.com'
+  await signUp(
+    spaceArrival,
+    await browse(signInLink.pathname + signInLink.search),
+  )
+  equal((await referralOf(spaceArrival))?.inviter, owner.person)
 
   let sql = analytics(() => [])
   try {
@@ -316,4 +356,43 @@ test('an invited person who signed up by code elsewhere credits whoever invited 
   await connector(k, session).answer('app_new', { slug: 'mo', title: 'Mo' })
   await k.settled()
   ok((await referralOf('mo@example.com'))?.rewarded)
+})
+
+test('a member’s public address credits their sign-up and first-app month without asking to be friends', async () => {
+  let sharer = await signIn(k, 'member-sharer@example.com')
+  let address = 'shared-newcomer@example.com'
+  let cookies = await browse(
+    link.pathname,
+    new URL(shareLink(sharing.href, await shareCodeOf(k.dir, sharer.person)))
+      .search,
+    '/pricing?utm_source=news',
+  )
+  let session = await signUp(address, cookies)
+  await k.settled()
+
+  let person = (await k.dir.personAt(address))!
+  equal((await k.dir.referral(person))?.inviter, sharer.person)
+  equal((await k.dir.referral(person))?.rewarded, null)
+  equal(
+    (await friendsOf(k.dir, person)).some((f) => f.person == sharer.person),
+    false,
+  )
+  let record = (await arrivals(env, since)).find((p) => p.person == person)!
+  equal(record.invited, sharer.email)
+  ok(cameSays(record).includes(`brought by ${sharer.email}`))
+
+  await connector(k, session).answer('app_new', {
+    slug: 'first',
+    title: 'First',
+  })
+  await k.settled()
+  let reward = (await k.dir.referral(person))?.rewarded
+  equal(reward?.space, (await k.dir.own(sharer.person)).eid)
+  equal(reward?.until, monthOn(reward!.at))
+})
+
+test('a public code in a formal invite URL does not invite a person', async () => {
+  let address = 'mistaken-invite@example.com'
+  await signUp(address, await browse(`/i/${sharing.searchParams.get('ref')}`))
+  equal(await referralOf(address), null)
 })

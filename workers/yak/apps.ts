@@ -68,6 +68,7 @@ import { reportAudience } from '@yaks/platform/report-audience'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import { apiOut, assetUrl, cssUrls } from '@yaks/platform/asset-url'
+import { appReferralLink, spaceReferralLink } from '@yaks/platform/app-referral'
 import {
   appPreview,
   mapped,
@@ -873,6 +874,9 @@ export let wearing = (
     bar: barOf(env, app, who),
   }
 }
+
+let appSignIn = (from: string, env: Host, app: App) =>
+  appReferralLink(signInAt(from, env), app.eid, hostUrl(env))
 
 /** The "Made with yaks.app" badge is for a visitor who is not signed in;
  * a person signed in has yaks.app's side-car, or nothing there. A preview's
@@ -2090,7 +2094,7 @@ let apiAsk = (
         401,
         what,
         SAYS[what],
-        signInAt(req.headers.get('referer') || req.url, env),
+        appSignIn(req.headers.get('referer') || req.url, env, app),
       ),
 })
 
@@ -2323,7 +2327,7 @@ export let storeApi = async (
           writeOwner: true,
           signIn: person
             ? null
-            : signInAt(req.headers.get('referer') || req.url, env),
+            : appSignIn(req.headers.get('referer') || req.url, env, app),
           invited,
           join,
           visit: who.visit ?? null,
@@ -2741,7 +2745,8 @@ export let index = async (
     warm: warming.map((app) => appWarmAt(`/${app.slug}`)),
     role: who.role,
     person: !!who.person,
-    signIn: signInAt(req.url, env),
+    build: spaceReferralLink('/', space.eid, hostUrl(env)),
+    signIn: spaceReferralLink(signInAt(req.url, env), space.eid, hostUrl(env)),
   }, env)
   return { page, alone }
 }
@@ -3247,7 +3252,7 @@ let appAccess = async (
       )
       if (!own) {
         await req.body?.cancel()
-        return unborn(req, env)
+        return unborn(req, env, theirs.eid)
       }
     }
     if (own && !own.adopted) {
@@ -3397,7 +3402,7 @@ let appAccess = async (
         ? apiAsk(req, env, dir, space, app, path, who).refuse('not_a_reader')
         : who.person
         ? nothingHere(env)
-        : redirect(signInAt(req.url, env), 303)
+        : redirect(appSignIn(req.url, env, app), 303)
     }
   }
   // A stranger at a private published app is served the app from its sample,
@@ -3561,6 +3566,7 @@ let aheadOfApp = async (
             who,
           ),
           ...cornerOf(space, early.app, env, who),
+          app: early.app.eid,
         },
         appPreview(early.app, '/'),
         req.headers.get(ADDRESS) ?? req.url,
@@ -3883,7 +3889,10 @@ let served = async (
           app.version ?? undefined,
         ),
         app.version ?? 0,
-        badged(space, app, env, req.headers.get(ADDRESS)),
+        {
+          ...badged(space, app, env, req.headers.get(ADDRESS)),
+          app: app.eid,
+        },
         APP,
         req.headers.get(ADDRESS) ?? req.url,
       )
@@ -3990,7 +3999,7 @@ let served = async (
       to.status,
       to.code,
       to.says ?? SAYS[to.code],
-      to.signIn ? signInAt(req.url, env) : undefined,
+      to.signIn ? appSignIn(req.url, env, app) : undefined,
     )
   }
   if (to.to == 'seen') {
@@ -4011,7 +4020,7 @@ let served = async (
         `${space.slug}/${app.slug}`,
       )
     }
-    if (to.part == 'sign-in') return redirect(signInAt(req.url, env), 303)
+    if (to.part == 'sign-in') return redirect(appSignIn(req.url, env, app), 303)
     if (to.part == 'nothing') return nothingHere(env)
     if (to.part == 'script') return platformFile(req, env, '/data.js')
     if (to.part == 'asset') return dataAsset(req, env, to.name)
@@ -4126,7 +4135,7 @@ let served = async (
       )
       if (!own) {
         await req.body?.cancel()
-        return wall(reporting(unborn(req, env), req, at, app))
+        return wall(reporting(unborn(req, env, app.eid), req, at, app))
       }
       tellBorn(visitor, who.via!, stranger.app.eid)
       ;({ app, who, visit } = visiting(
@@ -4330,7 +4339,9 @@ let served = async (
         return installOut(req, env, space, app, bare, 'icon-512.png')
       }
     }
-    if (answering == 'sign-in') return redirect(signInAt(req.url, env), 303)
+    if (answering == 'sign-in') {
+      return redirect(appSignIn(req.url, env, app), 303)
+    }
     return await shut(
       env,
       dir,
@@ -4412,7 +4423,7 @@ let served = async (
         app.version ?? undefined,
       ),
       app.version ?? 0,
-      wearing(req, space, app, env, who),
+      { ...wearing(req, space, app, env, who), app: app.eid },
       appPreview(app, bare),
       req.headers.get(ADDRESS) ?? req.url,
       await pageLinksAt(env, app, at, req.headers.get(ADDRESS) ?? req.url),

@@ -16,6 +16,7 @@ import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
 import { RECALL_SOURCE } from '@yaks/platform/operator-recall'
 import { recallParts } from '@yaks/memory/earlier'
 import { type Host, mailFrom, url as hostUrl } from '@yaks/platform/host'
+import { shareCodeOf, shareLink } from '@yaks/platform/referral'
 import { chatPath, YAK_SH } from '@yaks/platform/routes'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -143,6 +144,8 @@ import { keepResult, resultValue } from './results.ts'
 import { outputView } from '@yaks/context'
 import type { Handlers } from '@yaks/effects'
 import { type Directory, directoryOf } from './directory.ts'
+import { expiring } from '@yaks/fp'
+import { sharing } from './lib/shared.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import { readingReach } from './operator-reach.ts'
 import {
@@ -2003,6 +2006,23 @@ export let operating = (
 ): Operator => {
   let { g, fx, vocab } = store
   let dir = () => options.directory?.() ?? directoryOf(env.STORE)
+  // The link belongs to the owner who answers for the space. Its Operator
+  // can also be speaking with another member or with a visitor.
+  let shareCodes = expiring<string, string | undefined>(60_000, env.CLOCK)
+  let spacePersona = (space: Space) => {
+    let shared = sharing(shareCodes, space.eid, async () => {
+      let directory = dir()
+      let owner = await directory.asked(space)
+      if (owner) return shareCodeOf(directory, owner)
+    }).then(
+      (code) => code ? shareLink(hostUrl(env), code) : undefined,
+      (error) => {
+        caught(error, { request: 'Operator share link' })
+        return undefined
+      },
+    )
+    return spaced(g.storage, heldBases(env), space, env, shared)
+  }
   let reader = options.reader ?? readerOf(env)
   let clients = connectedClients()
   let workFor = (session: string) =>
@@ -3130,7 +3150,7 @@ export let operating = (
     // Only a writer's authenticated channels can reach personal accounts.
     let accounts = googleTools(env, here, space)
     accounts.catch(() => {})
-    let persona = await spaced(g.storage, heldBases(env), space, env)
+    let persona = await spacePersona(space)
     if (persona.length) await g.apply(persona, { trusted: true })
     reached('persona', persona)
     let ctx = await context
@@ -4365,7 +4385,7 @@ export let operating = (
   let preparing = async (held: Asker, space: Space) => {
     await base()
     let [persona, [person]] = await Promise.all([
-      spaced(g.storage, heldBases(env), space, env),
+      spacePersona(space),
       g.get([held.person], ['person']),
     ])
     if (!person?.person) {

@@ -231,6 +231,10 @@
           "$id": "urn:uuid:af667c0c-9e16-40e6-8042-b17c0901fce1",
           "type": "string"
         },
+        "share": {
+          "$id": "urn:uuid:63d35c34-12ec-4db6-88ea-9afb85a37227",
+          "type": "string"
+        },
         "text": {
           "$id": "urn:uuid:0bf22e9f-c599-4cdc-93b8-ed64f585b50c",
           "type": [

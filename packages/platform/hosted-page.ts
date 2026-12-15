@@ -19,6 +19,8 @@ import { type PageHref } from './files.ts'
 import { sandboxed } from './installs.ts'
 import { admitted, based, hasBase, intoHead, pinned } from './woven.ts'
 import { platformPath } from './home-router.ts'
+import { appReferralLink } from './app-referral.ts'
+import { esc } from './escape.ts'
 
 type PageApp = Parameters<typeof pinned>[2] & {
   eid: string
@@ -112,20 +114,26 @@ export let reported = async (
   at: string,
   page: Response,
   version: number,
-  scripts: Scripts,
+  scripts: Scripts & { app?: string },
   preview: Preview = APP,
   address = hostUrl(env, at),
   links?: PageHref,
 ) => {
   page = previewed(env, page, address, preview, links)
   let policy = page.headers.get('content-security-policy')
+  let origin = hostUrl(env)
+  let referral = scripts.app && !scripts.draft &&
+      new URL(address, origin).origin != origin
+    ? { app: scripts.app, origin }
+    : undefined
+  let worn = { ...scripts, referral }
   let { tags, hashes } = await pageScript(
     env.ASSETS,
     at,
     version,
     // A page's own policy admits the platform's scripts by their hashes,
     // so it wears them inline.
-    policy ? scripts : { ...scripts, files: env.script },
+    policy ? worn : { ...worn, files: env.script },
     env.failed,
     env.share,
   )
@@ -144,12 +152,29 @@ export let reported = async (
       headers,
     })
   }
-  return new HTMLRewriter()
+  let html = new HTMLRewriter()
     .on('head', { element: (el) => once((s, o) => el.prepend(s, o)) })
     .on('body', { element: (el) => once((s, o) => el.prepend(s, o)) })
     .on('script', { element: (el) => once((s, o) => el.before(s, o)) })
     .onDocument({ end: (end) => once((s, o) => end.append(s, o)) })
-    .transform(page)
+  if (referral) {
+    let base = new URL(address, origin).href, based = false
+    html.on('base[href]', {
+      element: (el) => {
+        if (based) return
+        base = URL.parse(decodeHTMLAttribute(el.getAttribute('href')!), base)
+          ?.href ?? base
+        based = true
+      },
+    }).on('a[href]:not([download]),area[href]:not([download])', {
+      element: (el) => {
+        let href = decodeHTMLAttribute(el.getAttribute('href')!)
+        let to = appReferralLink(href, referral.app, referral.origin, base)
+        if (href != to) el.setAttribute('href', esc(to))
+      },
+    })
+  }
+  return html.transform(page)
 }
 
 // A page's assets with the pack of its modules, where its host keeps one:
@@ -291,7 +316,7 @@ export let weavePage = async (
       at,
       page,
       app.version ?? 0,
-      scripts,
+      { ...scripts, app: app.eid },
       appPreview(app, bare),
       address,
       links,

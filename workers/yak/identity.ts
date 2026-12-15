@@ -271,7 +271,6 @@ import {
   campaign,
   checked,
   type Door,
-  inviteAt,
   referred,
 } from './arrival.ts'
 import { heardJoin, welcomed } from './arrivals.ts'
@@ -279,7 +278,9 @@ import { classed } from '@yaks/platform/visitor'
 import * as ads from './ads.ts'
 import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
-import { codeIn, codeOf, credit, linkOf, qr } from './referral.ts'
+import { codeIn, codeOf, credit, linkOf } from '@yaks/platform/referral'
+import { inviteAt } from '@yaks/platform/referral-link'
+import { qr } from '@yaks/platform/qr'
 import { asking, unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
@@ -870,7 +871,7 @@ let broughtIn = async (
 }
 
 // The month owed when the box already built the referred person's first app
-// before they gave an address (reward.ts).
+// before they gave an address (referral-reward.ts).
 let owed = async (env: Env, person: string) => {
   let dir = dirOf(env)
   let [referral, built] = await Promise.all([
@@ -879,7 +880,7 @@ let owed = async (env: Env, person: string) => {
   ])
   if (!referral || !built) return
   let [{ reward }, { plans }] = await Promise.all([
-    import('./reward.ts'),
+    import('@yaks/platform/referral-reward'),
     import('./payments.ts'),
   ])
   await reward(dir, await plans(env), referral)

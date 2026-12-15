@@ -30,6 +30,8 @@ import type { Fetcher } from './env.ts'
 import { PATHS } from './variant.ts'
 import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import { PICTURES, signInAt } from '@yaks/platform/routes'
+import { appReferralLink } from '@yaks/platform/app-referral'
+import { url } from '@yaks/platform/host'
 import { claimed, SPACE } from './site-data.ts'
 
 // A deploy probe picks a version at the gateway; a miss is served by Site at
@@ -223,20 +225,23 @@ export let asked = async (
       headers.delete(name)
     }
   }
-  let answer = read == 'who' && browser
-    ? Response.json({
+  let answer: Response
+  if (read == 'who' && browser) {
+    let env = { APEX: browser.apex }
+    let signIn = signInAt(req.headers.get('referer') || req.url, env)
+    answer = Response.json({
       ...await got.json() as Record<string, unknown>,
-      signIn: signInAt(req.headers.get('referer') || req.url, {
-        APEX: browser.apex,
-      }),
+      signIn: at.app ? appReferralLink(signIn, at.app, url(env)) : signIn,
       via: browser.via,
     }, { headers })
-    : etag && matches(req.headers.get('if-none-match'), etag)
-    ? new Response(null, { status: 304, headers })
-    : new Response(req.method == 'HEAD' ? null : got.body, {
+  } else if (etag && matches(req.headers.get('if-none-match'), etag)) {
+    answer = new Response(null, { status: 304, headers })
+  } else {
+    answer = new Response(req.method == 'HEAD' ? null : got.body, {
       status: got.status,
       headers,
     })
+  }
   if (!answer.body) await got.body?.cancel()
   if (!read && at.handle) answer = claimed(req, answer, at.handle)
   if (at.app && at.slug && at.space) count(answer, at as Seen)

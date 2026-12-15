@@ -74,6 +74,16 @@ space; deployment versions are unique within an app. `plan` and `signin`
 properties are stamped, so trusted application code supplies them rather than
 ordinary client writes.
 
+## Sign-up referrals
+
+`@yaks/platform/referral` issues personal invite and public share codes and
+records who brought each new account in. `./referral-link` carries the most
+recent referral from a link to sign-up. Member share links can open any platform
+page. Links from apps and space pages identify their source, so a sole owner
+receives credit. Badges also retain the app and reward its space, including
+shared spaces. `./referral-reward` gives the month of the Plus plan when the new
+member builds their first original app.
+
 ## An app's tests
 
 `@yaks/platform/app-tests` runs an app's `*_test.ts` and `*_test.js` files over

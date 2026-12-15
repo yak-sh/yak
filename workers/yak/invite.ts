@@ -22,7 +22,7 @@
 //
 // Accepting credits whoever sent it with the person (referral.ts `credit`),
 // however they signed up, so their first app gives the inviter the month
-// (reward.ts).
+// (referral-reward.ts).
 //
 // Owner, 2026-09-22: "oh yes, one-click to accept invite is good".
 // Owner, 2026-12-04, on the link that signed in for seven days: "uh... why
@@ -49,8 +49,8 @@ import { tell } from './build-door.ts'
 import { hear } from './owner-news.ts'
 import * as news from '@yaks/platform/owner-news'
 import { apart } from '@yaks/workerd/hops'
-import { remembered } from './arrival.ts'
-import { credit } from './referral.ts'
+import { remembered } from '@yaks/platform/referral-link'
+import { credit } from '@yaks/platform/referral'
 
 /** Invitations one person may send in an hour. Enough to bring a whole team
  * or a class in at once, few enough that a loop aimed at strangers stops

@@ -77,7 +77,7 @@ test('a friend who signs up and builds is counted at once, for the space renamed
   )
   ok(
     month().endsWith(
-      '2 people have signed up with your invite so far, and 1 built an app.',
+      '2 people have signed up through you so far, and 1 built an app.',
     ),
     month(),
   )

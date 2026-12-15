@@ -154,7 +154,8 @@ export let cameSays = (
     p.campaign && `campaign ${p.campaign}`,
     p.slug && `badge of ${p.slug}`,
     p.assistant && `assistant ${p.assistant}`,
-    p.invited && `invited by ${p.invited}`,
+    p.invited &&
+    `${p.door == 'invitation' ? 'invited' : 'brought'} by ${p.invited}`,
   ].filter(Boolean).join(', ')
 
 /** The first sign-ins and first apps of people with a verified signup source. */

@@ -169,6 +169,47 @@ test('a page is served with its base and its reporter', async () => {
   assertEquals(await js.text(), CLIENT_SCRIPT)
 })
 
+test('links from a served app carry its referral to the platform', async () => {
+  await using scenario = platform()
+  let { env, files, dir } = scenario
+  let { app } = await seeded(env, 'public', dir)
+  files.held.set(
+    'ada/cookbook/index.html',
+    new TextEncoder().encode([
+      '<a href="https://yaks.app/docs?lang=en&amp;q=one#start">Docs</a>',
+      '<a href="https://yaks.app/?ref=k7q2m">Shared by a friend</a>',
+      '<a href="https://yaks.app/i/k7q2m">Invite</a>',
+      '<a href="https://elsewhere.example/docs">Elsewhere</a>',
+      '<a href="./contact">Contact</a>',
+    ].join('')),
+  )
+  let page = await apps.fetch(visit('/cookbook/'), env)
+  assertEquals(page.status, 200)
+  let html = await page.text()
+  assertStringIncludes(
+    html,
+    `href="https://yaks.app/docs?lang=en&amp;q=one&amp;from_app=${app.eid}#start"`,
+  )
+  assertStringIncludes(html, 'href="https://yaks.app/?ref=k7q2m"')
+  assertStringIncludes(html, 'href="https://yaks.app/i/k7q2m"')
+  assertStringIncludes(html, 'href="https://elsewhere.example/docs"')
+  assertStringIncludes(html, 'href="./contact"')
+})
+
+test('the space’s address carries its referral when a visitor follows either platform link', async () => {
+  await using scenario = platform()
+  let { env, dir } = scenario
+  let { space } = await seeded(env, 'public', dir)
+  let page = await apps.fetch(visit('/'), env)
+  assertEquals(page.status, 200)
+  let html = await page.text()
+  assertStringIncludes(html, `href="https://yaks.app/?from_space=${space.eid}"`)
+  assertStringIncludes(
+    html,
+    `href="https://yaks.app/login?return=https%3A%2F%2Fada.yaks.app%2F&amp;from_space=${space.eid}"`,
+  )
+})
+
 // The client by the name of its bytes (sheets.ts `client`) is the same
 // client, which the browser keeps for good. A page held from before a deploy
 // names one it no longer holds, and is sent to the client it has.

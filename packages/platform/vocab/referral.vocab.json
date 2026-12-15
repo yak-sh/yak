@@ -5,12 +5,15 @@
   "$defs": {
     "referral_code": {
       "$id": "urn:uuid:8b05a3bc-c47d-43cf-a2ae-762491614981",
-      "description": "The code a person's invite to yaks.app carries: whoever signs up sending it was invited by them. Minted the first time they open a dashboard page; unique, so a code names one person.",
+      "description": "The unique codes a person's invite and public share links carry. A sign-up through either credits its holder.",
       "component": true,
       "type": "object",
       "unique": [
         [
           "code"
+        ],
+        [
+          "share"
         ]
       ],
       "properties": {
@@ -18,13 +21,18 @@
           "$id": "urn:uuid:bb2a4b30-fa37-48d5-84bd-841b78dfe1f1",
           "type": "string",
           "stamped": true
+        },
+        "share": {
+          "$id": "urn:uuid:447396f5-e27c-4b0c-833f-baef6df8dd04",
+          "type": "string",
+          "stamped": true
         }
       },
-      "$comment": "referral.ts `words`"
+      "$comment": "referral.ts `codeOf` and `shareCodeOf`"
     },
     "referral": {
       "$id": "urn:uuid:950d73e5-259c-478b-b25e-6a989a3ff684",
-      "description": "One person who signed up for yaks.app through a person's invite or an app's badge. The referral is written once, with either an inviter or a badge_referral; its created stamp is when.",
+      "description": "One person who signed up through a member's share, an invitation or an app's badge. The referral is written once, with the member when known and a badge_referral when a badge brought them. Its created stamp is when.",
       "component": true,
       "type": "object",
       "kind": true,
@@ -106,7 +114,7 @@
           "stamped": true
         }
       },
-      "$comment": "referral.ts `rewarding`"
+      "$comment": "referral-reward.ts `rewarding`"
     },
     "comped": {
       "$id": "urn:uuid:033cddd9-a34d-49ed-9047-576a31c84d8f",

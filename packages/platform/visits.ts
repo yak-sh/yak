@@ -69,6 +69,7 @@ import { type Host, url } from './host.ts'
 import { instrumentEid } from './instrument.ts'
 import { json } from './refused.ts'
 import { installAt, signInAt } from './routes.ts'
+import { appReferralLink } from './app-referral.ts'
 import type { Files } from './versions.ts'
 
 // ── The sample ───────────────────────────────────────────────────────────
@@ -302,13 +303,15 @@ export let births = (path: string, method: string) =>
 
 /** What a stranger refused a store of their own is told: signed up, they keep
  * one. Signing in comes back to the page that asked. */
-export let unborn = (req: Request, env: Host) =>
-  json(
+export let unborn = (req: Request, env: Host, app?: string): Response => {
+  let signIn = signInAt(req.headers.get('referer') || req.url, env)
+  return json(
     429,
     'sign_up',
     undefined,
-    signInAt(req.headers.get('referer') || req.url, env),
+    app ? appReferralLink(signIn, app, url(env)) : signIn,
   )
+}
 
 /** What the bar on a visitor's page offers: the page that keeps what they
  * made, and what its button says. */
@@ -319,15 +322,18 @@ export type Bar = { keep: string; says: string }
  * install page, and one who is not signs up on the way there. */
 export let barOf = (
   env: Host,
-  app: Pick<Offered, 'published'>,
+  app: Pick<Offered, 'published'> & { eid?: string },
   who: Pick<Stranger, 'person' | 'visit'>,
 ): Bar | null => {
   let name = app.published?.name
   if (!who.visit || who.visit.kept || !name) return null
   let keep = url(env, installAt(name))
-  return who.person
-    ? { keep, says: 'Keep it' }
-    : { keep: signInAt(keep, env), says: 'Sign up to keep it' }
+  if (who.person) return { keep, says: 'Keep it' }
+  let signIn = signInAt(keep, env)
+  return {
+    keep: app.eid ? appReferralLink(signIn, app.eid, url(env)) : signIn,
+    says: 'Sign up to keep it',
+  }
 }
 
 /** Whether a visit's last use is old enough to write down again: at most

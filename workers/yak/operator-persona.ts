@@ -324,12 +324,14 @@ export let named = (row: Bundle | undefined): Bundle[] => {
   return name && home ? [{ entity: { eid: home }, operator: { name } }] : []
 }
 
-/** The Operator's name, whose it is, its page, and whose link in a text
- * signs the reader in (operator-texts.ts `signingIn`). */
-export let introduced = (space: Space) =>
-  `You are ${space.operator}, the Operator of ${space.slug}, and answer to that name. You work for the owner of ${space.slug}. Don't sign your replies; a letter or a text is signed for you. Your page, where they can read your whole conversation, is ${
-    url({}, chatPath(space.slug))
-  }; a yaks.app link you text them signs them in when they follow it.`
+/** The Operator's name, whose it is, and the links it gives to its own page
+ * and to someone it tells about the platform. */
+export let introduced = (space: Space, env: Host = {}, share?: string) =>
+  `You are ${space.operator}, the Operator of ${space.slug}. You work for its owner. Replies are signed for you. Your conversation is at ${
+    url(env, chatPath(space.slug))
+  }. Texted links to their pages sign them in.${
+    share ? ` When sharing yaks.app, link to ${share}.` : ''
+  }`
 
 /** Where a space's Operator's settings are, which it changes itself when
  * asked, and the voices, paces and models it may choose on here: a Read,
@@ -350,11 +352,15 @@ export let spaced = async (
   g: Reads,
   dir: Reads,
   from: Space,
-  env?: Speaking,
+  env?: Speaking & Host,
+  share?: Promise<string | undefined>,
 ): Promise<Bundle[]> => {
   let eid = personaFor(from.eid)
-  let { space, copy } = await held(g, dir, from)
-  let [old] = await g.get([space.eid])
+  let [{ space, copy }, [old], address] = await Promise.all([
+    held(g, dir, from),
+    g.get([from.eid]),
+    share,
+  ])
   let moving = !!old?.persona
   // Earlier Operators wore the space itself as their persona. Move that
   // persona's editable text and holdings together, with its sessions, before
@@ -371,7 +377,7 @@ export let spaced = async (
     ...docs(eid, [{
       key: 'who',
       title: 'Who you are',
-      body: introduced(space),
+      body: introduced(space, env, address),
     }, {
       key: 'settings',
       title:

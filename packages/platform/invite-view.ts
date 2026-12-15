@@ -90,7 +90,7 @@ export let inviteView = (
     h(
       Card,
       { className: 'Invite_Link' },
-      heading('Your link'),
+      heading('Your invite link'),
       copyable(invite.link, 'your invite link'),
       h(Button, {
         type: 'button',
@@ -99,6 +99,20 @@ export let inviteView = (
         'data-share': invite.link,
       }, 'Share'),
     ),
+    invite.share
+      ? h(
+        Card,
+        { className: 'Invite_Link Invite_Public' },
+        heading('Your yaks.app share link'),
+        copyable(invite.share, 'your yaks.app share link'),
+        h(Button, {
+          type: 'button',
+          className: 'Invite_Share',
+          hidden: true,
+          'data-share': invite.share,
+        }, 'Share'),
+      )
+      : null,
     h(
       TabSet,
       { className: 'Invite' },
@@ -145,7 +159,7 @@ export let inviteView = (
         invite.joined
           ? ` ${invite.joined} ${
             invite.joined == 1 ? 'person has' : 'people have'
-          } signed up with your invite so far, and ${invite.built} built an app.`
+          } signed up through you so far, and ${invite.built} built an app.`
           : '',
       ),
     ),

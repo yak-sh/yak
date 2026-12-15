@@ -17,9 +17,10 @@
 // Inviting yourself is against the terms, and is watched (the admin's
 // Invites page), never refused here.
 import type { Plans } from '@yaks/host/payments'
-import type { Directory, Referral } from './directory.ts'
-import type { Space } from '@yaks/platform/directory-types'
-import { paid } from '@yaks/platform/plans'
+import type { Bundle } from '@yaks/graph'
+import type { RecordedReferral as Referral } from './referral.ts'
+import type { Space } from './directory-types.ts'
+import { paid } from './plans.ts'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 
@@ -28,7 +29,7 @@ import { token } from '@yaks/graph/sha256'
 /// monthOn('2026-12-31T10:00:00.000Z') -> '2027-01-31T10:00:00.000Z'
 /** A calendar month after `from`, on its last day where the month is short,
  * as a subscription counts a month. */
-export let monthOn = (from: string) => {
+export let monthOn = (from: string): string => {
   let at = new Date(from)
   let day = at.getUTCDate()
   at.setUTCDate(1)
@@ -41,22 +42,28 @@ export let monthOn = (from: string) => {
 /// later('2026-11-05T00:00:00.000Z', '2026-12-01T00:00:00.000Z') -> '2026-12-01T00:00:00.000Z'
 /// later('2026-11-05T00:00:00.000Z', null) -> '2026-11-05T00:00:00.000Z'
 /** The later of two moments. */
-export let later = (a: string, b?: string | null) =>
+export let later = (a: string, b?: string | null): string =>
   b && Date.parse(b) > Date.parse(a) ? new Date(b).toISOString() : a
 
 /** The subscription a month moves, where the provider bills the space on
  * one paid as it should be. One owing is given the month as a comp, like a
  * free space, so the month holds whatever becomes of the card. */
-export let billed = (lent: Plans, space: Pick<Space, 'plan'>) =>
+export let billed = (lent: Plans, space: Pick<Space, 'plan'>): string | null =>
   space.plan?.subscription && paid(space.plan.tier) &&
     lent.standing(space.plan.status) == 'paying'
     ? space.plan.subscription
     : null
 
-type Rewarding = Pick<
-  Directory,
-  'appAt' | 'at' | 'owners' | 'referral' | 'own' | 'stamp'
->
+type RewardSpace = Pick<Space, 'eid' | 'plan' | 'comped' | 'trashed'>
+
+type Rewarding = {
+  at(eid: string): Promise<RewardSpace | null>
+  own(person: string): Promise<RewardSpace>
+  owners(space: Pick<Space, 'eid'>): Promise<string[]>
+  appAt(app: string): Promise<{ space: Pick<Space, 'eid'> } | null>
+  referral(invitee: string): Promise<Referral | null>
+  stamp(mutation: { entities: Bundle[] }): Promise<unknown>
+}
 
 /**
  * The month one referral gives, given once: the mark on the referral and,
@@ -70,7 +77,7 @@ let grant = async (
   lent: Plans,
   referral: Referral,
   now = new Date().toISOString(),
-) => {
+): Promise<void> => {
   let given = referral.rewarded
   if (given) {
     if (given.subscription) {
@@ -114,7 +121,7 @@ export let reward = async (
   lent: Plans,
   referral: Referral,
   now = new Date().toISOString(),
-) => {
+): Promise<void> => {
   let current: Referral | null = referral
   while (current) {
     try {
@@ -137,7 +144,7 @@ export let rewarding = async (
   lent: Plans,
   app: string,
   now = new Date().toISOString(),
-) => {
+): Promise<void> => {
   let made = await dir.appAt(app)
   if (!made) return
   for (let owner of await dir.owners(made.space)) {

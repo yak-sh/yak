@@ -4,6 +4,7 @@ import { unanswered } from './release-fetch.js'
 import { pageUpdates } from './release-page.js'
 import { reloadState } from './release-state.js'
 import { previewSheets, swapSheets } from './release-sheets.js'
+import { appReferralLink } from './app-referral.ts'
 
 // The platform's store client this page runs, by the name of its bytes, as
 // its import map points the app's `api/client.js` at it (asset-url.ts
@@ -36,6 +37,21 @@ export let listen = (win, updater = pageUpdates) => {
   if (!script) return
   let version = Number(script.dataset.yakVersion)
   let at = new URL(script.dataset.yakAt, location.href)
+  let { yakReferralApp: app, yakReferralOrigin: origin } = script.dataset
+  if (app && origin) {
+    // The server already marks links it served. Mark links made by the app
+    // when a visitor opens one or asks their browser for its link menu.
+    let refer = (event) => {
+      let link = event.composedPath().find((el) =>
+        el.matches?.('a[href]:not([download]),area[href]:not([download])')
+      )
+      if (!link) return
+      let href = link.getAttribute('href')
+      let to = appReferralLink(href, app, origin, document.baseURI)
+      if (to != href) link.setAttribute('href', to)
+    }
+    for (let kind of ['click', 'auxclick', 'contextmenu']) on(kind, refer, true)
+  }
   // The app's own `api/`, under its mount unless the tag says it is elsewhere
   // (`data-yak-api`): the home app's at yaks.app, whose `/api/` is the
   // platform's.
