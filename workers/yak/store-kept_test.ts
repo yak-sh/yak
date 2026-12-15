@@ -5,10 +5,12 @@ import { KERNEL } from '@yaks/platform/meta'
 import { within } from '@yaks/workerd/defects'
 import { appStore, storeName } from './directory.ts'
 import { fetch as gateway } from './apps.ts'
+import { fetch as queryWorker } from './query/worker.ts'
 import { fetch as site } from './site.ts'
 import { COOKIE } from '@yaks/platform/cookie'
 import { SECRET, seeded, visit } from './serving-data-probe.ts'
 import { preparedPlatform } from './testing.ts'
+import type { Bundle } from '@yaks/graph'
 import type { Env } from './env.ts'
 
 for (let route of ['Site', 'gateway'] as const) {
@@ -161,3 +163,58 @@ for (let route of ['Site', 'gateway'] as const) {
     ok(!(await hidden.text()).includes('Soup'))
   })
 }
+
+test('an abandoned gateway query stops waiting for a paused Store', async () => {
+  await using p = preparedPlatform(SECRET)
+  let { app, space } = await seeded(p.env)
+  let time = clock(), caller = new AbortController()
+  let reached = Promise.withResolvers<Request>()
+  let late = Promise.withResolvers<Response>(), canceled = false
+  let reports: Bundle[] = []
+  let primary = p.env.STORE, target = objectOf(storeName(space, app))
+  let env: Env = {
+    ...p.env,
+    CLOCK: time,
+    SITE: undefined,
+    ERRORS: { send: (rows) => Promise.resolve(void reports.push(...rows)) },
+    STORE: {
+      idFromName: (name) => primary.idFromName(name),
+      get: (id, opts) => ({
+        fetch: (req) => {
+          if (id == target && new URL(req.url).pathname == '/query') {
+            reached.resolve(req)
+            // The runtime can leave a fetch pending despite its abort signal.
+            return late.promise
+          }
+          return primary.get(id, opts).fetch(req)
+        },
+      }),
+    },
+  }
+  let answer = within(env, {}, () =>
+    queryWorker(
+      visit('/cookbook/api/query?.doc&.limit=1', { signal: caller.signal }),
+      env,
+    ), time)
+  try {
+    let request = await Promise.race([reached.promise, answer.then(() => null)])
+    if (!request) throw new Error('the Store did not receive the gateway query')
+    caller.abort()
+    await time.advance(10_000)
+    let response = await answer
+    equal(response.status, 499)
+    await response.body?.cancel()
+    equal(request.signal.aborted, true)
+    equal(reports.filter((row) => row.error).length, 0)
+  } finally {
+    late.resolve(
+      new Response(
+        new ReadableStream({
+          cancel: () => void (canceled = true),
+        }),
+      ),
+    )
+    await time.advance(0)
+  }
+  equal(canceled, true)
+})

@@ -2245,9 +2245,10 @@ let queryStore = async (
     let live = url.searchParams.get('live') == '1'
     if (noStore(req)) headers['cache-control'] = 'no-store'
     return Response.json(
-      await queried(env, space, app, who, line, live, headers),
+      await queried(env, space, app, who, line, live, headers, req.signal),
     )
   } catch (e) {
+    if (req.signal.aborted && e === req.signal.reason) throw e
     // A missing query is a request error at this door. Once a line is
     // present, the Store can identify a query that fails against the app.
     let key = line != null && await mistake(req, env, space, app, e, 'query')

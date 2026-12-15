@@ -808,9 +808,7 @@ export let storeOf = (
     // may commit after this answer, so keep its one send alive.
     let write = path == '/apply'
     let cancelled = (req: Request, signal: AbortSignal) => {
-      let read = new Request(req, {
-        signal: AbortSignal.any([signal, req.signal]),
-      })
+      let read = new Request(req, { signal })
       read.headers.set(DEADLINE, String(Date.now() + GRAPH_WAIT))
       return read
     }
@@ -874,6 +872,7 @@ export let storeOf = (
           })
         },
         clock,
+        write ? undefined : req.signal,
       )
     let protectedQuery = !write && signed ? signedQuery(name, req) : undefined
     if (protectedQuery && signed) {

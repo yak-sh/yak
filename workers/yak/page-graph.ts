@@ -33,12 +33,13 @@ export let queried = async (
   line: string,
   live = false,
   headers: Record<string, string> = {},
+  signal?: AbortSignal,
 ): Promise<unknown> => {
   let rows = await metaOf(appStore(env.STORE, space, app, env), {
     ...vouched(who),
     ...headers,
     [ACROSS]: '1',
-  }).query(whole(line), { live, listing: true, names: true })
+  }).query(whole(line), { live, listing: true, names: true, signal })
   return Array.isArray(rows) ? listed(rows as Row[], line) : rows
 }
 

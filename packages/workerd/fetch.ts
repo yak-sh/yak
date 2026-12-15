@@ -39,18 +39,26 @@ export let timeLeft = (req: Request): number | undefined => {
   return Number.isFinite(ms) ? ms : undefined
 }
 
-/** Answer by a wall-clock deadline. An answer that arrives later has no
- * reader. A response that arrives in time keeps its own body lifetime. */
+/** Answer by a wall-clock deadline, or stop when the caller leaves. An
+ * answer that arrives after either has no reader. A response that arrives
+ * in time keeps its own body lifetime. */
 export let answerBy = async (
   run: (signal: AbortSignal) => Promise<Response>,
   ms: number,
   expired: (elapsed: number) => Response,
   time: Clock = system,
+  signal?: AbortSignal,
 ): Promise<Response> => {
+  signal?.throwIfAborted()
   let at = time.now()
   let late = false
   let stop = new AbortController()
   let end = Promise.withResolvers<Response>()
+  let leave = () => {
+    late = true
+    end.reject(signal?.reason)
+    stop.abort(signal?.reason)
+  }
   let cancel = time.after(ms, () => {
     late = true
     try {
@@ -61,6 +69,7 @@ export let answerBy = async (
       stop.abort()
     }
   })
+  signal?.addEventListener('abort', leave, { once: true })
   try {
     let answer = run(stop.signal).then((response) => {
       if (late) void response.body?.cancel().catch(() => {})
@@ -69,6 +78,7 @@ export let answerBy = async (
     return await Promise.race([answer, end.promise])
   } finally {
     cancel()
+    signal?.removeEventListener('abort', leave)
   }
 }
 
