@@ -838,11 +838,12 @@ admin_store_inspect:
     done: 'Checked how much an app holds'
     icon: look
   description: >-
-    Platform-admin only. Inspect bounded table row counts and index names
-    for an app store in any space. Use space and an app slug, or the eid
-    of a retained app. Name eid to inspect physical row presence, since and
-    until to count deletions, or seq to dry-run a held write. Accepts the
-    same arguments as store_inspect.
+    Platform-admin only. If you own the space but are not a platform admin,
+    use store_inspect with the same arguments. Inspect bounded table row
+    counts and index names for an app store in any space. Use space and an
+    app slug, or the eid of a retained app. Name eid to inspect physical row
+    presence, since and until to count deletions, or seq to dry-run a held
+    write.
 store_writes:
   title: Inspect kept store writes
   step:
@@ -1539,14 +1540,15 @@ number_status:
     done: 'Checked your phone numbers'
     icon: look
   description: >-
-    The numbers a space holds: where each texts from (the space, an app, or
-    nowhere yet), the price set at purchase, where its toll-free verification
-    stands, read from the provider now, and what it is approved for: calls,
-    texts to people who know it, and texts to many people. A trashed number shows
-    which call directions the provider has shut off. Leave number out for
-    every number the space holds. With a number and login true, an owner
-    gets a signed-in page to reveal their own softphone (SIP) username and
-    password.
+    Leave number out to list the numbers the space holds. Set number only
+    to a number from that list, not an outside number or one on offer from
+    number_find. Shows where each texts from (the space, an app, or nowhere
+    yet), the price set at purchase, where its toll-free verification stands,
+    read from the provider now, and what it is approved for: calls, texts to
+    people who know it, and texts to many people. A trashed number shows which
+    call directions the provider has shut off. With a number and login true,
+    an owner gets a signed-in page to reveal their own softphone (SIP) username
+    and password.
 app_publish:
   title: Publish an app for others to install
   step:

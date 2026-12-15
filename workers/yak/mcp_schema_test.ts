@@ -23,7 +23,7 @@ import {
 } from './probe.ts'
 import { hearing, HELLO } from './mcp-probe.ts'
 
-test('tool discovery exposes the numeric bounds callers must satisfy', async () => {
+test('tool discovery exposes argument bounds and call guidance', async () => {
   let k = await kernel()
   try {
     let agent = connector(k, (await k.account()).cookie)
@@ -60,6 +60,30 @@ test('tool discovery exposes the numeric bounds callers must satisfy', async () 
       assert(store({ app: 'preview', seq: Number.MAX_SAFE_INTEGER }))
       assert(!store({ app: 'preview', seq: Number.MAX_SAFE_INTEGER + 1 }))
     }
+    let ownerInspection = fits('store_inspect')
+    let adminInspection = fits('admin_store_inspect')
+    let inspection = { space: 'notes', app: 'daily', seq: 1 }
+    assert(ownerInspection(inspection))
+    assert(adminInspection(inspection))
+    let roster = tools as {
+      name: string
+      description: string
+      inputSchema: { properties: Record<string, { description?: string }> }
+    }[]
+    assertStringIncludes(
+      roster.find((t) => t.name == 'admin_store_inspect')!.description,
+      'use store_inspect with the same arguments',
+    )
+    let numbers = roster.find((t) => t.name == 'number_status')!
+    assertStringIncludes(
+      numbers.description,
+      'Leave number out to list the numbers the space holds',
+    )
+    assertStringIncludes(
+      numbers.inputSchema.properties.number.description!,
+      'held by this space',
+    )
+    assert(fits(numbers.name)({ space: 'notes' }))
     let deploy = fits('app_deploy')
     assert(deploy({ app: 'preview', base: 0 }))
     assert(!deploy({ app: 'preview', base: Number.MAX_SAFE_INTEGER + 1 }))

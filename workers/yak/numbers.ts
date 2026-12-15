@@ -785,7 +785,9 @@ export let numberTools: Row[] = [
       type: 'object',
       properties: {
         space: SPACE,
-        number: NUMBER,
+        number: str(
+          'an E.164 number held by this space; omit to list the numbers it holds',
+        ),
         login: {
           type: 'boolean',
           description:
