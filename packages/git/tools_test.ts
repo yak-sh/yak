@@ -408,23 +408,43 @@ let checkout = async () => {
   return { dir, g, root, first, commit }
 }
 
-test('a landing names each document citing code it moved, and the commit that moved it', async () => {
+test('a landing reads only makers citing changed files in its repository', async () => {
   let { dir, g, root, first, commit } = await checkout()
   try {
     let { common } = (await locate(dir))!
     let [page, code] = [fileOf(root, 'a.md'), fileOf(root, 'src/db.ts')]
+    let lines = crypto.randomUUID()
+    let elsewhere = fileOf(root, 'b.md')
+    let other = crypto.randomUUID()
+    let otherCode = fileOf(other, 'src/db.ts')
+    let [unrelated, foreign] = [crypto.randomUUID(), crypto.randomUUID()]
+    let verified = { verified: {}, revision: { commit: first } }
+    let verifiedCite = (from: string, to: string) => ({
+      ...cite(from, to, verified),
+      entity: { eid: edgeEid(from, 'cites', to) },
+    })
     await g.apply([
       { entity: { eid: root }, repository: { common } },
+      repository(other),
       { entity: { eid: page }, file: { path: 'a.md', root } },
       { entity: { eid: code }, file: { path: 'src/db.ts', root } },
-      {
-        entity: { eid: edgeEid(page, 'cites', code) },
-        edge: { from: page, to: code },
-        cites: {},
-        verified: {},
-        revision: { commit: first },
-      },
+      { entity: { eid: elsewhere }, file: { path: 'b.md', root } },
+      { entity: { eid: otherCode }, file: { path: 'src/db.ts', root: other } },
+      place(lines, code, 1, 1),
+      doc(unrelated, 3),
+      doc(foreign, 4),
+      verifiedCite(page, code),
+      verifiedCite(page, lines),
+      verifiedCite(unrelated, elsewhere),
+      verifiedCite(foreign, otherCode),
     ])
+    let askedMakers: [string[], string[] | undefined][] = []
+    let get = g.get
+    g.get = (ids, comps, options) => {
+      let makers = ids.filter((id) => [page, unrelated, foreign].includes(id))
+      if (makers.length) askedMakers.push([makers, comps])
+      return get(ids, comps, options)
+    }
     let landed = async (sha: string) => {
       let tools = loadTools(gitDoc, {
         ...runs(),
@@ -444,12 +464,18 @@ test('a landing names each document citing code it moved, and the commit that mo
       let [answer] = await runner(g, { tools }).call(asked)
       return String((answer.content as Bundle)?.body ?? '')
     }
-    let elsewhere = await landed(await commit('b.md', 'b\n'))
-    assert(!elsewhere.includes('cites'), elsewhere)
+    let uncited = await landed(await commit('c.md', 'c\n'))
+    assert(!uncited.includes('cites'), uncited)
+    assertEquals(askedMakers, [])
     let sha = await commit('src/db.ts', 'let cap = 2\n')
     let said = await landed(sha)
+    assertEquals(askedMakers, [[[page], ['file']]])
     assert(said.includes('a.md ('), said)
     assert(said.includes(`cites src/db.ts — moved by ${sha.slice(0, 7)}`), said)
+    assert(
+      said.includes(`cites src/db.ts:1-1 — moved by ${sha.slice(0, 7)}`),
+      said,
+    )
     // A check run through a server elsewhere reads the checkout its caller
     // names, as the CLI names its own directory.
     let r = runner(g, {

@@ -26,7 +26,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
-import { and, present, want } from '@yaks/query'
+import { and, eq, fields, list, or, present, want } from '@yaks/query'
 import { human, idsIn, parse, prefixOf } from '@yaks/id'
 import { verify as entityVerify } from '@yaks/kernel'
 import { once } from '@yaks/fp'
@@ -40,6 +40,7 @@ import {
   CITES,
   FILE,
   LINES,
+  REPOSITORY,
   REVISION,
   type Status,
   status,
@@ -141,22 +142,62 @@ let movedBy = async (
   let checkout = await checkoutOf(graph, cwd)
   if (!checkout) return []
   let shown = await git(
-    ['show', '--name-only', '--format=', ...shas],
+    ['show', '--name-only', '--no-renames', '--format=', '-z', ...shas, '--'],
     checkout.cwd,
   )
-  let paths = new Set(
-    shown.out.split('\n').map((l) => l.trim()).filter(Boolean),
+  let paths = [...new Set(shown.out.split('\0').filter(Boolean))]
+  if (!paths.length || !graph.vocab.comp(FILE)) return []
+  let kinds = [
+    { comp: LINES, ref: 'lines.file', fields: [LINES] },
+    {
+      comp: SYMBOL,
+      ref: 'symbol.module',
+      fields: ['symbol.module', 'symbol.name'],
+    },
+  ].filter((place) => graph.vocab.comp(place.comp))
+  let placeFields = kinds.flatMap((place) => place.fields)
+  let files = await graph.read(and(
+    eq('file.root', checkout.repository),
+    eq('file.path', list(...paths)),
+    fields(FILE, ...placeFields),
+  ))
+  if (!files.length) return []
+  let [root] = await graph.get([checkout.repository], [REPOSITORY])
+  if (!root?.[REPOSITORY]) return []
+
+  let fileIds = files.map((b) => b.entity.eid)
+  let ids = list(...fileIds)
+  let places = kinds.length
+    ? await graph.read(and(
+      or(...kinds.map((place) => eq(place.ref, ids))),
+      fields(...placeFields),
+    ))
+    : []
+  let at = new Map(
+    [root, ...places, ...files].map((b) => [b.entity.eid, b]),
   )
-  let cites = await citations(graph)
-  let at = await reach(graph, cites)
+  let cites = await graph.read(and(
+    present(CITES),
+    eq(
+      'edge.to',
+      list(...fileIds, ...places.map((b) => b.entity.eid)),
+    ),
+    fields('edge.from', 'edge.to', VERIFIED, REVISION),
+  ))
+  let makers = [...new Set(cites.map((b) => str(comp(b, 'edge')?.from)))]
+    .filter(Boolean)
+  if (!makers.length) return []
+  let byId = new Map(
+    (await graph.get(makers, [FILE])).map((b) => [b.entity.eid, b]),
+  )
   let id = human(graph.vocab)
   let said: string[] = []
   for (let cite of cites) {
     let edge = comp(cite, 'edge')
-    let from = at.get(str(edge?.from))
+    let from = byId.get(str(edge?.from))
     let to = at.get(str(edge?.to))
     let file = to && tracked(to, (eid) => at.get(eid))
-    if (!from || !to || !paths.has(str(comp(file, FILE)?.path))) continue
+    if (!from || !to || !file) continue
     let got = await status(cite, to, { checkout, vocab: graph.vocab }, file)
     if (got.state != 'moved') continue
     let by = (got.changes ?? []).filter((c) =>
@@ -164,7 +205,7 @@ let movedBy = async (
     )
     if (!by.length) continue
     said.push(
-      `- ${maker(from, id)} cites ${where(to, file!, id)} — moved by ${
+      `- ${maker(from, id)} cites ${where(to, file, id)} — moved by ${
         by.join(', ')
       }`,
     )
