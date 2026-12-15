@@ -10,9 +10,11 @@ let owner = await signIn(k)
 let agent = connector(k, owner.cookie)
 let page = { path: 'index.html', content: '<h1>Notes</h1>' }
 let word = { title: txt }
-let seed = (bundle: Record<string, unknown>) => ({
+let seed = (...bundles: Record<string, unknown>[]) => ({
   path: 'seed.json',
-  content: JSON.stringify([{ entity: { eid: '$sample' }, ...bundle }]),
+  content: JSON.stringify(
+    bundles.map((b, i) => ({ entity: { eid: `$sample${i}` }, ...b })),
+  ),
 })
 
 let journal = { app: 'journal' }
@@ -25,8 +27,8 @@ await agent.tool('app_files', {
       path: 'vocab.json',
       content: vocabFile({ journal_note: word, journal_tag: word }),
     },
-    seed({
-      journal_note: { title: 'First note' },
+    seed({ journal_note: { title: 'First note' } }, {
+      journal_note: { title: 'Tagged note' },
       journal_tag: { title: 'First tag' },
     }),
   ],
@@ -42,8 +44,10 @@ await agent.tool('app_files', {
 })
 await agent.tool('app_deploy', tags)
 
-test('a first deploy seeds its own new word and a word borrowed from a newer app', async () => {
-  await agent.tool('app_deploy', journal)
+// A seed row wearing a word another app homes is that app's kind of row, and
+// the seed leaves it whole (T-7587).
+test('a first deploy seeds its own word and leaves a row wearing a borrowed one', async () => {
+  let said = await agent.tool('app_deploy', journal)
   let space = (await k.dir.own(owner.person))!
   let host = `${space.slug}.${k.host}`
   let notes = await client(k, host, journal.app, owner.cookie).get(
@@ -51,8 +55,12 @@ test('a first deploy seeds its own new word and a word borrowed from a newer app
   )
   let labels = await client(k, host, tags.app, owner.cookie).get('.journal_tag')
   assertEquals(notes.map((row) => row.journal_note), [{ title: 'First note' }])
-  assertEquals(labels.map((row) => row.journal_tag), [{ title: 'First tag' }])
-  assertEquals(notes[0].entity.eid, labels[0].entity.eid)
+  assertEquals(labels, [])
+  assertStringIncludes(said, 'seeded 1 entity from seed.json')
+  assertStringIncludes(
+    said,
+    'seed left 1 entity to tags, whose journal_tag they wear',
+  )
 })
 
 let cards = { app: 'cards' }
