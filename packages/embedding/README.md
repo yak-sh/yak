@@ -237,15 +237,17 @@ spaces, so a `dim` is part of the stored model name
 one vector. A server may refuse a text past its model's context rather than
 truncate it, as Ollama does for some texts on a 512-token model, so a text
 refused alone is asked again as its opening half, down to 256 characters. A
-status saying the input was refused (400, 413, 422) rejects with `Refused`. Any
-other failure is the provider's, which usually passes in seconds, so the request
-is sent again after each pause of `retries.waits` (half a second, two, then
-six); one that outlasts them rejects once with `Unanswered`. Its message names
-only the provider (`@yaks/embedding: workers-ai did not answer`), so one outage
-reads as one failure however many texts it met or in which words; its `context`
-holds the model, how many texts and how many tries, and its `cause` is the
-provider's last failure. `retrying(provider, model, ask, waits?)` is that, for
-any `ask`.
+status saying the input was refused (400, 413, 422) rejects with `Refused`. A
+`ModelError` that is `permanent` (a model with no published price, a store
+nothing binds to a space that pays) rejects at once as itself, since asking
+again answers the same. Any other failure is the provider's, which usually
+passes in seconds, so the request is sent again after each pause of
+`retries.waits` (half a second, two, then six); one that outlasts them rejects
+once with `Unanswered`. Its message names only the provider
+(`@yaks/embedding: workers-ai did not answer`), so one outage reads as one
+failure however many texts it met or in which words; its `context` holds the
+model, how many texts and how many tries, and its `cause` is the provider's last
+failure. `retrying(provider, model, ask, waits?)` is that, for any `ask`.
 
 `{ provider: 'model2vec', model: 'minishlab/potion-retrieval-32M@6fc8051', dim: 256 }`,
 with the `@yaks/model2vec` plugin composed beside this one, runs a Model2Vec
