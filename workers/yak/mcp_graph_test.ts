@@ -1707,12 +1707,26 @@ test('a word the space already has is used where it lives', async () => {
   )
 
   // A property the lending app adds to the shared word grows the HOME's
-  // table, additively — and is then writable from either app.
-  let grew = await manifest('lending', {
-    book: { title: txt, isbn: txt },
-    loan: { to: txt },
+  // table, additively — and is then writable from either app. A command of
+  // the lending app may name the borrowed word — the word is this app's to
+  // write either way — and the call goes where it lives.
+  let lent = { book: { title: txt, isbn: txt }, loan: { to: txt } }
+  let shelve = {
+    description: 'Add a book to the shelf',
+    input: { title: txt },
+    required: ['title'],
+    apply: { book: { title: '$title' } },
+  }
+  let every = { description: 'Every book', query: '.book' }
+  await agent.tool('app_files', {
+    app: 'lending',
+    op: 'write',
+    path: 'vocab.json',
+    content: vocabFile(lent, { shelve, shelf: every }),
   })
+  let grew = await agent.tool('app_deploy', { app: 'lending' })
   assertStringIncludes(grew, 'added: book.isbn')
+  assertStringIncludes(grew, 'commands: shelve, shelf')
   await agent.tool('graph_apply', {
     app: 'lending',
     entities: [{ entity: { eid: piranesi }, book: { isbn: '978' } }],
@@ -1721,25 +1735,6 @@ test('a word the space already has is used where it lives', async () => {
     (await rows(`id=${piranesi}`, 'reading-list'))[0].book!.isbn,
     '978',
   )
-
-  // A command of the lending app may name the borrowed word — the word is
-  // this app's to write either way — and the call goes where it lives.
-  let lent = { book: { title: txt, isbn: txt }, loan: { to: txt } }
-  let shelve = (title: string) => ({
-    description: 'Add a book to the shelf',
-    input: { title: txt },
-    required: ['title'],
-    apply: { book: { title } },
-  })
-  let every = { description: 'Every book', query: '.book' }
-  await agent.tool('app_files', {
-    app: 'lending',
-    op: 'write',
-    path: 'vocab.json',
-    content: vocabFile(lent, { shelve: shelve('$title'), shelf: every }),
-  })
-  let tooled = await agent.tool('app_deploy', { app: 'lending' })
-  assertStringIncludes(tooled, 'commands: shelve, shelf')
   await agent.tool('command', {
     name: 'shelve',
     args: { title: 'Solenoid' },
@@ -1777,30 +1772,8 @@ test('a word the space already has is used where it lives', async () => {
     op: 'delete',
     path: 'tools.json',
   })
-
-  // The one refusal: the same property with two types, named with both and
-  // with the app the word lives in.
-  await agent.tool('app_files', {
-    app: 'lending',
-    op: 'write',
-    path: 'vocab.json',
-    content: vocabFile({
-      book: { pages: txt },
-      loan: { to: txt },
-    }),
-  })
-  let why = (await assertRejects(
-    () => agent.tool('app_deploy', { app: 'lending' }),
-    Error,
-  )).message
-  assertStringIncludes(why, 'book.pages is text here and number in')
-  assertStringIncludes(why, 'reading-list, where book lives')
-  // Refused whole: the home's property keeps the type its rows were written
-  // under, and nothing about it moved.
-  assertEquals(
-    (await rows(`id=${piranesi}`, 'reading-list'))[0].book!.pages,
-    undefined,
-  )
+  // The one refusal, a property of two types, is vocab_test.ts's `homed`,
+  // which a deploy asks before it stages anything.
 })
 
 test('a release with local words reads and writes its own records', async () => {
@@ -1846,7 +1819,7 @@ test('a page queries a borrowed word at its home', async () => {
   let flame74 = unique('flame74')
   let them = await seed(k, [{
     slug: flame74,
-    apps: ['probe', 'vale', 'hill'],
+    apps: ['probe', 'vale'],
   }])
   let agent = connector(k, them.cookie)
   let deploy = async (app: string) => {
@@ -1864,7 +1837,6 @@ test('a page queries a borrowed word at its home', async () => {
     await deploy('vale'),
     'uses: fire from probe',
   )
-  await deploy('hill')
 
   let saved = await agent.tool('graph_apply', {
     space: flame74,
@@ -1920,13 +1892,11 @@ test('a page queries a borrowed word at its home', async () => {
     versions,
   )
   assertEquals(await speaks(), true)
+  // The word moves to its first borrower, and a second borrower would use
+  // it there (manifest_test.ts's `rehome`).
   let deleted = await page('query?.fire')
   assertEquals(deleted.status, 200)
   assertEquals(await deleted.json(), [])
-  assertEquals(
-    await (await page('query?.fire&.count', 'hill')).json(),
-    { count: 0 },
-  )
   let newFire = await agent.tool('graph_apply', {
     space: flame74,
     app: 'vale',
@@ -1938,27 +1908,6 @@ test('a page queries a borrowed word at its home', async () => {
       r: { entity: { eid: string } },
     ) => r.entity.eid),
     [newEid],
-  )
-  assertEquals(
-    (await (await page('query?.fire', 'hill')).json())[0].entity.eid,
-    newEid,
-  )
-
-  await agent.tool('app_delete', {
-    space: flame74,
-    app: 'vale',
-  })
-  let remaining = await page('query?.fire', 'hill')
-  assertEquals(remaining.status, 200)
-  assertEquals(await remaining.json(), [])
-  await agent.tool('graph_apply', {
-    space: flame74,
-    app: 'hill',
-    entities: [{ entity: { eid: '$last' }, fire: { village: 'Hill' } }],
-  })
-  assertEquals(
-    (await (await page('query?.fire', 'hill')).json())[0].fire.village,
-    'Hill',
   )
 
   await agent.tool('app_restore', {
@@ -1994,7 +1943,9 @@ test('trash restores a borrowed marker missing from its home declaration', async
     await deploy('reader', { marked_page: {} }),
     'uses: marked_page from home',
   )
-  await deploy('home', { shelf_note: { words: txt } })
+  // A release of the home that stops naming the marker keeps it while the
+  // reader borrows it (vocab_test.ts's `lending`); the recovery is
+  // manifest_test.ts's `handed`, and this is the door that asks it.
   let space = (await k.dir.space(slug))!
   let home = (await k.dir.app(space, 'home'))!
   let kept = await declarationOf(k.env, space, home)

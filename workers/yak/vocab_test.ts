@@ -24,6 +24,7 @@ import {
   gone,
   grew,
   homed,
+  lending,
   lentDocs,
   livesIn,
   meant,
@@ -570,6 +571,34 @@ test('a word the space already has is a use, not a home', () => {
     ).message,
     'book.tags is text here and array or text in',
   )
+})
+
+// A home's release that stops naming a word its borrower still declares keeps
+// it, a property-free marker as much as a property (T-4338), and reads its
+// peers only when it withdraws something.
+test('a home keeps what its borrowers still declare', async () => {
+  let was = appDoc(says({
+    marked_page: {},
+    book: { title: txt, pages: num },
+  })).$defs!
+  let peers = () =>
+    Promise.resolve([appDoc(says({ marked_page: {}, book: { pages: num } }))])
+  let next = await lending(
+    'home',
+    was,
+    appDoc(says({ book: { title: txt } })),
+    peers,
+  )
+  assertEquals(next.$defs?.marked_page?.properties, {})
+  assertEquals(Object.keys(next.$defs?.book.properties ?? {}), [
+    'title',
+    'pages',
+  ])
+  let unasked = () => Promise.reject(new Error('read the peers'))
+  let same = appDoc(says({ marked_page: {}, book: { title: txt, pages: num } }))
+  assertEquals(await lending('home', was, same, unasked), same)
+  let local = { ...appDoc(says({ book: { title: txt } })), local: true }
+  assertEquals(await lending('home', was, local, unasked), local)
 })
 
 // The `search` keyword is the property's, and a property the platform refuses

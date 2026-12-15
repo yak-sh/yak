@@ -669,6 +669,52 @@ export let homed = (next: VocabDoc, homes: Homes) => {
 }
 
 /**
+ * A home's next words, `mine` as its manifest declares them, with each word a
+ * peer still borrows of it kept: a release may stop naming a component or a
+ * property its borrowers still declare, and their rows are written under it.
+ * A manifest that withdraws nothing it declared before (`current`), or keeps
+ * to its own store, lends as it says; only then are the peers' serving
+ * manifests read (`peers`).
+ */
+export let lending = async <D extends VocabDoc>(
+  slug: string,
+  current: Record<string, PropSchema>,
+  mine: D,
+  peers: () => Promise<VocabDoc[]>,
+): Promise<D> => {
+  let withdrawn = Object.entries(current).some(([name, schema]) =>
+    !(name in (mine.$defs ?? {})) ||
+    Object.entries(schema.properties ?? {}).some(([prop, was]) =>
+      JSON.stringify(was) !=
+        JSON.stringify(mine.$defs?.[name]?.properties?.[prop])
+    )
+  )
+  if (!withdrawn || mine.local) return mine
+  let defs: Record<string, PropSchema> = { ...mine.$defs }
+  let names = new Set([...Object.keys(current), ...Object.keys(defs)])
+  for (let peer of await peers()) {
+    let words: Homes = Object.fromEntries(
+      [...names].map((name) => [name, {
+        at: slug,
+        props: defs[name]?.properties ?? {},
+        schema: defs[name] ?? current[name],
+      }]),
+    )
+    let borrowed = homed(peer, words)
+    for (let name of Object.keys(borrowed.uses)) {
+      let props = borrowed.grows[slug]?.[name]
+      if (defs[name] && !props) continue
+      defs[name] = {
+        ...(defs[name] ?? current[name] ?? peer.$defs?.[name]),
+        component: true,
+        properties: { ...defs[name]?.properties, ...props },
+      }
+    }
+  }
+  return { ...mine, $defs: defs }
+}
+
+/**
  * What a deploy says about a word it uses from another app: where the
  * component lives, whether the caller is an agent, command or page.
  */

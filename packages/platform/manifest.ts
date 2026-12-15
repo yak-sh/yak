@@ -38,6 +38,32 @@ let object = (v: unknown): v is Record<string, unknown> =>
 type Definitions = NonNullable<VocabDoc['$defs']>
 type Borrower = { slug: string; vocab: VocabDoc; uses: Record<string, string> }
 
+/** The words a leaving home hands its borrowers ({@link rehome}): its own
+ * declarations, and for a use it declares nothing of, the declaration the
+ * borrower's own release made of it, read through `released` only where one
+ * is needed. A word recovered from one borrower is there for the next. */
+export let handed = async <U extends { uses: Record<string, string> }>(
+  leaving: string,
+  words: Definitions,
+  users: U[],
+  released: (user: U) => Promise<VocabDoc | null>,
+): Promise<Definitions> => {
+  let out = { ...words }
+  for (let user of users) {
+    let missing = Object.keys(user.uses).filter((name) =>
+      user.uses[name] == leaving &&
+      !(Object.hasOwn(out, name) && object(out[name]))
+    )
+    if (!missing.length) continue
+    let original = await released(user)
+    for (let name of missing) {
+      let schema = original?.$defs?.[name]
+      if (schema) out[name] = schema
+    }
+  }
+  return out
+}
+
 /** Give each recoverable word to its first borrower in directory order.
  * A use whose declaration is gone can be dropped with its retiring home. */
 /// rehome('home', {}, [{ slug: 'borrower', vocab: {}, uses: { marker: 'home', note: 'other' } }])[0]!.uses -> { note: 'other' }

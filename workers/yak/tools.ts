@@ -134,6 +134,7 @@ import {
   heldWords,
   homed,
   type Homes,
+  lending,
   lentDocs,
   livesIn,
   meant,
@@ -1968,41 +1969,12 @@ let published = async (
         ).map((one) => releasedDoc(ctx.dir, blobs, one)),
       )
     )
-  // A home release may withdraw a component or property its borrower still
-  // declares. Build its next declaration from its own file and the serving
-  // manifests of peers.
-  let current = said.get(app.slug)?.$defs ?? {}
-  let changed = Object.entries(current).some(([name, schema]) =>
-    !(name in (split.mine.$defs ?? {})) ||
-    Object.entries(schema.properties ?? {}).some(([prop, was]) =>
-      JSON.stringify(was) !=
-        JSON.stringify(split.mine.$defs?.[name]?.properties?.[prop])
-    )
+  split.mine = await lending(
+    app.slug,
+    said.get(app.slug)?.$defs ?? {},
+    split.mine,
+    peerDocs,
   )
-  if (changed && !manifest.local) {
-    let defs: Record<string, PropSchema> = { ...split.mine.$defs }
-    let names = new Set([...Object.keys(current), ...Object.keys(defs)])
-    for (let peer of await peerDocs()) {
-      let homeWords: Homes = Object.fromEntries(
-        [...names].map((name) => [name, {
-          at: app.slug,
-          props: defs[name]?.properties ?? {},
-          schema: defs[name] ?? current[name],
-        }]),
-      )
-      let borrowed = homed(peer, homeWords)
-      for (let name of Object.keys(borrowed.uses)) {
-        let props = borrowed.grows[app.slug]?.[name]
-        if (defs[name] && !props) continue
-        defs[name] = {
-          ...(defs[name] ?? current[name] ?? peer.$defs?.[name]),
-          component: true,
-          properties: { ...defs[name]?.properties, ...props },
-        }
-      }
-    }
-    split.mine = { ...split.mine, $defs: defs }
-  }
   let oldUses: Record<string, string> = JSON.parse(serving)
   let retired: Record<string, Record<string, string[]>> = {}
   if (Object.keys(oldUses).length) {

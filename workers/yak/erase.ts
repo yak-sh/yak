@@ -2,7 +2,7 @@ import { platformSpace } from '@yaks/platform/names'
 import { declarationsPrefix, releasesPrefix } from '@yaks/platform/file-root'
 import { planSettings } from '@yaks/platform/routes'
 import { ownedPrefix } from '@yaks/platform/file-root'
-import { rehome } from '@yaks/platform/manifest'
+import { handed, rehome } from '@yaks/platform/manifest'
 import { storagePrefixes } from './held.ts'
 // Deletion first keeps a recoverable trash mark. Only an owner's confirmed
 // purge removes app stores, files or shared names; the daily sweep never does.
@@ -661,29 +661,20 @@ let rehomed = async (
   }))
   users = users.filter(({ uses }) => Object.values(uses).includes(app.slug))
   if (!users.length) return []
-  let words = { ...home?.vocab?.$defs }
-  for (let { app: one, uses } of users) {
-    let missing = Object.keys(uses).filter((name) =>
-      uses[name] == app.slug && (
-        !Object.hasOwn(words, name) || !words[name] ||
-        typeof words[name] != 'object' || Array.isArray(words[name])
-      )
-    )
-    if (!missing.length) continue
-    let original = await releasedDoc(dir, r2RawObjects(env.BLOBS), one)
-      .catch((error) => {
+  let words = await handed(
+    app.slug,
+    { ...home?.vocab?.$defs },
+    users,
+    ({ app: one }) =>
+      releasedDoc(dir, r2RawObjects(env.BLOBS), one).catch((error) => {
         caught(error, {
           request: 'recover borrowed declaration',
           space: space.slug,
           app: one.slug,
         })
         return null
-      })
-    for (let name of missing) {
-      let schema = original?.$defs?.[name]
-      if (schema) words[name] = schema
-    }
-  }
+      }),
+  )
   let borrowers = await Promise.all(users.map(async ({ app, uses }) => ({
     app,
     slug: app.slug,
