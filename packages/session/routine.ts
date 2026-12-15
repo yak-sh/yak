@@ -43,6 +43,7 @@ import type { Bundle, Comp, Eid } from '@yaks/graph/bundle'
 import { hook } from '@yaks/graph/plugin'
 import type { Tx } from '@yaks/graph'
 import { writers } from '@yaks/graph'
+import { after, together } from '@yaks/fp'
 import { SESSION } from './comp.ts'
 
 /** On a project: its operator's routine goes to a helper. */
@@ -68,10 +69,13 @@ let target = (b: Bundle): string =>
   (b.mail && !b.deliver ? str(comp(b, 'mail').target) : '')
 
 // Which of `ids` wear `name`.
-let wearing = async (tx: Tx, ids: Eid[], name: string): Promise<Set<Eid>> =>
-  new Set(
-    (ids.length ? await tx.get(ids, [name]) : [])
-      .filter((b) => b[name]).map((b) => b.entity.eid),
+let reading = (tx: Tx, ids: Eid[], names: string[]) =>
+  ids.length ? tx.get(ids, names) : []
+
+let wearing = (tx: Tx, ids: Eid[], name: string) =>
+  after(
+    reading(tx, ids, [name]),
+    (rows) => new Set(rows.filter((b) => b[name]).map((b) => b.entity.eid)),
   )
 
 // How far up a line of projects is followed: a longer one is a cycle.
@@ -80,132 +84,164 @@ let DEPTH = 8
 // The nearest project wearing `helper` at or above each of these projects.
 // An operator hears what is held for its persona's home and for every
 // project filed under it (./listen.ts `below`), so its helper takes the same.
-let nearest = async (tx: Tx, projects: Eid[]): Promise<Map<Eid, Eid>> => {
+let nearest = (tx: Tx, projects: Eid[]) => {
   let found = new Map<Eid, Eid>()
   let at = new Map(projects.map((p) => [p, p]))
-  for (let depth = 0; at.size && depth < DEPTH; depth++) {
-    let rows = new Map(
-      (await tx.get(unique([...at.values()]), [HELPER, 'project', 'filed']))
-        .map((b) => [b.entity.eid, b]),
+  let find = (depth: number): typeof found | Promise<typeof found> => {
+    if (!at.size || depth == DEPTH) return found
+    return after(
+      tx.get(unique([...at.values()]), [HELPER, 'project', 'filed']),
+      (rows) => {
+        let byId = new Map(rows.map((b) => [b.entity.eid, b]))
+        for (let [start, here] of at) {
+          let b = byId.get(here)
+          let up = b?.project ? str(comp(b, 'filed').project) : ''
+          if (b?.[HELPER]) found.set(start, here)
+          if (b?.[HELPER] || !up) at.delete(start)
+          else at.set(start, up)
+        }
+        return find(depth + 1)
+      },
     )
-    for (let [start, here] of [...at]) {
-      let b = rows.get(here)
-      let up = b?.project ? str(comp(b, 'filed').project) : ''
-      if (b?.[HELPER]) found.set(start, here)
-      if (b?.[HELPER] || !up) at.delete(start)
-      else at.set(start, up)
-    }
   }
-  return found
+  return find(0)
 }
 
 // The helped project each addressed entity leads to: from a project, itself
 // or the nearest above it; from a session a person opened, the home of the
 // persona it wears; from an address, the project it is filed under.
-let helped = async (tx: Tx, targets: Eid[]): Promise<Map<Eid, Eid>> => {
-  let rows = await tx.get(targets, [
-    HELPER,
-    SESSION,
-    'project',
-    'email',
-    'filed',
-  ])
-  let worn = (b: Bundle) =>
-    comp(b, SESSION).operator == true ? str(comp(b, SESSION).persona) : ''
-  let personas = unique(rows.map(worn))
-  let home = new Map(
-    (personas.length ? await tx.get(personas, ['persona']) : [])
-      .map((b) => [b.entity.eid, str(comp(b, 'persona').home)]),
+let helped = (tx: Tx, targets: Eid[]) =>
+  after(
+    tx.get(targets, [HELPER, SESSION, 'project', 'email', 'filed']),
+    (rows) => {
+      let worn = (b: Bundle) =>
+        comp(b, SESSION).operator == true ? str(comp(b, SESSION).persona) : ''
+      return after(
+        reading(tx, unique(rows.map(worn)), ['persona']),
+        (personas) => {
+          let home = new Map(personas.map((b) => [
+            b.entity.eid,
+            str(comp(b, 'persona').home),
+          ]))
+          let lead = (b: Bundle) =>
+            b[HELPER] || b.project ? b.entity.eid : home.get(worn(b)) ??
+              (b.email ? str(comp(b, 'filed').project) : '')
+          return after(nearest(tx, unique(rows.map(lead))), (projects) =>
+            new Map(rows.flatMap((b) => {
+              let project = projects.get(lead(b))
+              return project ? [[b.entity.eid, project] as const] : []
+            })))
+        },
+      )
+    },
   )
-  let lead = (b: Bundle) =>
-    b[HELPER] || b.project
-      ? b.entity.eid
-      : home.get(worn(b)) ?? (b.email ? str(comp(b, 'filed').project) : '')
-  let leads = unique(rows.map(lead))
-  let projects = leads.length ? await nearest(tx, leads) : new Map<Eid, Eid>()
-  return new Map(
-    rows.filter((b) => projects.has(lead(b)))
-      .map((b) => [b.entity.eid, projects.get(lead(b))!]),
-  )
-}
 
 // The letters among these that answer one another session wrote and may
 // still hear the answer to: that session's, not the project's. A session a
 // person opened is the operator the letter is addressed to already.
-let answering = async (tx: Tx, letters: Bundle[]): Promise<Set<Bundle>> => {
+let answering = (tx: Tx, letters: Bundle[]) => {
   let to = (b: Bundle) => str(comp(b, 'mail').reply_to)
-  let answered = unique(letters.map(to))
-  let writer = new Map(
-    (answered.length ? await tx.get(answered, ['created']) : [])
-      .map((b) => [b.entity.eid, str(comp(b, 'created').via)]),
+  return after(
+    reading(tx, unique(letters.map(to)), ['created']),
+    (answered) => {
+      let writer = new Map(answered.map((b) => [
+        b.entity.eid,
+        str(comp(b, 'created').via),
+      ]))
+      return after(
+        reading(tx, unique([...writer.values()]), [SESSION]),
+        (sessions) => {
+          let open = new Set(
+            sessions
+              .filter((b) =>
+                b[SESSION] && comp(b, SESSION).ended != true &&
+                comp(b, SESSION).operator != true
+              ).map((b) => b.entity.eid),
+          )
+          return new Set(
+            letters.filter((b) => open.has(writer.get(to(b)) ?? '')),
+          )
+        },
+      )
+    },
   )
-  let sessions = unique([...writer.values()])
-  let open = new Set(
-    (sessions.length ? await tx.get(sessions, [SESSION]) : [])
-      .filter((b) =>
-        b[SESSION] && comp(b, SESSION).ended != true &&
-        comp(b, SESSION).operator != true
-      ).map((b) => b.entity.eid),
-  )
-  return new Set(letters.filter((b) => open.has(writer.get(to(b)) ?? '')))
 }
 
-let routed = async (bundles: Bundle[], items: Bundle[], tx: Tx) => {
-  let project = await helped(tx, unique(items.map(target)))
-  let mine = items.filter((b) => project.has(target(b)))
-  if (!mine.length) return bundles
-  let knocks = mine.filter((b) => b.knock)
-  let letters = mine.filter((b) => !b.knock)
-  let writer = writers(bundles)
-  let from = (b: Bundle) =>
-    str(comp(b, 'knock').from) || str(writer(b.entity.eid).by)
-  let via = (b: Bundle) => str(writer(b.entity.eid).via)
-  let people = await wearing(tx, unique(mine.map(from)), 'person')
-  let sessions = unique(knocks.map(via))
-  let senders = new Map(
-    (sessions.length
-      ? await tx.get(sessions, [HELPING, SESSION, 'spawned', LANDS])
-      : [])
-      .map((b) => [b.entity.eid, b]),
+let directKnocks = (tx: Tx, knocks: Bundle[], via: (b: Bundle) => string) =>
+  after(
+    reading(tx, unique(knocks.map(via)), [HELPING, SESSION, 'spawned', LANDS]),
+    (rows) => {
+      let senders = new Map(rows.map((b) => [b.entity.eid, b]))
+      let sender = (b: Bundle) => senders.get(via(b))
+      let parent = (b: Bundle) => str(comp(sender(b), 'spawned').parent)
+      let update = (b: Bundle) =>
+        !b.comment && parent(b) == target(b) ? str(comp(b, 'knock').about) : ''
+      // A child can finish after its operator hands the project off. Its
+      // receipt reaches the standing successor the same way direct updates do.
+      let receipts = knocks.filter((b) =>
+        b.comment && comp(b, 'knock').outcome && parent(b) &&
+        parent(b) != target(b)
+      )
+      return after(
+        together([
+          wearing(tx, unique(knocks.map(update)), 'task'),
+          reading(tx, unique(receipts.map(target)), [SESSION]),
+        ]),
+        ([tasks, recipients]) => {
+          let standing = new Set(
+            recipients
+              .filter((b) => comp(b, SESSION).standing).map((b) =>
+                b.entity.eid
+              ),
+          )
+          let inherited = new Set(
+            receipts.filter((b) => standing.has(target(b))),
+          )
+          return new Set(knocks.filter((b) => {
+            let row = sender(b)
+            return row?.[HELPING] || row?.[LANDS] || comp(row, SESSION).topic ||
+              tasks.has(update(b)) || inherited.has(b)
+          }))
+        },
+      )
+    },
   )
-  let update = (b: Bundle) =>
-    !b.comment && comp(senders.get(via(b)), 'spawned').parent == target(b)
-      ? str(comp(b, 'knock').about)
-      : ''
-  let tasks = await wearing(tx, unique(knocks.map(update)), 'task')
-  // A child can finish after its operator hands the project off. Its
-  // receipt reaches the standing successor the same way direct updates do.
-  let parent = (b: Bundle) => str(comp(senders.get(via(b)), 'spawned').parent)
-  let receipts = knocks.filter((b) =>
-    b.comment && comp(b, 'knock').outcome && parent(b) && parent(b) != target(b)
-  )
-  let recipients = unique(receipts.map(target))
-  let standing = new Set(
-    (recipients.length ? await tx.get(recipients, [SESSION]) : [])
-      .filter((b) => comp(b, SESSION).standing).map((b) => b.entity.eid),
-  )
-  let inherited = new Set(receipts.filter((b) => standing.has(target(b))))
-  let direct = (b: Bundle) => {
-    let sender = senders.get(via(b))
-    return sender?.[HELPING] || sender?.[LANDS] ||
-      comp(sender, SESSION).topic ||
-      tasks.has(update(b)) || inherited.has(b)
-  }
-  let theirs = await answering(tx, letters)
-  let relays = await wearing(tx, unique(letters.map(target)), RELAY)
-  let relayed = (b: Bundle) => relays.has(target(b)) && !!from(b)
-  let routine = new Set([
-    ...knocks.filter((b) => !people.has(from(b)) && !direct(b)),
-    ...letters.filter((b) =>
-      !people.has(from(b)) && !theirs.has(b) && !relayed(b)
-    ),
-  ])
-  return bundles.map((b) =>
-    routine.has(b)
-      ? { ...b, [ROUTINE]: { project: project.get(target(b)) } }
-      : b
-  )
-}
+
+// These reads run before the write. Keep the chain synchronous over SQLite
+// so a Durable Object commits the items and their routing together.
+let routed = (bundles: Bundle[], items: Bundle[], tx: Tx) =>
+  after(helped(tx, unique(items.map(target))), (project) => {
+    let mine = items.filter((b) => project.has(target(b)))
+    if (!mine.length) return bundles
+    let knocks = mine.filter((b) => b.knock)
+    let letters = mine.filter((b) => !b.knock)
+    let writer = writers(bundles)
+    let from = (b: Bundle) =>
+      str(comp(b, 'knock').from) || str(writer(b.entity.eid).by)
+    let via = (b: Bundle) => str(writer(b.entity.eid).via)
+    return after(
+      together([
+        wearing(tx, unique(mine.map(from)), 'person'),
+        directKnocks(tx, knocks, via),
+        answering(tx, letters),
+        wearing(tx, unique(letters.map(target)), RELAY),
+      ]),
+      ([people, direct, theirs, relays]) => {
+        let routine = new Set([
+          ...knocks.filter((b) => !people.has(from(b)) && !direct.has(b)),
+          ...letters.filter((b) =>
+            !people.has(from(b)) && !theirs.has(b) &&
+            !(relays.has(target(b)) && from(b))
+          ),
+        ])
+        return bundles.map((b) =>
+          routine.has(b)
+            ? { ...b, [ROUTINE]: { project: project.get(target(b)) } }
+            : b
+        )
+      },
+    )
+  })
 
 /** The write hook that marks a routine knock or letter `routine{project}`. */
 export let routing = hook(

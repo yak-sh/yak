@@ -384,6 +384,22 @@ test('a letter that only says it is from a person is routine', async () => {
   equal(await o.heard(), [])
 })
 
+let routingGraph = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await routingGraph.apply([
+  { entity: { eid: 'order' }, doc: { title: 'Book order' } },
+  { entity: { eid: 'project' }, project: {}, helper: { grade: 'small' } },
+], { trusted: true })
+
+test('a letter and its routing commit together on synchronous storage', () => {
+  let receipt = { entity: { eid: 'receipt' }, mail: { target: 'order' } }
+  let notice = { entity: { eid: 'notice' }, mail: { target: 'project' } }
+
+  routingGraph.apply([receipt, notice], { trusted: true })
+
+  let rows = routingGraph.get(['receipt', 'notice'], ['mail', 'routine'])
+  equal(rows, [receipt, { ...notice, routine: { project: 'project' } }])
+})
+
 test('what reaches a project filed under it, or an address filed there, is its helper’s too', async () => {
   let o = await office()
   await o.write([
