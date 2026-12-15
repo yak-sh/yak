@@ -32,7 +32,9 @@ let bound = (listed: Listed[], agents?: number) => {
   }
   bindApps(root, g, { location, history } as never)
   let ask = (name: string, value: string) => {
-    let field = root.querySelector<HTMLInputElement>(`[name=${name}]`)!
+    let field = root.ownerDocument.querySelector<HTMLInputElement>(
+      `[name=${name}]`,
+    )!
     // linkedom's select has no value to set; a browser's does.
     Object.defineProperty(field, 'value', {
       value,

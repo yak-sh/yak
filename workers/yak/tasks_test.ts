@@ -45,7 +45,9 @@ test('Tasks reads the Operator store and files one task and chat request per sub
   let response = await get()
   assertEquals(response.status, 200)
   let doc = parseHTML(await response.text()).document
-  assertEquals(doc.querySelector('.Desk_Head h1')?.textContent, 'Tasks')
+  assertEquals(doc.querySelector('.Frame_Bar h1')?.textContent, 'Tasks')
+  assert(doc.querySelector('.Frame_Bar input[type=search]'))
+  assert(!doc.querySelector('#content input[type=search]'))
   assertEquals(
     doc.querySelector('.Sidebar a[aria-current=page]')?.getAttribute('href'),
     here,

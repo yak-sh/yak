@@ -113,6 +113,13 @@ let add = (
     draft.error ? h(Form.Hint, { role: 'alert' }, draft.error) : null,
   )
 
+export let tasksSearch = () =>
+  h(Search, {
+    label: 'Search tasks',
+    items: '[data-search-text]',
+    groups: '[data-tasks]',
+  })
+
 export let tasksView = (
   space: string,
   person: string,
@@ -128,11 +135,6 @@ export let tasksView = (
     apps,
   )
   return [
-    h(Search, {
-      label: 'Search tasks',
-      items: '[data-search-text]',
-      groups: '[data-tasks]',
-    }),
     section(space, 'Needs you', needs),
     section(space, 'Goals', goals),
     draft ? add(space, draft) : null,

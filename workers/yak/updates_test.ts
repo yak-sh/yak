@@ -367,18 +367,15 @@ test('Updates searches the inbox and archive, in one space or across spaces', as
     [all, updatesAt(all, { archived: true })],
   )
   assertEquals(list(found).sort(), [active, archived].sort())
-  assertEquals(
-    found.querySelector('form[role=search] input[name=in]')?.getAttribute(
-      'value',
-    ),
-    club.slug,
+  let fields = found.ownerDocument.querySelectorAll(
+    '.Frame_Bar form[role=search]:not([hidden])',
   )
-  assertEquals(
-    found.querySelector('form[role=search] input[name=q]')?.getAttribute(
-      'value',
-    ),
-    search.q,
-  )
+  assertEquals(fields.length, 1)
+  assertEquals(found.querySelector('form[role=search]'), null)
+  let value = (name: string) =>
+    fields[0].querySelector(`input[name=${name}]`)?.getAttribute('value')
+  assertEquals(value('in'), club.slug)
+  assertEquals(value('q'), search.q)
   assertEquals(
     found.querySelectorAll('.Update_List input[name=dismiss]').length,
     1,

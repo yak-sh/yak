@@ -1,6 +1,6 @@
 // A space's People page as the server draws it, and the rows it is drawn
 // from, for the view's and the browser's tests.
-import { createElement as h } from 'react'
+import { cloneElement, createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import type { Bundle } from '@yaks/graph'
@@ -15,6 +15,7 @@ import {
   peopleContent,
   peopleLines,
   peopleRows,
+  peopleSearch,
   type PeopleView,
   type Watched,
 } from './people-view.ts'
@@ -85,7 +86,11 @@ export let page = (rows: Watched = watched()) => {
   let html = renderToString(
     h(
       'div',
-      { 'data-view': 'people', 'data-people-view': JSON.stringify(view) },
+      {
+        id: 'content',
+        'data-view': 'people',
+        'data-people-view': JSON.stringify(view),
+      },
       peopleContent(view, peopleRows(view, rows)),
       h('script', {
         type: 'application/json',
@@ -96,7 +101,12 @@ export let page = (rows: Watched = watched()) => {
       }),
     ),
   )
-  let { document, window } = parseHTML(`<html><body>${html}</body></html>`)
+  let search = renderToString(
+    cloneElement(peopleSearch(), { controls: 'content' }),
+  )
+  let { document, window } = parseHTML(
+    `<html><body><header>${search}</header>${html}</body></html>`,
+  )
   return {
     document,
     window,

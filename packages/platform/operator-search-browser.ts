@@ -6,8 +6,9 @@ import type { Bundle } from '@yaks/graph'
 import { render } from '@yaks/react/draw'
 import { type Built, joined, line } from '@yaks/query'
 import { Rows, Time } from '@yaks/ui/parts'
-import { matches } from '@yaks/ux/search'
+import { matches, searchFor } from '@yaks/ux/search'
 import { spoken } from './operator-draw.ts'
+import { CONVERSATION_RESULTS } from './talk-views.ts'
 
 let TAKE = 40
 
@@ -84,13 +85,12 @@ export let searchConversation = (
   reveal: (id: string, opened: () => void) => void,
   clock: Clock = system,
 ) => {
-  let form = box.parentElement?.querySelector<HTMLElement>(
-    '[data-find-conversation]',
-  )
   let results = box.parentElement?.querySelector<HTMLElement>(
-    '[data-found-conversation]',
+    '#' + CONVERSATION_RESULTS,
   )
-  if (!form || !results) return
+  if (!results) return
+  let form = searchFor(results)
+  if (!form) return
   let field = form.querySelector<HTMLInputElement>('[name=q]')!
   let doc = box.ownerDocument
   let pane = box.closest<HTMLElement>('#content')
@@ -176,6 +176,8 @@ export let searchConversation = (
   }, { signal })
   signal.addEventListener('abort', () => {
     cancel?.()
+    // Opening an earlier match can reuse the title bar over the new history.
+    field.value = ''
     render(null, results)
   }, { once: true })
   if (field.value) search()

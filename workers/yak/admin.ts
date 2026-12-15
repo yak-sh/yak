@@ -124,7 +124,10 @@ import {
   platformVisits,
   type Tallied,
 } from '@yaks/platform/admin-visits'
-import { adminVisitsView } from '@yaks/platform/admin-visits-view'
+import {
+  adminVisitsSearch,
+  adminVisitsView,
+} from '@yaks/platform/admin-visits-view'
 import { appVisits, botTabs } from '@yaks/platform/visits-view'
 import { type Funnel, funnel, STEPS } from './funnel.ts'
 import { arrivals } from './arrivals.ts'
@@ -175,7 +178,12 @@ import { admin } from './tool.ts'
 import { adminWho } from './asking.ts'
 import { browsingAdmin } from './browse.ts'
 import { type Item, Sidebar } from './sidebar.ts'
-import { type Asked, type Counted, spendingBody } from './admin-spending.ts'
+import {
+  type Asked,
+  type Counted,
+  spendingBody,
+  spendingSearch,
+} from './admin-spending.ts'
 import { reconciled, type Spending } from '@yaks/platform/operator-spending'
 import { receiptEid } from './model-spend.ts'
 import { type Clock, clock } from './timing.ts'
@@ -927,6 +935,9 @@ let builds = (d: Reading) => {
   }))
 }
 
+let rowsSearch = (label: string, groups?: string) =>
+  h(Search, { label, items: '.Rows_Item', groups })
+
 // The visitors' builds: how many the box opened today against the day's cap,
 // how many were kept and what they spent, then each of them.
 let buildsPage = (d: Reading, today: number) => {
@@ -934,12 +945,11 @@ let buildsPage = (d: Reading, today: number) => {
   let spent = sum(all.map((b) => b.space ? budget(b.space).spent : 0))
   return desk(
     d,
-    'Visitor builds',
+    { title: 'Visitor builds', search: rowsSearch('Search visitor builds') },
     'builds',
     h(
       Fragment,
       null,
-      h(Search, { label: 'Search visitor builds', items: '.Directory_Item' }),
       facts([
         ['Opened today', `${today} of ${DAILY}`],
         ['Kept', `${all.filter((b) => b.keeper).length} of ${all.length}`],
@@ -1003,12 +1013,11 @@ let told = (summary: string, text: unknown) =>
 let lettersPage = (d: Reading, trials: Row[]) =>
   desk(
     d,
-    'Letters',
+    { title: 'Letters', search: rowsSearch('Search trials') },
     'letters',
     h(
       Fragment,
       null,
-      h(Search, { label: 'Search trials', items: '.Directory_Item' }),
       facts([
         [
           'What',
@@ -1056,12 +1065,14 @@ let trialPage = (
   )
   return desk(
     d,
-    `Letters of ${day(String(trial.created?.at ?? ''))}`,
+    {
+      title: `Letters of ${day(String(trial.created?.at ?? ''))}`,
+      search: h(Search, { label: 'Search letters', items: 'article.Card' }),
+    },
     'letters',
     h(
       Fragment,
       null,
-      h(Search, { label: 'Search letters', items: 'article.Card' }),
       facts([
         ['State', trialState(trial)],
         [
@@ -1124,16 +1135,14 @@ let invitesPage = (d: Reading) => {
   let all = invited(d)
   return desk(
     d,
-    'Invites',
+    {
+      title: 'Invites',
+      search: rowsSearch('Search invites and starters', 'section.Stack'),
+    },
     'invites',
     h(
       Fragment,
       null,
-      h(Search, {
-        label: 'Search invites and starters',
-        items: '.Directory_Item',
-        groups: 'section',
-      }),
       h(
         Stack,
         { as: 'section' },
@@ -1159,7 +1168,7 @@ let tested = (d: Reading) => d.tests ? '?tests=1' : ''
 // visitors' builds with how many there have been.
 let desk = (
   d: Reading,
-  heading: string | { title: string; tabs: ReactNode },
+  heading: string | { title: string; tabs?: ReactNode; search?: ReactNode },
   current:
     | List
     | 'sessions'
@@ -1178,8 +1187,8 @@ let desk = (
   kicker: ReactNode = null,
   status = 200,
 ) => {
-  let { title, tabs } = typeof heading == 'string'
-    ? { title: heading, tabs: null }
+  let { title, tabs, search } = typeof heading == 'string'
+    ? { title: heading }
     : heading
   let link = (
     key: string,
@@ -1271,7 +1280,9 @@ let desk = (
       }),
       title,
       sub: 'Admin',
+      search,
       tabs,
+      actions: search && kicker,
       head: h(
         Head,
         { [LIVE]: '', className: 'Desk_Head' },
@@ -1322,16 +1333,6 @@ export let listing = (
   return h(
     Fragment,
     null,
-    h(
-      Search,
-      {
-        label: `Search ${what}`,
-        defaultValue: q,
-        action: `${PATH}/${key}`,
-        'data-search-get': '',
-      },
-      d.tests && h(Form.Hidden, { name: 'tests', value: '1' }),
-    ),
     toggle,
     found.length
       ? card(found.map((r) => drawn(r, 'Directory.List.Tile', around(d, r))))
@@ -1346,7 +1347,24 @@ export let listing = (
 }
 
 export let list = (d: Reading, key: List, q: string, found: Page) =>
-  desk(d, LISTS[key].title, key, listing(d, key, q, found))
+  desk(
+    d,
+    {
+      title: LISTS[key].title,
+      search: h(
+        Search,
+        {
+          label: `Search ${LISTS[key].title.toLowerCase()}`,
+          defaultValue: q,
+          action: `${PATH}/${key}`,
+          'data-search-get': '',
+        },
+        d.tests && h(Form.Hidden, { name: 'tests', value: '1' }),
+      ),
+    },
+    key,
+    listing(d, key, q, found),
+  )
 
 export let possessions = (d: Reading, r: Row) => {
   let c = d.census
@@ -1596,17 +1614,18 @@ let operatorPage = async (
     let items = await ask('work', { everyone: true }) as Worked[] | Error
     return desk(
       d,
-      `${possessive(space.operator)} conversations`,
+      {
+        title: `${possessive(space.operator)} conversations`,
+        search: !(items instanceof Error) && items.length > 0 &&
+          rowsSearch('Search conversations'),
+      },
       'spaces',
       items instanceof Error ? failed(items) : items.length
-        ? [
-          h(Search, { label: 'Search conversations', items: '[data-help]' }),
-          h(
-            Card,
-            { as: 'div' },
-            raw(listed(items, (w) => `${home}/${w.open}`)),
-          ),
-        ]
+        ? h(
+          Card,
+          { as: 'div' },
+          raw(listed(items, (w) => `${home}/${w.open}`)),
+        )
         : empty('Nobody has talked to this Operator yet'),
       back(`${PATH}/${r.entity.eid}`, space.slug),
     )
@@ -1682,12 +1701,14 @@ let sessionsPage = async (
   let unread = asked.filter((a) => a.items instanceof Error)
   return desk(
     d,
-    'Sessions',
+    {
+      title: 'Sessions',
+      search: h(Search, { label: 'Search sessions', items: '[data-help]' }),
+    },
     'sessions',
     h(
       Fragment,
       null,
-      h(Search, { label: 'Search sessions', items: '[data-help]' }),
       all.length
         ? h(
           Card,
@@ -1799,7 +1820,7 @@ let spendingPage = async (
   ])
   return desk(
     d,
-    'Spending',
+    { title: 'Spending', search: spendingSearch() },
     'spending',
     spendingBody(
       spaces,
@@ -1831,7 +1852,11 @@ let visitsPage = async (
   let places = await placesOf(dir, counted)
   return desk(
     d,
-    { title: 'Visits', tabs: counted && botTabs(bots, 'page') },
+    {
+      title: 'Visits',
+      search: counted && adminVisitsSearch(),
+      tabs: counted && botTabs(bots, 'page'),
+    },
     'visits',
     tallied instanceof Error
       ? h(Form.Hint, null, `Visits could not be counted: ${tallied.message}`)
@@ -1932,7 +1957,6 @@ let replaysPage = async (d: Reading, env: Env) => {
     ? h(
       Fragment,
       null,
-      h(Search, { label: 'Search pages and sessions', items: 'li' }),
       h(Group, null, `Pages, last ${REPLAY_DAYS} days`),
       listCard(pages.map(([path, n]) =>
         h(
@@ -1966,7 +1990,15 @@ let replaysPage = async (d: Reading, env: Env) => {
       ),
     )
     : empty(`No page has been recorded in the last ${REPLAY_DAYS} days`)
-  return desk(d, 'Replays', 'replays', body)
+  return desk(
+    d,
+    {
+      title: 'Replays',
+      search: views.length > 0 && rowsSearch('Search pages and sessions'),
+    },
+    'replays',
+    body,
+  )
 }
 
 // One browser tab's page views, played back in one player.
@@ -2166,18 +2198,18 @@ let funnelPage = (
     )
   return desk(
     d,
-    'Funnel',
+    {
+      title: 'Funnel',
+      search: f && !(f instanceof Error) && h(Search, {
+        label: 'Search funnel',
+        items: '.Fields_Row',
+        groups: 'section.Stack',
+      }),
+    },
     'funnel',
     h(
       Fragment,
       null,
-      f && !(f instanceof Error)
-        ? h(Search, {
-          label: 'Search funnel',
-          items: '.Fields_Row',
-          groups: 'section.Stack',
-        })
-        : null,
       h(
         'div',
         { className: 'Directory_Bar' },
@@ -2599,19 +2631,19 @@ export let answer = async (
     let rows = await allSupport(env)
     return desk(
       d,
-      'Support contracts',
+      {
+        title: 'Support contracts',
+        search: rows.length > 0 && rowsSearch('Search support contracts'),
+      },
       'support-contracts',
       rows.length
-        ? [
-          h(Search, { label: 'Search support contracts', items: 'li' }),
-          listCard(rows.map((r) =>
-            linkedRow(
-              `${PATH}/${r.contract.space}#support-contract`,
-              r.slug,
-              supportHours(r),
-            )
-          )),
-        ]
+        ? listCard(rows.map((r) =>
+          linkedRow(
+            `${PATH}/${r.contract.space}#support-contract`,
+            r.slug,
+            supportHours(r),
+          )
+        ))
         : empty('No support contracts'),
     )
   }
@@ -2625,17 +2657,15 @@ export let answer = async (
       let parts = await operatorTimings(env, turn)
       return desk(
         d,
-        title,
+        {
+          title,
+          search: parts.length > 0 && h(Search, {
+            label: 'Search Operator timings',
+            items: turn ? 'tbody tr' : '.Rows_Item',
+          }),
+        },
         rest,
-        [
-          parts.length
-            ? h(Search, {
-              label: 'Search Operator timings',
-              items: turn ? 'tbody tr' : 'li',
-            })
-            : null,
-          operatorTimingView(parts, `${PATH}/${rest}`, turn),
-        ],
+        operatorTimingView(parts, `${PATH}/${rest}`, turn),
       )
     } catch (error) {
       caught(error, { request: 'operator timings' })

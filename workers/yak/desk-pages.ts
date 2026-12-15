@@ -1,5 +1,15 @@
-import { contents, Loading, Shell, Stack } from '@yaks/ui/parts'
-import { Head } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  contents,
+  Field,
+  Head,
+  Icon,
+  Loading,
+  Shell,
+  Stack,
+  Toolbar,
+} from '@yaks/ui/parts'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
@@ -13,11 +23,11 @@ import {
   pageParts,
 } from './frame.ts'
 import { AGENT } from './docs.ts'
-import { Button, Card, Field, Icon } from '@yaks/ui/parts'
 import { icons } from '@yaks/platform/icons'
 import { createElement as h } from 'react'
 import { LONGEST } from '@yaks/persona/name'
 import {
+  connectionsSearch,
   type ConnectionsView,
   connectionsView,
 } from '@yaks/platform/connections-view'
@@ -26,20 +36,34 @@ import { markup, raw } from './html.ts'
 import { drawnRows } from '@yaks/platform/page-graph'
 import { listedOf } from '@yaks/platform/space-apps'
 import { agentsOf } from '@yaks/platform/agents'
-import { type AgentsView, agentsView } from '@yaks/platform/agents-view'
-import { type AppsView, appsView } from '@yaks/platform/space-apps-view'
+import {
+  agentsSearch,
+  type AgentsView,
+  agentsView,
+} from '@yaks/platform/agents-view'
+import {
+  appsSearch,
+  type AppsView,
+  appsView,
+} from '@yaks/platform/space-apps-view'
 import { type FriendsView, friendsView } from '@yaks/platform/friends-view'
 import {
   botTabs,
+  visitsSearch,
   type VisitsView,
   visitsView,
 } from '@yaks/platform/visits-view'
 import { countsOf } from '@yaks/platform/visit-counts'
 import { addressBox, fieldsOf, saving } from '@yaks/platform/page-parts'
-import { heldRows, spacePageView } from '@yaks/platform/space-pages-view'
+import {
+  heldRows,
+  spacePageView,
+  spaceSearch,
+} from '@yaks/platform/space-pages-view'
 import {
   peopleContent,
   peopleRows,
+  peopleSearch,
   type PeopleView,
 } from '@yaks/platform/people-view'
 import {
@@ -58,7 +82,11 @@ import {
   sharedOf,
   signedInOf,
 } from '@yaks/platform/account-rows'
-import { type SharedView, sharedView } from '@yaks/platform/shared-view'
+import {
+  sharedSearch,
+  type SharedView,
+  sharedView,
+} from '@yaks/platform/shared-view'
 import { appsOf, pickedOf } from '@yaks/platform/side-rows'
 import { domainRenewals } from '@yaks/platform/domain-pages'
 import {
@@ -109,6 +137,8 @@ export let deskFrame = (
     sidebar: Kids
     title: string
     sub: Kids
+    search?: Kids
+    actions?: Kids
     tabs?: Kids
     head: Kids
     content: Kids
@@ -138,14 +168,15 @@ export let deskFrame = (
     side: at.sidebar,
     title: at.title,
     sub: at.sub,
-    tools: pageParts(at.tabs),
-    headed: !at.tabs,
+    search: at.search,
+    tools: pageParts([at.tabs, at.actions]),
+    headed: !at.tabs && !at.search,
     sheet: true,
     content: h(
       Stack,
       { className: 'Desk_Body', 'data-contents-root': '' },
       at.framed?.map((f) => deskTemplate(f, { class: at.class })),
-      at.tabs ? null : at.head,
+      at.tabs || at.search ? null : at.head,
       contents({ class: 'Desk_Contents', from: SECTIONS }),
       h(Shell.Content, {
         as: Stack,
@@ -182,15 +213,18 @@ export let library = (at: DeskPage, env: Host) => {
     undoTrash: at.undoTrash,
   }
   let rows = at.drawn ?? []
-  return deskView(
-    'apps',
-    view,
-    at,
-    appsView(view, {
-      apps: listedOf(rows, view.space.eid),
-      agents: agentsOf(rows)?.length,
-    }),
-  )
+  return {
+    search: appsSearch(view.sift),
+    body: deskView(
+      'apps',
+      view,
+      at,
+      appsView(view, {
+        apps: listedOf(rows, view.space.eid),
+        agents: agentsOf(rows)?.length,
+      }),
+    ),
+  }
 }
 
 // Agents (Your account) and a space's New app, drawn from the agents the
@@ -268,7 +302,10 @@ let connectionsPage = (at: DeskPage, env: Host, inspection?: string) => {
     inspection,
   }
   let content = connectionsView(view, c)
-  return inspection ? content : deskView('connections', view, at, content)
+  return {
+    search: connectionsSearch(view, c),
+    body: inspection ? content : deskView('connections', view, at, content),
+  }
 }
 
 // Friends (Your account): what the person sets about friends, drawn from
@@ -302,6 +339,7 @@ let visitsPage = (at: DeskPage, site: string) => {
     countsOf(rows, view.space, view.bots),
   )
   return {
+    search: visitsSearch(hideTabs),
     tabs: botTabs(!!view.bots, 'page', hideTabs),
     body: deskView('visits', view, at, reports),
   }
@@ -485,13 +523,24 @@ export let desk = (
     ? h(Head.Sub, null, `Read-only view as ${inspection.name}.`)
     : null
   let visits = view == 'visits' ? visitsPage(at, site) : null
+  let search: Kids = visits?.search
   let body: Kids = visits?.body ?? null
   if (view == 'profile') body = profile(at, env)
   if (view == 'friends') body = friendsPage(at)
-  if (view == 'shared') body = sharedPage(at, env)
+  if (view == 'shared') {
+    search = sharedSearch()
+    body = sharedPage(at, env)
+  }
   if (view == 'space') body = newSpace(at, env)
-  if (view == 'apps') body = library(at, env)
-  if (view == 'agents' || view == 'new') body = agentsPage(at, env, view)
+  if (view == 'apps') {
+    let apps = library(at, env)
+    search = apps.search
+    body = apps.body
+  }
+  if (view == 'agents' || view == 'new') {
+    if (view == 'agents') search = agentsSearch()
+    body = agentsPage(at, env, view)
+  }
   if (view == 'selling') {
     body = [
       payment(at, env, 'selling'),
@@ -514,6 +563,7 @@ export let desk = (
     ]
   }
   if (view == 'settings' || view == 'domains' || view == 'trash') {
+    search = spaceSearch(view)
     body = spacePage(at)
   }
   if (view == 'billing') {
@@ -526,8 +576,14 @@ export let desk = (
   let connections = view == 'connections'
     ? connectionsPage(at, env, inspection?.path)
     : null
-  if (connections) body = connections
-  if (view == 'people') body = peoplePage(at)
+  if (connections) {
+    search = connections.search
+    body = connections.body
+  }
+  if (view == 'people') {
+    search = peopleSearch()
+    body = peoplePage(at)
+  }
   // The Operator's page is drawn by operator-page.ts, as markup.
   if (view == 'operator') body = at.operator ? raw(at.operator) : null
   return page(
@@ -561,6 +617,20 @@ export let desk = (
         : undefined,
       title: titles[view],
       sub: whose,
+      search,
+      actions: view == 'apps'
+        ? h(
+          Button,
+          {
+            mod: 'go',
+            href: managePath('new', at.space),
+            'aria-label': 'New app',
+            'data-tip': 'New app',
+          },
+          h(Icon, { of: icons.plus }),
+          h(Toolbar.Label, null, 'New app'),
+        )
+        : undefined,
       tabs: visits?.tabs,
       // A press on another of the space's pages draws its heading at once,
       // and the page under it as it comes.
@@ -571,13 +641,7 @@ export let desk = (
           className: 'Desk_Head',
           eyebrow: whose,
           title: titles[view],
-          actions: view == 'apps'
-            ? h(
-              Button,
-              { mod: 'go', href: managePath('new', at.space) },
-              '+ New app',
-            )
-            : view == 'operator'
+          actions: view == 'operator'
             ? h(
               Button,
               { mod: 'go', href: chatPath(at.space) },
@@ -586,10 +650,9 @@ export let desk = (
             )
             : undefined,
         },
-        notice,
       ),
       content: [
-        visits && notice,
+        notice,
         visits ? h(Head.Period, {}, `Last ${at.viewDays ?? 30} days`) : null,
         said(at.say, at.no),
         body,

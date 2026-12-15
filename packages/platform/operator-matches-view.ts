@@ -167,6 +167,15 @@ let standing = (t: Tapping) =>
     )
     : null
 
+/** Search the rounds list. The pair picker stays independent of the filter. */
+export let matchesSearch = () =>
+  h(Search, {
+    label: 'Search matches',
+    controls: 'matches',
+    items: '[data-rounds] > li',
+    'data-find-rounds': '',
+  })
+
 /** The Matches page as `view` asks it, drawn from `read`: the rounds to pick
  * in, or one round's next pair and where its sides stand. */
 export let matchesView = (view: MatchesView, read: Matches) => {
@@ -175,7 +184,6 @@ export let matchesView = (view: MatchesView, read: Matches) => {
     return h(
       Stack,
       null,
-      h(Search, { label: 'Search matches', items: '.Update_Choices > li' }),
       read.rounds.length
         ? h(
           Card,
@@ -187,7 +195,7 @@ export let matchesView = (view: MatchesView, read: Matches) => {
           ),
           h(
             Rows,
-            { as: 'ul' },
+            { as: 'ul', 'data-rounds': '' },
             read.rounds.map((r) =>
               linkedRow(
                 matchesAt(space, r.round),

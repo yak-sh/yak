@@ -5,6 +5,9 @@
   gap: var(--half-gap);
   min-width: 0;
 }
+.Form.Search[hidden] {
+  display: none;
+}
 .Search_Box {
   position: relative;
   flex: 1 1 10rem;
@@ -30,7 +33,6 @@
   font-size: var(--small);
 }
 /* Rows with an explicit display (grid, flex or table) still collapse. */
-.Search[data-search-items] ~ [hidden],
-.Search[data-search-items] ~ * [hidden] {
+[data-searching] [hidden] {
   display: none !important;
 }

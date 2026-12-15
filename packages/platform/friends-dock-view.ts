@@ -36,7 +36,7 @@ import { Dot } from '@yaks/ui/Dot'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
-import { More, Search } from '@yaks/ui/parts'
+import { More, Search, Toolbar } from '@yaks/ui/parts'
 import { Identity } from '@yaks/ui/Identity'
 import { Loading } from '@yaks/ui/Loading'
 import { Modal } from '@yaks/ui/Modal'
@@ -296,12 +296,21 @@ let list = (
   at: DockAt,
 ) => {
   return [
+    friends?.length
+      ? h(
+        Toolbar,
+        { as: Dock.Head },
+        h(Toolbar.Text, null, h(Toolbar.Title, { as: 'h2' }, 'Friends')),
+        h(Search, {
+          label: 'Search friends',
+          controls: 'friends-list',
+          items: '.Dock_Friend',
+        }),
+      )
+      : null,
     h(
       Dock.Body,
-      null,
-      friends?.length
-        ? h(Search, { label: 'Search friends', items: '.Dock_Friend' })
-        : null,
+      { id: 'friends-list' },
       at.refused ? h(ErrorNotice, null, at.refused) : null,
       asking(at),
       inviting(view),

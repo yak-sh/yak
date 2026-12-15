@@ -1051,7 +1051,7 @@ test('a connection detail fetch returns the service modal at the existing page d
 test('the Manage pages put their primary actions beside the page title', async () => {
   for (
     let [view, title, action] of [
-      ['apps', 'Apps', '+ New app'],
+      ['apps', 'Apps', 'New app'],
       ['connections', 'Connections', null],
       ['operator', 'Operator', 'Open chat'],
       ['billing', 'Billing', null],
@@ -1059,15 +1059,26 @@ test('the Manage pages put their primary actions beside the page title', async (
   ) {
     let { status, document } = await drawn(managePath(view, slug))
     assertEquals(status, 200)
-    let heading = document.querySelector('.Desk_Head')!
-    assert(heading.querySelector('.Head_Eyebrow')?.textContent?.trim())
-    assertEquals(heading.querySelector('.Head_Row h1')?.textContent, title)
+    let searchable = view == 'apps' || view == 'connections'
+    let heading = document.querySelector(
+      searchable ? '.Frame_Bar' : '.Desk_Head',
+    )!
+    assert(
+      heading.querySelector('.Head_Eyebrow, .Toolbar_Sub')?.textContent?.trim(),
+    )
+    assertEquals(heading.querySelector('h1')?.textContent, title)
     assertEquals(
-      heading.querySelector('.Head_Row .Head_Actions a')?.textContent ?? null,
+      heading.querySelector('a.Button-go')?.textContent ?? null,
       action,
     )
-    if (view == 'connections') {
-      assert(document.querySelector('[data-connections] > form[role="search"]'))
+    if (searchable) {
+      assert(
+        heading.querySelector('form[role=search] input[aria-controls=content]'),
+      )
+      assert(!document.querySelector('#content form[role=search]'))
+      if (action) {
+        assert(heading.querySelector('form[role=search] ~ a.Button-go'))
+      }
     }
   }
 })

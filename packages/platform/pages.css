@@ -481,34 +481,16 @@
   .Frame_Body:has(> .Desk_Body) {
     container-type: inline-size;
   }
-  /* Keep the contents menu beside the title so search is always the
-     first line below it. An open menu takes the width it needs. */
-  @container (width < 64rem) {
-    .Desk_Body:has(.Desk_Content .Search) {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      max-width: 58rem;
-
-      > .Desk_Head {
-        flex: 1 1 auto;
-      }
-      > .Desk_Contents {
-        container-type: normal;
-        align-self: flex-end;
-        margin: 0;
-      }
-      > .Desk_Content {
-        flex: 1 0 100%;
-      }
+  .Frame_Bar:has(.Search:not([hidden]) input:not(:placeholder-shown)) ~ .Frame_Body {
+    .Desk_Contents {
+      visibility: hidden;
+    }
+    [data-invite-person],
+    [data-view="apps"] [data-disconnected] {
+      display: none;
     }
   }
-  .Desk_Body:has(.Search input:not(:placeholder-shown)) > .Desk_Contents {
-    visibility: hidden;
-  }
-  [data-view="people"]:has(.Search input:not(:placeholder-shown)) [data-invite-person],
-  [data-view="apps"]:has(.Search input:not(:placeholder-shown)) [data-disconnected] {
+  .Frame_Column:not(:has([data-rounds])) [data-find-rounds] {
     display: none;
   }
   @container (min-width: 64rem) {
@@ -864,9 +846,6 @@
     margin: 0;
     line-height: 1.3;
   }
-  .Dash_Apps > .Search {
-    margin-bottom: var(--gap);
-  }
   .Dash_AppsHead {
     display: flex;
     align-items: baseline;
@@ -974,7 +953,6 @@
   }
   /* The conversation, at a reading width in the middle of the page. */
   .Talk_Column,
-  .Talk_Search,
   .Talk_Keep,
   .Talk_Box,
   .Talk_Starts,
@@ -983,16 +961,6 @@
     max-width: 46rem;
     margin: 0 auto;
     padding-inline: 1.25rem;
-  }
-  .Talk_Search {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding-block: .5rem;
-    background: var(--bg-fill, var(--bg));
-  }
-  .Talk_Search ~ .Talk_Column {
-    --conversation-head: calc(var(--control-height, 2.5rem) + 1rem);
   }
   .Talk_Column[hidden] {
     display: none;
@@ -1357,7 +1325,6 @@
   }
   @media (max-width: 700px) {
     .Talk_Column,
-    .Talk_Search,
     .Talk_Box {
       padding-inline: 1rem;
     }

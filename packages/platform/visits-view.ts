@@ -173,6 +173,14 @@ export let appVisits = (app: MarkedApp, c: Counted, site: string) =>
       : null,
   )
 
+export let visitsSearch = (hidden = false) =>
+  h(Search, {
+    label: 'Search visits',
+    items: '[aria-labelledby^="visits-"]',
+    'data-visits-search': '',
+    hidden,
+  })
+
 /** The Visits page under its tabs: each of `apps` with its views in
  * `counts`, an app not yet counted left out until it is; one sentence where
  * the platform cannot count (`counts` null). */
@@ -189,14 +197,8 @@ export let visitsView = (
     )
     : counts == null
     ? h(Form.Hint, null, NOT_ON)
-    : [
-      h(Search, {
-        label: 'Search visits',
-        items: '[aria-labelledby^="visits-"]',
-      }),
-      ...apps.flatMap((a) => {
-        let c = counts.get(a.eid)
-        return c ? [appVisits(a, c, view.site)] : []
-      }),
-    ],
+    : apps.flatMap((a) => {
+      let c = counts.get(a.eid)
+      return c ? [appVisits(a, c, view.site)] : []
+    }),
 })

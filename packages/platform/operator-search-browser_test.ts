@@ -16,17 +16,20 @@ let reply = { ...entry('reply', 47, 'Try lentil soup.'), output: {} }
 let html = talk({ entity: { eid: 's' } }, [ask, reply], namer({}), {}, {
   more: true,
 })
+let find = conversationSearch()
 let { document, Event } = parseHTML(
-  `<main id="content">${
-    markup(conversationSearch())
+  `<header>${markup(find.search)}</header><main id="content">${
+    markup(find.results)
   }<div data-conversation>${html}</div></main>`,
 )
 let box = document.querySelector<HTMLElement>('[data-conversation]')!
-let results = document.querySelector<HTMLElement>('[data-found-conversation]')!
+let field = document.querySelector<HTMLInputElement>(
+  'header input[type=search]',
+)!
+let results = document.getElementById(field.getAttribute('aria-controls')!)!
 let links = () =>
   [...results.querySelectorAll('a')].map((a) => a.getAttribute('href'))
 let type = (q: string) => {
-  let field = document.querySelector<HTMLInputElement>('input[type=search]')!
   field.value = q
   field.dispatchEvent(new Event('input', { bubbles: true }))
 }
@@ -42,6 +45,8 @@ test('conversation search combines the mounted messages with earlier matches, ig
       ? first.promise
       : Promise.resolve([reply, entry('old', 3, 'Lentil salad')])
   }
+  // The title bar is already available while the transcript is loading.
+  field.value = 'recipe'
   searchConversation(
     box,
     search,
@@ -52,7 +57,6 @@ test('conversation search combines the mounted messages with earlier matches, ig
     (_id, opened) => opened(),
     time,
   )
-  type('recipe')
   equal(links(), ['#row-ask'])
   let earlier = time.advance(200)
   await started.promise
@@ -68,6 +72,9 @@ test('conversation search combines the mounted messages with earlier matches, ig
   await Promise.resolve()
   equal(links(), ['#row-reply', '#row-ask', '?from=2#row-old'])
   results.querySelector('a')!.click()
+  equal(field.value, '')
   equal([box.hidden, results.hidden, links()], [false, true, []])
+  type('recipe')
   leave.abort()
+  equal([field.value, links()], ['', []])
 })

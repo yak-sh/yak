@@ -12,9 +12,24 @@ export let matches = (
   )
 }
 
+/** The search form that controls the nearest enclosing list or results pane. */
+export let searchFor = (root: Element): HTMLFormElement | null => {
+  let fields = root.ownerDocument.querySelectorAll(
+    'form[role=search] input[aria-controls]',
+  )
+  for (let pane: Element | null = root; pane; pane = pane.parentElement) {
+    if (!pane.id) continue
+    for (let field of fields) {
+      if (field.getAttribute('aria-controls') == pane.id) {
+        return field.closest('form')
+      }
+    }
+  }
+  return null
+}
+
 // Keep the rows mounted so filtering never discards a draft or selection.
-let filter = (form: HTMLFormElement, q: string) => {
-  let root = form.parentElement!
+let filter = (form: HTMLFormElement, root: HTMLElement, q: string) => {
   let groups = form.dataset.searchGroups
   let items = form.dataset.searchItems!
   let found = false
@@ -35,14 +50,14 @@ let filter = (form: HTMLFormElement, q: string) => {
   if (status.hidden != hide) status.hidden = hide
 }
 
-/** A Search with `items` filters those rows within its parent. Only a
- * nonempty query needs to watch for redraws. */
+/** A Search with `items` filters rows under the id it controls, or within
+ * its parent for an inline list. Only a nonempty query watches for redraws. */
 export let searchLists = (doc: Document): void => {
   let selector = 'form[data-search-items]'
   hold(doc.documentElement, selector, () => {
-    let active = new Map<HTMLFormElement, MutationObserver>()
+    let active = new Map<HTMLFormElement, () => void>()
     let stop = (form: HTMLFormElement) => {
-      active.get(form)?.disconnect()
+      active.get(form)?.()
       active.delete(form)
     }
     let search = (event: Event) => {
@@ -50,21 +65,28 @@ export let searchLists = (doc: Document): void => {
       if (!form) return
       if (event.type == 'submit') event.preventDefault()
       let field = form.querySelector<HTMLInputElement>('input[type=search]')!
-      let draw = () => filter(form, field.value.trim())
+      let id = field.getAttribute('aria-controls')
+      let root = id ? doc.getElementById(id) : form.parentElement
+      if (!root) return
+      let draw = () => filter(form, root, field.value.trim())
       draw()
       if (!field.value.trim()) return stop(form)
       if (active.has(form)) return
+      root.setAttribute('data-searching', '')
       let watch = new doc.defaultView!.MutationObserver(() => {
         if (form.isConnected) draw()
         else stop(form)
       })
-      watch.observe(form.parentElement!, {
+      watch.observe(root, {
         subtree: true,
         childList: true,
         characterData: true,
         attributeFilter: ['hidden', 'data-search-text'],
       })
-      active.set(form, watch)
+      active.set(form, () => {
+        watch.disconnect()
+        root.removeAttribute('data-searching')
+      })
     }
     doc.addEventListener('input', search)
     doc.addEventListener('submit', search)

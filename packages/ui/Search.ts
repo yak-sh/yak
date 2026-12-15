@@ -1,4 +1,4 @@
-/** A page's search line, directly below its title. @module */
+/** A page's search field, in its Toolbar before tabs and actions. @module */
 import { createElement as h, type FunctionComponent } from 'react'
 import { block, type Props } from './el.ts'
 import { Field } from './Field.ts'
@@ -12,21 +12,24 @@ let Line = block(Form, 'Search', { Box: 'div', Status: 'span' })
 
 /** A named search field. Children are additional query fields, such as sort
  * order. For a list already on the page, give its row and group selectors to
- * @yaks/ux/search through `items` and `groups`. */
+ * @yaks/ux/search through `items` and `groups`. Set `controls` to the id of
+ * the container to search when it is outside the form's parent. */
 export let Search: FunctionComponent<
   Props & {
     label: string
+    controls?: string
     defaultValue?: string
     items?: string
     groups?: string
   }
-> = ({ label, defaultValue, items, groups, children, ...form }) =>
+> = ({ label, controls, defaultValue, items, groups, children, ...form }) =>
   h(
     Line,
     {
       method: 'get',
       role: 'search',
       'aria-label': label,
+      'data-key': `search:${label}`,
       'data-search-items': items,
       'data-search-groups': groups,
       ...form,
@@ -40,8 +43,9 @@ export let Search: FunctionComponent<
         name: 'q',
         defaultValue,
         autoComplete: 'off',
-        placeholder: label,
+        placeholder: 'Search',
         'aria-label': label,
+        'aria-controls': controls,
       }),
     ),
     children,
@@ -56,7 +60,7 @@ export let Search: FunctionComponent<
 
 /** What the part presents. */
 export let description =
-  'Search the list as you type, just below the page title.'
+  'Search as you type on the right of the title bar, before tabs and actions.'
 /** The same line in a terminal. */
 export let sheet = (): Sheet => ({
   Search: { row: true, spaced: true },

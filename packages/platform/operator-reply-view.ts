@@ -263,7 +263,7 @@ export let replyStyle = h(
   gap: .375rem;
   flex-wrap: wrap;
   position: sticky;
-  top: var(--conversation-head, 0);
+  top: 0;
   z-index: 1;
   padding-block: .25rem;
   background: var(--bg);

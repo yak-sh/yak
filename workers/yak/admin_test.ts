@@ -2,6 +2,7 @@
 // the whole directory, and the door that draws it for the admin alone.
 import { ownedBy } from './directory-fixture.ts'
 import { test } from '@yaks/testing'
+import { searchLists } from '@yaks/ux/search'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { factsOf, OUTREACH } from './outreach.ts'
 import { parseHTML } from 'linkedom'
@@ -561,6 +562,7 @@ let page = async (path: string) => {
     ])
   }
   return {
+    document,
     current: document.querySelector('[aria-current="page"]')?.textContent,
     // On a phone, the top bar's Menu and the side it opens.
     menu: [
@@ -575,6 +577,28 @@ let page = async (path: string) => {
 }
 let invites = await page('/admin/invites')
 let jeffs = await page('/admin/jeff')
+
+let filter = (doc: Document, value: string) => {
+  searchLists(doc)
+  let field = doc.querySelector<HTMLInputElement>(
+    '.Frame_Bar input[type=search]',
+  )!
+  field.value = value
+  field.dispatchEvent(new doc.defaultView!.Event('input', { bubbles: true }))
+}
+
+test('title bar search filters invite rows by inviter and restores them when cleared', () => {
+  let doc = invites.document
+  let visible = () =>
+    [...doc.querySelectorAll(
+      '.Desk_Content .Rows_Item:not([hidden]) .Rows_Name',
+    )].map((name) => name.textContent)
+  let all = visible()
+  filter(doc, 'invited by Jeff')
+  assertEquals(visible(), ['Bo', 'Ana'])
+  filter(doc, '')
+  assertEquals(visible(), all)
+})
 
 test('on a phone, Menu opens the admin side as it opens the dashboard side', () => {
   assertEquals(invites.menu, ['#menu', 'Directory', '#'])
@@ -785,6 +809,13 @@ test("the Visits page counts every space's and app's visits, people first and te
         ]
       }
       let bar = document.querySelector('.Frame_Bar')!
+      filter(document, 'notes')
+      assertEquals(
+        [...document.querySelectorAll('.Report_Item:not([hidden]) a')]
+          .map((a) => a.textContent),
+        ['ann/notes'],
+      )
+      filter(document, '')
       let current = bar.querySelector('[aria-current]')?.textContent
       let tabs = [...bar.querySelectorAll('.Tabs_Tab')]
         .map((t) => `${t.textContent} ${t.getAttribute('href')}`)

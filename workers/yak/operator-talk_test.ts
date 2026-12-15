@@ -73,9 +73,10 @@ let page = (
   // Threads drawn only beside an app, as the Operator's own page draws them.
   beside = false,
 ) => {
+  let find = chat && conversationSearch()
   let { document, Event } = parseHTML(
-    `<html><body><main id="content">${
-      chat ? markup(conversationSearch()) : ''
+    `<html><body><header>${markup(find?.search)}</header><main id="content">${
+      markup(find?.results)
     }<div data-conversation>${
       talk(task, entries, names, { chat }, { take, more: !!older })
     }</div></main></body></html>`,
@@ -707,13 +708,13 @@ test('opening a conversation match beside an app reveals the folded message and 
     asked: { app: 'garden' },
     answer: { app: 'recipes' },
   })
-  let view = p.box.parentElement!
-  let field = view.querySelector<HTMLInputElement>('input[type=search]')!
+  let view = p.box.ownerDocument
+  let field = view.querySelector<HTMLInputElement>('header input[type=search]')!
   let row = p.box.querySelector('#row-asked')!
   equal(row.hasAttribute('data-folded'), true)
   field.value = 'recipe'
   field.dispatchEvent(new p.Event('input', { bubbles: true }))
-  view.querySelector<HTMLAnchorElement>('[data-found-conversation] a')!.click()
+  view.querySelector<HTMLAnchorElement>('#conversation-results a')!.click()
   equal([field.value, row.hasAttribute('data-folded'), p.box.hidden], [
     '',
     false,

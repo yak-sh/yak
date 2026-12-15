@@ -108,6 +108,9 @@ let listed = (agents: Agent[], pressed: Pressed) =>
     }, pressed.said?.words),
   )
 
+export let agentsSearch = () =>
+  h(Search, { label: 'Search agents', items: '.Agents > li' })
+
 /** The Agents page: the agents connected, and how to connect another.
  * `connected` is undefined until known. */
 export let agentsPage = (
@@ -118,7 +121,6 @@ export let agentsPage = (
   let agents = connected?.filter((a) => !pressed.leaving?.has(a.id))
   let n = agents?.length
   return [
-    h(Search, { label: 'Search agents', items: '.Agents > li' }),
     listed(agents ?? [], pressed),
     h(
       'p',

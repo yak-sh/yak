@@ -7,6 +7,7 @@ import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Tabs } from './Tabs.ts'
 import { Button } from './Button.ts'
+import { Search } from './Search.ts'
 import { Surface } from './Surface.ts'
 
 /** A compact heading and its adjacent controls. */
@@ -36,6 +37,10 @@ let page = (current: string): Specimen => [
       Toolbar,
       {},
       h(Toolbar.Text, {}, h(Toolbar.Title, { as: 'h2' }, 'All updates')),
+      h(Search, {
+        label: 'Search updates',
+        defaultValue: current ? '' : 'recipes',
+      }),
       h(
         Tabs,
         { as: 'nav', mod: 'page', 'aria-label': 'Updates views' },
@@ -89,6 +94,7 @@ export let specimens = (): Specimen[] => [
         h(Toolbar.Title, { as: 'h2' }, 'Conversation'),
         h(Toolbar.Sub, {}, 'Your workspace'),
       ),
+      h(Search, { label: 'Search conversation' }),
       h(Button, {}, 'Open'),
     ),
   ],

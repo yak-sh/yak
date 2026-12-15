@@ -3,7 +3,12 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { appRows } from './side-rows.ts'
 import { type Counted, countRows } from './visit-counts.ts'
-import { botTabs, type VisitsView, visitsView } from './visits-view.ts'
+import {
+  botTabs,
+  visitsSearch,
+  type VisitsView,
+  visitsView,
+} from './visits-view.ts'
 import type { MarkedApp } from './routes.ts'
 
 export let ADA = 'a1d0c6e8-0000-4000-8000-000000000001'
@@ -63,6 +68,7 @@ export let page = (
     h(
       Fragment,
       null,
+      visitsSearch(hideTabs),
       botTabs(false, 'page', hideTabs),
       h(
         'div',

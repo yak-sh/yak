@@ -22,6 +22,9 @@
  * the conversation, for a newcomer who has none yet, and once it is in. */
 export let CONVERSATION = 'Conversation'
 
+/** The pane searched from the bar while the conversation opens and once in. */
+export let CONVERSATION_RESULTS = 'conversation-results'
+
 /** How a view is shown: the address it stands for, the side's link lit while
  * it shows, the bar's title and what it says under it (`sub`), the
  * document's title, where the skip link goes

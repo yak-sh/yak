@@ -55,9 +55,11 @@ import { acrossBadge } from './sidebar.ts'
 import type { Across } from '@yaks/platform/side-parts'
 
 /** The bar's page-specific controls, cleared with the title in a kept shell. */
-export let pageParts = (kids: Kids, attrs: Record<string, unknown> = {}) =>
+export let pageParts = (kids: Kids, defaults: Record<string, unknown> = {}) =>
   Children.toArray(kids).map((kid) =>
-    isValidElement(kid) ? cloneElement(kid, { [OWN]: '', ...attrs }) : kid
+    isValidElement(kid)
+      ? cloneElement(kid, { ...defaults, ...kid.props as object, [OWN]: '' })
+      : kid
   )
 
 /** Where the aside is, which the bar's button opens where it has no room. */
@@ -271,7 +273,9 @@ export let frame = (at: {
   sub?: Kids
   // the Updates the side counts, which Menu wears where the side is behind it
   updates?: Across
-  // the bar's tools, after its title
+  // Search controls the body or, on a page with several views, its own view.
+  search?: Kids
+  // Page actions and tabs follow search, before the aside toggle.
   tools?: Kids
   // the page names itself in its own head, so the bar shows only on a phone
   headed?: boolean
@@ -336,6 +340,7 @@ export let frame = (at: {
               ? h(Toolbar.Sub, { className: 'Frame_Sub', [OWN]: '' }, at.sub)
               : null,
           ),
+          pageParts(at.search, { controls: 'content' }),
           at.tools,
           at.aside ? asideTools(at.aside) : null,
         ),

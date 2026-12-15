@@ -1,8 +1,12 @@
-import { createElement as h } from 'react'
+import { cloneElement, createElement as h } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import { parseHTML } from 'linkedom'
 import type { Connections, Face, Offered, Shown } from './connections-page.ts'
-import { type ConnectionsView, connectionsView } from './connections-view.ts'
+import {
+  connectionsSearch,
+  type ConnectionsView,
+  connectionsView,
+} from './connections-view.ts'
 
 export let SPACE = 'space-1'
 export let ADA = 'person-1'
@@ -85,12 +89,21 @@ export let page = (view = connectionsViewOf(), c = connections()) => {
       'div',
       null,
       h(
-        'div',
-        {
-          'data-view': 'connections',
-          'data-connections-view': JSON.stringify(view),
-        },
-        content,
+        'header',
+        null,
+        cloneElement(connectionsSearch(view, c), { controls: 'content' }),
+      ),
+      h(
+        'main',
+        { id: 'content' },
+        h(
+          'div',
+          {
+            'data-view': 'connections',
+            'data-connections-view': JSON.stringify(view),
+          },
+          content,
+        ),
       ),
     ),
   )

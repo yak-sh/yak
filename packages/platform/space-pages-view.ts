@@ -430,13 +430,22 @@ let trashPage = (view: SpaceView, rows: SpaceRows) => {
   )
 }
 
+export let spaceSearch = (page: SpacePage) =>
+  page == 'trash'
+    ? h(PageSearch, { label: 'Search trash', items: '.Rows > li' })
+    : page == 'domains'
+    ? h(PageSearch, {
+      label: 'Search your domains',
+      items: '[data-owned-domain]',
+    })
+    : null
+
 /** The page `view` names, drawn from `rows`. */
 export let spacePageView = (view: SpaceView, rows: SpaceRows) =>
-  view.page == 'settings' ? settingsPage(view, rows) : view.page == 'trash'
-    ? [
-      h(PageSearch, { label: 'Search trash', items: '.Rows > li' }),
-      trashPage(view, rows),
-    ]
+  view.page == 'settings'
+    ? settingsPage(view, rows)
+    : view.page == 'trash'
+    ? trashPage(view, rows)
     : domainsPage(rows.settings.slug, rows.apps, {
       domains: rows.domains ?? [],
       search: rows.search?.query,

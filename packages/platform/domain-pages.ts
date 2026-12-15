@@ -1,4 +1,3 @@
-import { Search } from '@yaks/ui/Search'
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import {
   Button,
@@ -466,12 +465,6 @@ export let domainsPage = (
 ) => {
   let path = managePath('domains', space)
   return [
-    page.domains.length
-      ? h(Search, {
-        label: 'Search your domains',
-        items: '[data-owned-domain]',
-      })
-      : null,
     h(
       Card,
       { id: 'owned-domains', title: 'Your domains', subtitle: DOMAIN_RENEWAL },

@@ -83,7 +83,7 @@ import { INTERNAL } from './mail-config.ts'
 import { type Actor, type Bundle, token } from '@yaks/graph'
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { asset } from './sheets.ts'
-import { Button, Card, Form, Notice, Search } from '@yaks/ui/parts'
+import { Button, Card, Form, Notice, Search, Toolbar } from '@yaks/ui/parts'
 import { markup } from './html.ts'
 import { GALLERY } from './seo.ts'
 import { drawn, head } from './shell.ts'
@@ -717,18 +717,40 @@ ${
         h(
           'div',
           { className: 'Make_Intro' },
-          h('h1', { id: 'gallery', className: 'Title' }, 'The gallery'),
+          h(
+            Toolbar,
+            { mod: 'plain' },
+            h(
+              Toolbar.Text,
+              null,
+              h(
+                Toolbar.Title,
+                { id: 'gallery', className: 'Title' },
+                'The gallery',
+              ),
+            ),
+            all.length
+              ? h(Search, {
+                label: 'Search the gallery',
+                controls: 'gallery-apps',
+                items: '.Make_Card',
+              })
+              : null,
+          ),
           note(
             'Explore apps made with yaks.app. Try one out or make it your own.',
           ),
         ),
         all.length
-          ? h(Search, { label: 'Search the gallery', items: '.Make_Card' })
-          : null,
-        all.length ? h('ul', { className: 'Make_List' }, all.map(card)) : note(
-          'No apps yet. ',
-          h('a', { href: '/login' }, 'Make the first one.'),
-        ),
+          ? h(
+            'ul',
+            { id: 'gallery-apps', className: 'Make_List' },
+            all.map(card),
+          )
+          : note(
+            'No apps yet. ',
+            h('a', { href: '/login' }, 'Make the first one.'),
+          ),
       ),
       h(
         Card,

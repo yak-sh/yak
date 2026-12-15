@@ -40,7 +40,7 @@ never into the one screen that needs it first.
 | a fold that remembers being open                                      | `Disclosure`, `Fold`                                                        |
 | rows put in order, or an entity moved between lists, by dragging      | `Order`, `drag`                                                             |
 | a table sorted by a column                                            | `Sort` (`@yaks/ux/sort`)                                                    |
-| a live search under the page title                                    | `Search` + `items` or `data-search-get` with `@yaks/ux/search-browser`      |
+| a live search on the right of the title bar, before page actions      | `Search` + `controls` and `items` with `@yaks/ux/search-browser`            |
 | several values picked by typing                                       | `TokenPicker` (`@yaks/ux/token-picker`), `completion` for what is offered   |
 | Enter keeping and Escape cancelling in an editor of no one property   | `editKeys` (`@yaks/ux/edit-keys`)                                           |
 | one choice among several, walked by key and found by typing           | `selecting` (`@yaks/ux/select`) over @yaks/ui `Select`                      |
@@ -54,6 +54,10 @@ never into the one screen that needs it first.
 | a sidebar opened by a sideways swipe                                  | `@yaks/ux/swipe`                                                            |
 | a pane resized by dragging its edge, or by keys on its grip           | `@yaks/ux/resize`                                                           |
 | whole rows only, in a list too long for its space                     | `fitList` (`@yaks/ux/fit-list`)                                             |
+
+For live search, give `Search` the list's id as `controls` and a row selector as
+`items`. `searchFor(list)` from `@yaks/ux/search` finds the form from its list.
+To search on the server, use `data-search-get` in place of `items`.
 
 ## Use
 

@@ -145,13 +145,14 @@ let tile = (view: DashboardView, a: ListedApp, first: boolean) => {
   )
 }
 
+/** Search the apps in this Dashboard, including those drawn after opening. */
+export let dashboardSearch = () =>
+  h(Search, { label: 'Search apps', controls: 'dashboard', items: '.Dash_App' })
+
 let appsPart = (view: DashboardView, { apps, pending }: Opening) =>
   h(
     'section',
     { className: 'Dash_Apps', 'aria-labelledby': 'dash-apps' },
-    apps.length
-      ? h(Search, { label: 'Search apps', items: '.Dash_App' })
-      : null,
     h(
       'div',
       { className: 'Dash_AppsHead' },

@@ -1,15 +1,21 @@
 import { searchLists } from '@yaks/ux/search'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createElement as h } from 'react'
+import { cloneElement, createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { tasksView } from './tasks-view.ts'
+import { tasksSearch, tasksView } from './tasks-view.ts'
 
 let drawn = (...rows: Bundle[]) =>
   parseHTML(
     `<html><body>${
-      renderToStaticMarkup(h('div', null, tasksView('ada', 'me', rows, [])))
+      renderToStaticMarkup(
+        h('header', null, cloneElement(tasksSearch(), { controls: 'content' })),
+      )
+    }${
+      renderToStaticMarkup(
+        h('main', { id: 'content' }, tasksView('ada', 'me', rows, [])),
+      )
     }</body></html>`,
   ).document
 

@@ -348,7 +348,9 @@ test('people search keeps filtering incoming rows without disturbing an invitati
   searchLists(document)
   let draft = root.querySelector<HTMLInputElement>('#invite-email')!
   draft.value = 'pat@example.com'
-  let field = root.querySelector<HTMLInputElement>('input[type=search]')!
+  let field = document.querySelector<HTMLInputElement>(
+    'header input[type=search]',
+  )!
   let search = (q: string) => {
     field.value = q
     field.dispatchEvent(new window.Event('input', { bubbles: true }))

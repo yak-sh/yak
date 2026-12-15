@@ -133,6 +133,7 @@ import { keepCard } from '@yaks/platform/page-parts'
 import { matchesRow } from '@yaks/platform/operator-matches'
 import {
   matchesAt,
+  matchesSearch,
   type MatchesView,
   matchesView,
 } from '@yaks/platform/operator-matches-view'
@@ -229,6 +230,7 @@ import {
   dashboardOf,
   dashboardOpening,
   dashboardPanels,
+  dashboardSearch,
   dashboardSuggestions,
   type DashboardView,
   dashboardView,
@@ -1487,6 +1489,7 @@ type TalkPage = {
   // a chat's address without the app open beside it, which its view stands
   // for (`viewOf`)
   chat?: string
+  search?: Node
   tabs?: Node
   main: Node
   // where the skip link goes, and what it says
@@ -1565,6 +1568,16 @@ let talkPage = (
     ? asided
     : undefined
   let shown = viewOf(space, page, page == aside)
+  // A kept view owns its search and tabs together, even with an app open.
+  let controls = (part: 'search' | 'tabs') =>
+    views.flatMap((v) => {
+      let here = v.chat ?? v.here
+      return pageParts(v[part], {
+        [PART]: here,
+        'data-key': `${part}:${v.snapshot ? v.current[0] : here}`,
+        hidden: v != page,
+      })
+    })
   let content = views.map((v) =>
     h(
       'section',
@@ -1609,12 +1622,8 @@ let talkPage = (
       title: page.heading ?? page.title,
       sub: shown.sub,
       updates: { plus, count: countOf(beside.waiting) },
-      tools: [
-        page.app ? showing(page.app) : null,
-        ...views.flatMap((v) =>
-          pageParts(v.tabs, { [PART]: v.here, hidden: v != page })
-        ),
-      ],
+      search: controls('search'),
+      tools: [page.app ? showing(page.app) : null, ...controls('tabs')],
       content: [
         conversationFrame([space, ...beside.spaces ?? []]),
         manageFrame(space),
@@ -2249,6 +2258,7 @@ let openingParts = (
   query.set('conversation', 'html')
   let plain = `${chat}?${query}`
   let aside = { turn: null, helpers: [] }
+  let find = conversationSearch()
   return {
     // The person's one conversation is called the same before it is in.
     title: primary ? CONVERSATION : space.operator,
@@ -2258,7 +2268,9 @@ let openingParts = (
     here,
     chat,
     column: true,
+    search: find.search,
     main: [
+      find.results,
       column(
         '',
         h(
@@ -2398,6 +2410,7 @@ let chatParts = async (
   // the words still go to the person's conversation. Each conversation keeps
   // its own draft.
   let boxed = fresh || !!talked.title
+  let find = boxed ? conversationSearch() : null
   let chat = chatPath(space.slug, shown)
   let canvasSlot: CanvasSlot | undefined = who.person && boxed
     ? canvasSlotAt(env, space, who.person, chat)
@@ -2441,8 +2454,9 @@ let chatParts = async (
     listed,
     column: true,
     skip,
+    search: find?.search,
     main: [
-      boxed ? conversationSearch() : null,
+      find?.results,
       // The conversation is drawn by the Builder object (operator-view.ts
       // `talk`).
       // Their address, which signs them in by a code and keeps the space,
@@ -2565,9 +2579,8 @@ let updateColumn = (
   content: Node,
   filter?: UpdateFilter,
 ) => {
-  let { tabs, search } = updatesControls(base, filter)
   return {
-    tabs,
+    ...updatesControls(base, filter),
     main: h(
       'div',
       {
@@ -2576,7 +2589,6 @@ let updateColumn = (
         'data-inbox-scope': who.person,
         'data-inbox-home': space.slug,
       },
-      search,
       content,
     ),
   }
@@ -2908,10 +2920,12 @@ let dashboardOn = (
   listed: null,
   current: ['dashboard'],
   here: dashboardPath(view.space.slug),
+  search: dashboardSearch(),
   skip: ['#content', 'Skip to content'],
   main: h(
     'div',
     {
+      id: 'dashboard',
       className: 'Dash',
       'data-view': 'dashboard',
       [DASHBOARD]: JSON.stringify(view),
@@ -3082,6 +3096,7 @@ export let matchesPage = async (
     listed: null,
     current: ['updates'],
     here: matchesAt(space, round),
+    search: matchesSearch(),
     skip: ['#content', 'Skip to content'],
     main: h(
       'div',
@@ -3089,6 +3104,7 @@ export let matchesPage = async (
       h(
         'div',
         {
+          id: 'matches',
           'data-view': 'matches',
           'data-matches-view': JSON.stringify(view),
         },
@@ -3503,8 +3519,8 @@ document.addEventListener('submit', async (event) => {
     showError(contact, 'The number could not be saved. Try again.')
   }
 }, { signal })
-// The box is ready to type in.
-form?.elements.say.focus()
+// A person may already be typing in search as the conversation opens.
+if (!document.activeElement?.matches('input[type=search]')) form?.elements.say.focus()
 // An ask another page typed for the person (public/edit.js: \`?say=\`) joins
 // what they had typed here, and leaves the address so a reload adds nothing.
 let typed = new URL(location.href).searchParams.get('say')

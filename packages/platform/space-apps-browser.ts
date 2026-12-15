@@ -13,6 +13,7 @@
  * @module
  */
 import { inPage } from '@yaks/ui/in-page'
+import { searchFor } from '@yaks/ux/search'
 import { fragment } from '@yaks/html/dom'
 import type { Client, Watch } from '@yaks/client'
 import { copying, shown } from '@yaks/ui/copy-browser'
@@ -88,15 +89,16 @@ export let bindApps = (
     morph(root, next, KEPT)
     shown(root)
   }
+  let form = searchFor(root)
   let sift = (e: Event) => {
-    let form = (e.target as Element).closest<HTMLFormElement>(
-      'form[data-find-apps]',
-    )
-    if (!form) return
     if (e.type == 'submit') e.preventDefault()
-    let field = (name: string) =>
-      form.querySelector<HTMLInputElement>(`[name=${name}]`)?.value ?? ''
-    view.sift = { q: field('q'), sort: field('sort') }
+    let input = e.target as HTMLInputElement
+    if (e.currentTarget == root && input.name != 'sort') return
+    view.sift = {
+      q: form?.querySelector<HTMLInputElement>('[name=q]')?.value ?? '',
+      sort: root.querySelector<HTMLSelectElement>('[name=sort]')?.value ??
+        view.sift.sort,
+    }
     win.history.replaceState(
       win.history.state,
       '',
@@ -107,12 +109,14 @@ export let bindApps = (
   let all = Object.values(watches)
   let off = all.map((w) => w.subscribe(() => draw()))
   root.addEventListener('input', sift)
-  root.addEventListener('submit', sift)
+  form?.addEventListener('input', sift)
+  form?.addEventListener('submit', sift)
   let uncopy = copying(root)
   if (all.some((w) => w.ready)) draw()
   return () => {
     root.removeEventListener('input', sift)
-    root.removeEventListener('submit', sift)
+    form?.removeEventListener('input', sift)
+    form?.removeEventListener('submit', sift)
     uncopy()
     for (let stop of off) stop()
     for (let w of all) w.close()

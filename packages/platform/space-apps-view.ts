@@ -84,17 +84,18 @@ export let sifted = <T extends Listed>(
     )
 }
 
-// The address keeps both the query and the chosen order.
-let finding = (sift: AppsView['sift']) =>
+let SEARCH = 'search-apps'
+
+/** The title bar's search and the list's order submit together. */
+export let appsSearch = (sift: AppsView['sift']) =>
+  h(Search, { id: SEARCH, label: 'Search apps', defaultValue: sift.q })
+
+let orderBy = (sort: string) =>
   h(
-    Search,
-    { label: 'Search apps', defaultValue: sift.q, 'data-find-apps': '' },
-    h(
-      Select,
-      { name: 'sort', 'aria-label': 'Order' },
-      ORDERS.map(([value, label]) =>
-        option(value, label, (sift.sort || 'changed') == value)
-      ),
+    Select,
+    { name: 'sort', form: SEARCH, 'aria-label': 'Order' },
+    ORDERS.map(([value, label]) =>
+      option(value, label, (sort || 'changed') == value)
     ),
   )
 
@@ -212,6 +213,7 @@ let listed = (view: AppsView, { apps, order }: AppsRows) => {
           : n == 1
           ? '1 app'
           : `${n} apps`,
+        actions: orderBy(view.sift.sort),
       },
       h(
         Rows,
@@ -275,7 +277,6 @@ export let appsView = (view: AppsView, rows: AppsRows): Kids =>
   h(
     Fragment,
     null,
-    finding(view.sift),
     view.undoTrash && trashed(view.undoTrash),
     // The connection check can finish after first paint. Keep the prompt
     // below an existing list and first on the empty page.

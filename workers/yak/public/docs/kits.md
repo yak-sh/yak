@@ -454,10 +454,11 @@ styles it needs.
 
 ## Parts for a list
 
-Place `Search` from `@yaks/ui/parts` directly below the page title. For a list
-already on the page, put `<Search label="Search apps" items="li" />` and the
-list in the same container. Call `searchLists(document)` from `@yaks/ux/search`
-once to filter the rows as the person types.
+Place `Search` on the right of the page’s `Toolbar`, after `Toolbar.Text` and
+before tabs and actions. On narrow screens the field expands from a search icon
+when focused. For a list with `id="apps"`, use
+`<Search label="Search apps" controls="apps" items="li" />` and call
+`searchLists(document)` from `@yaks/ux/search` once to filter as you type.
 
 A list read from the store is drawn through `Answer` from `@yaks/ux`, given
 `useAnswered(app, filter)`: it says `Loading…` until the store answers, draws

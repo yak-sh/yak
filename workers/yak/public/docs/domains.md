@@ -65,7 +65,7 @@ existing `.yaks.app` address in the meantime.
 
 ## Buying a domain
 
-In your space’s settings, open **Domains**. **Search your domains** filters
+In your space’s settings, open **Domains**. **Search** in the title bar filters
 domains the space already owns. To check a new name, type a name or a few words
 under **Find a domain**. Results show availability, the price for the first
 year, and the registrar’s yearly renewal price. An agent can search with

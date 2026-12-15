@@ -31,6 +31,13 @@ let sum = (days: Day[]) => days.reduce((n, d) => n + d.views, 0)
 let report = (id: string, title: string, total: number, ...body: ReactNode[]) =>
   h(Report, visitHeading(id, title, total), ...body)
 
+export let adminVisitsSearch = () =>
+  h(Search, {
+    label: 'Search spaces and apps',
+    items: '.Report_Item',
+    groups: '.Report_Column',
+  })
+
 /** The admin's Visits page from `v`, each place opening at `base/<space>`,
  * people's visits alone or every visit (`bots`); one sentence where the
  * platform cannot count (`v` null). */
@@ -66,11 +73,6 @@ export let adminVisitsView = (
     return report(id, title, n, n ? chart(days) : null)
   }
   return [
-    h(Search, {
-      label: 'Search spaces and apps',
-      items: '.Report_Item',
-      groups: '.Report_Column',
-    }),
     h(
       Form.Hint,
       null,

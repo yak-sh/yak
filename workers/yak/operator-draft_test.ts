@@ -928,6 +928,15 @@ test('swapping between conversations and leaving for Manage lets go of each chat
   let doc = first.document as unknown as Document
   let menu = doc.getElementById('menu')
   await first.heard()
+  let field = () =>
+    doc.querySelector<HTMLInputElement>(
+      '.Frame_Bar form[role=search]:not([hidden]) input[type=search]',
+    )!
+  let search = field()
+  let matches = doc.getElementById(search.getAttribute('aria-controls')!)!
+  search.value = 'millage'
+  search.dispatchEvent(new doc.defaultView!.Event('input', { bubbles: true }))
+  assertStringIncludes(matches.textContent!, 'Post the road millage notice')
   assert(!stays(doc), 'the navigator can leave the conversation in place')
   first.leave()
   // The tab's page graph stays open, holding no page's drafts or
@@ -943,6 +952,7 @@ test('swapping between conversations and leaving for Manage lets go of each chat
 
   let second = await visit(park, first.view)
   await second.heard()
+  assertEquals(field().value, '')
   assertEquals([second.sockets.length, second.conversing()], [0, 1])
   assertEquals(second.stores.length, 1)
   assertEquals(second.intervals.size, 1)

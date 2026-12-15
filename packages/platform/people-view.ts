@@ -792,14 +792,15 @@ export let peopleView = (
   ]
 }
 
-/** The server's People view and the status and content the page graph updates. */
-export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
+export let peopleSearch = () =>
   h(Search, {
-    key: 'search',
     label: 'Search people',
     items: '[data-search-text]',
     groups: '[data-members]',
-  }),
+  })
+
+/** The server's People view and the status and content the page graph updates. */
+export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
   h(ErrorNotice, { key: 'status', 'data-people-status': '' }),
   h(Stack, {
     as: 'section',

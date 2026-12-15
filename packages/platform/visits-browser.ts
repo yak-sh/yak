@@ -37,8 +37,11 @@ export let drawVisits = (
     appsOf(rows.apps, view.space),
     countsOf(rows.counts, view.space, !!view.bots),
   )
-  let tabs = root.ownerDocument.querySelector<HTMLElement>('[data-visits-tabs]')
-  if (tabs) tabs.hidden = hideTabs
+  for (
+    let control of root.ownerDocument.querySelectorAll<HTMLElement>(
+      '[data-visits-tabs], [data-visits-search]',
+    )
+  ) control.hidden = hideTabs
   next.append(fragment(root.ownerDocument, reports))
   morph(root, next, KEPT)
 }

@@ -20,27 +20,27 @@ import { empty } from './page-parts.ts'
  * it is and the zone its spaces answer under. */
 export type SharedView = { person: string; apex: string }
 
+export let sharedSearch = () =>
+  h(Search, { label: 'Search shared apps', items: '[data-words]' })
+
 /** The Shared with you page: the `apps` others let the person into. */
 export let sharedView = (view: SharedView, apps: Shared[]): Kids =>
   apps.length
-    ? [
-      h(Search, { label: 'Search shared apps', items: '[data-words]' }),
+    ? h(
+      Card,
+      null,
       h(
-        Card,
-        null,
-        h(
-          Rows,
-          { as: 'ul' },
-          apps.map((a) => {
-            let host = `${a.space}.${view.apex}`
-            return appTile(
-              { eid: a.eid, slug: a.slug, title: a.title },
-              { at: `https://${host}`, host, editor: true },
-            )
-          }),
-        ),
+        Rows,
+        { as: 'ul' },
+        apps.map((a) => {
+          let host = `${a.space}.${view.apex}`
+          return appTile(
+            { eid: a.eid, slug: a.slug, title: a.title },
+            { at: `https://${host}`, host, editor: true },
+          )
+        }),
       ),
-    ]
+    )
     : empty(
       'Nothing shared with you yet',
       h(

@@ -25,7 +25,9 @@ import { overlays } from '@yaks/ui/overlays'
  *
  * @module
  */
+import { type Clock, system } from '@yaks/fp'
 import { fragment } from '@yaks/html/dom'
+import { searchFor } from '@yaks/ux/search'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
@@ -49,8 +51,10 @@ import {
 } from './connections-page.ts'
 import {
   chosen,
+  connectionPath,
   type ConnectionsView,
   connectionsView,
+  connectionWords,
   holds,
 } from './connections-view.ts'
 
@@ -159,10 +163,13 @@ export let bindConnections = (
   win:
     & Pick<Window, 'location' | 'history' | 'addEventListener'>
     & Partial<Pick<Window, 'removeEventListener' | 'open'>> = globalThis,
+  after: Clock['after'] = system.after,
 ): () => void => {
   let view = JSON.parse(root.dataset.connectionsView!) as ConnectionsView
   overlays(root.ownerDocument)
   let placed = (id: string) => !!root.ownerDocument.getElementById(id)
+  let find = searchFor(root)
+  let field = find?.querySelector<HTMLInputElement>('input[name=q]')
   let space = view.space.eid
   let path = win.location.pathname
   let origin = new URL(win.location.href).origin
@@ -242,6 +249,10 @@ export let bindConnections = (
     // The field keeps the space typed before the next word. Only the
     // page graph's query needs the normalized address.
     let asked = search.toString()
+    if (field && drew?.ask != asked) {
+      let words = connectionWords(search)
+      if (field.value != words) field.value = words
+    }
     let same = drew?.c == held && drew.ask == asked
     if (!same || !chooseConnection(root, held, key ?? null)) {
       drawConnections(root, { ...view, ask: asked }, held, key ?? null)
@@ -264,8 +275,10 @@ export let bindConnections = (
       if (!form.hasAttribute('data-save-reset')) form[SAVE_THROUGH] = press
     }
   }
+  let stopSearch: (() => void) | undefined
   // The page at `to`, whose search is what the page asks of its row.
   let go = (to: URL, push = true) => {
+    stopSearch?.()
     let at = `${to.pathname}${to.search}${to.hash}`
     if (push) win.history.pushState(null, '', at)
     else win.history.replaceState(null, '', at)
@@ -354,27 +367,23 @@ export let bindConnections = (
     e.preventDefault()
     shut()
   }
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let searching = (form: HTMLFormElement) => {
-    let to = new URL(form.action, win.location.href)
-    for (let [k, v] of new FormData(form)) to.searchParams.set(k, String(v))
+  let searching = () => {
+    let to = connectionPath(view, held, here().searchParams.has('trash'))
+    to.searchParams.set('q', field!.value)
     go(to, false)
   }
-  let typed = (e: Event) => {
-    let form = (e.target as Element).closest<HTMLFormElement>('form[data-find]')
-    if (!form) return
-    clearTimeout(timer)
-    timer = setTimeout(() => searching(form), 200)
+  let typed = () => {
+    stopSearch?.()
+    stopSearch = after(200, searching)
+  }
+  let submit = (event: Event) => {
+    event.preventDefault()
+    searching()
   }
   let sent = async (e: Event) => {
     if (e.defaultPrevented) return
     let event = e as SubmitEvent
     let form = event.target as HTMLFormElement
-    if (form.matches('[data-find]')) {
-      event.preventDefault()
-      clearTimeout(timer)
-      return searching(form)
-    }
     let by = event.submitter as HTMLButtonElement | null
     let target = by?.getAttribute('formtarget') ?? form.getAttribute('target')
     let to = new URL(form.getAttribute('action') ?? '', win.location.href)
@@ -430,17 +439,19 @@ export let bindConnections = (
   root.ownerDocument.addEventListener(DRAW, drawing)
   root.addEventListener('click', click)
   root.addEventListener('cancel', cancel, true)
-  root.addEventListener('input', typed)
+  find?.addEventListener('input', typed)
+  find?.addEventListener('submit', submit)
   root.addEventListener('submit', sent)
   root.addEventListener('toggle', icon, true)
   win.addEventListener('popstate', moved)
   asking(base)
   draw()
   return () => {
-    clearTimeout(timer)
+    stopSearch?.()
     root.removeEventListener('click', click)
     root.removeEventListener('cancel', cancel, true)
-    root.removeEventListener('input', typed)
+    find?.removeEventListener('input', typed)
+    find?.removeEventListener('submit', submit)
     root.removeEventListener('submit', sent)
     root.removeEventListener('toggle', icon, true)
     for (let close of icons.values()) close()

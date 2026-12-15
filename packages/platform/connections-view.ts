@@ -1727,6 +1727,45 @@ export let chosen = (
   }
 }
 
+/** A search keeps the space, inspection, requested services and open trash. */
+export let connectionPath = (
+  view: ConnectionsView,
+  c?: Connections,
+  trash = false,
+) => {
+  let context = new URL(
+    enabling(
+      view.inspection ?? managePath('connections', view.space.slug),
+      c?.enable,
+    ),
+    'https://page.invalid',
+  )
+  if (trash) context.searchParams.set('trash', '1')
+  return context
+}
+
+/** The untrimmed words to keep in the field between keystrokes. */
+export let connectionWords = (asked: URLSearchParams) =>
+  asked.getAll('q').join(',')
+
+/** The search in the Connections page title bar. */
+export let connectionsSearch = (view: ConnectionsView, c: Connections) => {
+  let asked = new URLSearchParams(view.ask)
+  let context = connectionPath(view, c, asked.has('trash'))
+  return h(
+    Search,
+    {
+      label: 'Search connections',
+      defaultValue: connectionWords(asked),
+      action: context.pathname,
+      'data-search-get': view.inspection ? '' : undefined,
+    },
+    [...context.searchParams].map(([name, value]) =>
+      h(Form.Hidden, { key: name, name, value })
+    ),
+  )
+}
+
 /** The Connections page of `view`'s space, drawn from `c`, its one dialog
  * showing what `opened` names: a connection by its eid or its service's name,
  * a loan, an MCP server (`mcp:<id>`), or a service to connect; by default
@@ -1744,13 +1783,9 @@ export let connectionsView = (
   let current = at.spaces?.find((s) => s.slug == at.space)
   let spaceName = view.space.title || current?.title || at.space
   let host = spaceHost(env, at.space)
-  let context = new URL(
-    enabling(inspection ?? managePath('connections', at.space), c.enable),
-    'https://page.invalid',
-  )
+  let context = connectionPath(view, c)
   let asked = new URLSearchParams(view.ask)
-  let words = asked.getAll('q').join(',')
-  let q = words.trim()
+  let q = connectionWords(asked).trim()
   let mcp = asked.get('mcp')
   if (!opened && mcp) opened = `mcp:${mcp}`
   if (q) context.searchParams.set('q', q)
@@ -2004,22 +2039,6 @@ export let connectionsView = (
       `catalog:${i.name}`,
       opens('Connect', opening(action, i.name)),
     )
-  let finding = h(
-    Search,
-    {
-      key: 'search',
-      label: 'Search connections',
-      defaultValue: words,
-      action: context.pathname,
-      ...inspection ? { 'data-search-get': '' } : { 'data-find': '' },
-    },
-    inspection
-      ? [...new URL(inspection, context).searchParams.entries()]
-        .map(([name, value]) => h(Form.Hidden, { key: name, name, value }))
-      : null,
-    c.enable?.length ? held('enable', c.enable.join(',')) : null,
-    trashOpen ? held('trash', '1') : null,
-  )
   // A category opens the services of its kind, as a search for it.
   let browse = (k: { name: string; label: string }) => {
     let to = new URL(action, context)
@@ -2307,7 +2326,6 @@ export let connectionsView = (
       'data-connections': '',
       'data-bind-save': inspection ? undefined : '',
     }, [
-      finding,
       h(ErrorNotice, { 'data-connections-status': '' }),
       missing
         ? h(

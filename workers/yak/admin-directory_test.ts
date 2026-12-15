@@ -2,6 +2,7 @@
 // search and a row's page find, read from the directory as it keeps them.
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
+import { parseHTML } from 'linkedom'
 import { answer, PAGE, staff } from './admin.ts'
 import { directoryOf, META } from './directory.ts'
 import { COOKIE, sign, verify } from '@yaks/platform/token'
@@ -103,6 +104,19 @@ test("the admin's people list shows who a search finds, and nobody else", async 
   assertEquals(
     (await html('/admin/people?q=nobody')).text.includes('ann@x.com'),
     false,
+  )
+})
+
+test('the directory keeps the query and test accounts in the title bar search', async () => {
+  let { text } = await html('/admin/people?q=ann&tests=1')
+  let { document } = parseHTML(text)
+  let form = document.querySelector('.Frame_Bar form[role=search]')!
+  assertEquals(form.getAttribute('action'), '/admin/people')
+  assertEquals(
+    [...form.querySelectorAll('input')].map((
+      field,
+    ) => [field.name, field.value]),
+    [['q', 'ann'], ['tests', '1']],
   )
 })
 

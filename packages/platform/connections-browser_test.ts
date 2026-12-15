@@ -1,6 +1,6 @@
 import { drawnRows } from './page-graph.ts'
 import { DRAW, type Drawing } from '@yaks/ui/navigate'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
 import { bindConnections, drawConnections } from './connections-browser.ts'
@@ -110,7 +110,8 @@ let bound = (
   let asked: string[] = []
   let watch = g.watch
   g.watch = ((line: string) => (asked.push(line), watch(line))) as typeof watch
-  bindConnections(root, g, win)
+  let time = clock()
+  bindConnections(root, g, win, time.after)
   let doc = root.ownerDocument
   let shownBody = () =>
     root.querySelector('dialog .Modal_Body:not([hidden]) h2')?.textContent ??
@@ -138,7 +139,19 @@ let bound = (
     doc.dispatchEvent(new doc.defaultView!.CustomEvent(DRAW, { detail }))
     return detail.draw
   }
-  return { root, g, held, asked, went, win, shownBody, press, click, fromFrame }
+  return {
+    root,
+    g,
+    held,
+    asked,
+    went,
+    win,
+    shownBody,
+    press,
+    click,
+    fromFrame,
+    time,
+  }
 }
 let ok = (b: Bundle[]) =>
   Promise.resolve([actedRow(b[0].entity.eid, { say: 'Saved.' })])
@@ -452,14 +465,20 @@ test('a refusal of a press from a menu is said where the person is looking, and 
   equal(dialog(open), 'Weather is still in use.')
 })
 
-test('search narrows existing cards immediately and adds catalog matches when they arrive', () => {
+test('search narrows existing cards immediately and adds catalog matches when they arrive', async () => {
   let catalog = { q: '', featured: [], kinds: [], found: [], matched: 0 }
   let c = connections({ list: [shown('weather'), shown('mail')], catalog })
-  let { root, held, asked, fromFrame } = bound({ c })
+  let { root, held, asked, fromFrame, time } = bound({ c })
   let field = () =>
-    root.querySelector<HTMLInputElement>('[role=search] [name=q]')!
+    root.ownerDocument.querySelector<HTMLInputElement>(
+      'header [role=search] [name=q]',
+    )!
   let before = field()
-  fromFrame('?q=mail+')!()
+  before.value = 'mail '
+  before.dispatchEvent(
+    new root.ownerDocument.defaultView!.Event('input', { bubbles: true }),
+  )
+  await time.advance(200)
   equal(asked.at(-1), connectionsPage(SPACE, 'q=mail'))
   equal(root.querySelector('a[href$="#weather"]'), null)
   equal(!!root.querySelector('a[href$="#mail"]'), true)
@@ -484,7 +503,9 @@ test('MCP and unlisted API key cards open their own dialogs and preserve catalog
   let dialog = root.querySelector('dialog')!
   equal(dialog.hasAttribute('open'), false)
   equal(
-    root.querySelector<HTMLInputElement>('[role=search] [name=q]')?.value,
+    root.ownerDocument.querySelector<HTMLInputElement>(
+      'header [role=search] [name=q]',
+    )?.value,
     'crm',
   )
   click(root.querySelector('#find a[href$="#new%3Amcp"]')!)

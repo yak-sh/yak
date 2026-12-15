@@ -7,7 +7,7 @@ import { writes } from '@yaks/member'
 import { Head } from '@yaks/ui/parts'
 import { EntityDetail } from '@yaks/ux/entity-popup'
 import { taskItem } from '@yaks/platform/task-rows'
-import { taskDetail, tasksView } from '@yaks/platform/tasks-view'
+import { taskDetail, tasksSearch, tasksView } from '@yaks/platform/tasks-view'
 import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
 import { apex, url } from '@yaks/platform/host'
 import { operatorDoor } from './build-door.ts'
@@ -121,6 +121,7 @@ export let tasksPage = async (
       }),
       title,
       sub: space.title,
+      search: item ? null : tasksSearch(),
       person: who.person,
       apex: apex(env),
       sidecar: beside?.panes?.sidecar,

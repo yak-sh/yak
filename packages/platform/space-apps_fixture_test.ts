@@ -1,9 +1,9 @@
 import type { Bundle } from '@yaks/graph'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { createElement as h } from 'react'
+import { cloneElement, createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { drawnRows } from './page-graph.ts'
-import { type AppsView, appsView } from './space-apps-view.ts'
+import { appsSearch, type AppsView, appsView } from './space-apps-view.ts'
 import { AGENTS, agentsOf, agentsRow } from './agents.ts'
 import {
   appRepairs,
@@ -96,7 +96,16 @@ export let page = (
       ),
     ),
   )
-  let { document } = parseHTML(`<html><body>${html}</body></html>`)
+  let bar = renderToString(
+    h(
+      'header',
+      null,
+      cloneElement(appsSearch(view.sift), { controls: 'content' }),
+    ),
+  )
+  let { document } = parseHTML(
+    `<html><body>${bar}<main id="content">${html}</main></body></html>`,
+  )
   return document.querySelector<HTMLElement>('[data-view]')!
 }
 

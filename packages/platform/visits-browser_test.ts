@@ -44,13 +44,16 @@ test('views that stop being countable say so in place of the charts', () => {
   let tabs = root.ownerDocument.querySelector<HTMLElement>(
     '[data-visits-tabs]',
   )!
-  equal(tabs.hidden, false)
+  let search = root.ownerDocument.querySelector<HTMLElement>(
+    '[data-visits-search]',
+  )!
+  equal([tabs.hidden, search.hidden], [false, false])
   set(rows([RECIPES], null))
   equal(root.textContent!.includes('not switched on'), true)
   equal(root.querySelector('.Chart'), null)
-  equal(tabs.hidden, true)
+  equal([tabs.hidden, search.hidden], [true, true])
   set(rows())
-  equal(tabs.hidden, false)
+  equal([tabs.hidden, search.hidden], [false, false])
   set(rows([], new Map()))
-  equal(tabs.hidden, true)
+  equal([tabs.hidden, search.hidden], [true, true])
 })

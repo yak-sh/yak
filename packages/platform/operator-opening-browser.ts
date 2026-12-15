@@ -7,8 +7,9 @@ import { inPage } from '@yaks/ui/in-page'
 import { type Later, whenIdle } from '@yaks/ui/idle'
 import { LEAVE, leaving, PAGE, SHOWN, sources, swap } from '@yaks/ui/navigate'
 import { retryLoading } from '@yaks/ui/interaction'
+import { searchFor } from '@yaks/ux/search'
 import { keptChat } from './operator-copy-browser.ts'
-import { VIEW, VIEWED } from './talk-views.ts'
+import { CONVERSATION_RESULTS, VIEW, VIEWED } from './talk-views.ts'
 
 let delivered = async (doc: Document, signal: AbortSignal) => {
   // Let the parser finish appending the shell's nodes before swapping them.
@@ -54,6 +55,14 @@ export let openSlot = (
     present() && !view?.hidden && !frame?.hasAttribute('inert')
   let { operatorOpening: path, person, space } = slot.dataset
   if (!path || !person || !space) return stage('unnamed'), undefined
+  // The search field stays mounted through the swap. The conversation
+  // searches the words already typed as soon as its messages arrive.
+  let results = view?.querySelector('#' + CONVERSATION_RESULTS)
+  if (results) {
+    searchFor(results)?.addEventListener('submit', (e) => e.preventDefault(), {
+      signal,
+    })
+  }
   stage('bound')
   let initial = new URL(path, win.location.href)
   // Keep the conversation door and history range, but ask for the app

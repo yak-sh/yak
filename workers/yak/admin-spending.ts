@@ -657,6 +657,13 @@ let grants = (pools: CreditPool[], now: number) =>
     ),
   )
 
+export let spendingSearch = () =>
+  h(Search, {
+    label: 'Search spending',
+    items: '[data-sort-values], .Rows_Item, .Directory_Facts',
+    groups: 'section.Stack',
+  })
+
 /** The page's body: each day, the top spaces, the top conversations, every
  * conversation and helper, and what each request carries. */
 export let spendingBody = (
@@ -673,11 +680,6 @@ export let spendingBody = (
   return h(
     Fragment,
     null,
-    h(Search, {
-      label: 'Search spending',
-      items: '[data-sort-values], .Directory_Item, .Directory_Facts',
-      groups: 'section.Stack',
-    }),
     daily(spaces, asked, now),
     pools.length ? grants(pools, now) : null,
     byWho(attributed, names, base, now),

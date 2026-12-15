@@ -1,7 +1,8 @@
 import { equal, test } from '@yaks/testing'
 import { apps, appsAt, NAMES, names, page } from './space-apps_fixture_test.ts'
 
-let search = (at: HTMLElement) => at.querySelector('form[data-find-apps]')
+let search = (at: HTMLElement) =>
+  at.ownerDocument.querySelector('header form[role=search]')
 
 test('both short and long lists can be searched and ordered, newest change first', () => {
   equal(!!search(page(appsAt(), apps(2))), true)
@@ -17,7 +18,10 @@ test('both short and long lists can be searched and ordered, newest change first
 test('what the address asked for, the page answers sifted', () => {
   let asked = page(appsAt({ sift: { q: 'E M', sort: 'name' } }), apps(10))
   equal(names(asked), ['Elm', 'Gem'])
-  equal(asked.querySelector('input[name=q]')?.getAttribute('value'), 'E M')
+  equal(
+    search(asked)?.querySelector('input[name=q]')?.getAttribute('value'),
+    'E M',
+  )
   equal(!!asked.querySelector('option[value=name][selected]'), true)
   let none = page(appsAt({ sift: { q: 'zebra', sort: '' } }), apps(10))
   equal(names(none), [])

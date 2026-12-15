@@ -437,7 +437,7 @@ test('searching spending narrows the sorted rows and clearing keeps their order'
   let doc = page.document
   searchLists(doc)
   let field = doc.querySelector<HTMLInputElement>(
-    '[role=search] input[type=search]',
+    '.Frame_Bar input[type=search]',
   )!
   let type = (words: string) => {
     field.value = words
