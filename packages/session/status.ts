@@ -933,7 +933,12 @@ export let sessionStatus = {
           ? [as(
             fn(
               'coalesce',
-              col('tables', 'shape'),
+              sub(select({
+                cols: [col('tables', 'shape')],
+                from: table('entity', 'owner'),
+                joins: archetype('owner').slice(1),
+                where: eq(col('id', 'owner'), col('entity', 'i')),
+              })),
               iff(
                 isNull(col('entity', 'i')),
                 anchor('newest_tables'),
@@ -954,20 +959,11 @@ export let sessionStatus = {
             ge(col('seq', 'i'), start),
           ),
         ),
-        ...typed
-          ? [
-            left(
-              table('entity', 'owner'),
-              eq(col('id', 'owner'), col('entity', 'i')),
-            ),
-            left(
-              table('archetype', 'shape'),
-              eq(col('entity', 'shape'), col('archetype', 'owner')),
-            ),
-          ]
-          : [],
       ],
       where: or(isNull(anchor('newest_seq')), notNull(col('entity', 'i'))),
+      // Keep each row's shape read once: flattened into the turn, the scalar
+      // would run again at every component the turn asks it about.
+      ...typed ? { limit: lit(-1) } : {},
     })
     let wears = typed
       ? (comp: string) => holds(col('tables', 'span'), comp)
