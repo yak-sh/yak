@@ -1401,7 +1401,7 @@ let unloaded = (modules: Module[], e: unknown) => {
       'app',
       `the app's own code failed to load: ${
         said.replace(/\s+/g, ' ').trim()
-      }; fix that file, the prior worker is unchanged`,
+      }. Fix that file before retrying the upload.`,
     )
     : e
 }

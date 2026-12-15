@@ -1,5 +1,6 @@
 import { whole } from '@yaks/query'
 import { relayAppAccount } from '@yaks/cloudflare/app-account'
+import { CallError } from '@yaks/tools/errors'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -118,6 +119,8 @@ let fixture = async (vault = false) => {
   let uploadedFiles: FormData[] = []
   let state = {
     fail: '',
+    failMessage: 'Authentication error: test-token\n',
+    failedFile: '',
     objects: new Set<string>(),
     scripts: new Set<string>(),
     beforeCreate: undefined as (() => Promise<unknown>) | undefined,
@@ -162,7 +165,7 @@ let fixture = async (vault = false) => {
         success: false,
         errors: [{
           code: 10000,
-          message: 'Authentication error: test-token\n',
+          message: state.failMessage,
         }],
       }, { status: 403 })
     }
@@ -232,9 +235,11 @@ let fixture = async (vault = false) => {
     env,
     worker: async (files: Record<string, string>) => {
       let read = (path: string) =>
-        Promise.resolve(
-          path in files ? new TextEncoder().encode(files[path]) : null,
-        )
+        path == state.failedFile
+          ? Promise.reject(Error('private file error'))
+          : Promise.resolve(
+            path in files ? new TextEncoder().encode(files[path]) : null,
+          )
       let space = (await dir.space('ada'))!
       return deployWorker(env, space, app, read, await configured(read))
     },
@@ -615,6 +620,46 @@ test('a refused provisioning scope keeps draft files private and uploads no work
     } finally {
       await k.done()
     }
+  }
+})
+
+test('worker preparation reports a failed module read and preserves a script refusal', async () => {
+  let k = await fixture()
+  try {
+    k.state.failedFile = 'helper.js'
+    let result = await k.worker(sources({}, {
+      'worker.js': "import './helper.js'; export default { fetch() {} }",
+      'helper.js': 'export const helper = 1',
+    }))
+    assertStringIncludes(refusal(result), 'modules')
+    assertEquals(k.uploads.length, 0)
+    k.state.fail = '/scripts/'
+    k.state.failMessage = 'worker.js:1:2 failed loading module'
+    await k.write({})
+    let error = await assertRejects(() => k.tool('app_deploy'), CallError)
+    assertEquals(error.code, 'app')
+    assertStringIncludes(error.message, 'worker.js:1:2')
+  } finally {
+    await k.done()
+  }
+})
+
+test('a refused release upload reports the shared storage code already uploaded', async () => {
+  let k = await fixture()
+  try {
+    await k.write({
+      durable_objects: { bindings: [{ name: 'ROOM', class_name: 'Room' }] },
+    })
+    k.state.beforeUploadReply = () => {
+      k.state.fail = '/scripts/'
+      return Promise.resolve()
+    }
+    let error = await assertRejects(() => k.tool('app_deploy'), Error)
+    assertEquals(k.uploads.length, 1)
+    assertStringIncludes(error.message, 'Shared storage code was updated')
+    assertEquals((await k.dir.deploys(k.app)).length, 0)
+  } finally {
+    await k.done()
   }
 })
 

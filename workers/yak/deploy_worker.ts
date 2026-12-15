@@ -19,7 +19,6 @@ import type { Compiled } from './esbuild.ts'
 import { meta } from './speaks.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
-import { part } from '@yaks/effects/progress'
 import { caught } from '@yaks/workerd/defects'
 import { connectedEnv } from './connections.ts'
 import { scriptName } from './dispatch.ts'
@@ -76,12 +75,25 @@ export let deployWorker = async (
   let why = unreached(space, app, config)
   if (why) refused.push(why)
   let main = compiled?.source ?? config.main ?? WORKER
+  let worker = ''
+  let failed = (error: unknown, request: string, message: string) => {
+    if (error instanceof CallError) throw error
+    caught(error, { request, space: space.slug, app: app.slug })
+    return { worker, ready: false, lines: [...report, message] }
+  }
   // The app's bindings and whether it has a server source, read together.
-  let [held, has] = await Promise.all([
+  let input = await Promise.all([
     asked,
     compiled != null || read(main).then((bytes) => bytes != null),
-  ])
-  let worker = ''
+  ]).catch((error) =>
+    failed(
+      error,
+      'worker source',
+      'We couldn’t read the worker source or its bindings. No upload was attempted.',
+    )
+  )
+  if ('ready' in input) return input
+  let [held, has] = input
   let unchanged = 'the files remain staged; the prior worker is unchanged'
   if (!has && config.main) {
     refused.push(
@@ -123,7 +135,13 @@ export let deployWorker = async (
   let reading = Promise.all([
     connectedEnv(env, app),
     compiled?.modules ?? carried(read, config.main),
-  ])
+  ]).catch((error) =>
+    failed(
+      error,
+      'worker inputs',
+      'We couldn’t load the worker’s connections or modules. No upload was attempted.',
+    )
+  )
   reading.catch(() => {})
   try {
     bound = await provision(env, app, store, config, held)
@@ -150,7 +168,9 @@ export let deployWorker = async (
   // answered none: never empty once something is up, since an empty worker
   // is a release that built none, and its pages ask for no worker at all
   // (dispatch.ts `called`).
-  let [secrets, modules] = await reading
+  let prepared = await reading
+  if ('ready' in prepared) return prepared
+  let [secrets, modules] = prepared
   let settings = compiled ? { ...config, main: compiled.main } : config
   let owner = scriptName(store)
   // A release's binding points at the app's stable script. Publish its
@@ -158,10 +178,12 @@ export let deployWorker = async (
   // script owns migration history, storage and retirement requests.
   let separate = target != store &&
     (config.durable_objects?.bindings.length || config.migrations?.length)
+  let updated = false
   let send = async () => {
     let classes = separate
       ? await upload(env, store, modules, settings, bound, undefined, secrets)
       : undefined
+    updated = !!classes
     let release = await upload(
       env,
       target,
@@ -173,28 +195,28 @@ export let deployWorker = async (
     )
     return { release, classes: classes ?? release }
   }
-  let uploaded = await part(
-    () => clock ? clock.time('worker_upload', send) : send(),
-    (error) => {
-      if (error instanceof CallError) throw error
-      caught(error, {
-        request: 'worker upload',
-        space: space.slug,
-        app: app.slug,
-      })
-    },
-  )
-  if (!uploaded.ok) {
-    return {
-      worker,
-      ready: false,
-      lines: [
-        ...report,
-        'The worker host didn’t confirm the upload. The live version hasn’t changed.',
-      ],
-    }
-  }
-  let { release, classes } = uploaded.value
+  let uploaded = await (clock ? clock.time('worker_upload', send) : send())
+    .catch((error) => {
+      let kept = 'Shared storage code was updated.'
+      if (updated && error instanceof CallError) {
+        throw new CallError(
+          error.code,
+          kept + ' ' + error.summary,
+          error.detail,
+        )
+      }
+      return failed(
+        error,
+        'worker upload',
+        updated
+          ? kept + ' The worker host didn’t confirm the release upload.'
+          : separate
+          ? 'The worker host didn’t confirm the update to shared storage code. Check the storage classes before retrying.'
+          : 'The worker host didn’t confirm the upload.',
+      )
+    })
+  if ('ready' in uploaded) return uploaded
+  let { release, classes } = uploaded
   worker = release.worker || scriptName(target)
   let retirement = await retirementRequested(
     env,
