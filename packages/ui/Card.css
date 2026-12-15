@@ -19,6 +19,11 @@
   min-width: 0;
   margin: 0;
 }
+/* Its own display would show a card the page hid, and a stack would hold it
+   with no gap, as the stack spaces only cards that show (Stack.css). */
+.Card[hidden] {
+  display: none;
+}
 /* A narrow head wraps rather than squeezing its title: how it stands goes
    under the title, and the actions under that, still at the right. */
 .Card_Head {

@@ -1503,14 +1503,24 @@
     min-height: var(--control-height);
     padding-block: .35rem;
   }
-  /* The offer of alerts over the box (operator-page.ts `alertsOffer`). Once
+  /* The offer of alerts over the box (operator-page.ts `alertsOffer`), one
+     small line. Once
      taken, its word that alerts are on stands in the offer's place a few
      seconds, then fades and gives the room back (alerts-browser.ts). */
-  .Talk_Alerts > [data-shows=on],
-  .Talk_Alerts > [data-shows=away] {
+  .Talk_Alerts > [data-shows] {
     margin: 0 0 .5rem;
     color: var(--muted);
+    font-size: var(--small);
     text-align: center;
+  }
+  .Talk_Alerts > [data-shows] > p {
+    margin: 0;
+  }
+  .Talk_Alerts [data-turn-on] {
+    --button-ink: var(--link);
+  }
+  .Talk_Alerts > [data-shows=on],
+  .Talk_Alerts > [data-shows=away] {
     animation: Talk_Fade .6s ease 4s forwards;
   }
   /* Where the offer went stays long enough to read and follow. */

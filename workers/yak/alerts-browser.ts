@@ -168,7 +168,7 @@ export let offer = async (root: Document = document, signal?: AbortSignal) => {
     { signal },
   )
   if (asked != 'offer') return
-  card.querySelector('.Button-go')!.addEventListener(
+  card.querySelector('[data-turn-on]')!.addEventListener(
     'click',
     pressed(async () => {
       await allow(

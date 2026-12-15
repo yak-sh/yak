@@ -37,7 +37,7 @@ import {
 } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import type { Staging } from '@yaks/web/stage'
-import { Button, Card, Empty, Icon, Stack } from '@yaks/ui/parts'
+import { Button, Empty, Icon, Stack } from '@yaks/ui/parts'
 import { WAS } from '@yaks/platform/operator-approval-card'
 import type { Env } from './env.ts'
 import {
@@ -259,16 +259,18 @@ let WORDS = 1024 * 1024
 
 /**
  * Alerts on this device, offered in the conversation (alerts-browser.ts
- * `offer`) when the Operator starts work that will take a while: one press
- * allows this browser's notifications and chooses them as how the person is
- * alerted, and Not now (`declined`) puts it away for good, saying where it
- * went: the Alerts setting (`alertsCard`) stays one tap away. On an iPhone's
- * browser it says to add the page to the Home Screen first, since Apple
- * pushes only to a page opened from there. Every part is hidden until the
- * script knows what this device can do, whether it already brings alerts
- * (`on`: notifications are the person's choice) and that the work is long.
- * `count` is how many things need them, which the installed page's icon
- * shows. Nothing is offered where yaks.app has no VAPID key (`key`).
+ * `offer`) when the Operator starts work that will take a while, in one
+ * small line over the box: one press allows this browser's notifications
+ * and chooses them as how the person is alerted, and Not now (`declined`)
+ * puts it away for good, saying where it went: the Alerts setting
+ * (`alertsCard`) stays one tap away. On an iPhone's browser the line says
+ * to add the page to the Home Screen instead, since Apple pushes only to a
+ * page opened from there. Every line is hidden until the script knows what
+ * this device can do, whether it already brings alerts (`on`: notifications
+ * are the person's choice) and that the work is long, and it shows only the
+ * one that fits. `count` is how many things need them, which the installed
+ * page's icon shows. Nothing is offered where yaks.app has no VAPID key
+ * (`key`).
  */
 export let alertsOffer = (
   at: string,
@@ -278,17 +280,22 @@ export let alertsOffer = (
   declined = false,
 ) => {
   if (!key) return null
-  let notNow = h(
-    Button,
-    { type: 'button', mod: 'quiet', 'data-not-now': '' },
-    'Not now',
-  )
   let asked = (name: string, words: string, ...actions: Node[]) =>
     h(
-      Card,
+      'div',
       { 'data-shows': name, hidden: true },
-      h('p', null, words),
-      h(Card.Actions, null, ...actions, notNow),
+      h(
+        'p',
+        null,
+        words,
+        ' ',
+        ...actions,
+        h(
+          Button,
+          { type: 'button', mod: 'quiet', 'data-not-now': '' },
+          'Not now',
+        ),
+      ),
       h(Notice, { 'data-status': '', role: 'status' }),
       h(ErrorNotice.Slot, null, h(ErrorNotice, null)),
     )
@@ -305,12 +312,16 @@ export let alertsOffer = (
     declined ? null : [
       asked(
         'offer',
-        'Get an alert on this device when your Operator finishes the request?',
-        h(Button, { type: 'button', mod: 'go' }, 'Turn on alerts'),
+        'Get an alert when your Operator finishes?',
+        h(
+          Button,
+          { type: 'button', mod: 'quiet', 'data-turn-on': '' },
+          'Turn on alerts',
+        ),
       ),
       asked(
         'install',
-        'To get an iPhone alert when your Operator finishes, tap Share, then Add to Home Screen. Open the Operator from your Home Screen to enable alerts.',
+        'For an iPhone alert when your Operator finishes, tap Share, then Add to Home Screen, and open the Operator from there.',
       ),
       h(
         'p',

@@ -67,7 +67,7 @@ onPage('the offer asks only once the Operator starts long work', async (p) => {
   assertEquals(p.shown('offer'), false)
   p.long()
   await p.done
-  assertEquals(p.shown('offer'), true)
+  assertEquals([p.shown('offer'), p.shown('install')], [true, false])
 })
 
 onPage(
