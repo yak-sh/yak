@@ -7,9 +7,11 @@ import { assertMatch } from '@std/assert'
 import { digest } from '@yaks/graph/sha256'
 import { parseHTML } from 'linkedom'
 import { KERNEL } from '@yaks/platform/meta'
+import { inline } from '@yaks/platform/woven'
 import { connector, seed, unique } from './probe.ts'
 import { serverSource, workerKernel } from './worker-probe.ts'
 
+let policy = "default-src 'none'; script-src 'self'; style-src 'self'"
 let worker = 'data:text/javascript,' + encodeURIComponent(`export default {
   fetch: async (req, env) => {
     let url = new URL(req.url)
@@ -24,6 +26,12 @@ let worker = 'data:text/javascript,' + encodeURIComponent(`export default {
         '<link rel="stylesheet" href="private.css">' +
         '<img src="' + new URL('art/p.svg', url).href + '"><img src="drawn.png"><a href="art/p.svg">p</a>',
         'text/html')
+    }
+    if (path == '/with-policy') {
+      let file = await env.FILES.fetch('/with-policy.html')
+      let headers = new Headers(file.headers)
+      headers.set('content-security-policy', ${JSON.stringify(policy)})
+      return new Response(file.body, { status: file.status, headers })
     }
     if (path == '/studio') {
       return text('<base href="' + mount + 'styles/">' +
@@ -98,6 +106,12 @@ await agent.tool('app_files', {
     { path: 'fonts/f.ttf', content: 'font bytes' },
     { path: 'art/p.svg', content: '<svg>art</svg>' },
     { path: 'views.js', content: 'export let view = 1' },
+    {
+      path: 'with-policy.html',
+      content: '<html><head></head><body>' +
+        '<script type="module" src="./views.js"></script>' +
+        '<script>throw Error("author code")</script></body></html>',
+    },
   ],
 })
 await agent.tool('app_deploy', { space, app: 'made' })
@@ -177,6 +191,31 @@ test("a worker's page names release files by their hashes", async () => {
   assertMatch(html, /<a href="art\/p.svg">/)
   // And it wears the platform's reporter, as every page does.
   assertMatch(html, /data-yak-version/)
+})
+
+test("a worker's policy admits the import map generated for its release files", async () => {
+  let page = await at('/made/with-policy')
+  equal(page.status, 200)
+  let html = await page.text()
+  let maps = [...html.matchAll(/<script type="importmap">([^<]+)<\/script>/g)]
+  equal(maps.length, 1)
+  let body = maps[0][1]
+  let view = JSON.parse(body).imports['/made/views.js']
+  assertMatch(view, release('views.js'))
+  equal((await at(view)).status, 200)
+  let csp = page.headers.get('content-security-policy')!.split(', ')[0]
+  let header = csp.split('; ').find((value) => value.startsWith('script-src '))
+  equal(header?.split(' ').includes((await inline(body)).hash), true)
+  equal(
+    header?.split(' ').includes(
+      (await inline('throw Error("author code")')).hash,
+    ),
+    false,
+  )
+  equal(csp.split('; ').filter((value) => !value.startsWith('script-src ')), [
+    "default-src 'none'",
+    "style-src 'self'",
+  ])
 })
 
 test('a worker links a release stylesheet relative to its page base', async () => {

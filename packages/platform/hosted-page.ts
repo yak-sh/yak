@@ -17,7 +17,7 @@ import { pageScript, type Scripts } from './page-script.ts'
 import { included, type ReadPartial } from './partials.ts'
 import { type PageHref } from './files.ts'
 import { sandboxed } from './installs.ts'
-import { admitted, based, hasBase, intoHead, pinned } from './woven.ts'
+import { admitted, based, hasBase, inline, intoHead, pinned } from './woven.ts'
 import { platformPath } from './home-router.ts'
 import { appReferralLink } from './app-referral.ts'
 import { esc } from './escape.ts'
@@ -54,6 +54,8 @@ type PageHost = Host & {
    * where one is kept; a host that keeps none yet may start one. */
   pack?(roots: string[], assets: Assets): Promise<Packing | null>
 }
+
+export let MAPPED_PAGE_BYTES = 256 * 1024
 
 let local = (app: PageApp) => app.scope == 'store' || sandboxed(app)
 
@@ -181,15 +183,15 @@ export let reported = async (
 // A page's assets with the pack of its modules, where its host keeps one:
 // its scripts load the pack's files in place of their own modules. A pack
 // that could not be read leaves the page on its modules.
-let packed = async (
-  env: PageHost,
+export let packedAssets = async (
+  env: Pick<PageHost, 'pack' | 'failed'>,
   html: string,
   at: string,
   bare: string,
   base: string,
   assets: Assets,
 ) => {
-  if (!env.pack || !assets[IMPORTS]?.graph || hasBase(html)) return assets
+  if (!env.pack || !assets[IMPORTS]?.graph) return assets
   let roots = pageRoots(html, at, bare, platformPath, base, assets)
   if (!roots.length) return assets
   let pack = await env.pack(roots, assets).catch((e) => {
@@ -209,11 +211,35 @@ export let mapped = (
   holds?: (path: string) => boolean,
   assets: Assets = {},
   client: string | null = null,
+  generated?: (body: string) => void,
 ) => {
   let id = releaseId(source)
-  return id && !hasBase(html)
-    ? assetMaps(html, at, bare, id, platformPath, base, client, holds, assets)
+  return id
+    ? assetMaps(
+      html,
+      at,
+      bare,
+      id,
+      platformPath,
+      base,
+      client,
+      holds,
+      assets,
+      generated,
+    )
     : html
+}
+
+/** Admit the exact map the platform inserted, without admitting an app's
+ * own inline map or changing any other policy directive. */
+export let mapPolicy = async (headers: Headers, body?: string) => {
+  let policy = headers.get('content-security-policy')
+  if (policy && body != null) {
+    headers.set(
+      'content-security-policy',
+      admitted(policy, [(await inline(body)).hash]),
+    )
+  }
 }
 // The page's loads moved the same way: each element's file, and an icon's.
 // A streamed page stops rewriting links after a <base>. A worker's page
@@ -259,23 +285,23 @@ export let weavePage = async (
   hostedVersion?: string,
   linkSource = app.source,
   readPartial?: ReadPartial,
-  // Only the release's compiled modules move to their names: a draft's
-  // preview serves its scripts by name and its other files at their own
-  // paths, never below `api/assets/`, which its link has no door for.
-  modulesOnly = false,
+  // A draft names its modules but has no door for versioned static files.
+  // A worker's own read leaves its references for the outgoing HTML pass,
+  // which has the worker's final body, mount, and Content Security Policy.
+  assetMode: 'all' | 'modules' | 'worker' = 'all',
 ) => {
   if (readPartial && /data-include/i.test(original)) {
     original = await included(new Response(original), readPartial).text()
   }
-  let assets = await packed(
-    env,
-    original,
-    at,
-    bare,
-    base,
-    await env.releaseAssets(app.source),
-  )
-  let holds = modulesOnly ? (path: string) => !!assets[path]?.module : undefined
+  // Large file pages keep the existing map before their worker streams them.
+  let streamed = assetMode == 'worker' &&
+    new TextEncoder().encode(original).byteLength >= MAPPED_PAGE_BYTES
+  let move = (assetMode != 'worker' || streamed) && !hasBase(original)
+  let assets = await env.releaseAssets(app.source)
+  if (move) assets = await packedAssets(env, original, at, bare, base, assets)
+  let holds = assetMode == 'modules'
+    ? (path: string) => !!assets[path]?.module
+    : undefined
   let links = /\.html/i.test(original)
     ? await env.pageLinks(
       linkSource,
@@ -286,16 +312,18 @@ export let weavePage = async (
     : undefined
   let own = pinned(
     at,
-    mapped(
-      original,
-      at,
-      bare,
-      app.source,
-      base,
-      holds,
-      assets,
-      env.client(),
-    ),
+    move
+      ? mapped(
+        original,
+        at,
+        bare,
+        app.source,
+        base,
+        holds,
+        assets,
+        env.client(),
+      )
+      : original,
     app,
     !local(app),
     undefined,
@@ -303,9 +331,7 @@ export let weavePage = async (
   )
   let html = new Response(based(base, tags ? intoHead(own, tags) : own))
   let page = copyPage(
-    hasBase(original)
-      ? html
-      : released(html, at, bare, app.source, base, holds, assets),
+    move ? released(html, at, bare, app.source, base, holds, assets) : html,
     copy,
     address,
     app.version ?? undefined,

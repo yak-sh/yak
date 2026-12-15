@@ -72,6 +72,9 @@ import { appReferralLink, spaceReferralLink } from '@yaks/platform/app-referral'
 import {
   appPreview,
   mapped,
+  MAPPED_PAGE_BYTES,
+  mapPolicy,
+  packedAssets,
   released,
   reported as reportPage,
   weavePage,
@@ -1097,6 +1100,7 @@ let asset = (
         installVersion(app),
         app.source,
         bearing(req) ? undefined : partial,
+        bearing(req) ? 'worker' : 'all',
       ),
     copy,
     sandbox,
@@ -1231,6 +1235,7 @@ let declaredOf = async (env: Env, app: App) =>
     : undefined
 
 let workerPage = async (
+  env: Env,
   page: Response,
   app: App,
   at: string,
@@ -1239,7 +1244,7 @@ let workerPage = async (
   holds: (path: string) => boolean,
   assets: Assets,
 ) => {
-  let held = await holding({ stream: page.body! }, 256 * 1024)
+  let held = await holding({ stream: page.body! }, MAPPED_PAGE_BYTES)
   if (!(held instanceof Uint8Array)) {
     return released(
       new Response(held.stream, page),
@@ -1269,6 +1274,8 @@ let workerPage = async (
     }
     base = resolved.href
   }
+  assets = await packedAssets(pageHost(env), original, at, bare, base, assets)
+  let generated: string | undefined
   let html = mapped(
     original,
     at,
@@ -1278,8 +1285,10 @@ let workerPage = async (
     holds,
     assets,
     client(),
+    (body) => generated = body,
   )
   let headers = new Headers(page.headers)
+  await mapPolicy(headers, generated)
   headers.delete('content-length')
   headers.delete('etag')
   return released(
@@ -1328,7 +1337,9 @@ let kept = async (
     })
     : [null, {}] as const
   if (html) {
-    return holds ? workerPage(page, app, at, bare, base, holds, assets) : page
+    return holds
+      ? workerPage(env, page, app, at, bare, base, holds, assets)
+      : page
   }
   if (css && holds) {
     let sheet = cssUrls(

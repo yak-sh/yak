@@ -2099,7 +2099,7 @@ let serve = async (
       undefined,
       app.source,
       internal ? undefined : partialsFor(env, space, app),
-      true,
+      'modules',
     )
     // The URL already grants this preview. Its opaque-origin document
     // reads the same HTML with no credentials when a draft write arrives.

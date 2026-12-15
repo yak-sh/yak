@@ -583,6 +583,7 @@ export let assetMaps = (
   client: string | null = null,
   holds: (path: string) => boolean = () => true,
   assets: Assets = {},
+  generated?: (body: string) => void,
 ): string => {
   let imports = imported(
     html,
@@ -655,8 +656,9 @@ export let assetMaps = (
   // Ahead of every module, and of any `<meta>` policy the head carries.
   let head = /<head\b[^>]*>/i.exec(page)
   let at = head ? head.index + head[0].length : page.search(/<script\b/i)
-  return page.slice(0, at) +
-    `<script type="importmap">${mapJson({ imports })}</script>` +
+  let body = mapJson({ imports })
+  generated?.(body)
+  return page.slice(0, at) + `<script type="importmap">${body}</script>` +
     preload(imports) + page.slice(at)
 }
 
