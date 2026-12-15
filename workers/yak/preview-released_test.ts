@@ -122,18 +122,25 @@ let delayRead: PromiseWithResolvers<void> | undefined
 let asked: PromiseWithResolvers<void> | undefined
 let askedFirst: boolean[] = []
 k = await fresh({}, (env) => {
+  let model = env.AI!
   env.AI = {
-    run: async (_model: string, input: unknown) => {
-      // The kernel also uses this binding for embeddings. Only a copy
-      // request should release the browser or be held by the test.
+    run: async (name: string, input: unknown, ...rest: unknown[]) => {
+      // The kernel also uses this binding for embeddings, which its own
+      // model answers. Only a copy request is the cold reader's, and only it
+      // releases the browser or is held by the test.
       if (
         (input as { response_format?: { type: string } })
-          ?.response_format?.type == 'json_object'
+          ?.response_format?.type != 'json_object'
       ) {
-        coldly.push(input)
-        asked?.resolve()
-        await delayRead?.promise
+        return await (model.run as (...a: unknown[]) => unknown)(
+          name,
+          input,
+          ...rest,
+        )
       }
+      coldly.push(input)
+      asked?.resolve()
+      await delayRead?.promise
       return {
         response: JSON.stringify({
           odd: [
