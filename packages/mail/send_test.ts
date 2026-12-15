@@ -10,7 +10,7 @@ import { DELIVER, MAIL } from './comp.ts'
 import { type Mailbox, mailbox } from './plugin.ts'
 import { arrived } from './arrive.ts'
 import { stash } from './stash.ts'
-import { Undeliverable, Unsent } from '@yaks/host/senders'
+import { AwaitingSender, Undeliverable, Unsent } from '@yaks/host/senders'
 
 let ana = 'p-ana'
 let letter = 'e-potluck'
@@ -462,4 +462,42 @@ test('a lost receipt write retries without handing over twice, and an old Unsend
   await assertRejects(() => write([withdraw(row)!]))
   assertEquals(post.sent.map((m) => m.text), ['**Keep this**'])
   assert((await tx.get([letter]))[0].delivered)
+})
+
+test('a missing connection defers even on the last attempt and sends once after reconnect', async () => {
+  let entity = { eid: letter }
+  let row = {
+    entity,
+    doc: { body: 'Remember me' },
+    mail: { from: 'hello@example.org' },
+    deliver: { to: ana },
+  }
+  let { tx, write } = committed([row, {
+    entity: { eid: ana },
+    email: { address: 'ana@example.org' },
+  }])
+  let event = { kind: 'created' as const, name: MAIL, entity }
+  let sender = {
+    send: () =>
+      Promise.reject(new AwaitingSender('Reconnect the account', 5000)),
+  }
+  let delay
+  await sending({ sender })(event, tx, write, {
+    last: () => true,
+    progressed: () => Promise.resolve(),
+    defer: (ms) => {
+      delay = ms
+      return Promise.resolve()
+    },
+  })
+  assertEquals(delay, 5000)
+  assertEquals(
+    deliveryProgress((await tx.get([letter]))[0], 'Gmail').state,
+    'waiting',
+  )
+  let post = stash()
+  let deliver = sending({ sender: post })
+  await deliver(event, tx, write)
+  await deliver(event, tx, write)
+  assertEquals(post.sent.length, 1)
 })

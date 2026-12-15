@@ -5,7 +5,10 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import type { Attempt, Write } from '@yaks/effects'
 import { type Progress, progress } from '@yaks/effects/progress'
-import type { Unsent } from '@yaks/host/senders'
+import { AwaitingSender, type Unsent } from '@yaks/host/senders'
+
+let retractable = (row: Bundle) =>
+  unclaimed(row) && !(row.text as Comp | undefined)?.confirmation
 
 let request = (row?: Bundle) => row?.deliver as Comp | undefined
 
@@ -35,7 +38,7 @@ export let withdraw = (
   row: Bundle,
   at: string = new Date().toISOString(),
 ): Bundle | undefined =>
-  unclaimed(row)
+  retractable(row)
     ? {
       entity: { eid: row.entity.eid },
       deliver: { withdrawn: at },
@@ -72,7 +75,7 @@ export let deliveryProgress = (
         : `${service} didn’t confirm delivery. Check before sending again.`,
       done: row.delivered ? `Sent through ${service}.` : 'Kept as a draft.',
     }),
-    canWithdraw: unclaimed(row),
+    canWithdraw: retractable(row),
   }
 }
 
@@ -124,7 +127,9 @@ export let release = async (
       deliver: {
         tried: null,
         waiting: error.message.slice(0, 240),
-        ...attempt?.last() ? { stopped: stamp } : {},
+        ...attempt?.last() && !(error instanceof AwaitingSender)
+          ? { stopped: stamp }
+          : {},
       },
       $was: { deliver: { tried: token(stamp) } },
     }, attempt)
@@ -133,6 +138,9 @@ export let release = async (
       !(race instanceof Stale && race.eid == row.entity.eid &&
         race.comp == 'deliver' && race.prop == 'tried')
     ) throw race
+  }
+  if (error instanceof AwaitingSender && attempt?.defer) {
+    return attempt.defer(error.retry.after, error.message)
   }
   throw error
 }

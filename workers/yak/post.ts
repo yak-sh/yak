@@ -20,8 +20,8 @@
 // same sentence. A slug carries no dot (@yaks/platform/routes `SLUG`), so the single dot in
 // a local part is unambiguously the seam between the space and the app.
 import { toBase64url } from '@yaks/fp'
-import { parts, post, type Sender, Unsent } from '@yaks/mail'
-import type { Built } from '@yaks/host/senders'
+import { parts, post, type Sender } from '@yaks/mail'
+import { AwaitingSender, type Built } from '@yaks/host/senders'
 import { SLUG } from '@yaks/platform/names'
 import { BOT } from '@yaks/platform/bots'
 import { apex, type Host } from '@yaks/platform/host'
@@ -262,7 +262,7 @@ export let outgoing = (
       : undefined
     let domain = via && via != 'resend' || vaulted(env) ? custom : undefined
     let { sender, waiting } = await transport(env, kind, tags, domain, via)
-    if (!sender) throw new Unsent(waiting!, 60_000)
+    if (!sender) throw new AwaitingSender(waiting!)
     return sender.send(m)
   },
 })

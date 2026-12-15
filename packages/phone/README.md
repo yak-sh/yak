@@ -114,8 +114,12 @@ outcome back. Nobody is texted before they agree: a text to someone with no
 `sms_consent` is bounced, never handed over, and reports nothing. The
 `./effects` facet sends through the texter lent under the config's `sender.via`
 (`host.texters`), by the host or a provider plugin, or keeps texts in memory for
-`stash`. A text waits, with the reason on `deliver.waiting`, while nothing lends
-that name or the texter is `waiting()`.
+`stash`. A sender that reads consent from another directory can provide
+`agreed(person)` to `sending`. Each attempt checks the current number against
+the intended recipient. Mail and texts share
+[delivery status and Unsend](../mail/README.md#checking-or-withdrawing-a-send).
+A text waits, with the reason on `deliver.waiting`, while nothing lends that
+name or the texter is `waiting()`.
 
 `@yaks/phone/tools` is the tool `text_send`: it texts a person here who wears a
 `phone{number}` and an `sms_consent`, named by id or by that number, by writing
@@ -162,6 +166,12 @@ shapes for every provider. `settled(outcome, sent)` records a failed delivery.
 An opaque `text.message_id` is scoped by `text.via`, so different providers
 cannot settle each other's texts. `arrivalEid(id, via)` derives a text's
 identity from both.
+
+For an automatic keyword reply, a trusted caller writes
+`confirmation(arrival, body)` beside `kept(arrival, people)` in one transaction.
+The answer uses the same queue as other texts, even when STOP just removed
+consent. The server stamp covers the exact answer and both numbers, so an edited
+message needs its own consent. A duplicate webhook names the same reply.
 
 An arrival said in a group text carries `group`: everyone else in it, besides
 its sender and the number it reached (`othersIn` reads them from every number a

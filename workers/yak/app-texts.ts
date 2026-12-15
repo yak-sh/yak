@@ -23,11 +23,14 @@
 // letter over the month's allowance is: the outcome on the text, no fault.
 import { appReads } from '@yaks/platform/app-authority'
 import { line } from '@yaks/query'
-import { type Bundle, derivedEid } from '@yaks/graph'
+import { part } from '@yaks/effects/progress'
+import { caught } from '@yaks/workerd/defects'
+import { derivedEid } from '@yaks/graph'
 import type { Answer } from './apps.ts'
 import {
   type Arrival,
   Blocked,
+  confirmation,
   kept,
   keyword,
   replies,
@@ -41,7 +44,7 @@ import type { Env } from './env.ts'
 import { KERNEL, type Meta, metaOf } from '@yaks/platform/meta'
 import { countedTexts } from './meter.ts'
 import { charged, costOf, unpaid } from './text-spend.ts'
-import { Undeliverable } from '@yaks/host/senders'
+import { Undeliverable, Unsent } from '@yaks/host/senders'
 import { paid as paidFor } from '@yaks/platform/plans'
 import { pooled } from './text-pool.ts'
 
@@ -69,8 +72,8 @@ export let appTexter = (
     let dir = directoryOf(env.STORE)
     let at = await dir.at(space() ?? '')
     if (!at) throw new Error('this store cannot name its space')
-    let from = number() || null
-    let via: string | undefined
+    let from = text.confirmation ? text.from : number() || null
+    let via = text.confirmation?.via
     if (!from && paidFor(at.tier)) {
       let line = await pooled(env, app() ?? '', text.to)
       from = line.number
@@ -88,20 +91,40 @@ export let appTexter = (
   // The line's texter, paid from the space's budget when the platform pays
   // for the line: a send held and charged, a late-found one charged.
   let paying = async (text: Text) => {
-    let { at, from, phone, paid, asked } = await route(text)
-    return { from, asked, phone: paid ? charged(env, at, phone) : phone }
+    let { at, from, phone, paid, asked } = await route(text).catch((error) => {
+      if (
+        error instanceof Blocked || error instanceof Undeliverable ||
+        error instanceof Unsent
+      ) throw error
+      caught(error, { request: 'choose texting line' })
+      throw new Unsent('Waiting for the texting line')
+    })
+    let count = async () => {
+      if (!paid || !text.confirmation) return
+      await countedTexts(env, at, costOf(asked.text)).catch((error) =>
+        caught(error, { request: 'count keyword reply' })
+      )
+    }
+    return {
+      from,
+      asked,
+      count,
+      phone: paid && !text.confirmation ? charged(env, at, phone) : phone,
+    }
   }
   return {
     send: async (text) => {
-      let { from, phone, asked } = await paying(text)
+      let { from, phone, asked, count } = await paying(text)
       let receipt = await phone.send(asked).catch((error) => {
         throw unpaid(error) ? new Undeliverable(error.message) : error
       })
+      await count()
       return { ...receipt, ...(from ? { from } : {}) }
     },
     went: async (text, since) => {
-      let { from, phone, asked } = await paying(text)
+      let { from, phone, asked, count } = await paying(text)
       let receipt = await phone.went?.(asked, since) ?? null
+      if (receipt) await count()
       return receipt && { ...receipt, ...(from ? { from } : {}) }
     },
   }
@@ -202,8 +225,29 @@ export let appArrived = async (
   let joining = word == 'start' && !people.length
     ? [{ entity: { eid: joinerEid(from) }, phone: { number: from } }]
     : []
+  let answer = []
+  if (answered && word && !again) {
+    let { repliesOf } = await import('./operator-line.ts')
+    let [registered, office] = await Promise.all([
+      part(
+        () => repliesOf(env, arrival.to),
+        (error) => caught(error, { request: 'keyword replies' }),
+      ),
+      part(
+        () => contactOf(graph),
+        (error) => caught(error, { request: 'keyword contact' }),
+      ),
+    ])
+    let words = replies(
+      to.space.title || to.space.slug,
+      registered.ok ? registered.value : {},
+      office.ok ? office.value : '',
+    )
+    answer.push(confirmation(arrival, words[word]))
+  }
   await graph.apply([
     ...joining,
+    ...answer,
     ...kept(
       arrival,
       [...people, ...joining].map((p) => p.entity.eid),
@@ -224,50 +268,4 @@ export let appArrived = async (
     )
     return
   }
-  if (again) return
-  let { repliesOf } = await import('./operator-line.ts')
-  let said = replies(
-    to.space.title || to.space.slug,
-    await repliesOf(env, arrival.to),
-    await contactOf(graph),
-  )[word]
-  let answer: Bundle = {
-    entity: { eid: crypto.randomUUID() },
-    doc: { body: said },
-    text: { from: arrival.to, to: arrival.from },
-  }
-  // The answer a carrier requires goes whatever the budget says, and is
-  // counted all the same.
-  try {
-    let { lineFor } = await import('./operator-line.ts')
-    let { phone, paid } = await lineFor(
-      env,
-      to.space,
-      arrival.to,
-      arrival.via,
-    )
-    let { id } = await phone.send({
-      to: arrival.from,
-      text: said,
-      from: arrival.to,
-    })
-    if (paid) await countedTexts(env, to.space, costOf(said))
-    answer.text = {
-      ...answer.text as object,
-      ...(id ? { message_id: id } : {}),
-      ...(arrival.via ? { via: arrival.via } : {}),
-    }
-    answer.delivered = { at: new Date().toISOString() }
-  } catch (error) {
-    answer.bounced = {
-      at: new Date().toISOString(),
-      reason: (error instanceof Error ? error.message : String(error))
-        .slice(0, 500),
-    }
-    if (!(error instanceof Blocked)) {
-      await graph.apply([answer], KERNEL)
-      throw error
-    }
-  }
-  await graph.apply([answer], KERNEL)
 }

@@ -3,7 +3,8 @@
 // of a text that left bounces it. Pure: it answers bundles from what a read
 // found, and the caller applies them.
 
-import type { Bundle } from '@yaks/graph'
+import { token } from '@yaks/graph/sha256'
+import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   type Arrival,
@@ -74,3 +75,27 @@ export let settled = (outcome: Outcome, sent: string): Bundle[] =>
       bounced: { at: new Date().toISOString(), reason: outcome.failed.reason },
     }]
     : []
+
+// A carrier requires an acknowledgement even after STOP. The app can edit
+// messages, so the host's stamp covers the exact envelope and words.
+let digest = (eid: string, text: Comp, body: string) =>
+  token([eid, text.from, text.to, text.via, body])
+
+export let confirmation = (arrival: Arrival, body: string): Bundle => {
+  let id = arrivalEid(arrival.id, arrival.via)
+  let eid = derivedEid(`keyword reply|${id}`)
+  let text = {
+    from: arrival.to,
+    to: arrival.from,
+    ...arrival.via ? { via: arrival.via } : {},
+  }
+  return {
+    entity: { eid },
+    doc: { body },
+    text: { ...text, confirmation: digest(eid, text, body) },
+    deliver: { to: id },
+  }
+}
+
+export let confirmed = (eid: string, text: Comp, body: string): boolean =>
+  !!text.confirmation && text.confirmation == digest(eid, text, body)

@@ -168,6 +168,12 @@
             "+12695550100"
           ]
         },
+        "confirmation": {
+          "$id": "urn:uuid:983e727b-6343-40b7-9f45-5a41c1e26edb",
+          "type": "string",
+          "stamped": true,
+          "description": "the digest of a required keyword reply, including the original recipient, line and words. Only this exact message may acknowledge a STOP after consent ends."
+        },
         "reply_to": {
           "$id": "urn:uuid:f3a9b7f7-9af5-426f-9178-b73f30b891ec",
           "type": "string",

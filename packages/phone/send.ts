@@ -24,6 +24,7 @@ import { line } from '@yaks/query'
 import type { Attempt, Handler } from '@yaks/effects'
 import { Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
 import { OPTED_OUT } from './recipients.js'
+import { confirmed } from './received.ts'
 import { returnPath } from './reply.ts'
 import {
   Blocked,
@@ -117,13 +118,17 @@ async (event, tx, write, attempt) => {
       delivered: { at: now() },
     })
   let body = String(comp(text, 'doc')?.body ?? '')
+  let control = confirmed(entity.eid, said, body)
+  let envelope = {
+    text: body,
+    ...(said.from ? { from: String(said.from) } : {}),
+    ...control
+      ? { confirmation: { ...said.via ? { via: String(said.via) } : {} } }
+      : {},
+  }
   if (unsure(text)) {
     let to = String(said.to ?? '')
-    let asked = {
-      to,
-      text: body,
-      ...(said.from ? { from: String(said.from) } : {}),
-    }
+    let asked = { to, ...envelope }
     let receipt = await sender.went?.(asked, String(deliver.tried))
       .catch((error) => {
         if (error instanceof Unsent) return null
@@ -142,14 +147,16 @@ async (event, tx, write, attempt) => {
   }
   if (!owed(text)) return
   let person = String(deliver.to ?? '')
-  let recipient = agreed ? undefined : await get(tx, person)
+  let recipient = agreed || control ? undefined : await get(tx, person)
   let path = said.reply_to == deliver.to ? returnPath(recipient) : undefined
   if (
     said.reply_to && (!path || said.from != path.from || said.via != path.via)
   ) {
     return await bounce('The incoming text no longer matches its reply.')
   }
-  let to = agreed
+  let to = control
+    ? String(said.to)
+    : agreed
     ? await agreed(person)
     : path?.to ?? String(comp(recipient, 'phone')?.number ?? '')
   if (agreed && !to) {
@@ -164,10 +171,10 @@ async (event, tx, write, attempt) => {
   }
   // Sending requires consent. One direct answer can use the incoming text
   // itself, and a STOP on its line still leaves it bounced.
-  if (!agreed && said.to && await stopped(tx, to, path?.from)) {
+  if (!control && !agreed && said.to && await stopped(tx, to, path?.from)) {
     return await bounce(OPTED_OUT)
   }
-  if (!agreed && !path && !await consented(tx, person)) {
+  if (!control && !agreed && !path && !await consented(tx, person)) {
     return await bounce('This number has not agreed to texts.')
   }
   let stamp = now()
@@ -179,11 +186,7 @@ async (event, tx, write, attempt) => {
   ) return
   let receipt
   try {
-    receipt = await sender.send({
-      to,
-      text: body,
-      ...(said.from ? { from: String(said.from) } : {}),
-    })
+    receipt = await sender.send({ to, ...envelope })
   } catch (error) {
     if (error instanceof Unsure && sender.went) {
       await settle({ text: { to }, deliver: { unsure: now() } })

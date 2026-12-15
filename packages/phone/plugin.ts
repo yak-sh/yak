@@ -30,7 +30,7 @@ import {
 import type { Sender } from './text.ts'
 import type { Caller, Line } from './call.ts'
 import type { Numbers } from './numbers.ts'
-import { type Texter, Unsent } from '@yaks/host/senders'
+import { AwaitingSender, type Texter } from '@yaks/host/senders'
 
 /** The webhook door: where the provider posts, and the key that verifies it. */
 export type Door = {
@@ -91,7 +91,7 @@ let phone = (via: string, provider: Provider, options: () => Lent): Phone => {
   // has no number of its own to name.
   let made = () => {
     let why = waiting()
-    if (why) throw new Unsent(why, 60_000)
+    if (why) throw new AwaitingSender(why)
     return sender(transport(), provider)
   }
   return {

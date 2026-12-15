@@ -93,7 +93,7 @@ export let afresh = (build: () => Built): Sender => ({
     let { sender, waiting } = build()
     return sender
       ? sender.send(message)
-      : Promise.reject(new Unsent(waiting ?? 'waiting for a sender', 60_000))
+      : Promise.reject(new AwaitingSender(waiting ?? 'waiting for a sender'))
   },
   waiting: () => build().waiting,
 })
@@ -110,6 +110,8 @@ export type Text = {
   /** an RCS agent to send it as, with the text going as SMS from `from`
    * where the phone has no RCS */
   agent?: string
+  /** A carrier keyword acknowledgement, returned over the line that received it. */
+  confirmation?: { via?: string }
   /** everyone else in the group text it answers, who get it too, as one
    * group message: given only to a texter whose provider hears group texts */
   group?: string[]
@@ -189,6 +191,15 @@ export class Unsent extends Error {
     super(message)
     this.name = 'Unsent'
     this.retry = { after }
+  }
+}
+
+/** The sender needs a credential or connection before it can try. The
+ * delivery stays queued without spending an attempt while it waits. */
+export class AwaitingSender extends Unsent {
+  constructor(message: string, after: number = 60_000) {
+    super(message, after)
+    this.name = 'AwaitingSender'
   }
 }
 

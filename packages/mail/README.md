@@ -73,6 +73,21 @@ write owes its delivery in the durable effect pool, so a worker can pick it up
 after an outage without rediscovering messages. Exhausted transport failures
 remain failed until explicitly retried with `effect retry`.
 
+### Checking or withdrawing a send
+
+Use `deliveryProgress(row, service)` from `@yaks/mail/delivery` on an outgoing
+letter or text, including its
+`deliver{to, tried, waiting, stopped, unsure,
+withdrawn}`, `delivered{at}`, and
+`bounced{at, reason}`. It gives a message for the writer and `canWithdraw`. When
+the last known-unsent attempt fails, `deliver.stopped` says automatic retries
+ended.
+
+Offer Unsend while `canWithdraw` holds. Apply the patch from `withdraw(row)` if
+present. Its `$was` competes with the sender's claim. On a stale write, read the
+message again to see which won. A withdrawn message keeps its words and
+recipient as a draft. Send it later as a new message.
+
 ## Delivery after commit
 
 `sending()` registers with [@yaks/effects](../effects/README.md) and calls the

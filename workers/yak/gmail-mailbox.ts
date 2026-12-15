@@ -12,7 +12,8 @@ import {
 import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import { sendable, Undeliverable, Unsent } from '@yaks/mail'
+import { AwaitingSender } from '@yaks/host/senders'
+import { sendable, Undeliverable } from '@yaks/mail'
 import {
   GMAIL,
   gmailAddresses,
@@ -107,9 +108,8 @@ export let mailboxSender = (env: Host, box: GmailMailbox) =>
       }
       let ctx = ctxOf(env)
       if (!ready(box, await connection(ctx, box.connection))) {
-        throw new Unsent(
+        throw new AwaitingSender(
           'Connect the space’s Gmail mailbox to send this letter.',
-          60_000,
         )
       }
       return gmailSender(asking(ctx, box), box.address).send(mail)

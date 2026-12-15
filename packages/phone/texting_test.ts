@@ -8,7 +8,15 @@ import { loadVocab } from '@yaks/vocab'
 import { docDoc, docs } from '@yaks/doc'
 import { mailDoc } from '@yaks/mail'
 import { Undeliverable, Unsure } from '@yaks/host/senders'
-import { arrivalEid, consentEid, phoneDoc, type Sender, stash } from './mod.ts'
+import {
+  arrivalEid,
+  confirmation,
+  consentEid,
+  kept,
+  phoneDoc,
+  type Sender,
+  stash,
+} from './mod.ts'
 import { effects } from './effects.ts'
 import { LOOK, sending } from './send.ts'
 import { lent, routes } from './plugin.ts'
@@ -451,4 +459,55 @@ test('an incoming text stays incoming when no sender is configured', async () =>
   let entity = { eid: crypto.randomUUID() }
   await g.apply([{ entity, text: { from: ANA, to: OURS } }])
   assertEquals((await one(g, entity.eid))?.deliver, undefined)
+})
+
+test('a keyword acknowledgement survives an outage and only its original words can answer STOP', async () => {
+  let provider = stash()
+  let arrival = {
+    from: ANA,
+    to: OURS,
+    id: 'stop',
+    text: 'STOP',
+    at: '2026-11-04T00:00:00Z',
+    via: 'acme',
+    media: [],
+    rcs: false,
+  }
+  let rows = kept(arrival, [ana])
+  let reply = confirmation(arrival, 'Unsubscribed.')
+  let vocab = loadVocab([docDoc, mailDoc, phoneDoc])
+  let g = graph({ storage: ram(vocab), vocab, plugins: [docs()] })
+  await g.apply(person)
+  await g.apply([...rows, reply], { trusted: true })
+  assertEquals((await g.read('.sms_consent')).length, 0)
+  let post = sending({ sender: provider })
+  let event = { kind: 'created' as const, name: 'text', entity: reply.entity }
+  let write = (b: Bundle[]) => g.apply(b, { trusted: true })
+  await effects().text_post(event, g.outside, write, {
+    last: () => false,
+    defer: () => Promise.resolve(),
+    progressed: () => Promise.resolve(),
+  })
+  assertEquals(!!(await one(g, reply.entity.eid))?.deliver?.waiting, true)
+  let run = () => post(event, g.outside, write)
+  await run()
+  await run()
+  assertEquals(provider.sent.map((t) => [t.from, t.to, t.text]), [[
+    OURS,
+    ANA,
+    'Unsubscribed.',
+  ]])
+  let altered = confirmation(
+    { ...arrival, id: 'another-stop' },
+    'Unsubscribed.',
+  )
+  await g.apply([{ ...altered, doc: { body: 'A new offer' } }], {
+    trusted: true,
+  })
+  await post(
+    { ...event, entity: altered.entity },
+    g.outside,
+    write,
+  )
+  assertEquals(provider.sent.length, 1)
 })
