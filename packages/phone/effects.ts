@@ -4,7 +4,8 @@ import type { Handlers } from '@yaks/effects'
 import type { Host } from '@yaks/host'
 import type { Comp } from '@yaks/graph'
 import type { Options } from './options.ts'
-import { sending } from './send.ts'
+import { waitForSender } from '@yaks/mail/delivery'
+import { owed, sending, unsure } from './send.ts'
 import { copying } from './copy.ts'
 import { type Stash, stash } from './stash.ts'
 
@@ -16,7 +17,13 @@ export let effects = (
   return {
     ...copying(options),
     text_post: async (event, tx, write, attempt) => {
-      let [row] = await tx.get([event.entity.eid], ['text'])
+      let [row] = await tx.get([event.entity.eid], [
+        'text',
+        'deliver',
+        'delivered',
+        'bounced',
+      ])
+      if (!owed(row) && !unsure(row)) return
       let text = row?.text as Comp | undefined
       let via = text?.reply_to && typeof text.via == 'string'
         ? text.via
@@ -34,9 +41,11 @@ export let effects = (
       if (!reason) {
         return sending({ sender: texter! })(event, tx, write, attempt)
       }
-      await write([{ entity: event.entity, deliver: { waiting: reason } }])
-      if (attempt?.defer) return attempt.defer(60_000)
-      throw new Error(`@yaks/phone — ${reason}`)
+      if (unsure(row)) {
+        if (attempt?.defer) return attempt.defer(60_000, reason)
+        throw new Error(reason)
+      }
+      return await waitForSender(write, row, reason, attempt)
     },
   }
 }

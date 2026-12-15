@@ -5,6 +5,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { effects } from '@yaks/effects'
 import { club, clubhouse, committed, noon } from './testing.ts'
 import { message, sending } from './send.ts'
+import { deliveryProgress, withdraw } from './delivery.ts'
 import { DELIVER, MAIL } from './comp.ts'
 import { type Mailbox, mailbox } from './plugin.ts'
 import { arrived } from './arrive.ts'
@@ -392,4 +393,73 @@ test('a letter out of the house still rides the transport', async () => {
   let { post, sent } = await inhouse('p-bo')
   assertEquals(post.last()?.to, 'bo@elsewhere.com')
   assertEquals(comp(sent, 'mail')?.message_id, 'stash-1')
+})
+
+test('automatic retries can stop without turning a held email into a bounce or losing its draft', async () => {
+  let entity = { eid: letter }
+  let row = {
+    entity,
+    doc: { body: 'Keep me' },
+    mail: { from: 'hi@x.example' },
+    deliver: { to: ana },
+  }
+  let { tx, write } = committed([row, {
+    entity: { eid: ana },
+    email: { address: 'ana@books.example' },
+  }])
+  let event = { kind: 'created' as const, name: MAIL, entity }
+  let sender = { send: () => Promise.reject(new Unsent('diagnostic')) }
+  let run = async (last: boolean) => {
+    await assertRejects(
+      async () =>
+        await sending({ sender })(event, tx, write, {
+          last: () => last,
+          progressed: async () => {},
+        }),
+      Unsent,
+    )
+    return (await tx.get([letter]))[0]
+  }
+  let waiting = deliveryProgress(await run(false), 'Gmail')
+  assertEquals(waiting.state, 'waiting')
+  assert(!waiting.message.includes('diagnostic'))
+  let failed = await run(true)
+  assertEquals(deliveryProgress(failed, 'Gmail').state, 'failed')
+  await write([withdraw({ ...failed, deliver: { to: { eid: ana } } })!])
+  let post = stash()
+  await sending({ sender: post })(event, tx, write)
+  let [draft] = await tx.get([letter])
+  assertEquals(deliveryProgress(draft, 'Gmail').state, 'done')
+  assertEquals([post.sent, draft.doc], [[], row.doc])
+})
+
+test('a lost receipt write retries without handing over twice, and an old Unsend loses to the claim', async () => {
+  let entity = { eid: letter }
+  let row = {
+    entity,
+    doc: { body: '**Keep this**' },
+    mail: { from: 'hi@x.example', plain: true },
+    deliver: { to: ana },
+  }
+  let { tx, write } = committed([row, {
+    entity: { eid: ana },
+    email: { address: 'ana@books.example' },
+  }])
+  let post = stash()
+  let lost = false
+  let send = sending({ sender: post })
+  await send({ kind: 'created', name: MAIL, entity }, tx, async (rows) => {
+    if (rows[0].delivered && !lost) {
+      lost = true
+      throw new Error('store unavailable')
+    }
+    return write(rows)
+  }, {
+    last: () => false,
+    progressed: async () => {},
+    retry: async (body) => await body().catch(() => body()),
+  })
+  await assertRejects(() => write([withdraw(row)!]))
+  assertEquals(post.sent.map((m) => m.text), ['**Keep this**'])
+  assert((await tx.get([letter]))[0].delivered)
 })

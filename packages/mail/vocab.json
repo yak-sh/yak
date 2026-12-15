@@ -77,6 +77,11 @@
           "type": "boolean",
           "description": "whether the sending domain signed for this letter (DKIM) — false is recorded, never dropped: a letter nobody signed for is still a letter, and the reader is the one who decides what to trust"
         },
+        "plain": {
+          "$id": "urn:uuid:b48959c5-2e5c-4392-8671-7aabeec16371",
+          "type": "boolean",
+          "description": "send the body as plain text, without Markdown or expansion of entity references"
+        },
         "public": {
           "$id": "urn:uuid:ac0d8099-32c6-4617-b97d-5bcf1eed471b",
           "type": "boolean",
@@ -162,6 +167,19 @@
           "format": "date-time",
           "stamped": true,
           "description": "when the letter was handed to the sender — one with this and no outcome may have left, so it is never handed over again"
+        },
+        "withdrawn": {
+          "$id": "urn:uuid:953c0c3a-7303-4019-aa21-32e62bf8d84c",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the writer withdrew a queued send, keeping its recipient and words as a draft"
+        },
+        "stopped": {
+          "$id": "urn:uuid:e9616d84-7fa9-466c-8534-83491239f884",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when automatic retries ended without handing the message over, cleared on a fresh attempt"
         },
         "unsure": {
           "$id": "urn:uuid:f17134a8-d13c-4e88-8de3-9394860d7d9e",

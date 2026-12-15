@@ -24,8 +24,7 @@
 // whole entity, which is what the effect reads anyway.
 
 import type { Bundle, Comp, Entity, ReadTx } from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
-import { token } from '@yaks/graph/sha256'
+import { claim, record, release, unclaimed } from './delivery.ts'
 import { after } from '@yaks/fp'
 import type { Handler } from '@yaks/effects'
 import { BODY, DOC, TITLE } from '@yaks/doc'
@@ -80,12 +79,10 @@ let str = (c: Comp | undefined, k: string): string =>
  * to a sender, and it has no outcome. A letter handed over and never settled
  * may have left, so it is not owed — sending is at most once. */
 export let owed = (letter: Bundle | undefined): boolean =>
-  !!comp(letter, MAIL) && !!comp(letter, DELIVER) &&
+  !!comp(letter, MAIL) && unclaimed(letter) &&
   // A text asks to go by the same `deliver` and is sent by @yaks/phone; the
   // `mail` an app's rows may wear does not make it a letter.
-  !comp(letter, 'text') &&
-  comp(letter, DELIVER)?.tried == null &&
-  !comp(letter, DELIVERED) && !comp(letter, BOUNCED)
+  !comp(letter, 'text')
 
 /** What a letter calls each entity its body names: the entity's id (`T-453`),
  * and its page at `mentions`, read from the store at send. One the store does
@@ -149,9 +146,9 @@ export let message = (
     to,
     ...(str(mail, 'cc') ? { cc: str(mail, 'cc') } : {}),
     subject: str(doc, TITLE),
-    text: mail?.public ? body : text(body, names),
+    text: mail?.public || mail?.plain ? body : text(body, names),
     html: str(mail, 'html') ||
-      (mail?.public
+      (mail?.public || mail?.plain
         ? `<div>${escape(body).replaceAll('\n', '<br>')}</div>`
         : html(body, names)),
     ...(str(mail, 'unsubscribe')
@@ -240,14 +237,18 @@ export let blind = (
  */
 export let sending =
   ({ sender, now = clock, local, mentions, bcc, internal }: Post): Handler =>
-  (event, tx, write) =>
+  (event, tx, write, attempt) =>
     after(letterOf(tx, event.entity), (letter) => {
       // Not a letter, not a request to send one, or one already handed over.
       if (!owed(letter)) return
       let mail = comp(letter, MAIL)!
       let deliver = comp(letter, DELIVER)!
       let settle = (out: Comp, name: string) =>
-        write([{ entity: event.entity, [name]: { at: now(), ...out } }])
+        record(
+          write,
+          { entity: event.entity, [name]: { at: now(), ...out } },
+          attempt,
+        )
       let fail = async (reason: string, error: unknown = new Error(reason)) => {
         await settle({ reason }, BOUNCED)
         // The outcome answers the owner; throwing also reaches the host's
@@ -256,25 +257,6 @@ export let sending =
       }
       let recipient = deliver.to == null ? '' : String(deliver.to)
       if (!recipient) return fail('deliver.to names nobody')
-      // Claim the hand-over only if the letter is still addressed and untried.
-      // A write that removes `deliver` withdraws the request before hand-over.
-      let claim = async (patch: Bundle) => {
-        try {
-          await write([{
-            ...patch,
-            $was: { [DELIVER]: { to: token(deliver.to), tried: null } },
-          }])
-          return true
-        } catch (error) {
-          if (
-            error instanceof Stale && error.eid == event.entity.eid &&
-            error.comp == DELIVER &&
-            (error.prop == 'tried' ||
-              error.prop == 'to' && error.current == null)
-          ) return false
-          throw error
-        }
-      }
       return after(addressOf(tx, recipient), (to) => {
         if (!to) return fail(`no address on file for ${recipient}`)
         if (!str(mail, 'from')) return fail('the letter has no from address')
@@ -283,89 +265,58 @@ export let sending =
         // way a sent one is — a later address-book edit must never rewrite
         // where this letter went.
         if (local && at(local)(to)) {
-          return claim({
+          return claim(write, deliver, {
             entity: event.entity,
             [MAIL]: { to },
-            [DELIVER]: { waiting: null },
+            [DELIVER]: { waiting: null, stopped: null },
             [DELIVERED]: { at: now() },
           })
         }
         let answered = mail.reply_to == null ? '' : String(mail.reply_to)
         let stamp = now()
         let tried = () =>
-          claim({
+          claim(write, deliver, {
             entity: event.entity,
-            [DELIVER]: { tried: stamp, waiting: null },
+            [DELIVER]: { tried: stamp, waiting: null, stopped: null },
           })
-        // The sender knows the letter never left: give the claim back, say
-        // why it waits, and throw, so the pool hands it over again after the
-        // wait the sender asked for. A terminal failure keeps its receipt for
-        // an explicit retry once the transport is repaired.
-        let unsent = async (error: Unsent) => {
-          try {
-            await write([{
-              entity: event.entity,
-              [DELIVER]: { tried: null, waiting: error.message.slice(0, 240) },
-              $was: { [DELIVER]: { tried: token(stamp) } },
-            }])
-          } catch (raceError) {
-            if (
-              !(raceError instanceof Stale &&
-                raceError.eid == event.entity.eid &&
-                raceError.comp == DELIVER && raceError.prop == 'tried')
-            ) throw raceError
-          }
-          throw error
-        }
         let body = str(comp(letter, DOC), BODY)
         return after(
           Promise.all([
             answered ? threadOf(tx, answered) : '',
-            mail.public ? undefined : namesOf(tx, body, mentions),
+            mail.public || mail.plain ? undefined : namesOf(tx, body, mentions),
           ]),
-          ([replyTo, names]) =>
-            tried().then(
-              (claimed) =>
-                claimed
-                  ? sender.send({
-                    ...blind(
-                      message(letter!, to, replyTo || undefined, names),
-                      mail.public ? [] : bcc,
-                      internal,
-                    ),
-                    id: letter!.entity.eid,
-                  })
-                  : undefined,
-            ).then(
-              (receipt) =>
-                receipt &&
-                write([{
-                  entity: event.entity,
-                  // The envelope, denormalized onto the letter as data: an
-                  // address book edited later never rewrites where this one
-                  // went. The Message-ID the transport gave it goes where an
-                  // arrival's does, so a reply to it threads the same way.
-                  [MAIL]: {
-                    to,
-                    ...(receipt.id ? { message_id: receipt.id } : {}),
-                  },
-                  [DELIVERED]: { at: now() },
-                }]),
-              (err) =>
-                err instanceof Unsent
-                  ? unsent(err)
-                  // The provider refused an address the letter carries: the
-                  // bounce is its whole outcome, and nothing failed.
-                  : err instanceof Undeliverable
-                  ? settle(
-                    { reason: err.message.slice(0, 240), refused: true },
-                    BOUNCED,
-                  )
-                  : fail(
-                    String((err as Error)?.message ?? err).slice(0, 240),
-                    err,
-                  ),
-            ),
+          async ([replyTo, names]) => {
+            let outgoing = blind(
+              message(letter!, to, replyTo || undefined, names),
+              mail.public ? [] : bcc,
+              internal,
+            )
+            if (!await tried()) return
+            let receipt
+            try {
+              receipt = await sender.send({ ...outgoing, id: event.entity.eid })
+            } catch (err) {
+              if (err instanceof Unsent) {
+                return release(write, letter!, stamp, err, attempt)
+              }
+              if (err instanceof Undeliverable) {
+                return settle({
+                  reason: err.message.slice(0, 240),
+                  refused: true,
+                }, BOUNCED)
+              }
+              return fail(
+                String((err as Error)?.message ?? err).slice(0, 240),
+                err,
+              )
+            }
+            // Keep the address used even if the address book changes later.
+            return record(write, {
+              entity: event.entity,
+              [MAIL]: { to, ...(receipt.id ? { message_id: receipt.id } : {}) },
+              [DELIVERED]: { at: now() },
+            }, attempt)
+          },
         )
       })
     })

@@ -19,8 +19,7 @@
 // handed over again.
 
 import type { Bundle, Comp, Entity, ReadTx } from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
-import { token } from '@yaks/graph/sha256'
+import { claim, record, release, unclaimed } from '@yaks/mail/delivery'
 import { line } from '@yaks/query'
 import type { Attempt, Handler } from '@yaks/effects'
 import { Undeliverable, Unsent, Unsure } from '@yaks/host/senders'
@@ -60,9 +59,7 @@ let stopped = async (tx: ReadTx, number: string, from?: string) => {
 /** Whether a text is still owed a send: it asks to go, was never handed to
  * a sender, and has no outcome. */
 export let owed = (text: Bundle | undefined): boolean =>
-  !!comp(text, 'text') && !!comp(text, 'deliver') &&
-  comp(text, 'deliver')?.tried == null && !comp(text, 'delivered') &&
-  !comp(text, 'bounced')
+  !!comp(text, 'text') && unclaimed(text)
 
 /** How long a text its sender was unsure of is looked for among what its
  * provider lists as sent, before it is called failed. */
@@ -97,12 +94,13 @@ export let sending =
     let text = await get(tx, entity.eid)
     let deliver: Comp = comp(text, 'deliver') ?? {}
     let said: Comp = comp(text, 'text') ?? {}
-    let settle = (out: Record<string, Comp>) => write([{ entity, ...out }])
+    let settle = (out: Record<string, Comp>) =>
+      record(write, { entity, ...out }, attempt)
     let bounce = (reason: string) =>
       settle({ bounced: { at: now(), reason: reason.slice(0, 500) } })
-    let fault = (why: string) =>
+    let fault = () =>
       bounce(
-        `This text could not be sent because of a fault on our side, which has been reported. (${why})`,
+        'A fault on our side was reported. We couldn’t confirm delivery. Check with the recipient before sending again.',
       )
     let delivered = (to: string, receipt: Receipt) =>
       settle({
@@ -135,7 +133,7 @@ export let sending =
       let why = `its provider never listed it as sent within ${
         LOOK / 60_000
       } minutes of not answering, and it was not sent again`
-      await fault(why)
+      await fault()
       throw new Error(`text ${entity.eid}: ${why}`)
     }
     if (!owed(text)) return
@@ -151,7 +149,7 @@ export let sending =
       return await bounce('The recipient no longer has this number on file.')
     }
     if (!to) {
-      await bounce(`no phone number on file for ${deliver.to}`)
+      await bounce('The recipient has no phone number on file.')
       throw new Error(`text ${entity.eid}: no number for ${deliver.to}`)
     }
     // Sending requires consent. One direct answer can use the incoming text
@@ -160,24 +158,15 @@ export let sending =
       return await bounce(OPTED_OUT)
     }
     if (!path && !await consented(tx, String(deliver.to))) {
-      return await bounce(
-        said.to
-          ? 'This number has not agreed to texts.'
-          : `${deliver.to} has not agreed to texts: no sms_consent is kept for them`,
-      )
+      return await bounce('This number has not agreed to texts.')
     }
     let stamp = now()
-    try {
-      await write([{
+    if (
+      !await claim(write, deliver, {
         entity,
-        deliver: { tried: stamp, waiting: null },
-        $was: { deliver: { tried: token(deliver.tried) } },
-      }])
-    } catch (error) {
-      // Another run claimed it first.
-      if (error instanceof Stale && error.eid == entity.eid) return
-      throw error
-    }
+        deliver: { tried: stamp, waiting: null, stopped: null },
+      })
+    ) return
     let receipt
     try {
       receipt = await sender.send({
@@ -187,16 +176,11 @@ export let sending =
       })
     } catch (error) {
       if (error instanceof Unsure && sender.went) {
-        await write([{ entity, text: { to }, deliver: { unsure: now() } }])
+        await settle({ text: { to }, deliver: { unsure: now() } })
         return await later(attempt, error.message)
       }
       if (error instanceof Unsent) {
-        await write([{
-          entity,
-          deliver: { tried: null, waiting: error.message.slice(0, 240) },
-          $was: { deliver: { tried: token(stamp) } },
-        }])
-        throw error
+        return await release(write, text!, stamp, error, attempt)
       }
       let why = error instanceof Error ? error.message : String(error)
       let expected = error instanceof Blocked ||
@@ -204,7 +188,7 @@ export let sending =
       // Only a carrier's no, a text that can never go and a refused key are
       // said as they are; any other failure is ours, reported below, and
       // said so.
-      await (expected || error instanceof Denied ? bounce(why) : fault(why))
+      await (expected || error instanceof Denied ? bounce(why) : fault())
       if (expected) return
       throw error
     }

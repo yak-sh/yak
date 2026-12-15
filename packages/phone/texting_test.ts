@@ -14,6 +14,7 @@ import { LOOK, sending } from './send.ts'
 import { lent, routes } from './plugin.ts'
 import { runs } from './tools.ts'
 import { markOf } from '@yaks/mail/sent'
+import { withdraw } from '@yaks/mail/delivery'
 import type { Heard, Provider } from './provider.ts'
 
 let ana = '0b1c2d3e-0000-4000-8000-000000000001'
@@ -72,7 +73,7 @@ test('a text the carrier blocks, or that can never go, is bounced with its reaso
   }
 })
 
-test('a failure that is not a carrier’s no is bounced in plain words, with the cause after them', async () => {
+test('an unexpected transport failure keeps diagnostics out of the text’s outcome', async () => {
   let g = rig({
     send: () => Promise.reject(new Error('the sender fell over')),
   })
@@ -81,13 +82,8 @@ test('a failure that is not a carrier’s no is bounced in plain words, with the
     await g.apply([...person, outbound(eid)])
   } catch { /* the sender's fault is thrown on, to the host's reporter */ }
   let reason = String((await one(g, eid))?.bounced?.reason)
-  assertEquals(
-    reason.startsWith(
-      'This text could not be sent because of a fault on our side',
-    ),
-    true,
-  )
-  assertEquals(reason.endsWith('(the sender fell over)'), true)
+  assertEquals(reason.includes('couldn’t confirm delivery'), true)
+  assertEquals(reason.includes('the sender fell over'), false)
 })
 
 // A text whose sender times out, run by hand: `listed` is what the provider
@@ -163,7 +159,7 @@ test('a text to someone who has not agreed is bounced and never handed over', as
   assertEquals(texts.sent, [])
   assertEquals(
     (await one(g, eid))?.bounced?.reason,
-    `${ana} has not agreed to texts: no sms_consent is kept for them`,
+    'This number has not agreed to texts.',
   )
 })
 
@@ -425,4 +421,34 @@ test('a failed callback reports its route without recording the door key', async
     'https://box.example/acme/*',
   )
   assertEquals(JSON.stringify(reports).includes(secret), false)
+})
+
+test('a text withdrawn just as the carrier becomes available stays a draft', async () => {
+  let texts = stash()
+  let vocab = loadVocab([docDoc, mailDoc, phoneDoc])
+  let g = graph({ storage: ram(vocab), vocab, plugins: [docs()] })
+  let row = outbound(crypto.randomUUID())
+  await g.apply([...person, row])
+  let event = { kind: 'created' as const, name: 'text', entity: row.entity }
+  await sending({ sender: texts })(event, g.outside, async (rows) => {
+    await g.apply([withdraw(row)!])
+    return await g.apply(rows, { trusted: true })
+  })
+  await effects().text_post(
+    event,
+    g.outside,
+    (b) => g.apply(b, { trusted: true }),
+  )
+  let held = await one(g, row.entity.eid)
+  assertEquals(texts.sent, [])
+  assertEquals(held?.doc, row.doc)
+  assertEquals(held?.deliver?.waiting, undefined)
+  assertEquals(!!held?.deliver?.withdrawn, true)
+})
+
+test('an incoming text stays incoming when no sender is configured', async () => {
+  let g = rig()
+  let entity = { eid: crypto.randomUUID() }
+  await g.apply([{ entity, text: { from: ANA, to: OURS } }])
+  assertEquals((await one(g, entity.eid))?.deliver, undefined)
 })

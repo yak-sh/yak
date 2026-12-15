@@ -10,6 +10,7 @@
     "./public": "./public.ts",
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
+    "./delivery": "./delivery.ts",
     "./sent": "./sent.ts",
     "./effects": "./effects.ts",
     "./routes": "./routes.ts",
@@ -28,6 +29,9 @@
       "browser"
     ],
     "./effects": [
+      "browser"
+    ],
+    "./delivery": [
       "browser"
     ],
     "./public": [
