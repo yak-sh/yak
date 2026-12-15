@@ -41,7 +41,7 @@ import { mask } from '@yaks/query'
 import { decode, stringify, unpack } from '@yaks/vocab/wire'
 import type { Vocab } from '@yaks/vocab'
 import { coalesced } from '@yaks/graph/bundle'
-import { rayOf, SOCKET_ATTEMPT } from '@yaks/trace/browser'
+import { rayOf, REACHABILITY_PROBE, SOCKET_ATTEMPT } from '@yaks/trace/browser'
 import type { Coverage } from './coverage.ts'
 import { clock } from './clock.ts'
 import { type Revision, revisions, type Verdict } from './revision.ts'
@@ -505,9 +505,11 @@ export let wire = (opts: WireOpts): Wire => {
   let reaches = async (): Promise<false | string | undefined> => {
     if (!fetch) return
     try {
-      let res = await fetch(
-        new Request(httpUrl(opts.url), { signal: AbortSignal.timeout(quiet) }),
-      )
+      let ask = new Request(httpUrl(opts.url), {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(quiet),
+      })
+      let res = await fetch(Object.assign(ask, { [REACHABILITY_PROBE]: true }))
       let ray = rayOf(res.headers.get('cf-ray'))
       await res.body?.cancel()
       return `HTTP probe returned ${res.status}${ray ? ` (ray ${ray})` : ''}`

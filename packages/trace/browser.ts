@@ -2,6 +2,9 @@
 export let RAY_TIMING = 'yak-ray'
 export let SOCKET_ATTEMPT = 'yak_socket'
 
+/** The fetch wrapper leaves a socket's diagnostic request to its caller. */
+export let REACHABILITY_PROBE = Symbol.for('yaks.reachability-probe')
+
 export let browserRequestId = (id: string | null): string | undefined =>
   id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)
     ? id

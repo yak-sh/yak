@@ -8,6 +8,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { type Bundle, dead, Refused, token } from '@yaks/graph'
+import { REACHABILITY_PROBE } from '@yaks/trace/browser'
 import { at, boxGraph, client, comp, COOK, pair, server } from './testing.ts'
 import { Dropped, wire } from './socket.ts'
 import { MOVED, type WriteRefused } from './outbound.ts'
@@ -549,8 +550,12 @@ let drops = (attempt?: (address: string) => void) => {
       })
       return p.client
     },
-    fetch: () =>
-      cut ? Promise.reject(new TypeError('Failed to fetch')) : new Response(),
+    fetch: (request) => {
+      assert(Reflect.get(request, REACHABILITY_PROBE))
+      return cut
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : new Response()
+    },
     time: () => now,
     timer: (fn, ms) => {
       due.push({ at: now + ms, fn })

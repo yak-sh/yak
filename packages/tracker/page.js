@@ -656,7 +656,10 @@
     return timing
   }
 
+  let probe = Symbol.for('yaks.reachability-probe')
   globalThis.fetch = async (input, init) => {
+    // The socket uses this probe as evidence for its own outage report.
+    if (input?.[probe]) return plain(input, init)
     // Against the page's base, not its address: the kernel gives every page a
     // `<base>` at the app's own root (apps.ts `based`), so that is what the
     // browser resolved `./api/query` against — resolving it against

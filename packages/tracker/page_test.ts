@@ -61,14 +61,17 @@ let page = (
   let asleep = 0
   let wall = () => 1_764_000_000_000 + time.now() + asleep
   let sleep = (ms: number) => void (asleep += ms)
-  let server = (url: string, init?: RequestInit) => {
+  let server = (input: string | Request, init?: RequestInit) => {
+    let url = typeof input == 'string' ? input : input.url
     if (url.endsWith('/api/report')) {
       sent.push(init?.body as Blob)
       return Promise.resolve(new Response(null, { status: 204 }))
     }
     asked.push(url)
     // A page that stopped waiting hears why: fetch rejects with the reason.
-    if (init?.signal?.aborted) return Promise.reject(init.signal.reason)
+    let signal = init?.signal ??
+      (typeof input == 'string' ? null : input.signal)
+    if (signal?.aborted) return Promise.reject(signal.reason)
     let got = files[url]
     if (got == null) return Promise.reject(new TypeError('Load failed'))
     if (typeof got == 'object') return got
@@ -437,6 +440,27 @@ test('a failure the page asks past is not reported', async () =>
 
 test('a wait given up on that the page asks past is not reported', async () =>
   equal(await asks(['late', 200]), { quiet: [], left: [] }))
+
+test('the socket decides what to report from its reachability probe', async () => {
+  let url = new URL('/manage/account/reach/ws', at).href
+  let late = new DOMException('signal timed out', 'TimeoutError')
+  let p = page({ [url]: 503 })
+  let probe = Symbol.for('yaks.reachability-probe')
+  let lost = new Request(url, { signal: AbortSignal.abort(late) })
+  let answered = new Request(url)
+  equal(
+    await p.win.fetch(Object.assign(lost, { [probe]: true })).catch(
+      (error) => error,
+    ),
+    late,
+  )
+  equal(
+    (await p.win.fetch(Object.assign(answered, { [probe]: true }))).status,
+    503,
+  )
+  await p.time.advance(60_000)
+  equal(await p.said(), [])
+})
 
 test('a conversation timeout is filed with its attempt id before a retry', async () => {
   let url = new URL('/manage/ada/operator?talk=chat&from=578', at).href
