@@ -4174,12 +4174,20 @@ export let operating = (
   // reserves and settles spend around an inference call. Give that path
   // more time than the box's deadline, while bounding how long intake waits.
   let recalling = (reader: Reader, share: ReturnType<typeof sharingText>) =>
-    recall({
-      graph: seenBy(store, reader),
-      meaning: store.meaningFor?.(reader, share),
-      floors: FLOORS,
-      report: (e) => void caught(e, { request: 'operator recall' }),
-    }, 2_500)
+    recall(
+      {
+        graph: seenBy(store, reader),
+        meaning: store.meaningFor?.(reader, share),
+        floors: FLOORS,
+        report: (e, context) =>
+          caught(e, {
+            request: 'operator recall',
+            session: context?.during?.session,
+          }),
+      },
+      2_500,
+      'operator recall',
+    )
   let before = async (
     session: string,
     text: string,

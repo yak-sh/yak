@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import type { Bundle, Graph } from '@yaks/graph'
 import { bearing, decided, earlier, ownWords, titleOf } from './earlier.ts'
 
@@ -369,14 +369,22 @@ test('what the writing session was told since its compaction is left out', async
     ['#own', '#told'],
   )
 })
-test('with no meaning index, or past its wait, nothing bears', async () => {
+test('with no meaning index, nothing bears', async () => {
   equal(await ids(bears({ own: .9 }, { meaning: undefined })), [])
+})
+test('recall beside a write reports its deadline and answers without hits', async () => {
+  let time = clock(), failures: string[] = []
+  let ranking = Promise.withResolvers<[]>()
   let slow = bears({ own: .9 }, {
     wait: 5,
-    meaning: () => new Promise((done) => setTimeout(done, 40, [])),
+    clock: time,
+    meaning: () => ranking.promise,
+    failed: (error) => failures.push((error as Error).name),
   })
+  await time.advance(5)
   equal(await ids(slow), [])
-  await new Promise((done) => setTimeout(done, 45))
+  equal(failures, ['TimeoutError'])
+  ranking.resolve([])
 })
 
 test('a design is ranked beside the decisions, nearest first, with its verdict or as proposed', async () => {

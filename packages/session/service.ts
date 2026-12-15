@@ -44,9 +44,10 @@ import * as fs from '@yaks/file/io'
 
 import { sleep } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import type { Feed } from '@yaks/host'
+import type { Feed, Host } from '@yaks/host'
 import { TOMBSTONE } from '@yaks/graph/bundle'
 import { follow } from './bus.ts'
+import { recallQuality } from './recall-quality.ts'
 import { SESSION } from './comp.ts'
 import {
   accounted,
@@ -657,7 +658,7 @@ export let service = async (
     graph: Graph
     config?: { person?: string }
     feed?: Feed
-    report?: (error: unknown) => void | Promise<void>
+    report?: Host['report']
   },
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
@@ -670,6 +671,10 @@ export let service = async (
   })
   let said = host.config?.person
   let person = said && ((await host.graph.address([said])).get(said) ?? said)
+  let checkRecall = person && host.report
+    ? recallQuality(host.graph, person, host.report)
+    : undefined
+  let nextRecall = 0
   let seen: Seen = { tails: new Map(), done: new Set() }
   let trimming: AsyncGenerator<Eid[]> | undefined
   let due = 0
@@ -697,6 +702,13 @@ export let service = async (
           scan: options.scan,
           signal,
         })
+        let now = Date.now()
+        if (checkRecall && now >= nextRecall) {
+          nextRecall = now + 60_000
+          await checkRecall(now).catch((error) =>
+            host.report?.(error, { tags: { step: 'recall quality check' } })
+          )
+        }
         if (Date.now() >= reconcile) {
           reconcile = Date.now() + HOUR
           await endGone(host.graph, {
@@ -876,7 +888,7 @@ export let recounted = async (
       g,
       f.path,
       format(f, { operator }),
-      { session: String(session), signal: o.signal },
+      { session: String(session), person: o.person, signal: o.signal },
     )
   }
   return wrote + await natives(g, since, o.signal)

@@ -8,6 +8,63 @@
   },
   "title": "session",
   "$defs": {
+    "prompt_recall": {
+      "$id": "urn:uuid:47161646-8da2-4e77-ad1a-8330431cda33",
+      "component": true,
+      "journal": false,
+      "wire": false,
+      "embed": false,
+      "found": false,
+      "type": "object",
+      "index": [["person", "attempted", "at"]],
+      "description": "Measurements carried by the session entry for a prompt's recalled context.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:4be1f1ea-6146-4387-a1d6-b6a91b14fdb3",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "Whose history the recall searched, when configured."
+        },
+        "at": {
+          "$id": "urn:uuid:b8534697-d660-4cd1-943a-30e98ffa5b73",
+          "type": "string",
+          "format": "date-time",
+          "index": true,
+          "description": "When the harness recorded the recall note."
+        },
+        "ms": {
+          "$id": "urn:uuid:9b00c0f9-fa80-4f0a-840d-3eb421e95f76",
+          "type": "number",
+          "description": "Milliseconds the hook waited for recall."
+        },
+        "attempted": {
+          "$id": "urn:uuid:3a72b84e-ea81-43fb-baba-ded637484283",
+          "type": "boolean",
+          "description": "The prompt had enough to search a person's history."
+        },
+        "words": {
+          "$id": "urn:uuid:f79c6435-ce93-440b-85ff-6a5bcfdaae2c",
+          "type": "integer",
+          "description": "Earlier words quoted in the recall."
+        },
+        "memories": {
+          "$id": "urn:uuid:bfc62390-4b62-4e88-a41e-6524f48b9d74",
+          "type": "integer",
+          "description": "Memories listed in the recall."
+        },
+        "decisions": {
+          "$id": "urn:uuid:31a0ba33-f820-494f-b0e9-4ee7d3c23f2d",
+          "type": "integer",
+          "description": "Answered decisions listed in the recall."
+        },
+        "designs": {
+          "$id": "urn:uuid:df46efbe-b082-4fb1-a563-c8fa784ce33d",
+          "type": "integer",
+          "description": "Designs listed in the recall."
+        }
+      }
+    },
     "announced": {
       "$id": "urn:uuid:e6c62acc-12ee-4a33-a9f5-8f835ab674d2",
       "component": true,

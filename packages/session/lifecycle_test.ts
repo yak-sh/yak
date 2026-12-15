@@ -139,7 +139,7 @@ test('HTTP prompt context is its transcript timing, with no tool call', () => {
   equal(prompt.status, 200)
   equal(
     prompt.body.hookSpecificOutput.additionalContext,
-    'Prompt sent: 2026-11-05T12:00:00.000Z; previous reply ended: unknown.',
+    'Prompt sent: 2026-11-05T12:00:00.000Z; previous reply ended: unknown.\n\nRecall: skipped.',
   )
   equal(promptCalls.length, calling)
 })

@@ -3,13 +3,15 @@
 // a memory or a comment a call made comes back with its nearest few of the
 // same kind, then its nearest few resources of any kind.
 
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { compose, type Plug } from '@yaks/cli/host'
 import { answerOf, toolEid, worded } from '@yaks/tools'
 import { hashEmbedder, searched, sweep } from './mod.ts'
 import { fields } from './fields.ts'
+import { reply } from './graph.ts'
+import { WAIT } from './neighbours.ts'
 
 let PLUGINS: Plug[] = [
   '@yaks/kernel',
@@ -245,29 +247,51 @@ test('a memory marked on words already said answers memories and what a person w
   }
 })
 
-test('a model out of reach leaves a twin found by its words', async () => {
-  let yak = await open({ provider: 'box', model: 'm' })
+let lexical = async () => {
+  let yak = await open()
   try {
-    await yak.graph.apply([
-      {
-        entity: { eid: '$box' },
-        provider: { name: 'box', api: 'ollama', base: 'http://127.0.0.1:9' },
-      },
-      { entity: { eid: '$m' }, model: { name: 'm' } },
-      {
-        entity: { eid: '$serves' },
-        edge: { from: '$box', to: '$m' },
-        serves: { name: 'm' },
-      },
-    ])
     await stocked(yak)
-    let answer = await call(yak, 'task_new', {
-      title: 'Fix the login page crash',
-    })
-    assertEquals(hits(answer).map((h) => [h.eid, h.source]), [
-      ['old-0', 'text'],
-    ])
+    let wrote = await yak.graph.apply([{
+      entity: { eid: mint() },
+      doc: { title: 'Fix the login page crash' },
+      task: {},
+    }])
+    let time = clock()
+    let failures: { name: string; step: unknown }[] = []
+    let vector = Promise.withResolvers<Float32Array>()
+    let answer = reply({
+      ...yak,
+      clock: time,
+      embedders: {
+        slow: () => ({ model: 'slow', embed: () => vector.promise }),
+      },
+      report: (error, context) => {
+        failures.push({
+          name: (error as Error).name,
+          step: context?.tags?.step,
+        })
+      },
+    }, { embedder: { provider: 'slow', model: 'slow' } })(
+      { entity: { eid: mint() } },
+      [],
+      wrote,
+    )
+    await time.advance(WAIT)
+    let result = await answer
+    vector.resolve(new Float32Array([1]))
+    return { result, failures }
   } finally {
     await yak.close()
   }
+}
+
+let fallback = await lexical()
+test('a neighbour timeout reports while a twin is still found by its words', () => {
+  assertEquals(hits(fallback.result).map((h) => [h.eid, h.source]), [
+    ['old-0', 'text'],
+  ])
+  assertEquals(fallback.failures, [{
+    name: 'TimeoutError',
+    step: 'neighbour recall',
+  }])
 })

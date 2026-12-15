@@ -2137,6 +2137,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.41
         version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.41
+        version: link:../host
       '@yaks/model':
         specifier: 0.2.41
         version: link:../model
@@ -3873,6 +3876,9 @@ importers:
       '@yaks/doc':
         specifier: 0.2.41
         version: link:../doc
+      '@yaks/fp':
+        specifier: 0.2.41
+        version: link:../fp
       '@yaks/fts':
         specifier: 0.2.41
         version: link:../fts

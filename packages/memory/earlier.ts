@@ -13,6 +13,7 @@
  * @module
  */
 import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { type Deadline, deadline } from '@yaks/fp'
 import { type Built, joined, line, sub } from '@yaks/query'
 import type { Meaning } from '@yaks/host'
 import { HUMAN, human, SHORT } from '@yaks/id'
@@ -105,30 +106,15 @@ export function ownWords(b: Bundle, person: string, name: string): Earlier[] {
   return m ? [{ id, at: m[1], words: m[2] }] : []
 }
 
-// A recall's answer, or `none` once `wait` milliseconds pass.
-let within = <T>(
-  found: Promise<T>,
-  wait: number | null | undefined,
-  none: T,
-) => {
-  if (wait == null) return found
-  let timer: ReturnType<typeof setTimeout> | undefined
-  return Promise.race([
-    found,
-    new Promise<T>((done) => timer = setTimeout(done, wait, none)),
-  ]).finally(() => clearTimeout(timer))
-}
-
 /** The similarities a recall keeps to, in its meaning's model's space. */
 export type Floors = { floor?: number; quoted?: number }
 
-type Asked = {
+type Asked = Deadline & {
   person?: string
   name?: string
   words: string
   before: string
   meaning?: Meaning
-  wait?: number | null
   /** a filter line the person's own inputs are kept to, such as those the
    * agent answering does not already have in front of it */
   among?: Built
@@ -292,19 +278,39 @@ let premise = async (
   return []
 }
 
-/** What a person said, kept and decided before on the subject of `words`:
- * a few lines by id for the agent answering them. A person the graph has no
- * name for has no attributed quotations, only their own inputs. With `wait`,
- * only the reads completed by the deadline are included. A meaning read that
- * fails rejects it, for its caller to report. */
-export async function earlier(g: Graph, options: Asked): Promise<string> {
-  let { person, words, before, meaning, wait } = options
+/** Counts of the items in the rendered answer, after deduplication and limits. */
+export type RecallCounts = {
+  words: number
+  memories: number
+  decisions: number
+  designs: number
+}
+
+export type RecallAnswer = {
+  text: string
+  counts: RecallCounts
+  attempted: boolean
+}
+
+export let emptyRecall = (attempted = false): RecallAnswer => ({
+  text: '',
+  counts: { words: 0, memories: 0, decisions: 0, designs: 0 },
+  attempted,
+})
+
+/** What a person said, kept and decided before on the subject of `words`.
+ * With `wait`, the answer includes the reads completed by the deadline. */
+export async function earlierAnswer(
+  g: Graph,
+  options: Asked,
+): Promise<RecallAnswer> {
+  let { person, words, before, meaning } = options
   if (!person || !words.trim() || !Number.isFinite(Date.parse(before))) {
-    return ''
+    return emptyRecall()
   }
   let tokens = keywords(words)
   let subject = lifecycleSubject(words)
-  if (tokens.length < 2 && !subject) return ''
+  if (tokens.length < 2 && !subject) return emptyRecall()
   let source = { person, name: '', words, before, among: options.among }
   let held: Bundle[] = [], related: Bundle[] = [], grounded: Bundle[] = []
   // Start the authored premise read before the broader ranking brings in
@@ -326,13 +332,18 @@ export async function earlier(g: Graph, options: Asked): Promise<string> {
         ? []
         : await lexical(g, own, tokens, person, name))
   }
-  await within(Promise.all([focused, keeping, relatedWords()]), wait, undefined)
+  await deadline(
+    Promise.all([focused, keeping, relatedWords()]),
+    options,
+    undefined,
+    'Earlier words recall',
+  )
   let said = quotes(g, [...grounded, ...related], source, 3)
   let id = human(g.vocab)
   // A memory can be one of the person's own inputs, already quoted above.
   let shown = new Set(said.map((q) => q.id))
   let kept = held.filter((b) => !shown.has(id(b))).slice(0, 4)
-  return [
+  let text = [
     said.length
       ? WORDS + '\n' +
         said.map((q) =>
@@ -344,7 +355,18 @@ export async function earlier(g: Graph, options: Asked): Promise<string> {
         kept.map((b) => `${id(b)} · ${titleOf(b)}`).join('\n')
       : '',
   ].filter(Boolean).join('\n\n')
+  let counts = { ...emptyRecall().counts, words: said.length }
+  for (let b of kept) {
+    counts[b.design ? 'designs' : b.decision ? 'decisions' : 'memories']++
+  }
+  return { text, counts, attempted: true }
 }
+
+/** A few lines by id for the agent answering the person. A person the graph
+ * has no name for has no attributed quotations, only their own inputs. A
+ * meaning read that fails rejects it, for its caller to report. */
+export let earlier = async (g: Graph, options: Asked): Promise<string> =>
+  (await earlierAnswer(g, options)).text
 
 // A quotation is shown verbatim up to a line's worth, and says when it stops.
 let CLIP = 280
@@ -497,5 +519,5 @@ export function bearing(
       decided: settled.filter(fresh).slice(0, FEW.decided),
     }
   }
-  return within(found(), options.wait, none)
+  return deadline(found(), options, none, 'Recall beside a write')
 }

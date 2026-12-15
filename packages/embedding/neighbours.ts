@@ -35,6 +35,8 @@
 // for, and a model out of reach only means fewer neighbours.
 
 import { type Bundle, type Comp, type Eid, type Graph, who } from '@yaks/graph'
+import { type Clock, deadline } from '@yaks/fp'
+import type { Host as ReportingHost } from '@yaks/host'
 
 import { called } from '@yaks/graph/hit'
 import { became, type Reply } from '@yaks/tools'
@@ -62,7 +64,7 @@ import {
   table,
 } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
-import { type Embedder, hash } from './embedder.ts'
+import { type Embedder, hash, Refused, Withheld } from './embedder.ts'
 import { type Field, fields, resolved, searched } from './fields.ts'
 import { type Lent, type Options, ready } from './options.ts'
 import { excerpt } from './search.ts'
@@ -92,6 +94,8 @@ export type Host = {
   derived?: Derived
   /** the embedders lent by name (@yaks/host `embedders`) */
   embedders?: Lent
+  clock?: Clock
+  report?: ReportingHost['report']
 }
 
 let comps = (b: Bundle): Comp[] =>
@@ -174,17 +178,6 @@ let owners = (db: Statements, eids: Eid[]): number[] =>
     where: oneOf(col('eid'), eids),
   })).map((r) => Number(r.id))
 
-// A promise's value, or undefined once WAIT passes or it fails: an answer
-// waits this long for a model and never longer.
-let within = <T>(p: Promise<T>): Promise<T | undefined> =>
-  new Promise((done) => {
-    let t = setTimeout(() => done(undefined), WAIT)
-    p.then(
-      (v) => (clearTimeout(t), done(v)),
-      () => (clearTimeout(t), done(undefined)),
-    )
-  })
-
 // The sources that have a vector for their text: the ones the sweep already
 // made, and the rest made now and stored as the sweep stores them, where the
 // model answers in time.
@@ -192,13 +185,30 @@ let vectored = async (
   db: Statements,
   embedder: Embedder,
   made: Source[],
+  host: Host,
+  session?: Eid,
 ): Promise<Set<Eid>> => {
   let owed = made.filter((s) => s.had != hash(embedder.model, s.text))
-  let got = await Promise.all(
-    owed.map((s) =>
-      within(Promise.resolve().then(() => embedder.embed(s.text)))
-    ),
-  )
+  let got = await Promise.all(owed.map((s) => {
+    let failed = (error: unknown) => {
+      if (error instanceof Refused || error instanceof Withheld) return
+      void host.report?.(error, {
+        tags: { step: 'neighbour recall', model: embedder.model },
+        during: { kind: 'neighbour recall', entity: s.entity, session },
+      })
+    }
+    let vector = Promise.resolve().then(() => embedder.embed(s.text))
+      .catch((error) => {
+        failed(error)
+        return undefined
+      })
+    return deadline(
+      vector,
+      { wait: WAIT, clock: host.clock, failed },
+      undefined,
+      'Neighbour recall',
+    )
+  }))
   let have = new Set(made.filter((s) => !owed.includes(s)).map((s) => s.entity))
   await db.atomic(() => {
     owed.forEach((s, i) => {
@@ -251,14 +261,14 @@ export let neighbours = (host: Host, options: Options = {}): Reply => {
       owners(db, born),
     ).slice(0, MOST)
     if (!made.length) return []
+    let via = who(call)?.via
     let meant = now.embedder
-      ? await vectored(db, now.embedder, made)
+      ? await vectored(db, now.embedder, made, host, via)
       : new Set<Eid>()
     // What the calling session wrote is its own, and no news to it. `!=`
     // holds where `created.via` is absent too (@yaks/sql `ne`), and spelling
     // that out as an OR made the screen a union over every `created` row:
     // over two minutes on the box's graph.
-    let via = who(call)?.via
     let others = via ? [ne('created.via', via)] : []
     let out: Bundle[] = []
     for (let s of made) {

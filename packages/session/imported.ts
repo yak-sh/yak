@@ -100,6 +100,9 @@ export let imported = (
   order.forEach(([c, i]) => {
     if (o.prose && !retained(c)) return
     let { call, result, execution, output, using, ask, ...rest } = c
+    if (rest.prompt_recall && o.person) {
+      rest.prompt_recall = { ...rest.prompt_recall, person: o.person }
+    }
     let row = (name: string, value: unknown) => {
       let eid = identityEid(name, [String(value)])
       put({ entity: { eid }, [name]: { name: String(value) } })

@@ -34,6 +34,7 @@
 import { metered } from '@yaks/claude/limits'
 import { creditOverage, type Limit } from '@yaks/model'
 import { claudeStops } from './claude-control.ts'
+import { hookRecall } from './hook-recall.ts'
 export type { Limit }
 import { type Fixed, instructionParts, toolPart } from './parts.ts'
 
@@ -359,6 +360,9 @@ let line: Reader = (e) => {
     // A message typed while a turn runs reaches the model as this attachment.
     : e.type == 'attachment' && a.type == 'queued_command'
     ? prompt(text(a.prompt), human(a))
+    : e.type == 'attachment' && a.type == 'hook_additional_context' &&
+        a.hookEvent == 'UserPromptSubmit'
+    ? hookRecall(a.content, at)
     // A result closes a turn, not the run: a run with background tasks takes
     // another turn when one finishes. Its process exiting is the run's end
     // (@yaks/spawn `ended`). Only a failed turn says something: Claude reports

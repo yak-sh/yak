@@ -1,5 +1,6 @@
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import type { Graph } from '@yaks/graph'
+import type { Host, Meaning } from '@yaks/host'
 import { PATH, routes } from './routes.ts'
 let g = {} as Graph
 let door = routes({ graph: g }).find((r) => r.path == '/session/earlier')!
@@ -33,22 +34,44 @@ test('a host without a configured person discloses no history', async () => {
 })
 
 // A prompt hook answered by a host whose person said "keep attachments
-// immutable" before, ranked by a meaning index that takes `wait` ms.
+// immutable" before, with a memory returned independently of those words.
 let said = {
   entity: { eid: 'old' },
   entry: { session: 's' },
   content: { body: 'keep attachments immutable' },
   created: { by: 'ada', at: '2026-01-01T00:00:00Z' },
 }
-let prompted = async (rank: number, prompt = 'immutable attachments') => {
+let memory = {
+  entity: { eid: 'kept' },
+  memory: {},
+  doc: { title: 'Keep attachments in files' },
+}
+let hits = (entity: string) =>
+  Promise.resolve([{ entity, similarity: .9, excerpt: '' }])
+let prompted = (
+  rank: ReturnType<Meaning> = hits('old'),
+  prompt = 'immutable attachments',
+) => {
+  let time = clock(Date.parse('2026-03-01T00:00:00Z'))
+  let errors: { name: string; door: unknown }[] = []
+  let report: Host['report'] = (e, context) => {
+    errors.push({ name: (e as Error).name, door: context?.tags?.door })
+  }
   let graph = {
-    vocab: { comp: () => undefined, all: [], kindOf: () => 'entry' },
+    vocab: {
+      comp: (name: string) =>
+        name == 'memory' || name == 'entry' ? {} : undefined,
+      all: [],
+      kindOf: () => 'entry',
+    },
     address: (ids: string[]) =>
       Promise.resolve(new Map(ids.map((i) => [i, i]))),
     get: (ids: string[]) =>
       Promise.resolve(
         ids[0] == 'ada'
           ? [{ entity: { eid: 'ada' }, doc: { title: 'Ada' } }]
+          : ids[0] == 'kept'
+          ? [memory]
           : [said],
       ),
     read: () => Promise.resolve([]),
@@ -56,15 +79,12 @@ let prompted = async (rank: number, prompt = 'immutable attachments') => {
   let hook = routes({
     graph,
     config: { person: 'ada' },
-    meaning: () =>
-      new Promise((done) =>
-        setTimeout(
-          () => done([{ entity: 'old', similarity: .9, excerpt: '' }]),
-          rank,
-        )
-      ),
+    clock: time,
+    report,
+    meaning: (_, { within } = {}) =>
+      within?.includes('.memory') ? hits('kept') : rank,
   }, { wait: 20 }).find((r) => r.path == PATH)!
-  let r = await hook.handle(
+  let response = Promise.resolve(hook.handle(
     new Request(`http://localhost${PATH}`, {
       method: 'POST',
       body: JSON.stringify({
@@ -72,16 +92,33 @@ let prompted = async (rank: number, prompt = 'immutable attachments') => {
         prompt,
       }),
     }),
+  )).then(async (r) =>
+    (await r.json()).hookSpecificOutput?.additionalContext ?? ''
   )
-  return (await r.json()).hookSpecificOutput?.additionalContext ?? ''
+  return { response, time, errors }
 }
 test("a prompt's context carries its person's earlier words on the subject", async () => {
-  equal((await prompted(0)).includes('"keep attachments immutable"'), true)
+  let { response, errors, time } = prompted()
+  equal((await response).includes('"keep attachments immutable"'), true)
+  await time.advance(20)
+  equal(errors, [])
 })
-test('a recall slower than its wait is left out rather than holding the prompt', async () => {
-  equal(await prompted(60), '')
+test('a prompt reports its deadline while keeping memories completed in time', async () => {
+  let late = Promise.withResolvers<Awaited<ReturnType<Meaning>>>()
+  let { response, time, errors } = prompted(late.promise)
+  await time.advance(20)
+  let answered = await response
+  equal(answered.includes('Keep attachments in files'), true)
+  equal(answered.includes('Earlier words'), false)
+  equal(errors, [{ name: 'TimeoutError', door: PATH }])
+  late.reject(new Error('ranking failed'))
+  await time.advance(0)
+  equal(errors, [
+    { name: 'TimeoutError', door: PATH },
+    { name: 'Error', door: PATH },
+  ])
 })
 test("a background task's notification is nobody's words and recalls nothing", async () => {
   let notice = '<task-notification>\nimmutable attachments</task-notification>'
-  equal(await prompted(0, notice), '')
+  equal(await prompted(hits('old'), notice).response, '')
 })

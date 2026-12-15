@@ -1487,9 +1487,23 @@ the prompt's timing from the local transcript and, beside it,
 [what its person said before](../memory/README.md#earlier-words-beside-a-prompt)
 on the same subject: the configured `person`'s nearest earlier words, memories
 and answered decisions, a line each. The recall gets `wait` ms (700 by default,
-a plugin option); a slower one is left out of that prompt's context. With the
-server down, `yak session context --hook -` prints the timing alone.
-Session-start context is independent.
+a plugin option). At the deadline the hook reports a timeout to the tracker and
+answers with the reads that finished. With the server down,
+`yak session context --hook -` prints the timing alone. Session-start context is
+independent.
+
+Claude Code records the hook's answer in the transcript. Session import keeps it
+as a display-only notice with
+`prompt_recall{person, at, ms,
+attempted, words, memories, decisions, designs}`,
+including empty answers. Read the latest notes with
+`yak graph query '.prompt_recall .order=-prompt_recall.at .limit=30 .fields=entry,prompt_recall,content'`.
+To import an already-read transcript's recall notes, pass the file to
+[`recount()`](./tail.ts) with the `claude` reader. Older attachments supply
+their text and quotation count. Only measured attempts enter the alert baseline.
+The import duty compares the last 30 attempted recalls within a day against the
+preceding samples from the past week, and reports a drop in a normally returned
+kind to the tracker.
 
 The person's words reach an agent through other doors too, and the same recall
 (`recall` in [`recall.ts`](./recall.ts)) rides under each: a comment or letter

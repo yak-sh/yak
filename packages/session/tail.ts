@@ -719,10 +719,9 @@ let placesOf = (key: string, line: number, said: Said): Eid[] =>
   said.entries.map((_, i) => derivedEid(`${key} ${line} ${i}`))
 
 /**
- * Read a log already imported again from its start, for its model requests
- * alone: each request's entry (`ask`, `usage`, `context_parts`) where the
- * session lacks it, the session's `fixed`, and plan limits, each dated when
- * the line was written. What an earlier reading counted elsewhere (on the
+ * Read a log already imported again from its start, for its model requests,
+ * fixed context, plan limits, and prompt recall notes. What an earlier
+ * reading counted elsewhere (on the
  * line's other entries, or as the whole run's usage on its ending) comes off,
  * so each request is counted once. The log can be a copy of the session's
  * own, such as the transcript a provider keeps of a managed run. The
@@ -740,7 +739,7 @@ export let recount = async (
   g: Graph,
   path: string,
   read: Reader,
-  o: { session: Eid; signal?: AbortSignal },
+  o: { session: Eid; person?: Eid; signal?: AbortSignal },
 ): Promise<number> => {
   let [file] = await onDisk(g, path)
   let own = await owns(g, o.session, file.entity.eid)
@@ -791,7 +790,7 @@ export let recount = async (
     // the file an entity too.
     await g.apply([...placed ? [] : [file], ...all], { trusted: true })
     placed = true
-    wrote += kept.flat().filter((b) => b.entry).length
+    wrote += kept.flat().filter((b) => b.entry && b.ask).length
   }
   let breath = performance.now()
   for await (let raw of records(path)) {
@@ -807,6 +806,7 @@ export let recount = async (
     for (let f of said.fixed ?? []) fix(w, f)
     let made = imported(said, {
       session: o.session,
+      person: o.person,
       file: file.entity.eid,
       path,
       line,
@@ -814,7 +814,9 @@ export let recount = async (
     })
     let owed = walked(w, made)
     let asked = made.filter((b) =>
-      b.entry ? b.ask && b.usage : b.provider || b.model || b.rate_limit
+      b.entry
+        ? (b.ask && b.usage) || b.prompt_recall
+        : b.provider || b.model || b.rate_limit
     )
     run.push({ bundles: fold(asked, owed), at: said.at, line, said, made })
     size += raw.length

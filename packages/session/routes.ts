@@ -25,12 +25,15 @@
 // the harness treats a failed hook as nothing to add and carries on.
 
 import type { Host } from '@yaks/host'
+import { system } from '@yaks/fp'
+import { emptyRecall } from '@yaks/memory/earlier'
 import type { Authenticate, Route } from '@yaks/api'
 import { type Door, heard, type Hook } from './bus.ts'
 import { hear } from './announce.ts'
 import type { Runner } from '@yaks/tools'
 import { lifecycle } from './lifecycle.ts'
 import { promptContext } from './prompt.ts'
+import { recallTiming } from './hook-recall.ts'
 import { RECALL, recall, type Recalling } from './recall.ts'
 import { carryOn, continued } from './continue.ts'
 import { statusLine } from './statusline.ts'
@@ -96,7 +99,10 @@ export let routes = (
         return new Response('', { status: 400 })
       }
       return new Response(
-        await recall(host, null).said(input.words, input.before),
+        await recall(host, null, '/session/earlier').said(
+          input.words,
+          input.before,
+        ),
       )
     },
   }, {
@@ -122,12 +128,21 @@ export let routes = (
             reason: await carryOn(host, request, event, asked),
           })
         }
+        let clock = host.clock ?? system
+        let begun = clock.now()
         let recalled = NOTICE.test(words)
-          ? ''
-          : await recall(host, wait).said(words, new Date().toISOString())
+          ? emptyRecall()
+          : await recall(host, wait, PATH).detailed(
+            words,
+            new Date(begun).toISOString(),
+          )
+        let ms = Math.max(0, Math.round(clock.now() - begun))
         let text = [
           promptContext(event, host.tailText),
-          recalled,
+          typeof event.transcript_path == 'string'
+            ? recallTiming(recalled, ms)
+            : '',
+          recalled.text,
         ].filter(Boolean).join('\n\n')
         return Response.json(
           text

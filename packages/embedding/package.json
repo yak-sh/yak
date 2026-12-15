@@ -16,6 +16,7 @@
     "@yaks/edge": "0.2.41",
     "@yaks/effects": "0.2.41",
     "@yaks/graph": "0.2.41",
+    "@yaks/host": "0.2.41",
     "@yaks/model": "0.2.41",
     "@yaks/query": "0.2.41",
     "@yaks/sql": "0.2.41",

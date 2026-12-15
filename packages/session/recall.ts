@@ -7,7 +7,12 @@
 // includes the reads that finish within that time. Failures are reported.
 
 import { line } from '@yaks/query'
-import { earlier } from '@yaks/memory/earlier'
+import {
+  earlierAnswer,
+  emptyRecall,
+  type RecallAnswer,
+} from '@yaks/memory/earlier'
+import type { Clock } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import type { Host, Meaning } from '@yaks/host'
 import type { Floors } from '@yaks/memory/earlier'
@@ -24,6 +29,7 @@ export type Recalling = {
   /** how near its meaning's model puts what is recalled, where it is not the
    * model @yaks/memory's floors were measured on */
   floors?: Floors
+  clock?: Clock
   report?: Host['report']
 }
 
@@ -48,6 +54,8 @@ export type Recall = {
   /** what the host's person (or `by`) said before `before` on the subject of
    * `words`, beyond what `session` already holds */
   said: (words: string, before: string, o?: Saying) => Promise<string>
+  /** The same answer with the items actually returned, counted by kind. */
+  detailed: (words: string, before: string, o?: Saying) => Promise<RecallAnswer>
   /** these items, with it under the line of each one the person wrote where
    * there is any */
   beside: Beside
@@ -72,6 +80,7 @@ let unseen = async (g: Graph, session: Eid) => {
 export let recall = (
   host: Recalling,
   wait: number | null = RECALL,
+  request = 'recall',
 ): Recall => {
   let person = async () => {
     let said = host.config?.person
@@ -79,23 +88,34 @@ export let recall = (
       ? (await host.graph.address([said])).get(said) ?? said
       : undefined
   }
-  let said = async (text: string, before: string, o: Saying = {}) => {
+  let detailed = async (text: string, before: string, o: Saying = {}) => {
+    let by = o.by
+    let report = host.report && ((error: unknown) =>
+      host.report!(error, {
+        tags: { step: 'recall', door: request },
+        during: { kind: 'recall', request, session: o.session },
+      }))
     try {
-      return await earlier(host.graph, {
-        person: o.by ?? await person(),
+      by ??= await person()
+      return await earlierAnswer(host.graph, {
+        person: by,
         words: text,
         before,
         meaning: host.meaning,
         ...host.floors,
         wait,
+        clock: host.clock,
+        failed: report,
         ...o.session ? { among: await unseen(host.graph, o.session) } : {},
       })
     } catch (error) {
-      if (!host.report) throw error
-      await host.report(error)
-      return ''
+      if (!report) throw error
+      await report(error)
+      return emptyRecall(!!by)
     }
   }
+  let said: Recall['said'] = async (words, before, o) =>
+    (await detailed(words, before, o)).text
   let beside: Beside = async (owed) => {
     let theirs = (o: { item: Bundle }) => comp(o.item, 'created').by
     if (!host.config?.person || !owed.some(theirs)) return owed
@@ -110,5 +130,5 @@ export let recall = (
       return found ? { ...o, line: `${o.line}\n\n${found}` } : o
     }))
   }
-  return { said, beside }
+  return { said, detailed, beside }
 }

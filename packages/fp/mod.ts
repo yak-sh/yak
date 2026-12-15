@@ -856,6 +856,40 @@ export let within = <T>(
     asking.then(resolve, reject).finally(cancel)
   })
 
+/** A wall-clock budget for an answer. */
+export type Deadline = {
+  wait?: number | null
+  clock?: Clock
+  failed?: (error: unknown) => void
+}
+
+/** Answer with `none` and report when the budget lapses. An error after the
+ * answer still reaches the reporter. An error in time is thrown to the caller. */
+export let deadline = <T>(
+  asking: Promise<T>,
+  { wait, clock = system, failed }: Deadline,
+  none: T,
+  label: string,
+): Promise<T> =>
+  wait == null ? asking : new Promise((answer, reject) => {
+    let expired = false
+    let cancel = clock.after(wait, () => {
+      expired = true
+      answer(none)
+      failed?.(
+        new DOMException(`${label} timed out after ${wait} ms`, 'TimeoutError'),
+      )
+    })
+    asking.then((value) => {
+      cancel()
+      answer(value)
+    }, (error) => {
+      cancel()
+      if (expired) failed?.(error)
+      else reject(error)
+    })
+  })
+
 /**
  * What `look` answers once it answers something, looked at every `beat` ms,
  * or null once `ms` heard ({@link heard}) on `clock` have gone by. Looks run

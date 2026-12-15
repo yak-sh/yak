@@ -87,6 +87,15 @@ export let reply = (host: Host): Reply => async (call, _answer, wrote) => {
       meaning: host.meaning,
       held: holds,
       wait: WAIT,
+      failed: host.report && ((error) =>
+        void host.report?.(error, {
+          tags: { step: 'write recall' },
+          during: {
+            kind: 'write recall',
+            entity: b.entity.eid,
+            session: actor?.via,
+          },
+        })),
     })
   ))
   // Each row whole, for the kind its components make it and its status, and
