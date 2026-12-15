@@ -50,3 +50,21 @@ for (let browser of [false, true]) {
     }
   }
 }
+
+test('a package URL is available to an importer in a cycle before the module runs', async () => {
+  let root = 'node_modules/codec/'
+  let files: Record<string, string> = {
+    [root + 'decode.js']:
+      "export { at } from './init.js'; export function url() { return import.meta.url }",
+    [root + 'init.js']:
+      "import { url } from './decode.js'; export let at = url()",
+  }
+  let address = 'https://example.test/codec/decode.js'
+  let { code } = await bundle(
+    { read: (path) => files[path] ?? null },
+    root + 'decode.js',
+    { moved: () => JSON.stringify(address) },
+  )
+  let built = await import('data:text/javascript,' + encodeURIComponent(code))
+  equal(built.at, address)
+})

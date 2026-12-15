@@ -161,6 +161,33 @@ test("a server source uploads its modules by name, linked to its packages'", asy
   )
 })
 
+test('an uploaded package module can change its URL through import.meta', async () => {
+  let path = M + 'codec.js'
+  let fixture = made({ 'worker.ts': "import 'codec'" }, {
+    [path]: String.raw`
+      let __yaks_met\u0061 = 42
+      export let start = import.meta.url
+      let meta = import.meta
+      meta.url = 'https://example.test/other.js'
+      export let end = import.meta.url
+    `,
+  }, { codec: path })
+  let built = await serverUpload(
+    'worker.ts',
+    fixture.release,
+    new Set(['worker.ts']),
+    fixture.read,
+    fixture.source,
+  )
+  let code = built?.modules.find(({ name }) => name == '__m/codec.js')?.code
+  if (!code) throw new Error('missing the uploaded package')
+  let { start, end } = await import(
+    `data:text/javascript,${encodeURIComponent(code)}`
+  )
+  assertEquals(start, path)
+  assertEquals(end, 'https://example.test/other.js')
+})
+
 test('JSON and text a server source imports with their type upload as modules of their value', async () => {
   assertEquals(
     await server({

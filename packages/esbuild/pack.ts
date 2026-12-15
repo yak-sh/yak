@@ -19,7 +19,8 @@
 import { parse } from 'es-module-lexer/js'
 import { bundle, Stopped } from './bundle.ts'
 import { found } from './graph.ts'
-import { moved, urlOf } from './platform.ts'
+import { metaURLAt, moved } from './module-url.ts'
+import { urlOf } from './platform.ts'
 import { said } from './said.ts'
 
 /** What a host posts to have a page's modules packed: its roots, each a
@@ -50,7 +51,6 @@ export class Unpackable extends Error {
 }
 
 let RELATIVE = /^\.\.?\//
-let META_URL = /^\s*\.\s*url\b/
 // An import() of a URL it makes whole, which means the same from a pack:
 // against the page (`document.baseURI`), or the module's own address, which
 // `import.meta.url` still is. Any other computed specifier may be a path
@@ -115,7 +115,7 @@ let reached = (
     }
     for (let { n: spec, d, s, e } of lexed) {
       if (d == -2) {
-        if (!META_URL.test(js.slice(e))) {
+        if (!metaURLAt(js, e)) {
           throw new Unpackable(`${path} reads import.meta beyond its url`)
         }
       } else if (spec == null) {

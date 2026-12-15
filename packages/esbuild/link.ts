@@ -12,6 +12,7 @@
 import { type ImportSpecifier, parse } from 'es-module-lexer/js'
 import type { Keep } from './file.ts'
 import { attributesAt, startsIn } from './graph.ts'
+import { moved } from './module-url.ts'
 
 // A module's imports as the lexer reads them; null when it does not parse.
 // A `.js` file is kept as written (@yaks/esbuild/strip), so a person's
@@ -487,32 +488,15 @@ export let linkWorkers = async (
 
 let TYPED = /\.(?:ts|tsx|jsx|mts|cts)$/
 
-/** `code` with each `import.meta.url` written as `url`: where a runtime
- * gives a module no address of its own (a Worker's upload), a package module
- * still finds the files beside it where it is served.
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * assertEquals(
- *   located("let u = new URL('./x.css', import.meta.url), m = import.meta", 'https://y/__m/a.js'),
- *   "let u = new URL('./x.css', \"https://y/__m/a.js\"), m = import.meta",
- * )
- * ```
- */
+/** Give an uploaded package module its served URL so it can find resources
+ * beside it. A Worker's upload does not supply a URL. Leave malformed
+ * JavaScript to the compiler or runtime to diagnose. */
 export let located = (code: string, url: string): string => {
-  let out = '', at = 0
-  for (let { s, e, d } of importsIn(code) ?? []) {
-    // -2 is `import.meta`.
-    if (
-      d != -2 || code.slice(e, e + 4) != '.url' ||
-      /[\w$]/.test(code[e + 4] ?? '')
-    ) {
-      continue
-    }
-    out += code.slice(at, s) + JSON.stringify(url)
-    at = e + 4
+  try {
+    return moved(code, () => JSON.stringify(url))
+  } catch {
+    return code
   }
-  return out + code.slice(at)
 }
 
 /** Where a Worker's upload keeps a package module: under one folder, by its

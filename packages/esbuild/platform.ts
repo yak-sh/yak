@@ -3,10 +3,10 @@
 // toolkit roots and their catalog dependency closure enter a build; their source
 // digests describe what was compiled, never a version to ask the registry for.
 import { gt, intersects, minVersion, Range } from 'semver'
-import { parse } from 'es-module-lexer/js'
 import { resolve } from 'resolve.exports'
 import { packageOf, script } from './graph.ts'
 import { dependencies, Unplanned } from './dependencies.ts'
+import { moved } from './module-url.ts'
 
 /** A compiler's toolkit package: paths relative to its package root, including
  * package.json, normalized source imports, runtime dependencies and source SHA. */
@@ -104,10 +104,6 @@ let safe = (path: string) =>
   !path.split('/').some((p) => !p || p == '.' || p == '..') &&
   !/[\\?#%]/.test(path)
 
-// The lexer identifies import.meta outside comments, strings and regexps.
-let urlProp =
-  /^(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*(?:\n|$))*\.(?:\s|\/\*[\s\S]*?\*\/)*url\b/
-
 /** Preserve a package module's URL when its source is bundled into an entry.
  * Page paths resolve against the browser's entry URL. A server entry supplies
  * its absolute logical module URL, since workerd names modules without an origin. */
@@ -137,23 +133,6 @@ export let located = (
 /** The expression for `base`, a path from the module that is running. */
 export let urlOf = (base: string) =>
   `new URL(${JSON.stringify(base)}, import.meta.url).href`
-
-/** A module's source with each `import.meta.url` read replaced by `value()`,
- * an expression for the address the module is served from. `value` is asked
- * only of a module that reads its URL, and none leaves the module as it is. */
-export let moved = (source: string, value: () => string | undefined) => {
-  let to: string | undefined
-  for (let imp of parse(source)[0].toReversed()) {
-    if (imp.d != -2) continue
-    let tail = urlProp.exec(source.slice(imp.e))
-    if (!tail) continue
-    to ??= value()
-    if (to == null) return source
-    source = source.slice(0, imp.s) + to +
-      source.slice(imp.e + tail[0].length)
-  }
-  return source
-}
 
 // The lowest version a range allows, or null for a tag or a URL.
 let least = (range: string) => {

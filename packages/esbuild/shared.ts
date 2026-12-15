@@ -20,14 +20,9 @@ import { type Common, common } from './common.ts'
 import { commonJS, exportsOf } from './package.ts'
 import { packageOf } from './graph.ts'
 import { homes } from './home.ts'
+import { moved } from './module-url.ts'
 import type { Files } from './npm.ts'
-import {
-  type Catalog,
-  located,
-  moved,
-  packageFor,
-  type Seed,
-} from './platform.ts'
+import { type Catalog, located, packageFor, type Seed } from './platform.ts'
 import { type Shelf, type Shelves, under } from './shelf.ts'
 import { phase, type Report } from './timing.ts'
 import { offered, used } from './used.ts'

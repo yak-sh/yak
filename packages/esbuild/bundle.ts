@@ -16,7 +16,7 @@ import * as esbuild from 'esbuild'
 import { legacy, resolve } from 'resolve.exports'
 import { owner } from './common.ts'
 import { packageOf, TRIES } from './graph.ts'
-import { moved as rewrite } from './platform.ts'
+import { moved as rewrite } from './module-url.ts'
 
 /** What a build reads: a path's text, or null when there is no such file. */
 export type Source = { read(path: string): string | null }
@@ -45,8 +45,8 @@ export type Options = {
   packages?: Readonly<Record<string, string>>
   /** The package supplying automatic JSX for an app's source. */
   jsxImportSource?: string
-  /** The expression a package module's `import.meta.url` becomes, asked
-   * with the path of a module that reads it, or none to leave it. */
+  /** The expression for a package module's initial `import.meta.url`, asked
+   * with the path of a module that uses it, or none to leave it alone. */
   moved?: (path: string) => string | undefined
   /** Also answer the module graph the build read, as `Built.inputs`, and
    * each emitted file's exports, as `Built.exports`. */

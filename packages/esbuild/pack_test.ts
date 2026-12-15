@@ -101,6 +101,27 @@ test("a module's URL is its own address, as when it loaded alone", async () => {
   assertEquals(u, '/box/deep/grow.ts')
 })
 
+test("each packed module can change its own URL without changing another's", async () => {
+  let { files, entries } = await packModules({
+    roots: ['main.ts'],
+    modules: {
+      'main.ts': "export { change, url } from './deep/u.ts'\n" +
+        'export let main = () => import.meta.url',
+      'deep/u.ts': 'export let url = () => import.meta?.url\n' +
+        'export let change = (at) => { import.meta // comment\n ["url"] = at }',
+    },
+  })
+  let code = files[entries['main.ts']].replaceAll(
+    'import.meta.url',
+    JSON.stringify('https://app.test/pack-0.js'),
+  )
+  let built = await import(`data:text/javascript,${encodeURIComponent(code)}`)
+  equal(built.url(), 'https://app.test/deep/u.ts')
+  built.change('https://example.test/other.ts')
+  equal(built.url(), 'https://example.test/other.ts')
+  equal(built.main(), 'https://app.test/main.ts')
+})
+
 test('a module imported later is in the pack too', async () => {
   let got = await run(['main.ts'], {
     'main.ts': "import { box } from './box.ts'\n" +
@@ -127,6 +148,7 @@ test('modules that compute an import or read import.meta beyond its url are not 
     let line of [
       'export let f = (n) => import(`./v/${n}.ts`)',
       'export let r = import.meta.resolve("./x.ts")',
+      'export let r = import.meta.url$extra',
     ]
   ) {
     await assertRejects(

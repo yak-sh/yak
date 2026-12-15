@@ -17,7 +17,7 @@ import { found } from './graph.ts'
 
 /** What the compile makes, as a number: output kept under another is made
  * again. Raise it whenever the same source would compile to other bytes. */
-export let COMPILER = 2
+export let COMPILER = 3
 
 /** What compiling one of an app's files makes (./strip.ts `compiled`), as a
  * number, apart from `COMPILER`, which names every package's modules too:
@@ -27,7 +27,7 @@ export let FILE_COMPILER = 2
 /** What a pack of an app's own modules makes (./pack.ts), as a number: a
  * pack kept under another is made again. Raise it whenever the same modules
  * would pack to other bytes, or to another record. */
-export let PACKER = 9
+export let PACKER = 10
 
 /** How a file compiles beyond what its path says: the package an app's JSX
  * is automatic from (`preact`, `react`), or classic `React.createElement`

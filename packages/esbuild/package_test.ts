@@ -135,6 +135,34 @@ test('an npm package compiles at its exact version, and nothing it imports is in
   )
 })
 
+test('an npm module can assign to its URL and still starts at its package home', async () => {
+  let { get } = registry({
+    codec: {
+      '1.0.0': {
+        'package.json': '{"type":"module","exports":"./decode.js"}',
+        'decode.js': `
+          if (import.meta.url === undefined) import.meta.url = 'https://localhost'
+          export let wasm = () => new URL('./decode.wasm', import.meta.url).href
+          export let locate = (at) => {
+            let next = at
+            import.meta.url = next
+          }
+        `,
+        'decode.wasm': new Uint8Array(),
+      },
+    },
+  })
+  let { entries, modules, tarballs } = await compilePackage({
+    package: { name: 'codec', version: '1.0.0' },
+    origin: 'https://y.test',
+  }, { get })
+  let [sha] = Object.keys(tarballs)
+  let codec = await run(modules[entries.codec], {})
+  assertEquals(codec.wasm(), `https://y.test/__packages/${sha}/decode.wasm`)
+  codec.locate('https://example.test/codec/decode.js')
+  assertEquals(codec.wasm(), 'https://example.test/codec/decode.wasm')
+})
+
 test("a toolkit package's resources are kept beside its modules, where its own URL finds them", async () => {
   let toolkit = {
     version: 'sha256:1',
