@@ -383,13 +383,17 @@ app_test:
     done: 'Ran app tests'
     icon: run
   description: >-
-    Compile and run the app draft’s *_test.ts and *_test.js files, each in its
-    own isolate against its own temporary branch of the store. Use
+    Compile and run *_test.ts and *_test.js from the selected draft or live
+    files, each in its own isolate against a temporary branch of the store. Use
     test(name, callback) or Deno.test(name, callback). The callback receives
     store with query and apply. The answer includes each test’s name and
-    outcome. Pass paths to run selected test files. Every app_deploy runs the
-    same tests; app_set tests says what a failure does then. If the connector returns a result_handle, use
-    result_wait. Documentation: https://yaks.app/docs/code#app-tests.
+    outcome. Requires a seat that can edit the app. Use app_files with op:
+    'list' and the same draft selection to find test paths. Pass paths to run
+    specific files. Tests kept only in the source repository run there. If no
+    paths were requested and the selected files contain no tests, it returns an
+    empty result and says no tests ran. Every app_deploy runs the release's
+    tests; app_set tests says what a failure does then. If the connector returns
+    a result_handle, use result_wait. Documentation: https://yaks.app/docs/code#app-tests.
 sandbox_shell:
   title: Run a sandbox command
   step:
@@ -760,7 +764,8 @@ app_versions:
     List the newest 20 kept deploys, newest first, their dates and file changes,
     each release's message (what it changed and why), which version is live, and recorded pointer moves (from, to, when, by whom
     and through which session). All deploys are kept; the total is reported,
-    and any kept version can be selected by app_rollback. Documentation:
+    and any kept version can be selected by app_rollback. If unsure which app
+    your account can read, use app_list() first. Documentation:
     https://yaks.app/docs/errors.
 app_rollback:
   title: Roll back to an earlier version

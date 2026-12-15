@@ -33,10 +33,9 @@
 // they are `KEPT` old (`forgotten`). One never counted, or counted in a
 // letter still waiting on the mail, stays until it is reported.
 //
-// A report fires up to an hour after the calls it counts, and a fix often
-// ships in between. So the letter compares each group against the release
-// serving as it is written: a group no call on that release made is set
-// apart, as one whose fix may already be live, to try again before fixing.
+// A report fires after the calls it counts, and a fix may ship in between.
+// Worker version IDs are not shared across scripts: the Store that writes the
+// letter cannot tell from its own ID what other Workers were serving.
 import { line } from '@yaks/query'
 import { REFUSAL_READ } from '@yaks/platform/query-refusal'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
@@ -195,9 +194,9 @@ export let reportOf = (at: string) => derivedEid(`refusal_report ${at}`)
 export let countedIn = (report: string) => line`.counted.report=${report} *`
 
 /** The letter for a report's occurrences, grouped by tool, code and cause,
- * the most refused first; those the `serving` release refused ahead of those
- * only earlier releases did. */
-export let letter = (report: string, rows: Row[], serving?: string) => {
+ * the most refused first. The report's Worker version is context, not a
+ * baseline for ranking or dating versions of other Workers. */
+export let letter = (report: string, rows: Row[], writer?: string) => {
   let groups = new Map<string, Row[]>()
   for (let row of rows) {
     let key = [
@@ -210,10 +209,7 @@ export let letter = (report: string, rows: Row[], serving?: string) => {
   let releases = (rows: Row[]) => [
     ...new Set(rows.map((r) => text(r.tool_refusal, 'release'))),
   ]
-  let current = (rows: Row[]) => !serving || releases(rows).includes(serving)
-  let ranked = [...groups.values()].sort((a, b) =>
-    +current(b) - +current(a) || b.length - a.length
-  )
+  let ranked = [...groups.values()].sort((a, b) => b.length - a.length)
   let distinct = (rows: Row[], k: string) =>
     new Set(rows.map((r) => text(r.tool_refusal, k)).filter(Boolean)).size
   let said = ranked.slice(0, GROUPS).map((rows) => {
@@ -239,30 +235,27 @@ export let letter = (report: string, rows: Row[], serving?: string) => {
     ].join('\n')
   })
   let rest = ranked.length - said.length
-  let earlier = ranked.slice(0, GROUPS).findIndex((rows) => !current(rows))
-  if (earlier >= 0) {
-    said.splice(
-      earlier,
-      0,
-      `Only releases before ${serving}, the one serving now, refused the ` +
-        'groups below. Compare the occurrence release to the fix. ' +
-        'Use the current schema to check the intended query.',
-    )
-  }
   return {
     title: `yaks.app tool refusals: ${rows.length} in ${ranked.length} ${
       ranked.length == 1 ? 'group' : 'groups'
     }`,
     body: [
       `${rows.length} tool refusals since the last report, grouped by tool, ` +
-      'code and cause, the most first. None of them is a bug; each is a ' +
-      'place a tool, its schema or its description failed its caller. ' +
+      'code and cause, the most first. A refusal is not a tracker bug; it ' +
+      'can show where a tool should explain what it accepts more clearly. ' +
       "Each cause is the refusal's words with its values taken out: " +
       `${
         VALUES.map(([, as]) => as).filter((as) => as.startsWith('<'))
           .join(', ')
       } stand for what the caller sent, and its refusal ` +
       'named them; nothing kept here holds them.',
+      ...writer
+        ? [
+          `The Store wrote this report on Worker version ${writer}. ` +
+          'Other Workers have their own version IDs. Compare each occurrence ' +
+          'with the release that shipped the fix before deciding whether it still applies.',
+        ]
+        : [],
       ...said,
       ...rest > 0 ? [`and ${rest} more groups`] : [],
       REFUSAL_READ,
@@ -277,12 +270,12 @@ export let letter = (report: string, rows: Row[], serving?: string) => {
 
 /** Count what no report has counted yet into one, written as its letter
  * with the marks that say each occurrence is counted, in one transaction.
- * Nothing to count writes nothing. `serving` is the release writing it. */
+ * Nothing to count writes nothing. `writer` is the reporting Store's version. */
 export let reported = async (
   g: Pick<Graph, 'read' | 'get' | 'apply'>,
   at: string,
   most = MOST,
-  serving = running()?.id,
+  writer = running()?.id,
 ): Promise<string | null> => {
   let report = reportOf(at)
   let [held] = await g.get([report])
@@ -291,7 +284,7 @@ export let reported = async (
     line`.tool_refusal !counted * .order=tool_refusal.at .limit=${most}`,
   ) as Row[]
   if (!rows.length) return null
-  let { title, body } = letter(report, rows, serving)
+  let { title, body } = letter(report, rows, writer)
   let [address, mailed] = toPlatform(INTERNAL, report, {
     subject: title,
     body,

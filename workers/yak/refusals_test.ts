@@ -181,26 +181,28 @@ test('a report groups by tool, code and cause, the most first', async () => {
 let rows = (...b: ReturnType<typeof heard>[]) =>
   b as Parameters<typeof letter>[1]
 
-test('a group only releases before the serving one refused comes after the rest, set apart', () => {
+test('a report does not treat a different Worker version as older than its Store', () => {
   let { body } = letter(
     'r',
     rows(
-      heard('command', 'arguments', 'title is required', { release: 'old' }),
-      heard('command', 'arguments', 'title is required', { release: 'old' }),
+      heard('command', 'arguments', 'title is required', {
+        release: 'gateway',
+      }),
+      heard('command', 'arguments', 'title is required', {
+        release: 'gateway',
+      }),
       heard('graph_query', 'Unknown', 'unknown prop: .budget', {
-        release: 'new',
+        release: 'store',
       }),
     ),
-    'new',
+    'store',
   )
-  let [, now, apart, before] = body.split('\n\n')
-  ok(now.startsWith('1 × graph_query'))
-  ok(apart.startsWith('Only releases before new, the one serving now'))
-  ok(before.startsWith('2 × command'))
-  ok(
-    !letter('r', rows(heard('a', 'b', 'c', { release: 'new' })), 'new').body
-      .includes('Only releases before'),
-  )
+  let [, note, first, second] = body.split('\n\n')
+  ok(note.includes('The Store wrote this report on Worker version store.'))
+  ok(note.includes('Other Workers have their own version IDs'))
+  ok(first.startsWith('2 × command') && first.includes('release gateway'))
+  ok(second.startsWith('1 × graph_query') && second.includes('release store'))
+  ok(!body.includes('Only releases before'))
 })
 
 test('the same firing again writes no second report', async () => {

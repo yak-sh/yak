@@ -239,15 +239,21 @@ let directoryOnly = once(() => {
 /** Where a word only the directory says lives, when an app's store is asked
  * for it: what this store answers instead of declaring it, which the reserved
  * name forbids. Undefined for any other word. */
-export let directoryWord = (word: string): string | undefined =>
-  directoryOnly().has(word)
-    ? `.${word} is a word of yaks.app's own directory, where the platform ` +
-      'keeps spaces, people, plans, spending and connections. No app’s store ' +
-      'holds it, and no vocab.json may declare it. graph_query reads apps’ ' +
-      "own rows, whose words graph_schema() lists. app_list(space: '<space>') " +
-      "says a space's plan, its spending and its model and voice budget, and " +
-      "connection_list(space: '<space>') its connections."
-    : undefined
+export let directoryWord = (word: string): string | undefined => {
+  if (!directoryOnly().has(word)) return
+  let where = `.${word} is a word of yaks.app's own directory`
+  if (word == 'deploy') {
+    return `${where}, not of an app's store. ` +
+      "Use app_versions(app: '<space>/<app>') to see the live version and release history. " +
+      'Call app_list() if you need the app slug.'
+  }
+  return `${where}, where the platform ` +
+    'keeps spaces, people, plans, spending and connections. No app’s store ' +
+    'holds it, and no vocab.json may declare it. graph_query reads apps’ ' +
+    "own rows, whose words graph_schema() lists. app_list(space: '<space>') " +
+    "says a space's plan, its spending and its model and voice budget, and " +
+    "connection_list(space: '<space>') its connections."
+}
 // The most of an app's own components a refusal lists.
 let OWN = 12
 /** Where a word of the caller's own comes from, ending a refusal of one the

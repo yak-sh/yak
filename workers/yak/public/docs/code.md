@@ -130,12 +130,14 @@ and storage go with it, so write what should last to an app with `fs` under
 
 ## App Tests
 
-Use `app_test` to compile and run the draft's `*_test.ts` and `*_test.js` files.
-Pass `paths` to run specific files or `draft` to choose an open draft. The files
-compile together once, then each runs in its own isolate against its own
-temporary branch of the app store, all at the same time; a file's tests run in
-order. The branches are dropped afterward (packages/platform/app-tests.ts
-`runSuite`).
+Use `app_test` to compile and run `*_test.ts` and `*_test.js` in the selected
+app draft, or in the live files if no draft is selected. Set `draft: 'new'` to
+select live files even when a draft is open. Use `app_files` with `op: 'list'`
+and the same draft ID or `'new'` to find test paths, then pass `paths` to run
+specific files. The files compile together once, then each runs in its own
+isolate against its own temporary branch of the app store, all at the same time;
+a file's tests run in order. The branches are dropped afterward
+(packages/platform/app-tests.ts `runSuite`).
 
 ```ts ignore
 Deno.test('cards have titles', async ({ store }) => {
@@ -148,8 +150,11 @@ Deno.test('cards have titles', async ({ store }) => {
 
 Use `test(name, callback)` or `Deno.test(name, callback)`. The callback receives
 `store.query(line)` and `store.apply(bundles)` for the branch. Test helpers can
-import other draft files. The answer includes passes and failures by file and
-test name.
+import other files in that app. The answer includes passes and failures by file
+and test name. If you do not name paths and there are no test files in the
+selected draft or live files, the answer says no tests ran. It does not mean the
+app passed a suite. Tests kept only in a source repository run there, not in
+`app_test`.
 
 ### Tests on every deploy
 

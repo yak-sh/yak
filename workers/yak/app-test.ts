@@ -31,7 +31,7 @@ import { APP, type Ctx, inApp, runOf, SPACE } from './tool.ts'
 import { refuse, str } from '@yaks/tools/arguments'
 import type { Row } from './tool-words.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
-import { anew, drafting, draftsOf, selecting } from './written.ts'
+import { anew, drafting, draftsOf, NEW, selecting } from './written.ts'
 import { configured } from './deploy_worker.ts'
 import { clock } from './timing.ts'
 
@@ -290,12 +290,14 @@ export let appTest: Row = {
     properties: {
       space: SPACE,
       app: APP,
-      draft: str('An open draft id. Omit to use app_files draft selection.'),
+      draft: str(
+        "An open draft id, or 'new' to select the live files. Omit to use this conversation's draft if it has one, otherwise live.",
+      ),
       paths: {
         type: 'array',
         items: { type: 'string' },
         description:
-          'App-relative test file paths. Omit to run all test files.',
+          'Use app-relative paths present in the selected draft or live files. Omit to run all test files.',
       },
     },
     required: ['app'],
@@ -329,10 +331,39 @@ export let appTest: Row = {
     let asked = args.paths as string[] | undefined
     let suite = testPaths(paths, asked)
     let missing = asked?.filter((path) => !suite.includes(path))
+    let list = () =>
+      `app_files ${
+        JSON.stringify({
+          space: space.slug,
+          app: app.slug,
+          op: 'list',
+          draft: draft.of?.eid ?? NEW,
+        })
+      }`
+    let empty = () =>
+      'The selected files contain no app tests. ' +
+      `List the app files with ${list()}. Tests kept only in a source ` +
+      'repository run there, not here.'
     if (missing?.length) {
-      throw refuse('missing', `No test file at ${missing.join(', ')}`)
+      let available = testPaths(paths)
+      let [shown, more] = [available.slice(0, 12), available.length - 12]
+      throw new CallError(
+        'missing',
+        `No test file at ${missing.join(', ')}`,
+        available.length
+          ? `Available test paths: ${shown.join(', ')}${
+            more > 0 ? ` (and ${more} more; list with ${list()})` : ''
+          }. Omit paths to run them all, or pass only the files you want.`
+          : empty(),
+      )
     }
-    if (!suite.length) throw refuse('missing', 'The app has no test files')
+    if (!suite.length) {
+      return {
+        text: `No tests ran. ${empty()}`,
+        value: { tests: [], passed: 0, failed: 0 },
+        space,
+      }
+    }
     let read = (path: string) => draft.view.read(`${draft.root}/${path}`)
     let { config, refused } = await configured(read)
     if (refused.length) throw refuse('arguments', refused.join('\n'))

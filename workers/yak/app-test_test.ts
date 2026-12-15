@@ -50,6 +50,53 @@ test('app_test compiles draft test files and drops their store writes after the 
   }
 })
 
+test('app_test distinguishes an empty suite from a missing requested file', async () => {
+  let { seen, bindings } = testing()
+  let k = await fresh(bindings)
+  try {
+    let agent = connector(k, k.owner.cookie)
+    let space = k.owner.name, app = 'empty-suite'
+    await agent.tool('app_new', {
+      space,
+      slug: app,
+      title: 'Empty suite',
+      blank: true,
+    })
+    let list = (draft: string) =>
+      'app_files ' + JSON.stringify({ space, app, op: 'list', draft })
+    let out = await agent.answer('app_test', { space, app })
+    match(out.text, /No tests ran/)
+    equal(out.text.includes(list('new')), true)
+    equal(out.value, { tests: [], passed: 0, failed: 0 })
+    equal(seen.asks, [])
+
+    let missing = (path: string) =>
+      agent.tool('app_test', { space, app, paths: [path] }).catch((e: Error) =>
+        e.message
+      )
+    let noTests = await missing('not_in_app_test.ts')
+    match(noTests, /No test file at not_in_app_test\.ts/)
+    match(noTests, /The selected files contain no app tests/)
+    await agent.tool('app_files', {
+      space,
+      app,
+      path: 'available_test.js',
+      content: "test('available', () => {})",
+    })
+    let wrongPath = await missing('not_in_app_test.ts')
+    match(wrongPath, /No test file at not_in_app_test\.ts/)
+    match(wrongPath, /Available test paths: available_test\.js/)
+    match(wrongPath, /Omit paths to run them all/)
+    let live = await agent.answer('app_test', { space, app, draft: 'new' })
+    match(live.text, /No tests ran/)
+    equal(live.text.includes(list('new')), true)
+    equal(live.value, out.value)
+    equal(seen.asks, [])
+  } finally {
+    await k.stop()
+  }
+})
+
 // An app whose deploys run its tests, as its `tests` setting says. Each
 // deploy writes one test file; the answer is what app_deploy said.
 let deploying = async () => {

@@ -45,6 +45,13 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
       ) ||
       platform.message.includes('vocab.json declares are installed')
     ) throw platform
+    let deployed = await assertRejects(() => read('.deploy'), Error)
+    if (
+      !deployed.message.includes(
+        ".deploy is a word of yaks.app's own directory",
+      ) ||
+      !deployed.message.includes("app_versions(app: '<space>/<app>')")
+    ) throw deployed
     let write = (comp: string) =>
       agent.tool('graph_apply', {
         app: 'guestbook',
