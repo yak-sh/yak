@@ -55,6 +55,17 @@ test('a tooltip at the top right flips below and shifts into the visible viewpor
   assertEquals(node.style.getPropertyValue('--float-viewport-width'), '390px')
 })
 
+test('a rail hint stays to the right and wraps before the viewport edge', () => {
+  let node = el(24)
+  let anchor = new DOMRect(12, 60, 40, 40)
+  place(node as unknown as HTMLElement, anchor, 'right')
+  assertEquals(node.style.left, '56px')
+  assertEquals(node.style.top, '68px')
+  assertEquals(node.style.getPropertyValue('--float-space-right'), '938px')
+  place(node as unknown as HTMLElement, anchor, 'above')
+  assertEquals(node.style.getPropertyValue('--float-space-right'), '')
+})
+
 test("a field's suggestions sit flush with its start, sized to it", () => {
   let node = el(160)
   let field = new DOMRect(120, 200, 600, 40)
@@ -102,6 +113,31 @@ test('a kit tooltip follows keyboard focus, describes the control and dismisses 
   button.dispatchEvent(new Event('focusin', { bubbles: true }))
   button.dispatchEvent(new Event('focusout', { bubbles: true }))
   await settled()
+  assertEquals(document.querySelector('[role=tooltip]'), null)
+})
+
+test('an icon hint appears only while its label is folded', async () => {
+  let { document, button, Event } = documentOf()
+  let view = Object.assign(new EventTarget(), {
+    getComputedStyle: () => button.style,
+  })
+  Object.defineProperty(document, 'defaultView', { value: view })
+  let time = clock()
+  tips(document, time)
+  let focus = async () => {
+    button.dispatchEvent(new Event('focusin', { bubbles: true }))
+    await time.advance(0)
+    return document.querySelector('[role=tooltip]')?.textContent
+  }
+  button.style.setProperty('--tip-side', 'none')
+  assertEquals(await focus(), undefined)
+  button.style.setProperty('--tip-side', 'right')
+  assertEquals(await focus(), 'Hide')
+  button.dispatchEvent(new Event('click', { bubbles: true }))
+  assertEquals(document.querySelector('[role=tooltip]'), null)
+  assertEquals(await focus(), 'Hide')
+  button.style.setProperty('--tip-side', 'none')
+  view.dispatchEvent(new globalThis.Event('resize'))
   assertEquals(document.querySelector('[role=tooltip]'), null)
 })
 

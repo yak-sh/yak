@@ -76,7 +76,7 @@ export let usePlaceAt = (
  * which side of it to float on first, and how it lines up across it. */
 export type FloatProps = {
   anchor: { current: HTMLElement | null }
-  side?: 'above' | 'below'
+  side?: 'above' | 'below' | 'right'
   align?: Align
   children?: ReactNode
 }
@@ -155,7 +155,8 @@ export let Float: FunctionComponent<FloatProps> = (
 let tipped = Symbol.for('@yaks/ui/tips')
 
 /** One delegated kit tooltip per document or shadow root, shown on hover or
- * keyboard focus, above its anchor and outside clipping ancestors. */
+ * keyboard focus outside clipping ancestors. The anchor may set
+ * `--tip-side: right` beside a rail or `none` where its label is visible. */
 export let tips = (
   root: Document | ShadowRoot = globalThis.document,
   clock: Clock = system,
@@ -194,6 +195,9 @@ export let tips = (
     if (!next) return
     let put = () => {
       if (host != next || !next.isConnected) return
+      let style = doc.defaultView?.getComputedStyle?.(next)
+      let side = () => style?.getPropertyValue('--tip-side').trim()
+      if (side() == 'none') return hide()
       tip.textContent = next.getAttribute('data-tip') ?? ''
       // Stay in the dialog's or popover's accessible scope, then above it in
       // the top layer.
@@ -206,7 +210,11 @@ export let tips = (
         'aria-describedby',
         [ids, tip.id].filter(Boolean).join(' '),
       )
-      let follow = () => place(tip, next.getBoundingClientRect(), 'above')
+      let follow = () => {
+        let at = side()
+        if (!next.isConnected || at == 'none') return hide()
+        place(tip, next.getBoundingClientRect(), at == 'right' ? at : 'above')
+      }
       follow()
       let unfollow = followViewport(doc, follow)
       // Scroll events inside a shadow tree stay in that tree.
@@ -247,6 +255,8 @@ export let tips = (
     if (!pressed) show(target(e), 0)
   })
   root.addEventListener('focusout', hide)
+  // The keyboard can activate the control without moving focus away.
+  root.addEventListener('click', hide, true)
   root.addEventListener('pointerdown', () => {
     pressed = true
     hide()

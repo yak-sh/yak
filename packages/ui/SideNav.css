@@ -8,6 +8,18 @@
   gap: 2px;
   grid-template-columns: minmax(0, 1fr); /* a link no wider than the column */
 }
+/* Only the icon rail needs hints. The phone menu shows labels even
+   when the person has collapsed the sidebar at desktop width. */
+.SideNav_Edge,
+.SideNav-rail {
+  --tip-side: none;
+}
+@media (min-width: 701px) {
+  .SideNav_Edge:has(.SideNav-rail),
+  .SideNav-rail {
+    --tip-side: right;
+  }
+}
 /* Drawn as a list, it is still a column of links, with no bullets. */
 .SideNav:where(ul, ol) {
   margin: 0;

@@ -4,7 +4,10 @@
 .Tip {
   box-sizing: border-box;
   inline-size: fit-content;
-  max-inline-size: min(36rem, calc(var(--float-viewport-width, 100vw) - 12px));
+  max-inline-size: min(
+    36rem,
+    var(--float-space-right, calc(var(--float-viewport-width, 100vw) - 12px))
+  );
   white-space: normal;
   overflow-wrap: anywhere;
   /* The native popover scrolls by default. Let the raised edge paint outside. */

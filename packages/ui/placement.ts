@@ -33,11 +33,12 @@ export type Align = 'center' | 'start'
  * side has room: a `Float`, and the tooltip. The overlay can cap its height
  * using the room available below the anchor (`--float-space-below`) and size
  * itself to the anchor (`--float-anchor-width`) or the visible viewport
- * (`--float-viewport-width`). */
+ * (`--float-viewport-width`). A right-hand hint wraps in the space beside
+ * its anchor (`--float-space-right`) so it never covers the rail. */
 export let place = (
   el: HTMLElement,
   rect: DOMRect,
-  side: 'above' | 'below',
+  side: 'above' | 'below' | 'right',
   align: Align = 'center',
 ): void => {
   let frame = viewport(el)
@@ -49,6 +50,19 @@ export let place = (
   )
   el.style.setProperty('--float-anchor-width', `${Math.round(rect.width)}px`)
   el.style.setProperty('--float-viewport-width', `${frame.width}px`)
+  if (side == 'right') {
+    let left = Math.max(frame.left + MARGIN, rect.right + GAP)
+    el.style.setProperty(
+      '--float-space-right',
+      `${Math.max(0, Math.floor(frame.right - left - MARGIN))}px`,
+    )
+    let h = el.offsetHeight
+    let y = align == 'start' ? rect.top : rect.top + (rect.height - h) / 2
+    el.style.left = `${Math.round(left)}px`
+    el.style.top = `${Math.round(clamp(y, frame.top, frame.bottom, h))}px`
+    return
+  }
+  el.style.removeProperty('--float-space-right')
   let w = el.offsetWidth
   let h = el.offsetHeight
   let left = clamp(
