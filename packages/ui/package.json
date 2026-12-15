@@ -53,6 +53,7 @@
     "./Transcript": "./Transcript.ts",
     "./Empty": "./Empty.ts",
     "./Field": "./Field.ts",
+    "./Search": "./Search.ts",
     "./Select": "./Select.ts",
     "./placement": "./placement.ts",
     "./Button": "./Button.ts",

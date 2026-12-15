@@ -15,6 +15,7 @@
  *
  * @module
  */
+import { Search } from '@yaks/ui/Search'
 import { createElement as h } from 'react'
 import { said } from './page-parts.ts'
 import { Button } from '@yaks/ui/Button'
@@ -164,8 +165,9 @@ export let matchesView = (view: MatchesView, read: Matches) => {
   let { space } = view
   if ('rounds' in read) {
     return h(
-      'div',
+      Stack,
       null,
+      h(Search, { label: 'Search matches', items: '.Update_Choices > li' }),
       read.rounds.length
         ? h(
           Card,

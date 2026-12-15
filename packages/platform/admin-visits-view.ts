@@ -14,6 +14,7 @@ import { createElement as h } from 'react'
 import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
 import { Report } from '@yaks/ui/Report'
+import { Search } from '@yaks/ui/Search'
 import { count } from './standing.ts'
 import { chart, column, type Linked, says } from './visits-view.ts'
 import { counted, type Place, type PlatformVisits } from './admin-visits.ts'
@@ -76,6 +77,11 @@ export let adminVisitsView = (
     return report(id, title, n, n ? chart(days) : null)
   }
   return [
+    h(Search, {
+      label: 'Search spaces and apps',
+      items: '.Report_Item',
+      groups: '.Report_Column',
+    }),
     h(
       Form.Hint,
       null,

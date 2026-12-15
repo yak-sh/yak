@@ -174,6 +174,24 @@ let notes: McpServer = {
   apps: [],
 }
 
+test('search narrows existing connections and still opens the matching account by its own link', () => {
+  let c = connections({
+    list: [
+      shown('weather'),
+      { ...shown('mail'), eid: 'work', account: 'ada@office.test' },
+      { ...shown('mail'), eid: 'home', account: 'ada@home.test' },
+    ],
+    mcp: { servers: [notes] },
+  })
+  let results = (ask: string) =>
+    [...page(connectionsViewOf(ask), c).querySelectorAll('a.Card-button')]
+      .map((card) => card.getAttribute('href')!.split('#')[1])
+      .filter((id) => !id.startsWith('new%3A'))
+  equal(results('q=OFFICE+mail'), ['work'])
+  equal(results('q=notes'), ['mcp%3Am'])
+  equal(results(''), ['weather', 'work', 'home', 'mcp%3Am'])
+})
+
 test('each card’s menu offers what can be done with its item, a press sending the form its dialog’s button does', () => {
   let root = page(
     undefined,

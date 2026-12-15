@@ -133,7 +133,12 @@ let bound = (
         { button: 0 },
       ),
     )
-  return { root, g, held, asked, went, win, shownBody, press, click }
+  let fromFrame = (path: string) => {
+    let detail: Drawing = { to: new URL(path, win.location.href) }
+    doc.dispatchEvent(new doc.defaultView!.CustomEvent(DRAW, { detail }))
+    return detail.draw
+  }
+  return { root, g, held, asked, went, win, shownBody, press, click, fromFrame }
 }
 let ok = (b: Bundle[]) =>
   Promise.resolve([actedRow(b[0].entity.eid, { say: 'Saved.' })])
@@ -447,11 +452,41 @@ test('a refusal of a press from a menu is said where the person is looking, and 
   equal(dialog(open), 'Weather is still in use.')
 })
 
+test('search narrows existing cards immediately and adds catalog matches when they arrive', () => {
+  let catalog = { q: '', featured: [], kinds: [], found: [], matched: 0 }
+  let c = connections({ list: [shown('weather'), shown('mail')], catalog })
+  let { root, held, asked, fromFrame } = bound({ c })
+  let field = () =>
+    root.querySelector<HTMLInputElement>('[role=search] [name=q]')!
+  let before = field()
+  fromFrame('?q=mail+')!()
+  equal(asked.at(-1), connectionsPage(SPACE, 'q=mail'))
+  equal(root.querySelector('a[href$="#weather"]'), null)
+  equal(!!root.querySelector('a[href$="#mail"]'), true)
+  held('q=mail', {
+    ...c,
+    catalog: {
+      ...catalog,
+      q: 'mail',
+      found: [face('gmail', 'Gmail')],
+      matched: 1,
+    },
+  })
+  equal(root.querySelector('[data-found] .Card_Title')?.textContent, 'Gmail')
+  equal([field() === before, field().value], [true, 'mail '])
+  fromFrame('?')!()
+  equal(!!root.querySelector('a[href$="#weather"]'), true)
+  equal(field().value, '')
+})
+
 test('MCP and unlisted API key cards open their own dialogs and preserve catalog search', () => {
   let { click, root, shownBody, win } = bound({ at: '?q=crm', seeded: true })
   let dialog = root.querySelector('dialog')!
   equal(dialog.hasAttribute('open'), false)
-  equal(root.querySelector<HTMLInputElement>('#find [name=q]')?.value, 'crm')
+  equal(
+    root.querySelector<HTMLInputElement>('[role=search] [name=q]')?.value,
+    'crm',
+  )
   click(root.querySelector('#find a[href$="#new%3Amcp"]')!)
   equal(shownBody(), 'Add an MCP server')
   equal(dialog.querySelector('[name=url]')?.hasAttribute('required'), true)
@@ -471,14 +506,8 @@ test('MCP and unlisted API key cards open their own dialogs and preserve catalog
 })
 
 test('Trash follows the URL when opened, closed before the read answers, and reopened with Back', () => {
-  let { win, root, held, click, asked } = bound({ seeded: true })
+  let { win, root, held, click, asked, fromFrame } = bound({ seeded: true })
   let toggle = () => root.querySelector('[aria-controls="credential-trash"]')!
-  let fromFrame = (path: string) => {
-    let detail: Drawing = { to: new URL(path, win.location.href) }
-    let doc = root.ownerDocument
-    doc.dispatchEvent(new doc.defaultView!.CustomEvent(DRAW, { detail }))
-    return detail.draw
-  }
   equal(typeof fromFrame('?trash=1'), 'function')
   equal(fromFrame('/manage/ada/apps'), undefined)
   let states = () => [

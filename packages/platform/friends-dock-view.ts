@@ -35,7 +35,7 @@ import { Dot } from '@yaks/ui/Dot'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
-import { IconButton } from '@yaks/ui/parts'
+import { IconButton, Search } from '@yaks/ui/parts'
 import { Identity } from '@yaks/ui/Identity'
 import { Loading } from '@yaks/ui/Loading'
 import { Modal } from '@yaks/ui/Modal'
@@ -298,6 +298,9 @@ let list = (
     h(
       Dock.Body,
       null,
+      friends?.length
+        ? h(Search, { label: 'Search friends', items: '.Dock_Friend' })
+        : null,
       at.refused ? h(ErrorNotice, null, at.refused) : null,
       asking(at),
       inviting(view),

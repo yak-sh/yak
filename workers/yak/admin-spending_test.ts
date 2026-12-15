@@ -4,6 +4,7 @@
 // space's Operator recorded them; for the admin alone.
 
 import { test } from '@yaks/testing'
+import { searchLists } from '@yaks/ux/search'
 import { bindSort } from '@yaks/ux/sort'
 import type { Bundle } from '@yaks/graph'
 import { assertEquals } from '@std/assert'
@@ -432,6 +433,23 @@ let costlyFirst = texts(
   '[data-sort-values] .Table_Cell:first-child',
 )
 unbind()
+test('searching spending narrows the sorted rows and clearing keeps their order', () => {
+  let doc = page.document
+  searchLists(doc)
+  let field = doc.querySelector<HTMLInputElement>(
+    '[role=search] input[type=search]',
+  )!
+  let type = (words: string) => {
+    field.value = words
+    field.dispatchEvent(new doc.defaultView!.Event('input', { bubbles: true }))
+    return texts(
+      sourceTable,
+      '[data-sort-values]:not([hidden]) .Table_Cell:first-child',
+    )
+  }
+  assertEquals(type('voic'), ['Voice'])
+  assertEquals(type(''), costlyFirst)
+})
 test('the admin spending HTML sorts its recorded source costs through accessible headers', () => {
   assertEquals(cheapFirst, ['Workers AI', 'Voice', 'Anthropic'])
   assertEquals(costlyFirst, ['Anthropic', 'Voice', 'Workers AI'])

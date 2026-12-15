@@ -238,7 +238,9 @@ export let bindConnections = (
       asking(base)
     }
     // A press that moves only the hash shows one of the bodies drawn.
-    let asked = askOf(search)
+    // The field keeps the space typed before the next word. Only the
+    // page graph's query needs the normalized address.
+    let asked = search.toString()
     let same = drew?.c == held && drew.ask == asked
     if (!same || !chooseConnection(root, held, key ?? null)) {
       drawConnections(root, { ...view, ask: asked }, held, key ?? null)

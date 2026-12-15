@@ -82,7 +82,8 @@ import { type Letter, letterRows } from './mail.ts'
 import { INTERNAL } from './mail-config.ts'
 import { type Actor, type Bundle, token } from '@yaks/graph'
 import { createElement as h, type ReactNode } from 'react'
-import { Button, Card, Form, Notice } from '@yaks/ui/parts'
+import { asset } from './sheets.ts'
+import { Button, Card, Form, Notice, Search } from '@yaks/ui/parts'
 import { markup } from './html.ts'
 import { GALLERY } from './seo.ts'
 import { drawn, head } from './shell.ts'
@@ -678,6 +679,7 @@ let back = () =>
 export let page = (all: Shown[], env: Host = {}) =>
   drawn(
     `${head(env, GALLERY.title, GALLERY.description, `${siteUrl(env, PATH)}`)}
+<script type="module" src="${asset(env, '_search.js')}"></script>
 <script type="application/ld+json">
 ${
       JSON.stringify({
@@ -721,6 +723,9 @@ ${
             'Explore apps made with yaks.app. Try one out or make it your own.',
           ),
         ),
+        all.length
+          ? h(Search, { label: 'Search the gallery', items: '.Make_Card' })
+          : null,
         all.length ? h('ul', { className: 'Make_List' }, all.map(card)) : note(
           'No apps yet. ',
           h('a', { href: '/login' }, 'Make the first one.'),

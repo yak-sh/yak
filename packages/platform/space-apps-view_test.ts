@@ -10,8 +10,8 @@ import {
 
 let search = (at: HTMLElement) => at.querySelector('form[data-find-apps]')
 
-test('a short list has no search; a long one is searched and ordered, newest change first', () => {
-  equal(search(page(appsAt(), apps(8))), null)
+test('both short and long lists can be searched and ordered, newest change first', () => {
+  equal(!!search(page(appsAt(), apps(2))), true)
   let long = page(appsAt(), apps(10))
   equal(!!search(long), true)
   equal(names(long), [...NAMES].reverse())

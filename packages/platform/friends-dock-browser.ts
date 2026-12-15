@@ -1,3 +1,4 @@
+import { searchLists } from '@yaks/ux/search'
 import { inPage } from '@yaks/ui/in-page'
 import { tips } from '@yaks/ui/parts'
 import { overlays } from '@yaks/ui/overlays'
@@ -456,6 +457,7 @@ export let start = (
   docking: (person: string) => Docking = onPage(),
 ) => {
   tips(doc)
+  searchLists(doc)
   let held: { root: Element; stop: () => void } | undefined
   let each = () => {
     if (held && !held.root.isConnected) {

@@ -1,3 +1,4 @@
+import { Search } from '@yaks/ui/Search'
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { heading } from '@yaks/ui/Card'
 import {
@@ -462,6 +463,12 @@ export let domainsPage = (
 ) => {
   let path = managePath('domains', space)
   return [
+    page.domains.length
+      ? h(Search, {
+        label: 'Search your domains',
+        items: '[data-owned-domain]',
+      })
+      : null,
     h(
       Card,
       { id: 'owned-domains' },
@@ -513,28 +520,22 @@ export let domainsPage = (
         {
           method: 'get',
           action: path,
-          role: 'search',
           'data-domain-search': '',
         },
         h(
           Form.Field,
           null,
           h(Form.Label, { for: 'domain-query' }, 'Domain name or keywords'),
-          h(
-            Form.Line,
-            null,
-            h(Field, {
-              id: 'domain-query',
-              name: 'q',
-              type: 'search',
-              value: page.search ?? '',
-              placeholder: 'e.g. oak meadow or oakmeadow.com',
-              autocomplete: 'off',
-              maxLength: 253,
-              spellcheck: false,
-            }),
-            h(Button, { type: 'submit' }, 'Search'),
-          ),
+          h(Field, {
+            id: 'domain-query',
+            name: 'q',
+            type: 'text',
+            value: page.search ?? '',
+            placeholder: 'e.g. oak meadow or oakmeadow.com',
+            autocomplete: 'off',
+            maxLength: 253,
+            spellcheck: false,
+          }),
         ),
       ),
       noted(page.notes?.search, 'data-search-status'),

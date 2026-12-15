@@ -38,9 +38,11 @@ import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
+import { Search } from '@yaks/ui/Search'
 import { Section, Select, Stack } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { Answer, Save } from '@yaks/ux'
+import { matches } from '@yaks/ux/search'
 import {
   type Action,
   ActionMenu,
@@ -101,7 +103,7 @@ export type ConnectionsView = {
   /** where yaks.app answers (./host.ts `Host`) */
   env: Host
   spaces: Picked[]
-  /** what its address asks the read (./connections-page.ts `askOf`) */
+  /** the address's search parameters */
   ask: string
   inspection?: string
 }
@@ -1120,6 +1122,7 @@ let credentialTrash = (
   href: string,
   open: boolean,
   cards: Kids[] | undefined,
+  q: string,
 ) =>
   h(
     'div',
@@ -1140,7 +1143,9 @@ let credentialTrash = (
       open &&
         h(Answer<Kids>, {
           answered: { rows: cards ?? [], ready: !!cards },
-          empty: 'No saved credentials in the trash.',
+          empty: q
+            ? 'No saved credentials in the trash match the search.'
+            : 'No saved credentials in the trash.',
           loading: 'Loading trash…',
           name: 'trash',
           children: (kept) => h(Cards, null, kept),
@@ -1726,7 +1731,8 @@ export let connectionsView = (
     'https://page.invalid',
   )
   let asked = new URLSearchParams(view.ask)
-  let q = asked.get('q') ?? ''
+  let words = asked.getAll('q').join(',')
+  let q = words.trim()
   let mcp = asked.get('mcp')
   if (!opened && mcp) opened = `mcp:${mcp}`
   if (q) context.searchParams.set('q', q)
@@ -1875,15 +1881,29 @@ export let connectionsView = (
     )
   let servers = c.mcp?.servers ?? []
   let integrations = integrationsOf(c)
+  // Only the cards narrow. Dialogs and the keys that distinguish accounts
+  // of one service still belong to the whole list.
+  let matching = integrations.filter((one) =>
+    matches(
+      q,
+      one.integration,
+      one.face.title,
+      one.face.tagline,
+      one.account,
+      one.title,
+      one.mailbox?.address,
+      ...one.apps.map((a) => a.title),
+    )
+  )
   // What agents asked for and nobody connected: an app's ask, never the
   // space's side of an ask each person answers with their own.
   let working = (one: Shown) =>
     !one.failed && one.standing.state != 'unconnected'
   let started = (one: Shown) => !one.held && !one.own && !one.each
-  let asks = integrations.filter((one) => started(one) && one.apps.length)
-  let pending = integrations.filter((one) => started(one) && !one.apps.length)
+  let asks = matching.filter((one) => started(one) && one.apps.length)
+  let pending = matching.filter((one) => started(one) && !one.apps.length)
   // Within a group, one that needs reconnecting comes before the connected.
-  let rest = integrations.filter((one) => !started(one))
+  let rest = matching.filter((one) => !started(one))
     .toSorted((a, b) => +working(a) - +working(b))
   let keyOf = (one: Shown) => keyIn(integrations, one)
   let manage = (key: string) => opening(action, key)
@@ -1929,7 +1949,7 @@ export let connectionsView = (
     kids.some(Boolean) ? h(Stack, null, h(Group, null, title), kids) : null
   let yours = [
     ...rest.filter((one) => one.own).map(shown),
-    ...c.services.map((s) =>
+    ...c.services.filter((s) => matches(q, s.name)).map((s) =>
       card(
         env,
         serviceFace(s.name),
@@ -1943,7 +1963,9 @@ export let connectionsView = (
 
   let here = [
     ...rest.filter((one) => !one.own).map(shown),
-    ...c.borrowed.map((b) =>
+    ...c.borrowed.filter((b) =>
+      matches(q, b.integration, b.face.title, b.app.title, b.lender)
+    ).map((b) =>
       card(
         env,
         b.face,
@@ -1954,8 +1976,7 @@ export let connectionsView = (
       )
     ),
   ]
-  // The catalog: a search box over every service, what it found or the
-  // featured ones, and the categories to look through.
+  // The catalog searches available services alongside the space's own.
   let cat = c.catalog
   let tile = (i: CatalogEntry) =>
     card(
@@ -1966,12 +1987,13 @@ export let connectionsView = (
       opens('Connect', opening(action, i.name)),
     )
   let finding = h(
-    ConnectionForm,
+    Search,
     {
-      method: 'get',
+      key: 'search',
+      label: 'Search connections',
+      defaultValue: words,
       action: context.pathname,
-      role: 'search',
-      'data-find': '',
+      ...inspection ? { 'data-search-get': '' } : { 'data-find': '' },
     },
     inspection
       ? [...new URL(inspection, context).searchParams.entries()]
@@ -1979,19 +2001,6 @@ export let connectionsView = (
       : null,
     c.enable?.length ? held('enable', c.enable.join(',')) : null,
     trashOpen ? held('trash', '1') : null,
-    h(
-      Form.Line,
-      null,
-      h(Field, {
-        type: 'search',
-        name: 'q',
-        value: q,
-        placeholder: 'Search connections',
-        'aria-label': 'Search connections',
-        autocomplete: 'off',
-      }),
-      h(Button, { type: 'submit' }, 'Search'),
-    ),
   )
   // A category opens the services of its kind, as a search for it.
   let browse = (k: { name: string; label: string }) => {
@@ -2004,8 +2013,12 @@ export let connectionsView = (
     ? h(Answer<CatalogEntry>, {
       answered: { rows: cat.q == q ? cat.found : [], ready: cat.q == q },
       empty: [
-        h(Empty.Title, { key: 'title' }, `No connections match “${cat.q}”`),
-        h('p', { key: 'add' }, 'You can add an API key below.'),
+        h(
+          Empty.Title,
+          { key: 'title' },
+          `No available connections match “${cat.q}”`,
+        ),
+        c.on ? h('p', { key: 'add' }, 'You can add an API key below.') : null,
       ],
       loading: 'Searching…',
       name: 'connection-search',
@@ -2234,11 +2247,12 @@ export let connectionsView = (
       })
     ),
   )
+  let results = h(Stack, { 'data-found': '' }, found)
   let catalog = h(
     Stack,
     { id: 'find' },
     h(Group, null, 'Available connections'),
-    finding,
+    q ? results : null,
     c.on
       ? group(
         'Other connections',
@@ -2260,10 +2274,13 @@ export let connectionsView = (
         ]),
       )
       : null,
-    h(Stack, { 'data-found': '' }, found),
+    q ? null : results,
   )
-  let liveServers = servers.filter((s) => !s.trashed)
-  let trashedServers = servers.filter((s) => s.trashed)
+  let matchingServers = servers.filter((s) =>
+    matches(q, s.name, ...s.apps.map((a) => a.title))
+  )
+  let liveServers = matchingServers.filter((s) => !s.trashed)
+  let trashedServers = matchingServers.filter((s) => s.trashed)
   let content = h(
     Inspection.Provider,
     { value: !!inspection },
@@ -2272,6 +2289,7 @@ export let connectionsView = (
       'data-connections': '',
       'data-bind-save': inspection ? undefined : '',
     }, [
+      finding,
       h(ErrorNotice, { 'data-connections-status': '' }),
       missing
         ? h(
@@ -2313,7 +2331,7 @@ export let connectionsView = (
         ? credentialTrash(
           trashOpen ? ordinary : withTrash,
           trashOpen,
-          c.trash?.map((one) =>
+          c.trash?.filter((one) => matches(q, one.integration)).map((one) =>
             card(
               env,
               serviceFace(one.integration),
@@ -2323,6 +2341,7 @@ export let connectionsView = (
               status('In trash'),
             )
           ),
+          q,
         )
         : null,
     ]),

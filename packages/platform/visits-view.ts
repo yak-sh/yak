@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { Search } from '@yaks/ui/Search'
 import { createElement as h, type ReactElement } from 'react'
 import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
@@ -182,8 +183,14 @@ export let visitsView = (
     )
     : counts == null
     ? h(Form.Hint, null, NOT_ON)
-    : apps.flatMap((a) => {
-      let c = counts.get(a.eid)
-      return c ? [appVisits(a, c, view.site)] : []
-    }),
+    : [
+      h(Search, {
+        label: 'Search visits',
+        items: '[aria-labelledby^="visits-"]',
+      }),
+      ...apps.flatMap((a) => {
+        let c = counts.get(a.eid)
+        return c ? [appVisits(a, c, view.site)] : []
+      }),
+    ],
 })

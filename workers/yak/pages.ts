@@ -355,6 +355,11 @@ ${
       ? `<script type="module" src="${module('_sending.js')}"></script>`
       : ''
   }${
+    framed || main.includes('data-search-items=') ||
+      main.includes('data-search-get=')
+      ? `<script type="module" src="${module('_search.js')}"></script>`
+      : ''
+  }${
     main.includes('enterkeyhint="send"')
       ? `<script type="module" src="${module('_composer.js')}"></script>`
       : ''

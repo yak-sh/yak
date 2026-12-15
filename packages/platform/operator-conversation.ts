@@ -120,6 +120,10 @@ export type TalkProps = {
 /** The page entity holding where `task`'s reader is. */
 export let readerAt = (task: string): string => conversationAt('operator', task)
 
+/** The page address of a conversation fold. */
+export let replyFold = (task: string, key: string) =>
+  derivedEid(['Reply fold', task, key].join('|'))
+
 /** The conversation: its lines, and under them what it is doing now, in
  * words and a breathing dot, the one place the page says it (the aside lists
  * only helpers); the yak beside the box shows it too. A line under way (a
@@ -157,7 +161,7 @@ export let Talk = (
     })
   }
   // The folds the replies draw, open or closed in the page graph.
-  let foldAt = (key: string) => derivedEid(['Reply fold', task, key].join('|'))
+  let foldAt = (key: string) => replyFold(task, key)
   let folded: Folded = {
     open: (key, otherwise) =>
       (rest.state?.(foldAt(key))?.Disclosure as

@@ -143,7 +143,7 @@ import { alertsRow, declinedRow, pushRow } from '@yaks/notify/alerts'
 import { publicKey } from '@yaks/push'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
-import { paneOf } from '@yaks/platform/operator-view'
+import { conversationSearch, paneOf } from '@yaks/platform/operator-view'
 import type { HelperPage } from './operator-host.ts'
 import { outcomeOf } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
@@ -2419,6 +2419,7 @@ let chatParts = async (
     column: true,
     skip,
     main: [
+      boxed ? conversationSearch() : null,
       // The conversation is drawn by the Builder object (operator-view.ts
       // `talk`).
       // Their address, which signs them in by a code and keeps the space,
@@ -3352,6 +3353,7 @@ let talked = async (query, what, reading = signal) => {
 mount?.setAttribute('data-yak-loading-stage', 'mounting')
 let talk = mountTalk({
   box,
+  query: store.query,
   words,
   person: '${who.person}',
   mentions,

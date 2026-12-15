@@ -4,13 +4,14 @@
 // what the server draws with the runtime's globals, which have no DOM, so the
 // DOM half of a module lives in its `-browser` file.
 import { createElement as h } from 'react'
-import type { AppView } from './operator-reply-view.ts'
+import { type AppView, covering } from './operator-reply-view.ts'
 import type { Hearing } from './operator-talk.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
 import { chatApp, type ChatMark } from './operator-replies.ts'
 import type { MarkedApp } from './routes.ts'
 import { hydrate, render } from '@yaks/react/draw'
 import { Host } from '@yaks/markdown'
+import { searchConversation } from './operator-search-browser.ts'
 import { pageGraph } from './page-graph.ts'
 import type { Bundle } from '@yaks/graph'
 import { isPromise } from '@yaks/fp'
@@ -46,6 +47,7 @@ import {
   prior,
   readerAt,
   removed,
+  replyFold,
   reread,
   Talk,
   typingAt,
@@ -132,6 +134,7 @@ export let mountTalk = (
     mentions,
     pane,
     older,
+    query,
     unfold,
     onError = (e) => globalThis.reportError?.(e),
     clock = () => new Date().toISOString(),
@@ -143,6 +146,7 @@ export let mountTalk = (
     person: string
     mentions?: string
     pane?: () => HTMLElement | null
+    query?: Parameters<typeof searchConversation>[1]
     older?: (before: string, signal: AbortSignal) => Promise<string>
     unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>
     onError?: (error: Error) => void
@@ -346,7 +350,35 @@ export let mountTalk = (
     if (threads(held.task)) box.replaceChildren()
     ;(box.firstChild ? hydrate : render)(tree(sending(held)), box)
   }
-  draw()
+  let reveal = (id: string, then: () => void) => {
+    if (!held || !threads(held.task)) return then()
+    let { task, lines } = held
+    let keys = covering(lines, app?.slug, id)
+    if (!keys.length) return then()
+    put(
+      keys.map((key) => ({
+        entity: { eid: replyFold(task, key) },
+        Disclosure: { open: true },
+      })),
+      then,
+    )
+  }
+  let hash = box.ownerDocument.defaultView?.location?.hash
+  if (hash?.startsWith('#row-')) reveal(hash.slice(5), draw)
+  else draw()
+  if (query) {
+    searchConversation(
+      box,
+      query,
+      closing.signal,
+      onError,
+      (id, opened) =>
+        reveal(id, () => {
+          draw()
+          opened()
+        }),
+    )
+  }
   // A lazy fold opened in a line held as the server drew it, which holds
   // only `Loading…`: the line's entries fetched, with the outside chat the
   // fold opens (operator-draw.ts `CHAT_SESSION`) whole, and the line drawn

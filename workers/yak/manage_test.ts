@@ -994,7 +994,7 @@ test('the Manage pages put their primary actions beside the page title', async (
       action,
     )
     if (view == 'connections') {
-      assert(document.querySelector('#find form[role="search"]'))
+      assert(document.querySelector('[data-connections] > form[role="search"]'))
     }
   }
 })

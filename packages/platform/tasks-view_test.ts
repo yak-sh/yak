@@ -1,3 +1,4 @@
+import { searchLists } from '@yaks/ux/search'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
@@ -44,4 +45,38 @@ test('a decision waiting on the person is answered in Updates from its menu', ()
     'Copy link',
     'Answer in Updates',
   ])
+})
+
+test('search narrows tasks by group and title, clearing brings decisions back', () => {
+  let doc = drawn(
+    {
+      entity: { eid: 't1' },
+      task: { status: 'open' },
+      doc: { title: 'Bake bread' },
+    },
+    {
+      entity: { eid: 'd1' },
+      decision: { question: 'Buy bread?' },
+      filed: { assignee: 'me' },
+    },
+  )
+  searchLists(doc)
+  let field = doc.querySelector<HTMLInputElement>('input[type=search]')!
+  let shown = (q: string) => {
+    field.value = q
+    field.dispatchEvent(new doc.defaultView!.Event('input', { bubbles: true }))
+    return [
+      ...doc.querySelectorAll(
+        '.Card:not([hidden]) li:not([hidden]) .Rows_Open',
+      ),
+    ]
+      .map((row) => row.textContent)
+  }
+  equal(shown('BREAD space'), ['Bake bread'])
+  equal(shown('jam'), [])
+  equal(
+    doc.querySelector('[role=status]:not([hidden])')?.textContent,
+    'No matches.',
+  )
+  equal(shown(''), ['Buy bread?', 'Bake bread'])
 })

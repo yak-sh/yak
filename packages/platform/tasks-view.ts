@@ -1,3 +1,4 @@
+import { Search } from '@yaks/ui/Search'
 import { createElement as h, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -45,12 +46,17 @@ let menuId = (eid: string) => `task-menu-${eid}`
 
 // One row: its link opens the task over the page, its menu (a right-click,
 // its ⋯) what else.
-let row = (space: string, item: TaskItem) => {
+let row = (space: string, item: TaskItem, group: string) => {
   let actions = taskActions(space, item)
   let menu = menuId(item.eid)
   return h(
     Rows.Item,
-    { as: 'li', key: item.eid, ...menuOf(menu) },
+    {
+      as: 'li',
+      key: item.eid,
+      ...menuOf(menu),
+      'data-search-text': [group, item.title, item.state].join(' '),
+    },
     h(
       Rows.Main,
       null,
@@ -74,11 +80,11 @@ let row = (space: string, item: TaskItem) => {
 let section = (space: string, title: string, items: TaskItem[]) =>
   h(
     Card,
-    { key: title, title },
+    { key: title, title, 'data-tasks': '' },
     h(
       Rows,
       { as: 'ul' },
-      items.map((item) => row(space, item)),
+      items.map((item) => row(space, item, title)),
     ),
   )
 
@@ -122,6 +128,11 @@ export let tasksView = (
     apps,
   )
   return [
+    h(Search, {
+      label: 'Search tasks',
+      items: '[data-search-text]',
+      groups: '[data-tasks]',
+    }),
     section(space, 'Needs you', needs),
     section(space, 'Goals', goals),
     draft ? add(space, draft) : null,

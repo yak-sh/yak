@@ -8,6 +8,7 @@
  *
  * @module
  */
+import { Search } from '@yaks/ui/Search'
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { Card } from '@yaks/ui/Card'
 import { Rows } from '@yaks/ui/Rows'
@@ -22,21 +23,24 @@ export type SharedView = { person: string; apex: string }
 /** The Shared with you page: the `apps` others let the person into. */
 export let sharedView = (view: SharedView, apps: Shared[]): Kids =>
   apps.length
-    ? h(
-      Card,
-      null,
+    ? [
+      h(Search, { label: 'Search shared apps', items: '[data-words]' }),
       h(
-        Rows,
-        { as: 'ul' },
-        apps.map((a) => {
-          let host = `${a.space}.${view.apex}`
-          return appTile(
-            { eid: a.eid, slug: a.slug, title: a.title },
-            { at: `https://${host}`, host, editor: true },
-          )
-        }),
+        Card,
+        null,
+        h(
+          Rows,
+          { as: 'ul' },
+          apps.map((a) => {
+            let host = `${a.space}.${view.apex}`
+            return appTile(
+              { eid: a.eid, slug: a.slug, title: a.title },
+              { at: `https://${host}`, host, editor: true },
+            )
+          }),
+        ),
       ),
-    )
+    ]
     : empty(
       'Nothing shared with you yet',
       h(

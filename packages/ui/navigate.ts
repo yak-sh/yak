@@ -506,8 +506,10 @@ let HOLDS = 10
  * opening the page does (marking what it shows read): the page is asked for
  * again once it is opened. */
 export let AGAIN = 'x-yak-again'
+type Move = 'push' | 'pop' | 'replace'
 type Visit = {
   to: URL
+  replace?: AbortSignal
   allowed: () => boolean
   view: () => Element | null
   accepts?: (page: Document) => boolean
@@ -527,15 +529,18 @@ export type VisitResult =
 let VISIT = 'yak-visit'
 
 /** Open a proposed page with the document's navigator. Check that the person
- * is still ready for it when the destination is drawn. */
+ * is still ready for it when the destination is drawn. A replacement (such
+ * as search results) keeps focus and scroll, updates this history entry,
+ * and holds no copy. Abort its signal when the answer is no longer needed. */
 export let visit = (
   doc: Document,
   to: URL,
   allowed: Visit['allowed'],
   view: Visit['view'],
   accepts?: Visit['accepts'],
+  { replace }: Pick<Visit, 'replace'> = {},
 ): Promise<VisitResult> => {
-  let asked: Visit = { to, allowed, view, accepts }
+  let asked: Visit = { to, allowed, view, accepts, replace }
   tell(doc, VISIT, asked)
   return asked.result ?? Promise.resolve('navigator unavailable')
 }
@@ -837,7 +842,7 @@ export let start = (
     from: From,
     began: number,
     wait: number,
-    pop: boolean,
+    move: Move,
     focusAfterPaint = false,
   ) => {
     let lap = now()
@@ -850,7 +855,9 @@ export let start = (
       // node the change removes (the pressed link) makes the browser restyle
       // the whole page there and then to move the focus off it: 40–75 ms of
       // a press on a page of 4,000 elements.
-      if (first && !pop) (doc.activeElement as HTMLElement | null)?.blur?.()
+      if (first && move == 'push') {
+        ;(doc.activeElement as HTMLElement | null)?.blur?.()
+      }
       tally = change()
     } catch (error) {
       // A page half laid over is no page: the next loads as a document, and
@@ -861,11 +868,14 @@ export let start = (
     // A layer the old address opened (`#menu`, shown by `:target`) closes,
     // as it would on a new document: writing history leaves `:target` be.
     if (first) closeLayer(win.location, at)
-    if (first && !pop) {
-      history.write({ path: at.pathname + at.search + at.hash, state: null })
+    if (first && move != 'pop') {
+      history.write(
+        { path: at.pathname + at.search + at.hash, state: null },
+        move == 'replace',
+      )
     }
     here = page(at)
-    if (first && !pop) {
+    if (first && move == 'push') {
       let target = at.hash &&
         doc.getElementById(decodeURIComponent(at.hash.slice(1)))
       let main = content(doc) as HTMLElement | null
@@ -909,14 +919,14 @@ export let start = (
     from: From,
     began: number,
     wait: number,
-    pop: boolean,
+    move: Move,
     visit?: Visit,
   ) => {
     if (!answer.page.querySelector(`script[${TAKES}]`)) return false
     let at = new URL(answer.url)
     at.hash = to.hash
     let change = () => swap(doc, answer.page, ran, rerun, at.href)
-    let drawn = land(at, change, from, began, wait, pop)
+    let drawn = land(at, change, from, began, wait, move)
     if (drawn && visit) slideIn(visit.view())
     return drawn
   }
@@ -926,7 +936,7 @@ export let start = (
     let answer = await using.answer
     if (mine != turn) return
     let wait = answer ? Math.max(0, answer.received - began) : 0
-    if (!answer || !draw(to, answer, 'fresh', began, wait, true)) {
+    if (!answer || !draw(to, answer, 'fresh', began, wait, 'pop')) {
       load(answer ? new URL(answer.url) : to, true)
     }
   }
@@ -980,9 +990,18 @@ export let start = (
     names?: string | null,
   ) => {
     let mine = ++turn
+    let move: Move = pop ? 'pop' : 'push'
     if (
       own &&
-      land(new URL(to), own.change, 'drawn', began, 0, pop, own.focusAfterPaint)
+      land(
+        new URL(to),
+        own.change,
+        'drawn',
+        began,
+        0,
+        move,
+        own.focusAfterPaint,
+      )
     ) {
       return pressed?.drawn(0)
     }
@@ -1002,7 +1021,7 @@ export let start = (
     let frame = !win.enter && !held?.received && frameOf(doc, to)
     if (
       frame &&
-      land(new URL(to), () => framed(frame, names), 'framed', began, 0, pop)
+      land(new URL(to), () => framed(frame, names), 'framed', began, 0, move)
     ) {
       pressed?.drawn(0)
       return laid(to, using, began, mine)
@@ -1032,7 +1051,7 @@ export let start = (
     }
     if (
       win.enter || !answer ||
-      !draw(to, answer, from, began, wait, pop)
+      !draw(to, answer, from, began, wait, move)
     ) {
       pressed?.leaving()
       return load(answer ? new URL(answer.url) : to, pop)
@@ -1042,24 +1061,25 @@ export let start = (
     let again = now()
     let newer = await ask(to).answer
     if (mine != turn || !newer || newer.text == answer.text) return
-    if (!draw(to, newer, 'fresh', again, now() - again, true)) {
+    if (!draw(to, newer, 'fresh', again, now() - again, 'pop')) {
       load(new URL(newer.url), true)
     }
   }
   doc.addEventListener(VISIT, (event) => {
     let asked = (event as CustomEvent<Visit>).detail
-    let { to, allowed, view, accepts } = asked
-    let ready = () => allowed() && !stays(doc)
+    let { to, allowed, view, accepts, replace } = asked
+    let move: Move = replace ? 'replace' : 'push'
+    let ready = () => !replace?.aborted && allowed() && !stays(doc)
     asked.result = (async (): Promise<VisitResult> => {
       if (to.origin != win.location.origin) return 'different origin'
-      if (!allowed()) return 'deferred'
+      if (replace?.aborted || !allowed()) return 'deferred'
       if (to.href == win.location.href) return 'opened'
       let began = now()
       let show = (
         own: NonNullable<ReturnType<typeof drawing>>,
         wait: number,
       ): VisitResult => {
-        let shown = land(to, own.change, 'drawn', began, wait, false)
+        let shown = land(to, own.change, 'drawn', began, wait, move)
         if (shown) slideIn(view())
         return shown ? 'opened' : 'page could not be drawn'
       }
@@ -1071,10 +1091,16 @@ export let start = (
       }
       if (!ready()) return 'deferred'
       let mine = ++turn
-      let held = pages.get(page(to))
-      let using = held ?? ask(to)
-      using.used = true
-      let answer = await using.answer
+      let held = replace ? undefined : pages.get(page(to))
+      let using = held
+      let answer: Answer | null
+      if (replace) {
+        answer = await fetched(to, false, replace, () => {})
+      } else {
+        using ??= ask(to)
+        using.used = true
+        answer = await using.answer
+      }
       if (mine != turn) return 'superseded'
       if (!ready()) return 'deferred'
       if (
@@ -1099,7 +1125,7 @@ export let start = (
       let wait = now() - began
       own = drawing(to, answer.page)
       if (own) return show(own, wait)
-      return draw(to, answer, 'fetch', began, wait, false, asked)
+      return draw(to, answer, 'fetch', began, wait, move, asked)
         ? 'opened'
         : 'page could not be drawn'
     })()

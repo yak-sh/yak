@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { Search } from '@yaks/ui/Search'
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
@@ -117,6 +118,7 @@ export let agentsPage = (
   let agents = connected?.filter((a) => !pressed.leaving?.has(a.id))
   let n = agents?.length
   return [
+    h(Search, { label: 'Search agents', items: '.Agents > li' }),
     listed(agents ?? [], pressed),
     h(
       'p',

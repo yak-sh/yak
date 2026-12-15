@@ -20,6 +20,9 @@
     "./edit-keys": "./edit-keys.ts",
     "./save": "./save-browser.ts",
     "./sort": "./sort-browser.ts",
+    "./search": "./search.ts",
+    "./search-browser": "./search-browser.ts",
+    "./search-get": "./search-get.ts",
     "./sending": "./sending.ts",
     "./composer": "./composer.ts",
     "./composer-browser": "./composer-browser.ts",
@@ -83,6 +86,15 @@
       "browser"
     ],
     "./sort": [
+      "browser"
+    ],
+    "./search-browser": [
+      "browser"
+    ],
+    "./search": [
+      "browser"
+    ],
+    "./search-get": [
       "browser"
     ],
     "./sending": [

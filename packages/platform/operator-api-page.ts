@@ -30,13 +30,17 @@ export let operatorAt = (url: string, signal?: AbortSignal) => ({
     return { bundles: answer as Bundle[] }
   },
   /** The rows `query` answers now, as the person may read them. */
-  query: async (query: string): Promise<Bundle[]> => {
+  query: async (query: string, reading?: AbortSignal): Promise<Bundle[]> => {
     let wait = AbortSignal.timeout(WAIT)
     let response = await fetch(`${url}/query`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ q: query }),
-      signal: signal ? AbortSignal.any([signal, wait]) : wait,
+      signal: AbortSignal.any([
+        wait,
+        ...signal ? [signal] : [],
+        ...reading ? [reading] : [],
+      ]),
     })
     if (!response.ok) throw new Error(`The store answered ${response.status}`)
     return await response.json() as Bundle[]

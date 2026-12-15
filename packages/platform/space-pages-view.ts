@@ -1,3 +1,4 @@
+import { Search as PageSearch } from '@yaks/ui/Search'
 import { Select } from '@yaks/ui/parts'
 /**
  * A space's Settings, Domains and Trash pages (`/manage/<space>/settings`,
@@ -442,10 +443,11 @@ let trashPage = (view: SpaceView, rows: SpaceRows) => {
 
 /** The page `view` names, drawn from `rows`. */
 export let spacePageView = (view: SpaceView, rows: SpaceRows) =>
-  view.page == 'settings'
-    ? settingsPage(view, rows)
-    : view.page == 'trash'
-    ? trashPage(view, rows)
+  view.page == 'settings' ? settingsPage(view, rows) : view.page == 'trash'
+    ? [
+      h(PageSearch, { label: 'Search trash', items: '.Rows > li' }),
+      trashPage(view, rows),
+    ]
     : domainsPage(rows.settings.slug, rows.apps, {
       domains: rows.domains ?? [],
       search: rows.search?.query,

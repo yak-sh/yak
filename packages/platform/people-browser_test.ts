@@ -1,3 +1,4 @@
+import { searchLists } from '@yaks/ux/search'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
@@ -307,5 +308,38 @@ test('each row button writes its act, naming the row', async () => {
       }],
       ['operatorOut', { space: SPACE.eid, operator: 'space-bake' }],
     ],
+  )
+})
+
+test('people search keeps filtering incoming rows without disturbing an invitation', async () => {
+  let { root, document, window, g } = bound()
+  searchLists(document)
+  let draft = root.querySelector<HTMLInputElement>('#invite-email')!
+  draft.value = 'pat@example.com'
+  let field = root.querySelector<HTMLInputElement>('input[type=search]')!
+  let search = (q: string) => {
+    field.value = q
+    field.dispatchEvent(new window.Event('input', { bubbles: true }))
+  }
+  let shown = () =>
+    [...root.querySelectorAll('.People_Member:not([hidden]) .SideNav_Label')]
+      .map((row) => row.firstChild?.textContent)
+  search('CY@example.com viewer')
+  equal(shown(), [])
+  g.set(
+    holders(SPACE.eid),
+    holderRows(
+      'person-ada',
+      SPACE.eid,
+      roster(holder('cy', 'viewer'), holder('pat', 'editor')),
+    ),
+  )
+  await flush()
+  equal(shown(), ['cy'])
+  search('')
+  equal(shown(), ['ada', 'cy', 'pat'])
+  equal(
+    root.querySelector<HTMLInputElement>('#invite-email')?.value,
+    'pat@example.com',
   )
 })

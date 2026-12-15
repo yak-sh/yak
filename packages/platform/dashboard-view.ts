@@ -10,6 +10,7 @@
  *
  * @module
  */
+import { Search } from '@yaks/ui/Search'
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { Badge } from '@yaks/ui/Badge'
 import { Button } from '@yaks/ui/Button'
@@ -147,6 +148,7 @@ let tile = (view: DashboardView, a: Broken, first: boolean) => {
       key: a.eid,
       mod: 'link',
       className: 'Dash_App',
+      'data-search-text': [a.title, a.slug].join(' '),
       href: `${view.at}/${path}`,
       target: '_self',
       [INSTALLED]: windowPath(view.space.slug, path) ?? undefined,
@@ -165,6 +167,9 @@ let appsPart = (view: DashboardView, { apps, pending }: Opening) =>
   h(
     'section',
     { className: 'Dash_Apps', 'aria-labelledby': 'dash-apps' },
+    apps.length
+      ? h(Search, { label: 'Search apps', items: '.Dash_App' })
+      : null,
     h(
       'div',
       { className: 'Dash_AppsHead' },

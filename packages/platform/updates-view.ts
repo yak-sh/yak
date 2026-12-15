@@ -21,7 +21,7 @@ import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
 import { Empty } from '@yaks/ui/Empty'
-import { Field } from '@yaks/ui/Field'
+import { Search } from '@yaks/ui/Search'
 import { Form } from '@yaks/ui/Form'
 import { More } from '@yaks/ui/More'
 import { Preview } from '@yaks/ui/Preview'
@@ -717,19 +717,16 @@ export let updatesControls = (
       tab(updatesAt(base, { archived: true }), 'Archived', !!archived),
     ),
     search: h(
-      Form,
-      { as: Form.Line, action, method: 'get', role: 'search' },
+      Search,
+      {
+        label: 'Search updates',
+        defaultValue: q,
+        action,
+        'data-search-get': '',
+      },
       [...new URLSearchParams(params)].map(([name, value]) =>
         h(Form.Hidden, { key: name, name, value })
       ),
-      h(Field, {
-        type: 'search',
-        name: 'q',
-        defaultValue: q ?? '',
-        placeholder: 'Search updates',
-        'aria-label': 'Search updates',
-      }),
-      h(Button, { type: 'submit' }, 'Search'),
     ),
   }
 }

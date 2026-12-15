@@ -99,7 +99,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
-import { Button, Card, Empty, Field, Group } from '@yaks/ui/parts'
+import { Card, Empty, Group, Search, Stack } from '@yaks/ui/parts'
 import { day, esc, markup, raw } from './html.ts'
 import { lost, oops, shell } from './pages.ts'
 import { deskFrame } from './desk-pages.ts'
@@ -932,6 +932,7 @@ let buildsPage = (d: Reading, today: number) => {
     h(
       Fragment,
       null,
+      h(Search, { label: 'Search visitor builds', items: '.Directory_Item' }),
       facts([
         ['Opened today', `${today} of ${DAILY}`],
         ['Kept', `${all.filter((b) => b.keeper).length} of ${all.length}`],
@@ -1000,6 +1001,7 @@ let lettersPage = (d: Reading, trials: Row[]) =>
     h(
       Fragment,
       null,
+      h(Search, { label: 'Search trials', items: '.Directory_Item' }),
       facts([
         [
           'What',
@@ -1061,6 +1063,7 @@ let trialPage = (
     h(
       Fragment,
       null,
+      h(Search, { label: 'Search letters', items: 'article.Card' }),
       facts([
         ['State', trialState(trial)],
         [
@@ -1129,12 +1132,25 @@ let invitesPage = (d: Reading) => {
     h(
       Fragment,
       null,
-      h(Group, null, 'Signed up through an invite'),
-      all.length
-        ? referrals(d, all)
-        : empty('Nobody has signed up through an invite yet'),
-      h(Group, null, 'Given the starter'),
-      starters(d),
+      h(Search, {
+        label: 'Search invites and starters',
+        items: '.Directory_Item',
+        groups: 'section',
+      }),
+      h(
+        Stack,
+        { as: 'section' },
+        h(Group, null, 'Signed up through an invite'),
+        all.length
+          ? referrals(d, all)
+          : empty('Nobody has signed up through an invite yet'),
+      ),
+      h(
+        Stack,
+        { as: 'section' },
+        h(Group, null, 'Given the starter'),
+        starters(d),
+      ),
     ),
   )
 }
@@ -1310,28 +1326,16 @@ export let listing = (
     Fragment,
     null,
     h(
-      'div',
-      { className: 'Directory_Bar' },
-      h(
-        Form,
-        {
-          className: 'Directory_Find',
-          method: 'get',
-          action: `${PATH}/${key}`,
-          role: 'search',
-        },
-        h(Field, {
-          type: 'search',
-          name: 'q',
-          value: q,
-          placeholder: `Search ${what}`,
-          'aria-label': `Search ${what}`,
-        }),
-        d.tests && h(Form.Hidden, { name: 'tests', value: '1' }),
-        h(Button, { type: 'submit' }, 'Search'),
-      ),
-      toggle,
+      Search,
+      {
+        label: `Search ${what}`,
+        defaultValue: q,
+        action: `${PATH}/${key}`,
+        'data-search-get': '',
+      },
+      d.tests && h(Form.Hidden, { name: 'tests', value: '1' }),
     ),
+    toggle,
     found.length
       ? card(found.map((r) => drawn(r, 'Directory.List.Tile', around(d, r))))
       : empty(q ? `Nothing here says “${q}”` : `No ${what} yet`),
@@ -1597,10 +1601,15 @@ let operatorPage = async (
       d,
       `${possessive(space.operator)} conversations`,
       'spaces',
-      items instanceof Error
-        ? failed(items)
-        : items.length
-        ? h(Card, { as: 'div' }, raw(listed(items, (w) => `${home}/${w.open}`)))
+      items instanceof Error ? failed(items) : items.length
+        ? [
+          h(Search, { label: 'Search conversations', items: '[data-help]' }),
+          h(
+            Card,
+            { as: 'div' },
+            raw(listed(items, (w) => `${home}/${w.open}`)),
+          ),
+        ]
         : empty('Nobody has talked to this Operator yet'),
       back(`${PATH}/${r.entity.eid}`, space.slug),
     )
@@ -1681,6 +1690,7 @@ let sessionsPage = async (
     h(
       Fragment,
       null,
+      h(Search, { label: 'Search sessions', items: '[data-help]' }),
       all.length
         ? h(
           Card,
@@ -1925,6 +1935,7 @@ let replaysPage = async (d: Reading, env: Env) => {
     ? h(
       Fragment,
       null,
+      h(Search, { label: 'Search pages and sessions', items: 'li' }),
       h(Group, null, `Pages, last ${REPLAY_DAYS} days`),
       h(
         'ul',
@@ -2095,6 +2106,15 @@ let funnelPage = (
     let s = STEPS.find((s) => s.name == name)
     return s && 'of' in s ? say(s.of).toLowerCase() : ''
   }
+  let section = (title: string, rows?: [string, string][]) =>
+    rows?.length
+      ? h(
+        Stack,
+        { as: 'section', key: title },
+        h(Group, null, title),
+        facts(rows),
+      )
+      : null
   let body = f instanceof Error
     ? empty(`The counts could not be read: ${f.message}`)
     : !f
@@ -2102,80 +2122,50 @@ let funnelPage = (
     : h(
       Fragment,
       null,
-      h(Group, null, `How far strangers got since ${day(f.since)}`),
-      facts(way(f)),
-      h(Group, null, 'Each step'),
-      facts(f.steps.map((s) => [
-        s.say,
-        `${s.n}${
-          s.share == null
-            ? ''
-            : ` · ${Math.round(s.share * 100)}% of ${of(s.name)}`
-        }`,
-      ])),
-      f.from.length
-        ? h(
-          Fragment,
-          null,
-          h(Group, null, 'Came to the home page from'),
-          facts(f.from.map((r) => [r.site, String(r.n)])),
-        )
-        : null,
-      f.buttons.length
-        ? h(
-          Fragment,
-          null,
-          h(Group, null, 'Clicked on the home page'),
-          facts(f.buttons.map((r) => [r.say, String(r.n)])),
-        )
-        : null,
-      f.badges?.length
-        ? h(
-          Fragment,
-          null,
-          h(Group, null, 'Badges and lines followed, by space'),
-          facts(f.badges.map((r) => [r.space, followedSays(r)])),
-        )
-        : null,
-      f.badgeReferrals?.length
-        ? h(
-          Fragment,
-          null,
-          h(Group, null, 'Badge referrals, by app'),
-          facts(f.badgeReferrals.map((r) => [r.label, badgeReferralSays(r)])),
-        )
-        : null,
+      section(`How far strangers got since ${day(f.since)}`, way(f)),
+      section(
+        'Each step',
+        f.steps.map((s) => [
+          s.say,
+          `${s.n}${
+            s.share == null
+              ? ''
+              : ` · ${Math.round(s.share * 100)}% of ${of(s.name)}`
+          }`,
+        ]),
+      ),
+      section(
+        'Came to the home page from',
+        f.from.map((r) => [r.site, String(r.n)]),
+      ),
+      section(
+        'Clicked on the home page',
+        f.buttons.map((r) => [r.say, String(r.n)]),
+      ),
+      section(
+        'Badges and lines followed, by space',
+        f.badges?.map((r) => [r.space, followedSays(r)]),
+      ),
+      section(
+        'Badge referrals, by app',
+        f.badgeReferrals?.map((r) => [r.label, badgeReferralSays(r)]),
+      ),
       ...(f.signupSources ?? []).map((source) =>
-        h(
-          Fragment,
-          { key: source.source },
-          h(Group, null, `Verified sign-up source ${source.source}`),
-          facts(signupSourceFacts(source)),
+        section(
+          `Verified sign-up source ${source.source}`,
+          signupSourceFacts(source),
         )
       ),
       ...([
         ['Came from campaigns', f.campaigns],
         ['Home page variants', f.variants],
       ] as const).map(([say, all]) =>
-        all.length
-          ? h(
-            Fragment,
-            null,
-            h(Group, null, say),
-            facts(all.map((r) => [r.name, splitSays(r)])),
-          )
-          : null
+        section(say, all.map((r) => [r.name, splitSays(r)]))
       ),
-      f.apart.length
-        ? h(
-          Fragment,
-          null,
-          h(Group, null, 'Not strangers, counted apart'),
-          facts(
-            f.apart.map((r) => [`${r.client} · ${say(r.step)}`, String(r.n)]),
-          ),
-        )
-        : null,
+      section(
+        'Not strangers, counted apart',
+        f.apart.map((r) => [`${r.client} · ${say(r.step)}`, String(r.n)]),
+      ),
     )
   return desk(
     d,
@@ -2184,6 +2174,13 @@ let funnelPage = (
     h(
       Fragment,
       null,
+      f && !(f instanceof Error)
+        ? h(Search, {
+          label: 'Search funnel',
+          items: '.Fields_Row',
+          groups: 'section.Stack',
+        })
+        : null,
       h(
         'div',
         { className: 'Directory_Bar' },
@@ -2608,20 +2605,23 @@ export let answer = async (
       'Support contracts',
       'support-contracts',
       rows.length
-        ? h(
-          'ul',
-          null,
-          rows.map((r) =>
-            h('li', null, [
-              h(
-                'a',
-                { href: `${PATH}/${r.contract.space}#support-contract` },
-                r.slug,
-              ),
-              ' · ' + supportHours(r),
-            ])
+        ? [
+          h(Search, { label: 'Search support contracts', items: 'li' }),
+          h(
+            'ul',
+            null,
+            rows.map((r) =>
+              h('li', null, [
+                h(
+                  'a',
+                  { href: `${PATH}/${r.contract.space}#support-contract` },
+                  r.slug,
+                ),
+                ' · ' + supportHours(r),
+              ])
+            ),
           ),
-        )
+        ]
         : empty('No support contracts'),
     )
   }
@@ -2637,7 +2637,15 @@ export let answer = async (
         d,
         title,
         rest,
-        operatorTimingView(parts, `${PATH}/${rest}`, turn),
+        [
+          parts.length
+            ? h(Search, {
+              label: 'Search Operator timings',
+              items: turn ? 'tbody tr' : 'li',
+            })
+            : null,
+          operatorTimingView(parts, `${PATH}/${rest}`, turn),
+        ],
       )
     } catch (error) {
       caught(error, { request: 'operator timings' })

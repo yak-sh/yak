@@ -22,6 +22,7 @@ import { createElement as h } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import { Host } from '@yaks/markdown'
 import { Folds } from '@yaks/ux/conversation'
+import { Search } from '@yaks/ui/Search'
 import { Rows } from '@yaks/ui/parts'
 import { pretty } from '@yaks/ui/relative'
 import type { Doing } from './mascot.ts'
@@ -746,3 +747,20 @@ export let listed = <W extends Listed>(items: W[], href: (w: W) => string) =>
       })
     ),
   ))
+
+/** Keep the transcript mounted beside its results so clearing search
+ * restores the same messages and open folds. */
+export let conversationSearch = () => [
+  h(Search, {
+    key: 'search',
+    label: 'Search conversation',
+    className: 'Talk_Search',
+    'data-find-conversation': '',
+  }),
+  h('div', {
+    key: 'results',
+    className: 'Talk_Column',
+    'data-found-conversation': '',
+    hidden: true,
+  }),
+]

@@ -1,11 +1,13 @@
-import { Select } from '@yaks/ui/parts'
+import { Search } from '@yaks/ui/Search'
+import { Select } from '@yaks/ui/Select'
+import { matches } from '@yaks/ux/search'
 /**
  * A space's Apps page (`/manage/<space>/apps`), drawn from rows
  * (./space-apps.ts): the space's apps, one row each, every row opening its
  * app and the errors it has opening over the page; above them, the way to
  * connect an agent while none is; with no app, the way to make one. The server
  * draws it for the first paint, and the browser draws it again as the rows
- * move and as a person searches or orders a long list
+ * move and as a person searches or orders the list
  * (./space-apps-browser.ts).
  *
  * @module
@@ -71,11 +73,8 @@ let ORDERS = [
  * first, or with `sort` 'name', by name. */
 /// sifted([], 'x', 'name') -> []
 export let sifted = <T extends Listed>(apps: T[], q = '', sort = ''): T[] => {
-  let words = q.toLowerCase().split(/\s+/).filter(Boolean)
   return apps
-    .filter((a) =>
-      words.every((w) => `${a.title} ${a.slug}`.toLowerCase().includes(w))
-    )
+    .filter((a) => matches(q, a.title, a.slug))
     .toSorted(
       sort == 'name'
         ? (a, b) => named(a).localeCompare(named(b))
@@ -83,24 +82,11 @@ export let sifted = <T extends Listed>(apps: T[], q = '', sort = ''): T[] => {
     )
 }
 
-// More apps than this and the list can be searched and ordered.
-let LONG = 8
-
-// The search and the order above a long list, in its card's head: sent, the
-// page answers sifted; with script, the list narrows as a person types.
+// The address keeps both the query and the chosen order.
 let finding = (sift: AppsView['sift']) =>
   h(
-    Card.Form,
-    { method: 'get', role: 'search', 'data-find-apps': '' },
-    h(Field, {
-      type: 'search',
-      name: 'q',
-      value: sift.q,
-      placeholder: 'Find an app',
-      'aria-label': 'Find an app',
-      // Narrow enough to share a phone's line with the order beside it.
-      size: 14,
-    }),
+    Search,
+    { label: 'Search apps', defaultValue: sift.q, 'data-find-apps': '' },
     h(
       Select,
       { name: 'sort', 'aria-label': 'Order' },
@@ -312,21 +298,23 @@ let trashed = ({ app, say }: NonNullable<AppsView['undoTrash']>) =>
     ),
   )
 
-// The apps, one row each, the search and order above a long list. Each says
-// its address from its path: the host is the space's, the same on every row.
+// The host is the space’s, the same on every row.
 let listed = (view: AppsView, apps: Broken[]) => {
   let { slug } = view.space
   let n = apps.length
-  let long = n > LONG
   let shown = sifted(apps, view.sift.q, view.sift.sort)
   let writers = writersOf(apps)
   return [
     h(
       Card,
       null,
-      heading(n == 1 ? '1 app' : `${n} apps`, {
-        actions: long ? finding(view.sift) : null,
-      }),
+      heading(
+        shown.length != n
+          ? `${shown.length} of ${n} apps`
+          : n == 1
+          ? '1 app'
+          : `${n} apps`,
+      ),
       h(
         Rows,
         { as: 'ul', id: 'apps' },
@@ -347,7 +335,7 @@ let listed = (view: AppsView, apps: Broken[]) => {
           })
         ),
       ),
-      long && !shown.length
+      !shown.length
         ? h(Rows.Note, null, 'No app name or address matches the search.')
         : null,
     ),
@@ -390,6 +378,7 @@ export let appsView = (view: AppsView, rows: AppsRows): Kids =>
   h(
     Fragment,
     null,
+    finding(view.sift),
     view.undoTrash && trashed(view.undoTrash),
     connectCard(rows.agents, view.agent),
     rows.apps.length ? listed(view, rows.apps) : none(view, rows.agents),

@@ -1,0 +1,73 @@
+import { parseHTML } from 'linkedom'
+import { clock, equal, test } from '@yaks/testing'
+import { markup } from '@yaks/html'
+import { namer } from '@yaks/session/conversation'
+import type { Bundle } from '@yaks/graph'
+import { conversationSearch, talk } from './operator-view.ts'
+import { searchConversation } from './operator-search-browser.ts'
+
+let entry = (id: string, seq: number, body: string): Bundle => ({
+  entity: { eid: id },
+  entry: { session: 's', seq },
+  content: { body },
+})
+let ask = entry('ask', 45, 'Find the recipe')
+let reply = { ...entry('reply', 47, 'Try lentil soup.'), output: {} }
+let html = talk({ entity: { eid: 's' } }, [ask, reply], namer({}), {}, {
+  more: true,
+})
+let { document, Event } = parseHTML(
+  `<main id="content">${
+    markup(conversationSearch())
+  }<div data-conversation>${html}</div></main>`,
+)
+let box = document.querySelector<HTMLElement>('[data-conversation]')!
+let results = document.querySelector<HTMLElement>('[data-found-conversation]')!
+let links = () =>
+  [...results.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+let type = (q: string) => {
+  let field = document.querySelector<HTMLInputElement>('input[type=search]')!
+  field.value = q
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+test('conversation search combines the mounted messages with earlier matches, ignores superseded replies and clears in place', async () => {
+  let time = clock(), leave = new AbortController()
+  let started = Promise.withResolvers<void>()
+  let first = Promise.withResolvers<Bundle[]>()
+  let calls = 0
+  let search = () => {
+    started.resolve()
+    return ++calls == 1
+      ? first.promise
+      : Promise.resolve([reply, entry('old', 3, 'Lentil salad')])
+  }
+  searchConversation(
+    box,
+    search,
+    leave.signal,
+    (e) => {
+      throw e
+    },
+    (_id, opened) => opened(),
+    time,
+  )
+  type('recipe')
+  equal(links(), ['#row-ask'])
+  let earlier = time.advance(200)
+  await started.promise
+  type('LENTIL')
+  equal(links(), ['#row-reply'])
+  await time.advance(200)
+  first.resolve([entry('late', 1, 'lentil')])
+  await earlier
+  equal(links(), ['#row-reply', '?from=2#row-old'])
+  equal(box.hidden, true)
+  let next = box.querySelector<HTMLElement>('#row-ask [data-copy]')!
+  next.dataset.copy = 'Lentil bread'
+  await Promise.resolve()
+  equal(links(), ['#row-reply', '#row-ask', '?from=2#row-old'])
+  results.querySelector('a')!.click()
+  equal([box.hidden, results.hidden, links()], [false, true, []])
+  leave.abort()
+})

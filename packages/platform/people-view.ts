@@ -12,6 +12,7 @@
  *
  * @module
  */
+import { Search } from '@yaks/ui/Search'
 import {
   createElement as h,
   type FormEvent,
@@ -313,7 +314,7 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
   }
   return h(
     Card,
-    null,
+    { 'data-invite-person': '' },
     heading('Invite someone'),
     acting(
       at,
@@ -553,7 +554,20 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
   let { role, again, off } = actions
   return h(
     SideNav.Link,
-    { as: 'li', className: 'People_Member', ...menuOf(id.menu) },
+    {
+      as: 'li',
+      className: 'People_Member',
+      ...menuOf(id.menu),
+      'data-search-text': [
+        p.name,
+        p.email,
+        app?.title,
+        app?.slug,
+        p.role,
+        ...roles ?? [],
+        p.held,
+      ].join(' '),
+    },
     holding(p, roles, app),
     role
       ? h(Button, {
@@ -614,7 +628,7 @@ let list = (
   if (!groups.length && !app?.roles?.length) return null
   return h(
     Card,
-    { key },
+    { key, 'data-members': '' },
     heading(title),
     groups.length
       ? h(
@@ -657,7 +671,11 @@ let list = (
 let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) =>
   h(
     Rows.Item,
-    { as: 'li', mod: 'feedback' },
+    {
+      as: 'li',
+      mod: 'feedback',
+      'data-search-text': `${named(o)} ${o.slug} Operator ${o.role}`,
+    },
     h(
       'span',
       null,
@@ -791,6 +809,12 @@ export let peopleView = (
 
 /** The server's People view and the status and content the page graph updates. */
 export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
+  h(Search, {
+    key: 'search',
+    label: 'Search people',
+    items: '[data-search-text]',
+    groups: '[data-members]',
+  }),
   h(ErrorNotice, { key: 'status', 'data-people-status': '' }),
   h(Stack, {
     as: 'section',

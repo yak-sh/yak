@@ -44,6 +44,7 @@ import * as drop from './Drop.ts'
 import * as edit from './Edit.ts'
 import * as empty from './Empty.ts'
 import * as field from './Field.ts'
+import * as search from './Search.ts'
 import * as select from './Select.ts'
 import * as form from './Form.ts'
 import * as gallery from './Gallery.ts'
@@ -165,6 +166,7 @@ let modules = {
     IconButton: iconButton,
     Copy: copy,
     Field: field,
+    Search: search,
     Select: select,
     At: at,
     Check: check,

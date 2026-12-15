@@ -1,0 +1,36 @@
+.Form.Search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--half-gap);
+  min-width: 0;
+}
+.Search_Box {
+  position: relative;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.Search_Box > .Glyph {
+  position: absolute;
+  inset-inline-start: .75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  z-index: 1;
+}
+.Search_Box > .Field {
+  box-sizing: border-box;
+  width: 100%;
+  padding-inline-start: 2.35rem;
+}
+.Search_Status {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: var(--small);
+}
+/* Rows with an explicit display (grid, flex or table) still collapse. */
+.Search[data-search-items] ~ [hidden],
+.Search[data-search-items] ~ * [hidden] {
+  display: none !important;
+}

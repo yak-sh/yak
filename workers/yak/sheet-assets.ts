@@ -38,6 +38,7 @@ export let WORN = [
   'base',
   'Button',
   'Field',
+  'Search',
   'Select',
   'Choices',
   'Save',

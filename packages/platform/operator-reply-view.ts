@@ -80,7 +80,7 @@ let drawThread = (
 ): ReactNode[] => {
   let latest = lines.at(-1)!
   let { chat } = latest
-  let key = `reply-${chat?.to ?? latest.id}`
+  let key = replyKey(latest)
   let earlier = lines.slice(0, -1)
   let open = folded.open(key, focused)
   let said = chat && quoted ? quote(chat) : null
@@ -111,19 +111,8 @@ let drawThread = (
   ]
 }
 
-/** Thread and app grouping over the visible transcript, in display order.
- * Every line keeps its row in the one list whether an app is chosen or not,
- * and however its lines are threaded, so choosing one draws no line again: a
- * fold (a thread's earlier replies, a run of messages about other things) is
- * a row before the rows it folds, which stand hidden while it is closed. */
-export let displayReplies = (
-  shown: Line[],
-  row: DatedRow<Line>,
-  now: number,
-  folded: Folded,
-  app?: string,
-): ReactNode[] => {
-  let lines: ChatLine[] = shown
+type Item = { line: ChatLine; thread?: ChatLine[]; at?: string }
+let groupsOf = (lines: ChatLine[], app?: string) => {
   let byRequest = new Map<string, ChatLine[]>()
   for (let b of lines) {
     let to = b.chat?.to
@@ -132,7 +121,6 @@ export let displayReplies = (
     thread.push(b)
     byRequest.set(to, thread)
   }
-  type Item = { line: ChatLine; thread?: ChatLine[]; at?: string }
   let groups: { at?: string; items: Item[]; other: boolean }[] = []
   for (let b of lines) {
     let thread = b.chat?.to ? byRequest.get(b.chat.to) : undefined
@@ -143,20 +131,7 @@ export let displayReplies = (
     if (other && last?.other) last.items.push(item)
     else groups.push({ at: b.at, items: [item], other })
   }
-  let draw = ({ line, thread }: Item, divider?: ReactNode, as?: RowAs) =>
-    thread
-      ? drawThread(
-        thread,
-        row,
-        !!app,
-        !follows(lines, thread),
-        now,
-        folded,
-        divider,
-        as,
-      )
-      : row(line, divider, as)
-  let shownGroups = groups.flatMap(({ at, items, other }) => {
+  return groups.flatMap(({ at, items, other }) => {
     let count = other
       ? items.reduce(
         (sum, b) =>
@@ -171,11 +146,62 @@ export let displayReplies = (
       count: 0,
     }))
   })
+}
+
+let otherKey = (items: Item[]) => 'other-' + items[0].line.id
+let replyKey = (line: ChatLine) => 'reply-' + (line.chat?.to ?? line.id)
+
+/** Open the folds containing a message reached by its address. */
+export let covering = (
+  lines: ChatLine[],
+  app: string | undefined,
+  id: string,
+): string[] => {
+  for (let { items, count } of groupsOf(lines, app)) {
+    let item = items.find(({ line, thread }) =>
+      line.id == id || thread?.some((b) => b.id == id)
+    )
+    if (item) {
+      return [
+        ...count ? [otherKey(items)] : [],
+        ...item.line.id != id ? [replyKey(item.line)] : [],
+      ]
+    }
+  }
+  return []
+}
+
+/** Thread and app grouping over the visible transcript, in display order.
+ * Every line keeps its row in the one list whether an app is chosen or not,
+ * and however its lines are threaded, so choosing one draws no line again: a
+ * fold (a thread's earlier replies, a run of messages about other things) is
+ * a row before the rows it folds, which stand hidden while it is closed. */
+export let displayReplies = (
+  shown: Line[],
+  row: DatedRow<Line>,
+  now: number,
+  folded: Folded,
+  app?: string,
+): ReactNode[] => {
+  let lines: ChatLine[] = shown
+  let draw = ({ line, thread }: Item, divider?: ReactNode, as?: RowAs) =>
+    thread
+      ? drawThread(
+        thread,
+        row,
+        !!app,
+        !follows(lines, thread),
+        now,
+        folded,
+        divider,
+        as,
+      )
+      : row(line, divider, as)
   return datedRows(
-    shownGroups,
+    groupsOf(lines, app),
     ({ at, items, count }, time) => {
       if (!count) return draw(items[0], time)
-      let key = 'other-' + items[0].line.id
+      let key = otherKey(items)
       let open = folded.open(key, false)
       return [
         h(
@@ -237,7 +263,7 @@ export let replyStyle = h(
   gap: .375rem;
   flex-wrap: wrap;
   position: sticky;
-  top: 0;
+  top: var(--conversation-head, 0);
   z-index: 1;
   padding-block: .25rem;
   background: var(--bg);

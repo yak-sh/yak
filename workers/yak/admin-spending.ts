@@ -1,4 +1,3 @@
-import { Time } from '@yaks/ui/parts'
 // The admin's Spending page (T-151607): where the platform's dollars went
 // over the last thirty days. Each day's dollars, by what sold them and by who
 // covered them, come from the directory's space rows (`trend`, meter.ts
@@ -14,7 +13,16 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
-import { Card, type Col, Empty, Group, Table } from '@yaks/ui/parts'
+import {
+  Card,
+  type Col,
+  Empty,
+  Group,
+  Search,
+  Stack,
+  Table,
+  Time,
+} from '@yaks/ui/parts'
 import { Sort, sortAt, type SortRow, type SortValue } from '@yaks/ux'
 import { type ByDay, columns, series, sparkline, summed } from '@yaks/ui/chart'
 import { creditFacts, type CreditPool } from '@yaks/platform/provider-credits'
@@ -137,7 +145,7 @@ let facts = (all: [string, string][]) =>
   )
 let note = (said: ReactNode) => h('p', { className: 'Spending_Note' }, said)
 let section = (title: string, ...body: ReactNode[]) =>
-  h(Fragment, null, h(Group, null, title), ...body)
+  h(Stack, { as: 'section' }, h(Group, null, title), ...body)
 
 // The first day any of these maps holds.
 let firstOf = (maps: (ByDay | undefined)[]) =>
@@ -665,6 +673,11 @@ export let spendingBody = (
   return h(
     Fragment,
     null,
+    h(Search, {
+      label: 'Search spending',
+      items: '[data-sort-values], .Directory_Item, .Directory_Facts',
+      groups: 'section.Stack',
+    }),
     daily(spaces, asked, now),
     pools.length ? grants(pools, now) : null,
     byWho(attributed, names, base, now),

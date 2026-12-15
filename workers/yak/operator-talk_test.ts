@@ -14,7 +14,7 @@ import { panelView } from '@yaks/platform/operator-panel-view'
 import { namer } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
-import { frame, talk } from '@yaks/platform/operator-view'
+import { conversationSearch, frame, talk } from '@yaks/platform/operator-view'
 import {
   mountTalk,
   type Talking,
@@ -74,7 +74,9 @@ let page = (
   beside = false,
 ) => {
   let { document, Event } = parseHTML(
-    `<html><body><main id="content"><div data-conversation>${
+    `<html><body><main id="content">${
+      chat ? markup(conversationSearch()) : ''
+    }<div data-conversation>${
       talk(task, entries, names, { chat }, { take, more: !!older })
     }</div></main></body></html>`,
   )
@@ -92,6 +94,7 @@ let page = (
     box,
     words: docs,
     person: 'ada',
+    query: () => Promise.resolve([]),
     older,
     unfold,
     onError: (e) => void errors.push(e.message),
@@ -687,6 +690,25 @@ test('the app view opens its replies and folds other messages in place', () => {
   equal(link.getAttribute('href'), origin.href)
   equal(link.querySelector('img')?.getAttribute('src'), origin.icon)
   equal(p.box.querySelector('#row-aside .Transcript_Origin'), null)
+})
+
+test('opening a conversation match beside an app reveals the folded message and leaves search', () => {
+  using p = page([asked, answer], undefined, undefined, undefined, 'new', {
+    asked: { app: 'garden' },
+    answer: { app: 'recipes' },
+  })
+  let view = p.box.parentElement!
+  let field = view.querySelector<HTMLInputElement>('input[type=search]')!
+  let row = p.box.querySelector('#row-asked')!
+  equal(row.hasAttribute('data-folded'), true)
+  field.value = 'recipe'
+  field.dispatchEvent(new p.Event('input', { bubbles: true }))
+  view.querySelector<HTMLAnchorElement>('[data-found-conversation] a')!.click()
+  equal([field.value, row.hasAttribute('data-folded'), p.box.hidden], [
+    '',
+    false,
+    false,
+  ])
 })
 
 test('choosing an app threads the conversation without drawing a line again', () => {
