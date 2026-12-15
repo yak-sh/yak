@@ -1,5 +1,6 @@
 // A mail domain set up, read and removed through Resend's Domains API, by
 // its name alone.
+import { system } from '@yaks/fp'
 import { equal, test, throws } from '@yaks/testing'
 import { ramVault } from '@yaks/secrets'
 import { domains, sendingKeys } from './domains.ts'
@@ -161,4 +162,56 @@ test('the box retries one scoped sending key until the Worker receives it', asyn
   await keys.remove(name)
   await keys.remove(name)
   equal(revoked, ['/api-keys/key-id'])
+})
+
+test('a read Resend fails on its side once is asked again, not a failure', async () => {
+  let api = domainsApi(), waits: number[] = []
+  let clock = {
+    ...system,
+    pause: (ms: number) => Promise.resolve(void waits.push(ms)),
+  }
+  await domains({ token: 'full-access', fetch: api.fetch }).setup(
+    'ada.yaks.app',
+  )
+  let failing = 1
+  let mail = domains({
+    token: 'full-access',
+    clock,
+    fetch: (url, init) =>
+      new URL(url).pathname.startsWith('/domains/') && init.method == 'GET' &&
+        failing-- > 0
+        ? Promise.resolve(Response.json(
+          { name: 'application_error', message: 'Something went wrong' },
+          { status: 500 },
+        ))
+        : api.fetch(url, init),
+  })
+  equal((await mail.read('ada.yaks.app'))?.name, 'ada.yaks.app')
+  equal(waits.length, 1)
+  failing = 3
+  await throws(
+    () => mail.read('ada.yaks.app'),
+    'Resend refused to read ada.yaks.app (HTTP 500 application_error): Something went wrong',
+  )
+})
+
+test('a setup that adds a domain is sent once, even when Resend fails it', async () => {
+  let posts = 0
+  let mail = domains({
+    token: 'full-access',
+    clock: { ...system, pause: () => Promise.resolve() },
+    fetch: (_url, init) => {
+      if (init.method == 'POST') posts++
+      return Promise.resolve(
+        init.method == 'POST'
+          ? Response.json({ name: 'application_error' }, { status: 500 })
+          : Response.json({ data: [] }),
+      )
+    },
+  })
+  await throws(
+    () => mail.setup('ada.yaks.app'),
+    'Resend refused to set up ada.yaks.app (HTTP 500 application_error)',
+  )
+  equal(posts, 1)
 })

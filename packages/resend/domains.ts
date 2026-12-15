@@ -3,11 +3,26 @@
 // call and never leaves this file. Setting a domain up needs a `full_access`
 // key, which a sending key is not.
 import type { DomainRecord, MailDomain, MailDomains } from '@yaks/host/senders'
+import { type Clock, pause, system } from '@yaks/fp'
 import { secretEid, type Vault } from '@yaks/secrets'
 import { type Fetch, root, said } from './api.ts'
 
-/** The key domains are set up with and the HTTP boundary, from the host. */
-export type Domains = { token: string; base?: string; fetch?: Fetch }
+/** The key domains are set up with and the HTTP boundary, from the host,
+ * and the clock a retry waits on. */
+export type Domains = {
+  token: string
+  base?: string
+  fetch?: Fetch
+  clock?: Clock
+}
+
+// A request that asks the same thing however often it is sent. One that
+// Resend fails on its side (a 5xx, a 429) or that never got an answer is
+// sent again a few times before it is a failure: Resend answers a lone 500
+// now and then, which the next try does not (028b3ad5).
+let idempotent = new Set(['GET', 'PATCH', 'DELETE'])
+let passing = (status: number) => status == 429 || status >= 500
+let TRIES = 3
 
 // A domain as Resend answers one. A record's name is relative to the zone it
 // is written in, as `send.bot` is for bot.yak.sh, or names the zone as `@`.
@@ -87,8 +102,33 @@ let both = { sending: 'enabled', receiving: 'enabled' }
  * no check is under way, and `remove` deletes it. A refusal rejects with the
  * status, Resend's code and its message, which for a domain names no secret. */
 let api = (
-  { token, base, fetch: call }: Domains,
+  { token, base, fetch: call, clock = system }: Domains,
 ) => {
+  let send = async (method: string, path: string, body?: unknown) => {
+    let again = idempotent.has(method)
+    for (let attempt = 1;; attempt++) {
+      let last = !again || attempt >= TRIES
+      let response: Response
+      try {
+        response = await (call ?? fetch)(`${root(base)}${path}`, {
+          method,
+          redirect: 'manual',
+          headers: {
+            authorization: `Bearer ${token}`,
+            ...(body ? { 'content-type': 'application/json' } : {}),
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        })
+      } catch (error) {
+        if (last) throw error
+        await pause(500 * 2 ** (attempt - 1), clock)
+        continue
+      }
+      if (last || !passing(response.status)) return response
+      await response.body?.cancel()
+      await pause(500 * 2 ** (attempt - 1), clock)
+    }
+  }
   let ask = async <T>(
     what: string,
     method: string,
@@ -96,15 +136,7 @@ let api = (
     body?: unknown,
     absent = false,
   ) => {
-    let response = await (call ?? fetch)(`${root(base)}${path}`, {
-      method,
-      redirect: 'manual',
-      headers: {
-        authorization: `Bearer ${token}`,
-        ...(body ? { 'content-type': 'application/json' } : {}),
-      },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    })
+    let response = await send(method, path, body)
     if (absent && response.status == 404) return undefined as T
     if (!response.ok) {
       let { name, message } = await said(response)
