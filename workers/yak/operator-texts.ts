@@ -4,9 +4,9 @@
 // replies (T-134538). The Operator answers by text as one of its channels
 // (operator-channels.ts).
 import { bodyOf } from '@yaks/blob'
-import { type Bundle, type Comp, mint as newId } from '@yaks/graph'
+import { type Bundle, type Comp } from '@yaks/graph'
 import type { Handler } from '@yaks/effects'
-import { deliveryProgress, waitForSender } from '@yaks/mail/delivery'
+import { waitForSender } from '@yaks/mail/delivery'
 import { Undeliverable, Unsent } from '@yaks/host/senders'
 import { spaceOf } from '@yaks/platform/operator-root'
 import {
@@ -31,7 +31,13 @@ import type { Env } from './env.ts'
 import { type Directory, directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { OperatorStore } from '@yaks/platform/operator-store'
-import { ended, introduced, SEEN, unread } from '@yaks/platform/operator-sent'
+import {
+  ended,
+  introduced,
+  SEEN,
+  textOutbox,
+  unread,
+} from '@yaks/platform/operator-sent'
 import { caught, defect } from '@yaks/workerd/defects'
 import { mint } from './signin.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -501,7 +507,7 @@ export let textSend = (
     icon: 'send',
   },
   description:
-    'Send a text message to the person you are working for, at the mobile number they agreed to be texted at. Use it when they asked to be texted; to tell them something away from the page, use notification_send, which reaches them the way they chose. Keep it short; your first text to them is signed with your name, and later ones go unsigned, so never sign it yourself. Their reply reaches you as a new request. If they give a new mobile number, use contact_add first to show the inline consent form. Refused until they agree. A queued text is saved. Only a delivery receipt means it went out.',
+    'Send a text message to the person you are working for, at the mobile number they agreed to be texted at. Use it when they asked to be texted; to tell them something away from the page, use notification_send, which reaches them the way they chose. Keep it short; your first text to them is signed with your name, and later ones go unsigned, so never sign it yourself. Their reply reaches you as a new request. If they give a new mobile number, use contact_add first to show the inline consent form. Refused until they agree. A queued text is saved. Only a delivery receipt means it went out. Use text_status to check or unsend.',
   parameters: {
     type: 'object',
     properties: {
@@ -510,20 +516,12 @@ export let textSend = (
     },
     required: ['text'],
   },
+  recover: (_, context) =>
+    textOutbox(store.g, ctx.person, 'text_send', context).recover(),
   run: async (args, context) => {
-    let id = context
-      ? derivedEid(`text_send|${context.call.entity.eid}`)
-      : newId()
-    let result = (row: Bundle) =>
-      JSON.stringify({
-        id,
-        to: (row.text as Comp).to,
-        delivery: deliveryProgress(row, 'the texting service'),
-      })
-    if (context) {
-      let [saved] = await store.g.get([id])
-      if (saved?.text) return result(saved)
-    }
+    let outbox = textOutbox(store.g, ctx.person, 'text_send', context)
+    let saved = await outbox.recover()
+    if (saved) return saved
     let text = String(args.text ?? '').trim()
     if (!text) throw refuse('arguments', 'Say what to text.')
     let texting = await ctx.dir.texting(ctx.person)
@@ -542,19 +540,13 @@ export let textSend = (
     )
     if (held) return held
     let { textSigned } = await import('./operator-channels.ts')
-    let row = {
-      entity: { eid: id },
-      doc: {
-        body: ended(
-          text,
-          !await introduced(store.g, texting.number) && textSigned(space),
-        ),
-      },
-      text: { to: texting.number, at: new Date().toISOString() },
-      deliver: { to: ctx.person },
-    }
-    await store.g.apply([row], { trusted: true })
-    return result(row)
+    return await outbox.queue(
+      ended(
+        text,
+        !await introduced(store.g, texting.number) && textSigned(space),
+      ),
+      texting.number,
+    )
   },
 })
 
@@ -572,7 +564,16 @@ export let operatorTexts =
     let eid = await spaceOf(store)
     let space = eid && await dir.at(eid)
     if (!space) throw new Error('Operator text has no space')
-    let provider = await phoneAt(env, space.sender)
+    let own = row.operator_text as Comp | undefined
+    let provider = own
+      ? await (await import('./operator-line.ts')).outboundPhone(
+        env,
+        store,
+        space,
+        dir,
+        row,
+      )
+      : await phoneAt(env, space.sender)
     let reason = provider?.waiting?.()
     if (!provider || reason) {
       let waiting = reason || 'Waiting for a configured phone'
@@ -580,6 +581,15 @@ export let operatorTexts =
         return await attempt.defer(60_000, waiting)
       }
       return await waitForSender(write, row, waiting, attempt)
+    }
+    if (own) {
+      let { from, to } = row.text as { from: string; to: string }
+      let { textStopped } = await import('./operator-signup.ts')
+      return await sending({
+        agreed: async () =>
+          await textStopped(store.g, { from: to, to: from }) ? undefined : to,
+        sender: provider,
+      })(event, tx, write, attempt)
     }
     let phone = charged(env, space, provider, String(ask.to))
     return await sending({

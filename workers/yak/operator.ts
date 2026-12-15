@@ -240,6 +240,7 @@ import {
   reportSafety,
 } from './operator-escalate.ts'
 import { rootAt, spaceOf } from '@yaks/platform/operator-root'
+import { textStatus } from '@yaks/platform/operator-sent'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import { updatesList } from './operator-glance.ts'
@@ -799,6 +800,7 @@ let OWN_WORDS = new Set([
   'notification_send',
   'mail_send',
   'phone_send',
+  'text_status',
   'phone_numbers',
   'image_new',
   'speech_new',
@@ -3273,7 +3275,10 @@ export let operating = (
         : [],
       ...!heard && (channel == 'chat' || channel == 'voice') ? [goTo] : [],
       platformBug(ctx, space),
-      ...channel == 'error' ? [] : [textSend(env, ctx, space, store)],
+      ...channel == 'error' ? [] : [
+        textSend(env, ctx, space, store),
+        textStatus(store.g, ctx.person),
+      ],
       whereaboutsShow(env, ctx.person!, space.eid, dir),
       updatesList({ store, space: space.eid, person: ctx.person!, dir: dir() }),
       activitySource(

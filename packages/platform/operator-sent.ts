@@ -5,7 +5,17 @@
 // call that hands back the history's `seen` mark sends. A turn answering
 // someone by text or email reads it before their words.
 
-import type { Bundle } from '@yaks/graph'
+import {
+  type Bundle,
+  type Comp,
+  derivedEid,
+  type Graph,
+  mint,
+} from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
+import { deliveryProgress, withdraw } from '@yaks/mail/delivery'
+import type { Tool, ToolContext } from '@yaks/session'
+import { refuse } from '@yaks/tools/arguments'
 import { short } from '@yaks/id'
 import { line as q } from '@yaks/query'
 import {
@@ -68,3 +78,129 @@ export let introduced = async (g: Source, number: string) =>
  * on its own; none, and the words alone. */
 export let ended = (words: string, ...ends: (string | false)[]) =>
   [words, ends.filter(Boolean).join('\n')].filter(Boolean).join('\n\n')
+
+// A callback proves no identity beyond its own account and endpoints.
+export let lineSender = (connection: string, number: string, from: string) =>
+  derivedEid(JSON.stringify(['line-sender', connection, number, from]))
+
+/** Check a pending text against the current account and sending number,
+ * including a number the space leases directly. */
+export let senderFor = (row: Bundle) => {
+  let { from, to, via } = row.text as { from: string; to: string; via: string }
+  let recipient = (row.deliver as Comp).to
+  return {
+    matches: (account: string) => recipient == lineSender(account, from, to),
+    assigned: (line?: { number?: string; via: string }) =>
+      line?.number == from && line?.via == via,
+    enabled: (line: { number: string; outbound?: boolean }) =>
+      line.outbound === true && line.number == from,
+  }
+}
+
+// Texts from a connected account belong to its writer. A text to the
+// Operator's own member is theirs through deliver.to.
+let stored = async (g: Graph, person: string, eid: string) => {
+  let [row] = await g.get([eid])
+  if (!row?.text || !row.deliver) return
+  let author = row.operator_text
+    ? (row.operator_text as Comp).person
+    : (row.deliver as Comp).to
+  return author == person ? row : undefined
+}
+
+let receipt = (row: Bundle) => {
+  let { to, from } = row.text as Comp
+  let id = row.entity.eid
+  return JSON.stringify({
+    id,
+    to,
+    ...row.operator_text ? { text: id, from } : {},
+    delivery: deliveryProgress(row, 'the texting service'),
+    ...(row.deliver as Comp).withdrawn ? { draft: row.doc } : {},
+  })
+}
+
+/** A tool replay picks up the same text even when a worker died before
+ * recording the result. Concurrent submissions cannot rewrite its contents. */
+export let textOutbox = (
+  g: Graph,
+  person: string,
+  tool: 'text_send' | 'phone_send',
+  context?: ToolContext,
+) => {
+  let eid = context ? derivedEid(`${tool}|${context.call.entity.eid}`) : mint()
+  let recover = async () => {
+    let row = context && await stored(g, person, eid)
+    return row && receipt(row)
+  }
+  return {
+    recover,
+    queue: async (
+      body: string,
+      to: string,
+      line?: { from: string; via: string; recipient: string },
+    ) => {
+      let row: Bundle = {
+        entity: { eid },
+        doc: { body },
+        text: {
+          to,
+          at: new Date().toISOString(),
+          ...line ? { from: line.from, via: line.via } : {},
+        },
+        ...line
+          ? {
+            operator_text: {
+              person,
+              ...context?.session ? { session: context.session } : {},
+            },
+          }
+          : {},
+        deliver: { to: line?.recipient ?? person },
+        $was: { text: { '': null } },
+      }
+      try {
+        await g.apply([row], { trusted: true })
+      } catch (error) {
+        if (error instanceof Stale && error.eid == eid) {
+          let saved = await recover()
+          if (saved) return saved
+        }
+        throw error
+      }
+      return receipt(row)
+    },
+  }
+}
+
+/** Read or withdraw a queued text without resubmitting the send. A claim
+ * racing the withdrawal wins or loses on the same graph precondition. */
+export let textStatus = (g: Graph, person: string): Tool => ({
+  name: 'text_status',
+  title: 'Check a queued text',
+  description:
+    'Check a text_send or phone_send by its returned id. If asked to unsend, pass unsend to stop a queued text and keep the draft. A text already handed to the carrier cannot be recalled.',
+  parameters: {
+    type: 'object',
+    properties: { id: { type: 'string' }, unsend: { type: 'boolean' } },
+    required: ['id'],
+  },
+  run: async ({ id, unsend }) => {
+    let read = async () => {
+      let row = await stored(g, person, String(id))
+      if (!row) throw refuse('missing', 'No such text in your outbox.')
+      return row
+    }
+    let row = await read()
+    let patch = unsend === true && withdraw(row)
+    if (patch) {
+      try {
+        await g.apply([patch], { trusted: true })
+      } catch (error) {
+        if (!(error instanceof Stale && error.eid == id)) throw error
+      }
+      row = await read()
+    }
+    return receipt(row)
+  },
+})

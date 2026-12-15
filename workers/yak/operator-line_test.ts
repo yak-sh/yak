@@ -1,4 +1,5 @@
 import { line, line as ql } from '@yaks/query'
+import { textStatus } from '@yaks/platform/operator-sent'
 import { markOf } from '@yaks/mail/sent'
 import { afterAll, ok, test } from '@yaks/testing'
 import { identityEid } from '@yaks/graph'
@@ -306,15 +307,21 @@ await service.drain()
 let pictured = of('getMediaMMS').map((q) => q.get('id'))
 // A text as the Operator sends it: shown what Dr Alvarez was sent, then
 // sent with the seen mark (@yaks/platform/operator-sent).
-let send = async () => {
+let send = async (call = crypto.randomUUID()) => {
   let tool = phoneSend(env, ctx, space, store)
   let args = {
     to: '2695550142',
     name: 'Dr Alvarez',
     text: 'Checking our appointment.',
   }
-  let seen = markOf(await tool.run(args))
-  return seen ? await tool.run({ ...args, seen }) : await tool.run(args)
+  let context = {
+    call: { entity: { eid: call } },
+    session: crypto.randomUUID(),
+    entries: [],
+  }
+  let first = await tool.run(args, context)
+  let seen = markOf(first)
+  return seen ? await tool.run({ ...args, seen }, context) : first
 }
 await store.g.apply(textControl({
   id: 'other-line-stop',
@@ -325,6 +332,20 @@ await store.g.apply(textControl({
   rcs: false,
   media: [],
 }))
+let sentCount = () => of('sendSMS').length + of('sendMMS').length
+let beforeQueue = sentCount()
+let status = async (id: string, unsend = false, author = person) =>
+  JSON.parse(String(await textStatus(store.g, author).run({ id, unsend })))
+let draftCall = crypto.randomUUID()
+let draft = JSON.parse(String(await send(draftCall)))
+let replay = JSON.parse(String(await send(draftCall)))
+let otherWriter = await assertRejects(
+  () => status(draft.id, true, victim),
+  Error,
+)
+let withdrawn = await status(draft.id, true)
+await service.drain()
+let afterQueue = sentCount()
 let otherLine = await send()
 let beforeStop = (await store.g.read('.operator_request')).length
 await texted('reply-stop', '2695550142', 'STOP')
@@ -346,11 +367,14 @@ await store.g.apply([{
 }])
 await service.drain()
 let [suppressed] = await store.g.get([pending])
+let interrupted = await status(JSON.parse(String(otherLine)).id)
 await texted('reply-quiet', '2695550142', 'Is anyone there?')
 await service.drain()
 let afterStop = (await store.g.read('.operator_request')).length
 await texted('reply-start', '2695550142', 'START')
 let resumed = await send()
+await service.drain()
+let completed = await status(JSON.parse(String(resumed)).id, true)
 let stranger = await texted('78', '2695550199', 'Are we still on for golf?')
 await service.drain()
 await setting({ number: 'Church line', inbound: true })
@@ -573,6 +597,22 @@ test('a voip.ms connection is checked and lists every number on the account, cha
       ['+12695550122', 'Fax', false, undefined],
     ],
   )
+})
+
+test('the author can withdraw a queued phone_send as a draft before the carrier is contacted', () => {
+  assertEquals(replay, draft)
+  assertEquals(draft.delivery.state, 'pending')
+  assertEquals(draft.delivery.canWithdraw, true)
+  assertStringIncludes(otherWriter.message, 'No such text')
+  assertEquals(withdrawn.draft.body, 'Checking our appointment.')
+  assertEquals(afterQueue, beforeQueue)
+})
+
+test('a STOP reaching the queue before handoff prevents delivery, while a sent text cannot be withdrawn', () => {
+  assertEquals(interrupted.delivery.state, 'failed')
+  assertEquals(completed.delivery.state, 'done')
+  assertEquals(completed.draft, undefined)
+  assertEquals(completed.delivery.canWithdraw, false)
 })
 
 test('phone_send refuses a recipient who replied STOP before calling the provider', () => {
