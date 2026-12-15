@@ -447,6 +447,7 @@ import { ledger } from './ledger.ts'
 import {
   ACROSS,
   BRANCH,
+  branchRun,
   DIRECTORY_STALL,
   doorOf,
   GIT_STORE,
@@ -5110,7 +5111,7 @@ export class Store extends Durable {
     }
     if (path == '/vocab.json') return Response.json(on.graph.vocab.docs)
     if (path == '/query') {
-      return await this.#appQueryPage(request, on.reading)
+      return await branchRun(() => this.#appQueryPage(request, on.reading))
     }
     if (path == '/ws') {
       let actor
@@ -5125,7 +5126,7 @@ export class Store extends Durable {
     if (path == '/apply') {
       let headers = new Headers(request.headers)
       headers.delete(IDEMPOTENCY)
-      return await on.route(new Request(request, { headers }))
+      return await branchRun(() => on.route(new Request(request, { headers })))
     }
     return missing()
   }
@@ -5142,6 +5143,9 @@ export class Store extends Durable {
       let branches = this.#graph.branches
       if (!branches) throw new Refused(`no branch ${id}`)
       let g = await branches.on(id)
+      // Load the schema on each opening, including after a concurrent release
+      // rebinds the store. A fresh eid avoids scanning the branch's rows.
+      await g.read(line`.entity.eid=${mint()}`)
       let subs = subscriptions(g, {
         ...this.#time,
         refused: (error, query) => this.#mistook(error, query),

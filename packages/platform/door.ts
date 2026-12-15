@@ -21,6 +21,7 @@ import { answerBy } from '@yaks/workerd/fetch'
 import { kept as keptRead, type Stored } from '@yaks/workerd/cache'
 import type { Wait } from '@yaks/workerd/waits'
 import {
+  ambient,
   apart,
   elapsed,
   heard,
@@ -249,6 +250,44 @@ export type Served = {
 
 /** The header naming the branch a request is served on ({@link Served}). */
 export let BRANCH = 'x-yak-branch'
+
+/** Reading a branch and creating or dropping one may race a deploy.
+ * None of those calls decides which release main serves. */
+export let branchCall = (request: Request): boolean =>
+  request.headers.has(BRANCH) ||
+  (request.headers.get('x-yak-kernel') == '1' &&
+    /^\/branches(?:\/\d+)?$/.test(new URL(request.url).pathname))
+
+/** Count the branch operation separately from opening the branch. A release
+ * can rebind the store between two calls in the same test. The overall
+ * request still reports every statement. */
+export let branchRun = async (
+  run: () => Response | Promise<Response>,
+): Promise<Response> => {
+  let tally = ambient()
+  if (!tally) return run()
+  let statements = tally.get('stmts') ?? 0, rows = tally.get('rows') ?? 0
+  let answer = await run()
+  answer.headers.set(
+    'x-yak-branch-stmts',
+    String((tally.get('stmts') ?? 0) - statements),
+  )
+  answer.headers.set(
+    'x-yak-branch-rows',
+    String((tally.get('rows') ?? 0) - rows),
+  )
+  return answer
+}
+
+/** A branch operation's costs, falling back to the full request on older stores. */
+export let branchCosts = (
+  { headers }: Response,
+): { statements: number; rows: number } => {
+  let count = (key: string) =>
+    Number(headers.get('x-yak-branch-' + key) ?? headers.get('x-yak-' + key)) ||
+    0
+  return { statements: count('stmts'), rows: count('rows') }
+}
 
 // What the kernel says on every request to a store, whatever the caller set:
 // the deploy it runs, so a store still on older code answers a refusal as

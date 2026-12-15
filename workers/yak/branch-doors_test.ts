@@ -6,7 +6,7 @@ import { installPair, made as pairs } from '../../packages/workerd/testing.ts'
 import { ownedBy } from './directory-fixture.ts'
 import { directory, fetch as directoryFetch, storeName } from './directory.ts'
 import { within } from '@yaks/workerd/defects'
-import { BRANCH } from '@yaks/platform/door'
+import { BRANCH, branchCosts } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import { Store } from './graph.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -169,6 +169,43 @@ let gone = await send(branch, '/query?q=.card')
 await post(main, `/branches/${id}/restore`, {})
 let restoredNotes = await send(branch, '/query?q=.note')
 let restoredKept = await branch('/storage', {}, trusted).then((r) => r.json())
+
+// A release selects new words while an older test still holds its branch.
+let release = (release: string, base?: string, branch?: number) =>
+  storeOf(p.env.STORE, name, { ...served, release, base, branch })
+await send(release('1'), '/vocab')
+let earlier = release('1', undefined, id)
+let count = async () => {
+  let response = await earlier('/query?q=.doc', {}, person)
+  equal(response.status, 200)
+  await response.body?.cancel()
+  return branchCosts(response)
+}
+let before = await count()
+let staged = await post(
+  release('2', '1'),
+  '/vocab',
+  words({
+    card: { name: { type: 'string' } },
+    box: { title: { type: 'string' } },
+  }),
+)
+await send(release('2'), '/vocab')
+let after = await count()
+let liveAfterRead = await send(main, '/vocab')
+await send(release('1'), `/branches/${id}`, { method: 'DELETE' })
+let liveAfterDrop = await send(main, '/vocab')
+let next = await post(release('1'), '/branches', {})
+let liveAfterCreate = await send(main, '/vocab')
+
+test('an older test branch leaves live declarations in place and counts only its own query', () => {
+  equal(staged.status, 200, JSON.stringify(staged.body))
+  equal(next.status, 201)
+  for (let live of [liveAfterRead, liveAfterDrop, liveAfterCreate]) {
+    ok(live.body.$defs.box, JSON.stringify(live.body))
+  }
+  equal(after, before)
+})
 
 test('a branch takes words main never declared, and main keeps its own', () => {
   equal(grown.status, 200, JSON.stringify(grown.body))

@@ -114,9 +114,8 @@ export type Bridge = {
   read(id: string): Promise<unknown>
 }
 
-/** A store call's answer, with the work the store counted doing it: its
- * SQL statements and the rows they read (the store's `x-yak-stmts` and
- * `x-yak-rows`). */
+/** A store call's answer and the SQL statements and rows it cost on the
+ * branch, excluding the work of opening the branch itself. */
 export type Answered = { answer: unknown; statements: number; rows: number }
 
 /** What a run needs of its host: the compiler, the branch the tests write
@@ -124,8 +123,7 @@ export type Answered = { answer: unknown; statements: number; rows: number }
 export type Doors = {
   /** The suite's module compiled from `ENTRY`. */
   compile(entry: string): Promise<string>
-  /** A branch of the app's store, a call to it and the way to drop it,
-   * already warm: the work of its first read is no test's. */
+  /** A branch of the app's store, a call to it and the way to drop it. */
   branch(): Promise<{
     call(name: string, args: string): Promise<Answered>
     drop(): Promise<void>

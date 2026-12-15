@@ -3,7 +3,7 @@
 // independent of a Durable Object and its installation duties.
 import type { Actor, Bundle } from '@yaks/graph'
 import { json, readBody } from '@yaks/api'
-import { ACCEPTED } from '@yaks/platform/door'
+import { ACCEPTED, branchCall } from '@yaks/platform/door'
 import { appDoc, grew, unlent, unmixed, unsaid } from './vocab.ts'
 
 type Word = 'vocab' | 'uses' | 'tools'
@@ -99,7 +99,7 @@ type Host = {
 /** Select the directory's release, rolling back the whole transition on failure. */
 export let selectDeclaration = (request: Request, host: Host) => {
   let unchanged = () => ({ deploymentMoved: false, effects: [] as Deferred })
-  if (candidate(request) || host.own) return unchanged()
+  if (candidate(request) || host.own || branchCall(request)) return unchanged()
   let release = request.headers.get('x-yak-release')
   if (release == null || !/^[a-z0-9-]+$/.test(release)) return unchanged()
   let { read, write } = host
