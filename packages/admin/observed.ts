@@ -18,6 +18,9 @@ export let KEPT = 7 * 24 * 3_600_000
 let HOUR = 3_600_000
 // How far around a ray's own events its trace is read.
 let AROUND = 15 * 60_000
+/** The most events Workers Logs answers one query: it refuses 2,001 with a
+ * 400. A trace or a minute of every Store runs to hundreds. */
+export let MOST = 2000
 
 export type Ask = {
   ray?: string
@@ -56,8 +59,8 @@ let instant = (name: string, value: string | undefined, fallback: number) => {
 export let reading = (ask: Ask, now: number): Read => {
   let ray = hex('ray', ask.ray, 16), trace = hex('trace', ask.trace, 32)
   let limit = ask.limit ?? 50
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) {
-    throw new CallError('limit', 'limit is 1..200')
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MOST) {
+    throw new CallError('limit', `limit is 1..${MOST}`)
   }
   let until = instant('until', ask.until, now)
   let since = instant(

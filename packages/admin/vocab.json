@@ -1298,8 +1298,8 @@
         "limit": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 200,
-          "description": "how many events, the newest; 50 by default"
+          "maximum": 2000,
+          "description": "how many events, the newest; 50 by default, at most 2,000 (Workers Logs answers no more to one query)"
         }
       },
       "readOnly": true,

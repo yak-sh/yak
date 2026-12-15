@@ -142,7 +142,7 @@ test('a read it cannot make is refused, naming the input', async () => {
       { ray: 'nope' },
       { trace: ray },
       { since: 'yesterday' },
-      { limit: 500 },
+      { limit: 2001 },
       { since: '2026-12-01T00:00:00Z' },
     ]
   ) {
