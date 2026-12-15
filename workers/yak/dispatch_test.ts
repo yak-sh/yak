@@ -1011,6 +1011,14 @@ test("a worker's own no is not a break; its 5xx is", async () => {
     'worker GET /recipes/hello',
   )
   assertEquals(broke.value, "the app's worker answered 503")
+  assertEquals(await out!.text(), 'from the worker')
+  let req = visit('/hello', { 'sec-fetch-dest': 'document' })
+  let page = await ran(envOf(mirror(503).get), space, app, req, who)
+  assertEquals(page!.status, 503)
+  assertEquals(page!.headers.has('x-yak-repair'), true)
+  let body = await page!.text()
+  assertEquals(body.includes('from the worker'), false)
+  assertEquals(body.includes('Please try again'), true)
 })
 
 test('an answered worker 5xx reaches the tracker with its app', () =>
@@ -1151,10 +1159,7 @@ test("a person's app break is the platform's to look at too", async () => {
   let lost = { ...space, eid: 's-lost', slug: 'lost' }
   let blind = {
     ...envOf(mirror().get),
-    STORE: {
-      idFromName: (n: string) => n,
-      get: () => ({ fetch: () => Promise.reject(Error('directory is down')) }),
-    },
+    DIRECTORY: { fetch: () => Promise.reject(Error('directory is down')) },
   } as unknown as Env
   wrote = []
   await workerBreak(blind, lost, app, visit(), fell)

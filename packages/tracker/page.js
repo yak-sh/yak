@@ -11,6 +11,14 @@
   // Keep the version this page loaded, even after another release is served.
   let version = Number(script.dataset.yakVersion)
   let deployment = script.dataset.yakDeploy
+  let repairs = script.dataset.yakRepair != null &&
+    (globalThis[Symbol.for('yaks.page-repair')] ??= {})
+  let follow = (key) => {
+    if (repairs && key) {
+      repairs.key = key
+      repairs.follow?.(key)
+    }
+  }
   let sent = 0
   let stalled = 0
   let crumbs = []
@@ -141,11 +149,15 @@
       // any origin only because it takes none (@yaks/platform/installs), so the
       // browser refuses the beacon. A keepalive fetch sends none from there.
       let beacon = self.origin != 'null' && navigator.sendBeacon
-      if (!beacon || !navigator.sendBeacon(door, blob)) {
+      let key = repairs && !body.filed && !(body.status < 500) &&
+        body.mechanism != 'console' && globalThis.crypto?.randomUUID?.()
+      let address = key ? door + '?repair=' + key : door
+      if (!beacon || !navigator.sendBeacon(address, blob)) {
         Promise.resolve(
-          fetch(door, { method: 'POST', body: blob, keepalive: true }),
+          fetch(address, { method: 'POST', body: blob, keepalive: true }),
         ).catch(() => {})
       }
+      follow(key)
     } catch { /* a reporter that throws is worse than one that misses */ }
   }
 
@@ -189,7 +201,8 @@
   // event. The test is the origin and not a list of hostnames, which would rot
   // the first time the platform injected something new. The reporter itself
   // needs no line of its own: a script that never loaded never listens.
-  let mine = (url) => url.origin == location.origin && url.href != door
+  let mine = (url) =>
+    url.origin == location.origin && url.href.split('?')[0] != door
 
   // A failed graph query needs its filter to be diagnosable. Other API query
   // strings may carry credentials or an outbound URL, so their path is enough.
@@ -703,6 +716,7 @@
         crumb('fetch', `${asked(where)}: answered once asked again`)
       }
       if (!r.ok && local) {
+        follow(r.headers.get('x-yak-repair'))
         let why = await r.clone().text().catch(() => '')
         let tags = answered || undefined
         let body = {
@@ -768,9 +782,6 @@
     }
   }
 
-  // The soft state: the app's page shows "something went wrong, your assistant
-  // has been told" rather than a stack trace.
-  //
   // Only when the break left the person with nothing to look at. "Painted" is
   // judged the cheap way — the body's own words, and whether anything that draws
   // pixels is in it — because a heading and empty space is a page every paint

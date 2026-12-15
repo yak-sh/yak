@@ -72,7 +72,14 @@ import type { Env } from './env.ts'
 import { answered } from '@yaks/cloudflare/api'
 import { appAccount } from '@yaks/cloudflare/app-account'
 import { oops } from './pages.ts'
-import { ADDRESS, aim, bearing, GRANT, MOUNT } from '@yaks/platform/routes'
+import {
+  ADDRESS,
+  aim,
+  bearing,
+  GRANT,
+  MOUNT,
+  pageRequest,
+} from '@yaks/platform/routes'
 import { ARRIVED_HEADER, heard, packed } from '@yaks/platform/arrival'
 import type { Who } from './session.ts'
 import { browsersOf } from './attribution.ts'
@@ -603,6 +610,7 @@ export let workerBreak = async (
   req: Request,
   error: Error,
   details: { command?: string; workerStatus?: number } = {},
+  reportKey?: string,
 ) => {
   if (refused(error) || refusal(error.message)) return
   let request = `worker ${req.method} ${new URL(req.url).pathname}`
@@ -631,6 +639,8 @@ export let workerBreak = async (
     request: req,
     script: scriptName(scriptOf(space, app)),
     entrypoint: 'fetch',
+    reportKey,
+    index: 0,
   })
     .then(() => reported(error))
     .catch((why) =>
@@ -1003,6 +1013,21 @@ let checked = async (res: Response) => ({
     : '',
 })
 
+// Only a navigation replaces a worker's failure body with a page. An app's
+// fetch still receives its original answer. Both name the same repair.
+let failure = (env: Env, req: Request, key: string, response?: Response) => {
+  let page = response && !pageRequest(req) ? response : oops(env)
+  if (page != response) void response?.body?.cancel()
+  let headers = new Headers(page.headers)
+  headers.set(FILED, '1')
+  headers.set('x-yak-repair', key)
+  return new Response(page.body, {
+    status: response?.status ?? 500,
+    statusText: page.statusText,
+    headers,
+  })
+}
+
 // What the worker's answer means, whichever caller asked for it: a 4xx —
 // its 404 too, which is its pass — is the app's own deliberate no and files
 // nothing (unseen.ts `refusal`), and a 5xx is not a throw and would otherwise
@@ -1017,17 +1042,11 @@ let verdict = async (
   if (!answer) return null
   let { res, message } = answer
   if (!message) return res
+  let key = mint()
   await workerBreak(env, space, app, req, new Error(message), {
     workerStatus: res.status,
-  })
-  // Filed here, so the page that hears it files it no second time.
-  let headers = new Headers(res.headers)
-  headers.set(FILED, '1')
-  return new Response(res.body, {
-    status: res.status,
-    statusText: res.statusText,
-    headers,
-  })
+  }, key)
+  return failure(env, req, key, res)
 }
 
 // The app's own worker, or null where it has none. Its 404 is its pass — an
@@ -1055,12 +1074,15 @@ export let ran = async (
     res = await called(env, space, app, req, who, 'page', checked, opts)
   } catch (e) {
     if (req.signal.aborted) throw e
+    let key = mint()
+    let error = e instanceof Error ? e : new Error(String(e))
+    let report = () => workerBreak(env, space, app, req, error, {}, key)
     if (e instanceof AppWorkerTimeout) {
-      timeoutReport(e, () => workerBreak(env, space, app, req, e))
-      return e.response()
+      timeoutReport(e, report)
+      return failure(env, req, key, e.response())
     }
-    await threw(env, space, app, req, e)
-    return oops(env)
+    await report()
+    return failure(env, req, key)
   }
   return verdict(env, space, app, req, res)
 }

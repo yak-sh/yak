@@ -236,6 +236,7 @@ import {
   pinnedPage,
 } from '@yaks/platform/woven'
 import { json, MEMBER, SAYS, WAITING } from '@yaks/platform/refused'
+import { mint, minted as generated } from '@yaks/graph/identity'
 import { Refused } from '@yaks/graph/errors'
 import { mistaken } from './mistake.ts'
 import { edits, mode, reads, writes } from '@yaks/member'
@@ -561,10 +562,22 @@ let mistake = async (
   entrypoint: 'query' | 'apply',
 ) => {
   try {
+    let reportKey: string | undefined
     await mistaken(req, e, entrypoint, {
-      note: (report) =>
-        noted(report, { env, space, app, request: req, entrypoint }),
+      note: (report) => {
+        reportKey = mint()
+        return noted(report, {
+          env,
+          space,
+          app,
+          request: req,
+          entrypoint,
+          reportKey,
+          index: 0,
+        })
+      },
     })
+    return reportKey
   } catch (why) {
     caught(why, {
       request: `report ${entrypoint} failure`,
@@ -899,6 +912,7 @@ export let editOf = (space: Space, app: App, env: Host, who: Who) =>
 /** The address the edit mode uses for the Operator and its app chat panel. */
 export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
   edit: editOf(space, app, env, who),
+  repair: !!who.role && !who.guest && !sandboxed(app),
   ...who.skin ? { skin: who.skin } : {},
 })
 
@@ -2052,11 +2066,22 @@ let appDoor = async (
           : await undone(ctx, space, app, who, store, sent?.version),
       )
     } catch (e) {
-      return rejection(e, {
-        request: `POST /api${path}`,
-        space: space.slug,
-        app: app.slug,
-      })
+      let request = `POST /api${path}`
+      let answer = rejection(e, { request, space: space.slug, app: app.slug })
+      if (e instanceof (await import('./save.ts')).MalformedCopy) {
+        let reportKey = mint()
+        await noted({ request, message: e.summary, mirror: false }, {
+          env,
+          space,
+          app,
+          request: req,
+          entrypoint: 'save',
+          reportKey,
+          index: 0,
+        })
+        answer.headers.set('x-yak-repair', reportKey)
+      }
+      return answer
     }
   }
   // Publishing a file to anyone (public-files.ts) is the same member's act as
@@ -2204,14 +2229,16 @@ let queryStore = async (
   } catch (e) {
     // A missing query is a request error at this door. Once a line is
     // present, the Store can identify a query that fails against the app.
-    if (line != null) await mistake(req, env, space, app, e, 'query')
+    let key = line != null && await mistake(req, env, space, app, e, 'query')
     let { queryRefusal } = await import('@yaks/platform/query-refusal')
-    return rejection(
+    let answer = rejection(
       e,
       { request: 'GET /api/query', space: space.slug, app: app.slug },
       (await queryRefusal(e, line ?? '', `${space.slug}/${app.slug}`, true))
         ?.message,
     )
+    if (key) answer.headers.set('x-yak-repair', key)
+    return answer
   }
 }
 
@@ -2248,7 +2275,29 @@ export let storeApi = async (
   // rule). A break whose page named no version ran the one serving, read past
   // the directory's cache. Automated reports are counted apart from bugs.
   if (path == '/report') {
-    let reportKey = req.headers.get(IDEMPOTENCY) || undefined
+    // A beacon cannot send headers, so it carries its key in the URL.
+    let key = new URL(req.url).searchParams.get('repair')
+    let reportKey = key && generated(key)
+      ? key
+      : req.headers.get(IDEMPOTENCY) || undefined
+    if (key && req.method == 'GET') {
+      if (
+        !reportKey || !who.person || !who.role || who.guest ||
+        !appReads(app.access, who)
+      ) {
+        return refused('not_a_reader')
+      }
+      let { repairStatus } = await import('./app-errors.ts')
+      let { FIXED } = await import('@yaks/platform/app-recovery')
+      let found = await repairStatus(env, space, who, app.eid, {
+        reportKey,
+        index: 0,
+      })
+      let message = found.get(app.eid)
+      return Response.json({ message, fixed: message == FIXED }, {
+        headers: { 'cache-control': 'private, no-store' },
+      })
+    }
     return reportDoor({
       refusal,
       ...reportAudience(visitor, 'app'),
@@ -2562,12 +2611,14 @@ export let storeApi = async (
       // A write the store's words cannot keep is the page's code wrong about
       // its own vocabulary. Every other no here (a name somebody holds, a
       // bound the schema sets, access, a pace) was meant.
-      await mistake(req, env, space, app, e, 'apply')
-      return rejection(e, {
+      let key = await mistake(req, env, space, app, e, 'apply')
+      let answer = rejection(e, {
         request: 'POST /api/apply',
         space: space.slug,
         app: app.slug,
       })
+      if (key) answer.headers.set('x-yak-repair', key)
+      return answer
     }
   }
   // What a sandboxed page keeps in localStorage (installed.ts,

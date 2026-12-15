@@ -936,9 +936,11 @@ export let oops = (env: Host = {}, requestId?: string, filed = false) =>
     env,
     {
       title: 'Something went wrong.',
-      lead:
-        'Try again shortly. If the problem continues, ask your assistant to check the app.' +
-        (requestId ? ` Request ID: ${requestId}.` : ''),
+      lead: h(
+        'span',
+        { 'data-yak-problem': '', role: 'status' },
+        'Please try again shortly.',
+      ),
       status: 500,
       headers: {
         ...requestId ? { 'x-request-id': requestId } : {},
@@ -950,18 +952,9 @@ export let oops = (env: Host = {}, requestId?: string, filed = false) =>
     home(env),
   )
 
-// A custom domain that reached the Worker before there was anything to
-// answer with (index.ts `settling`, T-33036): mid-provisioning, or one
-// Cloudflare has stopped serving. `said` is Cloudflare's own three-line
-// reading (domains.ts `reading`) — DNS, validation, certificate — handed on
-// whole rather than summarized, because it already says which step is
-// pending more specifically than a page here could invent. 503, not 404 or
-// 500: the address is right and nothing is broken, it is just not done —
-// and a short Retry-After is the whole point of choosing that code, for the
-// rare visitor whose client honors it.
+// The owner and Operator can check individual DNS records through domain_status.
 export let provisioning = (
   host: string,
-  said: string,
   stage: 'pending' | 'error',
   env: Host = {},
 ) =>
@@ -972,13 +965,12 @@ export let provisioning = (
         ? 'Domain setup needs attention'
         : 'Domain setup in progress',
       lead: stage == 'error'
-        ? `Cloudflare reported a problem connecting ${host}.`
+        ? `${host} could not connect to yaks.app. Please try again later.`
         : `${host} is being connected to yaks.app. Domain setup usually takes ` +
           'a few minutes.',
       status: 503,
       headers: { 'retry-after': '30' },
     },
-    h(Card, { title: host }, h('pre', { className: 'Card_Pre' }, said)),
     home(env),
   )
 

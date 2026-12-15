@@ -137,8 +137,7 @@ let hosting = async (
         Response.json({
           error: {
             code: 'failed',
-            message:
-              `Something went wrong. Try again shortly. Request ID: ${requestId}.`,
+            message: 'Something went wrong. Try again shortly.',
             request_id: requestId,
           },
         }, {

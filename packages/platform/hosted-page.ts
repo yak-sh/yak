@@ -126,7 +126,8 @@ export let reported = async (
       new URL(address, origin).origin != origin
     ? { app: scripts.app, origin }
     : undefined
-  let worn = { ...scripts, referral }
+  let repairKey = page.headers.get('x-yak-repair') ?? undefined
+  let worn = { ...scripts, referral, repairKey }
   let { tags, hashes } = await pageScript(
     env.ASSETS,
     at,

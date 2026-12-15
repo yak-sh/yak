@@ -793,7 +793,7 @@ test("the platform's own break is ours, not the app's", async () => {
     fail('')
     let requestId = broke.headers.get('x-request-id')
     assert(requestId)
-    assertStringIncludes(await broke.text(), `Request ID: ${requestId}`)
+    assertEquals((await broke.text()).includes(requestId), false)
     assertEquals(broke.status, 500, 'the visitor got the soft page')
 
     // Nothing in the customer's store: no entity asserting their app broke,

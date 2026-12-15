@@ -1405,7 +1405,7 @@ export let previewWait = { kernel: 10_000, front: 12_000 }
 let RETRY = 2
 
 /** A request a browser shows as a page, in a tab or a frame. */
-let shown = (req: Request) => {
+export let pageRequest = (req: Request): boolean => {
   let dest = req.headers.get('sec-fetch-dest')
   return dest
     ? dest == 'document' || dest == 'iframe'
@@ -1419,7 +1419,7 @@ export let previewWaiting = (req: Request, preparing = false): Response => {
   let said = preparing
     ? 'This preview is still preparing.'
     : 'This preview is temporarily unavailable.'
-  let page = shown(req)
+  let page = pageRequest(req)
   let body = page
     ? `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="${RETRY}"><title>Preview</title><p>${said} This page tries again in a moment.</p>`
     : `${said} Try again shortly.`

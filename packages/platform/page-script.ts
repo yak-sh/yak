@@ -57,6 +57,9 @@ export type Scripts = {
   byline?: string
   draft?: string
   edit?: string | null
+  /** Signed-in members follow a failure they encountered in this page. */
+  repair?: boolean
+  repairKey?: string
   skin?: string
   /** Where the app's own `api/` is for this browser, where it is not under
    * the mount (@yaks/platform/routes `API_AT`): the release listener's and
@@ -118,8 +121,20 @@ export let pageScript = async (
   assets: Assets,
   at: string,
   version: number,
-  { badge, draft, bar, preview, byline, edit, skin, api, files, referral }:
-    Scripts,
+  {
+    badge,
+    draft,
+    bar,
+    preview,
+    byline,
+    edit,
+    repair,
+    repairKey,
+    skin,
+    api,
+    files,
+    referral,
+  }: Scripts,
   failed: (error: unknown) => void,
   share: <K, T>(
     kept: Kept<K, T>,
@@ -142,9 +157,13 @@ export let pageScript = async (
     let timings = api
       ? INTERACTION_PATH
       : `${at.replace(/\/$/, '')}/_web/assets/interaction`
+    let follow: Record<string, string> = repair && !api
+      ? { 'data-yak-repair': repairKey ?? '' }
+      : {}
     let worn: [Script | Sourced, Record<string, string>][] = [
       [release, {
         ...doors,
+        ...follow,
         'data-yak-scripts': name,
         ...referral
           ? {
@@ -192,7 +211,7 @@ export let pageScript = async (
     ))
     return tagged(at, version, [
       [open, { 'data-yak-open': `${timings}?open=1` }],
-      [report, {}],
+      [report, follow],
       ...worn,
     ])
   } catch (e) {

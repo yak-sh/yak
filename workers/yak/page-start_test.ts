@@ -6,7 +6,9 @@
 // whose stack names no frame; Safari raises it at the script element, as every
 // browser does a script that would not load.
 import { assertEquals, assertMatch } from '@std/assert'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
+import { FIXED, FIXING } from '@yaks/platform/app-recovery'
+import { followRepair } from '../../packages/platform/repair-browser.js'
 import { broken } from '@yaks/tracker/report'
 import { parseHTML } from 'linkedom'
 import { client, connector, kernel, seed, unique } from './probe.ts'
@@ -23,9 +25,14 @@ let opened = (html: string, page: string) => {
   let sent: Blob[] = []
   Object.defineProperty(document, 'currentScript', { value: reporter })
   let fetch = () => Promise.resolve(new Response(null, { status: 404 }))
-  runReporter(REPORTER, page, { fetch }, {
+  let scope = { fetch, crypto }
+  let addresses: string[] = []
+  runReporter(REPORTER, page, scope, {
     document,
-    sendBeacon: (_, body) => (sent.push(body), true),
+    sendBeacon: (
+      url,
+      body,
+    ) => (addresses.push(String(url)), sent.push(body), true),
     addEventListener: window.addEventListener.bind(window),
     removeEventListener: window.removeEventListener.bind(window),
     setTimeout: () => 0,
@@ -43,7 +50,7 @@ let opened = (html: string, page: string) => {
     }
     window.dispatchEvent(e)
   }
-  return { document, main, raise, sent }
+  return { document, main, raise, sent, addresses }
 }
 
 test('a page whose module will not link or load reports it, tagged with the page', async () => {
@@ -70,14 +77,15 @@ test('a page whose module will not link or load reports it, tagged with the page
     )
     await agent.tool('app_deploy', app)
     let served = async (path: string) => {
-      let page = await k.at(host, `/site/${path}`)
+      let page = await k.at(host, `/site/${path}`, { headers: { cookie } })
       assertEquals(page.status, 200)
       return opened(await page.text(), site + path)
     }
-    let filed = (body: Blob) =>
-      k.at(host, '/site/api/report', {
+    let filed = (body: Blob, path = '/site/api/report') =>
+      k.at(host, path, {
         method: 'POST',
         headers: {
+          cookie,
           'user-agent': BROWSER_UA,
           'content-type': 'application/json',
         },
@@ -111,7 +119,14 @@ test('a page whose module will not link or load reports it, tagged with the page
       'page /site/',
       'page /site/gone',
     ])
-    for (let body of bodies) assertEquals((await filed(body)).status, 204)
+    let repair = new URL(linked.addresses[0], site)
+    assertEquals(repair.pathname, '/site/api/report')
+    assertEquals(repair.searchParams.has('repair'), true)
+    let path = repair.pathname + repair.search
+    assertEquals((await filed(bodies[0], path)).status, 204)
+    for (let body of bodies.slice(1)) {
+      assertEquals((await filed(body)).status, 204)
+    }
 
     let listed = await agent.tool('app_errors', app)
     // A break with a place is listed at the file the person opens.
@@ -124,7 +139,46 @@ test('a page whose module will not link or load reports it, tagged with the page
       listed,
       /page \/site\/gone — failed to load script .*\/gone\.js/,
     )
+    let id = listed.split('\n').find((line) =>
+      line.includes('/site/main.js:1')
+    )!.split(' ')[1]
+    await agent.tool('app_errors', { ...app, fixed: [id] })
+    let status = await k.at(host, path, { headers: { cookie } })
+    assertEquals(await status.json(), { message: FIXED, fixed: true })
+    assertEquals((await k.at(host, path)).ok, false)
   } finally {
     await k.stop()
   }
+})
+
+test('a broken page shows only confirmed progress and stops checking once fixed', async () => {
+  let { document } = parseHTML(
+    '<html><body><p id="yak-sorry">Please try again.</p></body></html>',
+  )
+  let time = clock()
+  let key = crypto.randomUUID()
+  let answers = [{}, { message: FIXING }, { message: FIXED, fixed: true }]
+  let urls: string[] = []
+  followRepair(
+    {
+      document,
+      AbortSignal,
+      setTimeout: (run: () => void, ms: number) => time.after(ms, run),
+      clearTimeout: (stop?: () => void) => stop?.(),
+      fetch: (url: URL) => {
+        urls.push(url.href)
+        return Promise.resolve(Response.json(answers.shift()))
+      },
+    },
+    new URL(site),
+    key,
+  )
+  await time.advance(1000)
+  assertEquals(urls, [site + 'api/report?repair=' + key])
+  assertEquals(document.body.textContent, 'Please try again.')
+  await time.advance(2000)
+  assertEquals(document.body.textContent, FIXING)
+  await time.advance(4000)
+  assertEquals(document.body.textContent, FIXED)
+  assertEquals(time.pending(), 0)
 })

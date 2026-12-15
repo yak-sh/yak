@@ -1,3 +1,4 @@
+import { followRepair } from './repair-browser.js'
 import { copyControls } from './copy.js'
 import { isCode } from './release-code.js'
 import { unanswered } from './release-fetch.js'
@@ -66,6 +67,9 @@ export let listen = (win, updater = pageUpdates) => {
     script.dataset.yakApi || script.dataset.yakAt,
     location.href,
   )
+  if (script.dataset.yakRepair != null) {
+    followRepair(win, api, script.dataset.yakRepair)
+  }
   copyControls(win, at, api)
   let save = reloadState(win, at)
   let reload = (cause) => {

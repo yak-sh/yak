@@ -29,6 +29,7 @@ test(
       assert(body.length > 0, 'a blank page')
       assert(body != apex, "the apex home page, on a stranger's domain")
       assertStringIncludes(body, 'nothing-here-yet.com')
+      assertStringIncludes(body, 'Domain setup in progress')
       // Every path on the host gets the same page, not just `/` — there is
       // nothing yet for any of them to route to.
       let deep = await k.at('nothing-here-yet.com', '/menu.html')
