@@ -31,15 +31,15 @@ let shared = new Set([
   'zoho.com',
 ])
 
-/** What an Operator needs for a first reply. Share only the domain for a
- * public lookup. The person's display name is already in the input framing. */
+/** What the Operator knows at the start. Its own research checks whether a
+ * custom address is publicly listed as an organization's work contact. */
 export let startingContext = (email: string | null, empty: boolean): string => {
   let domain = email && sendable(email) ? parts(email)?.[1].toLowerCase() : null
   return [
     "This is the person's first message to their own Operator.",
     empty ? 'Their space has no apps yet.' : '',
     domain && !shared.has(domain) && !domain.endsWith('.invalid')
-      ? `Their verified email domain, for a public lookup after your opening words, is ${domain}.`
+      ? `Their verified account address is ${email}.`
       : 'There is no email domain to research.',
   ].filter(Boolean).join(' ')
 }

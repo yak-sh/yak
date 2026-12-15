@@ -425,15 +425,15 @@ let custom = await firstChat('dana@work.example')
 let shared = await firstChat('ana@gmail.com')
 let established = await firstChat('jo@work.example', true)
 
-test('first chats in empty home spaces get signup guidance and only a custom domain to research', () => {
+test('first chats in empty home spaces provide only custom addresses for signup research', () => {
   for (let { first, next } of [custom, shared]) {
     assertStringIncludes(first, 'Someone signing up')
     assertStringIncludes(first, 'Their space has no apps yet.')
     assert(!first.includes('ask once, naturally, what they go by'))
     assert(!next.includes("This is the person's first message"))
   }
-  assertStringIncludes(custom.first, 'work.example')
-  assert(!custom.first.includes('dana@work.example'))
+  assertStringIncludes(custom.first, 'dana@work.example')
+  assert(!shared.first.includes('ana@gmail.com'))
   assertStringIncludes(shared.first, 'There is no email domain to research.')
 })
 
