@@ -41,6 +41,56 @@ import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
 import { mint } from '@yaks/graph'
 import { fetch as directoryFetch } from './directory.ts'
+import { admits } from './manage.ts'
+import type { SpaceView } from '@yaks/platform/routes'
+
+// Who opens which of a space's pages: its owners its settings, everyone who
+// may change it its Operator's pages and the rest of them sent there, every
+// member its tasks, and nobody else anything.
+test("a space's pages are opened, or sent on, by the role of who asks", () => {
+  let SETTINGS: SpaceView[] = [
+    'apps',
+    'new',
+    'people',
+    'connections',
+    'visits',
+    'selling',
+    'billing',
+    'domains',
+    'settings',
+    'trash',
+  ]
+  let TALK: SpaceView[] = [
+    'operator',
+    'dashboard',
+    'updates',
+    'matches',
+    'versions',
+  ]
+  type Gate = ReturnType<typeof admits>
+  let opened = (
+    role: Parameters<typeof admits>[1],
+    trashed = false,
+    reading = true,
+  ) =>
+    [SETTINGS, TALK, ['tasks'] as SpaceView[]].map((views) => [
+      ...new Set(views.map((v) => admits(v, role, { trashed, reading }))),
+    ])
+  let cases: [string, ReturnType<typeof opened>, Gate[][]][] = [
+    ['owner', opened('owner'), [['page'], ['page'], ['page']]],
+    ['owner, trashed', opened('owner', true), [['restore'], ['restore'], [
+      null,
+    ]]],
+    ['editor', opened('editor'), [['operator'], ['page'], ['page']]],
+    ['editor pressing', opened('editor', false, false), [[null], ['page'], [
+      'page',
+    ]]],
+    ['editor, trashed', opened('editor', true), [[null], [null], [null]]],
+    ['viewer', opened('viewer'), [[null], [null], ['page']]],
+    ['nobody', opened(null), [[null], [null], [null]]],
+  ]
+  for (let [who, got, want] of cases) assertEquals(got, want, who)
+})
 
 // One space, built as the file loads: a homepage app, a private one, one to
 // discard, and one that held `manage` before the name was reserved.
@@ -108,6 +158,33 @@ for (
   await agent.tool('app_deploy', { space: slug, app })
 }
 let other = await signIn(k)
+// Other spaces the person owns, which the side's picker offers on each page.
+let switches = ['connections', 'settings', 'new'].flatMap((
+  page,
+) => [`${page}-switch-a`, `${page}-switch-b`])
+for (let space of ['chat-switch-a', ...switches]) {
+  await owned(k, them.person, space)
+}
+
+// Each page of the person's as it is first drawn, before any case presses
+// anything: the cases reading one share its drawing.
+let first = new Map<
+  string,
+  Promise<{ status: number; html: string; document: Document }>
+>()
+let drawn = (path: string) => {
+  let page = first.get(path)
+  if (!page) {
+    first.set(
+      path,
+      page = get(path).then(async (r) => {
+        let html = await r.text()
+        return { status: r.status, html, document: parseHTML(html).document }
+      }),
+    )
+  }
+  return page
+}
 
 test('a space’s own address is its apps’, all of it', async () => {
   assertStringIncludes(await (await at('/')).text(), '<h1>My front page</h1>')
@@ -131,9 +208,9 @@ test('the apex opens the space’s Dashboard, whose Operator and Manage are unde
       '.Talk_View:not([hidden]) [data-dashboard-view]',
     ),
   )
-  let landed = await get(home)
+  let landed = await drawn(home)
   assertEquals(landed.status, 200)
-  let { document } = parseHTML(await landed.text())
+  let { document } = landed
   assert(document.querySelector('.Talk [data-conversation]'))
   assertEquals(
     [...document.querySelectorAll('a')].find((a) => a.textContent == 'Manage')
@@ -141,7 +218,7 @@ test('the apex opens the space’s Dashboard, whose Operator and Manage are unde
     apps,
   )
   assertStringIncludes(
-    await (await get(apps)).text(),
+    (await drawn(apps)).html,
     `href="https://${host}/private-notes/"`,
   )
   assertEquals((await get(`${MANAGE}/${slug}/missing`)).status, 404)
@@ -254,8 +331,7 @@ test('the home sign-in check opts into waking only the signed-in Operator', asyn
 // form posted there kept a form.
 let ID = '0b5e6a52-3c1d-4f2e-9a8b-7c6d5e4f3a2b'
 test('a space’s pages share a frame, so a press on another draws its heading at once', async () => {
-  let res = await get(`/manage/${slug}/connections`)
-  let { document } = parseHTML(await res.text())
+  let { document } = await drawn(managePath('connections', slug))
   let frame = document.querySelector(`template[data-frame="/manage/${slug}"]`)
   assertEquals(
     frame?.innerHTML.includes(`>${slug}<`) &&
@@ -265,8 +341,7 @@ test('a space’s pages share a frame, so a press on another draws its heading a
 })
 
 test('a space’s chat pages share a frame, so a press on another conversation draws at once', async () => {
-  let res = await get(chatPath(slug))
-  let { document } = parseHTML(await res.text())
+  let { document } = await drawn(home)
   let under = chatPath(slug, '').replace(/\/$/, '')
   let frame = document.querySelector<HTMLTemplateElement>(
     `#content > template[${FRAME}~="${under}"]`,
@@ -279,8 +354,7 @@ test('a space’s chat pages share a frame, so a press on another conversation d
 
 test('a chat page draws its frame at once for another space’s Operator, as its space picker opens it', async () => {
   let other = 'chat-switch-a'
-  await owned(k, them.person, other)
-  let { document } = parseHTML(await (await get(chatPath(slug))).text())
+  let { document } = await drawn(home)
   let path = chatPath(other)
   assert(document.querySelector(`a[data-space-choice][href="${path}"]`))
   assertEquals(
@@ -292,8 +366,7 @@ test('a chat page draws its frame at once for another space’s Operator, as its
 })
 
 test('a space’s chat pages hold Manage’s frame, so a press on Manage draws at once', async () => {
-  let res = await get(chatPath(slug))
-  let { document } = parseHTML(await res.text())
+  let { document } = await drawn(home)
   let frames = [
     ...document.querySelectorAll<HTMLTemplateElement>(
       `#content > template[${FRAME}]`,
@@ -316,7 +389,7 @@ test('a space’s chat pages hold Manage’s frame, so a press on Manage draws a
 // The frame a press on `to` draws from the page at `from`, as navigate's
 // `frameOf` finds it: the first whose path holds `to`.
 let frameFrom = async (from: string, to: string) => {
-  let { document } = parseHTML(await (await get(from)).text())
+  let { document } = await drawn(from)
   return [...document.querySelectorAll<HTMLTemplateElement>(
     `#content template[${FRAME}]`,
   )].find((t) =>
@@ -371,7 +444,7 @@ test('Manage uses the platform icons for a space that has a logo', async () => {
 // A page's contents list as it arrives, before any script: whether it shows,
 // and each entry's words where its heading is the anchor it links to.
 let arrives = async (path: string) => {
-  let { document } = parseHTML(await (await get(path)).text())
+  let { document } = await drawn(path)
   let nav = document.querySelector('.Desk_Contents') as HTMLElement
   let entries = [...nav.querySelector('.Contents_List')!.querySelectorAll('a')]
     .map((a) =>
@@ -398,10 +471,8 @@ test('a page arrives with its contents filled, beside it only once it has a few 
 let switchFrames = (page: Setting, opens: Setting, title: string) =>
   test(`${title} offers a loading frame for its other owned spaces`, async () => {
     let targets = [`${page}-switch-a`, `${page}-switch-b`]
-    for (let target of targets) await owned(k, them.person, target)
-    let res = await get(managePath(page, slug))
-    assertEquals(res.status, 200)
-    let { document } = parseHTML(await res.text())
+    let { status, document } = await drawn(managePath(page, slug))
+    assertEquals(status, 200)
     for (let target of targets) {
       let path = managePath(opens, target)
       assert(document.querySelector(`a[data-space-choice][href="${path}"]`))
@@ -634,7 +705,7 @@ let keepAside = (body: Record<string, string>, accept = 'text/html') =>
 test('a space’s Settings save its address and its name through the page graph', async () => {
   let name = await title()
   let space = (await dir.query(`.space.slug=${slug}`))[0].entity.eid
-  let page = await (await get(settings)).text()
+  let page = (await drawn(settings)).html
   assertStringIncludes(page, `data-save="${settings}"`)
   assertStringIncludes(page, `href="https://yaks.app/space/${slug}/delete"`)
   assertStringIncludes(page, `href="${managePath('trash', slug)}"`)
@@ -658,7 +729,7 @@ test('a space’s Settings save its address and its name through the page graph'
 })
 
 test('the Apps menu confirms a move to trash and lets the owner undo it', async () => {
-  let document = parseHTML(await (await get(apps)).text()).document
+  let { document } = await drawn(apps)
   let row = document.querySelector('[data-name=private-notes]')!
   let menu = row.querySelector('.Menu_List')!
   let action = menu.lastElementChild!
@@ -693,7 +764,7 @@ test('the Apps menu confirms a move to trash and lets the owner undo it', async 
 })
 
 test('the Apps menu renames an app where it stands', async () => {
-  let document = parseHTML(await (await get(apps)).text()).document
+  let { document } = await drawn(apps)
   let row = document.querySelector('[data-name=private-notes]')!
   let menu = document.getElementById(row.getAttribute('data-context-menu')!)!
   let rename = [...menu.querySelectorAll('[role=menuitem]')].find((i) =>
@@ -741,9 +812,9 @@ test('a deleted app comes back from the Trash', async () => {
 // apps, each opening a chat about it with the app beside it, and Updates
 // opens beside it.
 test('the chat’s side opens each app beside it, and Updates', async () => {
-  let chat = await get(home)
+  let chat = await drawn(home)
   assertEquals(chat.status, 200)
-  assertStringIncludes(await chat.text(), `href="${home}?app=site"`)
+  assertStringIncludes(chat.html, `href="${home}?app=site"`)
   let path = `${home}?app=site`
   let about = parseHTML(await (await get(path)).text()).document
   assertEquals(
@@ -778,11 +849,10 @@ test('nobody else sees or changes the space', async () => {
   assertEquals(signedOut.status, 303)
   let back = new URL(signedOut.headers.get('location')!)
   assertEquals(back.searchParams.get('return'), to(settings))
-  for (let view of ['apps', 'settings', 'trash'] as const) {
-    let hidden = await get(managePath(view, slug), other.cookie)
-    assertEquals(hidden.status, 404)
-    assert(!(await hidden.text()).includes('private-notes'))
-  }
+  // Every other page of it is as much nobody's (`admits`, above).
+  let hidden = await get(apps, other.cookie)
+  assertEquals(hidden.status, 404)
+  assert(!(await hidden.text()).includes('private-notes'))
   assertEquals((await get(home, other.cookie)).status, 404)
   assertEquals(
     (await get(talkPath('updates', slug), other.cookie)).status,
@@ -914,9 +984,8 @@ test('the Manage pages put their primary actions beside the page title', async (
       ['billing', 'Billing', null],
     ] as const
   ) {
-    let response = await get(managePath(view, slug))
-    assertEquals(response.status, 200)
-    let { document } = parseHTML(await response.text())
+    let { status, document } = await drawn(managePath(view, slug))
+    assertEquals(status, 200)
     let heading = document.querySelector('.Desk_Head')!
     assert(heading.querySelector('.Head_Eyebrow')?.textContent?.trim())
     assertEquals(heading.querySelector('.Head_Row h1')?.textContent, title)
@@ -1058,7 +1127,8 @@ test('the Operator frame draws shared spaces from its first directory trip', asy
 })
 
 test('owners invited through People can manage the space and invite others', async () => {
-  let second = await signIn(k)
+  // `other`, nobody in the person's own space, is asked into this one.
+  let second = other
   let third = await signIn(k)
   let space = 'coowners'
   await owned(k, them.person, space)
@@ -1069,11 +1139,11 @@ test('owners invited through People can manage the space and invite others', asy
   let invite = await post(people, { invite: second.email, role: 'owner' })
   assertEquals(invite.status, 303)
   await accepted(k, second.email, second.cookie)
-  for (let view of ['selling', 'billing', 'connections', 'people'] as const) {
-    let page = await get(managePath(view, space), second.cookie)
-    assertEquals(page.status, 200, view)
-    await page.body?.cancel()
-  }
+  // Which of its pages an owner opens is `admits`'s, above; one drawn for
+  // the second shows their seat reaches it.
+  let theirs = await get(people, second.cookie)
+  assertEquals(theirs.status, 200)
+  await theirs.body?.cancel()
   assertEquals(
     (await post(people, { invite: third.email, role: 'editor' }, second.cookie))
       .status,

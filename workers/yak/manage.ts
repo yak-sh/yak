@@ -517,6 +517,7 @@ export let manage = async (
   // opens the files sent in it where it stands (operator-view.ts `attached`).
   // Its Updates open in the chat app too.
   let reading = req.method == 'GET' || req.method == 'HEAD'
+  let gate = admits(view, who.role, { trashed: !!space.trashed, reading })
   let chat = view == 'operator' && !url.searchParams.has('attachment')
     ? at.open
     : undefined
@@ -591,7 +592,7 @@ export let manage = async (
         ),
     )
   if (view == 'tasks') {
-    if (!who.role || space.trashed) return nothingHere(env)
+    if (gate != 'page') return nothingHere(env)
     let { tasksPage } = await import('./tasks.ts')
     return tasksPage(req, env, space, who, () => sidebar(false), url)
   }
@@ -609,7 +610,7 @@ export let manage = async (
       })
     }
   }
-  if (view == 'updates' && writes(who.role) && !space.trashed) {
+  if (view == 'updates' && gate == 'page') {
     if (req.method == 'POST') {
       let { updatesAnswer } = await import('./updates.ts')
       return c.time('updates_form', () => updatesAnswer(req, env, space, who))
@@ -641,7 +642,7 @@ export let manage = async (
   // Its Dashboard is the space's own address (T-3702). A link to that
   // address from before the chat moved under `/operator` names the chat by
   // its query (`?app=`, `?from=`, `?say=`), and opens it there still.
-  if (view == 'dashboard' && writes(who.role) && !space.trashed) {
+  if (view == 'dashboard' && gate == 'page') {
     if (!reading) return nothingHere(env)
     if (dashboardChat) {
       return moved(req, hostUrl(env, chatPath(space.slug)) + url.search)
@@ -676,7 +677,7 @@ export let manage = async (
     )
   }
   // Its Matches are its members' to pick in (matches.ts).
-  if (view == 'matches' && writes(who.role) && !space.trashed) {
+  if (view == 'matches' && gate == 'page') {
     if (!reading) return nothingHere(env)
     let { sideAnswer } = await import('./matches.ts')
     let side = await sideAnswer(req, env, space, who)
@@ -685,7 +686,7 @@ export let manage = async (
     return matchesPage(req, env, space, who, await beside(env, dir, space, who))
   }
   // A version of one of its apps, where its Dashboard's Recent work leads.
-  if (view == 'versions' && writes(who.role) && !space.trashed) {
+  if (view == 'versions' && gate == 'page') {
     if (!reading || !at.version) return nothingHere(env)
     let { versionPage } = await import('./operator-page.ts')
     return await versionPage(
@@ -697,7 +698,7 @@ export let manage = async (
       await beside(env, dir, space, who),
     ) ?? nothingHere(env)
   }
-  if (view == 'operator' && writes(who.role) && !space.trashed) {
+  if (view == 'operator' && gate == 'page') {
     let { chatFrame, chatPage, openingChat, operatorAnswer, storeAnswer } =
       await (pageModules ?? c.time(
         'page_modules',
@@ -786,23 +787,17 @@ export let manage = async (
       }, env)
     }
   }
-  if (who.role != 'owner') {
-    // Of a space they don't own, a member who may change it has its
-    // Operator, which every other page of it sends them to.
-    return writes(who.role) && !space.trashed &&
-        (req.method == 'GET' || req.method == 'HEAD')
-      ? redirect(hostUrl(env, managePath('operator', space.slug)))
-      : nothingHere(env)
+  // Of a space they don't own, a member who may change it has its Operator,
+  // which every other page of it sends them to; a space in the trash is
+  // brought back from its own address (`closed`).
+  if (gate == 'operator') {
+    return redirect(hostUrl(env, managePath('operator', space.slug)))
   }
-  // A space in the trash is brought back from its own address (`closed`).
-  if (space.trashed) {
+  if (gate == 'restore') {
     return redirect(`https://${spaceHost(env, space.slug)}/`, 303)
   }
-  // The Operator's own pages were answered above; the rest are settings.
-  if (
-    view == 'updates' || view == 'matches' || view == 'dashboard' ||
-    view == 'versions'
-  ) return nothingHere(env)
+  // The Operator's own pages were answered above.
+  if (gate != 'page' || operatorOnly(view)) return nothingHere(env)
   let softphone = url.searchParams.get('softphone')
   if (softphone && view == 'settings') {
     if (role != 'owner') return nothingHere(env)
@@ -1078,6 +1073,32 @@ let rowsAhead = (
 }
 
 // Who a dashboard page is drawn for: a person signed in, who owns the space.
+// A page only the space's Operator draws, never one of its settings.
+let operatorOnly = (view: SpaceView): view is Talk | 'versions' =>
+  view == 'updates' || view == 'dashboard' || view == 'matches' ||
+  view == 'tasks' || view == 'versions'
+
+/** What a space's page `view` is to someone of role `role` there, `reading`
+ * it or pressing on it: drawn for them (`page`); sent on to the space's
+ * Operator, where a member who may change a space they do not own goes from
+ * any of its settings (`operator`); sent to the space's own address, which
+ * brings a space in the trash back (`restore`); or nothing of theirs (null).
+ * The Operator's own pages are open to everyone who may change a space out
+ * of the trash, its tasks to every member, its settings to its owners. */
+export let admits = (
+  view: SpaceView,
+  role: Who['role'],
+  { trashed, reading }: { trashed: boolean; reading: boolean },
+): 'page' | 'operator' | 'restore' | null => {
+  if (view == 'tasks') return role && !trashed ? 'page' : null
+  let talk = view == 'operator' || operatorOnly(view)
+  if (talk && writes(role) && !trashed) return 'page'
+  if (role != 'owner') {
+    return !talk && writes(role) && !trashed && reading ? 'operator' : null
+  }
+  return trashed ? 'restore' : talk ? null : 'page'
+}
+
 type Owner = Who & { person: string }
 
 let sentFrom = (req: Request, env: Env) => {
