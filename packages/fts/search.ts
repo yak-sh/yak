@@ -295,8 +295,9 @@ let most = (
   let limit = opts.limit ?? 20
   let room = limit - every.length
   let terms = [...new Set(keywords(text).map(term).filter(Boolean))]
-  let any = terms.join(' OR ')
-  if (room <= 0 || !any || any == match(text)) return []
+  if (room <= 0 || !terms.length || terms.join(' OR ') == match(text)) return []
+  let any = terms.filter((t) => rare(db, fields, t)).join(' OR ')
+  if (!any) return []
   let seen = new Set(every.map((c) => c.owner))
   let pool = (best(db, fields, any, {
     ...opts,
@@ -310,6 +311,42 @@ let most = (
       a.rank - b.rank || b.owner - a.owner
     )
     .slice(0, room)
+}
+
+// The most rows a word may hold and still be one of `most`'s alternatives.
+// bm25 reads the length of every row it ranks (`<index>_docsize`), a seek a
+// row, and the alternatives are ranked whole before a page is cut: a word most
+// rows hold made them rank most of an index. On the box's 1.9M transcript
+// entries an 88-character search of thirteen words, `error`, `tool`, `code`
+// and `dec` among them, read 46.5 MB off the disk to rank its alternatives
+// and ran past the read thread's 10 s (bug 3c17e98f). A word that common says
+// little of what was asked: it still orders the rows the rarer words find
+// (`holding`), but finds none itself.
+export let RARE = 1000
+
+// Whether at most RARE rows hold `t`, across the indexes: each read in index
+// order, without ranking, and stopped one row past what is left, so a word
+// every row holds costs RARE rows.
+let rare = (db: Driver, fields: Field[], t: string): boolean => {
+  let left = RARE + 1
+  for (let ix of indexes(worded(fields), db.stored?.v)) {
+    let fts = tableOf(ix)
+    let [row] = db.query(select({
+      cols: [as(fn('count', lit(1)), 'n')],
+      from: from(
+        select({
+          cols: [col('rowid')],
+          from: table(fts),
+          where: op('match', col(fts), val(t)),
+          limit: lit(left),
+        }),
+        '__held',
+      ),
+    }))
+    left -= Number(row?.n ?? 0)
+    if (left <= 0) return false
+  }
+  return true
 }
 
 // How many of `terms` each candidate holds in the index it ranked in: one

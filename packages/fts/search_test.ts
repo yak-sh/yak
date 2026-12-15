@@ -6,7 +6,7 @@ import { parse } from '@yaks/query'
 import { compile, insert, screen as screenOf } from '@yaks/sql'
 import { fields } from './fields.ts'
 import { search } from './compile.ts'
-import { find, hits } from './search.ts'
+import { find, hits, RARE } from './search.ts'
 import { CLOSE, OPEN } from './term.ts'
 import { entity, shelf, shop } from './testing.ts'
 
@@ -238,4 +238,33 @@ test('a CPU sort finds the hits and snippets index-order pages do', () => {
       find(db, text, words, { plan: 'index' }),
     )
   }
+})
+
+// A word more than RARE rows hold finds none of a many-word search's partial
+// matches itself: ranking every row it is in is what ran past 10 s on the
+// box's transcripts. It still orders the rows the rarer words find.
+test('a word most rows hold widens no search of many words', () => {
+  let db = shelf()
+  let common = Array.from({ length: RARE + 1 }, (_, i) => 100 + i)
+  for (let id of common) entity(db, id, `common-${id}`)
+  db.query(insert(
+    'book',
+    ...common.map((entity) => ({
+      entity,
+      title: 'Plain',
+      blurb: 'Another wyvern.',
+      price: 1,
+    })),
+  ))
+  entity(db, 99, 'griffin')
+  db.query(insert('book', {
+    entity: 99,
+    title: 'Griffin',
+    blurb: 'A wyvern meets a griffin.',
+    price: 1,
+  }))
+  let found = find(db, text, 'griffin wyvern basilisk', { plan: 'sort' })
+  assertEquals(found.map((h) => h.entity), ['griffin'])
+  assertEquals(find(db, text, 'wyvern basilisk'), [])
+  assertEquals(find(db, text, 'wyvern', { limit: 3 }).length, 3)
 })
