@@ -18,7 +18,8 @@ import { bucket } from './binding-probe.ts'
 
 // A store whose spine is `eids`, telling a directory that keeps `told`.
 let store = (kept: Kept | null = null) => {
-  let eids = ['a'], told: (Published | null)[] = []
+  let eids = ['a'], told: (Published | null)[] = [], reported: unknown[] = []
+  let refusals = 0
   let bytes = new Map<string, Uint8Array>()
   // What runs while the bytes are kept, as a write landing then would.
   let during = () => {}, packs = true
@@ -28,12 +29,15 @@ let store = (kept: Kept | null = null) => {
     eids: () => eids,
     kept: () => kept,
     keep: (next) => void (kept = next),
-    put: (key, b) => (bytes.set(key, b), during(), Promise.resolve()),
+    put: (key, b) =>
+      refusals-- > 0
+        ? Promise.reject(new Error('put: internal error (10001)'))
+        : (bytes.set(key, b), during(), Promise.resolve()),
     tell: (f) => (told.push(f), Promise.resolve(packs)),
     now: () => 0,
     sleep: () => Promise.resolve(),
     behind: (work) => void behind.push(work),
-    report: () => {},
+    report: (error) => void reported.push(error),
   })
   let named = () => bytes.get(`eids/${told.at(-1)?.filter}`)
   return {
@@ -45,8 +49,25 @@ let store = (kept: Kept | null = null) => {
     gain: (eid: string) => void eids.push(eid),
     during: (f: () => void) => void (during = f),
     holds: (eid: string) => !!named() && mayHold(named()!, eid),
+    reported,
+    refuse: (n: number) => void (refusals = n),
   }
 }
+
+// A bucket that refuses the filter's bytes is asked again a while later, and
+// only a refusal that outlasts that is told.
+test('a filter the bucket would not keep is made again, and told only if it stays refused', async () => {
+  let s = store()
+  s.refuse(2)
+  await s.k.after(true)
+  await s.behind.shift()!()
+  assertEquals([s.holds('a'), s.reported.length], [true, 0])
+  let t = store()
+  t.refuse(3)
+  await t.k.after(true)
+  await t.behind.shift()!()
+  assertEquals([t.holds('a'), t.reported.length], [false, 1])
+})
 
 // The directory names a filter only while it holds every eid on the spine:
 // a gained eid takes the filter back before the write's answer, and the

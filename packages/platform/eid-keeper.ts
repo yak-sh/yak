@@ -88,12 +88,19 @@ export let keeper = (io: Keeping): Keeper => {
       }
       if (!remake || current || io.now() - made < REMAKE) return
       made = io.now()
-      io.behind(() =>
+      // Behind the answer, a filter that could not be kept (the bucket busy
+      // past its own patience) is made again a REMAKE later, and told as a
+      // failure only once that has not worked either.
+      let remade = (tries: number): Promise<void> =>
         kept.made().then(
           (now) => void (current = now),
-          (error) => io.report(error, 'eid filter'),
+          async (error) => {
+            if (!tries) return io.report(error, 'eid filter')
+            await io.sleep(REMAKE)
+            return remade(tries - 1)
+          },
         )
-      )
+      io.behind(() => remade(2))
     },
     moved: () =>
       turn(async () => {
