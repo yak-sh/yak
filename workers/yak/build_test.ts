@@ -24,6 +24,7 @@ import { driver } from '@yaks/durable-object/sql'
 import { tables } from '@yaks/sqlite/physical'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
+import { EPOCH, STALL } from './directory-copy.ts'
 import type { Env } from './env.ts'
 import {
   ai,
@@ -38,6 +39,7 @@ import {
 } from './testing.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { clock, test, until } from '@yaks/testing'
+import { servingCopy } from './serving-probe.ts'
 import { line } from '@yaks/query'
 import { opened, seal, sign } from '@yaks/platform/token'
 import { calling, streamDoor, type Ticket } from './operator-calls.ts'
@@ -384,6 +386,35 @@ test('a directory failure leaves a delayed alarm for the Operator', async () => 
   let now = Date.now()
   await object.alarm()
   assert((await storage.getAlarm())! >= now + RETRY)
+})
+
+test('an alarm sees an erased space in the serving copy while the directory is paused', async () => {
+  let id = crypto.randomUUID()
+  let time = clock()
+  let copy = servingCopy()
+  assert(await copy.put(0, line`.entity.eid=${id}`, '[]'))
+  let reply = Promise.withResolvers<Response>()
+  let directory = { fetch: () => reply.promise }
+  let { env } = platform(SECRET, {
+    CLOCK: time,
+    DIRECTORY: directory,
+    SERVING_COPY: { idFromName: (name) => name, get: () => copy },
+  })
+  let get = env.STORE.get.bind(env.STORE)
+  env.STORE.get = (name) =>
+    String(name) == PLATFORM_OBJECT ? directory : get(name)
+  let ctx = Object.assign(state('', false), { id: { name: id } })
+  using storage = ctx.storage
+  await storage.setAlarm(Date.now())
+  let alarm = new Builder(ctx, env).alarm()
+  try {
+    await time.advance(STALL)
+    await time.advance(0)
+    assertEquals(await armed({ ctx }), false)
+  } finally {
+    reply.resolve(Response.json([], { headers: { [EPOCH]: '0' } }))
+    await alarm
+  }
 })
 
 // What the wiped incarnation opened knew the file before it was emptied, so

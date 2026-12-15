@@ -1172,7 +1172,7 @@ export class Builder extends Durable {
         let { spaceOf } = await import('@yaks/platform/operator-root')
         eid = await spaceOf((await this.#stored()).store)
       }
-      space = eid ? await dirPart.directoryOf(this.#env.STORE).at(eid) : null
+      space = eid ? await dirPart.directoryAt(this.#env).at(eid) : null
     } catch (error) {
       caught(error, { request: 'operator alarm admission' })
       let wait = stopped(error) ? error.retry.after : RETRY
