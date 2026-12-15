@@ -1,10 +1,10 @@
 // The production store requires the directory revision on every app request.
 import { cleanup, equal, test } from '@yaks/testing'
-import { directory, fetch as directoryFetch } from './directory.ts'
+import { appStore, directory, fetch as directoryFetch } from './directory.ts'
 import { copyOf, type ServingCopyDoor } from './directory-copy.ts'
 import { handler } from './kernel.ts'
 import { ServingCopy, type ServingCopyState } from '@yaks/platform/serving-copy'
-import { ADA, SECRET, seeded } from './serving-data-probe.ts'
+import { ADA, ADA_OWNS, SECRET, seeded } from './serving-data-probe.ts'
 import { platform } from './directory-rows-probe.ts'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { operators } from './operator-service-probe.ts'
@@ -45,7 +45,7 @@ let p = platform(SECRET, bindings, {
   },
 })
 lifecycleStores(p.env, (_name, from) => durable(from))
-await seeded(p.env)
+let { space } = await seeded(p.env)
 let ctx: Ctx = {
   env: p.env,
   dir: directory({ fetch: (req) => directoryFetch(req, p.env) }, {
@@ -116,7 +116,18 @@ let { shim } = await import('./dispatch.ts')
 let data = (source: string) =>
   'data:text/javascript,' + encodeURIComponent(source)
 let worker = data(`export default {
-  fetch(req, env) { return env.STORE.fetch('/query?q=.doc.title=Private') }
+  async fetch(req, env) {
+    if (req.method == 'POST') {
+      let binding = new URL(req.url).pathname.endsWith('/as-app') ? env.APP : env.STORE
+      let uploaded = await binding.fetch('/blob', {
+        method: 'POST',
+        headers: { 'content-type': 'image/gif' },
+        body: req.body,
+      })
+      return Response.json({ status: uploaded.status, body: await uploaded.text() })
+    }
+    return env.STORE.fetch('/query?q=.doc.title=Private')
+  }
 }`)
 let entry = shim().replaceAll('"./worker.js"', JSON.stringify(worker))
 let { default: dispatch } = await import(data(entry))
@@ -152,9 +163,43 @@ await tool('app_files', {
 let workerRead = await handler.fetch(new Request(url), p.env)
 globalThis.fetch = cloudflare
 let workerText = await workerRead.text()
+let draftEnv = { ...p.env }
 test('a concurrent directory edit leaves a preview worker able to read its isolated store', () => {
   equal(workerRead.status, 200)
   equal(JSON.parse(workerText).length, 1)
+})
+
+test('draft worker bindings upload bytes whose rows the live Store cannot read', async () => {
+  let bytes = Uint8Array.from(
+    atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
+    (c) => c.charCodeAt(0),
+  )
+  for (let path of ['as-app', 'as-visitor']) {
+    let uploaded = await handler.fetch(
+      new Request(new URL(path, url), { method: 'POST', body: bytes }),
+      draftEnv,
+    )
+    let { status, body } = await uploaded.json()
+    equal(status, 200, body)
+    let file = JSON.parse(body)
+    let read = await handler.fetch(
+      new Request(new URL(file.url, url)),
+      draftEnv,
+    )
+    equal(read.status, 200)
+    equal(new Uint8Array(await read.arrayBuffer()), bytes)
+    let app = await ctx.dir.app(space, 'authority')
+    let live = appStore(draftEnv.STORE, space, app!, draftEnv)
+    equal(
+      await live.consume(
+        `/query?q=.entity.eid=${file.eid}`,
+        (r) => r.json(),
+        {},
+        ADA_OWNS,
+      ),
+      [],
+    )
+  }
 })
 
 // A worker that answers only its routes passes on the rest with a 404, and

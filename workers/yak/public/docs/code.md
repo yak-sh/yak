@@ -544,6 +544,10 @@ role, on the app's own store. It reads and writes the store whatever the app's
 `access` is, `private` included, and a write through it is signed by the app, so
 `created.by` is the app's own entity and not a guest.
 
+In an open draft preview, either worker binding can upload a whole file with
+`fetch('/blob', {method: 'POST', headers, body})`, using the same permissions as
+on the released app. The upload's rows stay on the draft branch until merged.
+
 It exists for one kind of app: **one where the worker enforces the
 permissions.** `access` is one setting for the whole store. When each person
 signs in, a `personal` component keeps their rows to themselves with no code

@@ -289,6 +289,8 @@ export type Door =
 /// door({ path: '/api/query', method: 'GET', reads: false, waiting: true }) -> { to: 'nothing', status: 503 }
 /// door({ path: '/api/client.ca14b976de.js', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/client.ca14b976de.js' }
 /// door({ path: '/api/blob', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
+/// door({ path: '/api/blob', method: 'POST', reads: false, waiting: false, worker: true }) -> { to: 'api', door: '/blob' }
+/// door({ path: '/api/blob', method: 'POST', reads: true, waiting: false, worker: true }) -> { to: 'nothing', status: 403 }
 /// door({ path: '/api/blob/ab12', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/blob/ab12' }
 /// door({ path: '/api/blob/ab12', method: 'DELETE', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
 /// door({ path: '/api/face/matches', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/face/matches' }
@@ -296,11 +298,12 @@ export type Door =
 /// door({ path: '/a%20b.css', method: 'GET', reads: false, waiting: false }) -> { to: 'page', file: '/a b.css' }
 /// door({ path: '/vocab.json', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
 export let door = (
-  { path, method, reads, waiting }: {
+  { path, method, reads, waiting, worker = false }: {
     path: string
     method: string
     reads: boolean
     waiting: boolean
+    worker?: boolean
   },
 ): Door => {
   if (path.startsWith('/api/')) {
@@ -308,9 +311,14 @@ export let door = (
     let at = path.slice(4)
     // The app's uploads read as on the released app: a photo, a crop.
     let file = at.startsWith('/blob/') && (method == 'GET' || method == 'HEAD')
+    // A worker callback with a grant for this draft can write a whole upload.
+    let upload = worker && at == '/blob' && method == 'POST'
     let known = DOORS.includes(at) || NAMED_CLIENT.test(at)
-    if (!file && !known) return { to: 'nothing', status: 404 }
-    if (reads && (at == '/apply' || (at == '/storage' && method != 'GET'))) {
+    if (!file && !upload && !known) return { to: 'nothing', status: 404 }
+    if (
+      reads &&
+      (upload || at == '/apply' || (at == '/storage' && method != 'GET'))
+    ) {
       return { to: 'nothing', status: 403 }
     }
     return { to: 'api', door: at }

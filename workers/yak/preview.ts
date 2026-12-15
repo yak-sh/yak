@@ -305,6 +305,7 @@ let post = (
 // The store is told of the app as it serves (its release and access), since
 // it is the live app's.
 let previewing = (
+  space: Space,
   app: App,
   link: string,
   source: string | null,
@@ -318,6 +319,9 @@ let previewing = (
     ...branch != null ? { branch } : {},
     source,
     files: `${source}/private`,
+    // Upload rows stay on the branch. Their immutable bytes use the app's
+    // prefix so a later merge can serve them without copying them.
+    blobs: blobPrefix(space, app),
     version: null,
     declaration: releaseOf(app),
     lenses: undefined,
@@ -746,7 +750,7 @@ export let buildPreview = async (
       env,
       space,
       app,
-      previewing(app, link, source, '', branch),
+      previewing(space, app, link, source, '', branch),
       link,
       d.files,
       previous,
@@ -950,7 +954,8 @@ let following = async (
       source,
       version: release.version,
     }, deadline)
-    return state && previewing(app, link, source, mount, null, !!state.worker)
+    return state &&
+      previewing(space, app, link, source, mount, null, !!state.worker)
   }
   // A closed draft's link shows what was released, which the app already
   // serves built: its release's files and its own worker. Building that
@@ -959,7 +964,7 @@ let following = async (
   // every visit for the request's whole minute (90344f8c).
   if (!of) {
     return {
-      ...previewing(app, link, app.source ?? null, mount, null),
+      ...previewing(space, app, link, app.source ?? null, mount, null),
       script: app.script,
       worker: app.worker ?? '',
     }
@@ -1006,7 +1011,7 @@ let following = async (
             ctx.env,
             space,
             app,
-            previewing(app, link, source, mount, branch),
+            previewing(space, app, link, source, mount, branch),
             link,
             d.files,
             (await priorOf(raw, space, app, link, d, source)).previous,
@@ -1022,7 +1027,15 @@ let following = async (
   beside?.catch(() => {})
   let state = await previewFiles(ctx, space, app, d, work, deadline)
   if (!state) return null
-  let candidate = previewing(app, link, source, mount, branch, !!state.worker)
+  let candidate = previewing(
+    space,
+    app,
+    link,
+    source,
+    mount,
+    branch,
+    !!state.worker,
+  )
   let after = !beside && branch != null && state.previous !== undefined &&
     !!state.worker
   if (after || beside) ctx.doing?.('the draft data branch is being prepared')
@@ -1878,6 +1891,7 @@ let target = async (req: Request, env: Env) => {
     })
   }
   let app = previewing(
+    space,
     held,
     link,
     held.source ?? null,
@@ -1897,6 +1911,7 @@ let target = async (req: Request, env: Env) => {
     release,
     link,
     preview: app,
+    worker: grant != null,
     who: viewer(ticket, role!, grant, !!of),
     reads: reading(ticket, !!of),
     path: aim.path,
@@ -1958,6 +1973,7 @@ let serve = async (
     method: req.method,
     reads: found.reads,
     waiting: !!found.of && found.of.branch == null,
+    worker: found.worker,
   })
   if (to.to == 'nothing') return no(to.status)
   if (to.to == 'api') {
