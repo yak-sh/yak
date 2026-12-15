@@ -939,9 +939,55 @@ export let thrown = (
   },
 ]
 
+/** The most a queue message holds, in bytes: Cloudflare Queues' 128 KB, less
+ * room for the envelope it is sent in. */
+export let QUEUED = 120_000
+
+/** Rows small enough to send as `most` bytes of JSON: the longest string is
+ * cut in half, its end said, until they fit. A report's long stack or test
+ * output is what overflows, and its start says the most.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { fitted } from '@yaks/tracker/report'
+ *
+ * let rows = [{ entity: { eid: 'e' }, exception: { stack: 'x'.repeat(500) } }]
+ * let [fit] = fitted(rows, 300)
+ * equal(JSON.stringify(fit).length <= 300, true)
+ * equal(fit.entity.eid, 'e')
+ * ```
+ */
+export let fitted = (rows: Bundle[], most = QUEUED): Bundle[] => {
+  let bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length
+  if (bytes(rows) <= most) return rows
+  let fit = structuredClone(rows)
+  let longest = () => {
+    let best: { at: Record<string, unknown>; key: string } | undefined
+    let size = 0
+    let walk = (o: unknown) => {
+      if (!o || typeof o != 'object') return
+      for (let [key, v] of Object.entries(o)) {
+        if (typeof v == 'string' && v.length > size) {
+          size = v.length
+          best = { at: o as Record<string, unknown>, key }
+        } else walk(v)
+      }
+    }
+    walk(fit)
+    return size > 64 ? best : undefined
+  }
+  for (let at; bytes(fit) > most && (at = longest());) {
+    let v = at.at[at.key] as string
+    let kept = Math.floor(v.length / 2)
+    at.at[at.key] = `${v.slice(0, kept)}… (${v.length - kept} more characters)`
+  }
+  return fit
+}
+
+/** A queue binding as a sink, each send cut to fit a message ({@link fitted}). */
 export let queue =
   (binding: { send: (body: Bundle[]) => Promise<void> }): Sink => (rows) =>
-    binding.send(rows)
+    binding.send(fitted(rows))
 export let spool =
   (append: (line: string) => void | Promise<void>): Sink => (rows) =>
     append(`${JSON.stringify(rows)}\n`)

@@ -9,6 +9,7 @@ import {
   origin,
   post,
   queue,
+  QUEUED,
   report,
   spool,
 } from './report.ts'
@@ -221,6 +222,19 @@ test('queue, spool and post transport the same reporter eids', async () => {
     return Promise.resolve(new Response())
   })(rows)
   equal(seen, [rows, rows, rows])
+})
+
+test('a queued report too long for a message is cut to fit, its start kept', async () => {
+  let stack = 'at test\n'.repeat(40_000)
+  let rows = capture(Object.assign(new Error('failed'), { stack }), {
+    sink: () => {},
+    eid: 'long',
+  })
+  let sent: Bundle[] = []
+  await queue({ send: (body) => Promise.resolve(void (sent = body)) })(rows)
+  ok(new TextEncoder().encode(JSON.stringify(sent)).length <= QUEUED)
+  equal(sent[0].entity.eid, rows[0].entity.eid)
+  ok(JSON.stringify(sent).includes('at test\\nat test'))
 })
 
 test('spool intake acknowledges only admitted records and replay counts once', async () => {
