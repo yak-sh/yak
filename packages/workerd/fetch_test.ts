@@ -1,6 +1,12 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { type Bound, budgeted, resending, TIME_LEFT } from './fetch.ts'
+import {
+  type Bound,
+  budgeted,
+  readWithFallback,
+  resending,
+  TIME_LEFT,
+} from './fetch.ts'
 
 let request = (method = 'GET', headers = {}) =>
   new Request('https://service.invalid/mcp', { method, headers })
@@ -15,6 +21,28 @@ let door = (...answers: (() => Promise<Response>)[]) => {
   return { bound, sent }
 }
 let answer = () => Promise.resolve(new Response(null, { status: 401 }))
+
+test('a primary read can still answer after the backup transport fails', async () => {
+  let time = clock(), reading = Promise.withResolvers<Response>()
+  let copies = 0
+  let result = readWithFallback(
+    () => reading.promise,
+    () => {
+      copies++
+      return Promise.reject(new Error('backup transport failed'))
+    },
+    2_000,
+    new AbortController().signal,
+    () => {},
+    time,
+  )
+  // Keep both the rejection and the answer observable across the fake clock.
+  let outcome = result.then((answer) => answer.primary, () => false)
+  await time.advance(2_000)
+  assertEquals(copies, 1)
+  reading.resolve(new Response('from the primary'))
+  assertEquals(await outcome, true)
+})
 
 test('an unanswered service read resends once and aborts the lost hop', async () => {
   let time = clock(), lost = Promise.withResolvers<Response>()

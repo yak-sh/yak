@@ -139,8 +139,9 @@ type Read = (signal: AbortSignal) => Promise<Response | null>
 type Answer = { primary: boolean; response: Response }
 
 /** Give the primary read a head start. A pass starts the fallback immediately.
- * After the grace period, either route can answer. A primary that lost may
- * finish filling its cache while its response body is discarded. */
+ * After the grace period, either route can answer even if the other fails.
+ * A primary that lost may finish filling its cache while its response body
+ * is discarded. */
 export let readWithFallback = async (
   read: Read,
   fallback: (signal: AbortSignal) => Promise<Response>,
@@ -163,13 +164,23 @@ export let readWithFallback = async (
       : { primary: false, response: await fallback(ask(second)) }
   }
   let backup = fallback(ask(second))
+  let primaryAnswer = primary.then(
+    (response): Answer | null => response ? { primary: true, response } : null,
+    () => null,
+  )
+  let backupAnswer = backup.then(
+    (response): Answer => ({ primary: false, response }),
+    async (error) => {
+      let answer = await primaryAnswer
+      if (answer) return answer
+      throw error
+    },
+  )
   let winner: Answer | undefined
   try {
     winner = await Promise.race([
-      primary.then((response) =>
-        response ? { primary: true, response } : new Promise<never>(() => {})
-      ),
-      backup.then((response) => ({ primary: false, response })),
+      primaryAnswer.then((answer) => answer ?? backupAnswer),
+      backupAnswer,
     ])
     return winner
   } finally {
