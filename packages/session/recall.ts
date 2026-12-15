@@ -93,7 +93,7 @@ export let recall = (
     let report = host.report && ((error: unknown) =>
       host.report!(error, {
         tags: { step: 'recall', door: request },
-        during: { kind: 'recall', request, session: o.session },
+        during: { kind: 'recall', session: o.session },
       }))
     try {
       by ??= await person()

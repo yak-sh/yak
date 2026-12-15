@@ -1,7 +1,7 @@
 // A host's report hook writes outside its watched graph. Intake opens the
 // independent tracker and preserves the failing call's attribution.
 
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { reporter } from './report.ts'
 import { files } from '@yaks/tracker/file'
 import { compose } from './host.ts'
@@ -14,6 +14,7 @@ import { CallError } from '@yaks/tools/errors'
 import { ram } from '@yaks/ram'
 import { door } from '../../workers/tracker/door.ts'
 import { options, platform, store, vocab } from '../../workers/tracker/core.ts'
+import { recall } from '@yaks/session'
 
 export let trackerConfig = (dir: string) => ({
   db: `${dir}/tracker.db`,
@@ -31,6 +32,47 @@ export let trackerConfig = (dir: string) => ({
     '@yaks/tracker',
     '@yaks/timing',
   ],
+})
+
+let recalled = await (async () => {
+  let dir = await Deno.makeTempDir()
+  let config = { ...trackerConfig(dir), db: ':memory:' }
+  let host = await compose(config, ['graph', '@yaks/tracker'], undefined, {})
+  let report = reporter(config)
+  try {
+    let time = clock(Date.parse('2026-12-15T00:00:00Z'))
+    let answer = recall(
+      {
+        graph: host.graph,
+        clock: time,
+        report,
+        meaning: () => new Promise(() => {}),
+      },
+      20,
+      '/session/hook',
+    ).said(
+      'immutable attachment versions',
+      new Date(time.now()).toISOString(),
+      { by: mint() },
+    )
+    await time.advance(20)
+    await answer
+    await report.close()
+    await service(host)
+    return await host.graph.read('.error ?during ?exception *')
+  } finally {
+    await host.close()
+    await Deno.remove(dir, { recursive: true })
+  }
+})()
+
+test('a prompt recall deadline is admitted by the box tracker', () => {
+  equal(recalled.length, 1)
+  equal(comp(recalled[0], 'exception').type, 'TimeoutError')
+  equal(
+    (comp(recalled[0], 'error').tags as Record<string, unknown>).door,
+    '/session/hook',
+  )
 })
 
 // Reopen the composed spool and exercise both remote outcomes once at load;
