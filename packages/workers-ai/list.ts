@@ -200,9 +200,13 @@ export type Catalogue = {
 }
 
 /** The refusal for a model whose price is not published: the caller's to
- * correct by asking another. */
+ * correct by asking another, and the same however often it is asked. */
 export let noPublishedPrice = (model: string) =>
-  new ModelError('model', `No published price for ${model}; ask another model`)
+  new ModelError(
+    'model',
+    `No published price for ${model}; ask another model`,
+    false,
+  )
 
 /**
  * What `read` says of `model` from its page, a missing page refused as the

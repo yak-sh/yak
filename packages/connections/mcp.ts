@@ -18,7 +18,7 @@ import { line } from '@yaks/query'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { after } from '@yaks/fp'
+import { after, type Clock, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import type { Step } from '@yaks/tools/title'
 import {
@@ -174,34 +174,50 @@ type Listed = Awaited<ReturnType<ReturnType<typeof client>['list']>>
 type Reached = GraphServer & { fetch?: typeof fetch }
 
 type Wire = Pick<Options, 'fetch' | 'token'>
-export type ConnectedClients = <T>(
-  key: string,
-  server: Reached['server'],
-  options: Options,
-  wire: Wire,
-  run: (connection: Connection) => Promise<T>,
-  report: Host['report'],
-) => Promise<T>
+export type ConnectedClients =
+  & (<T>(
+    key: string,
+    server: Reached['server'],
+    options: Options,
+    wire: Wire,
+    run: (connection: Connection) => Promise<T>,
+    report: Host['report'],
+  ) => Promise<T>)
+  & {
+    /** Ends every idle connection; one in use ends as its operation does. */
+    close: () => Promise<void>
+  }
 
 type Lease = { wire?: Wire; broken?: boolean }
 type Idle = {
   connection: Connection
-  timer: ReturnType<typeof setTimeout>
   until: number
   listedUntil: number
 }
 
 /** Keep completed connections in their caller's isolate. Each operation
  * lends its own transport and credential, including the origin of a tunnel
- * call. An idle connection holds no request's I/O or credential. */
-export let connectedClients = (idleMs = 60_000): ConnectedClients => {
+ * call. An idle connection holds no request's I/O or credential. One idle
+ * past `idleMs` on `clock` is ended by the next operation, whatever its key,
+ * and every one by `close`: nothing waits on a timer, so a closed set, or an
+ * isolate that asks nothing more, leaves nothing running. */
+export let connectedClients = (
+  idleMs = 60_000,
+  clock: Pick<Clock, 'now'> = system,
+): ConnectedClients => {
   let current = new AsyncLocalStorage<Lease>()
   let idle = new Map<string, Idle>()
+  let closed = false
   let idleEnd = (key: string, held: Idle) => {
-    clearTimeout(held.timer)
     if (idle.get(key) == held) idle.delete(key)
     // Ending the local stream needs no I/O from the request that opened it.
     return held.connection.close(false)
+  }
+  // Ends the idle connections whose time has passed, `report`ing failures.
+  let sweep = (now: number, report: Host['report']) => {
+    for (let [key, held] of idle) {
+      if (held.until <= now) idleEnd(key, held).catch(report)
+    }
   }
   let fetching: typeof fetch = async (input, init) => {
     let lease = current.getStore()
@@ -219,7 +235,7 @@ export let connectedClients = (idleMs = 60_000): ConnectedClients => {
       throw error
     }
   }
-  return async <T>(
+  let connected = async <T>(
     key: string,
     server: Reached['server'],
     options: Options,
@@ -227,16 +243,10 @@ export let connectedClients = (idleMs = 60_000): ConnectedClients => {
     run: (connection: Connection) => Promise<T>,
     report: Host['report'],
   ): Promise<T> => {
+    let now = clock.now()
+    sweep(now, report)
     let held = idle.get(key)
-    let now = Date.now()
-    if (held && held.until <= now) {
-      idleEnd(key, held).catch(report)
-      held = undefined
-    }
-    if (held) {
-      clearTimeout(held.timer)
-      idle.delete(key)
-    }
+    if (held) idle.delete(key)
     let connection = held?.connection ?? client(server, {
       ...options,
       fetch: fetching,
@@ -259,17 +269,8 @@ export let connectedClients = (idleMs = 60_000): ConnectedClients => {
       lease.wire = undefined
       // A second request can open its own connection instead of borrowing
       // I/O in progress. Only one idle connection per key is kept.
-      if (reusable && !idle.has(key)) {
-        let next: Idle = {
-          connection,
-          listedUntil,
-          until: Date.now() + idleMs,
-          timer: setTimeout(
-            () => idleEnd(key, next).catch(report),
-            idleMs,
-          ),
-        }
-        idle.set(key, next)
+      if (reusable && !closed && !idle.has(key)) {
+        idle.set(key, { connection, listedUntil, until: clock.now() + idleMs })
       } else {
         // The current request can explicitly terminate an unused or failed
         // connection while it still has a transport of its own.
@@ -278,6 +279,13 @@ export let connectedClients = (idleMs = 60_000): ConnectedClients => {
       }
     }
   }
+  return Object.assign(connected, {
+    close: async () => {
+      closed = true
+      let ending = [...idle].map(([key, held]) => idleEnd(key, held))
+      await Promise.all(ending)
+    },
+  })
 }
 /** How much of what one server says to read before its tools an Operator is
  * told, in characters: about 16k tokens. A server's instructions are its own

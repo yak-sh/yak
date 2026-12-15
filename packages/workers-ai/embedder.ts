@@ -14,7 +14,9 @@
 // A text the model will not take is `Refused`, as a 4xx is over HTTP: a batch
 // it rode in is asked again a text at a time, a text alone is asked again as
 // its opening half (@yaks/embedding `halving`), and one refused even then is
-// dropped while the sweep carries on. Anything else the binding throws
+// dropped while the sweep carries on. A refusal that says it never passes
+// (@yaks/model `ModelError.permanent`, such as the meter's for a model with
+// no published price) is thrown at once. Anything else the binding throws
 // (Workers AI failing on its side, a rate limit, an outage) is asked again
 // after each pause of @yaks/embedding `retries`; one that outlasts them is
 // thrown once as `Unanswered`, and the work stays owed.

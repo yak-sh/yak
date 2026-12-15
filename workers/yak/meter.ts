@@ -351,7 +351,11 @@ export let accounted = (
     let ns = bind.STORE
     let space = ns ? await spaceOf(directoryOf(ns)) : null
     if (!ns || !space) {
-      throw new ModelError('unbound', 'No account is bound to this model call')
+      throw new ModelError(
+        'unbound',
+        'No account is bound to this model call',
+        false,
+      )
     }
     // Delivery needs no allowance: the original generation already spent it.
     let reply = await model.recover(call)

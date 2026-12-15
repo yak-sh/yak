@@ -4,6 +4,8 @@ import { clock, equal, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { cut, type Fetch, remote, retrying } from './remote.ts'
 import { Refused, Unanswered } from './embedder.ts'
+import { failed } from './outage.ts'
+import { ModelError } from '@yaks/model'
 
 // Float32 stores what it can: compare a vector at the precision it has.
 let round = (v: Float32Array) => [...v].map((n) => Math.round(n * 1e6) / 1e6)
@@ -180,4 +182,20 @@ test('a failing embedder is asked again on its clock, after each pause', async (
   equal([await at(0), await at(499), await at(1)], [1, 1, 2])
   equal([await at(1_999), await at(1)], [2, 3])
   assert(await outcome instanceof Unanswered)
+})
+
+test('a refusal that never passes is asked once, thrown as itself and reported at once', async () => {
+  let asks = async (error: Error) => {
+    let sent = 0
+    let ask = retrying('workers-ai', '@cf/m', () => {
+      sent++
+      return Promise.reject(error)
+    }, [0, 0])
+    return [sent, await ask(['x']).catch((e) => e), sent]
+  }
+  let unpriced = new ModelError('model', 'No published price for @cf/m', false)
+  equal(await asks(unpriced), [0, unpriced, 1])
+  let busy = await asks(new ModelError('busy', 'busy', {}))
+  equal([busy[1] instanceof Unanswered, busy[2]], [true, 3])
+  equal(failed(unpriced)(null, 0).report, unpriced)
 })

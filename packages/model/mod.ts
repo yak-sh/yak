@@ -538,6 +538,11 @@ export class ModelError extends Error {
    * is no failure but a wait for something outside: asked again as the same
    * attempt, however long that takes (@yaks/effects spends no try on it). */
   retry?: { after?: number; defer?: boolean; resume_on?: string }
+  /** The failure never passes: asking again answers the same until someone
+   * corrects what was asked or where (a model with no published price, a
+   * store nothing binds to a space that pays), so a caller that retries on
+   * its own stops at once. Made by passing `false` as `retry`. */
+  permanent?: true
   /** what the provider sent, where it sent anything */
   response?: Answered
   /** the plan limits the provider answered with, where it meters a plan */
@@ -548,13 +553,14 @@ export class ModelError extends Error {
   constructor(
     code: string,
     message = code,
-    retry?: { after?: number; defer?: boolean; resume_on?: string },
+    retry?: { after?: number; defer?: boolean; resume_on?: string } | false,
     response?: Answered,
   ) {
     super(message)
     this.name = 'ModelError'
     this.code = code
-    this.retry = retry
+    if (retry === false) this.permanent = true
+    else this.retry = retry
     this.response = response
   }
 }

@@ -842,3 +842,33 @@ test('a server whose sign-in page fails for the person’s client says so, and n
     'Connect Design from the list of services instead.',
   )
 })
+
+test('connected clients end an idle connection once its window passes on their clock, and every one on close', async () => {
+  let f = fixture(), now = 0
+  let clients = connectedClients(1_000, { now: () => now })
+  let server = { name: 'books', url: 'https://books.test/mcp' }
+  let opened = async () => {
+    await clients(
+      'k',
+      server,
+      {},
+      { fetch: f.fetcher },
+      (c) => c.list(),
+      (e) => {
+        throw e
+      },
+    )
+    return f.calls.filter((c) => c.method == 'initialize').length
+  }
+  let kept = [await opened(), await opened()]
+  now = 1_000
+  let lapsed = await opened()
+  await clients.close()
+  assertEquals([...kept, lapsed, await opened(), await opened()], [
+    1,
+    1,
+    2,
+    3,
+    4,
+  ])
+})

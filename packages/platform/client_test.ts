@@ -219,6 +219,29 @@ test('a read the door timed out is asked again while the store starts, and throw
   }
 })
 
+test('a closed store stops the reads it was asking again, and leaves no wait set', async () => {
+  let time = clock()
+  let asked = 0
+  let page = store(new URL('https://closing.test/api/'), {
+    clock: time,
+    events: new EventTarget(),
+    fetch: (url: URL) => {
+      if (url.pathname.endsWith('/who')) {
+        return Promise.resolve(Response.json({ person: 'reader' }))
+      }
+      asked++
+      return Promise.reject(new TypeError('Failed to fetch'))
+    },
+  })
+  let read = page.query('.down').catch((e) => e.message)
+  await time.advance(1000)
+  let before = asked
+  page.close()
+  equal(await read, 'client is closed')
+  await time.advance(60_000)
+  equal([asked, time.pending()], [before, 0])
+})
+
 test('a cold watch paints its fill before the replica and hands off without a redraw', async () => {
   let rows = [{ entity: { eid: mint() }, recipe: { title: 'Dal' } }]
   let clockAt = clock()

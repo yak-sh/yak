@@ -290,9 +290,10 @@ let READ = { when: (e) => unanswered(e) || late(e) }
 
 // Sent again while the way there failed (`when`, by default `busy`), which
 // waits for the browser to say it is back online. A refusal is thrown at once.
-// Each wait doubles, to fifteen seconds, `tries` times.
+// Each wait doubles, to fifteen seconds, `tries` times. Once `closed` aborts,
+// a wait ends and throws its reason, so a closed store leaves nothing waiting.
 let retrying =
-  (clock, events) => async (call, { when = busy, tries = 7 } = {}) => {
+  (clock, events, closed) => async (call, { when = busy, tries = 7 } = {}) => {
     let waited = false
     try {
       for (let n = 0;; n++) {
@@ -302,13 +303,15 @@ let retrying =
           if (!when(e) || n >= tries) throw e
           if (!waited) wait(events, +(waited = true))
           if (globalThis.navigator?.onLine === false) {
-            await new Promise((on) =>
-              events.addEventListener('online', on, { once: true })
-            )
+            let heard = new AbortController()
+            await new Promise((on) => {
+              let once = { once: true, signal: heard.signal }
+              events.addEventListener('online', on, once)
+              closed.addEventListener('abort', on, once)
+            }).finally(() => heard.abort())
           }
-          await new Promise((on) =>
-            clock.after(Math.min(1000 * 2 ** n, 15000), on)
-          )
+          await sleep(Math.min(1000 * 2 ** n, 15000), closed, clock)
+          closed.throwIfAborted()
         }
       }
     } finally {
@@ -337,7 +340,8 @@ export let store = (base, {
 } = {}) => {
   base = based(base)
   let once = door(base, fetch)
-  let again = retrying(clock, events)
+  let closing = new AbortController()
+  let again = retrying(clock, events, closing.signal)
   // A read is asked again while it has no answer, so a page that loads as
   // the connection drops, or as its store starts after a deploy, gets its
   // rows once they come, not an empty page.
@@ -565,9 +569,8 @@ export let store = (base, {
     if (String(e.detail).startsWith(app)) client.reopen()
   }
   events.addEventListener?.('yak-moved', moved)
-  let closed = false
   let close = () => {
-    closed = true
+    closing.abort(new Error('client is closed'))
     events.removeEventListener?.('yak-moved', moved)
     for (let queue of queues.values()) {
       void queue.then((opened) => opened.close(), () => {})
@@ -613,7 +616,7 @@ export let store = (base, {
     if (held) return held
     let queue = loadQueues().then(
       ({ uploads, unsent }) => {
-        if (closed) throw new Error('client is closed')
+        closing.signal.throwIfAborted()
         let owner = ''
         let scoped = () =>
           JSON.stringify(group ? [base.href, owner, group] : [base.href, owner])

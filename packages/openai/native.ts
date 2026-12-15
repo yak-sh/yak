@@ -168,7 +168,7 @@ export let native = (lent: Lent, door: Door, spending: Spending): Native => {
       if (!model) throw new ModelError('model', `OpenAI answers no ${asked}`)
       let info = await described({ name: model }, lent.fetch)
       if (!info.price || !info.context) {
-        throw new ModelError('model', `No published price for ${model}`)
+        throw new ModelError('model', `No published price for ${model}`, false)
       }
       let price = retained(info.price)
       let sent = Object(input) as Body

@@ -199,6 +199,7 @@ export let metered = (
         'unbound',
         'No model can be asked here: nothing binds this store to a provider ' +
           'and to the space that pays for it',
+        false,
       )
     }
     provider = door.provider

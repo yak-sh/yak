@@ -18,7 +18,11 @@
 // ({@link retrying}). One that outlasts them is thrown once as
 // {@link Unanswered}, the model and the call in its context, because the sweep is what decides what an unreachable
 // embedder means (it stops, and the corpus stays stale), and a vector
-// invented here to avoid the error would be worse than no vector at all. A status saying the input itself
+// invented here to avoid the error would be worse than no vector at all. A
+// failure that says it never passes (@yaks/model `ModelError.permanent`: a
+// model with no published price, a store nothing binds to a space that pays)
+// is thrown at once as itself, since asking again answers the same, and the
+// sweep reports it as the failure it is. A status saying the input itself
 // was refused throws {@link Refused}, which the sweep treats as one text it
 // cannot embed rather than a model it cannot reach. A server may refuse a text
 // past its model's context rather than truncate it, as Ollama does for some
@@ -35,6 +39,7 @@
 // embedding waited on it.
 
 import { type Clock, pause, system } from '@yaks/fp'
+import { ModelError } from '@yaks/model'
 import { type Embedder, Refused, Unanswered, Withheld } from './embedder.ts'
 import { unit } from './vector.ts'
 
@@ -286,9 +291,10 @@ export type Ask = (input: string[]) => Promise<Float32Array[]>
 
 /**
  * `ask`, sent again after each of `waits` (default {@link retries}) on
- * `clock` while it fails other than {@link Refused}, since a refused input is
- * refused every time. A failure that outlasts them throws once, as
- * {@link Unanswered}.
+ * `clock` while it fails in a way that may pass: not {@link Refused}, since a
+ * refused input is refused every time, nor `Withheld`, nor a `ModelError`
+ * that is `permanent`, each thrown at once as itself. A failure that outlasts
+ * them throws once, as {@link Unanswered}.
  *
  * ```ts
  * import { assertEquals, assertRejects } from '@std/assert'
@@ -318,7 +324,10 @@ async (input) => {
     try {
       return await ask(input)
     } catch (error) {
-      if (error instanceof Refused || error instanceof Withheld) throw error
+      if (
+        error instanceof Refused || error instanceof Withheld ||
+        error instanceof ModelError && error.permanent
+      ) throw error
       if (sent > waits.length) {
         let texts = String(input.length), tries = String(sent)
         throw new Unanswered(provider, { model, texts, tries }, error)
