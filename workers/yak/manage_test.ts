@@ -163,11 +163,24 @@ test('the apex opens the space’s Dashboard, whose Operator and Manage are unde
   await login.body?.cancel()
 })
 
+// A kernel of the file's own, for what the shared one cannot show, booted as
+// the file loads: its clock held, so a case cools a wake's window at once; a
+// key for a payment provider, as a platform taking sellers holds; and every
+// read of its directory, in order.
+let now = Date.now()
+let reads: string[] = []
+let site = await fresh({ STRIPE_KEY: 'sk_test_side' }, (env) => {
+  env.CLOCK = { ...system, now: () => now }
+  env.DIRECTORY = {
+    fetch: (req) => {
+      if (req.method == 'GET') reads.push(new URL(req.url).pathname)
+      return directoryFetch(req, env)
+    },
+  }
+})
+
+// A person of their own on `site`, and their space's Operator's wakes.
 let wakeProbe = async () => {
-  let now = Date.now()
-  let site = await fresh({}, (env) => {
-    env.CLOCK = { ...system, now: () => now }
-  })
   let person = await signIn(site)
   let slug = person.email.split('@')[0]
   let builder = site.builder((await site.dir.space(slug))!.eid)
@@ -1013,32 +1026,22 @@ test('an app chat navigation can draw before fetching the conversation', async (
 })
 
 let sharedPicker = await (async () => {
-  let reads: string[] = []
-  let probe = await fresh({}, (env) => {
-    env.DIRECTORY = {
-      fetch: (req) => {
-        let { pathname } = new URL(req.url)
-        if (req.method == 'GET') reads.push(pathname)
-        return directoryFetch(req, env)
-      },
-    }
-  })
-  let visitor = await signIn(probe)
-  let host = await signIn(probe)
-  let shared = await probe.dir.own(host.person)
-  await meta(probe).apply([
+  let visitor = await signIn(site)
+  let host = await signIn(site)
+  let shared = await site.dir.own(host.person)
+  await meta(site).apply([
     { entity: { eid: host.person }, doc: { title: 'Jules' } },
     {
       entity: { eid: mint() },
       member: { space: shared.eid, person: visitor.person, role: 'editor' },
     },
   ])
-  await probe.settled()
+  await site.settled()
   return {
     reads,
     slug: shared.slug,
     open: () =>
-      probe.at('yaks.app', chatPath(visitor.email.split('@')[0]), {
+      site.at('yaks.app', chatPath(visitor.email.split('@')[0]), {
         headers: {
           cookie: visitor.cookie,
           [NAVIGATE]: '1',
@@ -1136,12 +1139,11 @@ test('the yak space’s owner finds it in the selector, and its pages open', asy
 })
 
 test('every manage page’s side lists the same entries', async () => {
-  // Selling shows only where the platform takes sellers, as a kernel with a
-  // key for its payment provider does.
-  let sells = await fresh({ STRIPE_KEY: 'sk_test_side' })
-  let { cookie, email } = await signIn(sells)
+  // Selling shows only where the platform takes sellers, as `site`, with a
+  // key for its payment provider, does.
+  let { cookie, email } = await signIn(site)
   let side = async (path: string) => {
-    let res = await sells.at('yaks.app', path, { headers: { cookie } })
+    let res = await site.at('yaks.app', path, { headers: { cookie } })
     let { document } = parseHTML(await res.text())
     return [...document.querySelectorAll('[aria-labelledby="side-space"] a')]
       .map((a) => a.textContent?.trim())

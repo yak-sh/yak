@@ -3,7 +3,8 @@
 
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { heard, reseated, SEATED } from './build-door.ts'
+import { heard, reseated, SEATED, woken } from './build-door.ts'
+import { WAKE } from '@yaks/platform/door'
 import type { Env } from './env.ts'
 
 /** A Builder answering each of its calls with the next of `answers`, a
@@ -54,4 +55,23 @@ test('a signal the runtime reset under is sent again', async () => {
   await time.advance(20_000)
   assertEquals((await told).status, 204)
   assertEquals(paths.length, 2)
+})
+
+test("a space's Operator is woken ahead of a visit once a window, whichever page asks", async () => {
+  let { env, paths, time } = builder([])
+  let space = crypto.randomUUID()
+  let sent: Promise<void>[] = []
+  let wake = () => woken(env as Env, space, (work) => sent.push(work))
+  let wakes = async () => (await Promise.all(sent), paths.length)
+  wake()
+  wake()
+  assertEquals(await wakes(), 1)
+  await time.advance(9_999)
+  wake()
+  assertEquals(await wakes(), 1)
+  await time.advance(1)
+  wake()
+  // Another space's is its own.
+  woken(env as Env, crypto.randomUUID(), (work) => sent.push(work))
+  assertEquals([await wakes(), new Set(paths)], [3, new Set([WAKE])])
 })
