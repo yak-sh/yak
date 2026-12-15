@@ -22,6 +22,7 @@
   --edge-filter: var(--drawn);
   --well-filter: url(pencil.svg#edge);
   --raised-shadow: none;
+  --press-shadow: none;
   --raised-hatch: var(--hatch); /* its lines, as a mask */
   --raised-ink: var(--text); /* what they are drawn in */
   --raised-lift: 4px;
@@ -67,7 +68,7 @@
 
 /* A tab outlines three sides. Its paper covers the panel rule between
    the two ends of that outline, whether the rule is across or down. */
-.SideNav_Link-on::after,
+.SideNav_Light::after,
 .Tabs_Tab::after {
   content: '';
   position: absolute;
@@ -76,8 +77,9 @@
   filter: var(--drawn);
   pointer-events: none;
 }
-:is(.SideNav_Link-on, .Tabs_Tab-on, .Tabs_Input:checked ~ .Tabs_Tab) {
-  background: var(--tab-panel, var(--card-fill));
+:is(.SideNav_Light, .Tabs_Tab-on, .Tabs_Input:checked ~ .Tabs_Tab) {
+  background: linear-gradient(var(--press-tint) 0 0),
+    var(--tab-panel, var(--card-fill));
   color: var(--text);
 
   &::before {

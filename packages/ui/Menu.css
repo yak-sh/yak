@@ -25,7 +25,7 @@
   min-height: var(--tap);
   border: 0;
   border-radius: var(--radius);
-  background: none;
+  background-color: transparent;
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -41,17 +41,9 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-@media (hover: hover) and (pointer: fine) {
-  .Menu_Item:hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-.Menu_Item:active:not(:disabled) {
-  background-image: var(--pressed-fill);
-}
 .Menu_Item-hover,
 .Menu_Item:focus-visible {
-  background-image: var(--hover-fill);
+  --press-tint: var(--hover);
 }
 .Menu_Item[aria-current='true'] {
   background-color: var(--soft);
@@ -203,7 +195,7 @@
 .Menu_Summary.Menu_Summary-icon {
   transition: rotate var(--motion) var(--ease-spring),
     scale var(--motion) var(--ease-spring),
-    background-color var(--motion-fast) var(--ease-out);
+    var(--press-transition);
 }
 .Menu_More:active,
 .Menu_Summary.Menu_Summary-icon:active {

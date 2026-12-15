@@ -15,6 +15,7 @@
   --press-shadow: inset 0 1px #ffffff38, inset 0 -2px #341e0f1f,
     0 1px 2px var(--press-shade);
   --frame-shadow: var(--panel-shadow);
+  --press-down-shadow: inset 0 1px 3px #0003;
   --press-hover-shadow: inset 0 1px #ffffff50, inset 0 -2px #341e0f1f,
     0 3px 5px var(--press-shade);
   --edge-color: var(--border);
@@ -41,10 +42,10 @@
 
 /* The current tab opens onto the same surface from the left or above.
    Two quarter circles, mirrored at the far end, round the join. */
-.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Link-on,
+.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Light,
 .Tabs-page > .Tabs_Tab-on {
-  position: relative;
-  background: var(--nav-panel, var(--floor-fill, var(--bg-fill)));
+  background: linear-gradient(var(--press-tint) 0 0),
+    var(--nav-panel, var(--floor-fill, var(--bg-fill)));
 
   &::before,
   &::after {
@@ -58,7 +59,11 @@
     pointer-events: none;
   }
 }
-.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Link-on {
+.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Light {
+  &::before,
+  &::after {
+    width: var(--nav-corner);
+  }
   &::before {
     inset: auto 0 100% auto;
   }
@@ -68,6 +73,7 @@
   }
 }
 .Tabs-page > .Tabs_Tab-on {
+  position: relative;
   &::before {
     inset: auto 100% 0 auto;
   }

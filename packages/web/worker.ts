@@ -91,6 +91,9 @@ export type Keeping = {
   shelled?: (url: string) => boolean
   shellOnly?: Record<string, string>
   opening?: (source: 'picture' | 'shell' | 'push') => string
+  /** Restore the current layout of a picture marked with CLASSES before
+   * restoring scroll positions, as script supplied by this worker. */
+  prepare?: string
   address?: (url: string) => string
   report?: string
   broke?: string
@@ -524,6 +527,7 @@ export let keeping = (
         stored(
           picture(page, at, {
             opening: opts.opening?.(source),
+            prepare: opts.prepare,
             door: opts.broke,
             fromServer: source == 'push',
           }),
@@ -537,6 +541,7 @@ export let keeping = (
         stored(
           picture(frame, at, {
             opening: opts.opening?.('shell'),
+            prepare: opts.prepare,
             door: opts.broke,
             shell: true,
           }),

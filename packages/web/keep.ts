@@ -12,6 +12,7 @@
  */
 import {
   BUILD,
+  CLASSES,
   FOLDS,
   KEPT,
   LIVE,
@@ -23,7 +24,7 @@ import {
   TURNS,
 } from './picture.ts'
 import { SKIN_CHANGE } from '@yaks/ui/skins'
-import { LEAVE, PAGE } from '@yaks/ui/navigate'
+import { CHOOSING, LEAVE, PAGE, SHOWN, type Swapped } from '@yaks/ui/navigate'
 import { changedAt } from '@yaks/ui/interaction'
 import type { Snapshot } from './worker.ts'
 import { absolute } from './picture-sheets.ts'
@@ -202,6 +203,9 @@ let needs = (selector: string) => {
 }
 let held = (shown: Element) => {
   let names = new Set<string>()
+  for (let e of shown.querySelectorAll(`[${CLASSES}]`)) {
+    for (let c of e.getAttribute(CLASSES)!.split(/\s+/)) names.add('.' + c)
+  }
   for (let e of [shown, ...shown.querySelectorAll('*')]) {
     if (e.id) names.add('#' + e.id)
     for (let c of e.classList) names.add('.' + c)
@@ -426,13 +430,14 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
   let workers = win.navigator.serviceWorker
   if (!workers || win.document.documentElement.hasAttribute(KEPT)) return
   let loaded = false, seeded = false
+  let navigating = false
   let changed = true
   let scheduled = false
   let visible = () => win.document.visibilityState != 'hidden'
   // A dialog can also change the page behind it, such as making it inert.
   // Keep the previous picture until the dialog and its effects are gone.
   let ready = (root: Element) =>
-    !root.querySelector(`[${LIVE}], dialog[open]`) &&
+    !navigating && !root.querySelector(`[${LIVE}], dialog[open]`) &&
     !(pending && root.querySelector(pending))
   let changes = new win.MutationObserver((records) => {
     if (records.some(changing)) change()
@@ -497,7 +502,16 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
   }
   if (win.document.readyState == 'complete') start()
   else win.addEventListener('load', start)
-  win.document.addEventListener(PAGE, seed)
+  // The link and title may already show the destination when LEAVE runs,
+  // with the previous page's body and address. A frame can then show the
+  // new address while waiting for its body. Neither belongs in the cache.
+  win.document.addEventListener(CHOOSING, () => navigating = true)
+  let arrived = (e: Event) => {
+    navigating = (e as CustomEvent<Swapped>).detail?.from == 'framed'
+    if (!navigating) seed()
+  }
+  win.document.addEventListener(PAGE, arrived)
+  win.document.addEventListener(SHOWN, arrived)
   win.document.addEventListener(
     SKIN_CHANGE,
     () => workers.controller?.postMessage(SKIN_CHANGE),

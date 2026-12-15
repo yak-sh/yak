@@ -1,13 +1,15 @@
 /* Ledger: a crisp printed label, with a lifted rule rather than a soft chip. */
-.Button {
+:is(.Button, .Select:not(.Select-bare), .Select_Button, :where([data-yak-kit] select:not(.Select_Native))) {
   border-radius: 0;
   border-width: 1px 1px 3px;
+}
+.Button {
   font-family: var(--mono);
   font-weight: 600;
   --press-face: var(--button-fill, var(--card));
   background: var(--press-face);
 }
-.Button::after {
+:is(.Button, .Select:not(.Select-bare), .Select_Button)::after {
   border-width: 1px 1px 3px;
 }
 .Button:focus-visible {

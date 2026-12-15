@@ -12,14 +12,6 @@
   color: var(--text);
   text-decoration: none;
 }
-@media (hover: hover) and (pointer: fine) {
-  .Passage:is(a, [data-href]):hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-.Passage:is(a, [data-href]):active:not(:disabled) {
-  background-image: var(--pressed-fill);
-}
 .Passage_By {
   display: flex;
   align-items: baseline;

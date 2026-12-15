@@ -315,6 +315,7 @@ export let swap = (
   let tally = morph(doc.head, next.head, { leave: leaveInHead })
   morph(doc.body, next.body, {}, tally)
   for (let s of scripts(doc)) {
+    if (s.hasAttribute(FIRST_PAINT)) continue
     let src = source(s, base)
     if (src && (before.has(s) || ran.has(src))) continue
     if (src) ran.add(src)
@@ -549,6 +550,16 @@ export let visit = (
  * its detail when (`{ began }`): the frame drawn then is the click's first. */
 export let GOING = 'yak-going'
 
+/** The address accepted for this turn, before even the press is drawn. */
+export let CHOOSING = 'yak-choosing'
+/** Inline boot code for an initial view. On swaps the running page
+ * supplies its state instead, through PREPARING. */
+export let FIRST_PAINT = 'data-first-paint'
+/** A document about to be laid over this one. Project page state into it
+ * before any script or layout can see the held copy. */
+export let PREPARING = 'yak-preparing'
+export type Preparing = { page: Document; to: URL }
+
 // Where a page's content is: what its skip link names, else its `main`.
 let content = (doc: Document) => {
   let to = doc.querySelector('a.Skip[href^="#"]')?.getAttribute('href')
@@ -650,7 +661,8 @@ export let TITLE = 'data-title'
 let going = (win: Browsing, link: Element, to: URL) => {
   let doc = win.document
   closeLayer(win.location, to)
-  let was = link.closest('nav')?.querySelector('a[aria-current="page"]')
+  let was = !link.closest('[data-sidebar]') &&
+    link.closest('nav')?.querySelector('a[aria-current="page"]')
   if (was && was != link) {
     let marks = [...was.classList].filter((c) => !link.classList.contains(c))
     was.classList.remove(...marks)
@@ -925,7 +937,10 @@ export let start = (
     if (!answer.page.querySelector(`script[${TAKES}]`)) return false
     let at = new URL(answer.url)
     at.hash = to.hash
-    let change = () => swap(doc, answer.page, ran, rerun, at.href)
+    let change = () => {
+      tell(doc, PREPARING, { page: answer.page, to: at })
+      return swap(doc, answer.page, ran, rerun, at.href)
+    }
     let drawn = land(at, change, from, began, wait, move)
     if (drawn && visit) slideIn(visit.view())
     return drawn
@@ -990,6 +1005,7 @@ export let start = (
     names?: string | null,
   ) => {
     let mine = ++turn
+    tell(doc, CHOOSING, to)
     let move: Move = pop ? 'pop' : 'push'
     if (
       own &&

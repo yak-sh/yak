@@ -13,6 +13,7 @@
 import '@yaks/push/worker'
 import { opens } from '@yaks/push/notice'
 import { keeping, type Scope } from '@yaks/web/worker'
+import { sidebarScript } from '@yaks/ux/sidebar'
 import { failurePage, OPENING, openingShell } from '@yaks/web/opening'
 import { opening } from '@yaks/platform/opening'
 import { OPEN_PATH } from '@yaks/timing/interaction'
@@ -38,6 +39,7 @@ keeping(globalThis as unknown as Scope, {
   staticPictures: !/\biPhone\b/.test(globalThis.navigator.userAgent),
   shellOnly: { [ADMIN]: shell },
   genericShell: shell,
+  prepare: sidebarScript(),
   opening: (source) =>
     `(${keptDraftScript()}, ${keptLiftScript()}, ${
       openScript(OPEN_PATH, source)

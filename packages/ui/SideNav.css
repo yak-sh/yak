@@ -27,6 +27,9 @@
   list-style: none;
 }
 .SideNav_Link {
+  position: relative;
+  isolation: isolate;
+  transition: var(--press-transition);
   display: flex;
   align-items: center;
   gap: var(--half-gap);
@@ -41,14 +44,14 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .SideNav_Link:where(a, button):not(.SideNav_Link-on):hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
+    background-color: var(--hover);
   }
 }
 .SideNav_Link:where(a, button):not(.SideNav_Link-on):active:not(:disabled) {
-  background-image: var(--pressed-fill);
+  background-color: var(--pressed);
 }
-.SideNav_Link-hover {
-  background-image: var(--hover-fill);
+.SideNav_Link.SideNav_Link-hover {
+  background-color: var(--hover);
 }
 /* The slot a link's icon sits centered in, one width whatever the icon, so
    every link's words start at one place. */
@@ -85,9 +88,37 @@
 }
 .SideNav_Link-on {
   color: var(--text);
-  background: var(--soft);
   border-color: var(--border2);
   font-weight: 600;
+}
+/* The hover face stays equally clear of both sides of a group. */
+.SideNav_Edge .SideNav-column:not(.SideNav-alone) {
+  --nav-gap: .375rem;
+}
+:where(.SideNav_Edge .SideNav-column:not(.SideNav-alone)) .SideNav_Link {
+  margin-inline: auto;
+  width: calc(100% - 2 * var(--nav-gap));
+  max-width: var(--nav-width, 100%);
+  padding-inline: calc(.6rem - var(--nav-gap));
+}
+/* Only the selection reaches the page edge. The link underneath keeps
+   its rounded hover face, fading out as the selection rises over it. */
+.SideNav_Light {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--soft);
+  border-radius: inherit;
+  opacity: 0;
+  translate: 0 2px;
+  transition: var(--press-transition), opacity var(--motion-slow)
+    var(--ease-out),
+    translate var(--motion-slow) var(--ease-out);
+}
+.SideNav_Link-on > .SideNav_Light {
+  opacity: 1;
+  translate: 0;
 }
 .SideNav_Rule {
   margin: var(--half-gap) var(--gap);
@@ -101,32 +132,42 @@
   }
 }
 /* The column collapsed to a rail of its icons: each link a square around
-   its icon, its label kept for a screen reader and said by its title. A
+   its icon, its label kept for a screen reader and shown in a tip. A
    phone's row has its words, whatever the rail. */
 @media (min-width: 701px) {
   .SideNav_Edge {
+    --nav-fold: 0s;
+    --nav-fade: 0s;
+  }
+  .SideNav_Edge[data-folding] {
+    --nav-fold: var(--motion-slow);
+    --nav-fade: var(--motion-fast);
     transition: width var(--motion-slow) var(--ease-out);
   }
   /* Keep the icon in its slot while the label fades. On the way back
      leave room for the words first, so they never wrap during the fold. */
   .SideNav_Edge .SideNav_Link:has(> .SideNav_Label) {
     justify-content: center;
-    transition: column-gap var(--motion-slow) var(--ease-out),
-      padding-inline var(--motion-slow) var(--ease-out),
-      margin-inline var(--motion-slow) var(--ease-out);
+    transition: var(--press-transition), column-gap var(--nav-fold)
+      var(--ease-out),
+      padding-inline var(--nav-fold) var(--ease-out),
+      max-width var(--nav-fold) var(--ease-out);
   }
   .SideNav_Edge .SideNav_Label {
     flex: 0 1 var(--nav-width, 100%);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    transition: opacity var(--motion-fast) ease var(--motion-fast),
-      flex-basis var(--motion-slow) var(--ease-out);
+    transition: opacity var(--nav-fade) ease var(--nav-fade),
+      flex-basis var(--nav-fold) var(--ease-out);
   }
   .SideNav-rail .SideNav_Link {
-    position: relative;
     justify-content: center;
-    padding-inline: var(--half-gap);
+    width: 100%;
+    max-width: max(var(--control-height), var(--tap));
+    block-size: max(var(--control-height), var(--tap));
+    margin-inline: auto;
+    padding: 0;
     column-gap: 0;
   }
   .SideNav-rail .SideNav_Label {

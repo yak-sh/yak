@@ -34,14 +34,6 @@
   color: var(--muted);
   text-decoration: none;
 }
-@media (hover: hover) and (pointer: fine) {
-  .Contents_Link:hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-.Contents_Link:active:not(:disabled) {
-  background-image: var(--pressed-fill);
-}
 .Contents_Link-on {
   border-color: var(--accent);
   color: var(--text);

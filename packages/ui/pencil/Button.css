@@ -3,9 +3,7 @@
    outline drawn in pencil on ::after (--pencil, --pencil-style: each part
    starts from a solid graphite line, so none takes the line of a box it sits
    in). The hatch grows on hover and recedes on press, leaving the button
-   in place. It stands as tall as every control (Surface.css),
-   padded by --control-pad-inline, which a part that holds a row of them
-   re-points.
+   in place. Surface.css sizes the button and pads its label.
 
    Plain is paper; -go, the one to press, the accent; -quiet steps back
    beside another and reads as a link, with no fill, outline or hatch.
@@ -13,7 +11,6 @@
    there yet, is muted and its line dashed. The fill and the ink ride
    --button-fill and --button-ink, so a part can re-point them. */
 .Button {
-  padding: 0 var(--control-pad-inline, .75rem);
   font: inherit;
   line-height: 1.25;
   vertical-align: middle;

@@ -2,9 +2,9 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { keep, snapshot, type Window } from './keep.ts'
-import { BUILD, KEPT, LIVE, OWN, picture, SCROLL } from './picture.ts'
+import { BUILD, CLASSES, KEPT, LIVE, OWN, picture, SCROLL } from './picture.ts'
 import { SKIN_CHANGE, wearSkin } from '@yaks/ui/skins'
-import { LEAVE, PAGE } from '@yaks/ui/navigate'
+import { CHOOSING, LEAVE, PAGE, SHOWN } from '@yaks/ui/navigate'
 
 // A page in a browser with a worker, and what it sent the worker.
 let tab = (
@@ -345,6 +345,44 @@ test('a temporary opening frame never replaces the kept picture of its page', ()
   assertEquals(t.sent[0].html.includes('Conversation'), true)
 })
 
+test('navigation never keeps the next selection over the old page or the loading frame', async () => {
+  let t = tab('<html><body><nav>Apps</nav><main>Apps</main></body></html>')
+  let tell = (type: string, from?: string) =>
+    t.document.dispatchEvent(
+      new t.document.defaultView!.CustomEvent(type, { detail: { from } }),
+    )
+  let main = t.document.querySelector('main')!
+  let nav = t.document.querySelector('nav')!
+  t.load()
+  tell(CHOOSING)
+  nav.textContent = 'People'
+  t.leave()
+  t.href = 'https://yaks.app/people'
+  main.textContent = 'Loading'
+  tell(PAGE, 'framed')
+  await t.wait()
+  t.leave()
+  assertEquals(t.sent.length, 1)
+  main.textContent = 'People'
+  tell(PAGE, 'fresh')
+  await t.wait()
+  tell(CHOOSING)
+  nav.textContent = main.textContent = 'Chat'
+  t.href = 'https://yaks.app/chat'
+  tell(SHOWN, 'drawn')
+  await t.wait()
+  assertEquals(
+    t.sent.map(({ keep, html }) => [
+      new URL(keep).pathname,
+      parseHTML(html).document.body.textContent,
+    ]),
+    [['/checks', 'AppsApps'], ['/people', 'PeoplePeople'], [
+      '/chat',
+      'ChatChat',
+    ]],
+  )
+})
+
 test('a page with parts of its own sends its shell beside it, those parts empty', () => {
   let t = tab(
     `<html><body><nav>Side</nav><h1 ${OWN}>Chat</h1><main ${OWN}><p>Hi</p></main></body></html>`,
@@ -547,6 +585,24 @@ test('a picture carries only the rules of its sheets that may match something in
       '@font-face { src: url("https://yaks.app/_yak/face.woff2"); }</style>' +
       '<link rel="stylesheet" href="https://elsewhere.example/a.css"></head>' +
       '<body><p class="row md:wide">Hi</p></body></html>',
+  )
+})
+
+test('a picture carries the rules of other layouts the viewer can start in', () => {
+  let t = tab(
+    `<html><head><link rel="stylesheet" href="/app.css"></head><body><nav ${CLASSES}="rail on"></nav></body></html>`,
+  )
+  Object.defineProperty(t.document.querySelector('link'), 'sheet', {
+    value: {
+      href: 'https://yaks.app/app.css',
+      cssRules: [rule('.rail .on'), rule('.unused')],
+    },
+  })
+  t.load()
+  let { document } = parseHTML(t.sent[0].html)
+  assertEquals(
+    document.querySelector('style')?.textContent,
+    '.rail .on { color: red; }',
   )
 })
 

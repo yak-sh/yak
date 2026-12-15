@@ -16,6 +16,15 @@ let edge = (c: Colors) => ({
   borderWidth: 1.5,
 })
 
+let press = (c: Colors) => ({
+  ...buttons(c).Button,
+  ...edge(c),
+  color: c.text,
+  backgroundColor: c.card,
+  fontWeight: '800',
+  boxShadow: `2px 2px 0 ${c.text}`,
+})
+
 export let pencil: Skin = {
   Surface: { over: at('./pencil/Surface.css') },
   base: { css: at('./pencil/base.css'), over: at('./paper/grain.css') },
@@ -32,7 +41,7 @@ export let pencil: Skin = {
     css: at('./pencil/Field.css'),
     native: (c) => fields(c, edge(c)),
   },
-  Select: { native: (c) => selects(c, edge(c)) },
+  Select: { native: (c) => selects(c, press(c)) },
   At: { css: at('./pencil/At.css') },
   Check: { css: at('./pencil/Check.css') },
   Form: { css: at('./pencil/Form.css') },
@@ -43,13 +52,7 @@ export let pencil: Skin = {
     css: at('./pencil/Button.css'),
     native: (c) => ({
       ...buttons(c),
-      Button: {
-        ...edge(c),
-        color: c.text,
-        backgroundColor: c.card,
-        fontWeight: '800',
-        boxShadow: `2px 2px 0 ${c.text}`,
-      },
+      Button: press(c),
       'Button-quiet': {
         color: c.accent,
         backgroundColor: 'transparent',

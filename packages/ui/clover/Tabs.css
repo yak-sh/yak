@@ -9,7 +9,7 @@
 }
 .Tabs_Tab-on,
 .Tabs_Input:checked ~ .Tabs_Tab {
-  background: var(--selection);
+  background-color: var(--selection);
   border-color: var(--border);
   color: var(--selection-ink);
   font-weight: 750;

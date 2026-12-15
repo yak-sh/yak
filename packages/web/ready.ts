@@ -2,6 +2,7 @@ import { result } from '@yaks/ui/interaction'
 import {
   DRAW,
   type Drawing,
+  FIRST_PAINT,
   LEAVE,
   READY,
   sources,
@@ -46,6 +47,7 @@ let run = (old: HTMLScriptElement) => {
 let scripts = (view: HTMLElement, base: string, ran: Set<string>) => {
   let boot: Promise<void>[] = []
   for (let script of view.querySelectorAll('script')) {
+    if (script.hasAttribute(FIRST_PAINT)) continue
     if (!RUNS.test(script.getAttribute('type') ?? '')) continue
     let src = script.getAttribute('src')
     if (src) {
@@ -245,6 +247,13 @@ export let ready = (
     // count them as run.
     let ran = sources(doc)
     view.replaceChildren(...nodes)
+    // As on a direct load, project saved choices before the workspace is
+    // measured, even when the signed-in scripts have yet to arrive.
+    for (
+      let script of view.querySelectorAll<HTMLScriptElement>(
+        `script[${FIRST_PAINT}]:not([src])`,
+      )
+    ) run(script)
     workspaceTitle = page.title
     if (shown()) {
       win.history.replaceState(null, '', path(at))

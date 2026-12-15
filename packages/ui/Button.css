@@ -7,7 +7,6 @@
   --pencil: var(--button-outline);
   --button-outline: var(--button-line);
   --button-color: var(--button-ink);
-  --raised-shadow: none;
   --press-face: var(--button-fill, transparent);
 
   &.Button {
@@ -20,7 +19,6 @@
   background: none;
   border: 1px solid transparent;
   border-radius: var(--radius);
-  padding: 2px var(--half-gap);
   cursor: pointer;
   justify-self: start;
   white-space: nowrap;
@@ -28,7 +26,6 @@
   :where([data-yak-kit]) & {
     display: inline-flex;
     align-items: center;
-    padding: var(--button-padding, 2px var(--half-gap));
     font: var(--small)/1.25 var(--font);
     border: 1px solid var(--button-outline);
     border-radius: var(--radius);
@@ -90,6 +87,7 @@
 }
 /* a glyph that waits for the pointer */
 .Button-quiet {
+  --press-shadow: none;
   --press-hover-shadow: none;
   --press-down-shadow: none;
   --button-ink: var(--muted);

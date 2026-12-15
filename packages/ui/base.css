@@ -203,14 +203,15 @@
   background: var(--surface);
 }
 *::-webkit-scrollbar-thumb {
-  background: var(--border2);
+  transition: var(--press-transition);
+  background: linear-gradient(var(--press-tint) 0 0), var(--border2);
   border: 1px solid var(--bg); /* a seam of floor around the thumb */
 }
 @media (hover: hover) and (pointer: fine) {
   *::-webkit-scrollbar-thumb:hover:not(:active) {
-    background-image: var(--hover-fill);
+    --press-tint: var(--hover);
   }
 }
 *::-webkit-scrollbar-thumb:active {
-  background-image: var(--pressed-fill);
+  --press-tint: var(--pressed);
 }

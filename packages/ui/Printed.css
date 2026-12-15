@@ -131,7 +131,7 @@
   display: block;
   inline-size: 100%;
   border: 0;
-  background: none;
+  background-color: transparent;
   text-align: start;
   cursor: pointer;
   white-space: pre-wrap;
@@ -140,14 +140,6 @@
 .Printed_Line::after {
   margin-inline-start: var(--half-gap);
   color: var(--dim);
-}
-@media (hover: hover) and (pointer: fine) {
-  .Printed_Line:hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-.Printed_Line:active:not(:disabled) {
-  background-image: var(--pressed-fill);
 }
 .Printed_Peek {
   display: grid;

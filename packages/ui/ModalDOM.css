@@ -15,6 +15,7 @@
   border: 0;
   border-radius: var(--radius, .5rem);
   background: transparent;
+  transition: var(--press-transition);
   color: inherit;
   cursor: pointer;
 }

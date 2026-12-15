@@ -15,8 +15,9 @@
  * under the words a `SideNav.Note`, a quieter line cut to fit.
  * `SideNav.Edge` holds a whole sidebar when its edge must run past the
  * links. Give it `--nav-width` for the expanded width so its labels fold
- * at the same pace as the edge as it narrows to a rail. Set `--nav-inset` to the gutter beside a `SideNav-column` so
- * the current link can meet the panel. `SideNav-alone` leans against
+ * at the same pace as the edge as it narrows to a rail. Mark the edge with
+ * `data-folding` during a requested toggle. Set `--nav-inset` to the gutter
+ * beside a `SideNav-column` so the current link can meet the panel. `SideNav-alone` leans against
  * no panel, as in a card, and keeps the current link a closed box.
  *
  * @module
@@ -30,38 +31,38 @@ import grid from 'lucide/dist/esm/icons/layout-grid.mjs'
 import users from 'lucide/dist/esm/icons/users.mjs'
 // @ts-types="./lucide.d.ts"
 import receipt from 'lucide/dist/esm/icons/receipt.mjs'
-import { block, type Part } from './el.ts'
+import { block, el, type Part, type Props } from './el.ts'
 import { Icon } from './Icon.ts'
 import { Identity } from './Identity.ts'
 import type { Colors, Specimen } from './theme.ts'
 
-/** A side navigation. */
+let Row = el('a', 'SideNav_Link')
+
+/** A side navigation. The light behind a link can lift and fade while
+ * its contents and hit area stay in place. */
 export let SideNav:
   & Part
-  & Record<'Link' | 'Mark' | 'Label' | 'Note' | 'Rule' | 'Edge', Part> = block(
-    'nav',
-    'SideNav',
-    {
-      Link: 'a',
-      Mark: 'span',
-      Label: 'span',
-      Note: 'span',
-      Rule: 'hr',
-      Edge: 'aside',
-    },
-  )
+  & Record<'Link' | 'Mark' | 'Label' | 'Note' | 'Rule' | 'Edge', Part> = Object
+    .assign(
+      block('nav', 'SideNav', {
+        Mark: 'span',
+        Label: 'span',
+        Note: 'span',
+        Rule: 'hr',
+        Edge: 'aside',
+      }),
+      {
+        Link: ({ children, ...props }: Props) =>
+          h(
+            Row,
+            props,
+            h('span', { className: 'SideNav_Light', 'aria-hidden': 'true' }),
+            children,
+          ),
+      },
+    )
 
-/** Mark the current link across the navigation groups in `side`. */
-export let selectSideLink = (side: ParentNode, href: string): void => {
-  for (let link of side.querySelectorAll('.SideNav_Link[href]')) {
-    let current = link.getAttribute('href') == href
-    link.classList.toggle('SideNav_Link-on', current)
-    if (current) link.setAttribute('aria-current', 'page')
-    else if (link.getAttribute('aria-current') == 'page') {
-      link.removeAttribute('aria-current')
-    }
-  }
-}
+export { selectSideLink } from './side-nav.ts'
 
 /** What it is, in a line. */
 export let description =
@@ -70,6 +71,7 @@ export let description =
 /** A link is a line of its own; the one you are on stands out. */
 export let sheet = (c: Colors): Sheet => ({
   SideNav_Link: { block: true, fg: c.muted },
+  SideNav_Light: { hidden: true },
   'SideNav_Link-hover': { fg: c.text },
   'SideNav_Link-on': { fg: c.text, bold: true },
   SideNav_Note: { block: true, fg: c.muted },
@@ -116,7 +118,7 @@ export let specimens = (): Specimen[] => [
         h(
           SideNav,
           { mod: 'column', 'aria-label': 'Workspace' },
-          h(Link, { href: '#SideNav' }, 'Apps'),
+          h(Link, { href: '#SideNav', mod: 'hover' }, 'Apps'),
           h(
             Link,
             { href: '#SideNav', mod: 'on', 'aria-current': 'page' },

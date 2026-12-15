@@ -49,6 +49,7 @@ never into the one screen that needs it first.
 | files dropped, picked or pasted, uploaded with resume                 | `bindUploads` (`@yaks/ux/upload`)                                           |
 | a form's button showing the send it is waiting on                     | `@yaks/ux/sending`                                                          |
 | a picture, or a `data-lightbox` link, opened over the page and zoomed | `LightboxShell` (`@yaks/ux/lightbox`) and `lightboxes` (`-browser`)         |
+| a sidebar shared across pages, including its selected link and folds  | `@yaks/ux/sidebar-browser` and `@yaks/ux/sidebar`                           |
 | a sidebar opened by a sideways swipe                                  | `@yaks/ux/swipe`                                                            |
 | a pane resized by dragging its edge, or by keys on its grip           | `@yaks/ux/resize`                                                           |
 | whole rows only, in a list too long for its space                     | `fitList` (`@yaks/ux/fit-list`)                                             |
@@ -1049,3 +1050,17 @@ can reject individual suggestions before confirming the rest. Set
 `portrait: {component, property}` to fill an empty person portrait from their
 best confirmed crop. The returned function unmounts the tagger and closes its
 subscriptions.
+
+## Sidebar navigation
+
+Bind `bindSidebar(document, graph)` once per document. Give the sidebar
+`data-sidebar` with its owner's id and include `uxDoc` in the page graph.
+`Sidebar{current, collapsed, shut, folding}` lives there across page swaps. A
+view drawn in place can name its canonical link with `chooseSideLink`. Only a
+toggle starts the fold transition. A held page receives the graph's choice
+before the navigator applies its markup.
+
+Render the person's saved folds on the server. Run `sidebarScript()` in an
+inline `FIRST_PAINT` script after the links and in the picture's `prepare` hook.
+The same kit projection restores the folds and resolves the destination from the
+address before measurement. Only the folds persist between documents.

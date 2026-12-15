@@ -13,14 +13,6 @@
 .Prop-live > .Prop_Val {
   cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) {
-  :is(.Prop-live > .Prop_Val, .Prop_Hand, .Prop_Tab, .Prop_Row):hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-:is(.Prop-live > .Prop_Val, .Prop_Hand, .Prop_Tab, .Prop_Row):active:not(:disabled) {
-  background-image: var(--pressed-fill);
-}
 .Prop_Val-nil {
   color: var(--dim);
 }
@@ -32,7 +24,7 @@
   font-family: inherit;
   color: var(--muted);
   cursor: pointer;
-  background: none;
+  background-color: transparent;
   border: 0;
   padding: 0;
 }
@@ -64,7 +56,7 @@
   align-items: center;
   gap: calc(var(--half-gap) / 2);
   font: inherit;
-  background: none;
+  background-color: transparent;
   border: 0;
   color: var(--muted);
   padding: 2px var(--half-gap);
@@ -73,7 +65,7 @@
   min-height: var(--tap);
 }
 .Prop_Tab-on {
-  background: var(--soft);
+  background-color: var(--soft);
   color: var(--text);
 }
 .Prop_Row {

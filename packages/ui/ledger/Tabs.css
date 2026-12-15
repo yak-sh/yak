@@ -8,7 +8,7 @@
 .Tabs_Tab-on,
 .Tabs_Input:checked ~ .Tabs_Tab {
   color: var(--accent);
-  background: var(--card);
+  background-color: var(--card);
   border-color: var(--border2);
   border-bottom-color: var(--accent);
   border-bottom-style: double;

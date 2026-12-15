@@ -23,7 +23,8 @@
   transform-origin: left center;
   animation: shares-grow var(--motion-slow) var(--ease-out) both;
   animation-delay: calc(var(--i, 0) * var(--motion-stagger));
-  transition: filter var(--motion-fast) var(--ease-out);
+  transition: var(--press-transition), filter var(--motion-fast)
+    var(--ease-out);
 }
 .Shares_Share:nth-child(even) {
   background: color-mix(in srgb, var(--accent) 55%, var(--bg));

@@ -59,7 +59,7 @@ export let sheet = (c: Colors): Sheet => ({
 
 /** A press on a phone is its word in its colour; the one to press is filled. */
 export let native = (c: Colors): Native => ({
-  Button: { color: c.accent },
+  Button: { color: c.accent, paddingHorizontal: 16 },
   'Button-add': { color: c.muted },
   'Button-danger': { color: c.negative },
   'Button-go': { backgroundColor: c.accent, color: c.bg },

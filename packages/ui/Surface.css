@@ -13,6 +13,7 @@
     var(--edge-color));
   border-radius: inherit;
   filter: var(--edge-filter);
+  transition: border-color var(--motion-fast) var(--ease-out);
   pointer-events: none;
 }
 :is(.Surface, .Surface_Raised, .Surface_Press, .Card, .Button, .Menu)::after {
@@ -31,6 +32,39 @@
   font: inherit;
 }
 
+/* Flat presses keep their own background and selection under the wash.
+   A skin changes the same light and shade as for raised controls. */
+.Attachments_Picture-page,
+:is(button, a).Badge,
+.Body-typed,
+.Choices_Item,
+:is(.Composer_Attach, .Composer_Voice),
+.Contents_Link,
+.Doc-typed > .Doc_Title,
+:is(.Index_Head, .Index_Item),
+.Menu_Item,
+.Palette_Page,
+.Palette_Hit,
+.Passage:is(a, [data-href]),
+.Printed_Line,
+:is(.Prop-live > .Prop_Val, .Prop_Hand, .Prop_Tab, .Prop_Row),
+summary:is(.Setup_Line, .Setup_Head),
+:is(.Table_Heading-sorts, .Table_Toggle, .Table_Row-picks),
+.Table_Row-hover,
+.Tile-hover,
+.Tile:is(a, button, [data-href]) {
+  transition: var(--press-transition);
+  background-image: linear-gradient(var(--press-tint) 0 0);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:active, :disabled) {
+      --press-tint: var(--hover);
+    }
+  }
+  &:active:not(:disabled) {
+    --press-tint: var(--pressed);
+  }
+}
+
 .Card_Frame {
   --frame-rest: var(--frame-fill, var(--card-fill, var(--card)));
   background: var(--frame-rest);
@@ -43,23 +77,28 @@
 .Card_Frame-link {
   color: inherit;
   text-decoration: none;
-  transition: box-shadow var(--motion-fast) var(--ease-out);
+  transition: var(--press-transition);
+  background: linear-gradient(var(--press-tint) 0 0), var(--frame-rest);
 }
 @media (hover: hover) and (pointer: fine) {
   .Card_Frame-link:hover:not(:active) {
-    background: var(--hover-fill), var(--frame-rest);
+    --press-tint: var(--hover);
     box-shadow: var(--shadow);
   }
 }
 .Card_Frame-link:active {
-  background: var(--pressed-fill), var(--frame-rest);
+  --press-tint: var(--pressed);
   box-shadow: none;
 }
 :is(.Surface_Raised, .Surface_Press, .Menu, .Menu_Summary, .Button, .Card-button) {
   --lift: var(--raised-lift);
 }
-:is(.Surface_Raised, .Surface_Press) {
+.Surface_Raised {
   box-shadow: var(--raised-shadow);
+}
+.Surface_Press,
+:where([data-yak-kit] select:not(.Select_Native)) {
+  box-shadow: var(--press-shadow);
 }
 /* What it is raised off: a copy of its own shape --lift down and right,
    seen only past its edge. That is a hard box-shadow, which a browser draws
@@ -94,18 +133,22 @@
 :is(.Surface_Press) {
   cursor: pointer;
 }
-:where(.Surface_Press, .Button, .Card-button, .Menu_Summary, [data-yak-kit] :is(button:not(.Modal_Backdrop, .Tabs_Tab, .Sidecar_Item, .Sidecar_Yak, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
+:where(.Surface_Press:not(.Select-bare, :has(> .Select_Native:disabled)), .Button, .Card-button, .Menu_Summary, [data-yak-kit] :is(select:not(.Select_Native), button:not(.Modal_Backdrop, .Tabs_Tab, .Sidecar_Item, .Sidecar_Yak, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
   --press-face: var(--button-fill, var(--card));
   --press-hover-fill: color-mix(in srgb, var(--press-face),
     var(--press-wash) var(--press-brighten, var(--press-wash-weight)));
   --press-down-fill: color-mix(in srgb, var(--press-face),
     var(--press-down-wash) var(--press-wash-weight));
   /* The shadow changes depth. The pointer target stays in place. */
-  transition: box-shadow var(--motion-fast) var(--ease-out),
-    background-color var(--motion-fast) var(--ease-out);
+  transition: var(--press-transition);
 
+  /* Scale the space around a button's label with its type. The skin and
+     primary colour leave that geometry alone. */
+  &:where(.Button, button, input) {
+    padding: var(--button-padding, 0 1em);
+  }
   /* Native controls also need a known resting colour to mix from. */
-  &:where(button, input) {
+  &:where(button, input, select) {
     background: var(--press-face);
   }
   &.Button[data-example='hover'] {
@@ -169,9 +212,17 @@
 :is(textarea.Field, :where([data-yak-kit]) textarea):not(.Field-bare) {
   min-block-size: max(var(--control-height), var(--tap));
 }
-/* A select's wrapper owns the well, leaving its native control clear.
-   The focus ring goes outside it, keeping the inner shadow in place. */
-:where(.Surface_Well, .Field, [data-yak-kit] :is(select:not(.Select_Native), textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
+/* A native select has no wrapper to draw its raised face. */
+:where([data-yak-kit] select:not(.Select_Native)) {
+  border: var(--edge-width) solid var(--edge-color);
+  border-radius: var(--control-radius, var(--radius));
+  color: var(--text);
+  font: inherit;
+  padding-inline: var(--control-pad-inline, 1em);
+  cursor: pointer;
+}
+/* The focus ring sits outside a typing field's inset face. */
+:where(.Surface_Well, .Field, [data-yak-kit] :is(textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
   border: var(--edge-width) solid var(--edge-color);
   border-radius: var(--radius);
   background: var(--well);
@@ -179,7 +230,7 @@
   color: var(--text);
   font: inherit;
   filter: var(--well-filter);
-  &:is(:focus-within, [data-example='focus']):not(.Field-bare, .Select-bare) {
+  &:is(:focus-within, [data-example='focus']):not(.Field-bare) {
     border-color: var(--accent);
     outline: 2px solid var(--accent);
     outline-offset: 1px;

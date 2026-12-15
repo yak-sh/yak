@@ -32,7 +32,7 @@ import {
   SHOWN,
   type Swapped,
 } from '@yaks/ui/navigate'
-import { selectSideLink } from '@yaks/ui/SideNav'
+import { chooseSideLink } from '@yaks/ux/sidebar-browser'
 import { actionWords } from '@yaks/inbox/actions-browser'
 import type { UpdatesView } from './updates-view.ts'
 import { pageGraph } from './page-graph.ts'
@@ -141,7 +141,7 @@ export let show = (
       'form[data-side] input[name=back]',
     )
   ) back.value = view.here
-  selectSideLink(doc, link ?? view.link)
+  chooseSideLink(doc, link ?? view.link)
   across(doc, view)
   also()
   if (body) {
@@ -205,7 +205,7 @@ export let switching = (doc: Document, bind = canvases(doc)): void => {
       let link = app ? appLink : at ? said(at.el).link : here
       if (at?.el.hidden) show(doc, views, at.el, { link, also: choose })
       else {
-        selectSideLink(doc, link)
+        chooseSideLink(doc, link)
         choose()
       }
     }

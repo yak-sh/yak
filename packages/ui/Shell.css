@@ -65,6 +65,7 @@
   min-width: 0;
 }
 .Shell_Item {
+  transition: var(--press-transition);
   display: flex;
   align-items: center;
   gap: 10px;

@@ -18,14 +18,6 @@
   cursor: text;
   border-radius: var(--radius);
 }
-@media (hover: hover) and (pointer: fine) {
-  .Doc-typed > .Doc_Title:hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-.Doc-typed > .Doc_Title:active:not(:disabled) {
-  background-image: var(--pressed-fill);
-}
 .Doc-typed > .Doc_Title:not(:focus-within):has(> .Edit:empty)::before {
   content: 'Untitled';
   color: var(--dim);

@@ -31,22 +31,14 @@
 }
 .Choices_Item:where(button) {
   min-block-size: var(--tap);
-  background: transparent;
+  background-color: transparent;
   border: 0;
   font: inherit;
   text-align: start;
   overflow-wrap: anywhere;
 }
-@media (hover: hover) and (pointer: fine) {
-  .Choices_Item:hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-.Choices_Item:active:not(:disabled) {
-  background-image: var(--pressed-fill);
-}
 .Choices_Item-hover {
-  background-image: var(--hover-fill);
+  --press-tint: var(--hover);
 }
 .Choices_Item-on {
   background-color: var(--soft);

@@ -1,8 +1,8 @@
 /**
  * A select: one choice among several, shown in a box as tall as every
  * control beside it (--control-height), its words at the start and its caret (a
- * chevron up and down) at the end. It shares a text field's inset surface
- * and opens a list of its choices, the kit's `Menu`.
+ * chevron up and down) at the end. It shares a button's raised surface
+ * and opens a list of its choices in the kit's `Menu`.
  *
  * `<Select name value onChange>` holds a native `<select>` (`Select_Native`)
  * given every prop but the box's own (`mod`, `className`, `style`), and its
@@ -25,28 +25,28 @@ import { createElement as h, type HTMLAttributes } from 'react'
 import chevrons from 'lucide/dist/esm/icons/chevrons-up-down.mjs'
 // @ts-types="./lucide.d.ts"
 import plus from 'lucide/dist/esm/icons/plus.mjs'
-import { Button } from './Button.ts'
+import { Button, native as buttons } from './Button.ts'
 import { Field } from './Field.ts'
 import { Icon } from './Icon.ts'
 import { IconButton } from './IconButton.ts'
 import { Identity } from './Identity.ts'
 import { Menu } from './Menu.ts'
-import { bare, Surface, well } from './Surface.ts'
+import { bare, Surface } from './Surface.ts'
 import { block, el, type Part, type Props } from './el.ts'
 import type { Colors, Native, Specimen, Style } from './theme.ts'
 
-let Box = block(Surface.Well, 'Select', {
+let Box = block(Surface.Press, 'Select', {
   Native: 'select',
   Caret: 'span',
   Value: 'span',
 })
-let Summary = el(Surface.Well, 'Select_Button')
+let Summary = el(Surface.Press, 'Select_Button')
 
 /** The caret every Select ends in. */
-let caret = () =>
+let caret = (mod?: string) =>
   h(
     Box.Caret,
-    { 'aria-hidden': 'true' },
+    { mod, 'aria-hidden': 'true' },
     h(Icon, { of: chevrons, width: '1em', height: '1em' }),
   )
 
@@ -60,7 +60,7 @@ export let Select:
           Box,
           { as: 'span', mod, className, class: named, style },
           h(Box.Native, props, children),
-          caret(),
+          caret('native'),
         ),
       {
         /** A Select's box as a fold's summary: what is chosen, and the caret. */
@@ -101,10 +101,13 @@ export let sheet = (c: Colors): Sheet => ({
   Select_Caret: { hidden: true },
 })
 
-/** Native selects and menu triggers are both input wells. */
-export let native = (c: Colors, edge?: Style): Native => ({
-  Select: { ...well(c), ...edge },
-  Select_Button: { ...well(c), ...edge },
+/** The box wears the skin's button face. Its native picker gets the
+ * padding so the whole face opens the list. The picker draws its own caret. */
+export let native = (c: Colors, press: Style = buttons(c).Button): Native => ({
+  Select: { ...press, paddingHorizontal: 0 },
+  Select_Native: { ...bare, paddingHorizontal: press.paddingHorizontal },
+  'Select_Caret-native': { display: 'none' },
+  Select_Button: { ...press, paddingVertical: 10 },
   'Select-bare': bare,
 })
 
@@ -115,7 +118,12 @@ let row = (...kids: unknown[]) =>
   h(
     'div',
     {
-      style: { display: 'flex', gap: '.5rem', alignItems: 'center' },
+      style: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '.5rem',
+        alignItems: 'center',
+      },
     } as HTMLAttributes<HTMLDivElement>,
     ...kids as never[],
   )
@@ -187,7 +195,7 @@ let open = (
   )
 
 /** Every control in a row at one size, each as tall as the others whatever
- * it is: a Field, a Select, a Select.Button, a Button and an IconButton. A
+ * it is: a Field, both Selects, both Buttons and an IconButton. A
  * part holding smaller ones re-points --control-height to --control-small. */
 let controls = (height?: string) =>
   h(
@@ -213,6 +221,7 @@ let controls = (height?: string) =>
         ),
       ),
       h(Button, { type: 'button' }, 'Save'),
+      h(Button, { type: 'button', mod: 'go' }, 'Invite a friend'),
       h(IconButton, { of: plus, label: 'Add an app' }),
     ),
   )
@@ -231,6 +240,10 @@ export let specimens = (): Specimen[] => [
         'Most used',
       ),
     ),
+  ],
+  [
+    'Native select',
+    h('select', { 'aria-label': 'Sort' }, options('Recent', 'Name')),
   ],
   ['Every control', controls()],
   ['Every control, small', controls('var(--control-small)')],

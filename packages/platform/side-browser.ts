@@ -20,6 +20,7 @@
  */
 import { createElement as h, type ReactNode } from 'react'
 import { fragment } from '@yaks/html/dom'
+import { present, type Sidebar } from '@yaks/ux/sidebar'
 import type { Bundle } from '@yaks/graph'
 import type { Client, Watch } from '@yaks/client'
 import { afterPaint, morph, PAGE, SHOWN, type Swapped } from '@yaks/ui/navigate'
@@ -93,8 +94,10 @@ export let drawSide = (
   root: HTMLElement,
   view: SideView,
   rows: { spaces?: Bundle[]; apps?: Bundle[]; waiting?: Bundle[] },
+  choice?: Sidebar,
 ): void => {
-  drawParts(root, view, rows)
+  drawParts(root, view, rows, choice)
+  if (choice) present(root, choice)
   if (rows.waiting) countAcross(root.ownerDocument, waitingCounts(rows.waiting))
 }
 
@@ -102,11 +105,12 @@ let drawParts = (
   root: HTMLElement,
   view: SideView,
   rows: { spaces?: Bundle[]; apps?: Bundle[]; waiting?: Bundle[] },
+  choice?: Sidebar,
 ) => {
   if (!rows.spaces) return
   let doc = root.ownerDocument
   let counts = rows.waiting && waitingCounts(rows.waiting)
-  let collapsed = root.classList.contains('Sidebar-rail')
+  let collapsed = choice?.collapsed ?? false
   let apps = view.talk && rows.apps ? appsOf(rows.apps, view.talk.space) : []
   let parts = sideParts(view, pickedOf(rows.spaces), apps, counts)
   let whose = root.querySelector('.Sidebar_Whose')
@@ -134,6 +138,7 @@ let drawParts = (
 export let bindSide = (
   doc: Document,
   graph: (person: string) => Pick<Client, 'watch'>,
+  choice?: (person: string) => Sidebar | undefined,
 ): () => void => {
   let held: { key: string; watches: Watch[]; waiting?: Bundle[] } | undefined
   let close = () => {
@@ -155,7 +160,7 @@ export let bindSide = (
       spaces: rows(spaces),
       apps: rows(apps),
       waiting: held.waiting,
-    })
+    }, choice?.(view.person))
   }
   let page = () => {
     let view = viewOf(doc.querySelector<HTMLElement>(SIDE))

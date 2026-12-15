@@ -12,10 +12,15 @@
   padding: 0 4px;
   text-decoration: none;
 }
+.Chip:is(a, [data-href]),
+.Chip-suggestion::before {
+  transition: var(--press-transition);
+  background-image: linear-gradient(var(--press-tint) 0 0);
+}
 @media (hover: hover) and (pointer: fine) {
   .Chip:is(a, [data-href]):hover:not(:active),
   .Chip-suggestion:has(> a:hover:not(:active))::before {
-    background: var(--hover-fill), var(--chip-fill);
+    --press-tint: var(--hover);
   }
   .Chip:is(a, [data-href]):hover,
   .Chip-suggestion > a:hover {
@@ -24,7 +29,7 @@
 }
 .Chip:is(a, [data-href]):active,
 .Chip-suggestion:has(> a:active)::before {
-  background: var(--pressed-fill), var(--chip-fill);
+  --press-tint: var(--pressed);
 }
 .Chip-0 {
   --hue: var(--hue-0);

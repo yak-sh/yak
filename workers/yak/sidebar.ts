@@ -1,7 +1,9 @@
 // yaks.app's sidebar: one frame and navigation tree, specialized by data.
 import { createElement as h, type ReactNode } from 'react'
 import { Button, Form, Icon, layer, SideNav } from '@yaks/ui/parts'
-import { HOLD } from '@yaks/ui/navigate'
+import { sidebarScript } from '@yaks/ux/sidebar'
+import { CLASSES } from '@yaks/web/picture'
+import { FIRST_PAINT, HOLD } from '@yaks/ui/navigate'
 import { fitScript } from '@yaks/ux/fit-list'
 import { type IconName, icons } from '@yaks/platform/icons'
 import { Idle } from '@yaks/platform/mascot'
@@ -45,6 +47,8 @@ let fold = (at: NonNullable<Sidebar['fold']>) => {
       method: 'post',
       action: managePath('profile'),
       'data-side': '',
+      'data-show': 'Expand the sidebar',
+      'data-hide': 'Collapse the sidebar',
     },
     h(Form.Hidden, {
       name: 'sidebar',
@@ -80,6 +84,8 @@ export let Sidebar = (at: Sidebar) => {
       className: at.fold?.collapsed ? 'Sidebar Sidebar-rail' : 'Sidebar',
       id: 'menu',
       'data-swipe': '',
+      'data-sidebar': at.fold ? at.view?.person ?? '' : undefined,
+      [CLASSES]: 'Sidebar-rail SideNav-rail SideNav_Link-on Shell-shut',
       'aria-label': at.label,
       'data-side-view': at.view ? JSON.stringify(at.view) : undefined,
     },
@@ -152,6 +158,11 @@ export let Sidebar = (at: Sidebar) => {
           : null,
         // The apps list fitted as it is drawn, so the first paint shows
         // the side as it stays (@yaks/ux/fit-list).
+        at.fold &&
+          h('script', {
+            [FIRST_PAINT]: '',
+            dangerouslySetInnerHTML: { __html: sidebarScript() },
+          }),
         h('script', { dangerouslySetInnerHTML: { __html: fitScript() } }),
       ),
     ),

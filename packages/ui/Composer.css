@@ -128,14 +128,6 @@
   color: var(--muted);
   cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) {
-  :is(.Composer_Attach, .Composer_Voice):hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-:is(.Composer_Attach, .Composer_Voice):active:not(:disabled) {
-  background-image: var(--pressed-fill);
-}
 .Composer_Name {
   position: absolute;
   width: 1px;

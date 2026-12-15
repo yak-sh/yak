@@ -67,16 +67,6 @@ div.Setup_Line {
 summary.Setup_Line::after {
   margin-top: calc(.5lh - .2em);
 }
-/* A row that opens brightens under the pointer, as a press does
-   (Surface.css). */
-@media (hover: hover) and (pointer: fine) {
-  summary:is(.Setup_Line, .Setup_Head):hover:not(:active) {
-    background-image: var(--hover-fill);
-  }
-}
-summary:is(.Setup_Line, .Setup_Head):active {
-  background-image: var(--pressed-fill);
-}
 /* The check a done step wears where its logo was, a logo's size. */
 .Setup_Check {
   font-size: 1.9em;

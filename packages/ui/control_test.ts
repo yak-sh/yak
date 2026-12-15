@@ -1,9 +1,9 @@
 /** Every control stands one height a size, whatever it is and whatever the
  * skin: read through the kit's own stylesheet, a Field, a Select, a
- * Select.Button, a Button, an IconButton and a kit page's native ones in a
+ * Select.Button, both Button variants, an IconButton and native controls in a
  * row are each as tall as the others. Under a coarse pointer both sizes
  * rise together to 44px (2.75rem), the touch target. */
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertNotEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
@@ -28,6 +28,21 @@ let want = {
   coarse: ['max(2.75rem, 2.5rem)', 'max(2.75rem, 2.5rem)'],
 }
 
+let controls = [
+  'Field',
+  'Select',
+  'Select_Button',
+  'Button',
+  'Button-go',
+  'IconButton',
+]
+let shape = [
+  'padding',
+  'padding-inline',
+  'border-width',
+  'border-radius',
+  'box-shadow',
+]
 let HEIGHTS = [
   'height',
   'min-height',
@@ -68,6 +83,7 @@ let page = async (
   // Only the rules that say what is read here, each node matched once.
   let read = [
     ...HEIGHTS,
+    ...shape,
     'box-sizing',
     '--control-height',
     '--control-small',
@@ -131,32 +147,43 @@ let page = async (
     assertEquals(given(node, 'box-sizing').at(-1), 'border-box')
     return resolve(node, said[0].slice('block-size: '.length))
   }
-  return { document, height }
+  let geometry = (node: Element) =>
+    Object.fromEntries(
+      shape.map((property) => [property, given(node, property).at(-1)]),
+    )
+  return { document, height, geometry }
 }
 
 let pointers = Object.keys(want) as (keyof typeof want)[]
 for (let skin of [undefined, ...Object.keys(skins) as (keyof typeof skins)[]]) {
   for (let pointer of pointers) {
     test(`every control in a row stands one height a size, ${skin ?? 'unskinned'}, ${pointer} pointer`, async () => {
-      let { document, height } = await page(skin, pointer)
+      let { document, height, geometry } = await page(skin, pointer)
       let [def, small, native] = [...document.querySelectorAll('section')]
       let [tall, short] = want[pointer]
       for (
         let [section, stands] of [[def, tall], [small, short]] as const
       ) {
-        let controls = [
+        let parts = [
           ...section.querySelectorAll(
             '.Field, .Select, .Select_Button, .Button',
           ),
         ]
-        assertEquals(
-          controls.map((node) =>
-            ['IconButton', 'Field', 'Select', 'Select_Button', 'Button']
-              .find((name) => node.classList.contains(name))
-          ),
-          ['Field', 'Select', 'Select_Button', 'Button', 'IconButton'],
+        let names = parts.map((node) =>
+          controls.findLast((name) => node.classList.contains(name))
         )
-        assertEquals(controls.map(height), controls.map(() => stands))
+        assertEquals(names, controls)
+        assertEquals(parts.map(height), parts.map(() => stands))
+        let face = (name: string) => geometry(parts[names.indexOf(name)])
+        let button = face('Button')
+        assertEquals(button, face('Button-go'))
+        for (let name of ['Select', 'Select_Button']) {
+          let choice = face(name)
+          for (let key of ['border-width', 'border-radius', 'box-shadow']) {
+            assertEquals(choice[key], button[key], name + ' ' + key)
+          }
+        }
+        assertNotEquals(face('Field')['box-shadow'], button['box-shadow'])
       }
       let pressed = [...native.querySelectorAll('input, select, button')]
       assertEquals(pressed.map(height), pressed.map(() => tall))

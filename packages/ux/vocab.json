@@ -5,6 +5,36 @@
   },
   "title": "ux",
   "$defs": {
+    "Sidebar": {
+      "$id": "urn:uuid:4356e4f5-0fbd-4f37-a8ff-cc18921356e2",
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "The person's sidebar in this tab, shared by the pages the tab opens.",
+      "properties": {
+        "collapsed": {
+          "$id": "urn:uuid:31b5ec2c-a211-460a-bd34-d1dca11261e8",
+          "type": "boolean",
+          "description": "the navigation is folded to its icons"
+        },
+        "shut": {
+          "$id": "urn:uuid:70eeaaf7-781d-482d-a4f9-dc393140a565",
+          "type": "boolean",
+          "description": "the accompanying pane is put away"
+        },
+        "current": {
+          "$id": "urn:uuid:4242661e-06de-45c1-b188-68fe61f9931d",
+          "type": "string",
+          "description": "the selected link, including while its page is coming"
+        },
+        "folding": {
+          "$id": "urn:uuid:2cfcbab0-457c-472f-aacc-f45a72749a41",
+          "type": "boolean",
+          "description": "a toggle is moving the navigation"
+        }
+      }
+    },
     "Disclosure": {
       "$id": "urn:uuid:346094c7-7450-4ba8-aa08-54ad8d5a9bc1",
       "component": true,

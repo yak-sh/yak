@@ -12,10 +12,12 @@ import {
 } from './worker.ts'
 import {
   BUILD_HEADER,
+  CLASSES,
   FRESH,
   FRESH_URL,
   HELD_FILE,
   KEPT,
+  SCROLL,
   SHELL,
 } from './picture.ts'
 
@@ -787,6 +789,27 @@ test('a page with no picture of its own opens at once as the shell where the she
   await w.ask('/logout', { mode: 'navigate', method: 'POST' })
   await w.settled()
   assertEquals(await w.open('/manage/updates'), page('the updates'))
+})
+
+test('a picture and its shell restore layout before reading scroll geometry', async () => {
+  let w = worker(2, { prepare: 'document.rail = true' })
+  let snapshot = page(`<nav ${CLASSES}="rail" ${SCROLL}="end"></nav>`)
+  await w.leave('/manage/apps', snapshot, Date.now(), snapshot)
+  for (let at of ['/manage/apps', '/manage/people']) {
+    let html = (await w.open(at))!.split('<body>')[1]
+    let document = { rail: false, querySelectorAll: () => [pane] }
+    let pane = {
+      getAttribute: () => 'end',
+      get scrollHeight(): number {
+        return document.rail ? 200 : 100
+      },
+      scrollTop: 0,
+    }
+    for (let [, script] of html.matchAll(/<script>(.*?)<\/script>/gs)) {
+      new Function('document', 'location', script)(document, { hash: '' })
+    }
+    equal(pane.scrollTop, 200)
+  }
 })
 
 test('a picture that could not be replaced opens next from the network, once', async () => {

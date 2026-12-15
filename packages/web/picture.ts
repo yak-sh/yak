@@ -9,9 +9,9 @@
  * show again (`picture`): it has no scripts, and its frames are empty, so no
  * code from the release that drew it starts, and it says it is kept: `data-kept` on
  * its root and a status line, never passing for the page as it is now. The
- * one script it runs is its bootstrap (`BOOT`), which fetches the page as it
- * is now and writes it over the picture in place. Its scripts then run once,
- * as on any load.
+ * worker supplies its scripts to prepare the layout and restore scroll,
+ * and its bootstrap (`BOOT`), which fetches the current page and writes it
+ * over the picture in place. The page's scripts then run once, as on any load.
  *
  * A **shell** is the picture of the frame a site's pages share, for an
  * address with no picture of its own: the last page left, with what is its
@@ -33,6 +33,10 @@ export let SHELL = 'data-kept-shell'
 
 /** A document part that is read live and must never be kept in a picture. */
 export let LIVE = 'data-kept-live'
+
+/** Other classes the picture's preparation can apply before its first paint.
+ * Their rules belong in the picture even where the classes are absent. */
+export let CLASSES = 'data-kept-classes'
 
 /** The version of the site that drew a page, in markup and response headers. */
 export let BUILD = 'data-kept-build'
@@ -380,9 +384,9 @@ export let SCROLLING = `(() => {
 export let picture = (
   snapshot: string,
   at: number,
-  { shell = false, fromServer = false, ...said }:
+  { shell = false, fromServer = false, prepare, ...said }:
     & Boot
-    & { shell?: boolean; fromServer?: boolean } = {},
+    & { shell?: boolean; fromServer?: boolean; prepare?: string } = {},
 ): string =>
   snapshot
     .replace(SCRIPT, '')
@@ -395,10 +399,17 @@ export let picture = (
     )
     .replace(
       /<\/body\s*>/i,
-      (body) =>
-        snapshot.includes(SCROLL)
-          ? `<script>${SCROLLING}</script>${body}`
-          : body,
+      (body) => {
+        // Restore the layout before scrolling measures the panes. Only the
+        // site's worker supplies this script, never an earlier page.
+        let layout = prepare && snapshot.includes(CLASSES)
+          ? `<script>${prepare}</script>`
+          : ''
+        let scroll = snapshot.includes(SCROLL)
+          ? `<script>${SCROLLING}</script>`
+          : ''
+        return layout + scroll + body
+      },
     )
     .replace(
       /<head\b[^>]*>/i,

@@ -33,9 +33,6 @@ a.Chip {
   -webkit-user-select: none;
   user-select: none;
 }
-a.Chip:active {
-  transform: translate(1px, 1px);
-}
 a.Chip:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;

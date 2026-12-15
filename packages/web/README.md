@@ -86,15 +86,19 @@ only the rules of the page's sheets that something in it matches, so the picture
 made of it paints at once however long the page is. The worker (`keeping`) keeps
 the **picture** of each (`picture`): a snapshot whose scripts and frames never
 run and which says it is kept, `data-kept` on its root and a status line over
-it. Opening the page again answers the picture at once while the worker asks for
-the page as it is now, and the picture's one script writes that page over it
-when it comes, whose scripts then run once as on any load; a page that cannot be
-had leaves the picture, saying it is offline. The worker also answers files
-named by their bytes from what it kept. A push naming the page its notification
-opens (`opens`) keeps a picture of that page as it is when the push arrives, so
-opening it from the notification, or offline, shows what the push was about at
-once. Visiting an address it is told to forget at (signing out) forgets every
-kept page.
+it. A page in transition keeps its last complete picture until the new page
+arrives. Layouts that can change between visits name their possible classes in
+`data-kept-classes` so their rules survive. The worker's `prepare` script can
+then apply the viewer's current layout before restoring scroll positions.
+
+Opening the page again answers the picture at once while the worker asks for the
+page as it is now. The bootstrap writes that page over it when it comes. Its
+scripts run once as on any load. A page that cannot be had leaves the picture,
+saying it is offline. The worker also answers files named by their bytes from
+what it kept. A push naming the page its notification opens (`opens`) keeps a
+picture of that page as it is when the push arrives, so opening it from the
+notification, or offline, shows what the push was about at once. Visiting an
+address it is told to forget at (signing out) forgets every kept page.
 
 A site names the build that drew a page: `data-kept-build` on its document root
 for the snapshots its pages send, and the `x-yak-page-build` header on the page

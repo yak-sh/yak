@@ -29,6 +29,7 @@
     "./palette-browser": "./palette-browser.ts",
     "./modal-head": "./modal-head.ts",
     "./SideNav": "./SideNav.ts",
+    "./side-nav": "./side-nav.ts",
     "./Rows": "./Rows.ts",
     "./Report": "./Report.ts",
     "./Time": "./Time.ts",

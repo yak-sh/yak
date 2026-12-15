@@ -18,17 +18,18 @@
   min-height: 6rem;
   padding: 1.25rem 1rem;
   border-radius: var(--radius);
-  background: var(--bg);
+  transition: var(--press-transition);
+  background: linear-gradient(var(--press-tint) 0 0), var(--bg);
   text-align: center;
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
   .Drop_Zone:hover:not(:active, :has(.Drop_File:disabled)) {
-    background-image: var(--hover-fill);
+    --press-tint: var(--hover);
   }
 }
 .Drop_Zone:active:not(:has(.Drop_File:disabled)) {
-  background-image: var(--pressed-fill);
+  --press-tint: var(--pressed);
 }
 .Drop_Zone:has(.Drop_File:focus-visible) {
   --pencil: var(--accent);

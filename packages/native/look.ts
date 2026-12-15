@@ -56,7 +56,7 @@ export let drawing = (
     form: { flexDirection: 'row', gap: 8, alignItems: 'center' },
     button: {
       paddingVertical: 10,
-      paddingHorizontal: 14,
+      paddingHorizontal: 16,
       borderRadius: 10,
       color: c.accent,
       fontSize: 16,
@@ -71,12 +71,10 @@ export let drawing = (
     select: {
       fontSize: 16,
       color: c.text,
-      backgroundColor: c.surface,
-      borderColor: c.border,
-      borderWidth: 1,
       borderRadius: 10,
       paddingVertical: 10,
-      paddingHorizontal: 12,
+      paddingHorizontal: 16,
+      ...classes.Button,
     },
     input: {
       flex: 1,

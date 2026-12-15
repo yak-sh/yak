@@ -15,12 +15,13 @@
   flex: none;
 }
 .Tabs_Tab {
+  transition: var(--press-transition);
   font: inherit;
   -webkit-user-select: none; /* pressed, not read, even where it links */
   user-select: none;
   color: var(--muted);
   text-decoration: none; /* a tab that links reads as a tab */
-  background: none;
+  background: linear-gradient(var(--press-tint) 0 0);
   border: 1px solid transparent;
   border-radius: calc(var(--radius) - 2px);
   padding: 3px 4px;
@@ -35,19 +36,19 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .Tabs_Tab:hover:not(:active, :disabled, .Tabs-page > .Tabs_Tab-on) {
-    background-image: var(--hover-fill);
+    --press-tint: var(--hover);
   }
 }
 .Tabs_Tab:active:not(:disabled, .Tabs-page > .Tabs_Tab-on) {
-  background-image: var(--pressed-fill);
+  --press-tint: var(--pressed);
 }
 .Tabs_Tab-hover {
-  background-image: var(--hover-fill);
+  --press-tint: var(--hover);
 }
 .Tabs_Tab-on,
 .Tabs_Input:checked ~ .Tabs_Tab {
   color: var(--text);
-  background: var(--soft);
+  background-color: var(--soft);
   border-color: var(--border2);
 }
 /* Raised like a superscript; the shift is paint only, so the line keeps

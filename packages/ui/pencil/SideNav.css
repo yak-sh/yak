@@ -35,7 +35,6 @@
 }
 .SideNav_Link {
   box-sizing: border-box;
-  position: relative;
   min-height: 0;
   gap: .65rem;
   padding: .45rem .6rem;
@@ -52,13 +51,16 @@
   cursor: pointer;
 }
 .SideNav_Link-on {
-  --tab-panel: var(--nav-panel);
-  --tab-gap: 2px calc(-1.5 * var(--room)) 2px calc(100% - 1.5 * var(--room));
   z-index: 1;
 }
-.SideNav_Link-on::after {
-  border-right-width: var(--nav-shut);
+.SideNav_Light {
+  --tab-panel: var(--nav-panel);
+  --tab-gap: 2px calc(-1.5 * var(--room)) 2px calc(100% - 1.5 * var(--room));
   border-radius: var(--radius) var(--nav-tip) var(--nav-tip) var(--radius);
+}
+.SideNav_Light::after {
+  border-right-width: var(--nav-shut);
+  border-radius: inherit;
 }
 /* A rule between groups of links, stopping short of the edge. */
 .SideNav_Rule {
@@ -87,11 +89,12 @@
   }
 }
 @media (min-width: 701px) {
-  .SideNav_Edge .SideNav {
-    margin-right: calc(-1 * var(--nav-inset, 0px));
-    transition: margin-right var(--motion-slow) var(--ease-out);
+  .SideNav_Edge .SideNav:not(.SideNav-rail) .SideNav_Light {
+    right: calc(-1 * (var(--nav-inset, 0px) + var(--nav-gap, 0px)));
   }
-  .SideNav-rail .SideNav_Link {
-    padding-inline: .6rem calc(.6rem + var(--nav-inset, 0px));
+  .SideNav-rail {
+    --nav-shut: var(--stroke);
+    --nav-tip: var(--radius);
+    --nav-panel: transparent;
   }
 }

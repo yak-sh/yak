@@ -16,7 +16,9 @@
   padding: 0 0.9em;
   border-radius: 999px;
   overflow-wrap: anywhere; /* a long address wraps inside its pill */
-  background: var(--card-fill, var(--card));
+  transition: var(--press-transition);
+  background: linear-gradient(var(--press-tint) 0 0), var(--card-fill,
+    var(--card));
   color: var(--muted);
   cursor: pointer;
   -webkit-user-select: none; /* pressed, not read */
@@ -24,18 +26,19 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .Pills_Item:hover:not(:active, :has(> .Pills_Input:disabled, > .Pills_Remove)) {
-    background-image: var(--hover-fill);
+    --press-tint: var(--hover);
   }
 }
 .Pills_Item:active:not(:has(> .Pills_Input:disabled, > .Pills_Remove)) {
-  background-image: var(--pressed-fill);
+  --press-tint: var(--pressed);
 }
 .Pills_Item-on,
 .Pills_Item:has(> .Pills_Input:checked) {
   --edge-color: var(--accent);
   --pencil: var(--accent);
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  background: linear-gradient(var(--press-tint) 0 0),
+    color-mix(in srgb, var(--accent) 12%, var(--card));
 }
 .Pills_Input {
   position: absolute;
@@ -75,7 +78,7 @@
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: var(--remove-fill, none);
+  background: linear-gradient(var(--press-tint) 0 0), var(--remove-fill, none);
   box-shadow: none;
   color: var(--muted);
   text-decoration: none;
@@ -87,11 +90,11 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .Pills_Remove.IconButton:hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
+    --press-tint: var(--hover);
   }
 }
 .Pills_Remove.IconButton:active:not(:disabled) {
-  background-image: var(--pressed-fill);
+  --press-tint: var(--pressed);
 }
 .Pills_Remove.IconButton:focus-visible {
   outline: 2px solid var(--accent);

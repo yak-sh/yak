@@ -38,18 +38,10 @@
   padding: var(--half-gap);
   margin-right: var(--half-gap);
   color: var(--muted);
-  background: none;
+  background-color: transparent;
   border: 0;
   border-radius: var(--radius);
   cursor: grab;
-}
-@media (hover: hover) and (pointer: fine) {
-  .Palette_Page:hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-.Palette_Page:active:not(:disabled) {
-  background-image: var(--pressed-fill);
 }
 /* A kind's section label. The demoted variant (mail, comment) carries a
    divider so the navigational sections read as the palette's top. */
@@ -67,7 +59,7 @@
   cursor: pointer;
 }
 .Palette_Hit-sel {
-  background: var(--soft);
+  background-color: var(--soft);
 }
 .Palette_Message {
   display: block;

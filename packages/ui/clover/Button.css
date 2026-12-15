@@ -15,9 +15,6 @@
   border-radius: var(--control-radius);
   box-shadow: var(--press-shadow);
 }
-.Button:not(.Button-round, .IconButton, .Button-quiet) {
-  padding-inline: var(--control-pad-inline, .8rem);
-}
 .Button-quiet {
   --button-line: transparent;
   --button-fill: transparent;
@@ -34,7 +31,6 @@
 .Button-go {
   --press-brighten: var(--press-wash-weight);
   --button-fill: var(--accent);
-  --button-line: transparent;
   --button-ink: var(--action-ink, var(--bg));
 }
 .Button-go.Button-danger {

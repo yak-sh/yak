@@ -247,10 +247,13 @@ What moves:
   overlay links.
 - In every skin, `:hover` brightens pressable surfaces. `:active` darkens them
   even while the pointer remains over them. Raised controls change shadow depth
-  so the clickable area stays still. Use `--hover-fill` and `--pressed-fill`
-  over the resting background to keep its texture.
-- Fields, text areas and selects share the inset `Surface.Well`. Focus draws a
-  ring outside the well so its inner shadow stays visible.
+  so the clickable area stays still. Use `transition: var(--press-transition)`
+  on the resting control so its colour, edge and shadow blend through a click
+  into selection. Over a textured face, keep one gradient and change its
+  `--press-tint` between `--hover` and `--pressed`. Swapping gradients flickers.
+- Use the inset `Surface.Well` for text inputs and textareas. Focus draws a ring
+  outside the well so its inner shadow stays visible. Selects and menu buttons
+  share the raised `Surface.Press` with other buttons.
 - The menu icon turns ⋯ to ⋮ as its menu opens. Check marks spring in when a
   check is selected or a copy succeeds (`Done`).
 

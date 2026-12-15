@@ -28,16 +28,8 @@
   padding: 1px var(--half-gap);
   cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) {
-  .Tile:is(a, button, [data-href]):hover:not(:active, :disabled) {
-    background-image: var(--hover-fill);
-  }
-}
-.Tile:is(a, button, [data-href]):active:not(:disabled) {
-  background-image: var(--pressed-fill);
-}
 .Tile-hover {
-  background-image: var(--hover-fill);
+  --press-tint: var(--hover);
 }
 .Tile-on {
   background-color: var(--soft);

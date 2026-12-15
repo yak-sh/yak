@@ -40,7 +40,7 @@ export let sheet = (c: Colors): Sheet => ({
   Surface_Well: { fg: c.text, bg: c.surface },
 })
 
-/** Fields and choices share a recessed face on native screens too. */
+/** Text inputs and textareas have a recessed face on native screens too. */
 export let well = (c: Colors): Style => ({
   color: c.text,
   backgroundColor: c.surface,

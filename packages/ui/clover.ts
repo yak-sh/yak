@@ -41,6 +41,17 @@ let edge = (c: Colors) => ({
   borderColor: c.border2,
 })
 
+let press = (c: Colors) => ({
+  ...buttons(c).Button,
+  color: c.text,
+  backgroundColor: c.card,
+  borderRadius: control,
+  fontWeight: '700',
+  borderWidth: 1,
+  borderColor: c.border,
+  boxShadow: '0 1px 2px #341e0f33',
+})
+
 export let cloverSkin: Skin = {
   base: { over: at('./clover/base.css') },
   Surface: { over: at('./clover/Surface.css') },
@@ -59,15 +70,12 @@ export let cloverSkin: Skin = {
     over: at('./clover/Button.css'),
     native: (c) => ({
       ...buttons(c),
-      Button: {
-        color: c.text,
-        backgroundColor: c.card,
-        borderRadius: control,
-        fontWeight: '700',
-      },
+      Button: press(c),
       'Button-quiet': {
         color: c.accent,
         backgroundColor: 'transparent',
+        borderWidth: 0,
+        boxShadow: 'none',
         paddingHorizontal: 6,
       },
       'Button-round': { borderRadius: 99 },
@@ -77,7 +85,7 @@ export let cloverSkin: Skin = {
     over: at('./clover/Field.css'),
     native: (c) => fields(c, edge(c)),
   },
-  Select: { native: (c) => selects(c, edge(c)) },
+  Select: { native: (c) => selects(c, press(c)) },
   Card: {
     over: at('./clover/Card.css'),
     native: (c) => {

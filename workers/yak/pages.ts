@@ -245,7 +245,7 @@ ${
       : ''
   }${
     main.includes(' data-inbox-actions') ||
-      main.includes(' data-side-view=') &&
+      main.includes(' data-side') &&
         !main.includes(' data-operator-chat=')
       ? `<script type="module" src="${module('_inbox-actions.js')}"></script>`
       : ''
@@ -374,10 +374,6 @@ ${
   }${
     main.includes('data-idle')
       ? `<script src="${file('idle.js')}" defer></script>`
-      : ''
-  }${
-    main.includes('data-side')
-      ? `<script type="module" src="${module('side.js')}"></script>`
       : ''
   }${
     main.includes('data-note=')

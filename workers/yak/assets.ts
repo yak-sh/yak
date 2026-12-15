@@ -442,7 +442,6 @@ export let ASSETS: Asset[] = [
     'follow.js',
     'frames.js',
     'idle.js',
-    'side.js',
     'note.js',
     'cta.js',
     'saving.js',

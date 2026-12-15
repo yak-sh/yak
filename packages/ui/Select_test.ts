@@ -35,7 +35,7 @@ test('a Select is a box holding a native select ready to submit, and its caret',
   equal(select.getAttribute('name'), 'mode')
   equal(select.hasAttribute('required'), true)
   equal(select.querySelector('option[selected]')?.getAttribute('value'), 'live')
-  equal(box.lastElementChild?.className, 'Select_Caret')
+  equal(box.lastElementChild?.classList.contains('Select_Caret'), true)
   equal(box.lastElementChild?.getAttribute('aria-hidden'), 'true')
 })
 

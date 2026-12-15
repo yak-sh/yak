@@ -12,7 +12,8 @@
   margin: 0;
   padding: 2px var(--half-gap);
   border-radius: var(--radius);
-  background: var(--soft);
+  background: linear-gradient(var(--press-tint) 0 0), var(--soft);
+  transition: var(--press-transition);
   color: var(--text);
   line-height: 1.5;
   white-space: pre-wrap;
@@ -49,12 +50,12 @@
 }
 @media (hover: hover) and (pointer: fine) {
   a.Quote:hover:not(:active) .Quote_Text {
-    background-image: var(--hover-fill);
+    --press-tint: var(--hover);
   }
 }
 a.Quote:focus-visible .Quote_Text {
-  background-image: var(--hover-fill);
+  --press-tint: var(--hover);
 }
 a.Quote:active .Quote_Text {
-  background-image: var(--pressed-fill);
+  --press-tint: var(--pressed);
 }

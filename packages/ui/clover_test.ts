@@ -25,10 +25,14 @@ for (
       assertEquals(phone.Transcript_Bubble.backgroundColor, web.bubble)
       assertEquals(phone.Card.backgroundColor, web.card)
       assertEquals(phone.Field.color, web.text)
-      for (let part of ['Field', 'Select', 'Select_Button']) {
-        assertEquals(phone[part].backgroundColor, web.surface)
-        assert(String(phone[part].boxShadow).includes('inset'))
+      assertEquals(phone.Field.backgroundColor, web.surface)
+      assert(String(phone.Field.boxShadow).includes('inset'))
+      for (let part of ['Select', 'Select_Button']) {
+        assertEquals(phone[part].backgroundColor, phone.Button.backgroundColor)
+        assertEquals(phone[part].borderRadius, phone.Button.borderRadius)
+        assertEquals(phone[part].boxShadow, phone.Button.boxShadow)
       }
+      assertEquals(phone.Select_Native.backgroundColor, 'transparent')
     }
   })
 }

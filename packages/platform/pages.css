@@ -1443,28 +1443,9 @@
     overflow: hidden auto;
     overscroll-behavior: contain;
   }
-  /* Leave the scrollbar usable at either width. While folding, hide the
-     thumb without changing how much room it takes from the links. Two
-     names restart the animation if the person reverses the fold. */
-  @media (min-width: 701px) {
-    @keyframes Sidebar_Narrow {
-      from,
-      to {
-        scrollbar-color: transparent transparent;
-      }
-    }
-    @keyframes Sidebar_Widen {
-      from,
-      to {
-        scrollbar-color: transparent transparent;
-      }
-    }
-    .Sidebar_Scroll {
-      animation: Sidebar_Widen var(--motion-slow);
-    }
-    .Sidebar-rail .Sidebar_Scroll {
-      animation-name: Sidebar_Narrow;
-    }
+  /* Keep the scrollbar's space while the person folds the sidebar. */
+  .Sidebar[data-folding] .Sidebar_Scroll {
+    scrollbar-color: transparent transparent;
   }
   .Sidebar_Paper {
     direction: ltr;
@@ -1590,6 +1571,7 @@
     margin-block: calc(-1 * var(--room));
   }
   .Sidebar_Form {
+    display: grid;
     margin: 0;
   }
   .Sidebar_Close {
@@ -1600,7 +1582,9 @@
     margin: 0;
   }
   .Sidebar_Folder {
-    padding: .45rem;
+    inline-size: max(var(--control-height), var(--tap));
+    justify-content: center;
+    padding: 0;
   }
   .Sidebar_Shut,
   .Sidebar_Unshut {
@@ -1642,19 +1626,12 @@
       --nav-width: 15rem;
       width: var(--nav-width);
     }
-    .Sidebar_Space {
-      margin-right: calc(-1 * var(--sidebar-padding));
-      padding-right: var(--sidebar-padding);
-      border-radius: var(--radius) 0 0 var(--radius);
-    }
     .Sidebar-rail {
       --sidebar-padding: .5rem;
       width: 4.5rem;
     }
-    .Sidebar_Paper,
-    .Sidebar_Space {
-      transition: padding-inline var(--motion-slow) var(--ease-out),
-        margin-inline var(--motion-slow) var(--ease-out);
+    .Sidebar_Paper {
+      transition: padding-inline var(--nav-fold) var(--ease-out);
     }
     /* The fold button slides under the yak as the side narrows. */
     .Sidebar_Top:has(.Sidebar_Fold) {
@@ -1666,16 +1643,27 @@
       position: absolute;
       left: .4rem;
       max-width: max(36px, 100% - var(--control-height) - 1rem);
-      transition: left var(--motion-slow) var(--ease-out);
+      transition: var(--press-transition), left var(--nav-fold) var(--ease-out);
     }
     .Sidebar_Fold {
-      transition: margin-top var(--motion-slow) var(--ease-out);
+      transition: margin-top var(--nav-fold) var(--ease-out),
+        margin-right var(--nav-fold) var(--ease-out);
+    }
+    .Sidebar-rail .Sidebar_Top {
+      padding-inline: 0;
     }
     .Sidebar-rail .Sidebar_Fold {
       margin-top: calc(36px + .5rem);
+      margin-right: calc((100% - max(var(--control-height), var(--tap))) / 2);
     }
     .Sidebar-rail .Sidebar_Brand {
-      left: calc(1.75rem - 18px);
+      left: calc(50% - 18px);
+    }
+    .Sidebar-rail .Sidebar_Back {
+      align-self: center;
+      inline-size: max(var(--control-height), var(--tap));
+      justify-content: center;
+      padding: 0;
     }
     .Sidebar_Brand > img {
       flex: none;
@@ -1688,9 +1676,9 @@
     .Sidebar_Whose .Select_Button :is(.Select_Value, .Select_Caret) {
       overflow: hidden;
       white-space: nowrap;
-      transition: opacity var(--motion-fast) ease var(--motion-fast),
-        height var(--motion-slow) var(--ease-out),
-        margin-block var(--motion-slow) var(--ease-out);
+      transition: opacity var(--nav-fade) ease var(--nav-fade),
+        height var(--nav-fold) var(--ease-out),
+        margin-block var(--nav-fold) var(--ease-out);
 
       .Sidebar-rail & {
         opacity: 0;
@@ -1728,21 +1716,24 @@
     }
     .Sidebar_Whose .Select_Button,
     .Sidebar_Whose > :is(.Identity, .Identity_Add) {
-      transition: grid-template-columns var(--motion-slow) var(--ease-out),
-        column-gap var(--motion-slow) var(--ease-out);
+      max-inline-size: var(--nav-width);
+      margin-inline: auto;
+      inline-size: 100%;
+      transition: var(--press-transition),
+        max-inline-size var(--nav-fold) var(--ease-out),
+        grid-template-columns var(--nav-fold) var(--ease-out),
+        column-gap var(--nav-fold) var(--ease-out);
     }
     .Sidebar-rail .Sidebar_Whose > :is(.Identity, .Identity_Add),
     .Sidebar-rail .Sidebar_Whose .Select_Button {
+      max-inline-size: max(var(--control-height), var(--tap));
+      block-size: max(var(--control-height), var(--tap));
+      padding: 0;
       column-gap: 0;
       grid-template-columns: 1.5rem minmax(0, 0fr);
     }
-    /* Keep the whole row pressable, leaving only the avatar in view. */
     .Sidebar-rail .Sidebar_Whose .Select_Button {
-      --well: transparent;
       grid-template-columns: 1.5rem minmax(0, 0fr) 0;
-      border-color: transparent;
-      box-shadow: none;
-      filter: none;
     }
     .Sidebar-rail .Sidebar_Whose > .Identity .Identity_Text {
       height: 1.5rem;

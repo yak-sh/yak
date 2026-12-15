@@ -31,6 +31,7 @@
   pointer-events: none;
 }
 .Tabs_Tab {
+  transition: var(--press-transition);
   flex: 1 1 auto;
   display: flex;
   align-items: center;
@@ -44,7 +45,7 @@
   border: 1px solid transparent;
   border-bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0;
-  background: var(--surface-fill);
+  background: linear-gradient(var(--press-tint) 0 0), var(--surface-fill);
   color: var(--muted);
   font: inherit; /* a button's, as a label's is */
   font-size: .85rem;
@@ -68,14 +69,14 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .Tabs_Tab:hover:not(:active, :disabled, .Tabs-page > .Tabs_Tab-on) {
-    background-image: var(--hover-fill);
+    --press-tint: var(--hover);
   }
 }
 .Tabs_Tab:active:not(:disabled, .Tabs-page > .Tabs_Tab-on) {
-  background-image: var(--pressed-fill);
+  --press-tint: var(--pressed);
 }
 .Tabs_Tab-hover {
-  background-image: var(--hover-fill);
+  --press-tint: var(--hover);
 }
 .Tabs_Panel {
   order: 1;

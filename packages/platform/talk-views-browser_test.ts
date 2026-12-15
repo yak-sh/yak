@@ -1,5 +1,9 @@
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
+import { client } from '@yaks/client'
+import { loadVocab } from '@yaks/vocab'
+import { docs } from '@yaks/ux/vocab'
+import { bindSidebar } from '@yaks/ux/sidebar-browser'
 import { DRAW, type Drawing } from '@yaks/ui/navigate'
 import { switching } from './talk-views-browser.ts'
 import { PART, type TalkView, VIEW, VIEWED } from './talk-views.ts'
@@ -29,13 +33,19 @@ let view = (here: string, title: string, more: Partial<TalkView> = {}) =>
     } satisfies TalkView,
   ).replaceAll('"', '&quot;')
 
+let withSidebar = (doc: Document) => {
+  let front = client(loadVocab(docs), [], { vault: false, wireVault: false })
+  bindSidebar(doc, () => front)
+  return doc
+}
+
 // An Operator page opened at its conversation, its Updates standing hidden.
 let page = (appLinks = false) => {
   let { app, ...scope } = canvas(released())
   let attr = (value: unknown) => JSON.stringify(value).replaceAll('"', '&quot;')
   let { document } = parseHTML(`<html><head><title>Chat · Otto</title></head>
 <body><a class="Skip" href="#ask">Skip to the message box</a><div class="Talk">
-<aside id="menu" data-side-view="{&quot;talk&quot;:{&quot;all&quot;:false}}">
+<aside id="menu" data-sidebar="person" data-side-view="{&quot;talk&quot;:{&quot;all&quot;:false}}">
 <form data-side><input name="back" value="/club"></form>
 <a class="SideNav_Link SideNav_Link-on" aria-current="page" href="/club">Otto</a>
 <a class="SideNav_Link" href="/club/updates">Updates</a>
@@ -71,7 +81,7 @@ ${
       : ''
   }
 </div></body></html>`)
-  let doc = document as unknown as Document
+  let doc = withSidebar(document as unknown as Document)
   if (!appLinks) switching(doc)
   return doc
 }
@@ -301,7 +311,7 @@ test('a press from an app to another view lays the page out once: the app is gon
 let beside = () => {
   let { document } = parseHTML(`<html><head><title>Helper · Otto</title></head>
 <body><a class="Skip" href="#ask">Skip to the message box</a>
-<aside id="menu" data-side-view="{&quot;talk&quot;:{&quot;all&quot;:false}}">
+<aside id="menu" data-sidebar="person" data-side-view="{&quot;talk&quot;:{&quot;all&quot;:false}}">
 <a class="SideNav_Link" href="/club/updates">Updates</a></aside>
 <div class="Frame Talk Talk-zoomed">
 <a class="Talk_Out" ${PART}="/club/h" href="/club">Back</a>
@@ -316,7 +326,7 @@ let beside = () => {
     view('/club/updates', 'Updates')
   }" hidden><p>news</p></section>
 </div></div></body></html>`)
-  let doc = document as unknown as Document
+  let doc = withSidebar(document as unknown as Document)
   switching(doc)
   return doc
 }

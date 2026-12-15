@@ -14,7 +14,11 @@ let page = (mod?: string) =>
   h(
     Shell,
     { mod },
-    h(SideNav.Edge, { id: mod ? undefined : 'menu' }, 'Places'),
+    h(
+      SideNav.Edge,
+      { id: mod ? 'folding' : 'menu', 'data-folding': mod },
+      'Places',
+    ),
     h(Shell.Main, null, 'Page'),
     h(Shell.Grip),
     h(Shell.Aside, { id: mod ?? 'open' }, 'Details'),
@@ -56,14 +60,17 @@ let timings = (reduce: boolean) => {
 
 let duration = timings(false)
 let reduced = timings(true)
-let left = duration('menu').time
+let left = duration('folding').time
 let open = duration('open')
 let shut = duration('shut')
-let still = ['open', 'shut'].map((id) => parseFloat(reduced(id).time))
+let still = ['open', 'shut', 'folding'].map((id) =>
+  parseFloat(reduced(id).time)
+)
 
 test('desktop edges fold and unfold together, instantly with reduced motion', () => {
+  assertEquals(parseFloat(duration('menu').time), 0)
   assert(parseFloat(left) > 0)
   assert(open.value != shut.value)
   assertEquals([open.time, shut.time], [left, left])
-  assertEquals(still, [0, 0])
+  assertEquals(still, [0, 0, 0])
 })

@@ -6,6 +6,8 @@ import { client } from '@yaks/client'
 import { tips } from '@yaks/ui/parts'
 import { PAGE, SHOWN } from '@yaks/ui/navigate'
 import { ITEM, WANTED } from '@yaks/ux/context-menu'
+import { bindSidebar, chooseSideLink, sidebar } from '@yaks/ux/sidebar-browser'
+import { docs } from '@yaks/ux/vocab'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { pair } from '../sync/testing.ts'
@@ -57,7 +59,11 @@ let drawn = (view: SideView, spaces: Picked[], apps = [app('notes')]) => {
   let html = renderToString(
     h(
       'nav',
-      { class: 'Sidebar', 'data-side-view': JSON.stringify(view) },
+      {
+        class: 'Sidebar',
+        'data-sidebar': view.person,
+        'data-side-view': JSON.stringify(view),
+      },
       parts.personal ? section(parts.personal, false) : null,
       h(
         'div',
@@ -109,8 +115,8 @@ test('a collapsed side names existing and new app icons on hover and keyboard fo
   let { Event } = doc.defaultView!
   let time = clock()
   tips(doc, time)
-  root.classList.add('Sidebar-rail')
-  drawSide(root, talk, rows([ada], [app('notes', 'Notes')]))
+  let choice = { collapsed: true, current: '' }
+  drawSide(root, talk, rows([ada], [app('notes', 'Notes')]), choice)
   let current = root.querySelector('.SideNav-rail a')!
   let tip = () => doc.querySelector('[role=tooltip]')?.textContent
   current.querySelector('img')!.dispatchEvent(
@@ -125,7 +131,12 @@ test('a collapsed side names existing and new app icons on hover and keyboard fo
       pointerType: 'mouse',
     }),
   )
-  drawSide(root, talk, rows([ada], [app('notes'), app('lists', 'Lists')]))
+  drawSide(
+    root,
+    talk,
+    rows([ada], [app('notes'), app('lists', 'Lists')]),
+    choice,
+  )
   let added = root.querySelector('.SideNav-rail a[data-key="lists"]')!
   added.dispatchEvent(new Event('focusin', { bubbles: true }))
   await time.advance(0)
@@ -148,6 +159,24 @@ test('the side draws the apps its rows hold: one made, one renamed, one gone', (
     root.querySelector('.Sidebar_None')?.textContent,
     'None yet. Ask Otto to make one.',
   )
+})
+
+test('an app list refresh keeps the link chosen since the server drew the page', () => {
+  let view = { ...talk, talk: { ...talk.talk!, app: 'notes' } }
+  let apps = [app('notes'), app('lists')]
+  let root = drawn(view, [ada], apps)
+  let graph = client(loadVocab(docs), [], { vault: false, wireVault: false })
+  let stop = bindSidebar(root.ownerDocument, () => graph)
+  let lit = () =>
+    root.querySelector('[aria-current=page]')?.getAttribute('data-key')
+  equal(lit(), 'notes')
+  let link = root.querySelector('[data-key=lists]')!
+  chooseSideLink(root.ownerDocument, link.getAttribute('href')!)
+  equal(lit(), 'lists')
+  drawSide(root, view, rows([ada], apps), sidebar(graph, view.person))
+  equal(lit(), 'lists')
+  stop()
+  graph.close()
 })
 
 test('a second space puts Updates across spaces in, and its leaving takes it out', () => {

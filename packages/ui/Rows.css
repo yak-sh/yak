@@ -65,15 +65,22 @@
   min-width: 0;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  :is(.Rows_Link, .Rows_Toggle, .Rows_Item:has(.Rows_Open), .Rows_Item > .More-row > .More_Summary):hover:not(:active, :disabled) {
-    background-image: linear-gradient(light-dark(
-      color-mix(in srgb, var(--press-wash) 80%, transparent), var(--hover)
-    ) 0 0);
+.Rows_Link,
+.Rows_Toggle,
+.Rows_Item:has(.Rows_Open),
+.Rows_Item > .More-row > .More_Summary {
+  transition: var(--press-transition);
+  background-image: linear-gradient(var(--press-tint) 0 0);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:active, :disabled) {
+      --press-tint: light-dark(
+        color-mix(in srgb, var(--press-wash) 80%, transparent), var(--hover)
+      );
+    }
   }
-}
-:is(.Rows_Link, .Rows_Toggle, .Rows_Item:has(.Rows_Open), .Rows_Item > .More-row > .More_Summary):active:not(:disabled) {
-  background-image: var(--pressed-fill);
+  &:active:not(:disabled) {
+    --press-tint: var(--pressed);
+  }
 }
 .Rows_Link:focus-visible,
 .Rows_Item > .More-row > .More_Summary:focus-visible {
@@ -143,7 +150,7 @@
 .Rows_Toggle {
   font: inherit;
   color: var(--muted);
-  background: none;
+  background-color: transparent;
   border: 0;
   border-radius: var(--radius);
   padding: 0 4px;
