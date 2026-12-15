@@ -30,6 +30,7 @@ import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import {
   APPROVE,
+  backTo,
   barred,
   CALLBACK,
   callback,
@@ -283,12 +284,12 @@ test(
       303,
       'https://yaks.app/manage/ada/operator?enable=google-search-console',
     ])
-    for (let elsewhere of ['/manage/bo/operator', '//evil.test/x', 'x']) {
-      assertEquals(to(await refused(s.p.env, await begun(elsewhere))), [
-        303,
-        'https://yaks.app/manage/ada/connections?enable=google-search-console',
-      ])
-    }
+    // Begun elsewhere, it comes back to the space's connections page
+    // (`backTo`, checked below for every other address).
+    assertEquals(to(await refused(s.p.env, await begun('//evil.test/x'))), [
+      303,
+      'https://yaks.app/manage/ada/connections?enable=google-search-console',
+    ])
     // A return naming no attempt, or one already finished, has no page of
     // its own to go back to.
     assertEquals(to(await refused(s.p.env, null)), [
@@ -317,6 +318,29 @@ test(
     )
   },
 )
+
+test("a sign-in comes back to the page of its space it was begun on, and to the space's connections page from any other", () => {
+  let req = new Request(
+    'https://yaks.app/manage/connections?space=ada&enable=google-search-console',
+  )
+  let back = (path: string) => backTo({}, { slug: 'ada' }, req, path)
+  let page = (path: string) =>
+    `https://yaks.app${path}?enable=google-search-console`
+  assertEquals(back('/manage/ada/operator'), page('/manage/ada/operator'))
+  for (
+    let elsewhere of [
+      '/manage/bo/operator',
+      '/manage/ada',
+      '/manage/adam/operator',
+      '//evil.test/x',
+      'https://evil.test/manage/ada/x',
+      'x',
+      '',
+    ]
+  ) {
+    assertEquals(back(elsewhere), page('/manage/ada/connections'), elsewhere)
+  }
+})
 
 test(
   'a sign-in that returns to a browser other than the one that began it attaches nothing until the person there confirms it',

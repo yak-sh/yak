@@ -138,7 +138,7 @@ import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ceilings } from '@yaks/platform/plans'
 import { atCeiling } from '@yaks/platform/standing'
-import { apex, spaceHost, url } from '@yaks/platform/host'
+import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import type { Answer } from './apps.ts'
@@ -1383,7 +1383,7 @@ type Held = {
 }
 
 // The connections page of a space, where a sign-in begun there comes back to.
-export let pageOf = (env: Env, space: string) =>
+export let pageOf = (env: Host, space: string) =>
   manageAt(space, 'connections', env)
 
 /** The connections page opened to add one integration, still naming it while
@@ -1464,11 +1464,16 @@ let heard = async (env: Env, connection: string) =>
   await (await import('./chat.ts')).connected(env, connection)
     .catch((e) => caught(e, { request: 'chat listen', connection }))
 
-// Where a sign-in begun from one of the space's own pages (the Operator's
-// Add to Discord) comes back to: that page, still naming the testing
-// integrations, else the space's connections page. Any other address is not
-// the space's, and is ignored.
-let backTo = (env: Env, space: Space, req: Request, path: string) => {
+/** Where a sign-in begun from one of the space's own pages (the Operator's
+ * Add to Discord) comes back to: that page, still naming the testing
+ * integrations, else the space's connections page. Any other address is not
+ * the space's, and is ignored. */
+export let backTo = (
+  env: Host,
+  space: Pick<Space, 'slug'>,
+  req: Request,
+  path: string,
+) => {
   let page = pageOf(env, space.slug)
   let to = path.startsWith('/') && !path.startsWith('//')
     ? new URL(path, page)
