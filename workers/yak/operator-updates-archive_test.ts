@@ -1,0 +1,109 @@
+import { type Bundle, graph, mint } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
+import { notification, updatesOf } from '@yaks/platform/operator-updates'
+import { SHOWN } from '@yaks/platform/update-rows'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { equal, test } from '@yaks/testing'
+import { operatorVocab as vocab } from './operator-store.ts'
+
+let person = mint(), other = mint(), space = mint(), agent = mint()
+let at = (n: number) => new Date(Date.UTC(2026, 11, 1, 0, n)).toISOString()
+let notice = (words: string, n: number, to = person): Bundle => ({
+  ...notification({ to, subject: 'Archive test', words }),
+  created: { at: at(n), by: agent },
+})
+let mark = (row: Bundle, n?: number, actor = person): Bundle => ({
+  entity: { eid: mint() },
+  subscription: { actor, target: row.entity.eid },
+  archived: n == null ? {} : { at: at(n) },
+})
+let old = notice('Oldest card', 1)
+let lateMark = mark(old, 299)
+let archived = Array.from(
+  { length: 125 },
+  (_, i) => notice(`Card ${i}`, 20 + i),
+)
+let visible = Array.from(
+  { length: 150 },
+  (_, i) => notice(`Inbox ${i}`, 1000 + i),
+)
+let reopened = notice('New activity after archive', 300)
+let broadcast = { ...notice('Legacy broadcast', 151, space), archived: {} }
+let undated = notice('Undated mark', 152)
+let others = notice('Other reader’s archive', 153, space)
+let ask = {
+  entity: { eid: mint() },
+  decision: { question: 'Older question', choices: [] },
+  filed: { assignee: person, project: space },
+  created: { at: at(2), by: agent },
+}
+let request = { eid: mint() }
+let report = {
+  entity: { eid: derivedEid('operator-told|' + request.eid) },
+  notification: { to: person },
+  doc: { body: 'Internal report' },
+  created: { at: at(155), by: agent },
+}
+let driver = open(':memory:')
+let db = storage(driver, vocab)
+await db.install()
+await db.tx((tx) =>
+  tx.patch([
+    ...visible,
+    ...archived.flatMap((row, i) => [row, mark(row, 21 + i)]),
+    old,
+    lateMark,
+    reopened,
+    mark(reopened, 298),
+    broadcast,
+    undated,
+    mark(undated),
+    others,
+    mark(others, 154, other),
+    ask,
+    mark(ask, 3),
+    report,
+    mark(report, 156),
+    {
+      entity: request,
+      operator_request: { channel: 'wake' },
+      created: { at: at(154), by: agent },
+    },
+  ])
+)
+
+test('Archived ranks eligible updates and reads only thread roots near its page', async () => {
+  let g = graph({ vocab, storage: db })
+  let roots = new Set<string>()
+  let get = g.get.bind(g)
+  g.get = (eids, comps, opts) => {
+    if (!comps) { for (let eid of eids) roots.add(eid) }
+    return get(eids, comps, opts)
+  }
+  try {
+    let result = await updatesOf({ g, vocab }, person, space, SHOWN, {
+      archived: true,
+    })
+    equal(result.waiting, 0)
+    equal(result.updates.map((u) => [u.words, u.dismissed]), [
+      ['Older question', true],
+      ['Undated mark', true],
+      ['Legacy broadcast', true],
+      ...archived.slice(-(SHOWN - 3)).reverse().map((row) => [
+        (row.doc as { body: string }).body,
+        true,
+      ]),
+    ])
+    equal(roots.has(archived[60].entity.eid), false)
+    equal(visible.some((row) => roots.has(row.entity.eid)), false)
+    let history = await updatesOf({ g, vocab }, person, space, Infinity, {
+      q: 'Oldest card',
+    })
+    equal(history.updates.map((u) => [u.words, u.dismissed]), [
+      ['Oldest card', true],
+    ])
+  } finally {
+    driver.close()
+  }
+})

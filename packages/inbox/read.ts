@@ -273,6 +273,7 @@ let reader = async (
   has: Words,
   actor: string,
   scope?: string,
+  targets?: string[],
 ): Promise<Reader> => {
   let fields = [
     'entity.eid',
@@ -301,10 +302,14 @@ let reader = async (
       else person.push({ eid: r.eid, comps: { project: {} } })
     }
   }
+  let subscriptions = line`.subscription.actor=${actor}`
+  if (targets) {
+    subscriptions = line`${sub(subscriptions)}&.subscription.target=${targets}`
+  }
   let subs = has('subscription.actor')
     ? rows(
       await tx.read(
-        line`.subscription.actor=${actor}&.fields=${fields}`,
+        line`${sub(subscriptions)}&.fields=${fields}`,
       ),
     )
     : []
@@ -404,22 +409,25 @@ let conversation = async (
  * Text/direction searches read complete words on the server, then apply the
  * same pure policy; callers receive threads rather than the source history.
  * `scope` is the project the person stands in, when they read as one of its
- * people: what is addressed to it reaches them too. `target` asks about one
- * candidate through the same visibility and attention policy as the list. */
+ * people: what is addressed to it reaches them too. `target` and `targets`
+ * ask about selected roots through the same visibility and attention policy
+ * as the list. */
 export let readInbox = async (
   tx: ReadTx,
   vocab: Vocabulary,
   actor: string,
-  search: Search & { target?: string } = {},
+  search: Search & { target?: string; targets?: string[] } = {},
   scope?: string,
 ): Promise<Thread[]> => {
+  let targets = search.target ? [search.target] : search.targets
+  if (targets && !targets.length) return []
   let txGet = tx.get.bind(tx), txRead = tx.read.bind(tx)
   tx = {
     get: (ids, comps) => txGet(ids, comps, { native: true }),
     read: (q) => txRead(q, { native: true }),
   }
   let has = words(vocab)
-  let who = await reader(tx, has, actor, scope)
+  let who = await reader(tx, has, actor, scope, targets)
   let { read } = reads(
     tx,
     has,
@@ -428,8 +436,8 @@ export let readInbox = async (
   )
   let possible = candidates(who, has, search.within)
   let first = await read([
-    search.target && possible
-      ? line`${sub(possible)}&.entity.eid=${search.target}`
+    targets && possible
+      ? line`(${sub(possible)})&.entity.eid=${targets}`
       : possible,
   ])
   let all = await conversation(first, who, has, read, search)
@@ -441,7 +449,7 @@ export let readInbox = async (
   )
   let tasks = await read(whole(edges, (part) => dependents(part, has)))
   let found = threads(unique([...all, ...edges, ...tasks]), who, search)
-  return search.target ? found.filter((t) => t.eid == search.target) : found
+  return targets ? found.filter((t) => targets.includes(t.eid)) : found
 }
 
 /** Full authoritative words and messages for one thread, including archived

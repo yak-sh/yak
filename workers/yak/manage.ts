@@ -638,7 +638,7 @@ export let manage = async (
         env,
         space,
         who,
-        sidebar(),
+        sidebar(true, !filter.archived && loading(req)),
         filter,
         !lookingAhead(req),
         c,
@@ -1179,7 +1179,7 @@ let everyUpdate = async (
             home.who,
             roster.then(sideApps),
             false,
-            loading(req),
+            !filter.archived && loading(req),
           ),
       ),
       apps,
@@ -1190,7 +1190,7 @@ let everyUpdate = async (
     ),
     filter,
   )
-  if (answer.ok) warmApps(env, home.space, await roster)
+  if (answer.ok && !filter.archived) warmApps(env, home.space, await roster)
   return answer
 }
 

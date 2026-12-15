@@ -172,6 +172,8 @@ import {
   allUpdatesCards,
   allUpdatesIntro,
   type Apps,
+  archiveRead,
+  archiveUnavailable,
   DAY_WAIT,
   historyCards,
   type Seat,
@@ -2577,11 +2579,18 @@ export let updatesPage = async (
   if (filter.q || filter.archived) {
     let [found, beside] = await Promise.all([
       updatesAcross(env, [{ space, who }], { filter, dir }),
-      side,
+      filter.archived
+        ? archiveRead(
+          env,
+          Promise.resolve(side),
+          'Archived updates sidebar',
+          space.slug,
+        )
+        : side,
     ])
-    if (found.missed.length) throw found.missed[0].error
+    if (!filter.archived && found.missed.length) throw found.missed[0].error
     return c.measure('render', () =>
-      talkPage(env, space, who, beside, {
+      talkPage(env, space, who, beside ?? {}, {
         title: 'Updates',
         status: 200,
         listed: null,
@@ -2593,7 +2602,12 @@ export let updatesPage = async (
           space,
           who,
           base,
-          historyCards(env, found, () => beside.apps ?? [], { here, filter }),
+          found.missed.length
+            ? archiveUnavailable()
+            : historyCards(env, found, () => beside?.apps ?? [], {
+              here,
+              filter,
+            }),
           filter,
         ),
       }))
@@ -2765,10 +2779,14 @@ export let allUpdatesPage = async (
   let history = filter.q || filter.archived ? { here, filter } : undefined
   let cards = Promise.all([
     updatesAcross(env, seats, { seen: opened, filter, dir }),
-    apps,
+    filter.archived
+      ? archiveRead(env, apps, 'Archived updates app links', space.slug)
+      : apps,
   ]).then(([news, shelves]) => {
-    for (let { space, error } of news.missed) {
-      caught(error, { request: 'all updates', space: space.slug })
+    if (!filter.archived) {
+      for (let { space, error } of news.missed) {
+        caught(error, { request: 'all updates', space: space.slug })
+      }
     }
     // History draws no inbox, so it adds nothing to the installed page's
     // icon, as one space's history does (`updatesPage`).
@@ -2779,7 +2797,7 @@ export let allUpdatesPage = async (
       allUpdatesCards(
         env,
         news,
-        shelves,
+        shelves ?? new Map(),
         news.missed.map((m) => m.space),
         who.person ?? '',
         history,
@@ -2787,14 +2805,24 @@ export let allUpdatesPage = async (
       waiting ? run(addWaiting(null, String(waiting))) : null,
     ])
   }).catch((error) => {
-    caught(error, { request: 'all updates cards', space: space.slug })
-    return html(h(
+    caught(error, {
+      request: filter.archived ? 'Archived updates cards' : 'all updates cards',
+      space: space.slug,
+    })
+    return filter.archived ? html(archiveUnavailable()) : html(h(
       'p',
       { className: 'Note', role: 'status', 'data-updates-unavailable': '' },
       'Updates could not be loaded. Reload Updates to try again.',
     ))
   })
-  let beside = await side
+  let beside = filter.archived
+    ? await archiveRead(
+      env,
+      Promise.resolve(side),
+      'Archived updates sidebar',
+      space.slug,
+    ) ?? {}
+    : await side
   let chat = openingParts(env, space, who, 'new', beside)
   let slot = h('template', { 'data-update-cards': '' })
   return c.measure('render', () =>

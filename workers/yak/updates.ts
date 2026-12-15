@@ -51,6 +51,7 @@ import { daySlot, type Said } from '@yaks/platform/updates-day'
 export { type Apps, bySha, chatAt, draftAt }
 import { PICTURES } from '@yaks/session/conversation'
 import { background, caught } from '@yaks/workerd/defects'
+import { deadline } from '@yaks/fp'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { type Directory, directory, directoryOf, fetch } from './directory.ts'
 import { inApp } from './tool.ts'
@@ -88,8 +89,33 @@ export type Read = Updates & {
   offers: Update[]
 }
 
-/** A space whose Operator did not answer, and how it failed. */
-export type Missed = { space: Space; error: unknown }
+/** A space whose Operator did not answer. Archive reads already reported
+ * their failure. */
+export type Missed = { space: Space; error?: unknown }
+
+/** An archive snapshot finishes even if an Operator or the directory is
+ * unavailable. */
+export let ARCHIVE_WAIT = 3000
+
+/** Report a failed archive read where it is replaced by a partial page.
+ * A failure arriving after the deadline is still reported. */
+export let archiveRead = <T>(
+  env: Env,
+  asking: Promise<T>,
+  request: string,
+  space: string,
+): Promise<T | null> => {
+  let failed = (error: unknown) => caught(error, { request, space })
+  return deadline(
+    asking.catch((error) => {
+      failed(error)
+      return null
+    }),
+    { wait: ARCHIVE_WAIT, clock: env.CLOCK, failed },
+    null,
+    request,
+  )
+}
 
 type Asking = { seen?: boolean; filter?: UpdateFilter; dir?: Directory }
 
@@ -119,23 +145,29 @@ export let updatesAcross = async (
     : dir ?? directory(bound(env.DIRECTORY, fetch, env))
   let missed: Missed[] = []
   let read = await Promise.all(seats.map(async ({ space, who }) => {
+    let missing = (error?: unknown): Read => {
+      missed.push({ space, error })
+      return { space, waiting: 0, updates: [], cards: [], offers: [] }
+    }
     try {
-      let [{ updates, waiting }, offers] = await Promise.all([
+      let asking = Promise.all([
         operatorDoor(env, space, who, 'updates', args) as Promise<
           { updates: Update[]; waiting: number }
         >,
         index ? offersIn(index, space, who, q) : [],
-      ])
-      return {
+      ]).then(([{ updates, waiting }, offers]) => ({
         space,
         waiting: waiting + offers.filter((u) => u.needs).length,
         updates: [...updates, ...offers].map((u) => ({ ...u, space })),
         cards: updates,
         offers,
-      }
+      }))
+      return archived
+        ? await archiveRead(env, asking, 'Archived updates', space.slug) ??
+          missing()
+        : await asking
     } catch (error) {
-      missed.push({ space, error })
-      return { space, waiting: 0, updates: [], cards: [], offers: [] }
+      return missing(error)
     }
   }))
   let updates = read.flatMap((r) => r.updates).sort(newsOrder)
@@ -283,6 +315,15 @@ export let historyCards = (
     ),
   )
 
+export let archiveUnavailable = (space?: Space) =>
+  h(
+    'p',
+    { className: 'Note', role: 'status', 'data-updates-unavailable': '' },
+    `Archived updates${
+      space ? ` from ${space.operator} in ${space.title || space.slug}` : ''
+    } could not be loaded. Reload to try again.`,
+  )
+
 /** What the Updates page shows under its bar: the day, then what waits on
  * the person, the rows of their servers' `lists` that wait before the
  * Updates that need them, then what happened. */
@@ -411,7 +452,7 @@ export let allUpdatesCards = (
     Fragment,
     null,
     missed.map((space) =>
-      h(
+      history?.filter?.archived ? archiveUnavailable(space) : h(
         'p',
         { className: 'Note' },
         `${space.operator} in ${
@@ -420,12 +461,14 @@ export let allUpdatesCards = (
       )
     ),
     history
-      ? historyCards(
-        env,
-        news,
-        (space) => apps.get(space.slug) ?? [],
-        { back: ALL, ...history },
-      )
+      ? history.filter?.archived && missed.length && !news.updates.length
+        ? null
+        : historyCards(
+          env,
+          news,
+          (space) => apps.get(space.slug) ?? [],
+          { back: ALL, ...history },
+        )
       : listed(
         env,
         person,

@@ -18,7 +18,7 @@
  *
  * @module
  */
-import { line, sub } from '@yaks/query'
+import { type Built, line, sub } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { readInbox } from '@yaks/inbox/read'
@@ -42,7 +42,7 @@ import { entryStatus, topOf } from '@yaks/session'
 import type { OperatorStore } from './operator-store.ts'
 import { rootAt } from './operator-root.ts'
 
-type Store = OperatorStore
+type Store = Pick<OperatorStore, 'g' | 'vocab' | 'marks'>
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
@@ -209,13 +209,13 @@ let threadsOf = async (
   person: string,
   space: string,
   all = false,
-  target?: string,
+  targets?: string[],
 ) =>
   (await readInbox(
     store.g,
     store.vocab,
     person,
-    { within: WITHIN, all, target },
+    { within: WITHIN, all, targets },
     space,
   ))
     .filter((t) =>
@@ -403,7 +403,9 @@ export let updatesOf = async (
   most = MOST,
   filter: UpdateFilter = {},
 ): Promise<{ updates: Update[]; waiting: number }> => {
-  let { kept, abouts } = await keptOf(store, person, space, filter)
+  let { kept, abouts } = filter.archived && !filter.q
+    ? await archiveOf(store, person, space, most)
+    : await keptOf(store, person, space, filter)
   let shown = kept.slice(0, most)
   let held = shown.map((s) => s.row)
   let [shows, places] = await Promise.all([
@@ -484,6 +486,10 @@ let keptOf = async (
 ) => {
   let threads = (await threadsOf(store, person, space, archived || !!q))
     .filter((t) => q || t.archived == archived)
+  return await keptThreads(store, threads, q)
+}
+
+let keptThreads = async (store: Store, threads: Thread[], q?: string) => {
   let rows = await store.g.get(threads.map((t) => t.eid))
   let live = threads.map((t, i) => ({ t, row: rows[i] }))
   let abouts = await aboutsOf(store, live.map(({ row }) => row))
@@ -501,10 +507,99 @@ let keptOf = async (
   let kept = matching.filter(({ t }) =>
     !reports.has(t.eid) && !ended.has(t.eid)
   )
-  kept.sort((a, b) =>
-    +(b.t.lane == 'Needs you') - +(a.t.lane == 'Needs you') ||
-    b.t.at.localeCompare(a.t.at)
-  )
+  kept.sort(updateOrder)
+  return { kept, abouts }
+}
+
+let updateOrder = ({ t: a }: { t: Thread }, { t: b }: { t: Thread }) =>
+  +(b.lane == 'Needs you') - +(a.lane == 'Needs you') ||
+  b.at.localeCompare(a.at) || +b.blocking - +a.blocking ||
+  a.eid.localeCompare(b.eid)
+
+// The activity of a personally archived thread cannot be later than the
+// timestamp of its mark. Read those marks newest first and stop once an
+// older mark could not add a card. Undated marks, root-marked notifications,
+// and threads that could rank in Needs you go through the same inbox policy
+// first, since their rank cannot be bounded by the ordinary marks' times.
+let archiveOf = async (
+  store: Store,
+  person: string,
+  space: string,
+  most: number,
+) => {
+  type Kept = Awaited<ReturnType<typeof keptThreads>>['kept']
+  let kept: Kept = []
+  let abouts = new Map<string, Bundle>()
+  let seen = new Set<string>()
+  let take = async (page: Bundle[]) => {
+    let targets = page.flatMap((b) => {
+      let eid = String(comp(b, 'subscription')?.target ?? b.entity.eid)
+      if (seen.has(eid)) return []
+      seen.add(eid)
+      return [eid]
+    })
+    if (!targets.length) return
+    let threads = (await threadsOf(store, person, space, true, targets))
+      .filter((t) => t.archived)
+    let next = await keptThreads(store, threads)
+    kept = [...kept, ...next.kept].sort(updateOrder).slice(0, most)
+    let prior = abouts
+    abouts = new Map(kept.flatMap(({ row }) => {
+      let eid = String(comp(row, 'notification')?.about ?? '')
+      let about = next.abouts.get(eid) ?? prior.get(eid)
+      return about ? [[eid, about]] : []
+    }))
+  }
+  let pages = async function* (query: Built, floor?: () => Built) {
+    let after = line``
+    while (true) {
+      let page = await store.g.read(
+        line`${sub(query)}${sub(floor?.() ?? line``)}${
+          sub(after)
+        }&.order=-archived.at&.limit=${SHOWN}&.fields=subscription.target,archived.at`,
+      )
+      if (!page.length) return
+      yield page
+      if (page.length < SHOWN) return
+      after = line`&.after=${page.at(-1)!.entity.eid}`
+    }
+  }
+  if (most <= 0) return { kept, abouts }
+  let marks =
+    line`.subscription.actor=${person}&.archived&(.subscription.target.notification|.subscription.target.decision)`
+  let knock = store.vocab.assoc('knocks_target')
+    ? line`|.subscription.target.knocks_target`
+    : line``
+  let canNeed =
+    line`!subscription.target.archived&!subscription.target.completed&!subscription.target.cancelled&!subscription.target.decided&(.subscription.target.task|.subscription.target.decision${
+      sub(knock)
+    })`
+  for await (
+    let page of pages(
+      line`(.notification&.archived)|(${sub(marks)}&(!archived.at|(${
+        sub(canNeed)
+      })))`,
+    )
+  ) await take(page)
+  for await (
+    let page of pages(
+      line`${sub(marks)}&.archived.at`,
+      () => {
+        let last = kept.at(-1)?.t
+        return last?.at && kept.length == most
+          ? line`&.archived.at>=${last.at}`
+          : line``
+      },
+    )
+  ) {
+    await take(page)
+    let last = kept.at(-1)?.t
+    if (
+      last && kept.length == most &&
+      (last.lane == 'Needs you' ||
+        String(comp(page.at(-1), 'archived')?.at) < last.at)
+    ) break
+  }
   return { kept, abouts }
 }
 
@@ -553,7 +648,7 @@ export let theirs = async (
   space: string,
   eid: string,
 ) => {
-  let [found] = await threadsOf(store, person, space, true, eid)
+  let [found] = await threadsOf(store, person, space, true, [eid])
   if (!found) throw refuse('missing', 'That is not in your Updates.')
   return found
 }

@@ -1,13 +1,14 @@
 // A person's Updates from their space's Operator (@yaks/platform/operator-updates): what
 // it asks them, what it tells the space, a choice or words sent back into
 // their conversation, and what each has read.
-import { test } from '@yaks/testing'
+import { clock as testClock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
 import { decisionRequestId } from '@yaks/platform/operator-decisions'
 import { breakTask } from '@yaks/platform/task-rows'
 import { inputOf } from '@yaks/session/intake'
-import type { Comp } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
+import { within as tracked } from '@yaks/workerd/defects'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
 import {
@@ -27,7 +28,13 @@ import {
 import { updating } from './operator-updates.ts'
 import { parseHTML } from 'linkedom'
 import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
-import { chatAt, shownAnswer, updatesAnswer, updatesApply } from './updates.ts'
+import {
+  ARCHIVE_WAIT,
+  chatAt,
+  shownAnswer,
+  updatesAnswer,
+  updatesApply,
+} from './updates.ts'
 import { clock } from './timing.ts'
 import { attachmentKey } from '@yaks/platform/attachment-key'
 import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
@@ -767,6 +774,107 @@ test('history asks the Operator only for what it draws', async () => {
     ),
     [{ q: 'footpath' }],
   )
+})
+
+let archiveFixture = async () => {
+  let space = (await directoryOf(p.env.STORE).at(eid))!
+  let who = { person: ada, role: 'owner' as const }
+  let time = testClock()
+  let reports: Bundle[] = []
+  let env = {
+    ...p.env,
+    CLOCK: time,
+    ERRORS: {
+      send: (rows: Bundle[]) => {
+        reports.push(...rows)
+        return Promise.resolve()
+      },
+    },
+  }
+  let errors = () =>
+    reports.filter((row) => row.error).map((row) => ({
+      request: ((row.error as Comp).tags as Comp).request,
+      space: ((row.error as Comp).tags as Comp).space,
+      value: (row.exception as Comp).value,
+    }))
+  return { env, time, space, who, errors }
+}
+
+test('All updates finishes Archived with the spaces that answered and reports a stalled one', async () => {
+  let { env, time, space, who, errors } = await archiveFixture()
+  let stalled = { ...space, eid: crypto.randomUUID(), slug: 'slow' }
+  let late = Promise.withResolvers<Response>()
+  let words = 'An archived update from a space that answered.'
+  let updates: Update[] = [{
+    eid: crypto.randomUUID(),
+    needs: false,
+    at: '2026-12-15T00:00:00Z',
+    unread: false,
+    dismissed: true,
+    words,
+  }]
+  env.BUILDER = {
+    idFromName: (name) => name,
+    get: (name) => ({
+      fetch: () =>
+        name == stalled.eid
+          ? late.promise
+          : Promise.resolve(Response.json({ updates, waiting: 0 })),
+    }),
+  }
+  let home = { space, who }
+  try {
+    let doc = await tracked(env, {}, async () => {
+      let answer = await allUpdatesPage(
+        env,
+        home,
+        [home, { space: stalled, who }],
+        {},
+        Promise.resolve(new Map()),
+        true,
+        clock(),
+        undefined,
+        { archived: true },
+      )
+      let markup = answer.text()
+      await time.advance(ARCHIVE_WAIT)
+      return parseHTML(await markup).document
+    })
+    assertStringIncludes(doc.querySelector('#content')!.textContent!, words)
+    assertStringIncludes(
+      doc.querySelector('[data-updates-unavailable]')!.textContent!,
+      'Reload to try again.',
+    )
+    assertEquals(errors(), [{
+      request: 'Archived updates',
+      space: 'slow',
+      value: `Archived updates timed out after ${ARCHIVE_WAIT} ms`,
+    }])
+  } finally {
+    late.resolve(Response.json({ updates: [], waiting: 0 }))
+  }
+})
+
+test('a space’s Archived page says when its Operator read failed and reports the error', async () => {
+  let { env, space, who, errors } = await archiveFixture()
+  env.BUILDER = {
+    idFromName: (name) => name,
+    get: () => ({
+      fetch: () => Promise.reject(Error('The Operator archive read failed')),
+    }),
+  }
+  let doc = await tracked(env, {}, async () =>
+    parseHTML(
+      await (await updatesPage(env, space, who, {}, { archived: true })).text(),
+    ).document)
+  let unavailable = doc.querySelector('[data-updates-unavailable]')
+  assertStringIncludes(unavailable!.textContent!, 'Reload to try again.')
+  assertEquals(doc.body.textContent!.includes('Nothing archived'), false)
+  assertEquals(errors(), [{
+    request: 'Archived updates',
+    space: space.slug,
+    value: 'The Operator archive read failed',
+  }])
 })
 
 test('a run nobody watches that fails on yaks.app tells its person so, plainly, once', async () => {
