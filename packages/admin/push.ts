@@ -38,6 +38,10 @@
 // a request. `on-release.ts` runs on the box that releases and is not the
 // app's, so it is not sent.
 //
+// Nor is a test of the repository's own suite (`repoTest`): it imports what
+// only this repository has, and yaks.app runs every test an app holds on each
+// deploy, where it could not load. A test an app can run is sent.
+//
 // The one file the app holds that git need not is the package-lock.json the
 // compile writes beside a package.json (workers/yak esbuild.ts): it pins what
 // the deploy installed, so a push keeps it while its package.json is pushed,
@@ -207,6 +211,33 @@ let ASSET =
 /** Whether the file at `path` is a picture, PDF, font or sound whose bytes git does
  * not keep (apps/.gitignore): every one but the app's icon. */
 export let asset = (path: string) => ASSET.test(path) && path != 'icon.png'
+
+let IMPORTED = /\b(?:from|import)\s*\(?\s*(['"])([^'"\n]+)\1/g
+
+// Whether a relative import from the file at `path` leaves the app's directory.
+let leaves = (path: string, spec: string) => {
+  if (!spec.startsWith('.')) return false
+  let depth = path.split('/').length - 1
+  for (let part of spec.split('/')) {
+    if (part == '..') depth--
+    else if (part != '.') depth++
+    if (depth < 0) return true
+  }
+  return false
+}
+
+/// repoTest({ path: 'a_test.ts', content: "import { test } from '@yaks/testing'" }) -> true
+/// repoTest({ path: 'a_test.ts', content: "import { b } from '../b.ts'" }) -> true
+/// repoTest({ path: 'lib/a_test.ts', content: "import { b } from '../b.ts'" }) -> false
+/// repoTest({ path: 'a.ts', content: "import { test } from '@yaks/testing'" }) -> false
+/** Whether a file is a test of the repository's suite rather than the app's:
+ * one that imports @yaks/testing or a file outside the app's directory, which
+ * no app can load. */
+export let repoTest = (f: File): boolean =>
+  /_test\.[jt]sx?$/.test(f.path) && 'content' in f &&
+  [...f.content.matchAll(IMPORTED)].some(([, , spec]) =>
+    /^@yaks\/testing(\/|$)/.test(spec) || leaves(f.path, spec)
+  )
 
 /** Every file under `dir`, paths relative to it, dotfiles left out, sorted.
  * A link to a file is that file's bytes, so an app can serve a file kept in a
@@ -469,10 +500,11 @@ let made = async (
 }
 
 /**
- * Make the app hold exactly `local`, released as a version, along with each
- * picture, PDF, font or sound it holds that `local` lacks. An app
- * that does not exist yet is created first. A refusal of its file list is
- * passed through unless the platform says the app is missing.
+ * Make the app hold exactly `local`, less the repository's own tests
+ * ({@link repoTest}), released as a version, along with each picture, PDF,
+ * font or sound it holds that `local` lacks. An app that does not exist yet is
+ * created first. A refusal of its file list is passed through unless the
+ * platform says the app is missing.
  */
 export let push = (
   ask: Ask,
@@ -573,11 +605,15 @@ let pushing = async (
       ),
     )
   }
+  // Left out only now, so a change made to one on the platform was first merged
+  // against the checkout's text.
+  let shas = new Map(local.map((f, i) => [f.path, hashes[i]]))
+  local = local.filter((f) => !repoTest(f))
   // A retry may find the deletion already staged in its draft.
   relock ||= held.lockRemoved && local.some((f) => f.path == LOCK)
   let keep = new Set([...local.map((f) => f.path), ...opts.keep ?? []])
-  let changed = local.filter((f, i) =>
-    !(relock && f.path == LOCK) && held.held.get(f.path) != hashes[i]
+  let changed = local.filter((f) =>
+    !(relock && f.path == LOCK) && held.held.get(f.path) != shas.get(f.path)
   )
   let gone = [...held.held.keys()].filter((p) =>
     relock && p == LOCK || !keep.has(p) && !pinned(p, keep) && !asset(p)

@@ -3,6 +3,7 @@
 // the whole suite over doors the host supplies (a compiler, a branch of the
 // app's store, an evaluator). app_test and every deploy run the same suite.
 import { past } from '@yaks/benchmark/ratchet'
+import { own } from './versions.ts'
 
 export type TestResult = { path: string; name: string; error?: string }
 
@@ -28,8 +29,11 @@ export let testsSaid = (fail: OnFail): string =>
       'before it, and the failure reported',
   })[fail]
 
+/// testPaths(['b_test.ts', 'a_test.js', 'esbuild/b_test.ts', 'b.ts']) -> ['a_test.js', 'b_test.ts']
+/** The app's test files among its paths, or those `asked` for: what a person
+ * wrote, never the copy a deploy compiled of one. */
 export let testPaths = (paths: string[], asked?: string[]): string[] => {
-  let tests = paths.filter((p) => /_test\.[jt]s$/.test(p)).sort()
+  let tests = own(paths).filter((p) => /_test\.[jt]s$/.test(p)).sort()
   return asked?.length
     ? [...new Set(asked)].filter((p) => tests.includes(p))
     : tests

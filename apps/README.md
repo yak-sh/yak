@@ -15,7 +15,9 @@ yak admin push apps/<name> --as admin --message "<what changed and why>"
 It creates the app when it does not exist yet (`app_new`), writes every file
 (`app_files`), deletes each file the directory no longer has, and releases the
 version (`app_deploy`). The app's slug is the directory's name unless `--app`
-names another, and `--space` picks the space when the account has several.
+names another, and `--space` picks the space when the account has several. Tests
+that import `@yaks/testing` or a file outside the app's directory run in this
+repository's suite and are not pushed; every deploy runs the tests an app holds.
 
 A change made to an app on the platform is carried into git, never pushed over:
 its space's Operator fixing it, or its `copy.json` (@yaks/copy) edited on the

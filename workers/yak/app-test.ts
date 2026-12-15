@@ -76,27 +76,19 @@ async (name: string, json: string): Promise<Answered> => {
     path,
     async (
       response,
-    ) => (console.log(
-      'CALL',
-      name,
-      q,
-      response.headers.get('x-yak-stmts'),
-      response.headers.get('x-yak-rows'),
-      response.headers.get('x-yak-hops'),
-    ),
-      {
-        statements: counted(response, 'x-yak-stmts'),
-        rows: counted(response, 'x-yak-rows'),
-        answer: response.ok
-          ? {
-            content: [],
-            structuredContent: { result: await response.json() },
-          }
-          : {
-            content: [{ type: 'text', text: await response.text() }],
-            isError: true,
-          },
-      }),
+    ) => ({
+      statements: counted(response, 'x-yak-stmts'),
+      rows: counted(response, 'x-yak-rows'),
+      answer: response.ok
+        ? {
+          content: [],
+          structuredContent: { result: await response.json() },
+        }
+        : {
+          content: [{ type: 'text', text: await response.text() }],
+          isError: true,
+        },
+    }),
     init,
     headers,
   )

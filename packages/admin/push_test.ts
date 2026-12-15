@@ -357,6 +357,29 @@ test('a push leaves the app holding exactly the directory, released once', async
   assertEquals(said[0], 'wrote 1 file, deleted old.js')
 })
 
+test('a push leaves out the tests only the repository can run, and deletes one sent before', async () => {
+  let ours = {
+    path: 'a_test.ts',
+    content: "import { test } from '@yaks/testing'",
+  }
+  let outside = { path: 'b_test.ts', content: "import { b } from '../x/b.ts'" }
+  let app = { path: 'c_test.ts', content: "import { c } from './c.ts'" }
+  let p = platform({ mail: new Map([['a_test.ts', ours]]) })
+  await push(p.ask, [ours, outside, app, file('c.ts')], { app: 'mail' })
+  assertEquals(p.held('mail'), ['c.ts', 'c_test.ts'])
+})
+
+test('a repository test changed on the platform is merged into git, not sent back', async () => {
+  let head = "import { test } from '@yaks/testing'\n"
+  let r = await fixed(
+    { 'a_test.ts': head + 'fixed\n' },
+    { 'a.ts': ['a\n'], 'a_test.ts': [head + 'old\n'] },
+    { 'a.ts': 'a\n', 'a_test.ts': head + 'old\n' },
+  )
+  assertEquals(r.wrote, [{ path: 'a_test.ts', content: head + 'fixed\n' }])
+  assertEquals(r.held, ['a.ts'])
+})
+
 test('a release adds what its on-release.ts makes from its files and the pictures it holds', async () => {
   let shop = new Map([[
     'cover.png',
