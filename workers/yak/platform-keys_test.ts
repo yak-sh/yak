@@ -11,15 +11,22 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import { line } from '@yaks/query'
 import { secretEid } from '@yaks/secrets'
 import { ELEVENLABS } from '@yaks/speech'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { d1, interceptAll } from '../../packages/d1/testing.ts'
 import { comp, connecting, ctxOf } from './connections.ts'
-import { directoryOf, seeding, stamp } from './directory.ts'
+import {
+  directoryOf,
+  fetch as directoryFetch,
+  seeding,
+  stamp,
+} from './directory.ts'
+import { STALL } from './directory-copy.ts'
+import { servingCopy } from './serving-probe.ts'
 import { endpoints } from './endpoints.ts'
 import { meta } from './speaks.ts'
 import { invokePackage } from './package-tools.ts'
 import { phoneAddress, phoneNamed, phoneOf, textable } from './phones.ts'
-import { keyed } from './platform-keys.ts'
+import { keyed, platformKeys } from './platform-keys.ts'
 import { connector, fresh as kernel, signIn } from './probe.ts'
 import type { Env } from './env.ts'
 import { speaking } from './speech.ts'
@@ -124,6 +131,57 @@ test('a Worker secret answers until its connection is given, and the connection 
   let key = () => keyed(next).then((env) => env.ANTHROPIC_API_KEY)
   assertEquals(await Promise.all([key(), key()]), ['pasted', 'pasted'])
   assertEquals({ ...await keyed(next) }.ANTHROPIC_API_KEY, 'pasted')
+})
+
+test('platform credentials use the vault while their directory metadata answers from the copy', async () => {
+  let name = await given('probe-copy', 'PROBE_COPY', 'earlier', [
+    'copy.example.test',
+  ])
+  let copy = servingCopy()
+  let publish = copy.publish!
+  let bodies: string[] = []
+  copy.publish = (...entry) => {
+    bodies.push(entry[2])
+    return publish(...entry)
+  }
+  let time = clock(Date.now())
+  let paused = false
+  let resume = Promise.withResolvers<void>()
+  let env = fresh({
+    CLOCK: time,
+    DIRECTORY: {
+      fetch: (req: Request) =>
+        paused
+          ? resume.promise.then(() => directoryFetch(req, p.env))
+          : directoryFetch(req, p.env),
+    },
+    SERVING_COPY: { idFromName: (name: string) => name, get: () => copy },
+  })
+  assertEquals((await platformKeys(env)).PROBE_COPY, 'earlier')
+  await p.settled()
+  assert(bodies.length > 0)
+  assert(bodies.every((body) => !body.includes('earlier')))
+
+  let vault = vaultOf(p.env),
+    eid = secretEid(name),
+    saved = await vault.read(eid)
+  assert(saved)
+  await vault.seal(eid, { ...saved, value: 'rotated' })
+  paused = true
+  let read = false
+  let keys = platformKeys(env).then((rows) => {
+    read = true
+    return rows
+  })
+  try {
+    for (let step = 0; step < 8 && !read; step++) await time.advance(STALL)
+    assert(read, 'the copy answers without the directory')
+    assertEquals((await keys).PROBE_COPY, 'rotated')
+  } finally {
+    paused = false
+    resume.resolve()
+    await keys
+  }
 })
 
 test('a cold key refresh reads the vault once and keeps other bindings when one key cannot open', async () => {

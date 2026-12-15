@@ -11,7 +11,7 @@
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { overlaid } from '@yaks/host/config'
 import { turns } from '@yaks/fp'
-import { line } from '@yaks/query'
+import { line, whole } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
 import { type Env, hasStore } from './env.ts'
 import { inFlight } from './lib/shared.ts'
@@ -94,12 +94,19 @@ export let platformKeys = async (
   env: Partial<Env>,
 ): Promise<Record<string, string>> => {
   if (!hasStore(env) || !vaulted(env)) return {}
-  let [{ keysOf }, { ctxOf }] = await Promise.all([
+  let [{ keysOf }, { ctxOf }, { directoryAt }] = await Promise.all([
     import('@yaks/connections'),
     import('./connections.ts'),
+    import('./directory.ts'),
   ])
   // OAuth's environment inherits the Worker's bindings.
   let c = ctxOf(env)
+  if (!env.META && env.SERVING_COPY) {
+    // The directory copy supplies connection metadata. keysOf still obtains
+    // current credential values from the vault, and writes through the primary.
+    let { read } = directoryAt(env)
+    c.graph.read = (query) => typeof query == 'string' ? read(whole(query)) : []
+  }
   let [app] = await c.graph.read(line`.app.store=${PLATFORM_STORE}`)
   return app
     ? await keysOf(

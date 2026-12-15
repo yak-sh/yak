@@ -1,4 +1,4 @@
-import { bound, type Env } from './env.ts'
+import type { Env } from './env.ts'
 import { builtIn, roleLevel } from '@yaks/member'
 import {
   ABOUT,
@@ -5758,8 +5758,11 @@ export let directoryRows = (rows: {
 
 /** The directory a signed-in page reads, with its fenced serving copy available
  * if the primary stalls, and an app's files through `git` when given. */
-export let directoryAt = (env: Env, git?: GitStorage): Directory =>
-  directory(bound(env.DIRECTORY, fetch, env), {
+export let directoryAt = (
+  env: Pick<Env, 'DIRECTORY' | 'STORE' | 'META' | 'SERVING_COPY' | 'CLOCK'>,
+  git?: GitStorage,
+): Directory =>
+  directory(env.DIRECTORY ?? { fetch: (req) => fetch(req, env) }, {
     ...git ? { git } : {},
     copy: copyOf(env),
     time: env.CLOCK,
