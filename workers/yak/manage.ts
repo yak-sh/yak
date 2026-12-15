@@ -100,8 +100,7 @@ import { codeAhead } from '@yaks/platform/referral'
 import { within } from '@yaks/fp'
 import { waitingCounts } from '@yaks/platform/update-waiting'
 import { waitingRows } from './updates.ts'
-import { listedRows, repairRows } from '@yaks/platform/space-apps'
-import { repairStatus } from './app-errors.ts'
+import { listedRows } from '@yaks/platform/space-apps'
 import { agentsIn } from './agent-rows.ts'
 import {
   ACCOUNT,
@@ -1366,17 +1365,12 @@ let desk = async (
   ] = await Promise.all([
     import('./desk-pages.ts'),
     shelved,
-    // Carry the same rows for first paint that each page watches live.
-    // New app needs only the agents (`agentsRow`).
+    // Carry the list for first paint. The page graph reads repair status
+    // separately so a stalled Operator cannot hold the app list.
     view == 'apps'
-      ? Promise.all([
-        listedApps(dir, space, who).then((apps) =>
-          listedRows(owner, space.eid, apps)
-        ),
-        repairStatus(env, space, who).then((messages) =>
-          repairRows(owner, space.eid, messages)
-        ),
-      ]).then((rows) => rows.flat())
+      ? listedApps(dir, space, who).then((apps) =>
+        listedRows(owner, space.eid, apps)
+      )
       : view == 'visits'
       ? visitsRows(env, dir, owner, space.eid, q.has('bots')).then((r) => [
         ...r.apps,
