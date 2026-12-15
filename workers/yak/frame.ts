@@ -160,8 +160,9 @@ let toggle = (at: Aside) => {
   let hide = `Hide the ${at.label}`
   let said = at.shut ? show : hide
   return h(
-    Form,
+    Shell.AsideFold,
     {
+      as: Form,
       className: 'Frame_AsideFold',
       method: 'post',
       action: managePath('profile'),
@@ -217,8 +218,9 @@ let asideTools = (at: Aside) =>
     'div',
     { className: 'Frame_AsideTools', hidden: at.hidden || undefined },
     h(
-      Button,
+      Shell.AsideOpen,
       {
+        as: Button,
         href: `#${ASIDE}`,
         className: 'Frame_AsideOpen',
         'data-pane': '',
@@ -232,8 +234,9 @@ let asideTools = (at: Aside) =>
       at.mark ?? h(Icon, { of: icons['panel-right'] }),
     ),
     h(
-      Button,
+      Shell.AsideClose,
       {
+        as: Button,
         href: '#',
         className: 'Frame_AsideClose',
         'data-pane': '',

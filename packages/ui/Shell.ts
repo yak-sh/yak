@@ -16,10 +16,12 @@
  * it. A `Grip` just before it is its edge, which a person drags to resize
  * it (@yaks/ux/resize); it is `--shell-aside` wide, between `--shell-aside-min`
  * and `--shell-aside-max`.
- * `Shell-shut` hides it and the page centers in the whole width. Narrower
- * than a laptop it stands only while it is the address's target, over the
- * page from the right, and so does a shut one opened that way: a `Layer`,
- * which slides in at a phone's width.
+ * Set `Shell-shut` or check a box in the bar's `AsideFold` to slide the
+ * aside away and give its width back to the page. When space is tight, the
+ * `AsideOpen` and `AsideClose` links take its place. The aside slides over
+ * the page while the address targets it or its contents, starting at
+ * `--shell-aside-top`. A second `Pane` beside it needs more room, so the
+ * aside switches to this layout sooner.
  *
  * A phone-width window folds the sidebar away: `Menu` shows, and `Shell-open`
  * slides the sidebar over the page with a `Shade` behind it that a press on
@@ -35,6 +37,8 @@ import { createElement as h } from 'react'
 import { Surface } from './Surface.ts'
 import { block, type Part } from './el.ts'
 import { withContents } from './container.ts'
+import { Button } from './Button.ts'
+import { Check } from './Check.ts'
 import { Field } from './Field.ts'
 import { layer } from './Layer.ts'
 import type { Colors, Specimen } from './theme.ts'
@@ -58,6 +62,10 @@ let Base = block('div', 'Shell', {
   Content: 'div',
   Grip: 'div',
   Aside: layer('aside', 'right'),
+  AsideFold: 'form',
+  AsideOpen: 'a',
+  AsideClose: 'a',
+  Pane: layer('section', 'right'),
 })
 
 /** The frame. */
@@ -81,7 +89,11 @@ export let Shell:
     | 'Body'
     | 'Content'
     | 'Grip'
-    | 'Aside',
+    | 'Aside'
+    | 'AsideFold'
+    | 'AsideOpen'
+    | 'AsideClose'
+    | 'Pane',
     Part
   > = Object.assign(Base, {
     Aside: withContents(Base.Aside),
@@ -112,6 +124,10 @@ export let sheet = (c: Colors): Sheet => ({
   Shell_Body: { grow: true, wrap: true },
   Shell_Grip: { hidden: true },
   Shell_Aside: { col: true, width: 30, border: 'Shell_Edge' },
+  Shell_AsideFold: { hidden: true },
+  Shell_AsideOpen: { hidden: true },
+  Shell_AsideClose: { hidden: true },
+  Shell_Pane: { col: true, grow: true },
   Shell_Edge: { fg: c.border2 },
 })
 
@@ -128,6 +144,11 @@ let place = (label: string, on?: boolean | 'over', count?: string) =>
     h(Label, {}, label),
     count && h(Count, {}, count),
   )
+
+let example = (height: string) => ({
+  style: { '--viewport-height': height, width: '54rem', maxWidth: '100%' },
+})
+let padded = { style: { padding: 'var(--gap)' } }
 
 /** An app on its inbox, with two more places and a page, and beside the
  * page what sits beside it, open and put away. */
@@ -148,7 +169,7 @@ export let specimens = (): Specimen[] => [
           h(Shell.Title, {}, 'Overview'),
           h(Shell.Tools, {}, 'Actions'),
         ),
-        h(Shell.Body, {}, h(Shell.Content, {}, 'The page content.')),
+        h(Shell.Body, padded, h(Shell.Content, {}, 'The page content.')),
       ),
       h(Shell.Aside, null),
     ),
@@ -157,7 +178,7 @@ export let specimens = (): Specimen[] => [
     'Shell, Side, Brand, Find, Item, Item-on, Item-over, Icon, Label, Count, Main, Bar, Title, Body, Grip, Aside',
     h(
       Shell,
-      { style: { height: '18rem', width: '40rem', maxWidth: '100%' } },
+      example('18rem'),
       h(
         Side,
         {},
@@ -176,7 +197,7 @@ export let specimens = (): Specimen[] => [
         Main,
         {},
         h(Bar, {}, h(Title, {}, 'Inbox')),
-        h(Body, {}, h('p', {}, 'The page you are on.')),
+        h(Body, padded, h('p', {}, 'The page you are on.')),
       ),
       h(Shell.Grip, {
         role: 'separator',
@@ -184,19 +205,55 @@ export let specimens = (): Specimen[] => [
         'aria-orientation': 'vertical',
         'aria-label': 'Resize what is beside the page',
       }),
-      h(Shell.Aside, {}, h('p', {}, 'Beside the page.')),
+      h(Shell.Aside, {}, h('p', padded, 'Beside the page.')),
     ),
   ],
   [
     'Shell-shut, Aside',
     h(
       Shell,
-      {
-        mod: 'shut',
-        style: { height: '8rem', width: '40rem', maxWidth: '100%' },
-      },
-      h(Main, {}, h(Body, {}, h('p', {}, 'The page, in the whole width.'))),
+      { ...example('8rem'), mod: 'shut' },
+      h(Main, {}, h(Body, padded, h('p', {}, 'The page, in the whole width.'))),
       h(Shell.Aside, {}, h('p', {}, 'Put away.')),
+    ),
+  ],
+  [
+    'Shell with a second Pane, AsideFold, AsideOpen, AsideClose',
+    h(
+      Shell,
+      { ...example('12rem'), id: 'shell-example' },
+      h(
+        Main,
+        {},
+        h(
+          Bar,
+          {},
+          h(Title, {}, 'Inbox'),
+          h(
+            Shell.AsideFold,
+            {},
+            h(Check, {}, h(Check.Input, { type: 'checkbox' }), 'Hide details'),
+          ),
+          h(
+            Shell.AsideOpen,
+            { as: Button, href: '#shell-example-aside' },
+            'Details',
+          ),
+          h(Shell.AsideClose, { as: Button, href: '#shell-example' }, 'Close'),
+        ),
+        h(Body, padded, 'Messages'),
+      ),
+      h(
+        Shell.Aside,
+        { id: 'shell-example-aside' },
+        h('p', padded, 'Message details'),
+        h(
+          Shell.AsideClose,
+          { as: Button, href: '#shell-example' },
+          'Close details',
+        ),
+      ),
+      h(Shell.Pane, padded, 'Preview'),
     ),
   ],
 ]

@@ -201,6 +201,12 @@ What moves:
   dims the page and rises, and plays it backwards to close; the `Dock` panel
   grows out of its launcher with a spring. At a phone's width a `Layer` slides
   from its edge instead.
+- A `Shell.Aside` opens and closes at the same pace as the left navigation.
+  Where space is tight it slides over the page from the right. Only the panel
+  casts a shadow. The document underneath stays at full brightness. Add
+  `Shell.Pane` for a third column that needs the aside to fold away sooner. Use
+  `AsideFold` for the desktop toggle and `AsideOpen` and `AsideClose` for the
+  overlay links.
 - In every skin, `:hover` brightens a button and lifts a raised face. `:active`
   darkens the face and presses it down, even while the pointer remains over it.
   Keep both changes relative to the button's resting fill in light and dark
@@ -269,7 +275,7 @@ and a toast to replay. Each plays with no script, so it is judged there.
 | `Peek`        | `Head`, `Body`, `Grip`: a card floating over the page, showing one thing whole without leaving it                                                                                      | `sized` (sized by hand)                                                                                                                                   |
 | `Table`       | `Head`, `Body`, `Row`, `Heading`, `Cell`, `Toggle`, `Indent`                                                                                                                           | `Row-picks`, `Row-focus`, `Row-hover`; `Heading-sorts`, `Heading-asc`, `Heading-desc`, `Heading-num`; `Cell-num`, `Cell-key`, `Cell-prose`; `Toggle-open` |
 | `Pager`       | `Span`, `Step`                                                                                                                                                                         | a `Step` is `disabled` with nowhere to go                                                                                                                 |
-| `Shell`       | `Side`, `Brand`, `Find`, `Item`, `Icon`, `Glyph`, `Label`, `Count`, `Shade`, `Main`, `Bar`, `Menu`, `Title`, `Body`                                                                    | `open` (the sidebar slid over a phone's page); `sheet` (the page on a card, its `--floor`); `Item-on`                                                     |
+| `Shell`       | `Side`, `Brand`, `Find`, `Item`, `Icon`, `Glyph`, `Label`, `Count`, `Shade`, `Main`, `Bar`, `Menu`, `Title`, `Tools`, `Body`, `Content`, `Grip`, `Aside`, `Pane`                       | `open` shows the left sidebar, `shut` folds the right aside, `sheet` puts the page on a card, and `Item-on` marks the current place                       |
 | `Panes`       | `Pane`, `Top`, `Body`                                                                                                                                                                  | `Pane-nav`, `Pane-main`, `Pane-on`; `Pane-aside` (a nav that goes after the page where the panes stack); `Pane-side` (beside the page, a chat's width)    |
 | `Head`        | `Title`, `Id`, `Kind`, `Sub`, `Facts`                                                                                                                                                  | `Sub-refused`                                                                                                                                             |
 | `Notes`       | `Item`, `Text`, `Who`, `When`, `Children`                                                                                                                                              | `Item-done`                                                                                                                                               |

@@ -14,6 +14,55 @@ import {
 import { ConnectedAgents } from './connected-activity-view.ts'
 import { mountConnected } from './connected-activity-browser.ts'
 
+test('a sliding aside releases its activity feed when it leaves the page', () => {
+  let { document, Event, window } = parseHTML(
+    `<html><body><aside>${
+      renderToStaticMarkup(h(ConnectedAgents))
+    }</aside></body></html>`,
+  )
+  let aside = document.querySelector('aside')!
+  let root = aside.querySelector<HTMLElement>('[data-connected-agents]')!
+  let panel = root.closest<HTMLDetailsElement>('details')!
+  let visible = true
+  Object.assign(panel, {
+    open: true,
+    // Hidden contents can still have a layout box after a fold.
+    getClientRects: () => [{}],
+    checkVisibility: () => visible,
+  })
+  let calls: string[] = []
+  let stop = mountConnected(root, mint(), {
+    feed: {
+      now: Date.now,
+      subscribe: () => {
+        calls.push('start')
+        return () => calls.push('stop')
+      },
+    },
+  })
+  try {
+    // The fragment changes while the aside still occupies space. Reversing
+    // that close leaves the same stream in place.
+    let change = () => window.dispatchEvent(new Event('hashchange'))
+    change()
+    change()
+    aside.dispatchEvent(new Event('transitioncancel'))
+    equal(calls, ['start'])
+    change()
+    visible = false
+    aside.dispatchEvent(new Event('transitionend'))
+    equal(calls, ['start', 'stop'])
+    // With reduced motion the new layout is available at the change itself.
+    visible = true
+    change()
+    visible = false
+    change()
+    equal(calls, ['start', 'stop', 'start', 'stop'])
+  } finally {
+    stop()
+  }
+})
+
 test('a completion updates its open fold and a viewer lives only while open', () => {
   using time = new FakeTime()
   let { document, Event } = parseHTML(

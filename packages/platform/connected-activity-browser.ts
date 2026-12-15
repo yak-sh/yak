@@ -220,7 +220,8 @@ export let mountConnected = (
   let expanded = new Set<string>()
   let shown = () =>
     panel.open && !doc.hidden &&
-    !root.closest('[hidden], [inert]') && panel.getClientRects().length > 0
+    !root.closest('[hidden], [inert]') &&
+    (panel.checkVisibility?.() ?? panel.getClientRects().length > 0)
 
   let expiry = Infinity
   let tick = (now = feed.now()) => {
@@ -308,6 +309,12 @@ export let mountConnected = (
     }
     draw()
   }
+  // A closing aside keeps its layout until it slides out. Recheck then,
+  // including a close interrupted by reopening, without redrawing on every
+  // transition inside the activity list.
+  let settled = (e: Event) => {
+    if (e.target == aside && !!stop != shown()) showing()
+  }
   let linked = feed.onConnection?.((open) => {
     if (open) return
     fresh = false
@@ -324,6 +331,8 @@ export let mountConnected = (
     }
   }
   panel.addEventListener('toggle', showing)
+  aside?.addEventListener('transitionend', settled)
+  aside?.addEventListener('transitioncancel', settled)
   doc.addEventListener('visibilitychange', showing)
   doc.defaultView?.addEventListener('resize', showing)
   doc.defaultView?.addEventListener('hashchange', showing)
@@ -331,6 +340,8 @@ export let mountConnected = (
   return () => {
     changes.disconnect()
     panel.removeEventListener('toggle', showing)
+    aside?.removeEventListener('transitionend', settled)
+    aside?.removeEventListener('transitioncancel', settled)
     doc.removeEventListener('visibilitychange', showing)
     doc.defaultView?.removeEventListener('resize', showing)
     doc.defaultView?.removeEventListener('hashchange', showing)
