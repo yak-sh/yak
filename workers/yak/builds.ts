@@ -207,12 +207,16 @@ let labelOf = (line: string) => {
     : undefined
 }
 
-// A named error says more than a bare marker: wrangler's `✘ [ERROR] A
-// request … failed.` is followed by the `Uncaught TypeError: …` that caused it.
+// A compiler diagnostic says more than the error that wraps it, and a named
+// exception says more than a marker that only announces a failed request.
 let NAMED = /\b\w*(?:Error|Exception):\s+\S|\bTS\d{4}\b/
 let MARKER = /^(?:✘\s*\[ERROR\]|error(?:\[[^\]]*\])?:)\s*/i
+let PLUGIN = /\s\[plugin [^\]]+\]\s*$/
+let LOCATED_PLUGIN = /^\s*[^\s].*?:\d+:\d+:\s+ERROR:\s+\[plugin:[^\]]+\]/
 let rank = (line: string) =>
-  /Could not resolve ["']/.test(line)
+  /Could not resolve ["']/.test(line) ||
+    MARKER.test(line.trimStart()) && PLUGIN.test(line) ||
+    LOCATED_PLUGIN.test(line)
     ? 3
     : /\bBuild failed with \d+ errors?:/.test(line)
     ? 0
@@ -226,7 +230,11 @@ let REPO = /(?:file:\/\/)?\/opt\/buildhome\/repo\//g
 
 /** The statement at `i`, with the repo place and code printed under it. */
 let statement = (lines: string[], i: number) => {
-  let near = lines.slice(i + 1, i + 16).join('\n')
+  let following = lines.slice(i + 1, i + 16)
+  let next = following.findIndex((line) =>
+    rank(line) > 0 || MARKER.test(line.trimStart()) || stepOf(line)
+  )
+  let near = (next < 0 ? following : following.slice(0, next)).join('\n')
   let place = near.match(/\/repo\/([^\s:)'"]+):(\d+)/)
   let code = near.match(/\[code:\s*(\d+)\]/)?.[1]
   let text = lines[i].trim().replace(MARKER, '').replace(REPO, '')
@@ -240,8 +248,8 @@ let statement = (lines: string[], i: number) => {
 
 /** The failing step and its error, from a build's whole log. The step is the
  * last one the log entered, or the failed command when its opening was lost;
- * the error is the first named statement in it, else
- * the first marked one, else a label for what the step's lines look like. */
+ * the error is its first compiler diagnostic, named error or marked line,
+ * in that order, else a label for what the step's lines look like. */
 export let failure = (lines: string[]) => {
   let step = 'Workers Builds setup'
   let label = 'see build log'

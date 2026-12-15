@@ -560,6 +560,29 @@ test('builds: the bundler diagnostic survives its wrapper errors', () => {
     ]),
     { step: 'deploy yak', reason: 'Could not resolve "stemmer"' },
   )
+  let diagnostic =
+    'script(selectSideLink) in packages/ux/sidebar.ts: export selectSideLink from its module'
+  let printed = diagnostic.replace('packages/', '/opt/buildhome/repo/packages/')
+  let located = 'sidebar.ts:4:30: ERROR: [plugin: scripts] '
+  let later = [
+    located + printed,
+    'error: Uncaught (in promise) Error: Kernel modules generation failed',
+    '    at generated (file:///opt/buildhome/repo/workers/yak/wrangler.ts:219:30)',
+    'Failed: error occurred while running deploy command',
+  ]
+  assertEquals(
+    failure([
+      '--- deploy yak',
+      `✘ [ERROR] ${printed} [plugin scripts]`,
+      'error: Uncaught (in promise) Error: Build failed with 1 error:',
+      ...later,
+    ]),
+    { step: 'deploy yak', reason: `${diagnostic} [plugin scripts]` },
+  )
+  assertEquals(failure(['--- deploy yak', ...later]), {
+    step: 'deploy yak',
+    reason: located + diagnostic,
+  })
 })
 
 test('builds: unread logs are one cause, each failure naming its commit', async () => {
