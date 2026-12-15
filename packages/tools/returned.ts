@@ -5,7 +5,7 @@
 // a store whose schedule fires every minute read 100,000 of them each time it
 // woke (bug 8c264d7a). This move marks them, when they answered, and a store
 // then finds its open calls among the unmarked few.
-import { type Line, line } from '@yaks/query'
+import { type Built, type Line, line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 
 /** One answered call's patch: `returned` at its answer's time. A call still
@@ -28,10 +28,16 @@ export let returnedMove = (
 
 /** The store mover's rule (workers/yak mover.ts): every store's answered calls
  * that wear no ending mark. */
-export let returnedRule = {
-  mark: 'yak/store/call-returned/1' as const,
+export let returnedRule: {
+  mark: `yak/store/${string}`
+  core: string[]
+  live: 'all'
+  find: Built
+  move: typeof returnedMove
+} = {
+  mark: 'yak/store/call-returned/1',
   core: ['call', 'execution'],
-  live: 'all' as const,
+  live: 'all',
   find:
     line`.call&.execution&!returned&!interrupted&.execution.state=done,failed&*`,
   move: returnedMove,
