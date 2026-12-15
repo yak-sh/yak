@@ -43,7 +43,6 @@ assertEquals(installed.status, 200, await installed.text())
 let write = async (rows: Bundle[]) => {
   let res = await app.send('/apply', rows)
   assertEquals(res.status, 200, await res.text())
-  await app.alarm()
   await app.settled()
 }
 

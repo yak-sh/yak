@@ -178,7 +178,6 @@ export let vale = async (
     socket: p.object('ada/vale'),
     landed,
     deployed,
-    alarm: () => p.object('ada/vale').alarm(),
     spent: async () => (await dir.space('ada'))!,
     settled: p.settled,
     close: p[Symbol.asyncDispose],

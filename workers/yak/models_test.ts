@@ -1334,7 +1334,6 @@ test('a model request and a Store alarm both use the platform vault', async () =
   rows[1].using = { provider: 'openai', model }
   rows[1].sending = { tokens: 32 }
   assertEquals((await v.send('/apply', rows)).status, 200)
-  await v.alarm()
   await v.settled()
   let [reply] = await v.read(`.entry.session=${session}&.output&.content&*`)
   assertEquals(reply && said(reply), 'Welcome.')

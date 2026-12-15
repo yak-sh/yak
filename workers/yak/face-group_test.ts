@@ -196,7 +196,6 @@ let naming = async (said = (json: string) => json) => {
     }])
     equal(pending.status, 200, await pending.clone().text())
     let [suggested] = await until(async () => {
-      await v.alarm()
       await v.settled()
       let rows = await v.read(
         line`.entity.eid=${request} .face_name_suggestion`,
