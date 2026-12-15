@@ -198,6 +198,7 @@
     "./local-time": "./local-time.ts",
     "./located": "./located.ts",
     "./named": "./named.ts",
+    "./operator-start": "./operator-start.ts",
     "./preview-audit": "./preview-audit.ts",
     "./preview-fit": "./preview-fit.ts",
     "./visits": "./visits.ts",

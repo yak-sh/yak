@@ -200,7 +200,7 @@ test('the words carry their browser clock to the turn that answers them, before 
   ok(JSON.stringify(turns.at(-1)?.turnContext).includes('(Asia/Kathmandu)'))
 })
 
-test('the first private reply asks once, and the name they give follows them', async () => {
+test('the first private reply leaves the stored name alone, and the name they give follows them', async () => {
   let { env, dir } = platform('operator-person-name')
   let person = crypto.randomUUID()
   let store = operatorMemory()
@@ -246,7 +246,9 @@ test('the first private reply asks once, and the name they give follows them', a
     )
   }
   ok(
-    (await say('Can you help with my garden?')).includes('ask once, naturally'),
+    !(await say('Can you help with my garden?')).includes(
+      'ask once, naturally',
+    ),
   )
   ok(!(await say('I want to grow peas.')).includes('ask once, naturally'))
   await say('I go by Dana')

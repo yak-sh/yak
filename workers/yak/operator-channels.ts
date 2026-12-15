@@ -2029,6 +2029,8 @@ export let handleChannels = (
           role: null,
           administrative: false,
           title: null,
+          email: null,
+          own: false,
         }
         : await dir.seat(
           request.space,
@@ -2185,6 +2187,15 @@ export let handleChannels = (
             },
             {
               ...person == request.person ? { seat: role } : {},
+              ...access.own && !access.administrative &&
+                  person == request.person &&
+                  (request.signup ||
+                    ['chat', 'email', 'text'].includes(request.channel)) &&
+                  !request.app && !request.stepped && !request.rebuild
+                ? {
+                  onboarding: { email: access.email ?? null },
+                }
+                : {},
               request: row.entity.eid,
               input: request.retry,
               task,

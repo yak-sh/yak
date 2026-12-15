@@ -3506,10 +3506,21 @@ export let directoryRows = (rows: {
         over,
         false,
       )
+      let who = caller
+        ? rows.find((row) => row.entity.eid == person)
+        : undefined
       return {
         ...page,
         ...caller
-          ? { title: callerName(rows.find((b) => b.entity.eid == person)) }
+          ? {
+            title: callerName(who),
+            email: who?.email?.address ?? null,
+            own: rows.some((row) =>
+              row.member?.own && row.member.role == 'owner' &&
+              idOf(row.member.person) == person &&
+              idOf(row.member.space) == page.space?.eid
+            ),
+          }
           : {},
       }
     },

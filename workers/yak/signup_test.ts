@@ -1,13 +1,18 @@
 import { cleanup, test } from '@yaks/testing'
 import type { Binding } from '@yaks/cloudflare-mail'
-import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertStringIncludes,
+} from '@std/assert'
 import type { Item, Request } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
-import { operatorModel, operatorService } from './operator-testing.ts'
+import { operatorModel, operatorService, promptOf } from './operator-testing.ts'
 import { conversationOf } from './operator-host.ts'
-import { textSigned } from './operator-channels.ts'
+import { receive, textSigned } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { arrived, reading, Refused } from './inbox.ts'
 import { arrived as textArrived, DISCLOSURE } from './operator-texts.ts'
@@ -375,4 +380,64 @@ test('the Operator hears the text as signing up and answers it once, with STOP a
   }])
   assertEquals(secondText.length, 1)
   assertEquals(secondText[0].text.includes(DISCLOSURE), false)
+})
+
+let firstChat = async (email: string, populated = false) => {
+  let person = crypto.randomUUID()
+  await dir.stamp({
+    entities: [{
+      entity: { eid: person },
+      person: {},
+      email: { address: email },
+    }],
+  })
+  let space = await dir.own(person)
+  if (populated) {
+    await dir.stamp({
+      entities: [{
+        entity: { eid: '$app' },
+        app: {
+          space: space.eid,
+          slug: 'garden',
+          store: space.store + '/garden',
+        },
+        doc: { title: 'Garden' },
+      }],
+    })
+  }
+  let service = serviceOf(space.eid, person)
+  let send = async (say: string) => {
+    await receive(
+      service.store,
+      { space: space.eid, person, channel: 'chat' },
+      say,
+    )
+    await service.drain()
+    return promptOf(asked.at(-1)!)
+  }
+  return {
+    first: await send('What can you do for me?'),
+    next: await send('Tell me more.'),
+  }
+}
+
+let custom = await firstChat('dana@work.example')
+let shared = await firstChat('ana@gmail.com')
+let established = await firstChat('jo@work.example', true)
+
+test('first chats in empty home spaces get signup guidance and only a custom domain to research', () => {
+  for (let { first, next } of [custom, shared]) {
+    assertStringIncludes(first, 'Someone signing up')
+    assertStringIncludes(first, 'Their space has no apps yet.')
+    assert(!first.includes('ask once, naturally, what they go by'))
+    assert(!next.includes("This is the person's first message"))
+  }
+  assertStringIncludes(custom.first, 'work.example')
+  assert(!custom.first.includes('dana@work.example'))
+  assertStringIncludes(shared.first, 'There is no email domain to research.')
+})
+
+test('a first chat in a space with apps gets its app map', () => {
+  assertStringIncludes(established.first, 'Garden')
+  assert(!established.first.includes('Their space has no apps yet.'))
 })

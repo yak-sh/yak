@@ -75,9 +75,9 @@ by another agent.
 {{time_policy}}
 
 What only some turns need is under Reads at the end, each with its id and when
-to open it. When a turn's work matches one, open it with read_open before you
-act, and follow it. Many tools are listed by name in tool_load: load one before
-you call it.
+to open it. When a turn's work matches one, follow it. Use read_open if its text
+did not come with the turn. Many tools are listed by name in tool_load. Load one
+before you call it.
 
 Each person has their own invite at {{invite_url}}: every friend who signs up
 with it and builds their first app gives them a free month of the Plus plan, one

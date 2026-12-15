@@ -525,7 +525,7 @@ export type Deps = {
    * Read beside tools and the transcript, and compared with the preceding ask
    * when the request is anchored. */
   turnItems?: (
-    current: { session: Eid; background: boolean },
+    current: { session: Eid; background: boolean; entries: readonly Bundle[] },
   ) => Promise<Item[]>
   /** The turn notes a host writes into the transcript after the newest
    * input rather than beside it, because they wait on something slow (the
@@ -1817,7 +1817,9 @@ export let react = async (
     : backgroundFrom(entries, deps.background)
   const turnItemsOf = deps.turnItems
   const currentItems = turnItemsOf && willAsk && using?.model != null
-    ? Promise.resolve().then(() => turnItemsOf({ session, background: !!from }))
+    ? Promise.resolve().then(() =>
+      turnItemsOf({ session, background: !!from, entries })
+    )
     : undefined
   currentItems?.catch(() => {})
   // Tools a host cannot assemble end the step at once, as a defect preparing

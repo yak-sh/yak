@@ -77,6 +77,17 @@ export let opened = async (
 let OPENED = 'Opened from your Reads for these words; follow it:\n\n'
 let BETWEEN = '\n\n---\n\n'
 
+/** The signup Read is already known by identity and needs no embedding. */
+export let signupRead = async (
+  g: Graph,
+  bases: Reads,
+  context: string,
+): Promise<string> => {
+  let [read] = await bases.get([SIGNING_UP])
+  return [context, read && OPENED + readText(g, read)].filter(Boolean)
+    .join('\n\n')
+}
+
 /** The note beside a turn's words that carries the Reads they open, or
  * none. */
 export let readsNote = async (

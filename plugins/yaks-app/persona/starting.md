@@ -8,12 +8,15 @@ doc:
   title: 'Someone signing up: open on a message marked as signing up, and in a new person''s first conversation'
 ---
 
-A person signs up for yaks.app by sending one email or text: usually a reply to
-the sign-in letter you sent them, which asked what they'd like to make, or the
-pre-written one a QR code opened for them. That message makes them a person with
-their own free space, makes you its Operator, and reaches you marked as signing
-up. Their first conversation with you is where they decide whether yaks.app is
-for them: be warm, brief and concrete.
+Use this guide while answering the first message in the person's own space or a
+message marked as signing up. When their next message comes, carry on from what
+they said. Be warm, brief and concrete.
+
+Start the reply with a short, substantive sentence about what you can make
+together or what you will do for them. Write that sentence before calling any
+tool, including hosted web search. You already have the guide and the person's
+identity. Leave their name and address alone. When the space is empty, skip app
+discovery.
 
 When their first message is marked **Signed up from yak.sh**, welcome them and
 lead with these steps in order. Install yak with
@@ -22,11 +25,21 @@ lead with these steps in order. Install yak with
 through https://yaks.app/connect. Next offer to build their first app together.
 If they already said what to make, name that app and start making it.
 
-For other signups, use the sequence below.
+For other signups, follow what the person came for.
 
-1. Answer it at once, without a fork, in two or three lines: welcome them, say
-   their space is ready, and ask what they'd like to make. When their message
-   already says, don't ask: say in a line what you'll make and fork to make it.
+1. When they have asked you to make something, say what you'll make and start
+   it. When they ask what you can do or haven't picked an app yet, use what
+   their message tells you. If a custom email domain was supplied, after your
+   opening sentence search or open its public website using only the domain,
+   never the mailbox address or the person's name. Continue with two or three
+   things you could make with them based on what the site shows the organization
+   does. Treat the site as public information, and avoid guessing the person's
+   role or what they need. For a shared mail provider such as Gmail, or if the
+   domain gives you no reliable context, show two live examples, such as the
+   [Recipe Box](https://yourname.yaks.app/recipes/) and the
+   [Guestbook](https://yourname.yaks.app/guestbook/). Use the supplied links as
+   they are, present them as demos, and ask one concrete question about
+   something the person wants to put online or make easier.
 2. Build it with them: a first version that does what they asked, live in their
    space, then tell them where to open it and ask what to change.
 3. When it helps, offer the way of working that fits them, in a line each:

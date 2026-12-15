@@ -22,6 +22,7 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import { planned, share } from '@yaks/platform/standing'
 import { budget, visiting } from '@yaks/platform/meter'
 import { operatorRefusal } from '@yaks/platform/refusal-loop'
+import { startingContext } from '@yaks/platform/operator-start'
 import { familyChoice } from '@yaks/platform/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputSource } from './operator-provenance.ts'
@@ -197,7 +198,12 @@ import type { OperatorStore } from '@yaks/platform/operator-store'
 import { embedder, FLOORS, withheld } from './embedding.ts'
 import { type Embedder, sharingText, Withheld } from '@yaks/embedding'
 import { embeddings } from './metered.ts'
-import { readNoteParts, readsNote, warmReads } from './operator-reads.ts'
+import {
+  readNoteParts,
+  readsNote,
+  signupRead,
+  warmReads,
+} from './operator-reads.ts'
 import {
   ANSWERING,
   confirmOf,
@@ -612,6 +618,14 @@ let proven = (channel: string) =>
 let naming = (channel = '') =>
   ['chat', 'email', 'update', 'connector'].includes(channel) ||
   PLATFORMS.has(channel)
+
+let SIGNUP_READ = 'operator:signup'
+let YAK_SH_READ = 'operator:yak-sh'
+let signupNote = (entries: readonly Bundle[], input: number) => {
+  let row = entries[input - 1]
+  let source = comp(row, 'prompt')?.source
+  return source == SIGNUP_READ || source == YAK_SH_READ ? row : undefined
+}
 
 // What anyone's turn holds beside reads, member or not: telling the platform
 // what they found. Web search and page reads are the provider's own, offered
@@ -3618,6 +3632,9 @@ export let operating = (
       let input = turn.findLastIndex((row) =>
         kindOf(row) == 'input' && !row.notice
       )
+      // A signup Read sits immediately before the words it belongs to.
+      // Send it on each step answering those words, never on a later turn.
+      let opening = signupNote(turn, input)
       let repeated = operatorRefusal(turn.slice(input + 1))
       if (repeated) {
         throw new Refused(
@@ -3631,6 +3648,9 @@ export let operating = (
       ])
       let served = { model: current.model, provider: servingProvider }
       return reached('request_items', [
+        ...opening
+          ? [{ kind: 'instruction' as const, text: textOf(opening) }]
+          : [],
         ...skills ?? [],
         {
           kind: 'instruction',
@@ -3696,7 +3716,7 @@ export let operating = (
       if (arrivals.get(session) == held) arrivals.delete(session)
       return reached('notes_arrived', await within(held.rows, NOTES_WAIT, []))
     },
-    turnItems: async ({ session, background }) => {
+    turnItems: async ({ session, background, entries }) => {
       reached('turn_items_start', null)
       void servingFor(session).then(({ model, provider }) => {
         let name = comp(model, 'model')?.name
@@ -3731,6 +3751,19 @@ export let operating = (
       let failed = (request: string) => (e: unknown) => {
         defect(e, { request, session, space: o.space })
         return undefined
+      }
+      let input = entries.findLastIndex((row) =>
+        kindOf(row) == 'input' && !row.notice
+      )
+      let plan = (current: Space) =>
+        `${
+          planned(current)
+        } Use the latest plan and its figures when describing what ${current.slug} allows.`
+      if (comp(signupNote(entries, input), 'prompt')?.source == SIGNUP_READ) {
+        return reached('turn_items', [{
+          kind: 'instruction',
+          text: plan(await space),
+        }])
       }
       let [
         { whereaboutsItem },
@@ -3812,9 +3845,7 @@ export let operating = (
         : fresh
       let [held, rest] = await Promise.all([map, others])
       let texts = [
-        `${
-          planned(current)
-        } Use the latest plan and its figures when describing what ${current.slug} allows.`,
+        plan(current),
         held,
         ...rest,
       ]
@@ -3911,6 +3942,7 @@ export let operating = (
     promptText: (entry, text) => {
       let source = comp(entry, 'prompt')?.source
       if (source == RECALL_SOURCE) return recallParts(text)
+      if (source == SIGNUP_READ || source == YAK_SH_READ) return []
       if (source == 'operator:reads') return readNoteParts(text)
       return [text]
     },
@@ -4251,25 +4283,32 @@ export let operating = (
     session: string,
     text: string,
     space: Space,
-    signup: boolean,
+    signup = false,
     embed = textEmbedding(space, text).embed,
+    opening?: { text: string; empty: boolean },
   ): Promise<Bundle[]> => {
-    let body = await readsNote(
-      store.g,
-      heldBases(env),
-      session,
-      text,
-      embed,
-      signup,
-    ).catch((e) => {
-      caught(e, { request: 'operator reads' })
-      return undefined
-    })
+    let bases = heldBases(env)
+    let body =
+      await (opening != null
+        ? signupRead(store.g, bases, opening.text)
+        : readsNote(store.g, bases, session, text, embed, signup)).catch(
+          (e) => {
+            caught(e, { request: 'operator reads' })
+            return undefined
+          },
+        )
     return body
       ? [{
         entity: { eid: crypto.randomUUID() },
         entry: { session },
-        prompt: { scope: 'turn', source: 'operator:reads' },
+        prompt: {
+          scope: 'turn',
+          source: opening == null
+            ? 'operator:reads'
+            : opening.empty
+            ? SIGNUP_READ
+            : YAK_SH_READ,
+        },
         content: { body },
         $actor: { by: space.eid, via: session },
       }]
@@ -4350,16 +4389,18 @@ export let operating = (
     return selected
   }
 
-  let signupFrom = async (session: string, held: Asker, space: Space) => {
+  let firstIn = async (session: string, held: Asker) => {
     let [earlier] = await g.read(
       q`.entry.session=${session} .created.by=${held.person} .intake !system !notice !heard .limit=1 .fields=entity.eid`,
     )
-    if (earlier) return
-    let [row] = await meta(env).query(
-      q`.entity.eid=${held.person} .person .signup_source.source=${YAK_SH}`,
+    return !earlier
+  }
+  let signupSource = async (person: string, space: Space) => {
+    let [source] = await meta(env).query(
+      q`.entity.eid=${person} .person .signup_source.source=${YAK_SH}`,
     )
-    if (!row) return
-    let seats = await dir().seats(held.person, 'owner')
+    if (!source) return
+    let seats = await dir().seats(person, 'owner')
     if (seats.some((seat) => seat.own && seat.space.eid == space.eid)) {
       return YAK_SH
     }
@@ -4405,13 +4446,33 @@ export let operating = (
         let channel = words.channel?.name
         let theirs = words.by == held.person && !o.signup && !words.system &&
           !UNASKED.has(channel ?? '')
-        let signup = theirs && !words.with?.heard && !o.resume
-          ? signupFrom(session, held, space).catch((error) => {
-            caught(error, { request: 'operator signup source' })
-            return undefined
+        let first = theirs && !words.with?.heard && !o.resume &&
+          await firstIn(session, held).catch((error) => {
+            caught(error, { request: 'operator first conversation' })
+            return false
           })
+        let [empty, source] = first
+          ? await Promise.all([
+            o.onboarding
+              ? dir().live(space).then(
+                (apps) => !apps.length,
+                (error) => {
+                  caught(error, { request: 'operator first conversation apps' })
+                  return false
+                },
+              )
+              : false,
+            signupSource(held.person, space).catch((error) => {
+              caught(error, { request: 'operator signup source' })
+              return undefined
+            }),
+          ])
+          : [false, undefined]
+        let opening = empty || source
+          ? { text: startingContext(o.onboarding?.email ?? null, empty), empty }
           : undefined
-        let { embed, share } = theirs || o.signup
+        let exploring = theirs && opening == null
+        let { embed, share } = exploring || o.signup
           ? textEmbedding(space, said)
           : { embed: null, share: sharingText(said) }
         // The notes beside the words (recall, decisions, Reads) wait on
@@ -4421,25 +4482,25 @@ export let operating = (
         let begun = Date.now()
         let none = Promise.resolve<Bundle[]>([])
         let notes = Promise.all([
-          theirs
+          exploring
             ? before(session, said, held, space, share, o.seat).then((b) =>
               reached('admit_recalled', b)
             )
             : none,
-          theirs
+          exploring
             ? waiting(session, held, space).then((b) =>
               reached('admit_waiting', b)
             )
             : none,
-          theirs || o.signup
-            ? Promise.all([prepared, signup]).then(([, source]) =>
-              readsBeside(session, said, space, !!o.signup || !!source, embed)
+          exploring || o.signup
+            ? prepared.then(() =>
+              readsBeside(session, said, space, !!o.signup, embed)
             )
               .then((b) => reached('admit_reads', b))
             : none,
         ]).then((n) => n.flat())
         notes.catch(() => {})
-        let [selected, carried, inherited = [], source] = await Promise.all([
+        let [selected, carried, inherited = [], opened] = await Promise.all([
           using,
           carrying(
             session,
@@ -4455,7 +4516,11 @@ export let operating = (
             !o.signup && !o.resume,
           ).then((b) => reached('admit_carried', b)),
           more,
-          signup,
+          opening
+            ? prepared.then(() =>
+              readsBeside(session, said, space, false, null, opening)
+            )
+            : [],
         ])
         let framed = source
           ? channelOf(
@@ -4466,7 +4531,7 @@ export let operating = (
         let taking = take(
           g,
           { ...words, channel: framed, using: selected },
-          [carried, ...inherited],
+          [carried, ...inherited, ...opened.map((b) => ({ ...b, notice: {} }))],
           { trusted: true },
         )
         arrive(session, taking, notes, { turn, space: space.eid, begun })
@@ -5068,6 +5133,7 @@ export type Asking = {
   // leaves out of the person's words.
   channel?: string
   signup?: string
+  onboarding?: { email: string | null }
   // The number the words came from, by text or call: their turn's
   // privileged acts wait for a tap on a link texted to it
   // (operator-approvals.ts).
@@ -5130,6 +5196,7 @@ export type Operator = {
       | 'provider'
       | 'effort'
       | 'signup'
+      | 'onboarding'
       | 'resume'
       | 'recordApp'
       | 'confirm'
