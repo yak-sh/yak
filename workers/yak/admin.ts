@@ -114,7 +114,7 @@ import {
   type Tallied,
 } from '@yaks/platform/admin-visits'
 import { adminVisitsView } from '@yaks/platform/admin-visits-view'
-import { appVisits, botsAt, botTabs } from '@yaks/platform/visits-view'
+import { appVisits, botTabs } from '@yaks/platform/visits-view'
 import { type Funnel, funnel, STEPS } from './funnel.ts'
 import { arrivals } from './arrivals.ts'
 import { firstAppRows, signupSourceCounts } from '@yaks/platform/firsts'
@@ -1146,7 +1146,7 @@ let tested = (d: Reading) => d.tests ? '?tests=1' : ''
 // visitors' builds with how many there have been.
 let desk = (
   d: Reading,
-  title: string,
+  heading: string | { title: string; tabs: ReactNode },
   current:
     | List
     | 'sessions'
@@ -1165,6 +1165,9 @@ let desk = (
   kicker: ReactNode = null,
   status = 200,
 ) => {
+  let { title, tabs } = typeof heading == 'string'
+    ? { title: heading, tabs: null }
+    : heading
   let link = (
     key: string,
     href: string,
@@ -1255,6 +1258,7 @@ let desk = (
       }),
       title,
       sub: 'Admin',
+      tabs,
       head: h(
         Head,
         { [LIVE]: '', className: 'Desk_Head' },
@@ -1387,7 +1391,7 @@ let visiting = async (env: Env, d: Reading, apps: Row[], bots: boolean) => {
     Fragment,
     null,
     h(Group, null, 'Visits'),
-    botTabs(bots, botsAt),
+    botTabs(bots),
     !counts
       ? h(Form.Hint, null, NOT_ON)
       : counts instanceof Error
@@ -1820,7 +1824,7 @@ let visitsPage = async (
   let places = await placesOf(dir, counted)
   return desk(
     d,
-    'Visits',
+    { title: 'Visits', tabs: counted && botTabs(bots, 'page') },
     'visits',
     tallied instanceof Error
       ? h(Form.Hint, null, `Visits could not be counted: ${tallied.message}`)

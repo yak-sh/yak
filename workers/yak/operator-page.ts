@@ -27,14 +27,7 @@ import {
   type BuildSlot,
   buildWait,
 } from '@yaks/platform/build-queue'
-import {
-  Children,
-  cloneElement,
-  createElement as h,
-  Fragment,
-  isValidElement,
-  type ReactNode as Node,
-} from 'react'
+import { createElement as h, Fragment, type ReactNode as Node } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import type { Staging } from '@yaks/web/stage'
 import { Button, Empty, Icon, IconButton, Stack } from '@yaks/ui/parts'
@@ -72,6 +65,7 @@ import {
   deskTemplate,
   frame,
   FRAMED,
+  pageParts,
 } from './frame.ts'
 import { FRAME } from '@yaks/ui/navigate'
 import { apex, spaceHost, url } from '@yaks/platform/host'
@@ -1469,6 +1463,7 @@ type TalkPage = {
   // a chat's address without the app open beside it, which its view stands
   // for (`viewOf`)
   chat?: string
+  tabs?: Node
   main: Node
   // where the skip link goes, and what it says
   skip: [string, string]
@@ -1562,7 +1557,6 @@ let talkPage = (
         : null,
     )
   )
-  let own = (kids: Node) => partOf(page.here, kids)
   return shell(
     env,
     `${esc(page.title)} · ${esc(space.operator)}`,
@@ -1586,11 +1580,16 @@ let talkPage = (
         app: page.app?.slug,
         here: page.here,
       }),
-      back: own(page.back),
+      back: pageParts(page.back, { [PART]: page.here }),
       title: page.heading ?? page.title,
       sub: shown.sub,
       updates: { plus, count: countOf(beside.waiting) },
-      tools: page.app ? showing(page.app) : null,
+      tools: [
+        page.app ? showing(page.app) : null,
+        ...views.flatMap((v) =>
+          pageParts(v.tabs, { [PART]: v.here, hidden: v != page })
+        ),
+      ],
       content: [
         conversationFrame([space, ...beside.spaces ?? []]),
         manageFrame(space),
@@ -1693,13 +1692,6 @@ let viewOf = (space: Space, page: TalkPage, aside: boolean): TalkView => {
     marks: page.back ? ['Talk-zoomed'] : [],
   }
 }
-
-// `kids` as parts of the frame that stand only while the view at `here`
-// shows (@yaks/platform/talk-views `PART`).
-let partOf = (here: string, kids: Node) =>
-  Children.toArray(kids).map((kid) =>
-    isValidElement(kid) ? cloneElement(kid, { [PART]: here }) : kid
-  )
 
 // What the page says where the lists that wait on the person could not be
 // read after it was drawn.
@@ -2540,12 +2532,29 @@ let canvasOf = (
   ]
 }
 
-let updateColumn = (space: Space, who: Who) => ({
-  class: 'Talk_Column Updates',
-  'data-inbox-actions': '',
-  'data-inbox-scope': who.person,
-  'data-inbox-home': space.slug,
-})
+let updateColumn = (
+  space: Space,
+  who: Who,
+  base: string,
+  content: Node,
+  filter?: UpdateFilter,
+) => {
+  let { tabs, search } = updatesControls(base, filter)
+  return {
+    tabs,
+    main: h(
+      'div',
+      {
+        className: 'Talk_Column Updates',
+        'data-inbox-actions': '',
+        'data-inbox-scope': who.person,
+        'data-inbox-home': space.slug,
+      },
+      search,
+      content,
+    ),
+  }
+}
 
 /** Updates from the Operator (updates.ts), beside the chat app's side.
  * Opening the inbox reads it. Looking through history leaves it unread. */
@@ -2580,11 +2589,12 @@ export let updatesPage = async (
         here,
         snapshot: true,
         skip: ['#content', 'Skip to content'],
-        main: h(
-          'div',
-          updateColumn(space, who),
-          updatesControls(base, filter),
+        ...updateColumn(
+          space,
+          who,
+          base,
           historyCards(env, found, () => beside.apps ?? [], { here, filter }),
+          filter,
         ),
       }))
   }
@@ -2608,9 +2618,10 @@ export let updatesPage = async (
       current: ['updates'],
       here,
       skip: ['#content', 'Skip to content'],
-      main: h(
-        'div',
-        updateColumn(space, who),
+      ...updateColumn(
+        space,
+        who,
+        base,
         updates(env, space, {
           news,
           lists: besides(listed, at, here, true),
@@ -2642,9 +2653,10 @@ let updatesBeside = (
     current: ['updates'],
     here,
     skip: ['#content', 'Skip to content'],
-    main: h(
-      'div',
-      updateColumn(space, who),
+    ...updateColumn(
+      space,
+      who,
+      here,
       updates(env, space, {
         lists: listed ? besides(listed, at, here, true) : later('waits'),
         person: who.person ?? '',
@@ -2712,9 +2724,10 @@ let allBeside = (
     current: ['all'],
     here,
     skip: ['#content', 'Skip to content'],
-    main: h(
-      'div',
-      updateColumn(space, who),
+    ...updateColumn(
+      space,
+      who,
+      here,
       allLater(
         env,
         (beside.spaces ?? []).map(({ eid, slug, title, operator }) => ({
@@ -2724,7 +2737,6 @@ let allBeside = (
           operator: operator ?? space.operator,
         })),
         who.person ?? '',
-        here,
       ),
     ),
   }
@@ -2799,12 +2811,12 @@ export let allUpdatesPage = async (
         here,
         snapshot: !!history,
         skip: ['#content', 'Skip to content'],
-        main: h(
-          'div',
-          updateColumn(space, who),
-          updatesControls(base, filter),
-          history ? null : allUpdatesIntro,
-          slot,
+        ...updateColumn(
+          space,
+          who,
+          base,
+          [history ? null : allUpdatesIntro, slot],
+          filter,
         ),
       },
       [chat],

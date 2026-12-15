@@ -8,6 +8,9 @@
  * every tab on one line however many there are, for a bar that scrolls
  * sideways when they outrun it (a `Shell`'s tools on a phone).
  *
+ * Put `<Tabs mod='page'>` after the heading in a `Toolbar` for links to
+ * views of the page. Mark the current link with `mod='on'` and `aria-current`.
+ *
  * Tabs can hold what they show: a `TabSet` is the same block on a fieldset,
  * `TabSet.Legend` naming the choice and each `TabSet.Item` a radio, its `Tab`
  * (the radio's label) and its `Panel`. The radios own which tab is on, arrow

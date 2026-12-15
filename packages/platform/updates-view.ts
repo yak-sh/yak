@@ -709,16 +709,14 @@ export let updatesControls = (
       'aria-current': on ? 'page' : undefined,
       [READY]: on ? undefined : '',
     }, label)
-  return h(
-    Fragment,
-    null,
-    h(
+  return {
+    tabs: h(
       Tabs,
-      { as: 'nav', 'aria-label': 'Updates views' },
+      { as: 'nav', mod: 'page', 'aria-label': 'Updates views' },
       tab(base, 'Inbox', !q && !archived),
       tab(updatesAt(base, { archived: true }), 'Archived', !!archived),
     ),
-    h(
+    search: h(
       Form,
       { as: Form.Line, action, method: 'get', role: 'search' },
       [...new URLSearchParams(params)].map(([name, value]) =>
@@ -733,7 +731,7 @@ export let updatesControls = (
       }),
       h(Button, { type: 'submit' }, 'Search'),
     ),
-  )
+  }
 }
 
 /** An update, and the space it came from. */

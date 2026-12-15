@@ -52,27 +52,13 @@
   cursor: pointer;
 }
 .SideNav_Link-on {
-  background: var(--nav-panel);
-  color: var(--text);
+  --tab-panel: var(--nav-panel);
+  --tab-gap: 2px calc(-1.5 * var(--room)) 2px calc(100% - 1.5 * var(--room));
   z-index: 1;
 }
 .SideNav_Link-on::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border: var(--stroke) solid var(--graphite);
   border-right-width: var(--nav-shut);
   border-radius: var(--radius) var(--nav-tip) var(--nav-tip) var(--radius);
-  filter: var(--drawn);
-  pointer-events: none;
-}
-/* The gap the current tab opens in the edge. */
-.SideNav_Link-on::before {
-  content: '';
-  position: absolute;
-  inset: 2px calc(-1.5 * var(--room)) 2px auto;
-  width: calc(3 * var(--room));
-  background: var(--nav-panel);
 }
 /* A rule between groups of links, stopping short of the edge. */
 .SideNav_Rule {

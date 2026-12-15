@@ -15,3 +15,12 @@
   font-weight: 750;
   box-shadow: var(--panel-shadow);
 }
+
+.Tabs-page > .Tabs_Tab {
+  border: 0;
+  border-radius: var(--control-radius) var(--control-radius) 0 0;
+}
+.Tabs-page > .Tabs_Tab-on {
+  z-index: 1;
+  box-shadow: none;
+}

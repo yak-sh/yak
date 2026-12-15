@@ -22,7 +22,13 @@
 // (@yaks/platform/sidecar-view): their friends one press away, and on a page
 // of a space what an owner must still set up there, whose slot names the
 // space (@yaks/platform/blockers-view), both drawn from the tab's page graph.
-import { createElement as h, type ReactNode as Kids } from 'react'
+import {
+  Children,
+  cloneElement,
+  createElement as h,
+  isValidElement,
+  type ReactNode as Kids,
+} from 'react'
 import {
   Button,
   el,
@@ -46,6 +52,12 @@ import { sidecarView } from '@yaks/platform/sidecar-view'
 import { blockersSlot, type BlockersView } from '@yaks/platform/blockers-view'
 import { acrossBadge } from './sidebar.ts'
 import type { Across } from '@yaks/platform/side-parts'
+
+/** The bar's page-specific controls, cleared with the title in a kept shell. */
+export let pageParts = (kids: Kids, attrs: Record<string, unknown> = {}) =>
+  Children.toArray(kids).map((kid) =>
+    isValidElement(kid) ? cloneElement(kid, { [OWN]: '', ...attrs }) : kid
+  )
 
 /** Where the aside is, which the bar's button opens where it has no room. */
 export let ASIDE = 'aside'

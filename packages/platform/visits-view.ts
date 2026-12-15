@@ -45,27 +45,30 @@ export let says = (s: Split) =>
     ...s.unknown ? [`${count(s.unknown)} unknown`] : [],
   ].join(', ')
 
-/** The two ways visits are counted, each a link (`href`): people alone, the
+/** The two ways visits are counted, each a link: people alone, the
  * default, or every visit with bots'. The Visits page and the admin's pages
  * draw the same tabs. */
-export let botTabs = (bots: boolean, href: (bots: boolean) => string) =>
+export let botTabs = (bots: boolean, mod?: 'page', hidden = false) =>
   h(
     Tabs,
-    { role: 'group', 'aria-label': 'Visits counted' },
+    {
+      role: 'group',
+      'aria-label': 'Visits counted',
+      mod,
+      hidden,
+      'data-visits-tabs': mod == 'page' ? '' : undefined,
+    },
     h(Tabs.Tab, {
-      href: href(false),
+      href: '?',
       mod: !bots && 'on',
       'aria-current': !bots ? 'true' : undefined,
     }, 'People'),
     h(Tabs.Tab, {
-      href: href(true),
+      href: '?bots',
       mod: bots && 'on',
       'aria-current': bots ? 'true' : undefined,
     }, 'With bots'),
   )
-
-/** Where a page's tabs go: its own address, with `?bots` or without. */
-export let botsAt = (bots: boolean) => bots ? '?bots' : '?'
 
 // Short enough for the ends of an axis.
 let axisDay = (iso: string) => day(iso, 'UTC')
@@ -163,25 +166,24 @@ export let appVisits = (app: MarkedApp, c: Counted, site: string) =>
       : null,
   )
 
-/** The Visits page: its tabs, then each of `apps` with its views in
+/** The Visits page under its tabs: each of `apps` with its views in
  * `counts`, an app not yet counted left out until it is; one sentence where
  * the platform cannot count (`counts` null). */
 export let visitsView = (
   view: VisitsView,
   apps: MarkedApp[],
   counts: Map<string, Counted> | null,
-) =>
-  !apps.length
+) => ({
+  hideTabs: !apps.length || counts == null,
+  reports: !apps.length
     ? empty(
       'No visits yet',
       h('p', null, 'App visit counts are available once you have an app.'),
     )
     : counts == null
     ? h(Form.Hint, null, NOT_ON)
-    : [
-      botTabs(!!view.bots, botsAt),
-      ...apps.flatMap((a) => {
-        let c = counts.get(a.eid)
-        return c ? [appVisits(a, c, view.site)] : []
-      }),
-    ]
+    : apps.flatMap((a) => {
+      let c = counts.get(a.eid)
+      return c ? [appVisits(a, c, view.site)] : []
+    }),
+})

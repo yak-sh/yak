@@ -38,3 +38,41 @@
   border-color: var(--border2);
   border-radius: var(--control-radius);
 }
+
+/* The current tab opens onto the same surface from the left or above.
+   Two quarter circles, mirrored at the far end, round the join. */
+.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Link-on,
+.Tabs-page > .Tabs_Tab-on {
+  position: relative;
+  background: var(--nav-panel, var(--floor-fill, var(--bg-fill)));
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    width: var(--control-radius);
+    aspect-ratio: 1;
+    background: inherit;
+    mask: radial-gradient(circle at top left, transparent
+      calc(var(--control-radius) - .5px), black var(--control-radius));
+    pointer-events: none;
+  }
+}
+.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Link-on {
+  &::before {
+    inset: auto 0 100% auto;
+  }
+  &::after {
+    inset: 100% 0 auto auto;
+    transform: scaleY(-1);
+  }
+}
+.Tabs-page > .Tabs_Tab-on {
+  &::before {
+    inset: auto 100% 0 auto;
+  }
+  &::after {
+    inset: auto auto 0 100%;
+    transform: scaleX(-1);
+  }
+}

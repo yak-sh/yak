@@ -9,6 +9,7 @@ import {
   deskTemplate,
   frame,
   FRAMED,
+  pageParts,
 } from './frame.ts'
 import { AGENT } from './docs.ts'
 import { Button, Card, Field, Icon } from '@yaks/ui/parts'
@@ -27,7 +28,11 @@ import { agentsOf } from '@yaks/platform/agents'
 import { type AgentsView, agentsView } from '@yaks/platform/agents-view'
 import { type AppsView, appsView } from '@yaks/platform/space-apps-view'
 import { type FriendsView, friendsView } from '@yaks/platform/friends-view'
-import { type VisitsView, visitsView } from '@yaks/platform/visits-view'
+import {
+  botTabs,
+  type VisitsView,
+  visitsView,
+} from '@yaks/platform/visits-view'
 import { countsOf } from '@yaks/platform/visit-counts'
 import { addressBox, fieldsOf, saving } from '@yaks/platform/page-parts'
 import { heldRows, spacePageView } from '@yaks/platform/space-pages-view'
@@ -104,6 +109,7 @@ export let deskFrame = (
     sidebar: Kids
     title: string
     sub: Kids
+    tabs?: Kids
     head: Kids
     content: Kids
     class?: string
@@ -130,13 +136,14 @@ export let deskFrame = (
     side: at.sidebar,
     title: at.title,
     sub: at.sub,
-    headed: true,
+    tools: pageParts(at.tabs),
+    headed: !at.tabs,
     sheet: true,
     content: h(
       Stack,
       { className: 'Desk_Body', 'data-contents-root': '' },
       at.framed?.map((f) => deskTemplate(f, { class: at.class })),
-      at.head,
+      at.tabs ? null : at.head,
       contents({ class: 'Desk_Contents', from: SECTIONS }),
       h(Shell.Content, {
         as: Stack,
@@ -287,16 +294,15 @@ let visitsPage = (at: DeskPage, site: string) => {
     bots: !!at.bots,
   }
   let rows = at.drawn ?? []
-  return deskView(
-    'visits',
+  let { hideTabs, reports } = visitsView(
     view,
-    at,
-    visitsView(
-      view,
-      appsOf(rows, view.space),
-      countsOf(rows, view.space, view.bots),
-    ),
+    appsOf(rows, view.space),
+    countsOf(rows, view.space, view.bots),
   )
+  return {
+    tabs: botTabs(!!view.bots, 'page', hideTabs),
+    body: deskView('visits', view, at, reports),
+  }
 }
 
 // A new space (from the selector's + New space): its name, its address and
@@ -472,14 +478,17 @@ export let desk = (
       })
     }
   }
-  let body: Kids = null
+  let notice = inspection
+    ? h(Head.Sub, null, `Read-only view as ${inspection.name}.`)
+    : null
+  let visits = view == 'visits' ? visitsPage(at, site) : null
+  let body: Kids = visits?.body ?? null
   if (view == 'profile') body = profile(at, env)
   if (view == 'friends') body = friendsPage(at)
   if (view == 'shared') body = sharedPage(at, env)
   if (view == 'space') body = newSpace(at, env)
   if (view == 'apps') body = library(at, env)
   if (view == 'agents' || view == 'new') body = agentsPage(at, env, view)
-  if (view == 'visits') body = visitsPage(at, site)
   if (view == 'selling') {
     body = [
       payment(at, env, 'selling'),
@@ -548,6 +557,7 @@ export let desk = (
         : undefined,
       title: titles[view],
       sub: whose,
+      tabs: visits?.tabs,
       // A press on another of the space's pages draws its heading at once,
       // and the page under it as it comes.
       framed,
@@ -572,14 +582,14 @@ export let desk = (
             )
             : undefined,
         },
-        inspection
-          ? h(Head.Sub, null, `Read-only view as ${inspection.name}.`)
-          : null,
-        view == 'visits'
-          ? h(Head.Period, {}, `Last ${at.viewDays ?? 30} days`)
-          : null,
+        notice,
       ),
-      content: [said(at.say, at.no), body],
+      content: [
+        visits && notice,
+        visits ? h(Head.Period, {}, `Last ${at.viewDays ?? 30} days`) : null,
+        said(at.say, at.no),
+        body,
+      ],
     }),
   )
 }

@@ -32,16 +32,14 @@ export let drawVisits = (
   rows: { apps: Bundle[]; counts: Bundle[] },
 ): void => {
   let next = root.cloneNode(false) as HTMLElement
-  next.append(
-    fragment(
-      root.ownerDocument,
-      visitsView(
-        view,
-        appsOf(rows.apps, view.space),
-        countsOf(rows.counts, view.space, !!view.bots),
-      ),
-    ),
+  let { hideTabs, reports } = visitsView(
+    view,
+    appsOf(rows.apps, view.space),
+    countsOf(rows.counts, view.space, !!view.bots),
   )
+  let tabs = root.ownerDocument.querySelector<HTMLElement>('[data-visits-tabs]')
+  if (tabs) tabs.hidden = hideTabs
+  next.append(fragment(root.ownerDocument, reports))
   morph(root, next, KEPT)
 }
 

@@ -64,3 +64,28 @@
 :root:has(.Shell:not(:where([inert], [inert] *)))::after {
   content: none;
 }
+
+/* A tab outlines three sides. Its paper covers the panel rule between
+   the two ends of that outline, whether the rule is across or down. */
+.SideNav_Link-on::after,
+.Tabs_Tab::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: var(--stroke) solid var(--graphite);
+  filter: var(--drawn);
+  pointer-events: none;
+}
+:is(.SideNav_Link-on, .Tabs_Tab-on, .Tabs_Input:checked ~ .Tabs_Tab) {
+  background: var(--tab-panel, var(--card-fill));
+  color: var(--text);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: var(--tab-gap, calc(100% - 1.5 * var(--room)) 2px calc(-1.5 *
+      var(--room)));
+    background: inherit;
+    pointer-events: none;
+  }
+}

@@ -15,14 +15,7 @@ import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
 import { Report } from '@yaks/ui/Report'
 import { count } from './standing.ts'
-import {
-  botsAt,
-  botTabs,
-  chart,
-  column,
-  type Linked,
-  says,
-} from './visits-view.ts'
+import { chart, column, type Linked, says } from './visits-view.ts'
 import { counted, type Place, type PlatformVisits } from './admin-visits.ts'
 import { all, type Split } from './visitor.ts'
 import { NOT_ON } from './visit-counts.ts'
@@ -90,7 +83,6 @@ export let adminVisitsView = (
         `${says(total)}. ` +
         'Test spaces, whose every member is a test account, are counted apart.',
     ),
-    botTabs(bots, botsAt),
     report(
       'people',
       bots ? 'Every visit' : 'People',

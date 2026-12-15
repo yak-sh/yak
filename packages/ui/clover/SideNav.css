@@ -30,32 +30,6 @@
   --hover-fill: linear-gradient(to right, var(--hover),
     light-dark(color-mix(in srgb, var(--press-wash) 40%, transparent), var(--hover)));
 }
-/* Two quarters of the same fill curve out above and below the join. */
-.SideNav_Edge .SideNav-column:not(.SideNav-alone) .SideNav_Link-on {
-  position: relative;
-  background: var(--nav-panel, var(--floor-fill, var(--bg-fill)));
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    width: var(--nav-corner);
-    aspect-ratio: 1;
-    background: inherit;
-    mask: radial-gradient(circle at top left, transparent
-      calc(var(--nav-corner) - .5px), black var(--nav-corner));
-    pointer-events: none;
-  }
-  &::before {
-    bottom: 100%;
-  }
-  &::after {
-    top: 100%;
-    transform: scaleY(-1);
-  }
-}
-
 /* A phone reveals the same join as it slides the panel aside. */
 .Layer-under.SideNav_Edge ~ .Layer_Cover {
   box-shadow: none;

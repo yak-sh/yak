@@ -352,7 +352,7 @@
       max(var(--frame-bar-gutter), env(safe-area-inset-right, 0px));
   }
   .Frame_Heading {
-    flex: auto;
+    flex-grow: 1;
   }
   .Frame_Menu {
     position: relative;
@@ -494,6 +494,9 @@
     .Desk_Contents {
       position: sticky;
       grid-column: 2;
+      grid-row: 1;
+    }
+    .Desk_Head ~ .Desk_Contents {
       grid-row: 2;
     }
   }

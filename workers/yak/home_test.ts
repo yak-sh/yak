@@ -462,6 +462,7 @@ test('who visited is drawn from the rows the page carries, and only for the owne
   }
   let page = await block({
     view: 'visits',
+    viewDays: counted.days,
     person: 'dana',
     spaceEid: space,
     drawn: [
@@ -471,6 +472,15 @@ test('who visited is drawn from the rows the page carries, and only for the owne
   })
   let { document } = parseHTML(page)
   let view = document.querySelector('[data-view="visits"]')!
+  let bar = document.querySelector('.Frame_Bar')!
+  assertEquals(bar.querySelector('h1')?.textContent, 'Visits')
+  assertEquals(bar.querySelector('.Toolbar_Sub')?.textContent, 'dana')
+  assertEquals(
+    document.querySelector('.Head_Period')?.textContent,
+    'Last 3 days',
+  )
+  assertEquals(bar.querySelector('[aria-current]')?.textContent, 'People')
+  assertEquals(bar.querySelector('a[href="?bots"]')?.textContent, 'With bots')
   assertEquals(view.querySelector('.Report_Total')?.textContent, '9 visits')
   assertEquals(
     JSON.parse(view.getAttribute('data-visits-view')!).space,

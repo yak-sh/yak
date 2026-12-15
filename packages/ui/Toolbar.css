@@ -64,3 +64,40 @@
   border: 0;
   background: none;
 }
+
+/* Page tabs sit on the panel edge. If the heading and tabs no longer fit,
+   move the whole group to the right of a second line. */
+.Toolbar:has(> .Tabs-page:not([hidden])) {
+  flex-wrap: wrap;
+  row-gap: var(--half-gap);
+  background: var(--surface-fill, var(--surface));
+}
+.Toolbar:has(> .Tabs-page:not([hidden])) > .Toolbar_Text {
+  flex: 1 1 6rem;
+}
+.Toolbar > .Tabs-page {
+  align-self: flex-end;
+  margin-inline-start: auto;
+  margin-bottom: calc(-1 * var(--toolbar-padding-block));
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+.Toolbar > .Tabs-page[hidden] {
+  display: none;
+}
+.Tabs-page > .Tabs_Tab {
+  flex: none;
+  min-height: max(var(--tap), 2.5rem);
+  margin: 0;
+  padding: .5rem .6rem;
+  font-size: var(--small);
+  font-weight: 700;
+}
+.Tabs-page > .Tabs_Tab:not(.Tabs_Tab-on) {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.Tabs-page > .Tabs_Tab-on {
+  cursor: default;
+}

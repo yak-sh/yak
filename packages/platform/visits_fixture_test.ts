@@ -1,9 +1,9 @@
-import { createElement as h } from 'react'
+import { createElement as h, Fragment } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { appRows } from './side-rows.ts'
 import { type Counted, countRows } from './visit-counts.ts'
-import { type VisitsView, visitsView } from './visits-view.ts'
+import { botTabs, type VisitsView, visitsView } from './visits-view.ts'
 import type { MarkedApp } from './routes.ts'
 
 export let ADA = 'a1d0c6e8-0000-4000-8000-000000000001'
@@ -58,11 +58,17 @@ export let page = (
   apps: MarkedApp[] = [RECIPES],
   counts: Map<string, Counted> | null = new Map([[RECIPES.eid, NINE]]),
 ): HTMLElement => {
+  let { hideTabs, reports } = visitsView(VIEW, apps, counts)
   let html = renderToString(
     h(
-      'div',
-      { 'data-view': 'visits', 'data-visits-view': JSON.stringify(VIEW) },
-      visitsView(VIEW, apps, counts),
+      Fragment,
+      null,
+      botTabs(false, 'page', hideTabs),
+      h(
+        'div',
+        { 'data-view': 'visits', 'data-visits-view': JSON.stringify(VIEW) },
+        reports,
+      ),
     ),
   )
   let { document } = parseHTML(`<html><body>${html}</body></html>`)

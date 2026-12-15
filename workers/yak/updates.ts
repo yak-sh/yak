@@ -33,7 +33,6 @@ import {
   draftAt,
   type Spot,
   spotOf,
-  updatesControls,
   type UpdatesView,
 } from '@yaks/platform/updates-view'
 import {
@@ -309,7 +308,6 @@ export let updates = (
   h(
     Fragment,
     null,
-    updatesControls(talkPath('updates', space.slug)),
     about(space),
     daySlot({ person, space: space.eid, friends }, day),
     lists,
@@ -343,12 +341,10 @@ export let allLater = (
   env: Env,
   spaces: Spot[],
   person: string,
-  here: string,
 ) =>
   h(
     Fragment,
     null,
-    updatesControls(here),
     allUpdatesIntro,
     listed(env, person, spaces, { updates: [], waiting: 0 }, () => [], {
       back: ALL,

@@ -34,11 +34,11 @@
   overflow-wrap: normal;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Tabs_Tab:hover:not(:active, :disabled) {
+  .Tabs_Tab:hover:not(:active, :disabled, .Tabs-page > .Tabs_Tab-on) {
     background-image: var(--hover-fill);
   }
 }
-.Tabs_Tab:active:not(:disabled) {
+.Tabs_Tab:active:not(:disabled, .Tabs-page > .Tabs_Tab-on) {
   background-image: var(--pressed-fill);
 }
 .Tabs_Tab-hover {

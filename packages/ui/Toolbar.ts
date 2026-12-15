@@ -5,6 +5,7 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
+import { Tabs } from './Tabs.ts'
 import { Button } from './Button.ts'
 import { Surface } from './Surface.ts'
 
@@ -26,8 +27,34 @@ export let sheet = (c: Colors): Sheet => ({
   Toolbar_Title: { bold: true },
   Toolbar_Sub: { fg: c.muted },
 })
+let page = (current: string): Specimen => [
+  'Toolbar, Tabs-page, ' + (current || 'search'),
+  h(
+    'div',
+    { style: { background: 'var(--bg-fill, var(--bg))' } },
+    h(
+      Toolbar,
+      {},
+      h(Toolbar.Text, {}, h(Toolbar.Title, { as: 'h2' }, 'All updates')),
+      h(
+        Tabs,
+        { as: 'nav', mod: 'page', 'aria-label': 'Updates views' },
+        ...['Inbox', 'Archived'].map((label) =>
+          h(Tabs.Tab, {
+            href: '#Toolbar',
+            mod: label == current && 'on',
+            'aria-current': label == current ? 'page' : undefined,
+          }, label)
+        ),
+      ),
+    ),
+    h('div', { style: { padding: 'var(--gap)' } }, current || 'Search results'),
+  ),
+]
+
 /** A complete example. */
 export let specimens = (): Specimen[] => [
+  ...['Inbox', 'Archived', ''].map(page),
   [
     'Toolbar-plain',
     h(

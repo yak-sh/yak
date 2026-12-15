@@ -781,15 +781,18 @@ test("the Visits page counts every space's and app's visits, people first and te
             .map((a) => `${a.textContent} ${a.getAttribute('href')}`),
         ]
       }
-      let tabs = [...document.querySelectorAll('.Tabs_Tab')]
+      let bar = document.querySelector('.Frame_Bar')!
+      let current = bar.querySelector('[aria-current]')?.textContent
+      let tabs = [...bar.querySelectorAll('.Tabs_Tab')]
         .map((t) => `${t.textContent} ${t.getAttribute('href')}`)
-      return { text: document.body.textContent!, block, tabs }
+      return { text: document.body.textContent!, block, tabs, current }
     }
     let people = await read('/admin/visits')
     // Two queries across the platform, whatever its size: no app is named.
     assertEquals(sql.asked.length, 2)
     assertEquals(sql.asked.some((q) => q.includes('index1 IN')), false)
     assertEquals(people.tabs, ['People ?', 'With bots ?bots'])
+    assertEquals(people.current, 'People')
     assertEquals(people.block('people'), ['People', '5 visits', [
       'ann /admin/home',
       'ann/notes /admin/home',
@@ -810,6 +813,7 @@ test("the Visits page counts every space's and app's visits, people first and te
     )
 
     let all = await read('/admin/visits?bots')
+    assertEquals(all.current, 'With bots')
     assertEquals(all.block('people'), ['Every visit', '13 visits', [
       'ann /admin/home',
       'ann/notes /admin/home',

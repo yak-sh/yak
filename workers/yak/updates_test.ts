@@ -309,6 +309,13 @@ test('Updates searches the inbox and archive, in one space or across spaces', as
       '[data-talk-view]:not([hidden])',
     )!
   }
+  let tabs = (root: Element) => {
+    let nav = root.ownerDocument.querySelectorAll(
+      '.Frame_Bar nav[aria-label="Updates views"]:not([hidden])',
+    )
+    assertEquals(nav.length, 1)
+    return nav[0]
+  }
   let list = (root: Element) =>
     [...root.querySelectorAll('.Update_List .Update_Words')]
       .map((card) => card.textContent?.trim())
@@ -330,13 +337,13 @@ test('Updates searches the inbox and archive, in one space or across spaces', as
   let counted = await waiting()
   let archive = await page(updatesAt(base, { archived: true }))
   assertEquals(
-    archive.querySelector('nav [aria-current]')?.textContent,
+    tabs(archive).querySelector('[aria-current]')?.textContent,
     'Archived',
   )
   assertEquals(list(archive), [archived])
   // The other view is kept ready, for a press on it to draw at once.
   assertEquals(
-    [...archive.querySelectorAll(`nav a[${READY}]`)].map((a) =>
+    [...tabs(archive).querySelectorAll(`a[${READY}]`)].map((a) =>
       a.getAttribute('href')
     ),
     [base],
@@ -352,6 +359,13 @@ test('Updates searches the inbox and archive, in one space or across spaces', as
   }
   assertEquals(list(await page(updatesAt(base, search))), [archived])
   let found = await page(updatesAt(all, search))
+  assertEquals(tabs(found).querySelector('[aria-current]'), null)
+  assertEquals(
+    [...tabs(found).querySelectorAll(`a[${READY}]`)].map((a) =>
+      a.getAttribute('href')
+    ),
+    [all, updatesAt(all, { archived: true })],
+  )
   assertEquals(list(found).sort(), [active, archived].sort())
   assertEquals(
     found.querySelector('form[role=search] input[name=in]')?.getAttribute(
