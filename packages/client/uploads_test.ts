@@ -450,7 +450,7 @@ test('a form accepting whole files gets the original bytes and name, including a
     await until(queue, ([row]) => !!row?.upload_result)
     equal(requests.length, 2)
     for (let { body, headers } of requests) {
-      ok(body instanceof Blob)
+      if (!(body instanceof Blob)) throw new Error('Expected a file body')
       equal(await body.arrayBuffer(), await file.arrayBuffer())
       equal(new Headers(headers).get('x-yak-name'), file.name)
     }
