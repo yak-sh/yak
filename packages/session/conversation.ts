@@ -143,6 +143,8 @@ export let namer =
 export type Beside = {
   result?: Bundle
   names: Names
+  /** Show the action and its outcome without tool arguments or diagnostics. */
+  summary?: boolean
   under?: Node[]
   came?: Node[]
   who?: string
@@ -482,26 +484,41 @@ let tool = (call: Bundle, beside: Beside): Said => {
     ? words
     : h(Logo, { src: said.logo ?? undefined }, words)
   let problem = `This step did not work, so ${who(beside)} went on without it.`
-  return {
-    node: step(
-      said.icon ?? 'tool',
-      name,
-      ok == null ? 'on' : ok ? '' : 'no',
-      h(More.Label, {}, 'What it asked for'),
-      readable(c.args ?? {}),
-      ...under,
-      ok == null ? came ?? null : ok
-        ? came ?? [
-          h(More.Label, {}, 'What came back'),
-          readable(body(result)),
-        ]
-        : trouble(
-          problem,
-          comp(result, 'content')?.body ?? result!.exception ??
+  let detail = beside.summary ? [] : [
+    h(More.Label, {}, 'What it asked for'),
+    readable(c.args ?? {}),
+  ]
+  let outcome = ok === false
+    ? [
+      trouble(
+        problem,
+        beside.summary
+          ? undefined
+          : comp(result, 'content')?.body ?? result!.exception ??
             comp(result, 'refusal'),
-        ),
-    ),
-    text: ok === false ? `${words}\n\n${problem}` : undefined,
+      ),
+    ]
+    : came ?? (ok && !beside.summary
+      ? [
+        h(More.Label, {}, 'What came back'),
+        readable(body(result)),
+      ]
+      : [])
+  let inside = [...detail, ...under, ...outcome]
+  return {
+    node: inside.length
+      ? step(
+        said.icon ?? 'tool',
+        name,
+        ok == null ? 'on' : ok ? '' : 'no',
+        ...inside,
+      )
+      : h(StepLabel, { icon: said.icon }, name),
+    text: ok === false
+      ? `${words}\n\n${problem}`
+      : beside.summary
+      ? words
+      : undefined,
     is: 'step',
     ...ok ? {} : { tone: ok == null ? 'on' : 'no' },
   }

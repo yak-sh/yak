@@ -250,7 +250,10 @@ export let wordsOf = (entries: Bundle[]): string[] => {
     }
     // A helper's report, the platform's own words and a model's thought are
     // no one's speech.
-    if (told(b, body) || b.system || b.reasoning) return []
+    if (
+      told(b, body) || b.system || b.reasoning || b.failed || b.exception ||
+      b.refusal
+    ) return []
     let how = VIA[String(cameBy(b).name)]?.[1]
     let who = called?.said
       ? called.via == BROWSER_VOICE ? 'you, by voice in chat' : 'you, by phone'
@@ -362,7 +365,7 @@ export let standingIn = (entries: Bundle[]): Standing =>
 
 /**
  * A helper as the aside lists it, from its newest lines: how it stands, its
- * step under way (or, once it failed, why), when it began and, once it ended,
+ * step under way or the fact it stopped, when it began and, once it ended,
  * when, and the line its final reply opens with, what it found or did.
  *
  * ```ts
@@ -388,7 +391,7 @@ export let standingIn = (entries: Bundle[]): Standing =>
  *   ...of, standing: 'done', step: '', until: '2026-11-08T15:00:03.000Z', recap: '**Imported 40 rows.**',
  * })
  * equal(helping({ ...of, entries: [...begun, line(3, { exception: {}, content: { body: 'The sandbox stopped.\nat …' } })] }, names).step,
- *   'The sandbox stopped.')
+ *   'The helper couldn’t finish.')
  * ```
  */
 export let helping = (
@@ -409,11 +412,7 @@ export let helping = (
   let [standing, step]: [Standing, string] = stands == 'waiting'
     ? ['waiting', 'Waiting to start']
     : stands == 'failed'
-    ? [
-      'failed',
-      String(comp(entries.at(-1), 'content')?.body ?? '').split('\n')[0]
-        .slice(0, 120),
-    ]
+    ? ['failed', 'The helper couldn’t finish.']
     : stands != 'running'
     ? [stands, '']
     : place == 'queued'
@@ -561,9 +560,9 @@ export let aloud = (entries: Bundle[], names: Names, from: number) => {
   return entries.flatMap((b) => {
     if (Number(comp(b, 'entry')?.seq ?? 0) <= from) return []
     let body = String(comp(b, 'content')?.body ?? '')
-    if (b.reasoning) return []
+    if (b.reasoning || b.failed || b.exception || b.refusal) return []
     if (b.output && !b.notice && body.trim()) return [firstSaid(body)]
-    if (!b.result || b.refusal || b.exception) return []
+    if (!b.result) return []
     let call = calls.get(String(comp(b, 'result')!.call))
     let args = (call?.args ?? {}) as Record<string, unknown>
     let to = String(call?.to)
@@ -591,7 +590,7 @@ export let frame = (
 ) => ({
   operator: {
     task,
-    lines: wire(touched(entries, names, from, seen), entries, seen),
+    lines: wire(touched(entries, names, from, seen), entries, seen, names),
     changed: changed(entries, from),
     worked: worked(entries, from),
     started: started(entries, from),
@@ -640,6 +639,7 @@ export let helperFrame = (
           ],
         entries,
         shown,
+        names,
       ),
       changed: changed(helper.entries, from),
       worked: worked(helper.entries, from),

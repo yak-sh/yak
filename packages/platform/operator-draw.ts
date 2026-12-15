@@ -243,7 +243,7 @@ let ended = (b: Bundle) =>
 let helper = (
   b: Bundle,
   body: string,
-  { opens }: Pick<Heard, 'opens'> = {},
+  { opens, summary }: Pick<Heard, 'opens' | 'summary'> = {},
 ) => {
   let delivery = comp(b, 'delivery')
   let outcome = delivery?.outcome ?? body.match(LEGACY)?.[1]
@@ -270,7 +270,7 @@ let helper = (
         'run',
         name,
         'no',
-        trouble(problem, said),
+        trouble(problem, summary ? undefined : said),
         steps,
       ),
       text: `${name}\n\n${problem}`,
@@ -606,6 +606,7 @@ export type Helper = {
  * where a conversation opens, by its id after `opens/`. */
 export type Seen = {
   helpers?: Helper[]
+  steps?: Record<string, ReturnType<Names>>
   threads?: Record<string, Thread>
   rooms?: Record<string, Room>
   roomNames?: Record<string, string>
@@ -807,6 +808,7 @@ let drawing = (
   names: Names,
   {
     helpers = [],
+    steps,
     threads = {},
     rooms = {},
     roomNames,
@@ -885,6 +887,7 @@ let drawing = (
     let thread = threads[id]
     let saying = thread ? null : draw(view, b, {
       ...beside,
+      names: steps?.[id] ? () => steps[id] : names,
       result,
       came: b.call ? came(id) : undefined,
       told,
@@ -1207,11 +1210,11 @@ let brief = (b: Bundle): Said => ({
  * brought back, an approval's card, a contact card, a line of a phone call, a helper stopped or
  * heard back from, a line the platform wrote, a helper's brief, and a
  * person's words with the channel they came by and the files they sent. */
-let own: Kind<Heard>[] = [
+let own = (summary: boolean): Kind<Heard>[] => [
   // Each file a step made or read, named in a quiet line that opens to
   // what it holds: "Made export.pdf", "Read notes.txt".
   kind('.call', (b, heard) => {
-    let step = draw(conversation, b, heard)!
+    let step = draw(conversation, b, { ...heard, summary })!
     let kept = heard.result && heard.files?.[heard.result.entity.eid]
     return kept
       ? {
@@ -1237,11 +1240,11 @@ let own: Kind<Heard>[] = [
   }),
   kind('.output&.content', (b) => passes(said(b)) ? null : undefined),
   kind('.delivery&.output', (b) => said(b) ? { node: reply(said(b)) } : null),
-  kind('.delivery&!result', delivered),
+  kind('.delivery&!result', (b, heard) => delivered(b, { ...heard, summary })),
   kind(
     '.system',
     (b) =>
-      recovery(said(b))
+      recovery(said(b)) || summary && cameBy(b).name == 'error'
         ? null
         : said(b)
         ? { node: system(b, said(b)), is: 'notice' }
@@ -1251,7 +1254,7 @@ let own: Kind<Heard>[] = [
     '',
     (b, heard) =>
       told(b, said(b))
-        ? helper(b, said(b), heard)
+        ? helper(b, said(b), { ...heard, summary })
         : isBrief(b)
         ? brief(b)
         : theirs(b) ||
@@ -1277,14 +1280,14 @@ export let CONTEXT: Kind<Heard>[] = [
 
 /** The admin transcript has every change to the model's context. */
 export let DEBUG: Kind<Heard>[] = [
-  ...own,
+  ...own(false),
   ...CONTEXT,
   ...conversation.renderers,
 ]
 
 /** The person's transcript shows recall separately from the initial context. */
 export let PERSON: Kind<Heard>[] = [
-  ...own,
+  ...own(true),
   kind('.ask', given('first')),
   kind<Heard>('.prompt', remembered),
   ...conversation.renderers,
@@ -1449,6 +1452,7 @@ export type Lines = {
   lines: Sending[]
   entries: Bundle[]
   tools: Record<string, Named>
+  steps?: Record<string, ReturnType<Names>>
   person?: string | null
   helpers: Helper[]
   offers: Record<string, Tool[]>
@@ -1528,9 +1532,33 @@ export let wire = (
   drawn: Line[],
   entries: Bundle[],
   seen: Seen = {},
+  names: Names = namer(seen),
 ): Lines => {
   let used = new Set(drawn.flatMap((l) => l.uses))
-  let read = entries.filter((b) => used.has(b.entity.eid))
+  // A page redraws the label the server drew. Keep scripts, tool results
+  // and failed calls' diagnostics in the Operator's transcript.
+  let steps: Record<string, ReturnType<Names>> = {}
+  let read = entries.filter((b) => used.has(b.entity.eid)).map((b) => {
+    let call = comp(b, 'call')
+    if (call) {
+      steps[b.entity.eid] = names(String(call.to), call.args as Comp)
+      return { ...b, call: { to: call.to } }
+    }
+    let receipt = String(comp(b, 'content')?.body ?? '').match(LEGACY)
+    let outcome = comp(b, 'delivery')?.outcome ?? receipt?.[1]
+    if (outcome == 'failed') {
+      return { ...b, content: { body: receipt?.[0] ?? '' } }
+    }
+    if (!b.result && !b.exception && !b.refusal && !b.failed) return b
+    let { content, response: _, ...row } = b
+    return {
+      ...row,
+      ...b.exception ? { exception: {} } : {},
+      ...b.failed ? { failed: {} } : {},
+      ...b.refusal ? { refusal: { code: comp(b, 'refusal')?.code } } : {},
+      ...!b.result && comp(b, 'refusal')?.code == 'limit' ? { content } : {},
+    }
+  })
   let helpers = (seen.helpers ?? []).filter((h) =>
     h.call && used.has(h.call) ||
     drawn.some((l) => h.entries.some((b) => b.entity.eid == l.id))
@@ -1552,6 +1580,7 @@ export let wire = (
       ...live ? { live } : {},
     })),
     entries: read,
+    ...Object.keys(steps).length ? { steps } : {},
     tools: Object.fromEntries(
       Object.entries(seen.tools ?? {}).filter(([eid]) => tools.has(eid)),
     ),

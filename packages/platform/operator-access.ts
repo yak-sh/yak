@@ -23,7 +23,7 @@ import { inputOf } from '@yaks/session/intake'
 /** Who a store is asked for: a person in a space, and whether they hold the
  * platform's administrative access. */
 type Held = { person: string; space: string; administrative?: boolean }
-type Owner = Pick<Held, 'person' | 'space'>
+type Owner = Pick<Held, 'person' | 'space'> & { channel?: string }
 
 // What ownership is read by. A session's row is never read whole: its status
 // is computed over its transcript.
@@ -116,10 +116,21 @@ let sessionsIn = async (store: Store, task: string) => {
     : []
 }
 
-export let owns = async (store: Store, open: string, who: Owner) => {
+// A repair belongs to a person for tool access and billing. Its input and
+// transcript belong on the Operator's side of the chat.
+export let chatOwner = async (store: Store, open: string) => {
   let owner = await ownerOf(store, open)
-  return !!owner && owner.person == who.person && owner.space == who.space
+  return owner?.channel == 'error' ? undefined : owner
 }
+
+let matches = (owner: Owner | undefined, who: Owner) =>
+  !!owner && owner.person == who.person && owner.space == who.space
+
+export let inChat = async (store: Store, open: string, who: Owner) =>
+  matches(await chatOwner(store, open), who)
+
+export let owns = async (store: Store, open: string, who: Owner) =>
+  matches(await ownerOf(store, open), who)
 
 // A store seen to have every owner written, which never goes back.
 let written = new WeakSet<Graph>()

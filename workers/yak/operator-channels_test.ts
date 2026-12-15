@@ -312,7 +312,7 @@ test('the operator page names its email address and the chat draws kept answers'
     }]).includes('data-pending'),
     false,
   )
-  // What went wrong reads in plain words; the error itself waits in Details.
+  // A failed request has a plain retry message, including under its fold.
   let { document } = parseHTML(conversation([{
     ...result,
     operator_answer: null,
@@ -324,10 +324,7 @@ test('the operator page names its email address and the chat draws kept answers'
     ),
     false,
   )
-  assertStringIncludes(
-    document.querySelector('.Transcript_Error details pre')!.textContent!,
-    'TypeError',
-  )
+  assertEquals(document.querySelector('.Transcript_Error details'), null)
 })
 
 // Telnyx at its HTTP boundary: the "yaks.app" profile with a 269 number and

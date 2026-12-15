@@ -1,6 +1,5 @@
-// An error in the Operator's chat reads as words. Tool and helper details
-// are folded away. A conversation says which apps it changed and
-// worked on, for the app beside the chat (T-140509, D-146737).
+// A member sees the Operator's actions and plain outcomes. Diagnostics stay
+// in its transcript. An app beside the chat learns what the Operator changed.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -60,33 +59,31 @@ let drawn = () =>
     }</main>`,
   ).document
 
-test('model and host failures omit raw errors, while tool and helper details stay closed', () => {
+test('model, host, tool and helper failures omit diagnostics from messages and copy actions', () => {
   let doc = drawn()
   let main = doc.querySelector('main')!
   let shown = [...main.querySelectorAll('.Transcript_Error > p')]
   assertEquals(shown.length, 4)
   assertStringIncludes(shown[0].textContent!, 'could not get an answer')
   assertStringIncludes(shown[2].textContent!, 'Something went wrong')
-  for (let raw of ['invalid_request_error', 'CPU time']) {
+  let sent = JSON.stringify(frame('t', entries, names, -1).operator)
+  for (
+    let raw of [
+      'invalid_request_error',
+      'CPU time',
+      'verified cost bound',
+      'no such app',
+    ]
+  ) {
     assert(!main.innerHTML.includes(raw), raw)
+    assert(!sent.includes(raw), raw)
   }
-  let details = [...main.querySelectorAll('.Transcript_Error > details')]
-  assertEquals(details.length, 2)
-  for (let d of details) {
-    assert(!d.hasAttribute('open'))
-    assertEquals(d.querySelector('summary')!.textContent, 'Details')
-  }
-  assertStringIncludes(details[0].textContent!, 'no such app')
-  assertStringIncludes(details[1].textContent!, 'no verified cost bound')
+  assertEquals(main.querySelector('.Transcript_Error > details'), null)
   for (let p of shown) {
     assert(!/[{}]/.test(p.textContent!), p.textContent!)
     let text = p.closest('.Transcript_Entry')!
       .querySelector('[role="menuitem"][data-copy]')!.getAttribute('data-copy')!
     assertStringIncludes(text, p.textContent!)
-  }
-  for (let d of details) d.remove()
-  for (let detail of ['no such app', 'no verified cost bound']) {
-    assert(!main.innerHTML.includes(detail), detail)
   }
   // Nothing of an error is drawn as a reply, or as the person's words.
   assertEquals(doc.querySelectorAll('.Transcript_Reply').length, 0)
@@ -284,7 +281,7 @@ test("a call's turn draws the caller's words, whose phone mark opens the Operato
   )
   assertEquals(texts('input'), [])
   assertEquals(texts('.More_Body .Transcript_Reply'), ['None.'])
-  assertEquals(texts('.More_Body .More > summary'), ['Did tool'])
+  assertEquals(texts('.More_Body .Transcript_StepText'), ['Did tool'])
   assertEquals(
     texts('.Transcript_Reply:not(.More_Body *)'),
     ['No errors at all.'],
@@ -363,7 +360,7 @@ test('each folded line keeps its row id and menu under the shared date', () => {
   assert(document.querySelector('.Transcript_Entry-theirs > details.More'))
 })
 
-test('words the platform wrote are a notice with their source', () => {
+test('system recovery and repair instructions stay out of the member transcript', () => {
   let recovery = 'System recovery: the previous response was interrupted.'
   let doc = parseHTML(
     `<main>${
@@ -384,17 +381,27 @@ test('words the platform wrote are a notice with their source', () => {
     [...doc.querySelectorAll('.Transcript_Bubble')].map((p) => p.textContent),
     ['Make it blue'],
   )
-  let system = [...doc.querySelectorAll('.Transcript_Note')]
-  assertEquals(system.length, 1)
-  assertEquals(
-    system[0].querySelector('.Transcript_Source')?.textContent,
-    'From an error',
+  assertEquals(doc.querySelectorAll('.Transcript_Note').length, 0)
+  assert(!doc.querySelector('main')!.innerHTML.includes('x is undefined'))
+})
+
+test('successful steps keep the action label without sending code, test output or error ids', () => {
+  let calls = ['app_test', 'app_deploy', 'app_errors', 'code_mode'].flatMap((
+    tool,
+    i,
+  ) =>
+    step(2 * i, tool, { script: 'throw new Error(42)' }, {
+      content: { body: 'Failed test #937314 at page.js:7' },
+    })
   )
-  assertStringIncludes(
-    system[0].textContent!,
-    'Fix this error in recipes: x is undefined',
-  )
-  assertStringIncludes(system[0].textContent!, 'It happened.')
+  let html = rows(calls, () => ({ doing: 'Checking', done: 'Checked the app' }))
+    .map((r) => r.html).join('')
+  let sent = JSON.stringify(frame('t', calls, names, -1).operator)
+  assertStringIncludes(html, 'Checked the app')
+  for (let raw of ['new Error(42)', '#937314', 'page.js:7']) {
+    assert(!html.includes(raw), raw)
+    assert(!sent.includes(raw), raw)
+  }
 })
 
 // A reader whose server opens ids reads each as a link there; anyone else

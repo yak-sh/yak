@@ -367,12 +367,12 @@ export let conversation = (rows: Bundle[], now = Date.now()) =>
           Fragment,
           null,
           reply(answer.text),
-          failed ? trouble(unsent, failed) : null,
+          failed ? trouble(unsent) : null,
         ),
         answer.text,
       ]
       : failed
-      ? [trouble(kept, failed), kept]
+      ? [trouble(kept), kept]
       : [
         h(
           Notice,

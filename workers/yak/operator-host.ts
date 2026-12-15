@@ -53,9 +53,10 @@ import { held as wakesFor } from '@yaks/wake'
 import { writes } from '@yaks/member'
 import { eids } from '@yaks/markdown/structural'
 import {
+  chatOwner,
   conversant,
+  inChat,
   mayWrite,
-  ownerOf,
   owns,
   placed,
   seenBy,
@@ -1023,7 +1024,7 @@ export let helpingOf = async (
  * (operator-view.ts `worked`, `talks`): their conversation first, then,
  * newest first, the pieces of work it started, the requests no session has
  * taken yet, the tasks it worked on before a person had one conversation,
- * and the breaks it took up itself. Given `everyone`, what to call a person,
+ * and, only for admins, its app repairs. Given `everyone`, what to call a person,
  * it lists every person's conversation and the work each started, as the
  * platform's admin inspects them.
  */
@@ -1048,7 +1049,7 @@ export let workOf = async (
   let own = async (rows: Bundle[]) => {
     if (everyone) return rows
     let allowed = await Promise.all(
-      rows.map((b) => owns(store, b.entity.eid, { person, space })),
+      rows.map((b) => inChat(store, b.entity.eid, { person, space })),
     )
     return rows.filter((_, i) => allowed[i])
   }
@@ -1321,7 +1322,7 @@ export let standingAt = async (
   open: string,
   who: Pick<Held, 'person' | 'space'>,
 ) => {
-  if (!await owns(store, open, who)) return undefined
+  if (!await inChat(store, open, who)) return undefined
   let found = await openedOf(store, open, true)
   let sessions = found.session
     ? [found.session]
@@ -2148,7 +2149,7 @@ export let operatorFrames = (
   }
   let ownersOf = async (session: string) => {
     if (!all().length) return []
-    let owner = await ownerOf(store, session)
+    let owner = await chatOwner(store, session)
     return owner ? all().filter((w) => w.person == owner.person) : []
   }
   // A step's frame on each of `watches`, ending the reply it wrote.
@@ -2375,7 +2376,7 @@ export let operatorFrames = (
           return
         }
         if (old?.text == text) return
-        let person = old?.person ?? (await ownerOf(store, session))?.person
+        let person = old?.person ?? (await chatOwner(store, session))?.person
         if (!person) return
         let task = old?.task ?? await keyOf(store, session)
         let heard = { ...voice, person, task, text }
@@ -2404,7 +2405,7 @@ export let operatorFrames = (
         let resolved = started
         if (!reply) {
           let [owner, task, [fork]] = await Promise.all([
-            ownerOf(store, session),
+            chatOwner(store, session),
             keyOf(store, session),
             store.g.get([session], ['fork', 'spawned']),
           ])
@@ -3079,7 +3080,9 @@ export let operatorRequest = async (
   }
   if (path == '/operator/messages') {
     let rows = (await requested(store)).reverse()
-    let allowed = await Promise.all(rows.map((r) => own(r.entity.eid)))
+    let allowed = await Promise.all(
+      rows.map((r) => inChat(store, r.entity.eid, held)),
+    )
     rows = rows.filter((_, i) => allowed[i])
     let failed = await store.g.read('.effect.state=failed')
     return Response.json(rows.map((row) => {
@@ -3200,7 +3203,9 @@ export let operatorRequest = async (
     return Response.json({})
   }
   if (path == '/operator/owns') {
-    return Response.json({ allowed: await own(String(args.open ?? '')) })
+    return Response.json({
+      allowed: await inChat(store, String(args.open ?? ''), held),
+    })
   }
   // The conversation open, or with none named the person's own, which
   // `root` names either way, begun or not. With `updates`, the person's
@@ -3234,7 +3239,7 @@ export let operatorRequest = async (
         updates: chat ? await openedIn(store, person, read, chat) : read,
       }
     }
-    if (!everyone && !await own(open)) {
+    if (!everyone && !await inChat(store, open, held)) {
       return args.open ? missing() : Response.json({
         ...NONE,
         root,

@@ -34,10 +34,11 @@ let id = human(operatorVocab)
 
 test('Tasks leaves conversation anchors in their chats and keeps shared work', async () => {
   let work = operatorMemory()
-  let [space, person, other, session, task, edge] = Array.from(
-    { length: 6 },
-    () => crypto.randomUUID(),
-  )
+  let [space, person, other, session, task, edge, repair, run, link] = Array
+    .from(
+      { length: 9 },
+      () => crypto.randomUUID(),
+    )
   let anchor = conversationTask(session)
   await work.g.apply([
     { entity: { eid: person }, person: {} },
@@ -58,6 +59,13 @@ test('Tasks leaves conversation anchors in their chats and keeps shared work', a
       edge: { from: anchor, to: session },
       contains: {},
     },
+    {
+      entity: { eid: run },
+      session: {},
+      operator_session: { person, space, channel: 'error' },
+    },
+    { entity: { eid: repair }, task: {}, doc: { title: 'Repair app' } },
+    { entity: { eid: link }, edge: { from: repair, to: run }, contains: {} },
     { entity: { eid: task }, task: {}, doc: { title: 'Shared work' } },
   ], { trusted: true })
   let read = (person: string, args: Record<string, unknown> = {}) =>
@@ -68,6 +76,8 @@ test('Tasks leaves conversation anchors in their chats and keeps shared work', a
       () => undefined,
     )
   equal(titles(await read(other) as Bundle[]), ['Shared work'])
+  equal(titles(await read(person) as Bundle[]), ['Shared work'])
+  equal(await read(person, { item: repair }), null)
   equal(await read(other, { item: anchor }), null)
   equal(!!await read(person, { item: anchor }), true)
 })

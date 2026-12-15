@@ -283,8 +283,9 @@ each step waits on a different party:
 
 So "your CNAME hasn't propagated yet" and "the certificate is still issuing" are
 different answers, and the tool reports which one applies. Tell the person the
-one it reports. A step in `error` carries the reason as Cloudflare gave it, in
-Cloudflare's words, not a paraphrase.
+one it reports in plain words. Visitors see that setup is still in progress or
+that the domain could not connect. A step in `error` carries Cloudflare's
+explanation for the Operator in `domain_status`.
 
 Timing: DNS propagation usually takes minutes and can take a day, depending on
 the old record's TTL. The certificate is usually issued a few minutes after

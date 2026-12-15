@@ -185,7 +185,17 @@ When an error leaves the page blank, the page shows a full-page "Something went
 wrong. Try reloading the page." message in the platform's own colors. It does so
 only when the page is bare (under 80 characters of text and nothing that draws
 pixels in it, checked after `load` or two seconds, whichever comes first), and
-only once. A page that has rendered content is left alone.
+only once. When an app worker answers a page navigation with a server error, the
+browser gets a plain retry page. A fetch by the app still receives its worker's
+response.
+
+A signed-in member who hits a problem can follow the repair on the same page.
+The reporter sends a unique key with the report. For failures already filed by
+the server, it reads the key from the `x-yak-repair` response header. The page
+checks `GET ./api/report?repair=<key>` for that member's report in this app. The
+response contains only a `fixed` flag and, when available, a plain `message`.
+The page shows when the Operator is working on the problem and when the fix is
+verified. A page with content keeps it visible during the repair.
 
 The response headers also name the app's report endpoint as a NEL reporting
 endpoint, so the browser sends network failures that never reached the page at

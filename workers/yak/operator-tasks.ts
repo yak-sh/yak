@@ -16,7 +16,7 @@ import type { Bundle, Comp, Graph, NamedTool } from '@yaks/graph'
 import { loadTools } from '@yaks/graph/tools'
 import type { Meta } from '@yaks/sqlite'
 import { invoke } from '@yaks/tools'
-import { type Reader, seenBy } from '@yaks/platform/operator-access'
+import { ownerOf, type Reader, seenBy } from '@yaks/platform/operator-access'
 import { caught } from '@yaks/workerd/defects'
 import { refuse } from '@yaks/tools/arguments'
 import { toolsIn } from '@yaks/vocab/tools'
@@ -158,6 +158,9 @@ let detailOf = async (store: OperatorStore, who: Held, item: string) => {
     'notice',
   ])
   if (!row) return null
+  if (
+    (row.task || row.entry) && (await ownerOf(store, item))?.channel == 'error'
+  ) return null
   if (row.memory || row.entry || row.comment) {
     if (!writes(who.role) || row.prompt || row.notice) return null
   }
@@ -231,15 +234,19 @@ export let tasksFromPage = async (
   }
   if (typeof item == 'string') return detailOf(store, who, item)
   let graph = seenBy(store, { person: who.person, member: true })
-  let [tasks, goals, links] = await Promise.all([
+  let [tasks, goals, links, repairs] = await Promise.all([
     graph.read(OPEN_WORK),
     graph.read(line`.goal ?doc`),
     // A private conversation can have an older task anchor with no owner mark.
     store.g.read(
       line`.contains&.edge.to.operator_session&.fields=edge.from,edge.to`,
     ),
+    store.g.read(
+      line`.contains&.edge.to.operator_session.channel=error&.fields=edge.from`,
+    ),
   ])
   let conversations = conversationTasks(links)
+  for (let link of repairs) conversations.add(String((link.edge as Comp).from))
   return [
     ...goals,
     ...tasks.filter((task) => !conversations.has(task.entity.eid)),

@@ -253,7 +253,7 @@ test('a conversation opens in the chat app: its words, each step in plain words,
   // steps are one line, opening on them.
   assertEquals(
     text(
-      '.Transcript_Lines .More:not(.Transcript_Error > *, .More_Body .More_Body *) > summary',
+      '.Transcript_Lines .Transcript_StepText:not(.More_Body .More_Body *)',
     ),
     [
       '4 steps',
@@ -275,23 +275,22 @@ test('a conversation opens in the chat app: its words, each step in plain words,
   )
   assert(page.document.querySelector('.Transcript_Row')!.firstElementChild!
     .matches('.Transcript_Divider'))
-  // A step opens on what it asked for in words; what its error said shows
-  // only inside its closed Details, and what the model was told only in its
-  // own frame.
   let said = page.document.querySelector('[data-conversation]')!.cloneNode(
     true,
   ) as Element
-  said.querySelectorAll('.More').forEach((d) =>
-    /^(Details|The context)/.test(d.querySelector('summary')!.textContent!) &&
-    d.remove()
-  )
+  assertEquals(said.querySelector('.Transcript_Error details'), null)
+  said.querySelectorAll('.More').forEach((d) => {
+    if (d.querySelector('summary')!.textContent!.startsWith('The context')) {
+      d.remove()
+    }
+  })
   assertEquals(said.innerHTML.includes('<pre'), false)
   assertEquals(said.textContent?.includes('"'), false)
   assertEquals(text('.Transcript_Error > p'), [
     'This step did not work, so the Operator went on without it.',
     'This step did not work, so the Operator went on without it.',
   ])
-  assertEquals(text('.More-no .Pairs-nested dt'), ['Op', 'App', 'Text'])
+  assertEquals(text('.More-no .Pairs-nested dt'), [])
   // Done: nothing is said to be under way, and Stop is not offered.
   assertEquals(page.document.querySelector('[data-pending]'), null)
   assertEquals(

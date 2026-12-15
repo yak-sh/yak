@@ -119,9 +119,10 @@ let watching = (row: Bundle, tool?: string) => {
 
 let occurrence = (row: Bundle, wake?: Wake, outcome?: Bundle) => {
   let run = row.occurrence as Occurrence
-  let detail = text(comp(row, 'doc').body) ??
-    (outcome && text(comp(outcome, 'content').body)) ?? run.error ??
-    undefined
+  let detail = row.failed || run.error
+    ? undefined
+    : text(comp(row, 'doc').body) ??
+      (outcome && text(comp(outcome, 'content').body))
   let label = (wake && named(wake)) ?? text(comp(row, 'doc').title)
   let counts = detail && counted(detail)
   return item(row, {
@@ -165,16 +166,16 @@ export let operatorActivity = async (
       line`.wake.for=${person}&(.wake.at|.watch)&.order=wake.at&.limit=16&*`,
     ),
     g.read(
-      line`.occurrence&(.operator_watch.person=${person}|.operator_session.person=${person})&.order=-occurrence.at&.limit=12&*`,
+      line`.occurrence&.operator_session.channel!=error&(.operator_watch.person=${person}|.operator_session.person=${person})&.order=-occurrence.at&.limit=12&*`,
     ),
     g.read(
-      line`.delivery&.entry.session.operator_session.person=${person}&.order=-created.at&.limit=12&.fields=delivery,created.at,content.body`,
+      line`.delivery&.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.order=-created.at&.limit=12&.fields=delivery,created.at,content.body`,
     ),
     g.read(
-      line`.operator_request.person=${person}&.operator_request.channel=machine,subscription,wake,error,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_request,doc,created.at,failed`,
+      line`.operator_request.person=${person}&.operator_request.channel=machine,subscription,wake,fixed,letter,texted,decision&.order=-created.at&.limit=12&.fields=operator_request,doc,created.at,failed`,
     ),
     g.read(
-      line`.entry.session.operator_session.person=${person}&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,
+      line`.entry.session.operator_session.person=${person}&.entry.session.operator_session.channel!=error&.ask&.provisional&.order=-created.at&.limit=16&.fields=entry.session,provisional,interrupted.code,created.at`,
     ),
   ])
   let ids = requests.map((b) => b.entity.eid)
@@ -234,7 +235,7 @@ export let operatorActivity = async (
     ...deliveries.map((row) => {
       let failed = comp(row, 'delivery').outcome == 'failed'
       let child = text(comp(row, 'delivery').child)
-      let detail = (child && reply.get(child)) ??
+      let detail = failed ? undefined : (child && reply.get(child)) ??
         text(comp(row, 'content').body)
       return item(row, {
         ...told(
@@ -250,7 +251,9 @@ export let operatorActivity = async (
     }),
     ...requests.map((row) => {
       let answer = answered.get(row.entity.eid)
-      let detail = answer && text(comp(answer, 'operator_answer').text)
+      let detail = row.failed || answer?.failed
+        ? undefined
+        : answer && text(comp(answer, 'operator_answer').text)
       let title = text(comp(row, 'doc').title)
       return item(row, {
         ...told(
