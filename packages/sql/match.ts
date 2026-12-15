@@ -25,7 +25,11 @@
 //
 // Read against a batch (@yaks/sqlite's overlay) the same statement sees the
 // graph with the batch in it: the overlay is a `with` prefix of CTEs, and `at`
-// points each covered component at its CTE, so what changes is a name.
+// points each covered component at its CTE, so what changes is a name. A read
+// override names its tables itself (./derived.ts), so `at` renames those too:
+// a property derived from a component the batch writes reads the batch's row,
+// and one derived from a component no write has raised reads the overlay's
+// empty relation rather than a table the file does not hold.
 //
 // One clause cannot be expressed that way, because it is not about a row at
 // all: `-comp` asks what the batch removed, and a removed row is
@@ -69,6 +73,8 @@ import {
 import { inline, q, relationOf } from './render.ts'
 import { unionAllWithin } from './compound.ts'
 import { type BindOpts, boundReads } from './bind.ts'
+import { derivedThrough, original } from './absent.ts'
+import { derivedOf } from './derived.ts'
 import type { Extension } from './extend.ts'
 import { type Dialect, refEqAt, sqlite, type Tag } from './sqlite.ts'
 
@@ -283,6 +289,22 @@ export let rule = (
   }
   let touched = on.touched
   let extend = [...(opts.extend ?? []), removals(on.gone ?? (() => null))]
+  // The overrides as written, not as a store rewrote them for its own absent
+  // tables (./absent.ts): `opts.absent` names what the overlay does not cover.
+  if (on.at) {
+    let derived = original(derivedOf(vocab, opts.derived))
+    opts = {
+      ...opts,
+      derived: derivedThrough(
+        derived,
+        (name, as, node) =>
+          node.t != 'table' || node.schema || node.physical ||
+            at(name) == name
+            ? node
+            : table(at(name), as ?? name),
+      ),
+    }
+  }
   let ctes: Cte[] = []
   let parts: Part[] = []
   let slots = new Map<string, Slot[]>()

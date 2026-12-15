@@ -13,10 +13,10 @@ import {
   as,
   type Expr,
   from,
-  isRaw,
   lit,
   type Query,
   select,
+  sources,
   sub,
 } from './ast.ts'
 import { alike, type Derived, type DerivedProp } from './derived.ts'
@@ -173,11 +173,11 @@ export let absentDerived = (
 
 // The registry each rewritten one was made from, and each property.
 let origins = new WeakMap<Derived, Derived>()
-let sources = new WeakMap<DerivedProp, DerivedProp>()
+let rewrittenFrom = new WeakMap<DerivedProp, DerivedProp>()
 
 /** The read override `p` was rewritten from for a file's absent components
  * (`absentDerived`), or `p` itself. */
-export let declared = (p: DerivedProp): DerivedProp => sources.get(p) ?? p
+export let declared = (p: DerivedProp): DerivedProp => rewrittenFrom.get(p) ?? p
 
 /** The registry `derived` was rewritten from for a file's absent components
  * (`absentDerived`), or `derived` itself. */
@@ -194,21 +194,35 @@ export let derivedAsking = (
   absent: Schema['absent'],
 ): Derived => {
   let base = original(derived)
-  let walk = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(walk)
-    if (!value || typeof value != 'object' || isRaw(value)) return value
-    let o = value as Record<string, unknown>
-    if (o.t == 'table' && !o.args && absent(o.name as string)) {
-      return from(nothing(v, o.name as string), (o.as as string) ?? o.name)
-    }
-    return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, walk(x)]))
+  let got = derivedThrough(
+    base,
+    (name, as, node) =>
+      absent(name) ? from(nothing(v, name), as ?? name) : node,
+  )
+  // What a property rests on, which a read joins, less the tables it now
+  // reads none of.
+  for (let [k, p] of Object.entries(base)) {
+    if (!p.deps) continue
+    Object.defineProperty(got[k], 'deps', {
+      get: () => p.deps!.filter((d) => !absent(d)),
+      enumerable: true,
+    })
   }
-  let swap = <T>(e: T): T => walk(e) as T
-  // Every way a prop is read: its value, its text, and the select and test a
-  // filter on it compiles to; and what it rests on, which a read joins, less
-  // the tables it now reads none of.
+  origins.set(got, base)
+  return got
+}
+
+/** `derived` with each table its expressions name read from the source
+ * `source` puts in its place (./ast.ts `sources`), in every way a property is
+ * read: its value, its text, and the select and test a filter on it compiles
+ * to. Each property is still the one it was rewritten from (`declared`). */
+export let derivedThrough = (
+  derived: Derived,
+  source: Parameters<typeof sources>[1],
+): Derived => {
+  let swap = <T>(e: T): T => sources(e as Expr, source) as T
   let got: Derived = Object.fromEntries(
-    Object.entries(base).map(([k, p]): [string, DerivedProp] => {
+    Object.entries(derived).map(([k, p]): [string, DerivedProp] => {
       let rewrote: DerivedProp = {
         ...p,
         expr: (...args: Parameters<DerivedProp['expr']>) =>
@@ -227,16 +241,9 @@ export let derivedAsking = (
           }
           : {},
       }
-      if (p.deps) {
-        Object.defineProperty(rewrote, 'deps', {
-          get: () => p.deps!.filter((d) => !absent(d)),
-          enumerable: true,
-        })
-      }
-      sources.set(rewrote, declared(p))
+      rewrittenFrom.set(rewrote, declared(p))
       return [k, rewrote]
     }),
   )
-  origins.set(got, base)
-  return alike(base, got)
+  return alike(derived, got)
 }
