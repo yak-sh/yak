@@ -33,6 +33,52 @@ import { vocabFacets } from './load.ts'
 
 let k = await kernel()
 
+// One app the reading cases share, which they only read: three recipes, a
+// kind its vocab.json names, and an actor.
+let chef = await k.account()
+let cook = connector(k, chef.cookie)
+let pantry = `${
+  /https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(
+    await cook.tool('app_new', {
+      blank: true,
+      slug: 'recipes',
+      title: 'Recipes',
+    }),
+  )![1]
+}/recipes`
+await cook.tool('app_files', {
+  app: 'recipes',
+  files: [{
+    path: 'vocab.json',
+    content: JSON.stringify({
+      ...JSON.parse(
+        vocabFile({ recipe: { cuisine: txt }, actor: { name: txt } }),
+      ),
+      kinds: { dish: { is: ['recipe'] }, actor: { is: ['actor'] } },
+    }),
+  }],
+})
+await cook.tool('app_deploy', { app: 'recipes' })
+let cooked = await cook.tool('graph_apply', {
+  app: 'recipes',
+  entities: [
+    ...['thai', 'thai', 'greek'].map((cuisine, i) => ({
+      entity: { eid: `$r${i}` },
+      recipe: { cuisine },
+    })),
+    {
+      entity: { eid: '$root' },
+      actor: { name: 'Root actor' },
+      doc: { title: 'Root actor' },
+    },
+  ],
+})
+let greek = minted(cooked, '$r2'), root = minted(cooked, '$root')
+let asked = async (filter: string, app?: string) =>
+  JSON.parse(
+    await cook.tool('graph_query', { filter, ...(app ? { app } : {}) }),
+  )
+
 test('the directory exposes effects for reads and keeps their state server-owned', async () => {
   let app = 'yak/platform'
   let admin = connector(k, k.owner.cookie)
@@ -67,32 +113,7 @@ test('the directory exposes effects for reads and keeps their state server-owned
 // its `kind`, so the reads answered rows a client refused (`kind must be
 // object,null`) until the listing declared it (agent.ts `ROWS`).
 test('the reads answer rows that fit the schema their tools are listed with', async () => {
-  let owner = await k.account()
-  let agent = connector(k, owner.cookie)
-  let made = await agent.tool('app_new', {
-    blank: true,
-    slug: 'merge',
-    title: 'Merge',
-  })
-  let at = `${/https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(made)![1]}/merge`
-  await agent.tool('app_files', {
-    app: 'merge',
-    op: 'write',
-    path: 'vocab.json',
-    content: vocabFile({ actor: { name: txt } }),
-  })
-  await agent.tool('app_deploy', { app: 'merge' })
-  let eid = minted(
-    await agent.tool('graph_apply', {
-      app: 'merge',
-      entities: [{
-        entity: { eid: '$root' },
-        actor: { name: 'Root actor' },
-        doc: { title: 'Root actor' },
-      }],
-    }),
-    '$root',
-  )
+  let [owner, agent, at, eid] = [chef, cook, pantry, root]
   let ajv = new Ajv({ strict: false })
   let { tools } = await agent.call('tools/list', {})
   // A read answers the row, which says its kind; a search answers which
@@ -134,9 +155,9 @@ test('the reads answer rows that fit the schema their tools are listed with', as
   for (
     let args of [
       { q: `.actor&.in=${at}` },
-      { query: '.actor', app: 'merge', space },
+      { query: '.actor', app: 'recipes', space },
       { q: '.actor', filters: [`.in=${at}`] },
-      { q: '.actor&.in=merge' },
+      { q: '.actor&.in=recipes' },
     ]
   ) await readNamed(owner.cookie, args)
   await held('graph_query', { q: `.actor&.in=${at}` })
@@ -801,74 +822,22 @@ test('graph_apply adds and drops app edges through links', async () => {
 // A reduction asks about the selection, not its members, and is answered with
 // its value, as `/query` answers it — one app's or the whole reach's.
 test('graph_query answers a count and a tally as their value', async () => {
-  let agent = connector(k, (await k.account()).cookie)
-  await agent.tool('app_new', {
-    blank: true,
-    slug: 'recipes',
-    title: 'recipes',
-  })
-  await agent.tool('app_files', {
-    app: 'recipes',
-    files: [{
-      path: 'vocab.json',
-      content: vocabFile({ recipe: { cuisine: txt } }),
-    }],
-  })
-  await agent.tool('app_deploy', { app: 'recipes' })
-  await agent.tool('graph_apply', {
-    app: 'recipes',
-    entities: ['thai', 'thai', 'greek'].map((cuisine, i) => ({
-      entity: { eid: `$r${i}` },
-      recipe: { cuisine },
-    })),
-  })
-  let said = async (filter: string, app?: string) =>
-    JSON.parse(
-      await agent.tool('graph_query', { filter, ...(app ? { app } : {}) }),
-    )
-  assertEquals(await said('.recipe&.count', 'recipes'), { count: 3 })
-  assertEquals(await said('.recipe&.tally=recipe.cuisine', 'recipes'), {
+  assertEquals(await asked('.recipe&.count', 'recipes'), { count: 3 })
+  assertEquals(await asked('.recipe&.tally=recipe.cuisine', 'recipes'), {
     tally: { greek: 1, thai: 2 },
   })
-  assertEquals(await said('.recipe&.count'), { count: 3 })
+  assertEquals(await asked('.recipe&.count'), { count: 3 })
 })
 
 // What an agent writes for the thing it means is read as that thing: a kind
 // an app's vocab.json names, the eid alone, and a component as a bundle
 // writes it.
 test('graph_query and graph_schema read the forms agents write', async () => {
-  let agent = connector(k, (await k.account()).cookie)
-  await agent.tool('app_new', {
-    blank: true,
-    slug: 'recipes',
-    title: 'recipes',
-  })
-  await agent.tool('app_files', {
-    app: 'recipes',
-    files: [{
-      path: 'vocab.json',
-      content: JSON.stringify({
-        ...JSON.parse(vocabFile({ recipe: { cuisine: txt } })),
-        kinds: { dish: { is: ['recipe'] } },
-      }),
-    }],
-  })
-  await agent.tool('app_deploy', { app: 'recipes' })
-  let made = await agent.tool('graph_apply', {
-    app: 'recipes',
-    entities: ['thai', 'thai', 'greek'].map((cuisine, i) => ({
-      entity: { eid: `$r${i}` },
-      recipe: { cuisine },
-    })),
-  })
-  let greek = minted(made, '$r2')
-  let said = async (filter: string) =>
-    JSON.parse(await agent.tool('graph_query', { filter }))
-  assertEquals(await said('.dish&.count'), { count: 3 })
-  assertEquals(await said('.recipe{cuisine="thai"}&.count'), { count: 2 })
-  assertEquals(await said(`.eid=${greek}&.count`), { count: 1 })
+  assertEquals(await asked('.dish&.count'), { count: 3 })
+  assertEquals(await asked('.recipe{cuisine="thai"}&.count'), { count: 2 })
+  assertEquals(await asked(`.eid=${greek}&.count`), { count: 1 })
   assertStringIncludes(
-    await agent.tool('graph_schema', { component: 'dish' }),
+    await cook.tool('graph_schema', { component: 'dish' }),
     '# dish (kind)',
   )
 })
@@ -1810,26 +1779,9 @@ test('a word the space already has is used where it lives', async () => {
   })
   assertStringIncludes(shelf.content[0].text, 'shelf: 2 rows')
 
-  // The syntax before this one is refused at the door, in the sentence
-  // that says what to write instead.
-  await agent.tool('app_files', {
-    app: 'lending',
-    op: 'write',
-    path: 'vocab.json',
-    content: vocabFile(lent, { shelve: shelve('{{title}}') }),
-  })
-  let old = await assertRejects(() =>
-    agent.tool('app_deploy', { app: 'lending' })
-  ) as Error
-  assertStringIncludes(old.message, '{{arg}} is not a hole any more')
-  // And so is a command in the file it was once declared in, in the
-  // sentence that says where it goes now (T-38021).
-  await agent.tool('app_files', {
-    app: 'lending',
-    op: 'write',
-    path: 'vocab.json',
-    content: vocabFile(lent),
-  })
+  // A command in the file it was once declared in is refused, in the
+  // sentence that says where it goes now (T-38021); a command written with
+  // the old {{arg}} hole is @yaks/tools declared_test.ts's.
   await agent.tool('app_files', {
     app: 'lending',
     op: 'write',
@@ -1848,13 +1800,6 @@ test('a word the space already has is used where it lives', async () => {
     op: 'delete',
     path: 'tools.json',
   })
-  await agent.tool('app_files', {
-    app: 'lending',
-    op: 'write',
-    path: 'vocab.json',
-    content: vocabFile(lent, { shelve: shelve('$title'), shelf: every }),
-  })
-  await agent.tool('app_deploy', { app: 'lending' })
 
   // The one refusal: the same property with two types, named with both and
   // with the app the word lives in.
