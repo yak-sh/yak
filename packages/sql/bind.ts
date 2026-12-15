@@ -4438,51 +4438,78 @@ type Root = {
 }
 
 // An uncensused, two-sided range can drive without counting the required
-// component's whole history. Measure at most TALLIED rows of the indexed
-// window and ask whether the component holds at least that many. Past the cap
-// on both sides, count the component as far as COMPARED and drive the window
-// only if it holds no more: a month of the Operator's stamps (28,357) drove
-// its 4,369 usages' page and read 164,600 rows (bug 29b996f5).
+// components' whole histories. Measure at most TALLIED rows of the indexed
+// window and ask whether each component holds at least that many. Past the
+// cap on all sides, count each component as far as COMPARED and drive the
+// window only if it holds no more than the fewest: a month of the Operator's
+// stamps (28,357) drove its 4,369 usages' page and read 164,600 rows (bug
+// 29b996f5). The road is 0 for the window, and `i + 1` for `stored[i]`.
 let rangeFirst = (
   ctx: Ctx,
   range: Select,
-  stored: string,
-): { first: Cond; with: Cte[] } => {
+  stored: string[],
+): { road: Cond; with: Cte[] } => {
   // Each count is a materialized CTE: read once, and only when a CASE arm
   // before it could not decide. SQLite takes no outer column in an OFFSET.
+  let names: string[] = []
   let counted = (q: Select, cap: number, prefix: string): [Cte, Cond] => {
     let c = select({
       cols: [as(count(), 'n')],
       from: from({ ...q, limit: lit(cap) }),
     })
-    let name = fresh(ctx, [render(c, ctx.v).sql], prefix)
+    let name = fresh(ctx, [render(c, ctx.v).sql, ...names], prefix)
+    names.push(name)
     return [
       { name, q: c, materialized: true },
       sub(select({ cols: [col('n')], from: table(name) })),
     ]
   }
-  let holds = (n: Cond) =>
+  let holds = (src: string, n: Cond) =>
     exists(select({
       cols: [lit(1)],
-      from: raw(stored),
+      from: raw(src),
       limit: lit(1),
       offset: n,
     }))
+  // The first component holding no more than `n` rows drives; else `then`.
+  let fewest = (n: Cond, then: Cond) =>
+    when(
+      stored.map((src, i): [Cond, Cond] => [not(holds(src, n)), lit(i + 1)]),
+      then,
+    )
   let [spanCte, span] = counted(range, TALLIED, '__road_span_')
-  let [heldCte, held] = counted(
-    select({ cols: [lit(1)], from: raw(stored) }),
-    COMPARED,
-    '__road_held_',
+  let held = stored.map((src) =>
+    counted(
+      select({ cols: [lit(1)], from: raw(src) }),
+      COMPARED,
+      '__road_held_',
+    )
+  )
+  let counts = held.map(([, n]) => n)
+  let least = counts.length == 1 ? counts[0] : fn('min', ...counts)
+  // Past the cap everywhere, the window drives while it holds no more rows
+  // than the fewest component; else that component does.
+  let smallest = when(
+    counts.map((n, i): [Cond, Cond] => [eq(n, least), lit(i + 1)]),
+    lit(1),
   )
   return {
-    with: [spanCte, heldCte],
-    first: when([
-      // An empty required table answers no rows on either road, so probing
-      // its first row when the window is empty is enough.
-      [lt(span, lit(TALLIED)), holds(fn('max', lit(0), op('-', span, lit(1))))],
-      [not(holds(lit(TALLIED - 1))), FALSE],
-      [not(lt(held, lit(COMPARED))), TRUE],
-    ], not(exists({ ...range, limit: lit(1), offset: held }))),
+    with: [spanCte, ...held.map(([cte]) => cte)],
+    road: when(
+      [[
+        // An empty required table answers no rows on either road, so probing
+        // its first row when the window is empty is enough.
+        lt(span, lit(TALLIED)),
+        fewest(fn('max', lit(0), op('-', span, lit(1))), lit(0)),
+      ]],
+      fewest(
+        lit(TALLIED - 1),
+        when([
+          [not(lt(least, lit(COMPARED))), lit(0)],
+          [not(exists({ ...range, limit: lit(1), offset: least })), lit(0)],
+        ], smallest),
+      ),
+    ),
   }
 }
 
@@ -4951,20 +4978,28 @@ let indexedRelation = (
         ? [{ pred: c, src: seek }]
         : []
     })[0]
-    // The same rows driven from the required component's own table.
-    let owning = (): Select => {
+    // The same rows driven from a required component's own table: the
+    // planned one's by default, whose presence the binding elided, or
+    // another the statement requires, which then probes the planned one.
+    let owning = (comp = present): Select => {
       let sparse = rel(from, o)
       return {
         ...sparse,
-        from: raw(own?.src ?? ctx.d.table(present)),
-        where: sparse.where,
+        from: raw(
+          comp == present
+            ? own?.src ?? ctx.d.table(present)
+            : ctx.d.table(comp),
+        ),
+        where: comp == present
+          ? sparse.where
+          : and(sparse.where ?? TRUE, probed(ctx, present)),
         joins: [
           {
             how: 'cross',
             src: raw(from + ' not indexed', [], 'entity'),
-            on: raw(ctx.d.joinOn(present, 'entity')),
+            on: raw(ctx.d.joinOn(comp, 'entity')),
           },
-          ...o.joins.filter((j) => j.source != joining(ctx, present)).map((
+          ...o.joins.filter((j) => j.source != joining(ctx, comp)).map((
             j,
           ): Join => ({
             how: flattened(clauses).some((c) =>
@@ -5051,16 +5086,39 @@ let indexedRelation = (
         bounds.some((c) => opOf(c).startsWith('>'))
       if (!kept && twoSided) {
         // COUNT(*) reads the entire component in a Durable Object. Bound
-        // both probes, and use their answer for both arms of the statement.
-        let { first, with: counts } = rangeFirst(ctx, range, stored)
-        let name = fresh(ctx, [render(first, ctx.v).sql], '__road_choice_')
-        let chosen = sub(select({ cols: [col('first')], from: table(name) }))
+        // the probes, and use their answer for every arm of the statement.
+        // Every component the statement requires is a road of its own: the
+        // planned one is only the first named where the store cannot tell
+        // them apart. `.entry .usage` over a month drove Jeff's 19,063
+        // entries to find 4,369 usages, and read 178,084 rows for 500 (bug
+        // 42f3c35a).
+        let driver = root.comp
+        let comps = [
+          present,
+          ...new Set(
+            own ? [] : flattened(clauses).flatMap((c) => requiredOwners(ctx, c))
+              .filter((comp) =>
+                comp != present && comp != driver && spined(ctx, comp) &&
+                !ctx.visibility?.components?.[comp]
+              ),
+          ),
+        ]
+        let { road, with: counts } = rangeFirst(
+          ctx,
+          range,
+          comps.map((comp) => ctx.d.owned?.(comp) ?? ctx.d.table(comp)),
+        )
+        let name = fresh(ctx, [render(road, ctx.v).sql], '__road_choice_')
+        let chosen = sub(select({ cols: [col('road')], from: table(name) }))
         return roads(ctx, s, from, root.comp, page, [
-          [owning(), not(chosen)],
-          [indexed, chosen],
+          ...comps.map((comp, i): [Select, Cond] => [
+            owning(comp),
+            eq(chosen, lit(i + 1)),
+          ]),
+          [indexed, eq(chosen, lit(0))],
         ], [...counts, {
           name,
-          q: select({ cols: [as(first, 'first')] }),
+          q: select({ cols: [as(road, 'road')] }),
           materialized: true,
         }])
       }
