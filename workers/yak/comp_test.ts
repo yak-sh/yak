@@ -27,6 +27,17 @@ test('only the platform can grant a comp, and it records the reason and actor', 
     )
     equal((await post({ tier: 'plus' })).status, 400)
     equal((await post({ tier: 'other', reason: 'partner' })).status, 400)
+    let missing = await k.at(k.host, '/api/comp?space=comp-site', {
+      method: 'POST',
+      headers: {
+        cookie: k.owner.cookie,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({ tier: 'plus', reason: 'partner' }).toString(),
+    })
+    equal(missing.status, 404)
+    equal((await missing.json()).error.code, 'no_space')
+    equal((await k.dir.at(eid))!.comp ?? null, null)
     let comp = { tier: 'plus', reason: 'partner', by: k.owner.person }
     let grant = await post({ tier: 'plus', reason: 'partner' })
     equal(grant.status, 200)

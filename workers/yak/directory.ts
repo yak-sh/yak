@@ -2864,11 +2864,14 @@ export let decisions = (
     )
   }
   let self = {
+    // An empty query operand matches absence. A missing slug names no space.
     space: (slug: string) =>
-      after(
-        one(line`.space.slug=${slug}&${sub(SPACE_ABOUT)}`),
-        (row) => row ? spaceOf(row) : null,
-      ),
+      slug
+        ? after(
+          one(line`.space.slug=${slug}&${sub(SPACE_ABOUT)}`),
+          (row) => row ? spaceOf(row) : null,
+        )
+        : null,
     // The space that left `slug` and still answers there.
     formerly: (slug: string) =>
       after(
