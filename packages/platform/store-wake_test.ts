@@ -1,9 +1,9 @@
 import { graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { loadVocab, pick } from '@yaks/vocab'
 import { directoryDoc, useDoc } from './directory-vocab.ts'
-import { WAKE, wakeRecentStores } from './store-wake.ts'
+import { WAKE, wakeRecentStores, wakeStore } from './store-wake.ts'
 import { platformDoc } from './vocab.ts'
 
 let vocab = loadVocab([
@@ -60,4 +60,55 @@ test('deploy wakes released Stores in order of recent use', async () => {
     ['held/recent.abc123', WAKE, 'held/recent.abc123', false],
   ])
   equal(errors, [])
+})
+
+test('a wake whose Store never answers cancels that hop and tries a fresh stub', async () => {
+  let time = clock(), errors: unknown[] = [], signals: AbortSignal[] = []
+  let stubs = 0
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => {
+      let stub = ++stubs
+      return {
+        fetch: ({ signal }: Request) => {
+          signals.push(signal)
+          return stub == 1
+            ? new Promise<Response>((_, reject) => {
+              signal.addEventListener('abort', () => reject(signal.reason))
+            })
+            : Promise.resolve(new Response(null, { status: 204 }))
+        },
+      }
+    },
+  }
+  let wake = () =>
+    wakeStore(ns, 'held/app', (e) => errors.push(e), time.now(), time)
+  let first = wake()
+  await time.advance(4_999)
+  await wake()
+  equal(signals.length, 1)
+  await time.advance(1)
+  await first
+  equal([signals.length, signals[0].aborted, errors, time.pending()], [
+    2,
+    true,
+    [],
+    0,
+  ])
+})
+
+test('one 504 wake is sent again and persistent 504s are reported once', async () => {
+  let statuses = [504, 504, 504, 204], errors: string[] = []
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: () =>
+        Promise.resolve(new Response(null, { status: statuses.shift() })),
+    }),
+  }
+  let wake = () =>
+    wakeStore(ns, 'held/app', (e) => errors.push((e as Error).message))
+  await wake()
+  await wake()
+  equal([statuses, errors], [[], ['Store wake answered 504']])
 })

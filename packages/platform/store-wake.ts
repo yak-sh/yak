@@ -5,9 +5,12 @@ import {
   type Stub,
   stubOf,
 } from '@yaks/durable-object/door'
+import { jittered } from '@yaks/durable-object/resets'
 import { FILED } from '@yaks/api/headers'
+import { type Clock, system } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { type Built, line } from '@yaks/query'
+import { answerBy } from '@yaks/workerd/fetch'
 import { PLATFORM_STORE } from './names.ts'
 
 /** The object that holds the platform directory, placed near Chicago. */
@@ -30,7 +33,10 @@ export let KERNEL: Record<string, string> = { 'x-yak-kernel': '1' }
 /** A Store boots for the caller behind this request and answers 204. */
 export let WAKE: string = '/wake'
 
-let recent = new WeakMap<Namespace, Map<string, number>>()
+let FIRST_WAKE = 5_000
+let NEXT_WAKE = 20_000
+let REST = 10_000
+let recent = new WeakMap<Namespace, Map<string, { until: number }>>()
 
 /** Boot a Store named by the directory. The caller holds this work outside
  * the page response. The wake sends no visitor credentials and carries no
@@ -40,32 +46,58 @@ export let wakeStore = async (
   store: string,
   report: (error: unknown) => void,
   now = Date.now(),
+  clock: Clock = system,
 ): Promise<void> => {
   let held = recent.get(ns)
   if (!held) recent.set(ns, held = new Map())
-  if (now - (held.get(store) ?? -Infinity) < 10_000) return
+  if (now < (held.get(store)?.until ?? -Infinity)) return
+  let started = clock.now()
+  let attempt = { until: now + FIRST_WAKE + NEXT_WAKE }
   held.delete(store)
-  held.set(store, now)
+  held.set(store, attempt)
   if (held.size > 1024) held.delete(held.keys().next().value!)
 
   let reported: { error: unknown } | undefined
   try {
-    let send = resending(doorOf((req) => placed(ns, store).fetch(req)), {
-      report: (error) => {
-        reported = { error }
-        report(error)
+    let send = resending(
+      doorOf((req) => placed(ns, store).fetch(req, { signal: req.signal })),
+      {
+        wait: jittered(clock),
+        report: (error) => {
+          reported = { error }
+          report(error)
+        },
       },
-    })
-    let answer = await send(WAKE, {}, { ...KERNEL, 'x-store': store })
-    await answer.body?.cancel()
+    )
+    let waking = (ms: number) =>
+      answerBy(
+        (signal) =>
+          send.consume(
+            WAKE,
+            async (answer) => {
+              await answer.body?.cancel()
+              return answer
+            },
+            { signal },
+            { ...KERNEL, 'x-store': store },
+          ),
+        ms,
+        () => new Response(null, { status: 504 }),
+        clock,
+      )
+    let answer = await waking(FIRST_WAKE)
+    // This GET only asks the Store to start. A pause that holds it past its
+    // first wait can clear before the next call, on a fresh stub.
+    if (answer.status == 504) answer = await waking(NEXT_WAKE)
     if (
       answer.status >= 500 && !answer.headers.has(FILED) &&
       answer.headers.get('x-yak-migration') != 'refused'
     ) {
       throw new Error(`Store wake answered ${answer.status}`)
     }
+    attempt.until = now + (clock.now() - started) + REST
   } catch (error) {
-    if (held.get(store) == now) held.delete(store)
+    if (held.get(store) == attempt) held.delete(store)
     if (!reported || error !== reported.error) report(error)
   }
 }
