@@ -414,7 +414,7 @@ test('automatic retries can stop without turning a held email into a bounce or l
       async () =>
         await sending({ sender })(event, tx, write, {
           last: () => last,
-          progressed: async () => {},
+          progressed: () => Promise.resolve(),
         }),
       Unsent,
     )
@@ -448,7 +448,7 @@ test('a lost receipt write retries without handing over twice, and an old Unsend
   let post = stash()
   let lost = false
   let send = sending({ sender: post })
-  await send({ kind: 'created', name: MAIL, entity }, tx, async (rows) => {
+  await send({ kind: 'created', name: MAIL, entity }, tx, (rows) => {
     if (rows[0].delivered && !lost) {
       lost = true
       throw new Error('store unavailable')
@@ -456,7 +456,7 @@ test('a lost receipt write retries without handing over twice, and an old Unsend
     return write(rows)
   }, {
     last: () => false,
-    progressed: async () => {},
+    progressed: () => Promise.resolve(),
     retry: async (body) => await body().catch(() => body()),
   })
   await assertRejects(() => write([withdraw(row)!]))

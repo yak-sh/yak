@@ -33,7 +33,7 @@ let open = (ask: Comp) => ({
  * read the outcome again, since the provider may now have the message. */
 export let withdraw = (
   row: Bundle,
-  at = new Date().toISOString(),
+  at: string = new Date().toISOString(),
 ): Bundle | undefined =>
   unclaimed(row)
     ? {

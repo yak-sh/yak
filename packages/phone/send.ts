@@ -38,6 +38,9 @@ import {
 export type Texting = {
   /** what hands a text over */
   sender: Sender
+  /** A host that keeps consent in a separate directory resolves the number
+   * the person still agrees to be texted at on each attempt. */
+  agreed?: (person: string) => Promise<string | undefined>
   /** the clock, for a test to hold still */
   now?: () => string
 }
@@ -87,110 +90,117 @@ let later = async (attempt: Attempt | undefined, why: string) => {
  * bounced with its reason and reports nothing; any other refusal is bounced
  * and thrown, so the host's reporter hears it.
  */
-export let sending =
-  ({ sender, now = () => new Date().toISOString() }: Texting): Handler =>
-  async (event, tx, write, attempt) => {
-    let entity: Entity = event.entity
-    let text = await get(tx, entity.eid)
-    let deliver: Comp = comp(text, 'deliver') ?? {}
-    let said: Comp = comp(text, 'text') ?? {}
-    let settle = (out: Record<string, Comp>) =>
-      record(write, { entity, ...out }, attempt)
-    let bounce = (reason: string) =>
-      settle({ bounced: { at: now(), reason: reason.slice(0, 500) } })
-    let fault = () =>
-      bounce(
-        'A fault on our side was reported. We couldn’t confirm delivery. Check with the recipient before sending again.',
-      )
-    let delivered = (to: string, receipt: Receipt) =>
-      settle({
-        text: {
-          to,
-          ...(receipt.via ? { via: receipt.via } : {}),
-          ...(receipt.from ? { from: receipt.from } : {}),
-          ...(receipt.id ? { message_id: receipt.id } : {}),
-        },
-        delivered: { at: now() },
-      })
-    let body = String(comp(text, 'doc')?.body ?? '')
-    if (unsure(text)) {
-      let to = String(said.to ?? '')
-      let asked = {
+export let sending = (
+  { sender, agreed, now = () => new Date().toISOString() }: Texting,
+): Handler =>
+async (event, tx, write, attempt) => {
+  let entity: Entity = event.entity
+  let text = await get(tx, entity.eid)
+  let deliver: Comp = comp(text, 'deliver') ?? {}
+  let said: Comp = comp(text, 'text') ?? {}
+  let settle = (out: Record<string, Comp>) =>
+    record(write, { entity, ...out }, attempt)
+  let bounce = (reason: string) =>
+    settle({ bounced: { at: now(), reason: reason.slice(0, 500) } })
+  let fault = () =>
+    bounce(
+      'A fault on our side was reported. We couldn’t confirm delivery. Check with the recipient before sending again.',
+    )
+  let delivered = (to: string, receipt: Receipt) =>
+    settle({
+      text: {
         to,
-        text: body,
-        ...(said.from ? { from: String(said.from) } : {}),
-      }
-      let receipt = await sender.went?.(asked, String(deliver.tried))
-        .catch((error) => {
-          if (error instanceof Unsent) return null
-          throw error
-        }) ?? null
-      if (receipt) return await delivered(to, receipt)
-      let since = Date.parse(String(deliver.unsure))
-      if (Date.parse(now()) - since < LOOK) {
-        return await later(attempt, 'looking for it among the texts sent')
-      }
-      let why = `its provider never listed it as sent within ${
-        LOOK / 60_000
-      } minutes of not answering, and it was not sent again`
-      await fault()
-      throw new Error(`text ${entity.eid}: ${why}`)
+        ...(receipt.via ? { via: receipt.via } : {}),
+        ...(receipt.from ? { from: receipt.from } : {}),
+        ...(receipt.id ? { message_id: receipt.id } : {}),
+      },
+      delivered: { at: now() },
+    })
+  let body = String(comp(text, 'doc')?.body ?? '')
+  if (unsure(text)) {
+    let to = String(said.to ?? '')
+    let asked = {
+      to,
+      text: body,
+      ...(said.from ? { from: String(said.from) } : {}),
     }
-    if (!owed(text)) return
-    let recipient = await get(tx, String(deliver.to ?? ''))
-    let path = said.reply_to == deliver.to ? returnPath(recipient) : undefined
-    if (
-      said.reply_to && (!path || said.from != path.from || said.via != path.via)
-    ) {
-      return await bounce('The incoming text no longer matches its reply.')
+    let receipt = await sender.went?.(asked, String(deliver.tried))
+      .catch((error) => {
+        if (error instanceof Unsent) return null
+        throw error
+      }) ?? null
+    if (receipt) return await delivered(to, receipt)
+    let since = Date.parse(String(deliver.unsure))
+    if (Date.parse(now()) - since < LOOK) {
+      return await later(attempt, 'looking for it among the texts sent')
     }
-    let to = path?.to ?? String(comp(recipient, 'phone')?.number ?? '')
-    if (said.to && said.to != to) {
-      return await bounce('The recipient no longer has this number on file.')
-    }
-    if (!to) {
-      await bounce('The recipient has no phone number on file.')
-      throw new Error(`text ${entity.eid}: no number for ${deliver.to}`)
-    }
-    // Sending requires consent. One direct answer can use the incoming text
-    // itself, and a STOP on its line still leaves it bounced.
-    if (said.to && await stopped(tx, to, path?.from)) {
-      return await bounce(OPTED_OUT)
-    }
-    if (!path && !await consented(tx, String(deliver.to))) {
-      return await bounce('This number has not agreed to texts.')
-    }
-    let stamp = now()
-    if (
-      !await claim(write, deliver, {
-        entity,
-        deliver: { tried: stamp, waiting: null, stopped: null },
-      })
-    ) return
-    let receipt
-    try {
-      receipt = await sender.send({
-        to,
-        text: body,
-        ...(said.from ? { from: String(said.from) } : {}),
-      })
-    } catch (error) {
-      if (error instanceof Unsure && sender.went) {
-        await settle({ text: { to }, deliver: { unsure: now() } })
-        return await later(attempt, error.message)
-      }
-      if (error instanceof Unsent) {
-        return await release(write, text!, stamp, error, attempt)
-      }
-      let why = error instanceof Error ? error.message : String(error)
-      let expected = error instanceof Blocked ||
-        error instanceof Undeliverable
-      // Only a carrier's no, a text that can never go and a refused key are
-      // said as they are; any other failure is ours, reported below, and
-      // said so.
-      await (expected || error instanceof Denied ? bounce(why) : fault())
-      if (expected) return
-      throw error
-    }
-    await delivered(to, receipt)
+    let why = `its provider never listed it as sent within ${
+      LOOK / 60_000
+    } minutes of not answering, and it was not sent again`
+    await fault()
+    throw new Error(`text ${entity.eid}: ${why}`)
   }
+  if (!owed(text)) return
+  let person = String(deliver.to ?? '')
+  let recipient = agreed ? undefined : await get(tx, person)
+  let path = said.reply_to == deliver.to ? returnPath(recipient) : undefined
+  if (
+    said.reply_to && (!path || said.from != path.from || said.via != path.via)
+  ) {
+    return await bounce('The incoming text no longer matches its reply.')
+  }
+  let to = agreed
+    ? await agreed(person)
+    : path?.to ?? String(comp(recipient, 'phone')?.number ?? '')
+  if (agreed && !to) {
+    return await bounce('This number has not agreed to texts.')
+  }
+  if (said.to && said.to != to) {
+    return await bounce('The recipient no longer has this number on file.')
+  }
+  if (!to) {
+    await bounce('The recipient has no phone number on file.')
+    throw new Error(`text ${entity.eid}: no number for ${deliver.to}`)
+  }
+  // Sending requires consent. One direct answer can use the incoming text
+  // itself, and a STOP on its line still leaves it bounced.
+  if (!agreed && said.to && await stopped(tx, to, path?.from)) {
+    return await bounce(OPTED_OUT)
+  }
+  if (!agreed && !path && !await consented(tx, person)) {
+    return await bounce('This number has not agreed to texts.')
+  }
+  let stamp = now()
+  if (
+    !await claim(write, deliver, {
+      entity,
+      deliver: { tried: stamp, waiting: null, stopped: null },
+    })
+  ) return
+  let receipt
+  try {
+    receipt = await sender.send({
+      to,
+      text: body,
+      ...(said.from ? { from: String(said.from) } : {}),
+    })
+  } catch (error) {
+    if (error instanceof Unsure && sender.went) {
+      await settle({ text: { to }, deliver: { unsure: now() } })
+      return await later(attempt, error.message)
+    }
+    if (error instanceof Unsent) {
+      return await release(write, text!, stamp, error, attempt)
+    }
+    let why = error instanceof Error ? error.message : String(error)
+    let expected = error instanceof Blocked ||
+      error instanceof Undeliverable
+    // Only a carrier's no, a text that can never go and a refused key are
+    // said as they are; any other failure is ours, reported below, and
+    // said so.
+    await (expected || error instanceof Denied ? bounce(why) : fault())
+    if (expected) return
+    throw error
+  }
+  await delivered(to, receipt)
+}

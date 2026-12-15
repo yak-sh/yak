@@ -4,7 +4,11 @@
 // replies (T-134538). The Operator answers by text as one of its channels
 // (operator-channels.ts).
 import { bodyOf } from '@yaks/blob'
-import type { Bundle } from '@yaks/graph'
+import { type Bundle, type Comp, mint as newId } from '@yaks/graph'
+import type { Handler } from '@yaks/effects'
+import { deliveryProgress, waitForSender } from '@yaks/mail/delivery'
+import { Undeliverable, Unsent } from '@yaks/host/senders'
+import { spaceOf } from '@yaks/platform/operator-root'
 import {
   type Arrival,
   Blocked,
@@ -12,6 +16,8 @@ import {
   consentRemoved,
   echo,
   keyword,
+  owed,
+  sending,
   type Text,
   thread,
 } from '@yaks/phone'
@@ -22,7 +28,7 @@ import { type Ctx } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import type { Tool } from '@yaks/session'
 import type { Env } from './env.ts'
-import { directoryOf } from './directory.ts'
+import { type Directory, directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { ended, introduced, SEEN, unread } from '@yaks/platform/operator-sent'
@@ -36,7 +42,7 @@ import { apex } from '@yaks/platform/host'
 import { APPROVE } from '@yaks/platform/routes'
 import { referredBy } from '@yaks/platform/referral-link'
 import { countedTexts } from './meter.ts'
-import { charged, costOf } from './text-spend.ts'
+import { charged, costOf, unpaid } from './text-spend.ts'
 
 export { CONSENT } from '@yaks/platform/consent'
 import { CONSENT } from '@yaks/platform/consent'
@@ -121,7 +127,7 @@ export let texts = (
 /** The directory row that stops texts to `person`, who keeps their number. */
 export let stopping = consentRemoved
 
-import { phoneNamed, phoneOf, platformAt } from './phones.ts'
+import { phoneAt, phoneNamed, phoneOf, platformAt } from './phones.ts'
 
 /**
  * The Operator's words to the person wearing `number`, each link to our zone
@@ -482,16 +488,20 @@ export let textDoor = async (
  * reply comes back to the Operator of the space they agreed on.
  */
 export let textSend = (
-  env: Env,
+  _env: Env,
   ctx: Ctx,
   space: Space,
   store: OperatorStore,
 ): Tool => ({
   name: 'text_send',
   title: 'Send a text',
-  step: { doing: 'Texting %{person}…', done: 'Texted %{person}', icon: 'send' },
+  step: {
+    doing: 'Texting %{person}…',
+    done: 'Queued text for %{person}',
+    icon: 'send',
+  },
   description:
-    'Send a text message to the person you are working for, at the mobile number they agreed to be texted at. Use it when they asked to be texted; to tell them something away from the page, use notification_send, which reaches them the way they chose. Keep it short; your first text to them is signed with your name, and later ones go unsigned, so never sign it yourself. Their reply reaches you as a new request. If they give a new mobile number, use contact_add first to show the inline consent form. Refused until they agree.',
+    'Send a text message to the person you are working for, at the mobile number they agreed to be texted at. Use it when they asked to be texted; to tell them something away from the page, use notification_send, which reaches them the way they chose. Keep it short; your first text to them is signed with your name, and later ones go unsigned, so never sign it yourself. Their reply reaches you as a new request. If they give a new mobile number, use contact_add first to show the inline consent form. Refused until they agree. A queued text is saved. Only a delivery receipt means it went out.',
   parameters: {
     type: 'object',
     properties: {
@@ -500,7 +510,20 @@ export let textSend = (
     },
     required: ['text'],
   },
-  run: async (args) => {
+  run: async (args, context) => {
+    let id = context
+      ? derivedEid(`text_send|${context.call.entity.eid}`)
+      : newId()
+    let result = (row: Bundle) =>
+      JSON.stringify({
+        id,
+        to: (row.text as Comp).to,
+        delivery: deliveryProgress(row, 'the texting service'),
+      })
+    if (context) {
+      let [saved] = await store.g.get([id])
+      if (saved?.text) return result(saved)
+    }
     let text = String(args.text ?? '').trim()
     if (!text) throw refuse('arguments', 'Say what to text.')
     let texting = await ctx.dir.texting(ctx.person)
@@ -518,22 +541,67 @@ export let textSend = (
       `to ${texting.number}\n\n${text}`,
     )
     if (held) return held
-    try {
-      let { id } = await textPerson(
-        env,
-        space,
-        texting.number,
-        text,
-        ctx.person,
-        store,
-      )
-      return JSON.stringify({ texted: texting.number, id: id ?? null })
-    } catch (error) {
-      if (error instanceof Blocked) throw refuse('blocked', error.message)
-      throw error
+    let { textSigned } = await import('./operator-channels.ts')
+    let row = {
+      entity: { eid: id },
+      doc: {
+        body: ended(
+          text,
+          !await introduced(store.g, texting.number) && textSigned(space),
+        ),
+      },
+      text: { to: texting.number, at: new Date().toISOString() },
+      deliver: { to: ctx.person },
     }
+    await store.g.apply([row], { trusted: true })
+    return result(row)
   },
 })
+
+/** The Operator's text queue uses the directory's current consent. A change
+ * of number never redirects a queued text to a new recipient. */
+export let operatorTexts =
+  (env: Env, store: OperatorStore, directory: () => Directory): Handler =>
+  async (event, tx, write, attempt) => {
+    let [row] = await tx.get([event.entity.eid])
+    let ask = row?.deliver as Comp | undefined
+    if (
+      !ask || (!owed(row) && !(ask.unsure && !row.bounced && !row.delivered))
+    ) return
+    let dir = directory()
+    let eid = await spaceOf(store)
+    let space = eid && await dir.at(eid)
+    if (!space) throw new Error('Operator text has no space')
+    let provider = await phoneAt(env, space.sender)
+    let reason = provider?.waiting?.()
+    if (!provider || reason) {
+      let waiting = reason || 'Waiting for a configured phone'
+      if (ask.unsure && attempt?.defer) {
+        return await attempt.defer(60_000, waiting)
+      }
+      return await waitForSender(write, row, waiting, attempt)
+    }
+    let phone = charged(env, space, provider, String(ask.to))
+    return await sending({
+      agreed: async (person) => (await dir.texting(person))?.number,
+      sender: {
+        ...phone,
+        send: async (message) => {
+          // A sign-in link is short lived and private to the phone. Keep
+          // only the original URL in the queued message and its history.
+          let text = await signingIn(env, message.to, message.text).catch(
+            (error) => {
+              caught(error, { request: 'prepare text sign-in link' })
+              throw new Unsent('Waiting for sign-in links')
+            },
+          )
+          return phone.send({ ...message, text }).catch((error) => {
+            throw unpaid(error) ? new Undeliverable(error.message) : error
+          })
+        },
+      },
+    })(event, tx, write, attempt)
+  }
 
 /** A text from `space`'s Operator to `person` at `number`, a number they
  * agreed to: signed with its name when it is the first text there, its links

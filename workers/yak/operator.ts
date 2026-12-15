@@ -240,7 +240,7 @@ import {
   reportSafety,
 } from './operator-escalate.ts'
 import { rootAt, spaceOf } from '@yaks/platform/operator-root'
-import { textPerson, textSend } from './operator-texts.ts'
+import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
 import { updatesList } from './operator-glance.ts'
 import { placeSet } from '@yaks/platform/located'
@@ -4146,6 +4146,7 @@ export let operating = (
   // A helper on its person's machine stopped here is stopped there
   // (operator-helpers.ts `stopOnMachine`).
   fx.handle({
+    text_post: operatorTexts(env, store, dir),
     operator_machine_stop: async (event) => {
       let { stopOnMachine } = await import('./operator-helpers.ts')
       await stopOnMachine(store, machineAt, event.entity.eid)

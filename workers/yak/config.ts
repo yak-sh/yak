@@ -343,7 +343,11 @@ export let operatorConfig: Config = {
     // file finds its rows again by.
     { use: '@yaks/trial', facets: ['vocab', 'tools'] },
     // The texts it sends and receives for a person (operator-texts.ts).
-    { use: '@yaks/phone', facets: ['vocab'], words: ['text', 'sender'] },
+    {
+      use: '@yaks/phone',
+      facets: ['vocab'],
+      words: ['text', 'sender', 'text_post'],
+    },
     // What it hears and answers on a chat platform a space connected
     // (chat.ts): each answer a row @yaks/chat's `chat_post` posts through the
     // chatter the store lends for its platform.
