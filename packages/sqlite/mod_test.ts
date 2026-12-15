@@ -10,7 +10,9 @@ import {
   col,
   type Driver,
   isNull,
+  member,
   render,
+  screen,
   select,
   table,
 } from '@yaks/sql'
@@ -145,6 +147,13 @@ test('a component and a kind are read from their rows, not a scan of entities', 
   assertEquals(eids(`.kind=${last}`), ['only'])
   // A statement bound beside the store names every kind's table.
   s.raise()
+  let selection = screen(parse(`.kind=${last}`), vocab)!
+  let members = driver.query(select({
+    cols: [col('eid', 'entity')],
+    from: table('entity'),
+    where: member(selection, col('id', 'entity')),
+  }))
+  assertEquals(members, [{ eid: 'only' }])
   for (let q of [`.${last}`, `.kind=${last}`]) {
     let plan = driver.query({
       t: 'explain query plan',

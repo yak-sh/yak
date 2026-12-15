@@ -1972,17 +1972,19 @@ let kindScope = (ctx: Ctx, value: string): Cond => {
   )
   let lone = rivals.filter((r) => r.length == 1).map(([c]) => c)
   let several = rivals.filter((r) => r.length > 1)
-  // Each earlier kind is a set to be outside of rather than a table to join, so
-  // a vocabulary of more kinds than SQLite joins in one statement still binds.
+  // Each earlier kind is a set to be outside of. A correlated screen has
+  // one owner in hand, so probe its components without joining every rival.
+  let row = ctx.correlated ? { ...ctx, owner: ctx.d.ownerKey('entity') } : ctx
+  let wears = (c: string) => owned(row, c)
   let shape = byArchetype(ctx, { all: mine, none: lone }) ??
     and(
-      ...mine.map((c) => owned(ctx, c)),
-      ...lone.map((c) => not(owned(ctx, c))),
+      ...mine.map(wears),
+      ...lone.map((c) => not(wears(c))),
     )
   return several.length
     ? and(
       shape,
-      ...several.map((r) => not(and(...r.map((c) => owned(ctx, c))))),
+      ...several.map((r) => not(and(...r.map(wears)))),
     )
     : shape
 }
