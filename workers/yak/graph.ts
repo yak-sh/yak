@@ -7887,14 +7887,22 @@ export class Store extends Durable {
     }
     if (path == '/recover' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
+      let models: typeof import('./models.ts') | undefined
       try {
         let { call } = JSON.parse(await readBody(request)) as {
           call?: unknown
         }
         if (typeof call != 'string') return json({ error: 'BadRequest' }, 400)
-        let { recovering } = await import('./models.ts')
-        return Response.json(await recovering(this.#stored(this.#graph), call))
+        models = await import('./models.ts')
+        return Response.json(
+          await models.recovering(this.#stored(this.#graph), call),
+        )
       } catch (e) {
+        let none = models?.unrecoverable(e)
+        if (none) {
+          let [code, word, message] = none
+          return json({ error: 'ModelError', code: word, message }, code)
+        }
         return refuse(e, request)
       }
     }

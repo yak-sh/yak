@@ -164,6 +164,23 @@ let sessionOf = (ask: Bundle) => {
   return typeof session == 'string' ? session : undefined
 }
 
+// A call with nothing to recover: no ask of that eid in this app, or an ask
+// whose generation left no private receipt (it never reached the provider, or
+// the provider never answered), is not found; a receipt that holds only part
+// of the media is a conflict until its generation completes. The caller named
+// the call and nothing of ours failed, so neither is reported.
+let NOTHING: Record<string, number> = {
+  media_missing: 404,
+  media_incomplete: 409,
+}
+
+/** How the store's `/recover` door answers a call it has nothing to recover
+ * for: the status, code and message, or nothing for a failure that is ours. */
+export let unrecoverable = (e: unknown): [number, string, string] | null =>
+  e instanceof ModelError && Object.hasOwn(NOTHING, e.code)
+    ? [NOTHING[e.code], e.code, e.message]
+    : null
+
 /** Recover or account media on its original ask, without generation.
  * An attached recording needs no private receipt or additional download. */
 export let recovering = async (at: Stored, call: string) => {

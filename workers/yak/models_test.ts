@@ -2217,6 +2217,45 @@ test('original media debit is atomic once across concurrent and repeated recover
   assertEquals(v.asked, [])
 })
 
+// An ask whose generation left no receipt has nothing to recover: the app
+// that asks hears so, and no defect is filed for it.
+test('recovery door answers a call with nothing to recover as not found', async () => {
+  let reports: Bundle[] = []
+  let v = await vale(() => {
+    throw new Error('No generation')
+  }, {
+    env: {
+      VAULT: d1() as unknown as D1Like,
+      VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(5))),
+      ERRORS: { send: (rows) => (reports.push(...rows), Promise.resolve()) },
+    },
+  })
+  cleanup(v.close)
+  let session = crypto.randomUUID(), call = crypto.randomUUID()
+  assertEquals(
+    (await v.send('/apply', [
+      { entity: { eid: session }, session: {} },
+      { entity: { eid: call }, entry: { session, seq: 1 }, ask: {} },
+    ])).status,
+    200,
+  )
+  let recover = async (call: string) =>
+    apps.fetch(
+      visit('/vale/api/ai/recover', {
+        method: 'POST',
+        headers: { cookie: await signedIn(ADA) },
+        body: JSON.stringify({ call }),
+      }),
+      v.env,
+    )
+  let answer = await recover(call)
+  assertEquals(answer.status, 404)
+  assertEquals((await answer.json()).code, 'media_missing')
+  assertEquals((await recover(crypto.randomUUID())).status, 404)
+  assertEquals(reports.filter((r) => r.exception), [])
+  assertEquals(v.asked, [])
+})
+
 test('recovery door accounts an existing attachment without download or generation', async () => {
   let v = await vale(() => {
     throw new Error('No generation')
