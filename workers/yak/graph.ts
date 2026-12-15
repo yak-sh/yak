@@ -2429,7 +2429,12 @@ export class Store extends Durable {
         let g = graph({
           ...options,
           clock: clockOf(this.#time),
-          observing: effectsTimed,
+          observing: (effects) => {
+            let revision = this.#copyBatch.getStore() ??
+              this.#copyWrite.getStore()
+            if (revision != null) this.#turns.committed(revision)
+            return effectsTimed(effects)
+          },
           ...meta
             ? { apart: directoryApart((work) => this.#ctx.waitUntil?.(work)) }
             : {},

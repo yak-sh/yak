@@ -1337,6 +1337,38 @@ await proof(
 )
 
 await proof(
+  'an inline effect can read its committed revision without waiting on itself',
+  async () => {
+    let time = clock()
+    let f = await fixture([], time)
+    let g = await f.graph()
+    let entered = resolvers<void>()
+    let epoch: string | null | undefined
+    g.use({
+      name: 'test/read-after-commit',
+      hooks: {
+        effect: async (rows) => {
+          entered.resolve()
+          let answer = await f.read()
+          epoch = answer.headers.get(EPOCH)
+          await answer.body?.cancel()
+          return rows
+        },
+      },
+    })
+    let applied = g.apply(patch, { trusted: true })
+    await entered.promise
+    await time.advance(0)
+    let immediate = epoch
+    await time.advance(LOWERED)
+    await applied
+    return () => {
+      equal(immediate, String(f.initial + 1))
+    }
+  },
+)
+
+await proof(
   'a fence never lowered holds an answer LOWERED at most',
   async () => {
     let time = clock()

@@ -15,6 +15,7 @@ import { waiting } from '@yaks/workerd/waits'
 import { evicted, jittered, opaque, retried } from '@yaks/durable-object/resets'
 import {
   type Clock,
+  once,
   type Resolvers,
   resolvers,
   sleep,
@@ -303,6 +304,8 @@ export type FenceTurns = {
     options?: { tries?: number; activity?: FenceActivity; waits?: FenceWaits },
   ): Promise<T>
   released(revision: number): void
+  /** Start lowering a committed fence before its effects can read it. */
+  committed(revision: number): void
   mend(copy: ServingCopyDoor, committed: () => number): Promise<void>
   /** Once the copy has lowered every fence committed so far, or LOWERED has
    * passed; nothing to wait for when none is up. */
@@ -315,14 +318,20 @@ export let LOWERED = 2_000
 /** The fences of one directory object, made with it. */
 export let fenceTurns = (): FenceTurns => {
   let raising = new Set<Turn>()
-  let held = new Map<number, { turn: Turn; activity?: FenceActivity }>()
+  let held = new Map<
+    number,
+    { turn: Turn; activity?: FenceActivity; finish: () => void }
+  >()
   // No writer wakes another: each takes its turn on its own clock (@yaks/fp
   // `turns`), and reads the committed revision from storage in its own
   // request before asking the copy for a fence.
   let nextTurn = turns<FenceActivity>()
   // Committed fences the copy has not lowered yet, each lowered with the
   // ones below it.
-  let unlowered = new Map<number, Resolvers<void>>()
+  let unlowered = new Map<
+    number,
+    Resolvers<void> & { finish?: () => void }
+  >()
   let down = (revision: number) => {
     for (let [at, { resolve }] of unlowered) {
       if (at > revision) continue
@@ -349,8 +358,11 @@ export let fenceTurns = (): FenceTurns => {
     owner?.activity?.end()
     owner?.turn.end()
     held.delete(revision)
-    if (!unlowered.has(revision)) unlowered.set(revision, resolvers())
+    if (!unlowered.has(revision)) {
+      unlowered.set(revision, { ...resolvers(), finish: owner?.finish })
+    }
   }
+  let committed = (revision: number) => unlowered.get(revision)?.finish?.()
 
   // Lower an orphaned fence, if there is one. Never throws: a copy that
   // cannot answer is mended by the next read that finds the fence.
@@ -369,7 +381,7 @@ export let fenceTurns = (): FenceTurns => {
   let fenced: FenceTurns['fenced'] = async (
     copy,
     write,
-    committed,
+    readCommitted,
     clock = system,
     { tries = 4, activity, waits } = {},
   ) => {
@@ -387,14 +399,22 @@ export let fenceTurns = (): FenceTurns => {
         raising.add(turn)
         activity?.step('copy begin')
         let revision: number
+        let finish = once(() =>
+          background(
+            apart(() =>
+              lower(copy, revision, readCommitted, wait, mend)
+                .finally(() => down(revision))
+            ),
+          )
+        )
         try {
           revision = await retried(
-            () => copy.begin(committed()),
+            () => copy.begin(readCommitted()),
             true,
             moving,
             wait,
           )
-          held.set(revision, { turn, activity })
+          held.set(revision, { turn, activity, finish })
         } finally {
           raising.delete(turn)
         }
@@ -409,25 +429,19 @@ export let fenceTurns = (): FenceTurns => {
           held.delete(revision)
         }
         failed = false
-        // The fence is lowered after the write is answered: a stalled read
-        // waits on the directory meanwhile, and a read of the committed
-        // revision lowers it as well (serving-copy.ts `publish`).
-        background(
-          apart(() =>
-            lower(copy, revision, committed, wait, mend)
-              .finally(() => down(revision))
-          ),
-        )
+        // Mover batches and writes that defer effects finish through this
+        // path; writes observing a commit have already asked the copy.
+        finish()
         return out
       }
     } finally {
       activity?.end()
       turn.end()
-      if (failed) await mend(copy, committed)
+      if (failed) await mend(copy, readCommitted)
     }
   }
 
-  return { fenced, released, mend, lowered }
+  return { fenced, released, committed, mend, lowered }
 }
 
 let lower = async (
