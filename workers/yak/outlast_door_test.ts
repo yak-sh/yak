@@ -1,6 +1,6 @@
 // A release through the connector's door runs in the object it may outlast
 // its caller in (outlast.ts), as the caller, and answers what it released.
-import { clock, test, until } from '@yaks/testing'
+import { cleanup, clock, test, until } from '@yaks/testing'
 import { system } from '@yaks/fp'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
@@ -27,6 +27,24 @@ import { RECORD, SETTLE } from '@yaks/platform/preview'
 import { decode, META } from '@yaks/platform/release-index'
 import { apart } from '@yaks/workerd/hops'
 import { crossed } from '../../packages/durable-object/testing.ts'
+
+// One kernel for the file. A case lends the kernel's bindings what it needs,
+// and they are put back as it ends; what the kernel reported before it began
+// is not its own.
+let k = await fresh()
+let lend = async (bindings: Partial<Env>, prepare?: (env: Env) => void) => {
+  await k.flushReports()
+  k.reported.length = 0
+  let before = { ...k.env }
+  Object.assign(k.env, bindings)
+  prepare?.(k.env)
+  cleanup(() => {
+    for (let key of Object.keys(k.env)) {
+      if (!(key in before)) delete k.env[key as keyof Env]
+    }
+    Object.assign(k.env, before)
+  })
+}
 
 let outlasts = (
   env: Env,
@@ -118,7 +136,7 @@ test('the gateway sends an interrupted code_mode call to the replacement object'
   let keys: string[] = []
   let runs = 0
   let restart = () => {}
-  let k = await fresh({ ESBUILD: compiler() }, (env) => {
+  await lend({ ESBUILD: compiler() }, (env) => {
     restart = outlasts(env, undefined, time, (send, key) => {
       keys.push(key)
       return keys.length == 1 ? Promise.race([send(), dropped.promise]) : send()
@@ -147,7 +165,6 @@ test('the gateway sends an interrupted code_mode call to the replacement object'
     assertEquals(keys, [keys[0], keys[0]])
   } finally {
     finished.resolve()
-    await k.stop()
   }
 })
 
@@ -160,7 +177,7 @@ for (let lost of ['reply', 'run']) {
     let keys: string[] = []
     let runs = 0
     let restart = () => {}
-    let k = await fresh({ ESBUILD: compiler() }, (env) => {
+    await lend({ ESBUILD: compiler() }, (env) => {
       restart = outlasts(env, undefined, time, (send, key) => {
         keys.push(key)
         let reply = send()
@@ -219,7 +236,6 @@ for (let lost of ['reply', 'run']) {
       )
     } finally {
       finished.resolve()
-      await k.stop()
     }
   })
 }
@@ -230,7 +246,7 @@ test('a code_mode result handle waits for the original invocation', async () => 
   let ready = Promise.withResolvers<void>()
   let runs = 0
   let restart = () => {}
-  let k = await fresh({ ESBUILD: compiler() }, (env) => {
+  await lend({ ESBUILD: compiler() }, (env) => {
     restart = outlasts(env, undefined, time)
     env.CODE_MODE = async (...args) => {
       runs++
@@ -274,7 +290,6 @@ test('a code_mode result handle waits for the original invocation', async () => 
     assertEquals(runs, 1)
   } finally {
     ready.resolve()
-    await k.stop()
   }
 })
 
@@ -286,7 +301,7 @@ test('concurrent result_wait calls share a read restarted on the same handle', a
   let ready = Promise.withResolvers<void>()
   let runs = 0
   let restart = () => {}
-  let k = await fresh({ ESBUILD: compiler() }, (env) => {
+  await lend({ ESBUILD: compiler() }, (env) => {
     restart = outlasts(env, undefined, time)
     env.CODE_MODE = async (...args) => {
       if (++runs == 1) {
@@ -341,7 +356,6 @@ test('concurrent result_wait calls share a read restarted on the same handle', a
   } finally {
     abandoned.resolve()
     ready.resolve()
-    await k.stop()
   }
 })
 
@@ -353,7 +367,7 @@ test('a write begun after the handle was issued is never replayed on pickup', as
   let finished = Promise.withResolvers<void>()
   let runs = 0
   let restart = () => {}
-  let k = await fresh({ ESBUILD: compiler() }, (env) => {
+  await lend({ ESBUILD: compiler() }, (env) => {
     restart = outlasts(env, undefined, time)
     env.CODE_MODE = async (...args) => {
       runs++
@@ -401,7 +415,6 @@ test('a write begun after the handle was issued is never replayed on pickup', as
   } finally {
     write.resolve()
     finished.resolve()
-    await k.stop()
   }
 })
 
@@ -413,7 +426,7 @@ test('a preview refusal is readable by the same handle after the host restarts',
   let visits = 0
   let summary = 'Step 1 waited for a visible element matching "#map".'
   let detail = 'HTTP 503 for /api/query'
-  let k = await fresh({
+  await lend({
     BROWSER: {
       fetch: async () => {
         visits++
@@ -461,7 +474,6 @@ test('a preview refusal is readable by the same handle after the host restarts',
     assertEquals(visits, 1)
   } finally {
     finish.resolve()
-    await k.stop()
   }
 })
 
@@ -471,7 +483,7 @@ test('a draft preview handle opens its page again after a restart cuts the brows
   let cut = Promise.withResolvers<void>()
   let visits = 0
   let restart = () => {}
-  let k = await fresh({
+  await lend({
     BROWSER: {
       fetch: async () => {
         if (++visits == 1) {
@@ -523,90 +535,81 @@ test('a draft preview handle opens its page again after a restart cuts the brows
     assertEquals(k.reported.some((row) => row.error), false)
   } finally {
     cut.resolve()
-    await k.stop()
   }
 })
 
 test('app_deploy through the door runs in its caller’s object, each set of arguments a run of its own, and answers its release', async () => {
   let keys: string[] = []
-  let k = await fresh({}, (env) => outlasts(env, (key) => keys.push(key)))
-  try {
-    let space = unique('outlast')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
-    let agent = connector(k, cookie)
-    let release = async (content: string, args: object) => {
-      await agent.tool('app_files', {
-        space,
-        app: 'site',
-        files: [{ path: 'index.html', content }],
-      })
-      return JSON.stringify(
-        await agent.tool('app_deploy', { space, app: 'site', ...args }),
-      )
-    }
-    assertStringIncludes(await release('<h1>Site</h1>', {}), `${space}/site v1`)
-    // Another release's arguments are a run of their own, never the first's.
-    assertStringIncludes(
-      await release('<h1>Two</h1>', { message: 'Two' }),
-      `deployed ${space}/site v2`,
+  await lend({}, (env) => outlasts(env, (key) => keys.push(key)))
+  let space = unique('outlast')
+  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let agent = connector(k, cookie)
+  let release = async (content: string, args: object) => {
+    await agent.tool('app_files', {
+      space,
+      app: 'site',
+      files: [{ path: 'index.html', content }],
+    })
+    return JSON.stringify(
+      await agent.tool('app_deploy', { space, app: 'site', ...args }),
     )
-    // Both runs were kept in the caller's one app_deploy object, so the
-    // second found it made.
-    let deploys = keys.filter((key) => key.includes('|app_deploy|'))
-    assertEquals(deploys.length, 2)
-    assertEquals(deploys[0], deploys[1])
-  } finally {
-    await k.stop()
   }
+  assertStringIncludes(await release('<h1>Site</h1>', {}), `${space}/site v1`)
+  // Another release's arguments are a run of their own, never the first's.
+  assertStringIncludes(
+    await release('<h1>Two</h1>', { message: 'Two' }),
+    `deployed ${space}/site v2`,
+  )
+  // Both runs were kept in the caller's one app_deploy object, so the
+  // second found it made.
+  let deploys = keys.filter((key) => key.includes('|app_deploy|'))
+  assertEquals(deploys.length, 2)
+  assertEquals(deploys[0], deploys[1])
 })
 
 test('feedback keeps the last app opened by app_new, outlasting deploy and outlasting preview', async () => {
-  let k = await fresh({}, (env) => outlasts(env))
-  try {
-    let space = unique('feedback-app')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
-    let agent = connector(k, cookie)
-    let preparer = connector(k, cookie)
-    await agent.call('initialize', HELLO)
-    await preparer.tool('app_files', {
-      space,
-      app: 'site',
-      path: 'index.html',
-      content: '<h1>Site</h1>',
-    })
-    let say = (text: string) => agent.tool('feedback', { text })
+  await lend({}, (env) => outlasts(env))
+  let space = unique('feedback-app')
+  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let agent = connector(k, cookie)
+  let preparer = connector(k, cookie)
+  await agent.call('initialize', HELLO)
+  await preparer.tool('app_files', {
+    space,
+    app: 'site',
+    path: 'index.html',
+    content: '<h1>Site</h1>',
+  })
+  let say = (text: string) => agent.tool('feedback', { text })
 
-    await agent.tool('app_new', {
-      space,
-      slug: 'board',
-      title: 'Board',
-      blank: true,
-    })
-    await agent.tool('app_files', {
-      space,
-      app: 'board',
-      path: 'index.html',
-      content: '<h1>Board</h1>',
-    })
-    assertStringIncludes(
-      await say('The new board needs a label.'),
-      `${space}/board`,
-    )
+  await agent.tool('app_new', {
+    space,
+    slug: 'board',
+    title: 'Board',
+    blank: true,
+  })
+  await agent.tool('app_files', {
+    space,
+    app: 'board',
+    path: 'index.html',
+    content: '<h1>Board</h1>',
+  })
+  assertStringIncludes(
+    await say('The new board needs a label.'),
+    `${space}/board`,
+  )
 
-    await agent.tool('app_deploy', { space, app: 'site' })
-    assertStringIncludes(
-      await say('The site heading wraps.'),
-      `${space}/site v1`,
-    )
+  await agent.tool('app_deploy', { space, app: 'site' })
+  assertStringIncludes(
+    await say('The site heading wraps.'),
+    `${space}/site v1`,
+  )
 
-    await agent.tool('app_preview', { space, app: 'board', screenshot: false })
-    assertStringIncludes(
-      await say('The preview needs more room.'),
-      `${space}/board`,
-    )
-  } finally {
-    await k.stop()
-  }
+  await agent.tool('app_preview', { space, app: 'board', screenshot: false })
+  assertStringIncludes(
+    await say('The preview needs more room.'),
+    `${space}/board`,
+  )
 })
 
 test('an app_deploy handle recovers the committed release after a restart', async () => {
@@ -615,7 +618,7 @@ test('an app_deploy handle recovers the committed release after a restart', asyn
   let held = false
   let purges = 0
   let restart = () => {}
-  let k = await fresh({
+  await lend({
     PURGER: {
       idFromName: () => 'purger',
       get: () => ({
@@ -689,14 +692,13 @@ test('an app_deploy handle recovers the committed release after a restart', asyn
     assertEquals(purges, 1)
   } finally {
     spread.resolve()
-    await k.stop()
   }
 })
 
 test('a write to a previewed draft builds its state before the next preview asks', async () => {
   let builds: { source: string; wait: number }[] = []
   let built: PromiseWithResolvers<void> | undefined
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     outlasts(env)
     let outlast = env.OUTLAST!
     env.OUTLAST = {
@@ -713,40 +715,36 @@ test('a write to a previewed draft builds its state before the next preview asks
       }),
     }
   })
-  try {
-    let space = unique('preview-written')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
-    let agent = connector(k, cookie)
-    let scope = { space, app: 'site' }
-    let write = (content: string, draft?: string) =>
-      agent.answer('app_files', {
-        ...scope,
-        path: 'index.html',
-        content,
-        draft,
-      })
-    let draft = String((await write('<h1>Before</h1>')).value?.draft)
-    let show = () =>
-      agent.answer('app_preview', { ...scope, draft, screenshot: false })
-    await show()
-    builds = []
-    built = Promise.withResolvers()
-    await write('<h1>After</h1>', draft)
-    await built.promise
-    assertEquals(builds.map((b) => b.wait), [0])
-    let preview = await show()
-    assertEquals(builds.length, 1, preview.text)
-    let link = new URL(String(preview.value?.url))
-    let page = await k.at(link.host, link.pathname)
-    assertStringIncludes(await page.text(), '<h1>After</h1>')
-  } finally {
-    await k.stop()
-  }
+  let space = unique('preview-written')
+  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let agent = connector(k, cookie)
+  let scope = { space, app: 'site' }
+  let write = (content: string, draft?: string) =>
+    agent.answer('app_files', {
+      ...scope,
+      path: 'index.html',
+      content,
+      draft,
+    })
+  let draft = String((await write('<h1>Before</h1>')).value?.draft)
+  let show = () =>
+    agent.answer('app_preview', { ...scope, draft, screenshot: false })
+  await show()
+  builds = []
+  built = Promise.withResolvers()
+  await write('<h1>After</h1>', draft)
+  await built.promise
+  assertEquals(builds.map((b) => b.wait), [0])
+  let preview = await show()
+  assertEquals(builds.length, 1, preview.text)
+  let link = new URL(String(preview.value?.url))
+  let page = await k.at(link.host, link.pathname)
+  assertStringIncludes(await page.text(), '<h1>After</h1>')
 })
 
 test('a write to a draft nobody previewed builds its state before its first preview asks', async () => {
   let builds: number[] = []
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     outlasts(env)
     let outlast = env.OUTLAST!
     env.OUTLAST = {
@@ -760,35 +758,31 @@ test('a write to a draft nobody previewed builds its state before its first prev
       }),
     }
   })
-  try {
-    let space = unique('preview-first')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
-    let agent = connector(k, cookie)
-    let scope = { space, app: 'site' }
-    let wrote = await agent.answer('app_files', {
-      ...scope,
-      path: 'index.html',
-      content: '<h1>First</h1>',
-    })
-    await k.settled()
-    let started = builds.length
-    assertEquals(started > 0 && builds.every((wait) => wait == 0), true)
-    let preview = await agent.answer('app_preview', {
-      ...scope,
-      draft: wrote.value?.draft,
-      screenshot: false,
-    })
-    assertEquals(builds.length, started, preview.text)
-    let link = new URL(String(preview.value?.url))
-    let page = await k.at(link.host, link.pathname)
-    assertStringIncludes(await page.text(), '<h1>First</h1>')
-  } finally {
-    await k.stop()
-  }
+  let space = unique('preview-first')
+  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let agent = connector(k, cookie)
+  let scope = { space, app: 'site' }
+  let wrote = await agent.answer('app_files', {
+    ...scope,
+    path: 'index.html',
+    content: '<h1>First</h1>',
+  })
+  await k.settled()
+  let started = builds.length
+  assertEquals(started > 0 && builds.every((wait) => wait == 0), true)
+  let preview = await agent.answer('app_preview', {
+    ...scope,
+    draft: wrote.value?.draft,
+    screenshot: false,
+  })
+  assertEquals(builds.length, started, preview.text)
+  let link = new URL(String(preview.value?.url))
+  let page = await k.at(link.host, link.pathname)
+  assertStringIncludes(await page.text(), '<h1>First</h1>')
 })
 
 test('the platform admin previews its draft of an app in a space it holds no seat in', async () => {
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     outlasts(env)
     let outlast = env.OUTLAST!
     env.OUTLAST = {
@@ -799,34 +793,30 @@ test('the platform admin previews its draft of an app in a space it holds no sea
       }),
     }
   })
-  try {
-    let space = unique('preview-admin')
-    await seed(k, [{ slug: space, apps: ['site'] }])
-    let admin = connector(k, k.owner.cookie)
-    let scope = { space, app: 'site' }
-    let wrote = await admin.answer('app_files', {
-      ...scope,
-      path: 'index.html',
-      content: '<h1>Makeover</h1>',
-    })
-    let preview = await admin.answer('app_preview', {
-      ...scope,
-      draft: wrote.value?.draft,
-      screenshot: false,
-    })
-    let link = new URL(String(preview.value?.url))
-    let page = await k.at(link.host, link.pathname)
-    assertStringIncludes(await page.text(), '<h1>Makeover</h1>')
-  } finally {
-    await k.stop()
-  }
+  let space = unique('preview-admin')
+  await seed(k, [{ slug: space, apps: ['site'] }])
+  let admin = connector(k, k.owner.cookie)
+  let scope = { space, app: 'site' }
+  let wrote = await admin.answer('app_files', {
+    ...scope,
+    path: 'index.html',
+    content: '<h1>Makeover</h1>',
+  })
+  let preview = await admin.answer('app_preview', {
+    ...scope,
+    draft: wrote.value?.draft,
+    screenshot: false,
+  })
+  let link = new URL(String(preview.value?.url))
+  let page = await k.at(link.host, link.pathname)
+  assertStringIncludes(await page.text(), '<h1>Makeover</h1>')
 })
 
 test('a burst of writes builds its draft once, after the last, and the preview after it compiles nothing', async () => {
   let time = clock(Date.now())
   let compiles = 0, warms = 0
   let asks: string[] = []
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     outlasts(env, undefined, time)
     let outlast = env.OUTLAST!
     env.OUTLAST = {
@@ -860,56 +850,52 @@ test('a burst of writes builds its draft once, after the last, and the preview a
         })),
     }
   })
-  try {
-    let space = unique('preview-burst')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
-    let agent = connector(k, cookie)
-    let scope = { space, app: 'site' }
-    await k.settled()
-    let made = compiles
-    let first = await agent.answer('app_files', {
-      ...scope,
-      files: [
-        {
-          path: 'index.html',
-          content: '<script type="module" src="main.ts"></script>',
-        },
-        { path: 'main.ts', content: 'let n: number = 1' },
-      ],
-    })
-    let draft = String(first.value?.draft)
-    for (let n of [2, 3]) {
-      await agent.answer('app_files', {
-        ...scope,
-        draft,
-        path: 'main.ts',
-        content: `let n: number = ${n}`,
-      })
-    }
-    await k.settled()
-    assertEquals(compiles, made)
-    // The compiler wakes while the writes settle, before the build asks.
-    assertEquals(warms > 0, true)
-    await time.advance(SETTLE)
-    await until(() => compiles == made + 1, { label: 'the last write built' })
-    let preview = await agent.answer('app_preview', {
+  let space = unique('preview-burst')
+  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let agent = connector(k, cookie)
+  let scope = { space, app: 'site' }
+  await k.settled()
+  let made = compiles
+  let first = await agent.answer('app_files', {
+    ...scope,
+    files: [
+      {
+        path: 'index.html',
+        content: '<script type="module" src="main.ts"></script>',
+      },
+      { path: 'main.ts', content: 'let n: number = 1' },
+    ],
+  })
+  let draft = String(first.value?.draft)
+  for (let n of [2, 3]) {
+    await agent.answer('app_files', {
       ...scope,
       draft,
-      screenshot: false,
+      path: 'main.ts',
+      content: `let n: number = ${n}`,
     })
-    assertEquals(preview.value?.draft, draft, preview.text)
-    assertEquals(compiles, made + 1)
-    assertEquals(asks.filter((a) => a == 'branch').length, 1)
-  } finally {
-    await k.stop()
   }
+  await k.settled()
+  assertEquals(compiles, made)
+  // The compiler wakes while the writes settle, before the build asks.
+  assertEquals(warms > 0, true)
+  await time.advance(SETTLE)
+  await until(() => compiles == made + 1, { label: 'the last write built' })
+  let preview = await agent.answer('app_preview', {
+    ...scope,
+    draft,
+    screenshot: false,
+  })
+  assertEquals(preview.value?.draft, draft, preview.text)
+  assertEquals(compiles, made + 1)
+  assertEquals(asks.filter((a) => a == 'branch').length, 1)
 })
 
 test('a first draft preview sets up its branch while the draft compiles', async () => {
   let asks: string[] = []
   let compiling = Promise.withResolvers<void>()
   let held = Promise.withResolvers<void>()
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     outlasts(env)
     let outlast = env.OUTLAST!
     env.OUTLAST = {
@@ -975,7 +961,6 @@ test('a first draft preview sets up its branch while the draft compiles', async 
     assertEquals(shown.value?.draft, wrote.value?.draft, shown.text)
   } finally {
     held.resolve()
-    await k.stop()
   }
 })
 
@@ -985,7 +970,7 @@ test('a draft preview keeps the state it built when its serving release is made 
   let remake: (() => Promise<void>) | undefined
   let written = Promise.withResolvers<void>()
   let bindings!: Env
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     bindings = env
     outlasts(env)
     let outlast = env.OUTLAST!
@@ -1030,67 +1015,63 @@ test('a draft preview keeps the state it built when its serving release is made 
         })),
     }
   })
-  try {
-    let space = unique('preview-remade')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
-    let agent = connector(k, cookie)
-    let scope = { space, app: 'site' }
-    let first = await agent.answer('app_files', {
-      ...scope,
-      files: [
-        {
-          path: 'index.html',
-          content: '<script type="module" src="main.ts"></script>',
-        },
-        { path: 'main.ts', content: 'let n: number = 1' },
-      ],
-    })
-    await agent.answer('app_deploy', { ...scope, draft: first.value?.draft })
-    written = Promise.withResolvers()
-    let wrote = await agent.answer('app_files', {
-      ...scope,
-      draft: 'new',
-      path: 'main.ts',
-      content: 'let n: number = 2',
-    })
-    await written.promise
-    let at = (await k.dir.space(space))!
-    let app = (await k.dir.app(at, 'site'))!
-    // A deploy of the platform brings a new toolkit, and the release is
-    // compiled again by it as itself (remake.ts).
-    remake = async () => {
-      let assets = bindings.ASSETS
-      bindings.ASSETS = {
-        fetch: (req) =>
-          new URL(req.url).pathname == '/_compiler/toolkit.json'
-            ? Promise.resolve(Response.json({
-              '@yaks/esbuild': { version: 'sha256:new', uses: [] },
-            }))
-            : assets.fetch(req),
-      }
-      await recompileRelease({ env: bindings, dir: k.dir, person: '' }, at, app)
+  let space = unique('preview-remade')
+  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let agent = connector(k, cookie)
+  let scope = { space, app: 'site' }
+  let first = await agent.answer('app_files', {
+    ...scope,
+    files: [
+      {
+        path: 'index.html',
+        content: '<script type="module" src="main.ts"></script>',
+      },
+      { path: 'main.ts', content: 'let n: number = 1' },
+    ],
+  })
+  await agent.answer('app_deploy', { ...scope, draft: first.value?.draft })
+  written = Promise.withResolvers()
+  let wrote = await agent.answer('app_files', {
+    ...scope,
+    draft: 'new',
+    path: 'main.ts',
+    content: 'let n: number = 2',
+  })
+  await written.promise
+  let at = (await k.dir.space(space))!
+  let app = (await k.dir.app(at, 'site'))!
+  // A deploy of the platform brings a new toolkit, and the release is
+  // compiled again by it as itself (remake.ts).
+  remake = async () => {
+    let assets = bindings.ASSETS
+    bindings.ASSETS = {
+      fetch: (req) =>
+        new URL(req.url).pathname == '/_compiler/toolkit.json'
+          ? Promise.resolve(Response.json({
+            '@yaks/esbuild': { version: 'sha256:new', uses: [] },
+          }))
+          : assets.fetch(req),
     }
-    let built = compiles
-    let preview = await agent.answer('app_preview', {
-      ...scope,
-      draft: wrote.value?.draft,
-      screenshot: false,
-    })
-    assertEquals(remake, undefined, preview.text)
-    k.dir.reread()
-    assertEquals((await k.dir.app(at, 'site'))?.source == app.source, false)
-    // The state the write built stands: only the remake compiled.
-    assertEquals(asks, ['branch'])
-    assertEquals(compiles, built + 1)
-  } finally {
-    await k.stop()
+    await recompileRelease({ env: bindings, dir: k.dir, person: '' }, at, app)
   }
+  let built = compiles
+  let preview = await agent.answer('app_preview', {
+    ...scope,
+    draft: wrote.value?.draft,
+    screenshot: false,
+  })
+  assertEquals(remake, undefined, preview.text)
+  k.dir.reread()
+  assertEquals((await k.dir.app(at, 'site'))?.source == app.source, false)
+  // The state the write built stands: only the remake compiled.
+  assertEquals(asks, ['branch'])
+  assertEquals(compiles, built + 1)
 })
 
 test('app_preview follows the same draft after an edit supersedes its build', async () => {
   let edit: () => Promise<void>
   let sources: string[] = []
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     outlasts(env)
     let outlast = env.OUTLAST!
     env.OUTLAST = {
@@ -1109,46 +1090,42 @@ test('app_preview follows the same draft after an edit supersedes its build', as
       }),
     }
   })
-  try {
-    let space = unique('preview-moved')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
-    let agent = connector(k, cookie)
-    let scope = { space, app: 'site' }
-    let write = (content: string, draft?: string) =>
-      agent.answer('app_files', {
-        ...scope,
-        path: 'index.html',
-        content,
-        draft,
-      })
-    let first = await write('<h1>Before</h1>')
-    let draft = String(first.value?.draft)
-    edit = async () => {
-      let wrote = await write('<h1>After</h1>', draft)
-      assertEquals(wrote.value?.draft, draft, wrote.text)
-      let read = await agent.answer('app_files', {
-        ...scope,
-        draft,
-        op: 'read',
-        path: 'index.html',
-      })
-      assertEquals(read.value?.content, '<h1>After</h1>', read.text)
-    }
-    let preview = await agent.answer('app_preview', {
+  let space = unique('preview-moved')
+  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let agent = connector(k, cookie)
+  let scope = { space, app: 'site' }
+  let write = (content: string, draft?: string) =>
+    agent.answer('app_files', {
+      ...scope,
+      path: 'index.html',
+      content,
+      draft,
+    })
+  let first = await write('<h1>Before</h1>')
+  let draft = String(first.value?.draft)
+  edit = async () => {
+    let wrote = await write('<h1>After</h1>', draft)
+    assertEquals(wrote.value?.draft, draft, wrote.text)
+    let read = await agent.answer('app_files', {
       ...scope,
       draft,
-      screenshot: false,
+      op: 'read',
+      path: 'index.html',
     })
-    assertEquals(preview.value?.draft, draft, preview.text)
-    assertEquals(sources.length, 2)
-    assertEquals(new Set(sources).size, 2)
-    let link = new URL(String(preview.value?.url))
-    let page = await k.at(link.host, link.pathname)
-    assertEquals(page.status, 200)
-    assertStringIncludes(await page.text(), '<h1>After</h1>')
-  } finally {
-    await k.stop()
+    assertEquals(read.value?.content, '<h1>After</h1>', read.text)
   }
+  let preview = await agent.answer('app_preview', {
+    ...scope,
+    draft,
+    screenshot: false,
+  })
+  assertEquals(preview.value?.draft, draft, preview.text)
+  assertEquals(sources.length, 2)
+  assertEquals(new Set(sources).size, 2)
+  let link = new URL(String(preview.value?.url))
+  let page = await k.at(link.host, link.pathname)
+  assertEquals(page.status, 200)
+  assertStringIncludes(await page.text(), '<h1>After</h1>')
 })
 
 test('a draft preview handle resumes preparation after a restart', async () => {
@@ -1163,7 +1140,7 @@ test('a draft preview handle resumes preparation after a restart', async () => {
   let previewing = false
   let replaced = false
   let restart: ReturnType<typeof outlasts>
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     restart = outlasts(env, (name) => {
       if (name.includes('|app_preview|')) previewing = true
       if (!name.startsWith('preview:')) return
@@ -1256,7 +1233,6 @@ test('a draft preview handle resumes preparation after a restart', async () => {
     )
   } finally {
     compiled.resolve()
-    await k.stop()
   }
 })
 
@@ -1269,7 +1245,7 @@ test('draft previews reuse the compile and npm pins after edits', async () => {
       'node_modules/example': { version: '1.0.0' },
     },
   }) + '\n'
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     outlasts(env)
     let assets = env.ASSETS
     env.ASSETS = {
@@ -1298,67 +1274,63 @@ test('draft previews reuse the compile and npm pins after edits', async () => {
       },
     }
   })
-  try {
-    let space = unique('preview-compile')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
-    let agent = connector(k, cookie)
-    let scope = { space, app: 'site' }
-    let first = await agent.answer('app_files', {
+  let space = unique('preview-compile')
+  let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+  let agent = connector(k, cookie)
+  let scope = { space, app: 'site' }
+  let first = await agent.answer('app_files', {
+    ...scope,
+    files: [
+      {
+        path: 'index.html',
+        content: '<script type="module" src="main.ts"></script>',
+      },
+      { path: 'main.ts', content: 'let n: number = 1' },
+      { path: 'style.css', content: 'body { color: blue }' },
+      {
+        path: 'package.json',
+        content: '{"dependencies":{"example":"^1.0.0"}}',
+      },
+    ],
+  })
+  let draft = String(first.value?.draft)
+  let preview = async () => {
+    let result = await agent.answer('app_preview', {
       ...scope,
-      files: [
-        {
-          path: 'index.html',
-          content: '<script type="module" src="main.ts"></script>',
-        },
-        { path: 'main.ts', content: 'let n: number = 1' },
-        { path: 'style.css', content: 'body { color: blue }' },
-        {
-          path: 'package.json',
-          content: '{"dependencies":{"example":"^1.0.0"}}',
-        },
-      ],
+      draft,
+      screenshot: false,
     })
-    let draft = String(first.value?.draft)
-    let preview = async () => {
-      let result = await agent.answer('app_preview', {
-        ...scope,
-        draft,
-        screenshot: false,
-      })
-      assertEquals(result.value?.draft, draft, result.text)
-      return new URL(String(result.value?.url))
-    }
-    let write = async (path: string, content: string) => {
-      let result = await agent.answer('app_files', {
-        ...scope,
-        draft,
-        path,
-        content,
-      })
-      assertEquals(result.value?.draft, draft, result.text)
-    }
-    await preview()
-    assertEquals(locks, [undefined])
-
-    // The deployed compiler accounts for the lock it produced in its cache
-    // key. A CSS-only edit must neither lose that cache hit nor serve old CSS.
-    await write('style.css', 'body { color: red }')
-    let url = await preview()
-    assertEquals(locks, [undefined])
-    let css = await k.at(url.hostname, url.pathname + 'style.css')
-    assertEquals(await css.text(), 'body { color: red }')
-
-    // A code edit must recompile, but doesn't need to resolve the same npm
-    // ranges again. Changing the manifest discards the generated pins.
-    await write('main.ts', 'let n: number = 2')
-    await preview()
-    assertEquals(locks, [undefined, lock])
-    await write('package.json', '{"dependencies":{"example":"^2.0.0"}}')
-    await preview()
-    assertEquals(locks, [undefined, lock, undefined])
-  } finally {
-    await k.stop()
+    assertEquals(result.value?.draft, draft, result.text)
+    return new URL(String(result.value?.url))
   }
+  let write = async (path: string, content: string) => {
+    let result = await agent.answer('app_files', {
+      ...scope,
+      draft,
+      path,
+      content,
+    })
+    assertEquals(result.value?.draft, draft, result.text)
+  }
+  await preview()
+  assertEquals(locks, [undefined])
+
+  // The deployed compiler accounts for the lock it produced in its cache
+  // key. A CSS-only edit must neither lose that cache hit nor serve old CSS.
+  await write('style.css', 'body { color: red }')
+  let url = await preview()
+  assertEquals(locks, [undefined])
+  let css = await k.at(url.hostname, url.pathname + 'style.css')
+  assertEquals(await css.text(), 'body { color: red }')
+
+  // A code edit must recompile, but doesn't need to resolve the same npm
+  // ranges again. Changing the manifest discards the generated pins.
+  await write('main.ts', 'let n: number = 2')
+  await preview()
+  assertEquals(locks, [undefined, lock])
+  await write('package.json', '{"dependencies":{"example":"^2.0.0"}}')
+  await preview()
+  assertEquals(locks, [undefined, lock, undefined])
 })
 
 test('a sandbox command handle recovers its process without launching it twice', async () => {
@@ -1368,7 +1340,7 @@ test('a sandbox command handle recovers its process without launching it twice',
   let release = Promise.withResolvers<void>()
   let restart: ReturnType<typeof outlasts>
   let paused = false
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     restart = outlasts(env, undefined, time)
     env.WORKBENCH = {
       ...WORKBENCH,
@@ -1411,7 +1383,6 @@ test('a sandbox command handle recovers its process without launching it twice',
     assertEquals(k.reported.some((row) => row.error), false)
   } finally {
     release.resolve()
-    await k.stop()
   }
 })
 
@@ -1421,7 +1392,7 @@ test('parallel Operator previews return handles and keep each viewport and scree
   let finish = Promise.withResolvers<void>()
   let visits = 0
   let bindings!: Env
-  let k = await fresh({
+  await lend({
     BROWSER: {
       fetch: async (req: Request) => {
         let { view: { width } } = await req.json()
@@ -1509,7 +1480,6 @@ test('parallel Operator previews return handles and keep each viewport and scree
     }
   } finally {
     finish.resolve()
-    await k.stop()
   }
 })
 
@@ -1522,7 +1492,7 @@ test('a private preview link reports preparation while draft files build', async
   let bindings!: Env
   let watched = false
   let paged = false
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     bindings = env
     outlasts(env, undefined, time)
     let outlast = env.OUTLAST!
@@ -1576,20 +1546,21 @@ test('a private preview link reports preparation while draft files build', async
     let link = new URL(String(first.value?.url))
     let record: string | undefined
     let recordReads = 0
-    let get = bindings.BLOBS.get.bind(bindings.BLOBS)
-    bindings.BLOBS.get = (key, options) => {
+    // The blobs are the file's kernel's, kept as they were once this ends.
+    let blobs = bindings.BLOBS, { get, put } = blobs
+    cleanup(() => Object.assign(blobs, { get, put }))
+    blobs.get = (key, options) => {
       if (key == record) recordReads++
-      return get(key, options)
+      return get.call(blobs, key, options)
     }
-    let put = bindings.BLOBS.put.bind(bindings.BLOBS)
-    bindings.BLOBS.put = (key, bytes) => {
+    blobs.put = (key, bytes) => {
       if (
         key.includes('/.releases/') && key.endsWith(META) &&
         bytes instanceof Uint8Array
       ) {
         record = decode(bytes)[RECORD]?.key ?? record
       }
-      return put(key, bytes)
+      return put.call(blobs, key, bytes)
     }
     await agent.tool('app_files', {
       ...args,
@@ -1642,7 +1613,6 @@ test('a private preview link reports preparation while draft files build', async
     assertEquals(k.reported.some((row) => row.error), false)
   } finally {
     compiled.resolve()
-    await k.stop()
   }
 })
 
@@ -1654,7 +1624,7 @@ test('sandbox_wait and sandbox_exec report progress and resume after workbench p
     preparing: PromiseWithResolvers<void>
   } | undefined
   let lookups = 0
-  let k = await fresh({}, (env) => {
+  await lend({}, (env) => {
     outlasts(env, undefined, time)
     env.WORKBENCH = {
       ...WORKBENCH,
@@ -1721,6 +1691,5 @@ test('sandbox_wait and sandbox_exec report progress and resume after workbench p
     assertEquals(lookups, 1)
   } finally {
     gate?.wake.resolve()
-    await k.stop()
   }
 })
