@@ -66,32 +66,26 @@ let artifact = async (
   hash: await hash(bytes),
   pages,
 })
-let previews = async (
+let preview = async (
   io: DocumentIO,
-  spec: Product,
-  bytes: Uint8Array,
-  inspected: Inspected[],
+  state: Preparation,
+  page: Inspected,
   role: Page['role'],
-  content: number,
-) => {
-  let pages: Page[] = []
-  // One composed page at a time: a book never holds every decoded bitmap.
-  for (let page of inspected) {
-    let { image: bytesPage, color } = await io.preview(bytes, page.number)
-    if (role == 'interior' && spec.coloring && color) {
-      throw new DocumentInputError(
-        'Coloring interior page ' + page.number + ' contains colored ink',
-      )
-    }
-    pages.push({
-      ...page,
-      role,
-      blank: role == 'interior' && page.number > content,
-      blob: await io.put(bytesPage, 'image/png'),
-      hash: await hash(bytesPage),
-    })
+): Promise<Page> => {
+  let bytes = await io.read(state[role]!.blob)
+  let { image, color } = await io.preview(bytes, page.number)
+  if (role == 'interior' && state.specification.coloring && color) {
+    throw new DocumentInputError(
+      'Coloring interior page ' + page.number + ' contains colored ink',
+    )
   }
-  return pages
+  return {
+    ...page,
+    role,
+    blank: role == 'interior' && page.number > state.content!,
+    blob: await io.put(image, 'image/png'),
+    hash: await hash(image),
+  }
 }
 
 /** The least resolution a finished book's own artwork may print at. Below
@@ -251,34 +245,20 @@ export let advance = async (
     preflight(spec, interior, cover, !!draft.wrap)
     return { ...state, inspected: { interior, cover } }
   }
-  let { prepared, total } = progress(state)
-  if (prepared < total!) {
-    let pending = [
-      ...state.inspected.interior.map((page) => ({
-        page,
-        role: 'interior' as const,
-      })),
-      ...state.inspected.cover.map((page) => ({
-        page,
-        role: 'cover' as const,
-      })),
-    ].slice(state.pages.length, state.pages.length + 4)
-    let bytes = new Map<string, Uint8Array>(), pages: Page[] = []
-    for (let { page, role } of pending) {
-      let blob = state[role]!.blob
-      if (!bytes.has(blob)) bytes.set(blob, await io.read(blob))
-      pages.push(
-        ...await previews(
-          io,
-          spec,
-          bytes.get(blob)!,
-          [page],
-          role,
-          state.content!,
-        ),
-      )
+  // Checkpoint each preview. Reading, rasterizing and uploading several
+  // pages in one command can exhaust its deadline before any are saved.
+  let inspected = state.inspected, prepared = state.pages.length
+  let role: Page['role'] = prepared < inspected.interior.length
+    ? 'interior'
+    : 'cover'
+  let page = inspected[role][
+    role === 'interior' ? prepared : prepared - inspected.interior.length
+  ]
+  if (page) {
+    return {
+      ...state,
+      pages: [...state.pages, await preview(io, state, page, role)],
     }
-    return { ...state, pages: [...state.pages, ...pages] }
   }
   let files = { interior: state.interior, cover: state.cover }
   return {

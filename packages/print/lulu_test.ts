@@ -1,4 +1,5 @@
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
+import { assertRejects } from '@std/assert'
 import {
   type Address,
   lulu,
@@ -34,11 +35,13 @@ let job = (id: number, reference: string) => ({
 let json = (body: unknown, status = 200) => Response.json(body, { status })
 let adapter = (
   read: (url: URL, init?: RequestInit) => Response | Promise<Response>,
+  statusWait?: number,
 ) =>
   lulu({
     key: 'sentinel-key',
     secret: 'sentinel-secret',
     base: 'https://api.sandbox.lulu.com',
+    statusWait,
     // As a Worker's fetch does, refuse a call that hands it a `this`.
     fetch: function (this: unknown, url: string, init?: RequestInit) {
       if (this !== undefined) throw new TypeError('Illegal invocation')
@@ -55,6 +58,41 @@ let failed = async (body: () => Promise<unknown>) => {
   }
   throw new Error('Expected failure')
 }
+
+let slowBody = (signal: AbortSignal) =>
+  new Response(
+    new ReadableStream({
+      start: (body) => {
+        signal.addEventListener('abort', () => body.error(signal.reason), {
+          once: true,
+        })
+      },
+    }),
+  )
+
+test('Lulu retries a job status whose response body stalled', async () => {
+  let reads = 0
+  let printer = adapter((url, init) => {
+    equal([url.pathname, init?.method], ['/print-jobs/1/', 'GET'])
+    return reads++ == 0 ? slowBody(ok(init?.signal)) : json(job(1, 'order'))
+  }, 1)
+  equal((await printer.status('1')).reference, 'order')
+  equal(reads, 2)
+})
+
+test('Lulu reports a provider failure after two stalled status reads', async () => {
+  let reads = 0
+  let printer = adapter((_, init) => {
+    reads++
+    return slowBody(ok(init?.signal))
+  }, 1)
+  await assertRejects(
+    () => printer.status('1'),
+    ProviderError,
+    'Lulu did not answer its print job status read',
+  )
+  equal(reads, 2)
+})
 
 test('Lulu quotes bind quantity, full shipping address and selected shipping level', async () => {
   let printer = adapter((url, init) => {

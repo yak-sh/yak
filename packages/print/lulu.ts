@@ -255,6 +255,8 @@ export let lulu = (config: {
   now?: () => number
   /** How a sign-in Lulu was too busy for waits before asking again. */
   wait?: (ms: number) => Promise<void>
+  /** How long to wait for each answer from a job status read. */
+  statusWait?: number
 }): Printer => {
   // Called bare: a Worker's fetch refuses `config` as its `this`.
   let send = config.fetch
@@ -308,12 +310,13 @@ export let lulu = (config: {
     )
     return mine.token = asked.then((got) => got.token)
   }
-  let call = async <T = Wire>(
+  let signed = async <T>(
+    token: string,
     path: string,
     method = 'GET',
     body?: Json,
+    signal?: AbortSignal,
   ): Promise<T> => {
-    let token = await bearer()
     let response = await send(`${config.base}${path}`, {
       method,
       headers: {
@@ -321,11 +324,34 @@ export let lulu = (config: {
         'content-type': 'application/json',
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
+      signal,
     })
     if (!response.ok) {
       throw await failure(response, `Lulu ${method} ${path.split('?')[0]}`)
     }
     return response.json()
+  }
+  let call = async <T = Wire>(path: string, method?: string, body?: Json) =>
+    signed<T>(await bearer(), path, method, body)
+  let status = async (id: string): Promise<Receipt> => {
+    let path = `/print-jobs/${encodeURIComponent(id)}/`, token = await bearer()
+    // Each attempt includes the response body. A status read can be repeated
+    // when its first answer is lost.
+    let read = async () => {
+      let signal = AbortSignal.timeout(config.statusWait ?? 5_000)
+      try {
+        return receipt(
+          await signed<Wire>(token, path, 'GET', undefined, signal),
+        )
+      } catch (error) {
+        if (!signal.aborted) throw error
+      }
+    }
+    let answer = await read() ?? await read()
+    if (!answer) {
+      throw new ProviderError('Lulu did not answer its print job status read')
+    }
+    return answer
   }
   let find = async (reference: string): Promise<Lookup> => {
     let seen = 0, count: number | undefined, matches: Receipt[] = []
@@ -454,8 +480,7 @@ export let lulu = (config: {
       }
       return result
     },
-    status: async (id) =>
-      receipt(await call(`/print-jobs/${encodeURIComponent(id)}/`)),
+    status,
     cancel: async (id) => {
       let body = await call(
         `/print-jobs/${encodeURIComponent(id)}/status/`,

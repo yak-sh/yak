@@ -68,7 +68,9 @@ let complete = async (
     stages = 0
   while (!('revision' in current)) {
     f.reset()
-    current = await advance(JSON.parse(JSON.stringify(current)), f.io)
+    let next = await advance(JSON.parse(JSON.stringify(current)), f.io)
+    ok(next.pages.length - current.pages.length <= 1)
+    current = next
     let n = f.count()
     maximum = Math.max(maximum, n.operations)
     reads += n.sources
@@ -90,8 +92,8 @@ test('minimum print book checkpoints all 33 previews below the worker operation 
   equal(doc.interior.pages, 32)
   equal(doc.pages.length, 33)
   equal(doc.pages.filter((p) => p.blank).length, 30)
-  equal(maximum, 9)
-  ok(stages > 8)
+  ok(maximum <= 10)
+  ok(stages > doc.pages.length)
 })
 
 test('800 ordered source pages are resolved and merged in bounded resumable stages', async () => {
