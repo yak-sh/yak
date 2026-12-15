@@ -297,7 +297,7 @@ let copying = async (
         headers: { 'x-yak-kernel': '1', 'content-type': 'application/json' },
         body,
       }),
-    { replayable: true },
+    { readOnly: true },
   )
 }
 
@@ -327,7 +327,7 @@ let graphing = async (
         headers: { 'x-yak-kernel': '1', 'content-type': 'application/json' },
         body,
       }),
-    { replayable: !asked.bundles },
+    asked.bundles ? { replayable: false } : { readOnly: true },
   )
 }
 

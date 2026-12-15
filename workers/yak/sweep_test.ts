@@ -268,6 +268,50 @@ test('the platform’s owner copies an Operator store with one audit record for 
   assertEquals((copied[0].created as { by: string }).by, JEFF)
 })
 
+test('admin Operator reads retry an opaque runtime failure, while writes do not', async () => {
+  let { scenario, door, dir } = await spaces()
+  await using _ = scenario
+  let { env } = scenario
+  let ada = (await dir.space('ada'))!
+  let builders = env.BUILDER
+  let refuse = true
+  env.BUILDER = {
+    idFromName: (name) => builders.idFromName(name),
+    get: (id) => ({
+      fetch: (request) => {
+        if (!refuse) return builders.get(id).fetch(request)
+        refuse = false
+        return Promise.resolve(Response.json({
+          message: 'internal error; reference = example',
+        }, { status: 500 }))
+      },
+    }),
+  }
+  let query = (body: unknown) =>
+    door(JEFF, '?space=ada', 'POST', sweep.OPERATOR_GRAPH_PATH, body)
+  let write = { bundles: [{ entity: { eid: '$t' }, task: {} }] }
+  assertEquals((await query(write)).status, 500)
+  assertEquals((await query({ q: '.task' })).body, [])
+
+  refuse = true
+  assertEquals((await query({ q: '.task' })).body, [])
+
+  refuse = true
+  let copied = await door(
+    JEFF,
+    `?space=${ada.eid}`,
+    'POST',
+    sweep.OPERATOR_PATH,
+    {},
+  )
+  assertEquals(copied.status, 200)
+  assertEquals(Array.isArray(copied.body.plan.tables), true)
+  assertEquals(
+    (await meta(env).query('.admin_action.operation=operator_copy')).length,
+    1,
+  )
+})
+
 test('only the platform’s owner can copy an app’s store in single pages or batches', async () => {
   let { scenario, door } = await spaces()
   await using _ = scenario
