@@ -21,6 +21,7 @@ import {
   appVocab,
   appWords,
   gitVocab,
+  gone,
   grew,
   homed,
   lentDocs,
@@ -510,6 +511,16 @@ test('a word the space already has is a use, not a home', () => {
   assertEquals(out.uses, { book: 'reading-list' })
   assertEquals(out.grows, {})
   assertEquals(livesIn(out.uses), ['uses: book from reading-list'])
+  // A manifest that keeps to its own words homes them, borrowing nothing:
+  // not the word, and not a property of a type the home would refuse.
+  let local = homed(
+    appDoc({ ...says({ book: { pages: txt } }), local: true }),
+    homes,
+  )
+  assertEquals([Object.keys(local.mine.$defs ?? {}), local.uses], [
+    ['book'],
+    {},
+  ])
 
   // A property the home has never seen grows the HOME's table, keywords and
   // all.
@@ -849,6 +860,14 @@ test('a word a dependency took over grows by what the dependency says of it', ()
   equal(grew(retyped, next, (_, prop) => prop ? 0 : 1).retyped, [
     `${lends}.${pane}`,
   ])
+})
+
+// A word the app declared, emptied and left to the package it now names, is
+// still spoken; a word nothing lends is gone.
+test('an emptied word a dependency lends is not said to be dropped', () => {
+  let named = appDoc({ packages: [LENDER] })
+  equal(gone([lends, 'jot'], named), ['jot'])
+  equal(gone([lends, 'jot'], appDoc({})), [lends, 'jot'])
 })
 
 test('the components a manifest leaves undescribed are named', () => {

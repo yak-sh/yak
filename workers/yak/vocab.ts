@@ -186,6 +186,16 @@ export let lentDocs = (doc: VocabDoc): VocabDoc[] =>
     selected(v.docs ?? [], names, pkg).map((d) => ({ ...d, label: pkg }))
   )
 
+/** Which of the words a store let go of are gone from what it speaks: an
+ * emptied word a dependency of `manifest` lends is still spoken, because the
+ * store let go of its own declaration for the package's (T-6778). */
+export let gone = (dropped: string[], manifest: VocabDoc): string[] => {
+  let lends = new Set(
+    lentDocs(manifest).flatMap((d) => Object.keys(d.$defs ?? {})),
+  )
+  return dropped.filter((name) => !lends.has(name))
+}
+
 // Existing readers ask for a store's documents; these are projections of its
 // configuration, shared with the assembly rather than maintained lists. Each is
 // composed when first asked for and kept for the isolate (storeWords), so a
@@ -602,8 +612,12 @@ export type Homes = Record<
  * A conflicting lifetime is refused before growth. A shape conflict — the same property with two types —
  * because the rows already written under the home's type are the record of
  * what that property is, and no manifest may rewrite them.
+ *
+ * A manifest that says `local` keeps every word its own store's, homes or
+ * none: nothing is borrowed, so nothing is grown or refused elsewhere.
  */
 export let homed = (next: VocabDoc, homes: Homes) => {
+  if (next.local) homes = {}
   let mine: Record<string, PropSchema> = {}
   let uses: Record<string, string> = {}
   let grows: Record<string, Record<string, Record<string, PropSchema>>> = {}

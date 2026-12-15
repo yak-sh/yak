@@ -1528,59 +1528,60 @@ test('an app naming @yaks/people keeps its people by its rule', async () => {
   )
 })
 
-// A word an app declared itself, then left to a package it names (as
-// PrintBound's print_* words went to @yaks/print): the store's word grows by
-// what the package says of it over the same rows, so the package's code can
-// write it, and the deploy names as kept only what the package lacks.
+// A word an app declared itself, rows and all, then left to a package it
+// names (as PrintBound's print_* words went to @yaks/print), which the two
+// cases below write. That an emptied word the package lends is not dropped
+// is vocab_test.ts's (`gone`).
+let tender = connector(k, (await k.account()).cookie)
+let tmuxFiles = (vocab: string, pkg?: string) =>
+  tender.tool('app_files', {
+    app: 'panes',
+    files: [
+      { path: 'vocab.json', content: vocab },
+      ...pkg ? [{ path: 'package.json', content: pkg }] : [],
+    ],
+  })
+await tender.tool('app_new', { blank: true, slug: 'panes', title: 'Panes' })
+await tmuxFiles(vocabFile({ tmux: { pane: txt, old: txt } }))
+await tender.tool('app_deploy', { app: 'panes' })
+let firstPane = minted(
+  await tender.tool('graph_apply', {
+    app: 'panes',
+    entities: [{ entity: { eid: '$p' }, tmux: { pane: '%1', old: 'kept' } }],
+  }),
+  '$p',
+)
+await tmuxFiles(
+  vocabFile({}),
+  JSON.stringify({ dependencies: { '@yaks/tmux': 'platform' } }),
+)
+let handed = await tender.tool('app_deploy', { app: 'panes' })
+
+// The store's word grows by what the package says of it over the same rows,
+// so the package's code can write it, and the deploy names as kept only what
+// the package lacks.
 test('a word a package took over is written as the package says it', async () => {
-  let agent = connector(k, (await k.account()).cookie)
-  let handOver = async (slug: string, rows: object[]) => {
-    await agent.tool('app_new', { blank: true, slug, title: slug })
-    await agent.tool('app_files', {
-      app: slug,
-      op: 'write',
-      path: 'vocab.json',
-      content: vocabFile({ tmux: { pane: txt, old: txt } }),
-    })
-    await agent.tool('app_deploy', { app: slug })
-    if (rows.length) {
-      await agent.tool('graph_apply', { app: slug, entities: rows })
-    }
-    await agent.tool('app_files', {
-      app: slug,
-      files: [
-        { path: 'vocab.json', content: vocabFile({}) },
-        {
-          path: 'package.json',
-          content: JSON.stringify({
-            dependencies: { '@yaks/tmux': 'platform' },
-          }),
-        },
-      ],
-    })
-    return await agent.tool('app_deploy', { app: slug })
-  }
-  // An emptied word the package lends is still spoken, so none is dropped.
-  let idle = await handOver('idle', [])
-  assertEquals(idle.includes('dropped (nothing stored in it): tmux'), false)
-  let handed = await handOver('panes', [
-    { entity: { eid: '$p' }, tmux: { pane: '%1', old: 'kept' } },
-  ])
   assertStringIncludes(
     handed,
     'kept, not in vocab.json (the rows are there): tmux.old —',
   )
   // The package's own property, which the app never declared, is the
   // store's now; the rows written before are still there.
-  await agent.tool('graph_apply', {
-    app: 'panes',
-    entities: [
-      { entity: { eid: '$s' }, doc: { title: 'shell' } },
-      { entity: { eid: '$q' }, tmux: { pane: '%2', of: '$s' } },
-    ],
-  })
+  let q = minted(
+    await tender.tool('graph_apply', {
+      app: 'panes',
+      entities: [
+        { entity: { eid: '$s' }, doc: { title: 'shell' } },
+        { entity: { eid: '$q' }, tmux: { pane: '%2', of: '$s' } },
+      ],
+    }),
+    '$q',
+  )
   let panes = JSON.parse(
-    await agent.tool('graph_query', { app: 'panes', q: '.tmux' }),
+    await tender.tool('graph_query', {
+      app: 'panes',
+      q: `.tmux&.entity.eid=${firstPane},${q}`,
+    }),
   ) as { tmux: Record<string, string> }[]
   assertEquals(panes.map((p) => [p.tmux.pane, p.tmux.old]), [
     ['%1', 'kept'],
@@ -1594,40 +1595,16 @@ test('a word a package took over is written as the package says it', async () =>
 test('a property a package adds is written after the app is released again', async () => {
   let tmux = vocabFacets['@yaks/tmux']!.docs!.find((d) => d.$defs?.tmux)!
   let props = tmux.$defs!.tmux!.properties!
+  let pane = () =>
+    tender.tool('graph_apply', {
+      app: 'panes',
+      entities: [{ entity: { eid: '$g' }, tmux: { pane: '%3', grew: 'y' } }],
+    })
   try {
-    let agent = connector(k, (await k.account()).cookie)
-    let app = 'lent'
-    let pane = (more: object) =>
-      agent.tool('graph_apply', {
-        app,
-        entities: [{ entity: { eid: '$p' }, tmux: { pane: '%1', ...more } }],
-      })
-    await agent.tool('app_new', { blank: true, slug: app, title: app })
-    await agent.tool('app_files', {
-      app,
-      op: 'write',
-      path: 'vocab.json',
-      content: vocabFile({ tmux: { pane: txt } }),
-    })
-    await agent.tool('app_deploy', { app })
-    await pane({})
-    await agent.tool('app_files', {
-      app,
-      files: [
-        { path: 'vocab.json', content: vocabFile({}) },
-        {
-          path: 'package.json',
-          content: JSON.stringify({
-            dependencies: { '@yaks/tmux': 'platform' },
-          }),
-        },
-      ],
-    })
-    await agent.tool('app_deploy', { app })
-    await assertRejects(() => pane({ grew: 'y' }))
+    await assertRejects(pane)
     props.grew = txt
-    await agent.tool('app_deploy', { app })
-    await pane({ grew: 'y' })
+    await tender.tool('app_deploy', { app: 'panes' })
+    await pane()
   } finally {
     delete props.grew
   }
@@ -1842,11 +1819,9 @@ test('a release with local words reads and writes its own records', async () => 
     })
     return agent.tool('app_deploy', { space, app })
   }
+  // A local manifest homes a word its sibling homes too (vocab_test.ts's
+  // `homed`), and the release plants it in its own store.
   await deploy('family', false)
-  assertStringIncludes(
-    await deploy('history', false),
-    'uses: subject from family',
-  )
   assertStringIncludes(await deploy('history', true), 'components: subject')
   let save = (app: string, name: string) =>
     agent.tool('graph_apply', {

@@ -129,6 +129,7 @@ import {
   appWords,
   componentsOf,
   coreDocs,
+  gone,
   grew,
   heldWords,
   homed,
@@ -1953,7 +1954,7 @@ let published = async (
     vocabFile,
     accepted,
   )
-  let split = homed(manifest, manifest.local ? {} : homes)
+  let split = homed(manifest, homes)
   uses = split.uses
   // A word @yaks/people keeps that this app means something else by: its
   // sign-ups leave those rows alone, which the answer says (T-161957).
@@ -1982,7 +1983,6 @@ let published = async (
     let defs: Record<string, PropSchema> = { ...split.mine.$defs }
     let names = new Set([...Object.keys(current), ...Object.keys(defs)])
     for (let peer of await peerDocs()) {
-      if (peer.local) continue
       let homeWords: Homes = Object.fromEntries(
         [...names].map((name) => [name, {
           at: app.slug,
@@ -2153,12 +2153,7 @@ let published = async (
     ])
     let mine = JSON.parse(planting)
     planted = mine.comps ?? []
-    // An emptied word a dependency lends is still spoken: the store let go of
-    // its own declaration for the package's, which drops nothing (T-6778).
-    let lends = new Set(
-      lentDocs(manifest).flatMap((d) => Object.keys(d.$defs ?? {})),
-    )
-    dropped = (mine.dropped ?? []).filter((name: string) => !lends.has(name))
+    dropped = gone(mine.dropped ?? [], manifest)
     added = [...added, ...(mine.added ?? [])]
     retained = mine.kept ?? []
     // The candidate returned its fitted document. A Store from the previous
