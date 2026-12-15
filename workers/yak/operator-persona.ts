@@ -240,7 +240,7 @@ export let held = async (
   g: Reads,
   dir: Reads,
   space: Space,
-): Promise<{ space: Space; copy: Bundle[] }> => {
+): Promise<{ space: Space; settings: Settings; copy: Bundle[] }> => {
   let eid = personaFor(space.eid)
   let [[row], [base]] = await Promise.all([g.get([eid]), dir.get([BASE])])
   let home = (row?.persona as { home?: string } | undefined)?.home
@@ -249,8 +249,10 @@ export let held = async (
     ? { model: null, backend: null, speaker: null }
     : undefined
   if (home && !row.operator) {
+    let settings = settingsOf(row, base)
     return {
-      space: worn(space, settingsOf(row, base)),
+      space: worn(space, settings),
+      settings,
       copy: platforms ? [{ entity: { eid }, speech: platforms }] : [],
     }
   }
@@ -270,7 +272,18 @@ export let held = async (
     ...row?.operator ? { operator: null } : {},
     persona: { base: BASE, home: space.eid },
   }
-  return { space: worn(space, settingsOf(moved, base)), copy: [copy] }
+  let settings = settingsOf(moved, base)
+  return { space: worn(space, settings), settings, copy: [copy] }
+}
+
+let settling = async (
+  g: Pick<Graph, 'apply'> & { storage: Reads },
+  dir: Reads,
+  space: Space,
+) => {
+  let found = await held(g.storage, dir, space)
+  if (found.copy.length) await g.apply(found.copy, { trusted: true })
+  return found
 }
 
 /** `space` as its Operator's settings say, read off its store's persona,
@@ -280,11 +293,7 @@ export let settled = async (
   g: Pick<Graph, 'apply'> & { storage: Reads },
   dir: Reads,
   space: Space,
-) => {
-  let { space: now, copy } = await held(g.storage, dir, space)
-  if (copy.length) await g.apply(copy, { trusted: true })
-  return now
-}
+) => (await settling(g, dir, space)).space
 
 /** What `space`'s Operator's settings are, after `set` is written on its
  * persona as `by` asked: the `/operator/settings` door its settings page
@@ -300,10 +309,12 @@ export let setting = async (
   set?: Settings,
   copy: (entities: Bundle[]) => Promise<unknown> = () => Promise.resolve(),
 ): Promise<Settings> => {
-  await settled(g, dir, space)
+  let found = await settling(g, dir, space)
+  let change = set && Object.keys(set).length > 0 ? set : undefined
+  if (!change && !found.copy.length) return found.settings
   let eid = personaFor(space.eid)
-  if (set && Object.keys(set).length) {
-    await g.apply([{ ...stored(eid, set), $actor: { by } }], {
+  if (change) {
+    await g.apply([{ ...stored(eid, change), $actor: { by } }], {
       trusted: true,
     })
   }

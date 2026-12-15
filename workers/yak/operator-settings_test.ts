@@ -132,6 +132,27 @@ test('its page writes the same persona, as the person asked', async () => {
   assertEquals((row.updated as Comp).by, owner)
 })
 
+test('the settings page uses the base read that already found its voice', async () => {
+  let dir = bases(env)
+  let read = dir.get([BASE])
+  let referred = false
+  let settings = await setting(
+    store.g,
+    {
+      ...dir,
+      get: () => {
+        if (referred) return Promise.reject(new Error('The directory paused'))
+        referred = true
+        return read
+      },
+    },
+    space,
+    owner,
+  )
+  assertEquals(settings.name, renamed)
+  assertEquals(settings.voice, 'aura-2-pandora-en')
+})
+
 test('only the owner can set or clear the design model through the Operator', async () => {
   let editor = crypto.randomUUID()
   await dir.apply({
