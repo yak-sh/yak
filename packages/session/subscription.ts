@@ -29,7 +29,7 @@ export let subscriptionUsing = async (
 ): Promise<{ using?: Comp; home?: string; spent?: string }> => {
   let grade = GRADES.find((g) => g == using.grade)
   let work = (using.work ?? 'code') as Work
-  let unavailable = { spent: 'No subscription has verified room under pace.' }
+  let unavailable = { spent: 'No subscription has verified room.' }
   if (!grade || !Object.hasOwn(WORK, work)) return unavailable
   let offered = transports.map(({ name, plan }) => ({
     provider: identityEid('provider', [name]),

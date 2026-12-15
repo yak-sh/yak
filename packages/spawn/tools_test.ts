@@ -302,7 +302,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
   await assertRejects(
     () => spawn({ grade: 'small' }),
     Error,
-    'No subscription has verified room under pace',
+    'No subscription has verified room',
   )
 })
 
@@ -378,7 +378,7 @@ test('spawns skip spent windows and refuse exhausted choices before claiming the
   await assertRejects(
     () => spawn({ task: other }),
     Error,
-    'No subscription has verified room under pace',
+    'No subscription has verified room',
   )
   assertEquals((await g.get([other], ['claim']))[0].claim, undefined)
 })

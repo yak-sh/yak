@@ -357,7 +357,14 @@ const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
   design: ['claude'],
 }
 
-/** Route automatic work on current, measured subscription capacity. */
+/**
+ * Route automatic work on current, measured subscription capacity: the
+ * account furthest under its weekly pace, else, when every account is over
+ * pace, the one with the most room that spends no money. Work slows to the
+ * plans' pace, and never stops while a plan has room (M-17953). An account
+ * spends money once its week is used up, its five hours are nearly used, or
+ * it has turned on overage; none of those is ever chosen.
+ */
 export let subscriptionRoute = ({
   offers,
   accounts,
@@ -430,23 +437,27 @@ export let subscriptionRoute = ({
         }
         let used = Math.max(0, week.used - (fable ?? 0) * CAP)
         let under = elapsed(week.window, Date.parse(week.resets!), now) - used
-        return under > 0 ? [{ route, a, under }] : []
+        return [{ route, a, under }]
       })
     ).sort((a, b) => b.under - a.under)
   }
-  let chosen = pick(grade)[0] ??
-    (work == 'design' && grade == 'frontier'
-      ? pick('strong', true)[0]
-      : undefined)
+  let routes = pick(grade)
+  let capped = work == 'design' && grade == 'frontier'
+    ? pick('strong', true)
+    : []
+  let paced = (ranked: typeof routes) => ranked.find((r) => r.under > 0)
+  let chosen = paced(routes) ?? paced(capped) ?? routes[0] ?? capped[0]
   if (!chosen) return
   let { route, a, under } = chosen
   return {
     provider: route.provider,
     model: route.model,
     account: a.account,
-    why: `${route.name}: ${a.name} is ${
-      under.toFixed(1)
-    } points under its weekly pace`,
+    why: `${route.name}: ${a.name} is ${Math.abs(under).toFixed(1)} points ${
+      under > 0
+        ? 'under its weekly pace'
+        : 'over its weekly pace, the most room of any account'
+    }`,
   }
 }
 

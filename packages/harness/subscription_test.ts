@@ -16,7 +16,7 @@ import { at } from './testing.ts'
 let provider = (name: string) => identityEid('provider', [name])
 let model = (name: string) => identityEid('model', [name])
 
-test('a scheduled native turn selects a measured subscription and skips without one', async () => {
+test('a scheduled native turn selects a measured subscription, over pace when none is under, and skips when every one spends money', async () => {
   let config = at()
   let host = await compose({
     ...config,
@@ -135,7 +135,7 @@ test('a scheduled native turn selects a measured subscription and skips without 
         entity: { eid: accountEid(home) },
         account: { provider: provider(name), home, offered: true },
       })),
-      ...metered('claude', 50, false),
+      ...metered('claude', 100, false),
       ...metered('codex', 10, true),
     ])
     let refused = await fire('strong', 'code')
@@ -145,12 +145,17 @@ test('a scheduled native turn selects a measured subscription and skips without 
     })
     equal(asked, [])
 
+    // Over pace, the account with the most room still runs the work.
+    await write(metered('claude', 50, false))
+    await fire('strong', 'code')
+    equal(asked, [`${claudeHome}/opus`])
+
     await write(metered('codex', 10, false))
     let routed = (await fire('strong', 'code')).find((e) => e.ask)
     equal((routed?.using as Comp)?.account, accountEid(codexHome))
-    equal(asked, [`${codexHome}/sol`])
+    equal(asked.at(-1), `${codexHome}/sol`)
     equal((await fire('frontier', 'design')).filter((e) => e.ask).length, 0)
-    equal(asked.length, 1)
+    equal(asked.length, 2)
 
     await write([
       ...metered('claude', 30, false),
@@ -173,7 +178,7 @@ test('a scheduled native turn selects a measured subscription and skips without 
     equal(exhausted.filter((e) => e.ask).length, 1)
     equal(asked.at(-1), `${claudeHome}/opus`)
     equal(exhausted.filter((e) => (e.notice as Comp)?.moved_from).length, 0)
-    equal(asked.length, 3)
+    equal(asked.length, 4)
   } finally {
     await a.close()
   }

@@ -280,7 +280,7 @@ test('a grade-only request launches on its selected subscription, and later refu
     )
     assertStringIncludes(
       String(comp(stopped, 'content').body),
-      'No subscription has verified room under pace',
+      'No subscription has verified room',
     )
   } finally {
     Deno.removeSync(dir, { recursive: true })

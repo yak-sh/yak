@@ -179,7 +179,7 @@ test('a lander whose first turn is refused hands its task up to the operator, on
         entity: { eid: 'refused' },
         entry: { session: 'landing' },
         refusal: { code: 'subscription_capacity' },
-        content: { body: 'No subscription has verified room under pace.' },
+        content: { body: 'No subscription has verified room.' },
       },
     ], { trusted: true })
     for (let n = 0; n < 2; n++) {
@@ -190,7 +190,7 @@ test('a lander whose first turn is refused hands its task up to the operator, on
       { target: 'operator', about: 'task' },
       `${human(o.g.vocab)((await o.g.get(['task']))[0])}: lander failed; ` +
       'the task has no owner. Its last words: No subscription has verified ' +
-      'room under pace.',
+      'room.',
     ]])
     equal(await o.g.read('.knock.target=operator&.routine'), [])
   } finally {

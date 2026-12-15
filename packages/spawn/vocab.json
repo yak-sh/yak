@@ -57,7 +57,7 @@
             "design",
             "code"
           ],
-          "description": "what the work is: `design` (design, planning, strategy, UI and prose a person reads) goes to the providers that take it (`provider.work`, Claude) on a frontier model, and `code` (the default, every other change) to the subscription furthest under its weekly pace on a strong model"
+          "description": "what the work is: `design` (design, planning, strategy, UI and prose a person reads) goes to the providers that take it (`provider.work`, Claude) on a frontier model, and `code` (the default, every other change) to the subscription furthest under its weekly pace (else the one with the most room that spends no money) on a strong model"
         },
         "persona": {
           "type": "string",
