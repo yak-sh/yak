@@ -174,6 +174,11 @@ The pieces can be used independently:
   same way: a page of a search is its best rows, never its newest. A first page
   (no `.after`) whose words are all its own clauses ranks only as many rows as
   it shows and reads only those, unless the ranking comes up short.
+- `snapshotSearch(fields, statements, derived?)` compiles the same word clauses
+  against the component relations of a snapshot (such as a draft), not the live
+  index. It scans searchable text, including resolved blob-backed text, and
+  leaves ordering to the query. It does not provide BM25 scores or indexed
+  snippets. Its Unicode tokenization can differ from FTS5.
 - `find(db, fields, text, options?)` executes a ranked search, reading each
   index's content source off the file. `hits(db, fields, text, options?)` runs
   the same search with the sources it is given, and returns `null` when there

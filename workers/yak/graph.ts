@@ -292,7 +292,15 @@ import {
 } from '@yaks/durable-object/object'
 import { type Effects, effects } from '@yaks/effects'
 import { settling } from '@yaks/effects/tools'
-import { type Field, fields, find, search, sources, worded } from '@yaks/fts'
+import {
+  type Field,
+  fields,
+  find,
+  search,
+  snapshotSearch,
+  sources,
+  worded,
+} from '@yaks/fts'
 import { lexemes } from '@yaks/fts/lexicon'
 import { fieldsSaid, lexiconOf, LIMIT } from './lexicon.ts'
 import {
@@ -2169,7 +2177,12 @@ export class Store extends Durable {
             history: history!,
             extend,
           }, mode),
-        extend: () => [
+        extend: (host) => [
+          snapshotSearch(
+            words.searchable,
+            () => storageStatements(host.storage),
+            words.derived,
+          ),
           semantic(statements(drive), null, {
             image: () => this.#faceReads.getStore(),
           }),
@@ -3013,7 +3026,10 @@ export class Store extends Durable {
       list: appListing({
         vocab: g.vocab,
         read,
-        found: (text, opts, limit) => this.#found(text, opts, { limit }),
+        // The live index cannot supply a draft's ranks or snippets.
+        found: branch == null
+          ? (text, opts, limit) => this.#found(text, opts, { limit })
+          : undefined,
         speak: this.#speak,
       }),
     })

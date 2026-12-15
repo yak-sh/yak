@@ -45,16 +45,17 @@ type Options = {
 }
 
 type Listing = Pick<Options, 'vocab' | 'read'> & {
-  found: (text: string, opts: ReadOpts, limit: number) => Hit[]
+  found?: (text: string, opts: ReadOpts, limit: number) => Hit[]
   speak: (rows: Bundle[]) => Bundle[] | Promise<Bundle[]>
 }
 
 /** Add ranks, kinds and names before serializing a query's results. */
 export let appListing = (options: Listing): ListQuery => {
   let ranked = (rows: Bundle[], line: string, opts: ReadOpts): Bundle[] => {
+    if (!options.found || !rows.length) return rows
     let text = parse(line).clauses
       .flatMap((c) => c.kind == 'text' ? [c.value] : []).join(' ')
-    if (!text.trim() || !rows.length) return rows
+    if (!text.trim()) return rows
     let hits = options.found(text, opts, Math.max(rows.length, 20))
     let at = new Map(hits.map((h, i) => [h.entity, { i, h }]))
     return rows.map((row) => {

@@ -269,3 +269,78 @@ test('restore returns branch words and pages’ storage with its records', () =>
   }])
   equal(restoredKept, { theme: 'dark' })
 })
+
+test('a draft page searches its snapshot and its own edits, not live text', async () => {
+  let inherited = crypto.randomUUID(), edited = crypto.randomUUID()
+  let dropped = crypto.randomUUID(), archived = crypto.randomUUID()
+  let liveOnly = crypto.randomUUID(), draftOnly = crypto.randomUUID()
+  let doc = (eid: string, title: string, body?: string) => ({
+    entity: { eid },
+    doc: { title, ...(body ? { body } : {}) },
+  })
+  let apply = async (door: typeof main, rows: unknown[]) => {
+    let answer = await post(door, '/apply', rows)
+    equal(answer.status, 200, JSON.stringify(answer.body))
+  }
+  await apply(main, [
+    doc(inherited, 'Council record', 'Council Mínutes from June'),
+    doc(edited, 'Planning minutes'),
+    doc(dropped, 'Budget minutes'),
+    { ...doc(archived, 'Archived minutes'), archived: {} },
+  ])
+  let made = await post(main, '/branches', {})
+  equal(made.status, 201, JSON.stringify(made.body))
+  let draft = storeOf(p.env.STORE, name, {
+    ...served,
+    branch: made.body.branch.id,
+  })
+  await apply(main, [
+    doc(inherited, 'Council record', 'Published agenda'),
+    doc(draftOnly, 'Published minutes', 'Live-only debate'),
+    doc(liveOnly, 'Published minutes'),
+  ])
+  await apply(draft, [
+    doc(edited, 'Planning agenda'),
+    { entity: { eid: dropped }, doc: null },
+    doc(draftOnly, 'Draft record', 'Draft Minutes from July'),
+  ])
+  let query = (door: typeof main, q: string) =>
+    send(door, '/query?' + new URLSearchParams({ q }))
+  let eids = (rows: { entity: { eid: string } }[]) =>
+    rows.map((r) => r.entity.eid).sort()
+  let asked = 'minutes*&!archived&.limit=100'
+  let result = await query(draft, asked)
+  equal(result.status, 200, JSON.stringify(result.body))
+  equal(eids(result.body), [inherited, draftOnly].sort())
+  let previewRow = result.body.find((r: { entity: { eid: string } }) =>
+    r.entity.eid == draftOnly
+  )
+  equal(previewRow.doc.body, 'Draft Minutes from July')
+  equal(previewRow.rank, undefined)
+  let live = await query(main, asked)
+  equal(live.status, 200, JSON.stringify(live.body))
+  equal(eids(live.body), [edited, dropped, liveOnly, draftOnly].sort())
+  ok(live.body.some((row: { rank?: unknown }) => row.rank))
+  equal((await query(draft, '"council minutes" .count')).body, { count: 1 })
+  let page = 'minutes* !archived .order=doc.title .limit=1'
+  equal(eids((await query(draft, page)).body), [inherited])
+  equal(eids((await query(draft, `${page} .after=${inherited}`)).body), [
+    draftOnly,
+  ])
+
+  let declared = await post(
+    draft,
+    '/vocab',
+    words({
+      bulletin: { text: { type: 'string', search: true } },
+    }),
+  )
+  equal(declared.status, 200, JSON.stringify(declared.body))
+  await apply(draft, [{
+    ...doc(draftOnly, 'Draft record', 'Draft agenda from July'),
+    bulletin: { text: 'ceremony for the council' },
+  }])
+  equal(eids((await query(draft, asked)).body), [inherited])
+  equal(eids((await query(draft, 'ceremony*')).body), [draftOnly])
+  equal(eids((await query(main, 'ceremony*')).body), [])
+})
