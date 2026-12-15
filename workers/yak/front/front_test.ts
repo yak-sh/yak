@@ -20,6 +20,7 @@ import {
 } from '@yaks/platform/routes'
 import { BROWSE_ID, WIRE } from '@yaks/platform/browser-wire'
 import { routes, VERSION } from '@yaks/workerd/worker'
+import { TIME_LEFT } from '@yaks/workerd/fetch'
 import { SITE_CHECKED } from '../kept-page.ts'
 import { FRONT_VIEW } from '../view-point.ts'
 
@@ -1261,6 +1262,43 @@ test('an unanswered MCP read reaches a fresh kernel hop before its caller gives 
   assertEquals((await result).status, 401)
   assertEquals(f.errors, [])
   lost.reject(new DOMException('aborted', 'AbortError'))
+})
+
+test('a stalled Query worker hands the original read and remaining time to the gateway', async () => {
+  let time = clock(), lost = Promise.withResolvers<Response>()
+  let asked: Request[] = []
+  let f = front(
+    () => {
+      throw Error('a private query reached Site')
+    },
+    () =>
+      new Response('[{"doc":{"title":"private"}}]', {
+        headers: { 'cache-control': 'private, no-store' },
+      }),
+  )
+  f.env.CLOCK = time
+  f.env.QUERY = {
+    fetch: (req: Request) => (asked.push(req), lost.promise),
+  }
+  let url = 'https://ada.yaks.app/cookbook/api/query?.doc'
+  let auth = { authorization: 'Bearer private', cookie: 'yak_session=signed' }
+  let result = f.go(url, { headers: auth })
+  await time.advance(1_000)
+  assertEquals([asked.length, f.forwarded.length], [1, 0])
+  await time.advance(1_000)
+  assertEquals(f.forwarded.length, 1)
+  let answer = await result
+  assertEquals(await answer.json(), [{ doc: { title: 'private' } }])
+  assertEquals(answer.headers.get('cache-control'), 'private, no-store')
+  assertEquals(asked[0].signal.aborted, true)
+  assertEquals(f.forwarded[0].url, url)
+  assertEquals([...f.forwarded[0].headers], [
+    ...new Headers({ ...auth, [TIME_LEFT]: '53000' }),
+  ])
+  assertEquals(asked[0].headers.get(TIME_LEFT), '55000')
+  lost.resolve(new Response('late'))
+  await time.advance(0)
+  assertEquals(f.errors, [])
 })
 
 let connections = 'https://yaks.app/manage/yak/connections'

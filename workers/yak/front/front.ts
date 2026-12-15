@@ -198,6 +198,9 @@ let FILE_SITE_WAIT = 250
 // No other Site hop holds a visitor longer than this: the kernel answers
 // whatever Site holds, and a Site that stalls finishes behind it.
 let SITE_STALL = 2_000
+// Give the query worker the first read while keeping the gateway available
+// if its service hop stalls.
+let QUERY_GRACE = 2_000
 // Leave most of the 1.5 s picture-open budget for the answer and its paint.
 let CONNECTIONS_GRACE = 650
 // A release file reaches the kernel's assets in tens of milliseconds, rarely
@@ -860,31 +863,54 @@ let serving = async (
     if (appLoad || appFile || publicData) headers.set(SITE_CHECKED, '1')
     forwarded = new Request(req, { headers })
   }
-  let query: Response | undefined
-  if (!fallback && env.QUERY && queryRequest(forwarded, env)) {
-    waiting('query_wait')
-    try {
-      let answer = await resending(env.QUERY, forwarded, env.CLOCK, retry)
-      if (answer.status != 204 || answer.headers.get(QUERY_PASS) != '1') {
-        query = answer
+  let kernelAt = Date.now()
+  let kernel = (request: Request) => {
+    waiting('kernel_wait')
+    kernelAt = Date.now()
+    return grace != null
+      ? hedged(
+        env.KERNEL,
+        new Request(request, {
+          signal: AbortSignal.any([request.signal, signal]),
+        }),
+        grace,
+        env.CLOCK,
+      )
+      : resending(env.KERNEL, request, env.CLOCK, retry)
+  }
+  let query = false, res = fallback
+  if (!res && env.QUERY && queryRequest(forwarded, env)) {
+    let door = env.QUERY
+    let read = async (request: Request) => {
+      try {
+        let answer = await door.fetch(request, { signal: request.signal })
+        return answer.status == 204 && answer.headers.get(QUERY_PASS) == '1'
+          ? null
+          : answer
+      } catch (error) {
+        if (req.signal.aborted) throw error
+        if (!request.signal.aborted) report(error, env, ctx, 'front query', req)
+        return null
       }
-    } catch (error) {
-      if (req.signal.aborted) throw error
-      report(error, env, ctx, 'front query', req)
+    }
+    waiting('query_wait')
+    if (readable(forwarded)) {
+      let answer = await readWithFallback(
+        (signal) => read(new Request(forwarded, { signal })),
+        (signal) => kernel(new Request(forwarded, { signal })),
+        QUERY_GRACE,
+        AbortSignal.any([forwarded.signal, signal]),
+        (work) => ctx.waitUntil(work),
+        env.CLOCK,
+      )
+      query = answer.primary
+      res = answer.response
+    } else {
+      res = (await read(forwarded)) ?? undefined
+      query = !!res
     }
   }
-  if (!query) waiting('kernel_wait')
-  let kernelAt = Date.now()
-  let res = fallback ?? query ?? (grace != null
-    ? await hedged(
-      env.KERNEL,
-      new Request(forwarded, {
-        signal: AbortSignal.any([forwarded.signal, signal]),
-      }),
-      grace,
-      env.CLOCK,
-    )
-    : await resending(env.KERNEL, forwarded, env.CLOCK, retry))
+  res ??= await kernel(forwarded)
   if (!fallback && !query && res.status >= 500) {
     res = await recoverModule(forwarded, res, env, ctx, signal)
   }
@@ -976,7 +1002,11 @@ export let serve = (
   let now = env.CLOCK?.now ?? Date.now
   let began = now()
   let end = began + ms
-  let timed = { ...env, KERNEL: budgeted(env.KERNEL, end, env.CLOCK) }
+  let timed = {
+    ...env,
+    KERNEL: budgeted(env.KERNEL, end, env.CLOCK),
+    ...env.QUERY ? { QUERY: budgeted(env.QUERY, end, env.CLOCK) } : {},
+  }
   return answerBy(
     (signal) =>
       serving(req, timed, ctx, (name) => waiting = name, signal, preview),

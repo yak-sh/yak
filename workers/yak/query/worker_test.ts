@@ -1,4 +1,4 @@
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -227,6 +227,38 @@ test('the front serves anonymous, authenticated and sandboxed queries through th
       warmPrivate.get('server-timing')!,
       /route;dur=\d+;desc="memory"/,
     )
+    let queryWorker = front.QUERY
+    let time = front.CLOCK = clock(Date.now())
+    let stalled = async (headers: HeadersInit) => {
+      let started = Promise.withResolvers<void>()
+      let late = Promise.withResolvers<Response>()
+      front.QUERY = {
+        fetch: () => {
+          started.resolve()
+          return late.promise
+        },
+      }
+      try {
+        let before = kernelCalls
+        let answer = send('/private/' + query, headers)
+        await started.promise
+        await time.advance(2_000)
+        assertEquals(kernelCalls, before + 1)
+        return await answer
+      } finally {
+        late.resolve(new Response(null, { status: 503 }))
+      }
+    }
+    let fallback = await stalled({ cookie })
+    assertEquals(fallback.headers.has(QUERY_VERSION), false)
+    assertEquals(fallback.headers.get('cache-control'), 'private, no-store')
+    assertEquals((await fallback.json())[0].doc.title, 'Private row')
+    let refused = await stalled({})
+    assertEquals(refused.status, 401)
+    await refused.body?.cancel()
+    assertEquals(kernelCalls, 2)
+    front.CLOCK = undefined
+    front.QUERY = queryWorker
     let logout = await elsewhere(k.host, '/logout', {
       method: 'POST',
       headers: { cookie },
@@ -247,7 +279,7 @@ test('the front serves anonymous, authenticated and sandboxed queries through th
     } as FrontEnv['QUERY']
     let passed = await send('/public/' + query)
     assertEquals(passed.headers.has(QUERY_VERSION), false)
-    assertEquals(kernelCalls, 1)
+    assertEquals(kernelCalls, 3)
     assertEquals((await passed.json())[0].doc.title, 'Public row')
     assertEquals((routes.at(-1) as { blobs: string[] }).blobs[1], 'kernel')
   } finally {
