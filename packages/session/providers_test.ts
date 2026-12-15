@@ -93,6 +93,35 @@ test('a release that answers an alias is served by its provider under its own na
   })
 })
 
+test('a served model with no price takes the price its listing gives', async () => {
+  let vocab = loadVocab(
+    [kernelDoc, edgeDoc, modelDoc],
+    [kernelKeywords, edgeKeywords],
+  )
+  let g = graph({ storage: ram(vocab), vocab })
+  let provider = identityEid('provider', ['fake'])
+  let model = identityEid('model', ['lite'])
+  await g.apply([
+    { entity: { eid: provider }, provider: { name: 'fake' } },
+    { entity: { eid: model }, model: { name: 'lite', context: 10 } },
+    {
+      entity: { eid: edgeEid(provider, 'serves', model) },
+      edge: { from: provider, to: model },
+      serves: { name: 'lite' },
+    },
+  ])
+  let price = { input: 0.3, output: 2.5 }
+  let fake: Model = (req) =>
+    Promise.resolve({ id: 'r', model: req.model, items: [] })
+  fake.info = (name) => Promise.resolve({ name, context: 10, price })
+  let served = await providerResolver(g, { fake })(
+    { provider, model },
+    (await g.get([model]))[0],
+  )
+  await served.model({ model: served.name, items: [], tools: [] })
+  assertEquals((await g.get([model]))[0].price, price)
+})
+
 test('resolved provider snapshots dispatch retention on every reply and keeps explicit expiry', async () => {
   let vocab = loadVocab([kernelDoc, edgeDoc, modelDoc], [
     kernelKeywords,

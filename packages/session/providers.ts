@@ -160,7 +160,11 @@ export let providerResolver = (
     let confirm = async (listing?: Listed, answered?: string) => {
       let provider = found.provider
       if (!provider) return
-      let asked = model.pending ||
+      // A row its provider already serves still takes the price its listing
+      // gives, where it has none: a row made before its provider listed it.
+      let unpriced = !!listing?.price &&
+        !(await g.get([model.entity.eid], ['price']))[0]?.price
+      let asked = model.pending || unpriced ||
           !all.some((o) => o.provider == provider)
         ? confirmed(provider, String((model.model as Comp).name), listing)
         : []
