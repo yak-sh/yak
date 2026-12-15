@@ -16,6 +16,7 @@ import { BROWSER_VOICE } from './operator-voice.ts'
 // again, each with its own host. It imports no server, so it bundles for a
 // browser and for the shell alike.
 import type { Bundle, Comp } from '@yaks/graph/bundle'
+import type { Progress } from '@yaks/effects/progress'
 import type { ChatMark } from './operator-replies.ts'
 import { HUMAN } from '@yaks/id'
 import { createElement as h, Fragment, type ReactNode as Node } from 'react'
@@ -162,7 +163,12 @@ export let spoken = (b: Bundle, body: string) => {
 /** A file a step read: its name and kind, and the message it is attached
  * beside and its place there, which its link names
  * (`?attachment=<message>&file=<i>`). */
-export type Read = { name: string; mime: string; message: string; file: number }
+export type Read = {
+  name: string
+  mime: string
+  message: string
+  file: number
+}
 
 /** The files a person sent, or a step brought back, each opening the
  * original (yaks.app's operator-page.ts `?attachment=`, answered on either page). `row`
@@ -1130,10 +1136,43 @@ let callLine = ({ via, seconds, notes }: Call): Said => {
   }
 }
 
+/** Retry the saved request, including its files, only after intake failed. */
+export let intakeStopped = (message: string, request: string) =>
+  h(
+    Fragment,
+    null,
+    trouble(message),
+    h(
+      Button,
+      { type: 'button', mod: 'quiet', 'data-intake-retry': request },
+      'Try again',
+    ),
+  )
+
 // A person's line, as `input` draws it with what the conversation knows of
 // it: the files it came with and the room it came from.
-let theirLine = (b: Bundle, { files, roomNames }: Heard) =>
-  input(b, said(b), files?.[b.entity.eid], roomNames?.[b.entity.eid])
+let theirLine = (b: Bundle, { files, roomNames }: Heard) => {
+  let words = input(
+    b,
+    said(b),
+    files?.[b.entity.eid],
+    roomNames?.[b.entity.eid],
+  )
+  let intake = comp(b, 'intake')
+  let status = intake?.progress as Progress | undefined
+  return status
+    ? h(
+      Fragment,
+      null,
+      words,
+      intake?.retry
+        ? intakeStopped(status.message, String(intake.item))
+        : status.state == 'failed'
+        ? trouble(status.message)
+        : h(Notice, {}, status.message),
+    )
+    : words
+}
 
 // A line of a call its talking model hears and speaks: theirs, or its own
 // (old rows, before its own were outputs). Where the call began is its line

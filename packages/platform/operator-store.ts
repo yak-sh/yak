@@ -25,6 +25,14 @@ import { apart } from '@yaks/workerd/hops'
 import type { ChatApps } from './operator-replies.ts'
 import type { Reader } from './operator-access.ts'
 
+export {
+  appLabels,
+  arrivingLines,
+  chatPart,
+  intakeFailure,
+  intakeRuns,
+} from './operator-intake.ts'
+
 /** The store's graph and what reads it: its effects, its words, what it
  * calls an entity and how a tool's answer reads. */
 export type Graphed = {

@@ -14,6 +14,7 @@ import {
   appWrites as WRITES,
 } from './operator-go-step.ts'
 import type { Bundle, Comp } from '@yaks/graph'
+import { progress } from '@yaks/effects/progress'
 import { statusOf } from '@yaks/session/status'
 import { blocks, parse } from '@yaks/markdown/structural'
 import { clip } from '@yaks/markdown/clip'
@@ -301,6 +302,19 @@ let atWork = (entries: Bundle[]) =>
  * it ended: its lines say how. */
 export let now = (entries: Bundle[], names: Names) => {
   if (!atWork(entries)) return ''
+  let latest = entries.findLast((b) => b.ask || theirs(b))
+  if (latest?.ask && latest.provisional) {
+    let on = comp(latest, 'provisional')?.resume_on
+    return progress({ state: 'retry', waiting: !!on }, {
+      kept: 'Your message is saved.',
+      pending:
+        'The model didn’t finish the reply. The Operator will try again automatically.',
+      waiting: on == 'funds'
+        ? 'The Operator will resume when the space has funds again.'
+        : 'The Operator will resume when your machine reconnects.',
+      failed: 'The model stopped before finishing the reply.',
+    }).message
+  }
   let open = unanswered(entries)
   return open.length
     ? open.map((b) => {
@@ -391,7 +405,7 @@ export let standingIn = (entries: Bundle[]): Standing =>
  *   ...of, standing: 'done', step: '', until: '2026-11-08T15:00:03.000Z', recap: '**Imported 40 rows.**',
  * })
  * equal(helping({ ...of, entries: [...begun, line(3, { exception: {}, content: { body: 'The sandbox stopped.\nat …' } })] }, names).step,
- *   'The helper couldn’t finish.')
+ *   'The helper stopped before finishing. Open the work to see which steps completed.')
  * ```
  */
 export let helping = (
@@ -412,7 +426,10 @@ export let helping = (
   let [standing, step]: [Standing, string] = stands == 'waiting'
     ? ['waiting', 'Waiting to start']
     : stands == 'failed'
-    ? ['failed', 'The helper couldn’t finish.']
+    ? [
+      'failed',
+      'The helper stopped before finishing. Open the work to see which steps completed.',
+    ]
     : stands != 'running'
     ? [stands, '']
     : place == 'queued'

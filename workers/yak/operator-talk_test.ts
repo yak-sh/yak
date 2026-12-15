@@ -87,7 +87,7 @@ let page = (
   })
   let box = document.querySelector('[data-conversation]') as HTMLElement
   let drawn = box.innerHTML
-  let errors: string[] = []
+  let errors: string[] = [], retries: string[] = []
   // Each page its own tab unless said: what another held is not in its graph.
   if (tab == 'new') pageGraph([], 'ada').close()
   let shown: Talking = mountTalk({
@@ -97,6 +97,7 @@ let page = (
     query: () => Promise.resolve([]),
     older,
     unfold,
+    retry: (request) => Promise.resolve(void retries.push(request)),
     onError: (e) => void errors.push(e.message),
     clock: () => at,
     ...chat
@@ -114,6 +115,7 @@ let page = (
     talk: shown,
     Event,
     errors,
+    retries,
     rows: () =>
       [...box.querySelector('.Transcript_Lines')!.children].map(canon),
     [Symbol.dispose]: () => {
@@ -391,7 +393,9 @@ test('the files a line came with stay as later frames draw it again', () => {
     },
   }
   let src = () =>
-    p.box.querySelector(`#row-${inputOf('request-1')} img`)?.getAttribute('src')
+    p.box.querySelector(`#row-${inputOf('request-1')} img`)?.getAttribute(
+      'src',
+    )
   p.talk.heard(
     frame('task-1', [asked, answer, mine], names, 2, { files }).operator,
   )
@@ -448,7 +452,10 @@ test('a read again reads from where the page began, and keeps the earlier lines 
 })
 
 test('an earlier read that fails is reported, and what the page holds stands', async () => {
-  using p = page(words(2).slice(-1), () => Promise.reject(new Error('offline')))
+  using p = page(
+    words(2).slice(-1),
+    () => Promise.reject(new Error('offline')),
+  )
   await act(() => tick())
   p.talk.close()
   equal(p.errors, ['offline'])
@@ -683,7 +690,10 @@ test('the app view opens its replies and folds other messages in place', () => {
   equal(rows().every((row, i) => row == drawn[i]), true)
   equal(rows().length, drawn.length)
   equal(fold('2 replies')?.hasAttribute('open'), false)
-  equal(p.box.querySelector('#row-progress')?.hasAttribute('data-folded'), true)
+  equal(
+    p.box.querySelector('#row-progress')?.hasAttribute('data-folded'),
+    true,
+  )
   let label = p.box.querySelector('#row-asked .Transcript_Origin')!
   let link = label.querySelector('a')!
   equal(label.textContent, 'You, in Recipe Box')
@@ -800,4 +810,19 @@ test('a fold in an earlier line reads that line in the earlier lines it came in'
     new p.Event('click', { bubbles: true, cancelable: true }),
   )
   equal(folds, [{ line: 'told', before: '2' }])
+})
+
+test('retry takes up a saved request once, without a new message', () => {
+  using p = page([entry('input', 1, {
+    content: { body: 'Find the recipe' },
+    intake: {
+      item: 'original',
+      retry: true,
+      progress: { state: 'failed', message: 'Saved.' },
+    },
+  })])
+  let button = p.box.querySelector('[data-intake-retry]')!
+  button.dispatchEvent(new p.Event('click', { bubbles: true }))
+  button.dispatchEvent(new p.Event('click', { bubbles: true }))
+  equal(p.retries, ['original'])
 })

@@ -83,7 +83,13 @@ import {
 import { attachmentOf } from '@yaks/blob/attachment'
 import { phoneTexts } from '@yaks/platform/phone-move'
 import { channeled } from '@yaks/platform/channel-move'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import {
+  appLabels,
+  arrivingLines,
+  chatPart,
+  intakeRuns,
+  type OperatorStore,
+} from '@yaks/platform/operator-store'
 import type { Walked, Walkthrough } from './walkthrough.ts'
 import { transcript } from '@yaks/session/transcript'
 import { once } from '@yaks/vocab/wire'
@@ -185,9 +191,11 @@ let namingOf = async (
   ]
   let [tools, person, ids, logos] = await Promise.all([
     store.g.get([...new Set(calls.map((c) => String(c.to)))], ['tool']),
-    personOf(store, entries, named),
+    chatPart('person name', () => personOf(store, entries, named), null),
     idsOf(store, entries),
-    integrations.length && store.logos ? store.logos(integrations) : undefined,
+    integrations.length && store.logos
+      ? chatPart('integration logos', () => store.logos!(integrations), {})
+      : undefined,
   ])
   return {
     tools: Object.fromEntries(
@@ -799,7 +807,7 @@ export let answering = async (store: Store, requests: Bundle[]) => {
   let read = await store.g.read(
     q`.operator_answer.request=${
       requests.map((r) => r.entity.eid)
-    } ?delivered ?bounced .order=created.at`,
+    } ?delivered ?bounced ?refusal .order=created.at`,
   )
   let withs = [
     ...new Set(read.flatMap((a) => {
@@ -849,6 +857,7 @@ export let answering = async (store: Store, requests: Bundle[]) => {
       ? {
         ...r,
         operator_answer: a.operator_answer,
+        ...a.refusal ? { refusal: a.refusal } : {},
         ...a.delivered ? { delivered: a.delivered } : {},
         ...a.bounced ? { bounced: a.bounced } : {},
       }
@@ -1248,7 +1257,12 @@ export let openedOf = async (
   let held = task && task != open ? await read(task) : row
   if (held?.session) return { session: held }
   if (held?.task) return { task: held }
-  return waiting.length ? { waiting } : {}
+  if (!waiting.length) return {}
+  if (!waiting[0].failed && !waiting[0].operator_answer) {
+    let status = (await intakeRuns(store.g, [open])).get(open)
+    if (status) waiting[0] = { ...waiting[0], progress: status }
+  }
+  return { waiting }
 }
 
 // The calls among these lines.
@@ -1393,7 +1407,7 @@ let arriving = async (
       sub(record ? q`&.operator_request.resume=${row.entity.eid}` : q``)
     }${
       sub(since ? q`&.created.at>=${since}` : q``)
-    } ?doc ?created .order=-created.at .limit=20`,
+    } ?doc ?created ?failed .order=-created.at .limit=20`,
   )).filter((r) => {
     let asked = comp(r, 'operator_request')!
     return !(
@@ -1419,24 +1433,7 @@ let arriving = async (
   )
   requests = requests.filter((r) => !taken.has(inputOf(r.entity.eid)))
   if (!requests.length) return NOTHING
-  let answered = new Set(
-    (await store.g.read(
-      q`.operator_answer.request=${
-        requests.map((r) => r.entity.eid)
-      } .fields=operator_answer.request`,
-    )).map((b) => String(comp(b, 'operator_answer')?.request)),
-  )
-  let lines = requests.map((r): Bundle => ({
-    entity: { eid: inputOf(r.entity.eid) },
-    content: { body: String(comp(r, 'doc')?.body) },
-    intake: { item: r.entity.eid },
-    created: { at: String(comp(r, 'created')?.at) },
-    channel: { name: String(comp(r, 'operator_request')!.channel) },
-  }))
-  return {
-    lines,
-    waiting: lines.filter((_, i) => !answered.has(requests[i].entity.eid)),
-  }
+  return arrivingLines(store.g, requests)
 }
 let NOTHING: { lines: Bundle[]; waiting: Bundle[] } = {
   lines: [],
@@ -1671,7 +1668,7 @@ export let conversationOf = async (
     // input, which the Operator answers next.
     let working = [...entries, ...newest(arrived.waiting, entries, eid)]
     let chat = threaded && !helper
-      ? await chatMarks(store.g, shown, store.chatApps)
+      ? await chatMarks(store.g, shown, appLabels(store.chatApps))
       : undefined
     let drawn = drawnLines(shown, names, { ...seen, chat }, view)
     await opening(store, seen, drawn, shown, wanted, named, called, opens)
@@ -1805,7 +1802,7 @@ export let frameOf = async (
   space = '',
 ) => {
   let [row] = await store.g.read(
-    q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet,operator_session.person,fork.request`,
+    q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet,operator_session.person,fork.request,stalled.fault`,
   )
   if (!row) return null
   // Every session is read from its own newest lines, and those past the
@@ -1854,6 +1851,7 @@ export let frameOf = async (
         names,
         since,
         {
+          ...row.stalled ? { stalled: true } : {},
           helpers: await lined(store, helpers, names, opens),
           threads: await threadsOf(store, changed, named, called, opens),
           ...await roomsBy(store, changed),
@@ -1864,7 +1862,13 @@ export let frameOf = async (
                 b.intake || b.operator_call || b.call ||
                 b.output && !b.reasoning
               )
-            ? { chat: await chatMarks(store.g, entries, store.chatApps) }
+            ? {
+              chat: await chatMarks(
+                store.g,
+                entries,
+                appLabels(store.chatApps),
+              ),
+            }
             : {},
           calls: await drawnCalls(store, changed),
           called,
@@ -2266,13 +2270,14 @@ export let operatorFrames = (
     name: 'operator-entry-marks',
     hooks: {
       effect: async (bundles) => {
-        let slots = bundles.filter((b) => 'build_slot' in b)
+        let slots = bundles.filter((b) => 'build_slot' in b || 'failed' in b)
         if (slots.length && all().length) {
           let rows = await store.g.get(slots.map((b) => b.entity.eid), [
             'operator_request',
           ])
           for (let r of rows) {
             let person = comp(r, 'operator_request')?.person
+            if (!person) continue
             await inOrder(() =>
               step(
                 all().filter((w) => w.person == person),
@@ -2371,7 +2376,9 @@ export let operatorFrames = (
           if (!old) return
           captions.delete(voice.line)
           for (let w of all()) {
-            if (w.captions.has(voice.line)) send(w, clearCaption(w, voice.line))
+            if (w.captions.has(voice.line)) {
+              send(w, clearCaption(w, voice.line))
+            }
           }
           return
         }
@@ -2420,7 +2427,9 @@ export let operatorFrames = (
             : []
           let mark = row &&
             comp(row, 'entry')?.session == (parent ?? session) &&
-            (await chatMarks(store.g, [row], store.chatApps))[row.entity.eid]
+            (await chatMarks(store.g, [row], appLabels(store.chatApps)))[
+              row.entity.eid
+            ]
           reply = {
             person: owner.person,
             task,
@@ -2943,7 +2952,9 @@ export let operatorRequest = async (
     let [row] = await store.g.get([id])
     let requested = comp(row, 'operator_request')
     let app = args.recordApp
-    let allowed = app == null
+    let allowed = args.chat
+      ? requested?.channel == 'chat' && await own(id)
+      : app == null
       ? access.administrative || await own(id)
       : requested?.app == app && !!requested.resume && await own(id)
     if (!requested || !allowed) {

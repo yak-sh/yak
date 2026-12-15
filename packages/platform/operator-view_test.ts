@@ -10,6 +10,7 @@ import {
   frame,
   HEARD,
   helperFrame,
+  now,
   rows,
   touched,
   worked,
@@ -65,7 +66,7 @@ test('model, host, tool and helper failures omit diagnostics from messages and c
   let shown = [...main.querySelectorAll('.Transcript_Error > p')]
   assertEquals(shown.length, 4)
   assertStringIncludes(shown[0].textContent!, 'could not get an answer')
-  assertStringIncludes(shown[2].textContent!, 'Something went wrong')
+  assertStringIncludes(shown[2].textContent!, 'Your message is saved')
   let sent = JSON.stringify(frame('t', entries, names, -1).operator)
   for (
     let raw of [
@@ -82,7 +83,9 @@ test('model, host, tool and helper failures omit diagnostics from messages and c
   for (let p of shown) {
     assert(!/[{}]/.test(p.textContent!), p.textContent!)
     let text = p.closest('.Transcript_Entry')!
-      .querySelector('[role="menuitem"][data-copy]')!.getAttribute('data-copy')!
+      .querySelector('[role="menuitem"][data-copy]')!.getAttribute(
+        'data-copy',
+      )!
     assertStringIncludes(text, p.textContent!)
   }
   // Nothing of an error is drawn as a reply, or as the person's words.
@@ -429,4 +432,28 @@ test('an id in a reply is a link only where its reader can open it', () => {
     'https://tasks.example/%2318bc9a78d1',
   ])
   assertEquals(read(), [])
+})
+
+test('a deferred reply tells the person what the Operator is waiting on until the next turn', () => {
+  let waiting = (resume_on?: string, later = false) =>
+    now([
+      entry('message', 1, { content: { body: 'Try this' } }),
+      entry('ask', 2, {
+        ask: {},
+        interrupted: { code: 'busy' },
+        provisional: { resume_on },
+      }),
+      entry('wait', 3, {
+        output: { source: 'ask' },
+        notice: {},
+        content: { body: 'private provider detail' },
+      }),
+      ...later
+        ? [entry('next', 4, { content: { body: 'Another request' } })]
+        : [],
+    ], () => ({ doing: '', done: '' }))
+  assertStringIncludes(waiting(), 'try again automatically')
+  assertStringIncludes(waiting('machine'), 'machine reconnects')
+  assertStringIncludes(waiting('funds'), 'space has funds')
+  assert(!waiting('funds', true).includes('funds'))
 })

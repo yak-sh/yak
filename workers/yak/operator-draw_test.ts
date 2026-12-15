@@ -535,7 +535,7 @@ test('the lines sent paint natively, each step one line until pressed', async ()
   assertEquals(words[1].replace(/^\|+/, ''), '2 steps')
   assertEquals(
     words.at(-2),
-    'Something went wrong, and the Operator stopped before it finished. Send your message again to try once more.',
+    'Your message is saved. The Operator stopped before completing the reply. Review the completed steps before asking to continue.',
   )
   free()
 })

@@ -1,5 +1,6 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
+import { progress, type Run } from '@yaks/effects/progress'
 import { appendEntry, textOf } from '@yaks/session'
 import { inputOf } from '@yaks/session/intake'
 import type { MessageApp } from '@yaks/ui/parts'
@@ -10,6 +11,16 @@ import { aboutPath } from './space-switch.ts'
 
 let part = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
+
+export let intakeProgress = (run: Run, refused?: string) =>
+  progress(run, {
+    kept: 'Your message is saved.',
+    pending: 'The Operator will start soon.',
+    retrying:
+      'The Operator couldn’t start a reply. We’ll try again automatically.',
+    failed: refused ??
+      'The Operator couldn’t start a reply. The team has been notified. Automatic retries have stopped.',
+  })
 
 /** Which spaces opted into Operator reply threads. */
 export let threadChat = (spaces: string | undefined, space: string): boolean =>

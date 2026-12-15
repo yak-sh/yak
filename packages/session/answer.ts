@@ -333,8 +333,8 @@ export type Naming = { host?: string; name?: string }
  *   output: { source: 'a' }, refusal: { code: 'request' },
  *   content: { body: '400 tools.26: input_schema does not support oneOf' },
  * })], { host: 'yaks.app' }), {
- *   text: "I couldn't finish this: something in yaks.app failed while" +
- *     ' working on it. The people who run yaks.app have been told.',
+ *   text: "Your request is saved. I couldn't finish the reply on yaks.app." +
+ *     ' The people who run yaks.app have been told.',
  *   fault: 'request: 400 tools.26: input_schema does not support oneOf',
  *   broke: true,
  * })
@@ -388,7 +388,7 @@ export let replyOf = (
   if (kind == 'refusal' && comp(end, 'refusal')?.code == LIMIT) return { text }
   if (kind == 'output' && !end!.notice) return { text: text || PASS }
   let told = ` The people who run ${host} have been told.`
-  let broke = couldnt(`something in ${host} failed while working on it`)
+  let broke = `Your request is saved. I couldn't finish the reply on ${host}.`
   let code = String(comp(end, 'refusal')?.code)
   let fault = kind == 'refusal'
     ? refusalText(code, text)

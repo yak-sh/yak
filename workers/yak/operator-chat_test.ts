@@ -918,7 +918,7 @@ test('a conversation the provider refused reads as ended: no Stop, nothing under
   let last = (s: string) => [...crashed.querySelectorAll(s)].at(-1)
   assertEquals(
     last('.Transcript_Error > p')?.textContent,
-    'The Operator could not get an answer from its model, so it stopped before replying. Send your message again to try once more.',
+    'Your message is saved. The Operator could not get an answer from the model. Review the completed steps before asking to continue.',
   )
   // The provider's own words are nowhere on the page.
   assertEquals(thread.innerHTML.includes('invalid_request_error'), false)

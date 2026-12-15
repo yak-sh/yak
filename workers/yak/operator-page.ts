@@ -15,7 +15,12 @@ import {
 import { browserPart } from '@yaks/platform/operator-timing'
 import { fromOurs } from './page-report.ts'
 import { recordTurn } from './operator-timing.ts'
-import { chatApp, threadChat } from '@yaks/platform/operator-replies'
+import type { Progress } from '@yaks/effects/progress'
+import {
+  chatApp,
+  intakeProgress,
+  threadChat,
+} from '@yaks/platform/operator-replies'
 import { VoiceControls } from '@yaks/platform/operator-voice-view'
 import { writes } from '@yaks/member'
 import { possessive } from '@yaks/text'
@@ -158,6 +163,7 @@ import { Mark } from '@yaks/platform/work-standing'
 import {
   framed,
   input,
+  intakeStopped,
   type Line,
   type Lines,
   row,
@@ -344,7 +350,9 @@ export let conversation = (rows: Bundle[], now = Date.now()) =>
     let request = asked.operator_request as Intake
     let doc = asked.doc as { title?: string; body?: string }
     let answer = asked.operator_answer as { text?: string } | undefined
-    let failed = asked.failed ?? asked.bounced
+    let status = asked.progress as Progress | undefined
+    let failed = asked.failed ?? asked.bounced ??
+      (status?.state == 'failed' ? {} : undefined)
     let files = request.files ?? []
     let id = inputOf(asked.entity.eid)
     let words: Bundle = {
@@ -353,15 +361,23 @@ export let conversation = (rows: Bundle[], now = Date.now()) =>
       created: asked.created,
     }
     let sent = files.length ? { message: asked.entity.eid, files } : undefined
-    let kept =
-      'Your request is saved, but the Operator could not finish the work. Send the request again to retry.'
+    let kept = intakeProgress({ state: 'failed' }).message
     let unsent =
       'The Operator’s answer could not be delivered. A copy is saved in the conversation.'
-    let slot = asked.build_slot as BuildSlot | undefined
+    let slot = status?.state == 'retrying'
+      ? undefined
+      : asked.build_slot as BuildSlot | undefined
     let saved = slot
       ? buildWait(buildPosition(slot, now))
-      : 'Your request is saved. The Operator will start the request soon.'
-    let [node, text] = answer?.text
+      : status?.message ?? intakeProgress({}).message
+    let [node, text] = asked.failed && answer?.text
+      ? asked.refusal ? [trouble(answer.text), answer.text] : [
+        request.channel == 'chat'
+          ? intakeStopped(kept, asked.entity.eid)
+          : trouble(kept),
+        kept,
+      ]
+      : answer?.text
       ? [
         h(
           Fragment,
@@ -475,7 +491,7 @@ export let operatorAnswer = async (
             ) ||
           panel.lent && [...q.keys()].every((key) => key == 'voice') &&
             q.has('voice')) ||
-      req.method == 'POST' && !q.size)
+      req.method == 'POST' && (!q.size || q.size == 1 && q.has('retry')))
   ) return undefined
   // A conversation's address from before the chat app (`?open=`), sent on
   // to its page there.
@@ -738,6 +754,12 @@ export let operatorAnswer = async (
   if (q.has('archive') && req.method == 'POST') {
     return Response.json(
       await operatorDoor(env, space, who, 'archive', await req.json()),
+    )
+  }
+  if (q.has('retry') && req.method == 'POST') {
+    let { request } = await req.json() as { request?: string }
+    return Response.json(
+      await operatorDoor(env, space, who, 'retry', { request, chat: true }),
     )
   }
   if (q.has('stop') && req.method == 'POST') {
@@ -3358,6 +3380,12 @@ let talk = mountTalk({
   person: '${who.person}',
   mentions,
   pane: () => content,
+  retry: async (request) => {
+    let response = await fetch('${at}?retry=1', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ request }), signal })
+    if (!response.ok) throw new Error('Retrying a saved message failed (' + response.status + ')')
+    await read()
+    poll()
+  },
   older: async (before, reading) => (await talked(encodeURIComponent(talk.task()) + '&before=' + encodeURIComponent(before), 'Earlier lines of the conversation', AbortSignal.any([signal, reading]))).html,
   threaded: { ...${
     script({

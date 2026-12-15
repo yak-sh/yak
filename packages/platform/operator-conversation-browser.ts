@@ -136,6 +136,7 @@ export let mountTalk = (
     older,
     query,
     unfold,
+    retry,
     onError = (e) => globalThis.reportError?.(e),
     clock = () => new Date().toISOString(),
     threaded,
@@ -149,6 +150,7 @@ export let mountTalk = (
     query?: Parameters<typeof searchConversation>[1]
     older?: (before: string, signal: AbortSignal) => Promise<string>
     unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>
+    retry?: (request: string) => Promise<void>
     onError?: (error: Error) => void
     clock?: () => string
     threaded?: {
@@ -495,13 +497,28 @@ export let mountTalk = (
   }
   // A chat's Try again drawn from what the page holds (operator-draw.ts
   // `FOLD_RETRY`) asks for its fold again.
-  box.addEventListener('click', (event) => {
-    let retry = (event.target as Element | null)?.closest?.(`[${FOLD_RETRY}]`)
-    let eid = retry?.closest('[data-disclosure]')?.getAttribute(
-      'data-disclosure',
-    )
+  box.addEventListener('click', async (event) => {
+    let target = event.target as Element | null
+    let button = target?.closest<HTMLButtonElement>?.('[data-intake-retry]')
+    if (button && retry && !button.disabled) {
+      button.disabled = true
+      button.textContent = 'Retrying…'
+      try {
+        await retry(button.dataset.intakeRetry!)
+      } catch (e) {
+        if (closing.signal.aborted) return
+        onError(e as Error)
+        button.disabled = false
+        button.textContent = 'Message saved. Retry not confirmed. Try again.'
+      }
+      return
+    }
+    let eid = target?.closest?.(`[${FOLD_RETRY}]`)?.closest('[data-disclosure]')
+      ?.getAttribute(
+        'data-disclosure',
+      )
     if (eid) unfolded(eid, true)
-  })
+  }, { signal: closing.signal })
   // Whether a reply is being written.
   let typing = false
   return {

@@ -1,3 +1,4 @@
+import { intakeProgress } from '@yaks/platform/operator-replies'
 import { recordTurn, timed, turnAt, turnEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
@@ -60,7 +61,10 @@ import { fullFiles } from './usage.ts'
 import type { Operator } from './operator.ts'
 import { counted, reached } from '@yaks/workerd/hops'
 import { phoneTexts } from '@yaks/platform/phone-move'
-import type { OperatorStore } from '@yaks/platform/operator-store'
+import {
+  intakeFailure,
+  type OperatorStore,
+} from '@yaks/platform/operator-store'
 import { fromApp, NEW_APP, onPage } from '@yaks/platform/operator-view'
 import { REBUILDING } from './newcomer.ts'
 import { type Stepped, STEPPING } from './walkthrough.ts'
@@ -94,8 +98,7 @@ import { CHANNEL as PLATFORM } from '@yaks/platform/platform-news'
 
 /** What a person reads when the Operator could not start on their request
  * for a reason that is not theirs to fix. */
-export let TROUBLE =
-  'Something went wrong, and the Operator could not start on this. Your request is kept; send it again to try once more.'
+export let TROUBLE = intakeProgress({ state: 'failed' }).message
 
 type Store = OperatorStore
 
@@ -1688,7 +1691,7 @@ export let textOf = async (
 ) => {
   await phoneTexts(store.g)
   let [row] = await store.g.read(
-    line`.operator_text&.text.to=${from}&.text.from=${to}&.order=-text.at&.limit=1&*`,
+    line`.operator_text&.delivered&.text.to=${from}&.text.from=${to}&.order=-text.at&.limit=1&*`,
   )
   let at = Date.parse(String(part<Comp>(row, 'text')?.at ?? ''))
   return row && now - at <= REPLYING ? row : undefined
@@ -1908,7 +1911,9 @@ let buildSlot = async (env: Env, g: Graph, row: Bundle, request: Request) => {
   let wait = slot.at - (env.CLOCK ?? system).now()
   if (wait <= 0) return
   if (!row.build_slot) {
-    await g.apply([{ entity: row.entity, build_slot: slot }], { trusted: true })
+    await g.apply([{ entity: row.entity, build_slot: slot }], {
+      trusted: true,
+    })
   }
   return wait
 }
@@ -2019,58 +2024,6 @@ export let handleChannels = (
     operator_receive: async (event, _g, _mark, attempt) => {
       let [row] = await g.get([event.entity.eid])
       let request = part<Request>(row, 'operator_request')
-      let began = Date.now()
-      let dir = directoryOf(env.STORE)
-      // A shared room routes answers through its guest. Its newest words
-      // carry the speaker's identity, and guests can ask with guest tools.
-      let chat = chatPlatformOf(request)
-      let person = chat ? writerOf(request) : request.person
-      let access = request.channel == 'app'
-        ? {
-          space: await dir.at(request.space),
-          role: null,
-          administrative: false,
-          title: null,
-          email: null,
-          own: false,
-        }
-        : await dir.seat(
-          request.space,
-          person,
-          person == request.person && request.administrative === true,
-          { caller: true },
-        )
-      let { space } = access
-      let intake = [`at_seat;dur=${Date.now() - began}`]
-      if ((!space || space.trashed) && request.channel != HANDOFF) {
-        throw refuse('missing', 'That space is gone.')
-      }
-      if (!space || space.trashed) {
-        await g.apply([{
-          entity: { eid: derivedEid('operator-answer|' + row.entity.eid) },
-          failed: { reason: 'That space is gone.' },
-          operator_answer: {
-            request: row.entity.eid,
-            text: 'That space is gone.',
-          },
-        }], { trusted: true })
-        return
-      }
-      // A worker's words carry no person's authority, including a request
-      // queued by older code. Relay them without reading the owner's context
-      // or starting a turn that could use their tools.
-      if (request.channel == 'app' && space) {
-        let { told } = await import('./app-operator.ts')
-        await told(
-          operator.store,
-          request,
-          row.entity.eid,
-          String(part<Comp>(row, 'doc')?.body ?? ''),
-          await dir.owners(space),
-        )
-        return
-      }
-      let role = access.administrative ? 'owner' as const : access.role ?? null
       // A break is a task the Operator starts itself, one for each app, and a
       // fixed bug takes up the task it stopped; a person's words go to their
       // conversation with it.
@@ -2082,6 +2035,60 @@ export let handleChannels = (
         ? request.task ?? handoffTask(row.entity.eid)
         : undefined
       try {
+        let began = Date.now()
+        let dir = directoryOf(env.STORE)
+        // A shared room routes answers through its guest. Its newest words
+        // carry the speaker's identity, and guests can ask with guest tools.
+        let chat = chatPlatformOf(request)
+        let person = chat ? writerOf(request) : request.person
+        let access = request.channel == 'app'
+          ? {
+            space: await dir.at(request.space),
+            role: null,
+            administrative: false,
+            title: null,
+            email: null,
+            own: false,
+          }
+          : await dir.seat(
+            request.space,
+            person,
+            person == request.person && request.administrative === true,
+            { caller: true },
+          )
+        let { space } = access
+        let intake = [`at_seat;dur=${Date.now() - began}`]
+        if ((!space || space.trashed) && request.channel != HANDOFF) {
+          throw refuse('missing', 'That space is gone.')
+        }
+        if (!space || space.trashed) {
+          await g.apply([{
+            entity: { eid: derivedEid('operator-answer|' + row.entity.eid) },
+            failed: { reason: 'That space is gone.' },
+            operator_answer: {
+              request: row.entity.eid,
+              text: 'That space is gone.',
+            },
+          }], { trusted: true })
+          return
+        }
+        // A worker's words carry no person's authority, including a request
+        // queued by older code. Relay them without reading the owner's context
+        // or starting a turn that could use their tools.
+        if (request.channel == 'app' && space) {
+          let { told } = await import('./app-operator.ts')
+          await told(
+            operator.store,
+            request,
+            row.entity.eid,
+            String(part<Comp>(row, 'doc')?.body ?? ''),
+            await dir.owners(space),
+          )
+          return
+        }
+        let role = access.administrative
+          ? 'owner' as const
+          : access.role ?? null
         if (request.channel == HANDOFF && role != 'owner') {
           throw refuse('access', 'You no longer administer this space.')
         }
@@ -2277,26 +2284,13 @@ export let handleChannels = (
           }], { trusted: true })
         }
       } catch (error) {
-        if ((error as { retry?: unknown })?.retry) throw error
-        caught(error, {
-          request: 'operator intake',
-          channel: request.channel,
-          space: space.slug,
-        })
-        // The person reads a refusal written for them (a spent budget, a file
-        // it cannot read), and anything else in plain words; the error itself
-        // is kept for whoever fixes it.
-        let reason = error instanceof Error ? error.message : String(error)
-        let text = error instanceof CallError ? error.message : TROUBLE
-        await g.apply([{ entity: row.entity, failed: { reason } }, {
-          entity: { eid: derivedEid('operator-answer|' + row.entity.eid) },
-          operator_answer: {
-            request: row.entity.eid,
-            text,
-            ...(task ? { task } : {}),
-          },
-        }], { trusted: true })
-        turnEnded(env, { turn: row.entity.eid, space: space.eid }, turnAt(row))
+        let failure = intakeFailure(row, attempt, error, task)
+        await g.apply(failure, { trusted: true })
+        turnEnded(
+          env,
+          { turn: row.entity.eid, space: request.space },
+          turnAt(row),
+        )
       }
     },
     // The Operator's name, set on its persona by its people or itself, is

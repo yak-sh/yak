@@ -1052,14 +1052,18 @@ test('a picture nothing can read is never sent to the model, and the person is t
 
 // A HEIC photo whose conversion failed failed its request; once Images
 // answers, the request is retried as itself and goes through.
-let stuck = operatorMemory()
+let conversions = 0
+let stuck = operatorMemory(undefined, { backoff: () => 0, report: () => {} })
 let images = f.env.IMAGES
 f.env.IMAGES = {
   input: () => ({
     transform() {
       return this
     },
-    output: () => Promise.reject(new Error('Images is down')),
+    output: () => {
+      conversions++
+      return Promise.reject(new Error('Images is down'))
+    },
   }),
 }
 f.env.AI = embeds({
@@ -1087,6 +1091,11 @@ let stuckId = await receive(stuck, {
   channel: 'chat',
   files: [heic],
 }, 'Make our church an app from these photos.')
+await stuck.fx.work(stuck.g, undefined, { passes: 1 })
+await stuck.fx.idle()
+let recovering = conversation(
+  (await conversationOf(stuck, '/chat', stuckId)).waiting,
+)
 await drain(stuck)
 let before = await answerOf(stuck, stuckId)
 let retry = (held: Parameters<typeof operatorRequest>[1]) =>
@@ -1107,6 +1116,9 @@ let again = await answerOf(stuck, stuckId)
 let twice = await retry(f.held)
 let finished = await twice!.json()
 test('a request that could not finish is retried as itself once its cause is fixed, and goes through', () => {
+  assertEquals(conversions > 1, true)
+  assertStringIncludes(recovering, 'try again automatically')
+  assertEquals(recovering.includes('Images is down'), false)
   assertEquals(!!before.failed, true)
   assertEquals(stranger!.status, 404)
   assertEquals(early!.status, 200)
@@ -1596,7 +1608,10 @@ test("a member's conversation lists the room their words came from as one line",
   let bubbles = rows.map((row) => row.querySelector('.Transcript_Bubble'))
   let at = rows.indexOf(rooms[0])
   assertEquals(bubbles[at + 1]?.textContent?.endsWith('say hello'), true)
-  assertEquals(bubbles.some((b) => b?.textContent?.endsWith('thoughts?')), true)
+  assertEquals(
+    bubbles.some((b) => b?.textContent?.endsWith('thoughts?')),
+    true,
+  )
   assertEquals(
     rows.filter((row) => row.querySelector('.Transcript_Bubble')).map((row) =>
       row.querySelector('.Transcript_Via')?.getAttribute('data-tip')

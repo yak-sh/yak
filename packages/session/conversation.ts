@@ -28,6 +28,7 @@ import {
   type ReactNode as Node,
   useContext,
 } from 'react'
+import { progress } from '@yaks/effects/progress'
 import { theirs } from './theirs.ts'
 import { Host, type Options } from '@yaks/markdown'
 import {
@@ -533,31 +534,29 @@ let failure = (said: string): Said => ({ node: trouble(said), text: said })
 // is the line's words.
 let LIMIT = 'limit'
 
-// What comes of a stop: the conversation is taken up again once its fault
-// is fixed where it stalled, else the person sends again.
-let after = (beside: Beside) =>
-  beside.stalled
-    ? 'It will be taken up again once the problem is fixed.'
-    : 'Send your message again to try once more.'
+// Only a stalled conversation has a recorded trigger to resume on a fix.
+let unfinished = (beside: Beside, why: string) =>
+  failure(
+    progress(beside.stalled ? { waiting: true } : { state: 'failed' }, {
+      kept: 'Your message is saved.',
+      pending: why,
+      waiting: why +
+        ' The team has been notified. Work will resume once the problem is fixed.',
+      failed: why + ' Review the completed steps before asking to continue.',
+    }).message,
+  )
 
 // A provider's refusal, or the host's own ceiling in its words.
 let refused = (b: Bundle, beside: Beside) =>
   comp(b, 'refusal')?.code == LIMIT && body(b)
     ? { node: reply(body(b)) }
-    : failure(
-      `${
-        Who(beside)
-      } could not get an answer from its model, so it stopped before replying. ${
-        after(beside)
-      }`,
+    : unfinished(
+      beside,
+      `${Who(beside)} could not get an answer from the model.`,
     )
 
 let failed = (beside: Beside) =>
-  failure(
-    `Something went wrong, and ${who(beside)} stopped before it finished. ${
-      after(beside)
-    }`,
-  )
+  unfinished(beside, `${Who(beside)} stopped before completing the reply.`)
 
 // A model's answer cut off on the way (the provider dropped it, or no longer
 // held what it continued from): the turn goes on, or ends on its own line.

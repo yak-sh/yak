@@ -42,8 +42,8 @@ let read = (b: Bundle, beside: Partial<Beside> = {}, registry = kinds) => {
 }
 
 test('each kind of entry is drawn as the person reads it', () => {
-  let failed = 'Something went wrong, and the agent stopped before it ' +
-    'finished. Send your message again to try once more.'
+  let failed =
+    'Your message is saved. The agent stopped before completing the reply. Review the completed steps before asking to continue.'
   equal(read(e('w', { content: { body: 'Hello' } })), ['theirs', 'Hello', ''])
   equal(
     read(
@@ -77,14 +77,15 @@ test('each kind of entry is drawn as the person reads it', () => {
       e('r', { output: { source: 'a' }, content: { body: raw }, ...comps }),
       { who: 'the Operator' },
     )?.[1]
-  let refused = 'The Operator could not get an answer from its model, so ' +
-    'it stopped before replying. Send your message again to try once more.'
+  let refused =
+    'Your message is saved. The Operator could not get an answer from the model. Review the completed steps before asking to continue.'
   equal(ended({ refusal: { code: 'model' } }), refused)
   equal(ended({ refusal: { code: 'busy' }, response: { body: raw } }), refused)
-  equal(ended({ exception: {} }), failed.replace('the agent', 'the Operator'))
+  equal(ended({ exception: {} }), failed.replace('The agent', 'The Operator'))
   equal(ended({ notice: {} }), "The Operator's answer was interrupted.")
   // A conversation stalled on its fault is taken up again once it is fixed.
-  let later = 'It will be taken up again once the problem is fixed.'
+  let later =
+    'The team has been notified. Work will resume once the problem is fixed.'
   let stalled = (comps: object) =>
     read(e('r', { output: {}, content: { body: raw }, ...comps }), {
       who: 'the Operator',
@@ -92,11 +93,11 @@ test('each kind of entry is drawn as the person reads it', () => {
     })?.[1]
   equal(
     stalled({ exception: {} }),
-    failed.replace('the agent', 'the Operator').replace(/Send.*/, later),
+    failed.replace('The agent', 'The Operator').replace(/Review.*/, later),
   )
   equal(
     stalled({ refusal: { code: 'model' } }),
-    refused.replace(/Send.*/, later),
+    refused.replace(/Review.*/, later),
   )
   equal(read(e('x', { exception: {}, content: { body: 'boom' } })), [
     '',

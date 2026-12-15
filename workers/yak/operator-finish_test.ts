@@ -182,7 +182,7 @@ test('a request the API refuses reaches the tracker, never shown as its error', 
   let out = await ask('Do another thing')
   assertEquals(
     out.text,
-    "I couldn't finish this: something in yaks.app failed while working on it." +
+    "Your request is saved. I couldn't finish the reply on yaks.app." +
       TOLD,
   )
   assertStringIncludes(out.reports, 'Operator could not finish: request')

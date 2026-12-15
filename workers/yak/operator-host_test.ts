@@ -115,3 +115,43 @@ test('a read holds the steps that landed before it, and none after', () => {
     false,
   ])
 })
+
+let incoming = operatorMemory()
+let root = crypto.randomUUID(), request = crypto.randomUUID()
+let wordsOf = 'Review the proposal'
+await incoming.g.apply([{
+  entity: { eid: root },
+  session: {},
+  operator_session: { space, person },
+}, {
+  entity: { eid: request },
+  operator_request: { space, person, channel: 'chat', app: 'budget' },
+  doc: { body: wordsOf },
+}], { trusted: true })
+let offline = () => Promise.reject(new Error('Private directory error'))
+let reopen = () =>
+  conversationOf({ ...incoming, chatApps: offline }, '/chat', root, {
+    root,
+    threaded: true,
+    named: offline,
+  })
+test('an intake failure survives reopening without app labels, and ends the wait', async () => {
+  let message = 'The spreadsheet needs a title.'
+  await incoming.g.apply([{
+    entity: { eid: request },
+    failed: { reason: 'Private intake error' },
+  }, {
+    entity: { eid: crypto.randomUUID() },
+    operator_answer: { request, text: message },
+    refusal: { code: 'arguments' },
+  }], { trusted: true })
+  let page = await reopen()
+  let shown = parseHTML(page.html).document
+  equal(shown.querySelector('.Transcript_Bubble')?.textContent, wordsOf)
+  equal(
+    shown.querySelector('.Transcript_Error')?.textContent?.includes(message),
+    true,
+  )
+  equal(shown.querySelector('[data-pending]'), null)
+  equal(JSON.stringify([page.lines(), page.html]).includes('Private'), false)
+})
