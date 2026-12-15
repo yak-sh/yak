@@ -5096,7 +5096,10 @@ export class Store extends Durable {
         bytes: this.#ctx.storage.sql.databaseSize,
       })
     }
-    let on = await this.#doorsOn(id)
+    let on = await this.#doorsOn(
+      id,
+      path == '/query' || path == '/apply' ? request : undefined,
+    )
     if (
       path.startsWith(FORM) && request.method == 'GET' &&
       request.headers.get('x-yak-kernel') == '1'
@@ -5135,7 +5138,7 @@ export class Store extends Durable {
   // graph, a registry of its own, and the sockets tagged with it, taken up
   // again by each incarnation as main's are (`#build`). Its writes are
   // authorized by the grants it reads, and no receipt is kept of them.
-  #doorsOn = (id: number): Promise<Pages> => {
+  #doorsOn = (id: number, request?: Request): Promise<Pages> => {
     let doors = this.#branchDoors
     let held = doors.get(id)
     if (held) return held
@@ -5143,9 +5146,6 @@ export class Store extends Durable {
       let branches = this.#graph.branches
       if (!branches) throw new Refused(`no branch ${id}`)
       let g = await branches.on(id)
-      // Load the schema on each opening, including after a concurrent release
-      // rebinds the store. A fresh eid avoids scanning the branch's rows.
-      await g.read(line`.entity.eid=${mint()}`)
       let subs = subscriptions(g, {
         ...this.#time,
         refused: (error, query) => this.#mistook(error, query),
@@ -5169,6 +5169,16 @@ export class Store extends Durable {
         log: undefined,
       }, id)
       await pages.live.wake(true)
+      // On opening or reopening a test branch, warm both the member policy
+      // and the schema. A fresh eid avoids scanning the branch's rows.
+      if (request) {
+        let url = new URL('/query', request.url)
+        url.searchParams.set('q', line`.entity.eid=${mint()}`)
+        let read = await pages.reading(
+          new Request(url, { headers: request.headers }),
+        )
+        await read.body?.cancel()
+      }
       return pages
     })()
     made.catch(() => {
