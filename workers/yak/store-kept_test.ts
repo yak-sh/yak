@@ -1,10 +1,12 @@
 import { clock, equal, ok, test, tick } from '@yaks/testing'
+import { stub } from '@std/testing/mock'
 import { ACROSS, objectOf } from '@yaks/platform/door'
 import { pageAt } from '@yaks/platform/kept'
 import { KERNEL } from '@yaks/platform/meta'
 import { within } from '@yaks/workerd/defects'
 import { appStore, storeName } from './directory.ts'
 import { fetch as gateway } from './apps.ts'
+import queryEntrypoint from './query/index.ts'
 import { fetch as queryWorker } from './query/worker.ts'
 import { fetch as site } from './site.ts'
 import { COOKIE } from '@yaks/platform/cookie'
@@ -13,7 +15,7 @@ import { preparedPlatform } from './testing.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Env } from './env.ts'
 
-for (let route of ['Site', 'gateway'] as const) {
+for (let route of ['Site', 'gateway', 'Query Worker'] as const) {
   test(`a paused app Store answers a public query through ${route}`, async () => {
     await using p = preparedPlatform(SECRET)
     let { app, dir, space } = await seeded(p.env)
@@ -27,6 +29,18 @@ for (let route of ['Site', 'gateway'] as const) {
 
     let time = clock(), paused = false, reads: Request[] = []
     let shelf = new Map<string, Response>(), held: Promise<void>[] = []
+    let cache = () =>
+      Promise.resolve({
+        match: (req: Request) => Promise.resolve(shelf.get(req.url)?.clone()),
+        put: (req: Request, answer: Response) =>
+          Promise.resolve(void shelf.set(req.url, answer)),
+      })
+    using _opened = route == 'Query Worker'
+      ? stub(caches, 'open', (name) => {
+        equal(name, 'Kept answers')
+        return cache() as Promise<Cache>
+      })
+      : undefined
     let primary = p.env.STORE, target = objectOf(storeName(space, app))
     let env: Env = {
       ...p.env,
@@ -52,24 +66,24 @@ for (let route of ['Site', 'gateway'] as const) {
           },
         }),
       },
-      KEPT_ANSWERS: () =>
-        Promise.resolve({
-          match: (req) => Promise.resolve(shelf.get(req.url)?.clone()),
-          put: (req, answer) =>
-            Promise.resolve(void shelf.set(req.url, answer)),
-        }),
+      KEPT_ANSWERS: route == 'Query Worker' ? undefined : cache,
     }
     let path = '/cookbook/api/query'
     let query = `?q=${
       encodeURIComponent(`.entity.eid=${eid}&.fields=doc.title`)
     }`
-    let ask = (search = query, init?: RequestInit) =>
-      route == 'Site'
-        ? site(
+    let ask = (search = query, init?: RequestInit) => {
+      if (route == 'Site') {
+        return site(
           new Request(pageAt('ada.yaks.app', path, null, undefined, search)),
           env,
         )
-        : gateway(visit(path + search, init), env)
+      }
+      let req = visit(path + search, init)
+      return route == 'Query Worker'
+        ? queryEntrypoint.fetch(req, env)
+        : gateway(req, env)
+    }
     let run = async (request: () => Promise<Response>) => {
       let result: { answer?: Response; error?: unknown } = {}
       let started = time.now(), before = reads.length
@@ -110,6 +124,7 @@ for (let route of ['Site', 'gateway'] as const) {
     equal(reads.at(-1)!.headers.get('x-yak-via'), null)
     let expected = await warm.text()
     ok(expected.includes('Soup'), expected)
+    await tick()
     equal(shelf.size, 1)
     paused = true
     let before = reads.length
