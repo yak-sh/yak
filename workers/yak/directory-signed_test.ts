@@ -23,6 +23,8 @@ import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { Store } from './graph.ts'
 import { fetch as mcpFetch } from './mcp.ts'
+import * as site from './site.ts'
+import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import {
   PAUSED,
@@ -796,4 +798,87 @@ for (let kind of ['grant', 'member'] as const) {
       }
     },
   )
+}
+
+for (let mode of ['Site', 'gateway', 'failed Site'] as const) {
+  let behavior =
+    `a guest can read app identity during a directory pause through ${mode}`
+  let verify = await (async () => {
+    let time = clock(), f = independent(time)
+    await using p = preparedPlatform(SECRET, {
+      SERVING_COPY: {
+        idFromName: (name) => name,
+        get: () => f.door,
+      },
+    })
+    let { app } = await seeded(p.env)
+    await p.settled()
+    let paused = false, directoryReads = 0, appReads = 0
+    let env: Env = {
+      ...p.env,
+      CLOCK: time,
+      DIRECTORY: {
+        fetch: (req) => {
+          directoryReads++
+          return paused ? new Promise(() => {}) : dirPart.fetch(req, p.env)
+        },
+      },
+      STORE: {
+        ...p.env.STORE,
+        get: (id) => {
+          if (String(id) == app.store) appReads++
+          return p.env.STORE.get(id)
+        },
+      },
+    }
+    let siteAnswers: number[] = []
+    if (mode != 'gateway') {
+      env.SITE = {
+        fetch: async (req) => {
+          let answer = mode == 'failed Site' && paused
+            ? new Response(null, { status: 500 })
+            : await site.fetch(req, env)
+          siteAnswers.push(answer.status)
+          return answer
+        },
+      }
+    }
+    let ask = () => appFetch(visit('/cookbook/api/me'), env)
+    let first = await ask()
+    let fresh = await first.json()
+    await flush()
+    await p.settled()
+    if (mode != 'gateway') equal(siteAnswers, [200])
+    ok(f.publications.length)
+
+    f.core().begin()
+    paused = true
+    // Give the gateway a fresh process's in-memory routes. Only the durable
+    // copy's rows from the first request survive.
+    env.STORE = { ...env.STORE }
+    let before = directoryReads, start = time.now()
+    let work = observing(ask())
+    while (work.pending() && time.now() - start < 10_000) {
+      await flush()
+      await time.advance(STALL)
+      await tick()
+    }
+    let answer = work.answer()
+    let same = await answer.json()
+    let elapsed = time.now() - start
+    return () => {
+      equal(first.status, 200)
+      ok(directoryReads > before, 'the current directory never paused')
+      if (mode == 'failed Site') equal(siteAnswers, [200, 500])
+      equal(answer.status, 200)
+      ok(elapsed < 10_000)
+      equal(appReads, 0)
+      equal(fresh.person, null)
+      equal(same.person, fresh.person)
+      equal(same.reads, true)
+      equal(same.writes, false)
+      equal(same.signIn, fresh.signIn)
+    }
+  })()
+  test(behavior, verify)
 }
