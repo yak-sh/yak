@@ -1354,7 +1354,8 @@ test('a page whose reads meet a deploy’s 502 reads again and catches up quietl
 })
 
 // The page is served with the conversation drawn, and the Operator's answer
-// to its watch of it reads it again only when a line landed between the two.
+// to its watch of it reads it again only when a line landed between the two
+// (where it stands, a helper's lines too: operator-host_test.ts).
 test('opening the chat app reads the conversation once, with the page', async () => {
   let page = await load(storage(), false, park)
   await page.answered()
@@ -1593,55 +1594,6 @@ test(
   },
   { tags: ['window'] },
 )
-
-// A helper's line, drawn under the step that started it, moves where the
-// conversation stands as the conversation's own lines do.
-test('a helper’s line landing before the conversation is answered is read, once', async () => {
-  // The Operator's work owed from before is done, so no step of it lands.
-  await p.builder(eid).alarm()
-  await p.settled()
-  // The Builder object's store, beside the object, as another write lands.
-  let store = await operatorStore(p.states.get(`builder ${eid}`)!.storage)
-  let { g } = store
-  let { session } = await openedOf(store, park)
-  let parent = session!.entity.eid
-  let call = crypto.randomUUID(), helper = crypto.randomUUID()
-  let told = (instructions: string) => ({
-    entity: { eid: crypto.randomUUID() },
-    entry: { session: helper },
-    ask: {},
-    sending: { instructions },
-  })
-  await g.apply([
-    {
-      entity: { eid: call },
-      entry: { session: parent },
-      call: { to: crypto.randomUUID(), args: {} },
-    },
-    { entity: { eid: helper }, session: {}, spawned: { parent, call } },
-    told('Find the pavilion’s June dates'),
-  ], { trusted: true })
-  let page = await load(storage(), false, park)
-  await page.answered()
-  await tick()
-  let still = page.talks()
-  page.leave()
-  // Its page graph's first handshake goes unanswered while a line lands.
-  let landed = await load(storage(), false, park, {}, undefined, 'held')
-  let box = landed.document.querySelector('[data-conversation]')!
-  await g.apply([told('Find the north shelter’s June dates too')], {
-    trusted: true,
-  })
-  await landed.pass(60_000, () => landed.talks() > 0)
-  await landed.received()
-  assertEquals([still, landed.talks()], [0, 1])
-  // A context change does not add a line to the person's conversation.
-  assertEquals(
-    box.textContent!.includes('The context the helper was given changed here'),
-    false,
-  )
-  landed.leave()
-})
 
 // The aside in the margin (operator-aside.ts), kept live from the graph: a
 // helper's own page shows its turn under way as each of its steps lands, and

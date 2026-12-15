@@ -3,13 +3,14 @@
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { TAKE } from '@yaks/ux/conversation'
-import { conversationOf } from './operator-host.ts'
+import { conversationOf, standingAt } from './operator-host.ts'
 import { operatorMemory } from './operator-testing.ts'
 
 // A conversation past a page's first read: a step, the person's words, then
 // more steps than a read of the newest lines holds.
 let store = operatorMemory()
 let growing = crypto.randomUUID(), person = crypto.randomUUID()
+let space = crypto.randomUUID()
 let said = ['Book the pavilion', 'And the north shelter']
 let line = (text: string, output = false) => ({
   entity: { eid: crypto.randomUUID() },
@@ -21,7 +22,7 @@ await store.g.apply([
   {
     entity: { eid: growing },
     session: {},
-    operator_session: { space: crypto.randomUUID(), person },
+    operator_session: { space, person },
   },
   line('An earlier step', true),
   ...said.map((text) => line(text)),
@@ -46,4 +47,47 @@ test('a read from where a page began holds every line since, however many steps 
     said: [...said, 'The newest request'],
   })
   equal((await words()).said, ['The newest request'])
+})
+
+// A conversation whose step started a helper, told what to do.
+let parent = crypto.randomUUID(), helper = crypto.randomUUID()
+let call = crypto.randomUUID()
+let told = (instructions: string) => ({
+  entity: { eid: crypto.randomUUID() },
+  entry: { session: helper },
+  ask: {},
+  sending: { instructions },
+})
+await store.g.apply([
+  { entity: { eid: parent }, session: {}, operator_session: { space, person } },
+  {
+    entity: { eid: call },
+    entry: { session: parent },
+    call: { to: crypto.randomUUID(), args: {} },
+  },
+  { entity: { eid: helper }, session: {}, spawned: { parent, call } },
+  told('Find the pavilion’s June dates'),
+], { trusted: true })
+let drawn = await conversationOf(store, '/operator', parent)
+let opened = await standingAt(store, parent, { person, space })
+await store.g.apply([told('Find the north shelter’s June dates too')], {
+  trusted: true,
+})
+let landed = await standingAt(store, parent, { person, space })
+let again = await conversationOf(store, '/operator', parent)
+
+// A page's socket opening reads the conversation again only when its
+// standing moved since the page was drawn (operator-draft_test.ts), and a
+// helper the conversation draws moves it as its own lines do.
+test('a conversation stands where it was drawn until a line lands, its helper’s too', () => {
+  equal(opened, drawn.standing)
+  equal(landed == drawn.standing, false)
+  equal(landed, again.standing)
+})
+
+test('what a helper is told anew adds no line to the conversation that started it', () => {
+  equal(
+    again.html.includes('The context the helper was given changed here'),
+    false,
+  )
 })
