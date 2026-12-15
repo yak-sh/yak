@@ -238,7 +238,7 @@ test('away and offline update the tab, the list and an open conversation', async
   let indicator = (where: string) => d.document.querySelector(where)
   let bo = '[data-dock-friend="person-bo"]'
   let tab = '[data-item="friends"]'
-  let who = '.Dock_Who'
+  let who = '.Dock_Head'
   let avatarTone = (where: string) =>
     indicator(`${where} .Identity_Avatar`)?.getAttribute('class')
       ?.match(/\bIdentity_Avatar-tone-\d+\b/)?.[0]
@@ -466,7 +466,7 @@ test('a friend’s menu messages them, as their row does, and removes them; a re
     ['Message', 'Remove friend'],
   )
   d.press('#friend-menu-person-bo [data-dock-friend]')
-  equal(text(d.root.querySelector('.Dock_Who .Identity_Name')), 'bo')
+  equal(text(d.root.querySelector('.Dock_Head h2')), 'bo')
   let removed = d.g.watch('.friendRemove')
   d.press('.Dock_Head [data-friend-remove]')
   await flush()

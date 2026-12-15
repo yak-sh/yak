@@ -424,6 +424,7 @@ export let buttonStylesheet = (): Promise<string> =>
 /** The controls shown in every yaks app's style guide. */
 export let appGuideParts: string[] = [
   ...Object.keys(groups.Controls),
+  'Card',
   'Tabs',
   'Modal',
   'Popover',

@@ -1090,15 +1090,14 @@ let trialPage = (
         ? sorted.map((r) =>
           h(
             Card,
-            { as: 'article' },
-            h(
-              'p',
-              null,
-              h('b', null, slugOf(r.outreach_letter?.space)),
-              ` · ${r.outreach_letter?.stage} · ${
+            {
+              as: 'article',
+              titleAs: 'h3',
+              title: slugOf(r.outreach_letter?.space),
+              subtitle: `${r.outreach_letter?.stage} · ${
                 dollars(Number(r.outreach_letter?.dollars ?? 0))
               }`,
-            ),
+            },
             r.doc
               ? [
                 h('p', null, h('b', null, String(r.doc.title ?? ''))),

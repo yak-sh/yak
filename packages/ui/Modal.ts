@@ -1,20 +1,18 @@
 /** A dialog over the page, holding a card and a link back to what opened it. */
 import type { Sheet } from './sheet.ts'
-import { createElement as h, type ReactElement, type ReactNode } from 'react'
+import {
+  createElement as h,
+  Fragment,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { block, type Part, type Props } from './el.ts'
 import { Card } from './Card.ts'
 import { Button } from './Button.ts'
 import { Icon } from './Icon.ts'
 import { layer } from './Layer.ts'
 import { Surface, tagged } from './Surface.ts'
-import {
-  closeIcon,
-  closeLabel,
-  closeStyle,
-  headStyle,
-  iconStyle,
-  titleStyle,
-} from './modal-head.ts'
+import { closeIcon, closeLabel, closeStyle, iconStyle } from './modal-head.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** A dialog's frame, its card, and the backdrop that closes it. Under the
@@ -35,13 +33,11 @@ type Parts = Record<
 let Frame = block(layer('dialog'), 'Modal', {
   Body: Card,
   Backdrop: 'a',
-  Head: 'header',
   Title: Card.Title,
-  Close: Button,
+  Close: Card.Action,
   Main: 'div',
   Actions: tagged(Surface, 'aside'),
 })
-let Header = Frame.Head
 
 /** The title wraps in its own column. The caller supplies how Close acts,
  * or no Close where what holds the head shuts it (a side-car's pane). */
@@ -63,27 +59,21 @@ let Head = (
       ...close.href ? {} : { type: 'button' },
       ...close,
       ...closeLabel,
-      mod: 'quiet',
       style: closeStyle,
     },
     h(Icon, { of: closeIcon, style: iconStyle }),
   )
-  return h(
-    Header,
-    { as: Card.Head, ...at, style: headStyle },
-    h(
-      Card.Name,
-      null,
-      leading,
-      mark,
-      h(Frame.Title, { id: titleId, style: titleStyle }, title),
-      status &&
-        h(Card.Status, null, h(Card.Sep, { 'aria-hidden': true }, '·'), status),
-      subtitle,
-      actions && h(Card.Actions, null, actions),
-    ),
-    closing,
-  )
+  return h(Card.TitleBar, {
+    ...at,
+    className: ['Modal_Head', at.className].filter(Boolean).join(' '),
+    title,
+    titleId,
+    titleClass: 'Modal_Title',
+    mark: leading || mark ? h(Fragment, null, leading, mark) : null,
+    status,
+    subtitle,
+    actions: actions || closing ? h(Fragment, null, actions, closing) : null,
+  })
 }
 
 export let Modal: Part & Parts & { Head: typeof Head } = Object.assign(Frame, {

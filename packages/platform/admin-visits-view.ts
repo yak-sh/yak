@@ -10,13 +10,17 @@
  *
  * @module
  */
-import { createElement as h } from 'react'
-import { Card } from '@yaks/ui/Card'
+import { createElement as h, type ReactNode } from 'react'
 import { Form } from '@yaks/ui/Form'
 import { Report } from '@yaks/ui/Report'
 import { Search } from '@yaks/ui/Search'
-import { count } from './standing.ts'
-import { chart, column, type Linked, says } from './visits-view.ts'
+import {
+  chart,
+  column,
+  type Linked,
+  says,
+  visitHeading,
+} from './visits-view.ts'
 import { counted, type Place, type PlatformVisits } from './admin-visits.ts'
 import { all, type Split } from './visitor.ts'
 import { NOT_ON } from './visit-counts.ts'
@@ -24,23 +28,8 @@ import type { Day } from './visit-counts.ts'
 
 let sum = (days: Day[]) => days.reduce((n, d) => n + d.views, 0)
 
-let visits = (n: number) => [
-  `${count(n)} `,
-  h(Report.Unit, null, n == 1 ? 'visit' : 'visits'),
-]
-
-let report = (id: string, title: string, total: number, ...body: unknown[]) =>
-  h(
-    Report,
-    { 'aria-labelledby': `visits-${id}` },
-    h(
-      Card.Head,
-      null,
-      h(Card.Title, { id: `visits-${id}` }, title),
-      h(Report.Total, null, visits(total)),
-    ),
-    ...body as never[],
-  )
+let report = (id: string, title: string, total: number, ...body: ReactNode[]) =>
+  h(Report, visitHeading(id, title, total), ...body)
 
 /** The admin's Visits page from `v`, each place opening at `base/<space>`,
  * people's visits alone or every visit (`bots`); one sentence where the

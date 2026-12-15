@@ -91,13 +91,11 @@ export let VoiceCard = (
 ): JSX.Element =>
   h(
     Card,
-    null,
-    h(Card.Head, null, h(Card.Title, null, 'Voice')),
-    h(
-      'p',
-      null,
-      `How ${name} sounds when you call. Play a few voices, pick one, and save.`,
-    ),
+    {
+      title: 'Voice',
+      subtitle:
+        `How ${name} sounds when you call. Play a few voices, pick one, and save.`,
+    },
     h(
       Rows,
       null,
@@ -147,13 +145,11 @@ export let CallsCard = (
 ): JSX.Element =>
   h(
     Card,
-    null,
-    h(Card.Head, null, h(Card.Title, null, 'Calls')),
-    h(
-      'p',
-      null,
-      'How every Operator answers a call. Each person picks only the voice and its speed.',
-    ),
+    {
+      title: 'Calls',
+      subtitle:
+        'How every Operator answers a call. Each person picks only the voice and its speed.',
+    },
     choices(
       'voice-answers',
       'Answers',

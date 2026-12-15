@@ -60,15 +60,7 @@ import {
   type PeopleFields,
 } from './people-rows.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
-import {
-  dialog,
-  heading,
-  keepCard,
-  labeled,
-  option,
-  said,
-  send,
-} from './page-parts.ts'
+import { dialog, keepCard, labeled, option, said, send } from './page-parts.ts'
 import { managePath } from './routes.ts'
 
 /** What the page says about itself beside the rows: whose it is, and which
@@ -314,8 +306,7 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
   }
   return h(
     Card,
-    { 'data-invite-person': '' },
-    heading('Invite someone'),
+    { title: 'Invite someone', 'data-invite-person': '' },
     acting(
       at,
       'memberAdd',
@@ -628,8 +619,7 @@ let list = (
   if (!groups.length && !app?.roles?.length) return null
   return h(
     Card,
-    { key, 'data-members': '' },
-    heading(title),
+    { key, title, 'data-members': '' },
     groups.length
       ? h(
         SideNav,

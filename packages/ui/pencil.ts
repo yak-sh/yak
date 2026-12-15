@@ -65,7 +65,7 @@ export let pencil: Skin = {
   Address: { over: at('./pencil/Address.css') },
   Copy: { css: at('./pencil/Copy.css') },
   Card: {
-    css: at('./pencil/Card.css'),
+    over: at('./pencil/Card.css'),
     native: (c) => {
       let look = cards(c)
       return {

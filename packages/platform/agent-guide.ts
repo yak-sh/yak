@@ -414,9 +414,7 @@ export let doors = (env: Host) =>
         h(TabSet.Tab, { for: `tab-${a.key}` }, a.tab),
         h(
           TabSet.Panel,
-          { as: Card, mod: a.key },
-          h(Card.Title, null, a.title),
-          a.intro ? h('p', null, a.intro) : null,
+          { as: Card, mod: a.key, title: a.title, subtitle: a.intro },
           a.paths
             ? a.paths.map((p) => [
               h('h3', { className: 'Connect_Path' }, p.title),

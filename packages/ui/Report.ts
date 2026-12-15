@@ -1,6 +1,6 @@
 /**
  * A report: a `Card` that counts something, so it wears both. Its head is
- * a card's `Card.Head`, naming what it counts and saying the `Total` (its
+ * a card's title bar, naming what it counts and saying the `Total` (its
  * `Unit` after the number) where a card's actions would sit; under it a
  * `Plot`, a chart of the days with its `Span` (the first day and the last)
  * under it, then the `Tops`, short lists side by side, each a `Column` under
@@ -88,13 +88,10 @@ export let specimens = (): Specimen[] => [
     'Report, Total, Unit, Plot, Span, Tops, Column, List',
     h(
       Report,
-      {},
-      h(
-        Card.Head,
-        {},
-        h(Card.Title, {}, 'Recipe Box'),
-        h(Total, {}, '42 ', h(Unit, {}, 'visits')),
-      ),
+      {
+        title: 'Recipe Box',
+        actions: h(Total, {}, '42 ', h(Unit, {}, 'visits')),
+      },
       h(
         Plot,
         {},

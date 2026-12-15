@@ -25,6 +25,7 @@ import {
   Plan,
   Plans,
   Rows,
+  Section,
   Stack,
   Table,
 } from '@yaks/ui/parts'
@@ -63,7 +64,7 @@ import {
   PAST_RATE_SAID,
   share,
 } from './standing.ts'
-import { heading, labeled, said, status, withFeedback } from './page-parts.ts'
+import { labeled, said, status, withFeedback } from './page-parts.ts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import type {
   Allowances,
@@ -140,6 +141,14 @@ export let paymentView = (
 let hostOf = (view: PaymentView): Host => ({ APEX: view.apex })
 
 // A button that leaves for the provider's page (./payment-browser.ts).
+let doorProps = (door: Door, want?: Want) => ({
+  type: 'button',
+  className: 'Bill_Go',
+  'data-door': door,
+  'data-plan': want?.tier,
+  'data-per': want?.per,
+})
+
 let leaving = (
   door: Door,
   label: string,
@@ -147,12 +156,8 @@ let leaving = (
   quiet = false,
 ) =>
   h(Button, {
-    type: 'button',
+    ...doorProps(door, want),
     mod: quiet ? 'quiet' : door != 'portal' && 'go',
-    className: 'Bill_Go',
-    'data-door': door,
-    'data-plan': want?.tier,
-    'data-per': want?.per,
     'aria-label': want?.space ? `${label} for ${want.space}` : undefined,
   }, label)
 
@@ -279,8 +284,7 @@ let planCard = (
       : 'month')
   return h(
     Card,
-    { className: 'Bill', id: 'plan' },
-    heading('Plan'),
+    { className: 'Bill', id: 'plan', title: 'Plan' },
     plan.trial ? h('p', null, 'Trial until you subscribe') : null,
     plan.ends
       ? h(
@@ -544,15 +548,12 @@ let allowances = (view: PaymentView, month: Allowances) => {
   let read = month.read ? `, last read at ${month.read.slice(11, 16)} UTC` : ''
   return h(
     Card,
-    null,
-    heading('This month'),
-    h(
-      Card.Sub,
-      null,
-      `What ${
+    {
+      title: 'This month',
+      subtitle: `What ${
         spaceHost(hostOf(view), view.space.slug)
       } has used since the 1st, counted hourly${read}. Each starts again on the 1st, except what the space holds.`,
-    ),
+    },
     h(
       Rows,
       { as: 'ul' },
@@ -584,8 +585,7 @@ let donationAccounts = ({ borrowed, canLend, lent }: Donations) =>
   borrowed || canLend || lent.length
     ? h(
       Card,
-      { className: 'Bill' },
-      heading('Shared donation accounts'),
+      { className: 'Bill', title: 'Shared donation accounts' },
       borrowed
         ? h(
           'p',
@@ -670,29 +670,39 @@ let paymentAccount = (view: PaymentView, at: Selling, plan: PlanCard) => {
   let monthly: Want = { tier: 'plus', per: 'month' }
   let actions = [
     !paying && plan.sold.plus.includes(monthly.per) && !plan.awaiting
-      ? leaving('checkout', `Subscribe — ${planPrice('plus')}`, monthly)
+      ? h(
+        Card.Action,
+        doorProps('checkout', monthly),
+        `Subscribe — ${planPrice('plus')}`,
+      )
       : null,
     paying && !ready
-      ? leaving(
-        'start',
+      ? h(
+        Card.Action,
+        doorProps('start'),
         at.state == 'setup' ? 'Continue setup' : `Create a ${by} account`,
       )
       : null,
     ready || !paying && connected
-      ? h(Button, { type: 'button', 'data-sell-stop': '' }, `Disconnect ${by}`)
+      ? h(
+        Card.Action,
+        { type: 'button', 'data-sell-stop': '' },
+        `Disconnect ${by}`,
+      )
       : null,
   ].filter(Boolean)
   return h(
     Card,
-    { className: 'Bill' },
-    heading(by, {
+    {
+      className: 'Bill',
+      title: by,
       status: ready
         ? status('Connected', 'positive')
         : at.state == 'setup'
         ? status('Setup unfinished', 'negative')
         : status('Not connected'),
       actions: actions.map((control) => withFeedback(control, true)),
-    }),
+    },
     at.due?.length
       ? h(
         'div',
@@ -751,8 +761,7 @@ let fact = (name: Kids, meta: Kids) =>
 let offered = (by: string) =>
   h(
     Card,
-    null,
-    heading('What you can sell'),
+    { title: 'What you can sell' },
     h(
       Rows,
       { as: 'ul' },
@@ -822,8 +831,7 @@ let costing = (
     )
   return h(
     Card,
-    null,
-    heading('What it costs'),
+    { title: 'What it costs' },
     h(
       Rows,
       { as: 'ul' },
@@ -876,7 +884,11 @@ let costing = (
         'Checkout adds no sales tax: the buyer pays the price your app shows. Any sales tax you owe is yours to pay.',
       ),
     ),
-    h(Card.Title, { as: 'h3' }, `A ${amount(EXAMPLE)} one-time product sale`),
+    h(
+      Section.Title,
+      { as: 'h3' },
+      `A ${amount(EXAMPLE)} one-time product sale`,
+    ),
     h(
       Table,
       { cols: [null, 'num'] },

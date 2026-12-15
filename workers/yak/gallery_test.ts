@@ -586,7 +586,7 @@ test('the homepage paints every chosen screenshot', async () => {
   }
 })
 
-test("a card's button opens the app, and the copy steps back", () => {
+test('a gallery card opens the app or installs a copy', () => {
   let html = markup(card(shown()))
   let { document } = parseHTML(html)
   let it = document.getElementById('recipes')!
@@ -598,10 +598,8 @@ test("a card's button opens the app, and the copy steps back", () => {
     it.querySelector('img')!.getAttribute('src')!,
     'yak.webp',
   )
-  // Its name opens the app, and so does its one button, filled; the copy is a
-  // quieter press beside it, sent to the install door.
   assertEquals(it.querySelector('h3 a')!.getAttribute('href'), at)
-  let go = it.querySelector('.Button-go')!
+  let go = it.querySelector('a.Button')!
   assertEquals([go.tagName, go.getAttribute('href')], ['A', at])
   assertStringIncludes(go.textContent!, 'Try it')
   let copy = it.querySelector('form')!
@@ -609,5 +607,5 @@ test("a card's button opens the app, and the copy steps back", () => {
   assertEquals(copy.getAttribute('method'), 'post')
   let press = copy.querySelector('button')!
   assertEquals(press.textContent, 'Get a copy')
-  assert(!press.matches('.Button-go'))
+  assertEquals(press.getAttribute('type'), 'submit')
 })

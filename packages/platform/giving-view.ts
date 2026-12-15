@@ -459,8 +459,7 @@ export let totalsView = (
 ) =>
   h(
     Card,
-    null,
-    h('h2', null, 'Giving totals'),
+    { title: 'Giving totals' },
     h(
       Form,
       { method: 'get', action: action.pathname + action.hash },

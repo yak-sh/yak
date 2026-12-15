@@ -27,7 +27,6 @@ import { STARTER } from '@yaks/platform/plans'
 
 import {
   about,
-  heading,
   held,
   home,
   howTo,
@@ -524,12 +523,11 @@ export let askDelete = (at: {
     at.lines.length
       ? h(
         Card,
-        null,
-        heading(
-          at.forever
+        {
+          title: at.forever
             ? 'What goes, for good'
             : 'What stops while the space is in the trash',
-        ),
+        },
         h(
           'ol',
           { className: 'Card_List' },
@@ -613,10 +611,11 @@ export let askConfirm = (at: {
     at.lines.length
       ? h(
         Card,
-        null,
-        heading(
-          at.reversible ? 'What stops until restored' : 'What goes, for good',
-        ),
+        {
+          title: at.reversible
+            ? 'What stops until restored'
+            : 'What goes, for good',
+        },
         h(
           'ol',
           { className: 'Card_List' },
@@ -772,8 +771,9 @@ export let askConnect = (at: {
     },
     h(
       Card,
-      null,
-      heading(at.face.title, {
+      {
+        title: at.face.title,
+        subtitle: about(at.face),
         mark: logo(at.face, env),
         status: !at.held
           ? null
@@ -782,16 +782,19 @@ export let askConnect = (at: {
           : status('Yours is connected', 'positive'),
         actions: at.on && !at.keyed
           ? h(
-            Form,
+            Card.Form,
             { method: 'post' },
             signingIn(
               at.face,
               at.held ? 'Connect again' : 'Connect',
+              undefined,
+              true,
+              Card.Action,
             ),
           )
           : null,
-      }),
-      about(at.face),
+        empty: at.on && !at.keyed,
+      },
       howTo(at.face, !at.held || at.refused),
       said(at.say, at.no),
       !at.on

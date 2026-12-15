@@ -3,7 +3,7 @@
 // card the web draws of it. Pure, so the browser's conversation draws it too.
 import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
-import { Button, Card, ErrorNotice } from '@yaks/ui/parts'
+import { Card, ErrorNotice } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 
 type Args = Record<string, unknown>
@@ -170,25 +170,26 @@ export let approvalCard = (b: Bundle) => {
       'data-approval': b.entity.eid,
       'data-digest': digestOf(a),
       'data-state': state,
+      title: `${a.say}?`,
+      subtitle: h(
+        'span',
+        { role: 'status', 'data-approval-status': '' },
+        (b.cancelled && settledWhy(b)) || CARD[state],
+      ),
+      empty: true,
+      actions: state == 'waiting' && [
+        h(Card.Action, {
+          key: 'approve',
+          type: 'button',
+          'data-act': 'approve',
+        }, 'Approve'),
+        h(Card.Action, {
+          key: 'decline',
+          type: 'button',
+          'data-act': 'decline',
+        }, 'Decline'),
+      ],
     },
-    h(Card.Head, null, h(Card.Title, null, `${a.say}?`)),
-    h(
-      Card.Sub,
-      { role: 'status', 'data-approval-status': '' },
-      (b.cancelled && settledWhy(b)) || CARD[state],
-    ),
-    state == 'waiting'
-      ? h(
-        Card.Actions,
-        null,
-        h(
-          Button,
-          { mod: 'go', type: 'button', 'data-act': 'approve' },
-          'Approve',
-        ),
-        h(Button, { type: 'button', 'data-act': 'decline' }, 'Decline'),
-      )
-      : null,
     h(ErrorNotice.Slot, null, h(ErrorNotice, null)),
   )
 }

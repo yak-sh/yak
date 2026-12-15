@@ -1,4 +1,5 @@
 import { equal, test } from '@yaks/testing'
+import { headings } from '@yaks/ui/contents'
 import { NINE, NONE, page, RECIPES } from './visits_fixture_test.ts'
 
 let html = (at: HTMLElement) => at.outerHTML
@@ -26,6 +27,7 @@ test('an app’s visits are a bar per day and three lists, drawn as markup', () 
 
 test('an app nobody opened says so, with no chart', () => {
   let at = page([RECIPES], new Map([[RECIPES.eid, NONE]]))
+  equal(headings(at, 'h2').map((h) => h.id), ['visits-recipes'])
   equal(at.querySelector('.Report_Total')?.textContent, '0 visits')
   equal(at.querySelector('.Chart'), null)
 })

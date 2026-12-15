@@ -335,8 +335,12 @@ export let Organizations = () => (
       />
       <SupportContract />
     </section>
-    <Card className='Join' aria-labelledby='join'>
-      <h2 className='Title' id='join' {...text('organizations.join.title')} />
+    <Card
+      className='Join'
+      aria-labelledby='join'
+      titleId='join'
+      title={<span {...text('organizations.join.title')} />}
+    >
       <p className='Join_Doors'>
         <Button
           mod='go'

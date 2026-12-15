@@ -59,17 +59,16 @@ export let versionView = (v: VersionView) => {
       Card,
       {
         as: 'article',
-        className: 'Version_Card',
         'aria-labelledby': 'version',
+        titleId: 'version',
+        titleAs: 'h1',
+        title: versionTitle(v),
+        subtitle: [
+          `${v.by} · `,
+          h(Time, { key: 'date', at: v.at }),
+          live ? ' · Live now' : null,
+        ],
       },
-      h('h1', { id: 'version', className: 'Version_Title' }, versionTitle(v)),
-      h(
-        'p',
-        { className: 'Version_Meta' },
-        `${v.by} · `,
-        h(Time, { at: v.at }),
-        live ? ' · Live now' : null,
-      ),
       h(
         'div',
         { className: 'Version_Notes' },

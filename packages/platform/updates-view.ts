@@ -11,12 +11,7 @@
  *
  * @module
  */
-import {
-  cloneElement,
-  createElement as h,
-  Fragment,
-  type ReactNode,
-} from 'react'
+import { createElement as h, Fragment, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
@@ -37,11 +32,10 @@ import { chatPath, talkPath, taskEntityPath } from './routes.ts'
 import { entityLink } from '@yaks/ux/entity-popup'
 import {
   type Action,
-  ActionMenu,
   actionProps,
   type Actions,
   menuOf,
-  MoreButton,
+  MoreMenu,
 } from '@yaks/ux/context-menu'
 import { messageLine } from './friends-dock-view.ts'
 import type { Bundle } from '@yaks/graph'
@@ -77,13 +71,19 @@ export let chatAt = (space: Pick<Spot, 'slug'>, u: Pick<Update, 'from'>) => {
   return entry ? `${at}${seq ? `?from=${seq - 1}` : ''}#row-${entry}` : at
 }
 
-// The ids of what an update's card opens and sends: its menu, the form its
-// answers send, and the form that puts it away.
-let ids = (u: Update) => ({
-  menu: `update-menu-${u.eid}`,
-  answer: `update-answer-${u.eid}`,
-  dismiss: `update-dismiss-${u.eid}`,
-})
+// The inbox, All updates and a search or archive can share one document.
+// Browser commands (popover targets and submit buttons) resolve ids across
+// that document, including hidden views. Only the inbox owns the public link.
+let ids = ({ space, scope }: At, u: Update) => {
+  let anchor = updateAnchor(u.eid)
+  let card = scope ? `${scope}-${space.slug}-${anchor}` : anchor
+  return {
+    card,
+    menu: `menu-${card}`,
+    answer: `answer-${card}`,
+    dismiss: `dismiss-${card}`,
+  }
+}
 
 // An answer a card's button sends: its value and its label.
 type Answer = [string, string]
@@ -121,7 +121,7 @@ let ranked = (u: Update) =>
  * of which the menu offers. */
 export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
   let { space, apex } = at
-  let id = ids(u)
+  let id = ids(at, u)
   let offer = offered(u)
   let told = !offer && !u.message
   let game = u.message?.said.findLast((m) => m.invite)?.invite
@@ -163,7 +163,10 @@ export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
     game: game ? { label: 'Join game', href: game } : undefined,
     copy: {
       label: 'Copy link',
-      link: `${talkPath('updates', space.slug)}#${updateAnchor(u.eid)}`,
+      // A search result or archived item may have left the live inbox.
+      link: at.scope == 'history' && at.back
+        ? `${at.back}#${id.card}`
+        : `${talkPath('updates', space.slug)}#${updateAnchor(u.eid)}`,
     },
     dismiss: told && !u.needs && !u.dismissed
       ? { label: 'Dismiss', submits: id.dismiss }
@@ -209,7 +212,12 @@ let leads = (actions: Actions) =>
 /** Where an update's card is drawn: its space, the zone its spaces answer
  * under, and the page it is on where that is not the space's own Updates
  * (`back`), which a choice or a dismissal returns to. */
-export type At = { space: Spot; apex: string; back?: string }
+export type At = {
+  space: Spot
+  apex: string
+  back?: string
+  scope?: 'all' | 'history'
+}
 
 // Every form a card holds is one of its actions, which the page sends by
 // script (@yaks/inbox `bindActions`) and the server takes as a plain post
@@ -263,37 +271,6 @@ let opened = (u: Update) =>
       h(More.Body, {}, words(u.doc.body)),
     )
     : null
-
-// When it happened, said the human way.
-let stamp = (u: Update) => h(Time, { at: u.at, className: 'Update_When' })
-
-// A card's head: its title, and where and when it came, what it holds
-// beside them, and its ⋯ where it has a menu.
-let head = (
-  u: Update,
-  actions: Actions,
-  title: ReactNode,
-  where: ReactNode,
-  ...beside: ReactNode[]
-) =>
-  h(
-    Card.Head,
-    { className: 'Update_Head' },
-    title,
-    h(
-      'div',
-      { className: 'Update_Byline' },
-      where,
-      stamp(u),
-      ...beside,
-      Object.values(actions).some(Boolean)
-        ? h(MoreButton, { id: ids(u).menu, label: 'More for this update' })
-        : null,
-    ),
-  )
-
-let subject = (u: Update) =>
-  u.subject ? h(Card.Title, { className: 'Update_Subject' }, u.subject) : null
 
 // Where what a choice shows is read: a file kept in the space, through the
 // question that shows it, or an app's draft, at the reader's own preview
@@ -351,14 +328,14 @@ let shownChoices = (
   form(
     at,
     [['choose', u.eid]],
-    ids(u).answer,
+    ids(at, u).answer,
     h(
       'ul',
       { className: 'Update_Choices Update_Choices-shown' },
       choices.map((c, i) =>
         h(
           'li',
-          { className: 'Update_Choice' },
+          { className: 'Update_Choice', key: c.label },
           (u.shown ?? []).filter((s) => s.choice == c.label)
             .map((s) => showing(at.space, u, s)),
           h('p', null, h('b', null, c.label), `: ${c.description}`),
@@ -372,43 +349,17 @@ let shownChoices = (
 // each (the one it recommends first and filled), "Other" for an answer in
 // their own words, and below them a way to ask
 // about it, opened in place. Choices that show something are drawn with it.
-let needsCard = (
-  at: At,
-  u: Update,
-  actions: Actions,
-  where: ReactNode = null,
-) => {
+let question = (at: At, u: Update, actions: Actions) => {
   let choices = ranked(u)
   let presses = answering(actions)
-  let header = head(
-    u,
-    actions,
-    h(State, {
-      className: 'Update_Needs',
-      mod: 'negative',
-      'data-inbox-pending': '',
-    }, 'Needs you'),
-    where,
-    h('span', { className: 'Update_Meta' }, link(actions.chat)),
-    h('span', { className: 'Update_Meta' }, link(actions.about, true)),
-  )
-  if (u.shown?.length) {
-    return h(
-      Card,
-      { className: 'Update Update-needs', id: updateAnchor(u.eid) },
-      header,
-      words(u.words),
-      shownChoices(at, u, choices, presses),
-      other(at, u),
-      replying(at, u),
-    )
-  }
   return h(
-    Card,
-    { className: 'Update Update-needs', id: updateAnchor(u.eid) },
-    header,
+    Fragment,
+    null,
     words(u.words),
-    choices.length
+    h('p', { className: 'Update_Meta' }, leads(actions)),
+    u.shown?.length
+      ? shownChoices(at, u, choices, presses)
+      : choices.length
       ? h(
         Fragment,
         null,
@@ -416,13 +367,18 @@ let needsCard = (
           'ul',
           { className: 'Update_Choices' },
           choices.map((c) =>
-            h('li', null, h('b', null, c.label), `: ${c.description}`)
+            h(
+              'li',
+              { key: c.label },
+              h('b', null, c.label),
+              `: ${c.description}`,
+            )
           ),
         ),
         form(
           at,
           [['choose', u.eid]],
-          ids(u).answer,
+          ids(at, u).answer,
           h(Card.Actions, null, presses.map((a, i) => press(a, !i))),
         ),
       )
@@ -494,30 +450,37 @@ let replying = (at: At, u: Update) =>
     ),
   )
 
-// A notice put away: it leaves their Updates until something happens on it.
-let dismissing = (at: At, u: Update, dismiss: Action) =>
-  form(
-    at,
-    [['dismiss', u.eid]],
-    ids(u).dismiss,
-    h(Button, { mod: 'quiet', ...actionProps(dismiss) }, dismiss.label),
-  )
+// The action beside the menu. The menu's Dismiss submits this same form.
+let action = (at: At, u: Update, { dismiss }: Actions) => {
+  if (dismiss) {
+    return form(
+      at,
+      [['dismiss', u.eid]],
+      dismiss.submits,
+      h(Card.Action, actionProps(dismiss), dismiss.label),
+    )
+  }
+  if (!u.message) return null
+  return h(Card.Action, {
+    type: 'button',
+    'data-dock-friend': u.message.friend,
+    'data-dock-name': u.message.name,
+  }, 'Open chat')
+}
 
 // Something the directory holds for a person to answer (an app offered to
 // them, a friend request): its subject, its words, and a button for each
 // answer while it needs them, the first filled.
-let offerCard = (
+let offerBody = (
   at: At,
   u: Update,
   actions: Actions,
-  where: ReactNode,
   field: [string, string],
   prompt?: string,
 ) =>
   h(
-    Card,
-    { className: 'Update', id: updateAnchor(u.eid) },
-    head(u, actions, subject(u), where),
+    Fragment,
+    null,
     h(
       'p',
       { className: 'Update_Words' },
@@ -528,7 +491,7 @@ let offerCard = (
       ? form(
         at,
         [field],
-        ids(u).answer,
+        ids(at, u).answer,
         h(
           Card.Actions,
           null,
@@ -541,32 +504,13 @@ let offerCard = (
 // A friend's unread messages as a small chat: who they are from, what they
 // said, a way into the friend chat, and a box to answer them while they are
 // still a friend.
-let messageCard = (
+let messages = (
   at: At,
-  u: Update,
-  actions: Actions,
-  where: ReactNode,
   { friend, name, said, readOnly }: NonNullable<Update['message']>,
 ) =>
   h(
-    Card,
-    { className: 'Update', id: updateAnchor(u.eid) },
-    head(
-      u,
-      actions,
-      subject(u),
-      where,
-      h(
-        Button,
-        {
-          mod: 'quiet',
-          type: 'button',
-          'data-dock-friend': friend,
-          'data-dock-name': name,
-        },
-        'Open chat',
-      ),
-    ),
+    Fragment,
+    null,
     h(
       Transcript.Lines,
       null,
@@ -585,50 +529,23 @@ let messageCard = (
     ),
   )
 
-// A notice: its subject and a way to put it away, its words, when it came
-// and where it came from, and a way to ask about it.
-let drawCard = (
-  at: At,
-  u: Update,
-  actions: Actions,
-  where: ReactNode = null,
-) => {
-  let offer = offered(u)
-  if (offer) {
-    return offerCard(
-      at,
-      u,
-      actions,
-      where,
-      offer[0],
-      u.friend?.suggested
-        ? 'Add them as a friend? They see a request only if you do.'
-        : undefined,
-    )
-  }
-  if (u.message) return messageCard(at, u, actions, where, u.message)
-  if (u.needs) return needsCard(at, u, actions, where)
-  let away = actions.dismiss
-    ? h(Card.Actions, null, dismissing(at, u, actions.dismiss))
-    : null
-  return h(
-    Card,
-    {
-      className: u.unread ? 'Update Update-new' : 'Update',
-      id: updateAnchor(u.eid),
-    },
-    head(u, actions, subject(u), where, away),
+// A notice and where it leads, with a way to ask about it.
+let notice = (at: At, u: Update, actions: Actions) =>
+  h(
+    Fragment,
+    null,
     words(u.words),
     opened(u),
     h(
       'p',
       { className: 'Update_Meta' },
       leads(actions),
-      u.unread ? [' · ', h(State, { mod: 'positive' }, 'New')] : null,
+      u.unread
+        ? [' · ', h(State, { key: 'new', mod: 'positive' }, 'New')]
+        : null,
     ),
     replying(at, u),
   )
-}
 
 /** One of the person's Updates as its card, `where` naming where it came
  * from on a page of several spaces'. A card's id for its actions is fresh
@@ -641,23 +558,64 @@ export let card = (
   where: ReactNode = null,
 ) => {
   let actions = updateActions(at, u, apps)
-  let drawn = drawCard(at, u, actions, where)
-  let menu = ids(u).menu
-  return cloneElement(
-    drawn,
+  let { card, menu } = ids(at, u)
+  let offer = offered(u)
+  let asking = !offer && !u.message && u.needs
+  let fresh = !offer && !u.message && !u.needs && u.unread
+  return h(
+    Card,
     {
+      id: card,
       key: u.eid,
+      className: asking
+        ? 'Update Update-needs'
+        : fresh
+        ? 'Update Update-new'
+        : 'Update',
       'data-key': u.eid,
       'data-inbox-card': crypto.randomUUID(),
       'data-inbox-waits': u.needs ? at.space.slug : undefined,
       ...menuOf(menu),
+      title: asking
+        ? h(State, {
+          className: 'Update_Needs',
+          mod: 'negative',
+          'data-inbox-pending': '',
+        }, 'Needs you')
+        : u.subject,
+      subtitle: h(Fragment, null, where, h(Time, { at: u.at })),
+      actions: h(
+        Fragment,
+        null,
+        action(at, u, actions),
+        h(MoreMenu, {
+          as: Card.Action,
+          id: menu,
+          actions,
+          label: u.subject || 'This update',
+          triggerLabel: 'More for this update',
+        }),
+      ),
     },
-    drawn.props.children,
-    h(ActionMenu, { id: menu, label: u.subject || 'This update', actions }),
+    offer
+      ? offerBody(
+        at,
+        u,
+        actions,
+        offer[0],
+        u.friend?.suggested
+          ? 'Add them as a friend? They see a request only if you do.'
+          : undefined,
+      )
+      : u.message
+      ? messages(at, u.message)
+      : u.needs
+      ? question(at, u, actions)
+      : notice(at, u, actions),
     h('output', {
       className: 'Update_Status',
       'data-inbox-status': '',
-      tabindex: -1,
+      tabIndex: -1,
       hidden: true,
     }),
   )
@@ -770,6 +728,7 @@ export let cardsView = (
             space: u.space,
             apex: view.apex,
             back: view.here ?? view.back,
+            scope: view.filter ? 'history' : view.back ? 'all' : undefined,
           },
           u.dismissed ? { ...u, unread: false } : u,
           apps(u.space),

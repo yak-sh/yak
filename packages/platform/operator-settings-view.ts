@@ -32,7 +32,7 @@ import { NameCard } from '@yaks/persona/ui'
 import { type Offer, VoiceCard } from '@yaks/speech/ui'
 import { CONSENT } from './consent.ts'
 import { chatPath, enabling } from './routes.ts'
-import { heading, labeled, said } from './page-parts.ts'
+import { labeled, said } from './page-parts.ts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import type { Alerting, Settings, Texting } from './operator-settings.ts'
 
@@ -116,10 +116,6 @@ let setting = (at: string, id: string, card: Kids, status: Kids = null) =>
     card,
     status,
   )
-
-// A card of this page's own, its head naming it.
-let titled = (title: string, ...inside: Kids[]) =>
-  h(Card, null, heading(title), ...inside)
 
 // One of a few to pick, as a radio: its name in bold, what it means beside
 // it, `also` on its input.
@@ -277,8 +273,9 @@ export let alertsCard = (
   return setting(
     at,
     'alerts',
-    titled(
-      'Alerts',
+    h(
+      Card,
+      { title: 'Alerts' },
       h(
         'p',
         null,
@@ -403,8 +400,9 @@ export let textsCard = (
   setting(
     at,
     'texts',
-    titled(
-      'Texts and calls',
+    h(
+      Card,
+      { title: 'Texts and calls' },
       h(
         'p',
         null,
@@ -548,8 +546,9 @@ export let chatCard = (
           : null,
       )
     }
-    return titled(
-      platform.title,
+    return h(
+      Card,
+      { title: platform.title },
       h(
         'p',
         null,

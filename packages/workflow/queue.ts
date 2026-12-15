@@ -221,34 +221,28 @@ let Detail = (
     : null
   return h(
     Card,
-    { 'aria-label': title },
-    h(Card.Head, {}, h(Card.Title, {}, title)),
+    {
+      'aria-label': title,
+      title,
+      status: h(State, {}, status(row, now)),
+      subtitle: held && row.claim?.until
+        ? h('span', {}, 'Expires ', h(Time, { at: row.claim.until }))
+        : null,
+      actions: actions.length
+        ? actions.map(({ label, act }) =>
+          h(Card.Action, {
+            key: act,
+            type: 'button',
+            disabled: busy,
+            onClick: () => void send(act),
+          }, label)
+        )
+        : null,
+    },
     h(
       Body,
       {},
       row.doc?.body && !row.work_lookup ? h('p', {}, row.doc.body) : null,
-      h(
-        'p',
-        {},
-        h(State, {}, status(row, now)),
-        held && row.claim?.until
-          ? [' · Expires ', h(Time, { at: row.claim.until })]
-          : null,
-      ),
-      actions.length
-        ? h(
-          Card.Actions,
-          {},
-          actions.map(({ label, act }) =>
-            h(Button, {
-              key: act,
-              type: 'button',
-              disabled: busy,
-              onClick: () => void send(act),
-            }, label)
-          ),
-        )
-        : null,
       message ? h(Notice, { mod: 'negative', role: 'alert' }, message) : null,
       lookup && !upload && row.work_lookup
         ? h(LookupReport, { ...lookup, key: lookup.at + ':result' })
@@ -414,8 +408,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
     { 'aria-label': 'Work queue' },
     h(
       Card,
-      {},
-      props.conversations ? null : h(Card.Head, {}, h(Card.Title, {}, title)),
+      { title: props.conversations ? null : title },
       sources.length && !props.taskId
         ? h(
           Form.Label,

@@ -14,7 +14,7 @@ import { Card } from '@yaks/ui/Card'
 import { Select } from '@yaks/ui/Select'
 import { Form } from '@yaks/ui/Form'
 import type { Account } from './account-rows.ts'
-import { fieldsOf, heading, labeled, option, saving } from './page-parts.ts'
+import { fieldsOf, labeled, option, saving } from './page-parts.ts'
 import { managePath } from './routes.ts'
 
 /** What the Friends page says about itself beside the rows: whose it is. */
@@ -44,8 +44,7 @@ export let friendsView = (
 ) => [
   h(
     Card,
-    null,
-    heading('Friends'),
+    { title: 'Friends' },
     h(
       Form.Hint,
       { as: 'p' },

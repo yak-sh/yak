@@ -254,8 +254,12 @@ export let Townships = () => (
       />
       <SupportContract />
     </section>
-    <Card className='Join' aria-labelledby='join'>
-      <h2 className='Title' id='join' {...text('townships.join.title')} />
+    <Card
+      className='Join'
+      aria-labelledby='join'
+      titleId='join'
+      title={<span {...text('townships.join.title')} />}
+    >
       <p className='Join_Doors'>
         <Button
           mod='go'

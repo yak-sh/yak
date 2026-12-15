@@ -205,31 +205,29 @@ export let page = (
       { className: 'Page' },
       h(
         Card,
-        { as: 'article', className: 'Listing', 'aria-labelledby': 'skill' },
-        h(
-          'header',
-          { className: 'Listing_Head' },
-          h('h1', { id: 'skill', className: 'Title' }, skill.title),
+        {
+          as: 'article',
+          className: 'Listing',
+          'aria-labelledby': 'skill',
+          titleAs: 'h1',
+          titleId: 'skill',
+          title: skill.title,
+          subtitle: skill.published.about || skill.description,
+        },
+        skill.upstream ? written(skill) : null,
+        small(
+          'Shared from ',
           h(
-            'p',
-            { className: 'Note Note-lead' },
-            skill.published.about || skill.description,
+            'a',
+            { href: publisherAt(space.slug, env) },
+            spaceHost(env, space.slug),
           ),
-          skill.upstream ? written(skill) : null,
-          small(
-            'Shared from ',
-            h(
-              'a',
-              { href: publisherAt(space.slug, env) },
-              spaceHost(env, space.slug),
-            ),
-            `, version ${skill.published.version}.`,
-            linked(skill)
-              ? ''
-              : ` To use it, ask your Operator to install the skill ${skill.published.name}.`,
-          ),
-          said ? reputationOf(said) : null,
+          `, version ${skill.published.version}.`,
+          linked(skill)
+            ? ''
+            : ` To use it, ask your Operator to install the skill ${skill.published.name}.`,
         ),
+        said ? reputationOf(said) : null,
         h('h2', null, 'When to use it'),
         note(skill.description),
         h('h2', null, 'Its instructions'),

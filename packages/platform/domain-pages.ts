@@ -1,6 +1,5 @@
 import { Search } from '@yaks/ui/Search'
 import { createElement as h, Fragment, type ReactNode } from 'react'
-import { heading } from '@yaks/ui/Card'
 import {
   Button,
   Card,
@@ -400,13 +399,12 @@ let attachCard = (
 ) =>
   h(
     Card,
-    { id: 'domain-attach' },
-    heading('Use a domain you already own'),
-    h(
-      Card.Sub,
-      null,
-      'Keep it at the registrar you bought it from, and add the DNS records shown here.',
-    ),
+    {
+      id: 'domain-attach',
+      title: 'Use a domain you already own',
+      subtitle:
+        'Keep it at the registrar you bought it from, and add the DNS records shown here.',
+    },
     page.canBuy
       ? h(
         Form,
@@ -471,9 +469,7 @@ export let domainsPage = (
       : null,
     h(
       Card,
-      { id: 'owned-domains' },
-      heading('Your domains'),
-      h(Card.Sub, null, DOMAIN_RENEWAL),
+      { id: 'owned-domains', title: 'Your domains', subtitle: DOMAIN_RENEWAL },
       page.renewed && h(
         Notice,
         { role: 'status' },
@@ -498,13 +494,12 @@ export let domainsPage = (
     attachCard(space, apps, page),
     h(
       Card,
-      { id: 'domain-search' },
-      heading('Find a domain'),
-      h(
-        Card.Sub,
-        null,
-        'Pay the registrar’s price for the first year, with no markup.',
-      ),
+      {
+        id: 'domain-search',
+        title: 'Find a domain',
+        subtitle:
+          'Pay the registrar’s price for the first year, with no markup.',
+      },
       page.canBuy ? null : h(
         Notice,
         null,

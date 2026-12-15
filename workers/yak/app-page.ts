@@ -53,26 +53,28 @@ export let page = (a: Shown, env: Host = {}) => {
       { className: 'Page' },
       h(
         Card,
-        { as: 'article', className: 'Listing', 'aria-labelledby': 'app' },
-        h(
-          'header',
-          { className: 'Listing_Head' },
-          h('h1', { id: 'app', className: 'Title' }, a.title),
-          a.about ? h('p', { className: 'Note Note-lead' }, a.about) : null,
-          // A listed app's space shares it in public, so it has a page
-          // (publisher-page.ts); an unlisted one's may not.
-          small(
-            'Made at ',
-            listed
-              ? h(
-                'a',
-                { href: publisherAt(a.space.slug, env) },
-                spaceHost(env, a.space.slug),
-              )
-              : spaceHost(env, a.space.slug),
-          ),
-          a.reputation ? reputationOf(a.reputation) : null,
+        {
+          as: 'article',
+          className: 'Listing',
+          'aria-labelledby': 'app',
+          titleAs: 'h1',
+          titleId: 'app',
+          title: a.title,
+          subtitle: a.about,
+        },
+        // A listed app's space shares it in public, so it has a page
+        // (publisher-page.ts); an unlisted one's may not.
+        small(
+          'Made at ',
+          listed
+            ? h(
+              'a',
+              { href: publisherAt(a.space.slug, env) },
+              spaceHost(env, a.space.slug),
+            )
+            : spaceHost(env, a.space.slug),
         ),
+        a.reputation ? reputationOf(a.reputation) : null,
         shot
           ? h(
             'a',

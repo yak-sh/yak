@@ -135,12 +135,11 @@ let offered = (actions: Actions) => {
   return [all.filter((a) => !a.danger), all.filter((a) => a.danger)]
 }
 
-/** The item's menu, `id`, offering `actions`: what its right-click, long
- * press and ⋯ open. `label` names it to a screen reader. */
-export let ActionMenu = (
-  { id, label, actions }: { id: string; label: string; actions: Actions },
-): ReactNode => {
+type Offer = { id: string; label: string; actions: Actions }
+
+let popup = ({ id, label, actions }: Offer) => {
   let [safe, danger] = offered(actions)
+  if (!safe.length && !danger.length) return null
   let item = (a: Action) =>
     h(
       Menu.Item,
@@ -162,15 +161,20 @@ export let ActionMenu = (
   )
 }
 
-/** The item's ⋯, opening its menu `id`; `label` says whose menu it is. */
+/** The item's menu, `id`, offering `actions` on right-click or long press. */
+export let ActionMenu = (props: Offer): ReactNode => popup(props)
+
+type Trigger = { id: string; label: string; as?: typeof Menu.More }
+
+/** The item's ⋯, opening its menu `id`. Use MoreMenu when drawing both. */
 export let MoreButton = (
-  { id, label }: { id: string; label: string },
+  { id, label, as = Menu.More }: Trigger,
 ): ReactNode =>
   h(
-    Menu.More,
+    as,
     {
       type: 'button',
-      popovertarget: id,
+      popoverTarget: id,
       'aria-haspopup': 'menu',
       'aria-expanded': 'false',
       'aria-label': label,
@@ -179,10 +183,22 @@ export let MoreButton = (
     h(Icon, { of: Ellipsis }),
   )
 
-/** An item's menu and its ⋯ together, for a row that shows both. */
+/** An item's menu and its ⋯ together. A title bar can supply its own
+ * button with `as`. Neither appears without an item to offer. */
 export let MoreMenu = (
-  props: { id: string; label: string; actions: Actions },
-): ReactNode => h(Fragment, null, h(MoreButton, props), h(ActionMenu, props))
+  { as, triggerLabel, ...props }: Offer & {
+    as?: typeof Menu.More
+    triggerLabel?: string
+  },
+): ReactNode => {
+  let menu = popup(props)
+  return menu && h(
+    Fragment,
+    null,
+    h(MoreButton, { as, id: props.id, label: triggerLabel ?? props.label }),
+    menu,
+  )
+}
 
 /** Whether a key opens the focused item's menu: the menu key, or Shift+F10. */
 export let opensMenu = (e: { key: string; shiftKey: boolean }): boolean =>

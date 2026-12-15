@@ -29,13 +29,14 @@ import {
 import type { IconNode } from 'lucide'
 import { Badge } from '@yaks/ui/Badge'
 import { Button } from '@yaks/ui/Button'
+import { Card } from '@yaks/ui/Card'
 import { Composer } from '@yaks/ui/Composer'
 import { Dock } from '@yaks/ui/Dock'
 import { Dot } from '@yaks/ui/Dot'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
-import { IconButton, Search } from '@yaks/ui/parts'
+import { Search } from '@yaks/ui/parts'
 import { Identity } from '@yaks/ui/Identity'
 import { Loading } from '@yaks/ui/Loading'
 import { Modal } from '@yaks/ui/Modal'
@@ -391,25 +392,18 @@ let conversation = (
   return [
     h(Modal.Head, {
       as: Dock.Head,
-      leading: h(IconButton, {
-        of: ChevronLeft,
-        label: 'All friends',
-        mod: 'quiet',
+      leading: h(Card.Action, {
+        type: 'button',
+        'aria-label': 'All friends',
+        'data-tip': 'All friends',
         'data-dock-back': '',
-      }),
-      title: h(
-        Identity,
-        { as: 'span', className: 'Dock_Who' },
-        face(f),
-        h(
-          Identity.Text,
-          null,
-          h(Identity.Name, null, f.name),
-          seen ? h(Identity.Note, null, seen) : null,
-        ),
-      ),
+      }, glyph(ChevronLeft)),
+      mark: face(f),
+      title: f.name,
+      subtitle: seen,
       actions: canSend
         ? h(MoreMenu, {
+          as: Card.Action,
           id: friendMenuId(f.person),
           label: `What to do with ${f.name}`,
           actions: { remove: friendActions(f).remove },

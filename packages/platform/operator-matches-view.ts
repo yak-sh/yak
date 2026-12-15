@@ -103,12 +103,11 @@ let pairCard = (space: MatchesView['space'], t: Tapping) => {
   let c = t.card!
   return h(
     Card,
-    { className: 'Update Update-needs', id: 'pair' },
-    h(
-      'p',
-      { className: 'Update_Words' },
-      c.question ?? 'Which would you choose?',
-    ),
+    {
+      className: 'Update Update-needs',
+      id: 'pair',
+      title: c.question ?? 'Which would you choose?',
+    },
     h(
       Form,
       { className: 'Update_Form', 'data-pick': '' },
@@ -147,8 +146,7 @@ let standing = (t: Tapping) =>
   t.places.some((p) => !p.measured.startsWith('Not picked'))
     ? h(
       Card,
-      { className: 'Update' },
-      h('p', { className: 'Update_Words' }, h('b', null, 'So far')),
+      { className: 'Update', title: 'So far' },
       h(
         'ol',
         { className: 'Update_Choices' },

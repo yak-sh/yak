@@ -1316,11 +1316,6 @@
     width: min(100%, 44rem);
   }
 
-  .Listing_Head {
-    display: grid;
-    gap: var(--half-gap);
-  }
-
   .Listing_Doors {
     display: flex;
     flex-wrap: wrap;

@@ -96,7 +96,7 @@ lists named parts. For example, use
 | Action menu              | `Menu` and `Menu.Item`. For server-rendered menus, `menus()` binds a `data-menu-trigger` to the menu.                                                                        |
 | Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values. |
 | Dialog                   | `Modal` for a native dialog holding a card, or `Layer` for a side or bottom sheet.                                                                                           |
-| Card or section          | `Card` or `Section` for a title, actions and body. `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub` are available for custom layouts.                                |
+| Card or section          | Give `Card` a `title`, `subtitle` and `actions` made of `Card.Action` buttons. Use `Section` for a section of the page.                                                      |
 | Header                   | `AppShell.Bar` for the app toolbar, `Head` for an entity.                                                                                                                    |
 | Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |
@@ -124,11 +124,13 @@ lists the rest.
 
 ## Empty containers
 
-Give `Card` or `Section` a `title`, `actions` and body children. The title and
-actions form the heading. The container collapses when its body is empty, and an
-enclosing kit container can collapse with it. Pass `empty` with a message or
-action to show an empty state. Use `empty={true}` to keep the heading and its
-actions visible on their own.
+Give `Card` or `Section` a `title`, `actions` and body children. For a card,
+`subtitle` goes below the wrapping title. Pass a `mark` for an icon and `status`
+for the state beside the title. Use `Card.Action` for each action on the right,
+including links and submit buttons. The container collapses when its body is
+empty, and an enclosing kit container can collapse with it. Pass `empty` with a
+message or action to show an empty state. Use `empty={true}` to keep the heading
+and its actions visible on their own.
 
 `Rows` also accepts `empty`. Empty containers stay mounted in the browser, so
 adding rows later reveals the list and its enclosing containers. Use `Answer`

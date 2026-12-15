@@ -941,7 +941,6 @@
 }
 
 .Home_Pricing,
-.Home_RewardWords,
 .Home_Join {
   display: grid;
   gap: .65rem;
@@ -975,18 +974,8 @@
   align-content: start;
 }
 
-.Home_Reward {
-  display: flex;
-  gap: .55rem;
-  align-items: start;
+.Home_Gift {
   color: var(--accent);
-}
-
-.Home_Reward .Icon {
-  flex: none;
-  width: 1.15rem;
-  height: 1.15rem;
-  margin-block-start: calc((1lh - 1.15rem) / 2);
 }
 
 .Home_FootLead {

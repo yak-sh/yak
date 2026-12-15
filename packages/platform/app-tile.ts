@@ -38,7 +38,7 @@ import {
   ActionMenu,
   actionProps,
   menuOf,
-  MoreButton,
+  MoreMenu,
 } from '@yaks/ux/context-menu'
 import { createElement as h } from 'react'
 import type { IconNode } from 'lucide'
@@ -106,6 +106,7 @@ export let app: ComponentRenderer = {
     let access = ACCESS[a.access as keyof typeof ACCESS]
     let actions = appActions(a.slug, ctx as AppAround)
     let menu = appMenuId(b.entity.eid)
+    let offer = { id: menu, label: title, actions }
     // What public/sift.js finds and orders the row by.
     let sift = {
       'data-words': `${title} ${a.slug}`.toLowerCase(),
@@ -169,9 +170,8 @@ export let app: ComponentRenderer = {
           : null,
         access ? glyph(access[0], access[1]) : null,
         ctx.editor
-          ? h(MoreButton, { id: menu, label: `More for ${title}` })
-          : null,
-        h(ActionMenu, { id: menu, label: title, actions }),
+          ? h(MoreMenu, { ...offer, triggerLabel: `More for ${title}` })
+          : h(ActionMenu, offer),
       ),
     )
   },

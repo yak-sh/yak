@@ -5,7 +5,6 @@
 // there, each chat place's wearing its platform's logo.
 import { createElement as h } from 'react'
 import { Button, Card, Form, Icon, Logo, Toolbar } from '@yaks/ui/parts'
-import { heading } from '@yaks/ui/Card'
 import { copyable, copying } from './pages.ts'
 import { type IconName, icons } from '@yaks/platform/icons'
 import type { Env } from './env.ts'
@@ -153,8 +152,7 @@ export let Ways = (
 ) =>
   h(
     Card,
-    { 'data-reach': '' },
-    heading(`Contact ${space.operator}`, { id: 'reach' }),
+    { 'data-reach': '', title: `Contact ${space.operator}`, titleId: 'reach' },
     lines(space, ways, here),
     copying(),
   )

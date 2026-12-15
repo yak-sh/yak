@@ -244,7 +244,7 @@ test('a published app badge credits its own space when the referred account buil
     parseHTML(await (await page(`/${space}/updates`, owner.cookie)).text())
       .document
   let notices = [...updates.querySelectorAll('.Update')].filter((card) =>
-    card.querySelector('.Update_Subject')?.textContent ==
+    card.querySelector('.Card_Title')?.textContent ==
       'Your app earned a free month'
   )
   equal(notices.length, 1)

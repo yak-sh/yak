@@ -359,6 +359,7 @@ export let StyleGuide = () => (
           <Card
             as='span'
             className='Guide_Chip'
+            empty
             style={{ '--swatch': 'var(--card)', borderColor: 'transparent' }}
           />{' '}
           <code className='Guide_Name'>--radius</code>{' '}

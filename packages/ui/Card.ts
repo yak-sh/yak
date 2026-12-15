@@ -1,10 +1,7 @@
 /**
- * A card: one surface holding related things, flat on the page, what it
- * holds a gap apart. Its `Head`, where it has one, runs across its top and
- * is ruled off under it: a `Mark` (a picture of what it is), the `Title`,
- * how it stands (a `State`), then its `Actions`, pushed to the far side. A
- * `Sub` under the head says what the card is, in a line. Rows in a card run
- * to its edges. `Frame` paints a surface whose contents define its layout.
+ * A card supplies its title, subtitle and actions together. Its body (or an
+ * explicit empty state) keeps it visible. Frame paints a surface whose
+ * contents define their own layout.
  *
  * @module
  */
@@ -13,147 +10,187 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { Surface } from './Surface.ts'
 import { Button } from './Button.ts'
-import { block, type Part } from './el.ts'
+import { block, type Part, type Props } from './el.ts'
 import { withContents, withHeading } from './container.ts'
 import { State } from './State.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 
-let Frame:
+let tags = {
+  Head: 'header',
+  Heading: 'div',
+  Name: 'div',
+  Title: 'h2',
+  Status: 'span',
+  Sep: 'span',
+  Actions: 'div',
+  Sub: 'p',
+}
+
+type Parts =
   & Part
   & Record<
-    | 'Head'
-    | 'Frame'
-    | 'Name'
-    | 'Mark'
-    | 'Title'
-    | 'Status'
-    | 'Sep'
-    | 'Link'
-    | 'Form'
-    | 'Actions'
-    | 'Sub',
+    keyof typeof tags | 'Frame' | 'Mark' | 'Link' | 'Form' | 'Action',
     Part
-  > = block(Surface, 'Card', {
-    Frame: 'section',
-    Head: 'header',
-    Name: 'div',
-    Mark: 'span',
-    Title: 'h2',
-    Status: 'span',
-    Sep: 'span',
-    Link: 'a',
-    Form: 'form',
-    Actions: 'div',
-    Sub: 'p',
-  })
-
+  >
+let Frame: Parts = block(Surface, 'Card', {
+  ...tags,
+  Frame: 'section',
+  Mark: 'span',
+  Link: 'a',
+  Form: 'form',
+  Action: Button,
+})
 Frame.Head = withHeading(Frame.Head)
 
-let Body = withContents(Frame)
-let Panel: Part = ({ title, actions, children, ...props }) =>
-  title == null && actions == null ? h(Body, { ...props, children }) : h(
-    Body,
+type Bar<T> = {
+  title?: T
+  titleAs?: string
+  titleId?: string
+  subtitle?: T
+  mark?: T
+  status?: T
+  actions?: T
+}
+
+let present = <T>(value: T | undefined): value is T =>
+  value != null && value !== false && value !== ''
+
+// The same composition for a React tree and a host building DOM nodes.
+let bar = <T, N>(
+  part: (
+    name: keyof typeof tags,
+    props: Props,
+    ...kids: (T | N | string | null)[]
+  ) => N,
+  { title, titleAs, titleId, subtitle, mark, status, actions }: Bar<T>,
+  attrs: Props,
+  titleClass?: string,
+) => {
+  let label = present(title)
+    ? part('Title', {
+      as: titleAs,
+      id: titleId,
+      className: titleClass,
+    }, title)
+    : null
+  let state = present(status)
+    ? part(
+      'Status',
+      {},
+      label ? part('Sep', { 'aria-hidden': true }, '·') : null,
+      status,
+    )
+    : null
+  let name = label || state ? part('Name', {}, label, state) : null
+  let sub = present(subtitle) ? part('Sub', { as: 'div' }, subtitle) : null
+  return part(
+    'Head',
+    attrs,
+    mark ?? null,
+    name || sub ? part('Heading', {}, name, sub) : null,
+    present(actions) ? part('Actions', {}, actions) : null,
+  )
+}
+
+let split = (props: Props) => {
+  let { title, titleAs, titleId, subtitle, mark, status, actions, ...rest } =
+    props as Props & Bar<ReactNode>
+  return {
+    head: { title, titleAs, titleId, subtitle, mark, status, actions },
+    rest,
+  }
+}
+
+let TitleBar: Part = ({ titleClass, ...props }) => {
+  let { head, rest } = split(props)
+  return bar<ReactNode, ReactElement>(
+    (name, attrs, ...kids) => h(Frame[name], attrs, ...kids),
+    head,
+    rest,
+    titleClass as string | undefined,
+  )
+}
+
+/** A title bar drawn directly into a document. */
+export let drawTitleBar = <N>(
+  draw: (tag: string, props: Props, ...kids: (N | string | null)[]) => N,
+  props: Bar<N | string>,
+): N =>
+  bar<N | string, N>(
+    (name, { as, className: _class, ...attrs }, ...kids) =>
+      draw(String(as ?? tags[name]), {
+        ...attrs,
+        class: 'Card_' + name,
+      }, ...kids),
     props,
-    heading(title as ReactNode, { actions: actions as ReactNode }),
-    children,
+    { 'data-yak-heading': '' },
   )
 
-/** A card with an optional title and actions. The body or its empty state
- * makes the card visible. */
-export let Card:
-  & Part
-  & Record<
-    | 'Head'
-    | 'Frame'
-    | 'Name'
-    | 'Mark'
-    | 'Title'
-    | 'Status'
-    | 'Sep'
-    | 'Link'
-    | 'Actions'
-    | 'Form'
-    | 'Sub',
-    Part
-  > = Object.assign(Panel, Frame)
+let Body = withContents(Frame)
+let Panel: Part = ({ children, ...props }) => {
+  let { head, rest } = split(props)
+  let { title, subtitle, mark, status, actions } = head
+  return [title, subtitle, mark, status, actions].some(present)
+    ? h(Body, rest, h(TitleBar, head), children)
+    : h(Body, { ...rest, children })
+}
 
-/** A card's heading, with its mark and status beside the title. */
+/** A card with an optional title bar. Pass Card.Action buttons in actions,
+ * and empty for a fallback body (true for a standalone title bar). */
+export let Card: Parts & { TitleBar: Part } = Object.assign(Panel, Frame, {
+  TitleBar,
+})
+
+/** The title bar on its own, for callers composing it with a different body. */
 export let heading = (
   title: ReactNode,
-  at: {
-    mark?: ReactNode
-    status?: ReactNode
-    actions?: ReactNode
+  { as, id, ...at }: Omit<Bar<ReactNode>, 'title' | 'titleAs' | 'titleId'> & {
     id?: string
     as?: string
   } = {},
-): ReactElement =>
-  h(
-    Card.Head,
-    null,
-    h(
-      Frame.Name,
-      null,
-      at.mark,
-      h(Card.Title, { id: at.id, as: at.as }, title),
-      at.status
-        ? h(
-          Frame.Status,
-          null,
-          h(Frame.Sep, { 'aria-hidden': true }, '·'),
-          at.status,
-        )
-        : null,
-    ),
-    at.actions ? h(Card.Actions, null, at.actions) : null,
-  )
+): ReactElement => h(TitleBar, { ...at, title, titleAs: as, titleId: id })
 
-/** What it is, in a line. */
 export let description =
-  'One surface holding related things, its head ruled off across the top.'
+  'A wrapping title and subtitle beside actions, above related content.'
 
-/** A card is a block a blank line apart from the next; its head is one
- * line, the title in the heading's ink. */
 export let sheet = (c: Colors): Sheet => ({
   Card: { gap: true },
   Card_Frame: { bg: c.card },
   Card_Head: { row: true, spaced: true },
+  Card_Heading: { grow: true },
   Card_Name: { row: true, spaced: true },
-  Card_Title: { fg: c.heading, bold: true },
+  Card_Title: { fg: c.heading, bold: true, grow: true, wrap: true },
   Card_Status: { row: true, spaced: true },
   Card_Sep: { fg: c.dim },
   Card_Actions: { spaced: true },
-  Card_Sub: { fg: c.muted },
+  Card_Sub: { fg: c.muted, spaced: true, wrap: true },
 })
 
-/** A card on a phone is a raised surface, its corners rounded, its head
- * one row with the title at one end and the actions at the other. */
 export let native = (c: Colors): Native => ({
   Card: { backgroundColor: c.card, borderRadius: 14, padding: 16, gap: 12 },
   Card_Frame: { backgroundColor: c.card, borderRadius: 14 },
-  Card_Head: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
+  Card_Head: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  Card_Heading: { flex: 1, gap: 2 },
   Card_Name: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: 8,
   },
-  Card_Title: { fontSize: 20, fontWeight: '600', color: c.heading },
+  Card_Title: {
+    flexShrink: 1,
+    fontSize: 20,
+    fontWeight: '600',
+    color: c.heading,
+  },
   Card_Status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   Card_Sep: { color: c.dim },
   Card_Sub: { fontSize: 14, color: c.muted },
   Card_Actions: { flexDirection: 'row', marginLeft: 'auto', gap: 8 },
 })
 
-let { Mark, Title, Sub } = Card
+let { Mark, Sub, Action } = Card
 
-/** A card with all its head holds, and one with no head at all. */
 export let specimens = (): Specimen[] => [
   [
     'Card.Frame',
@@ -164,68 +201,76 @@ export let specimens = (): Specimen[] => [
     h(
       'div',
       {},
-      h(Card, { mod: 'danger' }, h(Card.Title, {}, 'Delete this item')),
-      h(Card, { mod: 'accent' }, h(Card.Title, {}, 'Connect')),
+      h(Card, { mod: 'danger', title: 'Delete this item', empty: true }),
+      h(Card, { mod: 'accent', title: 'Connect', empty: true }),
     ),
   ],
   [
-    'Card, Head, Mark, Title, Link, Actions, Form, Sub',
+    'Card with a mark, link, status, subtitle and form action',
+    h(Card, {
+      title: h(Card.Link, { href: '#' }, 'Weather API'),
+      mark: h(Mark, { 'aria-hidden': true }, '☀'),
+      status: h(State, { mod: 'positive' }, 'Connected'),
+      subtitle: 'Forecasts for any place on Earth.',
+      actions: h(Card.Form, {}, h(Action, { type: 'button' }, 'Disconnect')),
+      empty: true,
+    }),
+  ],
+  [
+    'Card with a wrapping title and two actions',
     h(
-      Card,
-      {},
-      heading(h(Card.Link, { href: '#' }, 'Weather API'), {
-        mark: h(Mark, { 'aria-hidden': true }, '☀'),
-        status: h(State, { mod: 'positive' }, 'Connected'),
-        actions: h(Card.Form, {}, h(Button, { type: 'button' }, 'Disconnect')),
-      }),
-      h(Sub, {}, 'Forecasts for any place on Earth.'),
+      'div',
+      { style: { maxWidth: '25rem' } },
+      h(Card, {
+        title: 'The November meeting minutes are ready to review',
+        subtitle: [
+          h(Card.Link, { key: 'space', href: '#' }, 'Village council'),
+          'Yesterday',
+        ],
+        actions: [
+          h(Action, { key: 'open', href: '#' }, 'Open'),
+          h(Action, { key: 'dismiss', type: 'button' }, 'Dismiss'),
+        ],
+      }, 'The next meeting is on Friday.'),
     ),
   ],
   [
-    'Card-button, Head, Sub: a connection, its account and whose',
-    h(
-      Card,
-      { mod: 'button', href: '#' },
-      heading('Gmail', {
-        mark: h(Mark, { 'aria-hidden': true }, '✉'),
-        status: h(State, { mod: 'positive' }, 'Connected'),
-      }),
-      h(Sub, null, h('strong', null, 'office@example.org'), ' · Grove’s'),
-      h(Sub, null, 'Grove’s mailbox: apps send and receive email as it.'),
-    ),
+    'Card with just a subtitle and an action',
+    h(Card, {
+      subtitle: 'Yesterday',
+      actions: h(Action, { type: 'button' }, 'Dismiss'),
+    }, 'Your changes were saved.'),
+  ],
+  [
+    'Card-button with an account',
+    h(Card, {
+      mod: 'button',
+      href: '#',
+      title: 'Gmail',
+      mark: h(Mark, { 'aria-hidden': true }, '✉'),
+      status: h(State, { mod: 'positive' }, 'Connected'),
+      subtitle: h('strong', null, 'office@example.org'),
+    }, h(Sub, null, 'Grove’s mailbox. Apps send and receive email as it.')),
   ],
   [
     'Card, a head too narrow for its status',
     h(
       'div',
       { style: { maxWidth: '13rem' } },
-      h(
-        Card,
-        { empty: true },
-        heading('Gmail mailbox', {
-          mark: h(Mark, { 'aria-hidden': true }, '✉'),
-          status: h(State, { mod: 'negative' }, 'Needs connecting'),
-        }),
-      ),
+      h(Card, {
+        empty: true,
+        title: 'Gmail mailbox',
+        mark: h(Mark, { 'aria-hidden': true }, '✉'),
+        status: h(State, { mod: 'negative' }, 'Needs connecting'),
+      }),
     ),
   ],
   [
     'Card, a title above start-aligned contents',
     h(
       Card,
-      { style: { justifyItems: 'start' } },
-      heading('Invite a friend'),
+      { style: { justifyItems: 'start' }, title: 'Invite a friend' },
       h(Button, { type: 'button' }, 'Copy link'),
-    ),
-  ],
-  [
-    'Card-button',
-    h(
-      Card,
-      { mod: 'button', href: '#' },
-      h(Mark, { 'aria-hidden': true }, '☀'),
-      h(Title, null, 'Weather API'),
-      h(Sub, null, 'Forecasts for any place on Earth.'),
     ),
   ],
   [

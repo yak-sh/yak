@@ -1595,7 +1595,7 @@
       },
       "head": {
         "name": "A card's head says what it is and holds what acts on it.",
-        "rule": "%{name} The head runs across the top: a mark, the title, its status, then its actions at the right. Disconnect, Restore, Manage billing and Connect go at the right of the card header, a size smaller than a form's button, so a head stays one line."
+        "rule": "%{name} Give Card a title, subtitle and actions. The title wraps on the left above its subtitle. On the right, use Card.Action for every button and link, including the menu button when there are menu items."
       },
       "hierarchy": {
         "name": "Hierarchy is four steps of type.",

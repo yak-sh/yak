@@ -5,11 +5,13 @@
 .Card {
   --card-pad: var(--gap);
   --card-gap: var(--half-gap);
+  --pad-inline: var(--card-pad);
+  --pad-block: var(--card-pad);
   display: grid;
   align-content: start;
   gap: var(--card-gap);
   min-width: 0;
-  padding: var(--card-pad);
+  padding: var(--pad-block) var(--pad-inline);
   border: 1px solid transparent;
   border-radius: var(--radius);
   background: var(--card-fill, var(--card));
@@ -24,30 +26,53 @@
 .Card[hidden] {
   display: none;
 }
-/* A narrow head wraps rather than squeezing its title: how it stands goes
-   under the title, and the actions under that, still at the right. */
+/* The title and actions share their first baseline, even when the
+   left column starts with a subtitle. */
 .Card_Head {
+  --control-height: var(--control-small);
+  --control-pad-inline: .25rem;
   justify-self: stretch;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: var(--half-gap);
-  margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) 0;
-  padding: var(--half-gap) var(--card-pad);
+  margin: calc(-1 * var(--pad-block)) calc(-1 * var(--pad-inline)) 0;
+  padding: var(--half-gap) var(--pad-inline);
   border-bottom: 1px solid var(--border2);
 }
 .Card_Head:last-child {
-  margin-bottom: calc(-1 * var(--card-pad));
+  margin-bottom: calc(-1 * var(--pad-block));
   border-bottom: 0;
 }
+.Card_Heading {
+  /* Keep enough space for a short name, even beside a mark and a long action. */
+  flex: 1 0 min(6.5rem, 41%);
+  min-width: 0;
+  display: grid;
+  gap: .125rem;
+  overflow-wrap: anywhere;
+}
+.Card_Heading > .Card_Sub {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .125rem var(--half-gap);
+  min-width: 0;
+  line-height: 1.35;
+}
 .Card_Title {
-  flex: 1 1 10rem;
+  flex: 1;
   min-width: 0;
   margin: 0;
   color: var(--heading);
   font-size: var(--size);
   font-weight: 700;
   line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+h1.Card_Title {
+  font-size: var(--h1);
 }
 /* A status that wraps under the title starts its line without the dot
    between them: the status reaches back over the dot's room, which the
@@ -56,7 +81,7 @@
   --card-sep: calc(0.5em + var(--half-gap));
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 0.25rem var(--half-gap);
   min-width: 0;
   overflow-x: clip;
@@ -74,7 +99,7 @@
   gap: var(--half-gap);
   min-width: 0;
 }
-.Card_Name > .Card_Status {
+.Card_Name > .Card_Title + .Card_Status {
   margin-inline-start: calc(-1 * var(--card-sep));
 }
 .Card_Sep {
@@ -93,6 +118,7 @@
   }
 }
 .Card_Mark {
+  align-self: flex-start;
   flex: none;
   width: 1.5em;
   height: 1.5em;
@@ -109,6 +135,26 @@
   gap: var(--half-gap);
   min-width: 0;
 }
+.Card_Head > .Card_Actions:empty {
+  display: none;
+}
+.Card_Head > .Card_Actions > * {
+  max-width: 100%;
+}
+.Card_Head .Button.Card_Action {
+  max-width: 100%;
+  min-block-size: max(var(--control-height), var(--tap));
+  block-size: auto;
+  font-size: var(--fine, var(--small));
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  justify-content: center;
+}
+.Card_Head .Card_Action:has(> .Icon:only-child) {
+  min-inline-size: max(var(--control-height), var(--tap));
+}
 .Card_Form {
   display: contents;
 }
@@ -119,10 +165,10 @@
 
 /* Rows in a card run to its edges. */
 .Card > .Rows {
-  margin-inline: calc(-1 * var(--card-pad));
+  margin-inline: calc(-1 * var(--pad-inline));
 }
 .Card > .Rows > .Rows_Item {
-  padding-inline: var(--card-pad);
+  padding-inline: var(--pad-inline);
 }
 
 /* A whole card can be pressed. Cards without a header center their contents. */

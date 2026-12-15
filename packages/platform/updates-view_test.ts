@@ -3,7 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { searchGets } from '@yaks/ux/search-get'
 import { type Browsing, start } from '@yaks/ui/navigate'
-import { card, updatesControls } from './updates-view.ts'
+import {
+  card,
+  cardsView,
+  updatesControls,
+  type UpdatesView,
+} from './updates-view.ts'
 import type { Update } from './update-rows.ts'
 
 let at = {
@@ -11,20 +16,69 @@ let at = {
   apex: 'yaks.app',
 }
 let apps = [{ eid: 'app-notes', slug: 'notes', title: 'Notes' }]
+let notice = {
+  eid: 'u1',
+  at: '2026-11-01T00:00:00Z',
+  needs: false,
+  unread: false,
+  dismissed: false,
+  words: 'It happened.',
+}
+
+test('Updates in adjacent views open their own menus and send their own forms', () => {
+  let view = (props: Partial<UpdatesView>) =>
+    renderToStaticMarkup(cardsView(
+      { person: 'me', spaces: [at.space], apex: at.apex, ...props },
+      [
+        { ...notice, space: at.space },
+        {
+          ...notice,
+          space: at.space,
+          eid: 'ask',
+          needs: true,
+          choices: [{ label: 'Yes', description: 'Proceed' }],
+        },
+      ],
+      () => apps,
+    ))
+  let here = '/manage/home/updates?q=it'
+  let { document } = parseHTML(
+    `<html><body><div hidden>${view({})}</div>${
+      view({ back: '/updates' })
+    }<main>${view({ here, filter: { q: 'it' } })}</main></body></html>`,
+  )
+  let cards = document.querySelectorAll('[data-inbox-card]')
+  equal(cards.length, 6)
+  for (let root of cards) {
+    let id = root.querySelector('[aria-haspopup="menu"]')!.getAttribute(
+      'popovertarget',
+    )!
+    let menu = document.getElementById(id)!
+    equal(root.contains(menu), true)
+    let link = menu.querySelector('[data-link]')!.getAttribute('data-link')
+    let key = root.getAttribute('data-key')
+    equal(
+      link,
+      root.closest('main')
+        ? `${here}#${root.id}`
+        : `/manage/home/updates#u-${key}`,
+    )
+    equal(
+      document.getElementById(link!.split('#')[1])?.getAttribute('data-key'),
+      key,
+    )
+    for (let action of root.querySelectorAll('[form]')) {
+      let form = document.getElementById(action.getAttribute('form')!)!
+      equal(root.contains(form), true)
+    }
+  }
+})
 
 // One update's card as the page draws it: what its menu offers, what the
 // card itself offers to press or follow outside its menu, and what each of
 // the menu's presses sends.
 let drawn = (more: Partial<Update>) => {
-  let u = {
-    eid: 'u1',
-    at: '2026-11-01T00:00:00Z',
-    needs: false,
-    unread: false,
-    dismissed: false,
-    words: 'It happened.',
-    ...more,
-  }
+  let u = { ...notice, ...more }
   let { document } = parseHTML(
     `<html><body>${renderToStaticMarkup(card(at, u, apps))}</body></html>`,
   )

@@ -643,8 +643,7 @@ let carried = (asked: Asked[], now: number) => {
 let grant = (pool: CreditPool, today: string) =>
   h(
     Card,
-    { key: pool.name },
-    h('h3', null, pool.name),
+    { key: pool.name, title: pool.name, titleAs: 'h3' },
     facts(creditFacts(pool, today)),
     pool.note ? note(pool.note) : null,
   )

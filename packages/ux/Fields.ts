@@ -78,41 +78,28 @@ export let Fields = (
       case 'repeat': {
         let entries = a.entries ?? []
         let least = q.required ? 1 : 0
-        let cards = entries.map((asked, i) =>
-          h(
+        let cards = entries.map((asked, i) => {
+          let title = `${q.label} ${i + 1}`
+          return h(
             Card,
             {
               key: `${name}.${i}`,
               role: 'group',
-              'aria-label': `${q.label} ${i + 1}`,
-            },
-            h(
-              Card.Head,
-              {},
-              h(Card.Title, { as: 'h3' }, `${q.label} ${i + 1}`),
-              entries.length > least
-                ? h(
-                  Card.Actions,
-                  {},
-                  h(Button, {
-                    type: 'button',
-                    disabled,
-                    mod: 'quiet',
-                    onClick: () =>
-                      set(
-                        path,
-                        (valueAt(values, path) as Values[]).filter((
-                          _,
-                          j,
-                        ) => j != i),
-                      ),
-                  }, 'Remove'),
-                )
+              'aria-label': title,
+              title,
+              titleAs: 'h3',
+              actions: entries.length > least
+                ? h(Card.Action, {
+                  type: 'button',
+                  disabled,
+                  onClick: () =>
+                    set(path, (value as Values[]).filter((_, j) => j != i)),
+                }, 'Remove')
                 : null,
-            ),
+            },
             asked.map(draw),
           )
-        )
+        })
         return h(
           Form.Field,
           { key: name, role: 'group', 'aria-labelledby': `${id}-label` },

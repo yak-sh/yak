@@ -68,13 +68,10 @@ let message = (
 ) =>
   h(
     Card,
-    null,
-    h(
-      'p',
-      { className: 'Support_Meta' },
-      speaker(m, me),
-      m.at ? [' · ', h(Time, { at: m.at })] : null,
-    ),
+    {
+      title: speaker(m, me),
+      subtitle: m.at ? h(Time, { at: m.at }) : null,
+    },
     h('div', { className: 'Support_Words' }, markdown(m.words)),
     m.fixes.length
       ? h(

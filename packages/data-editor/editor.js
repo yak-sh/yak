@@ -8,7 +8,7 @@
  *
  * @module
  */
-import { drawField } from '@yaks/ui/parts'
+import { drawButton, drawField, drawTitleBar } from '@yaks/ui/parts'
 import { described, drawForm, el, MAX, notice, title } from './form.js'
 
 export { patch, title, valued } from './form.js'
@@ -30,7 +30,7 @@ export let open = ({ root, client, kinds: all, accepts, view, files }) => {
     h(
       'section',
       { class: 'Card' },
-      h('header', { class: 'Card_Head' }, ...head),
+      drawTitleBar(h, head),
       ...kids,
     )
   let back = (href, text) => h('p', {}, h('a', { href }, `← ${text}`))
@@ -51,7 +51,7 @@ export let open = ({ root, client, kinds: all, accepts, view, files }) => {
           : k.fields.some((f) => f.comp != 'doc'))
       )
     paint(card(
-      [h('h2', { class: 'Card_Title' }, 'What this app keeps')],
+      { title: 'What this app keeps' },
       h(
         'ul',
         { class: 'Rows' },
@@ -115,21 +115,17 @@ export let open = ({ root, client, kinds: all, accepts, view, files }) => {
     paint(
       all.length > 1 ? back('#', 'Everything') : '',
       card(
-        [
-          h('h2', { class: 'Card_Title' }, kind.label),
-          who.writes
-            ? h(
-              'div',
-              { class: 'Card_Actions' },
-              h(
-                'a',
-                { class: 'Button Button-go', href: `#${kind.name}/new` },
-                'Add',
-              ),
+        {
+          title: kind.label,
+          subtitle: kind.hint,
+          actions: who.writes
+            ? drawButton(
+              h,
+              { class: 'Card_Action', href: `#${kind.name}/new` },
+              'Add',
             )
             : null,
-        ],
-        kind.hint ? h('p', { class: 'Card_Sub' }, kind.hint) : null,
+        },
         rows.length > 8
           ? drawField(h, {
             type: 'search',
@@ -178,15 +174,11 @@ export let open = ({ root, client, kinds: all, accepts, view, files }) => {
     paint(
       back(`#${kind.name}`, kind.label),
       card(
-        [
-          h(
-            'h2',
-            { class: 'Card_Title' },
-            row
-              ? title(row, kind.name, kind.fields)
-              : `New: ${kind.label.toLowerCase()}`,
-          ),
-        ],
+        {
+          title: row
+            ? title(row, kind.name, kind.fields)
+            : `New: ${kind.label.toLowerCase()}`,
+        },
         page,
       ),
     )

@@ -17,7 +17,12 @@ let html = renderToStaticMarkup(h(
   h(
     Stack,
     { id: 'parent' },
-    h(Card, { id: 'helpers', title: 'Helpers' }, h(Rows, { id: 'rows' })),
+    h(Card, {
+      id: 'helpers',
+      title: 'Helpers',
+      subtitle: 'Working on your apps',
+      actions: h(Card.Action, { href: '#add' }, 'Add'),
+    }, h(Rows, { id: 'rows' })),
   ),
   h(
     Section,
@@ -31,7 +36,7 @@ let html = renderToStaticMarkup(h(
   h(Card, {
     id: 'retained',
     title: 'Manage',
-    actions: h('button', null, 'Add'),
+    actions: h(Card.Action, { type: 'button' }, 'Add'),
     empty: true,
   }),
   h(Card, { id: 'explicit', hidden: true, title: 'Contact' }, 'Email or call.'),
@@ -71,6 +76,11 @@ test('empty containers collapse through their parent and reveal as content arriv
     }
     assertEquals(hidden('#parent'), true, name)
     assertEquals(hidden('#helpers'), true, name)
+    assertEquals(
+      at('#helpers header').textContent,
+      'HelpersWorking on your appsAdd',
+    )
+    assertEquals(at('#helpers header a').getAttribute('href'), '#add')
     assertEquals(hidden('#section'), false, name)
     assertEquals(hidden('#section [data-yak-empty]'), false, name)
     assertEquals(hidden('#retained'), false, name)

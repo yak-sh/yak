@@ -17,7 +17,6 @@ import {
   type TimeEntry,
 } from './support-contract.ts'
 import { nextRenewal, type Setup } from './support-contract-service.ts'
-import { heading } from './page-parts.ts'
 
 export type Usage = { used: number; left: number; entries: TimeEntry[] }
 
@@ -72,8 +71,7 @@ export let contactCard = (
   at: { id: string; sent?: boolean; log?: boolean },
 ) => {
   let { contract, providerName } = support
-  return h(Card, { id: 'contact-support' }, [
-    heading(`Contact ${providerName}`),
+  return h(Card, { id: 'contact-support', title: `Contact ${providerName}` }, [
     h('p', null, supportHours(support)),
     h('p', null, [
       contract.phone

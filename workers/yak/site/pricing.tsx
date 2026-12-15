@@ -164,8 +164,12 @@ export let Pricing = () => (
         })}
       />
     </section>
-    <Card className='Join' aria-labelledby='start'>
-      <h2 className='Title' id='start' {...text('pricing.start.title')} />
+    <Card
+      className='Join'
+      aria-labelledby='start'
+      titleId='start'
+      title={<span {...text('pricing.start.title')} />}
+    >
       <p className='Note' {...text('pricing.start.note')} />
       <p className='Join_Doors'>
         <Button mod='go' href='/login' {...text('pricing.start.go')} />

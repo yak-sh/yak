@@ -2,7 +2,7 @@ import { clock, equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { ActionMenu, ITEM, menuOf, MoreButton, WANTED } from './context-menu.ts'
+import { ActionMenu, ITEM, menuOf, MoreMenu, WANTED } from './context-menu.ts'
 import { contextMenus } from './context-menu-browser.ts'
 
 // One app's row, its ⋯ and its menu, as a page draws them beside a field
@@ -24,8 +24,12 @@ let page = () => {
     h('a', { href: '/recipes/' }, 'Recipes'),
     h('p', null, 'Soup for a ', h('em', null, 'cold'), ' night'),
     h('input', { name: 'note' }),
-    h(MoreButton, { id, label: 'More for Recipes' }),
-    h(ActionMenu, { id, label: 'Recipes', actions }),
+    h(MoreMenu, {
+      id,
+      label: 'Recipes',
+      triggerLabel: 'More for Recipes',
+      actions,
+    }),
     h('div', { id: 'trash-recipes', popover: '' }),
   )
   let { document, window, Event } = parseHTML(
@@ -94,6 +98,12 @@ let page = () => {
     }),
   }
 }
+
+test('a menu with nothing to offer has no trigger or popup', () => {
+  let props = { id: 'more', label: 'More', actions: { edit: undefined } }
+  equal(renderToString(h(MoreMenu, props)), '')
+  equal(renderToString(h(ActionMenu, props)), '')
+})
 
 test('an item’s menu draws what can be offered, the losing one last', () => {
   let { menu } = page()

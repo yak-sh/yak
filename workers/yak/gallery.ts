@@ -81,7 +81,7 @@ import { rootOf } from '@yaks/platform/files'
 import { type Letter, letterRows } from './mail.ts'
 import { INTERNAL } from './mail-config.ts'
 import { type Actor, type Bundle, token } from '@yaks/graph'
-import { createElement as h, type ReactNode } from 'react'
+import { createElement as h, Fragment, type ReactNode } from 'react'
 import { asset } from './sheets.ts'
 import { Button, Card, Form, Notice, Search } from '@yaks/ui/parts'
 import { markup } from './html.ts'
@@ -594,18 +594,18 @@ export let pictureOf = async (env: Env, space: Space, app: App) =>
 
 // ---- the page ----------------------------------------------------------
 
-// Trying the app is the card's one button; installing a copy is the quieter
-// link beside it. Its name and its picture open the app too.
+// The app's name and picture open it too. Get a copy posts to the install page.
 export let card = (a: Shown) =>
   h(
     Card,
-    { as: 'li', className: 'Make_Card', id: a.name },
-    h(
-      Card.Head,
-      null,
-      h(Card.Title, { as: 'h3' }, h(Card.Link, { href: a.at }, a.title)),
-      h(
-        Card.Actions,
+    {
+      as: 'li',
+      className: 'Make_Card',
+      id: a.name,
+      titleAs: 'h3',
+      title: h(Card.Link, { href: a.at }, a.title),
+      actions: h(
+        Fragment,
         null,
         h(
           Card.Form,
@@ -613,16 +613,16 @@ export let card = (a: Shown) =>
             method: 'post',
             action: `/install?name=${encodeURIComponent(a.name)}`,
           },
-          h(Button, { mod: 'quiet', type: 'submit' }, 'Get a copy'),
+          h(Card.Action, { type: 'submit' }, 'Get a copy'),
         ),
         h(
-          Button,
-          { mod: 'go', href: a.at },
+          Card.Action,
+          { href: a.at },
           'Try it ',
           h('span', { 'aria-hidden': 'true' }, '↗'),
         ),
       ),
-    ),
+    },
     h(
       'a',
       {
@@ -661,8 +661,7 @@ let join = (title: string, ...rest: ReactNode[]) =>
     { className: 'Page' },
     h(
       Card,
-      { className: 'Join' },
-      h('h1', { className: 'Title' }, title),
+      { className: 'Join', titleAs: 'h1', title },
       ...rest,
     ),
   )
@@ -733,8 +732,12 @@ ${
       ),
       h(
         Card,
-        { className: 'Join', 'aria-labelledby': 'yours' },
-        h('h2', { id: 'yours', className: 'Title' }, 'Make one of your own'),
+        {
+          className: 'Join',
+          'aria-labelledby': 'yours',
+          titleId: 'yours',
+          title: 'Make one of your own',
+        },
         note(
           'Describe what you need. Your assistant builds it, and we keep it online.',
         ),

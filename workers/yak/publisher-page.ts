@@ -146,14 +146,13 @@ let item = (
 ) =>
   h(
     Card,
-    { as: 'li' },
-    h(
-      Card.Head,
-      null,
+    {
+      as: 'li',
       mark,
-      h(Card.Title, { as: 'h3' }, h(Card.Link, { href }, title)),
-    ),
-    about ? h(Card.Sub, null, about) : null,
+      titleAs: 'h3',
+      title: h(Card.Link, { href }, title),
+      subtitle: about,
+    },
     said,
   )
 
@@ -187,35 +186,37 @@ export let page = (p: Published, env: Host = {}) => {
       { className: 'Page' },
       h(
         Card,
-        { as: 'article', className: 'Listing', 'aria-labelledby': 'publisher' },
+        {
+          as: 'article',
+          className: 'Listing',
+          'aria-labelledby': 'publisher',
+          titleAs: 'h1',
+          titleId: 'publisher',
+          title: space.title,
+          subtitle: about,
+        },
+        small(h('a', { href: `https://${at}/` }, at)),
         h(
-          'header',
-          { className: 'Listing_Head' },
-          h('h1', { id: 'publisher', className: 'Title' }, space.title),
-          h('p', { className: 'Note Note-lead' }, about),
-          small(h('a', { href: `https://${at}/` }, at)),
-          h(
-            'ul',
-            {
-              className: 'Reputation',
-              'aria-label': 'What yaks.app says of it',
-            },
-            space.featured
-              ? h(
-                'li',
-                { className: 'Reputation_Item Reputation_Item-featured' },
-                'Featured by yaks.app',
-              )
-              : null,
-            h(
+          'ul',
+          {
+            className: 'Reputation',
+            'aria-label': 'What yaks.app says of it',
+          },
+          space.featured
+            ? h(
               'li',
-              { className: 'Reputation_Item' },
-              `Installed ${times(installed(p), 'time')} by other spaces`,
-            ),
-            ratedAcross(p)
-              ? h('li', { className: 'Reputation_Item' }, ratedAcross(p))
-              : null,
+              { className: 'Reputation_Item Reputation_Item-featured' },
+              'Featured by yaks.app',
+            )
+            : null,
+          h(
+            'li',
+            { className: 'Reputation_Item' },
+            `Installed ${times(installed(p), 'time')} by other spaces`,
           ),
+          ratedAcross(p)
+            ? h('li', { className: 'Reputation_Item' }, ratedAcross(p))
+            : null,
         ),
         p.apps.length
           ? section(

@@ -61,7 +61,6 @@ import { choice } from './side-parts.ts'
 import type { Picked } from './side-rows.ts'
 import {
   fieldsOf,
-  heading,
   held,
   labeled,
   said as told,
@@ -144,9 +143,10 @@ let Offered = (
   },
 ) => {
   let offered = useContext(Inspection) ? { open: actions.open } : actions
-  return Object.values(offered).some(Boolean)
-    ? h(more ? MoreMenu : ActionMenu, { ...props, actions: offered })
-    : null
+  let items = { ...props, actions: offered }
+  return more
+    ? h(MoreMenu, { ...items, as: Card.Action })
+    : h(ActionMenu, items)
 }
 
 // A space at its plan's connections, where another would be refused
@@ -1080,13 +1080,15 @@ let card = (
       {
         mod: 'button',
         empty: true,
+        title: face.title,
+        mark: logo(face, env),
+        status: stands,
+        subtitle: account
+          ? h('span', { className: 'Connection_Account' }, account)
+          : null,
         ...actionProps(actions.open!),
         ...menuOf(menuId(key)),
       },
-      heading(face.title, { mark: logo(face, env), status: stands }),
-      account
-        ? h(Card.Sub, { className: 'Connection_Account' }, account)
-        : null,
       line ? h(Card.Sub, null, line) : null,
     ),
     h(Offered, { id: menuId(key), label: face.title, actions }),
@@ -1193,21 +1195,15 @@ let sourceAsk = (
   let friends = ask.at == FRIENDS_ACCESS
   return h(
     Card,
-    { id: 'grant' },
-    h(
-      Card.Title,
-      null,
-      friends
+    {
+      id: 'grant',
+      title: friends
         ? `Let ${ask.app.title} see your friends?`
         : `${ask.app.title} requests access to a connection`,
-    ),
-    h(
-      Card.Sub,
-      null,
-      friends
+      subtitle: friends
         ? `${ask.app.title} can read your confirmed friends and their visible online status, and send play invitations on your behalf. You can remove access in Connections.`
         : `${ask.app.title} can call the tools of an approved connection on your behalf only while you use the app. Other users cannot use your connection.`,
-    ),
+    },
     ask.sources.length
       ? ask.sources.map((src) =>
         h(
@@ -1240,8 +1236,7 @@ let sourceAsk = (
 let friendsAccess = (apps: Grantee[], action: string) =>
   h(
     Card,
-    null,
-    heading('Friends access'),
+    { title: 'Friends access' },
     apps.map((app) =>
       h(
         Card.Sub,
@@ -2303,13 +2298,11 @@ export let connectionsView = (
       c.mcp?.friends?.length ? friendsAccess(c.mcp.friends, action) : null,
       c.on ? null : h(
         Card,
-        null,
-        heading('Connections are unavailable'),
-        h(
-          Card.Sub,
-          null,
-          'API keys and sign-in details can’t be saved right now.',
-        ),
+        {
+          title: 'Connections are unavailable',
+          subtitle: 'API keys and sign-in details can’t be saved right now.',
+          empty: true,
+        },
       ),
       // What needs connecting leads, so nobody scrolls past what is
       // connected to find it.

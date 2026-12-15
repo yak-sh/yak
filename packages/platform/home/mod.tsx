@@ -427,16 +427,12 @@ export let Story = (
     <div className='Home_After'>
       <div className='Home_Pricing' data-story-step=''>
         {plans}
-        <Card className='Home_Reward'>
-          <Icon of={gift} />
-          <div className='Home_RewardWords'>
-            <b {...copy.text('home.story.pricing.reward.title')} />
-            <p
-              className='Note'
-              {...copy.text('home.story.pricing.reward.body')}
-            />
-          </div>
-        </Card>
+        <Card
+          mark={<Icon of={gift} className='Home_Gift' />}
+          title={<span {...copy.text('home.story.pricing.reward.title')} />}
+          subtitle={<span {...copy.text('home.story.pricing.reward.body')} />}
+          empty
+        />
       </div>
       <Details copy={copy} questions={landing.questions} />
     </div>

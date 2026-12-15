@@ -113,14 +113,6 @@ export let dashboardOf = (
   }
 }
 
-let head = (id: string, title: Kids, ...end: Kids[]) =>
-  h(
-    'div',
-    { className: 'Dash_PanelHead' },
-    h('h2', { id, className: 'Dash_Head' }, title),
-    ...end,
-  )
-
 let opens = (a: Broken) =>
   a.installed
     ? 'From the gallery'
@@ -220,14 +212,12 @@ let askPart = (view: DashboardView, offered: Kids) => {
     Card,
     {
       as: 'section',
-      className: 'Dash_Panel Dash_Ask',
+      className: 'Dash_Ask',
       'aria-labelledby': 'dash-ask',
+      titleId: 'dash-ask',
+      title: `Ask ${operator}`,
+      actions: h(Card.Action, { href: view.chat }, 'Open the chat'),
     },
-    head(
-      'dash-ask',
-      `Ask ${operator}`,
-      h('a', { href: view.chat }, 'Open the chat'),
-    ),
     h(
       Composer,
       {
@@ -254,36 +244,32 @@ let askPart = (view: DashboardView, offered: Kids) => {
 // The person's invite, where they look every day: their QR code itself, which
 // a friend scans, and the way to their link. Each friend who builds their
 // first app gives them a free month of the Plus plan.
-let invitePart = () =>
-  h(
+let invitePart = () => {
+  let invite = { href: managePath('invite'), 'aria-controls': INVITE_PANE }
+  return h(
     Card,
     {
       as: 'section',
       mod: 'accent',
-      className: 'Dash_Panel Dash_Invite',
+      className: 'Dash_Invite',
       'aria-labelledby': 'dash-invite',
+      titleId: 'dash-invite',
+      title: 'Give a friend yaks.app',
+      actions: h(Card.Action, invite, 'Invite a friend'),
     },
     h(
-      'a',
-      {
-        className: 'Dash_InviteCode',
-        href: managePath('invite'),
-        'aria-controls': INVITE_PANE,
-      },
-      h('img', {
-        src: INVITE_CODE,
-        width: 128,
-        height: 128,
-        alt: 'Your invite code: a friend scans it to sign up for yaks.app',
-      }),
-    ),
-    h(
       'div',
-      { className: 'Dash_InviteWords' },
+      { className: 'Dash_InviteDetails' },
       h(
-        'h2',
-        { id: 'dash-invite', className: 'Dash_Head' },
-        'Give a friend yaks.app',
+        'a',
+        { className: 'Dash_InviteCode', ...invite },
+        h('img', {
+          className: 'Dash_InviteImage',
+          src: INVITE_CODE,
+          width: 128,
+          height: 128,
+          alt: 'Your invite code: a friend scans it to sign up for yaks.app',
+        }),
       ),
       h(
         'p',
@@ -291,11 +277,8 @@ let invitePart = () =>
         'Each friend who signs up with your invite and builds their first app gives you a free month of the Plus plan.',
       ),
     ),
-    h(Button, {
-      href: managePath('invite'),
-      'aria-controls': INVITE_PANE,
-    }, 'Invite a friend'),
   )
+}
 
 // Where a line of Recent work leads: a fix to the conversation it was worked
 // in, a release to its version's page; none for an app no longer listed.
@@ -344,10 +327,11 @@ let workPart = (view: DashboardView, read: Dashboard) => {
     Card,
     {
       as: 'section',
-      className: 'Dash_Panel Dash_Work',
+      className: 'Dash_Work',
       'aria-labelledby': 'dash-work',
+      titleId: 'dash-work',
+      title: 'Recent work',
     },
-    head('dash-work', 'Recent work'),
     read.working
       ? h(
         'p',
@@ -453,17 +437,17 @@ let updatesPart = (view: DashboardView, read: Dashboard) => {
     Card,
     {
       as: 'section',
-      className: 'Dash_Panel Dash_Updates',
+      className: 'Dash_Updates',
       'aria-labelledby': 'dash-updates',
+      titleId: 'dash-updates',
+      title: needs
+        ? ['Updates ', h(Badge, { key: 'count' }, needs)]
+        : 'Updates',
+      actions: h(Card.Action, { href: view.updates }, 'All updates'),
       'data-inbox-actions': '',
       'data-inbox-scope': view.person,
       'data-inbox-home': view.space.slug,
     },
-    head(
-      'dash-updates',
-      ['Updates', needs ? [' ', h(Badge, null, needs)] : null],
-      h('a', { href: view.updates }, 'All updates'),
-    ),
     read.updates.length || read.pending
       ? h(
         'ul',

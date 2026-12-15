@@ -13,7 +13,6 @@ import { askAnchor } from '@yaks/notify/alerts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { createElement as h, type ReactNode as Node } from 'react'
-import { heading as cardHeading } from '@yaks/ui/Card'
 import {
   Badge,
   Button,
@@ -461,12 +460,13 @@ export let listOf = (listed: Listed, action: string, back: string): Node => {
   let card = (...body: Node[]) =>
     h(
       Card,
-      { className: 'Talk_List' },
-      cardHeading(title, {
-        as: 'h3',
+      {
+        className: 'Talk_List',
+        title,
+        titleAs: 'h3',
         // A plain count: the side's bell says they wait.
         status: waits ? h(Badge, { mod: 'quiet' }, asks.length) : null,
-      }),
+      },
       ...body,
     )
   return off

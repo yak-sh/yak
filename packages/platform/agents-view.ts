@@ -27,7 +27,7 @@ import ExternalLink from 'lucide/dist/esm/icons/external-link.mjs'
 import { type Agent, DESTINATIONS } from './agents.ts'
 import { doors } from './agent-guide.ts'
 import { type Host, spaceHost } from './host.ts'
-import { dropZone, firstAsk, heading, pasteLink, state } from './page-parts.ts'
+import { dropZone, firstAsk, pasteLink, state } from './page-parts.ts'
 import type { Note } from './domain-pages.ts'
 import { managePath } from './routes.ts'
 import { connectCard } from './space-apps-view.ts'
@@ -149,13 +149,11 @@ export let agentsPage = (
 let asking = (space: string) =>
   h(
     Card,
-    null,
-    heading('Ask your Operator'),
-    h(
-      Card.Sub,
-      null,
-      'Say what the app is for. Your Operator builds it in your conversation.',
-    ),
+    {
+      title: 'Ask your Operator',
+      subtitle:
+        'Say what the app is for. Your Operator builds it in your conversation.',
+    },
     h(
       Form,
       {
@@ -191,8 +189,11 @@ export let newAppPage = (view: AgentsView, agents?: Agent[]): Kids => {
   return [
     h(
       Card,
-      { className: 'Desk_Start', ...state(true, n) },
-      heading('Ask your agent for a new yaks app'),
+      {
+        className: 'Desk_Start',
+        ...state(true, n),
+        title: 'Ask your agent for a new yaks app',
+      },
       h(
         'ul',
         {
@@ -216,8 +217,7 @@ export let newAppPage = (view: AgentsView, agents?: Agent[]): Kids => {
       asking(space),
       h(
         Card,
-        null,
-        heading('Upload your website'),
+        { title: 'Upload your website' },
         dropZone(undefined, `https://${spaceHost(view.env, space)}/deploy`),
       ),
     ),

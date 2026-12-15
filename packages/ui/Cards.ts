@@ -10,7 +10,6 @@
 
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
-import { Button } from './Button.ts'
 import { Card } from './Card.ts'
 import { withContents } from './container.ts'
 import { block, type Part } from './el.ts'
@@ -29,17 +28,13 @@ export let sheet = (_c: Colors): Sheet => ({
 })
 
 let cell = (title: string, sub: string) =>
-  h(
-    Card,
-    {},
-    h(
-      Card.Head,
-      {},
-      h(Card.Title, { as: 'h3' }, title),
-      h(Card.Actions, {}, h(Button, { type: 'button' }, 'Connect')),
-    ),
-    h(Card.Sub, {}, sub),
-  )
+  h(Card, {
+    title,
+    titleAs: 'h3',
+    subtitle: sub,
+    actions: h(Card.Action, { type: 'button' }, 'Connect'),
+    empty: true,
+  })
 
 /** Four cards, one saying more than the others. */
 export let specimens = (): Specimen[] => [

@@ -666,12 +666,15 @@ test('the Letters page lists each trial, and a trial its letters beside what eac
   let open = list.querySelector('a[href="/admin/letters/t1"]')!
   assertStringIncludes(open.textContent!, 'I can text you now.')
   assertStringIncludes(open.parentElement!.textContent!, '1 letter, $0.01')
-  let one = (await read('/admin/letters/t1')).body.textContent!
+  let trialPage = await read('/admin/letters/t1')
+  let entry = trialPage.querySelector('article.Card')!
+  assertEquals(entry.querySelector('h3')?.textContent, 'jeff')
+  assertStringIncludes(entry.textContent!, 'in use')
+  let one = trialPage.body.textContent!
   for (
     let said of [
       'openai m',
       'I am the Operator.',
-      'jeff · in use',
       'Roster can be searched',
       'I drafted it.',
       'What its Operator was told',

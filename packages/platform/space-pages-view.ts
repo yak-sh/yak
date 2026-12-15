@@ -29,7 +29,6 @@ import {
   addressBox,
   empty,
   fieldsOf,
-  heading,
   labeled,
   MOVES,
   option,
@@ -145,13 +144,10 @@ let named = (s: SpaceSettings) => s.title || s.slug
 let logoCard = (s: SpaceSettings, note?: Note) =>
   h(
     Card,
-    null,
-    heading('Logo'),
-    h(
-      Card.Sub,
-      null,
-      'Shown beside the space’s name. A square picture looks best.',
-    ),
+    {
+      title: 'Logo',
+      subtitle: 'Shown beside the space’s name. A square picture looks best.',
+    },
     h(
       Form,
       {
@@ -235,8 +231,7 @@ let recognition = (view: SpaceView, slug: string, enabled: boolean) =>
     managePath('settings', slug),
     h(
       Card,
-      null,
-      heading('Face recognition'),
+      { title: 'Face recognition' },
       h(
         'p',
         null,
@@ -270,8 +265,7 @@ let recognition = (view: SpaceView, slug: string, enabled: boolean) =>
 let machineCard = (machines: NonNullable<SpaceView['machines']>) =>
   h(
     Card,
-    null,
-    heading('Machines'),
+    { title: 'Machines' },
     h(
       Rows,
       { as: 'ul' },
@@ -301,8 +295,7 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
       managePath('settings', s.slug),
       h(
         Card,
-        null,
-        heading('General'),
+        { title: 'General' },
         fieldsOf(
           labeled(
             'your-home',
@@ -357,19 +350,17 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
     recognition(view, s.slug, !!s.faceRecognition),
     h(
       Card,
-      { mod: 'danger' },
-      heading('Delete this space', {
-        actions: h(Button, {
+      {
+        mod: 'danger',
+        title: 'Delete this space',
+        subtitle: 'Its apps, people and data stay recoverable in the trash.',
+        empty: true,
+        actions: h(Card.Action, {
           href: `https://${view.apex}/space/${
             encodeURIComponent(s.slug)
           }/delete`,
         }, 'Delete space…'),
-      }),
-      h(
-        Card.Sub,
-        null,
-        'Its apps, people and data stay recoverable in the trash.',
-      ),
+      },
     ),
   ]
 }
@@ -425,13 +416,11 @@ let trashPage = (view: SpaceView, rows: SpaceRows) => {
   }
   return h(
     Card,
-    null,
-    heading('Trash'),
-    h(
-      Card.Sub,
-      null,
-      'Apps and phone numbers stay recoverable until restored or you confirm permanent erasure. Numbers stop taking calls and texts, and still cost their monthly price until returned to the phone company. Restoring a number brings back its assignment.',
-    ),
+    {
+      title: 'Trash',
+      subtitle:
+        'Apps and phone numbers stay recoverable until restored or you confirm permanent erasure. Numbers stop taking calls and texts, and still cost their monthly price until returned to the phone company. Restoring a number brings back its assignment.',
+    },
     note,
     h(
       Rows,

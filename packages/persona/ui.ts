@@ -10,13 +10,11 @@ import { LONGEST } from './name.ts'
 export let NameCard = ({ name }: { name: string }): JSX.Element =>
   h(
     Card,
-    null,
-    h(Card.Head, null, h(Card.Title, null, 'Name')),
-    h(
-      'p',
-      null,
-      'What it goes by. It introduces itself by this name and signs what it writes with it.',
-    ),
+    {
+      title: 'Name',
+      subtitle:
+        'What it goes by. It introduces itself by this name and signs what it writes with it.',
+    },
     h(
       Form.Field,
       null,

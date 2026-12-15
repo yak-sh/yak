@@ -1,49 +1,13 @@
-/* A card: one surface holding related things, flat on the page. Depth
-   belongs to what is pressed, so a card casts no shadow; its pencil box is
-   what draws it. What it holds stacks a gap apart, never by margins of its
-   own, and its head, when it has one, runs edge to edge across the top,
-   ruled off under it: what it is on the left, its actions on the right.
-
-   Its box is drawn as everything outlined is (base.css). A page's own
-   surface is drawn by being a card. */
+/* Pencil draws the rule with the same stroke as the card edge. */
 .Card {
   --pad-block: 1rem;
   --pad-inline: 1.25rem;
-  --card-gap: 0.75rem;
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: var(--card-gap);
-  min-width: 0;
-  padding: var(--pad-block) var(--pad-inline);
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  background: var(--card-fill);
-  overflow-wrap: break-word;
+  --card-gap: .75rem;
 }
-.Card > * {
-  min-width: 0;
-  margin: 0;
-}
-
-/* The head: a mark, the title, how it stands, and then whatever acts on
-   the whole card, pushed to the right. Its controls are a size down, so a
-   wide head keeps them all on one line. A narrow one, a phone's, wraps
-   rather than squeezing the title: how it stands goes under the title,
-   and the actions under that, still at the right. */
 .Card_Head {
-  justify-self: stretch;
-  --control-height: var(--control-small);
-  --control-pad-inline: 0.7rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
   position: relative;
-  margin: calc(-1 * var(--pad-block)) calc(-1 * var(--pad-inline)) 0;
-  padding: 0.5rem var(--pad-inline);
+  border-bottom: 0;
 }
-/* The rule under it meets the card's sides. */
 .Card_Head::after {
   content: '';
   position: absolute;
@@ -59,131 +23,13 @@
   content: none;
 }
 .Card_Title {
-  flex: 1 1 10rem;
-  min-width: 0;
-  margin: 0;
-  color: var(--heading);
-  font-size: 1rem;
   font-weight: 800;
-  line-height: 1.3;
-}
-/* A status that wraps under the title starts its line without the dot
-   between them: the status reaches back over the dot's room, which the
-   title holds for it on one line and the name clips at a line's start. */
-.Card_Name {
-  --card-sep: calc(0.5em + 0.5rem);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.5rem;
-  min-width: 0;
-  overflow-x: clip;
-  overflow-wrap: anywhere;
-}
-.Card_Name > .Card_Title {
-  flex: 0 1 auto;
-}
-.Card_Name > .Card_Title:has(+ .Card_Status) {
-  margin-inline-end: var(--card-sep);
-}
-.Card_Status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-.Card_Name > .Card_Status {
-  margin-inline-start: calc(-1 * var(--card-sep));
-}
-.Card_Sep {
-  flex: none;
-  width: 0.5em;
-  color: var(--dim);
-  text-align: center;
-}
-.Card_Link {
-  color: inherit;
-  text-decoration: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .Card_Link:hover {
-    text-decoration: underline;
-  }
-}
-.Card_Mark {
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  object-fit: contain;
-}
-.Card_Actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  justify-self: end;
-  margin-inline-start: auto;
-  gap: 0.5rem;
-  min-width: 0;
-}
-.Card_Form {
-  display: contents;
 }
 .Card_Actions .Button {
   font-size: var(--fine, var(--small));
 }
-
-/* What the card is, in a line, under its head. */
-.Card_Sub {
-  color: var(--muted);
-  font-size: var(--small);
-}
-
-/* Rows in a card run to its edges, the hairlines between them meeting its
-   sides. */
-.Card > .Rows {
-  margin-inline: calc(-1 * var(--pad-inline));
-}
-.Card > .Rows > .Rows_Item {
-  padding-inline: var(--pad-inline);
-}
-
-/* A whole card can be pressed. Cards without a header center their contents. */
 .Card-button {
   --pad-block: .75rem;
   --pad-inline: .875rem;
   --card-gap: .5rem;
-  justify-items: center;
-  text-align: center;
-  color: var(--text);
-  text-decoration: none;
-  cursor: pointer;
-}
-.Card-button:has(> .Card_Head) {
-  justify-items: stretch;
-  text-align: start;
-}
-.Card-button:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-.Card-button .Card_Sub {
-  line-height: 1.35;
-}
-.Card-button > .Card_Mark {
-  width: 3rem;
-  height: 3rem;
-  object-fit: contain;
-}
-
-.Card-danger .Card_Title {
-  color: var(--negative);
-}
-.Card-accent {
-  border-color: var(--accent);
-}
-
-.Card[data-compact] {
-  --pad-block: .5rem;
-  --pad-inline: .5rem;
 }

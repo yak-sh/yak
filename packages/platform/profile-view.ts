@@ -20,15 +20,7 @@ import { Select } from '@yaks/ui/Select'
 import { Time } from '@yaks/ui/Time'
 import type { Account, ChatLink, OwnPasskey, SignedIn } from './account-rows.ts'
 import { showing } from './friends-view.ts'
-import {
-  fieldsOf,
-  heading,
-  labeled,
-  option,
-  said,
-  saving,
-  send,
-} from './page-parts.ts'
+import { fieldsOf, labeled, option, said, saving, send } from './page-parts.ts'
 import {
   MANAGE,
   managePath,
@@ -75,8 +67,7 @@ export let profileView = (
       managePath('profile'),
       h(
         Card,
-        null,
-        heading('Profile'),
+        { title: 'Profile' },
         fieldsOf(
           labeled(
             'your-name',
@@ -129,8 +120,7 @@ export let profileView = (
     ...links.map(linkCard),
     h(
       Card,
-      null,
-      heading('Signed-in browsers'),
+      { title: 'Signed-in browsers' },
       h(
         Rows,
         null,
@@ -169,8 +159,7 @@ let signOut = (
 let linkCard = (l: ChatLink) =>
   h(
     Card,
-    { key: l.integration },
-    heading(l.platform),
+    { key: l.integration, title: l.platform },
     h(
       'p',
       null,

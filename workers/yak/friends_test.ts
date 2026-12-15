@@ -333,7 +333,7 @@ test('a friend’s unread messages are one chat in Updates until a reply reads t
     return [...document.querySelectorAll('.Update')].flatMap((card) =>
       card.querySelector(`[data-dock-friend="${eve.person}"]`)
         ? [{
-          subject: card.querySelector('.Update_Subject')?.textContent,
+          subject: card.querySelector('.Card_Title')?.textContent,
           said: [...card.querySelectorAll('.Transcript_Bubble')].map((b) =>
             b.textContent
           ),

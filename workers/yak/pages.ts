@@ -5,7 +5,6 @@ import {
   copyable,
   dropZone,
   firstAsk,
-  heading,
   held,
   labeled,
   send,
@@ -17,7 +16,6 @@ export {
   copyable,
   dropZone,
   firstAsk,
-  heading,
   held,
   howTo,
   keyBox,
@@ -648,10 +646,11 @@ export let dropped = (at: {
       at.files?.length
         ? h(
           Card,
-          null,
-          heading(
-            `${at.files.length} ${at.files.length == 1 ? 'file' : 'files'}`,
-          ),
+          {
+            title: `${at.files.length} ${
+              at.files.length == 1 ? 'file' : 'files'
+            }`,
+          },
           h(
             'ol',
             { className: 'Files Card_List' },
@@ -661,15 +660,12 @@ export let dropped = (at: {
         : null,
       h(
         Card,
-        null,
-        heading(at.slug ? 'Update app files' : 'Try again'),
-        h(
-          Card.Sub,
-          null,
-          at.slug
+        {
+          title: at.slug ? 'Update app files' : 'Try again',
+          subtitle: at.slug
             ? `Drop another zip — or one index.html — and ${at.slug} becomes it.`
             : 'A .zip of the files, or a single index.html.',
-        ),
+        },
         dropZone(at.slug),
       ),
       back(env, at.space),
@@ -810,7 +806,7 @@ export let about = (f: Face) => {
     )
     : null
   return f.tagline || site
-    ? h(Card.Sub, null, f.tagline, f.tagline && site ? ' ' : '', site)
+    ? h('span', null, f.tagline, f.tagline && site ? ' ' : '', site)
     : null
 }
 
@@ -910,13 +906,11 @@ export let spaceIndex = (at: SpacePage, env: Host = {}) => {
     h('p', null, h(Button, { mod: 'go', href: at.signIn }, 'Sign in')),
     h(
       Card,
-      null,
-      heading('What is yaks.app?'),
-      h(
-        Card.Sub,
-        null,
-        'Ask an assistant like Claude or ChatGPT to build a yaks app you can share with anyone.',
-      ),
+      {
+        title: 'What is yaks.app?',
+        subtitle:
+          'Ask an assistant like Claude or ChatGPT to build a yaks app you can share with anyone.',
+      },
       h('p', null, h('a', { href: at.build ?? url(env, '/') }, 'Build an app')),
     ),
   ]
@@ -984,7 +978,7 @@ export let provisioning = (
       status: 503,
       headers: { 'retry-after': '30' },
     },
-    h(Card, null, heading(host), h('pre', { className: 'Card_Pre' }, said)),
+    h(Card, { title: host }, h('pre', { className: 'Card_Pre' }, said)),
     home(env),
   )
 

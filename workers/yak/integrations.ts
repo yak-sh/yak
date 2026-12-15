@@ -105,19 +105,14 @@ let card = async (i: Rated, env: Host) => {
   let where = site(i)
   return h(
     Card,
-    { as: 'li', id: encodeURIComponent(i.name) },
-    h(
-      Card.Head,
-      null,
-      logo(i, env),
-      h(Card.Title, null, title),
-      h(
-        Card.Actions,
-        null,
-        h(Button, { mod: 'go', href: addAt(env, i.name) }, 'Add to a space'),
-      ),
-    ),
-    i.tagline ? h(Card.Sub, null, i.tagline) : null,
+    {
+      as: 'li',
+      id: encodeURIComponent(i.name),
+      mark: logo(i, env),
+      title,
+      subtitle: i.tagline,
+      actions: h(Card.Action, { href: addAt(env, i.name) }, 'Add to a space'),
+    },
     reputationOf(i.reputation, [behind(i)]),
     i.description ? small(i.description) : null,
     i.details || i.docs || i.api?.docs
@@ -193,12 +188,12 @@ export let page = async (all: Rated[], env: Host = {}) =>
       ),
       h(
         Card,
-        { className: 'Join', 'aria-labelledby': 'yours' },
-        h(
-          'h2',
-          { id: 'yours', className: 'Title' },
-          'Share a service of your own',
-        ),
+        {
+          className: 'Join',
+          'aria-labelledby': 'yours',
+          titleId: 'yours',
+          title: 'Share a service of your own',
+        },
         h(
           'p',
           { className: 'Note' },

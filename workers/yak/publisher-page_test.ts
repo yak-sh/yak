@@ -124,7 +124,7 @@ test('a publisher page shows what the space shares, with its installs and its ow
   assertStringIncludes(html, 'jeff shares 1 app, 1 skill, 1 integration')
   // Its own verified domain, not one still pending or aimed at one app.
   assertEquals(
-    document.querySelector('.Listing_Head a')!.getAttribute('href'),
+    document.querySelector('.Listing > .Note a')!.getAttribute('href'),
     'https://recipes.example/',
   )
   assertStringIncludes(html, 'Featured by yaks.app')
@@ -155,7 +155,7 @@ test('a space with no domain of its own shows its subdomain', async () => {
     (await visit(held({ apps: [app({ gallery: live })] }))).html,
   )
   assertEquals(
-    document.querySelector('.Listing_Head a')!.getAttribute('href'),
+    document.querySelector('.Listing > .Note a')!.getAttribute('href'),
     'https://jeff.yaks.app/',
   )
 })

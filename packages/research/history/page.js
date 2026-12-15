@@ -39,13 +39,8 @@ let SyncStatus = ({ app }) => {
   return h('small', { ref: element, hidden: true })
 }
 
-let card = (title, action, body) =>
-  h(
-    Card,
-    { as: 'section' },
-    h(Card.Head, null, h(Card.Title, { as: 'h2' }, title), action),
-    h(Body, null, body),
-  )
+let card = (title, actions, body) =>
+  h(Card, { as: 'section', title, actions }, h(Body, null, body))
 
 let rowList = (rows, at, detail) =>
   h(
@@ -70,11 +65,7 @@ let Topics = ({ app, who }) => {
   return card(
     'Topics',
     who.writes &&
-      h(
-        Button,
-        { as: 'a', mod: 'go', href: href('history_topic', 'new') },
-        'Add topic',
-      ),
+      h(Card.Action, { href: href('history_topic', 'new') }, 'Add topic'),
     rows.length ? rowList(rows, (row) => '#topics/' + row.entity.eid) : h(
       'p',
       {},
@@ -91,11 +82,7 @@ let Timeline = ({ app, who }) => {
   return card(
     'Timeline',
     who.writes &&
-      h(
-        Button,
-        { as: 'a', mod: 'go', href: href('history_event', 'new') },
-        'Add event',
-      ),
+      h(Card.Action, { href: href('history_event', 'new') }, 'Add event'),
     rows.length
       ? rowList(rows, (row) => href('history_event', row.entity.eid), dated)
       : h('p', {}, 'No events yet.'),
@@ -132,7 +119,7 @@ let Topic = ({ app, who, eid, all }) => {
   return card(
     nameOf(topic),
     who.writes &&
-      h(Button, { as: 'a', href: href('history_topic', eid) }, 'Edit topic'),
+      h(Card.Action, { href: href('history_topic', eid) }, 'Edit topic'),
     [
       topic.doc?.body && h('p', { class: 'History_Summary' }, topic.doc.body),
       ids.length && h(TopicRecords, { app, all, ids }),

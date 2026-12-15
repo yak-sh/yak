@@ -69,7 +69,6 @@ import { Yak } from '@yaks/platform/mascot'
 
 import {
   type DeskPage,
-  heading,
   type Kids,
   labeled,
   page,
@@ -312,9 +311,10 @@ let newSpace = (at: DeskPage, env: Host) =>
     managePath('space'),
     h(
       Card,
-      null,
-      heading('New space'),
-      h(Card.Sub, null, 'A space has its own address, apps, people and plan.'),
+      {
+        title: 'New space',
+        subtitle: 'A space has its own address, apps, people and plan.',
+      },
       fieldsOf(
         labeled(
           'space-title',

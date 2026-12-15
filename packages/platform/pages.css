@@ -94,7 +94,6 @@
   main > .Stack > .Card {
     text-align: left;
   }
-  .Card .Card_Title,
   .Card .Body_Heading-2 {
     font-size: 1rem;
     font-weight: 800;
@@ -931,7 +930,6 @@
   }
   .Dash_Ask {
     grid-area: ask;
-    display: block;
   }
   .Dash_Work {
     grid-area: work;
@@ -941,28 +939,25 @@
   }
   .Dash_Invite {
     grid-area: invite;
+  }
+  .Dash_InviteDetails {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: .75rem 1rem;
   }
   .Dash_InviteCode {
     flex: none;
     line-height: 0;
   }
-  .Dash_InviteCode img {
+  .Dash_InviteImage {
     width: 8rem;
     height: 8rem;
     border-radius: var(--radius, .5rem);
     background: #fff;
   }
-  .Dash_InviteWords {
-    display: grid;
-    gap: .25rem;
-    flex: 1 1 18rem;
-  }
   .Dash_InviteNote {
+    flex: 1 1 10rem;
     margin: 0;
     color: var(--muted);
     font-size: var(--small);
@@ -1041,9 +1036,6 @@
     align-items: center;
     gap: .4rem;
   }
-  .Dash_AskForm {
-    margin: 0 0 .6rem;
-  }
   @media (max-width: 999px) {
     .Dash_Suggests {
       flex-wrap: nowrap;
@@ -1061,17 +1053,6 @@
     font-size: var(--small);
     color: var(--muted);
     margin-right: .2rem;
-  }
-  .Dash_Panel {
-    padding: 1rem;
-    margin: 0;
-  }
-  .Dash_PanelHead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem;
-    margin: 0 0 .5rem;
   }
   .Dash_Now {
     display: flex;
@@ -1096,9 +1077,13 @@
     padding: 0;
     display: grid;
   }
-  .Dash_List li {
-    border-top: 1px solid var(--border);
+  .Dash_Did,
+  .Dash_Update {
     padding: .55rem 0;
+  }
+  .Dash_Did + .Dash_Did,
+  .Dash_Update + .Dash_Update {
+    border-top: 1px solid var(--border);
   }
   .Dash_None {
     margin: 0;
@@ -1275,15 +1260,6 @@
     align-content: start;
     gap: .75rem;
   }
-  .Version_Card {
-    display: grid;
-    gap: .75rem;
-    min-width: 0;
-  }
-  .Version_Title {
-    margin: 0;
-  }
-  .Version_Meta,
   .Version_None {
     margin: 0;
     font-size: var(--small);
@@ -1322,38 +1298,13 @@
     display: grid;
     gap: .75rem;
   }
-  .Update_Head {
-    column-gap: .75rem;
-    row-gap: .125rem;
-    padding-block: .25rem;
-  }
-  .Update_Subject {
-    flex-basis: auto;
-  }
-  .Update_Byline {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: .125rem .75rem;
-    min-width: 0;
-    margin-inline-start: auto;
-    font-size: var(--fine);
-  }
-  .Update_Where {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
   .Update_Words {
     font-size: 1.0625rem;
   }
   .Update_Meta,
-  .Update_When,
   .Update_Choices {
     color: var(--muted);
     font-size: var(--fine);
-  }
-  .Update_When {
-    white-space: nowrap;
   }
   .Update_Choices {
     padding-left: 1.25rem;
@@ -2072,12 +2023,6 @@
 @layer sections {
   .Dock_Friend > .Badge {
     margin-left: auto;
-  }
-  .Dock_Who {
-    padding: 0;
-  }
-  .Dock_Title > .Identity_Note {
-    margin: 0;
   }
   .Dock_Quiet {
     margin: auto 0;

@@ -99,6 +99,14 @@ moves onto it in the same change. packages/kernel/Comments.tsx is one that made
 the trip: its composer is the kit's `Composer` holding a `Field`, its words are
 @yaks/draft drafts, and it lives with the comments it draws.
 
+## Cards
+
+Pass `title`, `subtitle`, `mark`, `status` and `actions` as needed to `Card`.
+Use `titleAs` and `titleId` for the document outline. Use `Card.Action` for
+each action in the title bar, including links and submit buttons. Give
+`MoreMenu` the available actions and `as={Card.Action}`. The kit owns wrapping,
+baseline, spacing and hover, shown in the Card specimens.
+
 ## Empty containers
 
 Use the kit's composed containers for sections of content that can be empty.
@@ -360,11 +368,9 @@ composed for them at deploy into public/_ui.css (workers/yak/ sheet-assets.ts,
 no theme names. yaks.app/style-guide shows every part they wear and its "One
 design language" section is the rule every page follows. Jeff, 2026-10-27
 (T-132742): "the style-guide should decide on one design language and stick to
-it". A card is flat with a hairline, and its head (`heading()` in pages.ts)
-names it, says how it stands and holds its actions at the right; like things are
-`Rows`; a field sits under its label (`labeled()`), never at the end of a
-sentence; what few people change folds under Advanced options with its default
-in place. A stamp is said with its `at` and its `by` through stamps.ts `said`,
+it". Use `Rows` for like things. A field sits under its label
+(`labeled()`). What few people change folds under Advanced options with its
+default in place. A stamp is said with its `at` and its `by` through stamps.ts `said`,
 the names coming from the directory's `writers`, so every page says a person, or
 an agent for its person, the same way. A part a page lacks goes into the kit,
 composed from the shared primitives, with an example in the style guide
@@ -380,7 +386,7 @@ in workers/yak/site/ (M-17) nor in plugins/yaks-app, the agent plugin;
 site/mod.ts `PAGES` only names it, and until T-163672 lands its path also goes
 in kept-page.ts `STATICS`, so Site keeps it and the home app answers it. A part
 takes `as` where the page's outline wants another element (`<Card as='li'>`,
-`<Card.Title as='h3'>`); never write its class by hand. The style guide's prose
+`<Card titleAs='h3'>`); never write its class by hand. The style guide's prose
 is yaks.app's, and the parts it wears are shown by the kit's own specimens
 (@yaks/ui `Worn`), so a part's example lives with the part: a variant pencil
 draws and no specimen shows is added to the part's `specimens()`.

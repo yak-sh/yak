@@ -13,7 +13,7 @@ guide.
 | Action menu              | `Menu` and `Menu.Item`. Use `menus()` to bind a `data-menu-trigger` to a server-rendered menu.                                                                                                                                                                                                                   |
 | Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values.                                                                                                                                     |
 | Dialog                   | `Modal` for a native dialog holding a card, or `Layer` for a side or bottom sheet.                                                                                                                                                                                                                               |
-| Card                     | `Card` and `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub`. Use `Card.Frame` for a card whose contents define its layout.                                                                                                                                                                               |
+| Card                     | Give `Card` a `title`, `subtitle` and `actions` made of `Card.Action` buttons. Use `Card.Frame` for a surface with its own layout.                                                                                                                                                                               |
 | Page header or toolbar   | `Head` for an entity, `AppShell.Bar` for an app toolbar.                                                                                                                                                                                                                                                         |
 | Page search              | `Search` with a descriptive `label`. Give it `items` to filter local rows with [@yaks/ux](../ux/README.md#behavior-lookup).                                                                                                                                                                                      |
 | Button                   | `Button` or `IconButton` with a label.                                                                                                                                                                                                                                                                           |
@@ -29,6 +29,27 @@ draft, showing an edit at once, walking by keys) comes from
 
 Open `/ui` or run `yak ui` to see parts and variants. See the
 [yaks.app UI Kits guide](https://yaks.app/docs/kits.md) for the app starter.
+
+## Card title bars
+
+Give `Card` the content of its title bar. The title wraps above its subtitle and
+the actions stay at the right. Use `titleAs` and `titleId` for a heading level
+and anchor. A `mark` precedes the title and a `status` goes beside it.
+
+```tsx ignore
+<Card
+  title='Meeting minutes'
+  subtitle='November 16'
+  actions={<Card.Action href='/minutes'>Open</Card.Action>}
+>
+  {summary}
+</Card>
+```
+
+A title bar describes the body. When the body disappears, the card collapses
+with it. Pass `empty` for a fallback or `empty={true}` for a card that can stand
+on its title bar alone. `Card.TitleBar` supplies the same layout to a dialog. A
+DOM renderer can pass its element builder to `drawTitleBar`.
 
 ## Parts and rendering
 
@@ -253,7 +274,7 @@ and a toast to replay. Each plays with no script, so it is judged there.
 | `Pairs`       | `Key`, `Value`                                                                                                                                                                         |                                                                                                                                                           |
 | `Tile`        | `Icon`, `Id`, `Kind`, `Title`, `Note`, `Count`, `Sub`, `End`                                                                                                                           | `on` (the one picked), `hover`, `dim`; `Sub-negative`; `Icon` tones `info` `active` `positive` `negative` `caution` `accent` `special`                    |
 | `Rows`        | `Item`, `More`, `Note`, `Main`, `Name`, `Meta`, `Actions`, `Form`, `Line`, `Toggle`, `Detail`                                                                                          | `nested`, `Item-split`, `Detail-inset`                                                                                                                    |
-| `Card`        | `Head`, `Mark`, `Title`, `Actions`, `Sub`: one surface holding related things                                                                                                          |                                                                                                                                                           |
+| `Card`        | `TitleBar`, `Action`, `Form`, `Mark`, `Link`, `Head`, `Name`, `Title`, `Status`, `Actions`, `Sub`                                                                                      |                                                                                                                                                           |
 | `Report`      | `Total`, `Unit`, `Plot`, `Span`, `Tops`, `Column`, `Heading`, `List`, `Item`, `Label`, `Value`: a card that counts something                                                           |                                                                                                                                                           |
 | `Group`       | a heading over a run of cards                                                                                                                                                          |                                                                                                                                                           |
 | `Empty`       | `Title`: nothing here yet, what will be, and how to start                                                                                                                              |                                                                                                                                                           |

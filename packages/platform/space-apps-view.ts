@@ -26,7 +26,6 @@ import {
   dialog,
   empty,
   firstAsk,
-  heading,
   option,
   pasteLink,
   state,
@@ -101,19 +100,18 @@ let finding = (sift: AppsView['sift']) =>
 export let connectCard = (agents: number | undefined, link: string) =>
   h(
     Card,
-    { mod: 'accent', ...state(false, agents) },
-    heading('Connect your agent', {
+    {
+      mod: 'accent',
+      ...state(false, agents),
+      title: 'Connect your agent',
+      subtitle:
+        'Build and improve your apps in the conversations you already have with Claude or ChatGPT.',
       actions: h(
-        Button,
-        { mod: 'go', href: managePath('agents') },
+        Card.Action,
+        { href: managePath('agents') },
         'Connect agent',
       ),
-    }),
-    h(
-      Card.Sub,
-      null,
-      'Build and improve your apps in the conversations you already have with Claude or ChatGPT.',
-    ),
+    },
     pasteLink(link),
   )
 
@@ -283,20 +281,18 @@ let rename = (app: Listed) => {
 }
 
 let trashed = ({ app, say }: NonNullable<AppsView['undoTrash']>) =>
-  h(
-    Card.Form,
-    { method: 'post' },
-    h(
-      Card.Head,
-      null,
-      h('p', { role: 'status' }, say),
-      h(
-        Card.Actions,
-        null,
-        h(Button, { type: 'submit', name: 'restoreApp', value: app }, 'Undo'),
-      ),
+  h(Card, {
+    as: 'form',
+    method: 'post',
+    title: h('span', { role: 'status' }, say),
+    titleAs: 'p',
+    empty: true,
+    actions: h(
+      Card.Action,
+      { type: 'submit', name: 'restoreApp', value: app },
+      'Undo',
     ),
-  )
+  })
 
 // The host is the space’s, the same on every row.
 let listed = (view: AppsView, apps: Broken[]) => {
@@ -307,14 +303,13 @@ let listed = (view: AppsView, apps: Broken[]) => {
   return [
     h(
       Card,
-      null,
-      heading(
-        shown.length != n
+      {
+        title: shown.length != n
           ? `${shown.length} of ${n} apps`
           : n == 1
           ? '1 app'
           : `${n} apps`,
-      ),
+      },
       h(
         Rows,
         { as: 'ul', id: 'apps' },

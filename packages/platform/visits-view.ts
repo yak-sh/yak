@@ -10,7 +10,7 @@
  * @module
  */
 import { Search } from '@yaks/ui/Search'
-import { createElement as h, type ReactElement } from 'react'
+import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
 import { Report } from '@yaks/ui/Report'
@@ -125,6 +125,20 @@ export let column = (head: string, rows: Linked[]) =>
     )
     : null
 
+/** A report still shows its total when there are no visits to plot. */
+export let visitHeading = (id: string, title: ReactNode, total: number) => ({
+  'aria-labelledby': `visits-${id}`,
+  titleId: `visits-${id}`,
+  title,
+  actions: h(
+    Report.Total,
+    null,
+    `${count(total)} `,
+    h(Report.Unit, null, total == 1 ? 'visit' : 'visits'),
+  ),
+  empty: true,
+})
+
 /** One app's block of the Visits page: its total, people's or every visit's
  * as `c` counts them, the split of people and bots, a bar per day and the
  * pages, sites and countries, served at `site`. The admin's page of the app
@@ -132,26 +146,18 @@ export let column = (head: string, rows: Linked[]) =>
 export let appVisits = (app: MarkedApp, c: Counted, site: string) =>
   h(
     Report,
-    { 'aria-labelledby': `visits-${app.slug}`, 'data-key': app.eid },
-    h(
-      Card.Head,
-      null,
-      h(
-        Card.Title,
-        { id: `visits-${app.slug}` },
+    {
+      'data-key': app.eid,
+      ...visitHeading(
+        app.slug,
         h(Card.Link, {
           href: `${site}/${encodeURIComponent(app.slug)}/`,
           target: '_self',
         }, app.title || app.slug),
+        c.total,
       ),
-      h(
-        Report.Total,
-        null,
-        `${count(c.total)} `,
-        h(Report.Unit, null, c.total == 1 ? 'visit' : 'visits'),
-      ),
-    ),
-    c.split ? h(Form.Hint, null, says(c.split)) : null,
+      subtitle: c.split && says(c.split),
+    },
     c.total
       ? [
         chart(c.daily),

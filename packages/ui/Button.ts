@@ -33,7 +33,7 @@ export let drawButton = <Node, Child>(
   ...children: Child[]
 ): Node =>
   draw(
-    'button',
+    props.href ? 'a' : 'button',
     {
       ...props,
       class: classes(

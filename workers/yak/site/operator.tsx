@@ -150,8 +150,12 @@ export let Operator = ({ by }: { by: By }) => {
           })}
         />
       </section>
-      <Card className='Join' aria-labelledby='join'>
-        <h2 className='Title' id='join' {...text('operator.join.title')} />
+      <Card
+        className='Join'
+        aria-labelledby='join'
+        titleId='join'
+        title={<span {...text('operator.join.title')} />}
+      >
         <p className='Join_Doors'>
           <Button
             mod='go'

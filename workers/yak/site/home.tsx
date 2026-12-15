@@ -122,16 +122,19 @@ export let Examples = (
     <h2 className='Demo_Title' id='examples' {...text('home.examples.title')} />
     <ul className='Demo_Slides'>
       {apps.map(([slug, title, sub]) => (
-        <Card as='li' className='Make_Card' data-demo={slug}>
-          <Card.Head>
-            <Card.Title as='h3'>
-              <Card.Link href={`${DEMO_AT}${slug}/`} target='_self'>
-                {title} <span aria-hidden='true'>↗</span>
-              </Card.Link>
-            </Card.Title>
-          </Card.Head>
-          <Card.Sub>{sub}</Card.Sub>
-        </Card>
+        <Card
+          as='li'
+          className='Make_Card'
+          data-demo={slug}
+          titleAs='h3'
+          title={
+            <Card.Link href={`${DEMO_AT}${slug}/`} target='_self'>
+              {title} <span aria-hidden='true'>↗</span>
+            </Card.Link>
+          }
+          subtitle={sub}
+          empty
+        />
       ))}
     </ul>
     <div className='Demo_Controls' hidden>
@@ -630,8 +633,12 @@ export let Home = ({ pitch }: { pitch: Pitch }) => {
           ))}
         </dl>
       </section>
-      <Card className='Join' aria-labelledby='join'>
-        <h2 className='Title' id='join' {...own.text('home.join.title')} />
+      <Card
+        className='Join'
+        aria-labelledby='join'
+        titleId='join'
+        title={<span {...own.text('home.join.title')} />}
+      >
         <p className='Join_Doors'>
           <Button
             mod='go'

@@ -1,6 +1,6 @@
 /**
  * The parts yaks.app's signed-in pages are made of, said once (the style
- * guide's One design language): a card's head, a field under its label, a
+ * guide's One design language): a field under its label, a
  * form's button, an empty list, and a settings form that joins the page's
  * Save bar. The server draws pages with them, and the browser draws the views
  * that moved onto the page graph (D-475) with the same.
@@ -38,8 +38,6 @@ export let sentence = (text: string) =>
 /** A form's hidden field, only when there is something to carry. */
 export let held = (name: string, value?: string | null) =>
   value ? h(Form.Hidden, { name, value }) : null
-
-export { heading } from '@yaks/ui/Card'
 
 /** A field: its label, its control, and what explains it under both. */
 export let labeled = (
@@ -118,8 +116,7 @@ export let keepCard = ({ title, says, back, className }: {
     { className, method: 'post', action: '/login' },
     h(
       Card,
-      null,
-      h(Card.Head, null, h(Card.Title, null, title)),
+      { title },
       h('p', null, says),
       labeled(
         'keep-email',

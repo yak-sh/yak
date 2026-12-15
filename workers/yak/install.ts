@@ -49,15 +49,15 @@ let page = (
       name
         ? h(
           Form,
-          { as: Card, method: 'post', action: installAt(name) },
-          h(Card.Head, null, h(Card.Title, null, 'Get your own copy')),
-          h(
-            Card.Sub,
-            null,
-            kept
+          {
+            as: Card,
+            method: 'post',
+            action: installAt(name),
+            title: 'Get your own copy',
+            subtitle: kept
               ? 'What you made in this browser comes with it, and only you can see it.'
               : 'Your copy has its own data. You can make it your own.',
-          ),
+          },
           spaces.length
             ? h(
               Form.Field,

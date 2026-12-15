@@ -194,7 +194,7 @@ test('the Dashboard draws its apps most opened first, what its agents did, its s
     ),
     ['Approve'],
   )
-  equal(texts('.Dash_Updates .Dash_Head .Badge'), ['1'])
+  equal(texts('#dash-updates .Badge'), ['1'])
 })
 
 test('each line of Recent work opens what it made: a fix its conversation, a release its newest version', () => {

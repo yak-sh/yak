@@ -518,7 +518,7 @@ let cards = async (dismissed = false) => {
       .text(),
   ).document
   return [...d.querySelectorAll('.Update:not(.Update-needs)')].map((c) => ({
-    subject: c.querySelector('.Update_Subject')?.textContent,
+    subject: c.querySelector('.Card_Title')?.textContent,
     words: c.querySelector('.Update_Words')?.textContent?.trim(),
     links: [...c.querySelectorAll('.Update_Meta a')].map((a) => a.textContent),
     dismiss: !!c.querySelector('input[name=dismiss]'),
