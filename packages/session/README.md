@@ -1235,15 +1235,18 @@ message each other or the operator, and what needs a person is a decision or a
 task assigned to them, not a hand-up. The same line from any other session is an
 ordinary knock at the operator, and so routine.
 
-Two more hand-ups are written for a helper, each naming what it had taken and
-the task each item concerns (`K-4 (T-9)`): a helper that exited with anything
-but 0 or whose transcript failed, and one the next routine item asks to stop
-before starting another, because its transcript gained no entry for 5 minutes
-(`QUIET`) or it was still going after 30 (`LIMIT`). That hand-up carries the
-helper's last words. A run that has said its last words can linger for good on a
-background command it started, and everything behind it would wait. A helper's
-own ending knocks nobody (`reported`), and a run it started that ends after it
-knocks the operator, where it is routine again.
+A helper that does not finish gives back everything it took: one that exited
+with anything but 0 or whose transcript failed (refused before its first turn,
+say), and one the next routine item asks to stop before starting another,
+because its transcript gained no entry for 5 minutes (`QUIET`) or it was still
+going after 30 (`LIMIT`). Each item it took loses `routine` and `notified`, so
+the operator's session hears it whole, as it would with no helper, and one more
+hand-up says why, with the helper's last words or its refusal and the items it
+gave back, each with the task it concerns (`K-4 (T-9)`). A run that has said its
+last words can linger for good on a background command it started, and
+everything behind it would wait. A helper's own ending knocks nobody
+(`reported`), and a run it started that ends after it knocks the operator, where
+it is routine again.
 
 A run's ending and a task's mark are routine to read, not to hear of. When a
 helper exits, each task it took an exited run's report or a mark for reaches the

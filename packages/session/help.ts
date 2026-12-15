@@ -19,12 +19,15 @@
 // Only a hand-up reaches the operator: a knock written through a helper,
 // which ./routine.ts leaves unmarked. The helper writes its own with
 // `session_handup` ({@link handed}), and so does a session opened on a topic,
-// which is no helper and has no other way to reach another session. This file
-// writes two, each naming what the helper had taken: one that ended badly,
-// and one the next routine item stops because it said nothing for
-// {@link QUIET} or was still going after {@link LIMIT}. A run that has said
-// its last words can linger for good on a background command it started, and
-// everything behind it would wait.
+// which is no helper and has no other way to reach another session.
+//
+// A helper that does not finish gives back what it took: one that ended
+// badly (refused before its first turn, say), and one the next routine item
+// stops because it said nothing for {@link QUIET} or was still going after
+// {@link LIMIT}. A run that has said its last words can linger for good on a
+// background command it started, and everything behind it would wait. Each
+// item it took loses `routine` and `notified`, so the operator's session hears
+// it whole, as it would with no helper, and one hand-up says why.
 //
 // A run's ending and a task's mark are not routine to the session that
 // started the run or watches the task, only their reading is. When a helper
@@ -168,23 +171,33 @@ let concerns = async (g: G, held: Bundle[]): Promise<Map<Eid, Bundle>> => {
   )
 }
 
-// What a helper had taken, as the ids a reader looks them up by, each with
-// the task it concerns.
-let taken = async (g: G, helper: Eid): Promise<string> => {
+// Give back to the operator every item a helper took: each loses `routine`
+// and the helper's `notified`, so it is said whole to whoever it was addressed
+// to, as it would be with no helper. Says what went back, as the ids a reader
+// looks them up by, each with the task it concerns.
+let giveBack = async (g: G, helper: Eid): Promise<string> => {
   let held = await g.read(and(
     present(ROUTINE),
     eq('notified.via', helper),
     every(),
   ))
+  if (!held.length) return 'had taken nothing'
   let name = human(g.vocab)
   let tasks = await concerns(g, held)
+  await g.apply(
+    held.map((b) => ({
+      entity: { eid: b.entity.eid },
+      [ROUTINE]: null,
+      notified: null,
+    })),
+    { trusted: true },
+  )
   let said = (b: Bundle) => {
     let task = tasks.get(b.entity.eid)
     return name(b) + (task ? ` (${name(task)})` : '')
   }
-  return held.length
-    ? `${held.length} taken and maybe not handled: ` + held.map(said).join(', ')
-    : 'nothing taken'
+  return `gave back ${held.length} item${s(held.length)}: ` +
+    held.map(said).join(', ')
 }
 
 // The helpers of a project that are not over: no `exit`, nobody asked to
@@ -249,7 +262,7 @@ let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
         (over
           ? `was still going after ${min(limit)} min`
           : `said nothing for ${min(quiet)} min`) +
-        ` and was stopped, with ${await taken(g, b.entity.eid)}` +
+        ` and was stopped, and ${await giveBack(g, b.entity.eid)}` +
         (words ? `. Its last words: ${words}` : ''),
     )
   }
@@ -342,27 +355,31 @@ export let take = async (g: G, project: Eid, o: Opts = {}): Promise<void> => {
   }
 }
 
-// A helper that ended any way but cleanly, when nobody asked it to stop, is
-// handed up with what it had taken.
+// A helper that ended any way but cleanly, when nobody asked it to stop,
+// gives back what it had taken, and a hand-up says how it ended: its last
+// words where it said any, such as the refusal that kept it from starting.
 let ended = async (g: G, helper: Bundle): Promise<void> => {
   let code = comp(helper, 'exit').code
   if (code === 0 || helper.stop) return
   // A native helper has no exit: its transcript's status says how it ended.
   let status = str(comp(helper, SESSION).status)
   if (!helper.exit && status == 'settled') return
+  let last = await newest(g, helper.entity.eid)
+  let words = last?.output || last?.refusal
+    ? fold(str(comp(last, 'content').body), 200)
+    : ''
+  let how = !helper.exit
+    ? status
+    : code == null
+    ? 'ended with no exit code'
+    : `exited ${code}`
   await handUp(
     g,
     helper,
     'ended',
-    `helper ${human(g.vocab)(helper)} ` +
-      `${
-        !helper.exit
-          ? status
-          : code == null
-          ? 'ended with no exit code'
-          : `exited ${code}`
-      }, with ` +
-      await taken(g, helper.entity.eid),
+    `helper ${human(g.vocab)(helper)} ${how}` +
+      (words ? ` (${words.replace(/\.$/, '')})` : '') + ', and ' +
+      await giveBack(g, helper.entity.eid),
   )
 }
 

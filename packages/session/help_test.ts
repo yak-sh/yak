@@ -186,7 +186,7 @@ test('a knock at a helped project starts its helper, not its operator', async ()
   equal(await o.heard(), [])
 })
 
-test('a graded helper asks for subscription routing and hands up unread work on refusal', async () => {
+test('a graded helper asks for subscription routing and gives back what it took on refusal', async () => {
   let o = await office({ ...HELPER, grade: 'mid', effort: 'low' })
   await o.knock('Read this report')
   await o.knock('Read the next report')
@@ -204,7 +204,8 @@ test('a graded helper asks for subscription routing and hands up unread work on 
     ['Read the next report'],
   ])
   equal((await o.heard()).map((line) => line.replace(/#\w+|[A-Z]-\d+/g, '#')), [
-    'helper # failed, with 1 taken and maybe not handled: #',
+    'helper # failed (No subscription is under pace), and gave back 1 item: #',
+    'Read this report',
   ])
 })
 
@@ -510,19 +511,18 @@ test('a hand-up waits at the project while no operator can hear, and no session 
   await throws(() => o.handUp(undefined, 'needs your call'), /no session/)
 })
 
-test('a helper that ended badly is handed up with what it had taken and each one’s task', async () => {
+test('a helper that ended badly gives back what it took, each with its task', async () => {
   let o = await office()
   await o.knock('New bug: gate failed', {
     knock: { target: 'p', about: 'gate' },
   })
   let [h] = await o.helpers()
   await o.exit(h.eid, 1)
-  let [line, ...more] = await o.heard()
-  equal(more, [])
-  equal(
-    line.replace(/#\w+|[A-Z]-\d+/g, '#'),
-    'helper # exited 1, with 1 taken and maybe not handled: # (#)',
-  )
+  equal((await o.heard()).map((line) => line.replace(/#\w+|[A-Z]-\d+/g, '#')), [
+    'helper # exited 1, and gave back 1 item: # (#)',
+    'New bug: gate failed',
+  ])
+  equal((await o.helpers()).length, 1)
 })
 
 test('a helper still going past the limit is stopped, and the next knock starts another', async () => {
@@ -535,8 +535,9 @@ test('a helper still going past the limit is stopped, and the next knock starts 
     [['bug b'], false],
   ])
   equal((await o.heard()).map((line) => line.replace(/#\w+|[A-Z]-\d+/g, '#')), [
-    'helper # was still going after 30 min and was stopped, with 1 taken ' +
-    'and maybe not handled: #',
+    'helper # was still going after 30 min and was stopped, and gave back ' +
+    '1 item: #',
+    'bug a',
   ])
 })
 
@@ -561,8 +562,9 @@ test('a helper that said nothing for a while is stopped with its last words', as
     [['bug b'], false],
   ])
   equal((await o.heard()).map((line) => line.replace(/#\w+|[A-Z]-\d+/g, '#')), [
-    'helper # said nothing for 5 min and was stopped, with 1 taken and ' +
-    'maybe not handled: #. Its last words: A fixer is running on it.',
+    'helper # said nothing for 5 min and was stopped, and gave back 1 item: ' +
+    '#. Its last words: A fixer is running on it.',
+    'bug a',
   ])
 })
 
