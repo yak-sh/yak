@@ -194,7 +194,12 @@ import {
   previewWaiting,
   styleGuideRead,
 } from '@yaks/platform/routes'
-import { tagged, waiting, watching as byDeadline } from '@yaks/workerd/waits'
+import {
+  left,
+  tagged,
+  waiting,
+  watching as byDeadline,
+} from '@yaks/workerd/waits'
 import { apart } from '@yaks/workerd/hops'
 import { previewHome } from './outlast-home.ts'
 
@@ -2136,42 +2141,44 @@ let serve = async (
   return privateResponse(new Response(res.body, res))
 }
 
+// A preview read an app's worker makes (its FILES door) is answered before
+// the request carrying it gives up (`left`, which the worker's own deadline
+// sets through the shim): a preview still preparing then says so to the app,
+// instead of the app's worker timing out behind it.
+let previewMs = () =>
+  Math.max(0, Math.min(previewWait.kernel, (left() ?? Infinity) - ANSWER))
+
 export let fetch = (req: Request, env: Env): Promise<Response> =>
   previewRead(req)
-    ? byDeadline(
-      (signal) =>
-        serve(
-          req,
-          env,
-          signal,
-          (env.CLOCK ?? system).now() + previewWait.kernel,
-        ),
-      previewWait.kernel,
-      (elapsed, waits, waited) => {
-        if (waits.some(({ name }) => name == 'preview_prepare')) {
-          return privateResponse(cors(previewWaiting(req, true)))
-        }
-        let tags = {
-          request: 'preview link',
-          elapsed_ms: String(elapsed),
-          waiting: tagged(waits, 'handler'),
-          waited: tagged(waited, 'none'),
-        }
-        // A link an app's store held for most of its time met that store
-        // stalled, such as one the runtime has not started again after a
-        // deploy: the store's bug, filed with every other door that waited
-        // on it.
-        let store = stalledOn(waits, elapsed)
-        if (store) {
-          defect(Error('The Store did not answer the preview link in time'), {
-            ...tags,
-            store,
-          }, { fault: STORE_TIMEOUT })
-        } else {
-          caught(Error('The preview link missed its response deadline'), tags)
-        }
-        return privateResponse(cors(previewWaiting(req)))
-      },
-      env.CLOCK,
-    )
+    ? ((ms) =>
+      byDeadline(
+        (signal) => serve(req, env, signal, (env.CLOCK ?? system).now() + ms),
+        ms,
+        (elapsed, waits, waited) => {
+          if (waits.some(({ name }) => name == 'preview_prepare')) {
+            return privateResponse(cors(previewWaiting(req, true)))
+          }
+          let tags = {
+            request: 'preview link',
+            elapsed_ms: String(elapsed),
+            waiting: tagged(waits, 'handler'),
+            waited: tagged(waited, 'none'),
+          }
+          // A link an app's store held for most of its time met that store
+          // stalled, such as one the runtime has not started again after a
+          // deploy: the store's bug, filed with every other door that waited
+          // on it.
+          let store = stalledOn(waits, elapsed)
+          if (store) {
+            defect(Error('The Store did not answer the preview link in time'), {
+              ...tags,
+              store,
+            }, { fault: STORE_TIMEOUT })
+          } else {
+            caught(Error('The preview link missed its response deadline'), tags)
+          }
+          return privateResponse(cors(previewWaiting(req)))
+        },
+        env.CLOCK,
+      ))(previewMs())
     : serve(req, env)

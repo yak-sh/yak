@@ -52,7 +52,7 @@ import { APP_ROLES } from '@yaks/platform/app-authority'
 // namespace; we do not set it, because a test must not need the account.
 import type { Caller } from '@yaks/egress'
 import { sleep, system } from '@yaks/fp'
-import { before, readable, resending } from '@yaks/workerd/fetch'
+import { before, readable, resending, TIME_LEFT } from '@yaks/workerd/fetch'
 import { looped, LOOPED_WAIT, opaque } from '@yaks/durable-object/resets'
 import {
   AppWorkerTimeout,
@@ -220,6 +220,7 @@ let GRANT = '${GRANT}'
 let SELF = '${SELF}'
 let WARMING = '${WARMING}'
 let DISPATCH_TRACE = '${DISPATCH_TRACE}'
+let TIME_LEFT = '${TIME_LEFT}'
 let TUNNELED = ${JSON.stringify(tunneled)}
 let AI = ${JSON.stringify(ai)}
 let TYPED = ${JSON.stringify(typed)}
@@ -235,6 +236,19 @@ export default {
     let headers = new Headers(req.headers)
     let trace = headers.get(DISPATCH_TRACE)
     headers.delete(DISPATCH_TRACE)
+    // How long the kernel still waits for this answer. Each call the app
+    // makes back into the kernel says what is left of it, so the kernel ends
+    // that call first and files what it waited on, rather than the app
+    // wearing a timeout that was the platform's.
+    let left = Number(headers.get(TIME_LEFT) ?? NaN)
+    let end = Number.isFinite(left) ? Date.now() + left : null
+    headers.delete(TIME_LEFT)
+    let sent = (out) => {
+      if (end != null) {
+        out.headers.set(TIME_LEFT, String(Math.max(0, end - Date.now())))
+      }
+      return send(out)
+    }
     if (trace) {
       let [id, attempt] = trace.split(':')
       ctx?.tracing?.getActiveSpan?.()?.setAttributes?.({
@@ -273,7 +287,7 @@ export default {
       fetch: (input, init) => {
         let out = toward(input, init, (at) => origin + under + within(under)(at))
         out.headers.set(GRANT, held)
-        return send(out)
+        return sent(out)
       },
     })
     let mount = req.headers.get('x-yak-mount') || '/' + slug + '/'
@@ -286,7 +300,7 @@ export default {
           return origin + api + 'tunneled' + url.pathname + url.search
         })
         out.headers.set(GRANT, self)
-        return send(out)
+        return sent(out)
       },
     }
     // The models, as Workers AI's binding is called: what the model said,
@@ -817,6 +831,9 @@ let called = <T>(
         let attempt: DispatchTiming['attempts'][number] = { sent: age() }
         attempts.push(attempt)
         out.headers.set(DISPATCH_TRACE, `${id}:${attempts.length}`)
+        // The app's own calls back into the kernel end before this wait does
+        // (the shim's `sent`), so a stall behind them is filed where it is.
+        out.headers.set(TIME_LEFT, String(Math.max(0, ms - age())))
         let response = await script(dispatch, name, app, who, opts.cpuMs)
           .fetch(out, { signal: out.signal })
         attempt.headers = age()

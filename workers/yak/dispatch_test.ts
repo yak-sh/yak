@@ -1974,3 +1974,52 @@ test('worker recovery instruments refresh from directory claims and replace clie
   })
   assertEquals(m.seen().headers.get('x-yak-browsers'), null)
 })
+
+test('the worker is told how long the kernel still waits for it', async () => {
+  let m = mirror()
+  let env = { ...envOf(m.get), CLOCK: clock() } as Env
+  await ran(env, space, app, visit('/hello', { 'x-yak-time-left': '1' }), who)
+  assertEquals(m.seen().headers.get('x-yak-time-left'), '10000')
+})
+
+test("the app's calls back into the kernel carry what is left of its wait", async () => {
+  let dir = Deno.makeTempDirSync({ prefix: 'yak-shim-' })
+  try {
+    Deno.writeTextFileSync(`${dir}/entry.js`, shim(WORKER))
+    Deno.writeTextFileSync(
+      `${dir}/worker.js`,
+      `export default {
+        async fetch(req, env) {
+          await env.FILES.fetch('/a.png')
+          await env.STORE.fetch('query?q=.doc')
+          return new Response(req.headers.get('x-yak-time-left') ?? 'unsaid')
+        },
+      }`,
+    )
+    let { default: entry } = await import(`file://${dir}/entry.js`)
+    let asked: Request[] = []
+    let send = (r: Request) => {
+      asked.push(r)
+      return Promise.resolve(new Response('ok'))
+    }
+    let at = 'https://jeff.yaks.app/recipes/'
+    let res = await entry.fetch(
+      new Request(at, { headers: { 'x-yak-time-left': '9000' } }),
+      {},
+      {},
+      send,
+    )
+    assertEquals(await res.text(), 'unsaid')
+    let left = asked.map((r) => Number(r.headers.get('x-yak-time-left')))
+    assertEquals(left.length, 2)
+    assert(left.every((ms) => ms > 8000 && ms <= 9000), String(left))
+    asked = []
+    await entry.fetch(new Request(at), {}, {}, send)
+    assertEquals(asked.map((r) => r.headers.has('x-yak-time-left')), [
+      false,
+      false,
+    ])
+  } finally {
+    Deno.removeSync(dir, { recursive: true })
+  }
+})
