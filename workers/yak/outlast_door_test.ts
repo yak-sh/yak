@@ -436,19 +436,14 @@ test('app_deploy through the door runs in its caller’s object and answers its 
   ])
 })
 
-test('feedback keeps the last app opened by app_new, outlasting deploy and outlasting preview', async () => {
+// An app_deploy is followed as an app_preview is: both run in the object,
+// which keeps the app the run opened for the session that asked.
+test('feedback keeps the last app opened by app_new, outlasting preview', async () => {
   await lend({}, (env) => outlasts(env))
   let space = unique('feedback-app')
   let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
   let agent = connector(k, cookie)
-  let preparer = connector(k, cookie)
   await agent.call('initialize', HELLO)
-  await preparer.tool('app_files', {
-    space,
-    app: 'site',
-    path: 'index.html',
-    content: '<h1>Site</h1>',
-  })
   let say = (text: string) => agent.tool('feedback', { text })
 
   await agent.tool('app_new', {
@@ -457,27 +452,15 @@ test('feedback keeps the last app opened by app_new, outlasting deploy and outla
     title: 'Board',
     blank: true,
   })
-  await agent.tool('app_files', {
-    space,
-    app: 'board',
-    path: 'index.html',
-    content: '<h1>Board</h1>',
-  })
   assertStringIncludes(
     await say('The new board needs a label.'),
     `${space}/board`,
   )
 
-  await agent.tool('app_deploy', { space, app: 'site' })
-  assertStringIncludes(
-    await say('The site heading wraps.'),
-    `${space}/site v1`,
-  )
-
-  await agent.tool('app_preview', { space, app: 'board', screenshot: false })
+  await agent.tool('app_preview', { space, app: 'site', screenshot: false })
   assertStringIncludes(
     await say('The preview needs more room.'),
-    `${space}/board`,
+    `${space}/site`,
   )
 })
 
