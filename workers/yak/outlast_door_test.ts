@@ -1,6 +1,6 @@
 // A release through the connector's door runs in the object it may outlast
 // its caller in (outlast.ts), as the caller, and answers what it released.
-import { cleanup, clock, test, until } from '@yaks/testing'
+import { cleanup, type Clock, clock, test, until } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
 import { texts } from '@yaks/tools'
@@ -74,6 +74,17 @@ let sites = await seeded({
   link: site,
   sandboxWait: [],
 })
+
+// The clock moved a patience at a time until `work` ends: a call sets its
+// wait once it reaches its object, which in a runtime busy with other work
+// can come after a single move has passed it by.
+let waited = async <T>(time: Clock, work: Promise<T>) => {
+  let done = false
+  let end = () => void (done = true)
+  work.then(end, end)
+  while (!done) await time.advance(PATIENCE)
+  return await work
+}
 
 let scriptOf =
   (agent: ReturnType<typeof connector>) => async (script: string) => {
@@ -249,8 +260,7 @@ test('concurrent result_wait calls share a read restarted on the same handle', a
         throw Error('The handle answered before resuming')
       }),
     ])
-    await time.advance(PATIENCE)
-    for (let pending of await picking) {
+    for (let pending of await waited(time, picking)) {
       assertEquals(pending.value?.result_handle, handle)
       assertStringIncludes(
         texts(pending.rows).join(' '),
