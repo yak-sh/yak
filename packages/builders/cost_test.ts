@@ -41,3 +41,11 @@ test('a query naming build.cost sums its calls and their sessions', async () => 
   let [row] = await g.read(line`.entity.eid=b .fields=build.cost`)
   equal((row.build as { cost: number }).cost, 1.75)
 })
+
+test('a projected whole build leaves cost out unless the query names it', async () => {
+  let g = await built()
+  let [listing] = await g.read(line`.build .limit=64 .fields=build,failed`)
+  equal(listing.build as object, { key: 'k', outdated: false })
+  let [priced] = await g.read(line`.build .limit=64 .fields=build,build.cost`)
+  equal((priced.build as { cost: number }).cost, 1.75)
+})

@@ -227,7 +227,16 @@ export let derivedOf = (v: Vocab, derived: Derived = empty): Derived => {
   if (!byVocab) merged.set(v, byVocab = new WeakMap())
   let got = byVocab.get(derived)
   if (!got) {
-    byVocab.set(derived, got = { ...ladders(v), ...derived })
+    got = { ...ladders(v), ...derived }
+    for (let [path, expr] of Object.entries(got)) {
+      let [comp, prop] = path.split('.')
+      if (
+        expr.whole == null && v.def(comp)?.properties?.[prop]?.whole === false
+      ) {
+        got[path] = { ...expr, whole: false }
+      }
+    }
+    byVocab.set(derived, got)
     made.add(got)
   }
   return got

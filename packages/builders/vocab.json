@@ -170,6 +170,7 @@
           "$id": "urn:uuid:49019125-9457-4de7-8a1e-20ba8dc82b29",
           "type": "number",
           "computed": true,
+          "whole": false,
           "reads": [
             "call.source",
             "session.source",

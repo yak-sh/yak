@@ -313,6 +313,9 @@ export type PropSchema = {
   // to the status an entity wearing it reads as, plus `default` for one
   // wearing none (./status.ts).
   status?: Record<string, string>
+  // False leaves this property out of whole-component reads. A read that
+  // names the property still answers it.
+  whole?: boolean
   // On a computed property: the components on other entities it reads.
   reads?: string[]
   stamped?: boolean

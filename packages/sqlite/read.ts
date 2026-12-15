@@ -1385,11 +1385,16 @@ export let tagOf = (epoch: string, comp: string): string =>
 // An explicit property query opts into a derived value omitted by a whole
 // gather. Registries keep their identity so the projection caches still hit.
 let explicit = new WeakMap<Derived, Map<string, Derived>>()
-let requestedDerived = (query: And, derived: Derived): Derived => {
+let requestedDerived = (
+  query: And,
+  vocab: Vocab,
+  derived: Derived,
+): Derived => {
+  let all = derivedOf(vocab, derived)
   let wanted = new Set<string>()
   let path = (segments: string[]) => {
     let key = segments.join('.')
-    if (derived[key]?.whole === false) wanted.add(key)
+    if (all[key]?.whole === false) wanted.add(key)
   }
   map(query, (clause) => {
     if ('path' in clause) path(clause.path)
@@ -1403,7 +1408,7 @@ let requestedDerived = (query: And, derived: Derived): Derived => {
   return at(cache, key, () => ({
     ...derived,
     ...Object.fromEntries(
-      [...wanted].map((p) => [p, { ...derived[p], whole: true }]),
+      [...wanted].map((p) => [p, { ...all[p], whole: true }]),
     ),
   }))
 }
@@ -1424,7 +1429,7 @@ export let read = (
   let derived = opts.derived ?? NONE
   // What the filter pinned it computed once already: the rows are filled in
   // with that value (@yaks/sql `pinned`).
-  let asked = pinned(parsed, vocab, requestedDerived(parsed, derived))
+  let asked = pinned(parsed, vocab, requestedDerived(parsed, vocab, derived))
   // A query asking for no derived value a whole read leaves out, and pinning
   // none, reads its entities as the store's own get does, through `fetch`
   // where one is given. Either way, the entities are the query's own answer,

@@ -80,7 +80,6 @@ export let weighing: Hook = (bundles, tx) => {
 export let sessionCost: DerivedProp = {
   stable: true,
   tag: 'number',
-  whole: false,
   expr: (owner) =>
     sub(select({
       cols: [fn('sum', col('dollars', 'k'))],

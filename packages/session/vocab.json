@@ -810,6 +810,7 @@
           "$id": "urn:uuid:cd701af4-70cb-4e90-9832-3f460bf42a09",
           "type": "number",
           "computed": true,
+          "whole": false,
           "reads": [
             "entry.session",
             "cost.dollars"

@@ -158,18 +158,16 @@ let spaceActive = indexed(spaceActiveBefore, ordered)
  * directory store's derived-property registry (@yaks/sql `Derived`). Neither
  * is read with a whole component: a read names the one it asks for. */
 export let directoryDerived: Derived = {
-  'person.test': { stable: true, tag: 'bool', whole: false, expr: personTest },
+  'person.test': { stable: true, tag: 'bool', expr: personTest },
   'person.active': {
     stable: true,
     tag: 'time',
-    whole: false,
     expr: personActive,
   },
-  'space.test': { stable: true, tag: 'bool', whole: false, expr: spaceTest },
+  'space.test': { stable: true, tag: 'bool', expr: spaceTest },
   'space.active': {
     stable: true,
     tag: 'time',
-    whole: false,
     expr: spaceActive,
   },
 }

@@ -26,7 +26,6 @@ import {
  * only where a query names it. */
 export let buildCost: DerivedProp = {
   tag: 'number',
-  whole: false,
   expr: (owner) => {
     let calls = {
       from: table('call', 'c'),

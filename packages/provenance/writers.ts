@@ -54,19 +54,11 @@ let distinct = (owner: Expr) =>
 
 /** The SQL read of `authorship.writers`, for a store that composes the
  * `@yaks/provenance/tracker`: asked for by name, never in a whole row's read.
- *
- * ```ts
- * import { writers } from '@yaks/provenance/writers'
- * import { equal } from '@yaks/testing'
- *
- * equal(writers['authorship.writers'].whole, false)
- * ```
  */
 export let writers: Derived = {
   'authorship.writers': {
     tag: 'jsonb',
     stable: true,
-    whole: false,
     expr: distinct,
   },
 }

@@ -688,6 +688,7 @@
           "$id": "urn:uuid:ae3873bd-0929-4b91-818f-20f482c8d27e",
           "type": "boolean",
           "computed": true,
+          "whole": false,
           "description": "Whether this person is nobody's: a test account, a guest one of the fleet's numbers made, or a newcomer a browser did not open (directory-derived.ts `personTest`, @yaks/platform/bots `testIs`)."
         },
         "active": {
@@ -695,6 +696,7 @@
           "type": "string",
           "format": "date-time",
           "computed": true,
+          "whole": false,
           "description": "When this person was last active: the latest of their last use, their last sign-in and the latest activity of the spaces they own, the platform's own left out."
         }
       }
@@ -708,6 +710,7 @@
           "$id": "urn:uuid:ab161237-d13c-48c1-887e-6c07c1f3452b",
           "type": "boolean",
           "computed": true,
+          "whole": false,
           "description": "Whether this space is a test space: somebody is seated in it and everyone seated in it is a test account (`person.test`)."
         },
         "active": {
@@ -715,6 +718,7 @@
           "type": "string",
           "format": "date-time",
           "computed": true,
+          "whole": false,
           "description": "When this space was last active: the latest use of it or of any of its apps not in the trash."
         }
       }

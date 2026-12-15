@@ -344,6 +344,11 @@
           "type": "boolean",
           "description": "true = derived, never stored"
         },
+        "whole": {
+          "$id": "urn:uuid:037b3ad8-5b47-481c-8ea0-cfc280f4dbd1",
+          "type": "boolean",
+          "description": "false = a whole-component read leaves this property out; an explicit property read includes it"
+        },
         "reads": {
           "$id": "urn:uuid:6bb9e6ae-7c8f-4e8b-ae7e-11ab1b5e39f7",
           "type": "array",
