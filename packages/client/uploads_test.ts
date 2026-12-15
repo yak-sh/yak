@@ -12,11 +12,12 @@ import {
 import { artifactDoc } from '@yaks/blob/vocab'
 import { IDBFactory } from 'fake-indexeddb'
 import { ask as request, done } from './idb-requests.ts'
-import { client } from './mod.ts'
+import { client, WriteRefused } from './mod.ts'
 import { uploadDisk } from './upload-idb.ts'
 import {
   type UploadBundle,
   uploadedBytes,
+  uploadProgress,
   type UploadQueue,
   uploads,
 } from './uploads.ts'
@@ -368,6 +369,93 @@ test('cancel clears cached files and reopening names a file missing from the cac
   } finally {
     cache.close()
     first.close()
+  }
+})
+
+test('one refused pending upload leaves the rest of its batch free to register and send', async () => {
+  let kept = photo(1), refused = photo(2)
+  let { ask } = fixtures()
+  let saved: string[] = []
+  let queue = uploads({
+    ...disk(),
+    scope: 'batch',
+    store: () => ({
+      by: 'owner',
+      readOnce: () => Promise.resolve([]),
+      apply: (rows) => {
+        let names = rows.map((row) =>
+          (row.pending_upload as { name: string }).name
+        )
+        if (names.includes(refused.name)) {
+          throw new WriteRefused(rows, {
+            error: 'BadFile',
+            message: 'Choose a different name.',
+          })
+        }
+        saved.push(...names)
+        return Promise.resolve()
+      },
+    }),
+    ask,
+  })
+  try {
+    let [one, two] = await queue.add([kept, refused])
+    let rows = await until(
+      queue,
+      (rows) => rows.every((row) => row.upload_result || row.upload_failed),
+    )
+    equal(saved, [kept.name])
+    ok(rows.find((row) => row.entity.eid === one)?.upload_result)
+    let failed = rows.find((row) => row.entity.eid === two)!
+    equal(uploadProgress(failed, true).state, 'failed')
+    equal((await queue.file(two))?.size, refused.size)
+  } finally {
+    queue.close()
+  }
+})
+
+test('a form accepting whole files gets the original bytes and name, including after a retry', async () => {
+  let file = photo(1)
+  let requests: RequestInit[] = []
+  let time = clock()
+  let queue = uploads({
+    ...disk(),
+    scope: 'icon',
+    parts: false,
+    clock: time,
+    ask: (_path, init) => {
+      requests.push(init)
+      if (requests.length == 1) {
+        throw Object.assign(new Error('Unavailable'), { status: 503 })
+      }
+      return Promise.resolve({
+        eid: 'a'.repeat(64),
+        attachment: 'icon',
+        url: '/icon',
+        mime: file.type,
+        bytes: file.size,
+      })
+    },
+  })
+  try {
+    let [eid] = await queue.add([file])
+    let [row] = await until(queue, ([row]) => !!row?.upload_waiting)
+    let progress = uploadProgress(row, queue.online)
+    equal(progress.state, 'retrying')
+    ok(progress.message.includes('device'))
+    ok(!progress.message.includes('Unavailable'))
+    equal(uploadProgress(row, false).state, 'waiting')
+    equal((await queue.file(eid))?.size, file.size)
+    await time.advance(1000)
+    await until(queue, ([row]) => !!row?.upload_result)
+    equal(requests.length, 2)
+    for (let { body, headers } of requests) {
+      ok(body instanceof Blob)
+      equal(await body.arrayBuffer(), await file.arrayBuffer())
+      equal(new Headers(headers).get('x-yak-name'), file.name)
+    }
+  } finally {
+    queue.close()
   }
 })
 

@@ -1,4 +1,9 @@
-import { type UploadBundle, uploadedBytes, uploads } from '@yaks/client/uploads'
+import {
+  type UploadBundle,
+  uploadedBytes,
+  uploadProgress,
+  uploads,
+} from '@yaks/client/uploads'
 import { mint } from '@yaks/graph'
 import { surface } from '@yaks/react/draw'
 import { Button, Check, Drop, ErrorNotice, Field, Form } from '@yaks/ui/parts'
@@ -15,14 +20,12 @@ export type { PhotoInput }
 
 let permission =
   'I’m an adult and have the right to use these photos. I have express permission to draw each person pictured, including permission from a parent or guardian for each child.'
-let status = (row: UploadBundle) =>
-  row.upload_result
-    ? 'Uploaded'
-    : row.upload_failed
-    ? row.upload_failed.reason
-    : row.upload_waiting
-    ? 'Waiting to retry'
-    : Math.floor(uploadedBytes(row) * 100 / row.upload.bytes) + '% uploaded'
+let status = (row: UploadBundle, online: boolean) => {
+  let { state, message } = uploadProgress(row, online)
+  return state == 'pending' && row.upload_sending
+    ? Math.floor(uploadedBytes(row) * 100 / row.upload.bytes) + '% uploaded'
+    : message
+}
 
 type Browser = {
   fetch: (url: string, init: RequestInit) => Promise<Response>
@@ -206,7 +209,7 @@ export let photoPicker = (
         { role: 'status' },
         !agreed && !row.upload_result && !failure
           ? 'Saved on this device. Confirm permission to upload.'
-          : status(row),
+          : status(row, state!.queue.online),
       ),
     )
   }

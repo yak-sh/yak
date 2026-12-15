@@ -5,9 +5,10 @@ import {
   type UploadBundle,
   uploadedBytes,
   type UploadInput,
+  uploadProgress,
   type UploadQueue,
 } from '@yaks/client/uploads'
-import { dropped } from './upload-files.ts'
+import { dropped, type Selection } from './upload-files.ts'
 
 /** File chooser options for a kit drop zone. */
 export type UploadZone = {
@@ -19,15 +20,6 @@ export type UploadZone = {
   image?: { src?: string; limit: number }
 }
 
-let display = (row: UploadBundle, online: boolean): string => {
-  if (row.upload_result) return 'Uploaded'
-  if (row.upload_failed) return 'Not uploaded'
-  if (!online) return 'Waiting for a connection'
-  if (row.upload_waiting) return 'Trying again soon'
-  if (row.upload_sending) return 'Uploading'
-  return 'Waiting its turn'
-}
-
 let item = (
   row: UploadBundle,
   online: boolean,
@@ -35,11 +27,13 @@ let item = (
   cancel: (eid: string) => void,
 ) => {
   let { upload, upload_failed: failure } = row
+  let { state, message } = uploadProgress(row, online)
+  let note = state != 'pending' && state != 'done'
   return h(
     Drop.Item,
-    { key: row.entity.eid, mod: failure && 'failed' },
+    { key: row.entity.eid, mod: failure ? 'failed' : note && 'unread' },
     h(Drop.Name, { title: upload.path }, upload.path),
-    h(Drop.Size, {}, display(row, online)),
+    !note && h(Drop.Size, {}, message),
     !row.upload_result && !failure && h(Drop.Progress, {
       'aria-label': `Upload progress for ${upload.path}`,
       value: uploadedBytes(row),
@@ -55,9 +49,7 @@ let item = (
       'aria-label': `${failure?.missing ? 'Remove' : 'Cancel'} ${upload.path}`,
       onClick: () => cancel(row.entity.eid),
     }, failure?.missing ? 'Remove' : 'Cancel'),
-    failure && h(Drop.Note, {}, failure.reason),
-    row.upload_waiting?.reason &&
-      h(Drop.Note, {}, row.upload_waiting.reason),
+    note && h(Drop.Note, { role: 'status' }, message),
   )
 }
 
@@ -110,6 +102,7 @@ export let bindUploads = (
   let over = false
   let problem = ''
   let pending: UploadInput[] = []
+  let unread: string[] = []
   let preview: string | undefined
 
   let clearPreview = () => {
@@ -121,13 +114,15 @@ export let bindUploads = (
     problem = error instanceof Error ? error.message : String(error)
     draw()
   }
-  let save = async (files: Promise<UploadInput[]> | UploadInput[]) => {
+  let save = async (selection: Promise<Selection> | Selection) => {
     if (!ready || saving) return
     saving = true
     problem = ''
     draw()
     try {
-      let chosen = await files
+      let { files: chosen, unread: skipped } = await selection
+      unread = skipped
+      if (!chosen.length) return
       if (image) {
         let [first] = chosen
         if (!first) return
@@ -159,7 +154,7 @@ export let bindUploads = (
     let input = event.currentTarget as HTMLInputElement
     let files = Array.from(input.files ?? [])
     input.value = ''
-    if (files.length && !pending.length) void save(files)
+    if (files.length && !pending.length) void save({ files, unread: [] })
   }
   let open = () => {
     problem = ''
@@ -215,7 +210,7 @@ export let bindUploads = (
             let files = Array.from(event.clipboardData?.files ?? [])
             if (!image || !files.length) return
             event.preventDefault()
-            if (!disabled) void save(files)
+            if (!disabled) void save({ files, unread: [] })
           },
         },
         h(Drop.File, {
@@ -255,6 +250,13 @@ export let bindUploads = (
           h(Drop.Choose, {}, 'Choose folder'),
         ),
       ),
+      !!unread.length && h(
+        Drop.Said,
+        { role: 'alert' },
+        `Couldn’t read ${
+          unread.join(', ')
+        }. Check access and choose those files separately.`,
+      ),
       !image && (problem || saving || !ready || !queue.online) &&
         h(
           Drop.Said,
@@ -270,18 +272,27 @@ export let bindUploads = (
         ? h(Button, {
           type: 'button',
           disabled: saving,
-          onClick: () => ready ? void save(pending) : open(),
+          onClick: () => ready ? void save({ files: pending, unread }) : open(),
         }, 'Retry')
         : null,
+      problem && pending.length > 0 && h(Button, {
+        type: 'button',
+        onClick: () => {
+          clearPreview()
+          pending = []
+          problem = ''
+          draw()
+        },
+      }, 'Clear selection'),
       image &&
         h(
           Drop.Said,
           { role: 'status' },
-          problem || latest?.upload_failed?.reason ||
-            (saving || inFlight
-              ? queue.online ? 'Saving…' : 'Will save when you reconnect'
-              : latest?.upload_result
-              ? 'Saved'
+          problem ||
+            (saving
+              ? 'Saving…'
+              : latest
+              ? uploadProgress(latest, queue.online).message
               : ''),
         ),
       image && !problem && latest?.upload_failed &&
@@ -289,6 +300,16 @@ export let bindUploads = (
           type: 'button',
           onClick: () => void queue.retry(latest.entity.eid).catch(failed),
         }, 'Retry'),
+      image && latest && !latest.upload_result && !pending.length && !saving &&
+        h(Button, {
+          type: 'button',
+          onClick: () =>
+            void queue.cancel(latest.entity.eid).then(() => {
+              clearPreview()
+              problem = ''
+              draw()
+            }, failed),
+        }, 'Cancel'),
       !image && progress(rows),
       !image && h(
         Drop.Chosen,

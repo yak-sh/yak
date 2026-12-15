@@ -12,6 +12,7 @@ export let bindConnectionIcon = (
   let connection = root.dataset.connectionIcon!
   let queue = uploads({
     scope: JSON.stringify([page, person, connection, 'icon']),
+    parts: false,
     ask: async (_, init) => {
       let body = new FormData()
       body.set('do', 'icon')

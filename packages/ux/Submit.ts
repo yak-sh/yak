@@ -1,11 +1,12 @@
 /** Controlled loading and submission with durable drafts. Domain data and
  * transport are supplied through callbacks. @module */
 import { createElement as h, type JSX, useEffect, useRef } from 'react'
+import { caught } from '@yaks/client/caught'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Button, ErrorNotice, Form, Loading } from '@yaks/ui/parts'
 import { type Drafts, useDraft, useDrafts } from './host.ts'
-import { type Path, put, type Values } from './field-values.ts'
+import { type Path, put, valueAt, type Values } from './field-values.ts'
 
 /** Page state; the durable draft is the source of values. */
 export type SubmitState<T = unknown> = {
@@ -137,26 +138,24 @@ export let Submit = <T>(
   }
   let file = async (path: (string | number)[], chosen: File) => {
     if (latest.current.sending) return
-    change({
-      sending: true,
-      said: undefined,
-      values: put(
-        latest.current.values ?? initial(content),
-        path,
-        undefined,
-      ),
-    })
-    let result = await sendFile(at, path, chosen)
-    change(
-      typeof result == 'string' ? { sending: false, said: result } : {
+    emit({ sending: true, said: undefined })
+    let result: Awaited<ReturnType<Upload>>
+    try {
+      result = await sendFile(at, path, chosen)
+    } catch (error) {
+      caught(error, 'uploading a form file')
+      result =
+        `Couldn’t confirm the upload of ${chosen.name}. Choose the file again to retry.`
+    }
+    let answers = latest.current.values ?? initial(content)
+    if (typeof result == 'string') {
+      let kept = valueAt(answers, path)
+      return emit({
         sending: false,
-        values: put(
-          latest.current.values ?? initial(content),
-          path,
-          result.value,
-        ),
-      },
-    )
+        said: kept ? `${result} Your previous file is still attached.` : result,
+      })
+    }
+    change({ sending: false, values: put(answers, path, result.value) })
   }
   let sent: Send = async (at, values, signs) => {
     let before = drafts.text(place)

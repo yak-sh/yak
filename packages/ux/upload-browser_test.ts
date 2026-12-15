@@ -4,7 +4,7 @@ import type {
   UploadQueue,
 } from '@yaks/client/uploads'
 import { mint } from '@yaks/graph'
-import { equal, ok, test } from '@yaks/testing'
+import { equal, ok, test, until } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { bindUploads } from './upload-browser.ts'
 
@@ -124,22 +124,49 @@ test('the kit drop zone shows a storage refusal and can retry the same folder', 
   }
 })
 
+let chooser = (add: UploadQueue['add']): UploadQueue => ({
+  ready: Promise.resolve(),
+  online: true,
+  file: () => Promise.resolve(undefined),
+  watch: () => ({ value: [], subscribe: () => () => {}, close: () => {} }),
+  add,
+  retry: () => Promise.resolve(),
+  cancel: () => Promise.resolve(),
+  close: () => {},
+})
+
 test('an icon can be pasted onto its preview and queues only one file', async () => {
   let { document, Event } = parseHTML('<html><body><main></main></body></html>')
   let root = document.querySelector('main')!
   let picked = Promise.withResolvers<UploadInput[]>()
-  let queue: UploadQueue = {
-    ready: Promise.resolve(),
-    online: true,
-    file: () => Promise.resolve(undefined),
-    watch: () => ({ value: [], subscribe: () => () => {}, close: () => {} }),
-    add: (files) => {
-      picked.resolve(Array.from(files))
-      return Promise.resolve([mint()])
-    },
-    retry: () => Promise.resolve(),
-    cancel: () => Promise.resolve(),
+  let rows: UploadBundle[] = []
+  let eid = mint()
+  let queue = chooser((files) => {
+    picked.resolve(Array.from(files))
+    rows.push({
+      entity: { eid },
+      upload: {
+        name: 'first.png',
+        path: 'first.png',
+        mime: 'image/png',
+        bytes: 3,
+        queue: 'icon',
+        at: '2026-11-28T00:00:00.000Z',
+        status: 'waiting',
+      },
+      upload_waiting: { reason: 'The space is full.' },
+    })
+    return Promise.resolve([eid])
+  })
+  queue.watch = () => ({
+    value: rows,
+    subscribe: () => () => {},
     close: () => {},
+  })
+  queue.cancel = (id) => {
+    equal(id, eid)
+    rows.pop()
+    return Promise.resolve()
   }
   let off = bindUploads(root, queue, {
     label: 'Icon',
@@ -165,6 +192,69 @@ test('an icon can be pasted onto its preview and queues only one file', async ()
         'blob:',
       ),
     )
+    await until(() => root.textContent?.includes('The space is full.'))
+    ok(root.textContent?.includes('device'))
+    let cancel = root.querySelector('button')!
+    equal(cancel.textContent, 'Cancel')
+    cancel.dispatchEvent(new Event('click', { bubbles: true }))
+    await Promise.resolve()
+    equal(
+      root.querySelector('.Drop_Zone img')?.getAttribute('src'),
+      'https://example.com/icon.png',
+    )
+  } finally {
+    off()
+  }
+})
+
+test('one unreadable file leaves its siblings queued and identifies only the files to choose again', async () => {
+  let { document, Event } = parseHTML('<html><body><main></main></body></html>')
+  let root = document.querySelector('main')!
+  let file = new File(['photo'], 'lake.jpg')
+  let saved: UploadInput[] = []
+  let queue = chooser((files) => {
+    saved = Array.from(files)
+    return Promise.resolve([mint()])
+  })
+  let off = bindUploads(root, queue)
+  try {
+    await queue.ready
+    let next = [
+      [{
+        isFile: true,
+        name: 'lost.jpg',
+        file: (_ok: unknown, no: (error: unknown) => void) =>
+          no(new Error('No access')),
+      }, {
+        isFile: true,
+        name: file.name,
+        file: (ok: (file: File) => void) => ok(file),
+      }],
+      [],
+    ]
+    let event = new Event('drop', { bubbles: true, cancelable: true })
+    Object.assign(event, {
+      dataTransfer: {
+        types: ['Files'],
+        files: [],
+        items: [{
+          kind: 'file',
+          webkitGetAsEntry: () => ({
+            isFile: false,
+            name: 'Holiday',
+            createReader: () => ({
+              readEntries: (ok: (entries: unknown[]) => void) =>
+                ok(next.shift()!),
+            }),
+          }),
+        }],
+      },
+    })
+    root.querySelector('.Drop_Zone')!.dispatchEvent(event)
+    await until(() => !root.textContent?.includes('Saving'))
+    equal(saved, [{ file, path: 'Holiday/lake.jpg' }])
+    ok(root.textContent?.includes('Holiday/lost.jpg'))
+    ok(!root.querySelector('input')?.disabled)
   } finally {
     off()
   }

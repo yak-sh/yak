@@ -1,49 +1,52 @@
+import { caught } from '@yaks/client/caught'
 import type { UploadInput } from '@yaks/client/uploads'
 
-let children = async (
-  entry: FileSystemDirectoryEntry,
-): Promise<FileSystemEntry[]> => {
-  let reader = entry.createReader()
-  let all: FileSystemEntry[] = []
-  for (;;) {
-    let batch = await new Promise<FileSystemEntry[]>((ok, no) =>
-      reader.readEntries(ok, no)
-    )
-    if (!batch.length) return all
-    all.push(...batch)
-  }
-}
+export type Selection = { files: UploadInput[]; unread: string[] }
 
+// Keep what the directory reader has already returned if a later page fails.
+// Each child can fail independently, including a directory inside another.
 let read = async (
   entry: FileSystemEntry,
+  selection: Selection,
   parent = '',
-): Promise<UploadInput[]> => {
+): Promise<void> => {
   let path = parent + entry.name
-  if (entry.isFile) {
-    let file = await new Promise<File>((ok, no) =>
-      (entry as FileSystemFileEntry).file(ok, no)
-    )
-    return [{ file, path }]
+  try {
+    if (entry.isFile) {
+      let file = await new Promise<File>((ok, no) =>
+        (entry as FileSystemFileEntry).file(ok, no)
+      )
+      selection.files.push({ file, path })
+      return
+    }
+    let reader = (entry as FileSystemDirectoryEntry).createReader()
+    for (;;) {
+      let batch = await new Promise<FileSystemEntry[]>((ok, no) =>
+        reader.readEntries(ok, no)
+      )
+      if (!batch.length) return
+      for (let child of batch) await read(child, selection, path + '/')
+    }
+  } catch (error) {
+    selection.unread.push(path)
+    caught(error, 'reading a dropped file or folder')
   }
-  let files: UploadInput[] = []
-  for (let child of await children(entry as FileSystemDirectoryEntry)) {
-    files.push(...await read(child, path + '/'))
-  }
-  return files
 }
 
-// A drop's transfer is only readable during the event. Grab the file handles
-// before walking any directory, and keep the file list for hosts without entries.
-export let dropped = async (data: DataTransfer): Promise<UploadInput[]> => {
+// Only the drop event can read the transfer, so take every handle before
+// walking any directory. Hosts without entries supply a plain file list.
+export let dropped = async (data: DataTransfer): Promise<Selection> => {
   let files = Array.from(data.files)
   let items = Array.from(data.items ?? []).filter((item) => item.kind == 'file')
     .map((item) => item.webkitGetAsEntry?.() ?? item.getAsFile())
-  if (!items.length) return files
-  let all: UploadInput[] = []
+  let selection: Selection = { files: [], unread: [] }
   for (let item of items) {
     if (!item) continue
-    if ('isFile' in item) all.push(...await read(item))
-    else all.push(item)
+    if ('isFile' in item) await read(item, selection)
+    else selection.files.push(item)
   }
-  return all.length ? all : files
+  if (!selection.files.length && !selection.unread.length) {
+    selection.files = files
+  }
+  return selection
 }

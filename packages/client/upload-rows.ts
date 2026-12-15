@@ -1,4 +1,5 @@
 import type { FileHash, Uploaded } from '@yaks/blob/browser'
+import { type Progress, progress } from '@yaks/effects/progress'
 import type { Bundle, Eid } from '@yaks/graph'
 import type { PropSchema, VocabDoc } from '@yaks/vocab'
 
@@ -116,3 +117,34 @@ export let uploadedBytes = (
       Math.min(upload_parts!.size, upload.bytes - (n - 1) * upload_parts!.size),
     0,
   )
+
+/** A queue row only appears after the browser commits the file. A receipt
+ * replaces the bytes, and a missing file must be picked again. */
+export let uploadProgress = (
+  row: UploadBundle,
+  online: boolean,
+): Progress => {
+  let { upload_failed: failure, upload_waiting: wait } = row
+  let kept = !online || failure || wait
+  return progress({
+    state: row.upload_result
+      ? 'done'
+      : failure
+      ? 'failed'
+      : wait
+      ? 'retry'
+      : 'pending',
+    waiting: !online,
+  }, {
+    kept: kept && !failure?.missing ? 'Saved on this device.' : undefined,
+    pending: row.upload_sending ? 'Uploading' : 'Waiting its turn',
+    waiting: 'Upload resumes when you reconnect.',
+    retrying:
+      (wait?.reason ?? 'The upload service hasn’t confirmed this file.') +
+      ' We’ll retry automatically.',
+    failed: failure && !failure.missing
+      ? `${failure.reason} You can retry this upload.`
+      : failure?.reason ?? '',
+    done: 'Uploaded',
+  })
+}

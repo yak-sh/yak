@@ -696,6 +696,31 @@ test('a refused file upload keeps the form and lets the same file be tried again
   equal(p.sent, [{ people: [{ resume: 'retry' }] }])
 })
 
+test('a failed replacement leaves the previous file attached and the form usable', async () => {
+  let open = returning()
+  {
+    await using p = await page(
+      files,
+      undefined,
+      undefined,
+      open(),
+      undefined,
+      (_at, _question, file) => {
+        if (file.name == 'new.pdf') throw new Error('Provider offline')
+        return Promise.resolve({ eid: 'kept-file' })
+      },
+    )
+    await p.file('people.0.resume', new File(['first'], 'resume.pdf'))
+    await p.file('people.0.resume', new File(['second'], 'new.pdf'))
+    equal(p.state().sending, false)
+    equal(p.$('[role=alert]').textContent?.includes('new.pdf'), true)
+    equal(p.$('[role=alert]').textContent?.includes('Provider offline'), false)
+  }
+  await using p = await page(files, undefined, undefined, open())
+  await p.submit()
+  equal(p.sent, [{ people: [{ resume: 'kept-file' }] }])
+})
+
 test('an uploaded file answer survives closing its tab', async () => {
   let open = returning()
   {

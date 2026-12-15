@@ -2,6 +2,7 @@ import { type Ask, type Uploaded, uploading } from '@yaks/blob/browser'
 import { type Clock, same, system } from '@yaks/fp'
 import { type Eid, mint } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
+import { caught } from './caught.ts'
 import { type Client, replica } from './replica.ts'
 import { uploadDisk } from './upload-idb.ts'
 import {
@@ -16,7 +17,12 @@ import {
 import { type UploadStore, uploadStore } from './upload-store.ts'
 import type { Watch } from './watch.ts'
 
-export { type UploadBundle, uploadedBytes, uploadWords } from './upload-rows.ts'
+export {
+  type UploadBundle,
+  uploadedBytes,
+  uploadProgress,
+  uploadWords,
+} from './upload-rows.ts'
 export { unsent } from './upload-idb.ts'
 export type { Uploaded } from '@yaks/blob/browser'
 
@@ -43,6 +49,7 @@ export type UploadQueue = {
 }
 
 type NetworkError = {
+  outcome?: string
   code?: string
   status?: number
   retry?: { after?: number }
@@ -74,6 +81,7 @@ let FULL = 5 * 60_000
 // storage) is tried again, so a photo is never left behind by a fault that
 // may pass.
 let refused = (error: unknown) =>
+  (error as NetworkError | null)?.outcome == 'refused' ||
   (error as NetworkError | null)?.status != null && !transient(error)
 
 let message = (error: unknown) =>
@@ -93,6 +101,8 @@ export type UploadOptions = {
     init: Parameters<Ask>[1],
     eid?: Eid,
   ) => ReturnType<Ask>
+  /** Send small files whole when the host accepts only file bodies (default: parts). */
+  parts?: boolean
   /** Supply the app's store after resolving the queue's scope. */
   store?: () => UploadStore | undefined
   /** Keep receipts across reloads until cancel removes them from the form.
@@ -155,7 +165,8 @@ export let uploadQueue = (
   let visible = opts.visible ??
     (() => globalThis.document?.visibilityState != 'hidden')
   let locks = opts.locks ?? globalThis.navigator?.locks
-  let report = opts.report ?? ((error: unknown) => console.error(error))
+  let report = opts.report ??
+    ((error: unknown) => caught(error, 'upload queue'))
   let storage = opts.storage ?? globalThis.navigator?.storage
   let broadcast = opts.broadcast ??
     ((name: string) =>
@@ -243,17 +254,24 @@ export let uploadQueue = (
 
   // A file's row in this person's pending list, written before its bytes
   // go: a batch chosen together is written at once, and a file waits for its
-  // batch's write rather than writing its own.
-  let registering = new Map<Eid, Promise<void>>()
+  // batch's write. A refused batch committed nothing. Let each file register
+  // separately on its own turn so one refusal cannot fail another file.
+  let registering = new Map<Eid, Promise<boolean>>()
   let register = (rows: UploadRow[]) => {
-    if (!saved) return Promise.resolve()
+    if (!saved) return Promise.resolve(true)
     let batch = (async () => {
-      await saved.add(rows)
+      try {
+        await saved.add(rows)
+      } catch (error) {
+        if (rows.length > 1 && refused(error)) return false
+        throw error
+      }
       await Promise.all(
         rows.map(({ eid }) =>
           disk.change(eid, (row) => ({ ...row, registered: true }))
         ),
       )
+      return true
     })()
     for (let { eid } of rows) registering.set(eid, batch)
     let done = () => {
@@ -281,10 +299,12 @@ export let uploadQueue = (
     // The write may wait on the connection as long as it takes; this file's
     // turn (and its lock) ends when it is stopped.
     if (!row.registered) {
-      await Promise.race([
-        registering.get(eid) ?? register([row]),
-        stopping(signal),
-      ])
+      let batch = registering.get(eid)
+      let stop = stopping(signal)
+      if (!batch || !await Promise.race([batch, stop])) {
+        signal.throwIfAborted()
+        await Promise.race([register([row]), stop])
+      }
     }
     signal.throwIfAborted()
     await publish([row], 'sending')
@@ -295,7 +315,7 @@ export let uploadQueue = (
       name: row.upload.name,
       signal,
       lanes: 1,
-      parts: true,
+      parts: opts.parts ?? true,
       patience: 2 ** Math.min(4, attempts.get(eid) ?? 0),
       clock: time,
       hash: row.hash,
@@ -356,7 +376,11 @@ export let uploadQueue = (
         await publish(
           [row],
           online() && !signal.aborted ? 'waiting' : undefined,
-          full(error) ? { reason: message(error) } : {},
+          full(error)
+            ? { reason: message(error) }
+            : (error as NetworkError | null)?.status == 429
+            ? { reason: 'The upload service is busy.' }
+            : {},
         )
       }
       return
