@@ -21,6 +21,7 @@
 //
 // A page with a Content-Security-Policy of its own is given the scripts'
 // hashes (@yaks/platform/woven `admitted`).
+import { part } from '@yaks/effects/progress'
 import type { Bar } from '@yaks/platform/visits'
 import { type Kept, sharing } from '@yaks/fp'
 import { inline, type Script, type Sourced, tagged } from '@yaks/platform/woven'
@@ -34,15 +35,15 @@ import { SEEN } from '@yaks/platform/ladder'
 type Assets = { fetch: (req: Request) => Promise<Response> }
 
 let FILES = [
-  '/report.js',
-  '/release.js',
-  '/badge.js',
-  '/visit.js',
-  '/location.js',
-  '/edit.js',
-  '/_install.js',
-  '/seen.js',
-]
+  'report.js',
+  'release.js',
+  'badge.js',
+  'visit.js',
+  'location.js',
+  'edit.js',
+  '_install.js',
+  'seen.js',
+] as const
 
 /** The platform's scripts a page wears beyond the reporter and the release
  * listener: the badge, opening `badge` unless it is null; a draft's preview
@@ -73,29 +74,55 @@ export type Scripts = {
   referral?: { app: string; origin: string }
 }
 
-// A script inline, and the name of its file.
-type Filed = Script & { file: string }
-type Woven = { scripts: Filed[]; name: string }
+type Filename = typeof FILES[number]
+type Share = <K, T>(
+  kept: Kept<K, T>,
+  key: K,
+  read: () => Promise<T>,
+) => Promise<T>
+type Woven = { scripts: Map<Filename, Script>; name: string }
 
-let read = async (assets: Assets): Promise<Woven> => {
-  let scripts = await Promise.all(FILES.map(async (path): Promise<Filed> => {
-    let res = await assets.fetch(new Request(`https://assets.invalid${path}`))
-    if (!res.ok) throw new Error(`page script ${path}: ${res.status}`)
-    return { ...await inline(await res.text()), file: path.slice(1) }
+// Keep each successful read for the deploy. Only a complete set is reusable
+// as a whole. A partial page has its own name so the release listener can
+// catch up once the missing script is available.
+let held = new WeakMap<Assets, Woven>()
+let reads = FILES.map((file) => ({ file, kept: new WeakMap<Assets, Script>() }))
+let opening: Script | undefined
+
+let read = async (
+  assets: Assets,
+  share: Share,
+  failed?: (error: unknown) => void,
+): Promise<Woven> => {
+  let complete = held.get(assets)
+  if (complete) return complete
+  let scripts = new Map<Filename, Script>()
+  let hashes = await Promise.all(reads.map(async ({ file, kept }) => {
+    let load = () =>
+      share(kept, assets, async () => {
+        let res = await assets.fetch(
+          new Request(`https://assets.invalid/${file}`),
+        )
+        if (!res.ok) throw new Error(`page script /${file}: ${res.status}`)
+        return await inline(await res.text())
+      })
+    let result = failed
+      ? await part(load, failed)
+      : { ok: true, value: await load() }
+    if (!result.ok) return ''
+    scripts.set(file, result.value)
+    return result.value.hash
   }))
   let sum = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(scripts.map(({ hash }) => hash).join(' ')),
+    new TextEncoder().encode(hashes.join(' ')),
   )
   let name = [...new Uint8Array(sum).slice(0, 5)]
     .map((b) => b.toString(16).padStart(2, '0')).join('')
-  return { scripts, name }
+  let answer = { scripts, name }
+  if (scripts.size == FILES.length) held.set(assets, answer)
+  return answer
 }
-
-// Read once per isolate: the files are the deploy's own and never change
-// under it. A failed read is not kept, so the next page asks again.
-let held = new WeakMap<Assets, Woven>()
-let opening: Promise<Script> | undefined
 
 /** The platform's scripts this deploy weaves into pages, by one name of
  * their bytes. The release listener's tag carries the name its page was
@@ -104,19 +131,14 @@ let opening: Promise<Script> | undefined
  * (release-browser.js). */
 export let scriptsName = async (
   assets: Assets,
-  share: <K, T>(
-    kept: Kept<K, T>,
-    key: K,
-    read: () => Promise<T>,
-  ) => Promise<T> = sharing,
-) => (await share(held, assets, () => read(assets))).name
+  share: Share = sharing,
+) => (await read(assets, share)).name
 
 /** The tags for a page mounted at `at`, of release `version`, wearing
  * `worn`, and the hashes a policy needs to admit them. A page of a draft's
  * preview link (preview.ts) carries the release and address listeners, told the
- * `draft` it follows (`data-yak-draft`). A page whose scripts could not be
- * read is served without them, and the failure is reported: a page that
- * paints without its reporter beats one that fails. */
+ * `draft` it follows (`data-yak-draft`). An unavailable script is reported
+ * and omitted independently of the others. */
 export let pageScript = async (
   assets: Assets,
   at: string,
@@ -136,23 +158,31 @@ export let pageScript = async (
     referral,
   }: Scripts,
   failed: (error: unknown) => void,
-  share: <K, T>(
-    kept: Kept<K, T>,
-    key: K,
-    read: () => Promise<T>,
-  ) => Promise<T> = sharing,
+  share: Share = sharing,
 ) => {
   try {
-    let { scripts, name } = await share(held, assets, () => read(assets))
-    let [report, release, badged, barred, location, pencil, install, ran] =
-      scripts.map((s): Script | Sourced => files ? { src: files(s.file) } : s)
+    let { scripts, name } = await read(assets, share, failed)
+    let worn: [Script | Sourced, Record<string, string>?][] = []
+    let add = (file: Filename, attrs?: Record<string, string>) => {
+      // A page without an inline policy can load the public file even if
+      // the local asset read failed. If addressing fails, keep its bytes.
+      if (files) {
+        try {
+          worn.push([{ src: files(file) }, attrs])
+          return
+        } catch (error) {
+          failed(error)
+        }
+      }
+      let script = scripts.get(file)
+      if (script) worn.push([script, attrs])
+    }
     if (draft) {
-      return tagged(at, version, [
-        [report, { 'data-yak-trail': '' }],
-        [pencil, { 'data-yak-sidecar': FEEDBACK_PILL }],
-        [location],
-        [release, { 'data-yak-draft': draft }],
-      ])
+      add('report.js', { 'data-yak-trail': '' })
+      add('edit.js', { 'data-yak-sidecar': FEEDBACK_PILL })
+      add('location.js')
+      add('release.js', { 'data-yak-draft': draft })
+      return tagged(at, version, worn)
     }
     let doors: Record<string, string> = api ? { 'data-yak-api': api } : {}
     // Where the page's timings go: its opens, and the pencil's saves.
@@ -162,63 +192,59 @@ export let pageScript = async (
     let follow: Record<string, string> = repair && !api
       ? { 'data-yak-repair': repairKey ?? '' }
       : {}
-    let worn: [Script | Sourced, Record<string, string>][] = [
-      [release, {
-        ...doors,
-        ...follow,
-        'data-yak-scripts': name,
-        ...referral
-          ? {
-            'data-yak-referral-app': referral.app,
-            'data-yak-referral-origin': referral.origin,
-          }
-          : {},
-      }],
-      [location, {}],
-      [install, {}],
-    ]
+    // The early error buffer, the hold on its first paint until its sheets
+    // are in (@yaks/platform/hold) and the observer of the page's opening,
+    // which must see it from its start, before the reporter they hand to.
+    opening ??= await inline(
+      `${EARLY_REPORT}\n;${holdProgram}\n;${openScript()}`,
+    )
+    worn.push([opening, { 'data-yak-open': `${timings}?open=1` }])
+    add('report.js', follow)
+    add('release.js', {
+      ...doors,
+      ...follow,
+      'data-yak-scripts': name,
+      ...referral
+        ? {
+          'data-yak-referral-app': referral.app,
+          'data-yak-referral-origin': referral.origin,
+        }
+        : {},
+    })
+    add('location.js')
+    add('_install.js')
     // The home app's doors are the apex's, which count its visits as the
     // funnel's own steps (funnel.ts `loaded`).
     if (!api) {
-      worn.push([ran, { 'data-yak-seen': at.replace(/\/$/, '') + SEEN }])
+      add('seen.js', { 'data-yak-seen': at.replace(/\/$/, '') + SEEN })
     }
     if (badge != null) {
-      worn.push([badged, {
+      add('badge.js', {
         'data-yak-badge': badge,
         ...preview ? { 'data-yak-preview': preview } : {},
-      }])
+      })
     }
     if (byline) {
-      worn.push([badged, { 'data-yak-badge': byline, 'data-yak-byline': '' }])
+      add('badge.js', { 'data-yak-badge': byline, 'data-yak-byline': '' })
     }
     if (edit) {
-      worn.push([pencil, {
+      add('edit.js', {
         'data-yak-edit': edit,
         'data-yak-sidecar': sidecarScript(skin),
         'data-yak-interaction': timings,
         ...doors,
-      }])
+      })
     } else if (!api) {
       // The home app's island chooses its sidecar after checking sign-in.
-      worn.push([pencil, { 'data-yak-sidecar': FEEDBACK_PILL }])
+      add('edit.js', { 'data-yak-sidecar': FEEDBACK_PILL })
     }
     if (bar) {
-      worn.push([barred, {
+      add('visit.js', {
         'data-yak-keep': bar.keep,
         'data-yak-keep-says': bar.says,
-      }])
+      })
     }
-    // The early error buffer, the hold on its first paint until its sheets
-    // are in (@yaks/platform/hold) and the observer of the page's opening,
-    // which must see it from its start, before the reporter they hand to.
-    let open = await (opening ??= inline(
-      `${EARLY_REPORT}\n;${holdProgram}\n;${openScript()}`,
-    ))
-    return tagged(at, version, [
-      [open, { 'data-yak-open': `${timings}?open=1` }],
-      [report, follow],
-      ...worn,
-    ])
+    return tagged(at, version, worn)
   } catch (e) {
     failed(e)
     return { tags: '', hashes: [] }
