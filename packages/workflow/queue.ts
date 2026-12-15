@@ -4,11 +4,11 @@ import { mint } from '@yaks/graph/mint'
 import { token } from '@yaks/graph/sha256'
 import {
   Body,
-  Button,
   Card,
   Empty,
   Field,
   Form,
+  More,
   Notice,
   Rows,
   State,
@@ -121,7 +121,7 @@ let evidenceFields: FieldSpec[] = [
 ]
 
 let fold = (form: QueueFormProps): JSX.Element =>
-  h('details', {}, h('summary', {}, form.label), h(QueueForm, form))
+  h(More, {}, h(More.Summary, {}, form.label), h(QueueForm, form))
 
 let status = (row: Task, now: number): string => {
   if (row.cancelled || row.task.status == 'cancelled') return 'Cancelled'
@@ -252,9 +252,9 @@ let Detail = (
         : null,
       row.doc?.body && row.work_lookup
         ? h(
-          'details',
+          More,
           {},
-          h('summary', {}, 'Lead details'),
+          h(More.Summary, {}, 'Lead details'),
           h('p', {}, row.doc.body),
         )
         : null,
@@ -565,7 +565,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                     standing: standing[id],
                   }),
                   h(
-                    'details',
+                    More,
                     {
                       open: row == item,
                       onToggle: (event: Event) => {
@@ -575,7 +575,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                         if (!open && row == item) select(null)
                       },
                     },
-                    h('summary', {}, 'Lead details and history'),
+                    h(More.Summary, {}, 'Lead details and history'),
                     row == item
                       ? h(Detail, { ...props, row, now, sources, sourceLink })
                       : null,
@@ -592,9 +592,8 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                 h(
                   Rows.Name,
                   {},
-                  h(Button, {
+                  h(More.Mark, {
                     type: 'button',
-                    mod: 'quiet',
                     'aria-expanded': row == item,
                     onClick: () => select(row == item ? null : row.entity.eid),
                   }, String(row.doc?.title ?? 'Untitled task')),

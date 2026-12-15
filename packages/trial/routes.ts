@@ -44,7 +44,7 @@ header .place { flex: 1; text-align: center; color: var(--soft); font-size: .85r
 .pitch img { display: block; width: 100%; height: auto; border-radius: .5rem; }
 .pitch figcaption { margin-top: .4rem; color: var(--soft); font-size: .9rem; }
 .pitch .more { color: var(--soft); font-size: .95rem; }
-.pitch .more summary { padding: .4rem 0; font-size: .9rem; cursor: pointer; }
+.pitch .more summary { display: flex; align-items: center; gap: .4rem; padding: .4rem 0; font-size: .9rem; cursor: pointer; }
 .pitch footer { display: flex; justify-content: space-between; gap: .5rem; margin-top: .2rem; }
 .pitch .grab { margin-left: auto; }
 .pitch .grab[aria-pressed=true] { color: var(--pick); font-weight: 600; }

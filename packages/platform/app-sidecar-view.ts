@@ -110,6 +110,7 @@ let WORN = [
   'Surface',
   'Button',
   'Field',
+  'More',
   'Badge',
   'Dot',
   'Icon',

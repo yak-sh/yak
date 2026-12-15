@@ -67,6 +67,32 @@
   }
 }
 
+/* A fold follows its own details element, even inside another open fold.
+   Buttons that open content elsewhere say the same thing with aria-expanded. */
+:where(summary.DisclosureMark) {
+  list-style: none;
+}
+:where(summary.DisclosureMark)::-webkit-details-marker {
+  display: none;
+}
+.DisclosureMark_Glyph {
+  display: none;
+}
+:where(summary.DisclosureMark, .DisclosureMark[aria-expanded])::after {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: .45em;
+  height: .45em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform var(--motion-fast) var(--ease-spring);
+}
+:where(details[open] > summary.DisclosureMark, .DisclosureMark[aria-expanded='true'])::after {
+  transform: rotate(45deg);
+}
+
 /* The shared surface paint; a skin supplies its own values. */
 :where(:root) {
   --edge-width: 1px;

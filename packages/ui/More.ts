@@ -7,7 +7,7 @@
  * ink across the row, each part on it kept to one line, its last part (a
  * time) at the far side, and what it holds under a rule.
  *
- * `More-quiet` is a step in a conversation: a muted line with `›` after it,
+ * `More-quiet` is a step in a conversation: a muted line with a chevron after it,
  * and what it holds under a rule, at the size it is drawn. `More-on` is one
  * still running and `More-no` one that did not work. A fold in a fold is the
  * same fold.
@@ -20,9 +20,10 @@
  * @module
  */
 
+import { DisclosureMark } from './DisclosureMark.ts'
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
-import { block, type Part } from './el.ts'
+import { block, type DrawBlock, drawBlock, type Part } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Field } from './Field.ts'
 import { Dot } from './Dot.ts'
@@ -30,20 +31,32 @@ import { Rows } from './Rows.ts'
 import { Stamp } from './Stamp.ts'
 import { Time } from './Time.ts'
 
+let tags = {
+  Summary: 'summary',
+  Body: 'div',
+  Mark: 'button',
+  Label: 'p',
+  Value: 'span',
+}
+
 /** A fold and what it holds. */
-export let More:
-  & Part
-  & Record<'Summary' | 'Body' | 'Mark' | 'Label' | 'Value', Part> = block(
-    'details',
-    'More',
-    {
-      Summary: 'summary',
-      Body: 'div',
-      Mark: 'button',
-      Label: 'p',
-      Value: 'span',
-    },
-  )
+export let More: Part & Record<keyof typeof tags, Part> = block(
+  'details',
+  'More',
+  {
+    ...tags,
+    Summary: DisclosureMark.Summary,
+    Mark: DisclosureMark,
+  },
+)
+
+/** The same fold for a host that draws DOM nodes directly. */
+export let drawMore: DrawBlock<keyof typeof tags> = drawBlock(
+  'details',
+  'More',
+  tags,
+  { Summary: 'DisclosureMark', Mark: 'DisclosureMark' },
+)
 
 /** What it is, in a line. */
 export let description =

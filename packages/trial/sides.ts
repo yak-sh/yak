@@ -30,6 +30,7 @@ import {
   resolve,
 } from '@yaks/render'
 import { loadVocab, type Vocab } from '@yaks/vocab'
+import { drawMore } from '@yaks/ui/parts'
 import { docs as blobDocs, keywords as blobKeywords } from '@yaks/blob/vocab'
 import { docs as docDocs } from '@yaks/doc/vocab'
 import { docs as trialDocs } from './vocab.ts'
@@ -73,16 +74,16 @@ export let sides: Registry = define([
         text(output[p])
       )
       let more = rest.filter((t) => t)
+      let More = drawMore(h)
       return h(
         'div',
         { class: 'shown' },
         h('h2', null, head),
         lead ? h('p', { class: 'lead' }, lead) : null,
         more.length
-          ? h(
-            'details',
+          ? More(
             { class: 'more' },
-            h('summary', null, 'Read the rest'),
+            More.Summary(null, 'Read the rest'),
             ...more.map((t) => h('p', null, t)),
           )
           : null,

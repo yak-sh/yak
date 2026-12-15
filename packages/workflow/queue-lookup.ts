@@ -1,6 +1,6 @@
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { Body } from '@yaks/ui/parts'
+import { Body, More } from '@yaks/ui/parts'
 import type { FieldSpec, Values } from '@yaks/ux'
 import { createElement as h, type JSX } from 'react'
 import { input, QueueForm, type QueueFormProps, text } from './queue-form.ts'
@@ -159,9 +159,9 @@ export let LookupPlan = ({
   ...form
 }: Props): JSX.Element =>
   h(
-    'details',
+    More,
     {},
-    h('summary', {}, row.work_lookup ? 'Edit lookup' : 'Plan lookup'),
+    h(More.Summary, {}, row.work_lookup ? 'Edit lookup' : 'Plan lookup'),
     h(QueueForm, {
       ...form,
       at: at + ':plan',
@@ -194,9 +194,9 @@ export let LookupReport = ({
   ...form
 }: Props): JSX.Element =>
   h(
-    'details',
+    More,
     {},
-    h('summary', {}, 'Record result'),
+    h(More.Summary, {}, 'Record result'),
     h(QueueForm, {
       ...form,
       at: at + ':result',

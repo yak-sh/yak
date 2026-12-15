@@ -8,23 +8,9 @@
   font-size: var(--small);
   font-weight: 700;
   cursor: pointer;
-  list-style: none;
 }
-.More_Summary::-webkit-details-marker {
-  display: none;
-}
-.More_Summary::before {
-  content: '';
-  flex: none;
-  width: .4em;
-  height: .4em;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: rotate(-45deg);
-  transition: transform var(--motion) var(--ease-spring);
-}
-.More[open] > .More_Summary::before {
-  transform: rotate(45deg);
+.More_Summary::after {
+  order: -1;
 }
 .More_Body {
   display: grid;
@@ -42,24 +28,17 @@
   overflow-wrap: anywhere;
 }
 
-/* A step: a muted line with `›` after it that turns as it opens, accent
+/* A step: a muted line with a chevron after it that turns as it opens, accent
    while it runs and negative once it did not work, and what it holds under a
    rule at the size it is drawn. */
 .More-quiet > .More_Summary {
-  align-items: baseline;
+  align-items: center;
   gap: .4rem;
   color: var(--muted);
   font-weight: normal;
 }
-.More-quiet > .More_Summary::before {
-  content: none;
-}
 .More-quiet > .More_Summary::after {
-  content: '›';
-  transition: transform var(--motion) var(--ease-spring);
-}
-.More-quiet[open] > .More_Summary::after {
-  transform: rotate(90deg);
+  order: 1;
 }
 .More-step > .More_Summary {
   max-inline-size: 100%;
@@ -82,6 +61,8 @@
    the accent while the fold it opens is open. */
 .More_Mark {
   display: inline-flex;
+  align-items: center;
+  gap: var(--half-gap);
   padding: 0;
   border: 0;
   background: none;
@@ -98,7 +79,7 @@
 }
 
 /* A row of a list that opens in place: its line across the row in the
-   text's ink, with no mark (the whole line opens it), each part on one line
+   text's ink, each part on one line
    (what it says cut short where it runs past), its last part at the far
    side, and what it holds under a rule. It is lit as a list's rows are
    (Rows.css). */
@@ -116,9 +97,6 @@
   color: var(--text);
   font-size: var(--size);
   font-weight: normal;
-}
-.More-row > .More_Summary::before {
-  content: none;
 }
 .More-row > .More_Summary > * {
   min-width: 0;

@@ -119,12 +119,6 @@
   text-align: left;
   cursor: pointer;
 }
-.Table_Toggle::before {
-  content: '▸';
-}
-.Table_Toggle-open::before {
-  content: '▾';
-}
 
 .Table_Sort {
   background: none;

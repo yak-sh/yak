@@ -36,7 +36,7 @@ import { Dot } from '@yaks/ui/Dot'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
-import { Search } from '@yaks/ui/parts'
+import { More, Search } from '@yaks/ui/parts'
 import { Identity } from '@yaks/ui/Identity'
 import { Loading } from '@yaks/ui/Loading'
 import { Modal } from '@yaks/ui/Modal'
@@ -415,10 +415,10 @@ let conversation = (
       { as: Dock.Body, 'data-dock-said': f.person },
       f.shared.length
         ? h(
-          'details',
-          { className: 'Dock_Shared' },
+          More,
+          { mod: 'quiet' },
           h(
-            'summary',
+            More.Summary,
             null,
             `${f.shared.length} ${f.shared.length == 1 ? 'app' : 'apps'} of ${
               possessive(f.name)

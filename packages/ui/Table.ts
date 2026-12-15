@@ -36,6 +36,7 @@
  * @module
  */
 
+import { toggle } from './DisclosureMark.ts'
 import type { Sheet } from './sheet.ts'
 import { createElement as h, type FunctionComponent } from 'react'
 import { block, type Part, type Props } from './el.ts'
@@ -110,7 +111,7 @@ export let Table:
             ),
           ),
         Cell: roled(Base.Cell, 'cell'),
-        Toggle: Base.Toggle,
+        Toggle: toggle(Base.Toggle),
         Sort: Base.Sort,
         Indent: (p: Props) => h(Base.Indent, { 'aria-hidden': true, ...p }),
       },
@@ -137,8 +138,7 @@ export let sheet = (c: Colors): Sheet => ({
   'Table_Cell-num': { fg: c.number, align: 'right' },
   'Table_Cell-key': { fg: c.muted },
   'Table_Cell-prose': { fg: c.muted, wrap: true },
-  Table_Toggle: { fg: c.muted, glyph: '▸' },
-  'Table_Toggle-open': { glyph: '▾' },
+  Table_Toggle: { fg: c.muted },
   Table_Indent: { glyph: '  ' },
 })
 

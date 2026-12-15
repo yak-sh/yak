@@ -33,7 +33,7 @@ import {
 import { builderOf, SPACE } from './build-door.ts'
 import { RESULTS } from './operator-skills.ts'
 import { createElement as h, type ReactNode } from 'react'
-import { Card, Rows } from '@yaks/ui/parts'
+import { Card, More, Rows } from '@yaks/ui/parts'
 import { detailRow } from '@yaks/platform/page-parts'
 import { type Host, spaceHost, url as siteUrl } from '@yaks/platform/host'
 import { lost } from './pages.ts'
@@ -101,10 +101,10 @@ let kase = (r: Measured, c: Measured['cases'][number]) => {
   let titled = new Map(r.variants.map((v) => [v.eid, v.title]))
   let outputs = r.outputs.filter((o) => o.case == c.eid)
   return h(
-    'details',
-    { className: 'Measured_Case' },
+    More,
+    null,
     h(
-      'summary',
+      More.Summary,
       null,
       c.title || 'Something its maker published',
       ` (${times(outputs.length, 'output')})`,

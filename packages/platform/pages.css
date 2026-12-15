@@ -1854,11 +1854,6 @@
     margin: auto 0;
     text-align: center;
   }
-  .Dock_Shared > summary {
-    color: var(--muted);
-    font-size: var(--small);
-    cursor: pointer;
-  }
   .Friend_Avatar {
     position: relative;
   }

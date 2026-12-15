@@ -61,7 +61,9 @@ test('empty containers collapse through their parent and reveal as content arriv
     let hidden = (selector: string) => {
       let el = at(selector)
       let styles = rules.filter((rule) =>
-        rule.style.display && el.matches(rule.selectorText)
+        // Pseudo-elements have their own display and cannot match an element.
+        rule.style.display && !rule.selectorText.includes('::') &&
+        el.matches(rule.selectorText)
       ).map((rule) => rule.style)
       let priority = styles.findLast((style) =>
         style.getPropertyPriority('display') == 'important'

@@ -1,6 +1,6 @@
 import type { Bundle } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { Body, Empty, Rows, Stamp, Time } from '@yaks/ui/parts'
+import { Body, Empty, More, Rows, Stamp, Time } from '@yaks/ui/parts'
 import { type Front, useRows } from '@yaks/ux'
 import { createElement as h, type JSX, type ReactNode } from 'react'
 import {
@@ -76,9 +76,9 @@ let linkTo = (
     { label: doc?.title || nameOf(source) || id }
   return doc?.body && !href
     ? h(
-      'details',
+      More,
       {},
-      h('summary', {}, `Source ${label}`),
+      h(More.Summary, {}, `Source ${label}`),
       h('p', {}, doc.body),
     )
     : h('p', {}, 'Source ', href ? h('a', { href }, label) : label)
@@ -245,9 +245,9 @@ let Entries = ({
           : null,
         form && b.work_question && !b.completed
           ? h(
-            'details',
+            More,
             { open: !!b.work_question.label },
-            h('summary', {}, 'Answer question'),
+            h(More.Summary, {}, 'Answer question'),
             h(QueueForm, {
               ...form,
               at: `${place}:answer:${id}`,

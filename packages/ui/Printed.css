@@ -138,13 +138,8 @@
   overflow-wrap: anywhere;
 }
 .Printed_Line::after {
-  content: ' ▸';
+  margin-inline-start: var(--half-gap);
   color: var(--dim);
-  display: inline-block;
-  transition: transform var(--motion-fast) var(--ease-spring);
-}
-.Printed_Line-open::after {
-  transform: rotate(90deg);
 }
 @media (hover: hover) and (pointer: fine) {
   .Printed_Line:hover:not(:active, :disabled) {

@@ -139,7 +139,7 @@ test('the spending page says what each day spent, by source and by who covered i
 test('provider grants show dated balances and their daily spend rates', () => {
   let openai = [...page.document.querySelectorAll('h3')].find((h) =>
     h.textContent == 'OpenAI'
-  )?.parentElement
+  )?.closest('.Card')
   assertEquals(texts(openai!, 'dt, dd'), [
     'Grant',
     '$30,000.00',

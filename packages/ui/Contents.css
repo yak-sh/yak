@@ -57,22 +57,6 @@
   min-height: var(--tap);
   font-weight: 700;
   cursor: pointer;
-  list-style: none;
-}
-.Contents_Summary::-webkit-details-marker {
-  display: none;
-}
-.Contents_Summary::after {
-  content: '';
-  width: .4em;
-  height: .4em;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-  transition: transform var(--motion) var(--ease-spring);
-}
-.Contents_Menu[open] > .Contents_Summary::after {
-  transform: rotate(225deg);
 }
 .Contents_Menu > .Contents_List {
   margin-top: var(--half-gap);

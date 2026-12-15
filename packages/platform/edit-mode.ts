@@ -658,7 +658,9 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     return out
   }
   let languages = doc.createElement('details')
+  languages.className = 'More'
   let addLabel = doc.createElement('summary')
+  addLabel.className = 'More_Summary DisclosureMark'
   addLabel.textContent = 'Add a language'
   let newLanguage = doc.createElement('input')
   newLanguage.setAttribute('aria-label', 'Language tag')

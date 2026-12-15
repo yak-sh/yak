@@ -1,5 +1,5 @@
 import { type Drafts, useDraft } from '@yaks/ux'
-import { Body, Button, Drop, Field, Form, Notice } from '@yaks/ui/parts'
+import { Body, Button, Drop, Field, Form, More, Notice } from '@yaks/ui/parts'
 import { createElement as h, type JSX, useRef, useState } from 'react'
 import { type Apply, error } from './queue-form.ts'
 import {
@@ -269,7 +269,7 @@ export let LookupSubmit = ({
           },
         },
         compact
-          ? h('details', {}, h('summary', {}, 'Add search note'), noteField)
+          ? h(More, {}, h(More.Summary, {}, 'Add search note'), noteField)
           : noteField,
         h(
           Button,

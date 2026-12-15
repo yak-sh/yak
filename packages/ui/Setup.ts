@@ -31,6 +31,7 @@
  *
  * @module
  */
+import { DisclosureMark } from './DisclosureMark.ts'
 import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { block, type Part } from './el.ts'
@@ -64,13 +65,13 @@ export let Setup:
     | 'Records',
     Part
   > = block(tagged(Surface.Raised, 'details'), 'Setup', {
-    Head: 'summary',
+    Head: DisclosureMark.Summary,
     Title: 'span',
     Count: 'span',
     List: 'ol',
     Item: 'li',
     Step: 'details',
-    Line: 'summary',
+    Line: DisclosureMark.Summary,
     Mark: Logo.Mark,
     Text: 'span',
     Name: 'span',

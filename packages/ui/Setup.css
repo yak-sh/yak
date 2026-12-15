@@ -21,34 +21,11 @@
   padding: 0 var(--gap);
   font-weight: 700;
   cursor: pointer;
-  list-style: none;
 }
-.Setup_Head::-webkit-details-marker,
-.Setup_Line::-webkit-details-marker {
-  display: none;
-}
-/* A chevron at the far side of the head and of each step that opens,
-   pointing where it goes as it opens: the card up, a step down. */
 summary.Setup_Head::after,
 summary.Setup_Line::after {
-  content: '';
-  flex: none;
-  width: .4em;
-  height: .4em;
   margin-left: auto;
-  border: solid var(--muted);
-  border-width: 2px 2px 0 0;
-  transform: rotate(-45deg);
-  transition: transform var(--motion) var(--ease-spring);
-}
-.Setup[open] > .Setup_Head::after {
-  transform: rotate(135deg);
-}
-summary.Setup_Line::after {
-  transform: rotate(135deg);
-}
-.Setup_Step[open] > summary.Setup_Line::after {
-  transform: rotate(-45deg);
+  color: var(--muted);
 }
 .Setup[open] > .Setup_Head {
   border-bottom: 1px solid var(--border2);
@@ -79,7 +56,6 @@ summary.Setup_Line::after {
   min-height: var(--tap);
   padding: var(--half-gap) var(--gap);
   cursor: pointer;
-  list-style: none;
 }
 div.Setup_Line {
   grid-template-columns: var(--setup-mark) minmax(0, 1fr);

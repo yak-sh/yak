@@ -18,8 +18,6 @@ import CheckMark from 'lucide/dist/esm/icons/check.mjs'
 // @ts-types="@yaks/ui/lucide"
 import MessageSquareOff from 'lucide/dist/esm/icons/message-square-off.mjs'
 // @ts-types="@yaks/ui/lucide"
-import Pencil from 'lucide/dist/esm/icons/pencil.mjs'
-// @ts-types="@yaks/ui/lucide"
 import Plug from 'lucide/dist/esm/icons/plug.mjs'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -373,11 +371,11 @@ let textsActions = () =>
       Button,
       {
         type: 'button',
+        className: 'DisclosureMark',
         'aria-expanded': 'false',
         'aria-controls': 'texts-change',
         'data-reveal': '',
       },
-      h(Icon, { of: Pencil }),
       'Change number',
     ),
     h(

@@ -1136,6 +1136,7 @@ let credentialTrash = (
     h(Button, {
       href,
       mod: 'quiet',
+      className: 'DisclosureMark',
       'aria-controls': 'credential-trash',
       'aria-expanded': open,
     }, 'Trash'),

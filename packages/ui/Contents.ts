@@ -17,6 +17,7 @@
  * @module
  */
 
+import { DisclosureMark } from './DisclosureMark.ts'
 import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactElement } from 'react'
 import { block, type Part } from './el.ts'
@@ -34,7 +35,7 @@ export let Contents:
     Item: 'li',
     Link: 'a',
     Menu: 'details',
-    Summary: 'summary',
+    Summary: DisclosureMark.Summary,
   })
 
 /** One section: the anchor it is at, and its heading's words. A `sub` one

@@ -182,7 +182,7 @@ let more = () =>
     {
       as: 'button',
       type: 'button',
-      className: 'Sidebar_More',
+      className: 'Sidebar_More DisclosureMark',
       'data-tip': 'More',
       'aria-expanded': 'false',
       'data-fit-more': '',

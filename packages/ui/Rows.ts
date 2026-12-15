@@ -37,6 +37,7 @@
  * @module
  */
 
+import { toggle } from './DisclosureMark.ts'
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { withContents } from './container.ts'
@@ -82,6 +83,7 @@ let tags = {
 }
 
 let parts = block('div', 'Rows', tags)
+parts.Toggle = toggle(parts.Toggle)
 let list = withContents(parts)
 
 /** A list of rows. */
@@ -99,6 +101,7 @@ export let drawRows: DrawBlock<keyof typeof tags> = drawBlock(
   'div',
   'Rows',
   tags,
+  { Toggle: 'DisclosureMark' },
 )
 
 /** What it is, in a line. */
@@ -136,11 +139,15 @@ let row = (id: string, title: string) =>
       h(Tile, {}, h(Tile.Id, {}, id), h(Tile.Title, {}, title)),
     ),
   )
-let line = (press: string, id: string, title: string) =>
+let line = (open: boolean, id: string, title: string) =>
   h(
     Rows.Line,
     {},
-    h(Rows.Toggle, { type: 'button', 'aria-expanded': press == '▾' }, press),
+    h(Rows.Toggle, {
+      type: 'button',
+      'aria-expanded': open,
+      'aria-label': 'Details',
+    }),
     h(Tile, {}, h(Tile.Id, {}, id), h(Tile.Title, {}, title)),
   )
 let pick = () => {}
@@ -373,15 +380,19 @@ export let specimens = (): Specimen[] => [
       h(
         Item,
         { draggable: true },
-        line('▾', 'M-1', 'signal over noise'),
+        line(true, 'M-1', 'signal over noise'),
         h(
           Rows.Detail,
           {},
           'The words a person said, typed over where they stand.',
         ),
       ),
-      h(Item, { draggable: true, mod: 'before' }, line('▸', 'M-2', 'the map')),
-      h(Item, { draggable: true }, line('▸', 'M-3', 'the one idea')),
+      h(
+        Item,
+        { draggable: true, mod: 'before' },
+        line(false, 'M-2', 'the map'),
+      ),
+      h(Item, { draggable: true }, line(false, 'M-3', 'the one idea')),
     ),
   ],
   [

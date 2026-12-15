@@ -106,6 +106,7 @@ import {
   Form,
   Group,
   Head,
+  More,
   Rows,
   Search,
   Stack,
@@ -993,9 +994,9 @@ let paragraphs = (text: unknown) =>
 // What a model was told, folded away under its summary, as it was sent.
 let told = (summary: string, text: unknown) =>
   h(
-    'details',
+    More,
     null,
-    h('summary', null, summary),
+    h(More.Summary, null, summary),
     h('pre', { style: { whiteSpace: 'pre-wrap' } }, String(text ?? '')),
   )
 

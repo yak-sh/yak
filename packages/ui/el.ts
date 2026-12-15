@@ -254,18 +254,19 @@ export let drawBlock = <Key extends string>(
   tag: string,
   base: string,
   tags: Record<Key, string>,
+  looks: Partial<Record<Key, string>> = {},
 ): DrawBlock<Key> =>
 <Node, Child>(
   draw: (tag: string, props: Attrs, ...children: Child[]) => Node,
 ) => {
   let part =
-    (tag: string, name: string): DrawPart<Node, Child> =>
+    (tag: string, name: string, look?: string): DrawPart<Node, Child> =>
     (attrs, ...children) => {
       let { as = tag, mod, class: extra, className, ...props } = attrs ?? {}
       let names = classes(
         name,
         mod,
-        [className, extra].filter(Boolean).join(' '),
+        [look, className, extra].filter(Boolean).join(' '),
       )
       return draw(
         props.href ? 'a' : as,
@@ -276,7 +277,7 @@ export let drawBlock = <Key extends string>(
   let members = Object.fromEntries(
     Object.entries<string>(tags).map((
       [key, tag],
-    ) => [key, part(tag, `${base}_${key}`)]),
+    ) => [key, part(tag, `${base}_${key}`, looks[key as Key])]),
   ) as Record<Key, DrawPart<Node, Child>>
   return Object.assign(part(tag, base), members)
 }

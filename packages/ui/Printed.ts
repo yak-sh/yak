@@ -21,6 +21,7 @@
  * @module
  */
 
+import { toggle } from './DisclosureMark.ts'
 import type { Sheet as Styles } from './sheet.ts'
 import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
@@ -54,6 +55,8 @@ export let Printed:
     Peek: 'div',
     Label: 'span',
   })
+
+Printed.Line = toggle(Printed.Line)
 
 /** What it is, in a line. */
 export let description =

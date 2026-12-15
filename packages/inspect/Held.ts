@@ -144,7 +144,7 @@ export let Held = (
           'aria-expanded': open,
           'aria-label': open ? 'close it' : 'open it here',
           onClick: () => io.set([disclosed(state, !open)]),
-        }, open ? '▾' : '▸'),
+        }),
         h(
           'div',
           {},
