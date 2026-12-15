@@ -639,6 +639,8 @@ export type ServingDirectoryOptions = {
   copy?: ServingCopyDoor
   time?: Clock
   public?: boolean
+  /** A read that steers a write may fall back to an unfenced revision only. */
+  currentFallback?: boolean
   used?: () => void
   copyFirst?: boolean
   regional?: { region: Region; door: RegionalDoor; spaces?: string }
@@ -659,6 +661,21 @@ export let servingDirectory = (
     },
   }
   if (!options.copy) return gathered(direct)
+  if (options.currentFallback) {
+    let copy = options.copy
+    return publicDirectory(
+      direct,
+      {
+        ...copy,
+        read: async (key) => {
+          let answer = await copy.read?.(key)
+          return answer && await copy.current?.(answer.revision) ? answer : null
+        },
+      },
+      options.time,
+      options.used,
+    )
+  }
   if (options.copyFirst) {
     return signedDirectory(direct, options.copy, options.time, true)
   }

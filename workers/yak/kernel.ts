@@ -255,8 +255,12 @@ let settling = async (
 // where their addresses say they are.
 let domainRoute = async (req: Request, env: Env, host: string) => {
   if (!foreign(host, env)) return null
+  // This lookup reads the host's route. An unfenced copy may supply it for a
+  // write, which the gateway still dispatches once through the app's own door.
+  let write = req.method != 'GET' && req.method != 'HEAD'
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    copy: anonymousPage(req) ? copyOf(env) : undefined,
+    copy: write || anonymousPage(req) ? copyOf(env) : undefined,
+    currentFallback: write,
     time: env.CLOCK,
   })
   let domain = await dir.domain(host)

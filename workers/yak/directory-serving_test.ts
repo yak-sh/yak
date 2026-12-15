@@ -16,16 +16,21 @@ import { asked } from './kept-page.ts'
 import { wrap } from './kernel.ts'
 import { EDGE_REGION } from '@yaks/platform/regional-route'
 import { REGIONAL_CLOCK_SKEW_MS } from '@yaks/platform/regional-serving-copy'
-import { ServingCopy, type ServingCopyState } from '@yaks/platform/serving-copy'
+import {
+  PAUSED,
+  ServingCopy,
+  type ServingCopyState,
+} from '@yaks/platform/serving-copy'
 import { ADA_OWNS, platform, seeded, visit } from './serving-probe.ts'
 import { digest } from '@yaks/graph/sha256'
 import { encode, META } from '@yaks/platform/release-index'
 import { addressed } from '@yaks/platform/versions'
 
-let copyFixture = () => {
+let copyFixture = (time?: ReturnType<typeof clock>) => {
   let saved: ServingCopyState | undefined
   let copy = new ServingCopy({
     persistence: { read: () => saved, write: (state) => saved = state },
+    clock: time,
   })
   let puts: [number, string, string, boolean][] = []
   let door: ServingCopyDoor = {
@@ -77,7 +82,7 @@ let fixture = (
   more: Pick<Row, 'published'> & { source?: string } = {},
 ) => {
   let time = clock()
-  let f = copyFixture()
+  let f = copyFixture(time)
   let rows: Row[] = [
     { entity: { eid: 's' }, space: { slug: 'ada', store: 'ada' } },
     {
@@ -305,6 +310,51 @@ test('directory serving: a custom domain answers through Site and the gateway du
     signedIn: true,
     fenced: true,
   })
+})
+
+test('directory serving: a custom-domain POST dispatches once from a current routing copy', async () => {
+  let f = fixture()
+  f.door.current = (at) => Promise.resolve(f.copy.current(at))
+  f.door.publish = f.door.put
+  let host = 'her.com'
+  let hostname: NonNullable<Row['hostname']> = {
+    name: host,
+    serves: 'a',
+    stage: 'active',
+  }
+  f.rows.push({ entity: { eid: 'host' }, hostname })
+  let address = `https://${host}/events`
+  let delivered: string[][] = []
+  let forward = async (req: Request) => {
+    if (req.method == 'POST') {
+      delivered.push([req.url, await req.text()])
+    }
+    return new Response(null, { status: 204 })
+  }
+  let submit = (body: string) =>
+    wrap(new Request(address, { method: 'POST', body }), f.env, forward)
+
+  equal((await wrap(new Request(address), f.env, forward)).status, 204)
+  await continuations()
+  let key = f.puts.find(([, key]) => key.startsWith('.hostname.name='))?.[1]
+  ok(key, 'the warm hostname read filled the Directory copy')
+  f.stall()
+  let live = watching(submit('one delivery'))
+  await f.deadlines()
+  equal(live.answer().status, 204)
+  equal(delivered, [['https://ada.yaks.app/cookbook/events', 'one delivery']])
+
+  await f.door.begin()
+  hostname.serves = 's'
+  await f.time.advance(PAUSED)
+  ok(await f.door.read!(key!), 'the old answer is standing during the fence')
+  f.env.DIRECTORY = {
+    fetch: () => Promise.reject(new Error('directory transport stopped')),
+  }
+  let failed = await submit('must not reach a previous route')
+  equal(failed.status, 500)
+  await failed.body?.cancel()
+  equal(delivered, [['https://ada.yaks.app/cookbook/events', 'one delivery']])
 })
 
 let cachedPage = await (async () => {
