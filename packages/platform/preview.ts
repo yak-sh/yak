@@ -406,6 +406,7 @@ export type PreparedPreview =
 /// starting({ 'a.js': '1' }, null) -> { 'a.js': '1' }
 /// starting({ 'package.json': '1' }, { 'package-lock.json': '2' }, { 'package.json': '1' }) -> { 'package.json': '1', 'package-lock.json': '2' }
 /// starting({ 'package.json': '1' }, { 'package-lock.json': '2' }, { 'package.json': '1' }, true) -> { 'package.json': '1' }
+/// starting({ 'package.json': '2' }, { 'package-lock.json': '2' }, { 'package.json': '1' }) -> { 'package.json': '2' }
 /// starting({ 'package.json': '1', 'package-lock.json': '3' }, { 'package-lock.json': '2' }, { 'package.json': '1' }) -> { 'package.json': '1', 'package-lock.json': '3' }
 /// starting({ 'package.json': '2', 'package-lock.json': '1' }, { 'package-lock.json': '2' }, { 'package.json': '2', 'package-lock.json': '1' }) -> { 'package.json': '2', 'package-lock.json': '2' }
 export let starting = (

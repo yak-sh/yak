@@ -1022,13 +1022,11 @@ test('draft previews reuse the compile and npm pins after edits', async () => {
   assertEquals(await css.text(), 'body { color: red }')
 
   // A code edit must recompile, but doesn't need to resolve the same npm
-  // ranges again. Changing the manifest discards the generated pins.
+  // ranges again. Which lock a state compiles with, and that a changed
+  // manifest discards the pins, is @yaks/platform/preview `starting`'s.
   await write('main.ts', 'let n: number = 2')
   await preview()
   assertEquals(locks, [undefined, lock])
-  await write('package.json', '{"dependencies":{"example":"^2.0.0"}}')
-  await preview()
-  assertEquals(locks, [undefined, lock, undefined])
 })
 
 test('a sandbox command handle recovers its process without launching it twice', async () => {
