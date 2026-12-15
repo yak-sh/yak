@@ -1,4 +1,4 @@
-// The connector through the whole kernel (probe.ts `kernel`), by subject.
+// The connector through the whole kernel (probe.ts `fresh`), by subject.
 import { BROWSER_UA } from './report-testing.ts'
 import { test } from '@yaks/testing'
 import {
@@ -10,7 +10,7 @@ import {
 } from '@std/assert'
 import {
   connector,
-  kernel,
+  fresh,
   meta,
   reviewed,
   seed,
@@ -21,7 +21,29 @@ import {
 import { addressed, deployedOver, type Version } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 
-let k = await kernel()
+// The kernel, with its Operator told of a break and not set to work on it
+// (unseen.ts `fix`): the turn a break starts is operator_test.ts's, and in
+// this one process it held the call after each report for most of a second.
+// What each space's Operator was told is kept in `told`.
+let told: { space: string; say: string; request: Record<string, string> }[] = []
+let k = await fresh({}, (env) => {
+  let operators = env.BUILDER
+  env.BUILDER = {
+    idFromName: (name) => operators.idFromName(name),
+    get: (id, options) => {
+      let operator = operators.get(id, options)
+      return {
+        fetch: async (req, init) => {
+          if (new URL(req.url).pathname != '/operator/receive') {
+            return await operator.fetch(req, init)
+          }
+          told.push({ space: String(id), ...await req.json() })
+          return Response.json({})
+        },
+      }
+    },
+  }
+})
 
 // What a deploy naming a closed draft is told, by what is open and what
 // released it, is draft-choice.ts `deployDraftRefusal`'s
@@ -769,6 +791,12 @@ test('deploy keeps every break open until explicitly fixed', async () => {
   assertStringIncludes(open, 'warning: no description yet: reading')
   assertStringIncludes(open, 'warning: Add an app icon as icon.svg')
   assertStringIncludes(await agent.tool('app_list', { space }), '1 open error')
+  // And the break went to the space's Operator to fix.
+  assert(
+    told.some(({ say, request }) =>
+      request.channel == 'error' && say.includes('/weather/app.js')
+    ),
+  )
 
   // New failures remain alongside the earlier versions' reports.
   await (await report('boom is not a function')).body?.cancel()
