@@ -3,7 +3,15 @@
 // write has raised), nor a value of one. Prove that before building the
 // scoped relations a selector will never read: a new store's rules each ask
 // for rows of words it has never written, and find none without a statement.
-import { type And, type Clause, directive, type Pred } from '@yaks/query/core'
+// Only a query the lowering would read is proven: a word the vocabulary
+// refuses is refused by the lowering, whatever arm beside it selects nothing.
+import {
+  type And,
+  bare,
+  type Clause,
+  directive,
+  type Pred,
+} from '@yaks/query/core'
 import type { Vocab } from '@yaks/vocab'
 import type { BindOpts } from './bind.ts'
 import { literals } from './ident.ts'
@@ -25,6 +33,20 @@ let wears = (p: Pred): boolean =>
 let blank = (v: Pred['value']) =>
   !v || (v.kind == 'scalar' || v.kind == 'time') && v.raw == ''
 
+// Whether the lowering reads the predicate's words rather than refusing them:
+// its path is one the vocabulary aims, and a component tested alone is one it
+// declares (./bind.ts `single`), tested for presence, not compared.
+let reads = (vocab: Vocab, p: Pred): boolean => {
+  let hops
+  try {
+    hops = vocab.aim(p.path.join('.'), bare(p))
+  } catch {
+    return false
+  }
+  let leaf = hops.at(-1)!
+  return !!leaf.prop || !!vocab.comp(leaf.comp) && (p.op == '!' || bare(p))
+}
+
 let vacant = select({
   cols: [as(lit(null), 'eid')],
   from: table('entity'),
@@ -39,30 +61,36 @@ export let empty = (
   // An extension may replace the built-in predicate (./extend.ts).
   if (opts.extend?.some((e) => e.compile.pred)) return undefined
   let { absent } = schemaOf(opts)
-  // Whether `c` selects nothing: true, or undefined where it may not.
-  let visit = (c: Clause): true | undefined => {
-    if (c.kind == 'and') return c.clauses.map(visit).some(Boolean) || undefined
-    if (c.kind == 'or') {
-      return c.clauses.length && c.clauses.every(visit) || undefined
+  // Whether `c` selects nothing: true, false where it may select rows, or
+  // undefined where the proof cannot say, nor so of any clause around it.
+  let visit = (c: Clause): boolean | undefined => {
+    if (c.kind == 'and' || c.kind == 'or') {
+      let arms = c.clauses.map(visit)
+      if (!arms.length || arms.includes(undefined)) return
+      return c.kind == 'and' ? arms.some(Boolean) : arms.every(Boolean)
     }
-    if (c.kind != 'pred' || c.not || c.where || c.path.length > 2) return
+    if (
+      c.kind != 'pred' || c.not || c.where || c.path.length > 2 ||
+      !reads(vocab, c)
+    ) return
     let [comp, prop] = c.path
     let word = prop == null ? vocab.comp(comp) : vocab.prop(comp, prop)
     if (
-      !word || word.computed || vocab.comp(comp)?.computed ||
+      word?.computed || vocab.comp(comp)?.computed ||
       opts.derived?.[`${comp}.${prop}`]
     ) return
+    if (!word) return false
     if (absent(comp) && wears(c)) return true
     let p = prop != null && c.op == '=' && vocab.prop(comp, prop)
     let ids = literals(c.value)
     if (
       !p || !ids?.length || !opts.references || p.category != 'ref' ||
       vocab.comp(p.ref!)?.computed
-    ) return
-    return ids.every((id) => opts.references![id] === null) || undefined
+    ) return false
+    return ids.every((id) => opts.references![id] === null)
   }
   let shaping = query.clauses.filter(directive)
   if (shaping.some((c) => !rowwise.has(c.kind))) return undefined
   let chosen = query.clauses.filter((c) => !directive(c))
-  return visit({ ...query, clauses: chosen }) && vacant
+  return visit({ ...query, clauses: chosen }) ? vacant : undefined
 }

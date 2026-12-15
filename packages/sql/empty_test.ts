@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import { parse } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import { preparedDriver, snapshot } from '../sqlite/testing.ts'
@@ -86,4 +86,17 @@ for (let [query, answer] of unworn) {
   test(`a component no table holds yet is worn by nobody: ${query}`, () => {
     equal(lowered(query), answer)
   })
+}
+
+// A word the vocabulary refuses is refused beside an arm that selects nothing,
+// as the lowering refuses it in a store that holds the arm's component.
+let refused: [string, string][] = [
+  ['.link&.group', 'unknown prop: .group'],
+  ['.link&.link.nope', 'unknown property: link.nope'],
+  ['.link&.to', '.to is a property, not a component'],
+  ['.link&.link="x"', 'compares a component'],
+]
+for (let [query, said] of refused) {
+  test(`a word refused beside an unworn one is refused: ${query}`, () =>
+    throws(() => lowered(query), said))
 }
