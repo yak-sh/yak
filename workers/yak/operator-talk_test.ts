@@ -6,7 +6,7 @@
 import { equal, test, tick } from '@yaks/testing'
 import { act } from '@yaks/react/testing'
 import type { Bundle } from '@yaks/graph'
-import type { ChatMark } from '@yaks/platform/operator-replies'
+import { type ChatMark, chatMarks } from '@yaks/platform/operator-replies'
 import { parseHTML } from 'linkedom'
 import { stub } from '@std/testing/mock'
 import { markup } from '@yaks/html'
@@ -349,6 +349,56 @@ test("the person's words are drawn the moment they are sent, until the store's l
   equal(p.box.querySelector('[data-now]')?.textContent, 'Thinking…')
 })
 
+test("a person's reply carries the chosen quote through send, live delivery and reload, even outside a thread", async () => {
+  let request = 'follow-up'
+  let target = { id: 'answer', text: 'lentil' }
+  let ask = entry(inputOf(request), 6, {
+    intake: { item: request, source: '' },
+    content: { body: 'Which kind?' },
+  })
+  let record = entry(request, 0, {
+    operator_request: { channel: 'chat' },
+    operator_reply: { to: target.id, quote: target.text },
+  })
+  let aside = entry('other', 5, { content: { body: 'I found the bread.' } })
+  let previous = [asked, answer, aside]
+  let lines = [...previous, ask]
+  let chat = await chatMarks({
+    get: (ids) => ids.includes(request) ? [record] : [],
+  }, lines)
+  let saved = talk(task, lines, names, { chat, called: 'Wren' })
+  using p = page(previous)
+  let quote = () => {
+    let row = p.box.querySelector('#row-' + ask.entity.eid)!
+    let link = row.querySelector('a.Transcript_Quote-mine')!
+    equal(link.getAttribute('href'), '#row-answer')
+    equal([...link.children].map((e) => e.textContent), ['Wren', 'lentil'])
+    equal(row.querySelector('.Transcript_Bubble')?.textContent, 'Which kind?')
+  }
+  p.talk.read(talk(task, previous, names, { called: 'Wren' }))
+  p.talk.sent(request, 'Which kind?', [], [], target)
+  quote()
+  p.talk.heard(
+    frame('task-1', lines, names, 5, { chat, called: 'Wren' }).operator,
+  )
+  quote()
+  p.talk.read(saved)
+  quote()
+  equal(
+    parseHTML(saved).document.querySelector('.Transcript_Sender')?.textContent,
+    'Wren',
+  )
+})
+
+test('replying to the latest message omits the preview even after a step', () => {
+  using p = page([asked, answer, {
+    ...call,
+    entry: { session: 'session-1', seq: 5 },
+  }])
+  p.talk.sent('request', 'Thanks!', [], [], { id: 'answer', text: 'lentil' })
+  equal(p.box.querySelector('.Transcript_Quote'), null)
+})
+
 test('a send that failed takes its words back off', () => {
   using p = page([asked, answer])
   let back = p.talk.sent('request-1', '', ['soup.pdf'])
@@ -626,7 +676,7 @@ test('a reply under the words it answers quotes none, past its steps too', () =>
       answer: to,
     })
     equal(p.box.querySelector('#row-answer') != null, true)
-    equal(p.box.querySelector('.OperatorReply_Quote'), null)
+    equal(p.box.querySelector('.Transcript_Quote'), null)
   }
 })
 
@@ -673,13 +723,18 @@ test('the app view opens its replies and folds other messages in place', () => {
     p.box.querySelector('#row-progress')?.hasAttribute('data-folded'),
     false,
   )
-  let quoted = p.box.querySelector('.OperatorReply_Quote')
-  equal(quoted?.getAttribute('href'), '#row-asked')
-  equal(
-    [quoted?.querySelector('.Quote_Text'), quoted?.querySelector('.Quote_By')]
-      .map((e) => e?.textContent),
-    ['Find the recipe', 'You'],
-  )
+  let quoted = (id: string) => {
+    let links = p.box.querySelectorAll('.Transcript_Quote')
+    equal(links.length, 1)
+    let link = links[0]
+    equal(link.closest('.Transcript_Row')?.id, 'row-' + id)
+    equal(link.getAttribute('href'), '#row-asked')
+    equal([...link.children].map((e) => e.textContent), [
+      'You',
+      'Find the recipe',
+    ])
+  }
+  quoted('progress')
   let all = Array.from(p.box.querySelectorAll('button')).find((button) =>
     button.textContent == 'All messages'
   )!
@@ -695,6 +750,7 @@ test('the app view opens its replies and folds other messages in place', () => {
     p.box.querySelector('#row-progress')?.hasAttribute('data-folded'),
     true,
   )
+  quoted('answer')
   let label = p.box.querySelector('#row-asked .Transcript_Origin')!
   let link = label.querySelector('a')!
   equal(label.textContent, 'You, in Recipe Box')
@@ -745,12 +801,123 @@ test('choosing an app threads the conversation without drawing a line again', ()
   )
   let rows = () => [...p.box.querySelectorAll('[id^="row-"]')]
   let drawn = rows()
-  equal(p.box.querySelector('.OperatorReply'), null)
+  equal(p.box.querySelector('.Transcript_Quote'), null)
   act(() => p.talk.focus({ slug: 'recipes', title: 'Recipe Box' }))
-  equal(p.box.querySelector('.OperatorReply') != null, true)
+  equal(p.box.querySelector('.Transcript_Quote') != null, true)
   equal(p.box.querySelector('#row-aside')?.hasAttribute('data-folded'), true)
   equal(rows().length, drawn.length)
   equal(rows().every((row) => drawn.includes(row)), true)
+})
+
+test('jumping from a reply reveals the original in a separate closed group', () => {
+  let aside = entry('aside', 2, { content: { body: 'And the soup?' } })
+  using p = page(
+    [asked, aside, answer],
+    undefined,
+    undefined,
+    undefined,
+    'new',
+    {
+      asked: { app: 'garden' },
+      aside: { app: 'recipes' },
+      answer: { app: 'garden', to: 'asked', quote: 'Find the recipe' },
+    },
+  )
+  let link = p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote')!
+  let group = [...p.box.querySelectorAll('details')].at(-1)!
+  act(() => {
+    group.open = true
+    group.dispatchEvent(new p.Event('toggle'))
+  })
+  equal(link.closest('[data-folded]'), null)
+  let row = p.box.querySelector('#row-asked')!
+  equal(row.hasAttribute('data-folded'), true)
+  let seen = false
+  row.scrollIntoView = () => seen = !row.hasAttribute('data-folded')
+  act(() => link.click())
+  equal(seen, true)
+})
+
+test('jumping to earlier words loads the original past a closed group', async () => {
+  let aside = entry('aside', 3, { content: { body: 'And the soup?' } })
+  let earlier = store(
+    [asked, entry('old', 2, { content: { body: 'Bread?' } })],
+    1,
+  )
+  using p = page([aside, answer], earlier.older, undefined, undefined, 'new', {
+    aside: { app: 'garden' },
+    answer: { app: 'recipes', to: 'asked', toSeq: 1, quote: 'Find the recipe' },
+  })
+  await act(() => tick())
+  equal(earlier.asked, [])
+  p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote')!.click()
+  await act(() => tick())
+  equal(earlier.asked, ['3', '2'])
+  equal(p.box.querySelector('#row-asked')?.hasAttribute('data-folded'), false)
+})
+
+test("a person's reply to their earlier words names them and opens the original outside the window", async () => {
+  let original = { ...asked, intake: { item: 'first' } }
+  let earlier = store([original], 1)
+  let aside = entry('aside', 2, { content: { body: 'Another thought' } })
+  let follow = entry('follow', 3, {
+    intake: { item: 'reply' },
+    content: { body: 'Before lunch.' },
+  })
+  let request = entry('reply', 0, {
+    operator_request: { channel: 'chat', app: 'recipes' },
+    operator_reply: { to: 'asked', quote: 'the recipe' },
+  })
+  let chat = await chatMarks({
+    get: (ids) => [original, request].filter((b) => ids.includes(b.entity.eid)),
+  }, [aside, follow])
+  using p = page([aside, follow], earlier.older, undefined, undefined, 'new', {
+    ...chat,
+    aside: { app: 'garden' },
+  })
+  let link = p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote-mine')!
+  equal(link.querySelector('.Transcript_Sender')?.textContent, 'You')
+  link.click()
+  await act(() => tick())
+  equal(earlier.asked, ['2'])
+  equal(p.box.querySelector('#row-asked')?.hasAttribute('data-folded'), false)
+})
+
+test('a missing original never reads past its own history window', async () => {
+  let earlier = store(words(3), 1)
+  using p = page(
+    [words(4)[3], answer],
+    earlier.older,
+    undefined,
+    undefined,
+    'new',
+    {
+      'said-3': { app: 'garden' },
+      answer: { app: 'recipes', to: 'gone', toSeq: 3, quote: 'Missing' },
+    },
+  )
+  p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote')!.click()
+  await act(() => tick())
+  equal(earlier.asked, ['4'])
+})
+
+test('a quote opens the group named by the first row of the newly read window', async () => {
+  let all = words(TAKE + 1)
+  let original = all[1].entity.eid
+  let older = () =>
+    Promise.resolve(talk(task, all.slice(0, TAKE), names, {
+      chat: { [original]: { app: 'garden' } },
+    }))
+  using p = page([all[TAKE], answer], older, undefined, undefined, 'new', {
+    [all[TAKE].entity.eid]: { app: 'garden' },
+    answer: { app: 'recipes', to: original, toSeq: 2, quote: 'Line 1' },
+  })
+  p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote')!.click()
+  await act(() => tick())
+  equal(
+    p.box.querySelector('#row-' + original)?.hasAttribute('data-folded'),
+    false,
+  )
 })
 
 test('steps and sourced notices share a fold that stays open as updates arrive', () => {

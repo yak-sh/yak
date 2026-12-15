@@ -39,9 +39,8 @@
     color: var(--muted);
     margin: 0 0 1rem;
   }
-  a {
-    color: var(--accent);
-    text-underline-offset: .18em;
+  :root {
+    --link-offset: .18em;
   }
   :focus-visible {
     outline: 3px solid var(--accent);
@@ -69,6 +68,12 @@
 }
 
 @layer sections {
+  .Away,
+  .Dash_EditAll,
+  .Update_Where {
+    color: var(--accent);
+    text-underline-offset: var(--link-offset);
+  }
   .Code {
     letter-spacing: .5em;
     font-size: 1.4rem;

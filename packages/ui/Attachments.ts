@@ -17,6 +17,7 @@
 import type { Sheet } from './sheet.ts'
 import { createElement as h, type FunctionComponent } from 'react'
 import { block, el, type Part } from './el.ts'
+import { Body } from './Body.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Pills } from './Pills.ts'
 import { Icon } from './Icon.ts'
@@ -45,7 +46,7 @@ export let Attachments:
     'div',
     'Attachments',
     {
-      Link: 'a',
+      Link: Body.Link,
       Picture: Link,
       Image: 'img',
       File: Link,

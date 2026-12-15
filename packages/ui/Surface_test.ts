@@ -4,8 +4,11 @@ import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { block } from './el.ts'
+import { Body } from './Body.ts'
 import { SideNav } from './SideNav.ts'
 import { Tabs } from './Tabs.ts'
+import { MessageQuote } from './Transcript.ts'
+import { Turns } from './Turns.ts'
 import { Surface } from './Surface.ts'
 import { sheet, sheets } from './kit.ts'
 import { linen } from './linen.ts'
@@ -93,7 +96,7 @@ test('a component absent from the skin inherits its surface paint in a subset ki
 // button carrying the corresponding attributes, including nested rules.
 let statePaint = (action: Element, property: string) => {
   let paints = (
-    state: 'hover' | 'active',
+    state: 'hover' | 'active' | 'focus-visible',
     list = cssRules,
     parent = '',
   ): boolean =>
@@ -111,7 +114,9 @@ let statePaint = (action: Element, property: string) => {
       }
       return selector.includes(':' + state) && !selector.includes('::') &&
         !!style.getPropertyValue(property) &&
-        action.matches(selector.replace(/:(hover|active|disabled)\b/g, '[$1]'))
+        action.matches(
+          selector.replace(/:(hover|active|disabled|focus-visible)\b/g, '[$1]'),
+        )
     })
   return paints
 }
@@ -138,20 +143,45 @@ test('a press replaces hover until release and leaves unavailable actions alone'
   }
 })
 
+test('only links in prose take the link underline on hover and focus', () => {
+  let link = { href: '#row-original' }
+  let { document } = parseHTML(renderToString(
+    h(
+      'div',
+      {},
+      h('a', link, 'Original'),
+      h(Body.Link, link, 'Original'),
+      h(Turns.Who, link, 'You'),
+      h(MessageQuote, { id: 'original', sender: 'You', text: 'A message' }),
+    ),
+  ))
+  let [anchor, prose, open, quote] = document.querySelectorAll('a')
+  assertEquals(document.querySelector('.Turns_Who')?.closest('a'), null)
+  assertEquals(open.getAttribute('href'), link.href)
+  assertEquals(quote.getAttribute('href'), link.href)
+  for (let state of ['hover', 'focus-visible'] as const) {
+    for (let part of [anchor, prose, open, quote]) {
+      part.setAttribute(state, '')
+      assertEquals(
+        statePaint(part, 'text-decoration-line')(state),
+        part == anchor || part == prose,
+      )
+      part.removeAttribute(state)
+    }
+  }
+})
+
 test('navigation tabs brighten and press without the link underline', () => {
   let link = { href: '/archive' }
   let { document } = parseHTML(renderToString(
     h(
       'div',
       {},
-      h('a', link, 'Archive'),
       h(SideNav.Link, link, 'Archive'),
       h(Tabs, { mod: 'page' }, h(Tabs.Tab, link, 'Archive')),
     ),
   ))
-  let [anchor, side, page] = document.querySelectorAll('a')
-  anchor.setAttribute('hover', '')
-  assert(statePaint(anchor, 'text-decoration-line')('hover'))
+  let [side, page] = document.querySelectorAll('a')
   for (let tab of [side, page]) {
     let paints = statePaint(tab, 'background-color')
     tab.setAttribute('hover', '')

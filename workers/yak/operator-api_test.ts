@@ -411,12 +411,14 @@ test('a conversation’s watch hears where it stands, each step, and a reply as 
     await until(() => told(mine).at(-1)?.n == 1)
     let [step] = told(mine).slice(-1)
     equal([step.n, (step.step as { task: string }).task], [1, adas.root])
+    let [original] = await store.g.get([input], ['entry'])
     equal(
       (step.step?.lines as Lines).lines.find((line) => line.id == reply)?.chat,
       {
         app: 'guestbook',
         quote: 'Check the guestbook.',
         to: input,
+        toSeq: (original.entry as { seq: number }).seq,
       },
     )
     equal(

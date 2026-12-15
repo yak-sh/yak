@@ -17,6 +17,12 @@ import operatorDraftsJson from './vocab/operator-drafts.vocab.json' with {
   type: 'json',
 }
 
+// Each editable excerpt is a draft of its own. Its source stays outside
+// the text so simultaneous edits never merge two different message ids.
+export let replyPlace = (place: string, id = '') => place + ':reply:' + id
+
+export let messagePlace = (place: string) => place.split(':reply:', 1)[0]
+
 let LINE = /^\.operatorDraft\.space=([^&]+)&\*$/
 
 /** The person's drafts in the Operator store of the space `eid`, whole: a

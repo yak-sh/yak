@@ -288,11 +288,7 @@ export let browserDrafts = (
       await ready
       return await current.value?.flush(place) ?? false
     },
-    spend: async (
-      place: string,
-      also: Bundle[] = [],
-      opts?: { optimistic?: boolean },
-    ) => {
+    spend: async (place, also, opts) => {
       await ready
       if (!current.value || closed) return false
       return current.value.spend(place, also, opts)

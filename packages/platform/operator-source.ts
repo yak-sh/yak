@@ -3,6 +3,35 @@
 // `message.txt` attachment named in a note after them: the model reads the
 // words themselves, never that note.
 import type { Bundle, Comp } from '@yaks/graph/bundle'
+import { refuse } from '@yaks/tools/arguments'
+import type { ReplyReference } from './entry-actions.ts'
+
+/** The reference attached to a message, separate from the person's words. */
+export let replyReference = (field: string): ReplyReference | undefined => {
+  if (!field) return
+  let reply
+  try {
+    reply = JSON.parse(field)
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+  }
+  if (
+    typeof reply?.id != 'string' || !reply.id || typeof reply.text != 'string'
+  ) {
+    throw refuse('arguments', 'Choose a message to reply to.')
+  }
+  return { id: reply.id, text: reply.text }
+}
+
+/** The person may have edited the quote before sending the reply. */
+export let replyContext = (request: Bundle) => {
+  let reply = request.operator_reply as Comp | undefined
+  return reply?.to
+    ? `Replying to entry ${reply.to}. The person quoted ${
+      JSON.stringify(reply.quote)
+    }.\n`
+    : ''
+}
 
 let BEFORE = '\n\nOriginal message text: message.txt (attachment '
 let AFTER =

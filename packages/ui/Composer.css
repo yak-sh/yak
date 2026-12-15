@@ -42,6 +42,37 @@
   grid-column: 3;
   margin-inline-start: var(--composer-gap);
 }
+/* A reply carries an editable excerpt above the message field. */
+.Composer_Reply {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  padding: .25rem .375rem .25rem .75rem;
+  border-radius: min(var(--radius), .75rem);
+  background-color: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  color: var(--muted);
+  font-size: var(--small);
+}
+.Composer_Reply:focus-within {
+  outline: 2px solid var(--accent);
+}
+.Composer_Reply > .Composer_Quote {
+  field-sizing: content;
+  min-width: 0;
+  width: 100%;
+  min-height: 1lh;
+  max-height: 2lh;
+  overflow: hidden;
+  line-height: 1.4;
+  color: inherit;
+}
+.Composer_Reply > .Composer_Quote:focus {
+  max-height: min(8lh, 25dvh);
+  overflow-y: auto;
+  color: var(--text);
+  font-size: max(1rem, 1em);
+}
 /* The field and the files held to send, inside one edge drawn as a field's
    (Surface.css's well, which the skin draws), the files along its bottom;
    the field in it is bare (`Composer.Bare`). */

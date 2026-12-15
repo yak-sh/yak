@@ -1,11 +1,5 @@
 import { createElement as h, type ReactNode } from 'react'
-import {
-  Button,
-  type MessageApp,
-  More,
-  Quote,
-  Transcript,
-} from '@yaks/ui/parts'
+import { Button, type MessageApp, More, Transcript } from '@yaks/ui/parts'
 import {
   type DatedRow,
   datedRows,
@@ -16,17 +10,6 @@ import type { ChatMark } from './operator-replies.ts'
 
 export type ChatLine = Line & { chat?: ChatMark }
 export type AppView = { slug: string; title?: string; origin?: MessageApp }
-
-// The person's words a reply answers, a short quote that goes to them.
-let quote = ({ to, quote }: ChatMark) =>
-  to && quote
-    ? h(
-      Quote,
-      { mod: 'short', href: '#row-' + to, className: 'OperatorReply_Quote' },
-      h(Quote.Text, {}, quote),
-      h(Quote.By, {}, 'You'),
-    )
-    : null
 
 // Whether the last message drawn before a thread is the one it answers:
 // passing its own earlier replies, drawn in it, and the lines that are no
@@ -66,8 +49,7 @@ let fold = (folded: Folded, key: string, open: boolean, summary: string) =>
     h(More.Summary, null, summary),
   )
 
-// A thread: the words it answers quoted and its earlier replies folded, in a
-// row before its replies' own rows, the earlier ones hidden while folded.
+// Keep one quote with the first visible reply as the thread opens or closes.
 let drawThread = (
   lines: ChatLine[],
   row: DatedRow<Line>,
@@ -83,31 +65,28 @@ let drawThread = (
   let key = replyKey(latest)
   let earlier = lines.slice(0, -1)
   let open = folded.open(key, focused)
-  let said = chat && quoted ? quote(chat) : null
-  let head = said || earlier.length
+  let first = open ? lines[0] : latest
+  let answer = (line: ChatLine): Line =>
+    quoted && line == first && chat?.to && chat.quote
+      ? { ...line, replyTo: { id: chat.to, sender: 'You', text: chat.quote } }
+      : line
+  let head = earlier.length
     ? h(
       Transcript.Row,
-      {
-        key,
-        className: 'OperatorReply',
-        'data-folded': hidden ? '' : undefined,
-      },
+      { key, mod: 'thread', 'data-folded': hidden ? '' : undefined },
       divider,
-      said,
-      earlier.length
-        ? fold(folded, key, open, `${lines.length} replies`)
-        : null,
+      fold(folded, key, open, `${lines.length} replies`),
     )
     : null
   return [
     head,
     ...datedRows(
       earlier,
-      (b, time) => row(b, time, { hidden: hidden || !open }),
+      (b, time) => row(answer(b), time, { hidden: hidden || !open }),
       now,
       latest.at,
     ),
-    row(latest, head ? undefined : divider, { hidden }),
+    row(answer(latest), head ? undefined : divider, { hidden }),
   ]
 }
 
@@ -268,7 +247,5 @@ export let replyStyle = h(
   padding-block: .25rem;
   background: var(--bg);
 }
-.OperatorReply { min-width: 0; display: grid; gap: .25rem; }
-.Transcript_Lines > .OperatorReply { margin-block-end: -.75rem; }
 `,
 )

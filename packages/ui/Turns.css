@@ -23,18 +23,23 @@
   color: var(--muted);
   font-size: var(--small);
 }
+.Turns_By {
+  display: flex;
+  align-items: baseline;
+  gap: .25em;
+}
+.Turns_Open {
+  padding-inline: .25em;
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-decoration: none;
+}
 .Turns_Who {
   font-size: var(--small);
   color: var(--who);
-  text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-@media (hover: hover) and (pointer: fine) {
-  a.Turns_Who:hover {
-    text-decoration: underline;
-  }
 }
 .Turns_Text {
   min-width: 0;

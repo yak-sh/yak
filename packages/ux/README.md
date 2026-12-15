@@ -368,7 +368,9 @@ there are more of unknown count (`more`). Any other prop lands on the
 there, and scrolling while the address names a place outside it (a menu over it)
 is not the reader's. Where the reader is, it keeps in an anchored list (below),
 so lines loading above, a picture or a fold sizing in and a reply streaming
-below never move what they were reading.
+below never move what they were reading. A line with
+`replyTo: { id, sender, text }` quotes the original message above the reply. The
+whole preview jumps to the original row.
 
 In a pane with a set height, put `Conversation` inside the kit's
 `Transcript.History`, with `Conversation.Box` after it in a flex column. History

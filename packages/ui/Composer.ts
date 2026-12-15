@@ -40,6 +40,9 @@ import { Icon } from './Icon.ts'
 import paperclip from 'lucide/dist/esm/icons/paperclip.mjs'
 // @ts-types="./lucide.d.ts"
 import mic from 'lucide/dist/esm/icons/mic.mjs'
+// @ts-types="./lucide.d.ts"
+import reply from 'lucide/dist/esm/icons/reply.mjs'
+import { Pills } from './Pills.ts'
 import { Notice } from './Notice.ts'
 import { Attachments } from './Attachments.ts'
 import { Surface } from './Surface.ts'
@@ -56,8 +59,10 @@ let Bare = (p: FieldProps) => h(Field, { ...p, mod: 'bare' })
 // Send key (@yaks/ux/composer `SENDS`).
 let sending = (F: FunctionComponent<FieldProps>) => (p: FieldProps) =>
   h(F, { enterKeyHint: 'send', ...p })
-let Attach: Part = ({ children, ...p }) =>
-  h('label', p, h(Icon, { of: paperclip }), children)
+let Reply: Part = ({ children, elRef, ...p }) =>
+  h('div', { ...p, ref: elRef }, h(Icon, { of: reply }), children)
+let Attach: Part = ({ children, elRef, ...p }) =>
+  h('label', { ...p, ref: elRef }, h(Icon, { of: paperclip }), children)
 
 // The form is a sill, its edge visible while messages scroll under it.
 let footed: Part = (p) => h(Form, { ...p, class: 'Surface_Foot Surface_Bar' })
@@ -70,6 +75,7 @@ export let Composer:
     | 'Figure'
     | 'Tools'
     | 'Well'
+    | 'Reply'
     | 'Attach'
     | 'File'
     | 'Stop'
@@ -84,12 +90,14 @@ export let Composer:
   & {
     Field: FunctionComponent<FieldProps>
     Bare: FunctionComponent<FieldProps>
+    Quote: FunctionComponent<FieldProps>
   } = Object.assign(
     block(Gather, 'Composer', {
       Form: footed,
       Figure: 'img',
       Tools: 'div',
       Well,
+      Reply,
       Attach,
       File: Drop.File,
       Stop: Button,
@@ -103,6 +111,7 @@ export let Composer:
     {
       Field: sending(el(Field, 'Composer_Field')),
       Bare: sending(el(Bare, 'Composer_Field')),
+      Quote: el(Bare, 'Composer_Quote'),
     },
   )
 /** What this part presents. */
@@ -115,6 +124,8 @@ export let sheet = (c: Colors): Sheet => ({
   Composer_Field: { grow: true },
   Composer_Tools: { row: true, spaced: true },
   Composer_Well: { grow: true },
+  Composer_Reply: { row: true, spaced: true, bg: c.surface },
+  Composer_Quote: { grow: true, fg: c.muted, ellipsis: true },
   Composer_Figure: { hidden: true },
   Composer_Status: { fg: c.muted },
   Composer_To: { fg: c.muted },
@@ -161,6 +172,28 @@ export let specimens = (): Specimen[] => [
         voice,
         h(Composer.Send, { type: 'button' }, 'Send'),
       ),
+    ),
+  ],
+  [
+    'Composer, replying to a message',
+    h(
+      Composer,
+      { as: 'form' },
+      h(
+        Composer.Reply,
+        {},
+        h(Composer.Quote, {
+          lines: true,
+          placeholder: 'Quoted text',
+          'aria-label': 'Edit quote',
+          defaultValue:
+            'Can I save this recipe to find it later when I get to the store?',
+        }),
+        h(Pills.Remove, { label: 'Remove quote' }),
+      ),
+      attach(),
+      h(Composer.Field, { lines: true, placeholder: 'Write a reply…' }),
+      h(Composer.Send, { type: 'button' }, 'Send'),
     ),
   ],
   [

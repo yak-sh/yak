@@ -9,6 +9,7 @@ import type { mountVoice, voicePage } from './operator-voice-browser.ts'
 import { panelLink } from './operator-panel-view.ts'
 import type { VocabDoc } from '@yaks/vocab'
 import { entityPopups, openEntity } from '@yaks/ux/entity-popup-browser'
+import type { ReplyReference } from './entry-actions.ts'
 import { entryPresses } from './entry-actions-browser.ts'
 import { chatPath } from './routes.ts'
 import { lightboxes } from '@yaks/ux/lightbox-browser'
@@ -86,6 +87,7 @@ type Talk = {
     text: string,
     files?: string[],
     shown?: Filed[],
+    replyTo?: ReplyReference,
   ) => () => void
   close: () => void
 }
@@ -116,9 +118,12 @@ export type PanelParts = {
     asking: Asking
     place: string
     drafts: BrowserDrafts
-    onSend: (bundle: Bundle) => void
+    onSend: (bundle: Bundle, replyTo?: ReplyReference) => void
   }) => {
     hold: (files: File[]) => void
+    quote: (replyTo: ReplyReference) => void
+    spend: (request: string) => Promise<boolean>
+    flush: () => Promise<boolean[]>
     set: (
       value: { sending?: boolean; request?: string; error?: string },
     ) => void
@@ -466,7 +471,7 @@ export let mountPanel = (
   // The words leave the box in the frame they join the conversation, with
   // the picture of the page under them at its size, filled once it is made.
   // A send that fails puts the words and files back.
-  let write = async (bundle: Bundle) => {
+  let write = async (bundle: Bundle, replyTo?: ReplyReference) => {
     let request = bundle.entity.eid
     turns.start(request)
     let body = String((bundle.content as Comp | undefined)?.body ?? '')
@@ -478,10 +483,12 @@ export let mountPanel = (
     )
     let names = files.map((file) => file.name)
     let shot = page && pictured(page, devicePixelRatio, app?.slug)
-    let undo = talk.sent(request, body, names, shot ? [shot] : [])
+    let sending = (pictures: Filed[] = []) =>
+      talk.sent(request, body, names, pictures, replyTo)
+    let undo = sending(shot ? [shot] : [])
     let taking = attach(sent, request)
     submission = { form: sent, page: taking }
-    let spending = drafts.spend(place, [{ entity: { eid: request } }])
+    let spending = boxed.spend(request)
     boxed.hold([])
     boxed.set({ sending: true, error: '', request: crypto.randomUUID() })
     let failed = false
@@ -496,11 +503,11 @@ export let mountPanel = (
       if (failed) return
       // At the size it was made, which the page says as it is captured.
       let made = detail && pictured(detail, devicePixelRatio, app?.slug)
-      if (!image || !made) return void (shot && talk.sent(request, body, names))
+      if (!image || !made) return void (shot && sending())
       let src = URL.createObjectURL(image)
       images.add(src)
       // The line keeps this picture however the server draws it again.
-      talk.sent(request, body, names, [{ ...made, src }])
+      sending([{ ...made, src }])
     }, () => {})
     try {
       if (!await spending) return fail()
@@ -520,16 +527,8 @@ export let mountPanel = (
     drafts,
     onSend: write,
   })
-  // A line's menu, as on the Operator's own page: Quote into this box, a
-  // link to the line there, and Hide or Restore through the panel's store.
   entryPresses(doc, {
-    quote: (quote) => {
-      drafts.type(
-        place,
-        [drafts.text(place), quote].filter(Boolean).join('\n\n') + '\n\n',
-      )
-      ask.querySelector<HTMLElement>('textarea')?.focus()
-    },
+    quote: boxed.quote,
     link: (id) =>
       new URL(`${chatPath(panel.slug, root)}#row-${id}`, location.origin).href,
     archive: async (bundles) => {
@@ -549,17 +548,19 @@ export let mountPanel = (
   })
   problem.querySelector('button')!.addEventListener('click', () => {
     readAgain()
-    void drafts.flush(place)
+    void boxed.flush()
   })
   let fallback = problem.querySelector('a')!
   let leaving = false
   fallback.addEventListener('click', async (event) => {
-    if (leaving || !drafts.text(place)) return
+    if (leaving || !drafts.text(place) && !form.elements.namedItem('replyTo')) {
+      return
+    }
     event.preventDefault()
     leaving = true
     try {
       await Promise.race([
-        drafts.flush(place),
+        boxed.flush(),
         new Promise((done) => setTimeout(done, 750)),
       ])
     } finally {

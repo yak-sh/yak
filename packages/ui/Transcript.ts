@@ -2,7 +2,7 @@ import { More, native as more } from './More.ts'
 import { native as pairs } from './Pairs.ts'
 import { Attachments, native as attachments, PageMark } from './Attachments.ts'
 import { native as notice } from './Notice.ts'
-import { native as body } from './Body.ts'
+import { Body, native as body } from './Body.ts'
 /**
  * Messages, their replies and the marks describing each entry. A message's
  * bubble stands at the right; one said by the other person in a
@@ -59,6 +59,9 @@ export let Transcript:
     | 'Origin'
     | 'App'
     | 'AppIcon'
+    | 'Quote'
+    | 'Sender'
+    | 'Excerpt'
     | 'Reply'
     | 'Activity'
     | 'Jump'
@@ -82,8 +85,11 @@ export let Transcript:
     Note: tagged(Surface, 'aside'),
     Source: 'div',
     Origin: 'div',
-    App: 'a',
+    App: Body.Link,
     AppIcon: 'img',
+    Quote: 'div',
+    Sender: 'span',
+    Excerpt: 'span',
     Reply: 'div',
     Activity: 'div',
     Jump: 'div',
@@ -91,6 +97,28 @@ export let Transcript:
     Status: 'p',
     Error: 'div',
   })
+
+/** A reply points back to one earlier message. */
+export type ReplyTo = {
+  id: string
+  sender: string
+  text: string
+  mine?: boolean
+}
+
+export let MessageQuote: FunctionComponent<ReplyTo> = (
+  { id, sender, text, mine },
+) =>
+  h(
+    Transcript.Quote,
+    {
+      href: '#row-' + id,
+      mod: mine && 'mine',
+      'data-tip': 'Go to original message',
+    },
+    h(Transcript.Sender, {}, sender),
+    h(Transcript.Excerpt, {}, text),
+  )
 
 /** The app in which a message was sent. */
 export type MessageApp = { title: string; href: string; icon: string }
@@ -149,6 +177,10 @@ export let sheet = (c: Colors): Sheet => ({
   Transcript_Note: { fg: c.text, bg: c.surface, col: true },
   Transcript_Source: { fg: c.muted },
   Transcript_Origin: { fg: c.muted, row: true },
+  Transcript_Quote: { block: true, row: true, bg: c.surface, indent: 1 },
+  'Transcript_Quote-mine': { align: 'right' },
+  Transcript_Sender: { fg: c.text, bold: true, width: 10, ellipsis: true },
+  Transcript_Excerpt: { fg: c.muted, ellipsis: true },
   Transcript_Reply: { wrap: true },
   Transcript_Status: { fg: c.muted },
 })
@@ -169,8 +201,57 @@ let STEPS: [string, string][] = [
 let PAGE =
   'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22100%22/%3E'
 
+let recipe = {
+  id: 'recipe',
+  sender: 'You',
+  text:
+    'Can I save a recipe for later? I want to find it again on my phone when I get to the store.',
+}
+
 /** A complete example. */
 export let specimens = (): Specimen[] => [
+  [
+    'Transcript, reply to an earlier message',
+    h(
+      Transcript.Lines,
+      {},
+      h(
+        Transcript.Row,
+        { id: 'row-' + recipe.id },
+        h(Transcript.Bubble, {}, recipe.text),
+      ),
+      h(
+        Transcript.Row,
+        { mod: 'thread' },
+        h(More, { mod: 'quiet' }, h(More.Summary, {}, '2 replies'), 'Yes.'),
+      ),
+      h(
+        Transcript.Row,
+        { id: 'row-bookmark' },
+        h(MessageQuote, recipe),
+        h(
+          Transcript.Content,
+          {},
+          h(Transcript.Reply, {}, 'Tap the bookmark beside the recipe.'),
+        ),
+      ),
+      h(
+        Transcript.Row,
+        {},
+        h(MessageQuote, {
+          id: 'bookmark',
+          sender: 'Alex',
+          text: 'Tap the bookmark beside the recipe.',
+          mine: true,
+        }),
+        h(
+          Transcript.Content,
+          {},
+          h(Transcript.Bubble, {}, 'Found it, thanks!'),
+        ),
+      ),
+    ),
+  ],
   ...[false, true].map((flow): Specimen => [
     flow
       ? 'Transcript.History, page scroll'
@@ -410,6 +491,17 @@ export let native = (c: Colors): Native => ({
   Transcript_Origin: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   'Transcript_Origin-mine': { justifyContent: 'flex-end' },
   Transcript_AppIcon: { height: 16, width: 16, borderRadius: 4 },
+  Transcript_Quote: {
+    backgroundColor: c.surface,
+    borderLeftColor: c.accent,
+    borderLeftWidth: 3,
+    borderRadius: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  'Transcript_Quote-mine': { alignSelf: 'flex-end' },
+  Transcript_Sender: { color: c.text, fontSize: 14, fontWeight: '700' },
+  Transcript_Excerpt: { color: c.muted, fontSize: 14 },
   Transcript_Reply: { gap: 8, fontSize: 16, color: c.text },
   Transcript_Error: { gap: 6 },
   Transcript_Status: { fontSize: 15, color: c.muted, paddingHorizontal: 16 },

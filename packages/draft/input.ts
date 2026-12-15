@@ -38,7 +38,7 @@ export let drafts: Drafts = {
   places: () => desked().places(),
   text: (place) => desked().text(place),
   type: (place, text) => desked().type(place, text),
-  spend: (place, also) => desked().spend(place, also),
+  spend: (...args) => desked().spend(...args),
   restore: (place, text, over) => desked().restore(place, text, over),
   follow: (fn) => desked().follow(fn),
 }

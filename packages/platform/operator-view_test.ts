@@ -16,6 +16,7 @@ import {
   worked,
 } from './operator-view.ts'
 import { channelMove } from './channel-move.ts'
+import { chatMarks } from './operator-replies.ts'
 
 let error =
   '400 {"type":"error","error":{"type":"invalid_request_error","message":"tools.26.custom.input_schema: input_schema does not support oneOf"}}'
@@ -220,9 +221,48 @@ test('a person sees only their words, marked with the channel they came by, unle
   )
 })
 
+test('voice directions are absent from bubbles, copied text and reply previews while typed brackets survive', async () => {
+  let text = "I'm working on it."
+  let body = '[sigh ]' + text
+  let voice = entry('voice', 1, {
+    channel: { name: 'browser' },
+    intake: { source: '' },
+    content: { body },
+  })
+  let typed = 'Check [the recipe](/recipes).'
+  let chat = entry('chat', 2, {
+    intake: { source: '' },
+    channel: { name: 'chat' },
+    content: { body: typed },
+  })
+  let reply = entry('reply', 3, {
+    output: {},
+    delivery: {},
+    operator_reply: { to: 'voice' },
+  })
+  let marks = await chatMarks({ get: () => [] }, [voice, chat, reply])
+  assertEquals([marks.reply.quote, marks.chat.quote], [text, typed])
+  // A projected input can carry only its request. Its channel identifies the transcript.
+  let request = entry('request', 0, {
+    operator_request: { channel: 'voice' },
+    doc: { body },
+  })
+  let partial = entry('voice', 1, { intake: { item: 'request' } })
+  let earlier = await chatMarks({
+    get: (ids) => ids.includes('request') ? [request] : [],
+  }, [partial, reply])
+  assertEquals(earlier.reply.quote, text)
+  let { document } = parseHTML(rows([voice], names)[0].html)
+  assertEquals(document.querySelector('.Transcript_Bubble')?.textContent, text)
+  assertEquals(
+    document.querySelector('[data-copy]')?.getAttribute('data-copy'),
+    text,
+  )
+})
+
 test("a call's turn draws the caller's words, whose phone mark opens the Operator's work and answer under them, and what they heard", () => {
   let words = entry('h', 1, {
-    content: { body: `${HEARD}Any errors?` },
+    content: { body: `${HEARD}[sigh ]Any errors?` },
     notice: {},
     operator_call: { call: 'c' },
     channel: { name: 'voice', framing: HEARD },

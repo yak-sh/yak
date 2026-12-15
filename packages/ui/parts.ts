@@ -112,6 +112,8 @@ export {
   ChannelBadge,
   type MessageApp,
   MessageOrigin,
+  MessageQuote,
+  type ReplyTo,
   StepLabel,
   Transcript,
   transcriptLook,

@@ -1,18 +1,22 @@
 /**
  * Answers the presses of a conversation's line menus (./entry-actions.ts)
- * that only the page can: Quote puts the line's words in the page's box,
+ * that only the page can: Reply attaches a reference to the line,
  * Copy link copies where the line is, and Hide or Restore marks its entries.
  * Copy is the menu's own (@yaks/ux/context-menu-browser).
  *
  * @module
  */
 import type { Bundle } from '@yaks/graph'
-import { quoted } from './entry-actions.ts'
+import { createElement as h } from 'react'
+import { fragment } from '@yaks/html/dom'
+import { Menu } from '@yaks/ui/Menu'
+import { selectionAction } from '@yaks/ux/context-menu-browser'
+import type { ReplyReference } from './entry-actions.ts'
 
 /** What the page does for a line's press. */
 export type EntryPage = {
-  /** Put `quote` in the box, after what is typed there. */
-  quote: (quote: string) => void
+  /** Attach the original message or a passage selected from it. */
+  quote: (quote: ReplyReference) => void
   /** Where the line `id` is, as an address to share. */
   link: (id: string) => string
   /** Write `bundles`, which hide or restore entries, and show what came. */
@@ -24,20 +28,42 @@ export type EntryPage = {
 
 /** Answer the presses of every line's menu in `doc` until `page.signal`. */
 export let entryPresses = (doc: Document, page: EntryPage): void => {
+  let reply = (id: string, text: string) => {
+    try {
+      page.quote({ id, text })
+    } catch (error) {
+      page.failure('The message could not be attached. Try again.')(error)
+    }
+  }
+  selectionAction(
+    doc,
+    page.signal,
+    () =>
+      fragment(
+        doc,
+        h(Menu.Popover, {}, h(Menu.Item, { type: 'button' }, 'Quote reply')),
+      ).firstElementChild as HTMLElement,
+    (menu, text) => {
+      let id = menu.querySelector<HTMLElement>('[data-entry-quote]')?.dataset
+        .entryQuote
+      return id ? () => reply(id, text) : undefined
+    },
+  )
   doc.addEventListener('click', async (e) => {
     let pressed = (e.target as Element).closest?.(
       '[data-entry-quote], [data-entry-link], [data-entry-archive]',
     ) as HTMLElement | null
     if (!pressed) return
     let { entryQuote, entryLink, entryArchive } = pressed.dataset
-    let id = entryQuote ?? entryLink
-    if (id) {
+    if (entryQuote) {
       // The words are the menu's own Copy's.
       let text = pressed.closest('[role="menu"]')
         ?.querySelector<HTMLElement>('[data-copy]')?.dataset.copy ?? ''
+      return reply(entryQuote, text)
+    }
+    if (entryLink) {
       try {
-        if (entryQuote) page.quote(quoted(text, page.link(id)))
-        else await navigator.clipboard.writeText(page.link(id))
+        await navigator.clipboard.writeText(page.link(entryLink))
       } catch (error) {
         page.failure('The conversation text could not be copied. Try again.')(
           error,

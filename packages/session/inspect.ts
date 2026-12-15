@@ -98,8 +98,7 @@ let called = (b: Bundle): string => {
  * whether it is said whole (by default, the one it is about). */
 export type TurnCtx = { on?: boolean; whole?: boolean }
 
-/** An entry as one turn of its conversation: who said it, linked to the
- * turn's own page, and what. */
+/** A conversation entry shows the speaker, a link to the turn and its text. */
 export let EntryTurn = ({ e, io, ctx }: Props): JSX.Element => {
   let { on, whole = on } = ctx as TurnCtx
   let kind = kindOf(e)
@@ -108,7 +107,7 @@ export let EntryTurn = ({ e, io, ctx }: Props): JSX.Element => {
   let to = str(e, CALL, 'to')
   useNamed(io, [kind == 'input' ? by : '', to])
   let who = kind == 'input' && by
-    ? mention(io, by)
+    ? io.name(by)
     : OUTPUT in e || CALL in e || RESULT in e
     ? 'agent'
     : kind ?? io.kind(e)

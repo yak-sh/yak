@@ -23,6 +23,7 @@ import { embeds, platform } from './testing.ts'
 import { operatorService } from './operator-testing.ts'
 import { chatPage, operatorAnswer } from './operator-page.ts'
 import { onPage } from '@yaks/platform/operator-view'
+import { browserDrafts } from '@yaks/draft/browser'
 import { mountAsk } from '@yaks/platform/operator-box-browser'
 
 let p = platform('operator-files')
@@ -226,11 +227,10 @@ let box = ({ document, window }: ReturnType<typeof parseHTML>) => {
     files: { get: () => files, set: (v) => files = v },
     multiple: { get: () => input.hasAttribute('multiple') },
   })
-  let text = ''
   let asked = mountAsk({
     root: document.querySelector('[data-ask]')!,
     ...given,
-    drafts: { text: () => text, type: (_, t) => void (text = t), spend() {} },
+    drafts: browserDrafts(null, 'files', { stash: false }),
   })
 
   let field = document.querySelector('#ask textarea')!

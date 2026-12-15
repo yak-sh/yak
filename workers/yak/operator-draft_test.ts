@@ -1839,7 +1839,7 @@ test('a page whose store cannot be reached says its draft is kept, and asks for 
   page.leave()
 })
 
-test('a line’s own menu copies its words and its link, and quotes it after the draft in the box', async () => {
+test('a line’s menu copies its words and link, and attaches a separate editable reply to the draft', async () => {
   let entryActions = await load(storage(), false, park)
   await entryActions.heard()
   entryActions.type('Keep this draft')
@@ -1864,14 +1864,36 @@ test('a line’s own menu copies its words and its link, and quotes it after the
   assert(copiedText)
   entryActions.press(item(first, '[data-entry-link]'))
   await until(() => entryActions.copied.length == 1)
-  entryActions.press(item(first, '[data-entry-quote]'))
-  await until(async () => {
-    let draft = await stored('operator:' + park)
-    return draft.includes('Keep this draft') && draft.includes(copiedText)
-  })
-  // the box's words, written to the store as typed words are, which a page
-  // opened later shows (`waited` above)
-  let quotedDraft = entryActions.say.value
+  let reply = item(first, '[data-entry-quote]')
+  let id = reply.dataset.entryQuote!
+  let quote = () =>
+    entryActions.document.querySelector<HTMLTextAreaElement>('.Composer_Quote')
+  entryActions.press(reply)
+  assertEquals(quote()?.value, copiedText)
+  assertEquals(entryActions.say.value, 'Keep this draft')
+  entryActions.press(
+    entryActions.document.querySelector('.Composer_Reply .Pills_Remove')!,
+  )
+  assertEquals(quote(), null)
+  entryActions.press(reply)
+  let edited = 'Just this part.'
+  let editor = quote()!
+  let { Event } = entryActions.document.defaultView!
+  let enter = new Event('keydown', { bubbles: true, cancelable: true })
+  editor.dispatchEvent(Object.assign(enter, { key: 'Enter' }))
+  assert(!enter.defaultPrevented)
+  for (let value of ['', edited]) {
+    editor.value = value
+    editor.dispatchEvent(new Event('input', { bubbles: true }))
+    assert(quote() === editor)
+  }
+  let field = entryActions.document.querySelector<HTMLInputElement>(
+    '#ask [name=replyTo]',
+  )!
+  assertEquals(JSON.parse(field.value), { id, text: edited })
+  let place = 'operator:' + park
+  await until(async () => await stored(place) == 'Keep this draft')
+  await until(async () => await stored(place + ':reply:' + id) == edited)
   entryActions.leave()
 
   assertStringIncludes(entryActions.copied[0], '/' + park + '#row-')
@@ -1885,10 +1907,24 @@ test('a line’s own menu copies its words and its link, and quotes it after the
     )).text(),
   ).document
   assert(!!linkedPage.getElementById(copiedLink.hash.slice(1)))
-  assertStringIncludes(quotedDraft, 'Keep this draft\n\n> [Quoted entry](')
-  assertStringIncludes(
-    quotedDraft,
-    copiedText.split('\n').map((line) => '> ' + line).join('\n'),
+  let reloaded = await load(storage(), false, park)
+  await reloaded.heard()
+  assertEquals(
+    reloaded.document.querySelector<HTMLTextAreaElement>('.Composer_Quote')
+      ?.value,
+    edited,
   )
-  assertEquals(await stored('operator:' + park), quotedDraft)
+  assertEquals(reloaded.say.value, 'Keep this draft')
+  let request =
+    reloaded.document.querySelector<HTMLInputElement>('#ask [name=request]')!
+      .value
+  reloaded.enter()
+  await until(async () =>
+    await stored(place) == '' && await stored(place + ':reply:' + id) == ''
+  )
+  let query = new URLSearchParams({ q: `.entity.eid=${request}&*` })
+  let [sent] = await (await serve(`${base}/query?${query}`)).json()
+  assertEquals(sent.doc.body, 'Keep this draft')
+  assertEquals(sent.operator_reply, { to: id, quote: edited })
+  reloaded.leave()
 })

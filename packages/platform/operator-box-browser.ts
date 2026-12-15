@@ -4,6 +4,9 @@
 // says why.
 import { createElement as h } from 'react'
 import { hydrate, render } from '@yaks/react/draw'
+import type { BrowserDrafts } from '@yaks/draft/browser'
+import type { ReplyReference } from './entry-actions.ts'
+import { replyPlace } from './operator-drafts.ts'
 import type { CanvasChoice } from './app-canvas-view.ts'
 import { type Filed, PICTURES } from '@yaks/session/conversation'
 import {
@@ -25,11 +28,27 @@ export type Asked = ReturnType<typeof mountAsk>
  * `focus` puts the caret in it, at the end of what it holds when asked.
  */
 export let mountAsk = (
-  { root, ...given }: Omit<AskProps, keyof Held | 'onFiles' | 'onRemove'> & {
-    root: Element
-  },
+  { root, ...given }:
+    & Omit<AskProps, keyof Held | 'onFiles' | 'onRemove' | 'onQuote' | 'drafts'>
+    & {
+      drafts: BrowserDrafts
+      root: Element
+    },
 ) => {
   let now: Held = {}
+  let { drafts, place } = given
+  let prefix = replyPlace(place)
+  let field = () => root.querySelector<HTMLTextAreaElement>('[name=say]')
+  // Keep the editor mounted between deleting an excerpt and typing its replacement.
+  let empty: ReplyReference | undefined
+  let quote = (next?: ReplyReference) => {
+    empty = next?.text === '' ? next : undefined
+    if (now.replyTo && now.replyTo.id != next?.id) {
+      drafts.type(replyPlace(place, now.replyTo.id), '')
+    }
+    if (next) drafts.type(replyPlace(place, next.id), next.text)
+    if (now.replyTo?.text === '' || empty) syncReply()
+  }
   let input = root.querySelector<HTMLInputElement>('input[type=file]')
   // The files held, in the form's input so they go with its words, and a
   // picture's source of its own, let go once it is held no more.
@@ -72,6 +91,11 @@ export let mountAsk = (
           now = { ...now, error: '' }
           draw()
         },
+        onQuote: (next) => {
+          let removed = !next && now.replyTo?.text
+          quote(next)
+          if (removed) field()?.focus()
+        },
         onFiles: (files) => hold([...holding, ...files]),
         onRemove: (at) => {
           hold(holding.filter((_, i) => i != at))
@@ -83,9 +107,30 @@ export let mountAsk = (
   let picked = [...input?.files ?? []]
   draw(hydrate)
   if (picked.length) hold(picked)
-  let field = () => root.querySelector('textarea')
+  let syncReply = () => {
+    let key = drafts.places().find((key) => key.startsWith(prefix))
+    let replyTo = key
+      ? { id: key.slice(prefix.length), text: drafts.text(key) }
+      : empty
+    if (now.replyTo?.id == replyTo?.id && now.replyTo?.text == replyTo?.text) {
+      return
+    }
+    now = { ...now, replyTo }
+    draw()
+  }
+  let stop = drafts.follow(syncReply)
+  let replies = () => now.replyTo ? [replyPlace(place, now.replyTo.id)] : []
   return {
+    quote: (reply: ReplyReference) => {
+      quote(reply)
+      field()?.focus()
+    },
+    spend: (request: string) =>
+      drafts.spend(place, [{ entity: { eid: request } }], { with: replies() }),
+    flush: () =>
+      Promise.all([place, ...replies()].map((key) => drafts.flush(key))),
     close: () => {
+      stop()
       render(null, root)
       for (let src of sources.values()) URL.revokeObjectURL(src)
       sources.clear()

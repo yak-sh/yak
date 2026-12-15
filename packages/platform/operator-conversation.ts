@@ -48,6 +48,7 @@ import {
  * person's own words, which the page never takes off. */
 export type Kept = {
   id: string
+  is?: Drawn['is']
   at?: string
   /** where it stands in the conversation's order (operator-draw.ts `Line`) */
   seq?: number
@@ -92,7 +93,30 @@ export type Held = {
  * words to the person: a step, a notice, their own words or a helper's row
  * (operator-draw.ts `Line`), and whether it is a helper's row while the
  * helper works. */
-export type TalkLine = Line & Pick<Drawn, 'is' | 'live'>
+export type TalkLine = Line & Pick<Drawn, 'is' | 'live' | 'chat'>
+
+// The person's replies stay in order, even where the Operator's are threaded.
+// Skip a redundant quote when the preceding message is already its source.
+let quoted = (lines: TalkLine[], called = 'Operator') => {
+  if (!lines.some((line) => line.chat?.replyTo)) return lines
+  let previous: string | undefined
+  return lines.map((line) => {
+    let reply = line.chat?.replyTo
+    let last = previous
+    if (!line.transient && (!line.is || line.is == 'theirs')) previous = line.id
+    return reply && !line.chat?.to && reply.id != last
+      ? {
+        ...line,
+        replyTo: {
+          id: reply.id,
+          text: reply.text,
+          sender: reply.own ? 'You' : called,
+          mine: true,
+        },
+      }
+      : line
+  })
+}
 
 /** Whether a line arriving below a reader who scrolled up is news to them:
  * only what the Operator wrote to them, never a step it took or anything
@@ -102,6 +126,7 @@ export let news = (line: TalkLine): boolean => line.is == null
 /** What the conversation is drawn with, on the server and on the page. */
 export type TalkProps = {
   task: string
+  called?: string
   lines: TalkLine[]
   now: string
   pending: boolean
@@ -135,6 +160,7 @@ export let replyFold = (task: string, key: string) =>
 export let Talk = (
   {
     task,
+    called,
     lines,
     now,
     pending,
@@ -193,7 +219,7 @@ export let Talk = (
         display,
       }
       : {},
-    lines,
+    lines: quoted(lines, called),
     news,
     earlier,
     more,
@@ -205,6 +231,7 @@ export let Talk = (
       )
       : undefined,
     'data-task': task,
+    'data-called': called,
     'data-from': from,
     'data-pending': pending ? '' : undefined,
     'data-doing': pending ? doing : undefined,
@@ -336,7 +363,7 @@ export let reread = (
       from: was.from != null && read.from != null
         ? String(Math.min(Number(was.from), Number(read.from)))
         : was.from ?? read.from,
-      beside: was.beside,
+      beside: { ...was.beside, ...kept('called', read.beside, was.beside) },
     },
     missing,
   }

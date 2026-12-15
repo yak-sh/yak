@@ -72,12 +72,12 @@ export type Drafts = {
   text: (place: string) => string
   /** the person typed: keep it */
   type: (place: string, text: string) => void
-  /** it was sent, or discarded: empty it at once, in one batch with `also`
-   * (the send it went into) */
+  /** Empty this draft and those named in `with` in the same batch as
+   * `also` (the send they went into). */
   spend: (
     place: string,
     also?: Bundle[],
-    opts?: { optimistic?: boolean },
+    opts?: { optimistic?: boolean; with?: string[] },
   ) => Promise<boolean>
   /** Restore text from another source, preserving subsequent typing.
    * `over` is the source text already imported (default: empty). */
@@ -260,35 +260,15 @@ export let desk = (
     return kept
   }
 
-  let forward = (bundles: Bundle[]) => {
-    if (!bundles.length) return Promise.resolve(true)
-    try {
-      let sent = client.mutate(bundles)
-      return Promise.resolve(sent).then(() => true, (err) => {
-        opts.report?.(err)
-        return false
-      })
-    } catch (err) {
-      opts.report?.(err)
-      return Promise.resolve(false)
-    }
-  }
-
-  // A write of what is typed, over what it was typed over, with `also`
-  // beside it in one batch.
-  let send = (
-    place: string,
-    also: Bundle[] = [],
-    spent?: string,
-  ) => {
+  // Each draft in a send has its own revision and recovery copy.
+  let prepare = (place: string, by: string | undefined, spending: boolean) => {
     clearTimeout(timers.get(place))
     timers.delete(place)
-    let by = opts.by()
     let h = get(place)
     let n = ++writes
-    if (spent != null) {
+    if (spending) {
       let copies = recovery.get(place) ?? new Map<number, string>()
-      copies.set(n, spent)
+      copies.set(n, h.local)
       recovery.set(place, copies)
       h = { ...h, local: '', stuck: false }
     }
@@ -298,13 +278,11 @@ export let desk = (
         over: h.base,
         writer: opts.writer,
         order: n,
-        ...spent == null ? {} : { confirmed: h.confirmed ?? 0 },
+        ...spending ? { confirmed: h.confirmed ?? 0 } : {},
       }
       : { over: h.flying != null ? h.sent ?? h.base : h.base }
     hold(place, { ...h, flying: n, sent: h.local, left: Date.now() })
-    let fail = (err: unknown) => {
-      opts.report?.(err)
-      if (closed) return false
+    let fail = () => {
       let text = recovery.get(place)?.get(n)
       recovery.get(place)?.delete(n)
       step(place, (h) => ({
@@ -315,60 +293,71 @@ export let desk = (
         confirmed: text == null ? h.confirmed : undefined,
         local: text == null ? h.local : merge('', text, h.local),
       }))
+    }
+    let accept = (d?: Partial<Word>) => {
+      // A closed desk may reconcile the copy it left, but never overwrite
+      // what a replacement desk typed. Only this receipt proves its base;
+      // watched optimistic text cannot stand in for acceptance.
+      if (closed) {
+        try {
+          let copy = stashed.get(place)
+          if (copy == null || opts.stash?.getItem(STASH + place) !== copy) {
+            return
+          }
+        } catch (error) {
+          opts.report?.(error)
+          return
+        }
+      }
+      recovery.get(place)?.delete(n)
+      let update = (next: Held) =>
+        d
+          ? answered(next, n, word(d))
+          : next.flying == n
+          ? { ...landed(next), base: '' }
+          : next
+      if (closed) keep(place, update(get(place)))
+      else step(place, update)
+    }
+    let patch = eid
+      ? [{ entity: { eid }, draft: { by, place, text: h.local }, typed }]
+      : []
+    return { patch, eid, fail, accept }
+  }
+
+  // A save writes one place. A spend clears every place in the same
+  // transaction, showing the change (or restoring it) all at once.
+  let send = async (places: string[], also?: Bundle[]) => {
+    if (!places.length && !also?.length) return true
+    let by = opts.by()
+    let changes = batch(() =>
+      places.map((place) => prepare(place, by, also != null))
+    )
+    let bundles = [...also ?? [], ...changes.flatMap((c) => c.patch)]
+    let receipts = new Map<string, Partial<Word>>()
+    try {
+      for (let { entity, draft } of await client.mutate(bundles)) {
+        if (draft) receipts.set(entity.eid, draft as Partial<Word>)
+      }
+      if (changes.some(({ eid }) => eid && !receipts.has(eid))) {
+        throw new Error('write accepted without its draft')
+      }
+    } catch (err) {
+      opts.report?.(err)
+      if (!closed) batch(() => changes.forEach((c) => c.fail()))
       return false
     }
-    try {
-      let bundles = [
-        ...also,
-        ...eid
-          ? [{
-            entity: { eid },
-            draft: { by, place, text: h.local },
-            typed,
-          }]
-          : [],
-      ]
-      let written = client.mutate(bundles)
-      return Promise.resolve(written).then((applied) => {
-        let d = applied.find((b) => b.entity.eid == eid)?.draft as
-          | { text?: string; rev?: number }
-          | undefined
-        if (eid && !d) {
-          return fail(new Error('write accepted without its draft'))
-        }
-        // A closed desk may reconcile the copy it left, but never overwrite
-        // what a replacement desk typed. Only this receipt proves its base;
-        // watched optimistic text cannot stand in for acceptance.
-        if (closed) {
-          try {
-            let copy = stashed.get(place)
-            if (copy == null || opts.stash?.getItem(STASH + place) !== copy) {
-              return true
-            }
-          } catch (error) {
-            opts.report?.(error)
-            return true
-          }
-        }
-        recovery.get(place)?.delete(n)
-        let accept = (next: Held) =>
-          d
-            ? answered(next, n, word(d))
-            : next.flying == n
-            ? { ...landed(next), base: '' }
-            : next
-        if (closed) keep(place, accept(get(place)))
-        else step(place, accept)
-        return true
-      }, fail)
-    } catch (err) {
-      return Promise.resolve(fail(err))
-    }
+    batch(() => {
+      for (let { eid, accept } of changes) {
+        accept(eid ? receipts.get(eid) : undefined)
+      }
+    })
+    return true
   }
 
   let saving = new Map<string, Promise<boolean>>()
   let save = (place: string) => {
-    let pending = send(place).finally(() => {
+    let pending = send([place]).finally(() => {
       if (saving.get(place) == pending) saving.delete(place)
     })
     saving.set(place, pending)
@@ -395,7 +384,7 @@ export let desk = (
     timers.set(place, setTimeout(() => save(place), wait))
   }
 
-  let word = (d: { text?: string; rev?: number }): Word => ({
+  let word = (d: Partial<Word>): Word => ({
     text: d.text ?? '',
     rev: d.rev ?? 0,
   })
@@ -453,12 +442,15 @@ export let desk = (
     type: (place, text) =>
       step(place, (h) => ({ ...h, local: text, stuck: false })),
     flush,
-    spend: (place, also = []) => {
-      let h = get(place)
-      if (!behind(h) && !h.local) {
-        return forward(also)
-      }
-      return send(place, also, h.local)
+    spend: (place, also = [], opts) => {
+      let places = [...new Set([place, ...opts?.with ?? []])]
+      return send(
+        places.filter((p) => {
+          let h = get(p)
+          return behind(h) || h.local
+        }),
+        also,
+      )
     },
     restore: (place, text, over = '') =>
       step(place, (h) => ({

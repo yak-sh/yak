@@ -44,16 +44,15 @@
   }
 }
 
-/* Link states belong to every skin, including those that replace base.css.
-   The underline makes a small lift in ink brightness easy to see. */
-:where(:root) {
-  --link-bright: color-mix(in srgb, var(--link), white 8%);
-}
 :where(button, input:is([type='button'], [type='submit'], [type='reset']), select, a[href], summary, [role='link'][data-href], [role='button'], [role='tab'], [role='menuitem'], [role='option']) {
   transition: var(--press-transition);
 }
-:where(a[href], [role='link'][data-href]):where(:not(.Tabs_Tab, .SideNav_Link, [role='tab'])) {
+/* As in the terminal, bare anchors and Body.Link are prose. A part that
+   happens to have an href supplies its own paint. */
+:where(a[href]:not([class], [role]), .Body_Link[href], .Body_Link[role='link'][data-href]) {
+  --link-bright: color-mix(in srgb, var(--link), white 8%);
   color: var(--link);
+  text-underline-offset: var(--link-offset, auto);
   text-decoration-thickness: var(--link-underline, auto);
 
   &:where(:focus-visible) {

@@ -101,7 +101,9 @@ summary:is(.Setup_Line, .Setup_Head),
 .Table_Row-hover,
 :where(:not(.Tabs-page)) > .Tabs_Tab,
 .Tile-hover,
-.Tile:is(a, button, [data-href]) {
+.Tile:is(a, button, [data-href]),
+.Transcript_Quote,
+.Turns_Open {
   transition: var(--press-transition);
   background-image: linear-gradient(var(--press-tint) 0 0);
   @media (hover: hover) and (pointer: fine) {

@@ -12,9 +12,7 @@
 /* A link's resting underline is fine and clear of its letters. */
 :where(:root) {
   --link-underline: 1px;
-}
-:where(a[href], [role='link'][data-href]) {
-  text-underline-offset: 3px;
+  --link-offset: 3px;
 }
 
 /* Headings are set in the face's medium weight, drawn in tight. */

@@ -60,10 +60,9 @@ export let TURN = 320
 export type TurnCtx = { on?: boolean; whole?: boolean }
 
 /** An entity as one turn of a conversation (`Inspect.Turn`, a @yaks/ui
- * `Turns.Turn`): who wrote it, linked to the turn's own page, and what it
- * says, the one the page is about whole and lit, any other cut short; one
- * that says nothing says its kind. A package whose entities are turns says
- * better who speaks. */
+ * `Turns.Turn`). Show the author, a link to the turn and its text. Show
+ * the current turn whole and lit, others cut short. A turn without text
+ * says its kind. A package whose entities are turns says better who speaks. */
 export let Turn = ({ e, io, ctx }: Props): JSX.Element => {
   let { on, whole = on } = ctx as TurnCtx
   let said = bodyOf(e) || str(e, 'doc', 'title')

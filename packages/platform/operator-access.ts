@@ -9,6 +9,7 @@ import {
 } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { unnamed } from '@yaks/id'
+import { messagePlace } from './operator-drafts.ts'
 import { draftEid } from '@yaks/draft'
 import type { Meta } from '@yaks/sqlite'
 import { absent, and, eq, or, pred, present } from '@yaks/query/core'
@@ -324,10 +325,12 @@ export class Denied extends Error {
 
 /** Whether `place` keeps a draft of `who`'s: their conversation, a new one,
  * or one of theirs by its key (`operator:<conversation>`). */
-export let placed = async (store: Store, place: string, who: Owner) =>
-  place == 'operator' || place == 'operator:new' ||
-  place.startsWith('operator:') &&
-    await owns(store, place.slice('operator:'.length), who)
+export let placed = async (store: Store, draft: string, who: Owner) => {
+  let place = messagePlace(draft)
+  return place == 'operator' || place == 'operator:new' ||
+    place.startsWith('operator:') &&
+      await owns(store, place.slice('operator:'.length), who)
+}
 
 // Whether a bundle carries nothing beside its entity, its writer, its
 // preconditions and these components.

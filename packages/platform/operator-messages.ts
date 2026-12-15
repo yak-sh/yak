@@ -7,7 +7,7 @@ import { spoken } from './operator-draw.ts'
 export let MESSAGES =
   line`!prompt&!ask&!system&!call&!result&!reasoning&!tool_progress&(!notice|.output|.operator_call)`
 export let MESSAGE_FIELDS =
-  line`.fields=entry.session,entry.seq,content.body,created.at,intake.source,channel.framing,operator_channel.framing`
+  line`.fields=entry.session,entry.seq,content.body,created.at,intake.source,channel.name,channel.framing,operator_channel.channel,operator_channel.framing,operator_call.call`
 
 export let saved = (row: Bundle) => ({
   id: row.entity.eid,

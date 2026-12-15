@@ -18,11 +18,12 @@
 // words however the form is sent.
 import { createElement as h } from 'react'
 import { appQuestion } from './app-canvas-view.ts'
+import type { ReplyReference } from './entry-actions.ts'
 import type { AppView } from './operator-reply-view.ts'
 import type { Bundle } from '@yaks/graph'
 import type { Drafts } from '@yaks/ux'
 import { Conversation } from '@yaks/ux/conversation'
-import { Attachments, Composer, Drop, Form, Icon } from '@yaks/ui/parts'
+import { Attachments, Composer, Drop, Form, Icon, Pills } from '@yaks/ui/parts'
 import { Idle } from './mascot.ts'
 import { icons } from './icons.ts'
 import { Filed } from '@yaks/session/conversation'
@@ -66,6 +67,7 @@ export type Held = {
   sending?: boolean
   said?: string
   error?: string
+  replyTo?: ReplyReference
   /** the files held to send */
   files?: Filed[]
   /** what was left out of them, past the most the box takes */
@@ -78,7 +80,8 @@ export type AskProps = Held & {
   asking: Asking
   place: string
   drafts: Drafts
-  onSend?: (b: Bundle) => void
+  onSend?: (b: Bundle, replyTo?: ReplyReference) => void
+  onQuote?: (replyTo?: ReplyReference) => void
   onStop?: (b: Bundle) => void
   onDismissError?: () => void
   /** files picked, pasted or dropped, to join those held */
@@ -135,6 +138,8 @@ export let Ask = (
     said = '',
     error,
     onDismissError,
+    replyTo,
+    onQuote,
     files = [],
     left = '',
     request = asking.request,
@@ -148,6 +153,7 @@ export let Ask = (
     asking
   // On a helper's page the words still go to the person's conversation,
   // never the helper, and the box says so along its top.
+  let attached = replyTo?.text ? replyTo : undefined
   let asked = to
     ? `Message ${operator} in your conversation`
     : about
@@ -167,7 +173,7 @@ export let Ask = (
       error,
       onDismissError,
       words: (body) => ({ entity: { eid: request }, content: { body } }),
-      onSend,
+      onSend: (b) => onSend(b, attached),
       onStop,
       onFiles,
       name: 'say',
@@ -190,6 +196,33 @@ export let Ask = (
           : null,
         h(Composer.Figure, { as: Idle, base }),
         h(Drop.Said, { role: 'status' }, left),
+        replyTo
+          ? h(
+            Composer.Reply,
+            {},
+            h(Composer.Quote, {
+              lines: true,
+              placeholder: 'Quoted text',
+              value: replyTo.text,
+              'aria-label': 'Edit quote',
+              'data-tip': 'Edit quote',
+              onBlur: (ev: Event) => {
+                if (!(ev.currentTarget as HTMLTextAreaElement).value) {
+                  onQuote?.()
+                }
+              },
+              onInput: (ev: Event) =>
+                onQuote?.({
+                  id: replyTo.id,
+                  text: (ev.currentTarget as HTMLTextAreaElement).value,
+                }),
+            }),
+            h(Pills.Remove, {
+              label: 'Remove quote',
+              onClick: () => onQuote?.(),
+            }),
+          )
+          : null,
       ],
       held: h(
         Attachments,
@@ -230,6 +263,9 @@ export let Ask = (
         : null,
     },
     h(Form.Hidden, { name: 'request', value: request }),
+    attached
+      ? h(Form.Hidden, { name: 'replyTo', value: JSON.stringify(attached) })
+      : null,
     h(Form.Hidden, { name: 'page', value: here }),
     thread ? h(Form.Hidden, { name: 'thread', value: thread }) : null,
     app ? h(Form.Hidden, { name: 'app', value: app.slug }) : null,

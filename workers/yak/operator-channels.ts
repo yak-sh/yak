@@ -1,4 +1,6 @@
 import { intakeProgress } from '@yaks/platform/operator-replies'
+import type { ReplyReference } from '@yaks/platform/entry-actions'
+import { replyContext } from '@yaks/platform/operator-source'
 import { recordTurn, timed, turnAt, turnEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
@@ -355,6 +357,7 @@ export let receive = async (
   text: string,
   options: {
     id?: string
+    replyTo?: ReplyReference
     mail?: Comp
     title?: string
     also?: Bundle[]
@@ -379,6 +382,14 @@ export let receive = async (
       {
         entity: { eid: id },
         operator_request: request,
+        ...options.replyTo
+          ? {
+            operator_reply: {
+              to: options.replyTo.id,
+              quote: options.replyTo.text,
+            },
+          }
+          : {},
         doc: {
           title: options.title ?? text.split('\n')[0].slice(0, 160),
           body: text,
@@ -2171,7 +2182,8 @@ export let handleChannels = (
           : '') +
           fromWhom(
             speaker,
-            BY[request.channel]?.(request, row.entity.eid, subject) ?? '',
+            replyContext(row) +
+              (BY[request.channel]?.(request, row.entity.eid, subject) ?? ''),
           )
         let body = String(part<Comp>(row, 'doc')?.body ?? '')
         // The session these words go back to, where it is not the person's

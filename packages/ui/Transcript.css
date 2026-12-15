@@ -213,6 +213,70 @@
   border-radius: .2em;
   object-fit: cover;
 }
+/* Keep the fold close to the first reply it reveals. */
+.Transcript_Lines > .Transcript_Row-thread {
+  margin-block-end: -.75rem;
+}
+/* The elbow runs from the preview down to the side of the reply. */
+.Transcript_Quote {
+  --elbow: 1.6rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
+  column-gap: .45em;
+  inline-size: fit-content;
+  max-inline-size: min(52ch, 100% - var(--elbow));
+  margin-inline-start: var(--elbow);
+  padding: .4rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  color: var(--muted);
+  font-size: var(--small);
+  line-height: 1.4;
+  text-decoration: none;
+  outline-offset: -2px;
+}
+.Transcript_Quote::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + .25rem);
+  inline-size: 1rem;
+  block-size: calc(50% + .25rem);
+  border-block-start: 2px solid var(--border2);
+  border-inline-start: 2px solid var(--border2);
+  border-start-start-radius: .6rem;
+}
+.Transcript_Quote-mine {
+  margin-inline: auto var(--elbow);
+}
+.Transcript_Quote-mine::before {
+  inset-inline: calc(100% + .25rem) auto;
+  border-inline: 0 solid var(--border2);
+  border-inline-end-width: 2px;
+  border-radius: 0;
+  border-start-end-radius: .6rem;
+}
+.Transcript_Sender {
+  color: var(--text);
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.Transcript_Excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.Transcript_Quote + .Transcript_Content {
+  padding-block-start: .375rem;
+}
 .Transcript_Reply {
   margin: 0;
   color: var(--text);

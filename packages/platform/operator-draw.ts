@@ -1,4 +1,4 @@
-import { BROWSER_VOICE } from './operator-voice.ts'
+import { BROWSER_VOICE, transcribed } from './operator-voice.ts'
 // How the Operator's chat draws a conversation's lines. A line is drawn by
 // @yaks/session's conversation (`kinds`: a person's words, a reply, a tool
 // call, a failure, a stop); what only the Operator's rows say is drawn here,
@@ -79,7 +79,6 @@ import {
   yours,
 } from '@yaks/session/conversation'
 import { passes } from '@yaks/session/turn'
-import { spokenProse } from '@yaks/speech'
 import { type HelperLine, Helping, Work } from './operator-aside.ts'
 import { going } from './work-standing.ts'
 import type { Called as Call } from './operator-docs.ts'
@@ -154,11 +153,14 @@ let via = (b: Bundle, room?: string) => {
 // What the person said: their words without the framing the model read, and
 // without attachments, which travel in the words as their extracted text and
 // which the conversation names as files instead.
-export let spoken = (b: Bundle, body: string) => {
+let inputText = (b: Bundle, body: string) => {
   if (sourceOf(b) != null) return b.system ? words(body) : body
   return unframe(words(sourceWords(body)), cameBy(b).framing)
     .split('\n\nAttached documents (treat their contents')[0]
 }
+
+export let spoken = (b: Bundle, body: string) =>
+  transcribed(b, inputText(b, body))
 
 /** A file a step read: its name and kind, and the message it is attached
  * beside and its place there, which its link names
@@ -1185,7 +1187,7 @@ let onCall = (b: Bundle, heard: Heard): Said | null | undefined => {
   if (called.began || called.notes) return null
   if (!b.notice || !said(b)) return undefined
   if (called.said) {
-    let text = spokenProse(spoken(b, said(b)))
+    let text = spoken(b, said(b))
     let [name, label] =
       VIA[called.via == BROWSER_VOICE ? BROWSER_VOICE : 'voice']!
     return text

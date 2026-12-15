@@ -1,5 +1,6 @@
 /** An embedded page with its address and a choice of views. @module */
 import type { Sheet } from './sheet.ts'
+import { Body } from './Body.ts'
 import { Check } from './Check.ts'
 import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
@@ -13,7 +14,7 @@ export let Preview:
       'section',
       'Preview',
       {
-        Address: 'a',
+        Address: Body.Link,
         Frame: 'iframe',
         Choices: 'div',
         Item: 'div',

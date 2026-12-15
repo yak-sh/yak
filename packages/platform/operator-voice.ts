@@ -1,14 +1,25 @@
 // The browser's line to the Operator's call, at the same PCM rate as speech.
+import type { Bundle } from '@yaks/graph/bundle'
 import type { Line } from '@yaks/phone'
-import { base64, unbase64 } from '@yaks/speech'
+import { base64, spokenProse, unbase64 } from '@yaks/speech'
 import { SLUG } from './names.ts'
 import { type PageContext, pageContext } from './operator-panel.ts'
+import { cameBy } from './operator-source.ts'
 
 export let BROWSER_VOICE = 'browser'
 export let VOICE_RATE = 24_000
 export let VOICE_SAMPLES = VOICE_RATE / 25
 
 export type VoiceState = 'listening' | 'working'
+
+/** Voice directions belong to the recording. In writing brackets can be
+ * Markdown or part of the person's message. */
+export let transcribed = (entry: Bundle, text: string, channel?: unknown) => {
+  let via = channel ?? cameBy(entry).name
+  return entry.operator_call || via == 'voice' || via == BROWSER_VOICE
+    ? spokenProse(text)
+    : text
+}
 
 /** The app beside the chat changed while the same call was open. */
 export let browserApp = (data: string): string | undefined => {

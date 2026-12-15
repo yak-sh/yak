@@ -4,8 +4,10 @@ import { progress, type Run } from '@yaks/effects/progress'
 import { appendEntry, textOf } from '@yaks/session'
 import { inputOf } from '@yaks/session/intake'
 import type { MessageApp } from '@yaks/ui/parts'
+import type { ReplyReference } from './entry-actions.ts'
 import { type Host, spaceHost, url } from './host.ts'
 import { monogram } from './monogram.ts'
+import { transcribed } from './operator-voice.ts'
 import { appMark, type MarkedApp } from './routes.ts'
 import { aboutPath } from './space-switch.ts'
 
@@ -156,7 +158,11 @@ export type ChatMark = {
   app?: string
   origin?: MessageApp
   to?: string
+  /** Where to stop reading earlier history when following the quote. */
+  toSeq?: number
   quote?: string
+  /** A person's reference stays with their message outside any thread. */
+  replyTo?: ReplyReference & { own?: boolean }
   /** a step of the work that answers words written in `app`, which is no
    * message itself: an app's panel shows it with that app's messages */
   work?: true
@@ -176,9 +182,74 @@ export let chatApp = (
 
 export type ChatApps = () => Promise<Map<string, MessageApp>>
 
+// The whole selection stays on the request. Only its preview travels with a row.
+export let replyPreview = (text: string): string => {
+  let first = text.trim().split('\n', 1)[0]
+  return first.length > 96 ? first.slice(0, 95) + '…' : first
+}
+
+let requestsOf = async (
+  g: Pick<Graph, 'get'>,
+  inputs: Bundle[],
+  also: string[] = [],
+) => {
+  let items = inputs.flatMap((b) => {
+    let item = part(b, 'intake')?.item
+    return typeof item == 'string' ? [item] : []
+  })
+  let requests = items.length
+    ? await g.get([...new Set(items)], ['operator_reply', ...also])
+    : []
+  return new Map(requests.map((b) => [b.entity.eid, b]))
+}
+
+/** A person's replies, including the sender and position of an original
+ * outside the current window. Shared by plain and threaded conversations. */
+export let personalMarks = async (
+  g: Pick<Graph, 'get'>,
+  entries: Bundle[],
+  known?: Map<string, Bundle>,
+): Promise<Record<string, ChatMark>> => {
+  let requests = known ?? await requestsOf(g, entries)
+  let marks: Record<string, ChatMark> = {}
+  if (!requests.size) return marks
+  let written = entries.flatMap((b) => {
+    let request = requests.get(String(part(b, 'intake')?.item))
+    let { to, quote } = part(request, 'operator_reply') ?? {}
+    return typeof to == 'string' && typeof quote == 'string'
+      ? [{ b, to, quote }]
+      : []
+  })
+  if (!written.length) return marks
+  let byId = new Map(entries.map((b) => [b.entity.eid, b]))
+  let missing = [...new Set(written.map(({ to }) => to))].filter((id) =>
+    !byId.has(id)
+  )
+  if (missing.length) {
+    for (let b of await g.get(missing, ['entry', 'intake', 'operator_call'])) {
+      byId.set(b.entity.eid, b)
+    }
+  }
+  for (let { b, to, quote } of written) {
+    let target = byId.get(to)
+    let call = part(target, 'operator_call')
+    let own = !!target?.intake || !!call && !call.said
+    let mark: ChatMark = { replyTo: { id: to, text: replyPreview(quote), own } }
+    marks[b.entity.eid] = mark
+    let entry = part(target, 'entry')
+    let session = part(b, 'entry')?.session
+    if (
+      typeof entry?.seq == 'number' && (!session || session == entry.session)
+    ) {
+      mark.toSeq = entry.seq
+    }
+  }
+  return marks
+}
+
 /** Message and reply labels for a bounded read of one conversation. */
 export let chatMarks = async (
-  g: Graph,
+  g: Pick<Graph, 'get'>,
   entries: Bundle[],
   apps?: ChatApps,
 ): Promise<Record<string, ChatMark>> => {
@@ -220,16 +291,17 @@ export let chatMarks = async (
     if (to) replies.set(b.entity.eid, to)
   }
   let outside = [...new Set(replies.values())].filter((id) => !byId.has(id))
-  let inputs = [...entries, ...await g.get(outside, ['intake', 'content'])]
-  let items = inputs.flatMap((b) => {
-    let item = part(b, 'intake')?.item
-    return typeof item == 'string' ? [item] : []
-  })
-  let requests = new Map(
-    (await g.get([...new Set(items)], ['operator_request', 'doc'])).map((
-      b,
-    ) => [b.entity.eid, b]),
-  )
+  let originals = await g.get(outside, [
+    'entry',
+    'intake',
+    'content',
+    'channel',
+    'operator_channel',
+    'operator_call',
+  ])
+  for (let b of originals) byId.set(b.entity.eid, b)
+  let inputs = [...byId.values()]
+  let requests = await requestsOf(g, inputs, ['operator_request', 'doc'])
   let marks: Record<string, ChatMark> = {}
   for (let b of inputs) {
     let asked = requests.get(String(part(b, 'intake')?.item))
@@ -242,14 +314,25 @@ export let chatMarks = async (
     if (!b.intake || b.system || b.notice) continue
     let app = request?.channel == 'chat' ? request.app : undefined
     let body = String(part(asked, 'doc')?.body ?? textOf(b))
-    let first = body.trim().split('\n', 1)[0]
     marks[b.entity.eid] = {
       ...typeof app == 'string' ? { app } : {},
-      quote: first.length > 96 ? first.slice(0, 95) + '…' : first,
+      quote: replyPreview(transcribed(b, body, request?.channel)),
     }
   }
   for (let [reply, to] of replies) {
-    if (marks[to]) marks[reply] = { ...marks[to], to }
+    let seq = part(byId.get(to), 'entry')?.seq
+    if (marks[to]) {
+      marks[reply] = {
+        ...marks[to],
+        to,
+        ...typeof seq == 'number' ? { toSeq: seq } : {},
+      }
+    }
+  }
+  // A reply to the person's reply quotes their words, never the older quote.
+  let personal = await personalMarks(g, entries, requests)
+  for (let [id, mark] of Object.entries(personal)) {
+    marks[id] = { ...marks[id], ...mark }
   }
   let messages = Object.values(marks)
   if (apps && messages.some((m) => m.app)) {

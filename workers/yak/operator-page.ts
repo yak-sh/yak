@@ -13,6 +13,7 @@ import {
   panelView,
 } from '@yaks/platform/operator-panel-view'
 import { browserPart } from '@yaks/platform/operator-timing'
+import { replyReference } from '@yaks/platform/operator-source'
 import { fromOurs } from './page-report.ts'
 import { recordTurn } from './operator-timing.ts'
 import type { Progress } from '@yaks/effects/progress'
@@ -911,7 +912,10 @@ export let operatorAnswer = async (
         // Sent from the New app screen (desk-pages.ts `asking`).
         ...form.has('new_app') ? { new_app: true } : {},
       },
-      options: { id: request },
+      options: {
+        id: request,
+        replyTo: replyReference(String(form.get('replyTo') ?? '')),
+      },
       ...(form.has('draft')
         ? { draft: JSON.parse(String(form.get('draft'))) }
         : {}),
@@ -3332,7 +3336,7 @@ if (given && selectedApp?.slug != given.asking.app?.slug) {
 }
 let place = given?.place
 let askRoot = given && started.closest('[data-talk-view]').querySelector('[data-ask]')
-let field = askRoot?.querySelector('textarea')
+let field = askRoot?.querySelector('[name=say]')
 let handed = askRoot && takeEarlyDraft(askRoot, (text) => drafts.restore(place, text), signal)
 if (handed) await handed
 if (!signal.aborted) {
@@ -3343,7 +3347,7 @@ boxed = given && mountAsk({
   root: askRoot,
   ...given,
   drafts,
-  onSend: (b) => send(b),
+  onSend: (b, replyTo) => send(b, replyTo),
   onStop: (b) => stop(b),
 })
 if (selection) field.setSelectionRange(...selection)
@@ -3639,10 +3643,7 @@ let doing = (now = 'idle') => {
 }
 let redrawn = () => { doing(talk.doing()); keepChat() }
 redrawn()
-// What the page puts in the box is the person's draft, as if they typed it:
-// a way to start's words, for them to finish, and a line quoted from its
-// menu after what they had (the kit's menu, which also copies a line and its
-// link).
+// A suggested start goes into the draft, ready to finish.
 let typing = (text) => {
   drafts.type(place, text)
   boxed.focus(true)
@@ -3651,11 +3652,8 @@ document.addEventListener('click', (e) => {
   let start = e.target.closest('[data-say]')
   if (start && boxed) typing(start.dataset.say)
 }, { signal })
-// What a line's menu does that only the page can (@yaks/platform/entry-actions):
-// quote it after what the box holds, copy a link to its row, and hide or
-// restore its entries, which keeps the words on the page and in search.
 entryPresses(document, {
-  quote: (quote) => { if (boxed) typing([drafts.text(place), quote].filter(Boolean).join('\\n\\n') + '\\n\\n') },
+  quote: (quote) => boxed?.quote(quote),
   link: (id) => { let link = new URL(location.href ?? '${at}', location.origin); link.hash = 'row-' + id; return link.href },
   archive: async (bundles) => {
     await store.apply(bundles).catch(() => { throw new Error('These entries could not be changed. Try again.') })
@@ -3826,7 +3824,7 @@ known = true
 // Words it did not take come off the conversation and are back in the box,
 // with their files, and the page says why. Words for the person's
 // conversation sent from another page open it once the door has them.
-let send = async (b) => {
+let send = async (b, replyTo) => {
   let request = b.entity.eid
   turns.start(request)
   submission = new FormData(form)
@@ -3840,11 +3838,11 @@ let send = async (b) => {
   submission.set('say', b.content.body)
   let files = submission.getAll('file').filter((f) => f.name)
   let here = talk.task() == root || Boolean(given.asking.thread && talk.task())
-  let back = here && talk.sent(request, b.content.body, files.map((f) => f.name))
+  let back = here && talk.sent(request, b.content.body, files.map((f) => f.name), [], replyTo)
   if (here) boxed.hold([])
   boxed.set({ sending: true, said: here ? '' : 'Sending…', error: '' })
   try {
-    let saved = await drafts.spend(place, [{ entity: { eid: request } }])
+    let saved = await boxed.spend(request)
     if (signal.aborted) return
     if (!saved) {
       turns.forget(request)

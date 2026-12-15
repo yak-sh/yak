@@ -46,7 +46,7 @@ import {
 } from 'react'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { Transcript } from '@yaks/ui/parts'
+import { MessageQuote, type ReplyTo, Transcript } from '@yaks/ui/parts'
 import { DrawnAt, useNow } from '@yaks/ui/Time'
 import {
   type DatedRow,
@@ -88,6 +88,8 @@ export type Line = Timed & {
   id: string
   node?: ReactNode
   html?: string
+  /** The earlier message to quote above this line and jump back to. */
+  replyTo?: ReplyTo
   /** In-progress work, drawn in the reserved activity slot. */
   transient?: boolean
   /** The lines grouped in this row. */
@@ -247,6 +249,7 @@ export let transcriptRow = (
   divider?: ReactNode,
   { hidden, before }: RowAs & { before?: string } = {},
 ): JSX.Element => {
+  let { replyTo } = line
   let props = {
     id: `row-${line.id}`,
     'data-folded': hidden ? '' : undefined,
@@ -266,6 +269,7 @@ export let transcriptRow = (
       Transcript.Row,
       props,
       divider,
+      replyTo ? h(MessageQuote, replyTo) : null,
       line.html == null
         ? h(Transcript.Content, { key: 'node' }, line.node)
         : h(Transcript.Content, {

@@ -25,6 +25,8 @@ import { platform } from './directory-probe.ts'
 import { operatorModel, operatorService, released } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
+import { inputOf } from '@yaks/session/intake'
+import { inputBody } from '@yaks/platform/operator-source'
 import { CONVERSATION } from '@yaks/platform/talk-views'
 import { asideDrawn } from '@yaks/platform/operator-rows'
 import { countAcross } from '@yaks/platform/side-browser'
@@ -899,6 +901,26 @@ test('a lost chat receipt preserves the message and newer typing', async () => {
     (await service.store.g.read(line`.effect.target=${request}`)).length,
     1,
   )
+})
+
+let original = inputOf(request)
+let quote = 'the road millage'
+let reply = crypto.randomUUID()
+let responding = new FormData()
+responding.set('request', reply)
+responding.set('say', 'Move this to Friday.')
+responding.set('replyTo', JSON.stringify({ id: original, text: quote }))
+await answer(at, { method: 'POST', body: responding })
+await service.drain()
+let [saved, admitted] = await service.store.g.get([reply, inputOf(reply)])
+test('a chat reply keeps its excerpt separate from the message and tells the Operator what it answers', () => {
+  assertEquals(saved.operator_reply, { to: original, quote })
+  let body = String((admitted.content as Comp).body)
+  assertEquals(body, 'Move this to Friday.')
+  let read = inputBody(admitted, body)
+  assertStringIncludes(read, original)
+  assertStringIncludes(read, quote)
+  assert(read.endsWith(body))
 })
 
 let broke = await receive(service.store, {

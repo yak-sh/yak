@@ -284,6 +284,42 @@ test('sending ends the draft everywhere, in one batch with the send', async () =
   assertEquals(s.ent(note)?.doc, { body: 'looks good' })
 })
 
+for (let accepted of [true, false]) {
+  test(`a ${accepted ? 'sent' : 'refused'} reply spends its drafts together and keeps later typing`, async () => {
+    let kept = stash()
+    let a = pending(shared, kept)
+    let message = 'message-' + accepted, quote = 'quote-' + accepted
+    let read = () => [a.text(message), a.text(quote)]
+    try {
+      a.type(message, 'Yes.')
+      a.type(quote, 'Lunch?')
+      await a.answer()
+      await a.answer()
+      let seen: string[][] = []
+      let stop = a.follow(() => {
+        seen.push(read())
+      })
+      let sent = a.spend(message, [{
+        entity: { eid: mint() },
+        doc: { body: 'Yes.' },
+      }], {
+        with: [quote],
+      })
+      stop()
+      assertEquals(seen, [['Yes.', 'Lunch?'], ['', '']])
+      assertEquals(kept.length, 2)
+      a.type(message, 'Later.')
+      await a.answer(accepted ? undefined : new Error('offline'))
+      assertEquals(await sent, accepted)
+      assertEquals(read(), accepted ? ['Later.', ''] : ['Yes.Later.', 'Lunch?'])
+      if (accepted) await a.answer()
+      assertEquals(kept.length, accepted ? 0 : 2)
+    } finally {
+      a.close()
+    }
+  })
+}
+
 test('a send the store refuses leaves its draft', async () => {
   let s = store()
   let a = open(s)

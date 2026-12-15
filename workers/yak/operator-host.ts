@@ -4,6 +4,7 @@ import { type Go } from '@yaks/platform/operator-go'
 import {
   chatMarks,
   chatRequest,
+  personalMarks,
   recentAppCalls,
   recentAppInputs,
 } from '@yaks/platform/operator-replies'
@@ -1669,7 +1670,7 @@ export let conversationOf = async (
     let working = [...entries, ...newest(arrived.waiting, entries, eid)]
     let chat = threaded && !helper
       ? await chatMarks(store.g, shown, appLabels(store.chatApps))
-      : undefined
+      : await personalMarks(store.g, shown)
     let drawn = drawnLines(shown, names, { ...seen, chat }, view)
     await opening(store, seen, drawn, shown, wanted, named, called, opens)
     let [page, self] = helper
@@ -1766,7 +1767,8 @@ export let conversationOf = async (
   let names = namer(seen)
   let view = await viewOf(store, entries, !!everyone)
   seen.helpers = await lined(store, seen.helpers, names, opens)
-  let drawn = drawnLines(entries, names, seen, view)
+  let chat = await personalMarks(store.g, entries)
+  let drawn = drawnLines(entries, names, { ...seen, chat }, view)
   await opening(store, seen, drawn, entries, wanted, named, called, opens)
   return {
     aside: asideOf(entries, seen.helpers, names),
@@ -2438,7 +2440,9 @@ export let operatorFrames = (
             ...mark && mark.app
               ? {
                 writingChat: {
-                  ...mark,
+                  app: mark.app,
+                  quote: mark.quote,
+                  ...mark.origin ? { origin: mark.origin } : {},
                   to: String(input),
                   root: typeof parent == 'string'
                     ? await keyOf(store, parent)
@@ -2892,6 +2896,7 @@ export let operatorRequest = async (
       intake.resume = origin
     }
     let options = args.options as Receiving
+    if (options?.replyTo && !await own(options.replyTo.id)) return missing()
     if (Array.isArray(args.draft)) {
       let also = drafts(args.draft as Bundle[], person)
       if ((await allowedDrafts(also)).length != also.length) return missing()

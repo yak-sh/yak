@@ -7,7 +7,8 @@ import { createElement as h } from 'react'
 import { type AppView, covering } from './operator-reply-view.ts'
 import type { Hearing } from './operator-talk.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
-import { chatApp, type ChatMark } from './operator-replies.ts'
+import { chatApp, type ChatMark, replyPreview } from './operator-replies.ts'
+import type { ReplyReference } from './entry-actions.ts'
 import type { MarkedApp } from './routes.ts'
 import { hydrate, render } from '@yaks/react/draw'
 import { Host } from '@yaks/markdown'
@@ -19,6 +20,7 @@ import { replicate } from '@yaks/sync'
 import type { VocabDoc } from '@yaks/vocab'
 import { docs as uxDocs } from '@yaks/ux/vocab'
 import {
+  conversed,
   conversingOf,
   drawnAt,
   isOpen,
@@ -93,13 +95,17 @@ export let parsed = (at: ParentNode): Held | null => {
         : {},
       ...r.hasAttribute('data-transient') ? { transient: true } : {},
     })),
-    beside: { tools: {}, helpers: [], offers: {} },
+    beside: { tools: {}, helpers: [], offers: {}, called: d.called },
   }
 }
 
-let chatMark = (row: Element): { chat?: ChatMark } => {
-  let text = row.querySelector('[data-chat]')?.getAttribute('data-chat')
-  return text ? { chat: JSON.parse(text) as ChatMark } : {}
+let chatMark = (row: Element) => {
+  let entry = row.querySelector('.Transcript_Entry')
+  let text = entry?.getAttribute('data-chat')
+  let is = (['step', 'notice', 'helper', 'theirs'] as const).find((kind) =>
+    entry?.classList.contains('Transcript_Entry-' + kind)
+  )
+  return { is, ...text ? { chat: JSON.parse(text) as ChatMark } : {} }
 }
 
 /** The page graph's words: the store's (operator-words.ts `pageDocs`), and
@@ -219,8 +225,10 @@ export let mountTalk = (
   // that answers after a read again moved where the page's lines begin is
   // read again from there.
   let closing = new AbortController()
+  let seeking: string | undefined
   let short = () =>
-    !!held && !!(held.more || held.earlier) && wanted > kept().length
+    !!held && !!(held.more || held.earlier) &&
+    (!!seeking || wanted > kept().length)
   let asking = false
   // The sequence the page's earliest lines start after.
   let begins = () => held?.back ?? held?.from
@@ -236,7 +244,9 @@ export let mountTalk = (
       asking = false
     }
     if (!held || !read) return
-    if (begins() == start) held = prior(held, read, before), draw()
+    if (read.task != held.task) return ask()
+    if (begins() == start) held = prior(held, read, before)
+    if (!seeking || !jump(seeking)) draw()
     if (begins() != start) ask()
   }, { report: onError, signal: closing.signal })
   let ask = () => void (!asking && short() && reach())
@@ -271,7 +281,7 @@ export let mountTalk = (
       }
       let uses = line.uses ??
         (shownFiles[id] && front.ent(id) ? [id] : undefined)
-      if (!uses) return { ...props, html }
+      if (!uses) return { ...props, html, is: line.is }
       let [drawn] = drawLines({
         ...beside,
         files: { ...beside.files, ...shownFiles },
@@ -320,6 +330,7 @@ export let mountTalk = (
         { value: opening(mentions) },
         h(Talk, {
           ...talk,
+          called: beside.called,
           lines: shown({
             lines: threaded?.onlyApp && app
               ? talk.lines.filter((line) => line.chat?.app == app?.slug)
@@ -353,18 +364,61 @@ export let mountTalk = (
     ;(box.firstChild ? hydrate : render)(tree(sending(held)), box)
   }
   let reveal = (id: string, then: () => void) => {
-    if (!held || !threads(held.task)) return then()
-    let { task, lines } = held
-    let keys = covering(lines, app?.slug, id)
-    if (!keys.length) return then()
-    put(
-      keys.map((key) => ({
-        entity: { eid: replyFold(task, key) },
-        Disclosure: { open: true },
-      })),
-      then,
-    )
+    if (!held) return then()
+    let { task } = held
+    let lines = kept()
+    let keys = threads(task) ? covering(lines, app?.slug, id) : []
+    let changes: Bundle[] = keys.map((key) => ({
+      entity: { eid: replyFold(task, key) },
+      Disclosure: { open: true },
+    }))
+    // A group is named by its first visible row. Draw the window that
+    // covering() used, including any earlier rows read with this message.
+    let reader = state(task)
+    if (lines.length > (conversingOf(reader).take ?? TAKE)) {
+      changes.push(conversed(reader, { take: lines.length }))
+    }
+    if (!changes.length) return then()
+    put(changes, then)
   }
+  // A reply can reach outside the current window or into a folded group.
+  // Use the same history reads as scrolling, even when the oldest row is hidden.
+  let jump = (id: string) => {
+    seeking = undefined
+    if (!held) return false
+    if (!held.lines.some((l) => l.id == id)) {
+      // An archived original may no longer be drawn. Never search past it.
+      let seq = held.lines.find((l) =>
+        (l.chat?.to ?? l.chat?.replyTo?.id) == id
+      )?.chat?.toSeq
+      if (
+        (held.more || held.earlier) && seq != null && Number(begins()) >= seq
+      ) {
+        seeking = id
+      }
+      return !!seeking
+    }
+    reveal(id, () => {
+      draw()
+      box.ownerDocument.getElementById('row-' + id)?.scrollIntoView?.({
+        block: 'center',
+      })
+    })
+    return true
+  }
+  box.addEventListener('click', (event) => {
+    let target = (event.target as Element).closest('a.Transcript_Quote')
+      ?.getAttribute('href')
+    if (
+      !target?.startsWith('#row-') || event.defaultPrevented ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+    ) return
+    seeking = undefined
+    let row = box.ownerDocument.getElementById(target.slice(1))
+    if (row && !row.hasAttribute('data-folded')) return
+    jump(target.slice(5))
+    if (seeking) ask()
+  }, { signal: closing.signal })
   let hash = box.ownerDocument.defaultView?.location?.hash
   if (hash?.startsWith('#row-')) reveal(hash.slice(5), draw)
   else draw()
@@ -668,7 +722,7 @@ export let mountTalk = (
       let fresh = held?.task != read.task
       let { held: next, missing } = reread(held, read)
       held = next
-      if (fresh) wanted = 0
+      if (fresh) wanted = 0, seeking = undefined
       draw(fresh)
       ask()
       // A fold open as the server drew it again holds only Loading: its line
@@ -693,15 +747,25 @@ export let mountTalk = (
       text: string,
       files: string[] = [],
       shown: Filed[] = [],
+      replyTo?: ReplyReference,
     ) => {
       if (!held) return () => {}
       let eid = inputOf(request), back = false
       if (shown.length) {
         shownFiles[eid] = { message: request, files: shown, local: true }
       } else delete shownFiles[eid]
-      let chat = threads(held.task)
+      let chat: ChatMark | undefined = threads(held.task) || replyTo
         ? { app: app?.slug, origin: app?.origin }
         : undefined
+      if (replyTo && chat) {
+        let original = held.lines.find((l) => l.id == replyTo.id)
+        chat.replyTo = {
+          id: replyTo.id,
+          text: replyPreview(replyTo.text),
+          own: original?.mine,
+        }
+        chat.toSeq = original?.seq
+      }
       put([{
         entity: { eid },
         entry: { session: held.task },

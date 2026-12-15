@@ -37,6 +37,16 @@ test('a page without a store recovers guest drafts until sent', async () => {
   equal(storage.length, 0)
 })
 
+test('a reply attachment can be spent with an empty message', async () => {
+  let storage = stash()
+  let page = browserDrafts(null, 'feedback', { stash: storage })
+  page.type('quote', 'Lunch?')
+  equal(await page.spend('message', [], { with: ['quote'] }), true)
+  equal(page.text('quote'), '')
+  page.close()
+  equal(storage.length, 0)
+})
+
 let keep = (
   storage: Stash,
   by: string,

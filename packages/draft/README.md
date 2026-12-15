@@ -45,9 +45,11 @@ store is written at most once a pace (`pace`, 500 ms) per draft, one write in
 flight at a time; what was typed while one flew is merged onto its answer, and
 so is every text another interface makes the store hold. A spend goes at once,
 in the same batch as the send it went into, so a refused send leaves the draft.
-A spend keeps its emptied text in the stash until its write is accepted, even
-while the person types the next draft. A refusal or an unknown transport outcome
-restores those words; a reload recovers them from the stash.
+Use `spend(place, bundles, { with: [otherPlace] })` to send related drafts
+together. The desk clears and restores them together, keeping each place's
+edits. A spend keeps its emptied text in the stash until its write is accepted,
+even while the person types the next draft. A refusal or an unknown transport
+outcome restores those words; a reload recovers them from the stash.
 
 `spend` resolves to `true` on acknowledgement or `false` on refusal or an
 unknown outcome, which is also passed to `report`. `restore(place, text, over)`

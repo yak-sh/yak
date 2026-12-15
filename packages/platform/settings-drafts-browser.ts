@@ -100,7 +100,8 @@ export let settingsDrafts = (
     type: (key, text) => desk.type(place(key), text),
     restore: (key, text, over) => desk.restore(place(key), text, over),
     flush: (key) => desk.flush(place(key)),
-    spend: (key, also) => desk.spend(place(key), also),
+    spend: (key, also, opts) =>
+      desk.spend(place(key), also, { ...opts, with: opts?.with?.map(place) }),
     bind: (field, key) => desk.bind(field, place(key)),
     close: () => {
       desk.close()

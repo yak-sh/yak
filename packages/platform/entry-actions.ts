@@ -6,7 +6,7 @@
  * (./entry-actions-browser.ts `entryPresses`).
  *
  * ```ts
- * import { entryActions, quoted } from '@yaks/platform/entry-actions'
+ * import { entryActions } from '@yaks/platform/entry-actions'
  * import { equal } from '@yaks/testing'
  *
  * let words = { id: 'e1', text: 'Hi', entries: [] as string[], hidden: false }
@@ -16,7 +16,6 @@
  *   entryActions({ ...words, entries: ['e1', 'e2'], hidden: true }).hide,
  *   { label: 'Restore', data: { 'entry-archive': 'e1,e2', 'entry-restore': '' } },
  * )
- * equal(quoted('One\nTwo', 'https://x/#row-e1'), '> [Quoted entry](https://x/#row-e1)\n> One\n> Two')
  * ```
  *
  * @module
@@ -36,11 +35,14 @@ export type Entry = {
   hidden: boolean
 }
 
-/** What can be done with a line: copy its words, quote them in the box,
+/** A reply keeps the source message and the words the person chose. */
+export type ReplyReference = Pick<Entry, 'id' | 'text'>
+
+/** What can be done with a line: copy its words, reply to it,
  * copy a link to it, and hide it or bring it back. */
 export let entryActions = (e: Entry): Actions => ({
   copy: { label: 'Copy', copy: e.text },
-  quote: { label: 'Quote', data: { 'entry-quote': e.id } },
+  quote: { label: 'Reply', data: { 'entry-quote': e.id } },
   link: { label: 'Copy link', data: { 'entry-link': e.id } },
   hide: e.entries.length
     ? {
@@ -52,8 +54,3 @@ export let entryActions = (e: Entry): Actions => ({
     } satisfies Action
     : undefined,
 })
-
-/** `text` quoted in Markdown, under a link to where it was said. */
-export let quoted = (text: string, link: string): string =>
-  [`> [Quoted entry](${link})`, ...text.split('\n').map((l) => `> ${l}`)]
-    .join('\n')

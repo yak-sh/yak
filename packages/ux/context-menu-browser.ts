@@ -7,8 +7,8 @@
  * press on an item closes it, and the focus goes back to what opened it. An
  * item that copies or shares does so here.
  *
- * A right-click on a field, or on an item with nothing to offer, is left to
- * the browser. So is a finger held on a link within an item, which gives the
+ * A right-click on a selection, a field or an item with nothing to offer
+ * is left to the browser. So is a finger held on a link within an item, which gives the
  * phone's own menu for a link (Copy, Open, Share), and a finger held on an
  * item's words, which selects them: there the menu opens from the ⋯, or a
  * finger held on the item's chrome (its icon, its margins). An item that is
@@ -16,7 +16,7 @@
  *
  * @module
  */
-import { placeAt } from '@yaks/ui/placement'
+import { place, placeAt } from '@yaks/ui/placement'
 import { HOLD, ITEM, moved, opensMenu, SLOP, WANTED } from './context-menu.ts'
 
 // The items of an open menu a person can press.
@@ -28,6 +28,58 @@ let items = (menu: HTMLElement) => [
 
 let typing = (el: Element) =>
   el.closest('input, textarea, select, [contenteditable]')
+
+/** Offer an action beside selected text within one item, keeping the
+ * selection intact until the button is clicked. */
+export let selectionAction = (
+  doc: Document,
+  signal: AbortSignal,
+  popup: () => HTMLElement,
+  action: (menu: HTMLElement, text: string) => (() => void) | undefined,
+): void => {
+  let button: HTMLElement | undefined
+  let run: (() => void) | undefined
+  let hide = () => {
+    button?.remove()
+    run = undefined
+  }
+  let show = () => {
+    let selected = doc.getSelection?.()
+    if (!selected || selected.isCollapsed || selected.rangeCount != 1) {
+      return hide()
+    }
+    let range = selected.getRangeAt(0)
+    let node = range.commonAncestorContainer
+    let el = node.nodeType == 1 ? node as Element : node.parentElement
+    let id = el?.closest(`[${ITEM}]`)?.getAttribute(ITEM)
+    let menu = id && doc.getElementById(id)
+    if (!el || !menu || typing(el) || el.closest('[role="menu"]')) return hide()
+    let text = selected.toString()
+    run = text.trim() ? action(menu, text) : undefined
+    if (!run) return hide()
+    if (!button) {
+      button = popup()
+      button.addEventListener('pointerdown', (e) => e.preventDefault())
+      button.addEventListener('click', () => {
+        let press = run
+        hide()
+        doc.getSelection()?.removeAllRanges()
+        press?.()
+      })
+    }
+    if (!button.isConnected) {
+      doc.body.append(button)
+      button.showPopover?.()
+    }
+    place(button, range.getBoundingClientRect(), 'above')
+  }
+  doc.addEventListener('selectionchange', show, { signal })
+  doc.addEventListener('scroll', hide, { signal, capture: true, passive: true })
+  doc.addEventListener('keydown', (e) => {
+    if (e.key == 'Escape') hide()
+  }, { signal })
+  signal.addEventListener('abort', hide, { once: true })
+}
 
 // The element `sel` names at or around what an event happened on.
 let near = (target: EventTarget | null, sel: string) => {
@@ -135,6 +187,10 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
   let found = (target: EventTarget | null) => {
     let el = target as Element | null
     if (!el?.closest || el.closest('[role="menu"]') || typing(el)) return
+    let selection = doc.getSelection?.()
+    if (
+      selection && !selection.isCollapsed && selection.containsNode(el, true)
+    ) return
     let item = el.closest<HTMLElement>(`[${ITEM}]`)
     let menu = item && menuFor(item)
     return item && menu && items(menu).length ? { item, menu } : undefined
