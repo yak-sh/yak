@@ -1,6 +1,7 @@
 import PostalMime from 'postal-mime'
 import { fromBase64url, toBase64, toBase64url } from '@yaks/fp'
 import {
+  AwaitingSender,
   type Incoming,
   mailHeaders,
   type Message,
@@ -178,7 +179,7 @@ export let gmailSend = async (
   } catch (e) {
     if (e instanceof GmailError) {
       if (e.status == 429) throw new Unsent('Gmail is limiting sends', 60_000)
-      if (e.status == 401) throw new Unsent('Reconnect Gmail to send.', 60_000)
+      if (e.status == 401) throw new AwaitingSender('Reconnect Gmail to send.')
       if (e.status == 400) {
         throw new Undeliverable('Gmail declined the message.')
       }

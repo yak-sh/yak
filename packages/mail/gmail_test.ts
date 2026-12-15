@@ -1,7 +1,14 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { fromBase64url, toBase64url } from '@yaks/fp'
-import { gmailLetter, gmailPoll, gmailSender, gmailStart } from './gmail.ts'
+import { AwaitingSender } from '@yaks/host/senders'
+import {
+  gmailLetter,
+  gmailPoll,
+  gmailSend,
+  gmailSender,
+  gmailStart,
+} from './gmail.ts'
 
 let primary = 'mailer@workspace.example'
 let mailFrom = 'tester@example.net'
@@ -109,4 +116,21 @@ test('Gmail never submits from an unverified alias', async () => {
     'is not a verified Gmail Send mail as address',
   )
   assertEquals(calls, ['/gmail/v1/users/me/settings/sendAs'])
+})
+
+test('Gmail waits for reconnection when a personal grant is refused', async () => {
+  await assertRejects(
+    () =>
+      gmailSend(
+        () => Promise.resolve(new Response(null, { status: 401 })),
+        {
+          from: primary,
+          to: mailFrom,
+          subject: 'Hello',
+          text: 'Body',
+          html: '<p>Body</p>',
+        },
+      ),
+    AwaitingSender,
+  )
 })

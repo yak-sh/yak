@@ -4,10 +4,15 @@ import { call, type Ctx } from '@yaks/connections'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { identityEid } from '@yaks/graph/identity'
-import { type Sender, Undeliverable, Unsent } from '@yaks/host/senders'
+import {
+  AwaitingSender,
+  type Sender,
+  Undeliverable,
+  Unsent,
+} from '@yaks/host/senders'
 import { deliveryProgress, withdraw } from '@yaks/mail/delivery'
 import { GMAIL, gmailSend } from '@yaks/mail/gmail'
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 import type { Tool } from '@yaks/session'
 import { EID } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
@@ -33,6 +38,9 @@ export let gmailPost = (ctx: Ctx): Sender => ({
       // A lost response after dispatch can mean a sent message. Only a
       // known refusal or a failure before dispatch is safe to retry.
       if (handed || error instanceof Undeliverable) throw error
+      if (error instanceof CallError && error.code == 'missing') {
+        throw new AwaitingSender('Reconnect Gmail to send.')
+      }
       if (!(error instanceof CallError)) ctx.report?.(error)
       throw new Unsent('Waiting for the Gmail connection.', 60_000)
     }
@@ -49,6 +57,13 @@ type Receipt = ReturnType<typeof deliveryProgress> & {
   draft?: { subject: string; text: string; cc: string[] }
 }
 
+type Scope = {
+  writer: string | null
+  space: string
+  app?: string
+  only?: string
+}
+
 type Outbox = {
   send: (letter: Letter, source?: string) => Promise<Receipt>
   status: (id: string, unsend?: boolean) => Promise<Receipt>
@@ -59,15 +74,20 @@ type Outbox = {
  * same tool invocation reads its old receipt, even after withdrawal. */
 let gmailOutbox = (
   ctx: Ctx,
-  connection: Bundle,
-  writer: string,
+  { writer, space, app, only }: Scope,
+  connection?: Bundle,
 ): Outbox => {
-  let from = String((connection.connection as Comp).account ?? '')
-  let via = connection.entity.eid
+  let from = String((connection?.connection as Comp | undefined)?.account ?? '')
+  let via = connection?.entity.eid
   let idFor = (source: string) => identityEid('gmail_send', [source])
   let read = async (id: string) => {
+    if (!writer) return
+    let caller = app ? line`.gmail_outbox.app=${app}` : line`!gmail_outbox.app`
+    let route = only ? line`.mail.connection=${only}` : line`.mail.connection`
     let [row] = await ctx.graph.read(
-      line`.entity.eid=${id} .mail.connection=${via} .mail.target=${writer} .mail.from=${from} .deliver *`,
+      line`.entity.eid=${id} .gmail_outbox.space=${space} .gmail_outbox.writer=${writer} ${
+        sub(caller)
+      } ${sub(route)} .deliver *`,
     )
     return row
   }
@@ -76,7 +96,7 @@ let gmailOutbox = (
     let doc = row.doc as Comp
     return {
       letter: row.entity.eid,
-      from,
+      from: String(mail.from),
       to: String(mail.to).split(', '),
       ...row.delivered ? { id: String(mail.message_id) } : {},
       ...deliveryProgress(row, 'Gmail'),
@@ -115,7 +135,7 @@ let gmailOutbox = (
       return row && receipt(row)
     },
     send: async (letter: Letter, source?: string) => {
-      if (!from) {
+      if (!from || !via) {
         throw new CallError(
           'connection',
           'Reconnect Gmail so we know which address to send from.',
@@ -126,10 +146,14 @@ let gmailOutbox = (
       let recipient = identityEid('gmail_recipient', [id])
       let row: Bundle = {
         entity: { eid: id },
+        gmail_outbox: {
+          space,
+          ...writer ? { writer } : {},
+          ...app ? { app } : {},
+        },
         mail: {
           connection: via,
           from,
-          target: writer,
           to: address,
           ...letter.cc.length ? { cc: letter.cc.join(', ') } : {},
           plain: true,
@@ -162,11 +186,10 @@ let list = (v: unknown) =>
  * The host supplies the signature and the graph that works mail_post. */
 export let gmailTools = (
   ctx: Ctx,
-  connection: Bundle,
-  writer: string,
-  sign: (text: string) => Promise<string>,
+  scope: Scope,
+  sending?: { connection: Bundle; sign: (text: string) => Promise<string> },
 ): Tool[] => {
-  let outbox = gmailOutbox(ctx, connection, writer)
+  let outbox = gmailOutbox(ctx, scope, sending?.connection)
   let check = (unsend: boolean): Tool => ({
     name: unsend ? 'gmail_unsend' : 'gmail_delivery',
     title: unsend ? 'Withdraw a queued Gmail message' : 'Check Gmail delivery',
@@ -182,7 +205,9 @@ export let gmailTools = (
     run: async (args) =>
       JSON.stringify(await outbox.status(str(args.letter), unsend)),
   })
-  return [check(false), check(true), {
+  let tools = scope.writer ? [check(false), check(true)] : []
+  if (!sending) return tools
+  return [...tools, {
     name: 'gmail_send',
     title: 'Send from their Gmail',
     step: {
@@ -229,7 +254,7 @@ export let gmailTools = (
           to,
           cc,
           subject,
-          text: await sign(text),
+          text: await sending.sign(text),
         }, context?.call?.entity.eid),
       )
     },

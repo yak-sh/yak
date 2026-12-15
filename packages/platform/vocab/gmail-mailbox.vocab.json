@@ -1,6 +1,34 @@
 {
   "$id": "urn:uuid:3ebcff4f-22a7-43a6-b9f0-2a9baf4ea96c",
   "$defs": {
+    "gmail_outbox": {
+      "$id": "urn:uuid:3d804a2e-8429-4cb7-a775-b165ec94e0e8",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "fence": "own",
+      "description": "The writer and space that can read or withdraw a saved Gmail letter even after disconnecting its sending account. An app sees only its own letters.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:22d4e1e3-022d-49db-83c6-63cb2393838c",
+          "type": "string",
+          "ref": "space",
+          "death": "cascade"
+        },
+        "writer": {
+          "$id": "urn:uuid:e7e8b2f1-3abf-4175-b814-b191b21dddeb",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "app": {
+          "$id": "urn:uuid:fa80f172-8d2e-4680-aefd-fac99785bb94",
+          "type": "string",
+          "ref": "app",
+          "death": "cascade"
+        }
+      }
+    },
     "gmail_mailbox": {
       "$id": "urn:uuid:9bfa5709-85a1-4580-8d3e-8b58361386a5",
       "component": true,

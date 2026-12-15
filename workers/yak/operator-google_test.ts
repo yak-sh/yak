@@ -287,14 +287,18 @@ await service.drain()
 await settled()
 let names = callable
 
-test('before they connect, the Operator is told where to, and holds no Google tool', () => {
+test('before they connect, the Operator is told where to and cannot send through Google', () => {
   let [first] = before
   assertStringIncludes(
     first.instructions!,
     '- Google Calendar: not connected. They connect it at https://yaks.app/manage/jeff/connections#google-calendar',
   )
   assertStringIncludes(first.instructions!, '- Gmail: not connected.')
-  assert(!names(first).some((n) => /^(calendar|gmail)_/.test(n)))
+  assert(
+    !names(first).some((n) =>
+      /^(calendar_|gmail_(send|draft|read|label))/.test(n)
+    ),
+  )
   assertEquals(beforeTrips, 0)
 })
 
@@ -429,7 +433,11 @@ test('an unavailable account lookup withholds Google tools without stopping inst
       role: () => Promise.reject(new Error('directory unavailable')),
     },
   }
-  assertEquals(await googleTools(env, missing, space), [])
+  assert(
+    !(await googleTools(env, missing, space)).some((tool) =>
+      tool.name == 'gmail_send'
+    ),
+  )
   assertStringIncludes(await googleTold(env, missing, space), 'unavailable')
   assertStringIncludes(
     await integrationsTold(env, missing, space),

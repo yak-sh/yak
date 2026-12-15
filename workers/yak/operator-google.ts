@@ -5,7 +5,7 @@
 // address, for them. It calls Google itself, through the connection
 // (@yaks/connections `call`), never handing the token on.
 //
-// Each tool is offered only while its connection is connected. Where the
+// The outbox works after disconnect. Calling Google requires a connection. Where the
 // person connects what is not (Drive too, which has no tool of its own and is
 // reached through `api_call`, operator-integrations.ts) is said to the
 // Operator on every ask (`googleTold`), so it offers to connect one when a
@@ -276,18 +276,24 @@ export let googleAccounts = (
       }, (error) => caught(error, { request: 'operator Google accounts' })),
   )
 
-/** The person's Google tools, each while its connection is connected. */
+/** The person's outbox, plus the Google tools their connections enable. */
 export let googleTools = async (
   env: Env,
   ctx: Ctx,
   space: Space,
 ): Promise<Tool[]> => {
   let accounts = await googleAccounts(env, ctx, space)
-  if (!accounts.ok) return []
+  let history = () =>
+    gmailTools(ctxOf(env), {
+      writer: ctx.person,
+      space: space.eid,
+      app: ctx.app?.app.eid,
+    })
+  if (!accounts.ok) return history()
   let [{ held: calendar }, { held: mail, i: gmail }] = accounts.value
   return [
     ...calendar ? toolsOf(env, ctx, space, calendar, undefined) : [],
-    ...mail ? toolsOf(env, ctx, space, mail, gmail) : [],
+    ...mail ? toolsOf(env, ctx, space, mail, gmail) : history(),
   ]
 }
 
@@ -305,7 +311,7 @@ let grants = (
   return !!scopes?.some((s) => of.includes(s))
 }
 
-type Sender = Pick<Ctx, 'dir'> & { person: string | null }
+type Sender = Pick<Ctx, 'dir' | 'app'> & { person: string | null }
 
 // The tools one Google connection offers: its calendar's, or its mail's.
 let toolsOf = (
@@ -314,18 +320,27 @@ let toolsOf = (
   space: Space,
   held: Bundle,
   i: Integration | undefined,
+  only?: string,
 ): Tool[] => {
   let name = comp(held, CONNECTION).integration
   if (name == CALENDAR) return calendarTools(env, ctx, held)
   if (name != GMAIL) return []
   return [
-    ...gmailTools(ctxOf(env), held, ctx.person ?? space.eid, async (text) => {
-      let me = ctx.person && await part(
-        () => ctx.dir.known(ctx.person!),
-        (error) => caught(error, { request: 'Gmail sender name' }),
-      )
-      let name = me && me.ok && me.value?.name
-      return `${text}\n\n${mailedFor(space, name || 'the sender')}`
+    ...gmailTools(ctxOf(env), {
+      writer: ctx.person,
+      space: space.eid,
+      app: ctx.app?.app.eid,
+      only,
+    }, {
+      connection: held,
+      sign: async (text) => {
+        let me = ctx.person && await part(
+          () => ctx.dir.known(ctx.person!),
+          (error) => caught(error, { request: 'Gmail sender name' }),
+        )
+        let name = me && me.ok && me.value?.name
+        return `${text}\n\n${mailedFor(space, name || 'the sender')}`
+      },
     }),
     ...grants(held, i, READS) ? [gmailRead(env, held)] : [],
     ...grants(held, i, CHANGES)
@@ -352,6 +367,7 @@ export let connectionTools = async (
       ctxOf(env).graph.read,
       String(comp(held, CONNECTION).integration),
     ),
+    held.entity.eid,
   )
 
 /** What the Operator is told of the person's Google accounts they have not
