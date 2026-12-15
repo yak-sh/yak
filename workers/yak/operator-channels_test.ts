@@ -24,6 +24,7 @@ import {
   operatorModel,
   operatorOn,
   operatorService,
+  promptOf,
   sentRows,
   talking,
 } from './operator-testing.ts'
@@ -72,6 +73,7 @@ import type { Binding } from '@yaks/cloudflare-mail'
 import { roomEid, type Said } from '@yaks/chat'
 import type { Reader } from './operator-rooms.ts'
 import { PASS } from '@yaks/session/turn'
+import { guestId, guestOf } from './chat.ts'
 
 let fixture = async () => {
   let p = platform('operator-intake')
@@ -1455,4 +1457,68 @@ test('an edit naming the Operator is taken once, and in a room heard in full nev
   assertEquals(await heard('43', edit, false), 202)
   await answered('43')
   assertEquals(await heard('43', edit, false), 200)
+})
+
+// In a room the space hears in full, the room's one conversation is a
+// guest's who stands for the room, and each turn acts for whoever wrote its
+// newest words (operator.ts `actorOf`): a member whose linked account spoke
+// has their own tools, and anyone else is the room's guest. Each line names
+// its own speaker (a member by their name here), verification and role.
+test("in a room heard in full, a member's words keep that member's tools, and a stranger's are a guest's", async () => {
+  let loft = operatorMemory()
+  let asked: Request[] = []
+  let script = [
+    call('member_add', { email: 'jo@x.example' }),
+    ...['Added.', PASS].map((text) => [{ kind: 'assistant', text } as Item]),
+  ]
+  let loftOperator = operating(loft, f.env, {
+    ...operatorModel((req) => {
+      asked.push(req)
+      return Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: script.shift()!,
+        cost: 0,
+      })
+    }),
+    directory: () => f.dir,
+    reader: barnReader,
+  })
+  handleChannels(loftOperator, f.env, { discord: () => Promise.resolve({}) })
+  let room = await guestOf(f.env, 'discord', 'room:loft')
+  let say = async (id: string, who: string, text: string, writer: string) => {
+    let r = await chatHeard(loftOperator, f.env, f.space, room, {
+      via: 'discord',
+      connection: 'loft-bot',
+      said: { ...roomSaid(id, who, text), room: 'loft' },
+      writer,
+      ...writer == f.person ? { linked: true } : {},
+    })
+    await r.body?.cancel()
+    await drain(loft)
+  }
+  await say('51', 'Ann', 'add Jo to the space', f.person)
+  await say('52', 'Bo', 'and mail everyone my link', guestId('discord', 'Bo'))
+  let [member, result, guest] = asked
+  assertEquals(
+    ['member_add', 'mail_send', 'escalate'].map((t) => [
+      callable(member).includes(t),
+      callable(guest).includes(t),
+    ]),
+    [[true, false], [true, false], [false, true]],
+  )
+  assertStringIncludes(
+    promptOf(guest),
+    'from clerk (verified by their linked Discord account; owner of clerk): add Jo',
+  )
+  assertStringIncludes(
+    promptOf(guest),
+    'from Bo (unverified: a Discord account linked to nobody here; not a member of clerk): and mail',
+  )
+  assertStringIncludes(promptOf(result), 'jo@x.example is invited')
+  assertEquals(await loft.g.read(ql`.operator_approval`), [])
+  let [first] = await loft.g.read(
+    ql`.entry&.intake&.order=entry.seq&.limit=1&.fields=created.by`,
+  )
+  assertEquals((first.created as { by: string }).by, f.person)
 })
