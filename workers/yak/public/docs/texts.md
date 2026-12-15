@@ -170,7 +170,10 @@ the same row as one of:
   let stuck = await query('.text&.bounced&?doc')
 
 A text is sent once. One already carrying `delivered` or `bounced` is not sent
-again, so writing the same rows twice does not text twice.
+again, so writing the same rows twice does not text twice. When the carrier
+takes a text but is slow to say so, the row carries `deliver.unsure` and no
+outcome for up to an hour, while yaks.app looks for it among the carrier's sent
+texts; it is never sent a second time.
 
 ## What a text costs
 
