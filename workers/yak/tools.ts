@@ -411,7 +411,7 @@ import { archive, countedIn, folds, line, serve } from './unseen.ts'
 import { scheduleUse, start } from './used.ts'
 import { countedSpend } from './meter.ts'
 import {
-  atCeiling,
+  appsFull,
   billing,
   buildPaused,
   count,
@@ -5588,13 +5588,7 @@ let OURS: Row[] = [
         access: chosen,
         previews,
       })
-      // The plan's app ceiling (T-32758), at the one door that adds one.
-      // An app costs money to keep, so this is a refusal and not a warning —
-      // the warning came at 80%, on the unseen channel (unseen.ts `ceiling`).
-      let free = ceilings(space.tier, space)
-      // What the space has: an app in the trash is one the person has already
-      // said they are done with, so it stands against nothing (erase.ts).
-      // Being first claims nothing (T-33040). Until somebody says which app
+      // What the space has. Being first claims nothing (T-33040). Until somebody says which app
       // is the front page, the space's bare hostname lists the apps its
       // visitor may open; which app opens there is a choice, and arrival
       // order is not a choice anyone made. Said in the answer, because
@@ -5613,9 +5607,11 @@ let OURS: Row[] = [
       // The app in the trash this address last served, said in the answer:
       // taking its slug is never silent.
       let gone = had.find((a) => a.trashed && a.slugs.includes(s))
-      if (free?.apps != null && apps.length >= free.apps) {
-        throw refuse('limit', atCeiling(space, 'apps', ctx.env))
-      }
+      // The plan's app ceiling (T-32758). An app costs money to keep, so this
+      // is a refusal and not a warning — the warning came at 80%, on the
+      // unseen channel (unseen.ts `ceiling`).
+      let full = appsFull(space, had, ctx.env)
+      if (full) throw refuse('limit', full)
       warmed(ctx.env, row)
       let claims = await taking(ctx, space, s, who, undefined, had)
       let entities: Bundle[] = [...claims, row]
@@ -8942,11 +8938,8 @@ let OURS: Row[] = [
       // An installed app costs what any other does, so it is counted like any
       // other (T-32758) — the same refusal app_new gives. A visit's store
       // waits for an install that fits.
-      let free = ceilings(space.tier, space)
-      let apps = (await ctx.dir.apps(space)).filter((a) => !a.trashed)
-      if (free?.apps != null && apps.length >= free.apps) {
-        throw refuse('limit', atCeiling(space, 'apps', ctx.env))
-      }
+      let full = appsFull(space, await ctx.dir.apps(space), ctx.env)
+      if (full) throw refuse('limit', full)
       // The address the copy takes: the source app's own slug, not the
       // published name. An app is written at its own address — a page that
       // names `/chores/api/client.js`, an app that reaches a sibling by name

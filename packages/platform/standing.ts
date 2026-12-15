@@ -663,6 +663,21 @@ export let connectionsFull = (space: Pick<Metered, 'slug' | 'tier'>): string =>
     ceilings(space.tier, space)?.connections
   } connections — disconnect one to connect another`
 
+/** What refuses one more app in a space holding `apps`, or null when its
+ * plan has room: an app in the trash is one its person is done with, so it
+ * stands against nothing (workers/yak erase.ts). app_new and app_install
+ * both ask it, since an installed app costs what any other does. */
+export let appsFull = (
+  space: Metered,
+  apps: { trashed?: unknown }[],
+  env: Host = {},
+): string | null => {
+  let limit = ceilings(space.tier, space)?.apps
+  return limit != null && apps.filter((a) => !a.trashed).length >= limit
+    ? atCeiling(space, 'apps', env)
+    : null
+}
+
 /** The words that say building has paused, on every page and refusal that
  * says it (D-476). */
 export let PAUSED: string = 'Your apps keep running; subscribe to keep building'

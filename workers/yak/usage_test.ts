@@ -57,6 +57,7 @@ import type { Host } from '@yaks/platform/host'
 import { counted, countedRealtime, countedSpend, weighed } from './meter.ts'
 import { size } from '@yaks/fp'
 import {
+  appsFull,
   atCeiling,
   atStored,
   count,
@@ -441,6 +442,19 @@ test('twenty WebSocket messages are one request unit', () => {
   assertEquals(requestUnits({ requests: 0, ws_messages: 40 }), 2)
   assertEquals(requestUnits({ requests: 3, ws_messages: 21 }), 5)
   assertEquals(requestUnits({ requests: 5, ws_hibernated: 2 }), 3)
+})
+
+// One more app, at app_new and app_install alike: five on the free plan, the
+// trash counting none, and any number on Plus or comped.
+test('a free space makes a sixth app nowhere, and a Plus or comped one makes more than fifty', () => {
+  let apps = (kept: number, trashed = 0) => [
+    ...Array.from({ length: kept }, () => ({ trashed: null })),
+    ...Array.from({ length: trashed }, () => ({ trashed: NOW.toISOString() })),
+  ]
+  assertEquals(appsFull(space(), apps(4, 3)), null)
+  assertStringIncludes(appsFull(space(), apps(5))!, 'which is 5 apps')
+  assertEquals(appsFull(space({}, 'plus'), apps(53)), null)
+  assertEquals(appsFull({ ...space(), slug: 'yourname' }, apps(53)), null)
 })
 
 test('Plus ceilings are distinct and comped apps/data stay uncapped', () => {
