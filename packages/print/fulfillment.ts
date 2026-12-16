@@ -96,14 +96,22 @@ export let progress = (order: Order): string => {
     : 'payment_pending'
 }
 
-let received = async (ports: Fulfillment, id: string, value: Receipt) => {
-  let current = await ports.orders.read(id), previous = current.print_receipt
+// The receipt is written guarded on the one `order` holds: written, it is the
+// order's now; lost, another step wrote first, and the order is read again.
+let received = async (
+  ports: Fulfillment,
+  order: Order,
+  value: Receipt,
+): Promise<Order> => {
+  let id = order.entity.eid, previous = order.print_receipt
   if (
     previous?.changed && value.changed &&
     Date.parse(value.changed) < Date.parse(previous.changed)
-  ) return current
-  await ports.orders.receipt(id, { ...value, observed: ports.now() }, previous)
-  return ports.orders.read(id)
+  ) return order
+  let print_receipt = { ...value, observed: ports.now() }
+  return await ports.orders.receipt(id, print_receipt, previous)
+    ? { ...order, print_receipt }
+    : ports.orders.read(id)
 }
 
 let refund = async (ports: Fulfillment, order: Order) => {
@@ -118,7 +126,7 @@ let refund = async (ports: Fulfillment, order: Order) => {
 
 let reconcile = async (ports: Fulfillment, order: Order): Promise<Order> => {
   let lookup = await ports.printer.find(order.entity.eid)
-  if ('found' in lookup) return received(ports, order.entity.eid, lookup.found)
+  if ('found' in lookup) return received(ports, order, lookup.found)
   // external_id is a search reference. Absence after a lost POST is not an
   // exactly-once guarantee: keep the intent for an operator to investigate.
   return order
@@ -150,7 +158,7 @@ let submit = async (ports: Fulfillment, order: Order): Promise<Order> => {
   }
   return received(
     ports,
-    id,
+    order,
     await ports.printer.submit(id, order.print_order.print, files),
   )
 }
@@ -165,7 +173,7 @@ let cancel = async (ports: Fulfillment, order: Order): Promise<Order> => {
   } else {
     order = await received(
       ports,
-      id,
+      order,
       await ports.printer.status(order.print_receipt.id),
     )
     let status = order.print_receipt!.status
@@ -184,7 +192,7 @@ let cancel = async (ports: Fulfillment, order: Order): Promise<Order> => {
       await ports.printer.cancel(order.print_receipt!.id)
       order = await received(
         ports,
-        id,
+        order,
         await ports.printer.status(order.print_receipt!.id),
       )
       if (order.print_receipt!.status !== 'CANCELED') return order
@@ -194,9 +202,14 @@ let cancel = async (ports: Fulfillment, order: Order): Promise<Order> => {
   return refund(ports, await ports.orders.read(id))
 }
 
-export let fulfill = async (ports: Fulfillment, id: string): Promise<Order> => {
+/** One step of order `id`, from `current` when the caller has just read it. */
+export let fulfill = async (
+  ports: Fulfillment,
+  id: string,
+  current?: Order,
+): Promise<Order> => {
   try {
-    let order = await ports.orders.read(id)
+    let order = current ?? await ports.orders.read(id)
     if (order.print_refunded) return order
     if (!order.print_paid) {
       if (order.print_cancel && !order.print_cancelled) {
@@ -229,7 +242,7 @@ export let fulfill = async (ports: Fulfillment, id: string): Promise<Order> => {
     else {
       order = await received(
         ports,
-        id,
+        order,
         await ports.printer.status(order.print_receipt.id),
       )
     }
@@ -258,7 +271,7 @@ export let retryAbsent = async (
     throw new InputError('Only an uncertain, active submission can be retried')
   }
   let lookup = await ports.printer.find(id)
-  if ('found' in lookup) return received(ports, id, lookup.found)
+  if ('found' in lookup) return received(ports, order, lookup.found)
   await ports.orders.patch(id, {
     print_retry: {
       at: ports.now(),

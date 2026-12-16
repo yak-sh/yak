@@ -9,14 +9,19 @@ export let scheduled = async (
   ports: ServicePorts,
   order: string,
   delay = 0,
+  // The command a running step was called by: the same one, not looked up.
+  tool?: string,
 ) => {
-  let [tool] = await ports.store.query<{ entity: { eid: string } }>(
-    '.tool.name=print_step',
-  )
-  if (!tool) throw new Error('The print fulfillment command is not installed')
+  if (!tool) {
+    let [row] = await ports.store.query<{ entity: { eid: string } }>(
+      '.tool.name=print_step',
+    )
+    if (!row) throw new Error('The print fulfillment command is not installed')
+    tool = row.entity.eid
+  }
   return {
     entity: { eid: order },
-    call: { to: tool.entity.eid, args: { order } },
+    call: { to: tool, args: { order } },
     wake: {
       at: new Date(Date.parse(ports.now()) + delay).toISOString(),
       every: '1m',

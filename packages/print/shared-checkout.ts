@@ -622,14 +622,28 @@ let delivery = (
 export let receiveCheckout = async (
   ports: ServicePorts,
   id: string,
+): Promise<boolean | Summary> =>
+  checkoutReceived(
+    ports,
+    id,
+    (await ports.store.query<CheckoutRow>(`.entity.eid=${id}`))[0],
+  )
+
+/** An order's row as a step reads it once: the order, if it is one yet, with
+ * its checkout and the command it is scheduled on. */
+export type CheckoutRow = Partial<Order> & {
+  wake?: object
+  call?: { to: string; args?: { order?: string } }
+  service_quote?: { snapshot: string }
+  print_quote?: Offered
+}
+
+/** `receiveCheckout` on the row the caller already read. */
+export let checkoutReceived = async (
+  ports: ServicePorts,
+  id: string,
+  row: CheckoutRow | undefined,
 ): Promise<boolean | Summary> => {
-  let [row] = await ports.store.query<
-    Partial<Order> & {
-      wake?: object
-      service_quote?: { snapshot: string }
-      print_quote?: Offered
-    }
-  >(`.entity.eid=${id}`)
   if (!row?.print_quote?.checkout || !row.service_quote) return false
   if (row.print_order) return !row.wake
   let [sale] = await ports.store.query<CollectedSale>(`.order.quote=${id}`)

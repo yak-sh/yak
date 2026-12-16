@@ -344,3 +344,13 @@ test('an older provider observation cannot replace a later shipment receipt', as
   f.jobs[0].changed = '2026-11-10T00:00:00Z'
   equal(progress(await fulfill(f.ports, 'order')), 'shipped')
 })
+
+test('a status tick on an order the step has read reads it no more', async () => {
+  let f = setup()
+  await fulfill(f.ports, 'order')
+  let reads = 0, read = f.ports.orders.read
+  f.ports.orders.read = (id) => (reads++, read(id))
+  f.jobs[0].status = 'IN_PRODUCTION'
+  let order = await fulfill(f.ports, 'order', await read('order'))
+  equal([progress(order), reads], ['in_production', 0])
+})

@@ -24,7 +24,11 @@ import { shipping } from './layout.ts'
 import { each, price, type Pricing, unit } from './pricing.ts'
 import type { Registration } from './tax.ts'
 import { leveled, levelQuotes, queue, type Quoting, settle } from './quotes.ts'
-import { priceCheckout, receiveCheckout } from './shared-checkout.ts'
+import {
+  checkoutReceived,
+  type CheckoutRow,
+  priceCheckout,
+} from './shared-checkout.ts'
 import type { Commission } from './commission.ts'
 import { scheduled } from './orders.ts'
 
@@ -417,22 +421,31 @@ export let schedule = async (
   ports: ServicePorts,
   order: string,
   delay = 0,
+  tool?: string,
 ): Promise<void> => {
-  await ports.store.apply([await scheduled(ports, order, delay)])
+  await ports.store.apply([await scheduled(ports, order, delay, tool)])
 }
 
 export let step = async (
   ports: ServicePorts,
   orderId: string,
 ): Promise<Summary> => {
-  let receipt = await receiveCheckout(ports, orderId)
+  // One read of the order serves the whole step: each Store read is a round
+  // trip, and a step makes its reads one after another inside the worker's
+  // deadline. Only a write whose result the step goes on with reads again.
+  let [row] = await ports.store.query<CheckoutRow>(`.entity.eid=${orderId}`)
+  let receipt = await checkoutReceived(ports, orderId, row)
   if (typeof receipt === 'object') return receipt
-  if (receipt) await schedule(ports, orderId)
-  let order = await ports.orders.read(orderId)
+  // The print_step this order is scheduled on, as `scheduled` wrote it.
+  let tool = row?.call?.args?.order === orderId ? row.call.to : undefined
+  if (receipt) await schedule(ports, orderId, 0, tool)
+  let order = row?.print_order ? row as Order : await ports.orders.read(orderId)
   if (!order.print_paid) {
     let paid = await ports.payment(order)
-    if (paid) await ports.orders.patch(orderId, { print_paid: paid })
-    else {
+    if (paid) {
+      await ports.orders.patch(orderId, { print_paid: paid })
+      order = { ...order, print_paid: paid }
+    } else {
       let [row] = await ports.store.query<
         { service_quote: { snapshot: string } }
       >(`.entity.eid=${order.print_order.quote}`)
@@ -450,7 +463,7 @@ export let step = async (
       }
     }
   }
-  order = await fulfill(ports, orderId)
+  order = await fulfill(ports, orderId, order)
   if (
     [
       'refunded',
@@ -466,7 +479,7 @@ export let step = async (
       call: null,
       wake: null,
     }])
-  } else await schedule(ports, orderId, 60_000)
+  } else await schedule(ports, orderId, 60_000, tool)
   return summary(order)
 }
 

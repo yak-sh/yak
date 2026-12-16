@@ -265,15 +265,29 @@ export let lulu = (config: {
     ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
   // The key and secret go as one Basic credential, as Lulu's docs and the
   // lulu integration say; the egress swaps the sentinel in either half.
-  let ask = () =>
-    send(`${config.base}/auth/realms/glasstree/protocol/openid-connect/token`, {
-      method: 'POST',
-      headers: {
-        authorization: `Basic ${btoa(`${config.key}:${config.secret}`)}`,
-        'content-type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({ grant_type: 'client_credentials' }),
-    })
+  // The answer and its body are read within one wait, as a status read is: a
+  // sign-in that stalls is a busy one, asked once more like a 429.
+  let ask = async () => {
+    let signal = AbortSignal.timeout(config.statusWait ?? 5_000)
+    try {
+      let answer = await send(
+        `${config.base}/auth/realms/glasstree/protocol/openid-connect/token`,
+        {
+          method: 'POST',
+          headers: {
+            authorization: `Basic ${btoa(`${config.key}:${config.secret}`)}`,
+            'content-type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams({ grant_type: 'client_credentials' }),
+          signal,
+        },
+      )
+      return new Response(await answer.arrayBuffer(), answer)
+    } catch (error) {
+      if (!signal.aborted) throw error
+      return new Response('Lulu did not answer its sign-in', { status: 504 })
+    }
+  }
   let signIn = async () => {
     let token = await ask()
     // Lulu's sign-in answers a burst with 429, and now and then a 500 of its

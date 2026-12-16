@@ -421,3 +421,26 @@ test("yaks.app refusing the caller is a refusal to say to them, and Lulu's own 4
   let lulus = await thrown(new Response('Forbidden', { status: 403 }))
   equal(lulus instanceof ProviderError, true)
 })
+
+test('Lulu asks a sign-in that stalled once more', async () => {
+  let asks = 0
+  let printer = lulu({
+    key: 'k-stalled-sign-in',
+    secret: 's',
+    base: 'https://api.sandbox.lulu.com',
+    statusWait: 1,
+    wait: () => Promise.resolve(),
+    fetch: ((url: string, init?: RequestInit) => {
+      if (!url.endsWith('/token')) {
+        return Promise.resolve(json({ count: 0, results: [] }))
+      }
+      return Promise.resolve(
+        asks++ == 0
+          ? slowBody(ok(init?.signal))
+          : json({ access_token: 't', expires_in: 3600 }),
+      )
+    }) as typeof fetch,
+  })
+  equal(await printer.find('a'), { absent: true })
+  equal(asks, 2)
+})
