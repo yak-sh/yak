@@ -129,17 +129,21 @@ let firstField = (pane: HTMLElement) => {
 }
 
 /** The pane names its own writing field. Never guess from DOM order, which
- * may put a search box, attachment or editable quote ahead of it. */
+ * may put a search box, attachment or editable quote ahead of it. A framed
+ * field is the frame: the page hands it the focus, which a frame on another
+ * origin may not take for itself before a press in it, then asks it to focus
+ * its own field (`paneFrame`). */
 export let focusFirstField = (pane: HTMLElement): boolean => {
   let field = firstField(pane)
   if (!field) return false
   if (paneVisible(field)) {
+    field.focus({ preventScroll: true })
     if (field.localName == 'iframe') {
       let win = field.ownerDocument.defaultView
       field.dispatchEvent(
         new (win?.CustomEvent ?? CustomEvent)('sidecar-focus'),
       )
-    } else field.focus({ preventScroll: true })
+    }
   }
   return true
 }

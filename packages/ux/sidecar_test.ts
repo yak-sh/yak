@@ -184,6 +184,21 @@ test('a delayed field takes focus just once and only for the current opening', a
   bound.stop()
 })
 
+test('a framed pane takes the focus into its frame, then asks the frame for its field', async () => {
+  let { pane, field, bound, toggle, document } = writing()
+  let frame = document.createElement('iframe')
+  frame.setAttribute('data-pane-ready', '')
+  pane.dataset.firstField = 'iframe[data-pane-ready]'
+  field.replaceWith(frame)
+  let calls: string[] = []
+  frame.focus = () => calls.push('focus')
+  frame.addEventListener('sidecar-focus', () => calls.push('sidecar-focus'))
+  toggle()
+  await settled()
+  equal(calls, ['focus', 'sidecar-focus'])
+  bound.stop()
+})
+
 test('a restored pane or a person choosing another field cancels automatic focus', async () => {
   let { pane, field, calls, bound, toggle, document } = writing()
   bound.move({ type: 'open', name: 'setup', focus: false })
