@@ -18,6 +18,7 @@ import { destination, goUrl, type Home } from './operator-go.ts'
 import { managed, spaced } from './routes.ts'
 import { snapshotOf, viewportOf } from './operator-page-context.ts'
 import { screenAnswer } from './screen-browser.ts'
+import type { Eye } from './draft-frame-browser.ts'
 import {
   type PageContext,
   PANEL_MESSAGE,
@@ -44,7 +45,7 @@ type Corner = {
 /** The app's panel persists across document loads in the same tab. */
 export let operatorCorner = (
   { pane, tab, side, host, api, at: mount, ask, context }: Corner,
-  picture = camera(pane.ownerDocument, api),
+  picture: Eye = camera(pane.ownerDocument, api),
 ) => {
   let doc = pane.ownerDocument
   let win = doc.defaultView!
@@ -102,7 +103,10 @@ export let operatorCorner = (
   let show = (next: boolean, at = page) => {
     page = at
     open = next
-    if (open) waiting(false)
+    if (open) {
+      void picture.warm()
+      waiting(false)
+    }
     try {
       win.sessionStorage.setItem(key, String(open))
     } catch { /* optional storage */ }
@@ -111,12 +115,16 @@ export let operatorCorner = (
   let capture = async (id: string, screen: boolean) => {
     let current = context()
     let detail = current.page == page.page ? { ...page, ...current } : current
-    // Older frames expect a picture alongside the message. A screen-aware
-    // frame asks for a picture separately, only when the Operator needs one.
-    let seen = screen ? { detail, summary: screenSummary(doc) } : {
-      detail: snapshot.capture(detail),
-      image: await picture.take(),
-    }
+    // A picture of the page goes with each message, drawn small under it.
+    // A screen-aware frame takes the page's outline beside it; an older one
+    // takes the page's details instead.
+    let [image, summary] = await Promise.all([
+      picture.take(),
+      screen ? picture.summary?.() ?? screenSummary(doc) : undefined,
+    ])
+    let seen = screen
+      ? { detail, summary, image }
+      : { detail: snapshot.capture(detail), image }
     frame.contentWindow?.postMessage({
       name: PANEL_MESSAGE,
       type: 'snapshot',

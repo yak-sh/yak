@@ -8,6 +8,7 @@ import { entityReference } from './entry-actions.ts'
 import { CHAT, operatorCorner } from './operator-corner.ts'
 import { pageContext, PANEL_MESSAGE, pictured } from './operator-panel.ts'
 import { viewportOf } from './operator-page-context.ts'
+import { type Eye, frameCamera } from './draft-frame-browser.ts'
 
 test("a page's picture keeps its size before it is made", () => {
   let page = { page: 'https://a.yaks.app/', title: '' }
@@ -43,7 +44,9 @@ test("the page's size goes with the panel's view, so its picture is sized at onc
   equal(pictured(seen, 3)?.width, 1170)
 })
 
-let app = (restored = false) => {
+let still = { warm: () => Promise.resolve(), take: () => Promise.resolve(null) }
+
+let app = (restored = false, eye: Eye = still) => {
   let { document, window } = parseHTML(`<html><body>
     <button data-ask-entity="lentil" data-ask-title="Lentil soup">Ask</button>
     ${renderToStaticMarkup(appSidecarView())}
@@ -69,13 +72,14 @@ let app = (restored = false) => {
     tab,
     ask: platform + '/ada/operator?app=recipes',
     context: () => ({ page: location.href, title: 'Recipes' }),
-  }, { warm: () => Promise.resolve(), take: () => Promise.resolve(null) })
+  }, eye)
   let views: {
     open: boolean
     page: { page: string }
     entity?: { eid: string; title: string }
   }[] = []
   let sent: string[] = []
+  let told: Record<string, unknown>[] = []
   let source = {
     postMessage: (
       m: typeof views[number] & { name: string; type: string },
@@ -83,23 +87,25 @@ let app = (restored = false) => {
     ) => {
       if (to != platform || m.name != PANEL_MESSAGE) return
       sent.push(m.type)
+      told.push(m)
       if (m.type == 'view') views.push(m)
     },
   }
   Object.defineProperty(host.querySelector('iframe')!, 'contentWindow', {
     value: source,
   })
-  let say = (type: string, origin = platform) =>
+  let say = (type: string, origin = platform, more = {}) =>
     win.dispatchEvent(Object.assign(new Event('message'), {
       source,
       origin,
-      data: { name: PANEL_MESSAGE, type, operator: 'Elihu' },
+      data: { name: PANEL_MESSAGE, type, operator: 'Elihu', ...more },
     }))
   return {
     ask: document.querySelector('button')!,
     side,
     tab,
     sent,
+    told,
     say,
     views,
     document,
@@ -165,4 +171,34 @@ test('an app entity reference preserves the id and keeps draft separators out', 
   equal(entityReference(id, ' Soup '), { id, text: 'Soup', entity: true })
   equal(entityReference('soup:reply:other', 'Soup'), undefined)
   equal(entityReference(id, {}), undefined)
+})
+
+let jpeg = new Blob(['picture'], { type: 'image/jpeg' })
+
+test("a message from the app's chat carries the page's picture beside its outline, the draft's own on a draft's frame page", async () => {
+  let frame = {
+    postMessage: (m: { 'yak-picture': string }) =>
+      queueMicrotask(() =>
+        globalThis.dispatchEvent(Object.assign(new Event('message'), {
+          source: frame,
+          data: {
+            'yak-picture': m['yak-picture'],
+            image: jpeg,
+            summary: 'Lists',
+          },
+        }))
+      ),
+  }
+  let shown = {
+    contentWindow: frame,
+    ownerDocument: { defaultView: globalThis },
+  }
+  let eye = frameCamera(shown as unknown as HTMLIFrameElement)
+  let { say, side, told } = app(false, eye)
+  side.move({ type: 'open', name: CHAT })
+  say('ready')
+  say('snapshot', undefined, { id: 's', screen: true })
+  await new Promise((done) => setTimeout(done, 10))
+  let shot = told.find((m) => m.type == 'snapshot')!
+  equal([shot.id, shot.image, shot.summary], ['s', jpeg, 'Lists'])
 })

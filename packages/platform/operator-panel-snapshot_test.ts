@@ -2,9 +2,9 @@ import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { pathOf, selected } from './operator-page-context.ts'
 import { panelSnapshots } from './operator-panel-snapshot.ts'
-import { pageContext } from './operator-panel.ts'
+import { pageContext, SNAPSHOT } from './operator-panel.ts'
 
-test('the app supplies a fresh outline for each turn and only the frame names its socket', async () => {
+test('the app supplies a fresh outline and picture for each turn, and only the frame names its socket', async () => {
   let origin = 'https://a.yaks.app'
   let detail = { page: origin + '/', title: 'A' }
   let summary: string
@@ -20,14 +20,30 @@ test('the app supplies a fresh outline for each turn and only the frame names it
       image: jpeg,
     })
   })
+  let last: Awaited<ReturnType<typeof panel.attach>>['captured']
+  let sent: unknown[] = []
   for (summary of ['Watching', 'Watching', 'Activity']) {
     let form = new FormData()
-    await panel.attach(form, crypto.randomUUID(), detail)
+    let request = crypto.randomUUID()
+    last = (await panel.attach(form, request, detail, last)).captured
     let fields = JSON.parse(String(form.get('context')))
     let seen = pageContext({ ...fields, page: form.get('page') }, origin)
-    equal(seen, { ...detail, screen: { id: panel.screen!, summary } })
-    equal(form.has('page_snapshot'), false)
+    sent.push([
+      form.has('page_snapshot'),
+      fields.sameAs ? { ...seen, sameAs: '' } : seen,
+    ])
   }
+  let screen = (summary: string) => ({ id: panel.screen!, summary })
+  equal(sent, [
+    [true, { ...detail, screen: screen('Watching'), screenshot: SNAPSHOT }],
+    [false, {
+      page: detail.page,
+      title: '',
+      sameAs: '',
+      screen: screen('Watching'),
+    }],
+    [true, { ...detail, screen: screen('Activity'), screenshot: SNAPSHOT }],
+  ])
 })
 
 let jpeg = new Blob(['picture'], { type: 'image/jpeg' })

@@ -19,6 +19,7 @@ import { type Bound, type Change, sidecar } from '@yaks/ux/sidecar'
 export { prepareSidecarFold } from '@yaks/ux/sidecar-fold'
 import { tips } from '@yaks/ui/parts'
 import { CHAT, operatorCorner } from './operator-corner.ts'
+import { draftFrameOf, frameCamera } from './draft-frame-browser.ts'
 import { selected } from './operator-page-context.ts'
 import { OMIT, visibleText } from '@yaks/ux/screen'
 import { redacted } from '@yaks/tracker/report'
@@ -59,6 +60,8 @@ export let appSidecar = (o: Opening) => {
     car.querySelector(`[data-pane="${EDIT}"]`)?.remove()
   }
   let side = sidecar(car)
+  // On a draft's frame page the draft draws itself (./draft-frame-browser.ts).
+  let framed = draftFrameOf(doc)
   feedbackCorner(car, api == at ? api : '', undefined, o.to)
   let chat = car.querySelector<HTMLElement>(`[data-item="${CHAT}"]`)!
   let pane = car.querySelector<HTMLElement>(`[data-pane="${CHAT}"]`)!
@@ -144,7 +147,7 @@ export let appSidecar = (o: Opening) => {
     at: new URL(at, win.location.href).href,
     ask,
     context: given,
-  })
+  }, framed ? frameCamera(framed) : undefined)
   friendsCorner({
     pane: car.querySelector<HTMLElement>(`[data-pane~="${FRIENDS_TAB}"]`)!,
     tab: car.querySelector<HTMLElement>(`[data-item="${FRIENDS_TAB}"]`)!,

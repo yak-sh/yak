@@ -424,7 +424,7 @@ export let mountPanel = (
       file instanceof File && !!file.name
     )
     let names = files.map((file) => file.name)
-    let shot = panel.lent && page && pictured(page, devicePixelRatio, app?.slug)
+    let shot = page && pictured(page, devicePixelRatio, app?.slug)
     let sending = (pictures: Filed[] = []) =>
       talk.sent(request, body, names, pictures, replyTo)
     let undo = sending(shot ? [shot] : [])

@@ -188,7 +188,12 @@ export let pageContext = (
   let sameAs = text('sameAs', 36)
   let draft = text('draft', 36)
   if (sameAs && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sameAs)) {
-    return { page: address.href, title: '', sameAs }
+    return {
+      page: address.href,
+      title: '',
+      sameAs,
+      ...screen ? { screen } : {},
+    }
   }
   return {
     page: address.href,

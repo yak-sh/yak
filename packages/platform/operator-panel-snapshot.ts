@@ -19,8 +19,10 @@ type Snapshot = {
 export type Capture = { hash: string; request: string }
 
 /** Only the frame and its authenticated socket know the screen id. The app
- * supplies the summary each time a message leaves. The extension and older
- * app pages send a picture and can refer back to one sent earlier. */
+ * supplies the summary each time a message leaves, and the picture of the
+ * page beside it, which rides with the words as context and is drawn small
+ * under them. A picture the same as the one sent with an earlier message
+ * refers back to it. */
 export let panelSnapshots = (
   origin: string | null,
   ask: (request: { id: string; screen?: true }) => void,
@@ -52,10 +54,6 @@ export let panelSnapshots = (
     detail.screen = screenOf({ id: screen, summary: data?.summary })
     let { page: address, ...fields } = detail
     form.set('page', address)
-    if (fields.screen) {
-      form.set('context', JSON.stringify(fields))
-      return { image: null, detail }
-    }
     let image =
       data?.image instanceof Blob && data.image.type == 'image/jpeg' &&
         data.image.size <= SNAPSHOT_BYTES
@@ -70,7 +68,18 @@ export let panelSnapshots = (
       await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer()),
     ).toHex()
     let repeat = last?.hash == hash ? last.request : undefined
-    form.set('context', JSON.stringify(repeat ? { sameAs: repeat } : sent))
+    // The screen names this turn's socket, so it rides even on a repeat.
+    form.set(
+      'context',
+      JSON.stringify(
+        repeat
+          ? {
+            sameAs: repeat,
+            ...fields.screen ? { screen: fields.screen } : {},
+          }
+          : sent,
+      ),
+    )
     if (image && !repeat) form.set('page_snapshot', image, SNAPSHOT)
     return {
       captured: { hash, request: repeat ?? request },
