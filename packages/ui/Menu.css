@@ -12,19 +12,25 @@
   --arrive-window: var(--motion);
   position: relative;
   display: grid;
+  /* Popovers inherit from their trigger's surroundings, often a caption. */
+  font: var(--size)/1.35 var(--font);
   max-height: min(var(--menu-height, 34rem), 70vh);
-  padding: .35rem 0;
+  padding: .25rem 0;
   border-radius: inherit;
   background: var(--card-fill, var(--card));
   overflow-y: auto;
 }
 .Menu_Item {
+  /* A white wash disappears on a light menu. Tint the whole row instead. */
+  --hover: color-mix(in srgb, var(--accent) 15%, transparent);
   display: flex;
   align-items: center;
   gap: var(--half-gap);
   margin: 0 .35rem;
-  padding: .55rem .65rem;
-  min-height: var(--tap);
+  padding: .2em .65rem;
+  @media (pointer: coarse) {
+    min-height: var(--tap);
+  }
   border: 0;
   border-radius: var(--radius);
   background-color: transparent;
@@ -46,6 +52,7 @@
 .Menu_Item-hover,
 .Menu_Item:focus-visible {
   --press-tint: var(--hover);
+  outline-offset: -2px;
 }
 .Menu_Item[aria-current='true'] {
   background-color: var(--soft);
@@ -55,7 +62,7 @@
 }
 .Menu_Rule {
   width: 100%;
-  margin: .35rem 0;
+  margin: .25rem 0;
   border: 0;
   border-top: 1px solid var(--border);
 }
