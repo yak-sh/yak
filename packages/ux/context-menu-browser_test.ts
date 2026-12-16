@@ -1,4 +1,4 @@
-import { clock, equal, test } from '@yaks/testing'
+import { cleanup, clock, equal, lend, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h, type ReactNode } from 'react'
 import { render } from '@yaks/react'
@@ -35,12 +35,14 @@ let page = (popup?: ReactNode) => {
     }),
     h('div', { id: 'trash-recipes', popover: '' }),
   )
-  let { document, window, Event } = parseHTML(
+  let { document, Event } = parseHTML(
     `<html><body><ul>${
       renderToString(row)
     }</ul><textarea></textarea></body></html>`,
   )
-  Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
+  // A linkedom window reads and writes through to `globalThis`.
+  cleanup(lend('innerWidth', 1000))
+  cleanup(lend('innerHeight', 800))
   Object.defineProperty(document, 'URL', { value: 'https://jo.yaks.app/x' })
   let menu = document.getElementById(id)!
   let shown = false
@@ -202,10 +204,12 @@ test('closing gives the focus to the item, not back to what held it before', () 
 })
 
 test('a menu not on the page is asked for as it is wanted, then opened', () => {
-  let { document, window, Event } = parseHTML(
+  let { document, Event } = parseHTML(
     `<html><body><a href="/recipes/" ${ITEM}="menu-recipes">Recipes</a></body></html>`,
   )
-  Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
+  // A linkedom window reads and writes through to `globalThis`.
+  cleanup(lend('innerWidth', 1000))
+  cleanup(lend('innerHeight', 800))
   let asked: string[] = []
   let shown = false
   document.addEventListener(WANTED, (e) => {
@@ -343,7 +347,7 @@ test('a finger held on an item’s words selects them, and its chrome opens the 
 })
 
 test('an item that is itself a link keeps its menu under a held finger', async () => {
-  let { document, window, Event } = parseHTML(
+  let { document, Event } = parseHTML(
     `<html><body><a href="/recipes/" ${ITEM}="menu-recipes">Recipes</a>${
       renderToString(
         h(ActionMenu, {
@@ -354,7 +358,9 @@ test('an item that is itself a link keeps its menu under a held finger', async (
       )
     }</body></html>`,
   )
-  Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
+  // A linkedom window reads and writes through to `globalThis`.
+  cleanup(lend('innerWidth', 1000))
+  cleanup(lend('innerHeight', 800))
   let shown = false
   Object.assign(document.getElementById('menu-recipes')!, {
     matches: (s: string) => s == ':popover-open' && shown,

@@ -25,10 +25,18 @@ test('the default is the routed offering whose plan has the most usage left', as
       items: [{ kind: 'assistant', text: 'ok' }],
     })
   }
+  // Every provider the graph seeds is faked: a machine signed in to Codex
+  // would otherwise lend its own `codex` beside them.
   let a = await local({
     h,
-    providers: { openai: fake('openai'), claude: fake('claude') },
+    providers: {
+      openai: fake('openai'),
+      claude: fake('claude'),
+      codex: fake('codex'),
+    },
   })
+  // Two providers serve sol, so a session names the offering it wants.
+  let sol = link(P('openai'), 'serves', M('sol')).entity.eid
   let week = (provider: string, used: number) => ({
     entity: { eid: provider + '-week' },
     rate_limit: {
@@ -58,7 +66,7 @@ test('the default is the routed offering whose plan has the most usage left', as
       ...seed({ provider: 'codex', model: 'sol' }),
       // openai, signed in with the ChatGPT grant, spends the plan codex reads.
       { entity: { eid: P('openai') }, provider: { plan: P('codex') } },
-      link(HARNESS, 'routes', link(P('openai'), 'serves', M('sol')).entity.eid),
+      link(HARNESS, 'routes', sol),
       link(
         HARNESS,
         'routes',
@@ -77,11 +85,11 @@ test('the default is the routed offering whose plan has the most usage left', as
       await start(),
       'opus has 16% of its week left, sol has 10% of its week left',
     )
-    equal(await start({ model: M('sol') }), undefined)
+    equal(await start({ model: sol }), undefined)
     // A project routes its own work, whatever the harness's default reads.
     await h.g.apply([
       { entity: { eid: 'p' }, project: {}, doc: { title: 'Project' } },
-      link('p', 'routes', link(P('openai'), 'serves', M('sol')).entity.eid),
+      link('p', 'routes', sol),
     ], { trusted: true })
     equal(await usingFor(h.g, 'p'), {
       provider: P('openai'),
@@ -140,7 +148,7 @@ test('the default is the routed offering whose plan has the most usage left', as
     await pin(h.g, 'opus')
     equal(await start(), 'opus is pinned')
     await pin(h.g)
-    equal(await start({ model: M('sol') }), undefined)
+    equal(await start({ model: sol }), undefined)
   } finally {
     await a.close()
   }

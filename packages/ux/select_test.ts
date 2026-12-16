@@ -1,6 +1,6 @@
 /** A Select opens the kit's list, walks it with keys and typing, picks as a
  * browser's select does, and shuts on Escape; a phone keeps its own. */
-import { equal, test } from '@yaks/testing'
+import { cleanup, equal, lend, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { selecting } from './select.ts'
 
@@ -19,23 +19,25 @@ let fold = `<details><summary class="Select_Button">Jeff</summary>
   </div></details>`
 
 // A page whose elements keep the focus as a browser's do, under a fine
-// pointer or a phone's.
+// pointer or a phone's. linkedom's pages share their element prototypes, and
+// a window writes through to `globalThis`, so both are lent for the test.
 let page = (html: string, coarse = false) => {
   let { document, window } = parseHTML(`<html><body>${html}</body></html>`)
   let focused: Element | null = null
   Object.defineProperty(document, 'activeElement', {
     get: () => focused?.isConnected ? focused : null,
   })
-  let proto = window.HTMLElement.prototype as HTMLElement
-  proto.focus = function (this: HTMLElement) {
-    focused = this
-    this.dispatchEvent(new window.Event('focusin', { bubbles: true }))
-  }
-  Object.assign(window, {
-    matchMedia: (q: string) => ({
-      matches: coarse && q == '(pointer: coarse)',
-    }),
-  })
+  cleanup(lend(
+    'focus',
+    function (this: HTMLElement) {
+      focused = this
+      this.dispatchEvent(new window.Event('focusin', { bubbles: true }))
+    },
+    window.HTMLElement.prototype,
+  ))
+  cleanup(lend('matchMedia', (q: string) => ({
+    matches: coarse && q == '(pointer: coarse)',
+  })))
   for (let s of document.querySelectorAll<HTMLSelectElement>('select')) {
     let value = s.value
     Object.defineProperty(s, 'value', {
