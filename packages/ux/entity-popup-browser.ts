@@ -1,7 +1,8 @@
+import { navigable } from '@yaks/ui/navigable'
 import { slideIn } from '@yaks/ui/slide'
 
 let OPEN = 'yak-entity-popup'
-let STATE = 'entityPopup'
+let NAME = 'entity'
 
 /** Open an entity detail through the popup already mounted by the page. */
 export let openEntity = (doc: Document, to: URL): boolean =>
@@ -36,7 +37,7 @@ export let entityPopups = (doc: Document, read: typeof fetch = fetch): void => {
     let content = dialog.querySelector('[data-entity-content]')!
     dialog.onclose = () => {
       loading.abort()
-      if (!closing && win.history.state?.[STATE]) win.history.back()
+      if (!closing) void nav?.closed()
       closing = false
     }
     dialog.onclick = (event) => {
@@ -46,11 +47,7 @@ export let entityPopups = (doc: Document, read: typeof fetch = fetch): void => {
     }
     title.textContent = 'Details'
     content.textContent = 'Loading…'
-    if (push && win.history.state?.[STATE] != to.href) {
-      let state = { ...win.history.state, [STATE]: to.href }
-      if (dialog.open) win.history.replaceState(state, '')
-      else win.history.pushState(state, '')
-    }
+    if (push) nav?.opened(to.href)
     if (!dialog.open) dialog.showModal()
     if (slide) slideIn(dialog.querySelector('.Modal_Body') ?? dialog)
     let url = new URL(to)
@@ -75,11 +72,20 @@ export let entityPopups = (doc: Document, read: typeof fetch = fetch): void => {
     })
     return true
   }
-  doc.addEventListener('yak-leave', close)
-  win?.addEventListener('popstate', () => {
-    let to = win.history.state?.[STATE] as string | undefined
-    if (to) open(new URL(to), false)
-    else close()
+  // Its address names the detail it shows: Back closes it, Forward or a
+  // loaded address opens it (@yaks/ui/navigable).
+  let nav = win
+    ? navigable(win, NAME, {
+      show: (to) => {
+        let url = URL.parse(to)
+        if (url) open(url, false)
+      },
+      hide: close,
+    })
+    : undefined
+  doc.addEventListener('yak-leave', () => {
+    nav?.forget()
+    close()
   })
   doc.addEventListener(OPEN, (event) => {
     if (open((event as CustomEvent<URL>).detail, true, true)) {
@@ -97,4 +103,9 @@ export let entityPopups = (doc: Document, read: typeof fetch = fetch): void => {
     ) return
     if (open(new URL(link.href), true)) event.preventDefault()
   }, { capture: true })
+  if (doc.readyState == 'loading') {
+    doc.addEventListener('DOMContentLoaded', () => nav?.start(), {
+      once: true,
+    })
+  } else nav?.start()
 }

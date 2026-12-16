@@ -9,18 +9,37 @@
  * press zooms it about the point under the pointer, and a zoomed picture
  * pans by dragging. The pictures it came with (its `Attachments`, or the
  * marked links in its nearest `data-lightbox-group`) are stepped between by
- * a sideways swipe, the arrow keys and the buttons at the sides. Escape, the close button, a press beside the
- * picture and the browser's back close it.
+ * a sideways swipe, the arrow keys and the buttons at the sides. Escape, the
+ * close button, a press beside the picture and the browser's back close it.
+ * Its address names the picture it shows (@yaks/ui/navigable): opening
+ * it is one step in history, which closing takes back, and loading that
+ * address opens the page with the picture over it.
+ *
+ * Opening flies the picture from its place on the page (its thumbnail, or a
+ * page's mark where the thumbnail is unseen) to the frame, and closing flies
+ * it back to the place of the picture it shows then (`flight`). Where that
+ * place is off the screen it fades instead, and where the person asks for
+ * less motion it opens and closes at once.
  *
  * A page without the frame, or a press with a modifier key, follows the
  * link as ever.
  *
  * @module
  */
+import { navigable } from '@yaks/ui/navigable'
 import { layer } from './keys.ts'
-import { bounded, FIT, stepped, SWIPE, type View, zoomAt } from './lightbox.ts'
+import {
+  bounded,
+  type Box,
+  FIT,
+  flight,
+  stepped,
+  SWIPE,
+  type View,
+  zoomAt,
+} from './lightbox.ts'
 
-let STATE = 'lightbox'
+let NAME = 'picture'
 let PICTURE = 'a.Attachments_Picture[href], a[data-lightbox][href]'
 let GROUP = '.Attachments, [data-lightbox-group]'
 
@@ -29,6 +48,8 @@ let GROUP = '.Attachments, [data-lightbox-group]'
 let shown = (link: HTMLAnchorElement) => {
   let image = link.querySelector('img')
   return {
+    // What its address names: the link's own, never a blob drawn in place.
+    key: link.getAttribute('href') || image?.getAttribute('src') || '',
     src: link.hasAttribute('data-lightbox')
       ? link.href
       : image?.currentSrc || image?.getAttribute('src') || link.href,
@@ -36,12 +57,47 @@ let shown = (link: HTMLAnchorElement) => {
   }
 }
 
+// How long a picture flies, and how: the page's slow motion; none where the
+// person asks for less motion or the page cannot tell.
+let motion = (win: Window) => {
+  if (
+    !win.matchMedia ||
+    win.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) return { ms: 0, easing: '' }
+  let root = win.getComputedStyle(win.document.documentElement)
+  let slow = root.getPropertyValue('--motion-slow').trim()
+  let ms = slow ? parseFloat(slow) * (slow.endsWith('ms') ? 1 : 1000) : 280
+  let easing = root.getPropertyValue('--ease-out').trim() || 'ease-out'
+  return { ms: ms || 0, easing }
+}
+
+let radius = (win: Window, el: Element) =>
+  parseFloat(win.getComputedStyle(el).borderTopLeftRadius) || 0
+
+// Where a picture link stands on the screen: its picture's box, or the
+// link's own where the picture is unseen (a page's mark); none when it is
+// off the screen.
+let place = (link: HTMLAnchorElement, win: Window) => {
+  let image = link.querySelector('img')
+  let el: Element = link
+  let r = image?.getBoundingClientRect()
+  if (image && r?.width) el = image
+  else r = link.getBoundingClientRect()
+  if (
+    !r?.width || r.bottom < 0 || r.right < 0 || r.top > win.innerHeight ||
+    r.left > win.innerWidth
+  ) return
+  let box: Box = { left: r.left, top: r.top, width: r.width, height: r.height }
+  return { box, round: radius(win, el) }
+}
+
 /** Open every picture attachment in `doc` over the page. */
 export let lightboxes = (doc: Document): void => {
   let win = doc.defaultView
   if (!win) return
   let dialog: HTMLDialogElement | null = null
-  let pictures: { src: string; alt: string }[] = []
+  let pictures: { key: string; src: string; alt: string }[] = []
+  let sources: HTMLAnchorElement[] = []
   let at = 0
   let view: View = FIT
   let parts = () => {
@@ -85,6 +141,7 @@ export let lightboxes = (doc: Document): void => {
     draw(0, true)
     if (prev) prev.hidden = i == 0
     if (next) next.hidden = i == pictures.length - 1
+    if (dialog!.open) nav.opened(pictures[i].key)
     if (count) {
       count.textContent = pictures.length > 1
         ? `${i + 1} of ${pictures.length}`
@@ -96,16 +153,76 @@ export let lightboxes = (doc: Document): void => {
     if (i != at) show(i)
     else draw()
   }
+  // The picture flying between its place on the page and the frame, with
+  // the frame's backdrop and buttons fading in or out beside it.
+  let flying: Animation[] = []
+  let fly = (
+    link: HTMLAnchorElement | undefined,
+    opening: boolean,
+  ): Promise<unknown> | undefined => {
+    let box = dialog!
+    let { image } = parts()
+    let { ms, easing } = motion(win)
+    if (!ms || typeof image.animate != 'function') return
+    flying.forEach((a) => a.cancel())
+    // The picture's box as fit, whatever zoom it is drawn at.
+    let drawn = image.style.transform
+    image.style.transform = ''
+    let r = image.getBoundingClientRect()
+    image.style.transform = drawn
+    let from = link && r.width ? place(link, win) : undefined
+    let here: Keyframe = {
+      transform: drawn || 'none',
+      clipPath: `inset(0px 0px round ${radius(win, image)}px)`,
+      opacity: 1,
+    }
+    let there: Keyframe = from
+      ? { ...flight(from.box, r, from.round), opacity: 1 }
+      : { ...here, opacity: 0 }
+    let along = (frames: Keyframe[]) => opening ? frames.reverse() : frames
+    let timing: KeyframeAnimationOptions = {
+      duration: ms,
+      easing,
+      fill: opening ? 'none' : 'forwards',
+    }
+    let shade = win.getComputedStyle(box).backgroundColor
+    flying = [
+      image.animate(along([here, there]), timing),
+      box.animate(
+        along([{ backgroundColor: shade }, {
+          backgroundColor: 'transparent',
+        }]),
+        timing,
+      ),
+      ...[...box.querySelectorAll(
+        '.Lightbox_Close, .Lightbox_Prev, .Lightbox_Next, .Lightbox_Count',
+      )].map((el) =>
+        el.animate(along([{ opacity: 1 }, { opacity: 0 }]), timing)
+      ),
+    ]
+    return flying[0].finished
+  }
   // Closed by the history going back, or the page leaving: its entry in the
   // history is gone already, so closing takes none back.
   let gone = false
   // While it is open it is the front layer, so Escape closes it and not
   // what it stands over (a panel asks its page to close on Escape).
   let off: (() => void) | undefined
+  // Flying back to its place, after which the frame closes.
+  let closing = false
   let close = (left = false) => {
     if (!dialog?.open) return
-    gone = left
-    dialog.close()
+    gone ||= left
+    if (closing) return
+    let box = dialog
+    let flown = fly(sources[at], false)
+    if (!flown) return box.close()
+    closing = true
+    let done = () => {
+      closing = false
+      box.close()
+    }
+    flown.then(done, done)
   }
   let bound = new WeakSet<HTMLDialogElement>()
   let bind = (box: HTMLDialogElement) => {
@@ -118,9 +235,16 @@ export let lightboxes = (doc: Document): void => {
     box.addEventListener('close', () => {
       off?.()
       off = undefined
-      if (!gone && win.history.state?.[STATE]) win.history.back()
+      if (!gone) void nav.closed()
       gone = false
+      flying.forEach((a) => a.cancel())
+      flying = []
       image.removeAttribute('src')
+    })
+    // A modal's own Escape closes it the same way.
+    box.addEventListener('cancel', (event) => {
+      event.preventDefault()
+      close()
     })
     box.addEventListener('click', (event) => {
       let target = event.target as Element
@@ -129,7 +253,7 @@ export let lightboxes = (doc: Document): void => {
       else if (
         target.closest('[data-lightbox-close]') ||
         target == stage && !moved
-      ) box.close()
+      ) close()
     })
     box.addEventListener('keydown', (event) => {
       if (event.key == 'ArrowLeft') step(-1)
@@ -206,24 +330,39 @@ export let lightboxes = (doc: Document): void => {
     stage.addEventListener('pointerup', end)
     stage.addEventListener('pointercancel', end)
   }
-  let open = (link: HTMLAnchorElement) => {
+  // Open the picture `link` shows, or, with no link on the page, the
+  // picture an address names alone.
+  let open = (link: HTMLAnchorElement | undefined, key = '') => {
     dialog = doc.querySelector<HTMLDialogElement>('dialog#lightbox')
     if (!dialog?.showModal) return false
-    let links = [
-      ...(link.closest(GROUP) ?? link.parentElement ?? doc)
-        .querySelectorAll<HTMLAnchorElement>(PICTURE),
-    ].filter((a) => a.querySelector('img'))
-    if (!links.includes(link)) links = [link]
-    pictures = links.map(shown)
+    let links = link
+      ? [
+        ...(link.closest(GROUP) ?? link.parentElement ?? doc)
+          .querySelectorAll<HTMLAnchorElement>(PICTURE),
+      ].filter((a) => a.querySelector('img'))
+      : []
+    if (link && !links.includes(link)) links = [link]
+    pictures = link ? links.map(shown) : [{ key, src: key, alt: '' }]
+    sources = links
     bind(dialog)
-    show(links.indexOf(link))
-    if (!win.history.state?.[STATE]) {
-      win.history.pushState({ ...win.history.state, [STATE]: true }, '')
-    }
+    show(link ? links.indexOf(link) : 0)
+    nav.opened(pictures[at].key)
     if (!dialog.open) dialog.showModal()
     // The stage takes the focus, not the close button, whose tip would open
     // over the picture and take the first Escape.
     parts().stage.focus({ preventScroll: true })
+    // A picture still loading waits unseen, then flies once it can be drawn.
+    let { image } = parts()
+    if (image.complete || typeof image.decode != 'function') fly(link, true)
+    else {
+      let src = image.src
+      image.style.opacity = '0'
+      let shown = () => {
+        image.style.opacity = ''
+        if (dialog?.open && !closing && image.src == src) fly(link, true)
+      }
+      image.decode().then(shown, shown)
+    }
     off ??= layer(dialog, () => close(), { opener: link, shown: () => true })
     return true
   }
@@ -239,8 +378,21 @@ export let lightboxes = (doc: Document): void => {
     ) return
     if (open(link)) event.preventDefault()
   }, { capture: true })
-  win.addEventListener('popstate', () => {
-    if (!win.history.state?.[STATE]) close(true)
+  // Back closes it, Forward or a loaded address opens it on its picture.
+  let nav = navigable(win, NAME, {
+    show: (key) => {
+      let link = [...doc.querySelectorAll<HTMLAnchorElement>(PICTURE)].find(
+        (a) => a.querySelector('img') && shown(a).key == key,
+      )
+      open(link, key)
+    },
+    hide: () => close(true),
   })
-  doc.addEventListener('yak-leave', () => close(true))
+  doc.addEventListener('yak-leave', () => {
+    nav.forget()
+    close(true)
+  })
+  if (doc.readyState == 'loading') {
+    doc.addEventListener('DOMContentLoaded', () => nav.start(), { once: true })
+  } else nav.start()
 }

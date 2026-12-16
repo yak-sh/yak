@@ -1,0 +1,161 @@
+/**
+ * A navigable modal: a modal with an address of its own. Opening it pushes
+ * one history entry whose address reopens it; Back closes it; closing it
+ * any other way (its close button, Escape, a press beside it) takes that
+ * entry back, so entries never pile up. The entry a close leaves behind is
+ * made the page's own again first, so Forward onto it shows the page and
+ * never reopens the modal. A modal shown because its address was loaded
+ * has no entry of its own to go back from, so closing it replaces the
+ * address instead.
+ *
+ * The address names the modal in its fragment, `#name=value`, so the
+ * server and the page navigator see the page it stands over. Each entry's
+ * state names every navigable modal open there, so one opened over another
+ * (a picture in an entity's detail) closes alone.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { fragment, named } from '@yaks/ui/navigable'
+ * equal(fragment('picture', '/a b.png'), '#picture=%2Fa%20b.png')
+ * equal(named('#picture=%2Fa%20b.png', 'picture'), '/a b.png')
+ * equal(named('#invite', 'picture'), undefined)
+ * ```
+ *
+ * @module
+ */
+
+type Win = Pick<
+  Window,
+  'history' | 'location' | 'addEventListener' | 'removeEventListener'
+>
+
+/** A navigable modal's hold on the history, from `navigable`. */
+export type Navigable = {
+  /** It now shows `value`: the first time pushes its entry, after that
+   * replaces it (a picture stepped to the next). */
+  opened(value: string): void
+  /** It closed by its own control: its entry is taken back, or its address
+   * replaced where it has none. A promise that settles once the history has
+   * moved, where it moves later; nothing where it is done. */
+  closed(): Promise<void> | undefined
+  /** It closed as the page left: the history is the navigator's. */
+  forget(): void
+  /** Show what the address names, as the page loads. */
+  start(): void
+  /** Stop listening to the history. */
+  stop(): void
+}
+
+let STATE = 'yakModals'
+
+/** The address fragment naming `name` showing `value`. */
+export let fragment = (name: string, value: string): string =>
+  `#${name}=${encodeURIComponent(value)}`
+
+/** What `hash` names `name` showing, if it names it. */
+export let named = (hash: string, name: string): string | undefined => {
+  let prefix = `#${name}=`
+  if (!hash.startsWith(prefix)) return
+  try {
+    return decodeURIComponent(hash.slice(prefix.length))
+  } catch {
+    return
+  }
+}
+
+type Held = Record<string, string>
+let object = (state: unknown): Record<string, unknown> =>
+  state && typeof state == 'object' ? state as Record<string, unknown> : {}
+let held = (state: unknown): Held => (object(state)[STATE] ?? {}) as Held
+
+/** Give the modal `name` an address in `win`'s history: `show` opens it on
+ * a value the history arrives at, `hide` closes it when the history leaves
+ * it (Back). Call `start` once both can run. */
+export let navigable = (
+  win: Win,
+  name: string,
+  { show, hide }: { show: (value: string) => void; hide: () => void },
+): Navigable => {
+  let { history, location } = win
+  // A window without a history (a test's document) has no address to keep.
+  if (!history || !location) {
+    let none = () => {}
+    return {
+      opened: none,
+      closed: () => undefined,
+      forget: none,
+      start: none,
+      stop: none,
+    }
+  }
+  // The value its entry names, while it is open; whether this page pushed
+  // that entry, and the address it was opened over.
+  let here: string | undefined
+  let pushed = false
+  let from = ''
+  let moved: (() => void) | undefined
+  let write = (open: Held, at: string, push = false) => {
+    let state = { ...object(history.state), [STATE]: open }
+    if (push) history.pushState(state, '', at)
+    else history.replaceState(state, '', at)
+  }
+  let popped = () => {
+    let done = moved
+    moved = undefined
+    done?.()
+    let value = held(history.state)[name]
+    if (value === here) return
+    here = value
+    pushed = false
+    if (value === undefined) hide()
+    else {
+      from = location.pathname + location.search
+      show(value)
+    }
+  }
+  win.addEventListener('popstate', popped)
+  return {
+    opened: (value) => {
+      if (here === value) return
+      let open = { ...held(history.state), [name]: value }
+      let at = location.pathname + location.search + fragment(name, value)
+      if (here === undefined) {
+        from = location.pathname + location.search + location.hash
+        pushed = true
+      }
+      write(open, at, here === undefined)
+      here = value
+    },
+    closed: () => {
+      if (here === undefined) return
+      here = undefined
+      let open = { ...held(history.state) }
+      delete open[name]
+      write(open, from)
+      if (!pushed) return
+      pushed = false
+      return new Promise<void>((done) => {
+        moved = done
+        history.back()
+        // A history that never answers (a page leaving) holds nothing up.
+        setTimeout(() => {
+          if (moved == done) moved = undefined
+          done()
+        }, 500)
+      })
+    },
+    forget: () => {
+      here = undefined
+      pushed = false
+    },
+    start: () => {
+      let value = held(history.state)[name] ?? named(location.hash, name)
+      if (value === undefined || value === here) return
+      here = value
+      pushed = false
+      from = location.pathname + location.search
+      show(value)
+    },
+    stop: () => win.removeEventListener('popstate', popped),
+  }
+}

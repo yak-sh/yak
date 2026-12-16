@@ -44,7 +44,6 @@
   box-shadow: 0 .5rem 2rem color-mix(in srgb, CanvasText 18%, transparent);
   user-select: none;
   -webkit-user-drag: none;
-  cursor: zoom-in;
   will-change: transform;
 }
 .Lightbox_Image[data-zoomed] {

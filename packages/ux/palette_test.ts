@@ -56,6 +56,14 @@ let withPalette = async (
 ) => {
   let p = page()
   let { document, get } = p
+  // Linkedom's window reads what it lacks from the global one, which another
+  // test may have given a history; these pages have none of their own.
+  for (let name of ['history', 'location']) {
+    Object.defineProperty(document.defaultView, name, {
+      configurable: true,
+      value: undefined,
+    })
+  }
   let back = lend('document', document)
   let create = document.createElement.bind(document)
   // Linkedom leaves native dialogs and text selection to its host.

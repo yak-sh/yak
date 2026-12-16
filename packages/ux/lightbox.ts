@@ -3,6 +3,9 @@
  * draws once, and the arithmetic of zooming, panning and stepping that
  * `lightboxes` (./lightbox-browser.ts) moves it by.
  *
+ * Opening a picture flies it from its place on the page to the frame, and
+ * closing flies it back (`flight`).
+ *
  * A `View` is the picture's scale and its offset from the stage's middle, in
  * pixels. Zooming keeps the point under the finger or pointer where it is,
  * and the picture never leaves an empty edge it could have covered.
@@ -20,6 +23,18 @@
  * // and not at all down, where it still fits.
  * equal(bounded({ scale: 2, x: -400, y: 80 }, 400, 300, 500, 700), { scale: 2, x: -150, y: 0 })
  * equal([stepped(0, 3, -1), stepped(0, 3, 1), stepped(2, 3, 1)], [0, 1, 2])
+ * // A 400×200 picture drawn instead over a 100px square thumbnail at the
+ * // page's corner: half its size, covering the square, its sides cut off.
+ * equal(
+ *   flight(
+ *     { left: 0, top: 0, width: 100, height: 100 },
+ *     { left: 100, top: 100, width: 400, height: 200 },
+ *   ),
+ *   {
+ *     transform: 'translate(-250px, -150px) scale(0.5)',
+ *     clipPath: 'inset(0px 100px round 0px)',
+ *   },
+ * )
  * ```
  *
  * @module
@@ -75,6 +90,29 @@ export let bounded = (
  * first or the last. */
 export let stepped = (at: number, count: number, by: number): number =>
   Math.min(count - 1, Math.max(0, at + by))
+
+/** A box on the screen, in pixels from the viewport's top left. */
+export type Box = { left: number; top: number; width: number; height: number }
+
+/** How a picture laid out at `to` is drawn to stand at `from` instead, as
+ * the small picture it was opened from: moved, scaled evenly until it
+ * covers `from`, and cut to it with `from`'s `round` corners, as a
+ * thumbnail crops it. */
+export let flight = (
+  from: Box,
+  to: Box,
+  round = 0,
+): { transform: string; clipPath: string } => {
+  let s = Math.max(from.width / to.width, from.height / to.height)
+  let dx = from.left + from.width / 2 - (to.left + to.width / 2)
+  let dy = from.top + from.height / 2 - (to.top + to.height / 2)
+  let y = Math.max(0, (to.height - from.height / s) / 2)
+  let x = Math.max(0, (to.width - from.width / s) / 2)
+  return {
+    transform: `translate(${dx}px, ${dy}px) scale(${s})`,
+    clipPath: `inset(${y}px ${x}px round ${round / s}px)`,
+  }
+}
 
 /** The one picture frame a page draws, filled by `lightboxes`. */
 export let LightboxShell = (): ReactElement =>

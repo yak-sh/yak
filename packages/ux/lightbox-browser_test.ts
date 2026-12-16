@@ -62,15 +62,43 @@ let page = () => {
       dialog.dispatchEvent(new Event('close'))
     },
   })
+  // A history whose entries hold their state and address; Back fires
+  // popstate as a browser does.
   let states: unknown[] = [null]
+  let paths = ['/chat']
+  let location = {
+    get pathname() {
+      return paths.at(-1)!.split('#')[0]
+    },
+    search: '',
+    get hash() {
+      let [, hash] = paths.at(-1)!.split('#')
+      return hash ? '#' + hash : ''
+    },
+  }
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: location,
+  })
   Object.defineProperty(window, 'history', {
     configurable: true,
     value: {
       get state() {
         return states.at(-1)
       },
-      pushState: (s: unknown) => states.push(s),
-      back: () => states.pop(),
+      pushState: (s: unknown, _: string, at = paths.at(-1)!) => {
+        states.push(s)
+        paths.push(at)
+      },
+      replaceState: (s: unknown, _: string, at = paths.at(-1)!) => {
+        states[states.length - 1] = s
+        paths[paths.length - 1] = at
+      },
+      back: () => {
+        states.pop()
+        paths.pop()
+        window.dispatchEvent(new Event('popstate'))
+      },
     },
   })
   lightboxes(document)
@@ -94,7 +122,7 @@ let page = () => {
     prev: q('[data-lightbox-step="-1"]').hidden,
     next: q('[data-lightbox-step="1"]').hidden,
   })
-  return { press, key, seen, q, states, dialog }
+  return { press, key, seen, q, states, paths, dialog }
 }
 
 test('a picture opens over the page among its message’s pictures', () => {
@@ -184,4 +212,22 @@ test('a swipe across the picture steps to the next once the finger lifts', () =>
   finger('pointerdown', 300)
   finger('pointerup', 100)
   equal(seen().count, '2 of 2')
+})
+
+test('opening names the picture in the address, and Back closes it', () => {
+  let { press, seen, paths, dialog } = page()
+  press('p2')
+  equal(paths, ['/chat', '/chat#picture=%3Fattachment%3Dm%26file%3D2'])
+  let win = dialog.ownerDocument.defaultView!
+  win.history.back()
+  equal([seen().open, paths], [false, ['/chat']])
+})
+
+test('stepping replaces the entry, and closing takes it back', () => {
+  let { press, key, seen, q, paths } = page()
+  press('p0')
+  key('ArrowRight')
+  equal(paths, ['/chat', '/chat#picture=%3Fattachment%3Dm%26file%3D2'])
+  q('[data-lightbox-close]').click()
+  equal([seen().open, paths], [false, ['/chat']])
 })

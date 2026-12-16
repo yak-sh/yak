@@ -1,6 +1,7 @@
 /** A keyboard search across the destinations a host provides. @module */
 import { caught } from '@yaks/client/caught'
 import { render } from '@yaks/react/draw'
+import { navigable } from '@yaks/ui/navigable'
 import { LEAVE } from '@yaks/ui/navigate'
 import { openOverlay } from '@yaks/ui/overlays'
 import { Combobox, ErrorNotice, marked, Modal, Notice } from '@yaks/ui/parts'
@@ -14,7 +15,7 @@ let open = (
   doc: Document,
   search: Search,
   initial: string,
-  dismissed: () => void,
+  dismissed: () => Promise<void> | undefined,
   picked?: Picked,
 ) => {
   let root = doc.createElement('div')
@@ -24,19 +25,26 @@ let open = (
   let current: AbortController
   let selected: string | undefined
   let results: Destination[] = []
-  let close = () => {
+  // Where its history entry is still being taken back, a promise that
+  // settles once it is, so a link followed after it is never undone by
+  // that Back.
+  let close = (): Promise<void> | undefined => {
     if (!root.isConnected) return
     current.abort()
     drop()
     dialog.close()
     render(null, root)
     root.remove()
-    dismissed()
+    return dismissed()
   }
   let choose = (href: string, index: number) => {
     let row = results[index]
     let query = input.value
-    close()
+    let moving = close()
+    if (moving) void moving.then(() => follow(href, row, query))
+    else follow(href, row, query)
+  }
+  let follow = (href: string, row: Destination, query: string) => {
     picked?.(query, row)
     if (row.run && row.run() !== false) return
     // Follow the same link as a click, including in-place page changes.
@@ -123,7 +131,7 @@ let open = (
   let dialog = root.querySelector('dialog')!
   let input = dialog.querySelector('input')!
   dialog.showModal()
-  let drop = openOverlay(dialog, close, { opener, blur: false })
+  let drop = openOverlay(dialog, () => void close(), { opener, blur: false })
   dialog.addEventListener('close', close)
   input.focus()
   if (initial) input.select()
@@ -143,9 +151,36 @@ export let palette = (
   picked?: Picked,
 ): (initial: string) => void => {
   let shown: ReturnType<typeof open> | undefined
-  doc.addEventListener(LEAVE, () => shown?.close())
-  return (initial) => {
-    if (shown) shown.focus()
-    else shown = open(doc, search(), initial, () => shown = undefined, picked)
+  // Opening it is a step in history: Back closes it, and closing it takes
+  // the step back (@yaks/ui/navigable).
+  let win = doc.defaultView
+  let gone = false
+  let nav = win
+    ? navigable(win, 'search', {
+      show: (q) => show(q),
+      hide: () => {
+        gone = true
+        void shown?.close()
+      },
+    })
+    : undefined
+  let dismissed = () => {
+    shown = undefined
+    let left = gone
+    gone = false
+    return left ? undefined : nav?.closed()
   }
+  let show = (initial: string) => {
+    if (shown) shown.focus()
+    else shown = open(doc, search(), initial, dismissed, picked)
+    nav?.opened('')
+  }
+  doc.addEventListener(LEAVE, () => {
+    nav?.forget()
+    gone = true
+    void shown?.close()
+  })
+  // A loaded address naming the search opens it.
+  nav?.start()
+  return show
 }
