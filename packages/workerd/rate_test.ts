@@ -1,4 +1,4 @@
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertNotEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { RETRY, source, tooMany, visitorKey, within } from './rate.ts'
 
@@ -26,10 +26,13 @@ test('a source goes on while its limiter lets it', async () => {
   assertEquals(heard.map((e) => (e as Error).message), ['counter down'])
 })
 
-test('a visitor is their person, else their address, else a stranger', () => {
+test('a visitor is their person, else a private key per address, else a stranger', () => {
   assertEquals(source(at('2001:db8::1')), '2001:db8::1')
   assertEquals(visitorKey({ person: 'p' }, at('2001:db8::1')), 'p')
-  assertEquals(visitorKey({ person: null }, at('2001:db8::1')), '2001:db8::1')
+  let guest = (ip: string) => visitorKey({ person: null }, at(ip))
+  assertNotEquals(guest('2001:db8::1'), '2001:db8::1')
+  assertEquals(guest('2001:db8::1'), guest('2001:db8::1'))
+  assertNotEquals(guest('2001:db8::1'), guest('2001:db8::2'))
   assertEquals(visitorKey({ person: null }, at()), 'stranger')
 })
 

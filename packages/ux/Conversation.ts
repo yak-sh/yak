@@ -162,6 +162,9 @@ export type ConversationProps = {
   /** Set false for a floating conversation over an independently scrolling
    * page. Fitting a full-page chat would move that page back to its top. */
   fitViewport?: boolean
+  /** Keep space for work below the lines. A compact chat that shows status
+   * beside its composer can leave the space out. */
+  reserveActivity?: boolean
   /** whether a line arriving below a reader away from the newest is news to
    * them, which the way back to the newest says ("New message"): every line,
    * unless told */
@@ -391,6 +394,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     more,
     pane,
     fitViewport = true,
+    reserveActivity = true,
     news,
     ...rest
   }: ConversationProps,
@@ -725,7 +729,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
             ? display(drawn.lines, transcriptRow, clock)
             : datedRows(drawn.lines, transcriptRow, clock),
         ),
-        h(
+        (reserveActivity || now != null || activity.length > 0) && h(
           Transcript.Activity,
           {},
           now == null ? null : h(Transcript.Status, { role: 'status' }, now),
@@ -756,3 +760,13 @@ export let drawnAt = (at: ParentNode): number | undefined => {
   let said = at.querySelector('[data-drawn-at]')?.getAttribute('data-drawn-at')
   return said ? Number(said) : undefined
 }
+
+export {
+  type Chat,
+  type ChatInput,
+  conversation,
+  type ConversationClient,
+  type ConversationOptions,
+  type ConversationState,
+  useConversation,
+} from './useConversation.ts'

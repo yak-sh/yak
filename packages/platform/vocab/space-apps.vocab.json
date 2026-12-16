@@ -44,6 +44,10 @@
             "null"
           ]
         },
+        "chat": {
+          "$id": "urn:uuid:a810259e-3bf5-4d41-94bf-d45d913ea909",
+          "type": "string"
+        },
         "gallery": {
           "$id": "urn:uuid:b1c6809b-1b63-4541-9556-f80565fef276",
           "type": "string"

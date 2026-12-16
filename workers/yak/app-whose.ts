@@ -2,6 +2,7 @@
 // (meter.ts `Whose`).
 import type { Comp, Graph } from '@yaks/graph'
 import { type Level, writes } from '@yaks/member'
+import { audienceOf } from '@yaks/platform/visitor-chat'
 import { grantEid } from '@yaks/platform/app-writes'
 import type { Whose } from './meter.ts'
 import type { Stored } from './graph.ts'
@@ -13,7 +14,7 @@ import type { Stored } from './graph.ts'
  *
  * The turn is the transcript's starter's, since a visitor writes lines only in
  * transcripts they started (app-authority.ts `WITHIN`). One signed in is its
- * person. Only an app whose manifest opens its models has visitor turns:
+ * person. Outside embedded chat, only an app whose manifest opens its models has visitor turns:
  * elsewhere `using` is an editor's to write (app-authority.ts `FLOORS`). There,
  * the starter is a visitor unless it is someone whose vouched level here writes
  * (app-writes.ts `vouching` keeps it); nobody signed in is a visitor too, named
@@ -28,6 +29,13 @@ export let whoseOf = async (
 ): Promise<Whose> => {
   if (!transcript) return {}
   let [session] = await at.graph.get([transcript])
+  let access = audienceOf(session)
+  if (access) {
+    return {
+      visitor: access.visitor,
+      ...access.browser ? {} : { person: access.visitor },
+    }
+  }
   let { by, via } = (session?.created ?? {}) as Comp
   let open = at.manifest().models == 'open'
   if (typeof by != 'string') return open && via ? { visitor: transcript } : {}

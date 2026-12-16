@@ -30,6 +30,8 @@
  * @module
  */
 
+import { sha256 } from '@yaks/graph/sha256'
+
 /** The binding's shape (@cloudflare/workers-types `RateLimit`), declared
  * here so no Cloudflare type name leaks into what is given one. */
 export type Limiter = {
@@ -70,12 +72,12 @@ export let network = (ip: string): string => {
  * counts, or '' when it came from inside. */
 export let place = (req: Request): string => network(source(req))
 
-/** Who a visitor at a door is: their person, else the address they came
+/** Who a visitor at a door is: their person, else a digest of the address they came
  * from, else (a request from inside) one stranger. */
 export let visitorKey = (
   who: { person: string | null },
   req: Request,
-): string => who.person ?? (source(req) || 'stranger')
+): string => who.person ?? (source(req) ? sha256(source(req)) : 'stranger')
 
 /** May this source go on through this door? A door with no limiter, or a
  * request from inside (no `key`), may. A limiter that throws lets it through,

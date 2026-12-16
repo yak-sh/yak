@@ -148,6 +148,13 @@
           ],
           "description": "The app's visibility, queried as .app.access=private, for example. Public lets anyone read. Open lets anyone write. Private requires permission. Friends also lets confirmed friends of a space owner read. Graph queries apply row visibility automatically."
         },
+        "chat": {
+          "$id": "urn:uuid:ef20a450-d22c-462c-a266-ac3fad293313",
+          "type": "string",
+          "enum": ["off", "signed-in", "anyone"],
+          "stamped": true,
+          "description": "Who may use embedded Operator chat in this app, within its existing access and the space’s spending limits. Off unless a space owner enables it."
+        },
         "draft": {
           "$id": "urn:uuid:6c43131d-d383-453c-8a50-7343064df891",
           "type": "string",

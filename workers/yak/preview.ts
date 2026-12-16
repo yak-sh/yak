@@ -1984,7 +1984,12 @@ let serve = async (
     reads: found.reads,
     waiting: !!found.of && found.of.branch == null,
   })
-  if (to.to == 'nothing') return no(to.status)
+  if (to.to == 'nothing') {
+    if (!to.message) return no(to.status)
+    return privateResponse(
+      Response.json({ error: { message: to.message } }, { status: to.status }),
+    )
+  }
   if (to.to == 'api') {
     let page = await storeApi(
       req,

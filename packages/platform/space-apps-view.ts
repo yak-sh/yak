@@ -22,6 +22,7 @@ import {
   dialog,
   empty,
   firstAsk,
+  labeled,
   option,
   pasteLink,
   state,
@@ -29,7 +30,7 @@ import {
 import { managePath } from './routes.ts'
 import { aboutPath } from './space-switch.ts'
 import { PLATFORM_STORE } from './names.ts'
-import { type Listed, type ListedApp, writersOf } from './space-apps.ts'
+import { CHAT, type Listed, type ListedApp, writersOf } from './space-apps.ts'
 
 /** What the Apps page says beside the rows: whose and which space's it is,
  * the space's host, the link an agent connects from, and what the list was
@@ -40,7 +41,7 @@ export type AppsView = {
   host: string
   agent: string
   sift: { q: string; sort: string }
-  canTrash?: boolean
+  canManage?: boolean
   undoTrash?: { app: string; say: string }
 }
 
@@ -121,8 +122,8 @@ export let connectCard = (agents: number | undefined, link: string) =>
 
 let trashId = (app: Listed) => `trash-app-${app.eid}`
 
-let canTrash = (view: AppsView, app: Listed) =>
-  view.canTrash && `${view.space.slug}/${app.slug}` != PLATFORM_STORE
+let canManage = (view: AppsView, app: Listed) =>
+  view.canManage && `${view.space.slug}/${app.slug}` != PLATFORM_STORE
 
 let renameId = (app: Listed) => `rename-app-${app.eid}`
 
@@ -184,6 +185,40 @@ let rename = (app: Listed) => {
   )
 }
 
+let chatId = (app: Listed) => `chat-app-${app.eid}`
+
+let chat = (app: Listed) => {
+  let id = chatId(app)
+  return dialog(
+    id,
+    `Operator chat in ${named(app)}`,
+    'Chat uses the space’s model budget. Visitors can only use chat if they can open this app.',
+    (cancel) =>
+      h(
+        Form,
+        { method: 'post' },
+        h(Form.Hidden, { name: 'chatApp', value: app.eid }),
+        labeled(
+          `${id}-access`,
+          'Who can chat',
+          h(
+            Select,
+            { id: `${id}-access`, name: 'chat' },
+            Object.entries(CHAT).map(([value, label]) =>
+              option(value, label, value == (app.chat ?? 'off'))
+            ),
+          ),
+        ),
+        h(
+          Form.Actions,
+          null,
+          h(Button, cancel, 'Cancel'),
+          h(Button, { type: 'submit', mod: 'go' }, 'Save'),
+        ),
+      ),
+  )
+}
+
 let trashed = ({ app, say }: NonNullable<AppsView['undoTrash']>) =>
   h(Card, {
     as: 'form',
@@ -224,8 +259,9 @@ let listed = (view: AppsView, { apps, order }: AppsRows) => {
             repair: a.repair,
             editor: true,
             manage: `${aboutPath(slug, a.slug)}#app`,
-            trash: canTrash(view, a) ? trashId(a) : null,
-            rename: canTrash(view, a) ? renameId(a) : null,
+            ...canManage(view, a)
+              ? { trash: trashId(a), rename: renameId(a), chat: chatId(a) }
+              : {},
             visits: `${managePath('visits', slug)}#visits-${a.slug}`,
             made: a.made,
             deployed: a.deployed,
@@ -239,9 +275,10 @@ let listed = (view: AppsView, { apps, order }: AppsRows) => {
         ? h(Rows.Note, null, 'No app name or address matches the search.')
         : null,
     ),
-    shown.filter((a) => canTrash(view, a)).map((a) => [
+    shown.filter((a) => canManage(view, a)).map((a) => [
       confirmTrash(a),
       rename(a),
+      chat(a),
     ]),
   ]
 }

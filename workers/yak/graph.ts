@@ -840,6 +840,7 @@ export type State = Held & {
 // What a page reaches of one graph (`#pages`).
 type Pages = {
   graph: Graph
+  subs: Subs
   live: Sockets
   route: Handler
   reading: Handler
@@ -3065,7 +3066,7 @@ export class Store extends Durable {
       trusted: () => this.#kernelGraph(g, branch),
       taught: (answer) => this.#taught(answer, g.vocab),
     })
-    return { graph: g, live, route, reading, afar }
+    return { graph: g, subs, live, route, reading, afar }
   }
 
   // The sockets of a branch (`tagOf`), or main's, the untagged, as the
@@ -7413,9 +7414,20 @@ export class Store extends Durable {
         await this.#graph.rows('.count', this.#callerRead(request)),
       )
     }
-    let branch = request.headers.get(BRANCH)
-    if (branch != null && !path.startsWith('/branches')) {
-      if (!/^\d+$/.test(branch)) throw new Refused(`no branch ${branch}`)
+    let branch = path.startsWith('/branches')
+      ? null
+      : request.headers.get(BRANCH)
+    if (branch != null && !/^\d+$/.test(branch)) {
+      throw new Refused(`no branch ${branch}`)
+    }
+    if (kernel && path == '/visitor-stream' && request.method == 'GET') {
+      let { streamChat } = await import('@yaks/platform/visitor-stream')
+      let subs = branch == null
+        ? this.#subs!
+        : (await this.#doorsOn(Number(branch))).subs
+      return streamChat(request, subs)
+    }
+    if (branch != null) {
       return await this.#onBranch(request, path, Number(branch))
     }
     if (

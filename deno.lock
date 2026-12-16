@@ -7078,6 +7078,7 @@
             "npm:@yaks/fts@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/id@0.2.43",
+            "npm:@yaks/model@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/react@0.2.43",
             "npm:@yaks/render@0.2.43",

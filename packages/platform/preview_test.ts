@@ -2,7 +2,14 @@
 // shows.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { admits, type Holding, shows, type Ticket, viewer } from './preview.ts'
+import {
+  admits,
+  door,
+  type Holding,
+  shows,
+  type Ticket,
+  viewer,
+} from './preview.ts'
 
 let ticket: Ticket = {
   app: 'a1',
@@ -17,6 +24,15 @@ let holding: Holding = {
   role: 'editor',
 }
 let at = { host: 'ada.yaks.app', app: 'menu', now: 99_999 }
+
+test("a preview shows the chat widget without opening the writer's conversation", () => {
+  let open = (path: string, method = 'GET') =>
+    door({ path, method, reads: false, waiting: false })
+  assertEquals(open('/api/operator-chat.js').to, 'api')
+  for (let method of ['GET', 'POST']) {
+    assertEquals(open('/api/operator/chat', method).to, 'nothing')
+  }
+})
 
 test('a ticket opens its link only where it was sealed, for a writer, until it expires', () => {
   let cases: [string, Partial<Ticket>, Partial<Holding>, object, boolean][] = [

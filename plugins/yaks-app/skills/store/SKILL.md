@@ -389,9 +389,10 @@ change, the Operator waits for the reader to ask for it in their own words.
   revision, a row's eid. The Operator reads it beside the words, with the page's
   address and the app's slug.
 - The turn is paid from the space's budget.
-- The space's Operator talks with its owners and editors. Anyone else, a viewer
-  or a guest of this one app included, is refused `403 not_a_writer`: call
-  `me()` first and offer it where `role` is `owner` or `editor`.
+- `operatorSend` is for owners and editors. For visitors, use
+  [Embedded Operator Chat](./chat.md). A viewer or an app guest receives
+  `403 not_a_writer` from `operatorSend`. Call `me()` first and offer it where
+  `role` is `owner` or `editor`.
 - It answers `{request, conversation}`: the request's id and the address of the
   conversation on yaks.app, where the Operator answers.
 - A signed-out reader is refused `401 sign_in` with `e.signIn`, where they sign

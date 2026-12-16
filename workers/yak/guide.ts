@@ -55,6 +55,7 @@ export let PAGES: Page[] = [
   'culture',
   'store',
   'kits',
+  'chat',
   'toolkit',
   'maps',
   'querying',

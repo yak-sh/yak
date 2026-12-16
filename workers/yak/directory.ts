@@ -584,6 +584,7 @@ export type Row = MeteredRow & {
     script?: string | null
     worker?: string | null
     access?: Access | null
+    chat?: App['chat'] | null
     store?: string | null
   }
   published?: {
@@ -1686,6 +1687,7 @@ export let appAbout = (r: Row): AppInfo => ({
   script: r.app!.script ?? null,
   worker: workerOf(r.app!),
   access: r.app!.access ?? unsaid(r.entity.eid),
+  ...(r.app!.chat ? { chat: r.app!.chat } : {}),
   title: r.doc?.title || r.app!.slug || r.former?.slug || '',
   store: r.app!.store ?? null,
   phone: r.phone?.number ?? null,

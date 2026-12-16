@@ -18,6 +18,7 @@ export type AppAround = {
   manage?: string | null
   editor?: boolean
   rename?: string | null
+  chat?: string | null
   trash?: string | null
   visits?: string | null
 }
@@ -35,6 +36,9 @@ export let appActions = (slug: string, around: AppAround): Actions => {
     copy: { label: 'Copy link', link: `${at}/` },
     rename: around.rename
       ? { label: 'Rename', opens: around.rename }
+      : undefined,
+    chat: around.chat
+      ? { label: 'Operator chat', opens: around.chat }
       : undefined,
     visits: around.visits
       ? { label: 'Visits', href: around.visits }

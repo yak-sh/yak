@@ -60,6 +60,10 @@ install from **Make your own copy** on the listing or call `app_install`.
 
 ## Access settings
 
+A space owner can enable [Operator chat](./chat.md) per app with
+`app_set(chat:)`. Chat access leaves the app’s read and write permissions
+intact.
+
 An app starts private unless you choose another access setting with
 `app_new(access:)`. Change it later with `app_set(access:)`. Both tools explain
 who can read and write the app.

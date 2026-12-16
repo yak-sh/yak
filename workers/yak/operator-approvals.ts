@@ -308,6 +308,11 @@ export let ESCALATING: Record<
   app_set: (a) => {
     let acts = [
       a.access != null && ((it: string) => `make ${it} ${a.access}`),
+      a.chat != null && a.chat != 'off' &&
+      ((it: string) =>
+        `let ${
+          a.chat == 'anyone' ? 'anyone' : 'signed-in people'
+        } chat in ${it} using the space’s model budget`),
       opens(a.join) &&
       ((it: string) =>
         `let people join ${it} without an invitation, as its join policy says`),

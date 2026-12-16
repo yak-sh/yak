@@ -540,6 +540,7 @@ export let FEEDBACK_MODULES = [
  * for every app. */
 export let CLIENT: string[] = [
   '/client.js',
+  '/operator-chat.js',
   ...Object.values(CLIENT_MODULES).map((name) => '/' + name),
   '/' + EDIT_CLIENT,
   '/' + UPLOAD_CLIENT,

@@ -63,6 +63,9 @@ let applySkin = (saved?: string) => wearSkin(skinChoice(choices, saved).name)
 Call `applySkin` when the preference changes. The existing link updates in
 place, so a person can keep typing without a page reload.
 
+For an agent that answers visitors and can save records, see
+[Embedded Operator Chat](./chat.md).
+
 ## Component lookup
 
 The [style guide](https://yaks.app/ui) shows the shared parts and their

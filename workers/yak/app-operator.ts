@@ -330,6 +330,36 @@ export let reviewHandoff = (at: Stored): ReturnType<typeof sendReview> =>
     }
   })
 
+export let chat: Answer = async (asked) => {
+  if (asked.path != '/operator/chat') return null
+  let { env, app, space, req } = asked
+  let { visitorChat } = await import('@yaks/platform/visitor-chat')
+  let { visitorStream } = await import('@yaks/platform/visitor-stream')
+  let door = appStore(env.STORE, space, app, env)
+  if (!env.SESSION_SECRET) return asked.json(503, 'unavailable')
+  return visitorChat({
+    ...asked,
+    secret: env.SESSION_SECRET,
+    root: dirPart.url(space, app, env),
+    store: metaOf(door),
+    stream: (session, thread, agent) =>
+      visitorStream(door, session, thread, agent, req.signal),
+    model: async () => {
+      let [{ BASE, namedBy }, { heldBases }, { agents, serving }, { ready }] =
+        await Promise.all([
+          import('@yaks/platform/operator-model'),
+          import('./operator-persona.ts'),
+          import('./config.ts'),
+          import('./providers.ts'),
+        ])
+      let base = await namedBy(heldBases(env), BASE)
+      return [...base ? [base] : [], ...agents.operator].find(({ provider }) =>
+        ready(env, provider, serving)
+      )
+    },
+  })
+}
+
 export let send: Answer = async (
   { env, req, path, space, app, who, json, refuse },
 ) => {

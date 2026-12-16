@@ -144,10 +144,11 @@ let args = (slots: Record<string, Slot>) =>
 // A kind declaring a property `title` or `body` of its own shares the variable
 // with `doc`: one argument, written both places, which is what a person asking
 // for "the title" means either way.
-let add = (
+export let addKind = (
   kind: Kind,
   at: string,
   defs: Record<string, PropSchema>,
+  named = true,
 ): ToolDef => {
   let slots = slotsOf(kind, defs)
   let bound = (comp: string) =>
@@ -159,7 +160,12 @@ let add = (
     description: `Add ${article(kind.name)} ${kind.name} to ${at}${
       means(kind)
     }`,
-    input: { title: TEXT, body: TEXT, alias: TEXT, ...args(slots) },
+    input: {
+      title: TEXT,
+      body: TEXT,
+      ...named ? { alias: TEXT } : {},
+      ...args(slots),
+    },
     required: ['title'],
     // The kind's components stay even when nobody named a property — wearing
     // them is what makes the row a recipe, and `find_recipe` asks for exactly
@@ -167,11 +173,12 @@ let add = (
     // @yaks/key, so it goes with its variable.
     drop: ['alias'],
     apply: {
-      entity: { eid: `$${kind.name}` },
+      // Escape the dollar so a field named like the kind cannot bind its eid.
+      entity: { eid: `$$${kind.name}` },
       doc: { title: '$title', body: '$body' },
       // A name the row answers to afterwards (@yaks/alias), so a later call
       // reaches it without having kept the eid.
-      alias: { name: '$alias' },
+      ...named ? { alias: { name: '$alias' } } : {},
       ...Object.fromEntries(written(kind).map((c) => [c, bound(c)])),
     },
   }
@@ -261,7 +268,7 @@ export let withKinds = (tools: Tools, doc: VocabDoc, at: string): Tools => {
   let out: Tools = { ...tools }
   for (let kind of kindsOf(doc)) {
     let pair: [string, ToolDef][] = [
-      [`add_${kind.name}`, add(kind, at, defs)],
+      [`add_${kind.name}`, addKind(kind, at, defs)],
       [`find_${kind.name}`, find(kind, at, defs)],
     ]
     for (let [name, def] of pair) if (!(name in out)) out[name] = def

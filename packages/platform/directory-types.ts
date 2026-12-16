@@ -2,6 +2,7 @@
 // plan, seller, pins, gallery listing and the rest. These are the directory's
 // rows as every caller holds them, so a package that takes a space or an app
 // from its host names it in these words.
+import type { ChatAccess } from './space-apps.ts'
 import type { Mode } from '@yaks/member'
 import type { Join } from './manifest.ts'
 import type { Comp } from './comp.ts'
@@ -202,6 +203,7 @@ export type AppInfo = {
   // read as 'private' and reported (`appOf`), since a lost row must lock an
   // app, never open it.
   access: Access
+  chat?: ChatAccess
   // The app's handle: the name of everything the platform keeps for it — its
   // Durable Object, its dispatch script, its export path, its analytics rows
   // (`storeName` below). Written once at birth and never derived from a slug

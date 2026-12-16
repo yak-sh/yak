@@ -197,6 +197,7 @@ import {
   unspaced,
   url,
 } from './directory.ts'
+import { chatAccess, chatArgument } from '@yaks/platform/space-apps'
 import type {
   Access,
   App,
@@ -4694,6 +4695,7 @@ export type Listed = {
     mailbox: string
     version: number
     access: Access
+    chat?: App['chat']
     errors: number
     sample?: Progress
     home: boolean
@@ -7596,6 +7598,7 @@ let OURS: Row[] = [
         slug: str('the new app slug (URL path segment), to move the app'),
         title: str('the new name'),
         access: ACCESS,
+        chat: chatArgument,
         home: {
           type: 'boolean',
           description:
@@ -7667,6 +7670,7 @@ let OURS: Row[] = [
       let title = args.title == null ? null : titled(args.title)
       let to = args.slug == null ? null : fresh(args.slug, 'slug')
       let open = args.access == null ? null : access(args.access)
+      let chat = chatAccess(args.chat)
       if (
         (open == 'friends' || app.access == 'friends' && open) &&
         who.role != 'owner'
@@ -7704,18 +7708,17 @@ let OURS: Row[] = [
         title == null && to == null && open == null && home == null &&
         first == null && show == null && image == null && drop == null &&
         themeColor == null && background == null && wall == null &&
-        args.join == null && fails == null
+        args.join == null && fails == null && chat == null
       ) {
         throw refuse(
           'arguments',
-          'nothing to change: pass title, slug, access, home, first, ' +
+          'nothing to change: pass title, slug, access, chat, home, first, ' +
             'gallery, screenshot, theme_color, background_color, ' +
             'join, tests, sandboxed, forget, or all',
         )
       }
-      // Who may join is the space owner's, the way membership is: a join is
-      // a seat in the app, which member_add gives.
-      if (args.join != null && who.role != 'owner') {
+      // The space owner grants membership and decides who may spend on chat.
+      if ((args.join != null || chat != null) && who.role != 'owner') {
         throw refuse('access', `not an owner of ${space.slug}`)
       }
       let join = args.join == null
@@ -7790,20 +7793,21 @@ let OURS: Row[] = [
       if (
         title != null || moving || open || had || themeColor != null ||
         background != null || wall != null || image != null ||
-        join !== undefined || fails != null
+        join !== undefined || fails != null || chat != null
       ) {
         entities.push({
           entity: { eid: app.eid },
           ...(fails == null ? {} : { testing: { fail: fails } }),
           ...(wall == null ? {} : { installed: sandboxing(wall) }),
           ...(title == null ? {} : { doc: { title } }),
-          ...(moving || open
+          ...(moving || open || chat != null
             ? {
               app: {
                 ...(moving
                   ? { slug: to!, files: ownedPrefix(space, app) }
                   : {}),
                 ...(open ? { access: open } : {}),
+                ...(chat != null ? { chat } : {}),
               },
             }
             : {}),
@@ -7852,7 +7856,9 @@ let OURS: Row[] = [
           ...homing(await ctx.dir.home(space), app, first),
         )
       }
-      let write = join === undefined ? ctx.dir.apply : ctx.dir.stamp
+      let write = join === undefined && chat == null
+        ? ctx.dir.apply
+        : ctx.dir.stamp
       await write({ entities }, vouched(who))
       let now: App
       if (ctx.reopen) {
@@ -7877,6 +7883,8 @@ let OURS: Row[] = [
         }: ${url(space, now, ctx.env)}${
           moving ? ` (moved from /${app.slug}/, which now redirects here)` : ''
         }${open ? ` — ${told(open)}` : ''}${
+          chat == null ? '' : ` — Operator chat: ${now.chat ?? 'off'}`
+        }${
           // What the app is now, off the row just read back: `home: false` on
           // an app that was never the front page changes nothing, and saying
           // it did would be a sentence the address disagrees with.
@@ -8324,6 +8332,7 @@ let OURS: Row[] = [
             version: app.version ?? 0,
             ...draftList(app),
             access: mode(app.access),
+            chat: app.chat ?? 'off',
             errors: broken.get(app.eid) ?? 0,
             ...app.preparingSample && samples
               ? {
@@ -8419,6 +8428,9 @@ let OURS: Row[] = [
             `- ${a.title}: ${a.url} — ${
               [
                 a.access,
+                a.chat != 'off' || named != null
+                  ? `Operator chat: ${a.chat}`
+                  : '',
                 // Its address serves nothing yet (T-135905).
                 a.version ? '' : 'not deployed: no link to give yet',
                 a.drafts ? `open drafts ${a.drafts.join(', ')}` : '',

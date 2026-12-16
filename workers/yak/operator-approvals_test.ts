@@ -267,6 +267,12 @@ test('app_set waits when it opens the app to joining or lets it out of its sandb
   }
   let cases: [Tool, Record<string, unknown>, string][] = [
     [app_set, { app: 'a', join: {} }, 'ran'],
+    [app_set, { app: 'a', chat: 'off' }, 'ran'],
+    [
+      app_set,
+      { app: 'a', chat: 'anyone' },
+      'Let anyone chat in the app a using the space’s model budget',
+    ],
     [app_set, { app: 'a', sandboxed: true }, 'ran'],
     [app_set, { app: 'a', title: 'T' }, 'ran'],
     [

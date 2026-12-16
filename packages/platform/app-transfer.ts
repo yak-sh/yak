@@ -191,6 +191,8 @@ let changed = (
           entity: { eid: o.app },
           app: {
             space: o.to,
+            // A new space pays for chat only once its owner opts in.
+            chat: 'off',
             files: data.files ?? `${prefix}/${slug}`,
             store: data.store ?? `${part(source, 'space')?.slug}/${slug}`,
           },

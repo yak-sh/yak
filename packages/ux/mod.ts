@@ -178,3 +178,13 @@ export {
   type SortState,
   type SortValue,
 } from './Sort.ts'
+
+export {
+  type Chat,
+  type ChatInput,
+  conversation,
+  type ConversationClient,
+  type ConversationOptions,
+  type ConversationState,
+  useConversation,
+} from './useConversation.ts'

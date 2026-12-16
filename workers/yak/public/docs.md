@@ -303,6 +303,14 @@ adding one row of one component, named as they would say it (`add_agenda`,
 Deeper: <https://yaks.app/docs/tools.md> — the whole reference for a command,
 and the view protocol.
 
+## Embedded Operator Chat
+
+Add visitor chat with a script tag, kit component, hook or streaming API. The
+space owner chooses who may chat in each app.
+
+Deeper: <https://yaks.app/docs/chat.md> — chat permissions, saving and sharing
+records.
+
 ## AI Models
 
 An app asks a model with rows, not a key: a page writes an `entry` in a

@@ -254,6 +254,7 @@ export let DOORS: string[] = [
   ...STORE,
   ...FEEDBACK_MODULES,
   '/client.js',
+  '/operator-chat.js',
   ...Object.values(CLIENT_MODULES).map((name) => '/' + name),
   '/' + EDIT_CLIENT,
   '/' + UPLOAD_CLIENT,
@@ -272,7 +273,7 @@ export let DOORS: string[] = [
 /** Which of a link's doors a request goes to. */
 export type Door =
   /** nothing, with `status` */
-  | { to: 'nothing'; status: 403 | 404 | 503 }
+  | { to: 'nothing'; status: 403 | 404 | 503; message?: string }
   /** one of the store doors, `door` from its `/api` */
   | { to: 'api'; door: string }
   /** the app's page, its worker first and its files behind, `file` the path
@@ -312,6 +313,15 @@ export let door = (
   },
 ): Door => {
   if (path.startsWith('/api/')) {
+    // A preview can act as the writer who issued it. It cannot read or
+    // write that person's conversation in the released app.
+    if (path == '/api/operator/chat') {
+      return {
+        to: 'nothing',
+        status: 403,
+        message: 'Open the live app to chat. Chat is unavailable in previews.',
+      }
+    }
     if (waiting) return { to: 'nothing', status: 503 }
     let at = path.slice(4)
     // The app's uploads read as on the released app: a photo, a crop.

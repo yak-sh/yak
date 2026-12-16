@@ -16,7 +16,25 @@
           "$id": "urn:uuid:6d84dd12-1def-4439-a763-7975003a1aae",
           "type": "string",
           "stamped": true,
-          "description": "The person or verified browser who started the transcript, or the app for a transcript shared with its readers."
+          "description": "The person or verified browser who started the transcript, the app for a shared transcript, or the private audience of an embedded conversation."
+        },
+        "visitor": {
+          "$id": "urn:uuid:05fa77a7-1c59-4684-83b9-9ec8f7e18f89",
+          "type": "string",
+          "stamped": true,
+          "description": "The visitor whose model allowance this embedded conversation spends. A person when signed in, otherwise a source digest."
+        },
+        "browser": {
+          "$id": "urn:uuid:6608554f-ede4-486b-a079-0fbe69826b99",
+          "type": "string",
+          "stamped": true,
+          "description": "The verified writing instrument for an anonymous visitor in an embedded conversation."
+        },
+        "share": {
+          "$id": "urn:uuid:cfdd91d6-37bc-4de4-ad92-55a7a2d6742f",
+          "type": "string",
+          "stamped": true,
+          "description": "App-relative link template for records created in this conversation."
         }
       }
     },

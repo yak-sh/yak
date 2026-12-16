@@ -48,6 +48,7 @@ await hers.tool('app_new', {
   title: 'Unrelated',
   access: 'private',
 })
+await his.tool('app_set', { ...original, chat: 'anyone' })
 let app = (await k.dir.app(source, slug))!
 let caller = { space: source.slug, app: 'caller' }
 for (let name of [caller.app, 'sibling']) {
@@ -113,6 +114,7 @@ test('an owner transfers the same private app on the named recipient’s accepta
   )
   let after = (await k.dir.app(target, slug))!
   assertEquals(after.eid, app.eid)
+  assertEquals([app.chat, after.chat], ['anyone', 'off'])
   assertEquals(after.store, app.store)
   assertEquals(after.source, app.source)
   assertEquals(after.published, app.published)
@@ -143,6 +145,7 @@ test('an owner transfers the same private app on the named recipient’s accepta
     content: 'editor write',
   })
   await his.tool('app_deploy', moved)
+  await assertRejects(() => his.tool('app_set', { ...moved, chat: 'anyone' }))
   assertStringIncludes(await hers.tool('app_versions', moved), 'v2 (live)')
   await assertRejects(() =>
     his.tool('app_files', { ...moved, app: 'unrelated', op: 'list' })

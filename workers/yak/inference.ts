@@ -283,7 +283,7 @@ export let lending = async (
                 call,
                 {
                   source: provider,
-                  person: (await whoseOf(at, req.conversation)).person,
+                  ...await whoseOf(at, req.conversation),
                   ...expiring(),
                 },
               )).value
@@ -438,7 +438,9 @@ export let hosting = (env: Bindings): Kernel => ({
     }
     try {
       await submitCall(
-        { apply: (b) => graph.apply(b) },
+        // The host needs the submission receipt even for a visitor's private
+        // transcript. The kernel's write authority alone grants no reads.
+        { apply: (b) => graph.apply(b, { 'x-yak-administrative': '1' }) },
         job.call,
         new Date().toISOString(),
       )

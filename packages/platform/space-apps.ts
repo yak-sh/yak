@@ -20,8 +20,33 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Stamp, Writers } from './app-tile.ts'
+import { refuse } from '@yaks/tools/arguments'
 import type { MarkedApp } from './routes.ts'
 import spaceAppsJson from './vocab/space-apps.vocab.json' with { type: 'json' }
+
+/** Who may use an app’s embedded chat among people who can open the app. */
+export let CHAT = {
+  off: 'Off',
+  'signed-in': 'Signed-in people',
+  anyone: 'Anyone, including guests',
+} as const
+
+export type ChatAccess = keyof typeof CHAT
+
+export let chatArgument = {
+  type: 'string',
+  enum: Object.keys(CHAT),
+  description:
+    'Who can use embedded Operator chat in this app. Off by default. A space owner can enable chat for signed-in people or anyone who can open the app. Chat uses the space’s model budget.',
+}
+
+export let chatAccess = (value: unknown): ChatAccess | undefined => {
+  if (value == null) return
+  if (typeof value == 'string' && Object.hasOwn(CHAT, value)) {
+    return value as ChatAccess
+  }
+  throw refuse('arguments', `chat must be ${chatArgument.enum.join(', ')}`)
+}
 
 /** When something was written, by whom, and what they are called. */
 export type Named = Stamp & { name?: string }
@@ -30,6 +55,7 @@ export type Named = Stamp & { name?: string }
 export type Listed = MarkedApp & {
   home?: boolean
   access?: string | null
+  chat?: ChatAccess
   /** how it stands with the gallery, said to its owner */
   gallery?: string
   /** whether it was installed from the gallery */

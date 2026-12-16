@@ -49,9 +49,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
   Turns, Value, Viewport, usePlaceAt.
 - **@yaks/ux**, what a screen does: Answer, Conversation, Disclosure,
   DisclosureMark, Edit, Fields, Fold, Folds, Loading, Order, Refused, Save,
-  Sort, Submit, Text, TimeVal, UrlVal, Ux, useAnswered, useDraft, useDrafts,
-  useEdit, useFold, useFollowed, useHits, useHost, useObserved, useOwner,
-  useRows, useStoreEdit, useWatch.
+  Sort, Submit, Text, TimeVal, UrlVal, Ux, useAnswered, useConversation,
+  useDraft, useDrafts, useEdit, useFold, useFollowed, useHits, useHost,
+  useObserved, useOwner, useRows, useStoreEdit, useWatch.
 
 ## Packages
 
@@ -305,6 +305,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
 
 ## The platform
 
+- [chat](https://yaks.app/docs/chat.md): visitor chat with a script tag, kit
+  component, hook or streaming API
 - [clipping](https://yaks.app/docs/clipping.md): web clipping, saving a page
   from another site
 - [code](https://yaks.app/docs/code.md): backend code in worker.js, who is

@@ -48,6 +48,9 @@
     "./face-tagger": "./face/FaceTagger.ts"
   },
   "runs": {
+    "./conversation": [
+      "browser"
+    ],
     "./screen": [
       "browser"
     ],
@@ -174,6 +177,7 @@
     "@yaks/fts": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",
+    "@yaks/model": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/render": "0.2.43",
     "@yaks/ui": "0.2.43",

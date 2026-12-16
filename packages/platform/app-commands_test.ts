@@ -107,6 +107,17 @@ test('add takes a title and the kind’s own properties', () => {
   })
 })
 
+test('a field named like its kind does not choose the new row’s id', () => {
+  let { add_program } = tools({
+    $defs: { program: { properties: { program: { type: 'string' } } } },
+  })
+  assertEquals(filled(add_program, { title: 'Blink', program: 'nop' }).apply, {
+    entity: { eid: '$program' },
+    doc: { title: 'Blink' },
+    program: { program: 'nop' },
+  })
+})
+
 test('find is a filter line, one clause per argument given', () => {
   let find = tools().find_recipe
   assertEquals(schemaOf(find).required, [])

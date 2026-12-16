@@ -39,6 +39,7 @@ import { memoryBlobs, objectBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import { assertRejects } from '@std/assert'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { visiting } from '@yaks/platform/meter'
 
 import * as apps from './apps.ts'
 import { ctxOf } from './connections.ts'
@@ -75,13 +76,14 @@ let SEED = 'bytedance-seed/seed-audio-1-0'
 // with 12.5 cents left, a builder's `call` in its store, and the hosted
 // executor running each submission in this process: `dispatched` holds what
 // it was handed, `workflows` its runs.
-let hosted = async (dormancy = false) => {
+let hosted = async ({ dormancy = false, guests = false } = {}) => {
   let key = 'probe-openrouter-key'
   let vaultKey = btoa(String.fromCharCode(...new Uint8Array(32).fill(4)))
   let v = await vale(() => ({ response: 'workers-only' }), {
     env: { VAULT: d1() as unknown as D1Like, VAULT_KEY: vaultKey },
     models: MONTH - 0.125,
     dormancy,
+    ...guests ? { access: 'open', manifest: { models: 'open' } } : {},
   })
   let { dispatched, workflows, quiet } = executing(v.env, v.settled)
   let c = ctxOf(v.env, { person: ADA, role: 'owner' })
@@ -122,7 +124,7 @@ let hosted = async (dormancy = false) => {
 
 // Built when the file loads, so the case times its asks and not a platform's
 // start; the case closes it, paying for what its asks leave running.
-let openRouter = await hosted(true)
+let openRouter = await hosted({ dormancy: true })
 
 test('an existing OpenRouter receipt delivers audio and settles once without generation', async () => {
   let { v, key, space, build, call, dispatched, workflows, quiet } = openRouter
@@ -416,8 +418,8 @@ for (let [dollars, claimed] of [[0.2, false], [0.1, true]] as const) {
   })
 }
 
-test('a hosted text call freezes and sends the output its remaining space budget can afford', async () => {
-  let { v, dispatched, quiet } = await hosted()
+test('hosted text calls reserve and settle against the visitor share and the space budget', async () => {
+  let { v, dispatched, quiet } = await hosted({ guests: true })
   cleanup(v.close)
   let original = globalThis.fetch
   let tokens = 0, posts = 0
@@ -451,7 +453,7 @@ test('a hosted text call freezes and sends the output its remaining space budget
           {
             type: 'response.completed',
             response: {
-              id: 'bounded',
+              id: 'bounded-' + posts,
               model: 'vendor/text',
               status: 'completed',
               usage: {
@@ -466,23 +468,31 @@ test('a hosted text call freezes and sends the output its remaining space budget
       )
     }) as typeof fetch
   try {
-    assertEquals(
-      (await v.send('/apply', asking(crypto.randomUUID(), 'vendor/text')))
-        .status,
-      200,
-    )
-    await quiet()
-    assertEquals(posts, 1)
-    assertEquals(dispatched.length, 1)
-    let object = await v.env.MODEL_RECEIPTS!.get(dispatched[0].request)
-    let frozen = JSON.parse(
-      new TextDecoder().decode(await object!.arrayBuffer()),
-    )
-    assertEquals(frozen.request.tokens, tokens)
-    assert((await v.spent()).meter!.models <= MONTH)
+    let ask = async (person: string | null) => {
+      let rows = asking(crypto.randomUUID(), 'vendor/text')
+      assertEquals(
+        (await v.send('/apply', rows, person, crypto.randomUUID())).status,
+        200,
+      )
+      await quiet()
+      let object = await v.env.MODEL_RECEIPTS!.get(dispatched.at(-1)!.request)
+      let frozen = JSON.parse(
+        new TextDecoder().decode(await object!.arrayBuffer()),
+      )
+      assertEquals(frozen.request.tokens, tokens)
+      return 0.0001 + tokens / 1000
+    }
+    let guest = await ask(null)
+    assert(guest <= visiting(await v.spent()).limit)
+    let owner = await ask(ADA)
+    assertEquals(posts, 2)
+    assertEquals(dispatched.length, 2)
+    let meter = (await v.spent()).meter!
+    assertAlmostEquals(meter.visitors!, guest)
+    assert(meter.models <= MONTH)
     assertAlmostEquals(
       await sourceTotal(v.env, (await v.spent()).eid, 'openrouter'),
-      0.0001 + tokens / 1000,
+      guest + owner,
     )
   } finally {
     globalThis.fetch = original

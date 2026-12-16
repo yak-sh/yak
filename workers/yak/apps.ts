@@ -420,12 +420,13 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['rtc', async () => (await import('./rtc.ts')).voice],
   ['notices', async () => (await import('./notices.ts')).notices],
   ['operator', async () => {
-    let [{ record, send, tell }, { startPanel }] = await Promise.all([
+    let [{ chat, record, send, tell }, { startPanel }] = await Promise.all([
       import('./app-operator.ts'),
       import('./operator-panel.ts'),
     ])
     return async (asked) =>
-      await startPanel(asked) ?? await record(asked) ?? await send(asked) ??
+      await chat(asked) ?? await startPanel(asked) ?? await record(asked) ??
+        await send(asked) ??
         await tell(asked)
   }],
   ['form', async () => (await import('./forms.ts')).forms],
@@ -2310,6 +2311,9 @@ export let storeApi = async (
 ) => {
   // The store client and its named modules come from the platform's assets.
   if (path == '/client.js') return platformFile(req, env, '/_client.js')
+  if (path == '/operator-chat.js') {
+    return platformFile(req, env, '/_operator-chat.js')
+  }
   if (path == '/embedded-payment.js') {
     return platformFile(req, env, '/_embedded-payment.js')
   }

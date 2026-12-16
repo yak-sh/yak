@@ -92,6 +92,7 @@
     "./operator-go-step": "./operator-go-step.ts",
     "./operator-go-browser": "./operator-go-browser.ts",
     "./operator-talk": "./operator-talk.ts",
+    "./operator-chat": "./operator-chat.ts",
     "./operator-corner": "./operator-corner.ts",
     "./feedback-corner": "./feedback-corner.ts",
     "./app-sidecar": "./app-sidecar.ts",
@@ -357,6 +358,7 @@
     "./refused": "./refused.ts",
     "./client-routes": "./client-routes.ts",
     "./page-wire": "./page-wire.ts",
+    "./visitor-chat": "./visitor-chat.ts",
     "./app-commands": "./app-commands.ts",
     "./file-operation": "./file-operation.ts",
     "./app-patch": "./app-patch.ts",
@@ -423,6 +425,7 @@
     "./referral-link": "./referral-link.ts",
     "./referral-reward": "./referral-reward.ts",
     "./visitor": "./visitor.ts",
+    "./visitor-stream": "./visitor-stream.ts",
     "./report-audience": "./report-audience.ts",
     "./toolkit": "./toolkit.ts",
     "./eid-keeper": "./eid-keeper.ts",
@@ -465,6 +468,9 @@
     "./operator-updates": "./operator-updates.ts"
   },
   "runs": {
+    "./operator-chat": [
+      "browser"
+    ],
     "./jump-browser": [
       "browser"
     ],

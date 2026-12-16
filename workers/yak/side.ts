@@ -403,6 +403,7 @@ let appListing = (a: App): Listed => ({
   generatedIcon: a.generatedIcon,
   home: a.home || undefined,
   access: a.access,
+  chat: a.chat,
   gallery: pilled(standing(a)) || undefined,
   installed: !!a.installed || undefined,
   visits: a.meter?.visits || undefined,

@@ -732,6 +732,9 @@ in `created.via`.
 
 ## Who may call a model
 
+[Embedded Operator Chat](./chat.md) has its own per-app setting. Enabling it
+leaves direct access to models unchanged.
+
 A model's turn costs money, so by default only the space's members who may
 change the app can ask for one: an entry with `using` from anybody else is
 refused like any other write they may not make, and so is their call to

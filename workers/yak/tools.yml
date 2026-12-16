@@ -961,7 +961,9 @@ app_set:
     copy installed sandboxed because nobody reviewed its release. join sets
     who may join without an invitation. Installed copies use the policy set
     by an owner of their space. An empty join object clears the join policy. Only
-    an owner may set home, screenshot, forget, sandboxed or join. Returns the
+    an owner may set home, screenshot, forget, sandboxed, join or chat. Set
+    chat to off, signed-in or anyone for embedded Operator chat (guide page
+    chat). Visitors spend the space’s model budget. Returns the
     current URL and a summary of the changes. Documentation:
     https://yaks.app/docs/home.
 connection_attach:

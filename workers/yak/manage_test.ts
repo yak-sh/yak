@@ -836,6 +836,34 @@ test('the Apps menu confirms a move to trash and lets the owner undo it', async 
   )
 })
 
+test('the Apps menu changes chat for one app and reflects changes from app_set', async () => {
+  let settings = async () => {
+    let { document } = parseHTML(await (await get(apps)).text())
+    let row = document.querySelector('[data-name=private-notes]')!
+    let item = [...row.querySelectorAll('[role=menuitem]')].find((i) =>
+      i.textContent == 'Operator chat'
+    )!
+    let dialog = document.getElementById(item.getAttribute('popovertarget')!)!
+    return {
+      chatApp: dialog.querySelector('[name=chatApp]')!.getAttribute('value')!,
+      value: dialog.querySelector('[name=chat] option[selected]')!.getAttribute(
+        'value',
+      ),
+    }
+  }
+  let { chatApp, value } = await settings()
+  assertEquals(value, 'off')
+  assertEquals((await post(apps, { chatApp, chat: 'signed-in' })).status, 303)
+  assertEquals((await settings()).value, 'signed-in')
+  let change = (chat: string) =>
+    agent.tool('app_set', { space: slug, app: chatApp, chat })
+  await change('anyone')
+  await assertRejects(() => change('unknown'))
+  assertEquals((await settings()).value, 'anyone')
+  await change('off')
+  assertEquals((await settings()).value, 'off')
+})
+
 test('the Apps menu renames an app where it stands', async () => {
   let { document } = await drawn(apps)
   let row = document.querySelector('[data-name=private-notes]')!

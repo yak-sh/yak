@@ -64,7 +64,9 @@ let DisclosureSample = ({ open }: { open: boolean }): JSX.Element => {
 }
 
 // A conversation in the specimen's own page graph.
-let ConversationSample = ({ count }: { count: number }): JSX.Element => {
+let ConversationSample = (
+  { count, compact }: { count: number; compact?: boolean },
+): JSX.Element => {
   let front = useMemo(
     () => client(loadVocab([uxDoc]), [], { vault: false, wireVault: false }),
     [],
@@ -107,6 +109,8 @@ let ConversationSample = ({ count }: { count: number }): JSX.Element => {
         onChange: (b) => void front.mutate([b]),
         lines: said.map((node, i) => ({ id: `sample-${count}-${i}`, node })),
         now: now || undefined,
+        reserveActivity: !compact,
+        fitViewport: false,
       }),
     ),
     h(Conversation.Box, {
@@ -324,6 +328,10 @@ export let kit: Kit = defineKit({
         [
           'Short conversation',
           h('div', {}, h(ConversationSample, { count: 2 })),
+        ],
+        [
+          'Compact conversation',
+          h('div', {}, h(ConversationSample, { count: 4, compact: true })),
         ],
         [
           'Scrollable conversation',

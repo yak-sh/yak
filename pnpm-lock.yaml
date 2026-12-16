@@ -6913,6 +6913,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/model':
+        specifier: 0.2.43
+        version: link:../model
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query

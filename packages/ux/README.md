@@ -33,6 +33,7 @@ never into the one screen that needs it first.
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | a value changed where it stands, Enter keeping it and Escape undoing  | `Edit`, `Edit.Text`, `Text`                                                 |
 | a chat or log that stays at the newest line and draws earlier ones    | `Conversation` (`@yaks/ux/conversation`)                                    |
+| a visitor chat with the app’s agent, including streamed replies       | `useConversation` or `conversation` from `@yaks/ux/conversation`            |
 | a box to write in whose words survive a reload and a failed send      | `Conversation.Box`, over the host's [drafts](../draft/README.md)            |
 | a form kept as a draft until its save is answered, saying why not     | `Submit` with `Fields`; `bindSave` (`@yaks/ux/save`) on a server-drawn page |
 | a list that says loading, empty or could not load from its query      | `Answer` over `useAnswered`; `useRows` for the rows alone                   |

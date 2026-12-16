@@ -43,6 +43,7 @@ import {
   SKINS,
 } from '@yaks/platform/skins'
 import { nativeLooks } from '@yaks/platform/skin-assets'
+import { operatorChatScript } from '../../packages/platform/operator-chat-asset.ts'
 import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
 import { pageDocs } from './operator-words.ts'
@@ -79,6 +80,7 @@ let operator = { external, split: 'operator' }
 /** The files of the site but those it draws (`drawn`). */
 export let ASSETS: Asset[] = [
   { name: '_client.js', bundle: of('@yaks/platform/client'), named: true },
+  { name: '_operator-chat.js', body: operatorChatScript },
   ...Object.values(CLIENT_MODULES).map((name) => ({
     name,
     bundle: here('../../packages/platform/' + name),

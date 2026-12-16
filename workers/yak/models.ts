@@ -30,7 +30,7 @@ import type { Plug } from '@yaks/host/config'
 import type { VocabDoc } from '@yaks/vocab'
 import { type ArtifactStore, objectBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
-import { appStore, type Directory, directoryOf } from './directory.ts'
+import { appStore, type Directory, directoryOf, url } from './directory.ts'
 import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
@@ -53,6 +53,7 @@ import { bare, connection, served } from './providers.ts'
 import { names, planting } from './provider-names.ts'
 import { images, privateModels, serving } from './config.ts'
 import { privateImages, privateImagesReady } from './private-images.ts'
+import { audienceOf, chatTools } from '@yaks/platform/visitor-chat'
 import { familyChoice } from '@yaks/platform/app-models'
 import { visitorKey } from '@yaks/workerd/rate'
 import { keyed } from './platform-keys.ts'
@@ -468,7 +469,18 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     answers: () => Promise.resolve(true),
     tools: [],
     contextItems: modelInputs(at),
-    toolSnapshot: () => Promise.resolve(tooled(at)),
+    toolSnapshot: async (_, session) => {
+      let [row] = await at.graph.get([session], ['session_access'])
+      let access = audienceOf(row)
+      if (!access) return tooled(at)
+      let place = env.STORE && await directoryOf(env.STORE).appAt(app)
+      return chatTools(
+        access,
+        place ? { ...place, root: url(place.space, place.app, env) } : null,
+        at.manifest(),
+        at.command,
+      )
+    },
     // Calls into app code belong only to the turns that ask for them.
     named: () => tooled(at, true),
     report: (error, _, phase) => at.broke(`model ${phase}`, error),
