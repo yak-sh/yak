@@ -19,6 +19,8 @@ import { escapeOverlay } from './overlays.ts'
 export type Suggestion = {
   value: string
   label: string
+  /** Consecutive groups have a rule between them. */
+  group?: string
   note?: string
   subtitle?: ReactNode
   content?: ReactNode
@@ -83,7 +85,9 @@ let List = (
 ): ReactElement<ListFloatProps> | ReactElement | null => {
   let list = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
-    list.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })
+    list.current?.querySelector('[aria-selected=true]')?.scrollIntoView?.({
+      block: 'nearest',
+    })
   }, [active, options[active]?.value])
   if (!options.length) return null
   let choices = h(
@@ -94,28 +98,33 @@ let List = (
       elRef: list,
       mod: [inline && 'inline', code && 'code'],
     },
-    options.map(({ value, label, note, subtitle, content }, i) =>
+    options.map(({ value, label, group, note, subtitle, content }, i) =>
       h(
-        Choices.Item,
-        {
-          as: 'button',
-          type: 'button',
-          key: value,
-          id: optionId(id, i),
-          mod: i == active ? 'on' : undefined,
-          role: 'option',
-          'aria-selected': i == active,
-          tabIndex: -1,
-          onPointerDown: (e: PointerEvent) => e.preventDefault(),
-          onClick: () => onChoose(value, i),
-          onMouseEnter: onHover && (() => onHover(i)),
-        },
-        content ?? h(
-          Fragment,
-          null,
-          h(Choices.Text, null, label),
-          note && h(Choices.Note, null, note),
-          subtitle && h(Choices.Subtitle, null, subtitle),
+        Fragment,
+        { key: value },
+        i > 0 && options[i - 1].group != group &&
+          h(Choices.Rule, { 'aria-hidden': true }),
+        h(
+          Choices.Item,
+          {
+            as: 'button',
+            type: 'button',
+            id: optionId(id, i),
+            mod: i == active ? 'on' : undefined,
+            role: 'option',
+            'aria-selected': i == active,
+            tabIndex: -1,
+            onPointerDown: (e: PointerEvent) => e.preventDefault(),
+            onClick: () => onChoose(value, i),
+            onMouseEnter: onHover && (() => onHover(i)),
+          },
+          content ?? h(
+            Fragment,
+            null,
+            h(Choices.Text, null, label),
+            note && h(Choices.Note, null, note),
+            subtitle && h(Choices.Subtitle, null, subtitle),
+          ),
         ),
       )
     ),

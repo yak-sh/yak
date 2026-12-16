@@ -3,9 +3,9 @@
  * with `mod="inline"` directly on an existing surface, or wrap it in
  * `Choices` to raise it. Each `Choices.Item` holds its `Text` and,
  * after it, a `Note` saying what it is. An optional `Subtitle` runs below
- * both on its own line. Set `mod="code"` on the list or its
- * surface for the code face. The caller chooses which item is active, what
- * happens on selection and where the list floats.
+ * both on its own line. A `Rule` separates groups. Set `mod="code"` on the
+ * list or its surface for the code face. The caller chooses which item is
+ * active, what happens on selection and where the list floats.
  *
  * @module
  */
@@ -20,11 +20,19 @@ import type { Colors, Specimen } from './theme.ts'
 /** A list of choices. */
 export let Choices:
   & Part
-  & Record<'List' | 'Item' | 'Text' | 'Note' | 'Subtitle', Part> = block(
-    Surface.Raised,
-    'Choices',
-    { List: 'div', Item: 'div', Text: 'span', Note: 'span', Subtitle: 'span' },
-  )
+  & Record<'List' | 'Item' | 'Text' | 'Note' | 'Subtitle' | 'Rule', Part> =
+    block(
+      Surface.Raised,
+      'Choices',
+      {
+        List: 'div',
+        Item: 'div',
+        Text: 'span',
+        Note: 'span',
+        Subtitle: 'span',
+        Rule: 'hr',
+      },
+    )
 
 /** What it is, in a line. */
 export let description = 'A list of choices, one to a row, one of them picked.'
@@ -33,6 +41,7 @@ export let description = 'A list of choices, one to a row, one of them picked.'
  * under the pointer is raised a little, the picked one more. */
 export let sheet = (c: Colors): Sheet => ({
   Choices_List: { col: true },
+  Choices_Rule: { fg: c.border2 },
   Choices_Item: { block: true, spaced: true },
   'Choices_Item-hover': { bg: c.surface },
   'Choices_Item-on': { bg: c.card, bold: true },
@@ -58,16 +67,18 @@ export let specimens = (): Specimen[] => [
     h(
       List,
       { mod: 'inline' },
-      choice('Garden planner', 'App · Garden', 'on', 'garden.yaks.app/planner'),
+      choice('Garden planner', 'App', 'on', 'Garden'),
+      choice('All updates', 'Page', undefined, 'Your account'),
+      h(Choices.Rule, { 'aria-hidden': true }),
       choice(
         'Which plants should move to the south side of the garden next spring?',
-        'Conversation · Garden',
+        'Conversation',
         undefined,
         marked(
           'Move the \x01tomatoes\x02 next to the fence for more sunlight.',
         ),
       ),
-      choice('Schedule the first planting', 'Task · Garden'),
+      choice('Schedule the first planting', 'Task'),
     ),
   ],
   [

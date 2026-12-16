@@ -8,12 +8,14 @@ import { createElement as h } from 'react'
 import type { Destination, Search } from './jump.ts'
 
 let label = 'Search everywhere'
+type Picked = (query: string, row: Destination) => void
 
 let open = (
   doc: Document,
   search: Search,
   initial: string,
   dismissed: () => void,
+  picked?: Picked,
 ) => {
   let root = doc.createElement('div')
   root.setAttribute('data-replay-block', '')
@@ -31,8 +33,12 @@ let open = (
     root.remove()
     dismissed()
   }
-  let choose = (href: string) => {
+  let choose = (href: string, index: number) => {
+    let row = results[index]
+    let query = input.value
     close()
+    picked?.(query, row)
+    if (row.run && row.run() !== false) return
     // Follow the same link as a click, including in-place page changes.
     let link = doc.createElement('a')
     link.href = href
@@ -63,10 +69,13 @@ let open = (
             defaultValue: initial,
             placeholder: label,
             'aria-label': label,
-            options: results.map(({ href, title, group, subtitle }) => ({
+            options: results.map((
+              { href, title, group, subtitle, fullText },
+            ) => ({
               value: href,
               label: title,
               note: group,
+              group: fullText ? 'matches' : 'shortcuts',
               subtitle: subtitle && marked(subtitle),
             })),
             active,
@@ -131,11 +140,12 @@ let open = (
 export let palette = (
   doc: Document,
   search: () => Search,
+  picked?: Picked,
 ): (initial: string) => void => {
   let shown: ReturnType<typeof open> | undefined
   doc.addEventListener(LEAVE, () => shown?.close())
   return (initial) => {
     if (shown) shown.focus()
-    else shown = open(doc, search(), initial, () => shown = undefined)
+    else shown = open(doc, search(), initial, () => shown = undefined, picked)
   }
 }

@@ -2,7 +2,7 @@ import { act } from '@yaks/react/testing'
 import { equal, lend, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { palette } from './palette.ts'
-import type { Search } from './jump.ts'
+import type { Destination, Search } from './jump.ts'
 import { bindPalette } from './palette-keys.ts'
 
 let page = () => {
@@ -48,6 +48,7 @@ let withPalette = async (
   run: (
     p: ReturnType<typeof page> & {
       opened: string[]
+      picked: [string, Destination][]
       field: () => HTMLInputElement
       requests: Pending[]
     },
@@ -71,6 +72,7 @@ let withPalette = async (
   }) as typeof document.createElement
   let requests: Pending[] = []
   let opened: string[] = []
+  let picked: [string, Destination][] = []
   let field = () => get('dialog input') as HTMLInputElement
   document.addEventListener('click', (e) => {
     let link = (e.target as Element).closest('a')
@@ -84,10 +86,10 @@ let withPalette = async (
       requests.push({ q, signal, show })
       show([inbox, index])
       return Promise.resolve()
-    }),
+    }, (q, row) => picked.push([q, row])),
   )
   try {
-    await run({ ...p, requests, field, opened })
+    await run({ ...p, requests, field, opened, picked })
   } finally {
     await act(() => {
       document.dispatchEvent(new p.Event('yak-leave'))
@@ -105,7 +107,7 @@ test('the field comes first in tab order, keeps the full active label, and tappi
     equal(first == field(), true)
     let title =
       'Which plants should move to the south side of the garden next spring?'
-    let group = 'Conversation · Garden'
+    let group = 'Conversation'
     await act(() => requests[0].show([{ ...inbox, title, group }]))
     let id = field().getAttribute('aria-activedescendant')!
     equal(document.getElementById(id)?.textContent, title + group)
@@ -120,15 +122,20 @@ test('an excerpt marks the matched words in the same option that opens the conve
     })
     let chat = {
       title: 'Planning next spring',
-      group: 'Conversation · Garden',
+      group: 'Conversation',
+      fullText: true,
       href: '/chat#row-2',
       subtitle: '…move the \x01tomatoes\x02 beside the \x01fence\x02.',
     }
-    await act(() => requests[0].show([inbox, chat]))
+    let page = { ...inbox, group: 'Page', subtitle: 'Your account' }
+    await act(() => requests[0].show([page, chat]))
+    equal(get('[role=option]').textContent, 'InboxPageYour account')
+    equal(document.querySelectorAll('[role=option]').length, 2)
     await act(() => {
       key(field(), 'ArrowDown')
     })
     let option = get('[aria-selected=true]')
+    equal(get('hr').nextElementSibling === option, true)
     equal(
       option.textContent,
       chat.title + chat.group + '…move the tomatoes beside the fence.',
@@ -188,5 +195,36 @@ test('a new search and Escape discard pending results, clicking a result after r
       })
       await act(() => get('[role=option]').click())
       equal(opened, ['/inbox'])
+    },
+  ))
+
+test('the chosen shortcut runs after closing and may fall back to its link', () =>
+  withPalette(
+    async ({ get, document, key, requests, field, opened, picked }) => {
+      let runs = 0
+      let invite = {
+        title: 'Invite a friend',
+        href: '/invite',
+        group: 'Action',
+        run: () => {
+          equal(document.querySelector('dialog'), null)
+          return ++runs == 1
+        },
+      }
+      await act(() => get('span').click())
+      await act(() => requests[0].show([invite]))
+      await act(() => {
+        key(field(), 'Enter')
+      })
+      equal(picked, [['Inbox', invite]])
+      equal(runs, 1)
+      equal(opened, [])
+      await act(() => {
+        key(document.body, '/')
+      })
+      await act(() => requests[1].show([invite]))
+      await act(() => get('[role=option]').click())
+      equal(runs, 2)
+      equal(opened, [invite.href])
     },
   ))

@@ -21,6 +21,12 @@
   padding: .35rem 0;
   clip-path: inset(0 round var(--radius));
 }
+.Choices_Rule {
+  flex: none;
+  margin: var(--half-gap) .65rem;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
 .Choices_Item {
   flex: none;
   display: flex;
