@@ -404,9 +404,13 @@ also name a Deepgram Aura-2 voice
 (<https://developers.deepgram.com/docs/tts-models>), spoken at $0.03 per
 thousand characters, or one of OpenAI's (`cedar`, `marin`, `alloy`, `ash`,
 `ballad`, `coral`, `echo`, `sage`, `shimmer` or `verse`), spoken at $0.025 per
-thousand characters and answered as WAV rather than MP3. A recording posted is
-up to 25 MB in any audio type a browser's `MediaRecorder` makes; a longer one is
-kept at `./api/blob` and heard from there (below). `turns` are what each speaker
+thousand characters and answered as WAV rather than MP3, or one of Google's
+Gemini voices (`Charon`, `Kore`, `Puck`, `Aoede` and 26 more), spoken by Gemini
+3.8 Flash-Lite TTS at $0.016 per thousand characters, also answered as WAV.
+`"provider": "google"` hears a recording of up to 15 MB with Gemini Transcribe
+1, telling its speakers apart, at $0.0032 a minute. A recording posted is up to
+25 MB in any audio type a browser's `MediaRecorder` makes; a longer one is kept
+at `./api/blob` and heard from there (below). `turns` are what each speaker
 said, `{speaker, text, from, to}`, with `from` and `to` its seconds in the
 recording and `speaker` numbering the voices from 0. The same people who may
 call a model may use speech, and it spends the same space budget. The ElevenLabs
