@@ -1,4 +1,5 @@
 import type { Destination } from '@yaks/ux/jump'
+import { PITCH } from './names.ts'
 
 type Page = { path: string; title: string; description: string }
 type Guide = Omit<Page, 'path'> & { slug: string; brief: string }
@@ -17,19 +18,22 @@ export let publicPages = (
 ): Destination[] => [
   ...[...new Set([...paths, '/style-guide'])].map((href) => ({
     title: name(href),
+    subtitle: href == '/' ? PITCH : href,
     href,
     group: 'Page',
   })),
   ...pages.map(({ title, path, description }) => ({
     title: title.split(' · ')[0],
+    subtitle: description || path,
     href: path,
     group: path.startsWith('/docs') ? 'Docs' : 'Page',
-    keywords: `${name(path)} ${description}`,
+    keywords: name(path),
   })),
   ...guide.map(({ title, slug, brief, description }) => ({
     title,
+    subtitle: brief || description,
     href: pathOf(slug),
     group: 'Docs',
-    keywords: `${slug} ${brief} ${description}`,
+    keywords: `${slug} ${description}`,
   })),
 ]

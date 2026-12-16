@@ -2,7 +2,7 @@
  * page reads, bound to that browser's session. @module */
 import type { Destination } from '@yaks/ux/jump'
 import { writes } from '@yaks/member/words'
-import { managePath } from './routes.ts'
+import { managePath, viewTitles } from './routes.ts'
 import type { Role, Space } from './directory-types.ts'
 import { pageDestinations } from './jump-pages.ts'
 import { updateResults } from './jump-updates.ts'
@@ -73,7 +73,8 @@ export let searchResponse = async <S extends Seat>(
         await reader.support(space)
           ? [{
             title: 'Contact support',
-            group: space.title || space.slug,
+            group: `Page · ${space.title || space.slug}`,
+            subtitle: viewTitles.billing,
             href: managePath('billing', space.slug),
             keywords: 'billing',
           }]

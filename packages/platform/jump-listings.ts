@@ -26,21 +26,26 @@ export let publishedPages = <A extends App>(
 ): Destination[] => [
   ...pages.apps.map(({ title, name, about }) => ({
     title: title || name,
+    subtitle: about,
     href: pageAt(name, host),
     group: 'Gallery',
-    keywords: `${name} ${about}`,
+    keywords: name,
   })),
-  ...pages.apps.filter((a) => openable(a, host)).map(({ title, name, at }) => ({
+  ...pages.apps.filter((a) => openable(a, host)).map((
+    { title, name, at, about },
+  ) => ({
     title: title || name,
+    subtitle: about,
     href: at,
     group: 'App',
     keywords: name,
   })),
   ...pages.skills.map(({ skill: { title, description, published } }) => ({
     title: title || published.name,
+    subtitle: published.about || description,
     href: skillAt(published.name, host),
     group: 'Skill',
-    keywords: `${published.name} ${published.about || description}`,
+    keywords: published.name,
   })),
   ...pages.spaces.map(({ title, slug }) => ({
     title: title || slug,
@@ -51,25 +56,29 @@ export let publishedPages = <A extends App>(
 ]
 
 /** Search the public pages and the integration directory's individual cards.
- * Keep descriptive words on the server. */
+ * Keep aliases on the server. */
 export let listingResults = (
   q: string,
   pages: Destination[],
   integrations: Service[],
   path: string,
 ): Destination[] => {
-  let hits = pages.filter((r) => matches(q, r.title, r.group, r.keywords))
+  let hits = pages.filter((r) =>
+    matches(q, r.title, r.subtitle, r.group, r.keywords)
+  )
   for (let { name, title, tagline } of integrations) {
     if (matches(q, name, title, tagline, 'Integration')) {
       hits.push({
         title: title || name,
+        subtitle: tagline,
         href: `${path}#${encodeURIComponent(name)}`,
         group: 'Integration',
       })
     }
   }
-  return ranked(q, hits).map(({ title, href, group }) => ({
+  return ranked(q, hits).map(({ title, subtitle, href, group }) => ({
     title,
+    subtitle: subtitle || href,
     href,
     group,
   }))

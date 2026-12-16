@@ -222,6 +222,10 @@ test('public search opens listed pages and omits private app URLs and unlisted o
     (await listedPages(dir, env, q)).map((r) => r.href)
   assertEquals(await hits('hidden'), [])
   assertEquals(await hits('recipe'), [pageAt('recipes')])
+  assertEquals(
+    (await listedPages(dir, env, 'somewhere')).map((r) => [r.href, r.subtitle]),
+    [[pageAt('recipes'), 'Somewhere to keep recipes']],
+  )
   assertEquals(await hits('pitch'), [skillAt('pitch-copy')])
   assertEquals(await hits('acme'), [publisherAt('acme'), '/integrations#acme'])
 })

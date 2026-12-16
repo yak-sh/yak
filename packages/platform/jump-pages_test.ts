@@ -30,9 +30,12 @@ test('members find their Operator and tasks without receiving owner or admin pag
   let items = pageDestinations(at)
   let hrefs = items.map((i) => i.href)
   equal(items.find((i) => i.title == 'Ash')?.href, '/ada/operator')
+  equal(
+    items.find((i) => i.href == '/manage/ada/billing#plan')?.subtitle,
+    '/manage/ada/billing#plan',
+  )
   ok(hrefs.includes('/manage/gallery/tasks'))
   ok(hrefs.includes('/manage/gallery/operator#alerts'))
-  ok(hrefs.includes('/manage/ada/billing#plan'))
   equal(hrefs.some((h) => h.startsWith('/manage/gallery/billing')), false)
   equal(hrefs.some((h) => h.startsWith('/admin/')), false)
   equal(hrefs.some((h) => h.endsWith('#your-first')), false)

@@ -33,7 +33,8 @@ type Visible = {
 let name = (item: Named) => item.title || item.slug
 
 let appLinks = ({ space, role, apps }: Visible, host: Host): Destination[] => {
-  let at = `https://${spaceHost(host, space.slug)}`
+  let domain = spaceHost(host, space.slug)
+  let at = `https://${domain}`
   let can = (view: 'visits' | 'operator' | 'versions') =>
     role != 'guest' &&
     admits(view, role, { trashed: false, reading: true }) == 'page'
@@ -57,9 +58,13 @@ let appLinks = ({ space, role, apps }: Visible, host: Host): Destination[] => {
       : actions.edit
       ? 'edit'
       : 'data'
+    let subtitle = first == 'open'
+      ? `${domain}/${app.slug}`
+      : `Draft in ${name(space)}`
     return Object.entries(actions).flatMap(([key, action]) =>
       !action?.href || key == 'open' && first != 'open' ? [] : [{
         title: key == first ? name(app) : `${action.label} · ${name(app)}`,
+        subtitle,
         action: key == first ? undefined : key,
         href: action.href,
         group: `App · ${name(space)}`,
@@ -122,10 +127,12 @@ export let directoryDestinations = (
       // Read-only members don't have a space selector. Their Tasks page
       // still opens from its own address.
       if (place.role == 'viewer') {
+        let href = talkPath('tasks', space.slug)
         links.push({
           title: viewTitles.tasks,
-          group: name(space),
-          href: talkPath('tasks', space.slug),
+          group: `Page · ${name(space)}`,
+          href,
+          subtitle: href,
           keywords: space.slug,
         })
       }

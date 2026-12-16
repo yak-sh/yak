@@ -42,15 +42,18 @@ let sections: Partial<Record<Page, Record<string, PageSection>>> = {
   operator: operatorSections,
 }
 
-let updates = (group: string, title: string, href: string): Destination[] => [
-  { title, href, group, keywords: 'inbox notifications' },
-  {
-    title: 'Archived updates',
-    href: updatesAt(href, { archived: true }),
-    group,
-    keywords: 'dismissed',
-  },
-]
+let updates = (scope: string, title: string, href: string): Destination[] => {
+  let group = `Page · ${scope}`
+  return [
+    { title, href, group, keywords: 'inbox notifications' },
+    {
+      title: 'Archived updates',
+      href: updatesAt(href, { archived: true }),
+      group,
+      keywords: 'dismissed',
+    },
+  ]
+}
 
 /** `spaces` are the live spaces the person's sidebar offers (pickable). */
 export let pageDestinations = (
@@ -70,7 +73,7 @@ export let pageDestinations = (
       sections[key] && 'settings',
       key == 'visits' && 'traffic analytics bots',
     ].filter(Boolean).join(' ')
-    found.push({ title, href, group, keywords })
+    found.push({ title, href, group: `Page · ${group}`, keywords })
     let parts = Object.values(sections[key] ?? {})
     if (key == 'profile' && spaces.filter((s) => s.owner).length > 1) {
       parts.push(openFirst)
@@ -121,5 +124,5 @@ export let pageDestinations = (
       found.push({ title, href, group: 'Admin', keywords: 'directory' })
     }
   }
-  return found
+  return found.map((row) => ({ ...row, subtitle: row.href }))
 }

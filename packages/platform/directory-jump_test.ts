@@ -62,6 +62,10 @@ test('shared apps keep their deployment, data editor and the permitted menu link
       [],
     ).map((r) => r.href)
   let root = 'https://gift.example.org/diary/'
+  equal(
+    directoryDestinations(host, [owner], [], [])[0].subtitle,
+    'gift.example.org/diary',
+  )
   equal(links('guest'), [root, root + '_web/data'])
   equal(links('viewer'), [root, root + '_web/data', '/gift/tasks'])
   equal(links('editor'), [
@@ -71,11 +75,11 @@ test('shared apps keep their deployment, data editor and the permitted menu link
     '/gift/versions/diary/1',
   ])
   let draft = { ...owner, apps: [{ ...DIARY, version: null }] }
-  equal(
-    directoryDestinations(host, [draft], [], []).find((r) => r.title == 'Diary')
-      ?.href,
-    '/gift/operator?app=diary#app',
+  let hit = directoryDestinations(host, [draft], [], []).find((r) =>
+    r.title == 'Diary'
   )
+  equal(hit?.href, '/gift/operator?app=diary#app')
+  equal(hit?.subtitle, 'Draft in Gift shop')
 })
 
 test('an app on the sidebar has a single search result until the query names an action', async () => {
