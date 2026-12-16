@@ -572,6 +572,7 @@ import { carried, rebind } from './connections.ts'
 import { connectionTools } from './connection-tools.ts'
 import { attachTools } from './attach-tools.ts'
 import { background, caught } from '@yaks/workerd/defects'
+import { apart as behind } from '@yaks/workerd/hops'
 import { step } from './funnel.ts'
 import {
   adopt,
@@ -4413,12 +4414,16 @@ let bench = async <T>(
   } finally {
     // The seconds are counted behind the answer: the count is a directory
     // write, seconds on a busy directory, and none of the caller's latency
-    // (bug 860dea81).
+    // (bug 860dea81). Counted on the request, it was still its write: the
+    // answer read the caller's seat again for it, and its wait was named
+    // among the call's stages, so it runs apart from the request's count.
     if (!ctx.spend) {
       background(
-        paid(spend, (s) => countedSpend(ctx.env, space, 0, s)).then(
-          () => {},
-          (e) => caught(e, { request: 'sandbox spend', space: space.slug }),
+        behind(() =>
+          paid(spend, (s) => countedSpend(ctx.env, space, 0, s)).then(
+            () => {},
+            (e) => caught(e, { request: 'sandbox spend', space: space.slug }),
+          )
         ),
       )
     }

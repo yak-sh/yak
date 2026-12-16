@@ -83,7 +83,7 @@ import {
 import { granted, Refused } from '@yaks/egress'
 import { DOORS } from '@yaks/git/address'
 import { sentinel } from '@yaks/secrets'
-import { directory, stamp } from './directory.ts'
+import { directory, META_STORE, stamp } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
@@ -97,7 +97,7 @@ import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
 import { refuse } from '@yaks/tools/arguments'
 import { refusedSpend, sandboxBusy } from '@yaks/platform/standing'
 import { caught } from '@yaks/workerd/defects'
-import { elapsed } from '@yaks/workerd/hops'
+import { elapsed, valuesOnly } from '@yaks/workerd/hops'
 import { type Meta } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { countedSpend } from './meter.ts'
@@ -177,7 +177,8 @@ export let NO_BOX =
 // Who is awake in each space is the directory's: a `lent` row per person and
 // space (@yaks/sandbox/cloudflare `hold`), written by the platform, never by a
 // person. No directory bound (a probe, a test of the container alone) holds
-// nothing.
+// nothing. A hold moves no route and no seat, so the call that wrote it is
+// answered on the seat it was admitted with (agent.ts `answered`).
 let lendingOf = (
   env: { STORE?: unknown; META?: Meta },
 ): Lending | undefined => {
@@ -185,7 +186,8 @@ let lendingOf = (
   let bound = env as { STORE: Namespace; META?: Meta }
   return {
     read: (line) => meta(bound).query(line as Line),
-    apply: (bundles) => stamp(bound, { entities: bundles }),
+    apply: (bundles) =>
+      valuesOnly(META_STORE, () => stamp(bound, { entities: bundles })),
   }
 }
 

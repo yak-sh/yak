@@ -83,7 +83,7 @@ import { narrowed } from './lexicon.ts'
 import { queried } from './page-graph.ts'
 import { META_STORE, ranked, releaseOf } from './directory.ts'
 import { declarationsFor } from './declaration.ts'
-import { elapsed, wrote } from '@yaks/workerd/hops'
+import { elapsed, routed } from '@yaks/workerd/hops'
 import { sharing } from './lib/shared.ts'
 import { titling } from './session.ts'
 import { type Ctx, type Out, type Tool as Sugar, TOOLS } from './tools.ts'
@@ -167,13 +167,15 @@ export let answered = async (
   // `Server-Timing` (timing.ts).
   let space = out.space
   // Where the call was admitted still stands while the request has written
-  // nothing to the directory since (hops.ts `wrote`), and its snapshot read
+  // nothing to the directory since that could move routes or permissions
+  // (hops.ts `routed`): a sandbox's hold or a meter's count does not (bug
+  // 860dea81), a seat or an app does. Its snapshot read
   // the space's apps beside it (tool.ts `entered`). An admin let in over a
   // space they hold no seat in is not one of those it tells.
   let held = ctx.entered
   let kept = space && held && held.space.eid == space.eid &&
-      !held.who.administrative && held.wrote != null &&
-      held.wrote == wrote(META_STORE)
+      !held.who.administrative && held.routed != null &&
+      held.routed == routed(META_STORE)
     ? held
     : undefined
   let currentWho = kept?.who

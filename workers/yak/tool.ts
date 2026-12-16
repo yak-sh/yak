@@ -53,7 +53,7 @@ import type { OperatorScope } from './outlast.ts'
 import { type Caller, titling, vouched, type Who } from './session.ts'
 import type { Clock } from './timing.ts'
 import type { Called } from '@yaks/code-mode'
-import { wrote } from '@yaks/workerd/hops'
+import { routed } from '@yaks/workerd/hops'
 import {
   caught,
   defect,
@@ -133,10 +133,12 @@ export type Ctx = {
   // (unseen.ts `foresee`).
   ahead?: (space: Space, who: Who) => void
   // Where the call was admitted (`inSpace`, `inApp`): the space, the caller's
-  // standing in it and its apps, as one snapshot read them, and how many
-  // directory writes this request had made then (hops.ts `wrote`). What the
-  // answer says about the space (agent.ts `answered`) stands on it while the
-  // request has written nothing since.
+  // standing in it and its apps, as one snapshot read them, and where this
+  // request then stood in its directory writes that could move routes or
+  // permissions (hops.ts `routed`). What the answer says about the space
+  // (agent.ts `answered`) stands on it while the request has made none since:
+  // a write of values alone, as a meter's count or a sandbox's hold, leaves
+  // the caller's seat where it was.
   entered?: Entered
   // The request's stopwatch (timing.ts), when the door keeps one: a write
   // names each round trip it waits on, and mcp.ts puts the marks on the
@@ -177,7 +179,7 @@ export type Entered = {
   space: Space
   who: Who
   apps: App[] | null
-  wrote: number | undefined
+  routed: number | undefined
 }
 
 /** Discard only the directory view, never carry its role or app into the next
@@ -1153,7 +1155,7 @@ export let reacquire = async (
 
 // Noted on the call (`Ctx.entered`), for its answer to stand on.
 let admitted = (ctx: Ctx, space: Space, who: Who, apps?: App[] | null) => {
-  ctx.entered = { space, who, apps: apps ?? null, wrote: wrote(META_STORE) }
+  ctx.entered = { space, who, apps: apps ?? null, routed: routed(META_STORE) }
 }
 
 // The caller in the space a call names. A write into a space in the trash is
