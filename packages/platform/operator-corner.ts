@@ -190,7 +190,10 @@ export let operatorCorner = (
         let to = destination(event.data.to)
         if (!open || !space || !to || !attentive(doc)) break
         let chosen = event.data.chosen === true
-        if (!chosen && (doc.activeElement != host || isEditing())) break
+        // Unasked, the page moves only while the person is in the side-car.
+        // Its host stands in the corner's own shadow root (corner.js), where
+        // the document's focused element is the corner, never the host.
+        if (!chosen && (!host.matches(':focus-within') || isEditing())) break
         let phone = win.matchMedia?.('(max-width: 700px)').matches
         let address = goUrl(
           to,

@@ -108,6 +108,7 @@ let app = (restored = false, eye: Eye = still) => {
     }))
   return {
     ask: document.querySelector('button')!,
+    host,
     side,
     tab,
     sent,
@@ -229,5 +230,26 @@ test("the Operator's draft of the app opens the person's own link to it at the p
       path: 'lists/a1',
     }],
   )
+  side.stop()
+})
+
+test("an offer moves the page unasked while the person is in the side-car, which the corner's shadow root holds", () => {
+  let { host, side, say, location } = app()
+  side.move({ type: 'open', name: CHAT })
+  say('ready')
+  let draft = '0db72d45-7f6a-4c1e-9b2a-3870ffda1c2b'
+  let within = false
+  // The page's focused element is the corner's host, never the side-car's:
+  // only the side-car's :focus-within says the person is in it.
+  Object.defineProperty(host, 'matches', {
+    value: (selector: string) => selector == ':focus-within' && within,
+  })
+  let offer = () =>
+    say('go', undefined, { to: { kind: 'draft', app: 'recipes', draft } })
+  offer()
+  within = true
+  offer()
+  equal(location.assigned.length, 1)
+  equal(new URL(location.assigned[0]).searchParams.get('draft'), draft)
   side.stop()
 })
