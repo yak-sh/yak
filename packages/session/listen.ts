@@ -25,7 +25,9 @@
 // where no live session holds the task one is started on it with the comment
 // as its first input (./start.ts). It follows neither the session that filed
 // the task nor its project, so the operator is not asked to relay it.
-// A reply is the old session's while it may still hear it, and the project's
+// A mailbox's `mail_route{from, session}` binds its correspondent's mail to
+// that session, ahead of reply or project routing (./mail-route.ts).
+// Otherwise a reply is the old session's while it may still hear it, and the project's
 // once it cannot. The session that wrote a letter hears the answer, wherever
 // the far side sent it, until that session is over (its harness ended it, or
 // its transcript stopped or failed). From then on the reply is held for the
@@ -114,6 +116,7 @@ import { quotes } from '@yaks/memory'
 import { safe } from '@yaks/text'
 import type { Vocab } from '@yaks/vocab'
 import { CLAIM, SESSION } from './comp.ts'
+import { MAIL_RECIPIENT, MAIL_SESSION } from './mail-route.ts'
 
 let NOTIFIED = 'notified'
 // A helper's to take (./help.ts): no session's listener says it.
@@ -157,6 +160,9 @@ let addressedTo = (
       : [],
     ...has('deliver')
       ? [unsaid(present('deliver'), eq('deliver.to', session))]
+      : [],
+    ...has('mail') && has(MAIL_SESSION)
+      ? [unsaid(present('mail'), eq(MAIL_RECIPIENT, session))]
       : [],
   ]
 }
@@ -521,14 +527,18 @@ export let heirs = async (
   ]
 }
 
+let unaddressedMail = (vocab: Vocab): Clause[] =>
+  vocab.comp(MAIL_SESSION) ? [absent(MAIL_RECIPIENT)] : []
+
 /** The letters that reached these projects (any, left out), unsaid: every
  * arrival (no `deliver`), a new letter or an answer, whether or not this graph
  * kept the letter it answers. */
-export let arrived = (projects?: Eid[]): And =>
+export let arrived = (vocab: Vocab, projects?: Eid[]): And =>
   and(
     present('mail'),
     absent('deliver'),
     absent(ROUTINE),
+    ...unaddressedMail(vocab),
     projects ? eq('mail.target', value(projects)) : present('mail.target'),
     absent(NOTIFIED),
   )
@@ -617,7 +627,7 @@ export let held = async (
   let comments = filed.filter((b) => !working.has(b.entity.eid))
   let reach = [...projects, ...await addresses(graph, projects)]
   let mail = graph.vocab.comp('mail')
-    ? await graph.read(and(...arrived(reach).clauses, every()))
+    ? await graph.read(and(...arrived(graph.vocab, reach).clauses, every()))
     : []
   let replies = [...mail, ...comments]
   if (!replies.length) return knocks
@@ -847,6 +857,7 @@ export let replies = (
       present('mail.reply_to'),
       absent(NOTIFIED),
       absent(ROUTINE),
+      ...unaddressedMail(graph.vocab),
       fields('mail.reply_to', 'mail.target'),
     ),
     'mail',

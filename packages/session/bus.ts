@@ -39,6 +39,7 @@ import {
   present,
 } from '@yaks/query'
 import { CLAIM, SESSION } from './comp.ts'
+import { MAIL_RECIPIENT, MAIL_SESSION } from './mail-route.ts'
 import {
   arrived,
   comments,
@@ -79,7 +80,7 @@ export let scope = (all = false): Scope => ({
 let idle = (s: Scope) => !s.all && !s.items.size && !s.sessions.size
 
 // The components an item is, and those that route one to a session.
-let ITEMS = ['comment', 'knock', 'deliver', 'mail', 'notified']
+let ITEMS = ['comment', 'knock', 'deliver', 'mail', 'notified', MAIL_SESSION]
 let ROUTES = [
   CLAIM,
   SESSION,
@@ -163,6 +164,9 @@ let candidates = async (
         present('deliver.to.session'),
       )]
       : [],
+    ...g.vocab.comp('mail') && g.vocab.comp(MAIL_SESSION)
+      ? [unsaid('mail', present(MAIL_RECIPIENT))]
+      : [],
   ]
   // A reply is for the session that wrote the letter or record it answers, and once
   // that session is over, for a session of the project it reached; any other
@@ -172,7 +176,7 @@ let candidates = async (
     ? await g.read(
       and(
         ...among(ids),
-        ...arrived().clauses,
+        ...arrived(g.vocab).clauses,
         route('mail.target', 'mail.reply_to'),
       ),
     )
@@ -214,7 +218,7 @@ let candidates = async (
     ...queries.length
       ? await g.read(and(
         or(...queries),
-        route('knock.target', 'deliver.to'),
+        route('knock.target', 'deliver.to', MAIL_RECIPIENT),
       ))
       : [],
   ]
@@ -226,7 +230,8 @@ let candidates = async (
     ...new Set(
       [
         ...items.map((b) =>
-          comp(b, 'comment').target ?? comp(b, 'knock').target ??
+          comp(b, MAIL_SESSION).session ??
+            comp(b, 'comment').target ?? comp(b, 'knock').target ??
             comp(b, 'deliver').to
         ),
         ...replies.map((b) =>

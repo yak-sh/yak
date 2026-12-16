@@ -974,6 +974,42 @@
       "description": "on an address: what arrives here relays a person's words, as yaks.app's feedback letters do, so a letter here from a writer this graph vouched for is the operator's own and never a helper's to take",
       "properties": {}
     },
+    "mail_route": {
+      "$id": "urn:uuid:0f0240e3-da2d-4e76-8f02-2e62608749ac",
+      "component": true,
+      "type": "object",
+      "description": "on a mail address: send incoming letters by this verified author straight to this session",
+      "properties": {
+        "from": {
+          "$id": "urn:uuid:eecab42f-33ca-4f78-a63a-160846977b62",
+          "type": "string",
+          "ref": "person",
+          "death": "detach"
+        },
+        "session": {
+          "$id": "urn:uuid:bc1af340-dd37-405c-b84e-16d5722f54d8",
+          "type": "string",
+          "ref": "session",
+          "death": "detach"
+        }
+      }
+    },
+    "mail_session": {
+      "$id": "urn:uuid:44f26b63-6f54-459c-bd17-64b37b629f49",
+      "component": true,
+      "type": "object",
+      "description": "on an incoming letter: the session that hears it directly, without changing the envelope or reply thread",
+      "properties": {
+        "session": {
+          "$id": "urn:uuid:27f31742-e945-4eff-8a20-4d77aa55780f",
+          "type": "string",
+          "ref": "session",
+          "death": "detach",
+          "index": true,
+          "stamped": true
+        }
+      }
+    },
     "routine": {
       "$id": "urn:uuid:72afc3a7-f0cb-4134-9ee5-dce17da27c40",
       "component": true,

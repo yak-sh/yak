@@ -19,6 +19,7 @@ import type { Hook, Plugin } from '@yaks/graph'
 import { SESSION, sessionDoc } from './comp.ts'
 import { auditing, type AuditOpts } from './audit.ts'
 import { leasing } from './lease.ts'
+import { addressingMail } from './mail-route.ts'
 import { naming } from './naming.ts'
 import { mentioning } from './mention.ts'
 import { reopening } from './reopen.ts'
@@ -78,10 +79,11 @@ export let sessions = (opts: SessionOpts = {}): Plugin => {
                 after(
                   weighing(placed, tx, err),
                   (weighed) =>
-                    after(
-                      reopening(weighed, tx, err),
-                      (reopened) => routing(reopened, tx, err, ctx),
-                    ),
+                    after(addressingMail(weighed, tx, err), (addressed) =>
+                      after(
+                        reopening(addressed, tx, err),
+                        (reopened) => routing(reopened, tx, err, ctx),
+                      )),
                 ),
             ))),
     )

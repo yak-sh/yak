@@ -14,6 +14,7 @@ import { kernelDoc } from '@yaks/kernel/vocab'
 import { provenanceDoc } from '@yaks/provenance'
 import { docDoc } from '@yaks/doc'
 import { effects } from '@yaks/effects'
+import { arrived } from '@yaks/mail'
 import { mailDoc } from '@yaks/mail/vocab'
 import { notifyDoc } from '@yaks/notify/vocab'
 import { personaDoc } from '@yaks/persona/vocab'
@@ -35,7 +36,7 @@ import {
   scope,
 } from './bus.ts'
 import { PATH, routes } from './routes.ts'
-import { pending, pendingItems } from './listen.ts'
+import { hear, pending, pendingItems } from './listen.ts'
 import { statusOf } from './state.ts'
 import { sessionDoc } from './comp.ts'
 import { sessionDerived, statusComputed } from './status.ts'
@@ -845,6 +846,104 @@ test('the bus wakes the standing operator for project mail and knocks once', () 
     delivered: [['locus', 'project-knock'], ['locus', 'project-mail']],
     repeated: [],
   }))
+
+test('a mailbox routes its correspondent’s letters and replies to the named conversation', async () => {
+  let g = bare()
+  let from = 'owner@example.com', to = 'project@example.com'
+  let other = 'other@example.com'
+  await g.apply([
+    {
+      entity: { eid: 'mailbox' },
+      project: {},
+      email: { address: to },
+      helper: { grade: 'small' },
+      mail_route: { from: 'owner', session: 'conversation' },
+    },
+    { entity: { eid: 'owner' }, person: {}, email: { address: from } },
+    { entity: { eid: 'other' }, person: {}, email: { address: other } },
+    { entity: { eid: 'persona' }, persona: { home: 'mailbox' } },
+    {
+      entity: { eid: 'conversation' },
+      session: { persona: 'persona', operator: true },
+    },
+    {
+      entity: { eid: 'standing' },
+      session: { persona: 'persona', operator: true, standing: 'standup' },
+    },
+    {
+      entity: { eid: 'start' },
+      entry: { session: 'standing' },
+      using: {},
+    },
+    {
+      entity: { eid: 'sent' },
+      deliver: { to: 'owner' },
+      mail: { from: to, message_id: 'sent@example.com' },
+      $actor: { via: 'standing' },
+    },
+  ], { trusted: true })
+
+  let receive = arrived({ graph: g, domain: 'example.com' })
+  let letter = async (
+    eid: string,
+    sender: string,
+    vouched: boolean,
+    replyTo?: string,
+  ) =>
+    await g.apply(
+      await receive({
+        from: sender,
+        to,
+        headers: new Headers({
+          From: sender,
+          Subject: eid,
+          'Message-ID': `<${eid}@example.com>`,
+          ...replyTo ? { 'In-Reply-To': `<${replyTo}>` } : {},
+        }),
+      }, { eid, text: eid, vouched }),
+    )
+  await letter('new', from, true)
+  await letter('answer', from, true, 'sent@example.com')
+  await letter('unverified', from, false, 'sent@example.com')
+  await letter('project-news', other, true)
+
+  let [answer] = await g.get(['answer'], ['mail'])
+  assertEquals((answer.mail as Comp).target, 'mailbox')
+  assertEquals((answer.mail as Comp).reply_to, 'sent')
+  let pendingIds = async (session: string) =>
+    (await pending(g, session)).map(({ item }) => item.entity.eid).sort()
+  assertEquals(await pendingIds('standing'), ['project-news'])
+  assertEquals(await pendingIds('conversation'), ['answer', 'new'])
+  let lines: string[] = []
+  await hear(g, null, 'conversation', (line) => lines.push(line))
+  await hear(g, null, 'conversation', (line) => lines.push(line))
+  assertEquals(lines.length, 2)
+  assertEquals(await pendingIds('conversation'), [])
+  assertEquals(await feed(g), 1)
+  assertEquals((await g.get(['unverified']))[0].routine, { project: 'mailbox' })
+
+  await g.apply([
+    {
+      entity: { eid: 'chat-start' },
+      entry: { session: 'conversation' },
+      using: {},
+      content: { body: 'Hello' },
+    },
+    {
+      entity: { eid: 'chat-reply' },
+      entry: { session: 'conversation' },
+      output: { source: 'chat-start' },
+      content: { body: 'Hi' },
+    },
+  ], { trusted: true })
+  let pass = noted(scope(), await letter('another', from, true))
+  assertEquals(
+    (await due(g, pass)).map(({ session, item }) => [session, item.entity.eid]),
+    [['conversation', 'another']],
+  )
+  assertEquals(await feed(g, pass), 1)
+  assertEquals(await feed(g, pass), 0)
+})
 
 // A decision and an assigned record are correspondence even without a claim.
 // Neither is a task: a person's comment on an open task is the task's to take

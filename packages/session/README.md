@@ -1433,13 +1433,21 @@ everything at each door.
 
 ## Replies to a session's letters
 
-A letter answering one a session wrote (`mail.reply_to` naming a letter whose
-`created.via` is that session) is that session's: a native transcript gets it as
-input, and an outside harness hears it from `yak session listen`, at its hook
-door, or beside its next tool reply when it has no hook, once. The reply reaches
-the session wherever the far side sent it, to the session's own address or to
-its project's. While that session may still hear it, the reply waits for it
-unmarked, and a session resumed under the same id hears it then.
+A mailbox can wear `mail_route{from, session}` to send one person's letters
+directly to their conversation. A letter the receiving edge attributes to `from`
+gains `mail_session{session}` when it is recorded. That session hears it even
+between turns, whether the letter starts a thread or replies to another session.
+The envelope still keeps its mailbox and reply thread, and the project's mail
+task is filed as usual.
+
+A letter without a direct route that answers one a session wrote
+(`mail.reply_to` naming a letter whose `created.via` is that session) is that
+session's: a native transcript gets it as input, and an outside harness hears it
+from `yak session listen`, at its hook door, or beside its next tool reply when
+it has no hook, once. The reply reaches the session wherever the far side sent
+it, to the session's own address or to its project's. While that session may
+still hear it, the reply waits for it unmarked, and a session resumed under the
+same id hears it then.
 
 Once the session that wrote the letter is over (its harness ended it, or its
 transcript stopped or failed), a reply sent to a project is held for that
