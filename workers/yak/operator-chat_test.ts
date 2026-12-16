@@ -480,7 +480,8 @@ test('the page lists every way to reach the Operator below its helpers, each one
   )
   let section = document.querySelector('[data-reach]')!
   let open = document.querySelector('[data-aside-open]')!
-  assertEquals(open.textContent, '')
+  // Nothing running: the button wears its glyph and an empty glance.
+  assertEquals(open.querySelector('[data-glance]')?.textContent, '')
   assertEquals(open.getAttribute('href'), '#aside')
   assertEquals(open.getAttribute('aria-label'), 'Open the conversation panel')
   assertEquals(

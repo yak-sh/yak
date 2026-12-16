@@ -35,6 +35,7 @@ import {
   Form,
   Head,
   Icon,
+  IconButton,
   Layer,
   Loading,
   Shell,
@@ -69,7 +70,7 @@ export let ASIDE = 'aside'
 let AsideBody = withContents(el('div', 'Frame_AsideBody'))
 
 /** What a page keeps at its right: its name in a sentence, what the bar's
- * button wears (its icon unless the page says more), the button's optional
+ * button wears beside its icon while the aside is closed, the button's optional
  * description, what the panel holds, whether the person keeps it
  * put away and how wide they dragged it (px, else the page's own width), the
  * page a press on its toggle comes back to, and whether it stands hidden,
@@ -191,23 +192,17 @@ let toggle = (at: Aside) => {
       value: at.shut ? 'open' : 'shut',
     }),
     h(Form.Hidden, { name: 'back', value: at.back }),
-    h(
-      Button,
-      {
-        type: 'submit',
-        className: 'Frame_AsideFolder',
-        'data-tip': said,
-        'aria-label': said,
-        'aria-controls': ASIDE,
-        'aria-expanded': String(!at.shut),
-      },
-      h(Icon, { of: icons['panel-right-close'], className: 'Frame_AsideShut' }),
-      h(
-        'span',
-        { className: 'Frame_AsideUnshut' },
-        at.mark ?? h(Icon, { of: icons['panel-right-open'] }),
-      ),
-    ),
+    h(IconButton, {
+      type: 'submit',
+      className: 'Frame_AsideFolder',
+      of: icons['panel-right-close'],
+      closed: icons['panel-right-open'],
+      mark: at.mark,
+      label: said,
+      'aria-label': said,
+      'aria-controls': ASIDE,
+      'aria-expanded': String(!at.shut),
+    }),
   )
 }
 
@@ -233,22 +228,20 @@ let asideTools = (at: Aside) =>
   h(
     'div',
     { className: 'Frame_AsideTools', hidden: at.hidden || undefined },
-    h(
-      Shell.AsideOpen,
-      {
-        as: Button,
-        href: `#${ASIDE}`,
-        className: 'Frame_AsideOpen',
-        'data-pane': '',
-        'data-aside-open': '',
-        'data-tip': at.description ?? `Open the ${at.label}`,
-        'aria-label': `Open the ${at.label}`,
-        'aria-description': at.description,
-        'aria-controls': ASIDE,
-        'aria-expanded': 'false',
-      },
-      at.mark ?? h(Icon, { of: icons['panel-right'] }),
-    ),
+    h(IconButton, {
+      as: Shell.AsideOpen,
+      href: `#${ASIDE}`,
+      className: 'Frame_AsideOpen',
+      of: icons['panel-right'],
+      mark: at.mark,
+      label: at.description ?? `Open the ${at.label}`,
+      'data-pane': '',
+      'data-aside-open': '',
+      'aria-label': `Open the ${at.label}`,
+      'aria-description': at.description,
+      'aria-controls': ASIDE,
+      'aria-expanded': 'false',
+    }),
     h(
       Shell.AsideClose,
       {

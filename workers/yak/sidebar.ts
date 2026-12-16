@@ -1,6 +1,6 @@
 // yaks.app's sidebar: one frame and navigation tree, specialized by data.
 import { createElement as h, type ReactNode } from 'react'
-import { Button, Form, Icon, layer, SideNav } from '@yaks/ui/parts'
+import { Button, Form, Icon, IconButton, layer, SideNav } from '@yaks/ui/parts'
 import { sidebarScript } from '@yaks/ux/sidebar'
 import { CLASSES } from '@yaks/web/picture'
 import { FIRST_PAINT, HOLD } from '@yaks/ui/navigate'
@@ -55,19 +55,16 @@ let fold = (at: NonNullable<Sidebar['fold']>) => {
       value: at.collapsed ? 'open' : 'collapsed',
     }),
     h(Form.Hidden, { name: 'back', value: at.back }),
-    h(
-      Button,
-      {
-        type: 'submit',
-        className: 'Sidebar_Folder',
-        'data-tip': said,
-        'aria-label': said,
-        'aria-controls': 'menu',
-        'aria-expanded': String(!at.collapsed),
-      },
-      h(Icon, { of: icons['panel-left-close'], className: 'Sidebar_Shut' }),
-      h(Icon, { of: icons['panel-left-open'], className: 'Sidebar_Unshut' }),
-    ),
+    h(IconButton, {
+      type: 'submit',
+      className: 'Sidebar_Folder',
+      of: icons['panel-left-close'],
+      closed: icons['panel-left-open'],
+      label: said,
+      'aria-label': said,
+      'aria-controls': 'menu',
+      'aria-expanded': String(!at.collapsed),
+    }),
   )
 }
 

@@ -4,7 +4,7 @@
 // is its host's, which knows the providers it has keys for, and so is where
 // its fields and its samples are sent.
 import { createElement as h, type JSX } from 'react'
-import { Button, Card, Check, Form, Icon, More, Rows } from '@yaks/ui/parts'
+import { Card, Check, Form, IconButton, More, Rows } from '@yaks/ui/parts'
 // @ts-types="@yaks/ui/lucide"
 import Play from 'lucide/dist/esm/icons/play.mjs'
 import type { Voice } from './mod.ts'
@@ -113,12 +113,12 @@ export let VoiceCard = (
           h(
             Rows.Actions,
             null,
-            h(Button, {
-              type: 'button',
+            h(IconButton, {
               'data-sample': sample(v.id),
+              of: Play,
+              label: `Play ${v.name}`,
               'aria-label': `Play ${v.name}`,
-              'data-tip': `Play ${v.name}`,
-            }, h(Icon, { of: Play })),
+            }),
           ),
         )
       ),

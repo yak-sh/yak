@@ -36,7 +36,7 @@ import {
 import { createElement as h, Fragment, type ReactNode as Node } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import type { Staging } from '@yaks/web/stage'
-import { Button, Empty, Icon, IconButton, Stack } from '@yaks/ui/parts'
+import { Button, Empty, IconButton, Stack } from '@yaks/ui/parts'
 import { WAS } from '@yaks/platform/operator-approval-card'
 import type { Env } from './env.ts'
 import {
@@ -2517,10 +2517,7 @@ let chatParts = async (
         reach: reach && h(Reaching, { space, ways: beside.ways!, here }),
       })
       : undefined,
-    mark: [
-      h(Icon, { of: icons['panel-right'] }),
-      h(Glance, { aside: happening }),
-    ],
+    mark: h(Glance, { aside: happening }),
     asideDescription: glanceOf(happening).label,
     // The fold its opening frame drew first, then what the conversation's
     // read brought, below it: nothing drawn at first moves.

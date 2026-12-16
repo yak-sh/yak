@@ -363,15 +363,6 @@
   .Frame_AsideTools {
     flex: none;
   }
-  .Frame_AsideUnshut,
-  .Shell-shut .Frame_AsideShut {
-    display: none;
-  }
-  .Shell-shut .Frame_AsideUnshut {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--half-gap);
-  }
   /* The tools sit in the toolbar, away from the aside whose contents they open. */
   .Frame:not(:has(.Frame_AsideBody :not([hidden], .Frame_AsideBody [hidden] *, [data-yak-heading], [data-yak-heading] *, [data-yak-empty] *, script, style, template, [data-yak-container]:not([data-yak-container="present"])))) .Frame_AsideTools {
     display: none;
@@ -1500,19 +1491,6 @@
     display: flex;
     margin: 0;
   }
-  .Sidebar_Folder {
-    inline-size: max(var(--control-height), var(--tap));
-    justify-content: center;
-    padding: 0;
-  }
-  .Sidebar_Shut,
-  .Sidebar_Unshut {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-  .Sidebar_Unshut {
-    display: none;
-  }
   /* In the side's scrolling column at the kit's height, never shrunk to its
      line where the column is full; as wide as its words, up to the column. */
   .Sidebar_Back {
@@ -1610,12 +1588,6 @@
     }
     .Sidebar-rail .Sidebar_Title {
       margin-bottom: -.75rem;
-    }
-    .Sidebar-rail .Sidebar_Shut {
-      display: none;
-    }
-    .Sidebar-rail .Sidebar_Unshut {
-      display: inline-block;
     }
     /* A plain count goes with the words; what waits stays, on the icon. */
     .Sidebar-rail :is(.Sidebar_Way, .Sidebar_Count.Badge-quiet) {

@@ -31,7 +31,30 @@
   white-space: nowrap;
 }
 
-.IconButton[aria-expanded='true'] {
+/* A region's toggle says whether the region is open by its glyph: `of`
+   while it is open, `closed` while it is closed. It is never lit for being
+   open, as a menu's trigger is. Closed, it wears what the region holds as a
+   mark beside the glyph, and widens to hold it while it has anything. */
+.IconButton_Closed,
+.IconButton[aria-expanded='false'] > .Icon:has(~ .IconButton_Closed),
+.IconButton[aria-expanded='true'] > .IconButton_Mark {
+  display: none;
+}
+.IconButton[aria-expanded='false'] > .IconButton_Closed {
+  display: block;
+}
+.IconButton_Mark {
+  display: inline-flex;
+  align-items: center;
+}
+/* A mark is a part (a badge, a glance); an empty one takes no room. */
+.Button.IconButton:has(> .IconButton_Mark > :not(:empty)):not([aria-expanded='true']) {
+  aspect-ratio: auto;
+  gap: var(--half-gap, .35em);
+  padding-inline: var(--control-pad-inline, .6em);
+}
+
+.IconButton[aria-expanded='true']:not(:has(> .IconButton_Closed)) {
   background: var(--soft);
   color: var(--text);
   --button-fill: var(--soft);

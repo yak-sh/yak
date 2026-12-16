@@ -1,5 +1,10 @@
 import type { Sheet } from './sheet.ts'
-import { createElement as h, type FunctionComponent, useEffect } from 'react'
+import {
+  createElement as h,
+  type FunctionComponent,
+  type ReactNode,
+  useEffect,
+} from 'react'
 import { Button } from './Button.ts'
 import { classes, el, type Props } from './el.ts'
 import { tips } from './float.ts'
@@ -7,13 +12,29 @@ import { Icon, type IconProps } from './Icon.ts'
 import type { Colors, Specimen } from './theme.ts'
 // @ts-types="./lucide.d.ts"
 import plus from 'lucide/dist/esm/icons/plus.mjs'
+// @ts-types="./lucide.d.ts"
+import shut from 'lucide/dist/esm/icons/panel-right-close.mjs'
+// @ts-types="./lucide.d.ts"
+import unshut from 'lucide/dist/esm/icons/panel-right-open.mjs'
+import { Badge } from './Badge.ts'
 
 let Label = el('span', 'IconButton_Label')
+let Mark = el('span', 'IconButton_Mark')
 
-/** An icon control whose label also appears on hover and keyboard focus. */
+/** An icon control whose label also appears on hover and keyboard focus.
+ * One that opens and closes a region (`aria-expanded`) can wear `closed`,
+ * the glyph it shows while the region is closed, and `mark`, a summary of
+ * what the region holds, shown beside the glyph while it is closed. */
 export let IconButton: FunctionComponent<
-  Props & { of: IconProps['of']; label: string }
-> = ({ of, label, className, class: named, title: _title, ...props }) => {
+  Props & {
+    of: IconProps['of']
+    label: string
+    closed?: IconProps['of']
+    mark?: ReactNode
+  }
+> = (
+  { of, label, closed, mark, className, class: named, title: _title, ...props },
+) => {
   useEffect(() => tips(), [])
   return h(
     Button,
@@ -28,6 +49,8 @@ export let IconButton: FunctionComponent<
       'data-tip': label,
     },
     h(Icon, { of }),
+    closed ? h(Icon, { of: closed, className: 'IconButton_Closed' }) : null,
+    mark == null ? null : h(Mark, {}, mark),
     h(Label, {}, label),
   )
 }
@@ -60,4 +83,23 @@ export let specimens = (): Specimen[] => [
   ],
   ['Disabled', h(IconButton, { of: plus, label: 'Add item', disabled: true })],
   ['Saving', h(IconButton, { of: plus, label: 'Saving', 'aria-busy': 'true' })],
+  ...[true, false].map((open): Specimen => [
+    `A panel's toggle, ${open ? 'open' : 'closed'}`,
+    h(IconButton, {
+      of: shut,
+      closed: unshut,
+      label: open ? 'Hide the panel' : 'Show the panel',
+      'aria-expanded': String(open),
+    }),
+  ]),
+  [
+    "A panel's toggle, closed, with what the panel holds",
+    h(IconButton, {
+      of: shut,
+      closed: unshut,
+      mark: h(Badge, null, '2'),
+      label: 'Show the panel',
+      'aria-expanded': 'false',
+    }),
+  ],
 ]
