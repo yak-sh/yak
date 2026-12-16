@@ -110,12 +110,31 @@ async (
       30_000,
     )
   }
-  let said = await response.json().catch(() => {
+  let body = await response.text().catch(() => {
     signal?.throwIfAborted()
-    return {}
-  }) as Said
+    return ''
+  })
+  let said: Said = {}
+  try {
+    let parsed = JSON.parse(body)
+    if (parsed && typeof parsed == 'object') said = parsed
+  } catch {
+    // Not voip.ms's API answering: read below as an answer with no status.
+  }
   let status = String(said.status ?? '')
   if (status == 'success') return said
+  // voip.ms at times answers 200 with no status at all: an empty or cut-off
+  // body, or a page that is not its API's. It said nothing of the method, so a
+  // read is asked again later, as when it is slow; a method that acts may
+  // have acted, so it is never handed over again (an Error, below).
+  if (!status && REPEATABLE.test(method)) {
+    throw new Unsent(
+      `voip.ms answered ${method} with no status (${response.status}${
+        body.trim() ? `: ${body.trim().slice(0, 120)}` : ', empty'
+      })` + (signal ? '' : '; yaks.app will try again'),
+      30_000,
+    )
+  }
   if (VOIPMS.blocked[status]) {
     throw new Blocked(VOIPMS.blocked[status], status)
   }

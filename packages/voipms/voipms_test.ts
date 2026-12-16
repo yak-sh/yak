@@ -63,6 +63,33 @@ test("voip.ms's refusals are told apart: a limit is Blocked, a key it refuses De
   }
 })
 
+test('a read voip.ms answers 200 with no status is asked once more, then Unsent; a text it may have taken is not', async () => {
+  for (let body of ['', '<html>maintenance</html>', '{}']) {
+    let asked: string[] = []
+    let line = voipms({
+      user: 'u',
+      key: 'k',
+      number: '+12695550100',
+      fetch: (url) => {
+        asked.push(new URL(String(url)).searchParams.get('method')!)
+        return Promise.resolve(new Response(body, { status: 200 }))
+      },
+    })
+    await assertRejects(
+      () => line.lines(),
+      Unsent,
+      'slow to answer getDIDsInfo',
+    )
+    let sent = await line.send({ to: '+12695550142', text: 'Hi' })
+      .then(() => null, (e) => e)
+    assertEquals(
+      [sent instanceof Unsent, String(sent.message)],
+      [false, 'voip.ms answered 200 to sendSMS: no reason given'],
+    )
+    assertEquals(asked, ['getDIDsInfo', 'getDIDsInfo', 'sendSMS'])
+  }
+})
+
 test('a number whose sub-account voip.ms will not make is given back', async () => {
   let asked: string[] = []
   let shop = numbers({
