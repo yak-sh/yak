@@ -22,6 +22,12 @@ argument; nothing here reads the environment.
 - `OPENROUTER`: MAI-Transcribe 2.5 hears a recording and tells its speakers
   apart, at $0.10 an hour. It hears no stream and does not speak (`speak` is
   absent, and `speak` refuses it).
+- `GOOGLE`: Google's models on Vertex AI. Gemini Transcribe 1 hears a recording
+  and tells its speakers apart, Gemini Transcribe Live 1 hears a call's turns,
+  Gemini 3.8 Flash-Lite TTS speaks unless Flash TTS is asked for, and Gemini 3.8
+  Live hears and speaks at once, taking its own turns. It is asked in a Google
+  Cloud project (`placed`), with a service account's short-lived token as the
+  key.
 
 ## Speaking and hearing
 
@@ -110,20 +116,24 @@ argument; nothing here reads the environment.
 - Asked to say given words (`opens`, `say`), a `Turned` model answers with no
   tool, and only its answer plays: gpt-realtime-2.1-mini sometimes says such
   words twice in one response, as a part before its answer and the answer.
-- A `Duplex` one (gpt-live-1) hears and speaks at once and takes its own turns:
-  it yields to the caller and waits through their pauses itself, and its audio
-  comes as it is said, quiet and all, so nothing here stops it, ends a turn or
-  asks for a response. Nothing is sent before its session started. Its words
-  come a few at a time and are kept as lines, each side's ending when the other
-  speaks; an answer's first sound ends the caller's turn as `told.stopped(ago)`,
-  `ago` seconds back to their last sound. Its tools are whoever runs the call:
-  work it hands over goes to `told.delegate(request)`, the caller's words since
-  it last did, and what that answers it says in its own words, as it does what
-  `say` asks. Given a `backend` (`{model, instructions, tools}`, one of the
-  entry's `backends`: gpt-6-luna or gpt-6.2-sol), it hands its work to that
-  larger model on the provider's side instead, which searches the web itself and
-  calls `tools` through `told.call(name, args)`, each answer letting its work go
-  on. It is priced by the minute, and its backend by the token.
+- A `Duplex` one (gpt-live-1, gemini-3.8-live) hears and speaks at once and
+  takes its own turns: it yields to the caller and waits through their pauses
+  itself, and its audio comes as it is said, quiet and all, so nothing here
+  stops it, ends a turn or asks for a response. Nothing is sent before its
+  session started. Its words come a few at a time and are kept as lines, each
+  side's ending when the other speaks; an answer's first sound ends the caller's
+  turn as `told.stopped(ago)`, `ago` seconds back to their last sound. A model
+  that stops where the caller talked over it (`interrupted`, Gemini's) stops
+  what plays (`told.over`), and one whose response ends (`done`) may have sent
+  its first words faster than they play, which are over once the line has run as
+  long. Its tools are whoever runs the call: work it hands over goes to
+  `told.delegate(request)`, the caller's words since it last did, and what that
+  answers it says in its own words, as it does what `say` asks. Given a
+  `backend` (`{model, instructions, tools}`, one of the entry's `backends`:
+  gpt-6-luna or gpt-6.2-sol), it hands its work to that larger model on the
+  provider's side instead, which searches the web itself and calls `tools`
+  through `told.call(name, args)`, each answer letting its work go on. It is
+  priced by the minute, and its backend by the token.
 - A call the provider's own line carries, sent to it over SIP, never passes its
   audio here. `talk.calls.rang(event)` reads the provider's webhook for the
   call's `id` and SIP `headers`; `accept({provider, key, call, …})` picks it up
@@ -138,6 +148,14 @@ argument; nothing here reads the environment.
 - A stream's `open(url, {authorization, protocols})` makes its socket: by
   default the platform's `WebSocket`, offering the key as the provider's
   subprotocols; a host whose sockets take headers sends `authorization`.
+  Google's streams take the key in no other way.
+- A stream that carries audio of its own (`wire`: Google's hear 16 kHz PCM and
+  speak 24 kHz) has the caller's turned into it and its own turned back into the
+  call's format (`recoded(from, to)`, μ-law or 16-bit PCM at any rate).
+- A provider asked in a place of its account's own (`placed(place)`, Google's
+  project) is asked with a key the host makes from the account's credential and
+  placed where the account says: yaks.app makes Google's from its service
+  account (workers/yak/speech.ts `MINTS`).
 - `provider.speak.voices` (and `provider.talk.voices`) list the voices it speaks
   in, each an `id` to pass as `voice`, a `name` and how it sounds (`about`).
 - `balance({provider, key})` is the credit left on the account, in dollars, or

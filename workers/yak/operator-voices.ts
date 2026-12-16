@@ -49,7 +49,7 @@ export let voiceTools = (
 ): Tool[] => {
   // ElevenLabs with the person's own key, else the platform's, or refused.
   let on = async () => {
-    let got = voicing(
+    let got = await voicing(
       await keyed(env),
       ELEVENLABS,
       await ownKey(env, ctx, space, ELEVENLABS),

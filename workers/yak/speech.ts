@@ -1,12 +1,15 @@
 // Speech: yaks.app's one door for hearing and speaking, onto @yaks/speech's
-// providers, each given as data (Deepgram, OpenAI, ElevenLabs, OpenRouter). The Operator's calls
+// providers, each given as data (Deepgram, OpenAI, ElevenLabs, OpenRouter,
+// Google). The Operator's calls
 // (operator-calls.ts) and every app's ./api/speech/ door hear and speak
 // through it, and what each costs is charged to the space that asked, from
 // its budget shared with models (meter.ts `models`).
 //
 // Each provider's key is yaks.app's own, read by the name in SECRETS: a
 // connection of the platform's (platform-keys.ts), else a Worker secret of
-// that name while it moves over; one with neither is off. While speech is a pilot, SPEECH_FLOOR is the credit left on an account
+// that name while it moves over; one with neither is off. Google's is its
+// service account, whose short-lived token is the key it is asked with, in
+// the account's project (`MINTS`). While speech is a pilot, SPEECH_FLOOR is the credit left on an account
 // that says its balance below which every request to it is refused: its
 // balance at the start less what the pilot may spend. OpenAI's says none; its
 // project holds it to $10 a month instead.
@@ -31,6 +34,7 @@ import {
   design,
   ELEVENLABS,
   type Format,
+  GOOGLE,
   hear,
   heard,
   keep,
@@ -65,6 +69,7 @@ import { onHold } from './model-spend.ts'
 import { size } from '@yaks/fp'
 import { modelAccess } from './models.ts'
 import { keyed } from './platform-keys.ts'
+import { authorizing } from '@yaks/vertex-ai/auth'
 
 /** The providers yaks.app hears and speaks through, and the name its own
  * key for each is read by (platform-keys.ts). */
@@ -72,6 +77,30 @@ export let SECRETS = new Map<Provider, keyof Env>([
   [DEEPGRAM, 'DEEPGRAM_API_KEY'],
   [OPENAI, 'OPENAI_VOICE_KEY'],
   [ELEVENLABS, 'ELEVENLABS_API_KEY'],
+  [GOOGLE, 'GOOGLE_VERTEX_SERVICE_ACCOUNT'],
+])
+
+/** What makes the key a provider asked in a place of its account's own
+ * (@yaks/speech `Provider.placed`) is asked with, from its secret, the
+ * account's credential: a short-lived token, and the place. */
+type Mint = (secret: string) => Promise<{ key: string; place: string }>
+
+// Google's service account, exchanged for an hour's token in its project and
+// held until a minute before it ends (@yaks/vertex-ai `authorizing`).
+let account: string | undefined
+let vertex = authorizing(
+  (input, init) => fetch(input, init),
+  () => account,
+  Date.now,
+)
+
+/** The providers whose secret is an account a key is made from, by name. */
+let MINTS = new Map<string, Mint>([
+  [GOOGLE.name, async (secret) => {
+    account = secret
+    let { bearer, project } = await vertex()
+    return { key: bearer, place: project }
+  }],
 ])
 
 /** The providers a space may speak through with a key of its own, by the
@@ -89,7 +118,7 @@ export let LINES = new Map<Provider, { secret: keyof Env; scheme: Scheme }>([
 
 /** The platform provider for reading text and hearing recordings. */
 export let defaultSpeech = (env: Speaking): Provider =>
-  speechOf(env, ELEVENLABS) ? ELEVENLABS : DEEPGRAM
+  isOn(env, ELEVENLABS) ? ELEVENLABS : DEEPGRAM
 
 /** The provider named by a speech API request. */
 export let speechProvider = (name: string): Provider | undefined =>
@@ -133,8 +162,10 @@ export type Way = { model: string; about: string }
 // https://developers.openai.com/api/docs/models/gpt-live-1.1
 // https://developers.openai.com/api/docs/models/gpt-live-1
 // gpt-realtime-1.5 is left out: it does not reason, and a realtime session
-// here asks for minimal reasoning (@yaks/speech/openai `session`). The
-// Operator's models' prices are @yaks/model's list (prices.json).
+// here asks for minimal reasoning (@yaks/speech/openai `session`). Gemini 3.8
+// Live's price is Vertex AI's list, and what a minute of it cost on a call
+// from yaks.app's box, 2026-12-16 (@yaks/speech/google). The Operator's
+// models' prices are @yaks/model's list (prices.json).
 let WAYS: Way[] = [
   {
     model: 'gpt-realtime-2.1-mini',
@@ -155,6 +186,11 @@ let WAYS: Way[] = [
     model: 'gpt-live-1',
     about:
       'The first GPT-Live, as quick and priced the same as gpt-live-1.1. OpenAI has deprecated it, and it shuts down June 1, 2027.',
+  },
+  {
+    model: 'gemini-3.8-live',
+    about:
+      'Google’s: listens while it talks, like GPT-Live, its first word as quick. About $0.015 a minute early in a call, more as the call goes on, since each reply hears the call so far again. Google’s voices only, at its own pace.',
   },
   {
     model: CALL_MODELS[0],
@@ -204,6 +240,16 @@ let SPEAKERS: Way[] = [
     model: 'eleven_v4',
     about:
       'The most emotive, and the slowest to start: 0.5 s. $0.08 per 1K characters. What apps speak with.',
+  },
+  {
+    model: 'gemini-3.8-flash-lite-tts',
+    about:
+      'Google’s quickest: its first sound about 0.36 s after a sentence is ready, at its own pace. About $0.016 per 1K characters.',
+  },
+  {
+    model: 'gemini-3.8-flash-tts',
+    about:
+      'Google’s fuller voice, a little slower to start: 0.6 s. At its own pace. About $0.024 per 1K characters.',
   },
 ]
 
@@ -269,13 +315,16 @@ export let paceOf = (id: string) => {
 }
 
 // The voices the settings page offers, the butler-like ones first:
-// Deepgram's, OpenAI's, and ElevenLabs' George, Daniel, Alice and Jon.
+// Deepgram's, OpenAI's, Google's, and ElevenLabs' George, Daniel, Alice and
+// Jon.
 let OFFERED = [
   ...BUTLERS,
   'cedar',
   'marin',
   'ash',
   'coral',
+  'Charon',
+  'Kore',
   'JBFqnCBsd6RMkjVDRZzb',
   'onwK4e9ZLuTAKqWW03F9',
   'Xb7hH8MSUJpSbSDYk0k2',
@@ -303,7 +352,7 @@ export let offered = (
   let setup = setupOf(env, space)
   let voices = VOICES.filter((v) =>
     v.id == setup.voice ||
-    speechOf(env, v.provider) && OFFERED.includes(v.id) &&
+    isOn(env, v.provider) && OFFERED.includes(v.id) &&
       (!space.voice_model || speaks(space.voice_model, v.id))
   ).toSorted((a, b) =>
     (OFFERED.indexOf(a.id) + 1 || 99) - (OFFERED.indexOf(b.id) + 1 || 99)
@@ -337,12 +386,10 @@ export let calls = (
     })
   }
   // A larger model on OpenAI's side only where OpenAI is on.
-  let backends = BACKENDS.filter((b) =>
-    b.id == 'operator' || !!speechOf(env, OPENAI)
-  )
+  let backends = BACKENDS.filter((b) => b.id == 'operator' || isOn(env, OPENAI))
   let speakers = SPEAKERS.filter((s) =>
     [...SECRETS.keys()].some((p) =>
-      !!speechOf(env, p) && !!p.speak?.models.some((m) => m.model == s.model)
+      isOn(env, p) && !!p.speak?.models.some((m) => m.model == s.model)
     )
   )
   let speaker = platform.voice_speaker ?? speakers[0]?.model ?? ''
@@ -442,7 +489,7 @@ export let voiceOf = (id: string) => {
  * talking model where its provider is on. */
 let answers = (env: Speaking, model: string) =>
   CALL_MODELS.includes(model) ||
-  VOICES.some((v) => !!speechOf(env, v.provider) && talks(v.provider, model))
+  VOICES.some((v) => isOn(env, v.provider) && talks(v.provider, model))
 
 /** Whether `model` is one `provider` hears and speaks with itself. */
 export let talks = (provider: Provider, model: string) =>
@@ -500,7 +547,7 @@ export let setupOf = (
       : talk.voice,
     hears: provider.turns.length
       ? provider
-      : [...SECRETS.keys()].find((p) => p.turns.length && speechOf(env, p)) ??
+      : [...SECRETS.keys()].find((p) => p.turns.length && isOn(env, p)) ??
         provider,
     speaker: speakerOf(
       provider,
@@ -530,7 +577,7 @@ export let realtimeSetup = (
   space: Parameters<typeof setupOf>[1],
 ): ReturnType<typeof setupOf> | undefined => {
   let picked = setupOf(env, space)
-  if (picked.talks && speechOf(env, picked.provider)) return picked
+  if (picked.talks && isOn(env, picked.provider)) return picked
   let model = WAYS.find((w) =>
     !CALL_MODELS.includes(w.model) && answers(env, w.model)
   )?.model
@@ -600,11 +647,11 @@ let sending = (provider: Provider, own: Own): Provider =>
 
 /** `provider` asked with `own`, a space's own credential, else with the
  * platform's key, or null where neither is. */
-export let voicing = (
+export let voicing = async (
   env: Speaking,
   provider: Provider = defaultSpeech(env),
   own?: Own,
-): Voicing | null => {
+): Promise<Voicing | null> => {
   if (own) {
     let sent = sending(provider, own)
     return {
@@ -613,7 +660,7 @@ export let voicing = (
       own: true,
     }
   }
-  let on = speechOf(env, provider)
+  let on = await speechOf(env, provider)
   return on && { ...on, own: false }
 }
 
@@ -715,20 +762,38 @@ export let making = (on: Voicing | null): Voicing => {
   return on
 }
 
-/** `provider` and its key, or null where it is off. */
-export let speechOf = (
+// The secret yaks.app holds for `provider`, if any.
+let secretOf = (env: Speaking, provider: Provider) => {
+  // By name: a copy of a provider aimed elsewhere (SPEECH_API) is the same.
+  let name = [...SECRETS].find(([p]) => p.name == provider.name)?.[1]
+  let secret = name && env[name]
+  return typeof secret == 'string' && secret ? secret : undefined
+}
+
+/** Whether speech through `provider` is on here: yaks.app holds its key. */
+export let isOn = (
   env: Speaking,
   provider: Provider = defaultSpeech(env),
-) => {
-  // By name: a copy of a provider aimed elsewhere (SPEECH_API) is the same.
-  let secret = [...SECRETS].find(([p]) => p.name == provider.name)?.[1]
-  let key = secret && env[secret]
-  return typeof key == 'string' && key
-    ? {
-      provider: env.SPEECH_API ? aimed(provider, env.SPEECH_API) : provider,
-      key,
-    }
-    : null
+): boolean => !!secretOf(env, provider)
+
+/** `provider` as it is asked here and the key it is asked with, or null
+ * where it is off: one asked in its account's place has a key made from
+ * the account's credential (`MINTS`), and is placed there. */
+export let speechOf = async (
+  env: Speaking,
+  provider: Provider = defaultSpeech(env),
+): Promise<{ provider: Provider; key: string } | null> => {
+  let secret = secretOf(env, provider)
+  if (!secret) return null
+  let mint = MINTS.get(provider.name)
+  let minted = mint && await mint(secret)
+  let placed = minted && provider.placed
+    ? provider.placed(minted.place)
+    : provider
+  return {
+    provider: env.SPEECH_API ? aimed(placed, env.SPEECH_API) : placed,
+    key: minted ? minted.key : secret,
+  }
 }
 
 // Each provider's balance, read at most once a minute per isolate, and what
@@ -745,18 +810,16 @@ let last = new Map<string, { at: number; under: boolean }>()
 let PAUSED = 'Speech has spent what its pilot may, so it is paused for now.'
 let MINUTE = 60_000
 
-let reading = (
-  on: NonNullable<ReturnType<typeof speechOf>>,
-  provider: Provider,
-  now: number,
-) => {
+let reading = (env: Speaking, provider: Provider, now: number) => {
   let r: { at: number; dollars: Promise<number | null | undefined> } = {
     at: now,
-    dollars: balance(on).catch((error) => {
-      if (read.get(provider.name) == r) read.delete(provider.name)
-      caught(error, { request: 'speech balance', provider: provider.name })
-      return null
-    }),
+    dollars: speechOf(env, provider).then((on) => balance(on!)).catch(
+      (error) => {
+        if (read.get(provider.name) == r) read.delete(provider.name)
+        caught(error, { request: 'speech balance', provider: provider.name })
+        return null
+      },
+    ),
   }
   read.set(provider.name, r)
   return r.dollars
@@ -772,8 +835,7 @@ export let paused = async (
 ): Promise<string | null> => {
   env = await keyed(env)
   provider ??= defaultSpeech(env)
-  let on = speechOf(env, provider)
-  if (!on) return 'Speech is unavailable on yaks.app.'
+  if (!isOn(env, provider)) return 'Speech is unavailable on yaks.app.'
   let floor = Number(env.SPEECH_FLOOR)
   if (!provider.balance || !env.SPEECH_FLOOR || !Number.isFinite(floor)) {
     return null
@@ -785,7 +847,7 @@ export let paused = async (
     return under(await had.dollars) ? PAUSED : null
   }
   let held = last.get(provider.name)
-  let asked = reading(on, provider, now)
+  let asked = reading(env, provider, now)
   asked.then((dollars) => {
     let newest = last.get(provider.name)
     if (dollars !== null && (!newest || newest.at <= now)) {
@@ -857,7 +919,7 @@ export let speaking = async (
 ) => {
   env = await keyed(env)
   o.open ??= upgrading(SPEAK)
-  let on = voicing(env, provider, key ? { key } : undefined)
+  let on = await voicing(env, provider, key ? { key } : undefined)
   if (!on) {
     throw new ModelError('speech_off', 'Speech is unavailable on yaks.app.')
   }
@@ -886,7 +948,7 @@ export let hearing = async (
   selected?: Voicing,
 ) => {
   env = await keyed(env)
-  let on = selected ?? voicing(env)
+  let on = selected ?? await voicing(env)
   if (!on) {
     throw new ModelError('speech_off', 'Speech is unavailable on yaks.app.')
   }
@@ -1009,10 +1071,10 @@ export let appVoicing = async (
     }`
   }
   let own =
-    (named != undefined || !speechOf(env, provider)) && OWN.has(provider.name)
+    (named != undefined || !isOn(env, provider)) && OWN.has(provider.name)
       ? await appKey(env, app, provider, person, space)
       : undefined
-  let on = voicing(env, provider, own)
+  let on = await voicing(env, provider, own)
   if (on) return on
   return OWN.has(provider.name)
     ? `connect ${provider.title} at the space's connections and have this app use it, or sign in with your ${provider.title} account there for everyone in the space`

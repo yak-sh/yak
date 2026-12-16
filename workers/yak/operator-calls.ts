@@ -81,6 +81,7 @@ import { countedSpend } from './meter.ts'
 import { phoneAt } from './phones.ts'
 import {
   CALL_MODELS,
+  isOn,
   passed,
   paused,
   realtimeSetup,
@@ -1792,7 +1793,7 @@ export let answering = async (
   space = await settled(operator.store.g, bases(env), seen)
   let browser = ticket.browser
   let setup = browser ? realtimeSetup(env, space) : setupOf(env, space)
-  let speech = setup && speechOf(env, setup.provider)
+  let speech = setup && await speechOf(env, setup.provider)
   let refused = async () => {
     let { spaceNow } = await import('./model-spend.ts')
     return refusedSpend(await spaceNow(env, space.eid), 'models', env)
@@ -1845,7 +1846,7 @@ let openCall = async (
   options: {
     seen: Space
     setup?: ReturnType<typeof setupOf>
-    speech?: ReturnType<typeof speechOf>
+    speech?: Awaited<ReturnType<typeof speechOf>>
     browser?: () => Promise<string | null>
   },
 ) => {
@@ -1882,6 +1883,9 @@ let openCall = async (
   }
   let { line } = held
   if (!browser) passed(ticket.at, setup.provider)
+  // A provider that hears no stream (ElevenLabs) speaks the call while
+  // another hears it.
+  let hears = setup.talks ? speech : await speechOf(env, setup.hears) ?? speech
   return voiceSocket(async (wire) => {
     let send = (message: object) => wire.send(JSON.stringify(message))
     let hangup = 'hangup' in held
@@ -1948,11 +1952,9 @@ let openCall = async (
         )
         : c.converses({
           stream,
-          // A provider that hears no stream (ElevenLabs) speaks the call
-          // while another hears it.
           listen: (told) =>
             turns({
-              ...speechOf(env, setup.hears) ?? speech,
+              ...hears,
               format: line.format,
               told,
               open: upgraded,
@@ -2013,7 +2015,7 @@ async (text: string, signal?: AbortSignal) => {
     ...await settled(g, bases(env), space),
     voice_model: first.model,
   })
-  let setup = speechOf(env, now.provider) ? now : first
+  let setup = isOn(env, now.provider) ? now : first
   return (await speaking(env, space, text, {
     provider: setup.provider,
     format,

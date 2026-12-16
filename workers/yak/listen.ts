@@ -263,7 +263,7 @@ export let listen = async (
       1008,
     )
   }
-  let on = speechOf(env, DEEPGRAM)
+  let on = await speechOf(env, DEEPGRAM)
   let why = on
     ? await paused(env, DEEPGRAM)
     : 'Speech is unavailable on yaks.app.'

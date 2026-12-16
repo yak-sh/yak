@@ -81,7 +81,7 @@ export let carriedDoor = async (
   env = await keyed(env)
   let line = LINES.get(provider)!
   let secret = env[line.secret]
-  let speech = speechOf(env, provider)
+  let speech = await speechOf(env, provider)
   if (typeof secret != 'string' || !secret || !speech) {
     return new Response(null, { status: 404 })
   }
@@ -149,7 +149,7 @@ export let carrying = async (
 ): Promise<Response> => {
   env = await keyed(env)
   let provider = carrierNamed(ticket.carried ?? '')
-  let speech = provider && speechOf(env, provider)
+  let speech = provider && await speechOf(env, provider)
   if (!provider || !speech) {
     defect(new Error(`A carried call was refused: speech is off`), CALL)
     return new Response(null, { status: 404 })

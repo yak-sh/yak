@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
+    "./auth": "./auth.ts",
     "./provider": "./provider.ts"
   },
   "license": "Apache-2.0",

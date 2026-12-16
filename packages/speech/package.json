@@ -19,7 +19,7 @@
     ]
   },
   "license": "Apache-2.0",
-  "description": "Speech to text, text to speech and speech to speech, each provider given as data: Deepgram, OpenAI and ElevenLabs, their endpoints, models, voices and prices.",
+  "description": "Speech to text, text to speech and speech to speech, each provider given as data: Deepgram, OpenAI, ElevenLabs, OpenRouter and Google, their endpoints, models, voices and prices.",
   "type": "module",
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

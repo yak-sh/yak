@@ -1,19 +1,22 @@
 // Speech to text, text to speech, and speech to speech. A provider is data:
 // where it answers, which models hear and speak, what each costs, and how its
 // requests and streams are worded, all in its own entry (deepgram.ts,
-// openai.ts, elevenlabs.ts, openrouter.ts). One implementation here calls any provider
-// described so; the key is an argument, and nothing here reads the
-// environment.
+// openai.ts, elevenlabs.ts, openrouter.ts, google.ts). One implementation
+// here calls any provider described so; the key is an argument, and nothing
+// here reads the environment.
 
 export { DEEPGRAM } from './deepgram.ts'
 export { ELEVENLABS } from './elevenlabs.ts'
+export { GOOGLE } from './google.ts'
 export { OPENAI, openaiLiveBackend } from './openai.ts'
 export { OPENROUTER } from './openrouter.ts'
 export {
   base64,
+  linearOf,
   mulawed,
   mulawOf,
   muted,
+  recoded,
   sounds,
   trimmed,
   unbase64,
@@ -23,7 +26,7 @@ export { query } from './query.ts'
 export { type Speech, speechFrom } from './speech-from.ts'
 import { message } from '@yaks/model'
 import { type Clock, system } from '@yaks/fp'
-import { muted, sounds, trimmed } from './audio.ts'
+import { muted, recoded, sounds, trimmed } from './audio.ts'
 
 /** How audio is encoded: an MP3, or raw samples at a rate (`mulaw` is the
  * telephone's 8 kHz μ-law; `linear16` is 16-bit PCM). */
@@ -136,8 +139,10 @@ export type Turn = {
 }
 
 /** What one message on a turns stream means: the speaker started a turn,
- * turns ended (`ended`, in order), or the stream failed. */
+ * turns ended (`ended`, in order), the stream is set up and takes audio
+ * (`ready`, where it is `held`), or the stream failed. */
 export type Cue = {
+  ready?: true
   start?: true
   hearing?: { text: string; key?: string }
   ended?: Turn[]
@@ -181,6 +186,9 @@ export type Said = {
   /** the model's audio began playing to the caller, on a call its own line
    * carries */
   plays?: true
+  /** the model stopped where the caller talked over it: what it said that
+   * is still to play should stop */
+  interrupted?: true
   /** the model began a response: no other may be asked for until it is done */
   begun?: true
   /** the model's response ended */
@@ -235,6 +243,11 @@ export type Provider = {
   header?: string
   /** that header's value for a key */
   authorization: (key: string) => string
+  /** where it is asked in a place of the account's own, such as a Google
+   * Cloud project: the provider asked there. Its key is then made from the
+   * account's credential, a short-lived token, by whoever holds it, who
+   * learns the place as it does */
+  placed?: (place: string) => Provider
   /** the WebSocket subprotocols a browser offers a key under */
   protocols: (key: string) => string[]
   /** a recording heard whole, priced by the minute of audio */
@@ -278,7 +291,7 @@ export type Provider = {
     /** what turns its audio into `format`, when it does not speak it */
     audio?: (
       format: Format,
-    ) => TransformStream<Uint8Array, Uint8Array> | undefined
+    ) => ReadableWritablePair<Uint8Array, Uint8Array> | undefined
     /** the media type its audio comes as, where not `format`'s own */
     media?: (format: Format) => string | undefined
   }
@@ -359,6 +372,12 @@ export type Stream = {
   opening: (format: Raw, model: string) => string[]
   /** raw samples as the stream carries them */
   audio: (bytes: Uint8Array) => string | Uint8Array
+  /** the raw audio it hears, where it hears no other: what is sent is
+   * turned into it (`recoded`), and `path` and `opening` are given it */
+  wire?: Raw
+  /** audio sent before the provider says the stream is set up (`Cue.ready`)
+   * waits until it is */
+  held?: true
   /** what reads one stream's messages, made as it opens, so a provider that
    * tells a turn over several messages keeps its words until it ends */
   reader: () => (data: unknown) => Cue
@@ -395,6 +414,10 @@ export type Talker = {
   path: (model: string) => string
   opening: (setup: Setup) => string[]
   audio: (bytes: Uint8Array) => string
+  /** the raw audio its stream carries each way, where it carries no other:
+   * the caller's is turned into `hears` before `audio`, and what it says
+   * comes as `says`, turned into the stream's format (`recoded`) */
+  wire?: { hears: Raw; says: Raw }
   /** what one message means, on a stream talking with `model`, handing its
    * work to `backend` where it has one */
   read: (data: unknown, model: string, backend?: string) => Said[]
@@ -977,12 +1000,20 @@ export let turns = (
   let t = streamOf(o.provider, o.model)
   let read = t.reader()
   let bytes = 0
+  let wired = t.wire ?? o.format
+  let into = recoded(o.format, wired)
+  // What is sent before a `held` stream is ready.
+  let waiting: Uint8Array[] | undefined = t.held ? [] : undefined
   let s = stream(
     o,
-    o.provider.live + t.path(o.format, t.model),
-    t.opening(o.format, t.model),
+    o.provider.live + t.path(wired, t.model),
+    t.opening(wired, t.model),
     (data) => {
       let cue = read(data)
+      if (cue.ready && waiting) {
+        for (let audio of waiting.splice(0)) s.send(t.audio(audio))
+        waiting = undefined
+      }
       if (cue.start) o.told.start?.()
       if (cue.hearing) o.told.hearing?.(cue.hearing.text, cue.hearing.key)
       for (let turn of cue.ended ?? []) {
@@ -1001,7 +1032,9 @@ export let turns = (
     send: (audio) => {
       if (s.closed()) return
       bytes += audio.length
-      s.send(t.audio(audio))
+      let wired = into(audio)
+      if (waiting) waiting.push(wired)
+      else s.send(t.audio(wired))
     },
     spent,
     close: () => {
@@ -1420,6 +1453,16 @@ export let talk = (
 /** What a talk stream is opened with. */
 type Talks = Parameters<typeof talk>[0]
 
+// What turns the caller's audio, in `format`, into what the talker's stream
+// carries, and what it says back into `format`, where it carries a `wire`
+// of its own.
+let wiring = (t: Talker, format?: Raw) => {
+  let same = (audio: Uint8Array) => audio
+  return t.wire && format
+    ? { hear: recoded(format, t.wire.hears), say: recoded(t.wire.says, format) }
+    : { hear: same, say: same }
+}
+
 // A model that takes a turn when asked: the caller's turn is ended, each
 // response asked for, and the response stopped when they talk over it, here.
 let turned = (o: Talks, t: Talker & Turned): Talk => {
@@ -1489,6 +1532,7 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
   let opens = o.opens && o.format && !o.interruptible
     ? first(o.format)
     : undefined
+  let { hear, say } = wiring(t, o.format)
   let end = () => {
     if (ended) return
     ended = true
@@ -1570,7 +1614,7 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
         if (said.aside) asides.add(said.aside)
         let spare = choosing ||
           scripted && said.of != undefined && asides.has(said.of)
-        let audio = spare ? undefined : said.audio
+        let audio = spare || !said.audio ? undefined : say(said.audio)
         if (audio) opens?.said(audio)
         if (audio && !hushed) {
           out(() => (pending = undefined, o.told.audio(audio)))
@@ -1655,7 +1699,7 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
       if (s.closed() || !o.format) return
       bytes += audio.length
       if (opens) audio = opens.heard(audio)
-      s.send(t.audio(audio))
+      s.send(t.audio(hear(audio)))
       if (!sounds(audio, o.format)) {
         quiet += seconds(audio.length)
         return soon()
@@ -1753,14 +1797,18 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   // Its first words (`opens`): whether it has begun them, the seconds it has
   // been quiet since, and the seconds the caller's line ran before them.
   // Its audio comes as it is said, so they are over once it has spoken and
-  // paused, or never began them.
+  // paused, or never began them. A model whose response ends (`done`) may
+  // have sent them faster than they play, with no quiet after: they are
+  // over once the line has run as long as they last (`said`, `played`).
   let opens = o.opens && !o.interruptible
-    ? { began: false, quiet: 0, waited: 0 }
+    ? { began: false, quiet: 0, waited: 0, said: 0, played: 0, done: false }
     : undefined
+  let { hear, say } = wiring(t, format)
   let spoken = (audio: Uint8Array) => {
     if (!opens) return
     if (sounds(audio, format)) opens.began = true, opens.quiet = 0
     else if (opens.began) opens.quiet += audio.length / perSecond(format)!
+    if (opens.began) opens.said += audio.length / perSecond(format)!
     if (opens.quiet >= PAUSED) opens = undefined
   }
   let opened = (): ReturnType<typeof stream> => {
@@ -1797,12 +1845,21 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         spokenPause()
       }
       if (x.audio) {
-        spoken(x.audio)
-        if (sounds(x.audio, format)) {
+        let audio = say(x.audio)
+        spoken(audio)
+        if (sounds(audio, format)) {
           if (saying) spokenPause()
           stop()
         }
-        o.told.audio(x.audio)
+        o.told.audio(audio)
+      }
+      if (x.interrupted && !interrupted) {
+        interrupted = true
+        o.told.over?.()
+      }
+      if (x.done) {
+        said()
+        if (opens?.began) opens.done = true
       }
       // One refused event leaves the stream open: a stream that failed
       // closes, and is lost. Refused before it started, it opens again on
@@ -1869,12 +1926,16 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     send: (audio) => {
       if (s.closed()) return
       bytes += audio.length
+      let secs = audio.length / perSecond(format)!
       if (opens && !opens.began) {
-        opens.waited += audio.length / perSecond(format)!
+        opens.waited += secs
         if (opens.waited >= SILENT) opens = undefined
+      } else if (opens) {
+        opens.played += secs
+        if (opens.done && opens.played >= opens.said) opens = undefined
       }
       if (opens) audio = muted(audio, format)
-      send(t.audio(audio))
+      send(t.audio(hear(audio)))
       if (sounds(audio, format)) {
         cancelHeard?.()
         cancelHeard = undefined

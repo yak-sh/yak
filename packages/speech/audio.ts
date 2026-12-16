@@ -1,6 +1,6 @@
-// Raw audio between formats: 16-bit PCM at one rate as μ-law at a lower one,
-// for a provider whose voice speaks PCM to a telephone line, and μ-law with
-// the silence around its sound trimmed.
+// Raw audio between formats: μ-law and 16-bit PCM at any rates, for a
+// provider whose voice speaks PCM to a telephone line or that hears at a rate
+// of its own, and μ-law with the silence around its sound trimmed.
 // https://www.itu.int/rec/T-REC-G.711
 
 import type { Raw } from './mod.ts'
@@ -17,10 +17,88 @@ export let mulawOf = (sample: number): number => {
   return ~(sign | (exponent << 4) | mantissa) & 0xff
 }
 
+/** One G.711 μ-law byte as a 16-bit sample. */
+export let linearOf = (byte: number): number => {
+  let b = ~byte & 0xff
+  let t = (((b & 0x0f) << 3) + BIAS) << ((b & 0x70) >> 4)
+  return b & 0x80 ? BIAS - t : t - BIAS
+}
+
 /**
- * A stream of little-endian 16-bit PCM at `from` Hz as μ-law at `to` Hz,
- * `from` a whole multiple of `to`: each `from / to` samples are averaged
- * into one, and a chunk that ends mid-sample waits for the next.
+ * What turns raw audio in one format into another a chunk at a time: μ-law
+ * or 16-bit PCM, at any rate. A lower rate averages the samples each one
+ * stands for, a higher one draws a line between two; a sample split between
+ * chunks, and those the next sample out still needs, wait for the next.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { linearOf, recoded } from '@yaks/speech'
+ * let pcm = (...xs: number[]) => new Uint8Array(new Int16Array(xs).buffer)
+ * let down = recoded({ encoding: 'linear16', rate: 24000 }, { encoding: 'mulaw', rate: 8000 })
+ * equal([...down(pcm(0, 0, 0, 900, 900))].map(linearOf), [0])
+ * equal([...down(pcm(900))].map(linearOf), [924])
+ * let up = recoded({ encoding: 'linear16', rate: 8000 }, { encoding: 'linear16', rate: 16000 })
+ * equal([...new Int16Array(up(pcm(0, 100, 200)).buffer)], [0, 50, 100, 150])
+ * ```
+ */
+export let recoded = (
+  from: Raw,
+  to: Raw,
+): (bytes: Uint8Array) => Uint8Array => {
+  if (from.encoding == to.encoding && from.rate == to.rate) return (b) => b
+  let step = from.rate / to.rate
+  // The samples in not yet passed, where the next sample out falls among
+  // them, and a 16-bit sample's first byte whose second is in the next chunk.
+  let held: number[] = [], at = 0, odd: number | undefined
+  let decoded = (bytes: Uint8Array) => {
+    if (from.encoding == 'mulaw') return Array.from(bytes, linearOf)
+    let all = odd == undefined ? bytes : Uint8Array.of(odd, ...bytes)
+    odd = all.length % 2 ? all[all.length - 1] : undefined
+    let view = new DataView(
+      all.buffer,
+      all.byteOffset,
+      all.length - all.length % 2,
+    )
+    return Array.from(
+      { length: view.byteLength / 2 },
+      (_, i) => view.getInt16(i * 2, true),
+    )
+  }
+  return (bytes) => {
+    let all = held.concat(decoded(bytes))
+    let out: number[] = []
+    if (step >= 1) {
+      for (; at + step <= all.length; at += step) {
+        let first = Math.floor(at),
+          last = Math.max(first + 1, Math.floor(at + step))
+        let sum = 0
+        for (let i = first; i < last; i++) sum += all[i]
+        out.push(sum / (last - first))
+      }
+    } else {
+      for (; at + 1 < all.length; at += step) {
+        let i = Math.floor(at)
+        out.push(all[i] + (all[i + 1] - all[i]) * (at - i))
+      }
+    }
+    let used = Math.floor(at)
+    held = all.slice(used)
+    at -= used
+    if (to.encoding == 'mulaw') {
+      return Uint8Array.from(out, (x) => mulawOf(Math.round(x)))
+    }
+    return new Uint8Array(
+      Int16Array.from(
+        out,
+        (x) => Math.max(-32768, Math.min(32767, Math.round(x))),
+      ).buffer,
+    )
+  }
+}
+
+/**
+ * A stream of little-endian 16-bit PCM at `from` Hz as μ-law at `to` Hz
+ * (`recoded`).
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -38,28 +116,14 @@ export let mulawed = (
   from: number,
   to: number,
 ): TransformStream<Uint8Array, Uint8Array> => {
-  let step = from / to
-  if (!Number.isInteger(step) || step < 1) {
-    throw new Error(`${from} Hz is not a whole multiple of ${to} Hz`)
-  }
-  let held = new Uint8Array(0)
+  let recode = recoded(
+    { encoding: 'linear16', rate: from },
+    { encoding: 'mulaw', rate: to },
+  )
   return new TransformStream({
     transform(chunk, out) {
-      let bytes = new Uint8Array(held.length + chunk.length)
-      bytes.set(held)
-      bytes.set(chunk, held.length)
-      let whole = Math.floor(bytes.length / (2 * step))
-      let view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length)
-      let samples = new Uint8Array(whole)
-      for (let i = 0; i < whole; i++) {
-        let sum = 0
-        for (let j = 0; j < step; j++) {
-          sum += view.getInt16((i * step + j) * 2, true)
-        }
-        samples[i] = mulawOf(Math.round(sum / step))
-      }
-      held = bytes.slice(whole * 2 * step)
-      if (whole) out.enqueue(samples)
+      let samples = recode(chunk)
+      if (samples.length) out.enqueue(samples)
     },
   })
 }
