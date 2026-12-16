@@ -1,4 +1,5 @@
 import { equal, ok, test } from '@yaks/testing'
+import { listed, ranked } from '@yaks/ux/jump'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { pageDestinations } from './jump-pages.ts'
@@ -32,13 +33,34 @@ test('members find their Operator and tasks without receiving owner or admin pag
   equal(items.find((i) => i.title == 'Ash')?.href, '/ada/operator')
   equal(
     items.find((i) => i.href == '/manage/ada/billing#plan')?.subtitle,
-    '/manage/ada/billing#plan',
+    'Garden',
   )
   ok(hrefs.includes('/manage/gallery/tasks'))
   ok(hrefs.includes('/manage/gallery/operator#alerts'))
   equal(hrefs.some((h) => h.startsWith('/manage/gallery/billing')), false)
   equal(hrefs.some((h) => h.startsWith('/admin/')), false)
   equal(hrefs.some((h) => h.endsWith('#your-first')), false)
+})
+
+test('account and space shortcuts name their location and remain searchable by slug', () => {
+  let items = pageDestinations(at)
+  let updates = items.filter((i) =>
+    ['All updates', 'Updates'].includes(i.title)
+  )
+  equal(updates.map((i) => [i.group, i.subtitle]), [
+    ['Page', 'Your account'],
+    ['Page', 'Garden'],
+    ['Page', 'Gallery'],
+  ])
+  equal(listed('ada', updates).map((i) => i.href), ['/ada/updates'])
+  let pages = pageDestinations({ ...at, spaces })
+  let find = (q: string) => ranked(q, listed(q, pages), { current: team.slug })
+  let invitations = find('invite')
+  equal(invitations.map((i) => [i.title, i.subtitle, i.href]), [
+    ['Invite a friend', 'Your account', '/manage/account/invite'],
+    ['Invite someone', 'Gallery', '/manage/gallery/people#invite-someone'],
+  ])
+  equal(find('invite garden')[0].href, '/manage/ada/people#invite-someone')
 })
 
 test('site search includes the admin directory and skips disabled sales', () => {

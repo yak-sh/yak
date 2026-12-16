@@ -18,13 +18,13 @@ export let publicPages = (
 ): Destination[] => [
   ...[...new Set([...paths, '/style-guide'])].map((href) => ({
     title: name(href),
-    subtitle: href == '/' ? PITCH : href,
+    subtitle: href == '/' ? PITCH : undefined,
     href,
     group: 'Page',
   })),
   ...pages.map(({ title, path, description }) => ({
     title: title.split(' · ')[0],
-    subtitle: description || path,
+    subtitle: description || undefined,
     href: path,
     group: path.startsWith('/docs') ? 'Docs' : 'Page',
     keywords: name(path),

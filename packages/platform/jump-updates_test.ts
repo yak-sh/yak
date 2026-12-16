@@ -32,6 +32,8 @@ test('a search hit in archived notes opens the matching card in its space', () =
   )
   let { document } = parseHTML(renderToStaticMarkup(cards))
   equal(document.querySelector(url.hash)?.getAttribute('data-key'), update.eid)
+  let [heading] = updateResults('meeting', [update])
+  equal(heading.subtitle, 'gallery')
   let [phrase] = updateResults('"all updates"', [{
     ...update,
     words: 'All the details in the updates. Show All updates here.',
@@ -55,6 +57,6 @@ test('a hit inside a friend’s message shows the match underneath its subject',
     dismissed: false,
   }])
   equal(hit.title, 'Message from Kit')
-  equal(hit.group, 'Message · gallery')
+  equal(hit.group, 'Message')
   equal(hit.subtitle, '…ship. Use bo\x01x.4\x022 for shipping.')
 })

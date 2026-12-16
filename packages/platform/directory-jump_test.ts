@@ -64,7 +64,7 @@ test('shared apps keep their deployment, data editor and the permitted menu link
   let root = 'https://gift.example.org/diary/'
   equal(
     directoryDestinations(host, [owner], [], [])[0].subtitle,
-    'gift.example.org/diary',
+    'Gift shop',
   )
   equal(links('guest'), [root, root + '_web/data'])
   equal(links('viewer'), [root, root + '_web/data', '/gift/tasks'])
@@ -105,13 +105,14 @@ test('an app on the sidebar has a single search result until the query names an 
     return links
   }
   let root = 'https://gift.example.org/diary/'
-  equal(await hits('garden diary'), [root])
+  equal(await hits('garden diary'), [root, '#garden'])
   equal(await hits('garden'), ['#garden', root])
   equal(await hits(''), ['#garden', root])
-  equal(await hits('diary edit'), ['/gift/operator?app=diary#app'])
-  equal(await hits('edit data garden'), [root + '_web/data'])
-  equal(await hits('Visits diary'), ['/manage/gift/visits#visits-diary'])
-  equal(await hits('diary version 1'), ['/gift/versions/diary/1'])
+  equal(await hits('diary edit'), ['/gift/operator?app=diary#app', root])
+  equal(await hits('edit data garden'), [root + '_web/data', '#garden', root])
+  equal(await hits('Visits diary'), ['/manage/gift/visits#visits-diary', root])
+  equal(await hits('diary version 1'), ['/gift/versions/diary/1', root])
+  equal(await hits('"version 1" diary'), ['/gift/versions/diary/1'])
 })
 
 test('connections resolve to the right account or server without exposing server URLs', () => {

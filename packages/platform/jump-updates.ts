@@ -20,12 +20,12 @@ export let updateResults = (q: string, updates: Placed[]): Destination[] => {
     )
     return {
       title,
+      fullText: true,
       rank: u.rank,
-      subtitle: excerpts.find((s) => s.includes('\x01')) ?? excerpts[0],
+      subtitle: excerpts.find((s) => s.includes('\x01')) ??
+        (u.space.title || u.space.slug),
       href: updateResultAt(q, u),
-      group: `${u.message ? 'Message' : 'Update'} · ${
-        u.space.title || u.space.slug
-      }`,
+      group: u.message ? 'Message' : 'Update',
     }
   })
 }

@@ -1,10 +1,16 @@
-import { type Destination, ranked } from '@yaks/ux/jump'
-import { matches } from '@yaks/ux/search'
+import { type Destination, listed, ranked } from '@yaks/ux/jump'
+import { prepare } from '@yaks/fts/terms'
 import type { Host } from './host.ts'
 import { pageAt, publisherAt } from './routes.ts'
 
 type Publisher = { title: string; slug: string }
-type App = { title: string; name: string; about: string; at: string }
+type App = {
+  title: string
+  name: string
+  about: string
+  at: string
+  space: Publisher
+}
 type Skill = {
   title: string
   description: string
@@ -24,21 +30,21 @@ export let publishedPages = <A extends App>(
   openable: (app: A, host: Host) => boolean,
   skillAt: (name: string, host: Host) => string,
 ): Destination[] => [
-  ...pages.apps.map(({ title, name, about }) => ({
+  ...pages.apps.map(({ title, name, about, space }) => ({
     title: title || name,
-    subtitle: about,
+    subtitle: about || space.title || space.slug,
     href: pageAt(name, host),
     group: 'Gallery',
-    keywords: name,
+    keywords: [name, space.title, space.slug].join(' '),
   })),
   ...pages.apps.filter((a) => openable(a, host)).map((
-    { title, name, at, about },
+    { title, name, at, about, space },
   ) => ({
     title: title || name,
-    subtitle: about,
+    subtitle: about || space.title || space.slug,
     href: at,
     group: 'App',
-    keywords: name,
+    keywords: [name, space.title, space.slug].join(' '),
   })),
   ...pages.skills.map(({ skill: { title, description, published } }) => ({
     title: title || published.name,
@@ -63,23 +69,22 @@ export let listingResults = (
   integrations: Service[],
   path: string,
 ): Destination[] => {
-  let hits = pages.filter((r) =>
-    matches(q, r.title, r.subtitle, r.group, r.keywords)
-  )
-  for (let { name, title, tagline } of integrations) {
-    if (matches(q, name, title, tagline, 'Integration')) {
-      hits.push({
-        title: title || name,
-        subtitle: tagline,
-        href: `${path}#${encodeURIComponent(name)}`,
-        group: 'Integration',
-      })
-    }
-  }
-  return ranked(q, hits).map(({ title, subtitle, href, group }) => ({
+  let hits = listed(q, [
+    ...pages,
+    ...integrations.map(({ name, title, tagline }) => ({
+      title: title || name,
+      subtitle: tagline,
+      href: `${path}#${encodeURIComponent(name)}`,
+      group: 'Integration',
+      keywords: name,
+    })),
+  ])
+  let { rank } = prepare(q)
+  return ranked(q, hits).map(({ title, subtitle, href, group, keywords }) => ({
     title,
-    subtitle: subtitle || href,
+    subtitle,
     href,
     group,
+    rank: rank(title, subtitle, group, keywords),
   }))
 }

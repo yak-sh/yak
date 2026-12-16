@@ -11,8 +11,8 @@ test('pages show their location or summary and guide subjects match both brief a
   )
   equal(hits.filter((p) => p.href == '/').length, 1)
   equal(hits.slice(1).map((p) => [p.title, p.href, p.subtitle]), [
-    ['Help', '/help', '/help'],
-    ['Style guide', '/style-guide', '/style-guide'],
+    ['Help', '/help', undefined],
+    ['Style guide', '/style-guide', undefined],
     ['Documentation', '/docs', 'Manual'],
     ['Email', '/guide/mail', 'SMTP'],
   ])

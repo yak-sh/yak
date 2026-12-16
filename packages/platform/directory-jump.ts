@@ -31,10 +31,10 @@ type Visible = {
 }
 
 let name = (item: Named) => item.title || item.slug
+let location = (space: Named) => ({ slug: space.slug, title: name(space) })
 
 let appLinks = ({ space, role, apps }: Visible, host: Host): Destination[] => {
-  let domain = spaceHost(host, space.slug)
-  let at = `https://${domain}`
+  let at = `https://${spaceHost(host, space.slug)}`
   let can = (view: 'visits' | 'operator' | 'versions') =>
     role != 'guest' &&
     admits(view, role, { trashed: false, reading: true }) == 'page'
@@ -58,16 +58,15 @@ let appLinks = ({ space, role, apps }: Visible, host: Host): Destination[] => {
       : actions.edit
       ? 'edit'
       : 'data'
-    let subtitle = first == 'open'
-      ? `${domain}/${app.slug}`
-      : `Draft in ${name(space)}`
+    let subtitle = first == 'open' ? name(space) : `Draft in ${name(space)}`
     return Object.entries(actions).flatMap(([key, action]) =>
       !action?.href || key == 'open' && first != 'open' ? [] : [{
         title: key == first ? name(app) : `${action.label} · ${name(app)}`,
         subtitle,
         action: key == first ? undefined : key,
         href: action.href,
-        group: `App · ${name(space)}`,
+        group: 'App',
+        space: location(space),
         keywords: `${action.label} ${space.slug} ${app.slug} ${at}/${app.slug}`,
       }]
     )
@@ -83,7 +82,9 @@ export let connectionLinks = (
   let link = (key: string, title: string, ...tags: string[]) => ({
     title,
     href: openedOn(path, key),
-    group: `Connection · ${name(space)}`,
+    group: 'Connection',
+    space: location(space),
+    subtitle: name(space),
     keywords: [space.slug, ...tags].join(' '),
   })
   return [
@@ -130,9 +131,11 @@ export let directoryDestinations = (
         let href = talkPath('tasks', space.slug)
         links.push({
           title: viewTitles.tasks,
-          group: `Page · ${name(space)}`,
+          group: 'Page',
           href,
-          subtitle: href,
+          subtitle: name(space),
+          family: 'tasks',
+          space: location(space),
           keywords: space.slug,
         })
       }
@@ -142,7 +145,9 @@ export let directoryDestinations = (
         return [...Map.groupBy(rows, memberId)].map(([id, [p]]) => ({
           title: p.name || p.email || 'Someone',
           href: `${managePath('people', space.slug)}#${id}`,
-          group: `People · ${name(on)}`,
+          group: 'People',
+          space: location(space),
+          subtitle: name(on),
           keywords: [p.email, p.held, space.slug, space.title].join(' '),
         }))
       })
