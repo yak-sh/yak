@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { documents, type Door, preparation } from './render.ts'
+import { DocumentInputError } from './document-errors.ts'
 
 let bytes = new Uint8Array([1, 2, 3])
 let privileged: string[] = [], customer: string[] = []
@@ -67,4 +68,18 @@ test('signed cross-app source references pass through the supplied fetch boundar
     Error,
     'HTTPS',
   )
+})
+
+test("a source address that does not answer is refused as the caller's input", async () => {
+  let down: typeof fetch = () =>
+    Promise.resolve(new Response('error code: 1016', { status: 530 }))
+  let gone: typeof fetch = () => Promise.reject(new TypeError('network'))
+  for (let call of [down, gone]) {
+    let io = documents(app, source, { person: 'alice' }, undefined, call)
+    await assertRejects(
+      () => io.read('https://shared.example/proof/hardcover.pdf'),
+      DocumentInputError,
+      'shared.example did not answer',
+    )
+  }
 })

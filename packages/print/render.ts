@@ -20,6 +20,23 @@ let answer = async (res: Response) => {
   return res
 }
 
+// An address the caller gave is theirs to fix when it does not answer: its
+// host is not ours, so its failure is a refusal of their input, never a
+// platform fault.
+let fetched = async (blob: string, call: typeof fetch) => {
+  let host = new URL(blob).host
+  let response = await call(blob).catch(() => null)
+  if (!response?.ok) {
+    await response?.body?.cancel()
+    throw new DocumentInputError(
+      'Source artwork at ' + host + ' did not answer' +
+        (response ? ' (' + response.status + ')' : '') +
+        '; give an address anyone can reach, or upload the file',
+    )
+  }
+  return new Uint8Array(await response.arrayBuffer())
+}
+
 /** Keep `bytes` as a private artifact of `buyer`, answering its id. */
 export let stored = async (
   app: Door,
@@ -59,11 +76,10 @@ export let documents = (
     if (remote && new URL(blob).protocol != 'https:') {
       throw new DocumentInputError('Source assets require HTTPS')
     }
-    let response = remote
-      ? await call(blob)
-      : await (blob == font ? app : source).fetch(
-        '/pay/artifacts/' + encodeURIComponent(blob),
-      )
+    if (remote) return await fetched(blob, call)
+    let response = await (blob == font ? app : source).fetch(
+      '/pay/artifacts/' + encodeURIComponent(blob),
+    )
     if (
       blob != font && [400, 401, 403, 404, 410, 422].includes(response.status)
     ) {
