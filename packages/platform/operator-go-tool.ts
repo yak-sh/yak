@@ -8,7 +8,7 @@ export let goTo: Tool = {
   title: 'Open a view',
   step: { doing: 'Opening a view…', done: 'Offered a view', icon: 'look' },
   description:
-    'Open the next thing the person wants to see in this space. Use kind app to open an app beside the current chat, chat to open its dedicated chat, manage to switch tabs, or entity to open a task or decision in a popup. Use it at most once per turn, when the person asks to go there or after you make the thing they will want to see next. A new app already opens automatically when no app is selected. The page waits for their choice if they are typing or looking elsewhere, so do not say it moved.',
+    'Open the next thing the person wants to see in this space. Use kind app to open an app beside the current chat, chat to open its dedicated chat, manage to switch tabs (profile, friends and invite are pages of the person’s own account, the same in every space; invite shows their invite link and code), or entity to open a task or decision in a popup. Use it at most once per turn, when the person asks to go there or after you make the thing they will want to see next. A new app already opens automatically when no app is selected. The page waits for their choice if they are typing or looking elsewhere, so do not say it moved.',
   parameters: {
     type: 'object',
     properties: {

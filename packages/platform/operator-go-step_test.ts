@@ -50,6 +50,10 @@ test('navigation addresses are composed from typed platform destinations', () =>
     '/manage/club/people',
   )
   equal(
+    goPath(destination({ kind: 'manage', tab: 'invite' })!, 'club'),
+    '/manage/account/invite',
+  )
+  equal(
     goPath({ kind: 'chat', app: 'recipes' }, 'club', task),
     '/club/operator?app=recipes',
   )

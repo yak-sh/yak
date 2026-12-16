@@ -7,6 +7,7 @@ import type { Befriended, Seen, Shared } from '@yaks/platform/account-rows'
 import { appReads, appStanding } from '@yaks/platform/app-authority'
 import { derivedEid } from '@yaks/graph/identity'
 import { matchesUpdate } from '@yaks/platform/update-rows'
+import { codeIn } from '@yaks/platform/referral'
 import {
   type Request as FriendRequest,
   side,
@@ -32,9 +33,10 @@ import { asCaller, type Ctx } from './tool.ts'
 import { EID, flag, refuse, str, text } from '@yaks/tools/arguments'
 import type { Update } from '@yaks/platform/operator-updates'
 import { accepted, called, invited, namedOf } from '@yaks/platform/owner-news'
-import { background } from '@yaks/workerd/defects'
+import { background, caught } from '@yaks/workerd/defects'
 import { apart } from '@yaks/workerd/hops'
 import { hear } from './owner-news.ts'
+import { invitation } from './referral.ts'
 import type { Row as ToolRow } from './tool-words.ts'
 
 export type { Befriended, Seen, Shared }
@@ -297,6 +299,22 @@ export let friendTools: ToolRow[] = [
     input: { type: 'object', properties: {} },
     run: async (ctx) => {
       let dir = open(ctx.env)
+      // The person's own invite, as Manage > Account > Invite shows it. A
+      // failure to read it is reported and the friends still answer.
+      let invite = invitation(ctx.env, dir, ctx.person).then(
+        ({ link, said, share, joined, built }) => ({
+          link,
+          code: codeIn(said),
+          said,
+          share,
+          joined,
+          built,
+        }),
+        (error) => {
+          caught(error, { request: 'friend_list invite' })
+          return undefined
+        },
+      )
       let all = await friendsOf(dir, ctx.person)
       let seen = await presencesOf(
         dir,
@@ -309,7 +327,8 @@ export let friendTools: ToolRow[] = [
           ? { ...f, presence }
           : f
       })
-      return { text: '', value: { friends } }
+      let held = await invite
+      return { text: '', value: { friends, ...held ? { invite: held } : {} } }
     },
   },
   {

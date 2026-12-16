@@ -24,6 +24,9 @@ export let manageTabs = [
   'updates',
   'tasks',
   'matches',
+  'profile',
+  'friends',
+  'invite',
 ] as const satisfies readonly (Setting | Talk)[]
 
 type Tab = typeof manageTabs[number]
