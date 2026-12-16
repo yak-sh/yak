@@ -65,11 +65,11 @@ To search on the server, use `data-search-get` in place of `items`.
 
 ## Screen descriptions
 
-`screenSummary(document)` from `@yaks/ux/screen` lists named regions and
-headings in the viewport in at most 240 characters. `readScreen(document, ref?)`
-reads the current tree or one part of it, including each part's label, purpose,
-displayed data, text and children. A part outside the viewport has
-`offscreen: true`. Use a
+`screenSummary(document)` from `@yaks/ux/screen` lists named regions with their
+references and headings in the viewport in at most 240 characters.
+`readScreen(document, ref?)` reads the current tree or one part of it, including
+each part's label, purpose, displayed data, text and children. A part outside
+the viewport has `offscreen: true`. Use a
 [screen reference](../render/README.md#screen-references), an eid or an element
 id to [point to an item](#point-to-a-region-entity-or-control).
 
@@ -95,7 +95,7 @@ let { document } = parseHTML(
   '<html><body>' + renderToStaticMarkup(list) + '</body></html>',
 )
 let doc = document as unknown as Document
-equal(screenSummary(doc), 'Orders')
+equal(screenSummary(doc), 'Orders [ref=orders]')
 equal(readScreen(doc, 'orders')?.children?.at(-1)?.data, { quantity: 2 })
 equal(
   highlightLink('https://example.org/', 'a'),

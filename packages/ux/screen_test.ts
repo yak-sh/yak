@@ -24,7 +24,7 @@ test('a render describes its region and current rows, including the data it chos
     onScreen('watching', { label: 'Watching', purpose: 'Upcoming work' }),
   )
   mark(item, onScreen('next', { eid: 'wake', data: row }))
-  equal(screenSummary(doc), 'Watching')
+  equal(screenSummary(doc), 'Watching [ref=watching]')
   equal(readScreen(doc)?.children?.[0].role, 'right sidebar')
   let work = readScreen(doc, 'watching')!
   equal(work.purpose, 'Upcoming work')

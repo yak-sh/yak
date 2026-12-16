@@ -67,7 +67,7 @@ test('a chat sends an outline, then answers a read and points to the displayed w
     socket.dispatchEvent(new Event('open'))
     let { screen } = JSON.parse(String(message.get('context')))
     equal(offered(socket.sent[0])?.screen, screen.id)
-    equal(screen.summary, 'Watching')
+    equal(screen.summary, 'Watching [ref=watching]')
     let read = await socket.ask('screen_read')
     let sidebar = JSON.parse(read.text!).screen.children[0]
     equal(sidebar.role, 'right sidebar')

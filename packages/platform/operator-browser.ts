@@ -154,7 +154,8 @@ export let browsers = <S extends Socket>(
 
 let ref = {
   type: 'string',
-  description: 'A ref or entity id from screen_read.',
+  description:
+    'A ref from the screen summary or a ref or entity id from screen_read.',
 }
 
 /** What an agent can ask a page over the same wire as a lent browser. */

@@ -99,7 +99,7 @@ let labelOf = (el: Element) => {
 /** A short outline for a message. Give renderer-named regions precedence
  * over headings in the page contents, regardless of document order. */
 export let screenSummary = (doc: Document): string => {
-  let names = new Set<string>()
+  let names = new Map<string, string>()
   let size = 0
   for (
     let selector of ['[data-screen]:not([data-eid])', 'h1,h2,h3,[role=heading]']
@@ -110,13 +110,14 @@ export let screenSummary = (doc: Document): string => {
       let name = words(labelOf(el) || attr(el, 'data-screen') || textOf(el))
         .slice(0, 64)
       if (!name || names.has(name)) continue
-      names.add(name)
-      size += name.length + 3
-      if (size >= 240) break
+      let ref = attr(el, 'data-screen')
+      let entry = ref && ref.length <= 64 ? `${name} [ref=${ref}]` : name
+      if (size + entry.length > 240) return [...names.values()].join(' · ')
+      names.set(name, entry)
+      size += entry.length + 3
     }
-    if (size >= 240) break
   }
-  return [...names].join(' · ').slice(0, 240)
+  return [...names.values()].join(' · ')
 }
 
 let roleOf = (el: Element) =>
