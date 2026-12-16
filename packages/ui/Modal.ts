@@ -57,6 +57,7 @@ let Head = (
     as: Frame.Close,
     ...close.href ? {} : { type: 'button' },
     ...close,
+    ...closeLabel,
     of: closeIcon,
     label: closeLabel['aria-label'],
   })

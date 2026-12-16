@@ -809,7 +809,9 @@ test('connection dialogs have one card with the title and close in its head', as
     }
     let close = head.querySelector('.Modal_Close[data-modal-close]')!
     assert(close.querySelector('svg.Icon'))
-    assertEquals(close.textContent, '')
+    // The kit's icon-only button: its only words are its hidden label.
+    assertEquals(close.querySelector('.IconButton_Label')?.textContent, 'Close')
+    assertEquals(close.textContent, 'Close')
     assertEquals(close.getAttribute('data-tip'), 'Close')
     assertEquals(close.getAttribute('aria-label'), 'Close')
     assertEquals(close.getAttribute('href'), '/manage/ada/connections#')
