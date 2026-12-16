@@ -6516,8 +6516,14 @@ export class Store extends Durable {
       : Object.keys(JSON.parse(this.#get('uses') ?? '{}')).length
       ? 'uses'
       : null
-    if (await rewound) return this.#fell(name, 'rewind')
+    // A store that takes the full start anyway begins it beside the bucket's
+    // answer, never after it: the start waits on the same read before it
+    // serves (`#replayRewind`). Live, a store with a draft branch waited
+    // 191 ms on a rewind it did not have before its start began, behind a
+    // borrowing store that read it, and the command they served ran past its
+    // budget (bug ec102f9c, 2026-12-14 01:39 UTC).
     if (why) return this.#fell(name, why)
+    if (await rewound) return this.#fell(name, 'rewind')
 
     if (await this.#listingExpiry) return this.#fell(name, 'expires')
     if (this.#started.ran || this.#dormant) return null
