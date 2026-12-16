@@ -45,6 +45,6 @@ test('name_set keeps a supplied name even if it matches the fallback', async () 
   )
   equal(
     await nameItem(dir, 'dana'),
-    'Their saved display name is "dana". Use it as their name.',
+    'Their saved display name is "dana".',
   )
 })

@@ -1220,6 +1220,9 @@ let byText = (request: Request) =>
     request.address ? ` from ${request.address}` : ''
   }: `
 
+let LETTER_GREETING =
+  'Use the recipient’s name only in the opening greeting. Address them as “you” in the rest of the letter.'
+
 let BY: Record<
   string,
   (request: Request, id: string, subject?: Bundle) => string
@@ -1241,7 +1244,7 @@ let BY: Record<
   email: (request, id) =>
     `By email${request.signup ? ', signing up' : ''} (letter ${
       short(id)
-    }; what you answer, a fork's report too, goes back to them as your letter in its thread, so never write them one yourself): `,
+    }; what you answer, a fork's report too, goes back to them as your letter in its thread, so never write them one yourself). ${LETTER_GREETING} By email: `,
   signup: () => 'By text, signing up for a form: ',
   text: (request) => byText(request),
   group: (request) =>
@@ -1249,8 +1252,8 @@ let BY: Record<
       withheldFrom(request)
     }${cue({ group: true, to: !!request.addressed })}From ${request.address}: `,
   rcs: (request) => byText(request),
-  voice: (request) =>
-    request.via == BROWSER_VOICE
+  voice: (request) => {
+    let how = request.via == BROWSER_VOICE
       ? `On a voice call in chat${
         request.page && request.context
           ? ` beside the page ${request.page}, which gave this context: ${
@@ -1259,24 +1262,28 @@ let BY: Record<
           : request.app
           ? ` beside the app ${request.app}`
           : ''
-      }. Your voice asks for the person and tells them your reply. Use the same tools you use in writing and answer in a sentence or two of plain speech: `
+      }. Your voice asks for the person and tells them your reply. Use the same tools you use in writing and answer in a sentence or two of plain speech.`
       : roomOf(request)
       ? `In a ${
         roomOf(request)!.title
-      } voice room, where everyone there hears you, your voice there asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting): `
+      } voice room, where everyone there hears you, your voice there asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting).`
       : request.call
-      ? 'On the phone, your voice on the call asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one): '
-      : 'By phone, spoken aloud (they hear your reply read out: answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one): ',
+      ? 'On the phone, your voice on the call asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one).'
+      : 'By phone, spoken aloud (they hear your reply read out: answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one).'
+    return `${how} Address the caller as “you” and leave their name out of the reply. They said: `
+  },
   letter: (request, id, sent) =>
     !request.about
       ? `By email from ${request.address}, to the space's address (letter ${
         short(id)
-      }). ${GUEST}by email: `
+      }). ${LETTER_GREETING} ${GUEST}by email: `
       : `By email from ${request.address}, replying to the letter you wrote them${
         sent ? ` (letter ${short(sent.entity.eid)})` : ''
       }${said(sent)}. Their reply is letter ${
         short(id)
-      }, the id to name for it. ${invited(sent)}${STRANGER}by email: `,
+      }, the id to name for it. ${LETTER_GREETING} ${
+        invited(sent)
+      }${STRANGER}by email: `,
   texted: (request, id, sent) =>
     !request.about
       ? `By text from ${request.address}, to the space's number (text ${
@@ -1600,7 +1607,7 @@ export let mailSend = (
       name: {
         type: 'string',
         description:
-          'What to call them: their name (Dr Alvarez), or what they are (the front desk).',
+          'The recipient’s name (Dr Alvarez) or role (the front desk).',
       },
       subject: {
         type: 'string',
@@ -1609,7 +1616,8 @@ export let mailSend = (
       },
       text: {
         type: 'string',
-        description: 'The letter, in plain words. It is signed for you.',
+        description:
+          `The letter, in plain words. ${LETTER_GREETING} It is signed for you.`,
       },
       seen: SEEN,
       answering: {

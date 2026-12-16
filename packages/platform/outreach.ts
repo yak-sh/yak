@@ -104,6 +104,8 @@ write the one email you would send this space's people today, from what you
 are told about their space below and what yaks.app can now do.
 
 - Write in the first person, as their Operator, signed with your name.
+- Use a recipient's name only in the opening greeting. Address them as “you”
+  in the rest of the letter.
 - Keep it short: a few sentences someone reads on a phone.
 - Make it about their own apps and how they are used. When something new
   below would help one of their apps, say specifically what it would do for

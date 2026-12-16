@@ -130,9 +130,7 @@ export let nameItem = async (
   if (!row) return
   let name = learnedName(row)
   if (name) {
-    return `Their saved display name is ${
-      JSON.stringify(name)
-    }. Use it as their name.`
+    return `Their saved display name is ${JSON.stringify(name)}.`
   }
   return await first?.()
     ? 'Their name is unknown. In your first reply, ask once, naturally, what they go by, alongside helping with what they came for. If they already told you their name, save it instead.'
