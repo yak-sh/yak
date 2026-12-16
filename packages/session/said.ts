@@ -106,6 +106,22 @@ export type Hearing = {
   who?: Authenticate
 }
 
+/** The authenticated caller is the machine's configured person. */
+export let machinePerson = async (
+  host: Hearing,
+  request: Request,
+): Promise<(Actor & { by: Eid }) | undefined> => {
+  if (request.headers.has('origin')) return
+  let actor = await host.who?.(request)
+  let person = host.config?.person
+  if (!person || !actor?.by) return
+  if (
+    ((await host.graph.address([person])).get(person) ?? person) == actor.by
+  ) {
+    return { ...actor, by: actor.by }
+  }
+}
+
 /**
  * `POST /session/said`: one message of the person's, kept once however often
  * it is sent. Only the person themselves is heard: a request whose writer is
@@ -118,12 +134,8 @@ export let saidRoute = (host: Hearing): Route => ({
     if (request.headers.has('origin')) {
       return new Response('', { status: 403 })
     }
-    let actor = await host.who?.(request)
-    let person = host.config?.person &&
-      ((await host.graph.address([host.config.person])).get(
-        host.config.person,
-      ) ?? host.config.person)
-    if (!person || !actor?.by || actor.by != person) {
+    let actor = await machinePerson(host, request)
+    if (!actor) {
       return Response.json(
         { error: "only the machine's person's own words are kept here" },
         { status: 403 },

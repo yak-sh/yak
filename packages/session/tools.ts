@@ -53,6 +53,7 @@ import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { TOMBSTONE } from '@yaks/graph/bundle'
 import { identityEid } from '@yaks/graph/identity'
+import { type Clock, system } from '@yaks/fp'
 import { tailTextSync } from '@yaks/file/io'
 import * as systemProcess from '@yaks/process/system'
 import type { Runs } from '@yaks/graph/tools'
@@ -70,6 +71,7 @@ import { promptContext, promptHook } from './prompt.ts'
 import type { Options as Reading } from './service.ts'
 import { listen, QUIET } from './listen.ts'
 import { asksOn, asksSaid } from './asks.ts'
+import { recentConnected } from './connected-standing.ts'
 
 /** What a config file can set for this package: the checks' patience, and how
  * the duty reads transcripts (./service.ts). */
@@ -271,7 +273,8 @@ export let runs = (
   host: {
     vocab: Vocab
     stopping?: AbortSignal
-    config?: { db?: string; port?: number; hostname?: string }
+    config?: { db?: string; port?: number; hostname?: string; person?: string }
+    clock?: Pick<Clock, 'now'>
   },
   options: Options = {},
 ): Runs => ({
@@ -452,11 +455,16 @@ export let runs = (
       ? await graph.read(query`.${CLAIM}.session=${eid}&*`)
       : []
     let operator = comp(found, SESSION).operator == true
-    let told = await asked(
-      graph,
-      str(comp(found, SESSION).persona) || persona,
-      operator,
-    )
+    let [told, connected] = await Promise.all([
+      asked(graph, str(comp(found, SESSION).persona) || persona, operator),
+      operator && host.config?.person
+        ? recentConnected(
+          graph,
+          host.config.person,
+          (host.clock ?? system).now(),
+        )
+        : [],
+    ])
     return [
       // Only the difference is written back — a transcript's own properties are
       // not this tool's to restate.
@@ -486,6 +494,7 @@ export let runs = (
               '',
               ...section(host.vocab, title, rows),
             ]),
+            ...connected,
             ...operator ? [wakes(id)] : [],
           ].join('\n'),
         },

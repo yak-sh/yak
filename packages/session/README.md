@@ -1521,6 +1521,22 @@ on. Its subject is the item's words, and only what the person said before the
 item was written is recalled. An item anyone else wrote arrives alone.
 `yak session listen` prints one line an item and adds nothing to it.
 
+### Connected work
+
+An owner's connector can send app tool activity through their machine's tunnel.
+Open `/session/activity` in the tunnel's `callers.connector.routes` alongside
+`/session/said`. The receiving graph keeps the latest app step as
+`connected_work{person, agent, app, target, call, scope, started, finished}` and
+`brief{text}` on its session. A connection without a conversation id is shown as
+connection activity for the app. Tool arguments and results stay at the
+connector.
+
+`yak session context <operator-session>` includes the owner's recent connected
+work. Query an app's observed work and standing together with
+`yak graph query '.connected_work.app=space/app .fields=connected_work,brief'`.
+The standing describes the last observed tool call. After five minutes without
+an observed finish it reads `unknown`.
+
 ### Request context
 
 A runner projects explicit transcript inputs, admitted instructions and

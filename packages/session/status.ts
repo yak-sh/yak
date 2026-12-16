@@ -83,6 +83,7 @@ import type { Vocab } from '@yaks/vocab'
 export * from './state.ts'
 import { RETRIES, UNFINISHED } from './state.ts'
 import { claudeStops } from './claude-control.ts'
+import { connectedWorkStatus } from './connected-standing.ts'
 
 // Old servers still write state during the marks expansion. A non-null state
 // wins until cutover; otherwise waiting precedes admitted in the declared ladder.
@@ -1521,6 +1522,9 @@ export let sessionDerived = (vocab: Vocab, reading: Derived = {}): Derived => {
   })
   return {
     ...states,
+    ...vocab.prop('connected_work', 'status')
+      ? { 'connected_work.status': connectedWorkStatus }
+      : {},
     'session.status': {
       ...sessionStatus,
       stable: !reading['content.body'] ||

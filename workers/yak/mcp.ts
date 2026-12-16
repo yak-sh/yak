@@ -94,9 +94,9 @@ import { narrowed } from './grants.ts'
 import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
 import { agentCalled } from '@yaks/platform/agents'
 import {
+  type Activity,
   activity,
   activityAgent,
-  type ActivityApp,
   activityMachine,
   answerActivity,
   binding,
@@ -107,6 +107,7 @@ import {
   refusedActivity,
   withOperator,
 } from '@yaks/platform/connected-activity'
+import { connectedWork, relayWork } from '@yaks/platform/connected-work'
 import { argsOf, type Bundle, mint } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, docs, guideText, SIGNIN } from './preauth.ts'
@@ -445,7 +446,13 @@ let agentOf = (auth: Caller, session: string) =>
     ? auth.agent
     : agentCalled(undefined, clientOf(session)).name ?? UNNAMED
 
-let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
+let observing = (
+  env: Env,
+  dir: ReturnType<typeof directory>,
+  auth: Caller,
+  rpc: Rpc,
+  session?: string,
+) => {
   if (!env.WIRE || auth.via == 'session' || rpc.method != 'tools/call') return
   let meta = rpc.params?._meta as Record<string, unknown> | undefined
   let connection = auth.connection ?? auth.grant ?? auth.agent ?? auth.via
@@ -460,41 +467,80 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
     return TOOLS.find((tool) => tool.name == name) ??
       tier().find((tool) => tool.name == name)
   }
-  let current: string | undefined
+  let current: Invocation | undefined
   let linked: ReturnType<typeof operatorLink>
   let machine = activityMachine(meta?.[MACHINE_META])
   let agent = meta?.[CLIENT_META] == 'yak' ? 'yak' : auth.agent ?? UNNAMED
-  let apps = new Map<string, ActivityApp>()
-  let app = ({ eid, slug }: Pick<App, 'eid' | 'slug'>) => {
-    if (apps.size < 2) apps.set(eid, { id: eid, name: slug })
+  let appArgument = (rpc.params?.arguments as { app?: unknown })?.app
+  let scoped = (typeof appArgument == 'string' && !!appArgument) ||
+    scopeFor(rpc)?.includes('/')
+  let apps = new Map<string, App>()
+  let onlyApp = () => apps.size == 1 ? apps.values().next().value : undefined
+  let remember = (app: App) => {
+    if (apps.size >= 2 || apps.has(app.eid)) return
+    apps.set(app.eid, app)
+    return true
+  }
+  let machineAt = async (spaceId: string) => {
+    let space = await dir.at(spaceId)
+    if (!space?.tunnel || space.trashed || space.tunnelTrashed) return
+    let { machine } = await import('./tunnel.ts')
+    let fetch = await machine(env, space.eid, auth.person, {
+      caller: 'connector',
+      own: true,
+    })
+    if (fetch) return { fetch, space: space.slug }
+  }
+  let destination: ReturnType<typeof machineAt> | undefined
+  let relay = (step: Activity, app: App) => {
+    if (
+      auth.via != 'oauth' || step.agent.toLowerCase() == 'yak' ||
+      step.operator
+    ) return
+    destination ??= machineAt(app.space)
+    background(
+      destination.then((at) => {
+        if (!at) return
+        let work = connectedWork(step, at.space)
+        if (work) return relayWork(at.fetch, work)
+      }).catch((error) => caught(error, { request: 'mcp activity relay' })),
+    )
+  }
+  let app = (app: App) => {
+    if (remember(app) && scoped && current && apps.size == 1) {
+      relay(step(current), app)
+    }
   }
   let on = (reach: Reach[], rows: Bundle[]) => {
     let stores = new Set(
       rows.flatMap((row) => Object.values(row._stores ?? {})),
     )
     for (let target of reach) {
-      if (stores.has(at(target))) app(target.app)
+      if (stores.has(at(target))) remember(target.app)
     }
   }
   let link = (call: string, space: string, open: unknown) => {
-    if (current == call) linked = operatorLink(space, open)
+    if (current?.call.entity.eid == call) linked = operatorLink(space, open)
   }
-  let step = (invocation: Invocation, finished = false) => ({
-    ...activity(
-      invocation.call.entity.eid,
-      invocation.started,
-      agent,
-      bound,
-      invocation.tool ?? named(),
-      (invocation.call.call as { args?: Record<string, unknown> })?.args,
-      finished,
-    ),
-    ...machine ? { machine } : {},
-    ...apps.size == 1 ? { app: apps.values().next().value! } : {},
-  })
+  let step = (invocation: Invocation, finished = false) => {
+    let app = onlyApp()
+    return {
+      ...activity(
+        invocation.call.entity.eid,
+        invocation.started,
+        agent,
+        bound,
+        invocation.tool ?? named(),
+        (invocation.call.call as { args?: Record<string, unknown> })?.args,
+        finished,
+      ),
+      ...machine ? { machine } : {},
+      ...app ? { app: { id: app.eid, name: app.slug } } : {},
+    }
+  }
   let start = (invocation: Invocation) => {
     let row = step(invocation)
-    current = row.id
+    current = invocation
     return row
   }
   let settled = (
@@ -537,14 +583,13 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
       : result.state == 'returned'
       ? answerActivity(start.tool, result.answer)
       : 'Outcome unavailable'
+    let finished = { ...start, ended: Date.now(), outcome, failure }
     background(
-      activityFinished(env, auth.person, {
-        ...start,
-        ended: Date.now(),
-        outcome,
-        failure,
-      }).catch((error) => caught(error, { request: 'mcp activity finish' })),
+      activityFinished(env, auth.person, finished)
+        .catch((error) => caught(error, { request: 'mcp activity finish' })),
     )
+    let target = onlyApp()
+    if (target) relay(finished, target)
   }
   return { bound, link, start, settled, app }
 }
@@ -1112,7 +1157,8 @@ let answered = async (
       ...auth.via != 'session' ? { agent: agentOf(auth, session) } : {},
     }
     : undefined
-  let observation = who && observing(env, who, rpc, instrument || undefined)
+  let observation = who &&
+    observing(env, base, who, rpc, instrument || undefined)
   if (rpc.method == 'tools/call' && rpc.params) {
     // Arguments are an object by the protocol; a string or a list is the
     // caller's own mistake, refused as one rather than crashing `heard`.

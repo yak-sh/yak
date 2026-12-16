@@ -270,7 +270,69 @@
           "store": "blob"
         }
       },
-      "description": "the session’s own account of itself, written at the end and quoted in the next one"
+      "description": "an account of the session's work, written as a handoff or updated from a connected session's observed activity"
+    },
+    "connected_work": {
+      "$id": "urn:uuid:b968be0b-4eee-4c4f-ac46-4930ccfffc7e",
+      "component": true,
+      "type": "object",
+      "description": "the latest observed app tool step in an external assistant's session. The brief describes the tool step",
+      "index": [["person", "started"]],
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:8a160e54-0332-445b-bb7c-e5a35d8cd514",
+          "type": "string",
+          "ref": "person",
+          "death": "detach",
+          "description": "the local owner working with the assistant"
+        },
+        "agent": {
+          "$id": "urn:uuid:a03b26e9-e082-4ce5-aa71-89760e37ee1e",
+          "type": "string",
+          "description": "the connected assistant's display name"
+        },
+        "app": {
+          "$id": "urn:uuid:c4c86fad-17cd-40dc-b852-4747b02c46d1",
+          "type": "string",
+          "index": true,
+          "description": "the space and app address, space/app"
+        },
+        "target": {
+          "$id": "urn:uuid:fbe97359-ca45-4d50-8626-f0abd1f9664f",
+          "type": "string",
+          "description": "the app's eid in the hosting directory"
+        },
+        "call": {
+          "$id": "urn:uuid:f487c3d1-774c-48e2-a118-8249f1e8ec48",
+          "type": "string",
+          "description": "the source activity's eid"
+        },
+        "scope": {
+          "$id": "urn:uuid:a9395b43-ad26-40c6-b319-aa8a2518f06d",
+          "type": "string",
+          "enum": ["connection"],
+          "description": "a source that can identify the connection and app but has no conversation id"
+        },
+        "started": {
+          "$id": "urn:uuid:86f74da1-ce63-47cb-b748-4317d3d307fc",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the tool call began"
+        },
+        "finished": {
+          "$id": "urn:uuid:a3e2621a-84c8-4ec2-b13b-b2fabaf21361",
+          "type": "string",
+          "format": "date-time",
+          "description": "when an outcome arrived for this call"
+        },
+        "status": {
+          "$id": "urn:uuid:c6652d78-990f-4a04-a337-66635eb5f481",
+          "type": "string",
+          "enum": ["running", "finished", "unknown"],
+          "computed": true,
+          "description": "the observed tool call's status"
+        }
+      }
     },
     "cancel": {
       "$id": "urn:uuid:edbdc48b-3091-4dca-a9ba-05fb1079fb4b",

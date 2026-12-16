@@ -3,9 +3,13 @@ import {
   type Activity,
   ACTIVITY_LINK,
   CLIENT_META,
+  CONVERSATION_META,
   MACHINE_META,
 } from '@yaks/platform/connected-activity'
+import { ACTIVITY_PATH, type Observation } from '@yaks/session/connected-work'
 import { equal, test } from '@yaks/testing'
+import { BY, CALLER } from '@yaks/tunnel'
+import type { Env } from './env.ts'
 import { bearerFor, connector, fresh, reach, signIn } from './probe.ts'
 
 test('connected activity opens only the caller’s currently accessible app', async () => {
@@ -68,4 +72,87 @@ test('connected activity opens only the caller’s currently accessible app', as
   equal((await reach(k, other, path)).status, 404)
   await browser.tool('app_delete', { space, app })
   equal((await reach(k, owner, path)).status, 404)
+})
+
+test('the owner’s connector activity reaches their machine with its app and progress', async () => {
+  let seen: { by: string | null; caller: string | null; work: Observation }[] =
+    []
+  let k = await fresh({}, (env) => {
+    env.DISPATCH = {
+      get: () => ({
+        fetch: async (request: Request) => {
+          equal(new URL(request.url).pathname, ACTIVITY_PATH)
+          seen.push({
+            by: request.headers.get(BY),
+            caller: request.headers.get(CALLER),
+            work: await request.json(),
+          })
+          return new Response(null, { status: 204 })
+        },
+      }),
+    } as unknown as Env['DISPATCH']
+  })
+  let owner = await signIn(k)
+  let space = (await k.dir.own(owner.person))!
+  let app = 'recipes'
+  let browser = connector(k, owner.cookie)
+  await browser.tool('app_new', {
+    space: space.slug,
+    slug: app,
+    title: 'Recipes',
+  })
+  let hosted = (await k.dir.app(space, app))!
+  await k.dir.stamp({
+    entities: [{
+      entity: { eid: space.eid },
+      tunnel: { id: mint(), service: mint(), adopted: true },
+    }],
+  })
+  let run = async (cookie: string, ref?: string) => {
+    let client = connector(k, undefined, await bearerFor(k, cookie))
+    let reply = await client.call('tools/call', {
+      name: 'graph_apply',
+      arguments: {
+        app: `${space.slug}/${app}`,
+        entities: [{
+          entity: { eid: mint() },
+          doc: { title: 'My private recipe' },
+        }],
+      },
+      ...ref ? { _meta: { [CONVERSATION_META]: ref } } : {},
+    })
+    equal(Boolean(reply.isError), false)
+    await k.settled()
+  }
+  await run(owner.cookie, 'opaque-conversation')
+  let completed = seen.find(({ work }) => work.finished)?.work
+  let started = seen.find(({ work }) => !work.finished)?.work
+  equal(seen.map(({ by, caller }) => [by, caller]), [
+    [owner.person, 'connector'],
+    [owner.person, 'connector'],
+  ])
+  equal(started?.id, completed?.id)
+  equal(started?.conversation, completed?.conversation)
+  equal(completed?.app, `${space.slug}/${app}`)
+  equal(completed?.target, hosted.eid)
+  equal(completed?.scope, undefined)
+  equal(Boolean(completed?.summary), true)
+  equal(JSON.stringify(seen).includes('My private recipe'), false)
+  equal(JSON.stringify(seen).includes('opaque-conversation'), false)
+
+  seen.length = 0
+  await run(owner.cookie)
+  equal(seen.map(({ work }) => work.scope), ['connection', 'connection'])
+  equal(seen[0].work.conversation == completed?.conversation, false)
+
+  let editor = await signIn(k)
+  await k.dir.stamp({
+    entities: [{
+      entity: { eid: mint() },
+      member: { space: space.eid, person: editor.person, role: 'editor' },
+    }],
+  })
+  seen.length = 0
+  await run(editor.cookie, 'editor-conversation')
+  equal(seen, [])
 })

@@ -38,6 +38,7 @@ import { RECALL, recall, type Recalling } from './recall.ts'
 import { carryOn, continued } from './continue.ts'
 import { statusLine } from './statusline.ts'
 import { saidRoute } from './said.ts'
+import { activityRoute } from './connected-work.ts'
 
 export { RECALL }
 
@@ -68,7 +69,7 @@ export let routes = (
   },
   { wait = RECALL }: { wait?: number } = {},
 ): Route[] => {
-  return [saidRoute(host), {
+  return [saidRoute(host), activityRoute(host), {
     method: 'POST',
     path: STATUS,
     handle: async (request) => {
