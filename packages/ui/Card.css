@@ -194,7 +194,7 @@ h1.Card_Title {
 }
 @media (hover: hover) and (pointer: fine) {
   .Card-button:hover:not(:active, :disabled, [aria-busy='true'], [aria-pressed='true']) {
-    box-shadow: var(--card-hover-shadow, var(--shadow));
+    box-shadow: var(--shadow);
   }
 }
 .Card-button:has(> .Card_Head) {
