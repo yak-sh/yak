@@ -128,11 +128,19 @@ test('a person in the admin directory opens to the spaces they own', async () =>
 })
 
 test('the admin app search finds app names through their space', async () => {
-  for (let q of ['ann', 'ann/notes', 'field']) {
+  for (let q of ['ann', 'ann/notes', 'field', '"field notes"', 'notes field']) {
     let { status, text } = await html(`/admin/apps?q=${q}`)
     assertEquals(status, 200)
     assertStringIncludes(text, 'Field notes')
     assertStringIncludes(text, 'ann/notes')
+  }
+})
+
+test('a quoted directory search keeps the words in order', async () => {
+  for (let q of ['"notes field"', '""']) {
+    let { status, text } = await html(`/admin/apps?q=${q}`)
+    assertEquals(status, 200)
+    assertEquals(text.includes('ann/notes'), false)
   }
 })
 

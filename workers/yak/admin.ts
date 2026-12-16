@@ -13,6 +13,7 @@ import {
   supportFor,
   todayOf,
 } from './support-contracts.ts'
+import { prepare } from '@yaks/fts/terms'
 import { possessive } from '@yaks/text'
 import { type Built, joined, line, sub } from '@yaks/query'
 import { detailRow, linkedRow, listCard } from '@yaks/platform/page-parts'
@@ -521,6 +522,12 @@ let where = (key: List, tests: boolean, q = '', ready = false) =>
 // or number, a space's slug, an app's slug, published name or its space's
 // slug, and an app by its space and slug together.
 let searched = (key: List, q: string): Built => {
+  let { words } = prepare(q)
+  return words.length
+    ? anded(...words.map((word) => byTerm(key, word)))
+    : line`!entity`
+}
+let byTerm = (key: List, q: string): Built => {
   let [space, slug] = q.split('/')
   let said = {
     people: [
