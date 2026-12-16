@@ -23,7 +23,7 @@ import {
   goOnce,
   latestOffers,
 } from './operator-go-browser.ts'
-import { alreadyShown, destination, type Go, goUrl } from './operator-go.ts'
+import { alreadyShown, type Go, goUrl, nextOffer } from './operator-go.ts'
 import { layer } from '@yaks/ux/keys'
 import { focusFirstField } from '@yaks/ux/sidecar'
 import { BROWSER_ZONE } from './local-time.ts'
@@ -532,24 +532,26 @@ export let mountPanel = (
   lightboxes(doc)
   let movePage = (moves?: Go[], recovered = false) => {
     let own = (moves ?? []).filter((move) => mine(move.app))
-    for (let move of recovered ? latestOffers(own) : own) {
-      let to = destination(move.to)
-      if (!to || !once(move.turn)) continue
-      let address = goUrl(to, panel.slug, location.origin, undefined, phone())
-      if (!shown) post('unread', { unread: true })
-      if (alreadyShown(to, address, page ?? undefined, app?.slug)) return
-      let popup = to.kind == 'entity'
-      let allowed = shown && attentive(doc) && !isEditing()
-      let take = () => {
-        if (popup) openEntity(doc, address)
-        else post('go', { to, chosen: true })
-      }
-      if (allowed && popup) openEntity(doc, address)
-      else {
-        if (allowed) post('go', { to })
-        goNotice(doc, address, false, take)
-      }
-      return
+    let offer = nextOffer(
+      recovered ? latestOffers(own) : own,
+      once,
+      (to) => goUrl(to, panel.slug, location.origin, undefined, phone()),
+      (to, address) => alreadyShown(to, address, page ?? undefined, app?.slug),
+    )
+    if (!offer) return
+    if (!shown && !(offer.shown && recovered)) post('unread', { unread: true })
+    if (offer.shown) return
+    let { to, address } = offer
+    let popup = to.kind == 'entity'
+    let allowed = shown && attentive(doc) && !isEditing()
+    let take = () => {
+      if (popup) openEntity(doc, address)
+      else post('go', { to, chosen: true })
+    }
+    if (allowed && popup) openEntity(doc, address)
+    else {
+      if (allowed) post('go', { to })
+      goNotice(doc, address, false, take)
     }
   }
   let opening = '', stepped = 0, writing = ''

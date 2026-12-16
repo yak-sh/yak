@@ -51,7 +51,12 @@ let app = (restored = false, eye: Eye = still) => {
     <button data-ask-entity="lentil" data-ask-title="Lentil soup">Ask</button>
     ${renderToStaticMarkup(appSidecarView())}
   </body></html>`)
-  let location = new URL('https://ada.yaks.app/recipes/')
+  let location = Object.assign(new URL('https://ada.yaks.app/recipes/'), {
+    assigned: [] as string[],
+    assign(to: URL | string) {
+      this.assigned.push(String(to))
+    },
+  })
   let win = Object.assign(new EventTarget(), {
     location,
     MutationObserver: window.MutationObserver,
@@ -68,6 +73,7 @@ let app = (restored = false, eye: Eye = still) => {
     host,
     side,
     api: location.pathname,
+    at: location.href,
     pane: host.querySelector<HTMLElement>('[data-pane=chat]')!,
     tab,
     ask: platform + '/ada/operator?app=recipes',
@@ -201,4 +207,27 @@ test("a message from the app's chat carries the page's picture beside its outlin
   await new Promise((done) => setTimeout(done, 10))
   let shot = told.find((m) => m.type == 'snapshot')!
   equal([shot.id, shot.image, shot.summary], ['s', jpeg, 'Lists'])
+})
+
+test("the Operator's draft of the app opens the person's own link to it at the page they are on", () => {
+  let { side, say, location } = app()
+  side.move({ type: 'open', name: CHAT })
+  say('ready')
+  let draft = '0db72d45-7f6a-4c1e-9b2a-3870ffda1c2b'
+  location.pathname = '/recipes/lists/a1'
+  say('go', undefined, {
+    to: { kind: 'draft', app: 'recipes', draft },
+    chosen: true,
+  })
+  let [to] = location.assigned.map((href) => new URL(href))
+  equal(
+    [to?.origin, to?.pathname, Object.fromEntries(to?.searchParams ?? [])],
+    ['https://yaks.app', '/manage/account/reach/draft-preview', {
+      app: 'recipes',
+      draft,
+      space: 'ada',
+      path: 'lists/a1',
+    }],
+  )
+  side.stop()
 })

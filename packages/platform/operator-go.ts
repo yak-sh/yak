@@ -140,6 +140,27 @@ export let goUrl = (
   return address
 }
 
+/** The offer a reply's step makes: the first of `moves` whose destination
+ * opens (`open`) somewhere the person is not (`shown`) and whose turn is not
+ * yet taken (`take`), or the first already in view, which takes nothing. A
+ * turn's offer can change as its tools land (a read offers the app, then its
+ * write offers the draft), so an offer that would not move the page leaves
+ * the turn for the one after it. */
+export let nextOffer = (
+  moves: Go[],
+  take: (turn: string) => boolean,
+  open: (to: Destination) => URL,
+  shown: (to: Destination, address: URL) => boolean,
+): { move: Go; to: Destination; address: URL; shown: boolean } | undefined => {
+  for (let move of moves) {
+    let to = destination(move.to)
+    if (!to) continue
+    let address = open(to)
+    if (shown(to, address)) return { move, to, address, shown: true }
+    if (take(move.turn)) return { move, to, address, shown: false }
+  }
+}
+
 /** Whether a destination is the view the person already has: the page at its
  * address, the draft the page shows (`page.draft`), or, from beside an app's
  * page (`app`), a view of that app, which opens in place. Such a destination

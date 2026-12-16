@@ -3,7 +3,7 @@ import { caught } from '@yaks/client/caught'
 import { visit } from '@yaks/ui/navigate'
 import { leave } from '@yaks/ui/motion'
 import { openEntity } from '@yaks/ux/entity-popup-browser'
-import { alreadyShown, destination, type Go, goUrl } from './operator-go.ts'
+import { alreadyShown, type Go, goUrl, nextOffer } from './operator-go.ts'
 import { covers } from './operator-talk.ts'
 
 /** The page can move only while it has the person's attention. */
@@ -112,19 +112,22 @@ export let pageGo = (
       !move.following || follows && !app &&
         (move.following == 'started' || follows == 'worked')
     )
-    for (let move of recovered ? latestOffers(eligible) : eligible) {
-      let to = destination(move.to)
-      if (!to || !once(move.turn)) continue
-      let phone = win.matchMedia?.('(max-width: 700px)').matches
-      let address = goUrl(to, space, win.location.href, conversation, phone)
-      let here = win.location.href
+    let here = win.location.href
+    let phone = win.matchMedia?.('(max-width: 700px)').matches
+    let offer = nextOffer(
+      recovered ? latestOffers(eligible) : eligible,
+      once,
+      (to) => goUrl(to, space, here, conversation, phone),
+      (to, address) => alreadyShown(to, address, { page: here }),
+    )
+    if (offer && !offer.shown) {
+      let { move, to, address } = offer
       let popup = to.kind == 'entity'
       let opensApp = 'app' in to
       let allowed = () =>
         !signal.aborted && win.location.href == here && showing() &&
         attentive(doc) && !isEditing() &&
         (!move.app || !selected() || move.app == selected())
-      if (alreadyShown(to, address, { page: here })) return
       if (allowed()) {
         let outcome = popup
           ? openEntity(doc, address) ? 'opened' : 'entity popup unavailable'

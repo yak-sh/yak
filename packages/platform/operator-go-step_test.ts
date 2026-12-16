@@ -3,7 +3,13 @@ import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
 import { goSteps } from './operator-go-step.ts'
-import { alreadyShown, destination, goPath, goUrl } from './operator-go.ts'
+import {
+  alreadyShown,
+  destination,
+  goPath,
+  goUrl,
+  nextOffer,
+} from './operator-go.ts'
 
 test('the first successful navigation of a turn travels on its live step', () => {
   let session = mint(), input = mint(), task = mint()
@@ -209,4 +215,57 @@ test("a write to a draft offers the draft, opened from the app's page at the pag
     goPath(go.to, 'locustgrove'),
     goPath({ kind: 'app', app: 'messages' }, 'locustgrove'),
   )
+})
+
+test("a turn that reads, then writes a draft, moves the app's page to the draft once the write lands, though the read's offer took no move", () => {
+  let session = mint(), input = mint(), draft = mint()
+  let rows: Bundle[] = [
+    { entity: { eid: input }, entry: { session, seq: 1 }, intake: {} },
+  ]
+  let files = (args: object) => {
+    let call = mint()
+    rows.push({
+      entity: { eid: call },
+      entry: { session, seq: rows.length + 1 },
+      call: { to: toolEid('app_files'), args: { app: 'messages', ...args } },
+    }, {
+      entity: { eid: mint() },
+      entry: { session, seq: rows.length + 2 },
+      result: {
+        call,
+        value: {
+          result: [{ output: { source: call, value: { draft } } }],
+        },
+      },
+    })
+  }
+  // The panel beside the live page: each live step carries the offers past
+  // the one before it, and a turn moves the page once.
+  let at = 'https://locustgrove.yaks.app/messages/'
+  let page = { page: at + 'lists/11' }
+  let taken = new Set<string>()
+  let take = (turn: string) => !taken.has(turn) && !!taken.add(turn)
+  let stepped = 0
+  let step = () => {
+    let moves = goSteps(rows, stepped, 'locustgrove')
+    stepped = rows.length
+    let offer = nextOffer(
+      moves,
+      take,
+      (to) => goUrl(to, 'locustgrove', 'https://yaks.app/'),
+      (to, address) => alreadyShown(to, address, page, 'messages'),
+    )
+    return offer && { to: offer.to.kind, shown: offer.shown }
+  }
+  files({ op: 'read', path: 'lists.html' })
+  equal(step(), { to: 'app', shown: true })
+  files({ path: 'lists.html', content: '<h1>Picnic helpers</h1>' })
+  equal(step(), { to: 'draft', shown: false })
+  files({ op: 'patch', path: 'lists.html', find: 'a', replace: 'b' })
+  equal(step(), undefined)
+  // On the draft's frame page, the same write is no move.
+  stepped = 0
+  taken.clear()
+  page = { ...page, draft } as typeof page
+  equal(step(), { to: 'draft', shown: true })
 })
