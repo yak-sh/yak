@@ -1,6 +1,7 @@
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
+import { camera } from '@yaks/feedback/capture'
 import { parseHTML } from 'linkedom'
 import { answerOf, call, offered } from '@yaks/extension/wire'
 import { mint } from '@yaks/graph'
@@ -122,14 +123,19 @@ test('only the conversation opened by a send resumes that screen', () => {
   }
 })
 
-test('a screenshot is taken on demand and arrives as image bytes', async () => {
+test('a requested screenshot can finish after the message preview deadline', async () => {
   let doc = view()
-  let take = () => Promise.resolve(new Blob(['hi'], { type: 'image/jpeg' }))
-  let shot = await screenAnswer(
+  let time = clock()
+  let { promise, resolve } = Promise.withResolvers<Blob>()
+  let load = () => Promise.resolve({ pageImage: () => promise })
+  let waiting = screenAnswer(
     doc,
     { id: 'picture', tool: 'screen_screenshot', args: {} },
-    { take },
+    camera(doc, '', load, time),
   )
+  await time.advance(4000)
+  resolve(new Blob(['hi'], { type: 'image/jpeg' }))
+  let shot = await waiting
   equal(shot.image, { mime: 'image/jpeg', base64: 'aGk=' })
 })
 

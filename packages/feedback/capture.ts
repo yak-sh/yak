@@ -43,7 +43,10 @@ export let camera = (
   api = '',
   load: Load = (url) => import(url),
   clock?: Clock,
-): { warm: () => Promise<void>; take: () => Promise<Blob | null> } => {
+): {
+  warm: () => Promise<void>
+  take: (wait?: number) => Promise<Blob | null>
+} => {
   let painting: Promise<Painter> | undefined
   let painter = async () => {
     try {
@@ -59,10 +62,10 @@ export let camera = (
     warm: async () => {
       await painter().catch(failed)
     },
-    take: () =>
+    take: (wait = 3000) =>
       within(
         painter().then(({ pageImage }) => pageImage(doc)).catch(failed),
-        3000,
+        wait,
         clock,
       ),
   }

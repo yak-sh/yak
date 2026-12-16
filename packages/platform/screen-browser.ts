@@ -12,9 +12,9 @@ import { lending } from './operator-lend-browser.ts'
 export let screenAnswer = async (
   doc: Document,
   { id, tool, args }: Call['call'],
-  { context, take = () => camera(doc).take() }: {
+  { context, take }: {
     context?: () => unknown
-    take?: () => Promise<Blob | null>
+    take?: (wait: number) => Promise<Blob | null>
   } = {},
 ): Promise<Answer['answer']> => {
   try {
@@ -52,7 +52,9 @@ export let screenAnswer = async (
         }
       }
       case 'screen_screenshot': {
-        let image = await take()
+        // An explicit request can wait for a long page to paint. Leave
+        // room for the image to travel back before the browser call expires.
+        let image = await (take ?? camera(doc).take)(20_000)
         if (!image) return { id, error: 'The page could not draw this view.' }
         return {
           id,
