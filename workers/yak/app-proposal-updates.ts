@@ -81,8 +81,24 @@ export let answerProposal = async (
   if (!who.person) throw refuse('access', 'Sign in to review this proposal.')
   let [proposal] = await proposalRows(dir, space, undefined, id)
   let found = proposal && await dir.appAt(proposal.app)
-  if (!found || found.space.eid != space.eid || found.app.trashed) {
+  if (
+    !proposal || !found || found.space.eid != space.eid || found.app.trashed
+  ) {
     throw refuse('missing', 'The proposal is no longer available.')
+  }
+  let receipt = {
+    label: act == 'publish' ? 'Approved and released' : 'Returned for changes',
+  }
+  let same = act == 'publish'
+    ? proposal.published?.by == who.person
+    : proposal.returned?.by == who.person &&
+      proposal.returned.reason == reason?.trim()
+  // The browser may have lost the receipt while the retained review committed.
+  if (
+    same &&
+    (await proposalStanding(env, dir, space, found.app, who, proposal)).review
+  ) {
+    return receipt
   }
   await reviewProposal(
     { env, dir, person: who.person },
@@ -92,7 +108,5 @@ export let answerProposal = async (
     act,
     reason,
   )
-  return {
-    label: act == 'publish' ? 'Approved and released' : 'Returned for changes',
-  }
+  return receipt
 }

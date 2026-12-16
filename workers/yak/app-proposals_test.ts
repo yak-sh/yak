@@ -1,8 +1,13 @@
 import { talkPath } from '@yaks/platform/routes'
+import { REACH } from '@yaks/platform/names'
+import { mint } from '@yaks/graph'
+import { within } from '@yaks/workerd/defects'
 import { assert } from '@std/assert'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { accepted, connector, kernel, plainPage } from './probe.ts'
+import { reachDoor } from './reach-door.ts'
+import { clock } from './timing.ts'
 
 let k = await kernel()
 let owner = await k.account()
@@ -121,6 +126,87 @@ test('a returned church proposal keeps the reviewer’s reason and the live page
   let [saved] = answer.value?.proposals as { returned?: { reason: string } }[]
   equal(saved.returned?.reason, reason)
   equal(await live(), 'Kids Sunday')
+})
+
+test('an Updates release stays held after the browser leaves and acknowledges a replay', async () => {
+  let id = await offered()
+  let church = (await k.dir.space(space))!
+  let entity = { eid: mint() }
+  let body = JSON.stringify([{
+    entity,
+    inboxAction: {
+      space: church.eid,
+      kind: 'approveProposal',
+      target: id,
+      answer: '',
+    },
+  }])
+  let headers = { cookie: reviewer.cookie, 'content-type': 'application/json' }
+  let kept = new Set<Promise<void>>()
+  let reading = Promise.withResolvers<Promise<void>[]>()
+  let proceed = Promise.withResolvers<void>()
+  let bucket = k.env.BLOBS
+  let env = {
+    ...k.env,
+    BLOBS: {
+      ...bucket,
+      get: async (...args: Parameters<typeof bucket.get>) => {
+        reading.resolve([...kept])
+        await proceed.promise
+        return await bucket.get(...args)
+      },
+    },
+  }
+  let browser = new AbortController()
+  let reply = within(
+    env,
+    {},
+    () =>
+      reachDoor(
+        new Request(`https://yaks.app${REACH}/apply`, {
+          method: 'POST',
+          headers,
+          body,
+          signal: browser.signal,
+        }),
+        env,
+        k.dir,
+        { person: reviewer.person, role: null },
+        clock(),
+      ),
+    undefined,
+    {
+      retain: (work) => {
+        kept.add(work)
+        let done = () => kept.delete(work)
+        void work.then(done, done)
+      },
+    },
+  )
+  try {
+    let retained = await Promise.race([reading.promise, reply.then(() => [])])
+    equal(retained.length, 1)
+    browser.abort()
+    proceed.resolve()
+    await Promise.all(retained)
+    equal(await live(), 'Kids Sunday at nine')
+    let version = (await k.dir.app(church, app))?.version
+    let replay = await k.at('yaks.app', `${REACH}/apply`, {
+      method: 'POST',
+      headers,
+      body,
+    })
+    equal(replay.status, 200)
+    equal(await replay.json(), [{
+      entity,
+      inboxReceipt: { label: 'Approved and released' },
+    }])
+    equal((await k.dir.app(church, app))?.version, version)
+  } finally {
+    proceed.resolve()
+    await (await reply).body?.cancel()
+    await review.tool('app_rollback', at)
+  }
 })
 
 test('the content pencil proposes wording and the role reviewer releases it', async () => {

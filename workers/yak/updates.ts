@@ -509,8 +509,8 @@ let commitAction = async (
 ): Promise<InboxReceipt> => {
   switch (kind) {
     case 'approveProposal':
-    case 'returnProposal':
-      return await answerProposal(
+    case 'returnProposal': {
+      let review = answerProposal(
         env,
         directoryOf(env.STORE, env),
         space,
@@ -519,6 +519,11 @@ let commitAction = async (
         kind == 'approveProposal' ? 'publish' : 'return',
         answer,
       )
+      // Leaving Updates can cancel its fetch while the release holds its
+      // fence. Keep the review alive through its commit or fence cleanup.
+      background(review.then(() => {}, () => {}))
+      return await review
+    }
     case 'transfer': {
       let kind = await answerTransfer(env, space, who, target, answer)
       return {
