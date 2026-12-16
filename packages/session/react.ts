@@ -3227,7 +3227,12 @@ export let react = async (
             [line({ checkpoint, notice: {} }, summary)],
             { trusted: true },
           ),
-      ).catch((error) => deps.report?.(error, session, 'idle-compaction'))
+      ).catch((error) => {
+        // A summary prepared ahead of time that may yet come (the provider's
+        // 5xx, a lost connection) is no defect: the next turn that needs it
+        // asks again, and reports it there if it still fails.
+        if (!passing(error)) deps.report?.(error, session, 'idle-compaction')
+      })
     )
   }
   return settled

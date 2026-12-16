@@ -2944,6 +2944,48 @@ test('a finished reply prepares its next checkpoint off the send path', async ()
   }
 })
 
+test('a prepared checkpoint reports its defects, not a provider failure that may pass', async () => {
+  for (let passes of [true, false]) {
+    let g = world()
+    await appendEntry(g, ids.s, 'Earlier decision. '.repeat(5000))
+    await appendEntry(g, ids.s, 'Keep this latest request.')
+    let usage = {
+      input_tokens: 40_000,
+      cached_tokens: 39_000,
+      output_tokens: 4,
+      total_tokens: 40_004,
+    }
+    let kept: Promise<void>[] = []
+    let reported: unknown[] = []
+    let { model } = scripted([{ ...says('first', 'First answer.'), usage }])
+    await rest(g, ids.s, {
+      model,
+      tools: [],
+      mint,
+      report: (error) => reported.push(error),
+      compactIdle: {
+        tokens: 30_000,
+        schedule: (work: () => Promise<void>) => kept.push(work()),
+      },
+      compactModel: {
+        model: () => {
+          throw passes
+            ? new ModelError('server_error', 'responses: failed', { after: 0 })
+            : new TypeError('broken summarizer')
+        },
+        name: 'fake-1',
+        provider: ids.p,
+      },
+    })
+    await Promise.all(kept)
+    assertEquals(reported.length, passes ? 0 : 1)
+    assertEquals(
+      (await transcript(g, ids.s)).some((b) => b.checkpoint),
+      false,
+    )
+  }
+})
+
 test('a failed compaction records reported failure usage and never invents counts', async () => {
   for (let reported of [true, false]) {
     let g = world()
