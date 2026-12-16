@@ -199,7 +199,9 @@ deno task jsr                              # dry run: what would change on every
 deno task jsr --apply --create             # write them, and mint the missing pages
 ```
 
-Writing needs a `JSR_TOKEN`, so it's often the owner's to run.
+The release agent registers and links new packages using the existing authorized
+JSR credential (`secrets-and-connections`). A session without `JSR_TOKEN`
+leaves registration with the release workflow; that is not an ask for Jeff.
 
 ## Landing over someone's newer change
 
