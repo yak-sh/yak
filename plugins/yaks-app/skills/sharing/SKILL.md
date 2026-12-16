@@ -81,11 +81,29 @@ accepts one write per second from each writer
 `floor` and `pace`"). The same `floor` in the manifest's `blob` says who may
 upload a file (<https://yaks.app/docs/files.md>, "Upload and read permissions").
 
-An `open` app does not record who wrote a visitor's rows. A visitor who never
-signed in has no identity, so their rows carry no `created.by`, and a row
-without `created.by` belongs to no visitor, so no visitor can change it later.
-If the page needs to show who wrote what, it has to ask for a name on the page
-and save it in its own row.
+### Signed-out ownership in open apps
+
+When a signed-out browser creates a row in an `open` app, the store stamps its
+verified browser ID in `created.via` and leaves `created.by` empty. The same
+browser can edit or delete that row on a later visit while it retains its
+browser identity. Another browser can read the shared row and create a copy, but
+cannot edit or delete the original unless it has editor or owner access. A
+caller with no verified browser ID and no signed-in account can add rows but
+owns none.
+
+When the visitor signs up or signs in from that browser, yaks.app claims its
+guest work for the account and fills the matching empty `created.by` fields in
+the background. The rows stay in the same app with the same eids; the claim does
+not copy the rows or change their URLs. Once `created.by` is set, the row
+belongs to the account, not to anyone who happens to use that browser. This is
+separate from
+[keeping a private published app's trial store](#a-stranger-at-a-private-published-app).
+
+To identify rows for an Edit button, use `me().person` for rows with a
+`created.by`, or a matching `me().via` for rows that have no `created.by`. See
+[identifying your rows](./store.md#identifying-your-rows) for an example. The
+store enforces ownership; the page's check only controls what it shows. A
+browser ID is not an author name.
 
     let who = await me()
     if (!who.writes) {

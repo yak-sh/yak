@@ -370,8 +370,8 @@ reads the file a few MiB at a time, so it works on a file larger than memory.
 ### me()
 
 Returns
-`{person, name, role, roles, reads, writes, signIn, invited, join, visit}` to
-any caller, including a signed-out visitor at a `private` app, so a page can
+`{person, via, name, role, roles, reads, writes, signIn, invited, join, visit}`
+to any caller, including a signed-out visitor at a `private` app, so a page can
 always ask what the visitor may do. The fields are described below.
 
 ### operatorSend(say, context?)
@@ -745,16 +745,17 @@ answer:
          : 'Only members of this app can post.')
     } else if (!who.person) show('<input name="who" placeholder="Your name">')
 
-Both checks matter, and they apply to different visitors. On a `public` app, a
-guest who types before signing in is sent to sign in and comes back to an empty
-form. On an `open` app the guest's write succeeds, but the platform does not
-know who they are, so their rows have no `created.by` at all. If that page wants
-to show an author, it has to ask for a name and save it in a property of its
-own.
+On a `public` app, check `writes` before accepting input so the visitor can sign
+in before typing. On an `open` app, a signed-out visitor can create rows. The
+store records the verified browser in `created.via` even when there is no
+`created.by`. The browser ID identifies the row's owner while the visitor is
+signed out; it does not supply an author name.
 
 What `me()` returns:
 
 - `person`: their eid, `null` when signed out.
+- `via`: the verified browser ID, when available. This is the value to compare
+  with `created.via` for rows with no `created.by`. It is not a person eid.
 - `name`: what to call them, `null` when signed out. A name, never an email
   address.
 - `role`: `owner`, `editor`, `viewer`, or `null`: the highest level they hold.
@@ -849,8 +850,25 @@ to the same entities:
       task: {}, filed: { assignee: entry.created.by },   // {eid, name} writes as the eid
     })
 
-A guest on an `open` app has no name to return. Their `created.by` is null,
-which matches what `me()` told the page before they typed.
+### Identifying your rows
+
+In an `open` app, a signed-out browser has no `created.by` on the rows it
+creates. Include `created` in the rows you read and compare the row's stamps
+with `me()` to decide which rows to offer to edit:
+
+    const who = await me()
+    const isMine = (row) => {
+      const by = row.created?.by?.eid ?? row.created?.by
+      return by
+        ? by === who.person
+        : Boolean(who.via && row.created?.via === who.via)
+    }
+
+This checks the row's authorship, not every write permission. The store checks
+permissions independently. A browser ID does not grant access to someone else's
+row with a `created.by`. When the browser's guest work is attributed on sign-in,
+`created.by` names the account and the row still has the same eid. See
+[Signed-out ownership in open apps](./sharing.md#signed-out-ownership-in-open-apps).
 
 ## Seed data and imports
 

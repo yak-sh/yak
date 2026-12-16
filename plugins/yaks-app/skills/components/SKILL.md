@@ -93,8 +93,12 @@ returns your docs and a body reads back as the text you wrote.
 
 **`draft`** — `by` (eid), `place` (text), `text` (text), `via` (eid); the store
 sets `rev` (number). A person's unsent input, kept and synced across devices on
-the eid `draftEid(by, place)` from `@yaks/draft`. A guest's input carries `via`,
-the browser it was typed in, until sign-in hands it to a person. Write it with
+the eid `draftEid(by, place)` from `@yaks/draft`. A host that stores signed-out
+input through the draft gateway uses `draft.via` for the verified browser and
+can hand the draft to the person on sign-in. The public app client's `drafts()`
+helper instead keeps signed-out typing in a local recovery copy; see
+[Keeping typed input](./storage.md#keeping-typed-input-drafts). Neither case is
+the `created.via` stamp on an ordinary app row. Write a stored draft with
 `typed` to preserve concurrent input, and empty its text in the same batch as
 the action that sends it. Keep a local recovery copy until the store
 acknowledges that batch.
@@ -740,7 +744,8 @@ In an app shared between members (<https://yaks.app/docs/sharing.md>), every
 member reads every row. A component that declares **`personal`** beside its
 `properties` is the exception: each of its rows is private to one person, so a
 friend can use the same app and never see another person's rows. Owners and the
-editors also read only their own, and a guest who is not signed in reads none.
+editors also read only their own. In an `open` app, a signed-out browser can
+read its own private rows with `"personal": "by"`, not other browsers' rows.
 
 `personal` takes one of two values.
 
@@ -779,10 +784,13 @@ own mood: `query('.note')` returns only the rows whose `by` is them, and a
 (`member_add`, <https://yaks.app/docs/sharing.md>) and each person starts with
 none of the others' rows.
 
-A guest who is not signed in keeps rows of their own the same way, in an `open`
-app: a row they write with no `by` belongs to their browser, which reads and
-changes it. When they sign in through that browser it is still theirs, and their
-next write to it sets its `by` to them.
+In an `open` app, a signed-out browser can create a `"personal": "by"` row
+without the component's owner reference. The row is private to the verified
+browser in `created.via`. The person who signs in through that browser can read
+and edit the row, and their first write binds the component's owner reference to
+their account. This owner reference is separate from `created.by`, which
+[sign-in attribution](./sharing.md#signed-out-ownership-in-open-apps) fills in
+for the row's authorship.
 
 A business keeps things on its customers' private rows that the customer must
 not change, such as a quote or its review of an order before it goes to the

@@ -87,8 +87,12 @@ The same person and stable **place** find the same text on every device and in
 every tab. `bind` restores the field and keeps typing, including partial numbers
 in a text input with `inputmode="numeric"`. A recovery copy, scoped to the app
 and person, preserves pending input across reloads when the store is out of
-reach. Fields wait read-only until `me()` answers. A visitor who is not signed
-in types too: their text is kept in this browser and never written to the store.
+reach. Fields wait read-only until `me()` answers. For a signed-out visitor,
+this `drafts()` helper keeps unsent text in this browser, not in a store draft.
+This does not prevent the page from saving an ordinary row to an `open` app's
+shared store. The store stamps a saved row with `created.via` so the same
+browser can edit it, and sign-in can attribute the row to the account. See
+[Signed-out ownership in open apps](./sharing.md#signed-out-ownership-in-open-apps).
 
 Before replacing a field, call `unbind()`, then bind its replacement to the same
 place. Keep the desk across renders; `desk.close()` stops its bindings,
