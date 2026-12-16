@@ -7,7 +7,7 @@ import type { Actor, Comp } from '@yaks/graph'
 import { caught, type Context, spool } from '@yaks/tracker/report'
 import { files } from '@yaks/tracker/file'
 import type { Config } from './config.ts'
-import { runtimeRoot, runtimeStack } from './runtime.ts'
+import { runtimeRoot, runtimeSource, runtimeStack } from './runtime.ts'
 
 export let revision = async (): Promise<string | undefined> => {
   let pinned = runtimeRoot() ? system.env.get('YAK_RUNTIME_COMMIT') : undefined
@@ -55,6 +55,23 @@ export let scratch = (main: string, root: string): boolean =>
   root.startsWith('file:') && main.startsWith('file:') &&
     (!main.startsWith(root) || main.slice(root.length).includes('.scratch/'))
 
+/// experiment('file:///c/packages/cli/yak.ts', 'file:///run/3/', 'file:///c', 'file:///run/3') -> false
+/// experiment('file:///run/3/packages/cli/yak.ts', 'file:///run/3/', 'file:///c', 'file:///run/3') -> false
+/// experiment('file:///c/.scratch/a.ts', 'file:///run/3/', 'file:///c', 'file:///run/3') -> true
+/// experiment('file:///work/a.ts', 'file:///run/3/', 'file:///c', 'file:///run/3') -> true
+/** {@link scratch}, judged in the checkout a pinned runtime was copied from
+ * (./runtime.ts): its launcher's main module is the checkout's own file while
+ * this module runs from the private copy, or, relaunched, both are in the
+ * copy. Either way a `yak serve` there is the product, not an experiment.
+ * Outside a pinned runtime it is {@link scratch} itself. */
+export let experiment = (
+  main: string,
+  root: string,
+  from?: string,
+  to?: string,
+): boolean =>
+  scratch(runtimeSource(main, from, to), runtimeSource(root, from, to))
+
 let ROOT = new URL('../../', import.meta.url).href
 
 // What a report is told about its failure, or a promise of it while the
@@ -72,7 +89,7 @@ export let reporter = (
   (error: unknown, context?: Told): Promise<void>
   close: () => Promise<void>
 } => {
-  let file = config.tracker && !scratch(system.mainModule, ROOT)
+  let file = config.tracker && !experiment(system.mainModule, ROOT)
     ? spool(files(config.tracker.spool).append)
     : undefined
   let pending = new Set<Promise<void>>()
