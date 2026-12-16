@@ -70,6 +70,18 @@ export let specimens = (): Specimen[] => [
   ],
   ['Loading more', h(Loading, { state: false }, 'Loading more…')],
   [
+    'Loading-held, the room a list takes',
+    h(Loading, { state: false, mod: 'held' }, 'Loading…'),
+  ],
+  [
+    'Loading-late, said once the wait is long enough to notice',
+    h(Loading, { state: false, mod: 'late' }, h(Words, {}, 'Loading…')),
+  ],
+  [
+    'Loading-over, over rows already shown',
+    h(Loading, { state: false, mod: 'over' }, h(Words, {}, 'Updating…')),
+  ],
+  [
     'Loading, Mark',
     h(
       Loading,
