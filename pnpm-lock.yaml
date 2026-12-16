@@ -192,6 +192,7 @@ settings:
 patchedDependencies:
   '@cloudflare/puppeteer@1.4.0': 2f5547bad838b182f3ec3197f15badc7929d079a0d5f26c6b218b83a345dfbbf
   '@hyzyla/pdfium@3.0.0': 13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce
+  html2canvas-pro@2.6.6: c8f936c4cdbcf8470b466b597daa48c6f735d3f15884bef3e27324271e70c08f
   linkedom@0.18.15: 0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52
 
 importers:
@@ -2342,7 +2343,7 @@ importers:
         version: link:../ux
       html2canvas-pro:
         specifier: 2.6.6
-        version: 2.6.6
+        version: 2.6.6(patch_hash=c8f936c4cdbcf8470b466b597daa48c6f735d3f15884bef3e27324271e70c08f)
       lucide:
         specifier: 1.31.0
         version: 1.31.0
@@ -12167,7 +12168,7 @@ snapshots:
 
   html-rewriter-wasm@0.4.1: {}
 
-  html2canvas-pro@2.6.6: {}
+  html2canvas-pro@2.6.6(patch_hash=c8f936c4cdbcf8470b466b597daa48c6f735d3f15884bef3e27324271e70c08f): {}
 
   htmlparser2@10.1.0:
     dependencies:

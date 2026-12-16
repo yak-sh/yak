@@ -35,3 +35,6 @@ patchedDependencies:
   # Inspect the children of PDF forms before asking OCR to read them.
   '@hyzyla/pdfium@3.0.0': patches/@hyzyla__pdfium@3.0.0.patch
   linkedom@0.18.15: patches/linkedom@0.18.15.patch
+  # Read a computed value of several words (`contain: layout paint`) instead
+  # of throwing, which lost the whole page picture.
+  html2canvas-pro@2.6.6: patches/html2canvas-pro@2.6.6.patch

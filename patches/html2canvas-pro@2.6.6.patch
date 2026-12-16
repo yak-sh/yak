@@ -1,0 +1,66 @@
+diff --git a/dist/html2canvas-pro.cjs b/dist/html2canvas-pro.cjs
+index b0b0de0..8db085b 100644
+--- a/dist/html2canvas-pro.cjs
++++ b/dist/html2canvas-pro.cjs
+@@ -7037,7 +7037,7 @@ const parse = (context, descriptor, style) => {
+ 	tokenizer.write(rawValue);
+ 	const parser = new Parser(tokenizer.read());
+ 	Tokenizer.release(tokenizer);
+-	const result = (() => {
++	const read = () => {
+ 		switch (descriptor.type) {
+ 			case 2: {
+ 				const token = parser.parseComponentValue();
+@@ -7061,6 +7061,19 @@ const parse = (context, descriptor, style) => {
+ 				case "time": return time.parse(context, parser.parseComponentValue());
+ 			}
+ 		}
++	};
++	// A computed value can hold more than the one token a descriptor reads
++	// (`contain: layout paint`, `rotate: z 8deg`): a keyword descriptor reads
++	// the whole value, any other draws its initial value, and the page still paints.
++	const result = (() => {
++		try {
++			return read();
++		} catch (error) {
++			if (!(error instanceof SyntaxError)) throw error;
++			if (descriptor.type === 2) return descriptor.parse(context, rawValue.trim());
++			if (rawValue === descriptor.initialValue) throw error;
++			return parse(context, descriptor, descriptor.initialValue);
++		}
+ 	})();
+ 	if (!valueCache) {
+ 		valueCache = /* @__PURE__ */ new Map();
+diff --git a/dist/html2canvas-pro.esm.js b/dist/html2canvas-pro.esm.js
+index 761a633..5db5492 100644
+--- a/dist/html2canvas-pro.esm.js
++++ b/dist/html2canvas-pro.esm.js
+@@ -7033,7 +7033,7 @@ const parse = (context, descriptor, style) => {
+ 	tokenizer.write(rawValue);
+ 	const parser = new Parser(tokenizer.read());
+ 	Tokenizer.release(tokenizer);
+-	const result = (() => {
++	const read = () => {
+ 		switch (descriptor.type) {
+ 			case 2: {
+ 				const token = parser.parseComponentValue();
+@@ -7057,6 +7057,19 @@ const parse = (context, descriptor, style) => {
+ 				case "time": return time.parse(context, parser.parseComponentValue());
+ 			}
+ 		}
++	};
++	// A computed value can hold more than the one token a descriptor reads
++	// (`contain: layout paint`, `rotate: z 8deg`): a keyword descriptor reads
++	// the whole value, any other draws its initial value, and the page still paints.
++	const result = (() => {
++		try {
++			return read();
++		} catch (error) {
++			if (!(error instanceof SyntaxError)) throw error;
++			if (descriptor.type === 2) return descriptor.parse(context, rawValue.trim());
++			if (rawValue === descriptor.initialValue) throw error;
++			return parse(context, descriptor, descriptor.initialValue);
++		}
+ 	})();
+ 	if (!valueCache) {
+ 		valueCache = /* @__PURE__ */ new Map();
