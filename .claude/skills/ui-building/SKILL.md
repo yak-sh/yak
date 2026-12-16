@@ -1,17 +1,52 @@
 ---
 name: ui-building
 description: >
-  Use for anything a person sees or presses in browser or terminal: UI/UX
-  components, entity renderers, pages, lists, forms, styling and confusing/slow
-  screens. Covers ui, ux, tui, inspect, browse and visualize packages. Manual
-  proof is end-to-end-checks; app platform pages also use yaks-app.
+  Use for any visible or interactive change, even a copy, CSS, layout, or
+  keyboard fix. Covers pages, entity renderers, UI/UX components, and terminal
+  views. Try to break the UI while building it, then look at it yourself in a
+  browser before landing. For @yaks/ui or @yaks/ux, include the affected style
+  guide specimens at phone and desktop widths. Hosted apps also use yaks-app.
 ---
 
 # Building UI
 
-Start with two lookups: the
-[component lookup](../../../packages/ui/README.md#component-lookup) and the
-specimens in `/ui` or `yak ui` for how a screen looks, and the
+## Looking at it
+
+Try to break the UI while building it. Shape fixtures around the longest
+titles and names you see in live data, include older rows, and scroll through
+a crowded view. Try each state the change can show, including empty, slow
+loading, and failure. Look at those states yourself in each changed browser
+page from your checkout before landing, on a narrow 390 px phone and at
+1280 px. Fix what looks wrong and look again.
+
+- For a yaks.app checkout, use `stillPage` and `yak admin browse <path> --html .scratch/page.html`.
+  The default is a 390 px phone. Use `--width 1280 --height 800 --touch=false`
+  for desktop and distinct `--to` directories for the screenshots. Open the
+  images yourself. The [browser recipe](../end-to-end-checks/SKILL.md#a-live-page-in-a-browser)
+  shows the scratch code and how to drive a page with `--steps`.
+  A still drops scripts. For behavior that needs interaction, visit a fixture
+  built with your checkout's scripts and assets using `--mockup`, then use
+  `--steps` to drive it. For a hosted app, open its draft with `app_preview`
+  at both widths.
+- For @yaks/ui and @yaks/ux, also draw the kit's style guide from this checkout
+  (`/style-guide/ui` on yaks.app, `/ui` on the standalone host). At both widths,
+  look at each changed component in a page that uses it and scroll to its
+  variants in the guide. Use light and dark schemes and the affected themes
+  and skins. Add a specimen for any changed state the guide needs to show.
+- Read the changed terminal view with `lay`. In `yak ui`, `t` cycles the theme,
+  `s` the skin, and `j`/`k` walk the guide. Exercise behavior in process with
+  linkedom or `lay` ([end-to-end-checks](../end-to-end-checks/SKILL.md)).
+
+The browser runs on Cloudflare. Looking is part of building the screen
+(#15ce9bf9a5). Keep screenshots in `.scratch/` for your own review
+(#302292486b). Reread task feedback before landing. Once a platform change
+is live, revisit the changed state at both widths with `yak admin browse`
+using fixtures in `checks` and fix forward.
+
+## Start with the kit
+
+Use the [component lookup](../../../packages/ui/README.md#component-lookup)
+and style guide specimens for how a screen looks, and the
 [behavior lookup](../../../packages/ux/README.md#behavior-lookup) for what it
 does. For a floating panel use `Float` or the kit's `overlay` prop on a part
 such as `Choices` or `Menu`.
@@ -67,8 +102,7 @@ there when a value moves fast.
 
 Start by looking at what's built, on both shelves.
 
-The kit is how it looks. `yak ui` in a terminal, or `/ui` in a browser, shows
-every part in every variant; packages/ui/kit.ts lists them by group (Prose,
+The kit is how it looks. packages/ui/kit.ts lists the parts by group (Prose,
 Marks, Controls, Navigation, Lists, Page). A text box is `Field`, a dropdown is
 `Select`, a box and its send button on one line is `Composer`, and a list of pickable
 rows is `Choices`.
@@ -542,7 +576,7 @@ port runs.
 2. **While building:** carry each item over, or say on the task why it changed.
    Jeff's notes on the mockup change what they name, and nothing else.
 3. **After building:** open the mockup and the built page in the browser loop
-   (`yak admin browse`, the steps under Looking at it) at the same widths and
+   (`yak admin browse`, see [Looking at it](#looking-at-it)) at the same widths and
    the same moments: the first screen, mid-scroll and mid-animation frames
    (`{"swipe": …}` then `{"shot": …}` with a short `{"wait": …}`), and the end
    of the page. Compare each listed item side by side and fix what differs. Open
@@ -551,54 +585,5 @@ port runs.
    The visit serves its stylesheets, scripts and images with the page. Open the
    built page at its yaks.app address and use a separate `--to` directory so
    both sets of screenshots are available for comparison.
-
-This is part of building the screen, like reading your diff, not a gate.
-
-## Looking at it
-
-A screen is done when it reads well to someone using it. There is no Chrome or
-Chromium on this box and there are no browser tests, locally or in CI. Jeff's
-words: "remove chrome from this box please. no more chrome tests" (453d6a63).
-Page behavior runs in process with linkedom in Deno, terminal behavior with
-@yaks/tui's `lay`. There is no slow platform tier; checks start no server,
-workerd or child process. You still see every page you change, in Cloudflare's
-browser, before you land it and again once it is live. Jeff, 2026-11-23: "how
-come UI stuff ships without looking at it?" Seeing it is part of building the
-screen, the way reading your diff is, not a gate or a check script
-(#15ce9bf9a5).
-
-1. **Before landing:** draw each changed page from your checkout and look at it
-   at 390 px and 1280 px. In a scratch test (not landed),
-   `stillPage(k, path,
-   cookie, '.scratch/page.html')` from
-   workers/yak/probe.ts draws the page through the in-process kernel, with the
-   kit's sheet built and every stylesheet written in; then
-   `yak admin browse <path> --html .scratch/page.html` shows it at the live
-   page's address, phone width, and again with
-   `--width 1280 --height 800 --touch=false`. Read the screenshots in
-   `.scratch/browse/`, fix what looks wrong, look again. Seconds, no deploy. The
-   file has no scripts, so it shows what the server draws.
-2. **Platform checks after deployment:** open the changed page in `checks` with
-   `yak admin browse <path>` at both widths. Use fixture data and steps that
-   reach the changed menu, panel or dialog. Fix what looks off, forward.
-3. **Keep the screenshots to yourself.** Jeff looks at the site; he wants no
-   screenshots sent to him (#302292486b).
-
-- **What it does:** mount it in your own process and act on it as a person would
-  (`end-to-end-checks`): the web app on a linkedom document, the terminal
-  through @yaks/tui's `lay`. Read the text that shows and what a press changes.
-  Fill it with rows copied from the live graph, long titles and old data
-  included; a specimen's tidy sample hides what the owner's rows do to a screen.
-- **How it looks:** the style guide,
-  `/ui?theme=gouache|linen|everforest|rosepine&scheme=light|dark&skin=paper|pencil|ledger|base`,
-  and `yak ui` in a terminal (`t` cycles the theme, `s` the skin, `j`/`k` walk),
-  and the page itself in Cloudflare's browser (the steps above). Both themes,
-  light and dark, phone width and the terminal: each one catches what the others
-  hide, and faint text shows in light before anywhere else.
-- **Tests:** `deno task test packages/ui` (and `packages/ux`,
-  `packages/inspect`) runs the part tests and the guide's checks.
-- **The task:** review of a screen arrives as comments on its task, often while
-  you work. Read them again before you land a slice; what the owner saw is the
-  measure.
 
 When this skill is wrong or missing something, fix it in the same change.
