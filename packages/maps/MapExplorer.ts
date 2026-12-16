@@ -11,7 +11,13 @@ import {
   useState,
 } from 'react'
 import type { Map as MapLibre } from 'maplibre-gl'
-import { AppShell, Button, IconButton, Surface as Paint } from '@yaks/ui/parts'
+import {
+  AppShell,
+  Button,
+  Field,
+  IconButton,
+  Surface as Paint,
+} from '@yaks/ui/parts'
 // @ts-types="@yaks/ui/lucide"
 import layersIcon from 'lucide/dist/esm/icons/layers.mjs'
 // @ts-types="@yaks/ui/lucide"
@@ -461,13 +467,14 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
           ),
           details(selected),
         ),
-        h('input', {
-          className: 'Field MapExplorer_Search',
+        h(Field, {
+          className: 'MapExplorer_Search',
           type: 'search',
           value: search,
           placeholder: 'Find a place',
           'aria-label': 'Find a place',
-          onInput: (e) => setSearch(e.currentTarget.value),
+          onInput: (e: Event) =>
+            setSearch((e.currentTarget as HTMLInputElement).value),
         }),
         listed.length === 0 && h('p', {}, 'No places match.'),
         h(PlaceList, {

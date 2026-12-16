@@ -55,6 +55,7 @@
     "./Empty": "./Empty.ts",
     "./Field": "./Field.ts",
     "./Search": "./Search.ts",
+    "./search-fields": "./search-fields.ts",
     "./Select": "./Select.ts",
     "./placement": "./placement.ts",
     "./Button": "./Button.ts",

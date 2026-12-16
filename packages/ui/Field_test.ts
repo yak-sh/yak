@@ -8,6 +8,7 @@ import { render } from '@yaks/react/draw'
 import { actNow as act, useValue } from '@yaks/react/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { Field, moved } from './Field.ts'
+import { searchFields } from './search-fields.ts'
 
 test('an offset stays before the change, moves after it, and goes to the end of a span it was inside', () => {
   let cases: [string, string, number, number][] = [
@@ -103,4 +104,26 @@ test('a field given only a defaultValue shows it, drawn on the server', () => {
       .document.querySelector(lines ? 'textarea' : 'input')!
   equal(shown(true).textContent, 'A fox')
   equal(shown(false).getAttribute('value'), 'A fox')
+})
+
+test('clearing a server-rendered search focuses its own field and emits one edit', () => {
+  let box = renderToString(h(Field, {
+    type: 'search',
+    placeholder: 'Search',
+    defaultValue: 'Library',
+  }))
+  let { document } = parseHTML(`<html><body>${box}${box}</body></html>`)
+  searchFields(document)
+  searchFields(document)
+  let [first, second] = document.querySelectorAll('input')
+  let edits: string[] = []
+  document.addEventListener('input', (e) => {
+    edits.push((e.target as HTMLInputElement).value)
+  })
+  let focused = false
+  second.addEventListener('focus', () => focused = true)
+  document.querySelectorAll('button')[1].click()
+  equal([first.value, second.value], ['Library', ''])
+  equal(edits, [''])
+  equal(focused, true)
 })

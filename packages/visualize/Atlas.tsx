@@ -354,14 +354,6 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
         >
           <div className='Atlas_Toolbar'>
             <div className='Atlas_Search'>
-              <svg
-                className='Atlas_Search_Icon'
-                viewBox='0 0 20 20'
-                aria-hidden='true'
-              >
-                <circle cx='8' cy='8' r='5' />
-                <path d='m12 12 5 5' />
-              </svg>
               <Field
                 className='Atlas_SearchField Atlas_Input'
                 elRef={search}
@@ -376,23 +368,7 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
                   model.set({ listPage: 0 })
                 }}
               />
-              {state.filter
-                ? (
-                  <Button
-                    className='Atlas_Button'
-                    type='button'
-                    mod='quiet'
-                    aria-label='Clear anatomy search'
-                    onClick={() => {
-                      model.search('')
-                      model.set({ listPage: 0 })
-                      search.current?.focus()
-                    }}
-                  >
-                    ×
-                  </Button>
-                )
-                : <kbd className='Atlas_Key'>/</kbd>}
+              {!state.filter && <kbd className='Atlas_Key'>/</kbd>}
             </div>
             <label className='Atlas_Group'>
               <span className='Atlas_VisuallyHidden'>Anatomy group</span>

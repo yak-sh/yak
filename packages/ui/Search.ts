@@ -3,12 +3,11 @@ import { createElement as h, type FunctionComponent } from 'react'
 import { block, type Props } from './el.ts'
 import { Field } from './Field.ts'
 import { Form } from './Form.ts'
-import { Glyph } from './Glyph.ts'
 import type { Sheet } from './sheet.ts'
 import type { Specimen } from './theme.ts'
 import { Select } from './Select.ts'
 
-let Line = block(Form, 'Search', { Box: 'div', Status: 'span' })
+let Line = block(Form, 'Search', { Status: 'span' })
 
 /** A named search field. Children are additional query fields, such as sort
  * order. For a list already on the page, give its row and group selectors to
@@ -34,20 +33,15 @@ export let Search: FunctionComponent<
       'data-search-groups': groups,
       ...form,
     },
-    h(
-      Line.Box,
-      null,
-      h(Glyph, { of: 'search' }),
-      h(Field, {
-        type: 'search',
-        name: 'q',
-        defaultValue,
-        autoComplete: 'off',
-        placeholder: 'Search',
-        'aria-label': label,
-        'aria-controls': controls,
-      }),
-    ),
+    h(Field, {
+      type: 'search',
+      name: 'q',
+      defaultValue,
+      autoComplete: 'off',
+      placeholder: 'Search',
+      'aria-label': label,
+      'aria-controls': controls,
+    }),
     children,
     items || form['data-search-get'] != null
       ? h(Line.Status, {
@@ -64,7 +58,6 @@ export let description =
 /** The same line in a terminal. */
 export let sheet = (): Sheet => ({
   Search: { row: true, spaced: true },
-  Search_Box: { row: true },
 })
 /** The field alone and beside an order. */
 export let specimens = (): Specimen[] => [

@@ -9,6 +9,9 @@
  * A field of `type: 'file'` is a place to drop a file on or press to choose
  * one (./Drop.ts `FileDrop`), never the browser's own file button.
  *
+ * A search field has its own magnifier and clear button. A page drawn on
+ * the server binds `searchFields` once. Browser components bind themselves.
+ *
  * Once drawn, a text field owns what is typed in it. A `value` is shown when
  * it changes, as a draft synced from elsewhere does, and the caret and
  * selection move with the text around them (`moved`), so typing in the
@@ -29,12 +32,18 @@ import {
 } from 'react'
 import { bare, Surface, well } from './Surface.ts'
 import { Select } from './Select.ts'
+import { Glyph } from './Glyph.ts'
+import { IconButton } from './IconButton.ts'
+import { searchFields } from './search-fields.ts'
+// @ts-types="./lucide.d.ts"
+import close from 'lucide/dist/esm/icons/x.mjs'
 import { FileDrop, type FileDropProps } from './Drop.ts'
 import { el, type Part, type Props } from './el.ts'
 import type { Colors, Native, Specimen, Style } from './theme.ts'
 
 let name = 'Field'
 let Input: Part = el(Surface.Well, name)
+let Search = el('span', 'Field_Search')
 let tagOf = (lines?: boolean) => lines ? 'textarea' : 'input'
 
 /** What a field takes besides a part's props. */
@@ -113,6 +122,10 @@ let show = (el: Typed, value: string) => {
   )
 }
 
+let bindSearch = (node: HTMLElement | null) => {
+  if (node) searchFields(node.ownerDocument)
+}
+
 /** A text field, a Select given `choose`, or a drop zone for a file. */
 export let Field: FunctionComponent<FieldProps> = (props) =>
   props.choose
@@ -124,6 +137,19 @@ export let Field: FunctionComponent<FieldProps> = (props) =>
       caret: undefined,
       as: undefined,
     })
+    : props.type == 'search'
+    ? h(
+      Search,
+      { elRef: bindSearch },
+      h(Glyph, { of: 'search' }),
+      h(Typing, props),
+      h(IconButton, {
+        className: 'Field_Clear',
+        mod: 'quiet',
+        of: close,
+        label: 'Clear search',
+      }),
+    )
     : h(Typing, props)
 
 let Typing: FunctionComponent<FieldProps> = (
@@ -215,6 +241,8 @@ export let description = 'A text field: one line to type in, or several.'
 
 /** Typed text is ink, whatever it sits in. */
 export let sheet = (c: Colors): Sheet => ({
+  Field_Search: { row: true },
+  Field_Clear: { hidden: true },
   Field: { fg: c.text, bg: c.surface, border: c.border },
   'Field-bare': { fg: c.text },
 })
@@ -272,6 +300,15 @@ export let specimens = (): Specimen[] => [
       placeholder: 'Write a note…',
       value: 'set',
       'aria-label': 'Note',
+    }),
+  ],
+  [
+    'Field, search',
+    h(Field, {
+      type: 'search',
+      placeholder: 'Search everywhere',
+      defaultValue: 'All updates',
+      'aria-label': 'Search everywhere',
     }),
   ],
   [

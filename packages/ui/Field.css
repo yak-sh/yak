@@ -26,3 +26,42 @@
   outline: 0;
   padding: 0;
 }
+
+.Field_Search {
+  display: block;
+  position: relative;
+  min-inline-size: 0;
+}
+.Field_Search > .Glyph {
+  position: absolute;
+  inset-inline-start: .75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+  z-index: 1;
+}
+.Field_Search > input.Field {
+  appearance: textfield;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding-inline-start: 2.35rem;
+
+  &:not(:placeholder-shown) {
+    padding-inline-end: max(var(--control-height), var(--tap));
+  }
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+  &::-moz-search-clear-button {
+    display: none;
+  }
+}
+.Field_Search > .Field_Clear {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 0;
+}
+.Field_Search > .Field:is(:placeholder-shown, :disabled, :read-only) + .Field_Clear {
+  display: none;
+}

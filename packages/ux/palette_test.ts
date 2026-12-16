@@ -228,3 +228,14 @@ test('the chosen shortcut runs after closing and may fall back to its link', () 
       equal(opened, [invite.href])
     },
   ))
+
+test('clearing the palette cancels the query and shows the opening choices', () =>
+  withPalette(async ({ get, field, requests }) => {
+    await act(() => get('span').click())
+    await act(() => get('dialog [data-tip="Clear search"]').click())
+    equal(field().value, '')
+    equal(requests.map(({ q, signal }) => [q, signal.aborted]), [
+      ['Inbox', true],
+      ['', false],
+    ])
+  }))

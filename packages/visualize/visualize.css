@@ -388,13 +388,8 @@
   border-color: var(--link);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 12%, transparent);
 }
-.Atlas_Search_Icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 1.5;
+.Atlas_Search > .Field_Search {
+  flex: 1;
 }
 .Atlas_SearchField {
   width: 100%;

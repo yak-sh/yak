@@ -354,8 +354,7 @@ ${
       ? `<script type="module" src="${module('_sending.js')}"></script>`
       : ''
   }${
-    framed || main.includes('data-search-items=') ||
-      main.includes('data-search-get=')
+    framed || main.includes('type="search"')
       ? `<script type="module" src="${module('_search.js')}"></script>`
       : ''
   }${
