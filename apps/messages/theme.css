@@ -1,24 +1,41 @@
-html {
+/* One set of design tokens for Messages and the shared UI kit. */
+html[data-yak-kit] {
   color-scheme: light dark;
-  --paper: light-dark(var(--church-paper, #faf8f3), #1d2420);
-  --card: light-dark(var(--church-card, #fdfcf9), #27312b);
-  --ink: light-dark(var(--church-ink, #1d1b17), #eef3ef);
-  --muted: light-dark(var(--church-muted, #77726a), #b7c9bf);
-  --line: light-dark(var(--church-line, #e2ddd2), #5e6d63);
-  --accent: light-dark(var(--church-accent, #2f5d50), var(--church-accent-dark, #a6d8c6));
-  --accent-ink: light-dark(var(--church-accent-ink, #fff), #1d2420);
-  --soft: light-dark(var(--church-soft, #e5ebe5), #34453b);
+  --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --size: 15px;
+  --small: 13px;
+  --h1: 1.75rem;
+  --h2: 1rem;
+  --h3: .9375rem;
+  --gap: 1rem;
+  --radius: 8px;
+  --panel-radius: calc(var(--radius) + 2px);
+  --control-height: 2.5rem;
+  --control-small: 2.125rem;
+  --button-weight: 600;
+  --paper: light-dark(#f4f6f5, #191f1c);
+  --rail: light-dark(#e9eeeb, #202924);
+  --card: light-dark(#fff, #242d28);
+  --ink: light-dark(#182620, #eff5f1);
+  --muted: light-dark(#53655d, #b3c5bb);
+  --dim: var(--muted);
+  --line: light-dark(#d5e0d9, #42554a);
+  --accent: light-dark(var(--church-action, #2f5d50), var(--church-action-dark, #aaddc8));
+  --soft: color-mix(in srgb, var(--accent) 12%, var(--card));
+  --row-hover: color-mix(in srgb, var(--accent) 6%, var(--card));
   --bg: var(--paper);
   --surface: var(--card);
   --text: var(--ink);
+  --link: var(--accent);
+  --heading: var(--ink);
   --border: var(--line);
-  --border2: var(--line);
-  --bad: light-dark(#a33a2b, #f4a79a);
+  --border2: light-dark(#83978b, #71887a);
+  --bad: light-dark(#a12b26, #ffb3a9);
   --negative: var(--bad);
-  --tap: 48px;
-  --hf: Georgia, serif;
-  --bf: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font: var(--bf);
-  --size: 17px;
-  --top: 64px;
+  --shadow: 0 6px 22px #13291e1a;
+}
+@media (max-width: 740px), (pointer: coarse) {
+  html[data-yak-kit] {
+    --tap: 44px;
+  }
 }

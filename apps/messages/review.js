@@ -84,8 +84,7 @@ export let confirm = (
     }?`
     : `Send to ${plural(to.length, 'person', 'people')} on the ${g?.name} list?`
   return html`
-    <div class="confirm" id="broadcast-review" tabindex="-1"
-      aria-labelledby="confirm-title">
+    <div class="confirm" id="broadcast-review">
         <h3 id="confirm-title">${title}</h3>
         <blockquote>${signed(m.church?.name, body)}</blockquote>
         ${review
@@ -126,18 +125,16 @@ export let confirm = (
           : ''}
         <div class="actions">
           ${button({
+            type: 'button',
+            'data-act': 'cancel',
+            disabled: !!sending,
+          }, 'Back to message')}
+          ${button({
             mod: 'go',
-            class: 'send-action',
             type: 'button',
             'data-act': 'send',
             disabled: !to.length || long || sending,
           }, sending ? 'Sending…' : 'Send now')}
-          ${button({
-            class: 'send-action',
-            type: 'button',
-            'data-act': 'cancel',
-            disabled: !!sending,
-          }, 'Not yet')}
         </div>
       </div>
   `

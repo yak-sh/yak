@@ -25,33 +25,60 @@ let TABS = [
   ['lists', 'Lists'],
 ]
 
-/** The header and tab bar around a screen. */
-export let frame = (m, tab, waiting) => {
-  let tabs = TABS.map(([k, label]) =>
-    html`
-      <a href="${k}" class="Tabs_Tab MessageTab${tab == k
-        ? ' Tabs_Tab-on'
-        : ''}"
-        ${tab == k ? html`aria-current="page"` : ''}>${icon(
-          k,
-        )}<span class="MessageTab_Label">${label}${k == 'inbox' && waiting
-          ? html`<b class="Tabs_Badge">${waiting}</b>`
-          : ''}</span></a>
-    `
-  )
-  return {
-    top: html`
-      <a class="brand"
-        href="inbox"><b class="brand_Name">${m.church?.name ||
-          'Church'}</b><small class="brand_Label">Messages</small></a><nav
-        class="Tabs MessageTabs" aria-label="Sections">${tabs}</nav>
-    `,
-    bottom: html`${tabs}`,
-  }
-}
+/** One navigation for desktop and phone, using the kit's SideNav links. */
+export let frame = (m, tab, waiting) =>
+  html`
+    <a class="brand" href="inbox">
+      <span class="brand_Mark">${icon('message')}</span>
+      <span class="brand_Text"><b>Messages</b><small>${m.church?.name ||
+        'Church'}</small></span>
+    </a>
+    <nav class="SideNav app-nav" aria-label="Sections">
+      ${TABS.map(([k, label]) =>
+        html`
+          <a href="${k}" class="SideNav_Link${tab == k
+            ? ' SideNav_Link-on'
+            : ''}"
+            ${tab == k ? html`aria-current="page"` : ''}>
+            <span class="SideNav_Mark">${icon(k)}</span><span>${label}</span>
+            ${k == 'inbox' && waiting
+              ? html`<span class="nav-count" aria-label="${waiting} waiting">${waiting}</span>`
+              : ''}
+          </a>
+        `
+      )}
+    </nav>
+  `
+
+let heading = (title, description, actions = '') =>
+  html`
+    <header class="page-heading">
+      <div><h1>${title}</h1>${description
+        ? html`<p class="muted">${description}</p>`
+        : ''}</div>
+      ${actions}
+    </header>
+  `
+let panel = (title, content, classes = '') =>
+  html`
+    <section class="Card_Frame workspace-panel ${classes}">
+      <header class="panel-head"><h2>${title}</h2></header>${content}
+    </section>
+  `
+let empty = (glyph, title, description, actions = '') =>
+  html`
+    <div class="workspace-empty">
+      <span class="empty-mark">${icon(
+        glyph,
+      )}</span><p class="empty-title">${title}</p>
+      ${description ? html`<p class="muted">${description}</p>` : ''}${actions}
+    </div>
+  `
 
 let avatar = (name) =>
-  html`<span class="avatar" aria-hidden="true">${initials(name)}</span>`
+  html`<span class="avatar" aria-hidden="true">${
+    /^\D*\d/.test(name) ? icon('message') : initials(name)
+  }</span>`
 let back = (href, label) =>
   html`<a class="back" href="${href}">${icon('back')}${label}</a>`
 let readOnly = html`
@@ -61,36 +88,65 @@ let readOnly = html`
 
 // ---------- inbox ----------
 
-export let inbox = (m, ui) => {
+let inboxRows = (m, ui, selected) => {
   let all = conversations(m)
   let open = all.filter((c) => c.waiting), done = all.filter((c) => !c.waiting)
   let row = (c) =>
-    html`<a class="row ${c.waiting ? 'new' : ''}" href="inbox/${c.number}">
-      ${avatar(c.name)}
-      <span class="grow"><b class="row_Title">${c.name}</b><span class="snip">${
-      c.last.out ? 'You: ' : ''
-    }${c.last.body}</span>${
-      c.last.out && c.last.state != 'delivered'
-        ? html`<span class="small">${state(c.last)}</span>`
-        : ''
-    }</span>
-      <span class="when">${when(c.last.at, ui.now)}</span>
-    </a>`
-  return html`<h1>Inbox</h1>
-    ${
-    open.length ? html`<div class="rows">${open.map(row)}</div>` : html`
-      <p
-        class="empty">Nothing is waiting. When someone texts the church, their message shows up here.</p>
+    html`
+      <a class="row ${c.waiting ? 'new' : ''}" href="inbox/${c.number}"
+        ${c.number == selected ? html`aria-current="page"` : ''}>
+        ${c.person ? profileAvatar(c.person) : avatar(c.name)}
+        <span class="grow"><b class="row_Title">${c
+          .name}</b><span class="snip">${c.last.out ? 'You: ' : ''}${c.last
+          .body}</span>${c.last.out && c.last.state != 'delivered'
+          ? html`<span class="small">${state(c.last)}</span>`
+          : ''}</span>
+        <span class="when">${when(c.last.at, ui.now)}</span>
+      </a>
     `
-  }
-    ${
-    done.length
-      ? html`
-        <h2>Answered</h2>
-        <div class="rows">${done.slice(0, 50).map(row)}</div>
-      `
-      : ''
-  }`
+  return html`
+    <div class="inbox-queue">
+      <h2 class="queue-heading">Waiting <span class="quantity">${open
+        .length}</span></h2>
+      ${open.length
+        ? html`<div class="rows">${open.map(row)}</div>`
+        : html`<p class="quiet-empty">No conversations waiting.</p>`}
+      <h2 class="queue-heading">Answered <span class="quantity">${done
+        .length}</span></h2>
+      ${done.length
+        ? html`<div class="rows">${done.slice(0, 50).map(row)}</div>`
+        : html`<p class="quiet-empty">No answered conversations.</p>`}
+    </div>
+  `
+}
+
+export let inbox = (m, ui, who, number) => {
+  let hasAny = conversations(m).length > 0
+  return html`
+    <div class="inbox-layout${number ? ' inbox-detail' : ''}">
+      <section class="inbox-master" aria-label="Inbox conversations">
+        <header class="inbox-heading">${number
+          ? html`<p class="inbox-title">Inbox</p>`
+          : html`<h1>Inbox</h1>`}</header>
+        ${inboxRows(m, ui, number)}
+      </section>
+      ${number
+        ? html`<section class="thread-pane" aria-label="Conversation">${
+          thread(m, number, who, ui)
+        }</section>`
+        : html`
+          <section class="inbox-placeholder" aria-label="Conversation">
+            ${empty(
+              'message',
+              hasAny ? 'Select a conversation' : 'No conversations yet',
+              hasAny
+                ? 'Choose a conversation to read its messages.'
+                : 'Incoming texts to the church appear in Inbox.',
+            )}
+          </section>
+        `}
+    </div>
+  `
 }
 
 // The line (voip.ms) reports a text accepted, not that a phone received it,
@@ -129,9 +185,9 @@ let action = (t, who) => {
 export let thread = (m, number, who, ui) => {
   let c = conversations(m).find((c) => c.number == number)
   if (!c) {
-    return html`${back('inbox', 'Inbox')}<p class="empty">No messages with ${
-      shown(number)
-    }.</p>`
+    return html`${back('inbox', 'Inbox')}${
+      heading('Conversation')
+    }<p class="empty">No messages with ${shown(number)}.</p>`
   }
   let lists = c.person
     ? [...m.groups.values()].filter((g) =>
@@ -203,14 +259,15 @@ export let thread = (m, number, who, ui) => {
     `
     : readOnly
   return html`
-    ${back('inbox', 'Inbox')}
-        <header
-      class="who">${avatar(c.name)}<div><h1 class="who_Title">${c
+    <div class="thread-back">${back('inbox', 'Inbox')}</div>
+    <header
+      class="who">${c.person
+        ? profileAvatar(c.person)
+        : avatar(c.name)}<div><h1 class="who_Title">${c
         .name}</h1><p class="muted">${shown(c.number)}${lists.length
         ? ` · ${lists.join(', ')}`
         : ''}${c.person ? '' : ' · not in the directory'}</p></div></header>
-        <div class="bubbles">${bubbles}</div>
-        ${answer}
+    <div class="thread-body"><div class="bubbles">${bubbles}</div>${answer}</div>
   `
 }
 
@@ -230,23 +287,23 @@ export let send = (m, who, ui) => {
           let n = recipientCount(m, g.eid)
           return html`
             <label
-              class="choice"><input class="choice_Input" type="radio" name="group" id="recipient-${g
+              class="Check choice"><input class="Check_Input choice_Input" type="radio" name="group" id="recipient-${g
                 .eid}" value="${g
                 .eid}" ${g.eid == pick
                 ? 'checked'
-                : ''} data-act="pick"><span class="choice_Text"><b>${g
-                .name}</b><small class="choice_Count">${plural(
+                : ''} data-act="pick"><span class="Check_Label choice_Text"><b>${g
+                .name}</b><small class="Check_Note choice_Count">${plural(
                   n,
                   g.numbers ? 'number' : 'person',
                   g.numbers ? 'numbers' : 'people',
                 )}</small></span></label>
           `
         })}
-        <label class="choice"><input class="choice_Input choice_Numbers" type="radio" name="group" id="recipient-numbers"
+        <label class="Check choice"><input class="Check_Input choice_Input choice_Numbers" type="radio" name="group" id="recipient-numbers"
           value="${NUMBERS}" ${pick == NUMBERS
             ? 'checked'
             : ''} data-act="pick">
-          <span class="choice_Text"><b>Phone numbers</b></span></label>
+          <span class="Check_Label choice_Text"><b>Phone numbers</b></span></label>
           <div class="number-field">
             <label for="broadcast-numbers"
               class="label">Paste or type phone numbers</label>
@@ -277,24 +334,35 @@ export let send = (m, who, ui) => {
         readonly: !!ui.confirm,
       })}
       <p class="hint" id="broadcast-count">${count(m, ui.body)}</p>
-      ${ui.confirm ? confirm(m, ui.confirm, ui.body, ui) : button(
-        { mod: 'go', class: 'send-action', type: 'submit' },
+      ${button(
+        {
+          mod: 'go',
+          class: 'send-action',
+          type: 'submit',
+          disabled: !!ui.confirm,
+        },
         icon('send'),
-        'Review and send',
+        'Review message',
       )}
     `,
   )
-  return html`<h1>Send a message</h1>
-    ${compose}
-    <h2>Sent</h2>
-    ${
-    past.length
-      ? html`<div class="rows">${past.map((b) => sentRow(m, b, ui))}</div>`
-      : html`
-        <p
-          class="empty">Messages the church sends are listed here, with who got them.</p>
-      `
-  }`
+  return html`${heading('Send')}
+    <div class="workspace-grid">
+      ${panel('New message', html`<div class="panel-body">${compose}</div>`)}
+      ${
+    panel(
+      'Sent',
+      past.length
+        ? html`<div class="rows">${past.map((b) => sentRow(m, b, ui))}</div>`
+        : empty(
+          'history',
+          'No sent messages',
+          'Sent messages and their delivery status appear here.',
+        ),
+      'sent-panel',
+    )
+  }
+    </div>`
 }
 
 let summary = (r) =>
@@ -328,8 +396,8 @@ let sentRow = (m, b, ui) =>
 export let sent = (m, eid, who, ui) => {
   let b = m.broadcasts.get(eid)
   if (!b) {
-    return html`${
-      back('send', 'Send')
+    return html`${back('send', 'Send')}${
+      heading('Sent message')
     }<p class="empty">That message is not here.</p>`
   }
   let r = receipt(m, eid)
@@ -354,13 +422,24 @@ export let sent = (m, eid, who, ui) => {
     : 'To a list'
   return html`
     ${back('send', 'Send')}
-        <h1>${title}</h1>
-        <p class="muted">${when(b.at, ui.now)}${b.by ? ` · by ${b.by}` : ''}</p>
-        <blockquote>${b.body}</blockquote>
-        <p class="tally" role="status">${summary(r)}</p>
+    ${heading(title, html`${when(b.at, ui.now)}${b.by ? ` by ${b.by}` : ''}`)}
+    <div class="workspace-grid receipt-grid">
+      ${panel(
+        'Message',
+        html`
+          <div class="panel-body">
+            <blockquote>${b.body}</blockquote>
+          </div>
+        `,
+      )}
+      <section class="Card_Frame workspace-panel delivery-panel">
+        <header class="panel-head"><h2>Delivery</h2><p class="tally muted" role="status">${summary(
+          r,
+        )}</p></header>
+        <div class="panel-body delivery-body">
         ${r.bounced.length
           ? html`
-            <h2>Not sent</h2>
+            <h3>Not sent</h3>
             ${retry
               ? html`<p class="muted">You can resend to recipients who still have consent.</p>`
               : ''}
@@ -389,19 +468,22 @@ export let sent = (m, eid, who, ui) => {
         }).map(([key, heading]) =>
           r[key].length
             ? html`
-              <h2>${heading}</h2>
+              <h3>${heading}</h3>
               <ul class="people">${r[key].map(person)}</ul>
             `
             : ''
         )}
         ${r.skipped.length
           ? html`
-            <h2>Skipped</h2>
+            <h3>Skipped</h3>
             <ul class="people">${r.skipped.map((entry) =>
               numberRow({ ...entry, person: m.byNumber.get(entry.number) })
             )}</ul>
           `
           : ''}
+        </div>
+      </section>
+    </div>
         ${who.writes && b.numbers?.length > r.skipped.length && !b.group
           ? html`
             <details class="Card_Frame add" id="save-group">
@@ -436,42 +518,62 @@ let groupSize = (g) =>
 
 export let lists = (m, who) => {
   let groups = [...m.groups.values()]
-  return html`<h1>Lists</h1>
-    <div class="rows">${
-    groups.map((g) =>
-      html`
-        <a class="row"
-          href="lists/${g.eid}"><span class="grow"><b class="row_Title">${g
-            .name}</b><span class="muted small">${groupSize(
-              g,
-            )}</span></span>${icon('next')}</a>
-      `
+  return html`${heading('Lists')}
+    <div class="workspace-grid">
+      ${
+    panel(
+      'Texting lists',
+      html`<div class="rows">${
+        groups.map((g) =>
+          html`
+            <a class="row" href="lists/${g.eid}">
+              <span class="row-mark">${icon('lists')}</span>
+              <span class="grow"><b class="row_Title">${g
+                .name}</b><span class="muted small">${groupSize(
+                  g,
+                )}</span></span>${icon('next')}
+            </a>
+          `
+        )
+      }
+        <a class="row" href="stopped">
+          <span class="row-mark">${icon('shield')}</span>
+          <span class="grow"><b class="row_Title">Opted out</b><span class="muted small">${
+        plural(m.stopped.size, 'number')
+      } texted STOP</span></span>${icon('next')}
+        </a></div>`,
     )
   }
-    <a class="row" href="stopped"><span class="grow"><b class="row_Title">Opted out</b><span class="muted small">${
-    plural(m.stopped.size, 'number')
-  } texted STOP</span></span>${icon('next')}</a></div>
     ${
     who.writes
       ? html`
-        ${form(
-          { class: 'inline', 'data-form': 'group' },
-          html`
-            <label for="group-name" class="label">New list</label>
-            <div
-              class="field">${field({
-                class: 'field_Input',
-                id: 'group-name',
-                name: 'list',
-                placeholder: 'Like “Youth parents”',
-                required: true,
-                autocomplete: 'off',
-              })}${button({ type: 'submit' }, icon('plus'), 'Make list')}</div>
-          `,
+        ${panel(
+          'New list',
+          html`<div class="panel-body">${
+            form(
+              { class: 'inline', 'data-form': 'group' },
+              html`
+                <label for="group-name" class="label">List name</label>
+                <div
+                  class="field">${field({
+                    class: 'field_Input',
+                    id: 'group-name',
+                    name: 'list',
+                    placeholder: 'Like “Youth parents”',
+                    required: true,
+                    autocomplete: 'off',
+                  })}${button(
+                    { type: 'submit' },
+                    icon('plus'),
+                    'Create list',
+                  )}</div>
+              `,
+            )
+          }</div>`,
         )}
       `
       : ''
-  }`
+  }</div>`
 }
 
 let directory = '/directory/'
@@ -495,8 +597,8 @@ let profileAvatar = (p) =>
 export let list = (m, eid, who, ui) => {
   let g = m.groups.get(eid)
   if (!g) {
-    return html`${
-      back('lists', 'Lists')
+    return html`${back('lists', 'Lists')}${
+      heading('List')
     }<p class="empty">That list is not here.</p>`
   }
   let left = new Map(
@@ -564,13 +666,16 @@ export let list = (m, eid, who, ui) => {
   let on = new Set(g.members.map((x) => x.person.eid))
   let found = ui.words != null ? findPeople(m, ui.words, on).slice(0, 30) : []
   let add = !who.writes || g.numbers ? '' : html`
-    <section class="Card_Frame add">
-      <h2 class="add_Title">Add people</h2>
+    <section class="Card_Frame workspace-panel add">
+      <header class="panel-head">
+        <h2>Add people</h2>
+      </header>
+      <div class="panel-body">
       <p
         class="muted small">Only add people who asked to get texts from ${m
           .church?.name ||
           'the church'}. Adding them records that they agreed.</p>
-      <label for="find" class="sr">Find someone in the directory</label>
+      <label for="find" class="label">Find someone in the directory</label>
       ${field({
         class: 'add_Input',
         id: 'find',
@@ -601,19 +706,37 @@ export let list = (m, eid, who, ui) => {
               )}
             `}</li>
         `
-      )}</ul>
+      )}</ul>${ui.words?.trim() && !found.length
+        ? html`<p class="quiet-empty">No matching people to add.</p>`
+        : ''}
+      </div>
     </section>
   `
   return html`${back('lists', 'Lists')}
-    <h1>${g.name}</h1>
-    <div class="list-meta"><p class="muted">${groupSize(g)}</p>
-      <a href="${directory}" class="profile-link">Church Directory</a></div>
-    ${add}
     ${
-    members.length
-      ? html`<ul class="people list-members">${members}</ul>`
-      : html`<p class="empty">No one is on this list yet.</p>`
+    heading(
+      g.name,
+      groupSize(g),
+      html`
+        <a href="${directory}"
+          class="profile-link directory-link">Church Directory ${icon(
+            'next',
+          )}</a>
+      `,
+    )
   }
+    <div class="workspace-grid list-grid${add ? ' list-grid-editable' : ''}">
+      ${add}
+      ${
+    panel(
+      g.numbers ? 'Phone numbers' : 'Members',
+      members.length
+        ? html`<ul class="people list-members">${members}</ul>`
+        : empty('lists', g.numbers ? 'No phone numbers' : 'No members yet', ''),
+      'members-panel',
+    )
+  }
+    </div>
     ${
     who.writes
       ? html`
@@ -633,38 +756,53 @@ export let stoppedList = (m, ui) => {
   let rows = [...m.stopped].sort((a, b) => b[1].localeCompare(a[1]))
   return html`
     ${back('lists', 'Lists')}
-        <h1>Opted out</h1>
-        <p
-      class="muted">These numbers texted STOP. The church can't text them until they text START.</p>
-        ${rows.length
-          ? html`<ul class="people">${
-            rows.map(([n, at]) =>
-              html`
-                <li
-                  class="people_Person person"><span class="grow"><b>${m
-                    .byNumber
-                    .get(n)?.name ||
-                    shown(n)}</b><span class="muted small">${shown(n)} · ${when(
-                      at,
-                      ui.now,
-                    )}</span></span></li>
-              `
-            )
-          }</ul>`
-          : html`<p class="empty">Nobody has opted out.</p>`}
+    ${heading(
+      'Opted out',
+      "These numbers texted STOP. The church can't text them until they text START.",
+    )}
+    ${panel(
+      'Phone numbers',
+      rows.length
+        ? html`<ul class="people">${
+          rows.map(([n, at]) =>
+            html`
+              <li
+                class="people_Person person"><span class="grow"><b>${m
+                  .byNumber
+                  .get(n)?.name ||
+                  shown(n)}</b><span class="muted small">${shown(n)} · ${when(
+                    at,
+                    ui.now,
+                  )}</span></span></li>
+            `
+          )
+        }</ul>`
+        : empty('shield', 'Nobody has opted out.', ''),
+      'opted-panel',
+    )}
   `
 }
 
 /** The screen a path names, and the tab it sits under. */
 export let screen = (m, path, who, ui) => {
   let [head, id] = path.split('/')
-  if (head == 'send') return { tab: 'send', body: send(m, who, ui) }
+  if (head == 'send') {
+    return {
+      tab: 'send',
+      body: send(m, who, ui),
+      review: who.writes && ui.confirm
+        ? confirm(m, ui.confirm, ui.body, ui)
+        : null,
+    }
+  }
   if (head == 'sent') return { tab: 'send', body: sent(m, id, who, ui) }
-  if (head == 'lists' && id) return { tab: 'lists', body: list(m, id, who, ui) }
+  if (head == 'lists' && id) {
+    return { tab: 'lists', body: list(m, id, who, ui) }
+  }
   if (head == 'lists') return { tab: 'lists', body: lists(m, who) }
   if (head == 'stopped') return { tab: 'lists', body: stoppedList(m, ui) }
   if (head == 'inbox' && id) {
-    return { tab: 'inbox', body: thread(m, decodeURIComponent(id), who, ui) }
+    return { tab: 'inbox', body: inbox(m, ui, who, decodeURIComponent(id)) }
   }
-  return { tab: 'inbox', body: inbox(m, ui) }
+  return { tab: 'inbox', body: inbox(m, ui, who) }
 }

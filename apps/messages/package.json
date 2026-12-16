@@ -1,6 +1,8 @@
 {
   "dependencies": {
     "@yaks/mail": "platform",
-    "@yaks/ui": "platform"
+    "@yaks/ui": "platform",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
   }
 }

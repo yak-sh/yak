@@ -1,6 +1,9 @@
 // The page: reads the store, draws the screen the address names, and turns
 // what the person does into writes.
 import './kit.js'
+import { button } from './controls.js'
+import { html } from './html.js'
+import { mountDialog } from './modal.js'
 import { foldMenus } from '@yaks/ui/menus-browser'
 import { apply, drafts, me, morph, router, subscribe } from './api/client.js'
 import {
@@ -37,6 +40,28 @@ let ui = { words: null, group: null, confirm: null, body: '' }
 let bound = []
 let base = new URL(document.baseURI)
 let main = document.getElementById('main')
+let closeDialog = () => {
+  if (ui.sending || ui.deleting) return
+  let review = !!ui.confirm
+  ui.confirm = null
+  ui.drop = null
+  draw()
+  if (review) {
+    requestAnimationFrame(() => {
+      if (!dialog.open && path() == 'send') {
+        document.getElementById('broadcast-text')?.focus()
+      }
+    })
+  }
+}
+let { dialog, title: dialogTitle, body: dialogBody } = mountDialog(
+  document.getElementById('dialogs'),
+  closeDialog,
+)
+dialog.addEventListener('cancel', (event) => {
+  event.preventDefault()
+  closeDialog()
+})
 foldMenus(document)
 main.addEventListener('error', (event) => {
   if (event.target.matches?.('.profile-photo')) event.target.hidden = true
@@ -110,15 +135,45 @@ let draw = (moved = false) => {
   for (let off of bound) off()
   bound = []
   let waiting = conversations(m).reduce((n, c) => n + (c.waiting ? 1 : 0), 0)
-  let { tab, body } = screen(m, path(), who, {
+  let { tab, body, review } = screen(m, path(), who, {
     ...ui,
     body: ui.confirm ? ui.body : desk.text('broadcast'),
     now: new Date(),
   })
-  let { top, bottom } = frame(m, tab, waiting)
-  morph(document.getElementById('top'), top)
-  morph(document.getElementById('bottom'), bottom)
+  morph(document.getElementById('top'), String(frame(m, tab, waiting)))
   morph(main, String(body))
+  let groupToDelete = who.writes && ui.drop && m.groups.get(ui.drop)
+  if (review || groupToDelete) {
+    dialogTitle.textContent = review ? 'Review message' : 'Delete list'
+    morph(
+      dialogBody,
+      String(
+        review || html`
+          <div class="confirm delete-review">
+            <p>Delete the ${groupToDelete
+              .name} list? Church Directory profiles and sent messages will stay.</p>
+            <div class="actions">
+              ${button({
+                type: 'button',
+                'data-act': 'cancel',
+                disabled: !!ui.deleting,
+              }, 'Cancel')}
+              ${button({
+                type: 'button',
+                mod: ['go', 'danger'],
+                'data-act': 'delete-list',
+                'data-id': groupToDelete.eid,
+                disabled: !!ui.deleting,
+              }, ui.deleting ? 'Deleting…' : 'Delete list')}
+            </div>
+          </div>
+        `,
+      ),
+    )
+    if (!dialog.open) dialog.showModal()
+  } else if (dialog.open) {
+    dialog.close()
+  }
   document.title = `${tab[0].toUpperCase()}${tab.slice(1)} · ${
     m.church?.name || 'Messages'
   }`
@@ -239,11 +294,7 @@ let acts = {
     ui.group = el.value
   },
   send,
-  cancel: () => {
-    ui.confirm = null
-    draw()
-    document.getElementById('broadcast-text')?.focus()
-  },
+  cancel: closeDialog,
   join: act(async (eid) => {
     let group = path().split('/')[1]
     await apply(joinBundles(m, group, [eid]))
@@ -263,16 +314,24 @@ let acts = {
       },
     })
   }, 'The phone number could not be removed from the list. Try again.'),
-  drop: act(async (eid) => {
-    let g = m.groups.get(eid)
-    if (
-      !g ||
-      !confirm(
-        `Delete the ${g.name} list? Nobody is taken out of the directory, and messages already sent stay.`,
-      )
-    ) return
-    await apply({ entity: { eid }, tombstone: {} })
-    go('lists')
+  drop: (_, eid) => {
+    if (!who.writes || !m.groups.has(eid)) return
+    ui.drop = eid
+    draw()
+  },
+  'delete-list': act(async (eid) => {
+    if (!who.writes || ui.drop != eid || ui.deleting || !m.groups.has(eid)) {
+      return
+    }
+    ui.deleting = true
+    draw()
+    try {
+      await apply({ entity: { eid }, tombstone: {} })
+      go('lists')
+    } finally {
+      ui.deleting = false
+      draw()
+    }
   }, 'The list could not be deleted. Try again.'),
 }
 
@@ -299,7 +358,6 @@ let forms = {
       numbers: numbers?.value,
     }
     draw()
-    document.getElementById('broadcast-review')?.focus()
   },
   reply: (control, form) => reply(control, form.dataset.id, form.body.value),
   group: act(async (form) => {
@@ -381,6 +439,7 @@ routes.start(({ path }) => {
     ...ui,
     words: null,
     confirm: null,
+    drop: null,
     numbersStatus: '',
   }
   draw(true)
