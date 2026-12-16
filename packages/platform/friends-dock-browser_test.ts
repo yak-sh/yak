@@ -410,6 +410,18 @@ test('an invite link outside Friends opens the pane and closes the phone menu', 
   equal(menu!.win.location.hash, '')
 })
 
+test('a plain link to the invite opens the pane without navigating', async () => {
+  let d = await bound([], (doc, event) => {
+    phone(doc, event)
+    doc.body.insertAdjacentHTML(
+      'afterbegin',
+      '<a id="plain" href="https://yaks.app/manage/account/invite">Invite</a>',
+    )
+  })
+  d.press('#plain')
+  equal(d.car().state().open, 'invite')
+})
+
 test('the dashboard address for an invite opens the gift pane on arrival', async () => {
   let d = await bound(
     [],

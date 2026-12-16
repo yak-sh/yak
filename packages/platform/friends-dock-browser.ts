@@ -61,7 +61,9 @@ import {
   TOASTS,
   unread,
 } from './friends-dock-view.ts'
-import { INVITE_PANE, INVITE_TAB } from './invite-view.ts'
+import { INVITE_PANE } from './invite-view.ts'
+import { openInvite } from './open-invite.ts'
+import { managePath } from './routes.ts'
 import { bindInvitePane } from './invite-binding.ts'
 import { pageGraph } from './page-graph.ts'
 import { settingsDrafts } from './settings-drafts-browser.ts'
@@ -259,16 +261,10 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }
   }
 
-  // The frame in an app relays this to the app's gift tab, too.
-  let invite = () => {
-    if (!car.querySelector(`#${INVITE_PANE}`)) return false
-    side.move({ type: 'open', name: INVITE_TAB })
-    return true
-  }
   let fromAddress = () => {
     let hash = win?.location?.hash
     if (!hash) return
-    if (hash == `#${INVITE_PANE}` && invite()) win!.location.replace('#')
+    if (hash == `#${INVITE_PANE}`) openInvite(doc)
     if (hash.startsWith('#friend-')) {
       let friend = listed()?.find((f) =>
         !f.asking && friendHash(f.person) == hash
@@ -306,12 +302,16 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     ) {
       return
     }
-    let inviteLink = (e.target as Element).closest?.(
-      `a[aria-controls="${INVITE_PANE}"]`,
-    )
-    if (inviteLink && invite()) {
+    // A page swap fetches a redirected URL without its fragment. Follow
+    // plain links to the invite in place too, just like the gift button.
+    let link = (e.target as Element).closest?.('a[href]')
+    let href = link?.getAttribute('href')
+    let invite = managePath('invite')
+    let inviteLink = link?.getAttribute('aria-controls') == INVITE_PANE ||
+      (!link?.hasAttribute('target') &&
+        (href == invite || href == win?.location?.origin + invite))
+    if (inviteLink && openInvite(doc)) {
       e.preventDefault()
-      if (win?.location?.hash == '#menu') win.location.replace('#')
       return
     }
     let hit = (e.target as Element).closest?.(

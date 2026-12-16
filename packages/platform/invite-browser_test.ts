@@ -6,6 +6,7 @@ import { INVITE_PANE, INVITE_TAB } from './invite-view.ts'
 import { SIDECAR, sidecarView } from './sidecar-view.ts'
 import { sidecar } from '@yaks/ux/sidecar'
 import { type Invitation, INVITE_PAGE, inviteRow } from './account-rows.ts'
+import { openInvite } from './open-invite.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import { qr } from './qr.ts'
 
@@ -83,4 +84,16 @@ test('copy, the QR and Share follow the invite link when it changes', async () =
   let withoutShare = pane()
   withoutShare.toggle()
   equal(withoutShare.share().hidden, true)
+})
+
+test('opening Invite a friend shows the pane even on a second selection', () => {
+  let p = pane()
+  let doc = p.root.ownerDocument
+  equal(openInvite(doc), true)
+  equal(p.root.hidden, false)
+  equal(p.copy(), LINK)
+  equal(openInvite(doc), true)
+  equal(p.root.hidden, false)
+  equal(p.made(), 1)
+  equal(openInvite(parseHTML('<html></html>').document), false)
 })
