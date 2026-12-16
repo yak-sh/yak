@@ -731,6 +731,35 @@ test('a tool answers without waiting on the roster, and its news rides the next 
   await client.close()
 })
 
+test('a host can carry a pending notice on a fast tool result', async () => {
+  let settled = Promise.withResolvers<void>()
+  let release = Promise.withResolvers<void>()
+  let told = 0
+  let client = await connect({
+    awaitNotice: true,
+    settled: () => settled.resolve(),
+    roster: async () => {
+      await release.promise
+      return { line: 'Support answered.', said: () => told++ }
+    },
+  })
+  let reply = called(client, 'graph_query', { q: '.book' })
+  await settled.promise
+  await client.ping()
+  release.resolve()
+  let out = await reply
+  assertEquals(
+    (out.content as { text: string }[]).at(-1)?.text,
+    'Support answered.',
+  )
+  assertEquals(
+    (out.structuredContent as { said: string }).said,
+    'Support answered.',
+  )
+  assertEquals(told, 1)
+  await client.close()
+})
+
 test('a host with more than tools registers them on the same server', async () => {
   let client = await connect({
     extend: (server) =>

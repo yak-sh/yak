@@ -92,6 +92,8 @@ export type Ctx = {
   activityApp?: (app: App) => void
   /** The transport session sealed for this person, if this call supplied one. */
   mcpSession?: string
+  /** The connection's authenticated scope and local session for tool notices. */
+  knockRecipient?: string
   /** Says what a call that outlasts its caller (outlast.ts) is doing now, for
    * a caller who hears it is still running: "restoring the sandbox's files". */
   doing?: (step: string) => void

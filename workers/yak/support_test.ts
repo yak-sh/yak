@@ -14,6 +14,7 @@ import {
   type Thread,
 } from './support.ts'
 import {
+  bearerFor,
   connector,
   fresh,
   type Kernel,
@@ -30,6 +31,8 @@ import { talkPath } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
 import { short } from '@yaks/id'
 import { type FeedbackInput, sendFeedback } from '@yaks/feedback/browser'
+import { mint } from '@yaks/graph'
+import { valueIn } from '@yaks/tools/value'
 
 // ---- who reads a thread ----------------------------------------------------
 
@@ -579,6 +582,52 @@ test("an answer rides the agent's next result once, and the person's Updates lea
   for (let words of ['The chart is blank.', reply, 'Marked done']) {
     assertStringIncludes(text, words)
   }
+})
+
+test('a local session reads and acknowledges its feedback reply through the same notice queue', async () => {
+  let me = await helped()
+  let token = await bearerFor(k, me.cookie)
+  let other = await bearerFor(k, ana.cookie)
+  let via = mint(), wrong = mint()
+  let ask = (path: string, session: string, body?: unknown, bearer = token) =>
+    k.at(k.host, path, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        ...bearer ? { authorization: `Bearer ${bearer}` } : {},
+        'x-via': session,
+        'content-type': 'application/json',
+      },
+      ...body ? { body: JSON.stringify(body) } : {},
+    })
+  let opened = await (await ask('/mcp', via, {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'feedback', arguments: { text: 'The chart is blank.' } },
+  })).json()
+  let { thread, watch } = valueIn(opened.result.structuredContent.result) as
+    & Value
+    & { watch: boolean }
+  equal(watch, true)
+  let reply = 'I can see the blank chart.'
+  equal((await support({ thread, text: reply })).status, 200)
+  await k.settled()
+
+  let path = '/mcp?knocks=1'
+  let read = async (session: string, bearer = token) =>
+    (await (await ask(path, session, undefined, bearer)).json()).knocks as {
+      id: string
+      line: string
+    }[]
+  equal((await ask(path, via, undefined, '')).status, 401)
+  equal(await read(wrong), [])
+  equal(await read(via, other), [])
+  let [knock] = await read(via)
+  assertStringIncludes(knock.line, reply)
+  await ask(path, wrong, { knocks: [knock.id] })
+  equal(await read(via), [knock])
+  equal((await ask(path, via, { knocks: [knock.id] })).status, 204)
+  equal(await read(via), [])
 })
 
 test('an answer on a thread said in no space reaches the Updates of their own space, and their agent', async () => {

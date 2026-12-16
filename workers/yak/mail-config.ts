@@ -23,11 +23,9 @@ export let REPLY_TO = replyTo()
 // `mail_task`). Internal mail never goes to REPLY_TO.
 export let INTERNAL = 'hello@bot.yak.sh'
 
-// FEEDBACK is where the platform relays what a person said (the feedback
-// tool, a support thread's page), its owner's and test accounts' included:
-// an address only the box pulls, which it marks `relay` (@yaks/session), so
-// each person's words reach Shep's own session and not the helper that takes
-// the platform's alerts. Only words go here; alerts go to INTERNAL.
+// FEEDBACK is the address the platform uses to send its helper a person's
+// support message, including messages from the owner and test accounts.
+// The box pulls it as routine mail (@yaks/session). Alerts go to INTERNAL.
 export let FEEDBACK = 'feedback@bot.yak.sh'
 
 // OWNER is Shep's address on the box, the one he writes to himself: the

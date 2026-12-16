@@ -40,7 +40,8 @@ import {
  * the command `env`, holding the committed HEAD of `source` over what `setup`
  * made of it, shared read-only (kept under `dir`'s `.layers`); the host
  * `tools` it is offered by name; and the tools its lander is offered
- * (`landing`). */
+ * (`landing`). `mailTools` lends extra tools to the direct helper that took
+ * verified mail at a configured mailbox. */
 export type IsolationConfig = {
   dir?: string
   archive?: string
@@ -51,19 +52,20 @@ export type IsolationConfig = {
   setup?: Setup
   tools?: string[]
   landing?: string[]
+  mailTools?: Isolation['mailTools']
 }
 
 // The isolation config names. A sandbox needs a directory, limits and a
 // source; without them an exposed session has its host tools alone.
 let isolation = async (config: IsolationConfig = {}): Promise<Isolation> => {
-  let { dir, limits, source } = config
+  let { dir, limits, source, tools, landing, mailTools } = config
+  let offered = { tools, landing, mailTools }
   if (!dir || !limits || !source) {
-    return { tools: config.tools, landing: config.landing }
+    return offered
   }
   let { sandboxProvider } = await import('@yaks/sandbox/bubblewrap')
   return {
-    tools: config.tools,
-    landing: config.landing,
+    ...offered,
     sandbox: sandboxProvider({
       dir,
       archive: config.archive,
@@ -115,7 +117,8 @@ export let effects = (
   // keep their host tools alone; every other session goes on as it was.
   let isolationOf = isolation(options.isolation).catch(async (error) => {
     await made.then((h) => h.report(error, { phase: 'isolation' }), () => {})
-    return { tools: options.isolation?.tools }
+    let { tools, landing, mailTools } = options.isolation ?? {}
+    return { tools, landing, mailTools }
   }) as Promise<Isolation>
   let workspaces = host.workspaces
   if (workspaces && options.isolation?.dir) {

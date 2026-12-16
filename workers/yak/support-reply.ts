@@ -26,11 +26,13 @@
 import { line } from '@yaks/query'
 import { forApp, notice } from '@yaks/feedback/routing'
 import { derivedEid } from '@yaks/graph/identity'
-import type { Bundle, Comp } from '@yaks/graph'
+import { type Bundle, type Comp, token } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
 import type { Env } from './env.ts'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { directoryOf, ownOf, type Row, seatsLine } from './directory.ts'
 import {
+  answering,
   link,
   type Message,
   noted,
@@ -103,17 +105,30 @@ let threadAt = async (store: Pick<Meta, 'query'>, eid: string) => {
   return await read(store, typeof target == 'string' ? target : eid)
 }
 
-/** Relay visitor input as app information, which never asks a model to
- * act on the visitor's words with the permissions of the app owner. */
+let unanswered = (t: Thread, message: string, reply: string): boolean => {
+  if (
+    t.completed ||
+    t.messages.some((m) =>
+      m.from == 'platform' && (m.eid == reply || m.reply_to == message)
+    )
+  ) return false
+  let after = message == t.eid
+    ? t.messages
+    : t.messages.slice(t.messages.findIndex((m) => m.eid == message) + 1)
+  return after.find((m) => m.from == 'person' || !m.reply_to)?.from !=
+    'platform'
+}
+
+/** Answer the visitor and relay their input to the owner as app information. */
 export let toOperator = async (
   env: Env,
-  store: Pick<Meta, 'query'>,
+  store: Pick<Meta, 'query' | 'apply'>,
   eid: string,
   dir = directoryOf(env.STORE),
 ): Promise<void> => {
   let t = await threadAt(store, eid)
   let report = t && notice(t, eid, link(env, t.eid))
-  if (!report) return
+  if (!t || !report) return
   let [space, at, [owner]] = await Promise.all([
     dir.at(report.space),
     dir.appAt(report.app),
@@ -125,7 +140,28 @@ export let toOperator = async (
     ? at.app
     : { eid: report.app, slug: report.app }
   let { appNotice } = await import('./app-operator.ts')
-  await appNotice(env, space, app, owner, report.key, report.words)
+  let reply = derivedEid(`app-feedback-answer|${eid}`)
+  try {
+    if (unanswered(t, eid, reply)) {
+      let { firstAnswer } = await import('./app-feedback.ts')
+      let words = await firstAnswer(env, space, app.slug, t, eid)
+      let current = words && await read(store, t.eid)
+      if (words && current && unanswered(current, eid, reply)) {
+        let rows = answering(t.eid, {
+          words,
+          reply_to: eid == t.eid ? null : eid,
+        }, reply)
+        await store.apply([
+          ...rows.map((row) => ({ ...row, $actor: { by: space.eid } })),
+          { entity: { eid: t.eid }, $was: { completed: { at: token(null) } } },
+        ], KERNEL).catch((error) => {
+          if (!(error instanceof Stale)) throw error
+        })
+      }
+    }
+  } finally {
+    await appNotice(env, space, app, owner, report.key, report.words)
+  }
 }
 
 /**
@@ -153,7 +189,7 @@ export let carry = async (
   if (heard || t.page) return
   let { owe } = await import('./stream.ts')
   await owe(env, c.person, {
-    agent: t.agent ?? '',
+    agent: t.recipient ?? t.agent ?? '',
     id: eid,
     line: c.note.body,
   })

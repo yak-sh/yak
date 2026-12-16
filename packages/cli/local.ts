@@ -36,6 +36,7 @@ import * as disk from '@yaks/file/io'
 
 import type { Actor, Bundle, Graph } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
+import { who } from '@yaks/graph/call'
 import { signed } from '@yaks/graph/provenance'
 import type { AnatomyObservation } from '@yaks/code/anatomy'
 import type { Vocab } from '@yaks/vocab'
@@ -71,6 +72,7 @@ import { dutyRoles, rolesOf, workerRoles } from './roles.ts'
 import { declarations } from './declarations.ts'
 import { lifetime } from './lifetime.ts'
 import { bound } from './drain.ts'
+import { remoteKnocks } from './knocks.ts'
 export { rolesOf } from './roles.ts'
 
 /** The duty roles of a config's graph that a process serving `mine` does not
@@ -510,6 +512,10 @@ export let tool = async (
     call: { to: toolEid(declared.name), args: args ?? {} },
     ...await signer(host, c.via),
   }
+  let via = who(call)?.via ?? c.via
+  let notice = remoteKnocks(via, (error) => {
+    void host.report?.(error, { tags: { step: 'remote knocks' } })
+  }, c.state)
   let landed = await during(spanOf(host, declared), () => invoke(call))
   // `--json` prints the answer as data, the same object an MCP client
   // reads as `structuredContent` (@yaks/tools `structured`).
@@ -534,6 +540,11 @@ export let tool = async (
       declared,
       host.observe,
     )
+  }
+  let news = await notice
+  if (news) {
+    ;(c.json ? c.note : c.out)(news.line)
+    await news.said()
   }
   // A refusal is data, not an exception: the text is printed either way
   // and the exit code is what reports which it was — taken from the runner,

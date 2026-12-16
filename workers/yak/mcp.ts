@@ -1,6 +1,7 @@
 import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
 import { DEPLOY_RECEIPTS, IDEMPOTENCY } from '@yaks/api/headers'
-import { minted as isEid } from '@yaks/graph/identity'
+import { VIA } from '@yaks/api'
+import { identityEid, minted as isEid } from '@yaks/graph/identity'
 import { type Refusal } from '@yaks/tools'
 import { digest } from '@yaks/graph/sha256'
 import { refusalSignature, STOP_RETRY } from '@yaks/platform/refusal-loop'
@@ -126,6 +127,7 @@ import { VIEW_MIME } from '@yaks/tools/app-view'
 import {
   activityFinished,
   type Asked,
+  knocksAt,
   listen,
   repeatedRefusal,
   rostered,
@@ -445,6 +447,32 @@ let agentOf = (auth: Caller, session: string) =>
     : auth.agent && auth.agent != UNNAMED
     ? auth.agent
     : agentCalled(undefined, clientOf(session)).name ?? UNNAMED
+
+let knockLane = (who: Caller, session: string) =>
+  who.via != 'session' && isEid(session)
+    ? identityEid('yak/knock-recipient', [
+      who.person,
+      who.spaceEid ?? who.space ?? '',
+      session.toLowerCase(),
+    ])
+    : undefined
+
+let knockInbox = (
+  env: Env,
+  who: Caller,
+  recipient: string | undefined,
+  method: string,
+  body: unknown,
+) => {
+  if (!recipient) return json(400, { error: 'A local session is required.' })
+  if (method == 'GET') return knocksAt(env, who.person, recipient)
+  let ids = (body as { knocks?: unknown } | null)?.knocks
+  if (
+    !Array.isArray(ids) || ids.length > 20 ||
+    ids.some((id) => typeof id != 'string' || !id || id.length > 200)
+  ) return json(400, { error: 'Give the IDs of the notices you received.' })
+  return knocksAt(env, who.person, recipient, ids)
+}
 
 let observing = (
   env: Env,
@@ -856,9 +884,10 @@ let door = async (
         noticed(ctx, {
           session,
           ...listed,
-          agent: ctx.who?.agent ?? '',
+          agent: ctx.knockRecipient ?? ctx.who?.agent ?? '',
           ...observation ? { activity: observation.start(invocation) } : {},
         }, c),
+      awaitNotice: true,
       // A call asking `timing: true` is told this request's Server-Timing
       // as it stands when the tool answers (@yaks/mcp `Options.timing`).
       timing: () => c.header(),
@@ -866,11 +895,8 @@ let door = async (
   }
 }
 
-// What the person's Wire has for this reply, asked beside the tool and never
-// waited for (@yaks/mcp `Options.roster`, T-143066). On `Server-Timing` as
-// `roster` when it came back before the reply left. The ask outlives a reply
-// it was too slow for, and the Wire forgets a line only once a reply carried
-// it, after that reply, so a line is never lost to a quick tool.
+// What the person's Wire has for this result, asked beside the tool.
+// The Wire forgets a notice only when a result carries it.
 let noticed = (
   ctx: Ctx,
   asked: Asked,
@@ -1080,6 +1106,14 @@ let answered = async (
   // answering the public surface instead is a connector silently losing every
   // tool where it should have been asked to sign in again (T-34344).
   if (!auth && (tried || strict)) return unauthorized(req, env)
+  let knockRecipient = auth
+    ? knockLane(auth, req.headers.get(VIA) ?? '')
+    : undefined
+  if (url.searchParams.get('knocks') == '1') {
+    return auth
+      ? knockInbox(env, auth, knockRecipient, req.method, preview)
+      : unauthorized(req, env)
+  }
   // The GET is the session's stream (stream.ts): a client holds it open to
   // hear what the server sends between its own calls, which today is one
   // thing — that its tool list moved, because an app of theirs deployed new
@@ -1247,6 +1281,7 @@ let answered = async (
     activityLink: observation?.link,
     activityApp: observation?.app,
     mcpSession: instrument || undefined,
+    knockRecipient,
     clock: c,
     // A write's answer ends with what is unseen in its space (agent.ts
     // `answered`), and this request counts its reads (hops.ts), so that

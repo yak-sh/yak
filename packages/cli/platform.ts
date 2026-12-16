@@ -24,7 +24,13 @@ import type { Command, Ctx } from './run.ts'
 import type { Drawn } from './answer.ts'
 import { initialize, type Rpc } from './rpc.ts'
 import { schemaOf } from './member.ts'
-import { type Result, rosterAfter, saidBy, versionIn } from './roster.ts'
+import {
+  newsOf,
+  type Result,
+  rosterAfter,
+  saidBy,
+  versionIn,
+} from './roster.ts'
 import { cached, forget, remember, type Roster } from './store.ts'
 import { type Listed, spelling } from './tool.ts'
 
@@ -174,6 +180,8 @@ export let printed = async (
       },
       tool,
     )
+    let news = newsOf(said)
+    if (news) c.out(news)
   } else if (text) c.out(text)
   return 0
 }

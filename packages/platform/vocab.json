@@ -1163,6 +1163,12 @@
           "type": "string",
           "stamped": true,
           "description": "the connector client it was said through, by the name it gave at connect: the platform's answers ride that client's next tool result, across reconnects (workers/yak/support-reply.ts); absent from an Operator or a browser"
+        },
+        "recipient": {
+          "$id": "urn:uuid:1f843dba-1834-4253-883d-8e1a9a24d869",
+          "type": "string",
+          "stamped": true,
+          "description": "the scoped inbox for replies to a local yak session"
         }
       },
       "description": "who a support thread or one of its messages came from, as the caller's credential said: ownership on a thread (a conversation{} wearing report{}), evidence on each of its comment{} messages. A message without it is the platform's answer (workers/yak/support.ts)."

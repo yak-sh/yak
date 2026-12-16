@@ -241,7 +241,10 @@ place of the host's tools, persona tool lists and MCP servers:
   machine tools, the graph and task tools, `land`, `admin_support`, `mail_reply`
   and the bug tools;
 - the host tools the isolation names, by default reads (`graph_show`,
-  `graph_query`, `graph_schema`, `search`, `bug_show`) and `session_handup`.
+  `graph_query`, `graph_schema`, `search`, `bug_show`) and `session_handup`. An
+  `isolation.mailTools` entry names a mailbox (`to`), a verified sender
+  (`from`), and the additional `tools` offered to the helper assigned that mail.
+  Each tool checks which records the assignment authorizes it to use.
 
 A sandbox lasts one run (each input carrying `using`, as heal's and a helper's
 do). The harness saves the workspace diff in the graph after write and command

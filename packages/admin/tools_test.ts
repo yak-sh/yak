@@ -22,7 +22,10 @@ import { adminDoc } from './vocab.ts'
 import { readable } from '@yaks/tools/readable'
 import { structured, worded } from '@yaks/tools'
 
-let box = async (options: Parameters<typeof runs>[1] = {}) => {
+let box = async (
+  options: Parameters<typeof runs>[1] = {},
+  extra: string[] = [],
+) => {
   let host = await compose({
     db: ':memory:',
     person: 'owner',
@@ -39,6 +42,7 @@ let box = async (options: Parameters<typeof runs>[1] = {}) => {
       '@yaks/effects',
       '@yaks/secrets',
       '@yaks/connections',
+      ...extra,
     ],
   }, ['graph'])
   await host.graph.apply([
@@ -75,6 +79,84 @@ let box = async (options: Parameters<typeof runs>[1] = {}) => {
     ) as Promise<Bundle[]>
   return { host, kept, ask }
 }
+
+test('the feedback helper can answer only the platform footer’s thread', async () => {
+  let { host, kept } = await box({}, [
+    '@yaks/project',
+    '@yaks/task',
+    '@yaks/session',
+  ])
+  try {
+    let g = host.graph
+    await kept(ADMIN, 'support-admin')
+    await kept('own@example.com', 'owner-auth')
+    await g.apply([
+      { entity: { eid: 'platform' }, project: {} },
+      {
+        entity: { eid: 'helper' },
+        session: {},
+        helping: { project: 'platform' },
+      },
+      {
+        entity: { eid: 'feedback-inbox' },
+        email: { address: 'feedback@bot.yak.sh' },
+        filed: { project: 'platform' },
+      },
+      {
+        entity: { eid: 'feedback-letter' },
+        mail: {
+          to: 'feedback@bot.yak.sh',
+          from: 'hello@bot.yak.sh',
+          target: 'feedback-inbox',
+          verified: true,
+        },
+        doc: {
+          body: 'thread #abcdef5678\n\n—\nthread `#123456abcd`\nAnswer here.',
+        },
+        routine: { project: 'platform' },
+        notified: {},
+        $actor: { by: 'platform', via: 'helper' },
+      },
+    ], { trusted: true })
+    let ask = (args: Record<string, unknown>) =>
+      runs(host).admin_support({
+        entity: { eid: 'call' },
+        call: { args },
+        $actor: { via: 'helper' },
+      }, g) as Promise<Bundle[]>
+    let calls = 0
+    await answering((_url, init) => {
+      calls++
+      equal(
+        new Headers(init?.headers).get('authorization'),
+        'Bearer support-admin',
+      )
+      equal(
+        new URLSearchParams(String(init?.body)).get('thread'),
+        '#123456abcd',
+      )
+      return Response.json({ text: 'Answered.', link: 'link' })
+    }, async () => {
+      for (
+        let args of [
+          { thread: '#abcdef5678', text: 'Wrong thread.' },
+          { thread: '#123456abcd', screenshot: '/outside' },
+          { thread: '#123456abcd', fix: 'private-row' },
+          {},
+        ]
+      ) await assertRejects(() => ask(args), CallError)
+      equal(calls, 0)
+      await ask({
+        thread: '#123456abcd',
+        text: 'Thanks!',
+        as: 'own@example.com',
+      })
+      equal(calls, 1)
+    })
+  } finally {
+    await host.close()
+  }
+})
 let body = (answer: Bundle[]) =>
   answer.map((b) => (b.content as Comp)?.body).filter(Boolean).join('\n')
 let answering = async (

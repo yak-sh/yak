@@ -5,11 +5,16 @@ import { assertRejects, assertStringIncludes } from '@std/assert'
 import { talkPath } from '@yaks/platform/routes'
 import { mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
-import { connector, kernel, seed, unique } from './probe.ts'
+import { connector, fresh, seed, unique } from './probe.ts'
 import { operatorContext, operatorRoster } from './operator.ts'
 import { operatorMemory } from './operator-testing.ts'
+import { ai } from './testing.ts'
+import type { Env } from './env.ts'
 
-let k = await kernel()
+let first = 'Thanks for reporting that the board cuts off the last column.'
+let next = 'Thanks for narrowing this down to your phone.'
+let model = ai([{ text: first }, { text: next }])
+let k = await fresh({ AI: model as Env['AI'] })
 let slug = unique('books')
 let owner = await seed(k, [{ slug, apps: ['board'] }])
 let visitor = await k.account()
@@ -33,9 +38,12 @@ let get = async (path: string, cookie: string) =>
 let text = 'The board cuts off the last column.'
 let step = 'click Calendar'
 let { thread } = await say({ text, trail: [step] })
+await k.settled()
+let opened = await say({ thread })
 let more = 'Only on my phone.'
 await say({ thread, text: more })
 await k.settled()
+let followed = await say({ thread })
 let path = `/support/${thread}`
 let notices = await get(talkPath('updates', slug), owner.cookie)
 let form = await get(path, owner.cookie)
@@ -43,6 +51,20 @@ let form = await get(path, owner.cookie)
 test('visitor feedback and followups reach the app’s space with the page context', () => {
   for (let line of [text, more, path]) assertStringIncludes(notices, line)
   for (let line of [step, 'Reply and resolve']) assertStringIncludes(form, line)
+})
+
+test('the app’s Operator answers visitors using only their support thread', () => {
+  equal(opened.messages.at(-1).words, first)
+  equal(followed.messages.at(-1).words, next)
+  equal(followed.messages.at(-1).reply_to, followed.messages.at(-2).message)
+  let requests = model.asked.filter(({ input }) =>
+    JSON.stringify(input.messages).includes(text)
+  )
+  equal(requests.length, 2)
+  for (let { input } of requests) {
+    ok(!Array.isArray(input.tools) || input.tools.length == 0)
+    ok(!JSON.stringify(input).includes(step))
+  }
 })
 
 let progress = 'We reproduced this on a narrow screen.'

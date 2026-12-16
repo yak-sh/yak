@@ -41,4 +41,6 @@ export let feedback: {
 export let description: string =
   'Send a feature request or bug report to the people who run yaks.app, in the person’s words, saying what they wanted. ' +
   'yaks.app records what a person pressed and what it showed them, and support starts from that record: send the report as they gave it, without asking them what they saw or did. ' +
-  'Returns the support thread with what yaks.app recorded of what they did and saw. Pass thread to read replies and fixes, or thread with text to add to it.'
+  'Returns the support thread with what yaks.app recorded of what they did and saw. ' +
+  'In a signed-in session, support replies arrive with your next tool result once they are ready. ' +
+  'Pass thread to read the conversation and its fixes, or thread with text to add a follow-up.'

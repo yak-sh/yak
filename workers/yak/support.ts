@@ -59,6 +59,7 @@ export type Said = {
   /** the connector client it was said through, by the name it gave at
    * connect: whose next tool result carries the platform's answers */
   agent?: string | null
+  recipient?: string
 }
 
 /** Where they stood when they opened a thread. */
@@ -103,6 +104,7 @@ export type Thread = {
   session: string | null
   call: string | null
   agent: string | null
+  recipient?: string
   space: string | null
   app: string | null
   version: number | null
@@ -174,6 +176,7 @@ let supportOf = (said: Said) => ({
   session: said.session ?? null,
   call: said.call ?? null,
   agent: said.agent ?? null,
+  ...said.recipient ? { recipient: said.recipient } : {},
 })
 
 // The letter a message owes, its eid following the message's, ending with
@@ -189,8 +192,8 @@ let letterRows = (
   let lines = [
     ...letter.lines,
     `thread \`${thread}\``,
-    'Reply in this thread as work progresses. When fixed, explain the change and link the fix with --fix and --complete.',
-    `answer: \`yak admin support ${thread} '<reply>' [--fix <id>] [--complete]\``,
+    'Answer in this thread first. Give a direct answer if you have one, or say in one line what you will check before you start investigating. Then post progress as it matters. When fixed, explain the change and link the fix with --fix and --complete.',
+    `answer: \`admin_support(thread: '${thread}', text: '<reply>')\``,
   ]
   return toPlatform(FEEDBACK, derived('letter', about), {
     subject: letter.subject,
@@ -348,6 +351,9 @@ export let threadOf = (
     session: ref(support.session),
     call: ref(support.call),
     agent: str(support.agent),
+    ...typeof support.recipient == 'string'
+      ? { recipient: support.recipient }
+      : {},
     space: ref(report.space),
     app: ref(report.app),
     version: typeof report.version == 'number' ? report.version : null,

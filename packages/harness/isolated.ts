@@ -89,10 +89,33 @@ export type Isolation = {
   sandbox?: SandboxProvider
   tools?: string[]
   landing?: string[]
+  /** Additional host tools for a helper assigned verified mail on a route.
+   * The tools still decide which records that mail authorizes. */
+  mailTools?: { to: string; from: string; tools: string[] }[]
 }
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
+
+let forMail = async (
+  g: Graph,
+  session: Eid,
+  offered: NonNullable<Isolation['mailTools']>,
+): Promise<string[]> => {
+  if (!g.vocab.comp('mail') || !g.vocab.comp('helping')) return []
+  let [row] = await g.get([session], ['helping'])
+  let project = comp(row, 'helping')?.project
+  if (typeof project != 'string') return []
+  let mail = await g.read(
+    line`.mail.verified=true&.notified.via=${session}&.routine.project=${project}&.fields=mail.to,mail.from`,
+  )
+  return offered.filter(({ to, from }) =>
+    mail.some((b) => {
+      let envelope = comp(b, 'mail')
+      return envelope?.to == to && envelope.from == from
+    })
+  ).flatMap((route) => route.tools)
+}
 
 /** Whether outside words started `session`: it fixes a tracker bug
  * (`fixer{bug}`) or helps a project's operator (`helping{project}`), or it
@@ -516,9 +539,14 @@ export let isolate = (
   workspaceEffects = false,
 ): (session: Eid, runner: Runner) => Promise<Runner> => {
   let box = isolation.sandbox && sandboxed(g, isolation.sandbox)
-  let allowed = new Set(isolation.tools ?? READS)
   return async (session: Eid, runner: Runner): Promise<Runner> => {
     if (!await exposed(g, session)) return resting(g, session, runner)
+    let allowed = new Set([
+      ...isolation.tools ?? READS,
+      ...isolation.mailTools
+        ? await forMail(g, session, isolation.mailTools)
+        : [],
+    ])
     let host = new Map(
       [...runner.tools, ...runner.named?.() ?? []]
         .filter((t) => allowed.has(t.name))

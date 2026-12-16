@@ -23,9 +23,8 @@
 //   that merely says it is from a person is routine. A watcher's knock
 //   telling of the owner's comment or answer, his text and his mail all name
 //   him so.
-// - a person's words relayed: a letter at an address wearing `relay`, such as
-//   the one yaks.app sends each person's feedback to, written by a writer
-//   @yaks/mail vouched for. Bugs and alerts arrive elsewhere and stay routine.
+// - a person's words relayed: a letter at an address wearing `relay`, written
+//   by a writer @yaks/mail vouched for.
 // - a hand-up: the knock was written through a session wearing `helping`,
 //   through one opened on a topic (@yaks/topic's `session.topic`, read by
 //   name), or through a lander (@yaks/harness's `lands`, read by name), which

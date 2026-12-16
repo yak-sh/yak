@@ -18,6 +18,7 @@ import { SESSION } from '@yaks/session'
 import { kindsIndex } from '@yaks/vocab/runtime'
 import type { Authenticate, Handler, Offers, Route, Told } from '@yaks/api'
 import type { Search } from './tools.ts'
+import type { Notice } from './server.ts'
 
 /** The path an agent speaks to. */
 export let PATH = '/mcp'
@@ -45,6 +46,8 @@ export type Hosting = {
   runner?: Runner
   search?: Search
   reply?: Reply
+  /** A notice the host owes alongside any direct call, including a graph read. */
+  notice?: (call: Bundle) => Promise<Notice | undefined>
   /** a tool's answer as this host's views draw it, sent to a request that
    * asks for it (@yaks/api/address `TEXT`) */
   text?: (
@@ -75,6 +78,8 @@ let mounted = async (host: Hosting): Promise<Handler> => {
     tools: host.tools.filter((t) => !tier.has(t.name)),
     search: host.search,
     reply: host.reply,
+    roster: host.notice && ((_names, { call }) => host.notice!(call)),
+    awaitNotice: !!host.notice,
     text: host.text,
     readable: host.readable,
     name: host.config.name ?? 'yak',

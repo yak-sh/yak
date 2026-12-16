@@ -325,13 +325,12 @@ Clients may cache tool lists. `roster(opts)` returns the names a server lists;
 removed tools, or `undefined` when the names are unchanged.
 
 Pass a `roster` callback to append a notice as a separate text block after a
-tool result. It is asked as each call starts, beside the tool, and the result
-never waits for it: a `Notice` (`{ line, said }`) that has arrived by the time
-the tool answers is appended, and its `said` is then called. The application
-must track each client's previous list and update it in `said`, so a notice that
-a quick tool outran is still held for a later result; this stateless HTTP
-handler does not maintain sessions. A release change without a tool-name change
-changes the version but produces no notice.
+tool result. The lookup starts alongside the tool. The result appends a `Notice`
+(`{ line, said }`) that has arrived and then calls its `said`. A host can set
+`awaitNotice` to wait for the lookup before the result leaves. The application
+tracks each client's previous list and updates it in `said` so a notice can
+survive a result it missed. A release change without a tool-name change changes
+the version but produces no notice.
 
 A call whose arguments ask `timing: true` (graph_query declares it) is answered
 with a `timing` line beside its result: `Options.timing`, the host's

@@ -1033,7 +1033,7 @@
       "$id": "urn:uuid:b8bd703f-6337-4162-bcbd-3c65f81f403a",
       "component": true,
       "type": "object",
-      "description": "on an address: what arrives here relays a person's words, as yaks.app's feedback letters do, so a letter here from a writer this graph vouched for is the operator's own and never a helper's to take",
+      "description": "on an address: a letter here from a writer this graph vouched for relays a person's words to the operator's own session",
       "properties": {}
     },
     "mail_route": {

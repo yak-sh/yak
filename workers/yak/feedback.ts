@@ -133,6 +133,7 @@ let support = (
     session: ctx.who?.instrument ?? null,
     call: ctx.call ?? null,
     agent: ctx.who?.agent ?? null,
+    recipient: ctx.knockRecipient,
   }
   return {
     signedIn: !!person,
@@ -243,16 +244,25 @@ let support = (
       let details = !capture && thread.page
         ? '\n\n' + pageLines(thread.page, address).join('\n')
         : ''
+      let next = capture
+        ? ''
+        : 'New support replies arrive with your next tool result once they are ready. '
       return {
         text: `${lead}\n\n${transcript(thread, person)}` + details + seen(met) +
           (receipt
             ? `\n\nKeep this private receipt to read replies with yak feedback --thread '${receipt}'`
             : person
-            ? `\n\nRead it again with feedback(thread: '${thread.eid}'), or at ${
+            ? `\n\n${next}Read the conversation with feedback(thread: '${thread.eid}'), or at ${
               link(env, thread.eid)
             }`
             : ''),
-        value: { ...value, ...receipt ? { receipt } : {} },
+        value: {
+          ...value,
+          ...receipt ? { receipt } : {},
+          ...ctx.knockRecipient && thread.recipient == ctx.knockRecipient
+            ? { watch: true }
+            : {},
+        },
       }
     },
   }

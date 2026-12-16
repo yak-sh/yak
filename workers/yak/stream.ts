@@ -104,11 +104,8 @@ export type Heard = { line?: string; notices?: string[]; replies?: string[] }
 export type Said = Asked & { notices?: string[]; replies?: string[] }
 
 /**
- * A platform answer one of the person's agents is owed (support-reply.ts):
- * the agent by its name, the message's id, and the line it rides on that
- * agent's next tool result as. Unlike an owner notice, which any of the
- * person's clients may carry, a reply waits for the agent its thread came
- * from, across its reconnects, and no other client hears it.
+ * A line held for a caller's next tool result. `agent` names the recipient,
+ * by connector client name or the authenticated inbox of a local session.
  */
 export type Reply = { agent: string; id: string; line: string }
 
@@ -289,11 +286,9 @@ export class Wire extends Durable {
   // What one session is holding, against what this door lists now (T-34277),
   // and the owner notices waiting for a reply — an owner who was offline may
   // reconnect without the cursor that replays news (T-62797): the line the
-  // next reply carries, once per changed set. Asking forgets nothing
-  // (T-143066). A reply leaves without waiting for this answer, so the reply
-  // that did carry the line says so (`said` below), and news a quick reply
-  // outran waits here for the next. Two replies in flight at once may both
-  // carry it: said twice beats never said.
+  // next reply carries, once per changed set. Asking forgets nothing, and
+  // the reply that carried the line says so (`said` below). Two replies in
+  // flight at once may both carry it.
   //
   // `init` is the client caching the list at connect: recorded, never
   // compared. A session never recorded here is recorded silently: it either
@@ -344,10 +339,7 @@ export class Wire extends Durable {
       )
     }
     if (said.replies?.length) {
-      await this.keys.put(
-        'replies',
-        paid(await this.replies(), said.agent ?? '', said.replies),
-      )
+      await this.#pays(said.agent ?? '', said.replies)
     }
     let all = await this.listed()
     if (all[said.session]?.version != said.version) await this.keep(all, said)
@@ -357,10 +349,18 @@ export class Wire extends Durable {
     return await this.keys.get<Reply[]>('replies') ?? []
   }
 
+  async #pays(agent: string, ids: string[]): Promise<void> {
+    await this.#lock('replies', async () => {
+      await this.keys.put('replies', paid(await this.replies(), agent, ids))
+    })
+  }
+
   // A reply one of the person's agents is owed, kept until a reply to that
   // agent carries it.
   async owe(reply: Reply): Promise<void> {
-    await this.keys.put('replies', owing(await this.replies(), reply))
+    await this.#lock('replies', async () => {
+      await this.keys.put('replies', owing(await this.replies(), reply))
+    })
   }
 
   async listed(): Promise<Record<string, Roster>> {
@@ -497,6 +497,20 @@ export class Wire extends Durable {
     if (path == '/owe') {
       await this.owe(await req.json() as Reply)
       return new Response(null, { status: 204 })
+    }
+    if (path == '/knocks') {
+      let { agent, ids } = await req.json() as { agent: string; ids?: string[] }
+      if (ids) {
+        await this.#pays(agent, ids)
+        return new Response(null, { status: 204 })
+      }
+      let knocks = owed(await this.replies(), agent).map(({ id, line }) => ({
+        id,
+        line,
+      }))
+      return Response.json({ knocks }, {
+        headers: { 'cache-control': 'private, no-store' },
+      })
     }
     if (path == '/activity/finish') {
       await this.activity.finish(await req.json() as Activity)
@@ -655,6 +669,14 @@ export let owe = async (env: Env, person: string, reply: Reply) => {
   await r.body?.cancel()
   if (!r.ok) throw new Error(`the Wire did not take the reply (${r.status})`)
 }
+
+/** Read or acknowledge the queued notices for a caller's authenticated inbox. */
+export let knocksAt = (
+  env: Env,
+  person: string,
+  recipient: string,
+  ids?: string[],
+) => posted(env, person, 'knocks', { agent: recipient, ids }, true)
 
 let activityChange = async (
   env: Env,

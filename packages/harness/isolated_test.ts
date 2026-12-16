@@ -95,6 +95,7 @@ let office = async (diff: string | ((id: string) => string) = PATCH) => {
         'mail_send',
         'session_handup',
         'admin_errors',
+        'admin_support',
         'admin_logs',
         'tracker_turn',
       ]
@@ -115,6 +116,35 @@ test('a fixer, a helper and what they start are exposed; a lander and a personâ€
     equal(seen, [true, true, true, false, false])
   } finally {
     await o.host.close()
+  }
+})
+
+test('a mailbox grants a host tool only to its verified letterâ€™s assigned helper', async () => {
+  let { host, g, runner } = await office()
+  let to = 'feedback@example.com', from = 'platform@example.com'
+  let scope = isolate(g, {
+    mailTools: [{ to, from, tools: ['admin_support'] }],
+  })
+  let hasTool = async (session: string) =>
+    (await scope(session, runner)).tools.some((t) => t.name == 'admin_support')
+  let add = (from: string, verified: boolean) =>
+    g.apply([{
+      entity: { eid: crypto.randomUUID() },
+      mail: { to, from, verified },
+      routine: { project: 'p' },
+      notified: {},
+      $actor: { via: 'helper' },
+    }], { trusted: true })
+  try {
+    await add(from, false)
+    await add('visitor@example.com', true)
+    equal(await hasTool('helper'), false)
+
+    await add(from, true)
+    equal(await hasTool('helper'), true)
+    equal(await hasTool('fixer'), false)
+  } finally {
+    await host.close()
   }
 })
 

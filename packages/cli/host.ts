@@ -142,6 +142,8 @@ import { spool } from '@yaks/tracker/report'
 import { CallError } from '@yaks/tools/errors'
 import { persist } from '@yaks/tools/persist'
 import { feedbackTool } from './feedback.ts'
+import { remoteKnocks } from './knocks.ts'
+import { who } from '@yaks/graph/call'
 import { operations } from './operations.ts'
 import { delivery } from './remote.ts'
 import { type Clock, system } from '@yaks/fp'
@@ -787,12 +789,17 @@ let composed = async (
         package: '@yaks/cli',
         offer: (host) => [
           ...operations(host, { config: opts.path }),
-          feedbackTool(host),
+          feedbackTool(host, opts.path),
           ...opts.tools?.(host) ?? [],
         ],
       },
       host: {
         fetch: freshFetch(),
+        notice: (call) =>
+          remoteKnocks(
+            who(call)?.via,
+            (error) => void report(error, { tags: { step: 'remote knocks' } }),
+          ),
         cwd: process.cwd,
         tailText: disk.tailTextSync,
         hear: async (session, input) => {

@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { integrationEid } from '@yaks/connections'
 import { secretEid } from '@yaks/secrets'
+import { mint } from '@yaks/graph/identity'
 import { compose } from './host.ts'
 import { cli } from './run.ts'
 import { feedbackCommand } from './feedback.ts'
@@ -105,6 +106,7 @@ test('local CLI and MCP send feedback to the public support door', async () => {
       id: 1,
       result: {
         structuredContent: {
+          said: 'Support answered an earlier thread.',
           result: [{
             entity: { eid: '$said' },
             content: { body: 'Your report was kept.' },
@@ -125,11 +127,12 @@ test('local CLI and MCP send feedback to the public support door', async () => {
           'feedback',
           words,
         ],
+        via: '',
         out: (text) => out.push(text),
       }),
       0,
     )
-    equal(out, ['Your report was kept.'])
+    equal(out, ['Your report was kept.\nSupport answered an earlier thread.'])
     let ask = rpc({ url: 'http://local/mcp', fetch: host.handler })
     let reply = await ask('tools/call', {
       name: 'feedback',
@@ -137,8 +140,12 @@ test('local CLI and MCP send feedback to the public support door', async () => {
     })
     let result =
       (reply.structuredContent as { result: Record<string, unknown>[] }).result
-    equal(result[0].content, { body: 'Your report was kept.' })
-    equal((result[0].output as { value: unknown }).value, {
+    let answer = result.find((row) => row.output)!
+    equal(answer.content, { body: 'Your report was kept.' })
+    equal(result.find((row) => !row.output)?.content, {
+      body: 'Support answered an earlier thread.',
+    })
+    equal((answer.output as { value: unknown }).value, {
       thread: 'support-thread',
     })
     equal(requests.length, 2)
@@ -154,6 +161,104 @@ test('local CLI and MCP send feedback to the public support door', async () => {
   } finally {
     globalThis.fetch = fetcher
     if (explicit) Deno.env.set('YAKS_TOKEN', explicit)
+    await host.close()
+  }
+})
+
+test('the next local graph read gets knocks for its own session only', async () => {
+  let host = await compose(
+    {
+      db: ':memory:',
+      plugins: [
+        '@yaks/kernel',
+        '@yaks/provenance',
+        '@yaks/tools',
+        '@yaks/session',
+        '@yaks/api',
+        '@yaks/mcp',
+      ],
+    },
+    ['graph', 'web'],
+    undefined,
+    { process: false },
+  )
+  let via = mint(), other = mint(), id = mint()
+  let persona = mint()
+  await host.graph.apply([
+    { entity: { eid: persona } },
+    { entity: { eid: via }, session: { id: 'harness-owner', persona } },
+    { entity: { eid: other }, session: { id: 'harness-other', persona } },
+  ])
+  let state = Deno.makeTempDirSync()
+  let explicit = Deno.env.get('YAKS_TOKEN')
+  let prior = Deno.env.get('YAKS_HOME')
+  let fetcher = globalThis.fetch
+  let line = 'Support answered the feedback.'
+  let ack = Promise.withResolvers<void>()
+  let reads = 0
+  let knocks = [{ id, line }]
+  Deno.env.set('YAKS_TOKEN', 'fixture-credential')
+  Deno.env.set('YAKS_HOME', state)
+  globalThis.fetch = async (url, options) => {
+    let request = new Request(url, options)
+    equal(request.headers.get('authorization'), 'Bearer fixture-credential')
+    equal(request.headers.get('x-via'), via)
+    if (new URL(request.url).searchParams.has('knocks')) {
+      if (request.method == 'GET') {
+        reads++
+        return Response.json({ knocks })
+      }
+      equal(await request.json(), { knocks: [id] })
+      knocks = []
+      ack.resolve()
+      return new Response(null, { status: 204 })
+    }
+    equal((await request.json()).params.name, 'feedback')
+    return Response.json({
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        structuredContent: {
+          result: [{
+            entity: { eid: '$said' },
+            content: { body: 'Your report was kept.' },
+            output: { value: { thread: 'support-thread', watch: true } },
+          }],
+        },
+      },
+    })
+  }
+  try {
+    let local = (via: string) =>
+      rpc({
+        url: 'http://local/mcp',
+        via,
+        fetch: host.handler,
+      })
+    let caller = local('harness-owner')
+    let query = async (ask: ReturnType<typeof local>) =>
+      (await ask('tools/call', {
+        name: 'graph_query',
+        arguments: { q: '.session' },
+      })).structuredContent as { said?: string }
+    equal((await query(caller)).said, undefined)
+    await caller('tools/call', {
+      name: 'feedback',
+      arguments: { text: 'The board is blank.' },
+    })
+    equal((await query(local(other))).said, undefined)
+    equal(reads, 0)
+    equal((await query(caller)).said, line)
+    await ack.promise
+    equal((await query(caller)).said, undefined)
+    equal(reads, 2)
+  } finally {
+    globalThis.fetch = fetcher
+    explicit
+      ? Deno.env.set('YAKS_TOKEN', explicit)
+      : Deno.env.delete('YAKS_TOKEN')
+    prior ? Deno.env.set('YAKS_HOME', prior) : Deno.env.delete('YAKS_HOME')
+    Deno.removeSync(state, { recursive: true })
     await host.close()
   }
 })

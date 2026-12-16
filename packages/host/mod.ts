@@ -100,6 +100,10 @@ export interface Host {
     session: Eid,
     input: { by: Eid; matches: (body: string) => boolean },
   ) => Promise<Bundle | undefined>
+  /** News held outside the graph and owed beside a direct tool result. */
+  notice?: (
+    call: Bundle,
+  ) => Promise<{ line: string; said?: () => void } | undefined>
   /** Already-observed composition metadata; never imports a lazy facet. */
   anatomy: () => Anatomy
   /** Already-loaded metadata only; never triggers an import or a factory. */

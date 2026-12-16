@@ -4,9 +4,10 @@ import { importing } from '@yaks/fp/imports'
 // forward ordinary arguments and never handle credentials or MCP envelopes.
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import { TOLD } from '@yaks/tools/result'
 import { tokenFor } from './store.ts'
 import { doorUrl, rpc } from './rpc.ts'
-import { saidBy } from './roster.ts'
+import { newsOf, saidBy } from './roster.ts'
 import type { Result } from './roster.ts'
 import type { Host } from '@yaks/host'
 import { located, person } from './config.ts'
@@ -116,7 +117,11 @@ export let remote = async (
   let result = (reply.structuredContent as { result?: unknown } | undefined)
     ?.result
   if (!Array.isArray(result)) throw new Error(`${name} returned no bundles`)
-  return result as Bundle[]
+  let news = newsOf(reply)
+  let rows = result as Bundle[]
+  return news
+    ? [...rows, { entity: { eid: TOLD }, content: { body: news } }]
+    : rows
 }
 
 /** Bind delivery to this host's owner and vault, including nondefault configs. */

@@ -33,12 +33,39 @@ export let STALE = 'The tool list changed since you connected'
  * it. */
 export let saidBy = (out: Result): { text: string; stale?: string } => {
   let blocks = (out.content ?? []).map((c) => c.text ?? `[${c.type}]`)
-  let stale = blocks.find((b) => b.startsWith(STALE))
+  let stale = blocks.find((b) => b.startsWith(STALE)) ??
+    beside(out)?.split('\n').find((b) => b.startsWith(STALE))
   return {
-    text: blocks.filter((b) => b != stale).join('\n'),
+    text: blocks.flatMap((b) =>
+      b == stale
+        ? []
+        : stale && b.endsWith('\n' + stale)
+        ? [b.slice(0, -stale.length - 1)]
+        : [b]
+    ).join('\n'),
     ...(stale ? { stale } : {}),
   }
 }
+
+// An entity answer already holds all of its own words in the result bundles.
+// `said` carries what the server added after answering, for clients that draw
+// those bundles and otherwise discard the accompanying text blocks.
+let beside = (out: Result): string | undefined => {
+  let data = out.structuredContent as
+    | { result?: unknown; said?: unknown }
+    | undefined
+  return !out.isError && Array.isArray(data?.result) &&
+      typeof data.said == 'string'
+    ? data.said
+    : undefined
+}
+
+/** News carried beside the entity answer, with tool-list updates read separately. */
+export let newsOf = (out: Result): string | undefined =>
+  beside(out)?.split('\n').filter((line) => !line.startsWith(STALE)).join(
+    '\n',
+  ) ||
+  undefined
 
 /** The roster version an `about` result names (workers/yak `tools.ts`), off
  * the answer as data: its words are for a person. */

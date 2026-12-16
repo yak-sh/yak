@@ -230,15 +230,17 @@ export type Options = {
   /** news for a tool result, given the tool names this server is listing
    * right now: the staleness sentence for a client whose cached tool list has
    * changed under it (roster.ts), or whatever else the host keeps for the
-   * caller. Asked as each call starts, beside the tool, and never waited for:
+   * caller. Asked as each call starts, beside the tool:
    * a {@link Notice} that has arrived by the time the tool answers is sent as
    * a trailing content block, so a JSON result stays valid JSON, and is then
-   * told it was `said`. News a quick tool outran is never said, so the host
-   * still holds it for a later result. */
+   * told it was `said`. Hosts can await it with {@link Options.awaitNotice};
+   * by default news a quick tool outran stays held for a later result. */
   roster?: (
     names: string[],
     invocation: Invocation,
   ) => Notice | undefined | Promise<Notice | undefined>
+  /** Wait for the host's notice lookup before returning a tool result. */
+  awaitNotice?: boolean
   /** what hears the person's own words a client passes as
    * {@link PERSON_SAID} on any call: the message of theirs the call acts on,
    * as they wrote it to the assistant making it. With it, every tool is
@@ -737,12 +739,10 @@ export let server = (
       err.message = [err.message, hint, warned].filter(Boolean).join('\n')
       throw err
     }
-    // The news is asked for beside the tool, not after it, and the answer
-    // never waits for it (Options.roster). A refusal carries it too: an agent
-    // holding a stale tool list is likelier to be refused than served, so
-    // that is exactly the reply worth attaching it to. A notice that failed
-    // cannot undo the tool's outcome, so its failure is reported on its own.
+    // A refusal carries news too. Start the lookup beside the tool and
+    // report its failures independently of the tool's outcome.
     let notice: Notice | undefined
+    let news: Promise<void> | undefined
     let invocation = { call: asked, started, tool: t }
     let outcome: Outcome
     let refusal: Refusal | undefined
@@ -755,9 +755,11 @@ export let server = (
         }
         request.args = await opts.file(fields, input)
       }
-      ;(async () => {
+      news = (async () => {
         notice = await opts.roster?.(tools().map(toolName), invocation)
-      })().catch((err) => report(err, asked, t.name))
+      })().catch(async (err) => {
+        await report(err, asked, t.name)
+      })
       if (t.readOnly) opts.reading?.()
       else await admitted.ensure()
       let landed =
@@ -806,6 +808,7 @@ export let server = (
     settled(invocation, unfit ? { state: 'failed' } : outcome)
     if (refusal) out._meta = { ...out._meta, [REFUSAL_CODE]: refusal.code }
     out = noting(out, await advice(asked, name, refusal))
+    if (opts.awaitNotice) await news
     if (input.timing === true) {
       out = noting(
         out,

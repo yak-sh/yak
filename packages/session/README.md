@@ -1191,9 +1191,8 @@ wearing `persona`, whose context holds only what was waiting.
 |                                                                                                                                                                                      | a person's words relayed: a letter at an address wearing `relay`, from a writer @yaks/mail vouched for                               |
 
 yaks.app sends each person's feedback, test accounts' included, to
-`feedback@bot.yak.sh`, an address the box files under the yaks.app project and
-marks `relay`, so feedback reaches the operator's own session while the
-platform's alerts and bug letters, which arrive elsewhere, stay the helper's.
+`feedback@bot.yak.sh`. The box files that address under the yaks.app project.
+Its helper answers in the support thread, which the letter identifies.
 
 The rule runs in the write that leaves the knock or letter (`routing`, a
 `precondition` hook in [`routine.ts`](./routine.ts)) and marks a routine one

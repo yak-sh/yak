@@ -548,7 +548,8 @@ and never loses either; there is no need to send it again.
 Called with `thread`, it reads the thread: the words that opened it, every
 message since, the fix an answer links and whether the thread is completed. With
 `thread` and `text`, it adds the text to the thread first, and they are told of
-that too. Ask again later for a reply; it stays in the thread.
+that too. When signed in, the next tool result after support replies carries the
+reply. The whole conversation remains readable by its thread ID.
 
 The person who opened a thread, a member of its space, or the platform can read
 and add to it with a credential that reaches that space. For reports sent from a

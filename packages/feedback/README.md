@@ -4,11 +4,15 @@ The feedback tool sends feature requests and bug reports from yak and yaks.app
 to the platform's support team. The hosted workflow opens, reads and extends
 threads in the platform's support store.
 
+The tool returns a thread ID and link as soon as it saves the message. In a
+signed-in session, a support reply arrives with the next tool result after the
+reply is ready. This works for the hosted connector and local yak. Use the
+thread ID to read the conversation or add a follow-up.
+
 Local yak sends feedback through the yaks.app MCP endpoint. Signed-in requests
-use the account selected by `yak auth yaks.app`. Signed-out reports are sent
-immediately. Yak supplies its release version and the arguments you enter. Keep
-the private receipt from a signed-out submission to read replies or add context
-to its thread.
+use the account selected by `yak auth yaks.app`. Yak supplies its release
+version and the arguments you enter. Keep the private receipt from a signed-out
+submission to read replies or add context to its thread.
 
 ```sh
 yak feedback 'Please add a way to export a task with its comments.'
@@ -24,9 +28,10 @@ editable content, frames, the pill menu and elements marked `data-private` or
 message and trail.
 
 On yaks.app, the platform handles its own feedback. A hosted app's reports reach
-its space's Operator. Support replies appear in the open chat and in the
-signed-in sender's Updates. A signed-out visitor's receipt stays in the tab that
-opened the conversation.
+its space's Operator. Its first reply uses a short model request charged to the
+space's budget. Support replies appear in the open chat and in the signed-in
+sender's Updates. A signed-out visitor's receipt stays in the tab that opened
+the conversation.
 
 ### Composing the button
 

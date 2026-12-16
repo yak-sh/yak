@@ -105,6 +105,7 @@ import {
 import type { Copying } from './copy.ts'
 import { copyThread } from './copy_thread.ts'
 import { copying } from './support-copy.ts'
+import { supportScope } from './support-scope.ts'
 import type { Options } from './service.ts'
 import { gateway } from './gateway.ts'
 import { sleep } from '@yaks/fp'
@@ -899,7 +900,15 @@ export let runs = (
           'Read one thread to save its screenshot.',
         )
       }
-      let at = await (writes ? writing(a) : acting(a))
+      let helper = await supportScope(
+        graph,
+        call,
+        thread,
+        !!(screenshot || named),
+      )
+      let at = helper
+        ? await acting({}, ADMIN)
+        : await (writes ? writing(a) : acting(a))
       if (!thread) {
         let { threads } = await supportThreads(at.bearer, {
           open,

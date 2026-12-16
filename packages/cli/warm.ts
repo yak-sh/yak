@@ -43,7 +43,7 @@ import { type Config, pluginViews, used } from './config.ts'
 import type { Declared } from './words.ts'
 import { doorUrl, Refused, type Rpc, rpc } from './rpc.ts'
 import type { Ctx } from './run.ts'
-import { type Result, saidBy } from './roster.ts'
+import { newsOf, type Result, saidBy } from './roster.ts'
 
 // JSON-RPC's invalid params, which an MCP server answers an unknown tool with
 // before running anything.
@@ -168,5 +168,7 @@ let printed = async (
     },
     declared,
   )
+  let news = newsOf(said)
+  if (news) c.out(news)
   return code
 }

@@ -49,6 +49,7 @@ let asking = async (
     c: Ctx,
     call: (name: string, args?: object) => Promise<string>,
   ) => Promise<void>,
+  roster?: NonNullable<Parameters<typeof mcp>[0]['roster']>,
 ) => {
   let home = Deno.makeTempDirSync()
   try {
@@ -62,7 +63,7 @@ let asking = async (
         completed: {},
       },
     ])
-    let door = mcp({ graph: g, authenticate: () => null })
+    let door = mcp({ graph: g, authenticate: () => null, roster })
     let ask = rpc({ url: doorUrl('tasks.test'), fetch: (r) => door(r) })
     let said: string[] = []
     let c: Ctx = {
@@ -110,6 +111,21 @@ test('a server’s answer is drawn through its packages’ views', async () => {
       '@yaks/task',
     )
   })
+})
+
+test('a server notice is appended to a rendered CLI tool result', async () => {
+  let line = 'Support answered your thread.'
+  await asking(async (c, call) => {
+    let text = await call('graph_query', { q: '.completed&*' })
+    assert(
+      /^T-\d+ Ship it done\nSupport answered your thread\.$/.test(text),
+      text,
+    )
+    c.json = true
+    let json = JSON.parse(await call('graph_query', { q: '.completed&*' }))
+    assertEquals(json.said, line)
+    assertEquals(json.result.length, 1)
+  }, () => ({ line }))
 })
 
 test('a list of one is a line, and a page tool’s lone entity a page', async () => {

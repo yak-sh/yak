@@ -139,9 +139,9 @@ export let submit = async <T extends Thread>(
   let receipt = !support.signedIn && (yak || support.page)
     ? await support.receipt?.seal(thread.eid)
     : undefined
-  let reply = 'Kept as a thread for the people who run yaks.app' +
+  let reply = 'Kept as a support thread' +
     (where ? `, with ${where} and the versions` : '') +
-    '. They are told by mail and answer in the thread.'
+    '. Replies appear in the thread.'
   if (!support.signedIn && !receipt) {
     reply +=
       ' It was said signed out. Include an email address in the text if a reply is wanted.'
