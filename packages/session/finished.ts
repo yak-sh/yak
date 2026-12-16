@@ -120,7 +120,10 @@ export let finished = async (g: Graph, session: Eid): Promise<void> => {
     status == 'settled' &&
     (await workingChildren(g, session) || await parked(g, session))
   ) return
-  let last = await newestOf(g, session)
+  // One receipt per report: a settled turn is told by what it said, so
+  // whatever is written after it (a close-out input) tells it no second time.
+  let said = status == 'settled' ? await saidOf(g, session) : undefined
+  let last = said ?? await newestOf(g, session)
   if (!last) return
   let why = status == 'failed' ? textOf(last) : ''
   let report = await reportOf(g, row)

@@ -69,6 +69,13 @@ let ended = async (run: Bundle) => {
     },
   ], { trusted: true })
   await finished(g, s)
+  // A checkpoint written after its report tells the same turn no second time.
+  await g.apply([{
+    entity: { eid: 'after' },
+    entry: { session: s },
+    content: { body: 'Checkpoint' },
+    notice: {},
+  }], { trusted: true })
   await finished(g, s)
   return await g.read(line`.knock *`)
 }
