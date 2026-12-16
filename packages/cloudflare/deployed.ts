@@ -70,7 +70,10 @@ type Config = {
 /// script('name="yak"\naccount_id="a"').account -> 'a'
 /** The script and account a config names in an environment, as Wrangler
  * resolves them: an environment without a name of its own appends its own. */
-export let script = (toml: string, env?: string) => {
+export let script = (
+  toml: string,
+  env?: string,
+): { account: string | undefined; name: string | undefined } => {
   let config = parse(toml) as Config
   let named = env ? config.env?.[env] : undefined
   return {
@@ -158,7 +161,7 @@ export let commitIn = (message: string): string | undefined =>
 /** A version's or deployment's message, or nothing. */
 export let messageOf = (
   release: { annotations?: Record<string, string> } | null | undefined,
-) => {
+): string => {
   let message = release?.annotations?.['workers/message']
   return typeof message == 'string' ? message : ''
 }
@@ -194,7 +197,15 @@ export let sole = (deployments: unknown): Deployment | undefined => {
  * message names (a rollback's or a split's names none; its versions' do),
  * when it went live, whether an operator rolled back to it, and every version
  * that takes a share of its traffic, the largest first. */
-export let serving = (deployments: Deployment[]) => {
+export type Serving = {
+  version: string
+  versions: string[]
+  sha: string | undefined
+  at: string
+  rollback: boolean
+}
+
+export let serving = (deployments: Deployment[]): Serving | undefined => {
   let now = newest(deployments)
   let shares = now?.versions.toSorted((a, b) => b.percentage - a.percentage)
   return now && shares?.length

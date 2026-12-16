@@ -5,6 +5,15 @@ import { type Account, accountUrl, answered, failure, resent } from './api.ts'
 type Listed = { key: string }[]
 type Page = { result_info?: { cursor?: string; is_truncated?: boolean } }
 
+/** One bucket's objects, read and written by key. */
+export type Bucket = {
+  /** Every key under `prefix`, a thousand to a call. */
+  keys: (prefix: string) => Promise<Set<string>>
+  /** The object at `key` as bytes, or undefined where there is none. */
+  get: (key: string) => Promise<Uint8Array<ArrayBuffer> | undefined>
+  put: (key: string, body: BodyInit) => Promise<void>
+}
+
 /** The objects of `name`, read and written with the caller's headers. Every
  * call counts against the account API's rate limit, so a caller lists what is
  * there once and puts only what is missing. A `patient` caller, such as a
@@ -14,7 +23,7 @@ export let bucket = (
   name: string,
   headers: HeadersInit,
   { patient = false }: { patient?: boolean } = {},
-) => {
+): Bucket => {
   let objects = accountUrl(
     env,
     `/r2/buckets/${encodeURIComponent(name)}/objects`,
@@ -22,8 +31,7 @@ export let bucket = (
   let path = (key: string) =>
     `${objects}/${key.split('/').map(encodeURIComponent).join('/')}`
   return {
-    /** Every key under `prefix`, a thousand to a call. */
-    keys: async (prefix: string): Promise<Set<string>> => {
+    keys: async (prefix) => {
       let all = new Set<string>()
       for (let cursor: string | undefined = '';;) {
         let url = new URL(objects)
@@ -38,8 +46,7 @@ export let bucket = (
         cursor = page.result_info.cursor
       }
     },
-    /** The object at `key` as bytes, or undefined where there is none. */
-    get: async (key: string): Promise<Uint8Array<ArrayBuffer> | undefined> => {
+    get: async (key) => {
       let r = await resent(path(key), { headers }, { patient })
       if (r.status == 404) return void await r.body?.cancel()
       if (!r.ok) {
@@ -48,7 +55,7 @@ export let bucket = (
       }
       return new Uint8Array(await r.arrayBuffer())
     },
-    put: async (key: string, body: BodyInit) =>
+    put: async (key, body) =>
       void await answered(
         await resent(
           path(key),

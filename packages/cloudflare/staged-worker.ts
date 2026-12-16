@@ -6,6 +6,23 @@ import type { Namespace } from './durable-transfer.ts'
 
 let script = (name: string) => '/scripts/' + encodeURIComponent(name)
 
+/** The calls {@link workers} makes on one account's Workers. */
+export type Workers = {
+  subdomain: () => Promise<string>
+  namespaces: () => Promise<Namespace[]>
+  bindings: (
+    name: string,
+  ) => Promise<{ name: string; namespace_id?: string }[]>
+  upload: (
+    name: string,
+    metadata: Record<string, unknown>,
+    entry: { file: string; code: string },
+    modules: string,
+  ) => Promise<unknown>
+  publish: (name: string) => Promise<unknown>
+  remove: (name: string) => Promise<unknown>
+}
+
 /** The Workers API bound to one account and the caller's existing login. A
  * `patient` caller waits out the account API's block when it went over the
  * rate limit (@yaks/cloudflare/api `resent`). */
@@ -13,7 +30,7 @@ export let workers = (
   account: string,
   headers: HeadersInit,
   { patient = false }: { patient?: boolean } = {},
-) => {
+): Workers => {
   let call = async <T>(path: string, method = 'GET', body?: BodyInit) => {
     let request = new Headers(headers)
     if (typeof body == 'string') request.set('Content-Type', 'application/json')

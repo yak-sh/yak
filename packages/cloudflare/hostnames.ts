@@ -46,7 +46,7 @@ let sent = (z: Zone, path: string, init: RequestInit = {}) =>
   )
 
 /** The custom hostname for `host`, or null. */
-export let custom = async (z: Zone, host: string) => {
+export let custom = async (z: Zone, host: string): Promise<Custom | null> => {
   let found = await answered(
     await sent(z, `?hostname=${encodeURIComponent(host)}`),
   ) as Custom[]
@@ -75,7 +75,7 @@ export let provision = async (z: Zone, host: string) =>
 
 /** Give `host` back, answering whether there was one: a hostname Cloudflare
  * already dropped is a release with nothing left to do. */
-export let release = async (z: Zone, host: string) => {
+export let release = async (z: Zone, host: string): Promise<boolean> => {
   let found = await custom(z, host)
   if (!found) return false
   await answered(await sent(z, `/${found.id}`, { method: 'DELETE' }))
@@ -193,7 +193,7 @@ export let steps = (c: Custom, owned = false): Step[] => {
 
 /** Active once every step is done, error the moment any is, pending
  * otherwise. */
-export let stageOf = (steps: Step[]) =>
+export let stageOf = (steps: Step[]): 'error' | 'active' | 'pending' =>
   steps.some((s) => s.state == 'error')
     ? 'error' as const
     : steps.every((s) => s.state == 'done')
@@ -202,7 +202,7 @@ export let stageOf = (steps: Step[]) =>
 
 /** The steps as lines an agent reads out: what is left to wait for is always
  * the tail. */
-export let reading = (steps: Step[]) =>
+export let reading = (steps: Step[]): string =>
   steps.map((s) =>
     `${
       s.state == 'done' ? '✓' : s.state == 'error' ? '✗' : '…'

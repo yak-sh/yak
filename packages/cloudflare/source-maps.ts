@@ -106,7 +106,7 @@ export let keptMaps = (
   name: string,
   headers: () => Promise<HeadersInit>,
   keep = 4,
-) => {
+): (script: string, version: string) => Promise<Kept> => {
   let read = new Map<string, Promise<Kept>>()
   let shaOf = async (script: string, version: string) => {
     let r = await resent(

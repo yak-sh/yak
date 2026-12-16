@@ -22,7 +22,7 @@ import * as io from '@yaks/file/io'
 import { backoff, sleep } from '@yaks/fp'
 
 export let WRANGLER_VERSION = pinned.version
-export let WRANGLER = [
+export let WRANGLER: string[] = [
   'node',
   fileURLToPath(
     new URL(pinned.bin.wrangler, import.meta.resolve('wrangler/package.json')),
@@ -44,7 +44,7 @@ export let withoutPins = (wrangler: string[] = WRANGLER): string[] => [
   ...wrangler,
 ]
 
-export let command = (args: string[]) => {
+export let command = (args: string[]): string | undefined => {
   for (let i = 0; i < args.length; i++) {
     if (args[i] == '--env' || args[i] == '-e') i++
     else if (!args[i].startsWith('--env=')) return args[i]
@@ -203,7 +203,7 @@ export let MESSAGE = 1000
 /// noted('a'.repeat(2000), 'inputs:1').endsWith('a…\ninputs:1') -> true
 /** A message with `lines` after its own, its first line (a commit and its
  * subject) cut short so that every line after it fits in {@link MESSAGE}. */
-export let noted = (message: string, ...lines: string[]) => {
+export let noted = (message: string, ...lines: string[]): string => {
   let [first, ...rest] = message.split('\n')
   let tail = [...rest, ...lines].map((line) => `\n${line}`).join('')
   let room = MESSAGE - tail.length
@@ -215,7 +215,7 @@ export let noted = (message: string, ...lines: string[]) => {
 /// beganIn('739f56b25cae820c8541a8b4a1ade2f7a6c7e9be A subject') -> undefined
 /** A version's message: its commit and subject, then when the deploy door
  * began the deploy that made it. */
-export let versionMessage = (commit: string, began: Date) =>
+export let versionMessage = (commit: string, began: Date): string =>
   noted(commit, `began:${began.toISOString()}`)
 
 /** When the deploy door began the deploy that made a version (ms), as its

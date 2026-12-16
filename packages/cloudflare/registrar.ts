@@ -44,7 +44,8 @@ type Workflow = {
  * assertEquals([cents('10.44'), cents('9.155'), cents('12')], [1044, 916, 1200])
  * ```
  */
-export let cents = (dollars: string) => Math.ceil(Number(dollars) * 100 - 1e-6)
+export let cents = (dollars: string): number =>
+  Math.ceil(Number(dollars) * 100 - 1e-6)
 
 /** An offer as this package says it, from Cloudflare's own.
  *
@@ -94,7 +95,7 @@ let call = async (
   url: string,
   init: RequestInit = {},
   idempotent?: boolean,
-) =>
+): Promise<unknown> =>
   await answered(
     await resent(url, {
       ...init,
@@ -115,19 +116,23 @@ let found = async <T>(read: Promise<unknown>): Promise<T | null> => {
   }
 }
 
-let registrar = (r: Registrar, path: string) =>
+let registrar = (r: Registrar, path: string): string =>
   accountUrl(r, `/registrar${path}`)
 
 /** Names Cloudflare suggests for a query, with or without an extension. Its
  * answers come from a cache, so {@link check} says what is true now. */
-export let search = async (r: Registrar, q: string, limit = 10) =>
+export let search = async (
+  r: Registrar,
+  q: string,
+  limit = 10,
+): Promise<Offer[]> =>
   (await call(
     r,
     registrar(r, `/domain-search?q=${encodeURIComponent(q)}&limit=${limit}`),
   ) as { domains: Priced[] }).domains.map(offer)
 
 /** Whether each name can be registered now, and its price: at most 20. */
-export let check = async (r: Registrar, names: string[]) =>
+export let check = async (r: Registrar, names: string[]): Promise<Offer[]> =>
   (await call(r, registrar(r, '/domain-check'), {
     method: 'POST',
     body: JSON.stringify({ domains: names }),
@@ -138,7 +143,11 @@ export let check = async (r: Registrar, names: string[]) =>
  * where its workflow stands, which may still be running. Sent once: a
  * registration that answered nothing may still have happened, so its caller
  * reads {@link registration} before asking again. */
-export let register = async (r: Registrar, name: string, renew: boolean) =>
+export let register = async (
+  r: Registrar,
+  name: string,
+  renew: boolean,
+): Promise<Registration> =>
   workflow(
     await call(r, registrar(r, '/registrations'), {
       method: 'POST',
@@ -153,7 +162,10 @@ export let register = async (r: Registrar, name: string, renew: boolean) =>
 
 /** Where a name's registration workflow stands, or null where this account
  * never asked to register it. */
-export let registration = async (r: Registrar, name: string) => {
+export let registration = async (
+  r: Registrar,
+  name: string,
+): Promise<Registration | null> => {
   let w = await found<Workflow>(
     call(
       r,
@@ -167,14 +179,21 @@ export let registration = async (r: Registrar, name: string) => {
 }
 
 /** Current expiry and auto-renew setting, including renewals since purchase. */
-export let current = (r: Registrar, name: string) =>
+export let current = (
+  r: Registrar,
+  name: string,
+): Promise<{ expires_at: string | null; auto_renew: boolean } | null> =>
   found<{ expires_at: string | null; auto_renew: boolean }>(
     call(r, registrar(r, `/registrations/${encodeURIComponent(name)}`)),
   )
 
 /** Turn a registered name's renewal on or off. On, Cloudflare charges the
  * account up to 30 days before it expires and renews it a year. */
-export let renewing = async (r: Registrar, name: string, on: boolean) => {
+export let renewing = async (
+  r: Registrar,
+  name: string,
+  on: boolean,
+): Promise<void> => {
   await call(r, registrar(r, `/registrations/${encodeURIComponent(name)}`), {
     method: 'PATCH',
     body: JSON.stringify({ auto_renew: on }),
@@ -184,7 +203,7 @@ export let renewing = async (r: Registrar, name: string, on: boolean) => {
 /** The id of the account's zone for a name, made where there is none yet. A
  * name Cloudflare registered answers on its nameservers, and this zone is
  * what they serve. */
-export let zone = async (r: Registrar, name: string) => {
+export let zone = async (r: Registrar, name: string): Promise<string> => {
   let held = async () =>
     (await call(
       r,
