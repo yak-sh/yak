@@ -1,5 +1,6 @@
 import { inPage } from '@yaks/ui/in-page'
 import { overlays } from '@yaks/ui/overlays'
+import { type Address, navigable } from '@yaks/ui/navigable'
 /**
  * A space's Connections page in the browser (D-475 step 5). The page is drawn
  * from its `connectionsPage` row (./connections-view.ts), and here it is drawn
@@ -10,7 +11,9 @@ import { overlays } from '@yaks/ui/overlays'
  * page's dialog, drawn from the row at once, unless it names a place on the
  * page; one the row does not hold (a
  * service from the integration directory) is asked of the server
- * (`?detail=`). The search, a kind of service and the trash ask the row
+ * (`?detail=`). The dialog is a navigable modal (@yaks/ui/navigable):
+ * opening it pushes one entry, Back closes it, and closing it any other way
+ * takes that entry back. The search, a kind of service and the trash ask the row
  * again, as the page's line names them (./connections-page.ts `askOf`).
  *
  * Each button the page's forms send writes a `connectionAct` through the
@@ -224,23 +227,32 @@ export let bindConnections = (
     return body?.querySelector<HTMLElement>('[data-connections-status]') ??
       null
   }
-  // What `to` opens in the dialog: its hash, or the `detail` the server
-  // drew it opened on.
-  let keyOf = (to: URL) => {
-    let hash = openedIn(to.hash, placed)
-    let mcp = to.searchParams.get('mcp')
-    return hash && hash != `mcp-${mcp}`
-      ? hash
-      : to.searchParams.get('detail') ?? (mcp ? `mcp:${mcp}` : undefined)
+  // The address alone says what the dialog shows: its hash, or the
+  // `detail` or `mcp` the server drew it opened on. Under it is the same
+  // address without them.
+  let address: Address = {
+    read: (l) => {
+      let search = new URLSearchParams(l.search)
+      let hash = openedIn(l.hash, placed)
+      let mcp = search.get('mcp')
+      return hash && hash != `mcp-${mcp}`
+        ? hash
+        : search.get('detail') ?? (mcp ? `mcp:${mcp}` : undefined)
+    },
+    at: (key, l) => address.under(l) + '#' + encodeURIComponent(key),
+    under: (l) => {
+      let to = new URL(l.href)
+      to.searchParams.delete('detail')
+      to.searchParams.delete('mcp')
+      return to.pathname + to.search
+    },
   }
   let draw = () => {
     let c = watch && pageOf(watch.value)
     if (c) held = c
     if (!held) return
-    // The address alone says what is open: its hash, or the `detail` the
-    // server drew it opened on.
     let search = new URLSearchParams(win.location.search)
-    let key = keyOf(new URL(win.location.href))
+    let key = address.read(win.location)
     // One the row was not read for is asked of the server, drawn loading
     // until it answers.
     if (key && !holds(held, key)) {
@@ -282,20 +294,16 @@ export let bindConnections = (
   }
   let stopSearch: (() => void) | undefined
   // The page at `to`, whose search is what the page asks of its row.
-  // Whether the open dialog stands on an entry this page pushed, which
-  // closing it takes back (@yaks/ui/navigable): opening pushes one entry,
-  // a move inside the open dialog replaces it, and one opened by a loaded
-  // address closes by replacing it.
-  let ours = false
   let go = (to: URL, push = true) => {
     stopSearch?.()
-    let from = keyOf(here()), opens = keyOf(to)
-    if (push && from && opens) push = false
-    else if (push && opens) ours = true
-    else if (!opens) ours = false
     let at = `${to.pathname}${to.search}${to.hash}`
-    if (push) win.history.pushState(null, '', at)
-    else win.history.replaceState(null, '', at)
+    // What the open dialog asks next (an MCP server's tools) stays on its
+    // entry; a new entry is the page's.
+    if (nav.showing() !== undefined && address.read(to) !== undefined) {
+      push = false
+    }
+    if (push) nav.forget(), win.history.pushState(null, '', at)
+    else win.history.replaceState(win.history.state, '', at)
     let next = askOf(to.searchParams)
     if (next != base) asking(base = next)
     draw()
@@ -332,15 +340,11 @@ export let bindConnections = (
     return acted?.say ?? ''
   }
   let here = () => new URL(win.location.href)
+  // The dialog closed: its entry taken back, or its address replaced.
   let shut = () => {
-    let now = here()
-    now.hash = ''
-    now.searchParams.delete('detail')
-    now.searchParams.delete('mcp')
-    // Its entry is made the page's own first, so Forward never reopens it.
-    let back = ours
-    go(now, false)
-    if (back) win.history.back()
+    void nav.closed()
+    if (address.read(win.location) === undefined) return draw()
+    go(new URL(address.under(win.location), win.location.href), false)
   }
   // The plan offered at the space's connections leaves for its checkout.
   let checkout = async (button: HTMLButtonElement) => {
@@ -378,6 +382,12 @@ export let bindConnections = (
     }
     if (to.origin != now.origin || to.pathname != now.pathname) return
     event.preventDefault()
+    // A link that only opens the dialog gives it its entry.
+    let key = to.search == now.search ? address.read(to) : undefined
+    if (key !== undefined) {
+      nav.opened(key)
+      return draw()
+    }
     go(to)
   }
   let cancel = (e: Event) => {
@@ -453,6 +463,9 @@ export let bindConnections = (
     let asked = (event as CustomEvent<Drawing>).detail
     if (within(asked.to)) asked.draw = () => go(asked.to, false)
   }
+  // Back closes the dialog, Forward or a loaded address opens it.
+  let nav = navigable(win, 'connection', { show: draw, hide: draw }, address)
+  nav.start()
   root.ownerDocument.addEventListener(DRAW, drawing)
   root.addEventListener('click', click)
   root.addEventListener('cancel', cancel, true)
@@ -473,6 +486,7 @@ export let bindConnections = (
     root.removeEventListener('toggle', icon, true)
     for (let close of icons.values()) close()
     win.removeEventListener?.('popstate', moved)
+    nav.stop()
     root.ownerDocument.removeEventListener(DRAW, drawing)
     off()
     watch?.close()

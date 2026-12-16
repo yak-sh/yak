@@ -29,7 +29,9 @@ let windowAt = (at: string) => {
   })
   let went: string[] = []
   let events = new EventTarget()
-  let history = [location.href]
+  let history: { href: string; state: unknown }[] = [
+    { href: location.href, state: null },
+  ]
   let pos = 0
   let move = (to: string) => {
     let next = new URL(to, location.href)
@@ -37,22 +39,34 @@ let windowAt = (at: string) => {
     location.hash = next.hash
     return next.href
   }
+  let go = (by: number) => {
+    if (!history[pos + by]) return
+    pos += by
+    move(history[pos].href)
+    events.dispatchEvent(new Event('popstate'))
+  }
   return {
     went,
+    // The addresses Back can reach, up to the one shown, path on.
+    entries: () =>
+      history.slice(0, pos + 1).map(({ href }) => {
+        let u = new URL(href)
+        return u.search + u.hash
+      }),
     win: {
       location,
       history: {
-        pushState: (_: unknown, __: string, to: string) => {
-          history.splice(++pos, history.length, move(to))
+        get state() {
+          return history[pos].state
         },
-        replaceState: (_: unknown, __: string, to: string) => {
-          history[pos] = move(to)
+        pushState: (state: unknown, __: string, to: string) => {
+          history.splice(++pos, history.length, { href: move(to), state })
         },
-        back: () => {
-          if (pos == 0) return
-          move(history[--pos])
-          events.dispatchEvent(new Event('popstate'))
+        replaceState: (state: unknown, __: string, to: string) => {
+          history[pos] = { href: move(to), state }
         },
+        back: () => go(-1),
+        forward: () => go(1),
       },
       addEventListener: events.addEventListener.bind(events),
     } as unknown as Window,
@@ -106,7 +120,9 @@ let bound = (
     ])
     root.append(seed)
   } else held('', c)
-  let { win, went } = windowAt(`https://yaks.test/manage/ada/connections${at}`)
+  let { win, went, entries } = windowAt(
+    `https://yaks.test/manage/ada/connections${at}`,
+  )
   let asked: string[] = []
   let watch = g.watch
   g.watch = ((line: string) => (asked.push(line), watch(line))) as typeof watch
@@ -146,6 +162,7 @@ let bound = (
     asked,
     went,
     win,
+    entries,
     shownBody,
     press,
     click,
@@ -551,6 +568,38 @@ test('Trash follows the URL when opened, closed before the read answers, and reo
   )
   win.history.back()
   equal(states(), ['', 'false', true])
+})
+
+test('a card opens the dialog on one entry of its own: Back closes it, and closing takes the entry back so Forward never reopens it', () => {
+  let { click, root, shownBody, win, entries } = bound({
+    at: '?q=crm',
+    seeded: true,
+  })
+  let card = () => root.querySelector('#find a[href$="#new%3Amcp"]')!
+  let close = () =>
+    click(
+      root.querySelector(
+        'dialog .Modal_Body:not([hidden]) [data-modal-close]',
+      )!,
+    )
+  click(card())
+  equal([shownBody(), entries()], [
+    'Add an MCP server',
+    ['?q=crm', '?q=crm#new%3Amcp'],
+  ])
+  click(root.querySelector('#find a[href$="#new%3Acustom"]')!)
+  equal([shownBody(), entries()], [
+    'Add an API key',
+    ['?q=crm', '?q=crm#new%3Acustom'],
+  ])
+  close()
+  equal([shownBody(), entries()], [null, ['?q=crm']])
+  win.history.forward()
+  equal([shownBody(), entries()], [null, ['?q=crm', '?q=crm']])
+  win.history.back()
+  click(card())
+  win.history.back()
+  equal([shownBody(), entries()], [null, ['?q=crm']])
 })
 
 test('a dialog opened by detail clears its URL and stays closed as the row moves', () => {

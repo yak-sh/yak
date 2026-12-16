@@ -25,10 +25,9 @@
  * @module
  */
 
-type Win = Pick<
-  Window,
-  'history' | 'location' | 'addEventListener' | 'removeEventListener'
->
+type Win =
+  & Pick<Window, 'history' | 'location' | 'addEventListener'>
+  & Partial<Pick<Window, 'removeEventListener'>>
 
 /** A navigable modal's hold on the history, from `navigable`. */
 export type Navigable = {
@@ -41,6 +40,8 @@ export type Navigable = {
   closed(): Promise<void> | undefined
   /** It closed as the page left: the history is the navigator's. */
   forget(): void
+  /** What it shows, while it is open. */
+  showing(): string | undefined
   /** Show what the address names, as the page loads. */
   start(): void
   /** Stop listening to the history. */
@@ -65,6 +66,29 @@ export let named = (hash: string, name: string): string | undefined => {
   }
 }
 
+/** How a modal's value stands in an address, where it is not the
+ * fragment's `#name=value` (a page whose dialogs its own links name). */
+export type Address = {
+  /** What `location` names the modal showing, if it names it. */
+  read: (location: At) => string | undefined
+  /** The address, path on, showing `value` over the page at `location`. */
+  at: (value: string, location: At) => string
+  /** The address, path on, of the page under the modal at `location`. */
+  under: (location: At) => string
+}
+
+/** Where a page is: its location, or a URL. */
+export type At = Pick<URL, 'href' | 'pathname' | 'search' | 'hash'>
+
+let page = (l: At) => l.pathname + l.search
+
+/** The address naming `name` in its fragment, `#name=value`. */
+export let inFragment = (name: string): Address => ({
+  read: (l) => named(l.hash, name),
+  at: (value, l) => page(l) + fragment(name, value),
+  under: page,
+})
+
 type Held = Record<string, string>
 let object = (state: unknown): Record<string, unknown> =>
   state && typeof state == 'object' ? state as Record<string, unknown> : {}
@@ -72,11 +96,13 @@ let held = (state: unknown): Held => (object(state)[STATE] ?? {}) as Held
 
 /** Give the modal `name` an address in `win`'s history: `show` opens it on
  * a value the history arrives at, `hide` closes it when the history leaves
- * it (Back). Call `start` once both can run. */
+ * it (Back). Call `start` once both can run. Its address is its fragment's
+ * unless `address` says otherwise. */
 export let navigable = (
   win: Win,
   name: string,
   { show, hide }: { show: (value: string) => void; hide: () => void },
+  address: Address = inFragment(name),
 ): Navigable => {
   let { history, location } = win
   // A window without a history (a test's document) has no address to keep.
@@ -86,6 +112,7 @@ export let navigable = (
       opened: none,
       closed: () => undefined,
       forget: none,
+      showing: () => undefined,
       start: none,
       stop: none,
     }
@@ -124,7 +151,7 @@ export let navigable = (
     pushed = false
     if (value === undefined) hide()
     else {
-      from = location.pathname + location.search
+      from = address.under(location)
       show(value)
     }
   }
@@ -133,7 +160,7 @@ export let navigable = (
     opened: (value) => {
       if (here === value) return
       let open = { ...held(history.state), [name]: value }
-      let at = location.pathname + location.search + fragment(name, value)
+      let at = address.at(value, location)
       if (here === undefined) {
         from = location.pathname + location.search + location.hash
         pushed = true
@@ -163,14 +190,15 @@ export let navigable = (
       here = undefined
       pushed = false
     },
+    showing: () => here,
     start: () => {
-      let value = held(history.state)[name] ?? named(location.hash, name)
+      let value = held(history.state)[name] ?? address.read(location)
       if (value === undefined || value === here) return
       here = value
       pushed = false
-      from = location.pathname + location.search
+      from = address.under(location)
       show(value)
     },
-    stop: () => win.removeEventListener('popstate', popped),
+    stop: () => win.removeEventListener?.('popstate', popped),
   }
 }
