@@ -117,6 +117,14 @@ directory property an answer fills, such as `individual.born` (see "What a
 sign-up sets off"), and on a `repeat`, `relates` says what each entry is to the
 person signing up: `child`, `parent`, `spouse` or `sibling`.
 
+The kit's form (@yaks/forms `fill`) lays a first and last name side by side, and
+a city, state and postal code, from what they fill (`individual.first`,
+`household.postal`) or their labels; a phone stacks them. `beside: true` puts
+any question on the line of the one before it, and `beside: false` keeps one on
+its own. It draws in the kit's theme names, so a page with its own stylesheet
+sets `--accent`, `--font`, `--radius`, `--button-radius` (`999px` for pill
+buttons) and the rest once, and its forms match it.
+
 ## The door: `./api/form/<name>`
 
 Every app serves its forms at `./api/form/<name>`, where `<name>` is the form's
