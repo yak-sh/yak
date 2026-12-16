@@ -147,9 +147,9 @@ the draft is released it shows what was released, read-only. Each draft has a
 link and a branch of the app's store of its own, so several drafts preview side
 by side. The preview reads the app's live rows as they stood when the draft was
 first previewed, in the draft's vocabulary, and what its pages write stays on
-the draft's branch. Rows from whole-file uploads through `env.STORE` or
-`env.APP` in the draft worker stay on that branch too. See
-[Backend Code](code.md) for the worker bindings.
+the draft's branch. Files its pages upload, whole or in parts, keep their rows
+on that branch too, as do whole-file uploads through `env.STORE` or `env.APP` in
+the draft worker. See [Backend Code](code.md) for the worker bindings.
 
 **Send feedback** in the pill menu starts a support conversation with the app's
 Operator. Feedback goes to the Operator even when the draft is read-only. Each
