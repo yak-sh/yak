@@ -279,10 +279,13 @@ spool; its leased intake finishes an admitted record before releasing the lease.
 The tracker web units (`yak-tracker-web@.service`) run
 `yak serve --no-duties --share --ready <file> --config ~/.yak/tracker.json`,
 independently of intake, and share :5175 with their replacement while it takes
-over. No mail recipient is configured by default. The sample plugin options name
-the box checkout and fleet HTTP catalog; adjust `code.cwd`, `code.url` and
-served `code.origins` for another machine. No source records are copied into the
-tracker. Loading the mail vocabulary alone sends nothing.
+over. Install `packages/cli/yak-unit-handoff.conf` as `handoff.conf` in
+`yak-tracker@.service.d` and `yak-tracker-web@.service.d` too, so a direct
+`systemctl --user restart` of the only tracker unit warms a peer first
+(packages/cli/README.md). No mail recipient is configured by default. The sample
+plugin options name the box checkout and fleet HTTP catalog; adjust `code.cwd`,
+`code.url` and served `code.origins` for another machine. No source records are
+copied into the tracker. Loading the mail vocabulary alone sends nothing.
 
 ## Frames and code
 

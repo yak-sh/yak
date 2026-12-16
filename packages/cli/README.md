@@ -1034,13 +1034,17 @@ neither reports. `yak restart` keeps a role whose units already run its code;
 `yak restart --replace yak-work` hands that role over anyway, the ready-first
 way to restart one role.
 
-Install `yak-unit-handoff.conf` as `handoff.conf` in `yak-web@.service.d` and
-`yak-work@.service.d` to cover direct systemd stops and in-place restarts of the
-web and the worker. Its `ExecStop` hook starts a peer and waits for it to be
-ready before the role's last ready unit drains; a web's peer shares its port.
-After an in-place restart, the peer drains once the restarted unit is ready: a
-worker or a web given `--ready` leaves once a newer instance of its role is
-ready (./lifetime.ts). One that leaves exits 0, so the drop-in sets
+Install `yak-unit-handoff.conf` as `handoff.conf` in the drop-in directory of
+every template whose instances run with `--ready` (`yak-web@.service.d`,
+`yak-work@.service.d`, `yak-mail@.service.d`, `yak-tracker@.service.d` and
+`yak-tracker-web@.service.d`) to cover direct systemd stops and in-place
+restarts of each role. A template without it is the `SystemdUnitAlone` report:
+`systemctl --user restart` of its only instance leaves nothing serving until it
+comes back. Its `ExecStop` hook starts a peer and waits for it to be ready
+before the role's last ready unit drains; a web's peer shares its port. After an
+in-place restart, the peer drains once the restarted unit is ready: a worker or
+a web given `--ready` leaves once a newer instance of its role is ready
+(./lifetime.ts). One that leaves exits 0, so the drop-in sets
 `Restart=on-failure`: restarted, it would supersede the unit it left to. The
 hook skips replacement when the user manager is shutting down.
 
