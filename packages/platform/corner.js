@@ -20,12 +20,19 @@ export let cornerTools = () => {
     return root
   }
 
+  // A page yaks.app shows as a preview beside its own (the frames
+  // @yaks/platform/app-canvas-view names `preview-live` and `preview-draft`)
+  // wears no corner: the page around it has its own.
+  let previewed = globalThis.parent != globalThis &&
+    /^preview-(live|draft)$/.test(globalThis.name)
+
   // One corner to a document, and one of each piece in it (one side-car, one
   // badge), however many copies of the scripts run: a page swapped in place
   // runs a newer release's copy of a script beside the one already running.
   // The piece already there stays, as edit.js's guard keeps the first
   // side-car. Answers whether `piece` went in.
   let inCorner = (piece) => {
+    if (previewed) return false
     let key = Symbol.for('yaks.corner')
     let page = document.documentElement
     let mount = page[key] ??= corner(page)
@@ -249,5 +256,5 @@ export let cornerTools = () => {
     }
   }
 
-  return { inCorner, shade, withBody }
+  return { inCorner, previewed, shade, withBody }
 }

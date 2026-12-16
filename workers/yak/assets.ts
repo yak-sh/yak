@@ -63,7 +63,7 @@ let cornerPiece = (name: string): Asset => ({
   named: true,
   body: async () => {
     let piece = await Deno.readTextFile(here('../../packages/platform/' + name))
-    return `;(() => {\nlet { inCorner, shade, withBody } = (${cornerTools})()\n${piece}\n})()\n`
+    return `;(() => {\nlet { inCorner, previewed, shade, withBody } = (${cornerTools})()\n${piece}\n})()\n`
   },
 })
 

@@ -95,8 +95,7 @@ let initial = page(),
   navigating = page(),
   guarded = page(),
   inserted = page(),
-  switching = page(),
-  sidecars = page()
+  switching = page()
 
 test('a preview reports its initial address even when its shell loads before the Operator script', () => {
   let p = initial
@@ -168,30 +167,7 @@ test('frames inserted after the Operator script ask their loaded shell for its a
   })
   p.document.body.append(frame)
   frame.dispatchEvent(new p.Event('load', { bubbles: true }))
-  equal(asked, [
-    [{ 'yak-location': true }, 'https://ada.yaks.app'],
-    [{ 'yak-sidecar': true }, 'https://ada.yaks.app'],
-  ])
-})
-
-test('the page puts its side-car away while a framed app showing its own is on screen', () => {
-  let p = sidecars
-  let car = p.document.getElementById('sidecar')!
-  let seen = new Map([[p.live.frame, true], [p.draft.frame, false]])
-  for (let [frame] of seen) {
-    Object.defineProperty(frame, 'checkVisibility', {
-      value: () => seen.get(frame),
-    })
-  }
-  p.send({}, p.live.location.origin, { 'yak-sidecar': true })
-  equal(car.hidden, false)
-  p.send(p.draft.source, 'null', { 'yak-sidecar': true })
-  equal(car.hidden, false)
-  p.send(p.live.source, p.live.location.origin, { 'yak-sidecar': true })
-  equal(car.hidden, true)
-  seen.set(p.live.frame, false)
-  p.document.body.dispatchEvent(new p.Event('change', { bubbles: true }))
-  equal(car.hidden, false)
+  equal(asked, [[{ 'yak-location': true }, 'https://ada.yaks.app']])
 })
 
 test('Open follows the visible frame’s address through navigation, switching and header redraws', () => {

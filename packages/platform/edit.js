@@ -28,23 +28,11 @@
   let version = () =>
     document.documentElement.dataset.yakVersion || script?.dataset.yakVersion
   let host = document.createElement('yaks-sidecar')
-  // A framed app's side-car is the screen's only one: it tells the page
-  // around it, which puts its own away while the frame shows (public/frames.js).
-  let framer = globalThis.parent
-  // The platform's embedded friends and Operator panes already sit
-  // inside the app's sidecar.
-  if (!api && framer && framer != globalThis) return
-  let drawn = () => {
-    if (!framer || framer == globalThis) return
-    let tell = (origin = '*') =>
-      framer.postMessage({ 'yak-sidecar': true }, origin)
-    addEventListener('message', (event) => {
-      if (event.source == framer && event.data?.['yak-sidecar'] === true) {
-        tell(event.origin)
-      }
-    })
-    tell()
-  }
+  // A preview beside yaks.app's own page wears the page's side-car (corner.js
+  // `previewed`), and the platform's embedded friends and Operator panes
+  // already sit inside the app's.
+  let framed = globalThis.parent != globalThis
+  if (previewed || !api && framed) return
   // Read against the page: this script is served from the platform, and an
   // import from it reads a relative address against its own.
   let file = script?.dataset.yakSidecar || '_sidecar.js'
@@ -81,7 +69,6 @@
           editable,
           propose,
         })
-        if (editable || script?.dataset.yakChat) drawn()
       },
     ).catch((error) => {
       // The reporter (report.js) hears it.

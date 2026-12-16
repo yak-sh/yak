@@ -97,7 +97,13 @@ let box = (left: number, top: number, right: number, bottom: number) =>
   ({ left, top, right, bottom }) as DOMRect
 
 let drawn = (
-  { position = 'static', barBottom = 800, pageHeight = 800, home = '' } = {},
+  {
+    position = 'static',
+    barBottom = 800,
+    pageHeight = 800,
+    home = '',
+    framed = '',
+  } = {},
 ) => {
   let page =
     `<h2>Dues</h2><p>Paid in May.</p><footer><button>Save</button></footer>`
@@ -139,6 +145,8 @@ let drawn = (
     return root
   }
   let world = {
+    // The window it runs in: a frame of that name, or the top's.
+    globalThis: framed ? { parent: {}, name: framed } : {},
     document: doc,
     setTimeout: () => 0,
     location: { href: 'https://ada.yaks.app/cookbook/' },
@@ -214,6 +222,13 @@ test('the corner keeps away from yaks.app’s side-car on the page, in the turn 
   equal(swapped('<div inert><aside id="sidecar"></aside></div>'), 'br')
   // An app's own use of the kit's Sidecar leaves the corner be.
   equal(swapped('<aside class="Sidecar"></aside>'), 'br')
+})
+
+test('a page yaks.app previews beside its own wears no corner, as the page has one', () => {
+  equal(drawn({ framed: 'preview-live' }).host, null)
+  equal(drawn({ framed: 'preview-draft' }).host, null)
+  // Framed anywhere else, it stands in its corner.
+  equal(drawn({ framed: 'embed' }).host.getAttribute('at'), 'br')
 })
 
 test('a corner holds one of each piece, however many releases run its script', () => {

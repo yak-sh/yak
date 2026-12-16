@@ -95,6 +95,7 @@
 .Tabs_Panel {
   order: 1;
   flex: 1 1 100%;
+  align-self: stretch; /* a set laid out as a grid fills its panel's row */
   min-width: 0;
 }
 .Tabs_Input:not(:checked) ~ .Tabs_Panel {
