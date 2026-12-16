@@ -74,11 +74,16 @@ export let searchLists = (doc: Document): void => {
       let id = field.getAttribute('aria-controls')
       let root = id ? doc.getElementById(id) : form.parentElement
       if (!root) return
-      let draw = () => filter(form, root, field.value.trim())
+      let draw = () => {
+        let query = field.value.trim()
+        // A redraw replaces the list's attributes too. Without this mark
+        // a flex or grid row can still be visible when hidden.
+        root.toggleAttribute('data-searching', !!query)
+        filter(form, root, query)
+      }
       draw()
       if (!field.value.trim()) return stop(form)
       if (active.has(form)) return
-      root.setAttribute('data-searching', '')
       let watch = new doc.defaultView!.MutationObserver(() => {
         if (form.isConnected) draw()
         else stop(form)
@@ -87,7 +92,7 @@ export let searchLists = (doc: Document): void => {
         subtree: true,
         childList: true,
         characterData: true,
-        attributeFilter: ['hidden', 'data-search-text'],
+        attributeFilter: ['hidden', 'data-search-text', 'data-searching'],
       })
       active.set(form, () => {
         watch.disconnect()

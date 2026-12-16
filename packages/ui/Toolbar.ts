@@ -55,7 +55,13 @@ let page = (current: string): Specimen => [
   'Toolbar, Tabs-page, ' + (current || 'search'),
   h(
     'div',
-    { style: { background: 'var(--bg-fill, var(--bg))' } },
+    {
+      style: {
+        width: '34rem',
+        maxWidth: '100%',
+        background: 'var(--bg-fill, var(--bg))',
+      },
+    },
     h(
       Toolbar,
       {},
@@ -116,7 +122,7 @@ export let specimens = (): Specimen[] => [
     'Toolbar',
     h(
       Toolbar,
-      {},
+      { style: { width: '28rem', maxWidth: '100%' } },
       h(
         Toolbar.Text,
         {},

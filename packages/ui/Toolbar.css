@@ -92,53 +92,16 @@
 .Toolbar_Actions > :not(.Search) {
   flex: none;
 }
-.Toolbar_Actions > .Search {
-  flex: 0 1 14rem;
-  min-width: min-content;
-  flex-wrap: nowrap;
-}
-.Toolbar_Actions .Field_Search {
-  min-width: 7rem;
-}
-.Toolbar_Actions .Search_Status {
-  flex: none;
-  white-space: nowrap;
-}
-
-/* The field itself is the icon. Focus expands it in the same row. */
 @container toolbar (width < 36rem) {
   .Toolbar_Actions {
     gap: .5rem;
   }
-  .Toolbar_Actions > .Search:has(.Field:placeholder-shown:not(:focus)) {
-    flex: none;
-    min-width: 0;
-    .Field_Search {
-      flex: none;
-      min-width: 0;
-      width: max(var(--control-height), var(--tap));
-    }
-    > .Glyph {
-      inset-inline-start: 50%;
-      translate: -50% 0;
-    }
-    .Field {
-      padding: 0;
-      cursor: pointer;
-    }
-    .Field::placeholder {
-      color: transparent;
-    }
-  }
-  .Toolbar_Actions:has(> .Search:not([hidden]) .Field:is(:focus, :not(:placeholder-shown))) {
-    flex-grow: 1;
-  }
-  .Toolbar_Actions > .Search {
-    flex-grow: 1;
-  }
   .Toolbar:not(:has(.Tabs-page:not([hidden]))):has(.Search:not([hidden]) .Field:is(:focus, :not(:placeholder-shown))) > .Toolbar_Text {
     position: absolute;
     clip-path: inset(50%);
+  }
+  .Toolbar_Actions:has(> .Search:not([hidden]) .Field:is(:focus, :not(:placeholder-shown))) {
+    flex-grow: 1;
   }
 }
 @container toolbar (width < 23rem) {
@@ -151,20 +114,6 @@
   }
   .Toolbar_Actions > .Tabs-page > .Tabs_Tab {
     padding-inline: .375rem;
-  }
-  .Toolbar_Actions .Field_Search {
-    min-width: 5rem;
-  }
-  .Field_Search:has(.Field:is(:focus, :not(:placeholder-shown))) {
-    > .Glyph {
-      display: none;
-    }
-    .Field {
-      padding-inline-start: .5rem;
-    }
-    .Field::placeholder {
-      font-size: .8rem;
-    }
   }
 }
 

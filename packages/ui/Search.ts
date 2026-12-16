@@ -3,6 +3,10 @@ import { createElement as h, type FunctionComponent } from 'react'
 import { block, type Props } from './el.ts'
 import { Field } from './Field.ts'
 import { Form } from './Form.ts'
+import { IconButton } from './IconButton.ts'
+import { Card } from './Card.ts'
+// @ts-types="./lucide.d.ts"
+import search from 'lucide/dist/esm/icons/search.mjs'
 import type { Sheet } from './sheet.ts'
 import type { Specimen } from './theme.ts'
 import { Select } from './Select.ts'
@@ -33,6 +37,12 @@ export let Search: FunctionComponent<
       'data-search-groups': groups,
       ...form,
     },
+    h(IconButton, {
+      className: 'Search_Open',
+      of: search,
+      label,
+      'aria-expanded': 'false',
+    }),
     h(Field, {
       type: 'search',
       name: 'q',
@@ -58,10 +68,23 @@ export let description =
 /** The same line in a terminal. */
 export let sheet = (): Sheet => ({
   Search: { row: true, spaced: true },
+  Search_Open: { hidden: true },
 })
-/** The field alone and beside an order. */
+/** The field on its own, alongside an order and in title bars. */
 export let specimens = (): Specimen[] => [
   ['Search', h(Search, { label: 'Search apps', items: 'li' })],
+  ...['', 'Notes'].map((q): Specimen => [
+    q ? 'Search, expanded' : 'Search, title bar action',
+    h(Card, {
+      title: 'Apps',
+      actions: h(Search, {
+        label: 'Search apps',
+        defaultValue: q,
+        controls: 'apps-' + q,
+        items: 'li',
+      }),
+    }, h('ul', { id: 'apps-' + q }, h('li', null, 'Notes'))),
+  ]),
   [
     'Search with order',
     h(

@@ -26,11 +26,14 @@ test('title bar search filters only its list, including rows added while typing'
     [...document.querySelectorAll('li:not([hidden])')].map((e) => e.textContent)
   type('calendar')
   equal(visible(), ['Home'])
+  list.removeAttribute('data-searching')
   list.innerHTML = '<li>Notes</li><li>Calendar</li>'
   await Promise.resolve()
   equal(visible(), ['Home', 'Calendar'])
+  equal(list.hasAttribute('data-searching'), true)
   type('')
   equal(visible(), ['Home', 'Notes', 'Calendar'])
+  equal(list.hasAttribute('data-searching'), false)
   list.innerHTML =
     '<li><b>Inbox</b><span>All updates</span><i>Today</i></li><li>Small updates</li>'
   type('"all updates"')

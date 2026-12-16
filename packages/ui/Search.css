@@ -16,6 +16,58 @@
   color: var(--muted);
   font-size: var(--small);
 }
+
+/* A title bar starts with an icon button. The field stays mounted through
+   both transitions, so its owner can keep the query across redraws. */
+.Search > .Search_Open.Button {
+  display: none;
+}
+:is(.Toolbar_Actions, .Card_Actions) > .Search {
+  --search-square: max(var(--control-height), var(--tap));
+  position: relative;
+  inline-size: 14rem;
+  min-inline-size: 9rem;
+  transition: inline-size var(--motion) var(--ease-out),
+    min-inline-size var(--motion) var(--ease-out);
+
+  > .Field_Search {
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+  > .Search_Open {
+    z-index: 1;
+  }
+  &:has(.Field:placeholder-shown:not(:focus)):has(.Search_Open[aria-expanded='false']) {
+    inline-size: var(--search-square);
+    min-inline-size: var(--search-square);
+
+    > .Search_Open {
+      display: inline-flex;
+      position: absolute;
+      inset-inline-end: 0;
+    }
+    > .Field_Search {
+      opacity: 0;
+      transition: opacity var(--motion-fast) var(--ease-in),
+        visibility 0s var(--motion-fast);
+      visibility: hidden;
+      pointer-events: none;
+    }
+  }
+}
+:is(.Toolbar_Actions, .Card_Actions):has(> .Search .Search_Status:not([hidden])) {
+  align-items: flex-start;
+}
+.Card_Head:has(> .Card_Actions > .Search .Field:is(:focus, :not(:placeholder-shown))) {
+  > .Card_Heading {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  > .Card_Actions {
+    flex-wrap: nowrap;
+    max-inline-size: 100%;
+  }
+}
+
 /* Rows with an explicit display (grid, flex or table) still collapse. */
 [data-searching] [hidden] {
   display: none !important;
