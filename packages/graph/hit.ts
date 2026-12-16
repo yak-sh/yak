@@ -144,8 +144,18 @@ let spans = function* (
   }
 }
 
+let literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+let substrings = function* (
+  text: string,
+  pattern: RegExp,
+): Generator<[number, number]> {
+  for (let m of text.matchAll(pattern)) yield [m.index, m.index + m[0].length]
+}
+
 /** The part of `text` around the first match of `words`, every match in it
- * marked, on one line; the start of `text` when nothing matches.
+ * marked, on one line. With no match, take the start of `text`. Set
+ * `before` for a shorter lead-in on narrow lines. It can double to keep
+ * the first word whole. Set `substring` for literal matches within words.
  *
  * ```ts
  * import { snippet } from './hit.ts'
@@ -159,12 +169,20 @@ let spans = function* (
  * equal(snippet('Été au café', ['ete', 'CAF']), 'Été au \x01café\x02')
  * ```
  */
-export let snippet = (text: string, words: string[]): string => {
-  let wanted = matcher(words)
-  let first = wanted ? spans(text, wanted).next().value : undefined
+export let snippet = (
+  text: string,
+  words: string[],
+  { before = BEFORE, substring = false } = {},
+): string => {
+  let wanted = substring ? null : matcher(words)
+  let terms = substring && words.filter(Boolean).map(literal).join('|')
+  let pattern = terms && new RegExp(terms, 'giu')
+  let matches = (s: string) =>
+    pattern ? substrings(s, pattern) : wanted ? spans(s, wanted) : undefined
+  let first = matches(text)?.next().value
   let at = first?.[0] ?? 0
-  let start = Math.max(0, at - BEFORE)
-  while (start > Math.max(0, at - BEFORE * 2) && !/\s/.test(text[start - 1])) {
+  let start = Math.max(0, at - before)
+  while (start > Math.max(0, at - before * 2) && !/\s/.test(text[start - 1])) {
     start--
   }
   let end = Math.min(text.length, at + AFTER)
@@ -174,7 +192,7 @@ export let snippet = (text: string, words: string[]): string => {
   // Tokenize only the displayed window after finding its first match. Large
   // transcripts may hold millions of later matches that cannot be displayed.
   let line = text.slice(start, end).replace(/\s+/g, ' ').trim()
-  let found = wanted ? spans(line, wanted) : []
+  let found = matches(line) ?? []
   let cut = '', from = 0
   for (let [a, b] of found) {
     cut += `${line.slice(from, a)}\x01${line.slice(a, b)}\x02`

@@ -1,6 +1,7 @@
 // Search each part of the space's work in its own ranked window. A long
 // conversation must not push a matching task or a conversation title out.
 import type { Bundle, Graph } from '@yaks/graph'
+import { snippet, titleOf } from '@yaks/graph/hit'
 import { minted } from '@yaks/graph/identity'
 import { HUMAN } from '@yaks/id'
 import type { Level } from '@yaks/member'
@@ -11,24 +12,25 @@ import { opensItem } from './operator-tasks.ts'
 import { inChat, seenBy } from './operator-access.ts'
 import {
   atMessage,
-  excerpt,
   MESSAGE_FIELDS,
   MESSAGES,
   saved,
 } from './operator-messages.ts'
 import type { Store } from './operator-root.ts'
 import { admits, chatPath, taskEntityPath } from './routes.ts'
-import { taskItem, taskPart } from './task-rows.ts'
+import { taskItem, taskPart, taskWord } from './task-rows.ts'
 
 type Reader = { person: string; role: Level | null }
 type Place = Pick<Space, 'slug' | 'eid' | 'trashed'>
 
 let work = parse(
-  '(.task|.goal|.decision|.memory|.comment)&.fields=task,goal,decision,memory,comment,filed.assignee,doc.title,created.by,prompt,notice,entry',
+  '(.task|.goal|.decision|.memory|.comment)&.fields=task,goal,decision,memory,comment,filed.assignee,doc.title,doc.body,created.by,prompt,notice,entry',
 )
 let conversations = parse('.session&.doc.title&.fields=doc.title')
 let messages = parse(
-  line`.entry&.content&${sub(MESSAGES)}&${sub(MESSAGE_FIELDS)}`,
+  line`.entry&.content&${sub(MESSAGES)}&${
+    sub(MESSAGE_FIELDS)
+  },entry.session.doc.title`,
 )
 
 // The query is a person's words or an entity id. None of the text they
@@ -40,11 +42,22 @@ let matching = (g: Graph, q: string) => {
   return (which: Query) => g.read(and(...which.clauses, ...clauses, limit(12)))
 }
 
-let workAt = async (store: Store, slug: string, who: Reader, row: Bundle) => {
+let workAt = async (
+  store: Store,
+  slug: string,
+  who: Reader,
+  row: Bundle,
+  words: string[],
+) => {
   let item = taskItem(row, who.person)
   if (!item || !minted(item.eid) || !await opensItem(store, who, row)) return []
+  let body = taskWord(taskPart(row, 'doc')?.body) ||
+    taskWord(taskPart(row, 'decision')?.question)
   return [{
     title: item.title,
+    subtitle: body && body != item.title
+      ? snippet(body, words, { before: 10 })
+      : undefined,
     href: taskEntityPath(slug, item.eid),
     group: `${item.kind[0].toUpperCase()}${item.kind.slice(1)} · ${slug}`,
   }]
@@ -54,21 +67,28 @@ let chatsAt = async (
   store: Store,
   space: Place,
   person: string,
-  q: string,
+  words: string[],
   titles: Bundle[],
   lines: Bundle[],
 ) => {
+  // The message projection brings its session's title in the same read.
+  // When both match, go straight to the line that supplied the excerpt.
+  let names = new Map(
+    [...titles, ...lines.filter((r) => r.doc)].map((
+      r,
+    ) => [r.entity.eid, titleOf(r)]),
+  )
+  let passages = lines.filter((r) => r.entry).map(saved).filter((r) => r.text)
+  let matched = new Set(passages.map((r) => r.session))
   let found = [
-    ...titles.map((row) => ({
-      session: row.entity.eid,
-      title: String(taskPart(row, 'doc')?.title),
+    ...titles.filter((r) => !matched.has(r.entity.eid)).map((r) => ({
+      session: r.entity.eid,
+      subtitle: undefined,
       at: '',
     })),
-    ...lines.map(saved).filter((line) => line.text).map((
-      { session, text, id, seq },
-    ) => ({
+    ...passages.map(({ session, text, id, seq }) => ({
       session,
-      title: excerpt(text, q),
+      subtitle: snippet(text, words, { before: 10 }),
       at: atMessage(id, seq),
     })),
   ]
@@ -82,9 +102,10 @@ let chatsAt = async (
     )),
   )
   return found.filter((hit) => visible.has(hit.session)).map((
-    { session, title, at },
+    { session, subtitle, at },
   ) => ({
-    title,
+    title: names.get(session) || 'Conversation',
+    subtitle,
     href: chatPath(space.slug, session) + at,
     group: `Conversation · ${space.slug}`,
   }))
@@ -110,9 +131,10 @@ export let operatorJump = async (
     chat ? find(messages) : [],
   ])
   let { slug } = space
+  let words = q.split(/\s+/)
   let [results, links] = await Promise.all([
-    Promise.all(items.map((row) => workAt(store, slug, who, row))),
-    chatsAt(store, space, who.person, q, titles, lines),
+    Promise.all(items.map((row) => workAt(store, slug, who, row, words))),
+    chatsAt(store, space, who.person, words, titles, lines),
   ])
   return [...results.flat(), ...links]
 }

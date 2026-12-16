@@ -43,3 +43,11 @@ test('a meaning excerpt is kept without reading the body for another excerpt', (
 test('an unbroken transcript keeps a bounded excerpt', () => {
   equal(snippet('dragon'.repeat(25_000), ['dragon']).length < 220, true)
 })
+
+test('a narrow substring excerpt keeps punctuation literal and shows the hit early', () => {
+  let text = 'x '.repeat(60) + 'p12x5 p12.5'
+  equal(
+    snippet(text, ['12.5'], { before: 4, substring: true }),
+    '…p12x5 p\x0112.5\x02',
+  )
+})

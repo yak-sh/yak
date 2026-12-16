@@ -30,6 +30,16 @@ await store.g.apply([
   },
   {
     entity: { eid: mint() },
+    memory: {},
+    operator_memory: { person },
+    doc: {
+      title: 'Printing preferences',
+      body: 'The bulletin needs room for weekly reports. '.repeat(12) +
+        'Use matching envelopes for letters.',
+    },
+  },
+  {
+    entity: { eid: mint() },
     task: {},
     decision: { question: 'Approve printing?' },
     filed: { assignee: person },
@@ -43,7 +53,7 @@ await store.g.apply([
   {
     entity: { eid: line },
     entry: { session, seq: 3 },
-    content: { body: 'Buy more stationery' },
+    content: { body: 'Buy more stationery and supplies' },
   },
   {
     entity: { eid: mint() },
@@ -94,9 +104,19 @@ test('viewers can find decisions reserved for them', async () => {
 test('a conversation title opens the chat and a matching message opens to its line', async () => {
   let chat = chatPath(space.slug, session)
   equal((await jump('office')).map((d) => d.href), [chat])
-  equal((await jump('stationery')).map((d) => d.href), [
-    chat + '?from=2#row-' + line,
-  ])
+  let [hit] = await jump('stationery')
+  equal(hit.href, chat + '?from=2#row-' + line)
+  equal(hit.title, 'Office supplies')
+  equal(hit.subtitle, 'Buy more \x01stationery\x02 and supplies')
+  equal((await jump('supplies')).map((d) => d.href), [hit.href])
+})
+
+test('a private memory shows the late match under its title to its reader', async () => {
+  let [hit] = await jump('envel')
+  equal(hit.title, 'Printing preferences')
+  equal(hit.subtitle, '…Use matching \x01envelopes\x02 for letters.')
+  equal(await jump('envel', owner), [])
+  equal(await jump('envel', viewer), [])
 })
 
 test('viewers and other owners cannot find a private conversation', async () => {
