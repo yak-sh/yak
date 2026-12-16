@@ -95,6 +95,7 @@ type Woven = { scripts: Map<Filename, Script>; name: string }
 let held = new WeakMap<Assets, Woven>()
 let reads = FILES.map((file) => ({ file, kept: new WeakMap<Assets, Script>() }))
 let opening: Script | undefined
+let hold: Script | undefined
 
 let read = async (
   assets: Assets,
@@ -191,6 +192,11 @@ export let pageScript = async (
       if (script) worn.push([script, attrs])
     }
     if (draft) {
+      // A draft's page is held for its sheets as a release's is
+      // (@yaks/platform/hold): a preview that paints undressed and then
+      // moves is not what its release will look like.
+      hold ??= await inline(holdProgram)
+      worn.push([hold])
       add('report.js', { 'data-yak-trail': '' })
       add('location.js')
       add('release.js', { 'data-yak-draft': draft })

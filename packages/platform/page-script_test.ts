@@ -98,3 +98,15 @@ test('a shared draft follows its release without a signed-in pill when reporting
   equal(tags.includes('data-yak-sidecar'), false)
   equal(tags.includes('data-yak-draft="preview"'), true)
 })
+
+test('a draft page is held for its sheets as a release page is', async () => {
+  let { tags } = await pageScript(external, '/a/', 1, {
+    badge: null,
+    draft: 'preview',
+  }, () => {})
+  equal(tags.indexOf("'visibility', 'hidden'") >= 0, true)
+  equal(
+    tags.indexOf("'visibility', 'hidden'") < tags.indexOf('data-yak-draft'),
+    true,
+  )
+})
