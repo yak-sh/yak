@@ -220,7 +220,7 @@ test('the nearest memories and answered decisions ride beside the words, by id a
   )
   equal(asked.some((w) => w.includes('!quarantined')), true)
 })
-test('memory, decision and design ranking start while the author name is being read', async () => {
+test('the author name is read first, and the earlier-words search is asked before memories, decisions and designs', async () => {
   let name = Promise.withResolvers<Bundle[]>()
   let searches: string[] = []
   let recalled = earlier({
@@ -247,13 +247,14 @@ test('memory, decision and design ranking start while the author name is being r
   let started = searches.slice()
   name.resolve([{ entity: { eid: 'person' }, doc: { title: 'Ada' } }])
   let note = await recalled
-  equal(started.length, 2)
-  equal(started.some((s) => s.includes('.memory')), true)
+  equal(started.length, 0)
+  equal(searches.length, 3)
+  equal(searches[0].includes('Ada'), true)
+  equal(searches[1].includes('.memory'), true)
   equal(
-    started.some((s) => s.includes('.decision') && s.includes('.design')),
+    searches[2].includes('.decision') && searches[2].includes('.design'),
     true,
   )
-  equal(searches[2].includes('Ada'), true)
   equal(note.includes('Attachments are immutable files'), true)
 })
 

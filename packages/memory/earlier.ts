@@ -319,21 +319,26 @@ export async function earlierAnswer(
     (subject
       ? premise(g, theirs(g, source), subject, source)
       : Promise.resolve([])).then((rows) => grounded = rows)
-  // Ranking memories, decisions and designs needs the words, not the person's name.
-  // Start it beside the name lookup so a hosted embedder can begin while
-  // the earlier-words search is still preparing its filter.
-  let keeping = decided(g, words, before, meaning, options.floor)
-    .then((rows) => held = rows)
+  // A reader answers two reads at once (@yaks/cli read_thread.ts). The name's
+  // one read is asked first, then the earlier-words search, the slowest of
+  // the three, and only then memories, decisions and designs: asked after
+  // those two searches, the name waited 355 ms of the 700 for a lane and the
+  // earlier-words search started after both had finished (T-7729).
+  let naming = named(g, person, options.name)
   let relatedWords = async () => {
-    let name = source.name = await named(g, person, options.name)
+    let name = source.name = await naming
     let own = theirs(g, source)
     related = await nearest(g, meaning, words, own, options.quoted ?? QUOTED) ??
       ((await focused).length
         ? []
         : await lexical(g, own, tokens, person, name))
   }
+  let relating = relatedWords()
+  let keeping = naming
+    .then(() => decided(g, words, before, meaning, options.floor))
+    .then((rows) => held = rows)
   await deadline(
-    Promise.all([focused, keeping, relatedWords()]),
+    Promise.all([focused, keeping, relating]),
     options,
     undefined,
     'Earlier words recall',
