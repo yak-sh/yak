@@ -6,7 +6,8 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { loadVocab } from '@yaks/vocab'
 import { storage } from '@yaks/sqlite'
 import { type Comp, match, reads } from '@yaks/graph'
-import { insert, val } from '@yaks/sql'
+import { compile, insert, val } from '@yaks/sql'
+import { parse } from '@yaks/query'
 import { blog, fixture, mem } from './testing.ts'
 import { blobKeywords } from './keywords.ts'
 import { blobRead, blobSchema, sqliteBlobs } from './sqlite.ts'
@@ -163,4 +164,19 @@ test('immutable admission content observes blob commits by another file connecti
     b.close()
     Deno.removeSync(dir, { recursive: true })
   }
+})
+
+// A body's presence is its address's: `.context_output.body` read every
+// snapshot's text, 471 MB, to learn which had one, past 10 s (bug 89912f6f).
+test('a body presence test reads the address, never the text', () => {
+  let f = fixture()
+  f.g.apply([
+    { entity: { eid: 'p' }, post: { title: 'Hello', body: 'prose' } },
+    { entity: { eid: 'q' }, post: { title: 'Bare' } },
+  ])
+  let { sql } = compile(parse('.post.body'), blog, { derived: blobRead(blog) })
+  assertEquals(sql.includes('blob_text'), false, sql)
+  assertEquals(f.db.rows('.post.body'), [{ eid: 'p' }])
+  assertEquals(f.db.rows('!post.body .post'), [{ eid: 'q' }])
+  assertEquals(f.db.rows('.post.body~=pro'), [{ eid: 'p' }])
 })

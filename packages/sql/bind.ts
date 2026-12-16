@@ -165,6 +165,7 @@ import {
   eidAt,
   idOf,
   ladders,
+  storedOnly,
   tagged,
   tagIn,
   type Tags,
@@ -1218,10 +1219,15 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
       ctx.derived[`${hop.comp}.${hop.prop}`]?.worn !== false
   ) return unworn(op, p.value, hop.prop)
   let stored = ctx.v.prop(hop.comp, hop.prop)
+  // A stored value read through auxiliary tables alone (`storedOnly`: a body's
+  // address resolved to its text, @yaks/blob) is present where the value it
+  // stores is, so its presence reads the column and never the text it names:
+  // `.context_output.body` read all 6,566 snapshots' text, 471 MB, past 10 s.
+  let override = ctx.derived[`${hop.comp}.${hop.prop}`]
   if (
     op == EXISTS && hop.comp != 'entity' && stored && !stored.computed &&
     !(stored.category == 'ref' && ctx.visibility?.entity) &&
-    !computed(ctx.v, hop.comp) && !ctx.derived[`${hop.comp}.${hop.prop}`]
+    !computed(ctx.v, hop.comp) && (!override || storedOnly(override, ctx.v))
   ) {
     let value = stored.category == 'ref' && ctx.d.refCol
       ? ctx.d.refCol(hop.comp, hop.prop)
