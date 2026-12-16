@@ -236,11 +236,13 @@ export let scheduleUse = (
 
 /** Boot the store `store` names (door.ts `WAKE`) for a page's scripts, whose
  * first `/api/` call would otherwise wait out its whole start and boot
- * (T-149697, T-150366), unless this isolate woke it in the last ten seconds. */
+ * (T-149697, T-150366), unless this isolate woke it in the last ten seconds.
+ * `whole` starts the full Store rather than a page's listing reader. */
 export let wake = (
   env: Partial<Env>,
   store: string,
   retain: (work: Promise<void>) => void = background,
+  { whole = false } = {},
 ): void => {
   let ns = env.STORE
   if (!ns) return
@@ -256,6 +258,7 @@ export let wake = (
           (error) => defect(error, tags),
           env.CLOCK?.now(),
           env.CLOCK,
+          { whole },
         ),
     ),
   )

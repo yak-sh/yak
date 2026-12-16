@@ -2,7 +2,7 @@ import { aside, keep } from '@yaks/api/log'
 import { driver } from '@yaks/durable-object'
 import { mint } from '@yaks/graph'
 import { equal, ok, test } from '@yaks/testing'
-import { ACROSS, BRANCH, WAKE } from '@yaks/platform/door'
+import { ACROSS, BRANCH, WAKE, WHOLE } from '@yaks/platform/door'
 import { Store } from './graph.ts'
 import { slotsOf } from './store-schema.ts'
 import { requires } from '@yaks/sqlite'
@@ -69,6 +69,26 @@ test('a page wake and its listing use the fitted reader together', async () => {
     doc: { title: 'Toast' },
   }]))
   equal([write.status, write.headers.has('x-yak-wake')], [200, true])
+  await ctx.settled()
+})
+
+test('a whole wake starts the full Store before its caller writes', async () => {
+  let { ctx, open, request, owner } = await cookbook()
+  using _db = ctx.storage
+  let store = open()
+  let woken = await store.fetch(
+    new Request('http://store' + WAKE, {
+      headers: { 'x-store': name, 'x-yak-kernel': '1', [WHOLE]: '1' },
+    }),
+  )
+  equal(await read(woken), [204, false, ''])
+  await ctx.settled()
+  let write = await store.fetch(request('/apply', owner, [{
+    entity: { eid: mint() },
+    recipe: {},
+    doc: { title: 'Toast' },
+  }]))
+  equal([write.status, write.headers.has('x-yak-wake')], [200, false])
   await ctx.settled()
 })
 

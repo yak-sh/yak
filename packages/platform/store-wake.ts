@@ -33,28 +33,35 @@ export let KERNEL: Record<string, string> = { 'x-yak-kernel': '1' }
 /** A Store boots for the caller behind this request and answers 204. */
 export let WAKE: string = '/wake'
 
+/** On a {@link WAKE}, the Store takes its whole start rather than only the
+ * reader a page's listing needs: the caller's next call writes or reads
+ * through the full Store (a sign-up's form tools). */
+export let WHOLE: string = 'x-yak-wake-whole'
+
 let FIRST_WAKE = 5_000
 let NEXT_WAKE = 20_000
 let REST = 10_000
 let recent = new WeakMap<Namespace, Map<string, { until: number }>>()
 
-/** Boot a Store named by the directory. The caller holds this work outside
- * the page response. The wake sends no visitor credentials and carries no
- * authority to change the Store's route. */
+/** Boot a Store named by the directory, `whole` its full start ({@link WHOLE}).
+ * The caller holds this work outside the page response. The wake sends no
+ * visitor credentials and carries no authority to change the Store's route. */
 export let wakeStore = async (
   ns: Namespace,
   store: string,
   report: (error: unknown) => void,
   now = Date.now(),
   clock: Clock = system,
+  { whole = false } = {},
 ): Promise<void> => {
   let held = recent.get(ns)
   if (!held) recent.set(ns, held = new Map())
-  if (now < (held.get(store)?.until ?? -Infinity)) return
+  let key = whole ? `${store} ${WHOLE}` : store
+  if (now < (held.get(key)?.until ?? -Infinity)) return
   let started = clock.now()
   let attempt = { until: now + FIRST_WAKE + NEXT_WAKE }
-  held.delete(store)
-  held.set(store, attempt)
+  held.delete(key)
+  held.set(key, attempt)
   if (held.size > 1024) held.delete(held.keys().next().value!)
 
   let reported: { error: unknown } | undefined
@@ -79,7 +86,7 @@ export let wakeStore = async (
               return answer
             },
             { signal },
-            { ...KERNEL, 'x-store': store },
+            { ...KERNEL, 'x-store': store, ...whole ? { [WHOLE]: '1' } : {} },
           ),
         ms,
         () => new Response(null, { status: 504 }),
@@ -97,7 +104,7 @@ export let wakeStore = async (
     }
     attempt.until = now + (clock.now() - started) + REST
   } catch (error) {
-    if (held.get(store) == attempt) held.delete(store)
+    if (held.get(key) == attempt) held.delete(key)
     if (!reported || error !== reported.error) report(error)
   }
 }

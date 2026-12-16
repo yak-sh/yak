@@ -73,6 +73,7 @@ export {
   PLATFORM_OBJECT,
   STORES_AT,
   WAKE,
+  WHOLE,
 } from '@yaks/platform/store-wake'
 
 // A store reports the statements it ran for this fetch, including any store

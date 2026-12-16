@@ -3,7 +3,7 @@ import { ram } from '@yaks/ram'
 import { clock, equal, test } from '@yaks/testing'
 import { loadVocab, pick } from '@yaks/vocab'
 import { directoryDoc, useDoc } from './directory-vocab.ts'
-import { WAKE, wakeRecentStores, wakeStore } from './store-wake.ts'
+import { WAKE, wakeRecentStores, wakeStore, WHOLE } from './store-wake.ts'
 import { platformDoc } from './vocab.ts'
 
 let vocab = loadVocab([
@@ -111,4 +111,22 @@ test('one 504 wake is sent again and persistent 504s are reported once', async (
   await wake()
   await wake()
   equal([statuses, errors], [[], ['Store wake answered 504']])
+})
+
+test('a whole wake asks for the full start and is not held back by a page wake', async () => {
+  let asked: (string | null)[] = []
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: (request: Request) => {
+        asked.push(request.headers.get(WHOLE))
+        return Promise.resolve(new Response(null, { status: 204 }))
+      },
+    }),
+  }
+  let at = Date.now()
+  await wakeStore(ns, 'held/forms', () => {}, at)
+  await wakeStore(ns, 'held/forms', () => {}, at, undefined, { whole: true })
+  await wakeStore(ns, 'held/forms', () => {}, at, undefined, { whole: true })
+  equal(asked, [null, '1'])
 })

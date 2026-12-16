@@ -3,7 +3,7 @@ import type { Arrival, Keyword } from '@yaks/phone'
 import { Blocked, keyword } from '@yaks/phone'
 import { formKeyword } from '@yaks/forms/text'
 import { type Bundle, derivedEid, type Graph } from '@yaks/graph'
-import { appStore, directoryOf, url as urlOf } from './directory.ts'
+import { appStore, directoryOf, storeName, url as urlOf } from './directory.ts'
 import type { Role, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/platform/meta'
@@ -14,6 +14,8 @@ import { requestId } from './operator-channels.ts'
 import { phonedIn, textedOperator } from './operator-texts.ts'
 import { reachOf } from './operator-reach.ts'
 import { writes } from '@yaks/member'
+import { background, caught } from '@yaks/workerd/defects'
+import { wake } from './used.ts'
 
 let consentAt = (arrival: Pick<Arrival, 'from' | 'to'>) =>
   derivedEid(JSON.stringify(['text-consent', arrival.from, arrival.to]))
@@ -169,6 +171,18 @@ export let signupTools = (
   ]
 }
 
+/** Start every store the sign-up tools ask, whole, while the turn's first
+ * model call runs: cold, the three stores one space's forms live in took up to
+ * 1.2 s each to start inside signup_mine (bug 6c530977). */
+let formsWoken = (env: Env, space: Space) =>
+  background(
+    formApps(env, space).then((apps) => {
+      for (let app of apps) {
+        wake(env, storeName(space, app), background, { whole: true })
+      }
+    }).catch((error) => caught(error, { request: 'sign-up store wake' })),
+  )
+
 /** A reply-only form request, with a stable provider receipt for redelivery. */
 export let signupArrived = async (
   env: Env,
@@ -177,6 +191,7 @@ export let signupArrived = async (
   person?: string,
 ) => {
   if (formKeyword(arrival.text) || !arrival.text.trim()) return false
+  formsWoken(env, space)
   person ??= await phonedIn(env, arrival.from)
   let response = await builderOf(env, space.eid)(() =>
     new Request('https://builder/operator/signup', {

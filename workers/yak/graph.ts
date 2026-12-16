@@ -481,6 +481,7 @@ import {
   STORE_TIMEOUT,
   WAKE,
   WARM,
+  WHOLE,
 } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
 import {
@@ -724,15 +725,17 @@ let countedAnswer = (answer: Response, tally: Tally): Response => {
 
 let listingDoor = (request: Request, url: URL, kernel: boolean): boolean =>
   request.method == 'GET' &&
-  (kernel ? url.pathname == WAKE : plainRead(url) && ![
-    BRANCH,
-    'x-yak-base-release',
-    'x-yak-speaks',
-    HEED,
-    HEED_OPERATOR,
-    'x-yak-observe',
-    'x-yak-administrative',
-  ].some((h) => request.headers.has(h)))
+  (kernel
+    ? url.pathname == WAKE && !request.headers.has(WHOLE)
+    : plainRead(url) && ![
+      BRANCH,
+      'x-yak-base-release',
+      'x-yak-speaks',
+      HEED,
+      HEED_OPERATOR,
+      'x-yak-observe',
+      'x-yak-administrative',
+    ].some((h) => request.headers.has(h)))
 
 // A seq that names no write the store holds for review: what can be, and
 // where its seq is found (store_writes).
