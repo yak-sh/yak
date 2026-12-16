@@ -2558,6 +2558,8 @@ export class Store extends Durable {
                       return bundles
                     }
                     let at = this.#copyWrite.getStore()
+                    // A dry run commits nothing, so it holds no fence.
+                    if (at === -1) return bundles
                     if (at == null) {
                       throw new Unraised('App write needs its serving fence')
                     }
@@ -2626,9 +2628,12 @@ export class Store extends Durable {
             this.#forgetting(() => trusted(opts, () => apply(bundles, opts)))
           if (!meta) {
             if (
-              !app || opts?.check || opts?.branch != null ||
+              !app || opts?.branch != null ||
               this.#copyBatch.getStore() != null
             ) return run()
+            // A dry run rolls back before its commit, so it takes no fence;
+            // its commit hooks still run when a plugin can't rehearse it.
+            if (opts?.check) return this.#copyWrite.run(-1, run)
             let copy = this.#appCopy()
             let fenced = () => {
               let copy = this.#appCopy()
@@ -2694,7 +2699,7 @@ export class Store extends Durable {
         }
         g.admit = (bundles, opts) => {
           let run = () => trusted(opts, () => admit(bundles, opts))
-          return meta ? this.#copyWrite.run(-1, run) : run()
+          return meta || app ? this.#copyWrite.run(-1, run) : run()
         }
         return g
       },

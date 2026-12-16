@@ -151,6 +151,16 @@ test('paused signed Store reads keep their policy, identity and committed data',
   let first = await read()
   equal(first.status, 200)
   await p.settled()
+  // A dry run on an app whose copy is open takes no fence and keeps nothing.
+  let checked = await appStore(p.env.STORE, space, app, p.env)(
+    '/apply?check=1',
+    {
+      method: 'POST',
+      body: JSON.stringify([{ entity: { eid }, doc: { title: 'checked' } }]),
+    },
+    KERNEL,
+  )
+  equal(checked.status, 200, await checked.text())
   equal(await read(), first)
   await p.settled()
   paused = true
