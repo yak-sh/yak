@@ -248,6 +248,7 @@ let placed = async (g: G, eid: Eid): Promise<Bundle | undefined> =>
       ]
         .concat(g.vocab.comp('spawned') ? ['spawned.parent'] : [])
         .concat(g.vocab.comp('helping') ? ['helping.project'] : [])
+        .concat(g.vocab.comp('created') ? ['created.via'] : [])
     }`,
   ))[0]
 
@@ -299,6 +300,39 @@ let named = async (g: Addressing, id: string): Promise<Eid | ''> => {
   }
 }
 
+// The call that started a run (`session.source`), where one did.
+let sourceOf = async (g: Addressing, row: Bundle | undefined) => {
+  let source = str(comp(row, SESSION).source)
+  return source
+    ? (await g.get([source], ['call', 'entry', 'created']))[0]
+    : undefined
+}
+
+// The session that started a run: its parent, or the session its call came
+// through, which wrote the run where the call itself is not kept.
+let starter = (row: Bundle | undefined, call: Bundle | undefined) =>
+  str(comp(row, 'spawned').parent) ||
+  str(comp(call, 'entry').session) || str(comp(call, 'created').via) ||
+  (comp(row, SESSION).source ? str(comp(row, 'created').via) : '')
+
+/**
+ * The session that started a run, its parent or the one its starting call
+ * came through, whether or not it is over; none for a run nobody started.
+ *
+ * ```ts
+ * import { startedBy } from '@yaks/session'
+ *
+ * // if (await startedBy(graph, run) == caller) …
+ * ```
+ */
+export let startedBy = async (
+  g: Addressing,
+  run: Eid,
+): Promise<Eid | undefined> => {
+  let row = await placed(g, run)
+  return starter(row, await sourceOf(g, row)) || undefined
+}
+
 /**
  * Where a managed run's ending is reported: the task its spawn call names,
  * else the tasks it holds, and the session to knock, which is the one that
@@ -320,8 +354,7 @@ export let reported = async (
   run: Eid,
 ): Promise<{ tasks: Eid[]; to?: Eid }> => {
   let row = await placed(g, run)
-  let source = str(comp(row, SESSION).source)
-  let [call] = source ? await g.get([source], ['call', 'entry', 'created']) : []
+  let call = await sourceOf(g, row)
   // Claims may already have been released by the terminal-entry effect, or
   // by the agent itself. The originating spawn call still names its task, as
   // its caller wrote it (`T-12`).
@@ -335,8 +368,7 @@ export let reported = async (
     : []
   if (row?.helping) return { tasks }
   let seen = new Set<Eid>([run])
-  let at = str(comp(row, 'spawned').parent) ||
-    str(comp(call, 'entry').session) || str(comp(call, 'created').via)
+  let at = starter(row, call)
   let former = ''
   while (at && !seen.has(at) && seen.size < DEPTH) {
     seen.add(at)

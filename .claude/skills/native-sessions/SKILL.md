@@ -3,7 +3,8 @@ name: native-sessions
 description: >
   Use for native/graph-native/harness sessions, yak session new/send,
   provider-backed machines, S-id discovery, watching and waiting. These run
-  @yaks/harness. session_spawn and codex:codex-rescue run outside agents.
+  @yaks/harness, as session_spawn's runs do. codex:codex-rescue runs an
+  outside agent.
   Delegation briefs are agent-briefs.
 ---
 
@@ -57,12 +58,13 @@ brief carries, and how a report is read when it comes back.
 
 ## What it isn't
 
-Two other things here run a model on a task, and the word "codex" in them makes
-them easy to mistake for this:
+Where an agent runs is separate from how it was started. `yak session new`,
+`session_spawn` on a task, heal's fixers, helpers and landers all run here.
+Two things still run a model outside it:
 
-- **`session_spawn` with provider claude or codex**: an outside CLI agent (Claude
-  Code, the Codex CLI) on a task, its output imported as a transcript
-  (M-36709). Moving those agents into machines is T-66427.
+- **`session_spawn` naming an outside agent's CLI** as its provider
+  (`claude-code`, `codex-cli`, `grok`): that CLI's own agent loop, its output
+  imported as a transcript (M-36709). Only when asked for by name.
 - **The Codex plugin in Claude Code**: the `codex:codex-rescue` agent type,
   `/codex:rescue`, `codex:setup` and the plugin's other skills. They drive the
   Codex CLI from your conversation, outside the harness.

@@ -55,7 +55,7 @@ test('a scheduled native turn selects a measured subscription, over pace when no
     )
   let a = await local({
     h: hosted(host, () => host.close()),
-    providers: { openai: plan('codex'), claude: plan('claude') },
+    providers: { codex: plan('codex'), claude: plan('claude') },
   })
   let claudeHome = '/fixture/claude', codexHome = '/fixture/codex'
   let now = Date.now()
@@ -76,7 +76,7 @@ test('a scheduled native turn selects a measured subscription, over pace when no
     }], fromNow(-1))
   let write = (bundles: Parameters<typeof g.apply>[0]) =>
     g.apply(bundles, { trusted: true })
-  let fire = async (grade: string, work: string) => {
+  let fire = async (grade: string, work: string, realtime = false) => {
     let eid = crypto.randomUUID()
     await write([{
       entity: { eid },
@@ -93,7 +93,7 @@ test('a scheduled native turn selects a measured subscription, over pace when no
             entity: { eid: '$input' },
             entry: { session: '$probe', seq: 1 },
             content: { body: 'Synthetic routing fixture' },
-            using: { grade, work },
+            using: { grade, work, ...realtime ? { realtime } : {} },
             sending: { tools: [] },
           },
         ],
@@ -145,9 +145,12 @@ test('a scheduled native turn selects a measured subscription, over pace when no
     })
     equal(asked, [])
 
-    // Over pace, the account with the most room still runs the work.
+    // Over pace, work nobody waits on waits; realtime work runs on the
+    // account with the most room.
     await write(metered('claude', 50, false))
     await fire('strong', 'code')
+    equal(asked, [])
+    await fire('strong', 'code', true)
     equal(asked, [`${claudeHome}/opus`])
 
     await write(metered('codex', 10, false))

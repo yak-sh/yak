@@ -104,8 +104,9 @@ export let nativeUsing = async (): Promise<Comp> => {
   }
 }
 
-// A local task run asks the CLI router for a tier. A taskless local chat asks
-// the native harness default. Explicit selections use the provider catalogue.
+// Every local run is native: a task run asks for a tier on the subscriptions,
+// a taskless chat the native harness default. Explicit selections use the
+// provider catalogue, and run outside only on an agent's own command line.
 export let spawnOf = async (
   ask: SpawnAsk & { task?: string; prompt?: string },
 ): Promise<{ session: string; changes: Change[] }> => {
@@ -116,16 +117,18 @@ export let spawnOf = async (
   }
   let automatic = !ask.provider && !ask.model
   let local = hosting() === box
-  let native = automatic && local && !ask.task
+  let native = local
   let using: Comp
   if (automatic && local) {
-    using = native ? await nativeUsing() : { grade: WORK.code, work: 'code' }
+    using = ask.task ? { grade: WORK.code, work: 'code' } : await nativeUsing()
     if (ask.effort) using = { ...using, effort: ask.effort }
   } else {
     if (!providers.value.length) await load()
     let explicit = automatic && !ask.task ? { ...ask, provider: 'codex' } : ask
     let plan = spawnPlan(providers.value, explicit, await liveBlocked())
     if (!plan.provider) throw new Error('no matching provider/model')
+    native = local &&
+      !providers.value.find((p) => p.name == plan.provider)?.cli
     using = usingOf(providers.value, { ...plan, provider: plan.provider })
   }
   let task = ask.task ? ent(ask.task) : undefined

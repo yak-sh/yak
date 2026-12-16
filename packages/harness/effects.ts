@@ -164,7 +164,13 @@ export let effects = (
     let fixer = !!owner.fixer && !owner.process && !owner.stop
     let persona = typeof s.persona == 'string' ? s.persona : undefined
     let topic = typeof s.topic == 'string' ? s.topic : undefined
-    if (!fixer && !persona && !topic) return
+    // A native session started on a task (a spawn's) opens as a fixer does:
+    // in its own checkout, wearing the persona its task's project chose.
+    let held = owner.native && !owner.process && !fixer && !persona && !topic
+      ? (await g.read(line`.claim.session=${session}&.task&.limit=1`))[0]
+        ?.entity.eid
+      : undefined
+    if (!fixer && !persona && !topic && !held) return
     try {
       if (fixer) {
         // HTTP fixer requests use the native runner, not an outside CLI. An
@@ -180,12 +186,16 @@ export let effects = (
         if (!await exposed(g, session)) await binding.cwd(session)
         ;[owner] = await g.get([session])
       } else if ((await entries(session, line`.ask`)).length) return
+      else if (held) {
+        await binding.cwd(session)
+        ;[owner] = await g.get([session])
+      }
       // Preparation is restartable. Admit each immutable source only once.
       if ((await entries(session, line`.prompt`)).length) return
       let work = fixer
         ? (await g.read(line`.claim.session=${session}&.task&.limit=1`))[0]
           ?.entity.eid ?? (owner.filed as Comp | undefined)?.project
-        : undefined
+        : held
       let { files, persona: worn } = await openingFor(
         g,
         { ...owner.home as Comp | undefined },

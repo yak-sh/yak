@@ -28,6 +28,7 @@ import {
   tail,
 } from './admission.ts'
 import { type ChildLimits, deliverChild } from './children.ts'
+import { finished } from './finished.ts'
 import { CLAIM } from './comp.ts'
 import { takers } from './lease.ts'
 import { STOP_ENTRY } from './native.ts'
@@ -158,6 +159,9 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   ) {
     await help(g, session)
   }
+  // A native run a spawn started tells whoever started it, as an outside
+  // run's exit does (./finished.ts).
+  await finished(g, session)
   if (g.vocab.comp('provisional')) {
     let owed = await g.read(
       line`.entry.session=${session}&.ask&.provisional`,

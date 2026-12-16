@@ -132,12 +132,11 @@ threads. CLI aliases may change with Claude Code. `--bare` cannot be used for
 this subscription-backed path: its help explicitly disables OAuth. Images, typed
 questions and model-native inputs fail explicitly before spending.
 
-A `native` marker on harness-created/delegated transcripts distinguishes them
-from unmarked managed Claude sessions. Spawn ignores the former; the native
-provider leaves the latter alone, including existing heal fixers. The spawn
-adapter remains for outside Claude agents, their built-in tools and saved
-threads. Moving heal requires changing its opener/machine/persona preparation
-and process-based concurrency accounting; it is not switched by this package.
+A `native` marker on harness transcripts distinguishes them from managed outside
+sessions. Spawned runs, heal's fixers, helpers and landers are native, so this
+provider answers them on the Claude subscription; the spawn adapter remains for
+an outside Claude Code agent, its built-in tools and saved threads, run only
+when a spawn names it (`claude-code`).
 
 Tested against Claude Code 2.1.322. Tests hand `read` the CLI's frames in
 process, never a paid Claude invocation. A live probe should use `--model haiku`

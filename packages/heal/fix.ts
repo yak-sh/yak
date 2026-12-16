@@ -399,7 +399,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
       {
         entity: { eid: session },
         ...continuing ? {} : { session: { operator: false } },
-        ...!continuing && using.grade ? { native: {} } : {},
+        ...!continuing ? { native: {} } : {},
         ...receipt,
       },
       {

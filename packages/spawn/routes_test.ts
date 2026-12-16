@@ -19,7 +19,7 @@ import { taskDoc } from '@yaks/task'
 import { runs as taskRuns } from '@yaks/task/tools'
 import { accountEid, modelDoc } from '@yaks/model'
 import { personaDoc } from '@yaks/persona'
-import { sessionDoc, sessions } from '@yaks/session'
+import { sessionDoc, sessions, startedBy } from '@yaks/session'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { fileDoc } from '@yaks/file/vocab'
 import { machineDoc } from '@yaks/machine/vocab'
@@ -125,7 +125,8 @@ test('a brief becomes a task and a run on it, written as the tunnel’s caller',
   equal(comp(task, 'created').by, PERSONA)
   equal(comp(task, 'created').via, STANDING)
   equal(comp(task, 'claim').session, spawned.session)
-  equal(comp(session, 'spawned').parent, STANDING)
+  equal(await startedBy(g, spawned.session), STANDING)
+  equal(session.native, {})
   equal(comp(session, 'created').by, PERSONA)
   equal(comp(first, 'using').provider, identityEid('provider', ['claude']))
   equal(String(comp(first, 'content').body).includes('Fix the parser.'), true)
@@ -159,13 +160,14 @@ test('a run is stopped by the conversation that asked for it, and no other', asy
   let { session } = await (await ask({ brief: 'Go.' })).json()
   as({ by: PERSONA, via: crypto.randomUUID() })
   let stranger = await stop({ session })
-  let untouched = comp((await g.get([session]))[0], 'stop')
+  // A native run's stop is a stop entry in its transcript.
+  let stops = () => g.read(line`.entry.session=${session}&.stop`)
+  let untouched = (await stops()).length
   as({ by: PERSONA, via: STANDING })
   let stopped = await stop({ session })
-  let [row] = await g.get([session])
-  equal([stranger.status, untouched], [404, {}])
+  equal([stranger.status, untouched], [404, 0])
   equal([stopped.status, await stopped.json()], [200, { session }])
-  equal(row.stop != null, true)
+  equal((await stops()).length, 1)
 })
 
 test('a spawn with no account offered says so and starts nothing', async () => {

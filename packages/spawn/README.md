@@ -1,7 +1,11 @@
 # @yaks/spawn
 
-`@yaks/spawn` starts supported agent CLIs as detached processes and imports
-their JSON-lines output into `@yaks/session` transcripts.
+`@yaks/spawn` starts an agent on a task. Where the agent runs is separate from
+how it was started: every spawn runs in the native harness (@yaks/harness), with
+its pruning, session context and graph transcript, on whichever Claude or Codex
+subscription has room. Only a spawn that names an outside agent's command line
+runs that CLI as a detached process, its JSON-lines output imported into an
+`@yaks/session` transcript.
 
 ```sh
 deno add jsr:@yaks/spawn
@@ -24,26 +28,42 @@ yak session spawn T-123 --tier strong --effort high
 
 Without a provider or model override, spawn picks the newest model of the tier
 on a verified Claude or Codex subscription: the one furthest under its weekly
-pace, else the one with the most room that spends no money. Use `--work design`
-for design, planning, strategy, UI, and prose. It selects Claude, with Opus
-available when Fable's weekly cap is full. A request with a named provider or
-model remains an explicit selection. Spawn takes the claim atomically and
-includes the task body in the request. With `worktrees` configured, each run has
-its own branch off main, in a checkout made from a spare cut ahead of time
-(@yaks/git/host `keepSpare`), so a run starts about a second after it is asked
-rather than after a whole checkout and install; each launch cuts the next spare.
-Its final report becomes a comment on the task and a knock to the spawning
-session (or, once that is over, the nearest session up its line that can hear),
-delivered whole through the session bus that `yak session listen` reads: one
-knock for the run's work on the task. A provider's subagents run in its process
-and stop when it ends. A claude run waits on its background agents after its
-last turn, with no time limit, so they finish and report; a run stopped or
-crashed still takes them down, so the report names each subagent whose
-transcript never settled, whatever the run's last words said. Dirty or unlanded
-work is kept; landed checkouts and their branches are removed after the run
-ends. A run directory whose Git metadata was lost moves to private filesystem
-trash, keeping its original path and bytes recoverable. Bare run directories
-move to trash when replaced or ended.
+pace; only realtime work (`using{realtime}`) takes one over pace. The session is
+native (`native{}`): the harness reaches Claude's subscription through
+`claude -p` per step (@yaks/claude) and Codex's through the ChatGPT backend
+signed in with the account's `auth.json` (@yaks/openai, provider `codex`). A
+provider is how a model is reached, one row among many. Naming `claude`, `codex`
+or any provider the harness serves runs natively on it. Naming an outside
+agent's command line runs that CLI in place of the harness: a process provider
+that names the CLI it speaks (`provider{transport: process, api}`), such as
+`claude-code`, `codex-cli`, `grok`, `gemini` or `antigravity`
+(`yak session spawn T-1 --provider codex-cli`).
+
+A native run claims the task, so the harness cuts it its own worktree (@yaks/cli
+`resolveHome`) and opens it wearing the persona of the task's project. It is no
+harness child of whoever started it: when its turn ends, the session runner
+publishes its report as a comment on the task and a knock to its starter
+(@yaks/session `finished`), as a CLI run's exit does, so a Claude Code locus
+that started it hears it through `yak session listen` like any other run. Use
+`--work design` for design, planning, strategy, UI, and prose. It selects
+Claude, with Opus available when Fable's weekly cap is full. A request with a
+named provider or model remains an explicit selection. Spawn takes the claim
+atomically and includes the task body in the request. With `worktrees`
+configured, each run has its own branch off main, in a checkout made from a
+spare cut ahead of time (@yaks/git/host `keepSpare`), so a run starts about a
+second after it is asked rather than after a whole checkout and install; each
+launch cuts the next spare. Its final report becomes a comment on the task and a
+knock to the spawning session (or, once that is over, the nearest session up its
+line that can hear), delivered whole through the session bus that
+`yak session listen` reads: one knock for the run's work on the task. A
+provider's subagents run in its process and stop when it ends. A claude run
+waits on its background agents after its last turn, with no time limit, so they
+finish and report; a run stopped or crashed still takes them down, so the report
+names each subagent whose transcript never settled, whatever the run's last
+words said. Dirty or unlanded work is kept; landed checkouts and their branches
+are removed after the run ends. A run directory whose Git metadata was lost
+moves to private filesystem trash, keeping its original path and bytes
+recoverable. Bare run directories move to trash when replaced or ended.
 
 Write a session and its first input in one transaction. A **bundle** is one
 entity's components as a JSON object, and a **batch** is a list of bundles

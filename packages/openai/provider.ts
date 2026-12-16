@@ -215,7 +215,8 @@ async (req) => {
 
 /** `openai`, served over what the host lends: a GPT Image model's name
  * answers with an image kept in the lent store (generations.ts), any other
- * with the Responses API. */
+ * with the Responses API. Where the host lends account files, `codex` too
+ * (the Codex subscription). */
 export let providers = (
   lent: Lent,
   options: Options = {},
@@ -303,12 +304,6 @@ export let providers = (
         image(req.model) ? pictures(req) : text(req),
       text,
       {
-        ...lent.accountFile && {
-          subscription: {
-            plan: 'codex' as const,
-            model: subscription(lent, options),
-          },
-        },
         quote: (req: Parameters<Model>[0], remaining: number) =>
           image(req.model) ? imageQuote(req, remaining) : undefined,
         info: (name: string) =>
@@ -319,7 +314,21 @@ export let providers = (
             : text.recover!(call),
       },
     ),
+    // The Codex plan, reached as the Codex CLI reaches it: the ChatGPT
+    // backend, signed in with the account a step names and nothing else.
+    ...lent.accountFile && { codex: codex(lent, options) },
   }
+}
+
+/** `codex`, the Codex subscription: every step on the account its request
+ * names (`using{account}`, a Codex login's directory), which a graded step
+ * is given by the plan with the most room under its pace. */
+let codex = (
+  lent: Pick<Lent, 'accountFile' | 'fetch' | 'env'>,
+  options: Pick<Options, 'web'>,
+): Model => {
+  let model = subscription(lent, options)
+  return Object.assign(model, { subscription: { plan: 'codex', model } })
 }
 
 /** Its own door (native.ts): one Chat Completions call for each name

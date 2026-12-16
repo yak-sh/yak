@@ -30,7 +30,7 @@ let lent = (over: Partial<Lent> = {}): Lent => ({
   ...over,
 })
 
-test('subscription transport uses the selected Codex login even with API credentials configured', async () => {
+test('codex signs in with the selected Codex login only, even with API credentials configured', async () => {
   let access = token('seat')
   let requests: Request[] = []
   let authMode = 'chatgpt'
@@ -52,7 +52,7 @@ test('subscription transport uses the selected Codex login even with API credent
       },
     }),
     { key: 'configured-key', images: false },
-  ).openai.subscription!.model
+  ).codex
   let ask = () =>
     route({
       account: '/home/codex',

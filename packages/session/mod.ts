@@ -77,13 +77,21 @@ export * from './native.ts'
 export * from './status.ts'
 export * from './told.ts'
 export * from './plan-wait.ts'
+export * from './finished.ts'
 export * from './cost.ts'
 export * from './who.ts'
 export * from './naming.ts'
 export * from './react.ts'
 export * from './run.ts'
 export * from './wake.ts'
-export { knocks, operatorOf, reported, watchers, writers } from './watch.ts'
+export {
+  knocks,
+  operatorOf,
+  reported,
+  startedBy,
+  watchers,
+  writers,
+} from './watch.ts'
 export { handed } from './help.ts'
 export { type Opening, start, type Starting, starting } from './start.ts'
 export { type Beside, RECALL, recall, type Recalling } from './recall.ts'

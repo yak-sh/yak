@@ -23,6 +23,9 @@ export type Provider = {
   // A CLI fallback transport: valid and directly requestable, but never a menu
   // entry of its own and always ranked behind the graph-native provider.
   fallback?: boolean
+  // An outside agent's command line (`provider{transport: process, api}`):
+  // a session on it runs as that CLI's process, not in the native harness.
+  cli?: boolean
   // model → the effort to ask for when no tier named one (the model's
   // `effort`), keyed the way `labels` is.
   defaults?: Record<string, string>
@@ -57,6 +60,7 @@ export let tableOf = (rows: Row[]): Provider[] => {
       efforts: {},
       defaults: {},
       ...(p.fallback ? { fallback: true } : {}),
+      ...(p.transport == 'process' && p.api ? { cli: true } : {}),
     }
     out.set(name, row)
     row.models.push(model)

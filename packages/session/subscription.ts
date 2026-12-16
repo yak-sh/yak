@@ -12,9 +12,11 @@ export type SubscriptionProvider = {
   plan: 'claude' | 'codex'
 }
 
+/** The subscriptions the native harness reaches, each a provider of its
+ * own name: `claude` (@yaks/claude) and `codex` (@yaks/openai). */
 export const NATIVE_SUBSCRIPTIONS: readonly SubscriptionProvider[] = [
   { name: 'claude', plan: 'claude' },
-  { name: 'openai', plan: 'codex' },
+  { name: 'codex', plan: 'codex' },
 ]
 
 /** Resolve a tier on the subscription transports the caller can use. */

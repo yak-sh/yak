@@ -10,7 +10,8 @@ import { sessions, statusComputed } from '@yaks/session'
 import { hear, pending } from '../session/listen.ts'
 import { counting, filler } from '../session/testing.ts'
 import { host } from './testing.ts'
-import { complete, reportOf } from './completion.ts'
+import { reportOf } from '@yaks/session'
+import { complete } from './completion.ts'
 
 let vocab = loadVocab(
   [...host.docs, provenanceDoc, mailDoc],

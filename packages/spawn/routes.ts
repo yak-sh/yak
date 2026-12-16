@@ -23,6 +23,7 @@ import { mint } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
 import { labelOf } from '@yaks/model'
 import { line } from '@yaks/query'
+import { startedBy } from '@yaks/session'
 import type { Runner } from '@yaks/tools'
 import { answerOf, faultOf, toolEid } from '@yaks/tools/result'
 
@@ -93,8 +94,7 @@ export let routes = (host: Hosting, options: Options = {}): Route[] => [{
   path: STOP,
   handle: asking(host, async (call, asked: Partial<Stopping>, actor) => {
     let session = str(asked.session)
-    let [row] = session ? await host.graph.get([session], ['spawned']) : []
-    let parent = (row?.spawned as Comp | undefined)?.parent
+    let parent = session ? await startedBy(host.graph, session) : undefined
     if (!parent || parent != actor.via) {
       return refused(404, 'missing', `no run ${session} was asked for here`)
     }

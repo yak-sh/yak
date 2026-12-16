@@ -2,14 +2,14 @@ import { equal, test } from '@yaks/testing'
 import '../testing.ts'
 import { providers, spawnOf } from './Run.tsx'
 
-test('a local task run leaves its model and provider to the CLI router', async () => {
+test('a local task run is native, its model and provider left to the subscriptions', async () => {
   let { session, changes } = await spawnOf({ task: 'task', prompt: 'Fix it' })
   equal(changes.find((c) => c.name == 'using')?.comp, {
     grade: 'strong',
     work: 'code',
   })
   equal(changes.find((c) => c.name == 'claim')?.comp, { session })
-  equal(changes.some((c) => c.name == 'native'), false)
+  equal(changes.some((c) => c.name == 'native'), true)
 })
 
 test('a task run with a selected model keeps that offering', async () => {

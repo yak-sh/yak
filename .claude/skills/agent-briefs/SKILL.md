@@ -164,17 +164,20 @@ close T-123. Report in a few lines, including the landed sha: <what
 you need back>.
 ```
 
-Start it through the same tool for either CLI provider:
+Start it with `session_spawn`. It runs in the native harness, on whichever
+subscription has room:
 
 ```text
 task_new({title: "<outcome>", project: "Task Graph", body: "<brief>"})
 task_update({task: "T-123", body: "<revised brief>"})
-session_spawn({task: "T-123", provider: "codex", model: "gpt-6.2-sol", effort: "high"})
+session_spawn({task: "T-123", tier: "strong", effort: "high"})
 ```
 
-The edit is optional. `provider: "claude"` selects Claude Code. Set `model`
-for the model and `effort` for its reasoning setting. The CLI equivalents are
-`yak task new`, `yak task update` and `yak session spawn T-123 --provider codex`. `session_peek`
+The edit is optional. `provider: "claude"` or `provider: "codex"` holds it to
+one subscription, still in the native harness; `model` names a model and
+`effort` its reasoning setting. An outside agent's own CLI runs only when named
+as its provider (`claude-code`, `codex-cli`). The CLI equivalents are
+`yak task new`, `yak task update` and `yak session spawn T-123`. `session_peek`
 reads progress and `session_wait` reads its ending; no reply file, shell
 background job or manual checkout is needed. The brief belongs on the task even
 when supplied from a file.

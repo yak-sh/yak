@@ -29,9 +29,10 @@ import { signed } from '@yaks/graph/provenance'
 import { system } from '@yaks/fp'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
-import { accountHome } from '@yaks/model'
+import { accountHome, type Runner } from '@yaks/model'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
 import {
+  actorOf,
   carrying,
   CONTENT,
   ENTRY,
@@ -41,6 +42,7 @@ import {
   OUTPUT,
   parkedLine,
   receiptOf,
+  reportOf,
   SESSION,
   sessionFor,
   sessionViews,
@@ -65,9 +67,11 @@ import { briefs } from './brief.ts'
 import { linking } from '@yaks/edge'
 import { quoted } from '@yaks/memory'
 import { importing } from '@yaks/fp/imports'
-import { reportOf } from './completion.ts'
 import { ENDED, over } from './over.ts'
-import { cliSubscription } from './subscription.ts'
+import {
+  NATIVE_SUBSCRIPTIONS,
+  subscriptionUsing,
+} from '@yaks/session/subscription'
 import { runs as machineRuns } from './machines.ts'
 
 /** What config can set for these tools. */
@@ -99,6 +103,12 @@ let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
 // An explicit model with no named provider is still an override.
+/** Whether a provider is an outside agent's command line, which a spawn
+ * naming it runs as a process instead of in the native harness: one whose
+ * transport is a process and which names the CLI it speaks (`api`). */
+export let cliOf = (provider: Comp | undefined): boolean =>
+  provider?.transport == 'process' && !!provider.api
+
 let automatic = async (
   g: Graph,
   ask: { model: string; work: Work },
@@ -430,22 +440,16 @@ export let runs = (
             : line,
         )]
       }
-      // A spawn runs the provider as a command (./run.ts). One reached over
-      // HTTP has no command to run, so a session and a claim for it would hold
-      // the task for work that never starts.
+      // Where the agent runs is not how it was started: every spawn runs in
+      // the native harness, on a subscription the harness reaches itself
+      // (`claude`, `codex`) or any provider it serves, unless it names an
+      // outside agent's command line, a provider that names the CLI it
+      // speaks (`provider{transport: process, api}`: `claude-code`,
+      // `codex-cli`, `grok`…), which runs as a process (./run.ts).
       let served = provider
         ? comp(await one(graph, provider), 'provider')
         : undefined
-      if (provider && served?.transport != 'process') {
-        throw new CallError(
-          'provider',
-          `${str(served?.name) || str(args.provider)} is not a command ` +
-            `line (transport ${str(served?.transport) || 'unset'}), and a ` +
-            'spawn runs a command-line agent: name a provider whose ' +
-            'transport is process, or start a native session with ' +
-            '`yak session new`',
-        )
-      }
+      let outside = cliOf(served)
       if (!provider && args.account != null) {
         throw new CallError(
           'provider',
@@ -463,6 +467,7 @@ export let runs = (
       let session = uuid()
       let parent = str(comp(call, ENTRY)?.session) || str(who(call)?.via)
       let owner = parent ? await one(graph, parent) : undefined
+      let speaker = owner?.session ? await actorOf(graph, parent) : undefined
       // Snapshot the task body into the request: the task is the brief, even
       // for a provider that has no graph tools in its own context. Every ask
       // already made of its work comes with it (@yaks/session ./asks.ts), so
@@ -483,12 +488,13 @@ export let runs = (
         let why: unknown
         if (routed) {
           let { env } = await box()
-          let { using, spent } = await cliSubscription(
+          let { using, spent } = await subscriptionUsing(
             graph,
             { grade, work },
+            NATIVE_SUBSCRIPTIONS,
             now,
             readUsage,
-            accountHome('codex', env.get),
+            (runner) => accountHome(runner as Runner, env.get),
           )
           if (!using) throw new CallError('account', spent!)
           provider = str(using.provider)
@@ -539,8 +545,16 @@ export let runs = (
                 source: call.entity.eid,
                 operator: false,
                 ...(persona ? { persona } : {}),
+                // A native run is no child of its starter's, so it speaks as
+                // its starter does where it wears no persona of its own.
+                ...(!outside && !persona && speaker ? { actor: speaker } : {}),
               },
-              ...owner?.session
+              // A native run reports to whoever started it as a run of a
+              // command line does, on its task and by knock (@yaks/session
+              // `finished`), never as a harness child, whose report would be
+              // written into a starter that may be an outside agent.
+              ...outside ? {} : { native: {} },
+              ...outside && owner?.session
                 ? {
                   spawned: {
                     parent,

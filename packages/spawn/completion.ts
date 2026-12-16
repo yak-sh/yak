@@ -24,28 +24,18 @@ import {
   parked,
   parkedAsks,
   planWaits,
+  publish,
   receiptOf,
   reported,
+  reportOf,
   requested,
-  saidOf,
   speaking,
-  textOf,
 } from '@yaks/session'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 let str = (v: unknown): string => v == null ? '' : String(v)
 let s = (n: number) => n == 1 ? '' : 's'
-
-/** The account a session wrote, otherwise what it said last (@yaks/session
- * `saidOf`). Tool results and private reasoning are never the report of its
- * work. */
-export let reportOf = async (g: Graph, row: Bundle): Promise<string> => {
-  let brief = str(comp(row, 'brief')?.text)
-  if (brief) return brief
-  let said = await saidOf(g, row.entity.eid)
-  return said ? textOf(said) : ''
-}
 
 /** The subagents a run started that did not settle before it ended, each
  * with its title and the status its entries leave. */
@@ -185,47 +175,19 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
     stopped,
     report != why && report,
   ].filter(Boolean).join('\n\n')
-  let reports = tasks.length ? tasks : ['']
-  let actor = await speaking(g, row)
-  for (let target of reports) {
-    if (!target && !notify) continue
-    let eid = derivedEid(
-      `spawn completion ${session} ${end.entity.eid} ${target}`,
-    )
-    if ((await g.get([eid], ['doc']))[0]?.doc) continue
-    let [task] = target ? await g.get([target]) : []
-    let outcome = interrupted
-      ? 'stopped'
-      : waits
-      ? 'open'
-      : !cleanEnd(row) || ending?.failed
-      ? 'failed'
-      : cut.length || task?.task && !settled(statusOf(g.vocab, task))
-      ? 'open'
-      : 'settled'
-    try {
-      await g.apply(
-        signed([{
-          entity: { eid },
-          doc: { title, body },
-          ...target ? { comment: { target } } : {},
-          // What it tells of is the task the run worked, so whoever hears
-          // the knock elsewhere (@yaks/tunnel/effects) knows which run ended.
-          ...notify
-            ? {
-              knock: {
-                target: notify,
-                outcome,
-                ...target ? { about: target } : {},
-              },
-            }
-            : {},
-          $was: { doc: { body: null } },
-        }], actor),
-        { trusted: true },
-      )
-    } catch (error) {
-      if (!(error instanceof Stale)) throw error
-    }
-  }
+  await publish(g, row, {
+    end: end.entity.eid,
+    title,
+    body,
+    outcome: (task) =>
+      interrupted
+        ? 'stopped'
+        : waits
+        ? 'open'
+        : !cleanEnd(row) || ending?.failed
+        ? 'failed'
+        : cut.length || task?.task && !settled(statusOf(g.vocab, task))
+        ? 'open'
+        : 'settled',
+  })
 }

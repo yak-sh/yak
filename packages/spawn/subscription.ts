@@ -12,7 +12,8 @@ const CLI: readonly SubscriptionProvider[] = [
   { name: 'codex', plan: 'codex' },
 ]
 
-/** The subscription transports managed by this box. */
+/** The subscriptions an outside CLI run already on one carries on with: a
+ * graded request to a session a command line runs. */
 export let cliSubscription = async (
   g: Graph,
   using: Comp,

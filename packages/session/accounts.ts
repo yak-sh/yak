@@ -99,14 +99,14 @@ let operated = async (g: Graph, homes: Map<string, string>) => {
   ).map(([eid]) => eid)
 }
 
-// A native session counts as working an account while it has asked on it
-// this recently.
+// A native session counts as working an account while it has asked on it,
+// or been asked to, this recently.
 const ASKING = 10 * 60_000
 
 // Count the most recent account request once per session: of each command run not
-// over, and of each native session asking in the last ten minutes. A request
-// committed before its process starts takes a share too, so a burst sees its
-// own assignments.
+// over, and of each native session asking or asked to in the last ten
+// minutes. A request committed before its process or first step starts takes
+// a share too, so a burst sees its own assignments.
 let assigned = async (g: Graph, now: number) => {
   let since = new Date(now - ASKING).toISOString()
   let [runs, native] = await Promise.all([
@@ -119,8 +119,8 @@ let assigned = async (g: Graph, now: number) => {
     ),
     // When a native session asked is @yaks/provenance's `created`.
     !g.vocab.comp('created') ? [] : g.read(
-      line`.entry .ask .using.account .entry.session.native
-        .created.at>${since} .order=-entry.seq
+      line`.entry .using.account .entry.session.native
+        .entry.session.session.ended!=true .created.at>${since} .order=-entry.seq
         .fields=entry.session,using.account`,
     ),
   ])

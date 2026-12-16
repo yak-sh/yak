@@ -30,6 +30,7 @@ import {
   planWaits,
   sessionDoc,
   sessions,
+  startedBy,
   statusOf,
   wake,
 } from '@yaks/session'
@@ -183,10 +184,9 @@ test('a burst with an explicit model shares five-hour headroom across its offere
   }
   let first = await spawn(tasks[0], claude)
   assertEquals(first.account, jeff)
-  await g.apply([{ entity: { eid: first.session }, process: { pid: 1 } }])
   let burst = await Promise.all(tasks.slice(1, 3).map((task) => spawn(task)))
   assertEquals(burst.map((res) => res.account).sort(), [jeff, openai].sort())
-  await g.apply([{ entity: { eid: first.session }, exit: { code: 0 } }])
+  await g.apply([{ entity: { eid: first.session }, session: { ended: true } }])
   assertEquals((await spawn(tasks[3], claude)).account, jeff)
 })
 
@@ -543,13 +543,15 @@ let delegated = await (async () => {
   return {
     parent,
     persona,
-    spawned: row.spawned,
+    native: row.native,
+    starter: await startedBy(g, child),
     actor: await actorOf(g, child),
   }
 })()
 
-test('a managed child belongs to its spawning session and speaks as its persona', () => {
-  assertEquals(delegated.spawned, { parent: delegated.parent })
+test('a spawned run is native, reports to the session that spawned it and speaks as its persona', () => {
+  assertEquals(delegated.native, {})
+  assertEquals(delegated.starter, delegated.parent)
   assertEquals(delegated.actor, delegated.persona)
 })
 
@@ -603,19 +605,30 @@ test('a spawn refuses what is not a provider, and work that is not there', async
   )
 })
 
-test('a spawn refuses an HTTP provider and leaves no session or claim', async () => {
+test('a spawn runs natively on any provider but an outside agent’s command line', async () => {
   let { g } = host()
   let web = identityEid('provider', ['web'])
+  let cli = identityEid('provider', ['codex-cli'])
   await g.apply([
     ...shelf,
     { entity: { eid: web }, provider: { name: 'web', transport: 'http' } },
+    {
+      entity: { eid: cli },
+      provider: { name: 'codex-cli', transport: 'process', api: 'codex' },
+    },
   ])
-  let refused = await assertRejects(() =>
-    through(g, 'session_spawn', { task: 'the-task', provider: web })
-  )
-  assertStringIncludes((refused as Error).message, 'command-line agent')
-  assertEquals(await g.read('.session&*'), [])
-  assertEquals(await g.read('.claim&*'), [])
+  let native = async (provider: string) => {
+    await g.apply([{ entity: { eid: 'the-task' }, claim: null }])
+    await through(g, 'session_spawn', { task: 'the-task', provider })
+    let [held] = await g.get(['the-task'], ['claim'])
+    let [row] = await g.get([String(comp(held, 'claim')?.session)])
+    return !!row.native
+  }
+  assertEquals([await native(web), await native(P), await native(cli)], [
+    true,
+    true,
+    false,
+  ])
 })
 
 test('a run is reached by its graph id or its provider id', async () => {
