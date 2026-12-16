@@ -121,6 +121,22 @@ let deepgram = endpoints(globalThis).open(async (req) => {
       usage: { seconds: 4, cost: 0.0001 },
     })
   }
+  // Google's voice, in the project its service account names, which says
+  // who asked: 24 kHz PCM over server-sent events.
+  if (url.pathname.endsWith(':streamGenerateContent')) {
+    let { generationConfig: g } = await req.json()
+    voices.push(
+      `${g.speechConfig.voiceConfig.voice} ${
+        req.headers.get('authorization')
+      } ${url.pathname.split('/')[3]}`,
+    )
+    let part = { inlineData: { data: 'BAU=' } }
+    return new Response(
+      `data: ${
+        JSON.stringify({ candidates: [{ content: { parts: [part] } }] })
+      }\n\n`,
+    )
+  }
   // OpenAI's voice, which says who asked.
   if (url.pathname == '/v1/audio/speech') {
     let { voice } = await req.json()
@@ -326,6 +342,93 @@ test('text spoken in a voice of another provider goes to it, with its own key', 
   equal(voices, ['cedar Bearer o-key'])
   // 11 characters at OpenAI's $0.025 a thousand.
   equal(budget(await space()).spent.toFixed(6), '0.000275')
+})
+
+// A Google Cloud service account, its key made for the test.
+let pair = await crypto.subtle.generateKey(
+  {
+    name: 'RSASSA-PKCS1-v1_5',
+    modulusLength: 1024,
+    publicExponent: Uint8Array.of(1, 0, 1),
+    hash: 'SHA-256',
+  },
+  true,
+  ['sign'],
+)
+let serviceAccount = JSON.stringify({
+  type: 'service_account',
+  project_id: 'choir-cloud',
+  client_email: 'speech@choir-cloud.invalid',
+  private_key: `-----BEGIN PRIVATE KEY-----\n${
+    btoa(String.fromCharCode(
+      ...new Uint8Array(
+        await crypto.subtle.exportKey('pkcs8', pair.privateKey),
+      ),
+    ))
+  }\n-----END PRIVATE KEY-----\n`,
+})
+
+test('Google is asked in its service account’s project, with the hour’s token it is exchanged for', async () => {
+  unread()
+  voices = []
+  let outside = globalThis.fetch
+  let exchanged = 0
+  globalThis.fetch = (input, init) =>
+    String(input) == 'https://oauth2.googleapis.com/token'
+      ? Promise.resolve(
+        Response.json({ access_token: `g-${++exchanged}`, expires_in: 3600 }),
+      )
+      : outside(input, init)
+  try {
+    let { ask, space } = await fixture(1, {
+      GOOGLE_VERTEX_SERVICE_ACCOUNT: serviceAccount,
+    })
+    let speak = async () => {
+      let spoke = await ask(
+        '/speech/speak',
+        '{"text":"Hello choir","voice":"Kore"}',
+        'text/json',
+      )
+      equal(spoke.headers.get('content-type'), 'audio/wav')
+      return [...new Uint8Array(await spoke.arrayBuffer()).subarray(44)]
+    }
+    equal(await speak(), [4, 5])
+    equal(await speak(), [4, 5])
+    equal(voices, Array(2).fill('Kore Bearer g-1 choir-cloud'))
+    // 11 characters, twice, at Flash-Lite's $0.016 a thousand.
+    equal(budget(await space()).spent.toFixed(6), '0.000352')
+  } finally {
+    globalThis.fetch = outside
+  }
+})
+
+test('Google’s voices, Gemini 3.8 Live and its voice models are offered where its service account is', () => {
+  let google = { GOOGLE_VERTEX_SERVICE_ACCOUNT: serviceAccount }
+  let c = call(undefined, google)
+  equal(c.ways.map((w) => w.model), [
+    'gemini-3.8-live',
+    'claude-haiku-5-5',
+    'claude-sonnet-5-5',
+    'claude-opus-5-5',
+  ])
+  equal(c.speakers.map((s) => s.model), [
+    'gemini-3.8-flash-lite-tts',
+    'gemini-3.8-flash-tts',
+  ])
+  equal(names(offer(undefined, undefined, google).voices), ['Charon', 'Kore'])
+  let s = offer('Kore', 'claude-haiku-5-5', google).setup
+  equal([s.provider.name, s.hears.name, s.speaker, s.talks], [
+    'google',
+    'google',
+    'gemini-3.8-flash-lite-tts',
+    false,
+  ])
+  let live = offer(undefined, undefined, google).setup
+  equal([live.model, live.voice, live.duplex], [
+    'gemini-3.8-live',
+    'Charon',
+    true,
+  ])
 })
 
 test('an Operator’s setup: its voice names the provider, its pace how fast it speaks, and its model whether that provider talks', () => {
