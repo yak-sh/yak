@@ -239,8 +239,9 @@ export let assetsIn = async (
 export let atRelease = (
   raw: Objects,
   source: string,
-  { keep = true }: { keep?: boolean } = {},
-) => indexAt(raw, `${source}/`, raw.read, keep)
+  { keep = true, read = raw.read }: { keep?: boolean; read?: Objects['read'] } =
+    {},
+) => indexAt(raw, `${source}/`, read, keep)
 
 // This app's retained content addresses. The marker holds the media type so
 // a caller cannot turn an arbitrary bucket hash into a served file.

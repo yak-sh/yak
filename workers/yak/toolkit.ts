@@ -22,7 +22,9 @@ import {
 } from '@yaks/esbuild/plan'
 import type { Env } from './env.ts'
 import { url } from '@yaks/platform/host'
-import { filesIn } from './release.ts'
+import { atRelease } from './release.ts'
+import { IMPORTS } from '@yaks/platform/fingerprint'
+import { pinnedToolkit } from '@yaks/platform/hashed'
 import { r2RawObjects, releaseIndex, servedObjects } from './lib/objects.ts'
 import { BUILT } from '@yaks/platform/versions'
 import { sharing } from './lib/shared.ts'
@@ -108,12 +110,19 @@ export let stale = async (
   env: Pick<Env, 'ASSETS' | 'BLOBS'> & Partial<Env>,
   source: string,
 ): Promise<boolean> => {
-  let files = await filesIn(
-    r2RawObjects(env.BLOBS),
-    source,
-    releaseIndex(env),
-    env.RELEASE_VIEWS?.get(source),
-  )
+  let files = env.RELEASE_VIEWS?.get(source)?.index ??
+    await atRelease(r2RawObjects(env.BLOBS), source, {
+      read: releaseIndex(env),
+    })
+  // Hashed modules carry their package digests in the import map itself.
+  // They never write the bundle compiler's record.
+  let basis = files?.[IMPORTS]?.asset?.basis
+  if (basis) {
+    let packages = Object.entries(pinnedToolkit(basis))
+    if (!packages.length) return false
+    let kit = await current(env)
+    return packages.some(([name, version]) => kit[name]?.version != version)
+  }
   if (!files?.[COMPILED]) return false
   let bytes = files[RECORD]
     ? await servedObjects(env).read(`${source}/${RECORD}`)

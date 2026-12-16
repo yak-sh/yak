@@ -322,8 +322,10 @@ let later = (s: { env: Awaited<ReturnType<typeof scenario>>['env'] }) => {
 
 // The compiler assets of the kernel serving now, as a process still on its
 // deploy goes on reading them once `later` deploys another.
-let before = (assets: Env['ASSETS']): Env['ASSETS'] => {
-  let kept = structuredClone(catalog)
+let before = (
+  assets: Env['ASSETS'],
+  kept = structuredClone(catalog),
+): Env['ASSETS'] => {
   let served: Record<string, unknown> = {
     '/_compiler/packages.json': kept,
     '/_compiler/toolkit.json': toolkits(kept),
@@ -1807,6 +1809,72 @@ test('a space trying modules releases each script as its own, named in the page 
     await (await s.response(main.slice('/cookbook/'.length))).text(),
     "from './lib/n.ts'",
   )
+})
+
+test('a hashed page refreshes once when its toolkit gains a new export', async () => {
+  let spec = '@yaks/client/chat'
+  let next = 'sha256:' + 'b'.repeat(64)
+  let kit = structuredClone(catalog)
+  let client = kit['@yaks/client']
+  client.version = 'sha256:' + 'a'.repeat(64)
+  client.files['package.json'] = '{}'
+  let file = 'd'.repeat(64) + '.js'
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+    ESBUILD: {
+      fetch: async (req: Request) => {
+        let job = (await req.json()).package
+        if (!job) return new Response(null, { status: UNKNOWN })
+        if (job.subpath) return new Response(null, { status: 404 })
+        let added = job.version == next
+        return Response.json({
+          entries: { [added ? spec : job.name]: file },
+          modules: { [file]: 'export let chat = 1' },
+          imports: [],
+          links: { [file]: [] },
+          tarballs: {},
+        })
+      },
+      strip,
+      compiled,
+    },
+  } as Partial<Env>)
+  let assets = s.env.ASSETS
+  s.env.ASSETS = before(assets, kit)
+  await s.write({
+    'index.html': `<head></head>${PAGE}`,
+    'main.ts': `import '${spec}'`,
+    'package.json': '{"dependencies":{"@yaks/client":"platform"}}',
+  })
+  await s.tool('app_deploy')
+  let space = (await s.dir.space('ada'))!
+  let app = () => s.dir.app(space, 'cookbook')
+  let refresh = async () => {
+    await apps.refresh(s.env, space, (await app())!)
+    return (await meta(s.env).query('.release_remake')).map((r) =>
+      r.release_remake as Remake
+    )
+  }
+  let mapped = async () => {
+    let page = (await s.served('')).body
+    return JSON.parse(
+      /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
+    ).imports[spec]
+  }
+  assertEquals(await mapped(), undefined)
+  let paid = await s.seconds()
+  kit['@yaks/other'] = { ...client, version: next }
+  s.env.ASSETS = before(assets, kit)
+  assertEquals(await refresh(), [])
+  client.version = next
+  s.env.ASSETS = before(assets, kit)
+  let jobs = await refresh()
+  assertEquals(jobs.length, 1)
+  await remade(s.env, jobs[0])
+  assertEquals((await refresh()).length, 1)
+  assertStringIncludes(await mapped(), file)
+  assertEquals((await app())!.version, 1)
+  assertEquals(await s.seconds(), paid)
 })
 
 test('a hashed deploy refuses an npm dependency declared as platform and keeps serving the last release', async () => {

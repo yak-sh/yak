@@ -370,6 +370,19 @@ export let bareIn = (files: Record<string, string>): Set<string> =>
  * it is a toolkit package. */
 export type Pinned = [name: string, version: string, toolkit?: Toolkit]
 
+/** Toolkit packages pinned in a release's import map. The basis includes
+ * transitive dependencies, each recorded as a packageKey(name, version). */
+export let pinnedToolkit = (basis: string): Record<string, string> => {
+  let [keys]: [string[]] = JSON.parse(basis)
+  return Object.fromEntries(
+    keys.filter((key) => key.startsWith('@yaks/'))
+      .map((key) => {
+        let at = key.lastIndexOf('@')
+        return [key.slice(0, at), key.slice(at + 1)]
+      }),
+  )
+}
+
 /** Each specifier `wanted` names that is no entry of its package (a pattern
  * export's, `three/addons/controls/OrbitControls.js`, or a file of a package
  * with no exports, `lucide/dist/esm/icons/plus.mjs`), compiled alone, and
