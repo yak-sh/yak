@@ -1,6 +1,6 @@
 import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
-import { watchRecords } from './operator-watches.ts'
+import { titledWatch, watchRecords } from './operator-watches.ts'
 import { operatorActivity } from './operator-activity.ts'
 
 let person = mint()
@@ -18,6 +18,12 @@ let rows = [
   watch(approval, `Check ${approval}`),
   watch('.member', `Check the role for ${mint()}`),
   watch('.task.title="'),
+  watch('.task', 'The daily pass over his Asks board.'),
+  {
+    ...watch('.meeting', 'Tell them when the meeting changes.'),
+    ...titledWatch('Updates to your next meeting'),
+    wake: { for: person, brief: 'Check their private calendar.' },
+  },
 ]
 let runs = watchRecords(
   {
@@ -63,4 +69,10 @@ test('an id in a note or an unreadable query gives way to a plain description', 
 test('Activity keeps instructions, tool arguments and changed rows out of a firing notice', () => {
   equal(activity[0].title, 'A watch fired')
   equal(activity[0].detail, undefined)
+})
+
+test('Watching addresses the reader and keeps helper instructions private', () => {
+  equal(watching[5].title, 'The daily pass over the Asks board.')
+  equal(watching[6].title, 'Updates to your next meeting')
+  equal(watching[6].detail, 'Watches for meeting updates and follows up.')
 })

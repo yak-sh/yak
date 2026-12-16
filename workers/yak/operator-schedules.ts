@@ -40,6 +40,7 @@ import { defect } from '@yaks/workerd/defects'
 import { type Ask, fire, receive } from './operator-channels.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { whoseOf } from '@yaks/platform/operator-root'
+import { titledWatch, watchTitle } from '@yaks/platform/operator-watches'
 import { refuse } from '@yaks/tools/arguments'
 
 type Store = Pick<OperatorStore, 'g'>
@@ -122,14 +123,14 @@ export let wakeTools = (store: Store, steers: Steers): Tool[] => [
       icon: 'make',
     },
     description:
-      'Come back later, once or on a cadence, with the current permissions of the person you work for. Give say to wake your conversation; give tool and args to schedule the same tool call you would make now, without a model turn (for a script: tool code_mode, args {script: code}). Give helper for a fresh helper each run, after the call if supplied, with its outcome included for checking; its report stays with the run, and it tells them with notification_send only when they should hear. You may also give say after a tool call. Each run and its outcome is kept; failures reach your conversation and the tracker. Give at, every, or both. Model work spends from the space’s budget.',
+      'Give at, every, or both. Runs with the person’s current permissions. Give title for their Watching list, say to wake your conversation, or tool and args to schedule a call without a model turn (for a script use code_mode with {script: code}). After a call you may also give say or helper. A fresh helper each run receives the call outcome, checks it and uses notification_send only for news the person needs. Runs and reports are kept. Failures reach your conversation and the tracker. Model work spends from the space’s budget.',
     parameters: {
       type: 'object',
       properties: {
+        title: watchTitle,
         say: {
           type: 'string',
-          description:
-            'What to do when it fires, as words to yourself: what to remind them of, check or do.',
+          description: 'Your instructions when it fires.',
         },
         tool: {
           type: 'string',
@@ -179,6 +180,7 @@ export let wakeTools = (store: Store, steers: Steers): Tool[] => [
       let { person } = await whoseOf(store, context)
       let row = {
         entity: { eid: crypto.randomUUID() },
+        ...titledWatch(args.title),
         wake: {
           at: firstOf(at, every, now),
           for: person,
@@ -313,19 +315,19 @@ export let subscriptionTools = (
       icon: 'make',
     },
     description:
-      `Watch a query or the answer of a tool marked Subscribable for the person you work for. Give say for what to do when its rows change. Give record_only to keep changes in Activity without a model turn. Closely grouped changes for the same conversation reach it together. Use notification_send when the person should hear. App errors, helper answers and direct replies already reach their work. Give tool and args as you would call it now, or give query as graph_query's q. With mine, query the Operator store. It watches up to ${ROWS} rows.`,
+      `Watch a query or a Subscribable tool. Give title for the Watching list and say for what to do on changes, or record_only to save them in Activity without a model turn. Closely grouped changes for the same conversation reach it together. Use notification_send when the person should hear. App errors, helper answers and direct replies already reach their work. Give tool and args as you would call it now, or give query as graph_query's q. With mine, query the Operator store. It watches up to ${ROWS} rows.`,
     parameters: {
       type: 'object',
       properties: {
+        title: watchTitle,
         say: {
           type: 'string',
-          description:
-            'What to do when it changes, as words to yourself: what to tell them, check or do.',
+          description: 'Your instructions when it changes.',
         },
         record_only: {
           type: 'boolean',
           description:
-            'Record changes in Activity without waking the conversation. Say can name what is being watched.',
+            'Record changes in Activity without waking the conversation.',
         },
         tool: {
           type: 'string',
@@ -369,7 +371,12 @@ export let subscriptionTools = (
         {},
         await watching({ entity, wake }, watch),
       )
-      let row = { entity, wake, watch: { ...watch, seen } }
+      let row = {
+        entity,
+        ...titledWatch(args.title),
+        wake,
+        watch: { ...watch, seen },
+      }
       await store.g.apply([row], { trusted: true })
       return JSON.stringify(shownWatch(row))
     },

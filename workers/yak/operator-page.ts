@@ -2429,7 +2429,11 @@ let chatParts = async (
   let reach = !talked.helper && !!beside.ways
   let happening = talked.aside ?? { turn: null, helpers: [] }
   let work = talked.activity
-    ? h(ActivityLists, { data: talked.activity, space: space.slug })
+    ? h(ActivityLists, {
+      data: talked.activity,
+      space: space.slug,
+      reader: beside.name,
+    })
     : null
   let agents = boxed && who.person && !who.visit && !talked.helper
     ? h(ConnectedAgents, null)

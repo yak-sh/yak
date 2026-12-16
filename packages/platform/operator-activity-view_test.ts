@@ -75,3 +75,28 @@ test('an Activity row’s menu opens its conversation, as its own link does, and
     ],
   )
 })
+
+let watching = [
+  'When Ada answers the request, send the details.',
+  'When Sam answers, tell the book club.',
+].map((title, i): ActivityItem => ({
+  title,
+  id: String(i),
+  standing: 'waiting',
+}))
+let page = parseHTML(renderToStaticMarkup(h(
+  'div',
+  null,
+  h(ActivityLists, {
+    data: { watching, activity: [] },
+    space: 'home',
+    reader: 'Ada King',
+  }),
+))).document
+
+test('a watch addresses the reader directly and keeps other names intact', () => {
+  equal([...page.querySelectorAll('.Rows_Name')].map((el) => el.textContent), [
+    'When you answer the request, send the details.',
+    'When Sam answers, tell the book club.',
+  ])
+})

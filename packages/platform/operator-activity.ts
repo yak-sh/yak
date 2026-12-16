@@ -1,12 +1,7 @@
 import { type Bundle, type Comp, type Graph, minted } from '@yaks/graph'
 import { SHORT } from '@yaks/id'
 import { compares, line, parse } from '@yaks/query'
-import {
-  type Occurrence,
-  type Wake,
-  type Watch,
-  watchOf,
-} from '@yaks/wake'
+import { type Occurrence, type Wake, type Watch, watchOf } from '@yaks/wake'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Tool } from '@yaks/session'
 import { summary } from './dashboard.ts'
@@ -112,9 +107,17 @@ let prose = (value: unknown, query?: string) => {
   return words
 }
 
-let named = (wake: Wake, query?: string) => {
-  let brief = prose(wake.brief, query)
-  return prose(wake.note, query) || (brief && summary(brief, Infinity))
+// Older reminders have only instructions. Leave the owner of a named
+// resource unstated when all we have is a pronoun.
+let legacy = (value: unknown, query?: string) =>
+  prose(value, query)?.replace(/\b(?:his|her|their) (?=\p{Lu})/gu, 'the ')
+
+let named = (row: Bundle) => {
+  let query = watchOf(row)?.query
+  let wake = row.wake as Wake | undefined
+  let brief = legacy(wake?.brief, query)
+  return prose(comp(row, 'doc').title, query) || legacy(wake?.note, query) ||
+    (brief && summary(brief, Infinity))
 }
 
 // Only positive filters name the subject. An older subscription can still
@@ -164,12 +167,12 @@ let watching = (row: Bundle) => {
   let description = watch && describes(watch)
   let args = comp(row, 'call').args as Comp | undefined
   return item(row, {
-    title: named(wake, watch?.query) ?? description?.title ??
+    title: named(row) ?? description?.title ??
       prose(args?.text) ?? prose(args?.message) ?? 'Scheduled work',
     at: wake.at ?? undefined,
     standing: 'waiting',
     detail: [
-      prose(wake.brief, watch?.query),
+      !row.doc && legacy(wake.brief, watch?.query),
       description?.detail,
       wake.every && `Every ${wake.every}`,
     ].filter(Boolean).join('\n\n') || undefined,
@@ -184,8 +187,8 @@ let occurrence = (row: Bundle, source?: Bundle, outcome?: Bundle) => {
       (outcome && text(comp(outcome, 'content').body))
   let label = row.operator_watch
     ? 'A watch fired'
-    : (source && named(source.wake as Wake, watchOf(source)?.query)) ??
-      prose(comp(row, 'doc').title)
+    : (source && named(source)) ??
+      legacy(comp(row, 'doc').title, source && watchOf(source)?.query)
   return item(row, {
     ...told(label, 'Scheduled work', detail),
     at: run.at,
@@ -219,7 +222,7 @@ export let operatorActivity = async (
 ): Promise<Activity> => {
   let [watches, runs, deliveries, requests, waits] = await Promise.all([
     g.read(
-      line`.wake.for=${person}&(.wake.at|.watch)&.order=wake.at&.limit=16&.fields=wake,watch.query,watch.record_only,call.args`,
+      line`.wake.for=${person}&(.wake.at|.watch)&.order=wake.at&.limit=16&.fields=doc.title,wake,watch.query,watch.record_only,call.args`,
     ),
     g.read(
       line`.occurrence&.operator_session.channel!=error&(.operator_watch.person=${person}|.operator_session.person=${person})&.order=-occurrence.at&.limit=12&*`,
@@ -261,7 +264,7 @@ export let operatorActivity = async (
     children.length ? g.get(children, ['doc']) : [],
     Promise.all(children.map((child) => replied(g, child))),
     woke.length
-      ? g.read(line`.entity.eid=${woke}&.fields=wake,watch.query`)
+      ? g.read(line`.entity.eid=${woke}&.fields=doc.title,wake,watch.query`)
       : [],
   ])
   let answered = new Map(

@@ -96,13 +96,43 @@ let list = (
     h(Rows, null, rows.map((row) => h(Row, { row, space, key: row.id }))),
   )
 
+// Older watches described the person to the Operator. Address only a reader
+// we can identify, preserving references to anyone else.
+let addressed = (reader: string) => {
+  let first = reader.split(/\s+/)[0]
+  let words = (text: string) =>
+    text.replace(
+      /\b(when|once|if|after|until) ([^,\n]+?) (answers|replies|approves|declines|responds|confirms|decides|signs|has|is)\b/gi,
+      (match, when, name, verb) => {
+        if (name != first && name != reader) return match
+        let action = verb == 'is'
+          ? 'are'
+          : verb == 'has'
+          ? 'have'
+          : verb == 'replies'
+          ? 'reply'
+          : verb.slice(0, -1)
+        return `${when} you ${action}`
+      },
+    )
+  return (item: ActivityItem) => ({
+    ...item,
+    title: words(item.title),
+    detail: item.detail && words(item.detail),
+  })
+}
+
 export let ActivityLists = (
-  { data, space }: { data: Activity; space: string },
+  { data, space, reader }: {
+    data: Activity
+    space: string
+    reader?: string | null
+  },
 ) => [
   list(
     'Watching',
     'Changes the Operator watches for and scheduled work. Open a row to see what triggers it and what happens next.',
-    data.watching,
+    reader ? data.watching.map(addressed(reader.trim())) : data.watching,
     space,
   ),
   list(
