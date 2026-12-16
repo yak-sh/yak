@@ -12,7 +12,6 @@ import { env } from '@yaks/process/env'
  */
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { type Built, line, sub } from '@yaks/query'
-import { identityEid } from '@yaks/graph/identity'
 import { idsIn, parse } from '@yaks/id'
 import { accountEid, listPrice, type Price } from '@yaks/model'
 import { type Home, home } from '@yaks/session/files'
@@ -26,24 +25,26 @@ let PAGE = 2000
 let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
 let str = (v: unknown) => v == null ? '' : String(v)
 
-let provider = (name: string) => identityEid('provider', [name])
-
 type Runner = Home['runner']
 
-/** Which CLI's plan each provider that serves models bills against: the
- * Claude and Codex CLIs their own subscriptions, and OpenAI's API the ChatGPT
- * sign-in's, which is Codex's, unless an API key pays for it by the token (the
- * harness takes a key first). Any other provider bills no plan. */
-export let PLANS = (key = false): Map<Eid, Runner> => {
-  let plans: Record<string, Runner> = {
-    claude: 'claude',
-    codex: 'codex',
-    'codex-cli': 'codex',
-    ...key ? {} : { openai: 'codex' },
-  }
-  return new Map(
-    Object.entries(plans).map(([from, to]) => [provider(from), to]),
+/** Which CLI's plan each provider that serves models bills against, read
+ * from the provider rows: a row's `plan` names the provider whose plan it
+ * spends, else it spends its own, and that plan bills where its provider is
+ * `claude` or `codex`, the CLIs with subscriptions. OpenAI's API spends the
+ * ChatGPT sign-in's, which is Codex's, unless an API key pays for it by the
+ * token (the harness takes a key first). Any other provider bills no plan. */
+export let plansOf = (providers: Bundle[], key = false): Map<Eid, Runner> => {
+  let names = new Map(
+    providers.map((b) => [b.entity.eid, str(comp(b, 'provider').name)]),
   )
+  return new Map(providers.flatMap((b): [Eid, Runner][] => {
+    let { name, plan } = comp(b, 'provider')
+    if (key && name == 'openai') return []
+    let runner = names.get(str(plan) || b.entity.eid)
+    return runner == 'claude' || runner == 'codex'
+      ? [[b.entity.eid, runner]]
+      : []
+  }))
 }
 
 /**
@@ -58,24 +59,28 @@ export let PLANS = (key = false): Map<Eid, Runner> => {
  * that billed no plan was paid by the token.
  *
  * ```ts
- * import { planOf, PLANS } from './day.ts'
- * import { home, type Home } from '@yaks/session/files'
+ * import { planOf, plansOf } from './day.ts'
+ * import { home } from '@yaks/session/files'
  * import { accountEid } from '@yaks/model'
  * import { identityEid } from '@yaks/graph/identity'
  * import { equal } from '@yaks/testing'
  *
  * let p = (name: string) => identityEid('provider', [name])
+ * let row = (name: string, plan?: string) =>
+ *   ({ entity: { eid: p(name) }, provider: { name, ...plan ? { plan: p(plan) } : {} } })
+ * let rows = [row('claude'), row('codex'), row('openai', 'codex'), row('openrouter')]
+ * let plans = (key = false) => plansOf(rows, key)
  * let paths = new Map([['f', '/u/.claude-work/projects/p/s.jsonl']])
  * let homes = new Map([['/u/.claude-work', 'w']])
- * let plan = planOf(PLANS(), paths, homes)
+ * let plan = planOf(plans(), paths, homes)
  * let r = { entity: { eid: 'r' } }
  * equal(plan({ ...r, lines: { file: 'f', start: 3 } }), 'w')
  * equal(plan({ ...r, using: { provider: p('openai') } }), accountEid(home('codex')!))
- * equal(planOf(PLANS(true))({ ...r, using: { provider: p('openai') } }), undefined)
+ * equal(planOf(plans(true))({ ...r, using: { provider: p('openai') } }), undefined)
  * equal(plan({ ...r, using: { provider: p('openrouter') } }), undefined)
  *
  * let asked = new Map([['s', [[1, p('claude')], [9, p('openrouter')]] as [number, string][]]])
- * let run = planOf(PLANS(), new Map([['o', '/u/.tasks/processes/s.out']]), homes, asked)
+ * let run = planOf(plans(), new Map([['o', '/u/.tasks/processes/s.out']]), homes, asked)
  * let sent = (seq: number) => ({ ...r, lines: { file: 'o' }, entry: { session: 's', seq } })
  * equal([run(sent(4)), run(sent(12))], [accountEid(home('claude')!), undefined])
  * ```
@@ -313,7 +318,7 @@ export let known = async (
     ]),
   )
   let plan = planOf(
-    PLANS(!!env.get('OPENAI_API_KEY')),
+    plansOf(await g.read('.provider *'), !!env.get('OPENAI_API_KEY')),
     await located(g, rows),
     homes,
     await requested(g, sessions),

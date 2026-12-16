@@ -1,7 +1,8 @@
 // A request read in after its day ended is tallied by the next pass, unasked.
 import { equal, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
-import { listPrice } from '@yaks/model'
+import { accountEid, listPrice } from '@yaks/model'
+import { home } from '@yaks/session/files'
 import { pass } from './service.ts'
 import { tallied } from './tools.ts'
 import { dayEid } from './window.ts'
@@ -113,4 +114,32 @@ test('a tally on demand reads the requests the graph holds at their price now', 
     await tallied(graph, '2026-11-12', now),
     'tallied 1 days from 2026-11-12: 1 requests, $8.00',
   )
+})
+
+test("a request bills the plan its provider's row names, or its own", async () => {
+  let { graph } = await box()
+  let [claude, code, router] = await graph.apply([
+    { entity: { eid: '$c' }, provider: { name: 'claude' } },
+    { entity: { eid: '$k' }, provider: { name: 'claude-code', plan: '$c' } },
+    { entity: { eid: '$o' }, provider: { name: 'openrouter' } },
+  ])
+  let billed = async (provider: string, eid: string) => {
+    await graph.apply([{
+      entity: { eid },
+      entry: { session: 's' },
+      ask: {},
+      using: { provider },
+      usage: { input_tokens: 1000, output_tokens: 10 },
+    }])
+    await pass(graph)
+    let day = new Date().toISOString().slice(0, 10)
+    let spend = (await graph.get([dayEid(day)]))[0].spend as {
+      plans: Record<string, unknown>
+    }
+    return Object.keys(spend.plans)
+  }
+  let account = accountEid(home('claude')!)
+  equal(await billed(router.entity.eid, 'r'), [])
+  equal(await billed(code.entity.eid, 'k'), [account])
+  equal(await billed(claude.entity.eid, 'c'), [account])
 })
