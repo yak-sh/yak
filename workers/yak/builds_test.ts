@@ -585,6 +585,32 @@ test('builds: the bundler diagnostic survives its wrapper errors', () => {
   })
 })
 
+test('builds: a host deploy names what Wrangler said, not its wrapper', () => {
+  let wrapper =
+    'error: Uncaught (in promise) Error: Store deploy failed with code 1'
+  let at = '    at file:///opt/buildhome/repo/workers/yak/wrangler.ts:2192:21'
+  assertEquals(
+    failure([
+      'Task deploy:yak-staging deno run -A workers/yak/wrangler.ts deploy',
+      '✘ [ERROR] A request to the Cloudflare API (/accounts/a/workers/scripts/yak-store-staging) failed.',
+      '  Script too large [code: 10027]',
+      wrapper,
+      at,
+      'Failed: error occurred while running deploy command',
+    ]),
+    {
+      step: 'deploy staging',
+      reason: 'A request to the Cloudflare API ' +
+        '(/accounts/a/workers/scripts/yak-store-staging) failed [code 10027]',
+    },
+  )
+  assertEquals(
+    failure(['--- deploy staging', wrapper, at]).reason,
+    'Uncaught (in promise) Error: Store deploy failed with code 1 at ' +
+      'workers/yak/wrangler.ts:2192',
+  )
+})
+
 test('builds: unread logs are one cause, each failure naming its commit', async () => {
   let env = { CF_ACCOUNT: 'account' } as Env
   let first = event('failed'), second = event('failed')
