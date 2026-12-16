@@ -65,6 +65,7 @@ let roles = [
     name: 'scheduler',
     title: 'Scheduler',
     level: 'editor',
+    reviewer: 'operator',
     abilities: ['read', 'write'].map((act) => ({ act, query: '.practice' })),
   },
 ]
@@ -269,10 +270,11 @@ test('People renders the app roles that are available on first paint', async () 
   let { document } = parseHTML(await page.text())
   let data = document.querySelector('script[data-page-graph]')?.textContent
   let { rows } = JSON.parse(data!) as { rows: Bundle[] }
+  let roles = appRolesOf(rows).filter((role) => role.app == made.value?.eid)
+  equal(roles.map((role) => role.title).sort(), ['Coach', 'Scheduler'])
   equal(
-    appRolesOf(rows).filter((role) => role.app == made.value?.eid)
-      .map((role) => role.title).sort(),
-    ['Coach', 'Scheduler'],
+    roles.find((role) => role.name == 'scheduler')?.reviewer,
+    'The space’s Operator',
   )
 })
 

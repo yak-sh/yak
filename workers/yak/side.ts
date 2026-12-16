@@ -32,13 +32,7 @@ import {
 } from '@yaks/platform/side-rows'
 import type { Env } from './env.ts'
 import { visitDayRows, visitRows } from './views.ts'
-import {
-  appRoleReviewers,
-  appRoleRows,
-  type Directory,
-  type Seat,
-  walkTo,
-} from './directory.ts'
+import { appRoleRows, type Directory, type Seat, walkTo } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { warmApps } from './app-warm.ts'
 import { type Listed, listedRows, listedSpace } from '@yaks/platform/space-apps'
@@ -496,22 +490,15 @@ let peopleRows = async (
     // independent of unrelated stores, including on a speculative menu fetch.
     let apps = live.filter((app) => !app.trashed)
     if (opening) apps = initialRoleApps(apps, people.held, opening.inviteApp)
-    let reviews = appRoleReviewers(dir, apps.map(({ eid }) => eid))
-      .catch((error) => {
-        caught(error, { request: 'People role reviewers', space: space.slug })
-        return new Map<string, Map<string, string>>()
-      })
     let roles = await Promise.all(
       apps.map(async (app) => {
         try {
-          let [definitions, reviewers] = await Promise.all([
-            appRoleRows(env, space, app),
-            reviews,
-          ])
+          let definitions = await appRoleRows(env, space, app)
+          let reviewers = people.reviewers.get(app.eid)
           return definitions.flatMap((row) => {
             let name = (row.app_role as { name?: string } | undefined)?.name
             let doc = row.doc as { title?: string; body?: string } | undefined
-            let assigned = name && reviewers.get(app.eid)?.get(name)
+            let assigned = name && reviewers?.get(name)
             let reviewer = 'The space owners'
             if (assigned == 'operator') reviewer = 'The space’s Operator'
             else if (assigned) {

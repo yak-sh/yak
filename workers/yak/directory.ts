@@ -523,6 +523,12 @@ export type Row = MeteredRow & {
   free_ai_budget?: { dollars?: number | null }
   app_transfer?: TransferOffer
   app_transfer_answer?: { answer: TransferAnswer; at: string; slugs?: string }
+  app_role_review?: {
+    app: Id
+    role: string
+    person?: Id
+    operator?: boolean
+  }
   policy?: { revision: number }
   withdrawn?: { at?: string | null; mark?: string | null }
   forms?: { at?: string | null }
@@ -2163,21 +2169,10 @@ export let appRoleFor = async (
   return appRoleStanding(env, space, app, seat, grants.map((g) => g.access))
 }
 
-/** One directory read gets the configured reviewers of all the named apps. */
-export let appRoleReviewers = async (
-  dir: Pick<Directory, 'read'>,
-  apps: readonly string[],
-): Promise<Map<string, Map<string, string>>> => {
+let roleReviewersOf = (rows: readonly (Bundle | Row)[]) => {
   let settings = new Map<string, Map<string, string>>()
-  if (!apps.length) return settings
-  let rows = await dir.read(line`.app_role_review.app=${[...apps]}`)
   for (let row of rows) {
-    let rule = row.app_role_review as {
-      app: Id
-      role: string
-      person?: Id
-      operator?: boolean
-    } | undefined
+    let rule = row.app_role_review as Row['app_role_review']
     if (!rule) continue
     let reviewer = rule.operator ? 'operator' : rule.person && idOf(rule.person)
     if (!reviewer) continue
@@ -2188,6 +2183,15 @@ export let appRoleReviewers = async (
   }
   return settings
 }
+
+/** One directory read gets the configured reviewers of all the named apps. */
+export let appRoleReviewers = async (
+  dir: Pick<Directory, 'read'>,
+  apps: readonly string[],
+): Promise<Map<string, Map<string, string>>> =>
+  roleReviewersOf(
+    apps.length ? await dir.read(line`.app_role_review.app=${[...apps]}`) : [],
+  )
 
 /** The reviewer a proposal can still reach. An empty setting opens it to owners. */
 export let appRoleReviewer = async (
@@ -5158,8 +5162,8 @@ export let directoryRows = (rows: {
     },
     // Everyone holding or offered a place in these spaces and their apps, by
     // their eids or a walk to them: each seat, each guest's grant and each
-    // invitation standing, and what to call each of those people, in one read
-    // however many there are (people.ts gives it its shape, keeping what is
+    // invitation standing, what to call each of those people, and the roles'
+    // assigned reviewers in one read (people.ts gives it its shape, keeping what is
     // of the space it draws). Fresh, because the page showing it is the page
     // an invitation was just sent again from. Shown to a `viewer`, it
     // leaves out whom they never see (`seenIn`); the platform's own reads
@@ -5167,13 +5171,24 @@ export let directoryRows = (rows: {
     people: async (
       spaces: string[] | { path: Built },
       viewer?: string,
-    ): Promise<Pick<Listing, 'held' | 'persons'>> => {
+    ): Promise<
+      Pick<Listing, 'held' | 'persons'> & {
+        reviewers: Map<string, Map<string, string>>
+      }
+    > => {
       if (Array.isArray(spaces) && !spaces.length) {
-        return { held: [], persons: new Map() }
+        return { held: [], persons: new Map(), reviewers: new Map() }
       }
       let at = 'path' in spaces ? spaces.path : line`=${spaces}`
-      let rows = await query(chain(placed(at), '|'))
-      let all = { held: heldOf(rows), persons: personsOf(rows) }
+      let rows = await query(chain([
+        ...placed(at),
+        line`(.app_role_review.app.app.space${sub(at)})`,
+      ], '|'))
+      let all = {
+        held: heldOf(rows),
+        persons: personsOf(rows),
+        reviewers: roleReviewersOf(rows),
+      }
       return viewer == undefined ? all : seenIn(all, viewer)
     },
     // Invitation choices from other spaces the caller owns. Read seats and
