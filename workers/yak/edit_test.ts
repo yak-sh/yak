@@ -125,7 +125,7 @@ let drawn = (
   let observed: ((changes: unknown[]) => void)[] = []
   let roots = new Map<Element, ShadowRoot>()
   let attach = win.HTMLElement.prototype.attachShadow
-  win.HTMLElement.prototype.attachShadow = function (this: HTMLElement) {
+  let shadow = function (this: HTMLElement) {
     let root = attach.call(this, { mode: 'closed' })
     roots.set(this, root)
     if (this.localName == 'yaks-corner') {
@@ -163,16 +163,22 @@ let drawn = (
       left: 'auto',
     }),
   }
-  try {
-    new Function(...Object.keys(world), badge)(...Object.values(world))
-  } finally {
-    win.HTMLElement.prototype.attachShadow = attach
+  // One copy of the badge's script running, as a release serves it.
+  let run = () => {
+    win.HTMLElement.prototype.attachShadow = shadow
+    try {
+      new Function(...Object.keys(world), badge)(...Object.values(world))
+    } finally {
+      win.HTMLElement.prototype.attachShadow = attach
+    }
   }
+  run()
   let host = doc.querySelector<HTMLElement>('yaks-corner')!
-  // What the page's observer hears when `target`'s attribute `name` moved.
-  let changed = (target: Element, attributeName: string) =>
+  // What the page's observer hears when `target`'s attribute `name` moved,
+  // or, with none, its children.
+  let changed = (target: Element, attributeName?: string) =>
     observed.forEach((heard) => heard([{ target, attributeName }]))
-  return { doc, host, root: roots.get(host)!, roots, changed }
+  return { doc, host, root: roots.get(host)!, roots, changed, run }
 }
 
 test('it draws beside the body, where a page redrawing its body leaves it', () => {
@@ -194,6 +200,28 @@ test('the corner is put away while another view stands over the page, and back w
   home.removeAttribute('inert')
   changed(home, 'inert')
   equal(host.getAttribute('at'), 'br')
+})
+
+test('the corner keeps away from yaks.app’s side-car on the page, in the turn it comes and goes', () => {
+  let { doc, host, changed } = drawn()
+  let swapped = (html: string) => {
+    doc.body.innerHTML = html
+    changed(doc.body)
+    return host.getAttribute('at')
+  }
+  equal(swapped('<aside id="sidecar" class="Sidecar"></aside>'), 'hidden')
+  equal(swapped('<p>Updates</p>'), 'br')
+  equal(swapped('<div inert><aside id="sidecar"></aside></div>'), 'br')
+  // An app's own use of the kit's Sidecar leaves the corner be.
+  equal(swapped('<aside class="Sidecar"></aside>'), 'br')
+})
+
+test('a corner holds one of each piece, however many releases run its script', () => {
+  let { doc, root, run } = drawn()
+  run()
+  run()
+  equal(doc.querySelectorAll('yaks-corner').length, 1)
+  equal(root.querySelectorAll('yaks-badge').length, 1)
 })
 
 test('the corner stands above a pinned bottom bar', () => {

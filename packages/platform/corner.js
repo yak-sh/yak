@@ -20,11 +20,16 @@ export let cornerTools = () => {
     return root
   }
 
+  // One corner to a document, and one of each piece in it (one side-car, one
+  // badge), however many copies of the scripts run: a page swapped in place
+  // runs a newer release's copy of a script beside the one already running.
+  // The piece already there stays, as edit.js's guard keeps the first
+  // side-car. Answers whether `piece` went in.
   let inCorner = (piece) => {
     let key = Symbol.for('yaks.corner')
     let page = document.documentElement
     let mount = page[key] ??= corner(page)
-    mount(piece)
+    return mount(piece)
   }
 
   let corner = (page) => {
@@ -184,19 +189,21 @@ export let cornerTools = () => {
       let rect = host.getBoundingClientRect()
       return rect.top >= 0 && !under(rect, targets, pins)
     }
-    // The corner's pieces are the page's own: where another view stands over
-    // it in the same document (@yaks/web/ready's signed-in workspace, which
-    // wears its own side-car), the page is inert and the corner is put away,
-    // so the screen shows the one side-car. A page swapped in place of Home
-    // (@yaks/ui/navigate) wears its side-car in the page itself, and the
-    // corner keeps away from it too, or the screen shows two pills (T-7993).
-    // The corner's own sits in a closed shadow root this query cannot see.
+    // A screen shows one side-car. The corner's pieces are the page's own:
+    // where another view stands over it in the same document
+    // (@yaks/web/ready's signed-in workspace), the page is inert and the
+    // corner is put away. Where the page wears yaks.app's side-car itself
+    // (@yaks/platform/sidecar-view `SIDECAR`, drawn by the page or swapped in
+    // by @yaks/ui/navigate), the corner keeps away from it too. An app's own
+    // use of the kit's Sidecar is the app's, and leaves the corner be.
     let away = () =>
       !!page.querySelector('[data-site-home]')?.closest('[inert]') ||
-      Array.from(page.querySelectorAll('.Sidecar'))
+      Array.from(page.querySelectorAll('#sidecar'))
         .some((car) => !car.closest('[inert]'))
+    let gone = false
     let place = () => {
-      if (away()) return host.setAttribute('at', 'hidden')
+      gone = away()
+      if (gone) return host.setAttribute('at', 'hidden')
       let pins = new Map()
       let targets = controls(pins)
       for (let at of spots) {
@@ -218,15 +225,19 @@ export let cornerTools = () => {
       page.append(host)
       addEventListener('resize', again)
       addEventListener('load', again)
+      // Whether the page wears its own side-car is answered in the same turn
+      // that changed it, so the two never share the screen. Where the corner
+      // stands otherwise waits for the page to settle.
       new MutationObserver((changes) => {
-        let moved = changes.filter(({ target }) => target != host)
-        if (moved.some(({ attributeName }) => attributeName == 'inert')) place()
-        else if (moved.length) again()
+        if (changes.every(({ target }) => target == host)) return
+        if (away() != gone) place()
+        else again()
       }).observe(page, { childList: true, subtree: true, attributes: true })
       place()
     }
     let mounted = false
     return (piece) => {
+      if (root.querySelector(piece.localName)) return false
       if (piece.localName == 'yaks-sidecar') root.prepend(piece)
       else root.append(piece)
       if (host.isConnected) place()
@@ -234,6 +245,7 @@ export let cornerTools = () => {
         mounted = true
         withBody(wear)
       }
+      return true
     }
   }
 

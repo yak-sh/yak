@@ -69,7 +69,7 @@
         let root = shade(host, css)
         root.append(document.createRange().createContextualFragment(look.html))
         prepareSidecarFold?.(root, script)
-        inCorner(host)
+        if (!inCorner(host)) return
         appSidecar({
           root,
           host,
