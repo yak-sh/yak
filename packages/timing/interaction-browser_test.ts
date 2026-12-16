@@ -362,3 +362,30 @@ test('a press to another page that draws its frame at once finishes there, and t
   code.leave()
   equal(code.seen(), [])
 })
+
+test('a form send that draws its frame at once finishes there, and the next document finishes nothing', () => {
+  for (let framed of [true, false]) {
+    let storage = new Map<string, string>()
+    let ask = browser('/connections/approve', 1_000, storage)
+    ask.install()
+    ask.at(10)
+    let sent = ask.submit('/connections/approve?t=x')
+    // @yaks/ux `sending` takes the send over to draw the page's frame for it
+    if (framed) sent.preventDefault(), ask.change()
+    ask.frame(26)
+    ask.leave()
+    equal(
+      ask.seen().map((p) => [p.page, p.target, p.ms]),
+      framed ? [['connections/approve', 'submit', 16]] : [],
+    )
+    let answer = browser('/connections/approve', 1_030, storage)
+    answer.observe({
+      entryType: 'paint',
+      name: 'first-contentful-paint',
+      startTime: 1_400,
+    })
+    answer.install()
+    answer.leave()
+    equal(answer.seen().length, framed ? 0 : 1)
+  }
+})
