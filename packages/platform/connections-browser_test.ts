@@ -640,3 +640,19 @@ test('an MCP card opens the shared dialog, where tools can be loaded and closed'
   b.click(body().querySelector('[data-modal-close]')!)
   equal([b.shownBody(), b.win.location.search], [null, ''])
 })
+
+test('closing a dialog takes back the entry its card pushed, so Back never reopens it', () => {
+  let { click, root, shownBody, win } = bound({ at: '?q=crm', seeded: true })
+  click(root.querySelector('#find a[href$="#new%3Acustom"]')!)
+  equal(shownBody(), 'Add an API key')
+  click(
+    root.querySelector('dialog .Modal_Body:not([hidden]) [data-modal-close]')!,
+  )
+  equal([shownBody(), win.location.search, win.location.hash], [
+    null,
+    '?q=crm',
+    '',
+  ])
+  win.history.back()
+  equal(shownBody(), null)
+})

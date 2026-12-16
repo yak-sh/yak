@@ -224,6 +224,15 @@ export let bindConnections = (
     return body?.querySelector<HTMLElement>('[data-connections-status]') ??
       null
   }
+  // What `to` opens in the dialog: its hash, or the `detail` the server
+  // drew it opened on.
+  let keyOf = (to: URL) => {
+    let hash = openedIn(to.hash, placed)
+    let mcp = to.searchParams.get('mcp')
+    return hash && hash != `mcp-${mcp}`
+      ? hash
+      : to.searchParams.get('detail') ?? (mcp ? `mcp:${mcp}` : undefined)
+  }
   let draw = () => {
     let c = watch && pageOf(watch.value)
     if (c) held = c
@@ -231,11 +240,7 @@ export let bindConnections = (
     // The address alone says what is open: its hash, or the `detail` the
     // server drew it opened on.
     let search = new URLSearchParams(win.location.search)
-    let hash = openedIn(win.location.hash, placed)
-    let mcp = search.get('mcp')
-    let key = hash && hash != `mcp-${mcp}`
-      ? hash
-      : search.get('detail') ?? (mcp ? `mcp:${mcp}` : undefined)
+    let key = keyOf(new URL(win.location.href))
     // One the row was not read for is asked of the server, drawn loading
     // until it answers.
     if (key && !holds(held, key)) {
@@ -277,8 +282,17 @@ export let bindConnections = (
   }
   let stopSearch: (() => void) | undefined
   // The page at `to`, whose search is what the page asks of its row.
+  // Whether the open dialog stands on an entry this page pushed, which
+  // closing it takes back (@yaks/ui/navigable): opening pushes one entry,
+  // a move inside the open dialog replaces it, and one opened by a loaded
+  // address closes by replacing it.
+  let ours = false
   let go = (to: URL, push = true) => {
     stopSearch?.()
+    let from = keyOf(here()), opens = keyOf(to)
+    if (push && from && opens) push = false
+    else if (push && opens) ours = true
+    else if (!opens) ours = false
     let at = `${to.pathname}${to.search}${to.hash}`
     if (push) win.history.pushState(null, '', at)
     else win.history.replaceState(null, '', at)
@@ -323,7 +337,10 @@ export let bindConnections = (
     now.hash = ''
     now.searchParams.delete('detail')
     now.searchParams.delete('mcp')
-    go(now)
+    // Its entry is made the page's own first, so Forward never reopens it.
+    let back = ours
+    go(now, false)
+    if (back) win.history.back()
   }
   // The plan offered at the space's connections leaves for its checkout.
   let checkout = async (button: HTMLButtonElement) => {
