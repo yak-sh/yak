@@ -49,7 +49,7 @@ let pdf = door((...args) => {
   return Promise.resolve(args[0] === 'prepare' ? queued : prepared)
 })
 
-test('a title-only studio draft can recover from refusal by attaching a finished PDF', async () => {
+test('a title-only studio draft is refused without a report and recovers by attaching a finished PDF', async () => {
   let title = 'A finished book'
   let saved = await (await pdf.send('save', { title })).json()
   let id = saved.entity.eid
@@ -60,9 +60,7 @@ test('a title-only studio draft can recover from refusal by attaching a finished
     true,
   )
   equal(calls.length, 0)
-  equal(pdf.reports.map(({ request, message }) => [request, message]), [
-    ['worker /studio/prepare', 'Studio preparation needs a PDF or text (422)'],
-  ])
+  equal(pdf.reports, [])
 
   equal(
     (await pdf.send(`upload?role=pdf&id=${id}&name=book.pdf`, '%PDF-1.7'))
@@ -79,7 +77,7 @@ test('a title-only studio draft can recover from refusal by attaching a finished
     product: 'hardcover',
   })
   equal(await (await pdf.send('preparation', { id })).json(), prepared)
-  equal(pdf.reports.length, 1)
+  equal(pdf.reports.length, 0)
 })
 
 let composing = door((name) =>

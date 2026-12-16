@@ -50,7 +50,6 @@ let TOO_LARGE =
   'The studio takes files up to 25 MB. Send a bigger book at printbound.net/send-your-book and we’ll set it up by hand.'
 
 let refusals = {
-  missing_source: 'Studio preparation needs a PDF or text',
   changed_source: 'Studio draft changed during preparation',
   composition: 'Studio composition refused a preparation',
   request: 'Studio preparation request was refused',
@@ -62,9 +61,11 @@ let reportRefusal = async (
   route: string,
   error: Refusal,
 ) => {
-  let reason: keyof typeof refusals = error instanceof PreparationRefusal
-    ? error.reason
-    : 'request'
+  let reason: PreparationRefusal['reason'] | 'request' =
+    error instanceof PreparationRefusal ? error.reason : 'request'
+  // A draft with neither a PDF nor text is the customer's own input, and the
+  // refusal already tells them what to add: nothing failed, so nothing reports.
+  if (reason === 'missing_source') return
   let message = refusals[reason]
   try {
     let response = await app.fetch('/report', {
