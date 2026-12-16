@@ -2,6 +2,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import {
+  admitted,
   aimedAt,
   askable,
   enabling,
@@ -495,3 +496,28 @@ for (let [who, headers, preparing, said] of waits) {
     assertEquals(await waitingFor(headers, preparing), said)
   })
 }
+
+test("a draft's link keeps the sign-in only for the tab that opens it", () => {
+  let asked = (path: string, dest: string, mode = 'navigate') =>
+    admitted(
+      new Request('https://ada.yaks.app' + path, {
+        headers: {
+          cookie: 'yak=s',
+          'sec-fetch-dest': dest,
+          'sec-fetch-mode': mode,
+        },
+      }),
+      'ada.yaks.app',
+    )
+  let kept = (got: ReturnType<typeof admitted>) =>
+    'req' in got && [got.req.headers.get('cookie'), got.anyone]
+  assertEquals(
+    [
+      asked('/notes/~k3f9x2ab7q1z/lists/1', 'document'),
+      asked('/notes/~k3f9x2ab7q1z/lists/1', 'iframe'),
+      asked('/notes/~k3f9x2ab7q1z/api/query', 'empty', 'cors'),
+      asked('/notes/~abc.def/', 'document'),
+    ].map(kept),
+    [['yak=s', false], [null, true], [null, true], [null, true]],
+  )
+})

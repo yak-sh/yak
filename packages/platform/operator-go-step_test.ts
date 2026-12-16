@@ -147,22 +147,45 @@ test('a destination the person already sees is no offer', () => {
 })
 
 test("a write to a draft offers the draft, opened from the app's page at the page the person is on", () => {
-  let session = mint(), input = mint(), call = mint(), draft = mint()
+  let session = mint(), input = mint(), draft = mint()
   let rows: Bundle[] = [
     { entity: { eid: input }, entry: { session, seq: 1 }, intake: {} },
-    {
-      entity: { eid: call },
-      entry: { session, seq: 2 },
-      call: { to: toolEid('app_files'), args: { app: 'messages' } },
-    },
-    {
-      entity: { eid: mint() },
-      entry: { session, seq: 3 },
-      result: { call, value: { draft } },
-    },
   ]
-  let [go] = goSteps(rows, 0, 'locustgrove')
-  equal(go.to, { kind: 'draft', app: 'messages', draft })
+  // A call to app_files and its result as the store keeps it: the answer's
+  // bundles under `result`, the draft in the value of one's `output`.
+  let files = (args: object) => {
+    let call = mint()
+    rows.push({
+      entity: { eid: call },
+      entry: { session, seq: rows.length + 1 },
+      call: { to: toolEid('app_files'), args: { app: 'messages', ...args } },
+    }, {
+      entity: { eid: mint() },
+      entry: { session, seq: rows.length + 2 },
+      result: {
+        call,
+        value: {
+          result: [{
+            entity: { eid: '$said' },
+            output: { source: call, value: { draft, path: 'lists.html' } },
+          }],
+        },
+      },
+    })
+  }
+  files({ op: 'read', path: 'lists.html' })
+  equal(goSteps(rows, 0, 'locustgrove')[0].to, {
+    kind: 'app',
+    app: 'messages',
+  })
+  files({ path: 'lists.html', content: '<h1>Lists</h1>' })
+  files({ op: 'patch', path: 'lists.html', find: 'a', replace: 'b' })
+  let [go, ...more] = goSteps(rows, 0, 'locustgrove')
+  equal([go.to, go.at, more], [
+    { kind: 'draft', app: 'messages', draft },
+    session + ':5',
+    [],
+  ])
   let at = 'https://locustgrove.yaks.app/messages/'
   let opened = (here: string) =>
     goUrl(go.to, 'locustgrove', 'https://yaks.app/', undefined, false, {

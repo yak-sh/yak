@@ -23,6 +23,30 @@ export let appWork = byTool({
 })
 export let appWrites = byTool({ app_files: 'app', sandbox_ship: 'app' })
 
+// The app_files operations that write nothing.
+let LOOKS = new Set(['read', 'list', 'history', 'discard'])
+
+/** The draft a write's stored result names: its value itself, from a tool
+ * that answers a value, or the value an `output` of its answer holds
+ * (@yaks/tools/result `structured`). */
+/// draftOf({ draft: 'd' }) -> 'd'
+/// draftOf({ result: [{ entity: { eid: 'r' } }, { output: { value: { draft: 'd' } } }] }) -> 'd'
+/// draftOf({ result: [] }) -> undefined
+/// draftOf(undefined) -> undefined
+export let draftOf = (value: unknown): string | undefined => {
+  let named = (v: unknown) => {
+    let draft = (v as { draft?: unknown } | null | undefined)?.draft
+    return typeof draft == 'string' && draft ? draft : undefined
+  }
+  let answer = (value as { result?: unknown } | null | undefined)?.result
+  return named(value) ??
+    (Array.isArray(answer)
+      ? answer.map((b) => named(comp(b as Bundle, 'output')?.value)).find(
+        Boolean,
+      )
+      : undefined)
+}
+
 /** Keep the first navigation of each request, even when its tools land
  * in separate steps. A newcomer may also follow work on an existing app. */
 export let goSteps = (
@@ -72,20 +96,22 @@ export let goSteps = (
       ? named.split('/', 2)
       : [args.space, named]
     // A write to a draft offers the draft, which the app's page beside the
-    // chat opens at the page the person is on (operator-go.ts `goUrl`).
-    let draft = appWrites.has(name)
-      ? (comp(row, 'result')?.value as { draft?: unknown } | undefined)?.draft
+    // chat opens at the page the person is on (operator-go.ts `goUrl`). A
+    // read or a listing names a draft it wrote nothing to.
+    let draft = appWrites.has(name) && !LOOKS.has(String(args.op))
+      ? draftOf(comp(row, 'result')?.value)
       : undefined
     let to = name == GO ? destination(args) : (!scope || scope == space) &&
       destination(
-        typeof draft == 'string'
-          ? { kind: 'draft', app, draft }
-          : { kind: 'app', app },
+        draft ? { kind: 'draft', app, draft } : { kind: 'app', app },
       )
     if (!to) continue
     let seq = Number(comp(row, 'entry')?.seq)
     let picks = following == 'worked' ? worked : turns
-    if (!picks.has(call.turn)) {
+    let held = picks.get(call.turn)
+    // The turn's first offer stands, except that its first write to a
+    // draft takes the place of the reads and listings before it.
+    if (!held || to.kind == 'draft' && held.to.kind != 'draft') {
       picks.set(call.turn, {
         turn: call.turn,
         at: stand(session, seq),

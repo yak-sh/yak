@@ -1399,6 +1399,13 @@ let PREVIEWS = new RegExp(`^/[^/]+/(?:${PREVIEW}|~[a-z0-9]{12})(?:/|$)`)
 /// previews('/_preview/t/') -> false
 export let previews = (pathname: string): boolean => PREVIEWS.test(pathname)
 
+/** Whether `req` is the browser opening a page in a tab of its own: a
+ * navigation to a document, which no script can ask for (the browser alone
+ * sets `Sec-Fetch-*`), never a frame's or a script's request. */
+export let navigating = (req: Request): boolean =>
+  req.method == 'GET' && req.headers.get('sec-fetch-mode') == 'navigate' &&
+  req.headers.get('sec-fetch-dest') == 'document'
+
 /** The preview page and its assets have their own response deadline. */
 export let previewRead = (req: Request): boolean => {
   if (!['GET', 'HEAD'].includes(req.method) || req.headers.has('upgrade')) {
@@ -1558,9 +1565,13 @@ export let admitted = (
   let asked = new URL(req.url).pathname
   let origin = req.headers.get('origin')
   if (paged(asked)) {
-    return req.method == 'OPTIONS'
-      ? { answer: preflight(req) }
-      : { req: without(req, ['cookie']), anyone: true }
+    if (req.method == 'OPTIONS') return { answer: preflight(req) }
+    // A draft's link opened in a tab keeps the person's sign-in as far as
+    // the link's door, which answers a member of the app with the frame page
+    // around the walled draft and strips the cookie before the draft or its
+    // app's code sees the request (workers/yak preview.ts).
+    if (previews(asked) && navigating(req)) return { req, anyone: false }
+    return { req: without(req, ['cookie']), anyone: true }
   }
   if (
     !guarded(req) ||

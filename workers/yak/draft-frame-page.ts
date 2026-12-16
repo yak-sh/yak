@@ -9,11 +9,6 @@ import type { Env } from './env.ts'
 import { pageScript } from './page-script.ts'
 import { asset } from './sheets.ts'
 
-/** Whether `req` opens a page of a link in a tab of its own, where the frame
- * page answers it; the frame's own request for the draft is an `iframe`. */
-export let opensTab = (req: Request) =>
-  req.method == 'GET' && req.headers.get('sec-fetch-dest') == 'document'
-
 /** The frame page for the person `req`'s session names, showing `draft`
  * (an open draft's id) of `app` at the link's `mount`, or null where they
  * have no side-car on the app: signed out, or holding a link to an app they

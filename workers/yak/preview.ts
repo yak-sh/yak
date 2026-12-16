@@ -196,6 +196,7 @@ import { sharing } from './lib/shared.ts'
 import { browserDollars } from '@yaks/platform/meter'
 import {
   cors,
+  navigating,
   previewRead,
   previewWait,
   previewWaiting,
@@ -1962,8 +1963,8 @@ let serve = async (
     !found.staticFile && !path.startsWith('/api/') && !path.startsWith(FORM) &&
     !bearing(req)
   ) {
-    let { framePage, opensTab } = await import('./draft-frame-page.ts')
-    let page = opensTab(req) &&
+    let { framePage } = await import('./draft-frame-page.ts')
+    let page = navigating(req) &&
       await framePage(req, env, space, found.app, mount, found.of?.eid)
     if (page) return page
   }
