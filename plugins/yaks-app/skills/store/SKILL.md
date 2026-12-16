@@ -404,6 +404,11 @@ served by yaks.app. It includes the page address, title and release, and can
 include selected text and its section heading. The person writes and sends the
 message in the panel.
 
+To ask about an item, open its [context menu](kits.md) and choose **Ask**
+followed by the Operator's name. The panel opens with the item attached. Send
+your question and the Operator can look up the item by its id with your
+permissions. Removing the item keeps the text of your question.
+
 The pill and chat use the skin the person chose in
 [Profile](https://yaks.app/manage/account/profile). The app keeps its own
 styles.

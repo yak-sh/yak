@@ -493,6 +493,16 @@ Use one `Rows.Item` per entry in `Rows`. Inside `Rows.Main`, put the title in
 Put longer text in `Rows.Detail` so readers can see the full message, as in the
 visitors' book above.
 
+For an expandable row, use `Disclosure` with `mod: 'row'` and put `Rows.Name`
+with `mod: 'line'` directly in its summary. Opening the row shows the full
+title, wrapped to fit.
+
+Use `menuOf(id)` on the row and `MoreMenu` from `@yaks/ux/context-menu` with the
+same menu `id`. In a React entity renderer the menu inherits the entity. When
+drawing several rows together, pass each menu its own `entity: { eid, title }`.
+The [Operator panel](store.md) offers an Ask action in the menu and attaches the
+selected entity to the question.
+
 Place `Rows.Mark` before `Rows.Main` for an icon. Follow `Rows.Main` with
 `Rows.Status` and `Rows.Actions` to align status and controls across the list. A
 `Rows.Open` link inside `Rows.Name` opens the entry from anywhere on the row

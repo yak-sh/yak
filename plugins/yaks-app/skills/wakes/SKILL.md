@@ -263,11 +263,14 @@ it to come back to something: "remind me at 5", "check this tomorrow", "read my
 mail every morning at 9". Its tools are `wake_set` (words to act on, and `at`, a
 time or a delay such as `10m`, and/or `every`, written as `wake.every` is),
 `wake_list` and `wake_cancel`. Each is a `wake` row in the Operator's own store,
-so it outlasts restarts and deploys. When it fires, its words are a turn in the
-person's conversation, run as that person and paid from the space's budget. The
-Operator's answer stays in that conversation; it tells them what they should
-hear with `notification_send`, which lands in their Updates. An app's schedules
-stay `wake` rows in the app, as above.
+so it outlasts restarts and deploys. When a wake-up starts a conversation turn,
+it appears as a system notice. The Operator uses the person's permissions and
+the space's budget. It can send results to Updates with `notification_send`.
+
+Both `wake_set` and `subscription_set` accept a `title` for the Watching list.
+Use a label such as “Check your calendar each morning” and keep the Operator's
+instructions in `say`. Open a row to read the full title. To ask about the item,
+choose **Ask** followed by the Operator's name in the row's menu.
 
 `wake_set` also accepts `tool` and `args`: the same tool name and arguments as
 an immediate Operator call. Each occurrence records its own call and result and

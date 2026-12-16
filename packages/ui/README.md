@@ -192,6 +192,11 @@ Put `Rows` directly inside `Card` for a list that fills the card. Each
 and `Rows.Meta` in `Rows.Main` each truncate to one line. Use
 `Rows.Detail mod="plain"` below the columns for text that needs to wrap.
 
+For an expandable row, put `Rows.Name mod="line"` directly in the summary of
+`More mod="row"`. The name fits one line while closed and wraps in full when
+open. See [entity context menus](../ux/README.md#entity-context-menus) for
+actions on the row.
+
 Put `Rows.Open` inside `Rows.Name` to make the whole row a link. Buttons in
 `Rows.Actions` stay independently clickable. Use `mod="compact"` on
 `Rows.Actions` to keep a menu beside the name even on narrow screens. For
