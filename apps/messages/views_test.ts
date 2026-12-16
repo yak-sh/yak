@@ -251,12 +251,15 @@ test('a send that stopped short offers to send again to the people it missed', (
 
 test('a list shows each person and why one will not get texts', () => {
   let d = at('lists/prayer', office, { words: 'yod' })
-  assertEquals(text(d, 'main > .people li b'), ['Bo Hertzler', 'Ana Yoder'])
+  assertEquals(text(d, 'main > .people li .profile-link'), [
+    'Bo Hertzler',
+    'Ana Yoder',
+  ])
   assertStringIncludes(
     text(d, 'main > .people li')[0],
     'has not agreed to texts',
   )
-  assertEquals(text(d, '.add .people li b'), [])
+  assertEquals(text(d, '.add .people li .profile-link'), [])
 })
 
 test('a group send from a number with no 10DLC campaign warns that carriers block it, and still sends', () => {

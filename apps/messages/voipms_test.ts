@@ -37,6 +37,7 @@ let FILES = [
   'model.js',
   'recipients.js',
   'review.js',
+  'controls.js',
   'views.js',
   'html.js',
   'theme.js',
@@ -53,7 +54,7 @@ let DIRECTORY = {
     individual: {
       properties: Object.fromEntries(
         ['slug', 'first', 'middle', 'last', 'nickname', 'suffix', 'phone']
-          .concat(['status'])
+          .concat(['status', 'photo'])
           .map((k) => [k, { type: 'string' }])
           .concat([['deceased', { type: 'boolean' }]]),
       ),
