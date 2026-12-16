@@ -88,6 +88,7 @@ import {
   seqOf,
   statusOf,
   type TranscriptStatus,
+  UNFINISHED,
   usingBefore,
 } from './state.ts'
 import { past, type Segment, transcriptSegments, within } from './window.ts'
@@ -600,13 +601,38 @@ export let statusEntries = (
     comps: [...STATUS, ...also].filter((name) => g.vocab.comp(name)),
   })
 
+// How many times a status that reads as over is read while the store moves
+// under it.
+const READS = 3
+
 /** What a transcript is doing, read off the entries a status looks at. The
  * adapter's derived `session.status` is this rule too, but it computes it over
  * every entry each time it is asked, so the cost of asking grows with the
  * transcript; this reads the newest part. Besides entries, only the marks its
  * row wears ({@link Marks}) bear on it: a stop observed from outside
- * (`session.ended`), and a process of its own still running it. */
+ * (`session.ended`), and a process of its own still running it.
+ *
+ * The entries are read in parts (which lines, then what they carry), so a
+ * write landing between the parts can pair an ask that has just completed
+ * with none of the calls it made, and read settled while the turn goes on:
+ * the box answered yaks.app's turn "ended without an answer" while its
+ * session was still working (tracker bug 5c5574ba). A status that reads as
+ * over while the store's revision moved is read again, since a reading begun
+ * after a write sees all of it. */
 export let entryStatus = async (
+  g: Graph,
+  session: Eid,
+): Promise<TranscriptStatus> => {
+  for (let read = 1;; read++) {
+    let at = await g.revision?.()
+    let status = await statusRead(g, session)
+    if (UNFINISHED.includes(status) || read == READS) return status
+    if (at === undefined || at === await g.revision?.()) return status
+  }
+}
+
+// One reading of a status ({@link entryStatus}).
+let statusRead = async (
   g: Graph,
   session: Eid,
 ): Promise<TranscriptStatus> => {

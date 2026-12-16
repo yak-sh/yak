@@ -35,6 +35,7 @@ import { processDoc } from '@yaks/process/vocab'
 import { sessionDoc } from './comp.ts'
 import { subagent } from './readers.ts'
 import { imported } from './tail.ts'
+import { entryStatus } from './reach.ts'
 import {
   kindOf,
   modelReady,
@@ -1458,4 +1459,48 @@ test('model and sent context selections survive independently across late asks',
   assertEquals(usingBefore(aspectEntries)?.model, 'b')
   assertEquals(sendingBefore(aspectEntries, 2), { instructions: 'base' })
   assertEquals(sendingBefore(aspectEntries), { tools: [] })
+})
+
+// A status read while the runner writes reads the transcript after the write
+// or before it, never half of each: an ask that completes, with the call it
+// made, while its lines are being read does not read settled.
+let split = store()
+await split.apply([
+  {
+    entity: { eid: 'split-in' },
+    entry: { session: S, seq: 1 },
+    content: { body: 'Look it up' },
+    using: { model: M },
+  },
+  {
+    entity: { eid: 'split-ask' },
+    entry: { session: S, seq: 2 },
+    ask: { to: M, through: 'split-in' },
+    attempt: { by: S },
+  },
+], { trusted: true })
+let wrote = false
+let during = {
+  ...split,
+  get: async (...args: Parameters<Graph['get']>) => {
+    if (!wrote && args[0].includes('split-ask')) {
+      wrote = true
+      await split.apply([
+        {
+          entity: { eid: 'split-call' },
+          entry: { session: S, seq: 3 },
+          call: { to: T, id: 'c', source: 'split-ask' },
+          content: { body: '{}' },
+        },
+        { entity: { eid: 'split-ask' }, attempt: { by: null } },
+      ], { trusted: true })
+    }
+    return await split.get(...args)
+  },
+} as Graph
+let midway = await entryStatus(during, S)
+
+test('an ask completing with its call while its status is read reads running', () => {
+  assert(wrote)
+  assertEquals(midway, 'running')
 })
