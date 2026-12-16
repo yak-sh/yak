@@ -223,14 +223,18 @@ test('the Operator page lists its work by how each stands, each opening on a pag
     [out.task, 'done'],
   ])
 })
-test("a member sees the request, the Operator's actions and the reply without tool arguments", () => {
+test("a member sees the outside agent's request, the Operator's actions and the reply without tool arguments", () => {
   let { document } = parseHTML(drawn.html)
   let summaries = [...document.querySelectorAll('.Transcript_StepText')]
     .map((summary) => summary.textContent ?? '')
-  assertStringIncludes(
-    document.querySelector('.Transcript_Bubble')?.textContent ?? '',
-    'Post a special meeting',
+  let request = [...document.querySelectorAll('.Transcript_Note')].find(
+    (note) => note.textContent?.includes('Post a special meeting'),
   )
+  assertEquals(
+    request?.querySelector('.Transcript_Source')?.textContent,
+    'From an outside agent',
+  )
+  assertEquals(document.querySelector('.Transcript_Bubble'), null)
   assertEquals(
     summaries.some((text) =>
       text.startsWith('Checked what the data looks like')

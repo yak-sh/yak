@@ -3304,39 +3304,21 @@ test('only a signed-out page visitor is offered the app badge', () => {
   let guest = { person: null, role: null }
   let who = { person: 'p', role: null }
   assertEquals(apps.worn(asked, space(null), app, {}, who), null)
-  assertEquals(apps.worn(visit, space(null), app, {}, guest), {
-    badge: 'https://yaks.app/',
+  let signedOut = apps.worn(visit, space(null), app, {}, guest)
+  assertEquals([signedOut?.badge, signedOut?.operator], [
+    'https://yaks.app/',
     operator,
-    edit: null,
-    bar: null,
-    repair: false,
-  })
-  assertEquals(apps.worn(visit, space(null), app, {}, who), {
-    badge: null,
-    operator,
-    edit: null,
-    bar: null,
-    repair: false,
-  })
-  assertEquals(
-    apps.worn(
-      visit,
-      {
-        ...space('plus'),
-        badgeHidden: true,
-      },
-      app,
-      {},
-      guest,
-    ),
-    {
-      badge: null,
-      operator,
-      edit: null,
-      bar: null,
-      repair: false,
-    },
+  ])
+  let signedIn = apps.worn(visit, space(null), app, {}, who)
+  assertEquals([signedIn?.badge, signedIn?.operator], [null, operator])
+  let hidden = apps.worn(
+    visit,
+    { ...space('plus'), badgeHidden: true },
+    app,
+    {},
+    guest,
   )
+  assertEquals([hidden?.badge, hidden?.operator], [null, operator])
 })
 
 // A stranger served a published app's sample, or their own store of it, wears

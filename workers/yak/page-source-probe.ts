@@ -54,7 +54,7 @@ export let sourceModules = (
     let entry = url.origin == page.origin && entries[url.pathname]
     return entry instanceof URL ? entry.href : url.href
   }
-  let source = async (href: string) => {
+  let source = async (href: string, type?: string) => {
     let url = new URL(href)
     if (url.origin == page.origin) {
       let entry = entries[url.pathname]
@@ -71,6 +71,7 @@ export let sourceModules = (
     }
     if (url.protocol == 'node:') return await import(href) as Exports
     if (url.protocol != 'file:') throw new Error(`No source for ${href}`)
+    if (type == 'text') return { default: await text(url) }
     if (url.pathname.endsWith('.json')) {
       return await import(href, { with: { type: 'json' } }) as Exports
     }
@@ -90,9 +91,10 @@ export let sourceModules = (
   }
   return {
     resolve,
-    read: (href: string) => {
-      if (!files.has(href)) files.set(href, source(href))
-      return files.get(href)!
+    read: (href: string, type?: string) => {
+      let key = type == 'text' ? JSON.stringify([href, type]) : href
+      if (!files.has(key)) files.set(key, source(href, type))
+      return files.get(key)!
     },
   }
 }

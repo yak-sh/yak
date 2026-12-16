@@ -1,5 +1,6 @@
 // A page's module graph in its own window, loaded through the same addresses
 // as the page. Only the browser's interfaces come from the fixture.
+import type { ImportAttributes } from 'node:module'
 import {
   type Context,
   createContext,
@@ -14,7 +15,7 @@ type Load = (specifier: string, from: string) => Promise<Exports>
 type Page = {
   at: string
   globals?: Record<string, unknown>
-  read: (url: string) => Promise<string | Exports>
+  read: (url: string, type?: string) => Promise<string | Exports>
   resolve?: (specifier: string, from: string) => string
 }
 
@@ -92,11 +93,12 @@ export let pageModule = async (source: string, page: Page) => {
   let resolve = page.resolve ?? address(mapOf(page.globals?.document))
   let modules = new Map<string, Promise<Module>>()
   let running = new Map<string, Promise<Exports>>()
-  let load = (url: string) => {
-    if (!modules.has(url)) {
+  let load = (url: string, type?: string) => {
+    let key = type == null ? url : JSON.stringify([url, type])
+    if (!modules.has(key)) {
       modules.set(
-        url,
-        page.read(url).then((value) =>
+        key,
+        page.read(url, type).then((value) =>
           typeof value == 'string'
             ? module(value, url)
             : new SyntheticModule(Object.keys(value), function () {
@@ -107,10 +109,13 @@ export let pageModule = async (source: string, page: Page) => {
         ),
       )
     }
-    return modules.get(url)!
+    return modules.get(key)!
   }
-  let link = (specifier: string, from: { identifier: string }) =>
-    load(resolve(specifier, from.identifier))
+  let link = (
+    specifier: string,
+    from: { identifier: string },
+    request?: { attributes: ImportAttributes },
+  ) => load(resolve(specifier, from.identifier), request?.attributes.type)
   // TODO: Deno's node:vm (ext/node/ops/vm.rs, `collect_link_graph`) keys each
   // module's imports by the module's V8 identity hash, a random number. Of two
   // modules in one instantiation that share one, only the first is recorded,
@@ -128,7 +133,11 @@ export let pageModule = async (source: string, page: Page) => {
     if (!imports.has(at)) {
       imports.set(
         at,
-        Promise.all(at.dependencySpecifiers.map((s) => link(s, at))).then(
+        Promise.all(
+          at.moduleRequests.map((request) =>
+            link(request.specifier, at, request)
+          ),
+        ).then(
           (modules) => {
             if (at.status == 'unlinked') at.linkRequests(modules)
             graph.set(at, modules)

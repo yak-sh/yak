@@ -565,6 +565,11 @@ let load = async (
     origin: 'https://yaks.app',
     href: base + '/' + open,
   }
+  Object.defineProperty(document, 'baseURI', {
+    configurable: true,
+    get: () =>
+      new URL(document.querySelector('base')?.href ?? '', place.href).href,
+  })
   let copied: string[] = []
   let leave = () => {
     if (left) return
