@@ -22,12 +22,13 @@ project, with the Vertex AI API enabled. Requests use the project in the JSON
 key and exchange a signed assertion for a short-lived OAuth token. The provider
 has no dependency on the interactive `gcloud` login.
 
-`yak model list --provider vertex-ai` lists the catalogue. Use
-`gemini-3.8-flash` or `gemini-3.5-flash-lite` for text, and
-`gemini-nano-banana-3` for images. The image request can include reference
-images and accepts `size`, `quality`, `background` and `output_format` in its
-input. Image formats are PNG and JPEG. A host that keeps private media receipts
-can recover an image without purchasing it again.
+`yak model list --provider vertex-ai` lists the catalogue, each text model with
+its grade: `gemini-4-carbon` (frontier, deep reasoning), `gemini-4-neon`
+(strong, code and agents), `gemini-4-hydrogen` and `gemini-3.8-flash` (mid), and
+`gemini-3.5-flash-lite` (small). `gemini-nano-banana-3` makes images. The image
+request can include reference images and accepts `size`, `quality`, `background`
+and `output_format` in its input. Image formats are PNG and JPEG. A host that
+keeps private media receipts can recover an image without purchasing it again.
 
 Usage is metered at Google Cloud's
 [global Standard PayGo rates](https://cloud.google.com/model-garden/pricing). A

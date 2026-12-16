@@ -82,13 +82,15 @@ let catalogRow = (
 })
 
 let asListing = (row: Bundle): Listed => {
-  let { name, label, context, output, modalities } = row.model as Listed
+  let { name, label, context, output, modalities, grade } = row
+    .model as Listed
   return {
     name,
     label,
     context,
     output,
     modalities,
+    grade,
     price: row.price as Listed['price'],
   }
 }

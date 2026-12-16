@@ -4162,7 +4162,9 @@ export let operating = (
   let family = familyChoice(g, {
     catalog: async () =>
       await heldBases(env).read!(q`.model&?price&.limit=1000`),
-    media: () => Promise.resolve([]),
+    // Vertex AI lists its own releases and their prices.
+    media: async (provider) =>
+      provider == 'vertex-ai' ? await models[provider]?.list?.() ?? [] : [],
   })
   fx.handle(stepwise(running(g, {
     ...runner,

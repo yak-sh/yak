@@ -67,19 +67,28 @@ app-scoped MCP tool `graph_apply`. Use `model` for an override in
 `store_builder_build`. When overriding a builder that specifies a different
 provider, pass the family’s `provider` as well.
 
-| Model family    | Provider    | Output |
-| --------------- | ----------- | ------ |
-| `astra`         | `openai`    | Text   |
-| `sol`           | `openai`    | Text   |
-| `terra`         | `openai`    | Text   |
-| `luna`          | `openai`    | Text   |
-| `claude-opus`   | `anthropic` | Text   |
-| `claude-sonnet` | `anthropic` | Text   |
-| `claude-haiku`  | `anthropic` | Text   |
-| `claude-fable`  | `anthropic` | Text   |
-| `gemini`        | `vertex-ai` | Text   |
-| `gpt-image`     | `openai`    | Image  |
-| `nano-banana`   | `vertex-ai` | Image  |
+| Model family      | Provider    | Output | For                                                         | Grade    |
+| ----------------- | ----------- | ------ | ----------------------------------------------------------- | -------- |
+| `astra`           | `openai`    | Text   | OpenAI's strongest model, for design and hard reasoning     | frontier |
+| `sol`             | `openai`    | Text   | OpenAI's everyday model for chat, tools and code            | strong   |
+| `terra`           | `openai`    | Text   | OpenAI's mid-priced model                                   | mid      |
+| `luna`            | `openai`    | Text   | OpenAI's quick, cheap model                                 | small    |
+| `claude-fable`    | `anthropic` | Text   | Anthropic's strongest model                                 | frontier |
+| `claude-opus`     | `anthropic` | Text   | Anthropic's model for long agent work and code              | strong   |
+| `claude-sonnet`   | `anthropic` | Text   | Anthropic's faster, cheaper model                           | mid      |
+| `claude-haiku`    | `anthropic` | Text   | Anthropic's quick, cheap model                              | small    |
+| `gemini-carbon`   | `vertex-ai` | Text   | Google's strongest model, for deep reasoning; slow to start | frontier |
+| `gemini-neon`     | `vertex-ai` | Text   | Google's fast model for code and agents                     | strong   |
+| `gemini-hydrogen` | `vertex-ai` | Text   | Google's mid-priced Gemini 4                                | mid      |
+| `gemini`          | `vertex-ai` | Text   | Gemini Flash: quick answers at a low price                  | mid      |
+| `gpt-image`       | `openai`    | Image  | OpenAI's image model                                        |          |
+| `nano-banana`     | `vertex-ai` | Image  | Google's image model, up to 8K                              |          |
+
+A grade says how capable a model is, weakest first: small, mid, strong,
+frontier. A stronger grade costs more of the space's budget per token. Google
+names its models after elements (Carbon, Neon, Hydrogen) and speeds (Flash,
+Flash-Lite); the table says what each is for. `gemini-3.5-flash-lite`, the
+smallest and cheapest Gemini, is called by its exact name.
 
 The provider is optional for these names. When a newer priced model row is added
 to `yak/platform`, new turns using the same family name select that version. The
@@ -359,13 +368,13 @@ any tool calls also in a flat `tool_calls`, so code that reads either keeps
 working. `max_tokens` is the most the answer may use, and the model does no
 reasoning first unless `reasoning_effort` asks for some; `temperature` and the
 other sampling settings are not used. Google Cloud Vertex AI answers
-`gemini-3.8-flash` and `gemini-3.5-flash-lite`. Send `input: { prompt }` or
-`input: { messages }` and read the text from `response` in the result. Workers
-AI answers its own models, including embeddings. Use a transcript to keep what a
-model said. An app's worker calls a model the same way through a binding:
-`"ai": { "binding": "AI" }` in its `wrangler.jsonc` gives it
-`env.AI.run(model, input)` (see [Backend Code](/docs/code)), which calls the
-model as the app itself.
+`gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.8-flash` and
+`gemini-3.5-flash-lite`. Send `input: { prompt }` or `input: { messages }` and
+read the text from `response` in the result. Workers AI answers its own models,
+including embeddings. Use a transcript to keep what a model said. An app's
+worker calls a model the same way through a binding: `"ai": { "binding": "AI" }`
+in its `wrangler.jsonc` gives it `env.AI.run(model, input)` (see
+[Backend Code](/docs/code)), which calls the model as the app itself.
 
 For Workers AI text-to-speech models such as `@cf/deepgram/aura-2-en`, send
 `input: { text, speaker }`. The HTTP response contains audio bytes and
@@ -800,6 +809,12 @@ These platform models spend the space's monthly yaks.app budget:
 | `typesafe/jev`                                             | typed questions | $0.042                | free  |
 | `@cf/baai/bge-base-en-v1.5`                                | embeddings      | $0.067                | —     |
 | `gpt-image-2.6-sunburst`, `-flare`, and their 2.5 releases | images          | $5 text, $8 image     | $30   |
+| `gemini-4-carbon`                                          | deep reasoning  | $4                    | $20   |
+| `gemini-4-neon`                                            | code and agents | $3                    | $15   |
+| `gemini-4-hydrogen`                                        | chat, and tools | $1.50                 | $7.50 |
+| `gemini-3.8-flash` (until January 1, 2027)                 | chat, and tools | $0.75                 | $3.75 |
+| `gemini-3.5-flash-lite`                                    | chat, and tools | $0.30                 | $2.50 |
+| `gemini-nano-banana-3`                                     | images          | $1.50                 | $30   |
 
 A GPT Image call holds twice what OpenAI's calculator says its image costs (the
 largest size and `max` quality when unset) and is charged what OpenAI reports it

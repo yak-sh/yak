@@ -17,6 +17,15 @@ let row = (name: string, more: Record<string, Comp> = {}): Bundle => ({
   ...more,
 })
 let price = { input: 12, output: 48 }
+// What Vertex AI lists of its own (@yaks/vertex-ai `catalogue`).
+let vertex = [
+  'gemini-4-carbon',
+  'gemini-4-neon',
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+].map((name) => ({ name, price }))
 
 // A store holding `held`, over a platform catalogue of `catalogued`: which
 // release a turn using `name` is asked of, after `prior` where it continues.
@@ -35,7 +44,7 @@ let chosen = async (
     apply: (rows) => rows,
   }, {
     catalog: () => Promise.resolve(catalogued),
-    media: () => Promise.resolve([]),
+    media: (provider) => Promise.resolve(provider == 'vertex-ai' ? vertex : []),
   })
   let using = {
     model: eid(name),
@@ -102,4 +111,12 @@ test("a family passes over another's releases and its own variants", async () =>
     'gpt-6.10-luna',
     price,
   ])
+})
+
+test("each Gemini family is asked of its own line's newest release", async () => {
+  let picked = async (family: string) => (await chosen(family))![0]
+  equal(await picked('gemini-carbon'), 'gemini-4-carbon')
+  equal(await picked('gemini-neon'), 'gemini-4-neon')
+  equal(await picked('gemini-hydrogen'), 'gemini-4-hydrogen')
+  equal(await picked('gemini'), 'gemini-3.8-flash')
 })

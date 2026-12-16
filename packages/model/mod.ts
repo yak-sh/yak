@@ -45,6 +45,7 @@
  */
 
 import { after } from '@yaks/fp'
+import type { Grade } from './route.ts'
 import type {
   Bundle,
   Comp,
@@ -608,6 +609,8 @@ export type Listed = {
   context?: number
   output?: number
   modalities?: string[]
+  /** how capable it is (`model.grade`), where its provider says */
+  grade?: Grade
   price?: Price
 }
 

@@ -15,6 +15,13 @@ export const families = {
     /^gemini-(\d+(?:\.\d+)*)(-flash-lite|-flash|-pro)?$/,
     'text',
   ],
+  'gemini-carbon': ['vertex-ai', /^gemini-(\d+(?:\.\d+)*)-carbon$/, 'text'],
+  'gemini-neon': ['vertex-ai', /^gemini-(\d+(?:\.\d+)*)-neon$/, 'text'],
+  'gemini-hydrogen': [
+    'vertex-ai',
+    /^gemini-(\d+(?:\.\d+)*)-hydrogen$/,
+    'text',
+  ],
   'nano-banana': ['vertex-ai', /^gemini-nano-banana-(\d+(?:\.\d+)*)$/, 'image'],
   'gpt-image': [
     'openai',

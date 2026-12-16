@@ -92,11 +92,9 @@ export let designModelSet = (
   },
 })
 
-/** The families a helper can be started on by name: text families whose
- * releases the Operator's own catalogue prices (Vertex lists its own). */
+/** The families a helper can be started on by name: every text family. */
 export const HELPER_FAMILIES: readonly ModelFamily[] = modelFamilies.filter(
-  (family) =>
-    familyOutput(family) == 'text' && familyProvider(family) != 'vertex-ai',
+  (family) => familyOutput(family) == 'text',
 )
 
 /** The helper family a spawn names: by its name, by Claude's own short name
