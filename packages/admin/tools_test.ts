@@ -147,7 +147,7 @@ test('the feedback helper can answer only the platform footer’s thread', async
       ) await assertRejects(() => ask(args), CallError)
       equal(calls, 0)
       await ask({
-        thread: '#123456abcd',
+        thread: '123456ABCD',
         text: 'Thanks!',
         as: 'own@example.com',
       })

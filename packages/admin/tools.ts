@@ -8,6 +8,7 @@ import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { mint } from '@yaks/graph'
+import { addressId } from '@yaks/id'
 import type { Runs } from '@yaks/graph/tools'
 import { reveal, sealed, type Vault } from '@yaks/secrets'
 import { CallError } from '@yaks/tools/errors'
@@ -884,7 +885,8 @@ export let runs = (
     // message (its eid is its sha) or another entity's title.
     admin_support: verb(async (call, _vault, _keep, graph) => {
       let a = argsOf(call)
-      let thread = word(a, 'thread')
+      let id = word(a, 'thread')
+      let thread = id ? addressId(id).toLowerCase() : undefined
       let text = word(a, 'text'), reply_to = word(a, 'reply_to')
       let named = word(a, 'fix'), complete = a.complete === true
       let open = a.open === true
