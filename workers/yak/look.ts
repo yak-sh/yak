@@ -24,7 +24,7 @@ import type { Env } from './env.ts'
 /** What a look asks of the directory. */
 export type LookDirectory = Pick<
   Directory,
-  'platform' | 'owners' | 'known' | 'personAt' | 'space' | 'seats'
+  'platform' | 'owners' | 'known' | 'personAt' | 'space' | 'role'
 >
 
 /** How long a look's sign-in lasts, in seconds: one visit's worth. */
@@ -135,10 +135,7 @@ export let refusal = async (
   }
   let slug = spaceIn(url.pathname)
   if (!slug) return null
-  let [space, seats] = await Promise.all([
-    dir.space(slug),
-    dir.seats(person, 'owner'),
-  ])
-  if (!space || seats.some((s) => s.space.slug == slug)) return null
+  let space = await dir.space(slug)
+  if (!space || await dir.role(space, person) == 'owner') return null
   return refused(`A look reads only spaces its person owns, and not ${slug}.`)
 }
