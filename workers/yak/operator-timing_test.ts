@@ -122,4 +122,28 @@ test("a script's nested calls are turn parts of their own, with their stages", (
   equal(calledFor(script), [])
 })
 
+test('a nested call names the waits its step made while it ran', async () => {
+  let script = crypto.randomUUID(), nested = crypto.randomUUID()
+  let tally: Tally = new Map()
+  traced(tally)
+  let parts = await tallying(tally, async () => {
+    await elapsed('store_wait', () => pause(2), 'before the call')
+    let at = Date.now()
+    await elapsed('directory_wait', () => pause(20), 'yak/platform /query')
+    toolCalled(script, [{
+      id: nested,
+      name: 'graph_show',
+      at,
+      ms: Date.now() - at,
+    }])
+    return calledFor(script)
+  })
+  equal(parts.length, 1)
+  ok(
+    /^directory_wait;dur=\d+;desc="yak\/platform \/query"$/
+      .test(String(parts[0].stages)),
+    String(parts[0].stages),
+  )
+})
+
 let pause = (ms: number) => new Promise((done) => setTimeout(done, ms))

@@ -60,12 +60,18 @@ export let toolCalled = (call: string, nested: Called[]) => {
 }
 
 /** The nested calls a run made, as turn parts of their own: each on its
- * tool's budget, with the stages its run named. */
-export let calledFor = (call: string): Part[] => {
+ * tool's budget, with the stages its run named and the waits its step made
+ * while it ran (`waitedSince`). A nested call in this Worker reports no
+ * Server-Timing, so without those a slow one said nothing of where its time
+ * went (bug e9185374: eighteen graph_shows a script ran at once, slow on one
+ * directory read a deploy reset). Calls run at once share their step's
+ * waits, so each names the waits made in its span. */
+export let calledFor = (call: string, tally = ambient()): Part[] => {
   let nested = called.get(call) ?? []
   called.delete(call)
   return nested.map(({ id, name, at, ms }) => {
-    let stages = stagedFor(id)
+    let stages = [stagedFor(id), waitedSince(at, tally, at + ms)]
+      .filter(Boolean).join(', ') || undefined
     return {
       phase: 'tool',
       name,
