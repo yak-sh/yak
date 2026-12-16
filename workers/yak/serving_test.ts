@@ -167,6 +167,13 @@ test('a page is served with its base and its reporter', async () => {
   assertEquals(page.status, 200)
   let html = await page.text()
   assert(html.includes('<base href="/cookbook/">'), html)
+  assertStringIncludes(page.headers.get('vary')!, 'Accept')
+  let root = 'https://ada.yaks.app/cookbook/'
+  assertStringIncludes(
+    html,
+    `type="application/json" href="${root}llms.json?guide=1"`,
+  )
+  assertStringIncludes(html, `<noscript><a href="${root}llms.txt?guide=1">`)
   // The opening inline, and the platform's other scripts by address.
   assertEquals(woven(html).length, 1, html)
   visitorScripts(html, '/cookbook/')
@@ -1754,6 +1761,11 @@ let hashed = async (text: string) =>
   }'`
 let unwoven = (html: string) =>
   html.replace(/<script data-yak-at[^>]*>[\s\S]*?<\/script>/g, '')
+    .replace(/<link rel="alternate" [^>]*\/llms\.(?:txt|json)\?guide=1">/g, '')
+    .replace(
+      /<noscript><a href="[^"]*\/llms\.txt\?guide=1">[^<]*<\/a><\/noscript>/g,
+      '',
+    )
     .replace(/<meta[^>]*>\n?/g, '')
 
 test('Site keeps public worker pages and their release file fallbacks by default', async () => {
@@ -3282,7 +3294,8 @@ test('an app marked rooted keeps its pages based at the root', () => {
 })
 
 test('only a signed-out page visitor is offered the app badge', () => {
-  let space = (tier: 'plus' | null) => ({ tier }) as Space
+  let operator = 'Ada'
+  let space = (tier: 'plus' | null) => ({ tier, operator }) as Space
   let app = { published: null } as unknown as App
   let asked = new Request('https://ada.yaks.app/', {
     headers: { 'x-yak-grant': 'g' },
@@ -3293,12 +3306,14 @@ test('only a signed-out page visitor is offered the app badge', () => {
   assertEquals(apps.worn(asked, space(null), app, {}, who), null)
   assertEquals(apps.worn(visit, space(null), app, {}, guest), {
     badge: 'https://yaks.app/',
+    operator,
     edit: null,
     bar: null,
     repair: false,
   })
   assertEquals(apps.worn(visit, space(null), app, {}, who), {
     badge: null,
+    operator,
     edit: null,
     bar: null,
     repair: false,
@@ -3316,6 +3331,7 @@ test('only a signed-out page visitor is offered the app badge', () => {
     ),
     {
       badge: null,
+      operator,
       edit: null,
       bar: null,
       repair: false,

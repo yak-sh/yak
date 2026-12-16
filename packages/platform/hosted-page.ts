@@ -20,6 +20,7 @@ import { sandboxed } from './installs.ts'
 import { admitted, based, hasBase, inline, intoHead, pinned } from './woven.ts'
 import { platformPath } from './home-router.ts'
 import { appReferralLink } from './app-referral.ts'
+import { agentLinks } from './agent-page.ts'
 import { esc } from './escape.ts'
 
 type PageApp = Parameters<typeof pinned>[2] & {
@@ -124,10 +125,11 @@ export let reported = async (
   page = previewed(env, page, address, preview, links)
   let policy = page.headers.get('content-security-policy')
   let origin = hostUrl(env)
-  let referral = scripts.app && !scripts.draft &&
-      new URL(address, origin).origin != origin
+  let here = new URL(address, origin)
+  let referral = scripts.app && !scripts.draft && here.origin != origin
     ? { app: scripts.app, origin }
     : undefined
+  let guide = referral && agentLinks(new URL(at, here).href)
   let repairKey = page.headers.get('x-yak-repair') ?? undefined
   let worn = { ...scripts, referral, repairKey }
   let { tags, hashes } = await pageScript(
@@ -144,7 +146,7 @@ export let reported = async (
   let once = (put: (s: string, o: { html: boolean }) => void) => {
     if (done) return
     done = true
-    put(tags, { html: true })
+    put(tags + (guide?.head ?? ''), { html: true })
   }
   if (policy) {
     let headers = new Headers(page.headers)
@@ -167,11 +169,26 @@ export let reported = async (
   }
   let html = new HTMLRewriter()
     .on('head', { element: (el) => once((s, o) => el.prepend(s, o)) })
-    .on('body', { element: (el) => once((s, o) => el.prepend(s, o)) })
+    .on('body', {
+      element: (el) => {
+        once((s, o) => el.prepend(s, o))
+        if (guide) {
+          el.onEndTag((end) => {
+            if (guide) end.before(guide.body, { html: true })
+            guide = undefined
+          })
+        }
+      },
+    })
     .on('script', { element: (el) => once((s, o) => el.before(s, o)) })
-    .onDocument({ end: (end) => once((s, o) => end.append(s, o)) })
+    .onDocument({
+      end: (end) => {
+        once((s, o) => end.append(s, o))
+        if (guide) end.append(guide.body, { html: true })
+      },
+    })
   if (referral) {
-    let base = new URL(address, origin).href, based = false
+    let base = here.href, based = false
     html.on('base[href]', {
       element: (el) => {
         if (based) return

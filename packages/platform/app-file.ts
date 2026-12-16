@@ -350,6 +350,9 @@ export let reporting = (
   // which no Response constructor here can copy, and nothing about it reports.
   if (res.status == 101) return res
   let headers = new Headers(res.headers)
+  if (headers.get('content-type')?.startsWith('text/html')) {
+    headers.append('vary', 'Accept')
+  }
   if (app?.preview || app?.access == 'friends') {
     headers.set('x-robots-tag', 'noindex, nofollow')
   }

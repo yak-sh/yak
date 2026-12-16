@@ -41,6 +41,8 @@ import type { ServiceAuthority } from '@yaks/connections'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 
 export type Who = {
+  /** The bearer covers this app's data and optionally its commands. */
+  appToken?: { readOnly: boolean }
   /** A customer operation, never merchant store membership. */
   service?: ServiceAuthority
   /** Explicit platform administrative access, vouched by the kernel. */

@@ -195,11 +195,12 @@ let minted = (v: unknown, found: Set<string> = new Set()): Set<string> => {
   return found
 }
 
-// The components an `apply` template names, so a deploy can say which of them
-// nobody declared. A bundle is an object (or a list of them) whose keys are
-// the wire's own words and component names.
-let named = (v: unknown, found: Set<string> = new Set()): Set<string> => {
-  if (Array.isArray(v)) { for (let one of v) named(one, found) }
+/** The components an apply template names, for deployment and discovery. */
+export let templateComponents = (
+  v: unknown,
+  found: Set<string> = new Set(),
+): Set<string> => {
+  if (Array.isArray(v)) { for (let one of v) templateComponents(one, found) }
   else if (object(v)) {
     for (let key of Object.keys(v)) if (!WIRE.includes(key)) found.add(key)
   }
@@ -409,7 +410,7 @@ export let parseTools = (
           `in ${name}.input`,
       )
     }
-    for (let comp of named(entry.apply)) {
+    for (let comp of templateComponents(entry.apply)) {
       if (!words.includes(comp)) {
         wrong.push(
           `${name}.apply: ${comp} is not a component — declare it in ` +

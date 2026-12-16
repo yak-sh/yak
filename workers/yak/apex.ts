@@ -1,4 +1,6 @@
 import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
+import { AGENT_APPROVAL } from '@yaks/platform/agent-token'
+import { toolsOf } from './declaration.ts'
 import { CONTRACTS } from '@yaks/platform/support-contract'
 import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
 import { NEWS, newsDoor } from '@yaks/platform/platform-news'
@@ -31,7 +33,8 @@ import * as appPage from './app-page.ts'
 import * as publisherPage from './publisher-page.ts'
 import { isListing, UI_GUIDE } from './kept-page.ts'
 import { sprite } from '@yaks/platform/icons'
-import { lost } from './pages.ts'
+import { copying, lost, page } from './pages.ts'
+import { sessionReading } from './session.ts'
 import { callback } from './connections.ts'
 import { logoDoor } from './catalog.ts'
 import { answer as seo } from './seo.ts'
@@ -126,6 +129,22 @@ export let answer = async (req: Request, env: Env, path: string) => {
         'content-type': 'image/svg+xml',
         'cache-control': 'public, max-age=3600',
       },
+    })
+  }
+  if (path == AGENT_APPROVAL) {
+    let { agentConsent } = await import('@yaks/platform/agent-consent')
+    let dir = dirPart.directoryAt(env)
+    return agentConsent(req, env, {
+      session: () => sessionReading(req, env, dir),
+      appAt: dir.appAt,
+      standing: (space, app, person) =>
+        dirPart.appRoleFor(env, dir, space, app, person),
+      friend: dir.friendOfOwner,
+      tools: (space, app) => toolsOf(env, space, app),
+      address: (space, app) => dirPart.url(space, app, env),
+      lost: () => lost(env),
+      page: (at, ...parts) => page(env, at, ...parts),
+      copying,
     })
   }
   if (path == '/connect/service') {

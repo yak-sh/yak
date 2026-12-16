@@ -219,6 +219,14 @@ import {
   whoIs,
 } from './session.ts'
 import { asking } from './asking.ts'
+import { held as sessionHeld } from './browser-sessions.ts'
+import { agentPage, companion } from '@yaks/platform/agent-page'
+import {
+  agentAnswer,
+  agentBearer,
+  agentCaller,
+  appActs,
+} from '@yaks/platform/app-agent'
 import { inviteFriend, queried, queryFriends } from './page-graph.ts'
 import { local } from './homes.ts'
 import { dataAsset, webAsset, webPage } from './web.ts'
@@ -1860,6 +1868,7 @@ let appDoor = async (
     let said = ({ text, value }: Reply) => ({ text, value })
     let [route] = commandRoutes({
       command: async (name, args, at) => {
+        let acts = appActs(req, at, acting(env, space, app, who))
         if (at == null) {
           return said(
             await commandIn(
@@ -1869,7 +1878,7 @@ let appDoor = async (
               commander,
               name,
               args,
-              acting(env, space, app, who),
+              acts,
             ),
           )
         }
@@ -3122,6 +3131,7 @@ let routeApp = (
     Promise.all([
       sessionPerson(req, env),
       !edge && req.headers.has('authorization') && !bearing(req) &&
+        !agentBearer(req) &&
         url.pathname.includes('/api/')
         ? asking(env, req)
         : null,
@@ -3400,14 +3410,23 @@ let appAccess = async (
   // at the app door too, before the cookie/page-token path, and read the
   // caller's membership live. A narrowed CLI grant never crosses spaces;
   // an invalid credential never falls back to a public read or a cookie.
-  let bearer: Who | undefined
+  let agent = await agentCaller(
+    req,
+    path,
+    app.eid,
+    env.SESSION_SECRET,
+    (grant) => sessionHeld(env, grant, dir),
+    seatOf,
+  )
+  if (agent instanceof Response) return agent
+  let bearer: Who | undefined = agent ?? undefined
   // A sandboxed app already accepts its one-app page bearer. Keep that
   // credential on its existing path rather than treating it as a CLI login.
   let pageBearer = walls && env.SESSION_SECRET && bearerOf(req)
     ? await paged(bearerOf(req)!, env, store, reaches)
     : null
   if (
-    !itself && !pageBearer && path.startsWith('/api/') &&
+    !itself && !bearer && !pageBearer && path.startsWith('/api/') &&
     req.headers.has('authorization')
   ) {
     let { who: caller } = authenticated ?? await asking(env, req)
@@ -3469,7 +3488,7 @@ let appAccess = async (
       render: who.render,
     })}/`
     : bare
-  let earlier = app.access != 'friends'
+  let earlier = app.access != 'friends' && !agent && !agentPage(req, path)
     ? await beforeGuest?.(req, path, who, paper)
     : null
   if (earlier) return earlier
@@ -3599,7 +3618,7 @@ let queryAnswer = async (
         apiAsk(req, env, dir, space, app, '/query', reader),
         dir,
         c,
-        !itself && !opened?.attached && (!walls || !!opened),
+        !who.appToken && !itself && !opened?.attached && (!walls || !!opened),
       ))
     : tooMany()
   if (answer.ok && !who.administrative && recordsUse(req)) {
@@ -3975,7 +3994,7 @@ let served = async (
   // keeps it whatever the app's access, even from a directory copy a moment
   // old: the file's own row is read fresh, and nothing of the app's access
   // decides it.
-  let open = walls || !app.publishing?.length
+  let open = walls || !app.publishing?.length || !!agentPage(req, path)
     ? null
     : await c.time('public', () =>
       publicFile(
@@ -4110,6 +4129,29 @@ let served = async (
     appHandle,
   } = access
   let who = visitorWho
+  let format = !itself && agentPage(req, path)
+  let guide = () =>
+    format
+      ? agentAnswer(req, path, format, {
+        app,
+        who,
+        readOnly: who.appToken?.readOnly,
+        mount: bare,
+        address: req.headers.get(ADDRESS) ?? req.url,
+        host: env,
+        declaration: () => declarationOf(env, space, app),
+        assets: () => releaseAssets(env, app.source),
+        query: () => queryAnswer(env, dir, c, step, access, visitor),
+      })
+      : null
+  // An app worker can serve its own JSON at an extensionless address.
+  // Only negotiate its HTML. A scoped credential never reaches that worker.
+  let negotiate = format && !companion(path) && !who.appToken &&
+    app.worker !== '' && fence.workerFirst(assets, path)
+  if (format && !negotiate) {
+    let answer = await guide()
+    if (answer) return answer
+  }
   let visit = stayed
   let theirs = step.app
   let to = door({
@@ -4210,7 +4252,7 @@ let served = async (
         apiPath,
         c,
         at,
-        !itself && !opened?.attached && (!walls || !!opened),
+        !who.appToken && !itself && !opened?.attached && (!walls || !!opened),
         visitor,
       )
     // Upload representations get a short keep revalidated against their rows;
@@ -4422,6 +4464,17 @@ let served = async (
         browsers: browserClaims(routing, person, who),
         shared: edgeWorker,
       }))
+  if (
+    negotiate && (!own || own.status == 404 ||
+      own.headers.get('content-type')?.startsWith('text/html'))
+  ) {
+    let answer = await guide()
+    if (answer) {
+      await own?.body?.cancel()
+      await (await file)?.body?.cancel()
+      return answer
+    }
+  }
   let workerAge = edgeWorker && own && own.status != 404 ? workerMaxAge(own) : 0
   if (edgeWorker && own && own.status != 404 && !workerAge) {
     await own?.body?.cancel()

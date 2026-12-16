@@ -13,10 +13,21 @@ import {
 import type { App, Space } from '@yaks/platform/directory-types'
 import { commandWorker, workerBreak } from './dispatch.ts'
 import type { Env } from './env.ts'
-import { toolsOf } from './declaration.ts'
+import { declarationOf, toolsOf } from './declaration.ts'
+import { callableTools } from '@yaks/platform/app-guide'
 import type { Who } from './session.ts'
 
 export { toolsOf } from './declaration.ts'
+
+let commandsFor = async (env: Env, space: Space, app: App, who: Who) =>
+  who.appToken
+    ? callableTools({
+      app,
+      who,
+      ...who.appToken,
+      ...await declarationOf(env, space, app),
+    })
+    : toolsOf(env, space, app)
 
 /** Commands this page caller can discover. Access is decided here, beside
  * commandIn. */
@@ -25,7 +36,7 @@ export let commandsIn = async (
   space: Space,
   app: App,
   who: Who,
-) => listed(await toolsOf(env, space, app), who)
+) => listed(await commandsFor(env, space, app, who), who)
 
 /** A hosted command's dispatch boundary, preserving the recorded invocation
  * beside its scoped caller. A break of the app's worker is the app's, filed
@@ -68,12 +79,12 @@ export let commandIn = async (
   args: Record<string, unknown>,
   door: Acts,
 ) => {
-  let tool = (await toolsOf(env, space, app))[name]
-  if (!tool) {
+  let tools = await commandsFor(env, space, app, who)
+  if (!Object.hasOwn(tools, name)) {
     throw new CallError(
       'missing',
       `no command ${name} in ${space.slug}/${app.slug}`,
     )
   }
-  return commandAt(env, space, app, who, name, tool, args, door)
+  return commandAt(env, space, app, who, name, tools[name], args, door)
 }
