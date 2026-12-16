@@ -50,15 +50,24 @@ let m = gather(rows)
 let now = new Date('2026-11-04T12:00:00Z')
 let office = { writes: true, person: 'jeff' },
   member = { writes: false, person: 'ana' }
-let at = (path: string, who = office, ui = {}) =>
-  parseHTML(`<main>${screen(m, path, who, { now, ...ui }).body}</main>`)
+// What a person sees at `path`: the page, and the review dialog over it.
+let page = (
+  church: typeof m,
+  path: string,
+  who: typeof office,
+  ui: object,
+) => {
+  let { body, review } = screen(church, path, who, { now, ...ui })
+  return parseHTML(`<main>${body}</main><dialog>${review ?? ''}</dialog>`)
     .document
+}
+let at = (path: string, who = office, ui = {}) => page(m, path, who, ui)
 let text = (d: Document, sel: string) =>
   [...d.querySelectorAll(sel)].map((e) =>
     e.textContent!.replace(/\s+/g, ' ').trim()
   )
 
-test('deep links select their section in both navigation bars', () => {
+test('deep links select their section in the navigation', () => {
   for (
     let [path, section] of [
       ['inbox/+12695550142', 'inbox'],
@@ -67,13 +76,12 @@ test('deep links select their section in both navigation bars', () => {
     ]
   ) {
     let { tab } = screen(m, path, office, { now })
-    let { top, bottom } = frame(m, tab, 1)
-    let { document } = parseHTML(`${top}<nav>${bottom}</nav>`)
+    let { document } = parseHTML(String(frame(m, tab, 1)))
     assertEquals(
       [...document.querySelectorAll('nav a[aria-current="page"]')].map((a) =>
         a.getAttribute('href')
       ),
-      [section, section],
+      [section],
     )
   }
 })
@@ -159,11 +167,7 @@ test('a sent message says who it reached', () => {
 
 // The same church with `more` rows, drawn at `path`.
 let drawn = (more: object[], path: string, ui = {}) =>
-  parseHTML(
-    `<main>${
-      screen(gather([...rows, ...more]), path, office, { now, ...ui }).body
-    }</main>`,
-  ).document
+  page(gather([...rows, ...more]), path, office, ui)
 
 test('sending says how long the text is, and refuses one the line cannot carry', () => {
   for (let group of ['prayer', NUMBERS]) {
@@ -251,12 +255,12 @@ test('a send that stopped short offers to send again to the people it missed', (
 
 test('a list shows each person and why one will not get texts', () => {
   let d = at('lists/prayer', office, { words: 'yod' })
-  assertEquals(text(d, 'main > .people li .profile-link'), [
+  assertEquals(text(d, '.list-members li .profile-link'), [
     'Bo Hertzler',
     'Ana Yoder',
   ])
   assertStringIncludes(
-    text(d, 'main > .people li')[0],
+    text(d, '.list-members li')[0],
     'has not agreed to texts',
   )
   assertEquals(text(d, '.add .people li .profile-link'), [])

@@ -30,6 +30,7 @@ let FILES = [
   'model.js',
   'recipients.js',
   'review.js',
+  'modal.js',
   'controls.js',
   'views.js',
   'html.js',
@@ -322,7 +323,7 @@ test('Messages texts a list from the church, keeps the replies, and answers STOP
 
     let page = await k.at(host, '/messages/')
     assertEquals(page.status, 200)
-    assertStringIncludes(await page.text(), 'Opening messages')
+    assertStringIncludes(await page.text(), '<title>Messages</title>')
     assert(!k.reported.length, JSON.stringify(k.reported))
   } finally {
     await k.stop()
