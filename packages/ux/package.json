@@ -1,6 +1,6 @@
 {
   "name": "@yaks/ux",
-  "version": "0.2.42",
+  "version": "0.2.43",
   "type": "module",
   "exports": {
     "./jump": "./jump.ts",
@@ -161,22 +161,22 @@
   "license": "Apache-2.0",
   "description": "Controlled components for editing, navigation, fields and submissions. Page state lives in graph bundles; durable drafts belong to the host.",
   "dependencies": {
-    "@yaks/client": "0.2.42",
-    "@yaks/fp": "0.2.42",
-    "@yaks/graph": "0.2.42",
-    "@yaks/id": "0.2.42",
-    "@yaks/query": "0.2.42",
-    "@yaks/render": "0.2.42",
-    "@yaks/ui": "0.2.42",
-    "@yaks/vocab": "0.2.42",
+    "@yaks/client": "0.2.43",
+    "@yaks/fp": "0.2.43",
+    "@yaks/graph": "0.2.43",
+    "@yaks/id": "0.2.43",
+    "@yaks/query": "0.2.43",
+    "@yaks/render": "0.2.43",
+    "@yaks/ui": "0.2.43",
+    "@yaks/vocab": "0.2.43",
     "lucide": "1.31.0",
     "preact": "10.29.7",
-    "@yaks/react": "0.2.42"
+    "@yaks/react": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/draft": "0.2.42",
-    "@yaks/testing": "0.2.42",
+    "@yaks/draft": "0.2.43",
+    "@yaks/testing": "0.2.43",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",

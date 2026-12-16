@@ -10,17 +10,17 @@
   "license": "Apache-2.0",
   "description": "An agent's own pictures through one door: drawn small unless proofing, held to the session's drawing budget, each kept as a drawing row with its cost, on the box's own key or on the free mock.",
   "dependencies": {
-    "@yaks/blob": "0.2.42",
-    "@yaks/file": "0.2.42",
-    "@yaks/graph": "0.2.42",
+    "@yaks/blob": "0.2.43",
+    "@yaks/file": "0.2.43",
+    "@yaks/graph": "0.2.43",
     "@yaks/mock": "0.2.41",
-    "@yaks/model": "0.2.42",
-    "@yaks/openai": "0.2.42",
-    "@yaks/query": "0.2.42",
-    "@yaks/secrets": "0.2.42",
-    "@yaks/vocab": "0.2.42"
+    "@yaks/model": "0.2.43",
+    "@yaks/openai": "0.2.43",
+    "@yaks/query": "0.2.43",
+    "@yaks/secrets": "0.2.43",
+    "@yaks/vocab": "0.2.43"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.42"
+    "@yaks/testing": "0.2.43"
   }
 }

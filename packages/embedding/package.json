@@ -1,6 +1,6 @@
 {
   "name": "@yaks/embedding",
-  "version": "0.2.42",
+  "version": "0.2.43",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -13,25 +13,25 @@
   "license": "Apache-2.0",
   "description": "Maintains text embeddings for graph entities and adds nearest-neighbor ranking to queries through an injected embedder.",
   "dependencies": {
-    "@yaks/edge": "0.2.42",
-    "@yaks/effects": "0.2.42",
-    "@yaks/graph": "0.2.42",
-    "@yaks/host": "0.2.42",
-    "@yaks/model": "0.2.42",
-    "@yaks/query": "0.2.42",
-    "@yaks/sql": "0.2.42",
-    "@yaks/tools": "0.2.42",
-    "@yaks/trace": "0.2.42",
-    "@yaks/vocab": "0.2.42",
-    "@yaks/fp": "0.2.42"
+    "@yaks/edge": "0.2.43",
+    "@yaks/effects": "0.2.43",
+    "@yaks/graph": "0.2.43",
+    "@yaks/host": "0.2.43",
+    "@yaks/model": "0.2.43",
+    "@yaks/query": "0.2.43",
+    "@yaks/sql": "0.2.43",
+    "@yaks/tools": "0.2.43",
+    "@yaks/trace": "0.2.43",
+    "@yaks/vocab": "0.2.43",
+    "@yaks/fp": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/api": "0.2.42",
-    "@yaks/archetype": "0.2.42",
-    "@yaks/cli": "0.2.42",
-    "@yaks/ram": "0.2.42",
-    "@yaks/sqlite": "0.2.42",
-    "@yaks/testing": "0.2.42"
+    "@yaks/api": "0.2.43",
+    "@yaks/archetype": "0.2.43",
+    "@yaks/cli": "0.2.43",
+    "@yaks/ram": "0.2.43",
+    "@yaks/sqlite": "0.2.43",
+    "@yaks/testing": "0.2.43"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@yaks/testing",
-  "version": "0.2.42",
+  "version": "0.2.43",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -20,10 +20,10 @@
   "description": "Declare tests, check their results, and run test modules and examples in one runtime. The runner skips files whose dependencies have not changed since they passed.",
   "dependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/benchmark": "0.2.42",
-    "@yaks/file": "0.2.42",
-    "@yaks/fp": "0.2.42",
-    "@yaks/process": "0.2.42"
+    "@yaks/benchmark": "0.2.43",
+    "@yaks/file": "0.2.43",
+    "@yaks/fp": "0.2.43",
+    "@yaks/process": "0.2.43"
   },
   "devDependencies": {
     "linkedom": "^0.18.12"
