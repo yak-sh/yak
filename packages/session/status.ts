@@ -185,7 +185,9 @@ export let sessionStatus = {
     let wanted = values.map((v) => (v as { v: string }).v)
     if (
       !wanted.every((v) =>
-        ['pending', 'running', 'queued', 'stopped', 'empty'].includes(v)
+        ['pending', 'running', 'queued', 'stopped', 'failed', 'empty'].includes(
+          v,
+        )
       )
     ) return undefined
     let owner = col('entity', 'candidate')
@@ -234,11 +236,41 @@ export let sessionStatus = {
     let stopped = wanted.includes('stopped')
     // A transcript with no entry a passive notice leaves is empty, ended or not.
     let empty = wanted.includes('empty')
+    // A failed transcript may have ended: its newest entry is a refusal, or
+    // it holds an exception or an interruption somewhere (the only entries
+    // the rule reads as failed).
+    let failed = wanted.includes('failed')
+    // The transcripts holding an exception or an interruption, read once for
+    // the store from those few rows rather than from every transcript's own;
+    // given `one` owner, sought in its entries alone. A refusal fails a
+    // transcript only as its newest entry, so it is read there instead:
+    // refusals are nearly as many as transcripts.
+    let failures = ['exception', 'interrupted'].filter(declared)
+    let marks = failures.map((name) =>
+      select({
+        cols: [col('session', 'te')],
+        from: table(name, 'tm'),
+        joins: [{
+          ...cross(table('entry', 'te')),
+          on: eq(col('entity', 'te'), col('entity', 'tm')),
+        }],
+        ...one ? { where: eq(col('session', 'te'), one) } : {},
+      })
+    )
+    let troubled = marks.length ? unionAll(...marks) : select({
+      cols: [as(lit(null), 'session')],
+      where: lit(false),
+    })
+    let trouble = (owner: Expr) =>
+      among(
+        owner,
+        select({ cols: [col('session')], from: table('__status_troubled') }),
+      )
     // Nothing ended owes anything, so the mark answers before any entry is read.
     // Given `one` owner, the screen reads that session alone.
     let kept = [
       ...one ? [eq(col('entity', 's'), one)] : [],
-      ...stopped || empty
+      ...stopped || empty || failed
         ? []
         : [not(fn('coalesce', col('ended', 's'), lit(false)))],
     ]
@@ -247,7 +279,7 @@ export let sessionStatus = {
       from: table('session', 's'),
       ...kept.length ? { where: and(...kept) } : {},
     })
-    let actionable = wanted.some((v) => v != 'stopped' && v != 'empty')
+    let actionable = wanted.some((v) => UNFINISHED.includes(v))
     let newest = col('latest', 'candidate')
     let ended = fn('coalesce', col('ended', 'candidate'), lit(false))
     // A stopped transcript must either be ended or contain a stop/control.
@@ -469,7 +501,7 @@ export let sessionStatus = {
         from: table('result', 'answer'),
         where: eq(col('call', 'answer'), col('entity', p)),
       })))
-    let few = !stopped && !empty
+    let few = !stopped && !empty && !failed
     let background = declared('tool_async') && declared('result')
     let waiting = !background ? lit(false) : few
       ? exists(select({
@@ -520,6 +552,13 @@ export let sessionStatus = {
           and(ended, notNull(newest), not(atRest)),
         )
         : lit(false),
+      failed
+        ? and(
+          notNull(newest),
+          not(wears('stop', newest)),
+          or(wears('refusal', newest), trouble(owner)),
+        )
+        : lit(false),
       actionable
         ? and(
           not(ended),
@@ -533,6 +572,9 @@ export let sessionStatus = {
     // filter before it evaluates the exact turn expression.
     return select({
       with: [
+        ...failed
+          ? [{ name: '__status_troubled', materialized: true, q: troubled }]
+          : [],
         { name: '__status_latest', materialized: true, q: candidates },
         ...stopped
           ? [{

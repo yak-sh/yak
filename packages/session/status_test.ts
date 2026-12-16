@@ -975,10 +975,18 @@ for (let typed of [false, true]) {
     )
   })
   test(`one session's filter matches every transcript shape (archetypes: ${typed})`, () => {
-    let sets = [['pending', 'running'], ['queued'], ['empty'], [
-      'stopped',
-      'pending',
-    ]]
+    let sets = [
+      ['pending', 'running'],
+      ['queued'],
+      ['empty'],
+      [
+        'stopped',
+        'pending',
+      ],
+      ['failed'],
+      ['stopped', 'failed'],
+      ['failed', 'running'],
+    ]
     // Named sessions are tested one by one, as a few named owners always are.
     let named = qeq(
       'entity.eid',
@@ -1014,10 +1022,17 @@ for (let typed of [false, true]) {
       )
     }
     for (
-      let words of [['pending', 'running', 'queued'], ['stopped', 'pending'], [
-        'pending',
-        'not-a-status',
-      ]]
+      let words of [
+        ['pending', 'running', 'queued'],
+        ['stopped', 'pending'],
+        [
+          'pending',
+          'not-a-status',
+        ],
+        ['failed'],
+        ['stopped', 'failed'],
+        ['failed', 'empty', 'pending'],
+      ]
     ) {
       let found = (g.read(
         line`.session.status=${words} .fields=session.id`,
