@@ -4,7 +4,7 @@
 // words themselves, never that note.
 import type { Bundle, Comp } from '@yaks/graph/bundle'
 import { refuse } from '@yaks/tools/arguments'
-import type { ReplyReference } from './entry-actions.ts'
+import { entityReference, type ReplyReference } from './entry-actions.ts'
 
 /** The reference attached to a message, separate from the person's words. */
 export let replyReference = (field: string): ReplyReference | undefined => {
@@ -15,6 +15,11 @@ export let replyReference = (field: string): ReplyReference | undefined => {
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error
   }
+  if (reply?.entity === true) {
+    let ref = entityReference(reply.id, reply.text)
+    if (!ref) throw refuse('arguments', 'Choose an item to ask about.')
+    return ref
+  }
   if (
     typeof reply?.id != 'string' || !reply.id || typeof reply.text != 'string'
   ) {
@@ -23,9 +28,27 @@ export let replyReference = (field: string): ReplyReference | undefined => {
   return { id: reply.id, text: reply.text }
 }
 
+/** Keep entity labels for the transcript, separate from the person's words. */
+export let replyMark = (
+  reply?: ReplyReference,
+): Partial<Pick<Bundle, 'operator_reply'>> =>
+  reply
+    ? {
+      operator_reply: {
+        ...reply.entity ? { about: reply.id } : { to: reply.id },
+        quote: reply.text,
+      },
+    }
+    : {}
+
 /** The person may have edited the quote before sending the reply. */
 export let replyContext = (request: Bundle) => {
   let reply = request.operator_reply as Comp | undefined
+  if (reply?.about) {
+    return `The person selected an entity. Read it with graph_show using selected true and id ${
+      JSON.stringify(reply.about)
+    }. Describe it in plain words, without internal ids or queries.\n`
+  }
   return reply?.to
     ? `Replying to entry ${reply.to}. The person quoted ${
       JSON.stringify(reply.quote)

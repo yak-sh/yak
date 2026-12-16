@@ -109,6 +109,7 @@
     "./wire-news": "./wire-news.ts",
     "./connected-activity-view": "./connected-activity-view.ts",
     "./connected-activity-browser": "./connected-activity-browser.ts",
+    "./operator-selection": "./operator-selection.ts",
     "./operator-settings": "./operator-settings.ts",
     "./connect-parts": "./connect-parts.ts",
     "./integration-icons": "./integration-icons.ts",

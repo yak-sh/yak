@@ -131,7 +131,9 @@ import {
   type Watch,
   watched,
 } from '@yaks/tools'
-import { seatsAs } from './people.ts'
+import { ranked, seatsAs } from './people.ts'
+import { friendsOf } from './friend-reads.ts'
+import { withSelection } from '@yaks/platform/operator-selection'
 import { asked as showArgs } from '@yaks/graph/tools'
 import type { Options as Trials } from '@yaks/trial/tools'
 import { ORACLE } from '@yaks/topic'
@@ -1318,7 +1320,7 @@ export let operatorRoster = async (
       // Watched as it is read: over the apps, or with self over its own
       // store.
       let overApps = watchOf(t, false), overOwn = watchOf(ours, true)
-      return {
+      let combined: Tool = {
         ...tool,
         ...(overApps || overOwn) && {
           description: tool.description + SUBSCRIBABLE,
@@ -1350,19 +1352,39 @@ export let operatorRoster = async (
         // read of the apps name nothing there. An id the apps do not hold
         // is read there too, since an eid names one entity in one store, and
         // reported as a miss when that store holds none either.
-        run: emptyShow(t, async ({ self: reads, ...args }, context) => {
+        run: async ({ self: reads, ...args }, context) => {
           let { space: _, app: __, ...own } = args
           if (reads) return here(own, context)
           try {
             return await there(args, context)
           } catch (error) {
             if (!nowhere(t.name, error)) throw error
-            return await Promise.resolve(here(own, context)).catch(() => {
+            try {
+              return await here(own, context)
+            } catch (miss) {
+              if (!nowhere(t.name, miss)) throw miss
               throw error
-            })
+            }
           }
-        }),
+        },
       }
+      if (t.name != 'graph_show') return combined
+      let { dir, person, env } = ctx
+      let showing = withSelection(combined, reach, {
+        seat: async () => (await dir.seatedIn(person, [space]))[0],
+        friends: () => friendsOf(dir, person),
+        people: async () => ranked(await dir.people([space], person)),
+        connections: async ({ space, role }) =>
+          (await import('./connections.ts')).connectionsRow(
+            env,
+            dir,
+            { person, role },
+            space,
+            'trash',
+            { readOnly: true, catalog: false },
+          ),
+      }, (rows) => resultValue(rows, t))
+      return { ...showing, run: emptyShow(t, showing.run) }
     }),
     { ...shaped(reads), run: run(reads, work.g, work.g, 'own') },
     ...[...own.values()]

@@ -1,6 +1,6 @@
 import { intakeProgress } from '@yaks/platform/operator-replies'
 import type { ReplyReference } from '@yaks/platform/entry-actions'
-import { replyContext, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
+import { replyContext, replyMark, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
 import { recordTurn, timed, turnAt, turnEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
@@ -387,14 +387,7 @@ export let receive = async (
       {
         entity: { eid: id },
         operator_request: request,
-        ...options.replyTo
-          ? {
-            operator_reply: {
-              to: options.replyTo.id,
-              quote: options.replyTo.text,
-            },
-          }
-          : {},
+        ...replyMark(options.replyTo),
         doc: {
           title: options.title ?? text.split('\n')[0].slice(0, 160),
           body: text,

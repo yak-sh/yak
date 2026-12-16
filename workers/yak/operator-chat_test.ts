@@ -27,6 +27,7 @@ import { receive } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
 import { inputBody } from '@yaks/platform/operator-source'
+import { personalMarks } from '@yaks/platform/operator-replies'
 import { CONVERSATION } from '@yaks/platform/talk-views'
 import { asideDrawn } from '@yaks/platform/operator-rows'
 import { countAcross } from '@yaks/platform/side-browser'
@@ -903,25 +904,41 @@ test('a lost chat receipt preserves the message and newer typing', async () => {
   )
 })
 
-let original = inputOf(request)
-let quote = 'the road millage'
-let reply = crypto.randomUUID()
-let responding = new FormData()
-responding.set('request', reply)
-responding.set('say', 'Move this to Friday.')
-responding.set('replyTo', JSON.stringify({ id: original, text: quote }))
-await answer(at, { method: 'POST', body: responding })
-await service.drain()
-let [saved, admitted] = await service.store.g.get([reply, inputOf(reply)])
-test('a chat reply keeps its excerpt separate from the message and tells the Operator what it answers', () => {
-  assertEquals(saved.operator_reply, { to: original, quote })
-  let body = String((admitted.content as Comp).body)
-  assertEquals(body, 'Move this to Friday.')
-  let read = inputBody(admitted, body)
-  assertStringIncludes(read, original)
-  assertStringIncludes(read, quote)
-  assert(read.endsWith(body))
-})
+for (
+  let [say, reference] of [
+    ['Move this to Friday.', {
+      id: inputOf(request),
+      text: 'the road millage',
+    }],
+    ['What is this?', { id: request, text: 'The notice', entity: true }],
+  ] as const
+) {
+  let reply = crypto.randomUUID()
+  let responding = new FormData()
+  responding.set('request', reply)
+  responding.set('say', say)
+  responding.set('replyTo', JSON.stringify(reference))
+  await answer(at, { method: 'POST', body: responding })
+  await service.drain()
+  let [saved, admitted] = await service.store.g.get([reply, inputOf(reply)])
+  let { id, text } = reference
+  test(`the Operator reads the reference separately from “${say}”`, async () => {
+    let body = String((admitted.content as Comp).body)
+    assertEquals(body, say)
+    let read = inputBody(admitted, body)
+    assertStringIncludes(read, id)
+    assert(read.endsWith(body))
+    if ('entity' in reference) {
+      assertStringIncludes(read, 'graph_show')
+      assert(!read.includes(text))
+      let marks = await personalMarks(service.store.g, [admitted])
+      assertEquals(marks[admitted.entity.eid], { replyTo: reference })
+    } else {
+      assertEquals(saved.operator_reply, { to: id, quote: text })
+      assertStringIncludes(read, text)
+    }
+  })
+}
 
 let broke = await receive(service.store, {
   space: eid,

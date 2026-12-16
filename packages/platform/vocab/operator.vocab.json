@@ -993,7 +993,7 @@
     "operator_reply": {
       "$id": "urn:uuid:585fcf9f-a7fa-4659-9b51-d38f198ff7de",
       "component": true,
-      "description": "A chat request or visible Operator reply, linked to the conversation entry it answers.",
+      "description": "A chat request or visible Operator reply, linked to the conversation entry it answers or the entity the person selected.",
       "properties": {
         "to": {
           "$id": "urn:uuid:bf7dfc0e-fe3c-43e2-b330-f32f0820304f",
@@ -1002,10 +1002,17 @@
           "death": "keep",
           "index": true
         },
+        "about": {
+          "$id": "urn:uuid:a357bc6a-e2ed-43f7-96da-ccb399e0b0c1",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "The entity the person asked about, including one in another store."
+        },
         "quote": {
           "$id": "urn:uuid:811f872d-826e-418e-bf95-dcc194049e65",
           "type": "string",
-          "description": "The excerpt the person sent with their reply, including any edits they made."
+          "description": "The excerpt the person sent with their reply, including any edits they made, or the entity label as it appeared when they asked."
         }
       }
     },

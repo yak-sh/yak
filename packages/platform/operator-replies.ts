@@ -216,10 +216,15 @@ export let personalMarks = async (
   if (!requests.size) return marks
   let written = entries.flatMap((b) => {
     let request = requests.get(String(part(b, 'intake')?.item))
-    let { to, quote } = part(request, 'operator_reply') ?? {}
-    return typeof to == 'string' && typeof quote == 'string'
-      ? [{ b, to, quote }]
-      : []
+    let { to, about, quote } = part(request, 'operator_reply') ?? {}
+    if (typeof quote != 'string') return []
+    if (typeof about == 'string') {
+      marks[b.entity.eid] = {
+        replyTo: { id: about, text: replyPreview(quote), entity: true },
+      }
+      return []
+    }
+    return typeof to == 'string' ? [{ b, to, quote }] : []
   })
   if (!written.length) return marks
   let byId = new Map(entries.map((b) => [b.entity.eid, b]))

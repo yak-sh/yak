@@ -150,9 +150,23 @@ test('Operator reads its own store with self beside a space and app', async () =
   let space = (await dir.at(eid))!
   let store = operatorMemory()
   let row = mint()
-  await store.g.apply([{ entity: { eid: row }, doc: { title: 'Own row' } }], {
-    trusted: true,
-  })
+  let watch = mint(), other = mint()
+  await store.g.apply([
+    { entity: { eid: row }, doc: { title: 'Own row' } },
+    {
+      entity: { eid: watch },
+      wake: { for: person, note: 'When Ron answers' },
+      watch: { query: '.operator_approval', local: true },
+    },
+    { entity: { eid: other }, wake: { for: mint(), note: 'Another watch' } },
+  ], { trusted: true })
+  let connection = mint()
+  await dir.apply({
+    entities: [{
+      entity: { eid: connection },
+      connection: { owner: eid, integration: 'Weather' },
+    }],
+  }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
   let ctx = await operatorContext(env, { person }, space, () => dir)
   let tools = await operatorRoster(ctx, store, { space: eid })
   let said = async (
@@ -183,4 +197,15 @@ test('Operator reads its own store with self beside a space and app', async () =
   let ownMiss = await said('graph_show', { id: unknown }, true)
   ok(ownMiss.includes(unknown), ownMiss)
   ok(ownMiss.includes('Without self it reads the apps'), ownMiss)
+  let selected = (id: string) =>
+    said('graph_show', { id, selected: true }, false)
+  let [seat] = (await dir.people([eid], person)).held
+  equal(JSON.parse(await selected(seat.eid))[0].holder.role, 'owner')
+  equal(
+    JSON.parse(await selected(connection))[0].connection.integration,
+    'Weather',
+  )
+  equal(JSON.parse(await selected(watch))[0].wake.note, 'When Ron answers')
+  ok((await selected(other)).includes('name nothing'))
+  equal(await selected(unknown), missed)
 })
