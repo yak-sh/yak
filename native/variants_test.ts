@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { assertThrows } from '@std/assert'
-import { configOf, shown, variantOf } from './variants.ts'
+import { configOf, opening, shown, variantOf } from './variants.ts'
 
 let base = {
   name: 'shell',
@@ -60,4 +60,16 @@ test('a variant shows its own space alone, with the apps it carries', () => {
   equal(slugs({ ...variantOf('checks'), apps: ['parks'] }), [['checks', [
     'parks',
   ]]])
+})
+
+test('the shell opens the space opened last while the listing holds it, else the next it would choose', () => {
+  let spaces = [
+    { slug: 'theirs', role: 'editor' },
+    { slug: 'mine', role: 'owner' },
+    { slug: 'home', role: 'owner', machine: true },
+  ]
+  equal(opening(spaces, 'theirs')?.slug, 'theirs')
+  equal(opening(spaces, 'trashed')?.slug, 'home')
+  equal(opening(spaces.slice(0, 2), null)?.slug, 'mine')
+  equal(opening([{ slug: 'only', role: 'viewer' }], 'trashed')?.slug, 'only')
 })

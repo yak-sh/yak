@@ -110,3 +110,18 @@ export let shown = <S extends { slug: string; apps: { slug: string }[] }>(
         ? { ...s, apps: s.apps.filter((a) => variant.apps!.includes(a.slug)) }
         : s
     )
+
+/** The space the shell shows among `spaces`: the one named `slug` (the one
+ * opened last), else where the person's own machine answers them, else the
+ * first they own, else the first. Asked again whenever the listing is read
+ * again, so a space a listing kept on the phone still held, and the new one
+ * leaves out (put in the trash, or left), is no longer shown.
+ */
+export let opening = <
+  S extends { slug: string; role: string; machine?: boolean },
+>(
+  spaces: S[],
+  slug: string | null,
+): S | undefined =>
+  spaces.find((s) => s.slug == slug) ?? spaces.find((s) => s.machine) ??
+    spaces.find((s) => s.role == 'owner') ?? spaces[0]

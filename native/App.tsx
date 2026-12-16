@@ -35,7 +35,7 @@ import { nativeOf, type NativeView, viewAt } from '@yaks/native/remote'
 import { carried } from './remote.ts'
 import { look, spaceAt, usePush } from './push.ts'
 import { report, went } from './report.ts'
-import { shown } from './variants.ts'
+import { opening, shown } from './variants.ts'
 import {
   APEX,
   type App as AppRow,
@@ -288,14 +288,12 @@ type Open = { app: AppRow } | { url: string } | null
 let OPENED = 'yaks:opened'
 
 let Shell = ({ all }: { all: Space[] }) => {
-  // The space opened last, else where their own machine answers them, else
-  // the first they own.
+  // The space opened last, looked up again in each listing read
+  // (variants.ts `opening`).
   let { colors, styles } = useStyles()
-  let [space, setSpace] = useState(() =>
-    all.find((s) => s.slug == localStorage.getItem(OPENED)) ??
-      all.find((s) => s.machine) ??
-      all.find((s) => s.role == 'owner') ?? all[0]
-  )
+  let [slug, setSlug] = useState(() => localStorage.getItem(OPENED))
+  let space = opening(all, slug)!
+  let setSpace = (to: Space) => setSlug(to.slug)
   useEffect(() => localStorage.setItem(OPENED, space.slug), [space.slug])
   let [tab, setTab] = useState<Tab>('operator')
   let [open, setOpen] = useState<Open>(null)
