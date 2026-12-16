@@ -6,8 +6,14 @@ import type { Namespace } from './durable-transfer.ts'
 
 let script = (name: string) => '/scripts/' + encodeURIComponent(name)
 
-/** The Workers API bound to one account and the caller's existing login. */
-export let workers = (account: string, headers: HeadersInit) => {
+/** The Workers API bound to one account and the caller's existing login. A
+ * `patient` caller waits out the account API's block when it went over the
+ * rate limit (@yaks/cloudflare/api `resent`). */
+export let workers = (
+  account: string,
+  headers: HeadersInit,
+  { patient = false }: { patient?: boolean } = {},
+) => {
   let call = async <T>(path: string, method = 'GET', body?: BodyInit) => {
     let request = new Headers(headers)
     if (typeof body == 'string') request.set('Content-Type', 'application/json')
@@ -15,7 +21,7 @@ export let workers = (account: string, headers: HeadersInit) => {
       await resent(
         accountUrl({ CF_ACCOUNT: account }, '/workers' + path),
         { method, headers: request, body },
-        { timeout: 30_000 },
+        { timeout: 30_000, patient },
       ),
     ) as T
   }

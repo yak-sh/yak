@@ -28,6 +28,16 @@ export let accountUrl = (env: Account, path: string) =>
 let PAUSES = [500, 2_000, 6_000, 6_000]
 let RATE_LIMIT_RESENDS = 3
 
+/** How long Cloudflare's account API refuses a token that went over its
+ * limit, and the pauses before a 429 is sent again for a caller that can
+ * wait that out (`patient`): 6.5 minutes in all, past the block. A wait the
+ * 429 names in Retry-After is taken instead, when it is no longer than the
+ * block, and the waits never add up past {@link PATIENCE}, inside a Workers
+ * Build's 20 minutes. */
+let BLOCK = 300_000
+let BLOCKED = [30_000, 60_000, 120_000, 180_000]
+let PATIENCE = BLOCKED.reduce((a, b) => a + b)
+
 // The calls that do the same thing however often they are sent (RFC 9110
 // 9.2.2). A POST or PATCH that failed may still have done its work, so it is
 // sent once, unless its caller says it only reads (`idempotent`).
@@ -68,10 +78,10 @@ export let failure = (status: number, message: string): Error =>
   passing(status) ? new Unavailable(message) : new Error(message)
 
 /** The wait a 429 names in Retry-After (seconds), if it is one a resend
- * rides out: none past the longest pause. */
-let paced = (r: Response) => {
+ * rides out: none past `longest`. */
+let paced = (r: Response, longest: number) => {
   let after = Number(r.headers.get('retry-after') || NaN) * 1000
-  return after >= 0 && after <= PAUSES.at(-1)! ? after : undefined
+  return after >= 0 && after <= longest ? after : undefined
 }
 
 /** `fetch` (or the one a caller sends through), where an idempotent call
@@ -86,7 +96,10 @@ let paced = (r: Response) => {
  * Retry-After it names, and only when that is no longer than the longest
  * pause; Cloudflare's API blocks a token that went over its limit for five
  * minutes and names no wait on GraphQL, and a resend inside the block only
- * spends more of the limit. The last answer is the caller's; a connection
+ * spends more of the limit. A `patient` caller, a deploy door that has
+ * minutes to spare, waits the block out instead: each 429 is sent again
+ * after the Retry-After it names, up to five minutes, or else after the next
+ * of {@link BLOCKED}. The last answer is the caller's; a connection
  * still dropping after the last pause is thrown as {@link Unavailable}, and
  * a call sent once throws what its fetch threw. */
 export let resent = async (
@@ -96,11 +109,13 @@ export let resent = async (
     idempotent = IDEMPOTENT.includes((init.method ?? 'GET').toUpperCase()),
     timeout,
     answers = [],
+    patient = false,
     fetch: go = fetch,
   }: {
     idempotent?: boolean
     timeout?: number
     answers?: number[]
+    patient?: boolean
     fetch?: typeof fetch
   } = {},
   wait: (ms: number) => Promise<void> = sleep,
@@ -111,12 +126,18 @@ export let resent = async (
     let timer = AbortSignal.timeout(timeout)
     return own ? AbortSignal.any([own, timer]) : timer
   }
+  let waited = 0
   for (let sent = 0;; sent++) {
     let pause = again ? PAUSES[sent] : undefined
     try {
       let r = await go(url, { ...init, signal: signal(init.signal) })
       if (r.status == 429 && pause != null) {
-        pause = sent < RATE_LIMIT_RESENDS ? paced(r) : undefined
+        let blocked = paced(r, BLOCK) ?? BLOCKED[sent]
+        pause = patient
+          ? waited + blocked <= PATIENCE ? blocked : undefined
+          : sent < RATE_LIMIT_RESENDS
+          ? paced(r, PAUSES.at(-1)!)
+          : undefined
       }
       if (pause == null || !passing(r.status) || answers.includes(r.status)) {
         return r
@@ -130,6 +151,7 @@ export let resent = async (
         })
       }
     }
+    waited += pause
     await wait(pause)
   }
 }

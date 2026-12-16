@@ -12,11 +12,14 @@ repository's.
 ## Exports
 
 - `./api`: `accountUrl({CF_ACCOUNT, WORKERS_API?}, path)` names a path under the
-  account; `resent(url, init, {idempotent?, timeout?}, wait?)` is `fetch` that
-  sends an idempotent call again when Cloudflare fails it on its own side (a
-  5xx, a 429 whose Retry-After a resend rides out, or a dropped connection,
-  which a send unanswered within `timeout` counts as), with up to 14.5 seconds
-  of waiting for a 5xx or dropped connection and up to three resends for a 429.
+  account; `resent(url, init, {idempotent?, timeout?, patient?}, wait?)` is
+  `fetch` that sends an idempotent call again when Cloudflare fails it on its
+  own side (a 5xx, a 429 whose Retry-After a resend rides out, or a dropped
+  connection, which a send unanswered within `timeout` counts as), with up to
+  14.5 seconds of waiting for a 5xx or dropped connection and up to three
+  resends for a 429. A `patient` caller (a deploy door) waits out the five
+  minutes Cloudflare blocks a token that went over the rate limit: a 429 is sent
+  again after its Retry-After, or after 30 s, 1, 2 and 3 minutes.
   `failure(status, message)` throws `Unavailable` for Cloudflare's own failure
   and an `Error` for a refusal; `passing(status)` tells the two apart. An
   `Unavailable` is an outage, not a broken call.
@@ -44,10 +47,10 @@ repository's.
 - `./scripts`: `putSecret({CF_ACCOUNT, token}, script, name, value)` puts a
   secret on a Worker script, which deploys its current version again with it.
   Cloudflare never answers a secret's value back.
-- `./r2`: `bucket({CF_ACCOUNT, WORKERS_API?}, name, headers)` is one R2 bucket
-  for code with no binding to it: `keys(prefix)` lists every key under a prefix,
-  a thousand to a call, `get(key)` reads one object's bytes (undefined where
-  there is none), and `put(key, body)` writes one object.
+- `./r2`: `bucket({CF_ACCOUNT, WORKERS_API?}, name, headers, {patient?})` is one
+  R2 bucket for code with no binding to it: `keys(prefix)` lists every key under
+  a prefix, a thousand to a call, `get(key)` reads one object's bytes (undefined
+  where there is none), and `put(key, body)` writes one object.
 - `./source-maps`: a Worker version's source maps after Cloudflare stops
   answering them (it answers only the newest upload's).
   `keepMaps(bucket,

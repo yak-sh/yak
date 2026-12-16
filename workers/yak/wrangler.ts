@@ -92,7 +92,7 @@ let servingObjects = async (
     namedEnvironment(envs(args)),
   )
   if (!account || !name) return none
-  let api = workers(account, await deployHeaders())
+  let api = workers(account, await deployHeaders(), { patient: true })
   let bindings = await api.bindings(name).catch((error) => {
     if (error?.status == 404) return []
     throw error
@@ -131,7 +131,9 @@ export let archiveScripts = async (
   let name = bindings?.find(({ binding }) => binding == 'BLOBS')?.bucket_name
   let { account } = script(toml, env)
   if (!name || !account) throw new Error('Release archive has no bucket')
-  let blobs = bucket({ CF_ACCOUNT: account }, name, await deployHeaders())
+  let blobs = bucket({ CF_ACCOUNT: account }, name, await deployHeaders(), {
+    patient: true,
+  })
   let kept = await blobs.keys(releaseAssetKey('/_yak/'))
   let files = browserModules(folder).filter((file) =>
     !kept.has(releaseAssetKey('/_yak/' + file))
@@ -177,7 +179,9 @@ export let keepSourceMaps = async (
       throw new Error('wrangler.toml names no BLOBS bucket')
     }
     let kept = await keepMaps(
-      bucket({ CF_ACCOUNT: account }, blobs, await deployHeaders()),
+      bucket({ CF_ACCOUNT: account }, blobs, await deployHeaders(), {
+        patient: true,
+      }),
       name,
       sha,
       output,

@@ -7,8 +7,14 @@ type Page = { result_info?: { cursor?: string; is_truncated?: boolean } }
 
 /** The objects of `name`, read and written with the caller's headers. Every
  * call counts against the account API's rate limit, so a caller lists what is
- * there once and puts only what is missing. */
-export let bucket = (env: Account, name: string, headers: HeadersInit) => {
+ * there once and puts only what is missing. A `patient` caller, such as a
+ * deploy door, waits out the limit's block (@yaks/cloudflare/api `resent`). */
+export let bucket = (
+  env: Account,
+  name: string,
+  headers: HeadersInit,
+  { patient = false }: { patient?: boolean } = {},
+) => {
   let objects = accountUrl(
     env,
     `/r2/buckets/${encodeURIComponent(name)}/objects`,
@@ -24,7 +30,7 @@ export let bucket = (env: Account, name: string, headers: HeadersInit) => {
         url.searchParams.set('prefix', prefix)
         url.searchParams.set('per_page', '1000')
         if (cursor) url.searchParams.set('cursor', cursor)
-        let r = await resent(url.href, { headers })
+        let r = await resent(url.href, { headers }, { patient })
         // The page's cursor rides beside `result`, which `answered` returns.
         let page = await r.clone().json().catch(() => ({})) as Page
         for (let { key } of await answered(r) as Listed) all.add(key)
@@ -34,7 +40,7 @@ export let bucket = (env: Account, name: string, headers: HeadersInit) => {
     },
     /** The object at `key` as bytes, or undefined where there is none. */
     get: async (key: string): Promise<Uint8Array<ArrayBuffer> | undefined> => {
-      let r = await resent(path(key), { headers })
+      let r = await resent(path(key), { headers }, { patient })
       if (r.status == 404) return void await r.body?.cancel()
       if (!r.ok) {
         await r.body?.cancel()
@@ -47,6 +53,7 @@ export let bucket = (env: Account, name: string, headers: HeadersInit) => {
         await resent(
           path(key),
           { method: 'PUT', headers, body },
+          { patient },
         ),
       ),
   }

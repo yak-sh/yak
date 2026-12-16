@@ -4,9 +4,9 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { answered, resent } from './api.ts'
 
-type Call = [string, number | null, boolean?, string?]
+type Call = [string, number | null, boolean?, string?, boolean?]
 
-let sends = async ([method, status, idempotent, after]: Call) => {
+let sends = async ([method, status, idempotent, after, patient]: Call) => {
   let n = 0
   let pauses: number[] = []
   let wait = (ms: number) => {
@@ -29,7 +29,7 @@ let sends = async ([method, status, idempotent, after]: Call) => {
     let got = await resent(
       'https://api.cloudflare.test/x',
       { method },
-      idempotent == null ? {} : { idempotent },
+      { ...idempotent == null ? {} : { idempotent }, patient },
       wait,
     ).then((r) => r.status, (e: Error) => e.name)
     return [n, got, pauses]
@@ -60,6 +60,17 @@ test("Cloudflare's own failures are sent again; a refusal once, a 429 after the 
     [['POST', null, true], [5, 'Unavailable', all]],
     [['POST', 403, true], [1, 403, []]],
     [['POST', 429, true], [1, 429, []]],
+    // A deploy door waits out the five minutes Cloudflare blocks a token
+    // that went over the limit, which names no wait or a long one.
+    [['GET', 429, undefined, undefined, true], [5, 429, [
+      30_000,
+      60_000,
+      120_000,
+      180_000,
+    ]]],
+    [['GET', 429, undefined, '300', true], [2, 429, [300_000]]],
+    [['PUT', 429, undefined, '1', true], [5, 429, Array(4).fill(1_000)]],
+    [['POST', 429, undefined, undefined, true], [1, 429, []]],
   ]
   let got = []
   for (let [call] of calls) got.push(await sends(call))
