@@ -450,8 +450,13 @@ equal(
 equal(html.includes('class="Table_Cell Table_Cell-num">412'), true)
 ```
 
-`Toolbar-plain` wraps controls without a background or edge. `Rows.Note` is a
-full-size muted line for an empty list or a count of items left out.
+Place page actions after `Toolbar.Text`. Search, icon buttons and page tabs
+share one row and one control height. If the title needs its own line, the
+actions stay together. An overflowing action row scrolls horizontally.
+`Toolbar-plain` wraps controls without a background or edge.
+
+`Rows.Note` is a full-size muted line for an empty list or a count of items left
+out.
 
 ## Themes and skins
 

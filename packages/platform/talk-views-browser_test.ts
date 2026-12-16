@@ -1,4 +1,7 @@
 import { equal, test } from '@yaks/testing'
+import { createElement as h } from 'react'
+import { markup } from '@yaks/html'
+import { Toolbar } from '@yaks/ui/parts'
 import { parseHTML } from 'linkedom'
 import { client } from '@yaks/client'
 import { loadVocab } from '@yaks/vocab'
@@ -43,6 +46,12 @@ let withSidebar = (doc: Document) => {
 let page = (appLinks = false) => {
   let { app, ...scope } = canvas(released())
   let attr = (value: unknown) => JSON.stringify(value).replaceAll('"', '&quot;')
+  let bar = h(
+    Toolbar,
+    { className: 'Frame_Bar' },
+    h(Toolbar.Text, {}, h(Toolbar.Title, { 'data-title': '' }, 'Chat')),
+    h('div', { className: 'Frame_AsideTools' }),
+  )
   let { document } = parseHTML(`<html><head><title>Chat · Otto</title></head>
 <body><a class="Skip" href="#ask">Skip to the message box</a><div class="Talk">
 <aside id="menu" data-sidebar="person" data-side-view="{&quot;talk&quot;:{&quot;all&quot;:false}}">
@@ -60,7 +69,7 @@ ${
       : ''
   }
 </aside>
-<div class="Frame_Bar"><b data-title>Chat</b><div class="Frame_AsideTools"></div></div>
+${markup(bar)}
 <div id="content">
 <section ${VIEW}="${
     view('/club', 'Chat', {

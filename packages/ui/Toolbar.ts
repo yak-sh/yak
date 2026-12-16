@@ -2,22 +2,44 @@
  * as a surface's head is. `Toolbar-plain` wraps controls in a row without a
  * background or edge. @module */
 import type { Sheet } from './sheet.ts'
-import { createElement as h } from 'react'
-import { block, type Part } from './el.ts'
+import { Children, createElement as h, isValidElement } from 'react'
+import { block, type Part, type Props } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Tabs } from './Tabs.ts'
 import { Button } from './Button.ts'
+import { IconButton } from './IconButton.ts'
+// @ts-types="./lucide.d.ts"
+import ScanSearch from 'lucide/dist/esm/icons/scan-search.mjs'
 import { Search } from './Search.ts'
 import { Surface } from './Surface.ts'
 
-/** A compact heading and its adjacent controls. */
+let Bar = block(Surface.Bar, 'Toolbar', {
+  Text: 'div',
+  Title: 'h1',
+  Sub: 'p',
+  Label: 'span',
+  Actions: 'div',
+})
+
+/** Controls following Toolbar.Text stay together when the title and
+ * actions need separate lines. Leading controls stay with the title. */
 export let Toolbar: Part & Record<'Text' | 'Title' | 'Sub' | 'Label', Part> =
-  block(Surface.Bar, 'Toolbar', {
-    Text: 'div',
-    Title: 'h1',
-    Sub: 'p',
-    Label: 'span',
-  })
+  Object.assign(
+    ({ children, ...props }: Props) => {
+      let parts = Children.toArray(children)
+      let title = parts.findIndex((part) =>
+        isValidElement(part) && part.type == Bar.Text
+      )
+      if (title < 0 || title == parts.length - 1) return h(Bar, props, children)
+      return h(
+        Bar,
+        props,
+        ...parts.slice(0, title + 1),
+        h(Bar.Actions, null, ...parts.slice(title + 1)),
+      )
+    },
+    Bar,
+  )
 /** What this part presents. */
 export let description = 'A compact heading and its adjacent controls.'
 /** The same parts in a terminal. */
@@ -25,6 +47,7 @@ export let sheet = (c: Colors): Sheet => ({
   Toolbar: { row: true, spaced: true },
   'Toolbar-plain': { row: false, spaced: false },
   Toolbar_Text: { col: true },
+  Toolbar_Actions: { row: true, spaced: true },
   Toolbar_Title: { bold: true },
   Toolbar_Sub: { fg: c.muted },
 })
@@ -36,11 +59,17 @@ let page = (current: string): Specimen => [
     h(
       Toolbar,
       {},
-      h(Toolbar.Text, {}, h(Toolbar.Title, { as: 'h2' }, 'All updates')),
+      h(
+        Toolbar.Text,
+        {},
+        h(Toolbar.Title, { as: 'h2' }, 'All updates'),
+        h(Toolbar.Sub, {}, 'Your workspace'),
+      ),
       h(Search, {
         label: 'Search updates',
         defaultValue: current ? '' : 'recipes',
       }),
+      h(IconButton, { of: ScanSearch, label: 'Search everywhere (/)' }),
       h(
         Tabs,
         { as: 'nav', mod: 'page', 'aria-label': 'Updates views' },

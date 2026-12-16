@@ -1,7 +1,9 @@
 // A space's dashboard and front door, drawn straight: pages.ts `desk` and
 // `spaceIndex` are pure, so every state a person passes through is one call
 // here. The address itself, served by the kernel, is home_kernel_test.ts's.
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
+import { tips } from '@yaks/ui/parts'
+import { bindPalette } from '@yaks/ux/palette-keys'
 import { planRow } from '@yaks/platform/payment-rows'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -182,7 +184,6 @@ test('Manage is one side: back to the Operator, the space you manage, then your 
   let bar = document.querySelector('.Frame_Bar')!
   assertEquals(bar.querySelector('.Toolbar_Sub')?.textContent, 'dana')
   assert(bar.querySelector('[aria-label="Search apps"] input'))
-  assert(bar.querySelector('[data-jump]'))
   assertEquals(
     document.querySelector('.Sidebar_Foot form')?.getAttribute('action'),
     'https://yaks.app/logout',
@@ -193,6 +194,25 @@ test('Manage is one side: back to the Operator, the space you manage, then your 
     'recipes',
   )
   assert(!page.includes('src="/api/build.js"'), page)
+})
+
+test('the title bar names site search on focus and carries the page filter into it', async () => {
+  let { document, Event } = parseHTML(await block())
+  let time = clock()
+  tips(document, time)
+  let queries: string[] = []
+  bindPalette(document, (q) => queries.push(q))
+  let bar = document.querySelector('.Frame_Bar')!
+  bar.querySelector<HTMLInputElement>('input[type=search]')!.value = 'recipes'
+  let button = bar.querySelector<HTMLButtonElement>('[data-jump]')!
+  button.dispatchEvent(new Event('focusin', { bubbles: true }))
+  await time.advance(0)
+  assertEquals(
+    document.querySelector('[role=tooltip]')?.textContent,
+    'Search everywhere (/)',
+  )
+  button.click()
+  assertEquals(queries, ['recipes'])
 })
 
 test('Profile holds the name, the email and the space opened first', async () => {

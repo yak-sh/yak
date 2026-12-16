@@ -3,7 +3,9 @@ import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { WARM } from '@yaks/ui/ahead'
 // @ts-types="@yaks/ui/lucide"
 import ScanSearch from 'lucide/dist/esm/icons/scan-search.mjs'
-import { AppShell, Button, Glyph, Icon } from '@yaks/ui/parts'
+// @ts-types="@yaks/ui/lucide"
+import Search from 'lucide/dist/esm/icons/search.mjs'
+import { AppShell, Button, IconButton } from '@yaks/ui/parts'
 import { MANAGE } from './routes.ts'
 
 let NAV = [
@@ -32,16 +34,15 @@ export let SiteDashboard = (): ReactElement =>
 /** The title bar carries a page filter into site search, when present. */
 export let SearchButton = (
   { besideFilter = false }: { besideFilter?: boolean },
-): ReactElement =>
-  h(Button, {
-    type: 'button',
-    mod: ['quiet', 'round'],
+): ReactNode =>
+  h(IconButton, {
+    of: besideFilter ? ScanSearch : Search,
+    label: 'Search everywhere (/)',
     'data-jump': '',
     'aria-label': 'Search everywhere',
     'aria-haspopup': 'dialog',
     'aria-keyshortcuts': 'Meta+K Control+K /',
-    'data-tip': 'Search everywhere (/)',
-  }, besideFilter ? h(Icon, { of: ScanSearch }) : h(Glyph, { of: 'search' }))
+  })
 
 export let SiteHeader = (
   { path, sections, mark, text, attr }: {

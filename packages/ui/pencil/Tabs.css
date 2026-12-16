@@ -85,10 +85,13 @@
 .Tabs-page > .Tabs_Tab {
   background: none;
 }
+.Toolbar_Actions > .Tabs-page > .Tabs_Tab-on::after {
+  bottom: calc(-1 * var(--toolbar-padding-block));
+}
 .Tabs-page {
   --tab-panel: var(--floor-fill, var(--bg-fill));
 }
-.Toolbar:has(> .Tabs-page:not([hidden]))::after {
+.Toolbar:has(.Tabs-page:not([hidden]))::after {
   animation: none;
   opacity: 1;
 }

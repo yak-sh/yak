@@ -13,7 +13,9 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--fine, var(--small));
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .Toolbar_Title {
   min-width: 0;
@@ -65,35 +67,58 @@
   background: none;
 }
 
-/* Search follows the title, before any page actions. Size it to the bar
-   itself so opening a side panel has the same effect as a narrow window. */
-.Toolbar:has(> .Search:not([hidden])) {
+/* The title can give the actions a line of their own. The actions scroll
+   together when even that line is too narrow. Keep room for focus rings
+   and the corners where the selected tab joins the panel. */
+.Toolbar:has(> .Toolbar_Actions) {
   container: toolbar / inline-size;
 }
-.Toolbar:has(> :is(.Tabs-page, .Search):not([hidden])) > .Toolbar_Text {
-  flex: 1 1 8rem;
+.Toolbar:has(> .Toolbar_Actions) > .Toolbar_Text {
+  flex: 1 1 0;
+  align-content: center;
+  max-block-size: max(var(--control-height), var(--tap));
 }
-.Toolbar > .Search {
+.Toolbar_Actions {
+  display: flex;
+  align-items: center;
+  justify-content: safe flex-end;
+  gap: inherit;
+  min-width: 0;
+  padding: var(--toolbar-padding-block) .75rem;
+  margin: calc(-1 * var(--toolbar-padding-block)) -.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.Toolbar_Actions > :not(.Search) {
+  flex: none;
+}
+.Toolbar_Actions > .Search {
   flex: 0 1 14rem;
-  margin-inline-start: auto;
+  min-width: min-content;
+  flex-wrap: nowrap;
 }
-.Toolbar > .Search > .Field_Search {
-  flex-basis: 0;
+.Toolbar_Actions .Field_Search {
+  min-width: 7rem;
+}
+.Toolbar_Actions .Search_Status {
+  flex: none;
+  white-space: nowrap;
 }
 
-/* The field itself is the search icon when space is tight. Focusing it
-   gives it the title's room, which it keeps while a query is active. */
+/* The field itself is the icon. Focus expands it in the same row. */
 @container toolbar (width < 36rem) {
-  .Toolbar > .Search:not([hidden]) {
-    flex: 1 1 10rem;
+  .Toolbar_Actions {
+    gap: .5rem;
   }
-  .Toolbar > .Search:has(.Field:placeholder-shown:not(:focus)) {
+  .Toolbar_Actions > .Search:has(.Field:placeholder-shown:not(:focus)) {
     flex: none;
-  }
-  .Toolbar > .Search > .Field_Search:has(.Field:placeholder-shown:not(:focus)) {
-    flex: none;
-    width: max(var(--control-height), var(--tap));
-    .Glyph {
+    min-width: 0;
+    .Field_Search {
+      flex: none;
+      min-width: 0;
+      width: max(var(--control-height), var(--tap));
+    }
+    > .Glyph {
       inset-inline-start: 50%;
       translate: -50% 0;
     }
@@ -105,41 +130,74 @@
       color: transparent;
     }
   }
-  .Toolbar:has(> .Search:not([hidden]) .Field:is(:focus, :not(:placeholder-shown))) > .Toolbar_Text {
+  .Toolbar_Actions:has(> .Search:not([hidden]) .Field:is(:focus, :not(:placeholder-shown))) {
+    flex-grow: 1;
+  }
+  .Toolbar_Actions > .Search {
+    flex-grow: 1;
+  }
+  .Toolbar:not(:has(.Tabs-page:not([hidden]))):has(.Search:not([hidden]) .Field:is(:focus, :not(:placeholder-shown))) > .Toolbar_Text {
     position: absolute;
     clip-path: inset(50%);
   }
 }
 @container toolbar (width < 23rem) {
-  .Toolbar > .Button:has(> .Icon) > .Toolbar_Label {
+  .Toolbar_Actions > .Button:has(> .Icon) > .Toolbar_Label {
     position: absolute;
     clip-path: inset(50%);
   }
+  .Toolbar_Actions:has(> .Tabs-page:not([hidden])) {
+    gap: .375rem;
+  }
+  .Toolbar_Actions > .Tabs-page > .Tabs_Tab {
+    padding-inline: .375rem;
+  }
+  .Toolbar_Actions .Field_Search {
+    min-width: 5rem;
+  }
+  .Field_Search:has(.Field:is(:focus, :not(:placeholder-shown))) {
+    > .Glyph {
+      display: none;
+    }
+    .Field {
+      padding-inline-start: .5rem;
+    }
+    .Field::placeholder {
+      font-size: .8rem;
+    }
+  }
 }
 
-/* Page tabs sit on the panel edge. If the heading and tabs no longer fit,
-   move the whole group to the right of a second line. */
-.Toolbar:has(> .Tabs-page:not([hidden])) {
+/* Only the selection extends to the panel. The tab's label and hit area
+   stay level with the controls beside it. */
+.Toolbar:has(.Tabs-page:not([hidden])) {
   flex-wrap: wrap;
   row-gap: var(--half-gap);
   background: var(--surface-fill, var(--surface));
 }
-.Toolbar > .Tabs-page {
+.Toolbar:has(.Tabs-page:not([hidden])) > .Toolbar_Text {
+  flex-basis: 8rem;
+}
+.Toolbar_Actions:has(> .Tabs-page:not([hidden])) {
+  flex-grow: 1;
   align-self: flex-end;
-  margin-inline-start: auto;
-  margin-bottom: calc(-1 * var(--toolbar-padding-block));
-  justify-content: flex-end;
+}
+.Toolbar_Actions > .Tabs-page {
   flex-wrap: nowrap;
 }
-.Toolbar > .Tabs-page[hidden] {
+.Toolbar_Actions > .Tabs-page[hidden] {
   display: none;
 }
 .Tabs-page > .Tabs_Tab {
   flex: none;
-  min-height: max(var(--tap), 2.5rem);
+  min-height: 0;
   margin: 0;
-  padding: .5rem .6rem;
+  padding: 0 .6rem;
   font-size: var(--small);
+  white-space: nowrap;
+}
+.Toolbar_Actions > .Tabs-page > .Tabs_Tab > .Surface_Selection {
+  bottom: calc(-1 * var(--toolbar-padding-block));
 }
 .Tabs-page > .Tabs_Tab-on {
   cursor: default;

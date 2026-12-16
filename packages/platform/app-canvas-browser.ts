@@ -353,7 +353,7 @@ export let chooseCanvas = (
         ),
       )
       slot.before(root)
-      let bar = frame.querySelector('.Frame_Bar')
+      let bar = frame.querySelector('.Frame_Bar .Toolbar_Actions')
       bar?.insertBefore(
         element(doc, showing(app)),
         bar.querySelector('.Frame_AsideTools'),
