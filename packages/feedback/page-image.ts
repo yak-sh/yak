@@ -21,7 +21,13 @@ let restore = (copy: Document) => {
 
 /** The whole viewport at the device's pixel ratio, so its words read as
  * sharp as on the screen. A page may omit protected assets. Form values and
- * the chat stay out. */
+ * the chat stay out.
+ *
+ * The copy of the page is laid out at the page's own size (its layout
+ * viewport), and the picture is the part the person sees (the visual
+ * viewport). A phone's keyboard or a pinch shrinks the window's inner size
+ * to what is seen: a copy laid out that small draws a full-height app only
+ * that tall, and the part seen, further down, came out white. */
 export let pageImage = async (
   doc: Document,
   render: typeof paint = paint,
@@ -29,13 +35,15 @@ export let pageImage = async (
   let win = doc.defaultView!
   let width = win.innerWidth, height = win.innerHeight
   if (!width || !height) return null
+  let root = doc.documentElement
+  let seen = win.visualViewport
   let canvas = await render(doc.body, {
-    x: win.scrollX,
-    y: win.scrollY,
+    x: seen?.pageLeft ?? win.scrollX,
+    y: seen?.pageTop ?? win.scrollY,
     width,
     height,
-    windowWidth: width,
-    windowHeight: height,
+    windowWidth: Math.max(width, root?.clientWidth ?? 0),
+    windowHeight: Math.max(height, root?.clientHeight ?? 0),
     scrollX: win.scrollX,
     scrollY: win.scrollY,
     scale: snapshotScale(win.devicePixelRatio),
