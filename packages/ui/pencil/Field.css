@@ -5,11 +5,11 @@
 .Field {
   min-width: 0;
   max-width: 100%;
-  padding: 0 var(--control-pad-inline, .75rem);
-  color: var(--text);
-  font: inherit;
   line-height: 1.25;
   vertical-align: middle;
+}
+.Field:where(:not(.Field-bare)) {
+  padding: 0 var(--control-pad-inline, .75rem);
 }
 /* A textarea fills its available width and grows from one line, as tall as
    a press beside it, to its height limit, where it starts to scroll. */
@@ -25,18 +25,4 @@ textarea.Field {
 .Field:disabled {
   opacity: .55;
   cursor: not-allowed;
-}
-/* A bare field belongs inside a part already drawn: no well, no edge. */
-.Field-bare,
-.Field-bare:focus-visible {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  filter: none;
-}
-
-.Field {
-  text-align: left;
 }

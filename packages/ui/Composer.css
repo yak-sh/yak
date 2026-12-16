@@ -81,11 +81,6 @@
   display: grid;
   min-width: 0;
 }
-.Composer_Well:focus-within {
-  border-color: var(--accent);
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
 .Composer_Well > .Attachments {
   padding: 0 var(--half-gap, .5rem) var(--half-gap, .5rem);
 }

@@ -260,9 +260,12 @@ What moves:
   `--press-tint` between `--hover` and `--pressed`. Swapping gradients flickers.
 - Page tabs and sidebar entries share `navigationTab` for selection, hover and
   press feedback. Keep link colors and underlines off tabs even with an `href`.
-- Use the inset `Surface.Well` for text inputs and textareas. Focus draws a ring
-  outside the well so its inner shadow stays visible. Selects and menu buttons
-  share the raised `Surface.Press` with other buttons.
+- Use the inset `Surface.Well` for text inputs and textareas. Focus draws one
+  ring over the edge of the well. For a composite field, put a bare input inside
+  the well so the outer edge alone shows focus. Selects and menu buttons share
+  the raised `Surface.Press` with other buttons.
+- The menu list sets its own type and spacing so a menu opened from a caption
+  looks the same as one opened from a card.
 - The menu icon turns ⋯ to ⋮ as its menu opens. Check marks spring in when a
   check is selected or a copy succeeds (`Done`).
 
@@ -537,9 +540,10 @@ forms and focus. Neither helper imports the kit registry.
 
 The [Clover guide](/ui?theme=clover&skin=clover) shows the `clover` theme and
 `cloverSkin` together. The skin paints linen behind smooth cards and raised
-buttons. The current sidebar tab joins the panel, continuing its texture. The
-native host uses the same skin with `cloverLight` or `clover.colors` (dark).
-`--bubble` and `Colors.bubble` give the reader’s messages a distinct background.
+buttons. Static cards have a softer edge and shadow than clickable cards. The
+current sidebar tab joins the panel, continuing its texture. The native host
+uses the same skin with `cloverLight` or `clover.colors` (dark). `--bubble` and
+`Colors.bubble` give the reader’s messages a distinct background.
 
 ### Pencil and fine line
 

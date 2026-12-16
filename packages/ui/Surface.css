@@ -276,8 +276,8 @@ summary:is(.Setup_Line, .Setup_Head),
   padding-inline: var(--control-pad-inline, 1em);
   cursor: pointer;
 }
-/* The focus ring sits outside a typing field's inset face. */
-:where(.Surface_Well, .Field, [data-yak-kit] :is(textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
+/* Draw focus over the field edge, keeping the same space at rest. */
+:where(.Surface_Well, .Field, .Pills-field, [data-yak-kit] :is(textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
   border: var(--edge-width) solid var(--edge-color);
   border-radius: var(--radius);
   background: var(--well);
@@ -286,9 +286,8 @@ summary:is(.Setup_Line, .Setup_Head),
   font: inherit;
   filter: var(--well-filter);
   &:is(:focus-within, [data-example='focus']):not(.Field-bare) {
-    border-color: var(--accent);
     outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    outline-offset: -2px;
   }
 }
 

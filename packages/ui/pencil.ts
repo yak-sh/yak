@@ -38,7 +38,7 @@ export let pencil: Skin = {
   SideNav: { over: at('./pencil/SideNav.css') },
   Body: { over: at('./pencil/Body.css') },
   Field: {
-    css: at('./pencil/Field.css'),
+    over: at('./pencil/Field.css'),
     native: (c) => fields(c, edge(c)),
   },
   Select: { native: (c) => selects(c, press(c)) },
