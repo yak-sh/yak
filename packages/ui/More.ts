@@ -4,8 +4,8 @@
  * `More.Body` what it holds. Whether it starts open is the caller's.
  *
  * `More-row` is a row of a list that opens in place: its line in the text's
- * ink across the row, each part on it kept to one line, its last part (a
- * time) at the far side, and what it holds under a rule.
+ * ink across the row, its last part (a time) at the far side, and what it
+ * holds under a rule. A `Rows.Name` with `line` wraps once the row opens.
  *
  * `More-quiet` is a step in a conversation: a muted line with a chevron after it,
  * and what it holds under a rule, at the size it is drawn. `More-on` is one
@@ -133,7 +133,7 @@ export let specimens = (): Specimen[] => [
       ),
       row(
         ['active'],
-        'Looking into the slow map',
+        'Looking into why the map loads slowly when you open it on your phone',
         '2026-11-09T15:30:00Z',
       ),
       row(

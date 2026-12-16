@@ -78,13 +78,8 @@
   color: var(--accent);
 }
 
-/* A row of a list that opens in place: its line across the row in the
-   text's ink, each part on one line
-   (what it says cut short where it runs past), its last part at the far
-   side, and what it holds under a rule. It is lit as a list's rows are
-   (Rows.css). */
-/* It takes the width of the line it is in and never asks for more: what it
-   says is cut short instead. */
+/* A row that opens in place. Its name fits one line until opened (Rows.css),
+   its last part stays at the far side and its body sits under a rule. */
 .More-row {
   flex: 1 1 100%;
   min-width: 0;

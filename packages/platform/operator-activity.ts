@@ -1,6 +1,12 @@
-import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { line } from '@yaks/query'
-import { type Occurrence, type Wake, watchOf } from '@yaks/wake'
+import { type Bundle, type Comp, type Graph, minted } from '@yaks/graph'
+import { SHORT } from '@yaks/id'
+import { compares, line, parse } from '@yaks/query'
+import {
+  type Occurrence,
+  type Wake,
+  type Watch,
+  watchOf,
+} from '@yaks/wake'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Tool } from '@yaks/session'
 import { summary } from './dashboard.ts'
@@ -45,7 +51,7 @@ export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
 /** A piece of the Operator's work as its list draws it: what it says in a
  * line (its report's first sentence, or its name while it has none), what it
  * was about when that is something else (the request, the watch), how it
- * stands, when, its whole report, and the conversation it opens. */
+ * stands, when, its report or change count, and the conversation it opens. */
 export type ActivityItem = {
   id: string
   title: string
@@ -94,36 +100,83 @@ let item = (
   extra: Omit<ActivityItem, 'id'>,
 ): ActivityItem => ({ id: b.entity.eid, ...extra })
 
-let code = (v?: string | null) => v ? '`' + v + '`' : undefined
+// An instruction can itself contain the query or a reference for the Operator.
+let prose = (value: unknown, query?: string) => {
+  let words = text(value)
+  if (!words || query && words.includes(query)) return
+  if (
+    words.match(/#?[\da-f-]{6,}/gi)?.some((s) =>
+      SHORT.test(s) || minted(s.replace(/^#/, ''))
+    )
+  ) return
+  return words
+}
 
-// What a wake is, in words: why it was set, what it starts a helper for, or
-// what the call it makes says (a reminder's text), else the tool it calls.
-let named = (wake: Wake, tool?: string, args?: unknown) =>
-  wake.note || (wake.brief && summary(wake.brief, Infinity)) ||
-  Object.values(args && typeof args == 'object' ? args : {})
-    .map(text).find(Boolean) ||
-  (tool && `Calls ${tool}`) || undefined
+let named = (wake: Wake, query?: string) => {
+  let brief = prose(wake.brief, query)
+  return prose(wake.note, query) || (brief && summary(brief, Infinity))
+}
 
-let watching = (row: Bundle, tool?: string) => {
+// Only positive filters name the subject. An older subscription can still
+// be listed after its syntax retires.
+let subject = (query: string) => {
+  try {
+    for (let clause of parse(query).clauses) {
+      if (clause.kind != 'pred' || clause.op != '!' && !compares(clause)) {
+        continue
+      }
+      let [name] = clause.path
+      if (name != 'entity' && name != 'in') return name
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+  }
+}
+
+let describes = ({ query, record_only }: Watch) => {
+  let name = subject(query)
+  if (name == 'operator_approval') {
+    return {
+      title: 'Watching for an approval decision',
+      detail: record_only
+        ? 'Records whether the request is approved or declined.'
+        : 'Follows up when the request is approved or declined.',
+    }
+  }
+  let topic = name == 'member'
+    ? 'membership changes'
+    : name == 'operator_request'
+    ? 'changes to requests'
+    : name && /^[a-z]+$/.test(name)
+    ? `${name} updates`
+    : 'changes'
+  return {
+    title: `Watching for ${topic}`,
+    detail: record_only
+      ? `Records ${topic} in Activity.`
+      : `Watches for ${topic} and follows up.`,
+  }
+}
+
+let watching = (row: Bundle) => {
   let wake = row.wake as Wake
   let watch = watchOf(row)
+  let description = watch && describes(watch)
+  let args = comp(row, 'call').args as Comp | undefined
   return item(row, {
-    title:
-      named(wake, tool ?? watch?.tool ?? undefined, comp(row, 'call').args) ??
-        (watch ? 'Watching for changes' : 'Scheduled work'),
+    title: named(wake, watch?.query) ?? description?.title ??
+      prose(args?.text) ?? prose(args?.message) ?? 'Scheduled work',
     at: wake.at ?? undefined,
     standing: 'waiting',
     detail: [
-      wake.brief,
-      watch &&
-      (watch.record_only ? 'Records each change.' : 'Acts on each change.'),
-      code(watch?.query),
-      wake.every && `Every ${code(wake.every)}`,
+      prose(wake.brief, watch?.query),
+      description?.detail,
+      wake.every && `Every ${wake.every}`,
     ].filter(Boolean).join('\n\n') || undefined,
   })
 }
 
-let occurrence = (row: Bundle, wake?: Wake, outcome?: Bundle) => {
+let occurrence = (row: Bundle, source?: Bundle, outcome?: Bundle) => {
   let run = row.occurrence as Occurrence
   let detail = row.operator_watch || row.failed || run.error
     ? undefined
@@ -131,7 +184,8 @@ let occurrence = (row: Bundle, wake?: Wake, outcome?: Bundle) => {
       (outcome && text(comp(outcome, 'content').body))
   let label = row.operator_watch
     ? 'A watch fired'
-    : (wake && named(wake)) ?? text(comp(row, 'doc').title)
+    : (source && named(source.wake as Wake, watchOf(source)?.query)) ??
+      prose(comp(row, 'doc').title)
   return item(row, {
     ...told(label, 'Scheduled work', detail),
     at: run.at,
@@ -165,7 +219,7 @@ export let operatorActivity = async (
 ): Promise<Activity> => {
   let [watches, runs, deliveries, requests, waits] = await Promise.all([
     g.read(
-      line`.wake.for=${person}&(.wake.at|.watch)&.order=wake.at&.limit=16&*`,
+      line`.wake.for=${person}&(.wake.at|.watch)&.order=wake.at&.limit=16&.fields=wake,watch.query,watch.record_only,call.args`,
     ),
     g.read(
       line`.occurrence&.operator_session.channel!=error&(.operator_watch.person=${person}|.operator_session.person=${person})&.order=-occurrence.at&.limit=12&*`,
@@ -192,10 +246,7 @@ export let operatorActivity = async (
   let woke = [
     ...new Set(runs.map((b) => (b.occurrence as Occurrence).wake)),
   ].filter(Boolean)
-  let tools = [
-    ...new Set(watches.map((b) => text(comp(b, 'call').to))),
-  ].filter((x) => x != undefined)
-  let [answers, outputs, helpers, replies, wakes, called] = await Promise.all([
+  let [answers, outputs, helpers, replies, wakes] = await Promise.all([
     ids.length
       ? g.read(
         line`.operator_answer.request=${ids}&.fields=operator_answer,failed`,
@@ -209,8 +260,9 @@ export let operatorActivity = async (
       : [],
     children.length ? g.get(children, ['doc']) : [],
     Promise.all(children.map((child) => replied(g, child))),
-    woke.length ? g.get(woke, ['wake']) : [],
-    tools.length ? g.get(tools, ['tool']) : [],
+    woke.length
+      ? g.read(line`.entity.eid=${woke}&.fields=wake,watch.query`)
+      : [],
   ])
   let answered = new Map(
     answers.map((b) => [comp(b, 'operator_answer').request, b]),
@@ -220,10 +272,7 @@ export let operatorActivity = async (
     helpers.map((b) => [b.entity.eid, text(comp(b, 'doc').title)]),
   )
   let reply = new Map(children.map((child, i) => [child, replies[i]]))
-  let wakeOf = new Map(wakes.map((b) => [b.entity.eid, b.wake as Wake]))
-  let toolOf = new Map(
-    called.map((b) => [b.entity.eid, text(comp(b, 'tool').name)]),
-  )
+  let wakeOf = new Map(wakes.map((b) => [b.entity.eid, b]))
   let activity = [
     ...runs.map((row) =>
       occurrence(
@@ -290,9 +339,7 @@ export let operatorActivity = async (
           open: text(comp(row, 'entry').session),
         })
       }),
-      ...watches.map((row) =>
-        watching(row, toolOf.get(text(comp(row, 'call').to) ?? ''))
-      ),
+      ...watches.map(watching),
     ],
     activity,
   }

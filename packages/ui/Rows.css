@@ -236,6 +236,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.More-row[open] > .More_Summary > .Rows_Name-line {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .Rows_Status,
 .Rows_Actions {
   grid-area: 1 / 4;
