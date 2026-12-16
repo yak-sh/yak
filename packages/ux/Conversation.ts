@@ -256,6 +256,12 @@ let rowsOf = (el: HTMLElement): Element[] => {
   return list ? rowsIn(list) : []
 }
 
+// Whether the oldest row drawn stands hidden in a closed fold. Earlier lines
+// would stand hidden in it too, so none is brought to fill the pane: brought,
+// every line of a long conversation would be read and drawn, never seen.
+let foldedFirst = (el: HTMLElement): boolean =>
+  el.contains(rowsOf(el)[0]?.closest('[data-folded]') ?? null)
+
 export let transcriptRow = (
   line: Line,
   divider?: ReactNode,
@@ -552,7 +558,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       idle: () => unseen() || !!covered(),
       older: () => {
         let { earlier, asked, drawn } = at.current
-        if (!earlier || asked == drawn) return
+        if (!earlier || asked == drawn || foldedFirst(el)) return
         at.current.asked = drawn
         at.current.older()
       },
