@@ -3,7 +3,7 @@ import { mint } from '@yaks/graph'
 import { managePath, taskEntityPath } from '@yaks/platform/routes'
 import { SEARCH } from '@yaks/platform/site-nav'
 import { test } from '@yaks/testing'
-import type { Destination } from '@yaks/ux/jump'
+import type { Choice, Destination } from '@yaks/ux/jump'
 import { parseHTML } from 'linkedom'
 import { connector, kernel, plainPage } from './probe.ts'
 
@@ -116,4 +116,42 @@ test('a private app and its data are visible to its readers and absent from publ
   })
   assertEquals(response.status, 200)
   await response.body?.cancel()
+})
+
+test('search choices follow a person across sign-ins, never another account', async () => {
+  let other = await k.account(owner.email)
+  let choices = async (cookie?: string): Promise<Choice[]> => {
+    let answer = await get(SEARCH + '?source=choices', cookie)
+    assertEquals(answer.status, 200)
+    assertStringIncludes(answer.headers.get('cache-control') ?? '', 'no-store')
+    return answer.json()
+  }
+  let choose = async (q: string, cookie?: string) => {
+    let answer = await k.at(k.host, SEARCH, {
+      method: 'POST',
+      headers: cookie ? { cookie } : {},
+      body: new URLSearchParams({
+        q,
+        href: '/updates',
+        person: neighbor.person,
+        at: 'forged',
+      }),
+    })
+    assertEquals(answer.status, 204)
+  }
+  await choose('ignored')
+  await Promise.all([
+    choose('  "All  Updates" ', owner.cookie),
+    choose('upd', other.cookie),
+  ])
+  let rows = await choices(other.cookie)
+  assertEquals(rows.length, 2)
+  assertEquals(rows.map((r) => r.q).sort(), ['all updates', 'upd'])
+  for (let row of rows) {
+    assertEquals(row.href, '/updates')
+    assert(Number.isFinite(Date.parse(row.at)))
+  }
+  assertEquals(await choices(owner.cookie), rows)
+  assertEquals(await choices(neighbor.cookie), [])
+  assertEquals(await choices(), [])
 })

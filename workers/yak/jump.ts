@@ -1,11 +1,12 @@
 // Compose search with the same reads used to draw the destinations.
-import { searchResponse } from '@yaks/platform/jump'
+import { searchChoices, searchResponse } from '@yaks/platform/jump'
 import { publicPages } from '@yaks/platform/jump-docs'
 import type { Destination } from '@yaks/ux/jump'
 import { caught } from '@yaks/workerd/defects'
 import { type Directory, type Seat } from './directory.ts'
 import type { Env } from './env.ts'
 import { sessionAt } from './session.ts'
+import { meta } from './speaks.ts'
 import { connectionResults, directoryResults, picks } from './side.ts'
 import { updatesAcross } from './updates.ts'
 import { operatorDoor } from './build-door.ts'
@@ -18,14 +19,33 @@ import { PATHS } from './variant.ts'
 import { RENDERED, SITE } from './seo.ts'
 import { listedPages } from './publisher-page.ts'
 
-export let search = async (req: Request, env: Env, dir: Directory) => {
+export let search = async (
+  req: Request,
+  env: Env,
+  dir: Directory,
+  form?: FormData,
+) => {
   let session = await sessionAt(req, env, null, dir)
   let person = session?.person
+  let params = new URL(req.url).searchParams
+  if (form || params.get('source') == 'choices') {
+    return searchChoices(
+      meta(env),
+      person,
+      form
+        ? {
+          href: String(form.get('href') ?? ''),
+          q: String(form.get('q') ?? ''),
+          at: new Date(env.CLOCK?.now() ?? Date.now()).toISOString(),
+        }
+        : undefined,
+    )
+  }
   let seat = ({ space, role }: Seat) => ({
     space,
     who: { person: person!, role, until: session!.exp },
   })
-  return searchResponse<Seat>(new URL(req.url).searchParams, {
+  return searchResponse<Seat>(params, {
     pages: () => publicPages([...SITE, ...PATHS], RENDERED, PAGES, pathOf),
     listings: (q) => listedPages(dir, env, q),
     report: caught,

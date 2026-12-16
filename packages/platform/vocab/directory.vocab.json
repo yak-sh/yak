@@ -6,6 +6,37 @@
   },
   "title": "directory",
   "$defs": {
+    "search_choices": {
+      "$id": "urn:uuid:4d31fd01-ae67-4050-a65d-2c63b4daa8ba",
+      "description": "A person's recent selections from site search. The palette reads the list together to rank the destinations the person can still open.",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "identity": ["person"],
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:9dd9e563-5b1e-4304-9033-4f5dd79eeb36",
+          "type": "string",
+          "stamped": true,
+          "ref": "person",
+          "death": "cascade"
+        },
+        "recent": {
+          "$id": "urn:uuid:6b2b26a2-a61e-427f-8abe-410d1093805c",
+          "type": "array",
+          "stamped": true,
+          "items": {
+            "type": "object",
+            "properties": {
+              "href": { "type": "string" },
+              "q": { "type": "string" },
+              "at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
     "plan_invoice": {
       "$id": "urn:uuid:db7142b7-4f34-414b-91b7-cc4289984fab",
       "component": true,

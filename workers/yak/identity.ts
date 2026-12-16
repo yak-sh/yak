@@ -1884,8 +1884,13 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     })
   }
 
-  if (path == SEARCH && req.method == 'GET') {
-    return (await import('./jump.ts')).search(req, env, dirOf(env))
+  if (path == SEARCH && (req.method == 'GET' || req.method == 'POST')) {
+    return (await import('./jump.ts')).search(
+      req,
+      env,
+      dirOf(env),
+      req.method == 'POST' ? form : undefined,
+    )
   }
 
   // The site's navigation learns the Dashboard it opens, and wakes that

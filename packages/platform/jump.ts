@@ -1,13 +1,58 @@
 /** Destinations visible to one browser. The host supplies the ordinary
  * page reads, bound to that browser's session. @module */
-import type { Destination } from '@yaks/ux/jump'
+import { named } from '@yaks/fts/term'
+import { Stale } from '@yaks/graph/errors'
+import { eidOf } from '@yaks/graph/identity'
+import { token } from '@yaks/graph/sha256'
 import { writes } from '@yaks/member/words'
-import { managePath, viewTitles } from './routes.ts'
+import { line } from '@yaks/query'
+import type { Choice, Destination } from '@yaks/ux/jump'
+import { directoryDoc } from './directory-vocab.ts'
+import { KERNEL, type Meta } from './meta.ts'
+import { managePath } from './routes.ts'
 import type { Role, Space } from './directory-types.ts'
 import { pageDestinations } from './jump-pages.ts'
 import { updateResults } from './jump-updates.ts'
 import type { Placed } from './updates-view.ts'
 import type { Picked } from './side-rows.ts'
+
+let choicesOf = eidOf(directoryDoc, 'search_choices')
+
+/** The signed-in person's selections. These score current links and never
+ * supply a destination. Keep only the latest choices, across all devices. */
+export let searchChoices = async (
+  store: Meta,
+  person?: string,
+  pick?: Choice,
+): Promise<Response> => {
+  let empty = () => new Response(null, { status: 204 })
+  let list = (rows: Choice[]) =>
+    Response.json(rows, { headers: { 'cache-control': 'private, no-store' } })
+  if (!person) return pick ? empty() : list([])
+  if (pick && (!pick.href || pick.href.length > 2048)) return empty()
+  let eid = choicesOf(person)
+  for (;;) {
+    let [row] = await store.query(
+      line`.entity.eid=${eid}&?search_choices`,
+      { live: true },
+    )
+    let had = (row?.search_choices as { recent: Choice[] } | undefined)?.recent
+    if (!pick) return list(had ?? [])
+    let q = named(pick.q).toLowerCase().replace(/\s+/g, ' ').slice(0, 120)
+    let recent = [{ ...pick, q }, ...had ?? []].slice(0, 128)
+    try {
+      await store.apply([{
+        entity: { eid },
+        search_choices: { person, recent },
+        $was: { search_choices: { recent: token(had) } },
+      }], KERNEL)
+      return empty()
+    } catch (error) {
+      // Simultaneous choices on two devices both count.
+      if (!(error instanceof Stale)) throw error
+    }
+  }
+}
 
 type Seat = { space: Space; role: Role }
 type Reader<S extends Seat> = {
@@ -73,8 +118,10 @@ export let searchResponse = async <S extends Seat>(
         await reader.support(space)
           ? [{
             title: 'Contact support',
-            group: `Page · ${space.title || space.slug}`,
-            subtitle: viewTitles.billing,
+            group: 'Page',
+            family: 'support',
+            space: { slug: space.slug, title: space.title || space.slug },
+            subtitle: space.title || space.slug,
             href: managePath('billing', space.slug),
             keywords: 'billing',
           }]
