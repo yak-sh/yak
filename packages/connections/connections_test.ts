@@ -2067,7 +2067,16 @@ test('a brokered sign-in is settled at its broker, and its token is the brokerâ€
   // Kept while it is good; asked again of the broker once it is refused.
   assertEquals(await credential(c, eid), 'T1')
   let asked = nango.asked.length
-  assertEquals(await credential(c, eid), 'T1')
+  // A good token is read without taking the vault's lock: a turn's calls
+  // through one connection do not queue behind each other.
+  let lock = c.vault.lock, locked = 0
+  c.vault.lock = (k, fn) => (locked++, lock(k, fn))
+  assertEquals(
+    await Promise.all([1, 2, 3].map(() => credential(c, eid))),
+    ['T1', 'T1', 'T1'],
+  )
+  assertEquals(locked, 0)
+  c.vault.lock = lock
   assertEquals(nango.asked.length, asked)
   token = 'T2'
   assertEquals(await refresh(c, eid, 'T1'), 'T2')

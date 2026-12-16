@@ -2385,10 +2385,10 @@ export let loginCredential = async (
 }
 
 let granted = async (c: Ctx, b: Bundle): Promise<string | undefined> => {
-  let raw = await reveal(c.vault, nameOf(b), { env: () => undefined })
   if (comp(b, CONNECTION).broker) {
     return marking(c, b, () => brokered(c, b))
   }
+  let raw = await reveal(c.vault, nameOf(b), { env: () => undefined })
   if (raw && !raw.trimStart().startsWith('{')) return raw
   let oauth = await signIn(c, b)
   return marking(c, b, oauth.token)
@@ -2416,17 +2416,24 @@ let keptGrant = (
 // minute more, else the broker's, which the broker refreshes when it is due;
 // with `stale`, a new one unless another caller already replaced it. The
 // connection is asked of the broker it was made through, by what that broker
-// called its integration then, whatever its integration names now.
-let brokered = (c: Ctx, b: Bundle, stale?: string) => {
+// called its integration then, whatever its integration names now. A good
+// token is read without the vault's lock, as @yaks/oauth's `token` reads one:
+// the lock is for the refresh alone, so a turn's many calls through one
+// connection do not each take a lease in turn.
+let brokered = async (c: Ctx, b: Bundle, stale?: string) => {
   let now = (c.now ?? Date.now)()
-  return keeping(c, b).update(
+  let good = (r: Tokens & Kept) =>
+    !!r.access_token &&
+    (stale
+      ? r.access_token != stale
+      : !!r.expires_at && r.expires_at - now > 60_000)
+  let kept = keeping(c, b)
+  let r = await kept.read(nameOf(b))
+  if (r && good(r)) return r.access_token
+  return kept.update(
     nameOf(b),
     async (r) => {
-      let good = r.access_token &&
-        (stale
-          ? r.access_token != stale
-          : r.expires_at && r.expires_at - now > 60_000)
-      if (good) return r.access_token
+      if (good(r)) return r.access_token
       let { broker, integration, id } = r
       if (!broker || !integration || !id) {
         throw new Error(`${nameOf(b)} names no connection at its broker`)
