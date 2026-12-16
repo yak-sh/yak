@@ -30,7 +30,12 @@ import {
   textOf,
   type Tool,
 } from '@yaks/session'
-import { familyProvider } from './app-models.ts'
+import {
+  familyOutput,
+  familyProvider,
+  modelFamilies,
+  type ModelFamily,
+} from './app-models.ts'
 
 export const DESIGN_FAMILY = 'astra'
 export const DESIGN_PROVIDER = familyProvider(DESIGN_FAMILY)
@@ -87,21 +92,45 @@ export let designModelSet = (
   },
 })
 
-/** Keep the family selector in force while its release answers this work. */
-export let usingForDesign = async (
+/** The families a helper can be started on by name: text families whose
+ * releases the Operator's own catalogue prices (Vertex lists its own). */
+export const HELPER_FAMILIES: readonly ModelFamily[] = modelFamilies.filter(
+  (family) =>
+    familyOutput(family) == 'text' && familyProvider(family) != 'vertex-ai',
+)
+
+/** The helper family a spawn names: by its name, by Claude's own short name
+ * (`haiku` for claude-haiku), or by its model row's id. */
+export let helperFamily = (model: unknown): ModelFamily | undefined =>
+  HELPER_FAMILIES.find((family) =>
+    model == family || `claude-${model}` == family ||
+    model == identityEid(MODEL, [family])
+  )
+
+/** Keep a family's selector in force while its release answers this work. */
+export let usingFamily = async (
   g: Pick<Graph, 'apply' | 'get'>,
+  family: ModelFamily,
   using?: Comp,
 ): Promise<Comp> => {
-  let provider = identityEid(PROVIDER, [DESIGN_PROVIDER])
+  let vendor = familyProvider(family)
+  let provider = identityEid(PROVIDER, [vendor])
+  let model = identityEid(MODEL, [family])
   let rows = [
-    { entity: { eid: provider }, provider: { name: DESIGN_PROVIDER } },
-    designModelRow,
+    { entity: { eid: provider }, provider: { name: vendor } },
+    { entity: { eid: model }, model: { name: family } },
   ]
   if ((await g.get(rows.map((row) => row.entity.eid))).length < rows.length) {
     await g.apply(rows, { trusted: true })
   }
-  return { ...using, provider, model: DESIGN_MODEL }
+  return { ...using, provider, model }
 }
+
+/** Keep the design family in force while its release answers this work. */
+export let usingForDesign = (
+  g: Pick<Graph, 'apply' | 'get'>,
+  using?: Comp,
+): Promise<Comp> => usingFamily(g, DESIGN_FAMILY, using)
 
 /** The latest request and up to three of the requests that give it meaning. */
 export let workWords = async (

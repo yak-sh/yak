@@ -53,8 +53,11 @@ provider, pass the family’s `provider` as well.
 | --------------- | ----------- | ------ |
 | `astra`         | `openai`    | Text   |
 | `sol`           | `openai`    | Text   |
+| `terra`         | `openai`    | Text   |
+| `luna`          | `openai`    | Text   |
 | `claude-opus`   | `anthropic` | Text   |
 | `claude-sonnet` | `anthropic` | Text   |
+| `claude-haiku`  | `anthropic` | Text   |
 | `claude-fable`  | `anthropic` | Text   |
 | `gemini`        | `vertex-ai` | Text   |
 | `gpt-image`     | `openai`    | Image  |
@@ -64,6 +67,12 @@ The provider is optional for these names. When a newer priced model row is added
 to `yak/platform`, new turns using the same family name select that version. The
 selected version's price applies to the space budget. To pin a version, specify
 its exact model name, such as `gpt-6.3-astra` or `gpt-image-2.6-flare`.
+
+Within each provider, the text families run from strongest to fastest and
+cheapest: `astra`, `sol`, `terra`, `luna` from OpenAI, and `claude-fable`,
+`claude-opus`, `claude-sonnet`, `claude-haiku` from Anthropic. `luna` and
+`claude-haiku` suit quick, high-volume work such as sorting, tagging and short
+replies.
 
 To populate a model picker, import `modelFamilies` from `./api/client.js`. The
 array contains the family names that `using.model` accepts.

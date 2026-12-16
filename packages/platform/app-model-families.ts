@@ -1,14 +1,26 @@
-// A model selector's provider and version pattern. The first group names the
-// release. Apps can pin snapshots and specialized variants by exact name.
+// A model selector's provider, version pattern and output. The first group
+// names the release. Apps can pin snapshots and specialized variants by exact
+// name.
 export const families = {
-  astra: ['openai', /^gpt-(\d+(?:\.\d+)*)-astra$/],
-  sol: ['openai', /^gpt-(\d+(?:\.\d+)*)-sol$/],
-  'claude-opus': ['anthropic', /^claude-opus-(\d+(?:-\d{1,3})*)$/],
-  'claude-sonnet': ['anthropic', /^claude-sonnet-(\d+(?:-\d{1,3})*)$/],
-  'claude-fable': ['anthropic', /^claude-fable-(\d+(?:-\d{1,3})*)$/],
-  gemini: ['vertex-ai', /^gemini-(\d+(?:\.\d+)*)(-flash-lite|-flash|-pro)?$/],
-  'nano-banana': ['vertex-ai', /^gemini-nano-banana-(\d+(?:\.\d+)*)$/],
-  'gpt-image': ['openai', /^gpt-image-(\d+(?:\.\d+)*)(-flare|-sunburst)?$/],
+  astra: ['openai', /^gpt-(\d+(?:\.\d+)*)-astra$/, 'text'],
+  sol: ['openai', /^gpt-(\d+(?:\.\d+)*)-sol$/, 'text'],
+  terra: ['openai', /^gpt-(\d+(?:\.\d+)*)-terra$/, 'text'],
+  luna: ['openai', /^gpt-(\d+(?:\.\d+)*)-luna$/, 'text'],
+  'claude-opus': ['anthropic', /^claude-opus-(\d+(?:-\d{1,3})*)$/, 'text'],
+  'claude-sonnet': ['anthropic', /^claude-sonnet-(\d+(?:-\d{1,3})*)$/, 'text'],
+  'claude-haiku': ['anthropic', /^claude-haiku-(\d+(?:-\d{1,3})*)$/, 'text'],
+  'claude-fable': ['anthropic', /^claude-fable-(\d+(?:-\d{1,3})*)$/, 'text'],
+  gemini: [
+    'vertex-ai',
+    /^gemini-(\d+(?:\.\d+)*)(-flash-lite|-flash|-pro)?$/,
+    'text',
+  ],
+  'nano-banana': ['vertex-ai', /^gemini-nano-banana-(\d+(?:\.\d+)*)$/, 'image'],
+  'gpt-image': [
+    'openai',
+    /^gpt-image-(\d+(?:\.\d+)*)(-flare|-sunburst)?$/,
+    'image',
+  ],
 } as const
 
 export type ModelFamily = keyof typeof families

@@ -20,6 +20,10 @@ export let modelFamily = (name: unknown): ModelFamily | undefined =>
 
 export let familyProvider = (family: ModelFamily): string => families[family][0]
 
+/** Whether a family's releases answer with text or with images. */
+export let familyOutput = (family: ModelFamily): 'text' | 'image' =>
+  families[family][2]
+
 // Compare release numbers component by component, including 6.10 after 6.9.
 const versions = new Intl.Collator('en', { numeric: true })
 const variants = ['', '-flash-lite', '-flash', '-pro', '-flare', '-sunburst']
@@ -53,8 +57,11 @@ export let initialTextModels = (): Bundle[] =>
   [
     ['gpt-6.3-astra', 'openai', 1_050_000],
     ['gpt-6.2-sol', 'openai', 1_050_000],
+    ['gpt-6.1-terra', 'openai', 1_050_000],
+    ['gpt-6-luna', 'openai', 1_050_000],
     ['claude-opus-5-5', 'anthropic', 1_000_000],
     ['claude-sonnet-5-5', 'anthropic', 1_000_000],
+    ['claude-haiku-5-5', 'anthropic', 1_000_000],
     ['claude-fable-5-2', 'anthropic', 1_000_000],
   ].map(([release, vendor, context]) => {
     let name = String(release)
@@ -127,7 +134,7 @@ async (using, model, prior) => {
   }
   let [held, defaults] = await Promise.all([
     catalog(),
-    family == 'gpt-image' || vendor == 'vertex-ai'
+    familyOutput(family) == 'image' || vendor == 'vertex-ai'
       ? media(vendor).then((models) => models.map((m) => catalogRow(m, vendor)))
       : initialTextModels(),
   ])
@@ -150,7 +157,7 @@ async (using, model, prior) => {
   let picked = latestModel(family, [...all.values()])
   if (!picked) throw new ModelError('model', `No priced release of ${family}`)
   let listed = asListing(picked)
-  let listing = family == 'gpt-image' || family == 'nano-banana'
+  let listing = familyOutput(family) == 'image'
     ? { ...listed, modalities: ['image'] }
     : listed
   let row = catalogRow(listing, vendor)

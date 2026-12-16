@@ -349,12 +349,15 @@ test('machine-only finds the caller’s sole tunneled space without a personal s
   }
 })
 
-test('the Operator can choose the latest Astra and return its design on the first request', async () => {
+// The Operator spawns a helper on the family `named`, served by `provider`:
+// which release its helper asked, whether that release answered, what the
+// conversation said, and whether the space paid for it.
+let helperOn = async (named: string, release: string, provider: string) => {
   let result = 'Use a compact film list and a two-column detail view.'
   let calls: string[] = []
   let model = operatorModel((req) => {
     calls.push(req.model)
-    let items = req.model == 'gpt-6.3-astra' || promptOf(req).includes(result)
+    let items = req.model == release || promptOf(req).includes(result)
       ? [{ kind: 'assistant' as const, text: result }]
       : req.items.some((item) => item.kind == 'result')
       ? [{ kind: 'assistant' as const, text: '(listening)' }]
@@ -365,7 +368,7 @@ test('the Operator can choose the latest Astra and return its design on the firs
         args: JSON.stringify({
           title: 'Design the film diary',
           prompt: 'Design the film diary layout.',
-          model: DESIGN_FAMILY,
+          model: named,
           report: 'resume',
         }),
       }]
@@ -373,29 +376,42 @@ test('the Operator can choose the latest Astra and return its design on the firs
   })
   let routed = operating(operatorMemory(), env, {
     ...model,
-    providers: { openai: model.model },
+    providers: { openai: model.model, [provider]: model.model },
   })
   let before = (await dir.at(family.eid))!.meter?.models ?? 0
-  let request = 'Design a layout for my film diary.'
+  let request = `Design a layout for my film diary, on ${named}.`
   let out = await chatted(routed, { person: jeff }, family, { say: request })
   await drain(routed.store)
   let g = routed.store.g
   let [child] = await g.read(q`.spawned.parent=${out.session}`)
   let lines = await transcript(g, child.entity.eid)
-  assertEquals(
-    (lines.findLast((line) => line.ask)?.ask as Comp)?.to,
-    identityEid('model', ['gpt-6.3-astra']),
-  )
-  assertEquals(calls.includes('gpt-6.3-astra'), true)
   let chat = await transcript(g, out.session)
-  assertEquals(
-    chat.filter((line) => line.output && line.content && !line.notice)
+  return {
+    asked: (lines.findLast((line) => line.ask)?.ask as Comp)?.to,
+    answered: calls.includes(release),
+    said: chat.filter((line) => line.output && line.content && !line.notice)
       .map((line) => (line.content as Comp).body)
       .filter((text) => text != '(listening)'),
-    [result],
-  )
-  assertEquals((await dir.at(family.eid))!.meter!.models! > before, true)
-})
+    paid: (await dir.at(family.eid))!.meter!.models! > before,
+  }
+}
+
+for (
+  let [named, release, provider] of [
+    [DESIGN_FAMILY, 'gpt-6.3-astra', 'openai'],
+    ['luna', 'gpt-6-luna', 'openai'],
+    ['haiku', 'claude-haiku-5-5', 'anthropic'],
+  ]
+) {
+  test(`the Operator can run a helper on the latest ${named} and return its answer on the first request`, async () => {
+    assertEquals(await helperOn(named, release, provider), {
+      asked: identityEid('model', [release]),
+      answered: true,
+      said: ['Use a compact film list and a two-column detail view.'],
+      paid: true,
+    })
+  })
+}
 
 test('the owner’s Astra choice covers design requests and helpers, with backend work on its usual model', async () => {
   let routed = operating(operatorMemory(), env, {

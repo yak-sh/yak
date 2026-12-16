@@ -6,7 +6,8 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { listPrice, ModelError } from '@yaks/model'
 import { equal, test } from '@yaks/testing'
-import { familyChoice } from './app-models.ts'
+import { families, familyChoice } from './app-models.ts'
+import { HELPER_FAMILIES } from './operator-model.ts'
 
 let OLD = 'gpt-6.3-astra', NEXT = 'gpt-6.10-astra'
 let eid = (name: string) => identityEid('model', [name])
@@ -80,4 +81,25 @@ test('a release named for itself is no family, and a family keeps its provider',
     ModelError,
     'astra is served by openai',
   )
+})
+
+test('every text family has a priced release of its own', async () => {
+  for (let family of HELPER_FAMILIES) {
+    let [release, cost] = (await chosen(family))!
+    equal([family, families[family][1].test(String(release)), !!cost], [
+      family,
+      true,
+      true,
+    ])
+  }
+})
+
+test("a family passes over another's releases and its own variants", async () => {
+  let pro = row('gpt-6.20-luna-pro', { price })
+  let terra = row('gpt-6.20-terra', { price })
+  let luna = row('gpt-6.10-luna', { price })
+  equal(await chosen('luna', { catalogued: [pro, terra, luna] }), [
+    'gpt-6.10-luna',
+    price,
+  ])
 })

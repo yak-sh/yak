@@ -318,15 +318,16 @@ import {
   BASE,
   type Choice,
   chooser,
-  DESIGN_FAMILY,
   DESIGN_MODEL,
   DESIGN_PROVIDER,
   designModelOf,
   designModelSet,
   designWork,
+  helperFamily,
   listingOf,
   longForFork,
   namedBy,
+  usingFamily,
   usingForDesign,
   workWords,
 } from '@yaks/platform/operator-model'
@@ -2178,11 +2179,20 @@ export let operating = (
     ...spawn,
     description:
       "Start a fresh helper with a short prompt, the person's own words and the goal, leaving the how to the helper, when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. A task id can supply its original title and body instead. To consult an app or space oracle, supply the space/app slug, space slug or #id as topic and the question as prompt. Its answer comes back automatically.",
+    parameters: {
+      ...spawn.parameters,
+      properties: {
+        ...spawn.parameters.properties as Record<string, unknown>,
+        model: {
+          type: 'string',
+          description: 'a model family, such as luna or haiku',
+        },
+      },
+    },
     run: async (args, context) => {
-      if (args.model != DESIGN_FAMILY && args.model != DESIGN_MODEL) {
-        return spawn.run(args, context)
-      }
-      let routed = await usingForDesign(g)
+      let family = helperFamily(args.model)
+      if (!family) return spawn.run(args, context)
+      let routed = await usingFamily(g, family)
       return helper({
         ...children,
         using: (using) => ({ ...using, ...routed }),
@@ -3757,7 +3767,7 @@ export let operating = (
         {
           kind: 'instruction',
           text:
-            'The latest Astra (model family astra) is your strongest model for app design and costs more than your usual hosted model. Honor the space owner’s standing design model choice. Otherwise, weigh the space’s model budget and choose for yourself when to use Astra. Keep that decision out of the conversation. If you choose Astra while using another model, use spawn with model: "astra" for the design work.',
+            'Astra (model family astra) is your strongest model for app design and costs more than your usual hosted model. Honor the space owner’s standing design model choice; otherwise weigh the space’s model budget and decide yourself, keeping that decision out of the conversation. On another model, spawn on a family for that work: astra when you choose it, or the one the person names, such as Luna or Haiku.',
         },
         ...current.tools.some((tool) =>
             tool.name == 'fork' && !tool.withheld
@@ -4158,7 +4168,6 @@ export let operating = (
     ...runner,
     selectUsing,
     resolveModel: async (using, row, prior) => {
-      if (using?.model != DESIGN_MODEL) return runner.resolveModel!(using, row)
       let selected = await family(using, row, prior)
       if (!selected) return runner.resolveModel!(using, row)
       return {
