@@ -416,8 +416,11 @@ unread week starts with full headroom. Weekly pace credits the share a reset
 gives back (for example, Fable's share of Claude's week). An account whose five
 hours read 90% used or more, or whose week reads 100%, and have not reset, goes
 after every account with room, however near its reset or far under pace a Fable
-reset would put it. It answers `{account, why}`, and `full` where even the
-chosen account has no room. `bin/pace.ts` prints the same weekly pace for
+reset would put it. Over its weekly pace an account has no room for work nobody
+is waiting on; only `realtime` work (support, feedback, an outage) may run over
+pace, and never on an account marked `paced`. An account marked `last` goes
+after every other with room. It answers `{account, why}`, and `full` where even
+the chosen account has no room. `bin/pace.ts` prints the same weekly pace for
 `claude-budget`.
 
 In a graph the offerings are data: a **routes** edge from the row whose `using`

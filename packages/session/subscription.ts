@@ -107,7 +107,10 @@ export let subscriptionUsing = async (
       account: b.entity.eid,
       plan: String(comp(b, 'account')?.provider),
       name: String(comp(b, 'account')?.home).split('/').at(-1)!,
+      ...comp(b, 'account')?.last === true ? { last: true } : {},
+      ...comp(b, 'account')?.paced === true ? { paced: true } : {},
     })),
+    realtime: using.realtime === true,
     readings: accounts.length ? await readingsOf(g, accounts, readUsage) : [],
   })
   if (!choice) return unavailable

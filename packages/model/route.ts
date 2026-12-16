@@ -264,11 +264,19 @@ export let newest = <T extends Served>(served: T[], grade: string): T[] => {
 }
 
 /** An account an offering may run on (`account`), and what it is called,
- * for the reason. */
-export type Account = { account: Eid; name: string; running?: number }
+ * for the reason. A `last` account is taken only once every other is spent
+ * or over pace; a `paced` one never runs over its weekly pace, realtime or
+ * not (`account{last, paced}`). */
+export type Account = {
+  account: Eid
+  name: string
+  running?: number
+  last?: boolean
+  paced?: boolean
+}
 
-/** The account chosen and, in one line, why; `full` where its plan has no
- * room, as every account's had none. */
+/** The account chosen and, in one line, why; `full` where no account has
+ * room: each is spent, or, for work nobody is waiting on, over pace. */
 export type Freest = { account: Eid; why: string; full?: true }
 
 const WEEK = 10080
@@ -359,11 +367,12 @@ const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
 
 /**
  * Route automatic work on current, measured subscription capacity: the
- * account furthest under its weekly pace, else, when every account is over
- * pace, the one with the most room that spends no money. Work slows to the
- * plans' pace, and never stops while a plan has room (M-17953). An account
- * spends money once its week is used up, its five hours are nearly used, or
- * it has turned on overage; none of those is ever chosen.
+ * account furthest under its weekly pace, a `last` one only after the rest.
+ * Work nobody is waiting on waits while every account is over pace; only
+ * `realtime` work (a person waiting: support, feedback, an outage) then takes
+ * the one with the most room that spends no money, never a `paced` one. An
+ * account spends money once its week is used up, its five hours are nearly
+ * used, or it has turned on overage; none of those is ever chosen.
  */
 export let subscriptionRoute = ({
   offers,
@@ -372,6 +381,7 @@ export let subscriptionRoute = ({
   grade,
   work,
   now,
+  realtime,
 }: {
   offers: SubscriptionOffer[]
   accounts: SubscriptionAccount[]
@@ -379,6 +389,7 @@ export let subscriptionRoute = ({
   grade: string
   work: Work
   now: number
+  realtime?: boolean
 }): (Routed & { account: Eid }) | undefined => {
   let fresh = (at: number, start: number) =>
     at >= start && at <= now && now - at < HOURS * 60_000
@@ -445,8 +456,13 @@ export let subscriptionRoute = ({
   let capped = work == 'design' && grade == 'frontier'
     ? pick('strong', true)
     : []
-  let paced = (ranked: typeof routes) => ranked.find((r) => r.under > 0)
-  let chosen = paced(routes) ?? paced(capped) ?? routes[0] ?? capped[0]
+  // A `last` account only after every other under pace.
+  let paced = (ranked: typeof routes) =>
+    ranked.find((r) => r.under > 0 && !r.a.last) ??
+      ranked.find((r) => r.under > 0)
+  let room = (ranked: typeof routes) => ranked.find((r) => !r.a.paced)
+  let chosen = paced(routes) ?? paced(capped) ??
+    (realtime ? room(routes) ?? room(capped) : undefined)
   if (!chosen) return
   let { route, a, under } = chosen
   return {
@@ -464,7 +480,8 @@ export let subscriptionRoute = ({
 /**
  * When the first of these accounts has room for a run again, as
  * {@link freest} weighs room: the latest reset among each account's spent
- * windows, the soonest of those. `now` where one has room already. Nothing
+ * windows, and, unless the work is `realtime`, its return under weekly
+ * pace; the soonest of those. `now` where one has room already. Nothing
  * where an account's spent window says no reset, or there are no accounts.
  *
  * ```ts
@@ -488,22 +505,39 @@ export let subscriptionRoute = ({
  * // One with room is free now.
  * equal(freed({ accounts, now, readings: [read('a', 300, 100, '2026-12-10T15:00:00Z')] }), '2026-12-10T12:00:00.000Z')
  * equal(freed({ accounts: accounts.slice(0, 1), now, readings: [read('a', 300, 100)] }), undefined)
+ * // Over pace, work nobody waits on has room once the week's share gone
+ * // reaches its use; realtime work has it now.
+ * let over = [read('a', 10080, 50, '2026-12-14T12:00:00Z')]
+ * equal(freed({ accounts: accounts.slice(0, 1), now, readings: over }), '2026-12-11T00:00:00.000Z')
+ * equal(freed({ accounts: accounts.slice(0, 1), now, readings: over, realtime: true }), '2026-12-10T12:00:00.000Z')
  * ```
  */
 export let freed = (
-  asked: { accounts: Account[]; readings: Reading[]; now: number },
+  asked: {
+    accounts: Account[]
+    readings: Reading[]
+    now: number
+    realtime?: boolean
+  },
 ): string | undefined => {
   let { readings, now } = asked
   let times = asked.accounts.map((a) => {
     let spent = [WEEK, HOURS].map((w) => newestOf(readings, a.account, w))
       .filter((r): r is Reading => !!r && spends(r, now))
     if (spent.some((r) => !r.resets)) return undefined
-    return Math.max(now, ...spent.map((r) => Date.parse(r.resets!)))
+    let week = newestOf(readings, a.account, WEEK)
+    let paced = (!asked.realtime || a.paced) && week?.resets &&
+      !spends(week, now) && Date.parse(week.resets) > now
+    // Back under pace once the share of the week gone reaches its use.
+    let under = paced
+      ? Date.parse(week.resets!) - week.window * 60_000 * (1 - week.used / 100)
+      : now
+    return Math.max(now, under, ...spent.map((r) => Date.parse(r.resets!)))
   }).filter((t): t is number => t != null)
   if (!times.length) return undefined
   let first = Math.min(...times)
   let said = readings.find((r) => r.resets && Date.parse(r.resets) == first)
-  return said?.resets ?? new Date(first).toISOString()
+  return said?.resets ?? new Date(Math.round(first)).toISOString()
 }
 
 /**
@@ -514,7 +548,9 @@ export let freed = (
  * An account whose five hours are
  * spent or nearly so, or whose week is used up, goes after every account
  * with room, however close its week is to resetting, and the answer says
- * `full` where none has any. An account a person's session runs on (`kept`)
+ * `full` where none has any. Unless the work is `realtime`, an account over
+ * its weekly pace has no room either; a `paced` account never does over
+ * pace, and a `last` one goes after every other with room. An account a person's session runs on (`kept`)
  * goes after every other account with room, however far over its pace that
  * one is, so runs leave it to the person: it is taken only where every other
  * is spent. Nothing where there are no accounts.
@@ -527,20 +563,20 @@ export let freed = (
  * let now = Date.parse('2026-11-14T00:00:00Z') // three days into the week
  * let week = (account: string, used: number, resets = '2026-11-18T00:00:00Z') =>
  *   ({ provider: 'claude', account, window: 10080, used, resets })
- * equal(freest({ accounts, readings: [week('a', 20), week('b', 50)], now }), {
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 50)], now, realtime: true }), {
  *   account: 'a',
  *   why: '.claude is 23 points under its weekly pace, ' +
  *     '.claude-teams is 7 points over its weekly pace',
  * })
  * // Fable's share, half its cap's reading, is not held against the week.
  * let fable = { ...week('b', 80), model: 'fable' }
- * equal(freest({ accounts, readings: [week('a', 20), week('b', 50), fable], now })?.account, 'b')
- * equal(freest({ accounts, readings: [week('a', 20)], now })?.account, 'b')
- * equal(freest({ accounts, readings: [week('a', 20), week('b', 90, '2026-11-13T00:00:00Z')], now })?.account, 'b')
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 50), fable], now, realtime: true })?.account, 'b')
+ * equal(freest({ accounts, readings: [week('a', 20)], now, realtime: true })?.account, 'b')
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 90, '2026-11-13T00:00:00Z')], now, realtime: true })?.account, 'b')
  * // Five hours used up put an account last, until they reset.
  * let hours = (account: string, used: number, resets = '2026-11-14T02:00:00Z') =>
  *   ({ provider: 'claude', account, window: 300, used, resets })
- * equal(freest({ accounts, readings: [week('a', 20), hours('a', 95), week('b', 50)], now }), {
+ * equal(freest({ accounts, readings: [week('a', 20), hours('a', 95), week('b', 50)], now, realtime: true }), {
  *   account: 'b',
  *   why: '.claude-teams is 7 points over its weekly pace, ' +
  *     '.claude has used 95% of its five hours',
@@ -548,25 +584,40 @@ export let freed = (
  * // A week used up puts an account last, though its reset is near and it
  * // is less over pace than the other.
  * let late = Date.parse('2026-11-17T20:00:00Z')
- * equal(freest({ accounts, readings: [week('a', 100), week('b', 70, '2026-11-21T00:00:00Z')], now: late }), {
+ * equal(freest({ accounts, readings: [week('a', 100), week('b', 70, '2026-11-21T00:00:00Z')], now: late, realtime: true }), {
  *   account: 'b',
  *   why: '.claude-teams is 15 points over its weekly pace, .claude has used 100% of its week',
  * })
- * equal(freest({ accounts, readings: [week('a', 100), { ...week('a', 100), model: 'fable' }, week('b', 70)], now })?.account, 'b')
- * equal(freest({ accounts, readings: [hours('a', 100, '2026-11-13T23:00:00Z')], now })?.account, 'a')
- * equal(freest({ accounts: accounts.slice(0, 1), readings: [hours('a', 100)], now })?.full, true)
- * equal(freest({ accounts, readings: [week('a', 20), hours('a', 40), week('b', 50)], now })?.account, 'b')
- * equal(freest({ accounts: [{ ...accounts[0], running: 1 }, accounts[1]], readings: [week('a', 20), week('b', 50)], now })?.account, 'b')
- * equal(freest({ accounts: [], readings: [], now }), undefined)
+ * equal(freest({ accounts, readings: [week('a', 100), { ...week('a', 100), model: 'fable' }, week('b', 70)], now, realtime: true })?.account, 'b')
+ * equal(freest({ accounts, readings: [hours('a', 100, '2026-11-13T23:00:00Z')], now, realtime: true })?.account, 'a')
+ * equal(freest({ accounts: accounts.slice(0, 1), readings: [hours('a', 100)], now, realtime: true })?.full, true)
+ * equal(freest({ accounts, readings: [week('a', 20), hours('a', 40), week('b', 50)], now, realtime: true })?.account, 'b')
+ * equal(freest({ accounts: [{ ...accounts[0], running: 1 }, accounts[1]], readings: [week('a', 20), week('b', 50)], now, realtime: true })?.account, 'b')
+ * equal(freest({ accounts: [], readings: [], now, realtime: true }), undefined)
  * // An account a person's session runs on is left to it while another has
  * // room, over its pace or not, and taken once every other is spent.
- * equal(freest({ accounts, readings: [week('a', 20), week('b', 50)], now, kept: ['a'] }), {
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 50)], now, realtime: true, kept: ['a'] }), {
  *   account: 'b',
  *   why: '.claude-teams is 7 points over its weekly pace, ' +
  *     '.claude is 23 points under its weekly pace, kept for an operator',
  * })
- * equal(freest({ accounts, readings: [week('a', 20), hours('b', 40), week('b', 50)], now, kept: ['a'] })?.account, 'b')
- * equal(freest({ accounts, readings: [week('a', 20), week('b', 100)], now, kept: ['a'] })?.account, 'a')
+ * equal(freest({ accounts, readings: [week('a', 20), hours('b', 40), week('b', 50)], now, realtime: true, kept: ['a'] })?.account, 'b')
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 100)], now, realtime: true, kept: ['a'] })?.account, 'a')
+ * // Above, realtime work, which may run over pace. Over pace, work nobody
+ * // waits on finds no room; realtime work takes the
+ * // most, though never a `paced` account's.
+ * let over = [week('a', 60), week('b', 50)]
+ * equal(freest({ accounts, readings: over, now })?.full, true)
+ * equal(freest({ accounts, readings: over, now, realtime: true }), {
+ *   account: 'b',
+ *   why: '.claude-teams is 7 points over its weekly pace, .claude is 17 points over its weekly pace',
+ * })
+ * let personal = [{ ...accounts[0], paced: true, last: true }, accounts[1]]
+ * equal(freest({ accounts: personal, readings: [week('a', 60), week('b', 70)], now, realtime: true })?.account, 'b')
+ * equal(freest({ accounts: personal, readings: [week('a', 60), week('b', 100)], now, realtime: true })?.full, true)
+ * // A `last` account waits for every other under pace.
+ * equal(freest({ accounts: personal, readings: [week('a', 10), week('b', 30)], now })?.account, 'b')
+ * equal(freest({ accounts: personal, readings: [week('a', 10), week('b', 50)], now })?.account, 'a')
  * equal(freest({ accounts, readings: [week('a', 20)], now, kept: ['b'] })?.account, 'a')
  * ```
  */
@@ -576,6 +627,7 @@ export let freest = (
     readings: Reading[]
     now: number
     kept?: Eid[]
+    realtime?: boolean
   },
 ): Freest | undefined => {
   let { readings, now } = asked
@@ -608,11 +660,14 @@ export let freest = (
       running,
       score: pace.under / 2 - used - running * RUN,
       spent: spent(week, hours),
+      over: pace.under < 0 && (!asked.realtime || !!a.paced),
       kept: kept.has(a.account),
     }
   })
-  let spare = weighed.some((w) => !w.kept && !w.spent)
-  let tier = (w: typeof weighed[0]) => w.spent ? 2 : w.kept && spare ? 1 : 0
+  let open = (w: typeof weighed[0]) => !w.spent && !w.over
+  let spare = weighed.some((w) => !w.kept && open(w))
+  let tier = (w: typeof weighed[0]) =>
+    !open(w) ? 3 : w.kept && spare ? 2 : w.last ? 1 : 0
   weighed.sort((x, y) => tier(x) - tier(y) || y.score - x.score)
   if (!weighed.length) return
   let said = (w: typeof weighed[0]) =>
@@ -628,6 +683,6 @@ export let freest = (
   return {
     account: weighed[0].account,
     why: weighed.map(said).join(', '),
-    ...weighed[0].spent ? { full: true as const } : {},
+    ...!open(weighed[0]) ? { full: true as const } : {},
   }
 }

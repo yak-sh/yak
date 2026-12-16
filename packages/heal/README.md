@@ -101,13 +101,13 @@ writes reads its task and fixers again. The request is a `session{operator}`
 with `fixer{bug}`, an `entry{session}` with `content{body}` and
 `using{grade, work, effort}`, and a `claim{session}` on the task. Fixers request
 the native harness default, including an explicit model pin where configured.
-When the default names a tier, the follower waits for verified subscription
-capacity before requesting a fixer. It checks again on each periodic pass. The
-native harness selects the account at the ask. If capacity changes between
-filing the request and asking the model, the follower retries the same fixer
-when capacity returns. Anyone can write a bug's words, so the fixer runs
-isolated: a sandbox holding a snapshot of the source, without the box's shell,
-keys or CLI
+When the default names a tier, the follower waits for a subscription account
+under its weekly pace before requesting a fixer: an ordinary bug is not realtime
+work (`using{realtime}`). It checks again on each periodic pass. The native
+harness selects the account at the ask. If capacity changes between filing the
+request and asking the model, the follower retries the same fixer when capacity
+returns. Anyone can write a bug's words, so the fixer runs isolated: a sandbox
+holding a snapshot of the source, without the box's shell, keys or CLI
 ([@yaks/harness](../harness/README.md#sessions-outside-words-start)). It hands
 its fix to a lander with `submit_patch`; the lander takes the task's claim and
 does the steps below that need the box. The entry identifies the task by id and

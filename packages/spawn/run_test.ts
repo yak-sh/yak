@@ -308,7 +308,7 @@ let accounts = async (g: Graph) => {
         provider,
         account: own,
         window: 10080,
-        used: 90,
+        used: 40,
         resets: new Date(ACCOUNT_TIME + 4 * 86400_000).toISOString(),
       },
     },
@@ -382,12 +382,10 @@ test('a spawn leaves the account a person is talking on to them while another ha
   assertEquals(await account(1), own)
   await operator('/u/.claude')
   assertEquals(await account(2), teams)
-  // Another account over its pace still has room, and is taken first.
+  // Every other account over its pace has no room for a spawn: the
+  // person's, under its pace, is taken after all.
   await g.apply([{ entity: { eid: 'L2' }, rate_limit: { used: 70 } }])
-  assertEquals(await account(3), teams)
-  // Every other account spent: the person's is taken after all.
-  await g.apply([{ entity: { eid: 'L2' }, rate_limit: { used: 100 } }])
-  assertEquals(await account(4), own)
+  assertEquals(await account(3), own)
 })
 
 test('a run that ran before its request recorded an account carries its thread into the one it is given', async () => {

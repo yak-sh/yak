@@ -20,8 +20,8 @@ let week = (account: string, used: number) => ({
   },
 })
 
-// The personal account under its pace and a person talking on it; the teams
-// account over its pace.
+// The personal account further under its pace, with a person talking on it;
+// the teams account under its pace too.
 let box = async () => {
   let { graph: g } = await compose({
     db: ':memory:',
@@ -51,7 +51,7 @@ let box = async () => {
       account: { home, provider: claude, offered: true },
     })),
     week(own, 20),
-    week(teams, 50),
+    week(teams, 40),
     file,
     {
       entity: { eid: mint() },

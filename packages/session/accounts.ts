@@ -19,6 +19,19 @@ export type ReadUsage = (g: Graph) => Promise<Bundle[]>
 export let spentPlan = (choice: Choice): string =>
   `No eligible account has plan capacity. ${choice.why}.`
 
+// What freest needs of an offered account row: its name, and whether it is
+// taken last and kept under pace (`account{last, paced}`).
+let ranked = (b: Bundle) => {
+  let a = comp(b, 'account')!
+  let home = String(a.home)
+  return {
+    account: b.entity.eid,
+    name: home.slice(home.lastIndexOf('/') + 1),
+    ...a.last === true ? { last: true } : {},
+    ...a.paced === true ? { paced: true } : {},
+  }
+}
+
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
 
@@ -173,22 +186,26 @@ export let roomAt = async (
   runner: string,
   now: number,
   readUsage?: ReadUsage,
+  realtime = false,
 ): Promise<string | undefined> => {
   let rows = await offeredTo(g, runner, now)
   if (!rows.length) return
   return freed({
-    accounts: rows.map((b) => ({ account: b.entity.eid, name: '' })),
+    accounts: rows.map(ranked),
     readings: await readingsOf(g, rows, readUsage),
     now,
+    realtime,
   })
 }
 
-/** Rank offered account rows with the usage and assignments in this graph. */
+/** Rank offered account rows with the usage and assignments in this graph:
+ * over pace, only `realtime` work (a person waiting) finds room. */
 export let best = async (
   g: Graph,
   rows: Bundle[],
   now: number,
   readUsage?: ReadUsage,
+  realtime = false,
 ): Promise<Choice | undefined> => {
   if (!rows.length) return
   let homes = new Map(
@@ -200,14 +217,14 @@ export let best = async (
     rows.length > 1 ? assigned(g, now) : new Map<string, number>(),
   ])
   let chosen = freest({
-    accounts: [...homes].map(([account, home]) => ({
-      account,
-      name: home.slice(home.lastIndexOf('/') + 1),
-      running: running.get(account),
+    accounts: rows.map((b) => ({
+      ...ranked(b),
+      running: running.get(b.entity.eid),
     })),
     readings,
     now,
     kept,
+    realtime,
   })
   return chosen && {
     eid: chosen.account,
@@ -226,11 +243,12 @@ export let offered = async (
   now: number,
   accepts: (eid: string) => boolean = () => true,
   readUsage?: ReadUsage,
+  realtime = false,
 ): Promise<Choice | undefined> => {
   let rows = (await offeredTo(g, runner, now)).filter((b) =>
     accepts(b.entity.eid)
   )
-  return best(g, rows, now, readUsage)
+  return best(g, rows, now, readUsage, realtime)
 }
 
 export let PLAN_SPENT = 'Plan capacity unavailable'
@@ -270,6 +288,8 @@ export let accountFull = async (
     runner,
     now,
     (eid) => !using.account || eid == using.account,
+    undefined,
+    using.realtime === true,
   )
   return chosen?.full === true
 }
@@ -307,12 +327,13 @@ export let accountUsing = async (
   if (!using || !runner) return { using }
   let own = login?.(runner)
   let rows = await offeredTo(g, runner, now, own)
+  let realtime = using.realtime === true
   let named = rows.find((b) => b.entity.eid == using.account)
-  let kept = named && await best(g, [named], now, readUsage)
+  let kept = named && await best(g, [named], now, readUsage, realtime)
   if (named && !kept?.full) {
     return { using, home: String(comp(named, 'account')!.home) }
   }
-  let chosen = await best(g, rows, now, readUsage)
+  let chosen = await best(g, rows, now, readUsage, realtime)
   if (chosen && !chosen.full) {
     return { using: { ...using, account: chosen.eid }, home: chosen.home }
   }
