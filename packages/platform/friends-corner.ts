@@ -51,6 +51,7 @@ export let friendsCorner = ({ pane, tab, side, platform }: Corner) => {
   }
   let frame = doc.createElement('iframe')
   frame.title = 'Friends'
+  frame.setAttribute('allow', 'web-share; clipboard-write')
   frame.referrerPolicy = 'no-referrer'
   frame.setAttribute(
     'sandbox',
@@ -92,10 +93,7 @@ export let friendsCorner = ({ pane, tab, side, platform }: Corner) => {
         }
         break
       case 'close':
-        if (opened()) {
-          side.move({ type: 'close' })
-          tab.focus()
-        }
+        if (opened()) side.move({ type: 'close', focus: true })
         break
     }
   }

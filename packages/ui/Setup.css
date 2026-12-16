@@ -143,6 +143,8 @@ a.Setup_Name {
 /* The steps alone, in a pane that holds them (a side-car's): no card, no
    head to open them by, the pane's own outline round them. */
 .Setup-pane {
+  overflow: auto;
+  overscroll-behavior: contain;
   width: auto;
   border: 0;
   border-radius: 0;

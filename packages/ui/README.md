@@ -40,17 +40,20 @@ with a `Sidecar.Pane` and let `@yaks/ux/sidecar` move the selection. Use
 the pencil does during editing. The gap between controls belongs only between
 visible items. A single tab stays centered when there is no yak.
 
-A pane fits its content up to the available height. Its contents scroll inside
-that single frame. A pane in an iframe uses `Sidecar.Content` to get the same
-control sizes even when the host app has a different root font size. Use
-`Composer` for the field and send button together.
+Give each pane a `Sidecar.Head` with its title and optional actions. The kit
+puts Close last and returns focus to the selected tab. A pane fits its content
+up to the available height. Only the body scrolls inside that frame. A pane in
+an iframe uses `Sidecar.Content` to get the same control sizes even when the
+host app has a different root font size. Use `Composer` for the field and send
+button together.
 
 For a pane that opens ready to type, set `data-first-field` on the pane to the
 field's selector, such as `.Composer_Field`. The kit waits for the opening
 motion and the field, then focuses it without scrolling. For a frame, use
 `iframe[data-pane-ready]` on the outer pane and name the field on the inner
-pane. Wire `paneFrame` and `focusFirstField` from `@yaks/ux/sidecar` into the
-frame's trusted message channel.
+pane. A framed sidecar sets `data-focus="parent"` so even a switch inside the
+frame waits for the host's animation. Wire `paneFrame` and `focusFirstField`
+from `@yaks/ux/sidecar` into the frame's trusted message channel.
 
 ## Card title bars
 
@@ -480,9 +483,12 @@ equal(html.includes('class="Table_Cell Table_Cell-num">412'), true)
 ```
 
 Place page actions after `Toolbar.Text`. Search, icon buttons and page tabs
-share one row and one control height. If the title needs its own line, the
-actions stay together. An overflowing action row scrolls horizontally.
-`Toolbar-plain` wraps controls without a background or edge.
+share one row and one control height. Put `Search` first in the actions of a
+toolbar or card title bar. Its icon button expands to the standard search field.
+Escape clears the query and returns to the button. Leaving an empty field also
+collapses it. If the title needs its own line, the actions stay together. An
+overflowing action row scrolls horizontally. `Toolbar-plain` wraps controls
+without a background or edge.
 
 `Rows.Note` is a full-size muted line for an empty list or a count of items left
 out.

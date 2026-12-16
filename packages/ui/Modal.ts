@@ -40,7 +40,7 @@ let Frame = block(layer('dialog'), 'Modal', {
 })
 
 /** The title wraps in its own column. The caller supplies how Close acts,
- * or no Close where what holds the head shuts it (a side-car's pane). */
+ * or supplies its own Close among the actions. */
 let Head = (
   { title, titleId, mark, status, leading, subtitle, actions, close, ...at }: {
     title: ReactNode

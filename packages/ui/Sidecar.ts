@@ -2,6 +2,7 @@
  * A corner pill holds the yak and a row of tabs. The selected tab has a
  * raised capsule under its face. Its pane opens above the bar. Tabs can
  * share a pane by listing their names in its `data-pane`.
+ * `Sidecar.Head` keeps Close after the pane's own actions.
  * Use `Sidecar.Content` at the root of a pane's iframe to give it the
  * same control and text sizes as a pane in the page.
  * On a pane for typing, `data-first-field` selects the field to focus
@@ -20,6 +21,7 @@ import type { Sheet } from './sheet.ts'
 import {
   cloneElement,
   createElement as h,
+  Fragment,
   type ReactElement,
   type ReactNode,
 } from 'react'
@@ -32,6 +34,9 @@ import { Dock } from './Dock.ts'
 import { Dot } from './Dot.ts'
 import { Field } from './Field.ts'
 import { Icon } from './Icon.ts'
+import { IconButton } from './IconButton.ts'
+import { Modal } from './Modal.ts'
+import { closeIcon } from './modal-head.ts'
 import { Identity } from './Identity.ts'
 import { Surface, tagged } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
@@ -62,10 +67,30 @@ let Base = block('div', 'Sidecar', {
   Mark: 'img',
 })
 
+/** A pane's title bar always ends with the same compact Close action. */
+let Head = (
+  { actions, ...props }: Parameters<typeof Modal.Head>[0],
+): ReactNode =>
+  h(Modal.Head, {
+    ...props,
+    as: Dock.Head,
+    actions: h(
+      Fragment,
+      null,
+      actions,
+      h(IconButton, {
+        label: 'Close',
+        of: closeIcon,
+        'data-panel-close': '',
+      }),
+    ),
+  })
+
 /** The side-car, its pill of tabs, the yak beside it and the panes they
  * open. */
 export let Sidecar:
   & Part
+  & { Head: typeof Head }
   & Record<
     | 'Panes'
     | 'Pane'
@@ -86,6 +111,7 @@ export let Sidecar:
     | 'Mark',
     Part
   > = Object.assign(Base, {
+    Head,
     Panes: withContents(Base.Panes),
     Pane: withContents(Base.Pane),
     Toasts: withContents(Base.Toasts),
@@ -205,6 +231,7 @@ let chatPane = () =>
   h(
     Sidecar.Content,
     { style: { display: 'flex', flexDirection: 'column' } },
+    h(Sidecar.Head, { title: 'Operator chat' }),
     h(Dock.Body, { style: { flex: 1 } }, 'How can I help?'),
     h(
       Dock.Foot,
@@ -275,6 +302,9 @@ let drawn = (
           role: 'tabpanel',
           empty: empty && paneWords(empty),
         },
+        open != 'chat' && h(Sidecar.Head, {
+          title: open == 'edit' ? 'Edit mode' : 'Friends',
+        }),
         empty
           ? null
           : open == 'edit'

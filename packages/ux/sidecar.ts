@@ -39,7 +39,7 @@ export type Move =
   | { type: 'yak' }
   | { type: 'tuck' }
   | { type: 'scroll'; down: boolean }
-  | { type: 'close' }
+  | { type: 'close'; focus?: boolean }
   | { type: 'open'; name: string; focus?: boolean }
   | { type: 'fold'; tucked: boolean }
 
@@ -323,6 +323,14 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
         detail: { state, was, leaving },
       }),
     )
+    // The host owns entry motion and the visible tabs of a framed sidecar.
+    if (root.dataset.focus == 'parent') return
+    if (m.type == 'close' && m.focus && !state.open) {
+      let opener = state.tucked
+        ? yak
+        : items().find((el) => el.dataset.item == was.open)
+      opener?.focus({ preventScroll: true })
+    }
     if (
       open && open != was.open && state.open == open &&
       (m.type == 'tab' || m.type == 'open' && m.focus !== false)
@@ -340,10 +348,16 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
   if (fold) state = { ...state, tucked: fold.tucked, fold: fold.tucked }
 
   let click = (e: Event) => {
-    let hit = (e.target as Element).closest?.(`${ITEM}, .Sidecar_Yak`) as
-      | HTMLElement
-      | null
+    let hit = (e.target as Element).closest?.(
+      `${ITEM}, .Sidecar_Yak, [data-panel-close]`,
+    ) as HTMLElement | null
     if (!hit || !root.contains(hit)) return
+    if (hit.hasAttribute('data-panel-close')) {
+      if (state.open && paneOf(state.open)?.contains(hit)) {
+        move({ type: 'close', focus: true })
+      }
+      return
+    }
     if (hit.classList.contains('Sidecar_Yak')) return move({ type: 'yak' })
     let name = hit.dataset.item!
     if (paneOf(name)) return move({ type: 'tab', name })

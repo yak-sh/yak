@@ -22,7 +22,7 @@ export let friendsPaneView = (view: DockView | null, login: string) =>
   view
     ? h(
       Sidecar,
-      { mod: 'held' },
+      { mod: 'held', 'data-focus': 'parent' },
       h(Sidecar.Panes, null, dock(view), invitePane()),
       h(
         Sidecar.Bar,

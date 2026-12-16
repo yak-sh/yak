@@ -1,7 +1,15 @@
 /** The review before sending and the conversation that follows. @module */
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import type { Bundle } from '@yaks/graph'
-import { Button, Check, Dock, Form, More, Transcript } from '@yaks/ui/parts'
+import {
+  Button,
+  Check,
+  Dock,
+  Form,
+  More,
+  Sidecar,
+  Transcript,
+} from '@yaks/ui/parts'
 import type { Drafts } from '@yaks/ux'
 import { Conversation, type Line } from '@yaks/ux/conversation'
 import type { FeedbackThread } from './browser.ts'
@@ -138,21 +146,15 @@ export let chat = (v: View): ReactNode => {
   return h(
     Fragment,
     null,
-    h(
-      Dock.Head,
-      null,
-      h(
-        Dock.Title,
-        null,
-        h('strong', null, chatting ? 'Support chat' : 'Send feedback'),
-      ),
-      (chatting || v.back) && h(Button, {
+    h(Sidecar.Head, {
+      title: chatting ? 'Support chat' : 'Send feedback',
+      actions: (chatting || v.back) && h(Button, {
         type: 'button',
         mod: 'quiet',
         disabled: sending,
         onClick: chatting ? v.start : v.back,
       }, chatting ? 'New feedback' : 'Back to chat'),
-    ),
+    }),
     loading
       ? h(Dock.Body, { role: 'status' }, status || 'Opening conversation…')
       : current

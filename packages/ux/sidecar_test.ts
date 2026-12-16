@@ -67,7 +67,12 @@ let page = (fold?: SidecarFold, send?: SaveFold) => {
               'data-pane': 'edit',
               'data-keep-open': '',
             }, 'Edit words'),
-            h(Sidecar.Pane, { 'data-pane': 'friends invite' }, 'People'),
+            h(
+              Sidecar.Pane,
+              { 'data-pane': 'friends invite' },
+              h(Sidecar.Head, { title: 'People' }),
+              'People',
+            ),
           ),
           h(
             Sidecar.Bar,
@@ -89,6 +94,18 @@ let page = (fold?: SidecarFold, send?: SaveFold) => {
       .filter((p) => !p.hidden).map((p) => p.dataset.pane!.split(' ')[0])
   return { document, root, press, shown, bound: bindSidecar(root, send) }
 }
+
+test('Close returns focus to the tab that opened a shared pane, without scrolling', () => {
+  let { root, press, shown, bound } = page()
+  let calls: (FocusOptions | undefined)[] = []
+  root.querySelector<HTMLElement>('[data-item=invite]')!.focus = (o) =>
+    calls.push(o)
+  press('[data-item=invite]')
+  press('[data-tip="Close"] svg')
+  equal(shown(), [])
+  equal(calls, [{ preventScroll: true }])
+  bound.stop()
+})
 
 let writing = () => {
   let { document, root, bound, press } = page()

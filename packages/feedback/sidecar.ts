@@ -26,15 +26,15 @@ export let feedbackSidecar = (
     if (chat) return chat.open()
     if (loading) return
     loading = true
-    pane.textContent = 'Opening feedback…'
+    let status = pane.querySelector<HTMLElement>('[role=status]') ?? pane
+    status.textContent = 'Opening feedback…'
     try {
       let { bindFeedback } = await load()
       if (!opened) return
-      pane.replaceChildren()
       chat = bindFeedback({ pane, ...options() })
       chat.open()
     } catch (error) {
-      pane.textContent =
+      status.textContent =
         'Feedback could not load. Reopen feedback to try again.'
       report(error, 'Feedback pane')
     } finally {

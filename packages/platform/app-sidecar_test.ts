@@ -140,3 +140,24 @@ test('the bug tab opens one support chat and releases it while another pane is o
   stop()
   equal(events, ['bind', 'open', 'close', 'open', 'close'])
 })
+
+test('Close dismisses Feedback while its composer loads, without starting capture', async () => {
+  let { document } = parseHTML(`<html><body>${signed}</body></html>`)
+  let side = sidecar(document.querySelector<HTMLElement>('.Sidecar')!)
+  let bound = false
+  let stop = feedbackSidecar(side, () =>
+    Promise.resolve({
+      bindFeedback: () => {
+        bound = true
+        return { open() {}, close() {} }
+      },
+    }), () => ({}))
+  side.move({ type: 'open', name: 'feedback' })
+  side.root.querySelector<HTMLElement>(
+    '[data-pane=feedback] [data-panel-close]',
+  )!.click()
+  await Promise.resolve()
+  equal([side.state().open, bound], [undefined, false])
+  stop()
+  side.stop()
+})

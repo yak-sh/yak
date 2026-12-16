@@ -77,12 +77,7 @@ export let relay = (doc: Document = document): () => void => {
     let open = viewed(e.data.open)
     wanted = paneOf(open) ? open : undefined
     if (wanted != side.state().open) {
-      // The parent knows when the frame's entrance has finished.
-      side.move(
-        wanted
-          ? { type: 'open', name: wanted, focus: false }
-          : { type: 'close' },
-      )
+      side.move(wanted ? { type: 'open', name: wanted } : { type: 'close' })
     }
   }
   let moved = (e: Event) => {

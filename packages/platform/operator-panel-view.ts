@@ -5,7 +5,6 @@ import {
   Button,
   Dock,
   ErrorNotice,
-  IconButton,
   Notice,
   Sidecar,
   State,
@@ -14,17 +13,13 @@ import {
 } from '@yaks/ui/parts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
-import { closeIcon } from '@yaks/ui/modal-head'
 
 export let panelStyles: string = `
 body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_Main { height: 100%; min-height: 0; max-width: none; padding: 0; text-align: start; }
 .OperatorPanel_Chat { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; timeline-scope: --under; }
 .OperatorPanel_Chat { --panel-gutter: 1rem; padding-bottom: env(safe-area-inset-bottom); }
-/* The panel has no head: what closes it floats over the conversation's
-   top corner. The conversation's foot keeps clear of the yak that sits on
-   the box. */
-.OperatorPanel_Close { position: absolute; z-index: 1; top: .5rem; right: .5rem; }
+/* Keep the conversation clear of the yak that sits on the box. */
 .OperatorPanel_History {
   overscroll-behavior: contain;
   scroll-timeline: --under block;
@@ -140,12 +135,7 @@ export let panelView = (
           panelLink(true).title,
         ),
       ),
-    closable && h(IconButton, {
-      of: closeIcon,
-      label: 'Close',
-      className: 'OperatorPanel_Close',
-      'data-panel-close': '',
-    }),
+    closable && h(Sidecar.Head, { title: 'Operator chat' }),
     h(
       Transcript.History,
       { className: 'OperatorPanel_History', id: 'panel-history' },

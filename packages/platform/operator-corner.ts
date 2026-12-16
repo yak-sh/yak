@@ -151,8 +151,7 @@ export let operatorCorner = (
         break
       case 'escape':
       case 'close':
-        side.move({ type: 'close' })
-        tab.focus()
+        if (open) side.move({ type: 'close', focus: true })
         break
       case 'unread':
         waiting(!open && event.data.unread === true)

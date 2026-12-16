@@ -47,6 +47,7 @@ export let appSidecarView = () =>
           'data-pane': EDIT,
           'data-keep-open': '',
         },
+        h(Sidecar.Head, { title: 'Edit mode' }),
         h(Sidecar.Edit, null),
       ),
       h(Sidecar.Pane, {
@@ -171,6 +172,8 @@ let WORN = [
   'Badge',
   'Dot',
   'Icon',
+  'IconButton',
+  'Card',
   'Identity',
   'Overlay',
   'Sidecar',

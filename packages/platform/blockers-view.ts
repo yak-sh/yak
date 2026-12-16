@@ -22,7 +22,7 @@
  *
  * @module
  */
-import { createElement as h, type ReactNode } from 'react'
+import { createElement as h, Fragment, type ReactNode } from 'react'
 import { Markdown } from '@yaks/markdown'
 import { Button } from '@yaks/ui/Button'
 import { Icon } from '@yaks/ui/Icon'
@@ -177,20 +177,25 @@ export let blockersSteps = (
   if (!all.length || over && finished == undefined) return null
   let opening = open === true ? next(all)?.request : open
   return h(
-    Setup,
-    { as: 'div', mod: over ? ['pane', 'done'] : 'pane' },
-    over
-      ? h(
-        Setup.Head,
-        { as: 'div' },
-        h(Check, null),
-        h(Setup.Title, null, `${finished} is set up`),
-      )
-      : null,
+    Fragment,
+    null,
+    h(Sidecar.Head, { title: 'Finish setting up' }),
     h(
-      Setup.List,
-      null,
-      all.map((b) => step(b, opening == b.request, fresh.has(b.request))),
+      Setup,
+      { as: 'div', mod: over ? ['pane', 'done'] : 'pane' },
+      over
+        ? h(
+          Setup.Head,
+          { as: 'div' },
+          h(Check, null),
+          h(Setup.Title, null, `${finished} is set up`),
+        )
+        : null,
+      h(
+        Setup.List,
+        null,
+        all.map((b) => step(b, opening == b.request, fresh.has(b.request))),
+      ),
     ),
   )
 }

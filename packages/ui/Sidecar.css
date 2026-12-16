@@ -42,8 +42,8 @@
 /* ---- The panes ---------------------------------------------------------
    One at a time, in one place over the pill, a card wide (the screen's
    width, less its edges, on a phone). The leaving pane and the coming one
-   share the place while they pass. A pane has no head of its own: its tab
-   names it. What it holds scrolls inside it, so its outline stays. */
+   share the place while they pass. Only the body scrolls, keeping the
+   close action in view. */
 .Sidecar_Panes {
   /* The room over the bar: the window, less its foot and lift, the bar, the
      gap and what a page keeps at its head (--sidecar-top). */
@@ -81,6 +81,7 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  min-width: 0;
   min-height: 0;
   max-height: var(--sidecar-room);
   margin: 0;
@@ -99,6 +100,12 @@
 }
 .Sidecar_Pane > * {
   min-height: 0;
+}
+.Dock_Head.Card_Head {
+  border-bottom: 0;
+  margin: 0;
+  align-items: center;
+  padding: .5rem .5rem .5rem .75rem;
 }
 .Sidecar_Pane > :only-child {
   /* Start at the content's height, including the size a framed pane
@@ -375,6 +382,8 @@
   gap: var(--half-gap);
   padding: var(--gap);
   overflow-wrap: anywhere;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .Sidecar_Edit > * {
   flex: none;
