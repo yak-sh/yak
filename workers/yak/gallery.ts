@@ -740,6 +740,21 @@ ${
           note(
             'Explore apps made with yaks.app. Try one out or make it your own.',
           ),
+          note(
+            'Try ',
+            h(
+              'a',
+              { href: 'https://jeff.yaks.app/msp430/' },
+              'MSP430 Time Machine',
+            ),
+            ', a microcontroller simulator, or ',
+            h(
+              'a',
+              { href: 'https://jeff.yaks.app/msp430/demos/tour' },
+              'take the tour',
+            ),
+            '.',
+          ),
         ),
         all.length
           ? h(

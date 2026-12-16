@@ -145,8 +145,10 @@ export let SECTIONS: Section[] = [
     pane: '68496d50-1f05-4653-a937-2bd2f96455c9',
     view: 'Hero',
     title: 'The yak CLI and the @yaks packages',
-    body:
+    body: [
       'Run `yak` to manage tasks, query your local graph and share it with agents over MCP. Build the same graph into your own app with the `@yaks` TypeScript packages.',
+      'Try [MSP430 Time Machine](https://jeff.yaks.app/msp430/), a microcontroller simulator, or [take the tour](https://jeff.yaks.app/msp430/demos/tour).',
+    ].join('\n\n'),
   },
   {
     eid: INSTALL_PART,

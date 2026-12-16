@@ -645,6 +645,8 @@ test('the gallery is a page of this site, drawn rather than filed', async () => 
   let url = `https://yaks.app${GALLERY.path}`
   let one = flat(await galleryPage([]).text())
   assertStringIncludes(one, '<html lang="en">')
+  assertStringIncludes(one, 'href="https://jeff.yaks.app/msp430/"')
+  assertStringIncludes(one, 'href="https://jeff.yaks.app/msp430/demos/tour"')
   assertStringIncludes(one, `<title>${GALLERY.title}</title>`)
   assertStringIncludes(
     one,
