@@ -184,17 +184,20 @@ let tell = async (
       !!s && !s.trashed && !!s.tunnel && !s.tunnelTrashed
     )
   let { builderOf, SPACE } = await import('./build-door.ts')
+  let { operatorCall } = await import('@yaks/platform/operator-door')
   let asked = (at: Space, path: string, args: object) =>
-    builderOf(env, at.eid)(() =>
-      new Request(`https://builder${path}`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-person': person,
-          [SPACE]: at.eid,
-        },
-        body: JSON.stringify(args),
-      })
+    builderOf(env, at.eid)(
+      () =>
+        new Request(`https://builder${path}`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-yak-person': person,
+            [SPACE]: at.eid,
+          },
+          body: JSON.stringify(args),
+        }),
+      operatorCall(path.slice('/operator/'.length), args),
     )
   let holds = async (at: Space) => {
     let r = await asked(at, '/operator/read', { task: told.conversation })
