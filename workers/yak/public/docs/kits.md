@@ -469,6 +469,11 @@ Each source should return only destinations the person can open. Pass
 `jump(sources)` to `palette` from `@yaks/ux/palette` as its second argument,
 after `document`.
 
+Keep quotes intact in `find` so a search for `"all updates"` matches that
+phrase. Set `fullText` on a result to show it below the shortcuts. A shortcut
+can provide `run()` to open a pane in place. Give it a stable `href` so the
+palette can recognize it when another source offers the same destination.
+
 A list read from the store is drawn through `Answer` from `@yaks/ux`, given
 `useAnswered(app, filter)`: it says `Loading…` until the store answers, draws
 `Empty` with what `empty` holds when it answered nothing, and an `ErrorNotice`

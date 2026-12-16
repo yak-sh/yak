@@ -42,6 +42,13 @@ Linux. You can also press `/` when you're outside a field. Type an app name, a
 setting, or words from a task or conversation. Use the arrow keys to pick a
 result and Enter to open it. Escape closes search.
 
+Put quotes around a phrase like `"all updates"` to require those words together.
+Without quotes, search puts the phrase first within each group, followed by
+matches with all the words, then partial matches. Shortcuts appear above matches
+in the text. Add a space name to choose a different space, as in
+`invite Loved First`. When signed in, the shortcuts you pick often or recently
+move up the list across your devices.
+
 **Finding and opening apps.** <https://yaks.app/manage> is the dashboard. Your
 account's pages are at `/manage/account/<page>`: your profile, your agents, and
 apps shared with you. Each space's pages are at `/manage/<space>/<page>`: its

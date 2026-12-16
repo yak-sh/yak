@@ -244,6 +244,7 @@ These limits apply to every plan:
   never changed, and there are no other edits such as rotating or filters.
 - **Search does not stem.** A typed word matches the start of a word, so _lemon_
   finds _lemons_, but _lemons_ won't find _lemon_ and _ran_ won't find _run_.
+  Quotes require whole words in order. For example, `"lemon"` excludes _lemons_.
 - **Live subscriptions have a 2 KB query limit.** A connection can watch about 2
   KB of queries. Additional queries are refused.
 - **Deleting a space requires email confirmation.** Your assistant cannot

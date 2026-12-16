@@ -192,9 +192,10 @@ soon as it is written, by anyone, in any conversation, including you next week:
     graph_query({ app: 'idler-rpg', q: '.note&?doc' })
     graph_show({ ids: ['combat'] })
 
-Give `search` the words that are in the document, not the question you want
-answered: it finds what holds every word, ranked, each word also matching as the
-start of a longer one. Words in quotes match only together, in that order.
+Give `search` the words you remember from the document. It ranks a phrase above
+the same words scattered through the text, then fills remaining places with
+partial matches. A word can match the start of a longer one. Quotes require
+whole words together in the order you typed them.
 
 The example uses two ordinary components:
 
