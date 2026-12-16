@@ -215,8 +215,14 @@
   }
   .Invite_Link {
     display: flex;
+    min-width: 0;
     align-items: center;
     gap: var(--half-gap);
+  }
+  .Invite_Link .Copy_Text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .Invite_Scan {
     display: grid;

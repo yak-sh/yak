@@ -27,8 +27,13 @@
  * @module
  */
 import type { Sheet } from './sheet.ts'
-import { createElement as h, type ReactNode } from 'react'
-import { block, type Part } from './el.ts'
+import {
+  cloneElement,
+  createElement as h,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
+import { block, type Part, type Props } from './el.ts'
 import { withContents } from './container.ts'
 import { Badge } from './Badge.ts'
 import { Button } from './Button.ts'
@@ -127,7 +132,7 @@ export type Tab = {
 export let item = (
   { name, label, face, waits, mode, pane: opens = name }: Tab,
   on = false,
-): ReactNode =>
+): ReactElement<Props> =>
   h(
     Sidecar.Item,
     {
@@ -162,7 +167,7 @@ export let yak = (src?: string, waits?: ReactNode, tucked = false): ReactNode =>
       'data-tip': 'yaks.app',
       'aria-expanded': String(!tucked),
     },
-    h(Sidecar.Mark, { src: src || undefined, alt: '', width: 44, height: 44 }),
+    h(Sidecar.Mark, { src: src || undefined, alt: '', width: 36, height: 36 }),
     waits ?? null,
   )
 
@@ -208,7 +213,8 @@ let paneWords = (words: string) =>
   h('p', { style: { margin: 0, padding: '1rem' } }, words)
 
 let drawn = (
-  { open, tucked, editing, toast, empty }: {
+  { open, tucked, editing, toast, empty, examples }: {
+    examples?: boolean
     open?: string
     tucked?: boolean
     editing?: boolean
@@ -252,7 +258,17 @@ let drawn = (
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
-        TABS.map((t) => item(t, t.mode ? !!editing : t.name == open)),
+        TABS.map((t) => {
+          if (!examples) return item(t, t.mode ? !!editing : t.name == open)
+          let tab = item({ ...t, waits: null }, t.name == 'chat')
+          if (t.name == 'edit') {
+            return cloneElement(tab, { 'data-example': 'hover' })
+          }
+          if (t.name == 'setup') {
+            return cloneElement(tab, { 'data-example': 'focus' })
+          }
+          return tab
+        }),
         h(
           Sidecar.Edit,
           null,
@@ -269,6 +285,7 @@ let drawn = (
 export let specimens = (): Specimen[] => [
   ['Sidecar', drawn({})],
   ['Sidecar, tucked', drawn({ tucked: true })],
+  ['Sidecar, hover, focus and current', drawn({ examples: true })],
   ['Sidecar, a pane open', drawn({ open: 'friends' })],
   [
     'Sidecar, an empty pane',

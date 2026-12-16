@@ -118,19 +118,15 @@ let OWN = `
 }
 .Sidecar_Panes {
   position: absolute;
+  max-width: none;
   inset: var(--yaks-corner-panel, auto 0 calc(100% + .75rem) auto);
 }
 .Sidecar_Pane > iframe {
   display: block;
-  flex: 0 1 auto;
   width: 100%;
-  min-height: 0;
   border: 0;
   border-radius: inherit;
   background: var(--card);
-}
-.Sidecar_Pane-tall > iframe {
-  flex: 1;
 }
 `
 

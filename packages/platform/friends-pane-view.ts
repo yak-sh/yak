@@ -48,10 +48,18 @@ export let friendsPaneView = (view: DockView | null, login: string) =>
  * pane in, so the frame's draws at once. */
 export let friendsPaneCss = `
 html, body.FriendsPane { margin: 0; padding: 0; background: var(--card); }
+body.FriendsPane { place-items: stretch; }
 .FriendsPane_Main { display: contents; }
 .FriendsPane .Sidecar { position: static; display: block; }
 .FriendsPane .Sidecar_Panes { display: block; width: 100%; }
-.FriendsPane .Sidecar_Pane { max-height: none; animation: none; }
+.FriendsPane .Sidecar_Pane {
+  max-height: none;
+  animation: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.FriendsPane .Sidecar_Pane::before, .FriendsPane .Sidecar_Pane::after { content: none; }
 .FriendsPane .Sidecar_Pane-tall { height: 100dvh; }
 .FriendsPane .Sidecar_Bar[hidden] { display: none; }
 .FriendsPane_Out { margin: 0; padding: 1rem; font: var(--size)/1.4 var(--font); color: var(--text); }
