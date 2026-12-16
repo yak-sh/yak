@@ -6,6 +6,7 @@ import { readThread } from './read_thread.ts'
 import type { Spent } from './stall.ts'
 import { readActivity } from './read_activity.ts'
 import { type Asker, asking } from '@yaks/graph/asker'
+import { Interrupted } from '@yaks/tools/errors'
 
 // A worker stuck in synchronous SQL cannot service the close message. No
 // writes live in this worker, so closing must terminate it without a reply.
@@ -28,7 +29,7 @@ test('closing a busy web reader terminates it and rejects its waiting reads', as
         Promise.resolve(
           asking({ door: 'graph_query' }, () => reader.read('.doc')),
         ),
-      Error,
+      Interrupted,
       'the reader closed: .doc (asked by graph_query)',
     )
     let closed = false

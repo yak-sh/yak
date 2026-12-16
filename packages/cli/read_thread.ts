@@ -20,6 +20,7 @@ import type {
 } from '@yaks/graph'
 import type { Search } from '@yaks/graph/tools'
 import { type Asker, asker } from '@yaks/graph/asker'
+import { Interrupted } from '@yaks/tools/errors'
 import type { Meaning, MeaningHit } from '@yaks/host'
 import { type Context, context, type Event, forward } from '@yaks/trace'
 import { how, off, own, since, type Spent, spent } from './stall.ts'
@@ -104,8 +105,8 @@ let asked = (call: Call): string =>
 
 // A read refused at shutdown says which read it was and who asked it, so the
 // reader that outlived its host is named in the report.
-let shut = (said: string, call: Call, by = asker()): Error =>
-  new Error(`${said}: ${asked(call)}${by ? ` (asked by ${by.door})` : ''}`)
+let shut = (said: string, call: Call, by = asker()): string =>
+  `${said}: ${asked(call)}${by ? ` (asked by ${by.door})` : ''}`
 
 /** Independent reads share at most two workers, started when needed or by
  * `ready`, and kept for the reader's life. Each worker owns one read at a time. A read
@@ -397,7 +398,9 @@ export let readThread = (
     }
   }
   let ask = (call: Call): Promise<unknown> => {
-    if (closed) return Promise.reject(shut('the reader is closed', call))
+    if (closed) {
+      return Promise.reject(new Error(shut('the reader is closed', call)))
+    }
     let { signal, ...opts } = ('opts' in call ? call.opts : undefined) ?? {}
     if (signal?.aborted) return Promise.reject(signal.reason)
     return new Promise((resolve, reject) => {
@@ -498,7 +501,15 @@ export let readThread = (
       for (let lane of lanes) stop(lane)
       for (let job of jobs) {
         job.off()
-        job.reject(shut('the reader closed', job.call, job.asker))
+        // A read still running when its host closes is cut off by the
+        // shutdown, as the host already ended its call (`interrupt calls` in
+        // ./host.ts): an interruption its tool records, not a defect.
+        job.reject(
+          new Interrupted(
+            shut('the reader closed', job.call, job.asker),
+            'signal',
+          ),
+        )
       }
       return Promise.resolve()
     },
