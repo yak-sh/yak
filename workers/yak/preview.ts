@@ -1922,7 +1922,6 @@ let target = async (req: Request, env: Env) => {
     release,
     link,
     preview: app,
-    worker: grant != null,
     who: viewer(ticket, role!, grant, !!of),
     reads: reading(ticket, !!of),
     path: aim.path,
@@ -1984,7 +1983,6 @@ let serve = async (
     method: req.method,
     reads: found.reads,
     waiting: !!found.of && found.of.branch == null,
-    worker: found.worker,
   })
   if (to.to == 'nothing') return no(to.status)
   if (to.to == 'api') {

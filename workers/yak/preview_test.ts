@@ -15,6 +15,7 @@ import { operators } from './operator-service-probe.ts'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { digest } from '@yaks/graph/sha256'
+import { addressOf, START } from '@yaks/blob'
 import { createElement as h } from 'react'
 import { client } from '@yaks/client'
 import { store } from '@yaks/platform/client'
@@ -347,7 +348,6 @@ test('preview API cannot publish live files or use live platform connections', a
   for (
     let path of [
       'public',
-      'blob',
       'env',
       'fetch',
       'tunneled',
@@ -362,6 +362,62 @@ test('preview API cannot publish live files or use live platform connections', a
       .status,
     200,
   )
+})
+
+test("a draft link's page uploads a file whole and in parts, its rows on the draft's branch", async () => {
+  let bytes = Uint8Array.from(
+    atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
+    (c) => c.charCodeAt(0),
+  )
+  let whole = await request('api/blob', {
+    method: 'POST',
+    headers: { 'content-type': 'image/gif' },
+    body: bytes,
+  })
+  equal(whole.status, 200)
+  let file = await whole.json()
+  let read = await kernel(new Request(new URL(file.url, url)), env)
+  equal(read.status, 200)
+  equal(new Uint8Array(await read.arrayBuffer()), bytes)
+  let other = bytes.slice()
+  other[other.length - 2] ^= 1
+  let sha = await addressOf(other)
+  let stand = () =>
+    request(`api/blob/${sha}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        bytes: other.length,
+        name: 'b.gif',
+        mime: 'image/gif',
+      }),
+    })
+  let begun = await stand()
+  equal(begun.status, 200)
+  equal((await begun.json()).need, [1])
+  let part = await request(`api/blob/${sha}/1`, {
+    method: 'PUT',
+    headers: { 'x-yak-state': START, 'content-length': String(other.length) },
+    body: other,
+  })
+  equal(part.status, 200)
+  await part.body?.cancel()
+  let done = await stand()
+  equal(done.status, 200)
+  let parted = await done.json()
+  equal(parted.bytes, other.length)
+  let live = appStore(env.STORE, space, app, env)
+  for (let eid of [file.eid, parted.eid]) {
+    equal(
+      await live.consume(
+        `/query?q=.entity.eid=${eid}`,
+        (r) => r.json(),
+        {},
+        ADA_OWNS,
+      ),
+      [],
+    )
+  }
 })
 
 // The store a draft's link pages are on: its branch of the app's store, as
