@@ -21,9 +21,8 @@
  *     asked exactly the way rung 2 asks an app.
  *  4. The space's index is `/`'s last word, where the space has no home app
  *     or the home app has nothing there, so a space that exists is a door and
- *     not a 404. `/robots.txt` has the platform's last word the same way: the
- *     space's own apps say it first, and where none does, the platform's
- *     points search engines at the gallery's sitemap (workers/yak seo.ts).
+ *     not a 404. `/robots.txt` and `/sitemap.xml` fall back the same way,
+ *     so a space's own files can describe what is discoverable on its host.
  *  5. Every other path is a missing page: a 404 where the space has no home
  *     app, and where it has one, the home app's own answer.
  *
@@ -57,7 +56,7 @@
  */
 import { type Level, type Mode, mode, reads } from '@yaks/member'
 import { appReads } from './app-authority.ts'
-import { decoded } from './files.ts'
+import { decoded, SITEMAP } from './files.ts'
 import { type Host, spaceHost, url } from './host.ts'
 import { PLATFORM_STORE, RESERVED } from './names.ts'
 import { MEMBER } from './refused.ts'
@@ -140,8 +139,9 @@ export type Rung<R extends Reading> =
   | ({ to: 'build' } & At<R>)
   /** the space's index, at `/` */
   | ({ to: 'index' } & At<R>)
-  /** the platform's robots file, at `/robots.txt` */
+  /** the platform's crawler files */
   | ({ to: 'robots' } & At<R>)
+  | ({ to: 'sitemap' } & At<R>)
   /** `/<app>` sent to its slash, kept as the app's own pages are */
   | ({ to: 'slash'; href: string; app: App<R> } & At<R>)
   /** the app answers `path` from its own root, mounted for the browser at
@@ -160,15 +160,22 @@ export type Rung<R extends Reading> =
 export let BUILD = '/api/build'
 
 /** What the space says, rather than an app of it, at the addresses where it
- * has the last word (rung 4): its index at `/`, and its robots file. */
-export type Last = 'index' | 'robots'
+ * has the last word (rung 4). */
+export type Last = 'index' | 'robots' | 'sitemap'
 
 /** The space's last word at `pathname`, if it has one there. */
 /// last('/') -> 'index'
 /// last('/robots.txt') -> 'robots'
+/// last('/sitemap.xml') -> 'sitemap'
 /// last('/about') -> null
 export let last = (pathname: string): Last | null =>
-  pathname == '/' ? 'index' : pathname == '/robots.txt' ? 'robots' : null
+  pathname == '/'
+    ? 'index'
+    : pathname == '/robots.txt'
+    ? 'robots'
+    : pathname == SITEMAP
+    ? 'sitemap'
+    : null
 
 /** Whether `path`, under an app's root, is the app's @yaks/web page. */
 /// webPath('/_web') -> true
@@ -340,14 +347,10 @@ let stop = async <R extends Reading>(
   }
   if (!app) {
     // No front page at all, the ordinary state of a space: rung 4 at the bare
-    // address and the robots file, rung 5's 404 anywhere else.
+    // address and the crawler files, rung 5's 404 anywhere else.
     if (!home || kernels(home)) {
       let word = last(pathname)
-      return word == 'index'
-        ? { to: 'index', ...at }
-        : word == 'robots'
-        ? { to: 'robots', ...at }
-        : { to: 'nothing', kept: true, ...at }
+      return word ? { to: word, ...at } : { to: 'nothing', kept: true, ...at }
     }
     // `/<x>/api/…` named an app that is not here. That is a wrong address,
     // not one of the front page's own paths: a page asking a store there has
@@ -556,10 +559,7 @@ export let behind = async (
   return seen == 'sign-in' ? 'sign-in' : 'shut'
 }
 
-/** Which of its space's last words a page's answer gives way to (rung 4): a
- * 404 at `/` or `/robots.txt`, addresses only the home app can be at, so its
- * worker passed and its files have neither. Any other path keeps the 404: an
- * address inside a space that nothing answers is nothing, not a listing. */
+/** Which of its space's last words a home app's 404 gives way to. */
 /// indexes('/', 404) -> 'index'
 /// indexes('/robots.txt', 404) -> 'robots'
 /// indexes('/about', 404) -> null

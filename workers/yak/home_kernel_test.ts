@@ -38,7 +38,6 @@ import {
   spaceAct,
   unique,
 } from './probe.ts'
-import { spaceRobots } from './seo.ts'
 
 // What the cases read, made once as the file loads: one owner, and a space of
 // each case's own, so that no case reads another's writes. A space and its
@@ -308,6 +307,8 @@ test('the front page is served at the space root', async () => {
     'style.css': 'h1 { color: peru }',
     'deep/note.txt': 'down a directory',
     'robots.txt': 'User-agent: *\nDisallow:',
+    'sitemap.xml':
+      `<urlset><url><loc>https://${jeff23}.yaks.app/about</loc></url></urlset>`,
     ...Object.fromEntries(claims.map((c) => [c.slice(1), 'the app said so'])),
   }
   await agent.tool('app_files', {
@@ -377,6 +378,9 @@ test('the front page is served at the space root', async () => {
   let robots = await k.at(`${jeff23}.yaks.app`, '/robots.txt')
   assertEquals(robots.status, 200)
   assertEquals(await robots.text(), 'User-agent: *\nDisallow:')
+  let sitemap = await k.at(`${jeff23}.yaks.app`, '/sitemap.xml')
+  assertEquals(sitemap.status, 200)
+  assertEquals(await sitemap.text(), files['sitemap.xml'])
   // Under the app's own prefix it is a file like any other: a grant is read
   // at the root, and this is not the root.
   let own = await k.at(`${jeff23}.yaks.app`, '/site/.well-known/security.txt')
@@ -443,15 +447,32 @@ test('the front page is served at the space root', async () => {
 // dashboard page asks everything it can at once: who the person is, where they
 // sit, the space with every app in it, and the rows of a page's own, by the
 // walk to the space's address.
-test("a space whose apps have no robots file answers the platform's", async () => {
-  let { k, at, agent } = world
-  let robots = async (space: string) => {
-    let r = await k.at(`${space}.yaks.app`, '/robots.txt')
-    return [r.status, await r.text()]
+test('a space offers its public releases to crawlers on its own host', async () => {
+  let { k, at, agent, them } = world
+  let locations = async (space: string, headers?: HeadersInit) => {
+    let host = `${space}.yaks.app`
+    let robots = await k.at(host, '/robots.txt')
+    assertEquals(robots.status, 200)
+    let text = await robots.text()
+    assertStringIncludes(text, 'Disallow: /*/api/')
+    let map = new URL(/^Sitemap: (.+)$/m.exec(text)![1])
+    assertEquals(map.href, `https://${host}/sitemap.xml`)
+    let response = await k.at(map.host, map.pathname, { headers })
+    assertEquals(response.status, 200)
+    assertEquals(
+      response.headers.get('content-type'),
+      'application/xml; charset=utf-8',
+    )
+    let xml = await response.text()
+    return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
   }
-  let platform = [200, spaceRobots()]
-  assertEquals(await robots(at.bare), platform)
-  // A front page that has none passes it on, as it passes `/` to the index.
+  assertEquals(await locations(at.bare), [`https://${at.bare}.yaks.app/`])
+  assertEquals(await locations(at.shown, { cookie: them.cookie }), [
+    `https://${at.shown}.yaks.app/`,
+    `https://${at.shown}.yaks.app/recipes/`,
+    `https://${at.shown}.yaks.app/recipes/llms.txt`,
+  ])
+  // A home app without crawler files gives way to the space's defaults.
   await agent.tool('app_files', {
     space: at.crawled,
     app: 'site',
@@ -459,7 +480,10 @@ test("a space whose apps have no robots file answers the platform's", async () =
   })
   await agent.tool('app_deploy', { space: at.crawled, app: 'site' })
   await agent.tool('app_set', { space: at.crawled, app: 'site', home: true })
-  assertEquals(await robots(at.crawled), platform)
+  assertEquals(await locations(at.crawled), [
+    `https://${at.crawled}.yaks.app/`,
+    `https://${at.crawled}.yaks.app/llms.txt`,
+  ])
   assertEquals(
     (await k.at(`${at.crawled}.yaks.app`, '/nothing.txt')).status,
     404,

@@ -38,6 +38,15 @@ test('seo: staging metadata and guide addresses stay on its own host', () => {
   assertStringIncludes(instructions(env), '<space>.<app>@yaks.fyi')
 })
 
+test('the apex sitemap lists publication pages on the apex', () => {
+  let xml = sitemap(null, {}, [
+    'https://yaks.app/gallery/ada/cookbook',
+    'https://ada.yaks.app/cookbook/',
+  ])
+  assertStringIncludes(xml, '<loc>https://yaks.app/gallery/ada/cookbook</loc>')
+  assert(!xml.includes('https://ada.yaks.app/'))
+})
+
 // RFC 9116, and the two fields it requires: an address to write to and a date
 // the file stops speaking for itself. Both belong to the deployment serving
 // it, and the date is computed at the moment it is asked for, so it is never

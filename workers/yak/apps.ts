@@ -220,7 +220,7 @@ import {
 } from './session.ts'
 import { asking } from './asking.ts'
 import { held as sessionHeld } from './browser-sessions.ts'
-import { agentPage, companion } from '@yaks/platform/agent-page'
+import { agentPage, companion, MARKDOWN_GUIDE } from '@yaks/platform/agent-page'
 import {
   agentAnswer,
   agentBearer,
@@ -2867,12 +2867,30 @@ export let index = async (
   return { page, alone }
 }
 
-// A space's robots file where none of its apps has one (rung 4): crawl it all,
-// and read the sitemap that lists its listed apps (seo.ts `spaceRobots`).
-let robotsOf = async (env: Env) =>
-  new Response((await import('./seo.ts')).spaceRobots(env), {
-    headers: { 'content-type': 'text/plain; charset=utf-8' },
+let crawlerFile = async (
+  req: Request,
+  word: 'robots' | 'sitemap',
+  env: Env,
+  space: Space,
+  { home, roster }: Pick<AppRoute['read'], 'home' | 'roster'>,
+) => {
+  let root = shownRoot(req, '/')
+  let reply = (body: string, type: string) =>
+    new Response(req.method == 'HEAD' ? null : body, {
+      headers: { 'content-type': `${type}; charset=utf-8` },
+    })
+  if (word == 'robots') {
+    let { spaceRobots } = await import('./seo.ts')
+    return reply(spaceRobots(root.origin), 'text/plain')
+  }
+  // Use the same public releases as the signed-out space directory.
+  let urls = shelf(roster ?? [], nobody).mine.flatMap((app) => {
+    let href = new URL(new URL(urlOf(space, app, env)).pathname, root).href
+    return app.version ? [href, href + MARKDOWN_GUIDE] : [href]
   })
+  if (!home || kernels(home)) urls.unshift(root.href)
+  return reply(fence.sitemap(root.origin, urls), 'application/xml')
+}
 
 // A space in the trash, at any of its addresses (erase.ts, T-34431). Nothing
 // under it serves — not an app, not a file, not a store door — so this stands
@@ -3844,7 +3862,11 @@ let served = async (
       }, env)
       : nothingHere(env)
   }
-  if (step.to == 'robots') return edge ? passed() : await robotsOf(env)
+  if (step.to == 'robots' || step.to == 'sitemap') {
+    return edge
+      ? passed()
+      : await crawlerFile(req, step.to, env, space, routing)
+  }
   if (step.to == 'index') {
     // Site keeps the stranger's view. Signed-in visitors go through the
     // kernel's access check (kept-page.ts `asked`).
@@ -4624,9 +4646,9 @@ let served = async (
     await page.body?.cancel()
     return edge
       ? passed()
-      : word == 'robots'
-      ? await robotsOf(env)
-      : (await index(req, env, space, routing.roster!, seatOf, dir)).page
+      : word == 'index'
+      ? (await index(req, env, space, routing.roster!, seatOf, dir)).page
+      : await crawlerFile(req, word, env, space, routing)
   }
   // Site's page is counted by the gateway that sends it (page-cache.ts). A
   // member's is never kept: it is woven for them (`wearing`).

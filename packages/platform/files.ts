@@ -8,6 +8,7 @@
 // ./files-routes.ts).
 import type { Loaded } from '@yaks/blob'
 import { cleanPageHref, cleanPagePath } from '@yaks/client/router'
+import { esc } from './escape.ts'
 
 /** Cloudflare's `assets.not_found_handling`, what answers a path with no
  * file. */
@@ -232,6 +233,27 @@ export let pageMove = (req: Request, to: string | null): string | null => {
   let { search, hash } = new URL(req.url)
   return to + search + hash
 }
+
+export let SITEMAP: string = '/sitemap.xml'
+
+/** A sitemap for one origin. */
+export let sitemap = (
+  origin: string,
+  urls: readonly string[],
+  lastmod: string | null = null,
+): string =>
+  [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...[...new Set(urls)].filter((url) => URL.parse(url)?.origin == origin).map(
+      (url) =>
+        `  <url><loc>${esc(url)}</loc>${
+          lastmod ? `<lastmod>${esc(lastmod)}</lastmod>` : ''
+        }</url>`,
+    ),
+    '</urlset>',
+    '',
+  ].join('\n')
 
 /** A sitemap or sitemap index supplied by the app. */
 export let sitemapPath = (path: string): boolean =>

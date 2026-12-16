@@ -3,8 +3,14 @@ import { decoded, page } from './files.ts'
 
 export type AgentFormat = 'markdown' | 'json'
 
+export let MARKDOWN_GUIDE: string = 'llms.txt'
+
 let guide = (path: string): AgentFormat | null =>
-  path == '/llms.txt' ? 'markdown' : path == '/llms.json' ? 'json' : null
+  path == '/' + MARKDOWN_GUIDE
+    ? 'markdown'
+    : path == '/llms.json'
+    ? 'json'
+    : null
 
 export let companion = (path: string): boolean => guide(path) != null
 
@@ -50,7 +56,8 @@ export let agentPage = (req: Request, path: string): AgentFormat | null => {
 /** The public mount, even when the base carries a sandboxed page's token. */
 export let agentLinks = (at: string) => {
   let root = esc(at.replace(/\/~[^/]+\/$/, '/'))
-  let markdown = root + 'llms.txt?guide=1', json = root + 'llms.json?guide=1'
+  let markdown = root + MARKDOWN_GUIDE + '?guide=1'
+  let json = root + 'llms.json?guide=1'
   return {
     head: `<link rel="alternate" type="text/markdown" href="${markdown}">` +
       `<link rel="alternate" type="application/json" href="${json}">`,

@@ -25,6 +25,7 @@ import { type Host, hosted, replyTo, spaceHost, url } from '@yaks/platform/host'
 import { PITCH, PLATFORM } from '@yaks/platform/names'
 import { VERSION } from '@yaks/platform/running'
 import { publicPage } from '@yaks/platform/kept'
+import { SITEMAP, sitemap as sitemapXml } from '@yaks/platform/files'
 import { cleanPageHref } from '@yaks/client/router'
 
 export let SITE_URL = url({})
@@ -118,10 +119,9 @@ export let RENDERED = [GALLERY, INTEGRATIONS, DOCS, TECH, AGENT]
 // then the same documentation as the markdown it is drawn from — every page's
 // own address plus `.md` (docs.ts `MARKDOWN`), which is what the connector
 // hands an agent (guide.ts). They are markdown rather than HTML and they are
-// indexed anyway, which is the point of publishing them at a URL. Last, the
-// pages read from the directory: each listed app's, the app itself where a
-// stranger can open it, each listed skill's and each publisher's
-// (publisher-page.ts `addresses`).
+// indexed anyway, which is the point of publishing them at a URL. Last come
+// the publication pages (publisher-page.ts `addresses`). The XML keeps only
+// URLs on the apex, and the gallery links to the apps on other hosts.
 export let addresses = (env: Host = {}, listed: string[] = []) => [
   ...SITE.map((path) => at(path, env)),
   ...RENDERED.map((p) => at(p.path, env)),
@@ -140,6 +140,7 @@ export let ADDRESSES = addresses()
 // same disallow list rather than a bare `Allow: /` that would quietly open the
 // doors below to exactly the agents we most want here.
 export let CRAWLERS = [
+  'OAI-SearchBot',
   'GPTBot',
   'ClaudeBot',
   'Claude-SearchBot',
@@ -173,26 +174,20 @@ export let robots = (env: Host = {}) =>
       ...CLOSED.map((path) => `Disallow: ${path}`),
       '',
     ]),
-    `Sitemap: ${at('/sitemap.xml', env)}`,
+    `Sitemap: ${at(SITEMAP, env)}`,
     '',
   ].join('\n')
 
 // A space's hostname, or a custom domain on one, where none of its apps has a
-// robots file of its own. Everything is crawlable but the store doors, which
-// answer JSON, and the sitemap is the apex's: naming it here is what lets the
-// apex's sitemap list this hostname's addresses (sitemaps.org "Sitemaps & Cross
-// Submits"), so the gallery's apps are found at their own address, not only at
-// their page on yaks.app. A private app sends a crawler to sign in, which the
-// apex's robots file closes, and a preview says `noindex` (apps.ts
-// `reporting`).
-export let spaceRobots = (env: Host = {}) =>
+// robots file of its own. The sitemap belongs to that hostname.
+export let spaceRobots = (origin: string) =>
   [
     'User-agent: *',
     'Allow: /',
     'Disallow: /api/',
     'Disallow: /*/api/',
     '',
-    `Sitemap: ${at('/sitemap.xml', env)}`,
+    `Sitemap: ${origin}${SITEMAP}`,
     '',
   ].join('\n')
 
@@ -231,25 +226,11 @@ export let security = (now: Date, env: Host = {}) => {
 // valid, and a made-up date is worse than none.
 export let deployed = (env: Env) => env.CF_VERSION_METADATA?.timestamp ?? null
 
-let escaped = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
 export let sitemap = (
   lastmod: string | null,
   env: Host = {},
   listed: string[] = [],
-) =>
-  [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...addresses(env, listed).map((url) =>
-      `  <url><loc>${escaped(url)}</loc>${
-        lastmod ? `<lastmod>${escaped(lastmod)}</lastmod>` : ''
-      }</url>`
-    ),
-    '</urlset>',
-    '',
-  ].join('\n')
+) => sitemapXml(at('', env), addresses(env, listed), lastmod)
 
 // What a page says about itself, read back out of the page (`<title>` and
 // `<meta name=description>`). llms.txt wants a label and a sentence per link
@@ -351,7 +332,7 @@ export let answer = async (
       today.toISOString().slice(0, 10),
     )
   }
-  if (path == '/sitemap.xml') {
+  if (path == SITEMAP) {
     // The pages read from the directory are part of what the etag stands
     // for, so a newly listed app, skill or publisher is a new sitemap.
     let listed = await drawnFrom()
