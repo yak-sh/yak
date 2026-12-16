@@ -157,3 +157,25 @@ test('prompt recall quotes the named premise even when semantic recall is still 
   )
   equal(found.split('\n').slice(1), [`#fact · 2026-01-01 · "${fact}"`])
 })
+
+test('a recall whose own reads stall answers within its wait, and reports it', async () => {
+  let reported: unknown[] = []
+  let stalled = { ...history, address: () => new Promise<never>(() => {}) }
+  let from = recall({
+    graph: stalled as typeof history,
+    config: { person: 'ada' },
+    meaning: () => Promise.resolve([]),
+    report: (error: unknown) => void reported.push(error),
+  }, 30)
+  let begun = Date.now()
+  let answer = await from.detailed(
+    'Is Aster sunsetted?',
+    '2026-02-01T00:00:00Z',
+  )
+  equal(Date.now() - begun < 500, true)
+  equal(answer.text, '')
+  equal(
+    reported.map((e) => (e as Error).message),
+    ['Recall setup timed out after 30 ms'],
+  )
+})

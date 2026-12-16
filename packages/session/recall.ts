@@ -12,7 +12,7 @@ import {
   emptyRecall,
   type RecallAnswer,
 } from '@yaks/memory/earlier'
-import type { Clock } from '@yaks/fp'
+import { type Clock, deadline, system } from '@yaks/fp'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import type { Host, Meaning } from '@yaks/host'
 import type { Floors } from '@yaks/memory/earlier'
@@ -75,8 +75,27 @@ let unseen = async (g: Graph, session: Eid) => {
     : line`(.entry.session!=${session})`
 }
 
-/** A host's recall, each given `wait` ms; a null `wait` waits as long as it
- * takes. */
+// The configured person names one entity for the life of a host, so it is
+// addressed once per graph, not on every prompt: addressing it is a read on
+// the shared reader, which a busy box can keep queued past the hook's own
+// budget (bug 9e449e2a: 0.9 s of a 2 s hook went to it before recall began).
+let people = new WeakMap<Graph, Map<string, Promise<Eid>>>()
+let addressed = (g: Graph, said: string): Promise<Eid> => {
+  let held = people.get(g) ?? new Map<string, Promise<Eid>>()
+  people.set(g, held)
+  let found = held.get(said)
+  if (!found) {
+    found = Promise.resolve(g.address([said])).then((at) =>
+      at.get(said) ?? said
+    )
+    held.set(said, found)
+    found.catch(() => held.delete(said))
+  }
+  return found
+}
+
+/** A host's recall, each given `wait` ms from when it is asked, its own reads
+ * included; a null `wait` waits as long as it takes. */
 export let recall = (
   host: Recalling,
   wait: number | null = RECALL,
@@ -84,11 +103,11 @@ export let recall = (
 ): Recall => {
   let person = async () => {
     let said = host.config?.person
-    return said
-      ? (await host.graph.address([said])).get(said) ?? said
-      : undefined
+    return said ? await addressed(host.graph, said) : undefined
   }
   let detailed = async (text: string, before: string, o: Saying = {}) => {
+    let clock = host.clock ?? system
+    let begun = clock.now()
     let by = o.by
     let report = host.report && ((error: unknown) =>
       host.report!(error, {
@@ -96,17 +115,30 @@ export let recall = (
         during: { kind: 'recall', session: o.session },
       }))
     try {
-      by ??= await person()
+      // Whose words, and what the session already holds, come out of the
+      // same `wait` as the recall itself: the door's caller gave up on the
+      // whole answer, not on its last part.
+      let ready = await deadline(
+        (async () => ({
+          by: by ?? await person(),
+          among: o.session ? await unseen(host.graph, o.session) : undefined,
+        }))(),
+        { wait, clock, failed: report },
+        undefined,
+        'Recall setup',
+      )
+      if (!ready) return emptyRecall(!!(by ?? host.config?.person))
+      by = ready.by
       return await earlierAnswer(host.graph, {
         person: by,
         words: text,
         before,
         meaning: host.meaning,
         ...host.floors,
-        wait,
+        wait: wait == null ? null : Math.max(0, wait - (clock.now() - begun)),
         clock: host.clock,
         failed: report,
-        ...o.session ? { among: await unseen(host.graph, o.session) } : {},
+        ...ready.among ? { among: ready.among } : {},
       })
     } catch (error) {
       if (!report) throw error
