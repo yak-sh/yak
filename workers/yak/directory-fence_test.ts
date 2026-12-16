@@ -1033,6 +1033,54 @@ await proof(
   },
 )
 
+// A directory just started confirms with the copy that it holds the revision
+// it answers before answering: the copy's round trips, which the runtime owes
+// it after a deploy, while the object is free (graph.ts `#slow`). Reads that
+// wait on that repair together are not held by the directory.
+await proof(
+  "reads held only by the copy's confirming a started directory are not its stall",
+  async () => {
+    let time = clock()
+    let f = await fixture([], time)
+    f.restartPrimary()
+    let asked = resolvers<void>(), told = resolvers<void>()
+    f.onRevision(() => {
+      asked.resolve()
+      return told.promise
+    })
+    let reports: Bundle[] = []
+    let env = {
+      ERRORS: {
+        send: (rows: Bundle[]) => Promise.resolve(void reports.push(...rows)),
+      },
+    }
+    let statuses = await within(env, {}, async () => {
+      let reads = [f.read(), f.read()]
+      try {
+        await asked.promise
+        await time.advance(1500)
+      } finally {
+        told.resolve()
+      }
+      return await Promise.all(reads.map(async (read) => {
+        let answer = await read
+        await answer.body?.cancel()
+        return answer.status
+      }))
+    }, time)
+    await time.advance(10_000)
+    await f.settle()
+    let held = reports.flatMap((row) => {
+      let error = row.error as Comp | undefined
+      return error?.fault == 'directory stall' ? [error.tags] : []
+    })
+    return () => {
+      equal(statuses, [200, 200])
+      equal(held, [])
+    }
+  },
+)
+
 await proof(
   'a late pre-write query cannot fill the newly opened copy',
   async () => {

@@ -1231,7 +1231,9 @@ export class Store extends Durable {
   #lately = held()
   #doing = new AsyncLocalStorage<Ran>()
   #fenceWaits = new WeakMap<Ran, FenceWaits>()
-  // How long each request waited for the storage to confirm its write.
+  // How long each request waited on confirmations the runtime owes it: the
+  // storage's that its write is durable, and the serving copy's that it holds
+  // the revision answered (`#confirming`).
   #confirms = new WeakMap<Ran, number>()
   // When this object last said a request was held, so the requests queued
   // behind one stall say it once.
@@ -6198,7 +6200,9 @@ export class Store extends Durable {
                 let url = new URL(request.url)
                 if (
                   answer.status < 500 && !mending(request, url) &&
-                  !await this.#confirmedDirectory(answer.headers.get(EPOCH))
+                  !await this.#confirming(() =>
+                    this.#confirmedDirectory(answer.headers.get(EPOCH))
+                  )
                 ) {
                   void answer.body?.cancel()
                   let occurrence = filed(
@@ -6230,7 +6234,9 @@ export class Store extends Durable {
                   )
                 }
               } else {
-                await this.#turns.lowered(clockOf(this.#time))
+                await this.#confirming(() =>
+                  this.#turns.lowered(clockOf(this.#time))
+                )
               }
               return await this.#unskewed(request, answer)
             } finally {
@@ -6372,10 +6378,18 @@ export class Store extends Durable {
   // the object is free meanwhile, and work it takes on then is said by the
   // requests that work delays. Live, after a deploy, writes waited 1.1-1.9 s
   // on confirmations while the object read from 60 rows to 24,000, about
-  // 300 ms of work at most (bug 73244693, 2026-12-06 23:14-23:15 UTC). A copy
-  // that never answers leaves the write's caller without one, which
-  // `#leaving` reports. One report a few seconds: the requests queued behind
-  // one stall all say the same thing.
+  // 300 ms of work at most (bug 73244693, 2026-12-06 23:14-23:15 UTC). So is
+  // the serving copy's confirmation that it holds the revision answered, the
+  // repair a directory just started sends it before answering: the copy's
+  // round trips, the object free meanwhile. Live, right after a deploy, a
+  // `POST /eids` waited 1,000 ms on that repair (`copy_wait`) while the
+  // object ran its alarm's 1,272 rows in no measurable time, and reads held
+  // exactly LOWERED, the repair's limit (bug 73244693, 2026-12-15 17:22-17:58
+  // and 2026-12-16 05:54 UTC). A copy that does not confirm in time is filed
+  // on its own, as the directory serving fence. A copy that never answers
+  // leaves the write's caller without one, which `#leaving` reports. One
+  // report a few seconds: the requests queued behind one stall all say the
+  // same thing.
   #slow(request: Request): (() => void) | undefined {
     if (request.headers.get('x-store') != PLATFORM_STORE) return
     let received = this.#now()
@@ -6797,9 +6811,9 @@ export class Store extends Durable {
               path == '/apply' && answer.ok && name == PLATFORM_STORE &&
               this.#ctx.storage.sync
             ) {
-              let at = this.#now(), doing = this.#doing.getStore()
-              await elapsed(CONFIRM_WAIT, () => this.#ctx.storage.sync!())
-              if (doing) this.#confirms.set(doing, this.#now() - at)
+              await this.#confirming(() =>
+                elapsed(CONFIRM_WAIT, () => this.#ctx.storage.sync!())
+              )
             }
           } else {
             let no = await elapsed('ready_wait', () => this.#ready(request))
@@ -8303,6 +8317,20 @@ export class Store extends Durable {
       work = within(work, LOWERED, clockOf(this.#time)).then(() => {})
     }
     return this.#mending = work.finally(() => this.#mending = null)
+  }
+
+  // Time spent waiting on a confirmation the runtime owes this request, which
+  // `#slow` leaves out of the object's hold: the object is free meanwhile.
+  async #confirming<T>(work: () => T | Promise<T>): Promise<T> {
+    let at = this.#now(), doing = this.#doing.getStore()
+    try {
+      return await work()
+    } finally {
+      if (doing) {
+        let before = this.#confirms.get(doing) ?? 0
+        this.#confirms.set(doing, before + this.#now() - at)
+      }
+    }
   }
 
   #confirmedDirectory(revision: string | null) {
