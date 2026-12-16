@@ -26,7 +26,7 @@ import {
 import { newsBlock } from '@yaks/platform/platform-news'
 import { type Line, line as ql, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
-import { cmp } from '@yaks/fp'
+import { cmp, within } from '@yaks/fp'
 import { addressId, format, names as numbered, short } from '@yaks/id'
 import { derivedEid } from '@yaks/graph/identity'
 import * as dirPart from './directory.ts'
@@ -518,8 +518,19 @@ let graphAt = (env: Env, space: Space, app: App, who: Who, send?: Send) => {
   }
 }
 
+/** How long a listing waits on an app's own store ({@link openIn} `late`).
+ * A store nobody has used lately wakes before it answers, which took 4.5 s
+ * for each of its two reads (bug c8ff82c4), while the space's tracker, which
+ * holds every break since, answers in tens of milliseconds. */
+export let STORE_PATIENCE = 1_500
+
 // Open tracker occurrences, plus the translation for pre-tracker published
 // ids. Unseen only unless `all`; all independent doors are read together.
+// With `late`, the app's own store is waited on for {@link STORE_PATIENCE}
+// only: past that the tracker's occurrences answer alone and `late` is told,
+// while the store goes on waking for the next ask. Without it (an archive,
+// whose ids may name the store's rows) the store is waited on as long as it
+// takes.
 export let openIn = async (
   env: Env,
   space: Space,
@@ -527,24 +538,36 @@ export let openIn = async (
   who: Who,
   all = false,
   send?: Send,
+  late?: () => void,
 ) => {
   // A trashed store is dormant; its errors return with the app on restore.
   if (app.trashed || space.trashed) return []
   let seen = all ? ql`` : ql`&!notified`
   let at = graphAt(env, space, app, who, send)
+  // Published ids still name pre-tracker rows in their original app store.
+  // New reports never write there; this translation preserves old handles.
+  // The app's own sessions write their errors there too, as transcript
+  // entries. A failed command's answer (@yaks/effects invocation.ts) also
+  // carries `exception`, beside its `output`: that is the call's result, and
+  // the tracker occurrence its worker break filed is the one report of it.
+  let own = Promise.all(
+    ['exception', 'error'].map(async (facet) =>
+      (await at.query(
+        ql`.${facet}&!output&?doc&?content&!archived${sub(seen)}`,
+      ))
+        .map((b) => ({ kind: facet, ...b }) as unknown as Hit)
+    ),
+  ).then((found) => found.flat())
+  let kept = late
+    ? within(own, STORE_PATIENCE, env.CLOCK).then((rows) => {
+      if (rows) return rows
+      late()
+      return []
+    })
+    : own
   try {
     let found = await Promise.all([
-      // Published ids still name pre-tracker rows in their original app store.
-      // New reports never write there; this translation preserves old handles.
-      // A failed command's answer (@yaks/effects invocation.ts) also carries
-      // `exception`, beside its `output`: that is the call's result, and the
-      // tracker occurrence its worker break filed is the one report of it.
-      ...['exception', 'error'].map(async (facet) =>
-        (await at.query(
-          ql`.${facet}&!output&?doc&?content&!archived${sub(seen)}`,
-        ))
-          .map((b) => ({ kind: facet, ...b }) as unknown as Hit)
-      ),
+      kept,
       errorsAt(env, space, app, who, send).read(all).then((rows) =>
         rows.map(trackedHit)
       ),
@@ -631,6 +654,7 @@ export let serve = async (
   read = trackedIn,
   apps = liveOf,
   send?: Send,
+  late?: () => void,
 ) => {
   if (app) {
     return offered(
@@ -638,7 +662,7 @@ export let serve = async (
       space,
       who,
       app,
-      await openIn(env, space, app, who, all, send),
+      await openIn(env, space, app, who, all, send, late),
       all,
       send,
     )

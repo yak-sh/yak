@@ -337,6 +337,45 @@ test('app_errors lists while its store keeps the stamp it was told', async () =>
   assertStringIncludes(text, 'http_500')
 })
 
+// An app's store that is still waking holds app_errors no longer than
+// STORE_PATIENCE: the tracker's breaks answer alone, and the answer says the
+// store's own rows were left out (bug c8ff82c4).
+test("app_errors answers from the tracker while the app's store wakes", async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { dir, space, app } = await seeded(env)
+  stores(env)
+  await noted({
+    request: 'page /cookbook/',
+    message: 'tracked while waking',
+    version: 1,
+  }, { env, space, app })
+  let woke = Promise.withResolvers<void>()
+  let get = env.STORE.get.bind(env.STORE)
+  env.STORE = {
+    ...env.STORE,
+    get: (name, options) => {
+      let stub = get(name, options)
+      let fetch = async (req: Request) => {
+        let q = new URL(req.url).searchParams.get('q') ?? ''
+        if (/^\.(error|exception)&!output/.test(q)) await woke.promise
+        return stub.fetch(req)
+      }
+      return Object.assign(Object.create(stub), { fetch })
+    },
+  }
+  try {
+    let { text } = await call({ env, dir, person: ADA }, 'app_errors', {
+      space: 'ada',
+      app: 'cookbook',
+    })
+    assertStringIncludes(text, 'tracked while waking')
+    assertStringIncludes(text, "warning: this app's store was still starting")
+  } finally {
+    woke.resolve()
+  }
+})
+
 // The connector begins reading what a write's answer will tell as soon as the
 // write knows its space (mcp.ts `ahead`), and the answer is handed that
 // reading: the space's breaks are asked for once (T-124082).

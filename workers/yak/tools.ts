@@ -992,6 +992,12 @@ export let opOf = fileOperation
 let list = (v: unknown, what: string) =>
   v == null ? [] : (Array.isArray(v) ? v : [v]).map((one) => text(one, what))
 
+// What app_errors says when the app's own store was still waking: its rows
+// (pre-tracker breaks, its sessions' errors) are left out of this answer.
+let STORE_WAKING =
+  "this app's store was still starting, so errors its own sessions " +
+  'recorded there are not listed; call app_errors again to see them.'
+
 // `seen: true` is "I have seen them all", the same as `all`.
 let errorsToArchive = (args: Args) => {
   let fixed = list(args.fixed, 'fixed')
@@ -8105,8 +8111,21 @@ let OURS: Row[] = [
       // not, and a viewer of the space still gets to see what is broken.
       let { space, app, who } = await inApp(ctx, args, !!done, !done)
       let gone = done ? await archive(ctx.env, space, app, who, done) : 0
+      // A store still waking leaves its own rows out of this answer rather
+      // than holding it (unseen.ts `STORE_PATIENCE`), and says so.
+      let waking = false
       let [seen, words, icon] = await Promise.all([
-        serve(ctx.env, space, who, app, true),
+        serve(
+          ctx.env,
+          space,
+          who,
+          app,
+          true,
+          undefined,
+          undefined,
+          undefined,
+          () => waking = true,
+        ),
         vocabAt(ctx.env, space, app),
         installWarning(ctx.env, space, app),
       ])
@@ -8116,8 +8135,11 @@ let OURS: Row[] = [
       ]
       // Beside what broke, what the app's vocabulary leaves unsaid: an
       // agent sees it here every time it looks, until it is written.
-      let warned = [...unwritten(words), ...icon ? [icon] : []]
-        .map((one) => `warning: ${one}`)
+      let warned = [
+        ...unwritten(words),
+        ...icon ? [icon] : [],
+        ...waking ? [STORE_WAKING] : [],
+      ].map((one) => `warning: ${one}`)
       return {
         text: [said.join('\n') || 'no open errors', ...warned].join('\n'),
         space,
