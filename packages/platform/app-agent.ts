@@ -9,6 +9,7 @@ import type { App, Role } from './directory-types.ts'
 import { type Assets, encoded, moduleAsset } from './fingerprint.ts'
 import { type Host, url } from './host.ts'
 import { bearerOf } from './installs.ts'
+import { json } from './refused.ts'
 
 export let agentBearer = (req: Request): string | null => {
   let token = bearerOf(req)
@@ -38,9 +39,7 @@ export let agentCaller = async (
   if (!token) return null
   let grant = secret && await agentOf(secret, token, app)
   if (!grant || !await held(grant)) {
-    return Response.json({ error: 'Invalid or expired app token' }, {
-      status: 401,
-    })
+    return json(401, 'not_a_reader', 'Invalid or expired app token')
   }
   let read = agentPage(req, path) || req.method == 'GET' &&
       (path == '/api/query' ||
@@ -48,9 +47,11 @@ export let agentCaller = async (
   let write = grant.write && req.method == 'POST' &&
     (path == '/api/apply' || path == '/api/command')
   if (!read && !write) {
-    return Response.json({ error: 'Outside this app token’s scope' }, {
-      status: 403,
-    })
+    return json(
+      403,
+      req.method == 'GET' ? 'not_a_reader' : 'not_a_writer',
+      'Outside this app token’s scope',
+    )
   }
   let { person, instrument: via, exp: until } = grant
   return {
@@ -103,6 +104,30 @@ export let customerCommands = (tools: Tools, person: string): boolean =>
     who: { person, role: null },
   })).length > 0
 
+export let agentDenied = (
+  host: Host,
+  app: App,
+  who: Guide['who'],
+  format: AgentFormat,
+): Response => {
+  let approve = url(host, agentApproval(app.eid))
+  let message = 'Ask someone with access to approve a token for this app.'
+  let status = who.person ? 403 : 401
+  let headers = {
+    'cache-control': 'private, no-store',
+    vary: 'Accept, Authorization, Cookie',
+  }
+  return format == 'json'
+    ? Response.json({ error: { code: 'not_a_reader', message }, approve }, {
+      status,
+      headers,
+    })
+    : new Response(message + ' [Approve access](' + approve + ')', {
+      status,
+      headers: { ...headers, 'content-type': 'text/markdown; charset=utf-8' },
+    })
+}
+
 /** A query on the JSON companion uses the same read as the page. The
  * companion stays reachable by clients that respect robots.txt for /api/. */
 export let agentAnswer = async (
@@ -124,18 +149,7 @@ export let agentAnswer = async (
     !reads &&
     !(customer && who.person && customerCommands(customer.tools, who.person))
   ) {
-    let message = 'Ask someone with access to approve a token for this app.'
-    let status = who.person ? 403 : 401
-    let headers = {
-      'cache-control': 'private, no-store',
-      vary: 'Accept, Authorization, Cookie',
-    }
-    return format == 'json'
-      ? Response.json({ message, approve }, { status, headers })
-      : new Response(message + ' [Approve access](' + approve + ')', {
-        status,
-        headers: { ...headers, 'content-type': 'text/markdown; charset=utf-8' },
-      })
+    return agentDenied(host, app, who, format)
   }
   if (asking) return ctx.query()
   let [files, declaration] = await Promise.all([

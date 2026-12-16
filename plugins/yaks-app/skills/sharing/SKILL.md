@@ -123,13 +123,18 @@ address." page as a wrong address, so the answer does not reveal whether the app
 exists. The app's `/api/` endpoints answer `not_a_reader` rather than a
 not-found answer.
 
-Two things are served before that redirect. A file the app published is served
-to anyone at its path; that is how a private app puts a page on the public web
-([Files and Uploads](./files.md), "Public files: `publish`"). And the app's own
-`worker.js` runs before the redirect, so in a private app with a worker, the
-worker's code decides who gets in. Use it to write an access rule finer than the
-three settings, such as an invitation code that opens one household's row and no
-other. See `env.APP` in [Backend Code](./code.md).
+For an [agent guide](./store.md#using-an-app-from-an-agent) that requires
+access, the platform returns an approval link with HTTP 401 when signed out or
+403 when signed in without access. A signed-in customer can use commands the app
+offers them without gaining access to the app's data.
+
+Two things are served before the page redirect. A file the app published is
+served to anyone at its path; that is how a private app puts a page on the
+public web ([Files and Uploads](./files.md), "Public files: `publish`"). And the
+app's own `worker.js` runs before the redirect, so in a private app with a
+worker, the worker's code decides who gets in. Use it to write an access rule
+finer than the three settings, such as an invitation code that opens one
+household's row and no other. See `env.APP` in [Backend Code](./code.md).
 
 **`friends`** — the space's owners and members, people granted the app, and the
 confirmed friends of a space owner can read; writing still needs a writer role,
@@ -207,10 +212,11 @@ and nothing else of yours to browse.
 app in it, including every app you make later. That makes them a collaborator,
 not a guest.
 
-A guest never gets two things, whatever role the invitation gave them. The first
-is the app's files: only a member can write an app's files, so an app accepts a
-guest's rows and never a guest's deploy. The second is access for their agent: a
-guest uses the app's pages, and their connector does not list your apps.
+Only a member can write an app's files. A guest can use the app's pages, and
+their connector does not list your apps. A guest can approve a
+[temporary token for an agent](./store.md#using-an-app-from-an-agent) to work
+with this app's data and commands under the guest's permissions. The token gives
+no access to deployment files.
 
 App roles apply to space members and guests. An app assignment replaces the
 person's space role on that app. Removing all app assignments gives a space

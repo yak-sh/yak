@@ -277,6 +277,10 @@ and a two-app pair end to end.
 
 ## App Commands
 
+Agents with web access can start from a page URL. The app's
+[agent guide](https://yaks.app/docs/store.md#using-an-app-from-an-agent) lists
+permitted commands, schemas and curl examples for use without MCP.
+
 An app can declare commands, so the person's agent can act on it without a page
 open: a `$defs` entry of `vocab.json` marked `"tool": true`, the way a yaks
 package declares its tools, with a description, an argument schema, and one
@@ -330,8 +334,8 @@ space, who may speak, and what it costs.
 ## App Notes (NOTES.md)
 
 A rule the person wants followed every time goes in a `NOTES.md` beside
-`index.html`: weights in grams, one photo per recipe. Any agent that can reach
-the app is given it, so the rule is stated once and followed from then on.
+`index.html`: weights in grams, one photo per recipe. The connector gives these
+notes to agents working on the app. The public agent guide omits them.
 
 Deeper: <https://yaks.app/docs/notes.md> — what belongs in the file, its size
 limit, and the three places it is handed over.
@@ -348,12 +352,13 @@ is for, and how a recall is ranked.
 
 ## Backend Code
 
-An app's backend code is a `worker.js` beside `index.html`. Every request that
-is not `/api/...` reaches it first, and any request it answers with a 404 falls
-through to the app's files. `env.STORE` is the app's own store as the person
-looking, and a key the person connected (`store_connection_need`) arrives as
-`env.NAME`. Using a key does not need a worker: a page calls a connected service
-through `./api/fetch`, which adds the key to the outgoing request.
+An app's backend code is a `worker.js` beside `index.html`. For ordinary page
+requests, the worker runs first and a 404 falls through to the app's files. The
+platform handles `/api/` and agent guides. `env.STORE` is the app's own store as
+the person looking, and a key the person connected (`store_connection_need`)
+arrives as `env.NAME`. Using a key does not need a worker: a page calls a
+connected service through `./api/fetch`, which adds the key to the outgoing
+request.
 
 A worker and a page's scripts may be TypeScript and may import npm packages:
 name the packages in a `package.json`, and `app_deploy` compiles them, pinning

@@ -366,10 +366,13 @@ shared Three.js and the components its store keeps, see Multiplayer Games:
 
 ## Fall-through to the app's files on 404
 
-Every request for the app that is not under `/api/`, and not for a file the app
-published ([Files and Uploads](./files.md), "Public files: `publish`"), reaches
-the worker first, and **any request it answers with a 404 falls through to the
-app's files.**
+By default the worker handles ordinary page requests first. The platform serves
+`/api/`, [published files](./files.md#public-files-publish) and the
+[agent guides](./store.md#using-an-app-from-an-agent) at `/llms.txt?guide=1` and
+`/llms.json?guide=1` under the app's mount. The platform never forwards an agent
+token to the worker.
+
+**A 404 from the worker falls through to the app's files.**
 
     return new Response('not found', { status: 404 })   // → the files
 
@@ -379,11 +382,13 @@ the worker does not handle and the platform serves the file, with the app's
 `<base href>` written in, the error reporter injected, and the pretty-path
 fallback still working.
 
-The platform treats every 404 from the worker as a fall-through, including one
-the worker meant as a response. If a route must report "no such recipe", use a
-status that means that, because a 404 sends the caller to `index.html` instead.
-Use 400, or answer 200 with a body that explains, or serve your own not-found
-page.
+For a page request with `Accept: text/markdown` or `Accept: application/json`,
+the platform returns the agent guide when the worker returns HTML or a 404. A
+worker's own JSON response passes through unchanged.
+
+If a route must report "no such recipe", use a status that means that, because a
+404 sends the caller to `index.html` instead. Use 400, or answer 200 with a body
+that explains, or serve your own not-found page.
 
 **Declaring the worker's routes.** A `wrangler.jsonc` beside `index.html` can
 name the paths the worker is asked about, with Cloudflare's own key,
@@ -400,7 +405,7 @@ worker is. A page that names no route and no file answers the nearest
 relative links into addresses the app never made stops at the first one. Set
 `assets.not_found_handling` to `"single-page-application"` as well to keep
 answering `index.html` for those ([Files and Uploads](./files.md), "Page URLs
-and 404 handling"). Unset, or `true`, the worker is asked about every path.
+and 404 handling"). Unset, or `true`, the worker handles every app route.
 
 ## Request paths and the reserved `/api/` routes
 

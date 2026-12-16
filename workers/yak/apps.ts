@@ -225,6 +225,7 @@ import {
   agentAnswer,
   agentBearer,
   agentCaller,
+  agentDenied,
   appActs,
 } from '@yaks/platform/app-agent'
 import { inviteFriend, queried, queryFriends } from './page-graph.ts'
@@ -3524,6 +3525,8 @@ let appAccess = async (
     if (who.person && await dir.friendOfOwner(space.eid, who.person)) {
       who = { ...who, friend: true }
     } else {
+      let format = agentPage(req, path)
+      if (format) return agentDenied(env, app, who, format)
       return path.startsWith('/api/')
         ? apiAsk(req, env, dir, space, app, path, who).refuse('not_a_reader')
         : who.person

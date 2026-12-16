@@ -90,7 +90,9 @@ test('a private guide and its endpoints check app, scope and session without a c
     (await get('api/query?q=.doc', await token(true, app.eid, mint()))).status,
     401,
   )
-  equal((await post('api/apply', change, read)).status, 403)
+  let refused = await post('api/apply', change, read)
+  equal(refused.status, 403)
+  equal((await refused.json()).error.code, 'not_a_writer')
   equal((await post('api/command', note, read)).status, 403)
   equal((await get('api/commands?at=elsewhere', write)).status, 403)
   equal((await get('api/files/secret.js', write)).status, 403)
@@ -125,4 +127,15 @@ test('the app worker keeps its JSON routes while its HTML offers the release gui
   let guide = await (await get('index', '', 'application/json')).json()
   equal(guide.title, 'Cookbook')
   equal(guide.writes, false)
+})
+
+test('a friends-only guide offers approval without disclosing the release', async () => {
+  let { get, p } = await fixture('friends')
+  await using _ = p
+  let denied = await get('demos/tour', '', 'application/json')
+  equal(denied.status, 401)
+  let reply = await denied.json()
+  equal(reply.error.code, 'not_a_reader')
+  equal(new URL(reply.approve).origin, 'https://yaks.app')
+  equal(reply.commands, undefined)
 })

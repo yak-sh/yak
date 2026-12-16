@@ -39,6 +39,10 @@ The codes an endpoint returns, and what each means:
   says so.
 - **`not_a_reader`** — 401 signed out, with `signIn`; 403 signed in. A `private`
   app answering someone who is not a member.
+- For an [agent token](./store.md#using-an-app-from-an-agent), an invalid or
+  expired token returns 401 `not_a_reader`. A request outside the approved scope
+  returns 403 `not_a_reader` on GET or `not_a_writer` on POST. Ask the person
+  for a fresh token covering the intended action.
 - **`not_found`** — 404. No such endpoint under `/api/`. The endpoints are
   listed on [Frontend Data](./store.md).
 - **`method_not_allowed`** — 405. The right endpoint, the wrong HTTP method:
