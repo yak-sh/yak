@@ -169,10 +169,9 @@ the draft's branch. Files its pages upload, whole or in parts, keep their rows
 on that branch too, as do whole-file uploads through `env.STORE` or `env.APP` in
 the draft worker. See [Backend Code](code.md) for the worker bindings.
 
-**Send feedback** in the pill menu starts a support conversation with the app's
-Operator. Feedback goes to the Operator even when the draft is read-only. Each
-visitor gets a private receipt in their tab. Sharing the preview link doesn't
-share the conversation. See
+Shared previews open without a yaks.app session and have no feedback pill. On
+the published app, signed-in visitors can choose **Send feedback** to start a
+private conversation with the app's Operator. See
 [Feedback from a page](errors.md#feedback-from-a-page).
 
 Releasing the draft releases its files, vocabulary and worker; the rows its

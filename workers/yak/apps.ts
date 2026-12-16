@@ -4019,10 +4019,8 @@ let served = async (
   // gate. The app's row, read above, lists the paths it published at, so a
   // request anywhere else asks nothing more. One at a listed path asks for
   // its row straight from the directory, so a walk over many addresses
-  // leaves its serving copy alone. The same answer for everyone, so Site
-  // keeps it whatever the app's access, even from a directory copy a moment
-  // old: the file's own row is read fresh, and nothing of the app's access
-  // decides it.
+  // leaves its serving copy alone. The file's own row is read fresh. Only
+  // HTML varies by sign-in, for its badge and feedback pill.
   let open = walls || !app.publishing?.length || !!agentPage(req, path)
     ? null
     : await c.time('public', () =>
@@ -4039,7 +4037,8 @@ let served = async (
         dir.stale,
       ))
   if (open) {
-    if (open.headers.get('content-type')?.startsWith('text/html')) {
+    let html = open.headers.get('content-type')?.startsWith('text/html')
+    if (html) {
       let signed = person && !edge
         ? await whoIs(req, env, () => Promise.resolve(null), space.eid, dir)
         : nobody
@@ -4063,7 +4062,10 @@ let served = async (
         ),
         app.version ?? 0,
         {
-          ...badged(space, app, env, req.headers.get(ADDRESS)),
+          ...seenBadge(
+            badged(space, app, env, req.headers.get(ADDRESS)),
+            signed,
+          ),
           ...sidecarOf({ ...signed, sidecar: routing.sidecar }),
           app: app.eid,
         },
@@ -4072,7 +4074,9 @@ let served = async (
       )
     }
     let page = reporting(open, req, bare, app)
-    if (edge) return keep(page, space, app)
+    if (edge) {
+      return keep(page, space, app, undefined, html ? 'stranger' : undefined)
+    }
     return shown(env, req, page, seen(space, app), !!person)
   }
   // The legacy root base applies to worker-backed apps too. A crawler can

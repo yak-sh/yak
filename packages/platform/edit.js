@@ -1,4 +1,4 @@
-// yaks.app's side-car. Every visitor can give feedback. A member who may
+// yaks.app's side-car. Signed-in readers can give feedback. A member who may
 // write the app also gets the yak, the pencil that turns edit
 // mode on, the person's friends, the gift that adds one and the Operator's
 // chat (app-sidecar.ts, at the app's
@@ -50,6 +50,7 @@
       async ({ appSidecar, look, prepareSidecarFold, resolveSidecarFold }) => {
         if (script?.dataset.sidecarSave && !script.dataset.sidecarPerson) {
           await resolveSidecarFold?.(script)
+          if (!script.dataset.sidecarPerson) return
         }
         // Filters and textures share the page's origin. Home has the site
         // files at its root, a hosted app under its mounted editor.

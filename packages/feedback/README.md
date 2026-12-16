@@ -21,17 +21,18 @@ yak feedback --thread '<thread ID or private receipt>'
 
 ## Page feedback
 
-The bug button opens a preview of the visible page and its recent activity. The
-sender can leave either out. The page draws its own JPEG, omitting form fields,
-editable content, frames, the pill menu and elements marked `data-private` or
-`data-sensitive`. A page that cannot draw a screenshot can still send the
-message and trail.
+On a hosted app, signed-in visitors see the feedback button in the corner pill.
+Signed-out visitors see only the app's usual branding. The bug button opens a
+preview of the visible page and its recent activity. The sender can leave either
+out. The page draws its own JPEG, omitting form fields, editable content,
+frames, the pill menu and elements marked `data-private` or `data-sensitive`. A
+page that cannot draw a screenshot can still send the message and trail.
 
 On yaks.app, the platform handles its own feedback. A hosted app's reports reach
 its space's Operator. Its first reply uses a short model request charged to the
 space's budget. Support replies appear in the open chat and in the signed-in
-sender's Updates. A signed-out visitor's receipt stays in the tab that opened
-the conversation.
+sender's Updates. A custom client can also keep a signed-out sender's private
+receipt to reopen the thread.
 
 ### Composing the button
 

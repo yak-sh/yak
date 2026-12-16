@@ -1,5 +1,4 @@
 import { AHEAD, READY } from '@yaks/ui/navigate'
-import { FEEDBACK_PILL } from './skins.ts'
 import { MANAGE } from './routes.ts'
 
 export let SEARCH = '/login/search'
@@ -7,8 +6,7 @@ export let WHO = '/login/who'
 /** The site's sign-in check also answers the Dashboard the nav opens, and
  * wakes its Operator, whose part the Dashboard waits on. */
 export let DASHBOARD = 'dashboard'
-/** And answers the pencil's tag for a person who may write the site's pages,
- * which the page then draws (public/edit.js at `pencil`). */
+/** The corner script's attributes for a signed-in reader or writer. */
 export let PENCIL = 'pencil'
 /** The person's own invite code, a QR code a friend scans to open their
  * invite link, as an SVG. A page shows it to a person signed in in an
@@ -21,7 +19,7 @@ export let INVITE_CODE = '/login/invite.svg'
  * that the browser prerenders waits for activation before starting either
  * request, so it cannot compete with a conversation the person is opening.
  * A page of the home app, the same for everyone, names its `pencil` script:
- * the check answers its tag for a person who may write the page, and the
+ * the check answers the tag for a signed-in reader or writer, and the
  * island draws it. A person signed in is shown the images only they may
  * see (`data-signed-src`). */
 export let island = (module: string, pencil?: string) =>
@@ -52,12 +50,11 @@ export let island = (module: string, pencil?: string) =>
   let who
   checking.then((answer) => {
     who = answer
-    if (${!!pencil}) {
+    if (${!!pencil} && who?.pencil) {
       let tag = document.createElement('script')
       let release = document.querySelector('script[data-yak-version]')?.dataset.yakVersion
       if (release) tag.dataset.yakVersion = release
-      let attributes = who?.pencil ?? { 'data-yak-sidecar': '${FEEDBACK_PILL}' }
-      for (let [name, value] of Object.entries(attributes)) tag.setAttribute(name, value)
+      for (let [name, value] of Object.entries(who.pencil)) tag.setAttribute(name, value)
       tag.src = ${JSON.stringify(pencil ?? '')}
       document.head.append(tag)
     }

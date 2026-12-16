@@ -88,13 +88,13 @@ test('a release check never advertises an incomplete set as a new deploy', async
   await throws(() => scriptsName(external), 'report unavailable')
 })
 
-test('a draft keeps feedback and follows its release when reporting is unavailable', async () => {
+test('a shared draft follows its release without a signed-in pill when reporting is unavailable', async () => {
   let errors: unknown[] = []
   let { tags } = await pageScript(external, '/a/', 1, {
     badge: null,
     draft: 'preview',
   }, (error) => errors.push(error))
   equal(errors.length, 1)
-  equal(tags.includes('data-yak-sidecar'), true)
+  equal(tags.includes('data-yak-sidecar'), false)
   equal(tags.includes('data-yak-draft="preview"'), true)
 })

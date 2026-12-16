@@ -37,7 +37,8 @@ Use `Sidecar` for a floating bar that folds into the yak. The selected tab keeps
 its solid capsule. Hover and keyboard focus tint the other tabs. Pair each tab
 with a `Sidecar.Pane` and let `@yaks/ux/sidecar` move the selection. Use
 `data-keep-open` on a pane when its controls work with the page behind it, as
-the pencil does during editing.
+the pencil does during editing. The gap between controls belongs only between
+visible items. A single tab stays centered when there is no yak.
 
 A pane fits its content up to the available height. Its contents scroll inside
 that single frame. A pane in an iframe uses `Sidecar.Content` to get the same

@@ -216,7 +216,7 @@
   min-width: var(--sidecar-button);
   max-width: 9rem;
   min-height: var(--sidecar-button);
-  margin: 0 0 0 var(--sidecar-gap);
+  margin: 0;
   padding: 0 6px;
   border: 0;
   border-radius: 999px;
@@ -242,7 +242,13 @@
     var(--motion-stagger)),
     var(--press-transition);
 }
-.Sidecar_Item[hidden] {
+/* Only a visible predecessor needs a gap. Keep it on the tab so it
+   folds away on the same beat as the tab. */
+:where(.Sidecar_Yak:not([hidden]) ~ .Sidecar_Pill) > .Sidecar_Item,
+:where(.Sidecar_Item:not([hidden])) ~ .Sidecar_Item {
+  margin-left: var(--sidecar-gap);
+}
+:is(.Sidecar_Item, .Sidecar_Yak)[hidden] {
   display: none;
 }
 /* Keep a 44px touch target without enlarging the painted circles. */

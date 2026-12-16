@@ -5,8 +5,7 @@ import { assert, assertEquals, assertMatch } from '@std/assert'
 import { test } from '@yaks/testing'
 import * as apps from './apps.ts'
 import type { Env } from './env.ts'
-import { pageAt } from '@yaks/platform/kept'
-import { appTag } from '@yaks/platform/kept'
+import { appTag, pageAt, SEEN } from '@yaks/platform/kept'
 import type { Purgers } from '@yaks/workerd/purge'
 import { fetch as siteFetch } from './site.ts'
 import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
@@ -85,6 +84,11 @@ test("a stranger is served a private app's published page, woven", async () => {
   let text = await page.text()
   assert(text.includes('Psalm 23'), text)
   assert(text.includes('data-yak-at="/cookbook/"'), text)
+  assert(text.includes('data-yak-badge='))
+  assert(!text.includes('data-yak-sidecar='))
+  let signed = await (await ask('notes/week-1', {}, ada)).text()
+  assert(signed.includes('data-yak-sidecar='))
+  assert(!signed.includes('data-yak-badge='))
 })
 
 test("Site keeps a private app's published page, tagged with its app", async () => {
@@ -93,6 +97,7 @@ test("Site keeps a private app's published page, tagged with its app", async () 
     env,
   )
   assertEquals(kept.status, 200)
+  assertEquals(JSON.parse(kept.headers.get(SEEN)!).stranger, true)
   assert(
     kept.headers.get('cache-tag')?.startsWith('app:'),
     kept.headers.get('cache-tag') ?? '',

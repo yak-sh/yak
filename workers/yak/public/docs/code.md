@@ -488,8 +488,8 @@ This has two consequences:
   - `storage`: a signed-in person's saved `localStorage` keys for a sandboxed
     app.
   - `release`: whether a given release (`?version=`) is live.
-  - `feedback`: the pill menu sends a visitor's comment and any attachments they
-    choose to share, then reads and replies in the same thread
+  - `feedback`: the corner pill sends a signed-in visitor's comment and any
+    attachments they choose to share, then reads and replies in the same thread
     ([Feedback from a page](errors.md#feedback-from-a-page)).
   - `report`: where a page reports an error ([Errors and Rollback](errors.md)).
 

@@ -114,8 +114,17 @@ test('a home app page draws the pencil its sign-in check answers, and only that 
   assertEquals(await drawn(), { asked: '/login/who?dashboard', tag: null })
 })
 
-test('a visitor to the shared home page gets feedback without editing tools', async () => {
+test('a remembered login cannot give a signed-out home page a feedback pill', async () => {
   let { document } = page(false, { signedIn: false }, '/edit.js')
+  await new Promise((done) => setTimeout(done))
+  assertEquals(document.querySelector('script[src="/edit.js"]'), null)
+})
+
+test('a signed-in reader gets the feedback pill from the home page check', async () => {
+  let { document } = page(false, {
+    signedIn: true,
+    pencil: { 'data-yak-sidecar': FEEDBACK_PILL },
+  }, '/edit.js')
   await new Promise((done) => setTimeout(done))
   let tag = document.querySelector('script[data-yak-sidecar]')!
   assertEquals(tag.getAttribute('data-yak-sidecar'), FEEDBACK_PILL)

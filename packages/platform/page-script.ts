@@ -1,13 +1,8 @@
-// The platform's own script in every page an app serves: the reporter
-// (public/report.js), the release listener (public/release.js), the framed
-// address reporter (public/location.js), the note that the page ran
-// (public/seen.js) where the app's doors are under its mount, the badge
-// (public/badge.js), the corner (public/edit.js), its chat with the
-// Operator and its pencil, in a page served to a member who may write the
-// app, and the visitor's bar (public/visit.js) in a
-// page served to a stranger from a published app's sample or their own store of
-// it (@yaks/platform/visits), woven into the page's text inline, as
-// @yaks/platform/woven `tagged` weaves them.
+// The scripts an app's page carries include the reporter, release listener
+// and frame's address reporter. Signed-out visitors can see the badge and,
+// for a published app, a bar for keeping their copy (@yaks/platform/visits).
+// Signed-in readers get feedback in the corner (edit.js). Writers also get
+// the Operator's chat and the pencil.
 //
 // Beside the mount and release every tag says, the release listener's and
 // the pencil's also say where the app's own `api/` is when it is not under
@@ -186,12 +181,8 @@ export let pageScript = async (
       let script = scripts.get(file)
       if (script) worn.push([script, attrs])
     }
-    let fold = person
-      ? sidecarFoldAttrs(person, sidecar, `${api || at}api/${APP_SIDECAR_FOLD}`)
-      : {}
     if (draft) {
       add('report.js', { 'data-yak-trail': '' })
-      add('edit.js', { 'data-yak-sidecar': FEEDBACK_PILL, ...fold })
       add('location.js')
       add('release.js', { 'data-yak-draft': draft })
       return tagged(at, version, worn)
@@ -239,6 +230,9 @@ export let pageScript = async (
     if (byline) {
       add('badge.js', { 'data-yak-badge': byline, 'data-yak-byline': '' })
     }
+    let fold = person
+      ? sidecarFoldAttrs(person, sidecar, `${api || at}api/${APP_SIDECAR_FOLD}`)
+      : {}
     if (edit) {
       add('edit.js', {
         'data-yak-edit': edit,
@@ -248,7 +242,7 @@ export let pageScript = async (
         ...fold,
         ...doors,
       })
-    } else if (!api) {
+    } else if (person && !api) {
       // The home app's island chooses its sidecar after checking sign-in.
       add('edit.js', { 'data-yak-sidecar': FEEDBACK_PILL, ...fold })
     }

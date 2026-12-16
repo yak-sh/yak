@@ -220,7 +220,8 @@ let editPane = (changed: boolean) =>
   )
 
 let drawn = (
-  { open, tucked, changed, toast, empty, examples }: {
+  { open, tucked, changed, toast, empty, examples, alone }: {
+    alone?: Tab
     examples?: boolean
     open?: string
     tucked?: boolean
@@ -264,11 +265,11 @@ let drawn = (
     h(
       Sidecar.Bar,
       null,
-      yak(YAK, tucked ? h(Badge, null, '2') : null, tucked),
+      !alone && yak(YAK, tucked ? h(Badge, null, '2') : null, tucked),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
-        TABS.map((t) => {
+        (alone ? [alone] : TABS).map((t) => {
           if (!examples) return item(t, t.name == open)
           let tab = item({ ...t, waits: null }, t.name == 'chat')
           if (t.name == 'edit') {
@@ -288,6 +289,16 @@ let drawn = (
 export let specimens = (): Specimen[] => [
   ['Sidecar', drawn({})],
   ['Sidecar, tucked', drawn({ tucked: true })],
+  [
+    'Sidecar, one tab without a yak',
+    drawn({
+      alone: {
+        name: 'chat',
+        label: 'Chat',
+        face: h(Icon, { of: message }),
+      },
+    }),
+  ],
   ['Sidecar, hover, focus and current', drawn({ examples: true })],
   ['Sidecar, a pane open', drawn({ open: 'friends' })],
   [

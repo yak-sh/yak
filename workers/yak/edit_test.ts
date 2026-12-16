@@ -44,10 +44,11 @@ test('Site can share the view drawn for a stranger', () => {
   equal(aloneOf({ person: 'p' }), null)
 })
 
-let woven = async (edit?: string) => {
+let woven = async (edit?: string, person?: string) => {
   let { tags, hashes } = await pageScript(ASSETS, '/cookbook/', 1, {
     badge: 'https://yaks.app/',
     edit,
+    person,
   })
   let scripts = [...parseHTML(tags).document.querySelectorAll('script')]
   return { scripts, hashes }
@@ -61,7 +62,15 @@ test('the side-car is woven after the badge, saying where the chat is', async ()
   ok(!pencil.hasAttribute('data-yak-note'))
   ok(scripts.at(-2)!.hasAttribute('data-yak-badge'))
   equal(hashes.length, scripts.length)
-  let visitor = (await woven()).scripts.find((s) => s.textContent == code)!
+})
+
+test('only a signed-in reader gets the feedback pill', async () => {
+  let { scripts } = await woven()
+  ok(scripts.some((s) => s.hasAttribute('data-yak-badge')))
+  ok(!scripts.some((s) => s.textContent == code))
+  let visitor = (await woven(undefined, 'ada')).scripts.find((s) =>
+    s.textContent == code
+  )!
   equal(visitor.getAttribute('data-yak-sidecar'), FEEDBACK_PILL)
   equal(visitor.getAttribute('data-yak-at'), '/cookbook/')
   ok(!visitor.hasAttribute('data-yak-edit'))

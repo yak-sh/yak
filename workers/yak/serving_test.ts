@@ -144,14 +144,12 @@ await pageScript(ASSETS, '/', 0, { badge: 'https://yaks.app/' })
 
 // ---- the tests -------------------------------------------------------------
 
-// Every visitor script shares the app mount, including the feedback pill.
+// The signed-out page has the badge alone in its corner.
 let visitorScripts = (html: string, mount: string) => {
   let tags = [...html.matchAll(/<script [^>]*data-yak-at="([^"]*)"[^>]*>/g)]
-  assertEquals(tags.map((t) => t[1]), Array(8).fill(mount))
-  let pill = tags.filter(([tag]) => tag.includes('data-yak-sidecar='))
-  assertEquals(pill.length, 1)
-  assertStringIncludes(pill[0][0], 'data-yak-sidecar="_feedback-pill.js"')
-  assert(!pill[0][0].includes('data-yak-edit='))
+  assertEquals(tags.map((t) => t[1]), Array(7).fill(mount))
+  assert(tags.some(([tag]) => tag.includes('data-yak-badge=')))
+  assert(!tags.some(([tag]) => tag.includes('data-yak-sidecar=')))
   return tags.length
 }
 
@@ -178,6 +176,18 @@ test('a page is served with its base and its reporter', async () => {
   assertEquals(woven(html).length, 1, html)
   visitorScripts(html, '/cookbook/')
   assertStringIncludes(html, 'data-yak-at="/cookbook/" data-yak-version="1"')
+  let person = crypto.randomUUID()
+  await scenario.dir.apply({
+    entities: [{ entity: { eid: person }, person: {} }],
+  }, ADA_OWNS)
+  let reader = await apps.fetch(
+    visit('/cookbook/', { headers: { cookie: await as(person) } }),
+    env,
+  )
+  let seen = await reader.text()
+  assertStringIncludes(seen, 'data-yak-sidecar="_feedback-pill.js"')
+  assert(!seen.includes('data-yak-edit='))
+  assert(!seen.includes('data-yak-badge='))
   // And the client an app imports is the platform's own, beside the doors it
   // wraps.
   let js = await apps.fetch(visit('/cookbook/api/client.js'), env)
