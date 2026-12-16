@@ -17,7 +17,12 @@
     0 5px 14px -7px var(--press-shade);
   --press-shadow: inset 0 1px #ffffff38, inset 0 -2px #341e0f1f,
     0 1px 2px var(--press-shade);
-  --frame-shadow: var(--panel-shadow);
+  /* Cards rest close to the linen. Only a clickable card rises to the
+     shadow of a panel, leaving the raised lip to buttons. */
+  --card-edge: color-mix(in srgb, var(--border) 80%, var(--card));
+  --frame-border: 1px solid var(--card-edge);
+  --frame-shadow: 0 1px 2px color-mix(in srgb, var(--press-shade) 55%, transparent);
+  --card-hover-shadow: var(--panel-shadow);
   --press-down-shadow: inset 0 1px 3px #0003;
   --press-hover-shadow: inset 0 1px #ffffff50, inset 0 -2px #341e0f1f,
     0 3px 5px var(--press-shade);
@@ -29,8 +34,14 @@
   --drawn: none;
   accent-color: var(--accent);
 }
-:where(.Surface, .Card) {
+:where(.Surface) {
   box-shadow: var(--panel-shadow);
+}
+:where(.Card) {
+  box-shadow: var(--frame-shadow);
+}
+:where(.Card:not(.Card-accent))::after {
+  --edge-color: var(--card-edge);
 }
 .Surface_Press,
 .Menu_Summary {

@@ -138,7 +138,7 @@ summary:is(.Setup_Line, .Setup_Head),
 @media (hover: hover) and (pointer: fine) {
   .Card_Frame-link:hover:not(:active) {
     --press-tint: var(--hover);
-    box-shadow: var(--shadow);
+    box-shadow: var(--card-hover-shadow, var(--shadow));
   }
 }
 .Card_Frame-link:active {
