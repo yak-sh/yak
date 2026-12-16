@@ -163,6 +163,7 @@
   "dependencies": {
     "@yaks/client": "0.2.43",
     "@yaks/fp": "0.2.43",
+    "@yaks/fts": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",
     "@yaks/query": "0.2.43",

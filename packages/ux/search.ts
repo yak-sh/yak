@@ -1,16 +1,13 @@
 /** Search within a page of rows, including rows added during a search. @module */
+import { prepare } from '@yaks/fts/terms'
 import { hold, LEAVE } from '@yaks/ui/navigate'
+import { searchFields } from '@yaks/ui/search-fields'
 
-/** Each word may occur in any of the supplied fields. */
+/** Each word may occur in any field. A quoted phrase stays in one field. */
 export let matches = (
   q: string,
   ...values: (string | undefined)[]
-): boolean => {
-  let text = values.join(' ').toLowerCase()
-  return q.toLowerCase().trim().split(/\s+/).every((word) =>
-    text.includes(word)
-  )
-}
+): boolean => prepare(q).matches(...values)
 
 /** The search form that controls the nearest enclosing list or results pane. */
 export let searchFor = (root: Element): HTMLFormElement | null => {
@@ -32,9 +29,10 @@ export let searchFor = (root: Element): HTMLFormElement | null => {
 let filter = (form: HTMLFormElement, root: HTMLElement, q: string) => {
   let groups = form.dataset.searchGroups
   let items = form.dataset.searchItems!
+  let { matches } = prepare(q)
   let found = false
   for (let row of root.querySelectorAll<HTMLElement>(items)) {
-    let hit = matches(q, row.dataset.searchText ?? row.textContent ?? '')
+    let hit = matches(row.dataset.searchText ?? row.textContent ?? '')
     if (row.hidden == hit) row.hidden = !hit
     found ||= hit
   }
@@ -53,6 +51,7 @@ let filter = (form: HTMLFormElement, root: HTMLElement, q: string) => {
 /** A Search with `items` filters rows under the id it controls, or within
  * its parent for an inline list. Only a nonempty query watches for redraws. */
 export let searchLists = (doc: Document): void => {
+  searchFields(doc)
   let selector = 'form[data-search-items]'
   hold(doc.documentElement, selector, () => {
     let active = new Map<HTMLFormElement, () => void>()

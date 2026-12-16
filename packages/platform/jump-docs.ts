@@ -34,6 +34,7 @@ export let publicPages = (
     subtitle: brief || description,
     href: pathOf(slug),
     group: 'Docs',
-    keywords: `${slug} ${description}`,
+    keywords: slug,
+    content: description,
   })),
 ]

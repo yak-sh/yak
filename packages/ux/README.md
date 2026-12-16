@@ -462,6 +462,24 @@ may open. The palette reads it once per opening and filters it on each
 keystroke. A `find(query, signal)` can search an index for matches outside those
 lists. Check permissions before returning even a title.
 
+The palette sends the original query, including its quotes, to each `find`. A
+search for `"all updates"` requires those words together in that order. Within
+each group for `all updates` the phrase comes first, then rows with both words,
+then partial matches. Use `prepare(query)` from `@yaks/fts/terms` to match text
+in memory. A source returning an excerpt can set the destination's `rank` from
+the complete text so cutting the excerpt doesn't change the order.
+
+Give a shortcut a `run()` function to open a pane or perform an action. Return
+`false` to follow its `href` instead. For a page available in several spaces,
+give each copy the same `family` and its own `space` with a slug and title. Set
+`fullText` on indexed hits to put them below the shortcuts.
+
+Pass `jump(sources, clock, preferences)` the current space, a key function for
+equivalent links, and a loader for the person's selections. The third argument
+of `palette` receives the query and chosen destination. Save that choice with
+the person's account. History can raise the rank of a link the sources returned.
+It cannot supply a link on its own.
+
 ```ts
 import { jump } from '@yaks/ux/jump'
 import { equal } from '@yaks/testing'

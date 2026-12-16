@@ -3,7 +3,7 @@ import { Search } from '@yaks/ui/Search'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as render } from 'react-dom/server'
-import { searchFor, searchLists } from './search.ts'
+import { matches, searchFor, searchLists } from './search.ts'
 
 test('title bar search filters only its list, including rows added while typing', async () => {
   let search = render(h(Search, {
@@ -31,4 +31,14 @@ test('title bar search filters only its list, including rows added while typing'
   equal(visible(), ['Home', 'Calendar'])
   type('')
   equal(visible(), ['Home', 'Notes', 'Calendar'])
+})
+
+test('a page filter keeps quoted words together in the same field', () => {
+  equal(matches('"all updates"', 'Read ALL updates here'), true)
+  equal(matches('"all updates"', 'Small updates'), false)
+  equal(matches('"all updates"', 'All', 'Updates'), false)
+  equal(matches('"all updates"', 'All pending updates'), false)
+  equal(matches('all updates', 'Updates', 'All'), true)
+  equal(matches('"updates"', 'UpdatesDaily'), false)
+  equal(matches('""', 'Any text'), false)
 })

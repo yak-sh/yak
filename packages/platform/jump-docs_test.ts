@@ -20,6 +20,10 @@ test('pages show their location or summary and guide subjects match both brief a
   for (let query of ['SMTP', 'Inboxes']) {
     await search(query, new AbortController().signal, (rows) => {
       equal(rows.map((r) => r.href), ['/guide/mail'])
+      if (query == 'Inboxes') {
+        equal(rows[0].fullText, true)
+        equal(rows[0].subtitle, '\x01Inboxes\x02')
+      }
     })
   }
 })

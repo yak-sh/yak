@@ -6904,6 +6904,9 @@ importers:
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp
+      '@yaks/fts':
+        specifier: 0.2.43
+        version: link:../fts
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
