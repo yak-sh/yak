@@ -121,6 +121,7 @@ let fixture = async (vault = false) => {
     fail: '',
     failMessage: 'Authentication error: test-token\n',
     failedFile: '',
+    readFailure: 'private file error',
     objects: new Set<string>(),
     scripts: new Set<string>(),
     beforeCreate: undefined as (() => Promise<unknown>) | undefined,
@@ -236,7 +237,7 @@ let fixture = async (vault = false) => {
     worker: async (files: Record<string, string>) => {
       let read = (path: string) =>
         path == state.failedFile
-          ? Promise.reject(Error('private file error'))
+          ? Promise.reject(Error(state.readFailure))
           : Promise.resolve(
             path in files ? new TextEncoder().encode(files[path]) : null,
           )
@@ -639,6 +640,26 @@ test('worker preparation reports a failed module read and preserves a script ref
     let error = await assertRejects(() => k.tool('app_deploy'), CallError)
     assertEquals(error.code, 'app')
     assertStringIncludes(error.message, 'worker.js:1:2')
+  } finally {
+    await k.done()
+  }
+})
+
+test('a module read the runtime cut off by moving the object is thrown for its owner to run again', async () => {
+  let k = await fixture()
+  try {
+    k.state.failedFile = 'helper.js'
+    k.state.readFailure = 'Network connection lost.'
+    await assertRejects(
+      () =>
+        k.worker(sources({}, {
+          'worker.js': "import './helper.js'; export default { fetch() {} }",
+          'helper.js': 'export const helper = 1',
+        })),
+      Error,
+      'Network connection lost',
+    )
+    assertEquals(k.uploads.length, 0)
   } finally {
     await k.done()
   }

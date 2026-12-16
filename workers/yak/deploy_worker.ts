@@ -20,6 +20,7 @@ import { meta } from './speaks.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
+import { moved } from '@yaks/durable-object/resets'
 import { connectedEnv } from './connections.ts'
 import { scriptName } from './dispatch.ts'
 import { barred } from '@yaks/tunnel/hosted'
@@ -83,8 +84,14 @@ export let deployWorker = async (
   if (why) refused.push(why)
   let main = compiled?.source ?? config.main ?? WORKER
   let worker = ''
+  // A read or upload that failed is a refusal the caller can act on, except
+  // where the runtime moved the object this runs in (@yaks/durable-object
+  // `moved`): that work is its owner's to run again on the live instance (a
+  // door resends, a wake fires again, wake.ts `resumed`), and a refusal made
+  // of it would end the deploy as though the worker were at fault (bug
+  // 1d9fbf05: a remake's connections read met a deploy's reset).
   let failed = (error: unknown, request: string, message: string) => {
-    if (error instanceof CallError) throw error
+    if (error instanceof CallError || moved(error)) throw error
     caught(error, { request, space: space.slug, app: app.slug })
     return { worker, ready: false, lines: [...report, message] }
   }
