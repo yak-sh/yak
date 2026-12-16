@@ -31,23 +31,23 @@
     ]
   },
   "dependencies": {
-    "@yaks/blob": "0.2.41",
-    "@yaks/effects": "0.2.41",
-    "@yaks/fp": "0.2.41",
-    "@yaks/graph": "0.2.41",
+    "@yaks/blob": "0.2.42",
+    "@yaks/effects": "0.2.42",
+    "@yaks/fp": "0.2.42",
+    "@yaks/graph": "0.2.42",
     "@yaks/onnx": "0.2.0",
-    "@yaks/tools": "0.2.41",
-    "@yaks/vocab": "0.2.41",
-    "@yaks/embedding": "0.2.41",
-    "@yaks/query": "0.2.41",
-    "@yaks/edge": "0.2.41",
-    "@yaks/client": "0.2.41",
-    "@yaks/react": "0.2.41",
-    "@yaks/ui": "0.2.41",
-    "@yaks/ux": "0.2.41"
+    "@yaks/tools": "0.2.42",
+    "@yaks/vocab": "0.2.42",
+    "@yaks/embedding": "0.2.42",
+    "@yaks/query": "0.2.42",
+    "@yaks/edge": "0.2.42",
+    "@yaks/client": "0.2.42",
+    "@yaks/react": "0.2.42",
+    "@yaks/ui": "0.2.42",
+    "@yaks/ux": "0.2.42"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.41",
+    "@yaks/testing": "0.2.42",
     "react": "19.3.0"
   },
   "peerDependencies": {

@@ -1,6 +1,6 @@
 {
   "name": "@yaks/native",
-  "version": "0.2.41",
+  "version": "0.2.42",
   "type": "module",
   "exports": {
     ".": "./index.ts",
@@ -10,14 +10,14 @@
   "license": "Apache-2.0",
   "description": "Loads a kit-built app's view and store outside a browser and turns its Preact tree into native nodes that a host draws with its own widgets.",
   "dependencies": {
-    "@yaks/dom": "0.2.41",
-    "@yaks/ui": "0.2.41",
+    "@yaks/dom": "0.2.42",
+    "@yaks/ui": "0.2.42",
     "sucrase": "3.35.1",
-    "@yaks/react": "0.2.41"
+    "@yaks/react": "0.2.42"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.41",
+    "@yaks/testing": "0.2.42",
     "preact": "10.29.7",
     "react": "19.3.0"
   },

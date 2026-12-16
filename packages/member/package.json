@@ -1,6 +1,6 @@
 {
   "name": "@yaks/member",
-  "version": "0.2.41",
+  "version": "0.2.42",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -22,19 +22,19 @@
   "license": "Apache-2.0",
   "description": "Access control for a graph: space membership, per-app permission grants, and access modes, with the checks that enforce them on reads and writes.",
   "dependencies": {
-    "@yaks/fp": "0.2.41",
-    "@yaks/graph": "0.2.41",
-    "@yaks/host": "0.2.41",
-    "@yaks/match": "0.2.41",
-    "@yaks/query": "0.2.41",
-    "@yaks/tools": "0.2.41",
-    "@yaks/vocab": "0.2.41"
+    "@yaks/fp": "0.2.42",
+    "@yaks/graph": "0.2.42",
+    "@yaks/host": "0.2.42",
+    "@yaks/match": "0.2.42",
+    "@yaks/query": "0.2.42",
+    "@yaks/tools": "0.2.42",
+    "@yaks/vocab": "0.2.42"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/journal": "0.2.41",
-    "@yaks/ram": "0.2.41",
-    "@yaks/sqlite": "0.2.41",
-    "@yaks/testing": "0.2.41"
+    "@yaks/journal": "0.2.42",
+    "@yaks/ram": "0.2.42",
+    "@yaks/sqlite": "0.2.42",
+    "@yaks/testing": "0.2.42"
   }
 }

@@ -9,20 +9,20 @@
     "./service": "./service.ts"
   },
   "dependencies": {
-    "@yaks/fp": "0.2.41",
-    "@yaks/graph": "0.2.41",
-    "@yaks/host": "0.2.41",
-    "@yaks/process": "0.2.41",
-    "@yaks/session": "0.2.41",
-    "@yaks/vocab": "0.2.41"
+    "@yaks/fp": "0.2.42",
+    "@yaks/graph": "0.2.42",
+    "@yaks/host": "0.2.42",
+    "@yaks/process": "0.2.42",
+    "@yaks/session": "0.2.42",
+    "@yaks/vocab": "0.2.42"
   },
   "devDependencies": {
-    "@yaks/doc": "0.2.41",
-    "@yaks/kernel": "0.2.41",
-    "@yaks/notify": "0.2.41",
-    "@yaks/project": "0.2.41",
-    "@yaks/ram": "0.2.41",
-    "@yaks/task": "0.2.41",
-    "@yaks/testing": "0.2.41"
+    "@yaks/doc": "0.2.42",
+    "@yaks/kernel": "0.2.42",
+    "@yaks/notify": "0.2.42",
+    "@yaks/project": "0.2.42",
+    "@yaks/ram": "0.2.42",
+    "@yaks/task": "0.2.42",
+    "@yaks/testing": "0.2.42"
   }
 }

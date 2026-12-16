@@ -1,25 +1,25 @@
 {
   "name": "@yaks/d1",
-  "version": "0.2.41",
+  "version": "0.2.42",
   "type": "module",
   "exports": "./mod.ts",
   "license": "Apache-2.0",
   "description": "Adapts Cloudflare D1 to graph storage with asynchronous queries and writes submitted as atomic statement batches.",
   "dependencies": {
-    "@yaks/fp": "0.2.41",
-    "@yaks/graph": "0.2.41",
-    "@yaks/match": "0.2.41",
-    "@yaks/query": "0.2.41",
-    "@yaks/sql": "0.2.41",
-    "@yaks/sqlite": "0.2.41",
-    "@yaks/vocab": "0.2.41"
+    "@yaks/fp": "0.2.42",
+    "@yaks/graph": "0.2.42",
+    "@yaks/match": "0.2.42",
+    "@yaks/query": "0.2.42",
+    "@yaks/sql": "0.2.42",
+    "@yaks/sqlite": "0.2.42",
+    "@yaks/vocab": "0.2.42"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/effects": "0.2.41",
-    "@yaks/member": "0.2.41",
-    "@yaks/ram": "0.2.41",
-    "@yaks/secrets": "0.2.41",
-    "@yaks/testing": "0.2.41"
+    "@yaks/effects": "0.2.42",
+    "@yaks/member": "0.2.42",
+    "@yaks/ram": "0.2.42",
+    "@yaks/secrets": "0.2.42",
+    "@yaks/testing": "0.2.42"
   }
 }

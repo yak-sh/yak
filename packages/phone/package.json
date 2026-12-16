@@ -1,6 +1,6 @@
 {
   "name": "@yaks/phone",
-  "version": "0.2.41",
+  "version": "0.2.42",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -13,22 +13,22 @@
   "license": "Apache-2.0",
   "description": "Phone numbers, provider selection, consent, texts and delivery outcomes in the graph, through a provider supplied at the transport boundary.",
   "dependencies": {
-    "@yaks/api": "0.2.41",
-    "@yaks/effects": "0.2.41",
-    "@yaks/graph": "0.2.41",
-    "@yaks/hook": "0.2.41",
-    "@yaks/id": "0.2.41",
-    "@yaks/host": "0.2.41",
-    "@yaks/mail": "0.2.41",
-    "@yaks/tools": "0.2.41",
-    "@yaks/vocab": "0.2.41",
+    "@yaks/api": "0.2.42",
+    "@yaks/effects": "0.2.42",
+    "@yaks/graph": "0.2.42",
+    "@yaks/hook": "0.2.42",
+    "@yaks/id": "0.2.42",
+    "@yaks/host": "0.2.42",
+    "@yaks/mail": "0.2.42",
+    "@yaks/tools": "0.2.42",
+    "@yaks/vocab": "0.2.42",
     "libphonenumber-js": "^1.13.15",
-    "@yaks/query": "0.2.41"
+    "@yaks/query": "0.2.42"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/doc": "0.2.41",
-    "@yaks/ram": "0.2.41",
-    "@yaks/testing": "0.2.41"
+    "@yaks/doc": "0.2.42",
+    "@yaks/ram": "0.2.42",
+    "@yaks/testing": "0.2.42"
   }
 }

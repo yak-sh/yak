@@ -1,6 +1,6 @@
 {
   "name": "@yaks/feedback",
-  "version": "0.2.41",
+  "version": "0.2.42",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -18,15 +18,15 @@
   "license": "Apache-2.0",
   "description": "The feedback tool and support thread workflow for yak and yaks.app.",
   "dependencies": {
-    "@yaks/api": "0.2.41",
-    "@yaks/draft": "0.2.41",
-    "@yaks/fp": "0.2.41",
-    "@yaks/graph": "0.2.41",
-    "@yaks/react": "0.2.41",
-    "@yaks/tools": "0.2.41",
-    "@yaks/tracker": "0.2.41",
-    "@yaks/ui": "0.2.41",
-    "@yaks/ux": "0.2.41",
+    "@yaks/api": "0.2.42",
+    "@yaks/draft": "0.2.42",
+    "@yaks/fp": "0.2.42",
+    "@yaks/graph": "0.2.42",
+    "@yaks/react": "0.2.42",
+    "@yaks/tools": "0.2.42",
+    "@yaks/tracker": "0.2.42",
+    "@yaks/ui": "0.2.42",
+    "@yaks/ux": "0.2.42",
     "html2canvas-pro": "2.6.6",
     "lucide": "1.31.0"
   },
@@ -48,7 +48,7 @@
     ]
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.41",
+    "@yaks/testing": "0.2.42",
     "linkedom": "^0.18.12",
     "react": "19.3.0",
     "react-dom": "19.3.0"

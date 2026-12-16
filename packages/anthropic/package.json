@@ -1,6 +1,6 @@
 {
   "name": "@yaks/anthropic",
-  "version": "0.2.41",
+  "version": "0.2.42",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -24,11 +24,11 @@
   "license": "Apache-2.0",
   "description": "Implements the model interface over Anthropic's Messages API, spoken over fetch: streamed text, tool use, automatic prompt caching and cancellation, with usage that names what the cache read and wrote.",
   "dependencies": {
-    "@yaks/fp": "0.2.41",
-    "@yaks/model": "0.2.41",
-    "@yaks/vocab": "0.2.41"
+    "@yaks/fp": "0.2.42",
+    "@yaks/model": "0.2.42",
+    "@yaks/vocab": "0.2.42"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.41"
+    "@yaks/testing": "0.2.42"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@yaks/sandbox",
-  "version": "0.2.41",
+  "version": "0.2.42",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -26,20 +26,20 @@
   "license": "Apache-2.0",
   "description": "Containers and jails recorded separately from computers, with provisioning intentions and confirmed disposal in the graph.",
   "dependencies": {
-    "@yaks/blob": "0.2.41",
-    "@yaks/effects": "0.2.41",
-    "@yaks/file": "0.2.41",
-    "@yaks/fp": "0.2.41",
-    "@yaks/graph": "0.2.41",
-    "@yaks/machine": "0.2.41",
-    "@yaks/process": "0.2.41",
-    "@yaks/tools": "0.2.41",
-    "@yaks/vocab": "0.2.41"
+    "@yaks/blob": "0.2.42",
+    "@yaks/effects": "0.2.42",
+    "@yaks/file": "0.2.42",
+    "@yaks/fp": "0.2.42",
+    "@yaks/graph": "0.2.42",
+    "@yaks/machine": "0.2.42",
+    "@yaks/process": "0.2.42",
+    "@yaks/tools": "0.2.42",
+    "@yaks/vocab": "0.2.42"
   },
   "devDependencies": {
-    "@yaks/harness": "0.2.41",
-    "@yaks/kernel": "0.2.41",
-    "@yaks/ram": "0.2.41",
-    "@yaks/testing": "0.2.41"
+    "@yaks/harness": "0.2.42",
+    "@yaks/kernel": "0.2.42",
+    "@yaks/ram": "0.2.42",
+    "@yaks/testing": "0.2.42"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@yaks/git",
-  "version": "0.2.41",
+  "version": "0.2.42",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -28,27 +28,27 @@
   "license": "Apache-2.0",
   "description": "Builds Git trees and commits from a file manifest, stores the objects as graph entities, and serves clones and pushes over Git smart HTTP.",
   "dependencies": {
-    "@yaks/blob": "0.2.41",
-    "@yaks/edge": "0.2.41",
-    "@yaks/effects": "0.2.41",
-    "@yaks/file": "0.2.41",
-    "@yaks/fp": "0.2.41",
-    "@yaks/graph": "0.2.41",
-    "@yaks/id": "0.2.41",
-    "@yaks/kernel": "0.2.41",
-    "@yaks/key": "0.2.41",
-    "@yaks/machine": "0.2.41",
-    "@yaks/process": "0.2.41",
-    "@yaks/query": "0.2.41",
-    "@yaks/tools": "0.2.41",
-    "@yaks/vocab": "0.2.41",
+    "@yaks/blob": "0.2.42",
+    "@yaks/edge": "0.2.42",
+    "@yaks/effects": "0.2.42",
+    "@yaks/file": "0.2.42",
+    "@yaks/fp": "0.2.42",
+    "@yaks/graph": "0.2.42",
+    "@yaks/id": "0.2.42",
+    "@yaks/kernel": "0.2.42",
+    "@yaks/key": "0.2.42",
+    "@yaks/machine": "0.2.42",
+    "@yaks/process": "0.2.42",
+    "@yaks/query": "0.2.42",
+    "@yaks/tools": "0.2.42",
+    "@yaks/vocab": "0.2.42",
     "jsonc-parser": "3.3.1"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/doc": "0.2.41",
-    "@yaks/ram": "0.2.41",
-    "@yaks/sqlite": "0.2.41",
-    "@yaks/testing": "0.2.41"
+    "@yaks/doc": "0.2.42",
+    "@yaks/ram": "0.2.42",
+    "@yaks/sqlite": "0.2.42",
+    "@yaks/testing": "0.2.42"
   }
 }
