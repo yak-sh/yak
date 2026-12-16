@@ -187,9 +187,14 @@ export let cornerTools = () => {
     // The corner's pieces are the page's own: where another view stands over
     // it in the same document (@yaks/web/ready's signed-in workspace, which
     // wears its own side-car), the page is inert and the corner is put away,
-    // so the screen shows the one side-car.
+    // so the screen shows the one side-car. A page swapped in place of Home
+    // (@yaks/ui/navigate) wears its side-car in the page itself, and the
+    // corner keeps away from it too, or the screen shows two pills (T-7993).
+    // The corner's own sits in a closed shadow root this query cannot see.
     let away = () =>
-      !!page.querySelector('[data-site-home]')?.closest('[inert]')
+      !!page.querySelector('[data-site-home]')?.closest('[inert]') ||
+      Array.from(page.querySelectorAll('.Sidecar'))
+        .some((car) => !car.closest('[inert]'))
     let place = () => {
       if (away()) return host.setAttribute('at', 'hidden')
       let pins = new Map()
