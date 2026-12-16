@@ -21,6 +21,15 @@
 // while the fence stands, no caller has been told what the fenced write did,
 // so a read answered from the revision before it is a read that came first.
 // A copy told of a newer committed revision any other way drops them.
+//
+// Every write's fence empties the copy, and the directory writes every few
+// seconds, so most keys are cold when the runtime stops running it: on
+// 2026-12-11 at 22:07 UTC it ran nothing for 148 s, the copy held almost
+// none of the rows Site routes by, and every page those rows route waited
+// out its deadline. So the copy also keeps each key's last answer, at the
+// revision it was taken at, through fences and clears (`kept`), for KEPT. It
+// is no authority: a public read asks for it only once the directory has
+// answered nobody for PAUSED (directory-copy.ts `publicDirectory`).
 
 import { type Clock, system } from '@yaks/fp'
 
@@ -48,6 +57,9 @@ export type ServingCopyOptions = {
  * it: as long as a write's turn may be held (@yaks/fp `turns`), far past any
  * write the directory runs. */
 export let PAUSED = 5_000
+
+/** How long a key's last answer stays kept after the copy took it. */
+export let KEPT = 10 * 60_000
 
 /**
  * The revision a copy the directory fences no longer stands at, once it fences
@@ -78,6 +90,9 @@ export class ServingCopy {
   #standing: { revision: number; answers: Map<string, string> } | null = null
   #fencedAt = 0
   #clock: Pick<Clock, 'now'>
+  // Each key's last answer and when it was taken, through fences (`kept`).
+  #kept = new Map<string, { revision: number; body: string; at: number }>()
+  #keptUnits = 0
 
   constructor(private readonly options: ServingCopyOptions) {
     this.#maxAnswers = options.maxAnswers ?? 1000
@@ -209,11 +224,12 @@ export class ServingCopy {
   put(revision: number, key: string, body: string): boolean {
     if (this.#blocked || revision !== this.#revision) return false
     let previous = this.#answers.get(key)
-    if (previous === body) return true
     // Directory answers can be listings. Bound UTF-16 code units as well as
     // keys (at most 2 MiB UTF-8 total); oversized listings stay directory-only.
     let units = key.length + body.length
     if (units > 64 * 1024) return false
+    this.#keep(revision, key, body)
+    if (previous === body) return true
     if (previous !== undefined) this.#drop(key, previous)
     this.#answers.set(key, body)
     this.#units += units
@@ -223,6 +239,36 @@ export class ServingCopy {
       this.#drop(key, body)
     }
     return true
+  }
+
+  // The newest answer for a key, bounded as the answers are.
+  #keep(revision: number, key: string, body: string): void {
+    let was = this.#kept.get(key)
+    if (was) {
+      this.#kept.delete(key)
+      this.#keptUnits -= key.length + was.body.length
+    }
+    this.#kept.set(key, { revision, body, at: this.#clock.now() })
+    this.#keptUnits += key.length + body.length
+    let oldest = this.#kept.entries()
+    while (this.#kept.size > this.#maxAnswers || this.#keptUnits > 512 * 1024) {
+      let [key, { body }] = oldest.next().value!
+      this.#kept.delete(key)
+      this.#keptUnits -= key.length + body.length
+    }
+  }
+
+  /**
+   * The last answer the copy took for `key` within KEPT, at the revision it
+   * was taken at, whatever fence stands since: what stands in for a directory
+   * that has answered nobody for a while. A retired copy keeps none.
+   */
+  kept(key: string): { revision: number; body: string } | null {
+    let kept = this.#kept.get(key)
+    if (!kept || this.#retired || this.#clock.now() - kept.at > KEPT) {
+      return null
+    }
+    return { revision: kept.revision, body: kept.body }
   }
 
   /** No fallback, registration, timers or recomputation on reads. */

@@ -5,7 +5,13 @@ import { caught, defect, within } from '@yaks/workerd/defects'
 import { instrument as tracked } from '@yaks/tracker/instrument'
 import { disconnected, origin } from '@yaks/tracker/report'
 import type { Env } from './env.ts'
-import { PLATFORM_OBJECT, stalledOn, STORE_TIMEOUT } from '@yaks/platform/door'
+import {
+  DIRECTORY_STALL,
+  directoryStalled,
+  PLATFORM_OBJECT,
+  stalledOn,
+  STORE_TIMEOUT,
+} from '@yaks/platform/door'
 import { learn, restarting } from '@yaks/platform/running'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
@@ -109,6 +115,14 @@ export let observed = <T>(
             ...tags,
             store,
           }, { fault: STORE_TIMEOUT })
+        } else if (directoryStalled(waits, ms)) {
+          defect(
+            Error('The directory did not answer the request in time'),
+            tags,
+            {
+              fault: DIRECTORY_STALL,
+            },
+          )
         } else {
           defect(Error('The request reached its response deadline'), tags, {
             fault: 'request timeout',

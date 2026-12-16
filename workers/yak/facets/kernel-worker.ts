@@ -78,6 +78,7 @@ export let PUBLIC_DIRECTORY = [
   'publish',
   'publishes',
   'read',
+  'kept',
   'begin',
   'revision',
   'finish',

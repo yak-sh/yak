@@ -27,7 +27,7 @@ import {
   within,
 } from '@yaks/fp'
 import { setImmediate } from 'node:timers'
-import { RETIRED } from '@yaks/platform/serving-copy'
+import { PAUSED, RETIRED } from '@yaks/platform/serving-copy'
 import type { FenceActivity, FenceWaits } from '@yaks/platform/fence'
 import {
   PAGE_ROUTE,
@@ -37,6 +37,8 @@ import {
 
 export type ServingCopyDoor = {
   read?(key: string): Promise<{ revision: number; body: string } | null>
+  /** A key's last answer, fenced or not (serving-copy.ts `kept`). */
+  kept?(key: string): Promise<{ revision: number; body: string } | null>
   valid?(revision: number): Promise<boolean>
   current?(revision: number): Promise<boolean>
   publish?(revision: number, key: string, body: string): Promise<boolean>
@@ -229,9 +231,11 @@ let remembered = (
 let timedCopy = (copy: ServingCopyDoor): ServingCopyDoor => {
   let timed = <T>(call: () => Promise<T>, what?: string) =>
     elapsed('copy_wait', call, what?.slice(0, 120))
-  let { read, valid, current, publish, publishes, revision, settle } = copy
+  let { read, kept, valid, current, publish, publishes, revision, settle } =
+    copy
   return {
     ...read && { read: (key) => timed(() => copy.read!(key), `read ${key}`) },
+    ...kept && { kept: (key) => timed(() => copy.kept!(key), `kept ${key}`) },
     ...valid && { valid: (at) => timed(() => copy.valid!(at), `valid ${at}`) },
     ...current && { current: (at) => timed(() => copy.current!(at)) },
     ...publish && {
@@ -718,6 +722,8 @@ export let servingDirectory = (
       direct,
       {
         ...copy,
+        // A read that steers a write never stands on a kept answer.
+        kept: undefined,
         read: async (key) => {
           let answer = await copy.read?.(key)
           return answer && await copy.current?.(answer.revision) ? answer : null
@@ -758,12 +764,23 @@ export let publicDirectory = (
         let settled = false
         let cancel = () => {}
         let looking: Promise<Kept | null> | undefined
-        let look = () =>
-          looking ??= Promise.resolve().then(() =>
+        let began = time.now()
+        let held = () =>
+          Promise.resolve().then(() =>
             copy.read
               ? copy.read(key)
               : copy.get(key).then((body) => body == null ? null : { body })
-          ).catch(() => null).finally(() => looking = undefined)
+          ).catch(() => null)
+        // A directory that has answered nobody for PAUSED is one the runtime
+        // stopped running (serving-copy.ts), and a cold or fenced copy then
+        // answers with the last row it took for the key.
+        let kept = () =>
+          copy.kept && time.now() - began >= PAUSED
+            ? Promise.resolve().then(() => copy.kept!(key)).catch(() => null)
+            : null
+        let look = () =>
+          looking ??= held().then(async (answer) => answer ?? await kept())
+            .finally(() => looking = undefined)
         let stand = (answer: Kept | null) => {
           if (settled || !answer || req.signal.aborted) return false
           settled = true

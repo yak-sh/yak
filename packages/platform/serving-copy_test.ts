@@ -2,6 +2,7 @@
 // runtime timers or Durable Object boot is needed to exercise revision races.
 import { equal, ok, test } from '@yaks/testing'
 import {
+  KEPT,
   LEASE,
   PAUSED,
   RETIRED,
@@ -346,4 +347,27 @@ test('serving copy: a write rolled back serves the answers that stood aside', ()
   let g = paused()
   g.copy.settle(4, 2)
   unavailable(g.copy, 'app')
+})
+
+test('serving copy: a key keeps its last answer through fences, for KEPT', () => {
+  let f = fixture()
+  f.copy.put(0, 'app', 'zero')
+  let fence = f.copy.begin(0, false)
+  unavailable(f.copy, 'app')
+  equal(f.copy.kept('app'), { revision: 0, body: 'zero' })
+  f.copy.finish(fence)
+  f.copy.put(fence, 'app', 'one')
+  f.copy.settle(fence, fence + 5)
+  equal(f.copy.kept('app'), { revision: fence, body: 'one' })
+  equal(f.copy.kept('other'), null)
+  f.pass(KEPT + 1)
+  equal(f.copy.kept('app'), null)
+})
+
+test('serving copy: a retired or restarted copy keeps nothing', () => {
+  let f = fixture()
+  f.copy.put(0, 'app', 'zero')
+  f.copy.begin(RETIRED - 1)
+  equal(f.copy.kept('app'), null)
+  equal(f.restart().kept('app'), null)
 })

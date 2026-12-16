@@ -117,6 +117,9 @@ export class PublicDirectoryStore extends Durable {
   put(revision: number, key: string, body: string) {
     return this.#at('put', (c) => c.put(revision, key, body))
   }
+  kept(key: string) {
+    return this.#at('kept', (c) => c.kept(key))
+  }
   get(key: string) {
     return this.#at('get', (c) => unavailable(() => c.get(key)))
   }

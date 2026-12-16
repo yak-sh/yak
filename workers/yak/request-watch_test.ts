@@ -183,3 +183,24 @@ test('completed and failed handlers cancel the deadline and a stream keeps its l
   ok(!body.locked)
   await body.cancel()
 })
+
+test('a request standing only on a stalled directory files under the directory stall', async () => {
+  let f = fixture(), directory = Promise.withResolvers<Response>()
+  let result = f.run(
+    'https://crayonbloom.com/',
+    () =>
+      elapsed(
+        'directory_batch_send_wait',
+        () =>
+          elapsed(
+            'directory_wait',
+            () => directory.promise,
+            'yak/platform /query',
+          ),
+      ),
+  )
+  await f.time.advance(50_000)
+  equal((await result).status, 504)
+  equal((f.rows[0][0].error as { fault: string }).fault, 'directory stall')
+  directory.resolve(new Response('late'))
+})

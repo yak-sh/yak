@@ -8,6 +8,7 @@ import {
   FORMER,
   gathered,
   handover,
+  LOOK,
   publicDirectory,
   READS,
   readsAnswer,
@@ -15,7 +16,7 @@ import {
   STALL,
 } from './directory-copy.ts'
 import { within } from '@yaks/workerd/defects'
-import { RETIRED, ServingCopy } from '@yaks/platform/serving-copy'
+import { PAUSED, RETIRED, ServingCopy } from '@yaks/platform/serving-copy'
 import { directory } from './directory.ts'
 import { storeOf } from './speaks.ts'
 import { tallying } from '@yaks/workerd/hops'
@@ -29,6 +30,7 @@ let fixture = () => {
   let copy: ServingCopyDoor = {
     begin: () => Promise.resolve(state.begin()),
     finish: (n) => Promise.resolve(state.finish(n)),
+    kept: (k) => Promise.resolve(state.kept(k)),
     get: (k) => {
       reads++
       return Promise.resolve().then(() => state.get(k))
@@ -570,4 +572,25 @@ test('a rejected write answers while the serving copy restores its prior revisio
   await Promise.all(kept)
   assertEquals(during, [refused, 1, 1])
   assertEquals(state.get('page'), 'before')
+})
+
+test('directory deadline: a directory silent for PAUSED is answered from the kept row', async () => {
+  let f = fixture(), time = clock()
+  f.state.put(0, 'page', 'public')
+  f.state.begin()
+  let door = publicDirectory(
+    { fetch: () => new Promise(() => {}) },
+    f.copy,
+    time,
+  )
+  let got: string | null = null
+  let done = door.fetch(req()).then(async (r) => {
+    got = await r.text()
+  })
+  await time.advance(PAUSED - 1)
+  await flush()
+  assertEquals(got, null)
+  await time.advance(LOOK)
+  await done
+  assertEquals([got, door.stale], ['public', true])
 })

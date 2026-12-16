@@ -22,7 +22,13 @@
 // what building it sets up again. This file does the reading and building
 // they name: the directory, the draft's rows, R2 and the dispatch namespace.
 import { stated } from './vocab.ts'
-import { ACCEPTED, stalledOn, STORE_TIMEOUT } from '@yaks/platform/door'
+import {
+  ACCEPTED,
+  DIRECTORY_STALL,
+  directoryStalled,
+  stalledOn,
+  STORE_TIMEOUT,
+} from '@yaks/platform/door'
 import { FORM } from '@yaks/forms/routes'
 import { declarationOf } from './declaration.ts'
 import {
@@ -2174,6 +2180,12 @@ export let fetch = (req: Request, env: Env): Promise<Response> =>
               ...tags,
               store,
             }, { fault: STORE_TIMEOUT })
+          } else if (directoryStalled(waits, elapsed)) {
+            defect(
+              Error('The directory did not answer the preview link in time'),
+              tags,
+              { fault: DIRECTORY_STALL },
+            )
           } else {
             caught(Error('The preview link missed its response deadline'), tags)
           }

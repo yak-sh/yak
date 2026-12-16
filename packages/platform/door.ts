@@ -634,6 +634,19 @@ export let stalledOn = (waits: Wait[], elapsed: number): string | undefined =>
     ? waits[0].what?.split(' ')[0] ?? 'unknown'
     : undefined
 
+/// directoryStalled([{ name: 'directory_batch_send_wait', ms: 19991 }, { name: 'directory_wait', ms: 19741, what: 'yak/platform /query' }], 20000) -> true
+/// directoryStalled([{ name: 'directory_wait', ms: 900 }], 20000) -> false
+/// directoryStalled([{ name: 'directory_wait', ms: 19000 }, { name: 'vault_wait', ms: 19000 }], 20000) -> false
+/// directoryStalled([], 20000) -> false
+/** Whether a request that ran out of time stood only on the directory, which
+ * held it most of its `elapsed` ms: the directory's stall, filed under
+ * {@link DIRECTORY_STALL} with the directory's own reports of it, never as the
+ * request's own timeout. */
+export let directoryStalled = (waits: Wait[], elapsed: number): boolean =>
+  waits.length > 0 &&
+  waits.every(({ name }) => name.startsWith('directory_')) &&
+  Math.max(...waits.map(({ ms }) => ms)) * 2 >= elapsed
+
 /** When the door sent a request to a store, in ms since the epoch. */
 export let SENT = 'x-yak-sent'
 
