@@ -17,6 +17,7 @@ import {
 } from './operator-view.ts'
 import { channelMove } from './channel-move.ts'
 import { chatMarks } from './operator-replies.ts'
+import { drawLines } from './operator-draw.ts'
 
 let error =
   '400 {"type":"error","error":{"type":"invalid_request_error","message":"tools.26.custom.input_schema: input_schema does not support oneOf"}}'
@@ -426,6 +427,51 @@ test('system recovery and repair instructions stay out of the member transcript'
   )
   assertEquals(doc.querySelectorAll('.Transcript_Note').length, 0)
   assert(!doc.querySelector('main')!.innerHTML.includes('x is undefined'))
+})
+
+test('scheduled inputs appear in order as plain notices on first paint and live redraw', () => {
+  let payload =
+    'What changed: {"eid":"private-row"} [Watch firing](#private-row)'
+  let transcript = [
+    entry('person', 1, { content: { body: 'Keep an eye on my approval.' } }),
+    entry('watch', 2, {
+      operator_channel: { channel: 'subscription' },
+      content: { body: payload },
+    }),
+    entry('wake', 3, {
+      channel: { name: 'wake', framing: payload },
+      content: { body: payload },
+      system: {},
+    }),
+    entry('reply', 4, {
+      content: { body: 'I picked up the approval.' },
+      output: { source: 'ask' },
+    }),
+  ]
+  let html = rows(transcript, names).map((row) => row.html).join('')
+  let doc = parseHTML(`<main>${html}</main>`).document
+  assertEquals(
+    [...doc.querySelectorAll(
+      '.Transcript_Bubble, .Transcript_Note, .Transcript_Reply',
+    )]
+      .map((row) => row.textContent),
+    [
+      'Keep an eye on my approval.',
+      'A watch fired.',
+      'Scheduled work started.',
+      'I picked up the approval.',
+    ],
+  )
+  assert(!html.includes('private-row'))
+  let sent = frame('t', transcript, names, -1).operator.lines
+  assert(!JSON.stringify(sent).includes('private-row'))
+  assertEquals(
+    drawLines(sent).map((row) => [row.id, row.is]),
+    [['person', 'theirs'], ['watch', 'notice'], ['wake', 'notice'], [
+      'reply',
+      undefined,
+    ]],
+  )
 })
 
 test('successful steps keep the action label without sending code, test output or error ids', () => {

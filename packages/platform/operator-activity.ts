@@ -1,11 +1,12 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { counted, type Occurrence, type Wake, watchOf } from '@yaks/wake'
+import { type Occurrence, type Wake, watchOf } from '@yaks/wake'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Tool } from '@yaks/session'
 import { summary } from './dashboard.ts'
 import type { Standing } from './work-standing.ts'
 import { WATCHED } from './operator-watches.ts'
+import { scheduledText } from './operator-source.ts'
 
 /** The full record behind a source link in a standing brief or watch input. */
 export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
@@ -124,19 +125,15 @@ let watching = (row: Bundle, tool?: string) => {
 
 let occurrence = (row: Bundle, wake?: Wake, outcome?: Bundle) => {
   let run = row.occurrence as Occurrence
-  let detail = row.failed || run.error
+  let detail = row.operator_watch || row.failed || run.error
     ? undefined
     : text(comp(row, 'doc').body) ??
       (outcome && text(comp(outcome, 'content').body))
-  let label = (wake && named(wake)) ?? text(comp(row, 'doc').title)
-  let counts = detail && counted(detail)
+  let label = row.operator_watch
+    ? 'A watch fired'
+    : (wake && named(wake)) ?? text(comp(row, 'doc').title)
   return item(row, {
-    // what a watch saw is counted, and its rows are in its report
-    ...counts ? { title: label ? `${counts}: ${label}` : counts } : told(
-      label,
-      row.operator_watch ? 'A watch saw a change' : 'Scheduled work',
-      detail,
-    ),
+    ...told(label, 'Scheduled work', detail),
     at: run.at,
     // a watch's change is done once it is handed over; the Operator's turn
     // on it is its own
@@ -259,7 +256,8 @@ export let operatorActivity = async (
       let detail = row.failed || answer?.failed
         ? undefined
         : answer && text(comp(answer, 'operator_answer').text)
-      let title = text(comp(row, 'doc').title)
+      let title = scheduledText(comp(row, 'operator_request').channel) ??
+        text(comp(row, 'doc').title)
       return item(row, {
         ...told(
           title == WATCHED ? undefined : title,

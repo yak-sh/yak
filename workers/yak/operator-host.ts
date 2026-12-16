@@ -66,6 +66,7 @@ import {
 import { type Held, WALKED, WALKTHROUGH } from './build-door.ts'
 import type { Copy } from './operator-skills.ts'
 import type { Operator } from './operator.ts'
+import { scheduledText, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
 import type { Request } from './operator-channels.ts'
 import {
   askedAt,
@@ -889,7 +890,8 @@ export let fixesIn = async (
       request: row.entity.eid,
       at: String(comp(row, 'created')!.at),
       working: true,
-      asked: summary(String(comp(row, 'doc')?.body ?? '')),
+      asked: scheduledText(comp(row, 'operator_request')?.channel) ??
+        summary(String(comp(row, 'doc')?.body ?? '')),
     }]
   )
 }
@@ -1415,7 +1417,7 @@ let arriving = async (
       asked.session && asked.session != row.entity.eid || asked.task ||
       !record && (asked.channel == 'page' || asked.channel == 'chat') &&
         asked.resume ||
-      NOT_SAID.has(String(asked.channel)) ||
+      SYSTEM_CHANNELS.has(String(asked.channel)) ||
       drawn.has(inputOf(r.entity.eid)) ||
       !String(comp(r, 'doc')?.body ?? '').trim()
     )
@@ -1440,8 +1442,6 @@ let NOTHING: { lines: Bundle[]; waiting: Bundle[] } = {
   lines: [],
   waiting: [],
 }
-// The channels whose words never become a line of the person's conversation.
-let NOT_SAID = new Set(['error', 'app'])
 
 /** What was said in the walkthrough of `app` marked in this store through
  * its step numbered `step` (from 0), the tools it called by name, and the

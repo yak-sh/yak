@@ -10,6 +10,7 @@ import { monogram } from './monogram.ts'
 import { transcribed } from './operator-voice.ts'
 import { appMark, type MarkedApp } from './routes.ts'
 import { aboutPath } from './space-switch.ts'
+import { scheduledNotice } from './operator-source.ts'
 
 let part = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -282,7 +283,8 @@ export let chatMarks = async (
   let answers = (ask: unknown) =>
     through.get(String(part(byId.get(String(ask)), 'ask')?.through))
   for (let b of entries) {
-    if (b.intake && !b.system && !b.notice) last = b.entity.eid
+    if (scheduledNotice(b)) last = undefined
+    else if (b.intake && !b.system && !b.notice) last = b.entity.eid
     if (last) through.set(b.entity.eid, last)
     let step = b.call && answers(part(b, 'call')?.source)
     if (step) work.set(b.entity.eid, step)
@@ -298,6 +300,7 @@ export let chatMarks = async (
     'channel',
     'operator_channel',
     'operator_call',
+    'system',
   ])
   for (let b of originals) byId.set(b.entity.eid, b)
   let inputs = [...byId.values()]
@@ -311,7 +314,7 @@ export let chatMarks = async (
       marks[b.entity.eid] = { app: call.app }
       continue
     }
-    if (!b.intake || b.system || b.notice) continue
+    if (!b.intake || b.system || b.notice || scheduledNotice(b)) continue
     let app = request?.channel == 'chat' ? request.app : undefined
     let body = String(part(asked, 'doc')?.body ?? textOf(b))
     marks[b.entity.eid] = {

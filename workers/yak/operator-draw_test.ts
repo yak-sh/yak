@@ -318,11 +318,12 @@ test('an outside agent’s chat is a step named for whom it was with, holding th
     '/operator/chat',
   )
   assertEquals(
-    [...inset.querySelectorAll('.Transcript_Bubble, .Transcript_Reply')].map(
+    [...inset.querySelectorAll('.Transcript_Note, .Transcript_Reply')].map(
       (e) => e.textContent,
     ),
-    [asked, 'ok'],
+    ['From an outside agent' + asked, 'ok'],
   )
+  assertEquals(inset.querySelector('.Transcript_Bubble'), null)
   assertEquals(row.html.includes('attachment_read'), false)
   assertEquals(row.html.includes('Asked:'), false)
 })

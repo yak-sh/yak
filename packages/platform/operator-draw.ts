@@ -84,7 +84,13 @@ import { going } from './work-standing.ts'
 import type { Called as Call } from './operator-docs.ts'
 import { type IconName, icons } from './icons.ts'
 import { PART } from '@yaks/persona/part'
-import { cameBy, sourceOf, sourceWords, unframe } from './operator-source.ts'
+import {
+  cameBy,
+  scheduledNotice,
+  sourceOf,
+  sourceWords,
+  unframe,
+} from './operator-source.ts'
 export { cameBy } from './operator-source.ts'
 import { contactCard } from './operator-contact-card.ts'
 import { approvalCard } from './operator-approval-card.ts'
@@ -160,7 +166,7 @@ let inputText = (b: Bundle, body: string) => {
 }
 
 export let spoken = (b: Bundle, body: string) =>
-  transcribed(b, inputText(b, body))
+  scheduledNotice(b) ?? transcribed(b, inputText(b, body))
 
 /** A file a step read: its name and kind, and the message it is attached
  * beside and its place there, which its link names
@@ -1233,18 +1239,43 @@ let delivered = (b: Bundle, heard: Heard) => {
 let isBrief = (b: Bundle) =>
   comp(b, 'entry')?.from == 'your parent session' && !b.prompt
 let BRIEF = 'What the conversation asked of it'
-let brief = (b: Bundle): Said => ({
-  node: yours(
-    said(b),
-    h(
-      Transcript.Via,
-      { 'data-tip': BRIEF, 'aria-label': BRIEF, 'data-brief': '' },
-      h(Icon, { of: icons['message-circle'] }),
-    ),
-  ),
-  text: said(b),
-  is: 'theirs',
+let note = (text: string): Said & { alone: true } => ({
+  node: h(Transcript.Note, {}, text),
+  text,
+  is: 'notice',
+  alone: true,
 })
+let brief = (b: Bundle): Said => ({
+  ...note(said(b)),
+  node: h(
+    Transcript.Note,
+    {},
+    h(
+      Transcript.Source,
+      { 'data-brief': '' },
+      BRIEF,
+    ),
+    written(said(b)),
+  ),
+})
+
+let scheduled = (b: Bundle) => {
+  let text = scheduledNotice(b)
+  return text ? note(text) : undefined
+}
+
+let outsideAgent = (b: Bundle, heard: Heard) => {
+  let kept = heard.files?.[b.entity.eid]
+  return {
+    ...note(spoken(b, said(b))),
+    node: h(
+      Fragment,
+      null,
+      system(b, said(b), 'From an outside agent'),
+      kept ? attached(kept.message, kept.files, 'end') : null,
+    ),
+  }
+}
 
 /** The kinds of line only the Operator's rows have, ahead of every
  * transcript's (@yaks/session `kinds`): a call's step with the files it
@@ -1285,23 +1316,27 @@ let own = (summary: boolean): Kind<Heard>[] => [
   kind(
     '.system',
     (b) =>
-      recovery(said(b)) || summary && cameBy(b).name == 'error'
-        ? null
-        : said(b)
-        ? { node: system(b, said(b)), is: 'notice' }
-        : undefined,
+      scheduled(b) ??
+        (recovery(said(b)) || summary && cameBy(b).name == 'error'
+          ? null
+          : said(b)
+          ? { node: system(b, said(b)), is: 'notice' }
+          : undefined),
   ),
   kind(
     '',
     (b, heard) =>
-      told(b, said(b))
-        ? helper(b, said(b), { ...heard, summary })
-        : isBrief(b)
-        ? brief(b)
-        : theirs(b) ||
-            heard.files?.[b.entity.eid]?.files.length
-        ? { node: theirLine(b, heard), is: 'theirs' }
-        : null,
+      scheduled(b) ??
+        (told(b, said(b))
+          ? helper(b, said(b), { ...heard, summary })
+          : isBrief(b)
+          ? brief(b)
+          : comp(b, 'entry')?.from == 'an outside agent'
+          ? outsideAgent(b, heard)
+          : theirs(b) ||
+              heard.files?.[b.entity.eid]?.files.length
+          ? { node: theirLine(b, heard), is: 'theirs' }
+          : null),
   ),
 ]
 
@@ -1341,12 +1376,12 @@ let recovery = (body: string) => body.startsWith('System recovery:')
 
 // Words the platform wrote into the conversation (`system`): a recovery, an
 // error to fix. The source sits above the notice's words.
-let system = (b: Bundle, body: string) => {
+let system = (b: Bundle, body: string, from?: string) => {
   let [, label] = VIA[String(cameBy(b).name)] ?? []
   return h(
     Transcript.Note,
     {},
-    h(Transcript.Source, {}, label ?? 'From the system'),
+    h(Transcript.Source, {}, from ?? label ?? 'From the system'),
     written(spoken(b, body)),
   )
 }
@@ -1580,6 +1615,18 @@ export let wire = (
   // and failed calls' diagnostics in the Operator's transcript.
   let steps: Record<string, ReturnType<Names>> = {}
   let read = entries.filter((b) => used.has(b.entity.eid)).map((b) => {
+    let schedule = scheduledNotice(b)
+    if (schedule) {
+      return {
+        entity: b.entity,
+        entry: { ...comp(b, 'entry') },
+        created: { at: comp(b, 'created')?.at },
+        channel: { name: cameBy(b).name },
+        ...b.archived ? { archived: {} } : {},
+        system: {},
+        content: { body: schedule },
+      }
+    }
     let call = comp(b, 'call')
     if (call) {
       steps[b.entity.eid] = names(String(call.to), call.args as Comp)

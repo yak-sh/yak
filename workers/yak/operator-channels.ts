@@ -1,6 +1,6 @@
 import { intakeProgress } from '@yaks/platform/operator-replies'
 import type { ReplyReference } from '@yaks/platform/entry-actions'
-import { replyContext } from '@yaks/platform/operator-source'
+import { replyContext, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
 import { recordTurn, timed, turnAt, turnEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
@@ -583,7 +583,9 @@ export let speakerOf = async (
   request: Request,
   seated?: Standing & { title: string | null },
 ) => {
-  if (OWN.has(request.channel) || UNASKED.has(request.channel)) return ''
+  if (SYSTEM_CHANNELS.has(request.channel) || UNASKED.has(request.channel)) {
+    return ''
+  }
   let dir = directoryOf(env.STORE)
   let who = writerOf(request)
   let [called, role] = seated
@@ -691,12 +693,12 @@ export let hear = async (
       session: open.session,
       body: text,
       source: '',
-      by: OWN.has(channel) ? space.eid : writerOf(request),
+      by: SYSTEM_CHANNELS.has(channel) ? space.eid : writerOf(request),
       item: id,
       ...from ? { from } : {},
       channel: channelOf(channel, framing),
       files: files.map(attachedOf),
-      system: OWN.has(channel),
+      system: SYSTEM_CHANNELS.has(channel),
     }
     let { fresh } = await open.give(words, {
       files,
@@ -1144,7 +1146,7 @@ export type Ask = {
 }
 
 /**
- * A wake that fired (@yaks/wake), given to the Operator as the words of the
+ * A wake that fired (@yaks/wake), given to the Operator for the
  * person it is set for (`wake.for`, `wake.note`), on the channel that says
  * what fired: a request like any other, taken in once for each `occurrence`,
  * which a replay or a second driver gives again to no effect. A wake-up is
@@ -1807,30 +1809,6 @@ export let attachmentTools = (env: Env) => (ctx: Ctx, files?: FileSource) =>
 // `roster`), and the space's guest helper answers it (operator.ts `outside`).
 export let ANSWERING = new Set(['letter', 'texted', 'signup', 'group'])
 
-/** The channels whose words are the Operator's or the platform's own, never
- * those of the person they are said for: a break to fix, what another
- * conversation raised (operator.ts `given`), what their machine told
- * (tunnel.ts `tell`), what an app's worker told or its page's code sent
- * (app-operator.ts), another thread's note, a conversation a fixed
- * yaks.app bug had stopped (operator-rerun.ts), a change to yaks.app that
- * bears on the space's apps (@yaks/platform/platform-news), and a call to
- * write notes of (`NOTES`). */
-export let OWN = new Set([
-  'tasks',
-  'error',
-  NOTES,
-  'escalated',
-  'linked',
-  'machine',
-  'app',
-  'fixed',
-  PLATFORM,
-  HANDOFF,
-  'decision',
-  THREAD,
-  PAGE,
-])
-
 /** The channels whose words bring routine news nobody asked for at that
  * moment, so their turn waits for the person's machine: what the machine told,
  * what an app told, a wake-up that fired and a subscription that matched. A
@@ -2281,7 +2259,7 @@ export let handleChannels = (
               // conversation did: the Operator did.
               ...request.channel == HANDOFF
                 ? { by: request.from_space }
-                : OWN.has(request.channel)
+                : SYSTEM_CHANNELS.has(request.channel)
                 ? { by: space.eid }
                 : {},
             },

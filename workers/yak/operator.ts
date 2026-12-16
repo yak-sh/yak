@@ -27,7 +27,7 @@ import { startingContext } from '@yaks/platform/operator-start'
 import { familyChoice } from '@yaks/platform/app-models'
 import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputSource } from './operator-provenance.ts'
-import { inputBody } from '@yaks/platform/operator-source'
+import { inputBody, SYSTEM_CHANNELS } from '@yaks/platform/operator-source'
 import { chatFork } from './operator-chat.ts'
 import { questionNotice } from './operator-helpers.ts'
 import {
@@ -213,7 +213,6 @@ import {
   fromWhom,
   HEARSAY,
   mailSend,
-  OWN,
   PAGE,
   proofOf,
   RELAYED,
@@ -3591,6 +3590,7 @@ export let operating = (
           entity: { eid: input },
           entry: { session, from: 'the system' },
           channel: { name: 'wake' },
+          system: {},
           content: {
             body:
               `You are a scheduled helper. Do this work here and give a short report. Your report stays with this run and reaches nobody: when the person should hear something, tell them yourself with notification_send.\n\n${brief}`,
@@ -4241,7 +4241,7 @@ export let operating = (
     // An error the platform asks the Operator to fix, or what another of
     // its conversations raised, is its own words, not the person's it is
     // said for (unseen.ts).
-    system: OWN.has(o.channel ?? ''),
+    system: SYSTEM_CHANNELS.has(o.channel ?? ''),
     with: {
       ...o.call ? { operator_call: { call: o.call, asked: true } } : {},
       ...o.unverified ? { unverified: { number: o.unverified } } : {},

@@ -197,6 +197,7 @@ let hearing = await meeting('Budget hearing: Monday at 6')
 await meeting('Road millage: Thursday at 8', road)
 await look()
 let [request] = await fired()
+let [firingInput] = await store.g.get([inputOf(request.entity.eid)])
 let firedSession = (request.operator_request as { session: string }).session
 let wakeResults = await store.g.read(
   line`.entry.session=${firedSession}&.result&*`,
@@ -308,6 +309,8 @@ test("a change in the query's rows is one turn with what changed, which tells th
   let asking = request.operator_request as Record<string, unknown>
   assertEquals(asking.person, person)
   assertEquals(asking.about, sub.entity.eid)
+  assertEquals((firingInput.created as { by: string }).by, eid)
+  assertEquals(firingInput.system, {})
   let said = JSON.stringify(request)
   assertStringIncludes(said, 'What changed (1 new, 1 changed)')
   assertStringIncludes(said, 'Budget hearing')

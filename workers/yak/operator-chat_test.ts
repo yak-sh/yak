@@ -1187,7 +1187,7 @@ test('a helper’s page is zoomed in: one line in the bar, the way back out, its
   // What it was asked shows open at the top, marked as the conversation's,
   // never inside a fold of its steps.
   let brief = document.querySelector('[data-conversation] [data-brief]')!
-    .closest('.Transcript_Bubble')!
+    .closest('.Transcript_Note')!
   assertEquals(brief.closest('details'), null)
   assertStringIncludes(brief.textContent!, 'attachment 3f9a')
   // Its row says how it stands, so the aside does not say a turn too.

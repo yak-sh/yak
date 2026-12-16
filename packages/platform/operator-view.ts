@@ -1,4 +1,5 @@
 import { BROWSER_VOICE } from './operator-voice.ts'
+import { scheduledNotice } from './operator-source.ts'
 // What the Operator's chat app shows of its work (yaks.app's operator-page.ts
 // `chatPage`): each task as one conversation, its lines drawn by
 // operator-draw.ts in @yaks/ux's Conversation (operator-talk.ts `Talk`) under
@@ -268,7 +269,8 @@ export let wordsOf = (entries: Bundle[]): string[] => {
     // A helper's report, the platform's own words and a model's thought are
     // no one's speech.
     if (
-      told(b, body) || b.system || b.reasoning || b.failed || b.exception ||
+      told(b, body) || scheduledNotice(b) || b.system || b.reasoning ||
+      b.failed || b.exception ||
       b.refusal
     ) return []
     let how = VIA[String(cameBy(b).name)]?.[1]

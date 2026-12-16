@@ -1295,6 +1295,12 @@ export class Builder extends Durable {
             let { speakerBackfill } = await import('./speaker-move.ts')
             return backfill(speakerBackfill(store))
           },
+          scheduledInputs: async () => {
+            let { scheduleBackfill } = await import(
+              '@yaks/platform/operator-schedule-move'
+            )
+            return backfill(scheduleBackfill(store))
+          },
           // How each line's words came, in @yaks/session's `channel`
           // (channel-move.ts).
           channels: async () => {

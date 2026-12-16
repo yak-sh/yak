@@ -383,6 +383,7 @@
     "./operator-docs": "./operator-docs.ts",
     "./operator-notes": "./operator-notes.ts",
     "./operator-source": "./operator-source.ts",
+    "./operator-schedule-move": "./operator-schedule-move.ts",
     "./operator-replies": "./operator-replies.ts",
     "./operator-reply-view": "./operator-reply-view.ts",
     "./operator-safety": "./operator-safety.ts",
