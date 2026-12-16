@@ -102,9 +102,14 @@
 }
 .Dock_Foot {
   display: grid;
+  isolation: isolate;
   flex: none;
   gap: .5rem;
   padding: .5rem .75rem .75rem;
+}
+/* The figure sitting on a composer overlaps the foot's rule. */
+.Dock_Foot::after {
+  z-index: -1;
 }
 .Dock_Foot:empty {
   display: none;
