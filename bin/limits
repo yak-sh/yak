@@ -137,6 +137,15 @@
 # disabled, and /etc/cron.d/yak-zfs runs them. To undo it, delete that file and
 # `zfs inherit` both properties.
 #
+# The container's root mounts with lazytime, set on the host. A write that
+# only moves a file's mtime then takes no handle on ext4's shared journal, so
+# a SQLite commit does not wait in wait_transaction_locked for another
+# process's journal work on that account; both yak-work servers were held
+# 8.6 s there in the same second (bace8585). pct's mountoptions apply at the
+# container's next start, so the script also mounts the volume once on the
+# host and remounts that with lazytime: both mounts share one superblock, and
+# the container's root takes the flag at once.
+#
 # The dirty limit is the host's, for every guest on it, since the container cannot
 # write sysctls. This also clears the strict_limit an earlier version set on
 # the volume. To undo it, delete /etc/sysctl.d/61-yak-dirty.conf on the host and
@@ -245,6 +254,18 @@ rm -f "$drop/yak-floor.conf"
 printf '[Service]\nExecStartPost=%s\n' "$limits" >"$drop/yak-limits.conf"
 systemctl daemon-reload
 "$limits"
+
+rootfs=$(pct config "$id" | sed -n 's/^rootfs: //p')
+case "$rootfs" in
+*lazytime*) ;;
+*mountoptions=*) pct set "$id" -rootfs "$(echo "$rootfs" | sed 's/mountoptions=/mountoptions=lazytime;/')" ;;
+*) pct set "$id" -rootfs "$rootfs,mountoptions=lazytime" ;;
+esac
+root=$(mktemp -d /run/yak-root.XXXXXX)
+mount -t ext4 "/dev/mapper/$1" "$root"
+mount -o remount,lazytime "$root"
+umount "$root"
+rmdir "$root"
 
 config=/etc/vzdump.conf
 tmp=$(mktemp "$config.XXXXXX")
