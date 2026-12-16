@@ -5,6 +5,24 @@ let top = { title: 'Notes', href: '/notes', group: 'App' }
 let page = { title: 'Take notes', href: '/help', group: 'Docs' }
 let task = { title: 'File minutes', href: '/meeting', group: 'Task' }
 
+test('a page description enriches its shortcut in place and is searchable', async () => {
+  let shortcut = { ...page, group: 'On this page' }
+  let guide = { ...page, subtitle: 'Capture decisions during meetings' }
+  let search = jump([
+    { list: () => [shortcut, top] },
+    { list: () => Promise.resolve([guide]) },
+  ])()
+  let hits: Destination[] = []
+  let find = (q: string) =>
+    search(q, new AbortController().signal, (rows) => hits = rows)
+  let opening = find('')
+  equal(hits, [shortcut, top])
+  await opening
+  equal(hits, [guide, top])
+  await find('notes decisions')
+  equal(hits, [guide])
+})
+
 test('listed links appear immediately, names win over mentions and a full-text hit keeps its place', async () => {
   let time = clock()
   let search = jump([

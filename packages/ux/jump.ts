@@ -5,6 +5,8 @@ import { matches } from './search.ts'
 /** A link the caller may follow. Keywords are aliases, never displayed. */
 export type Destination = {
   title: string
+  /** A location, description or excerpt. Use the kit's match markers for hits. */
+  subtitle?: string
   href: string
   group: string
   keywords?: string
@@ -37,17 +39,22 @@ let score = (q: string, row: Destination) => {
   return 4
 }
 
-/** Favor a name over a mention, retaining provider order among ties. */
+/** Favor a name over a mention. When a page and its shortcut match equally,
+ * show the description in the shortcut's original position. */
 export let ranked = (query: string, rows: Destination[]): Destination[] => {
   let q = query.toLowerCase().trim()
-  let seen = new Set<string>()
-  return rows.map((row) => ({ row, rank: score(q, row) }))
+  let best = new Map<string, { row: Destination; rank: number }>()
+  for (let row of rows) {
+    let rank = score(q, row)
+    let old = best.get(row.href)
+    if (
+      !old || rank < old.rank ||
+      (rank == old.rank && row.subtitle && !old.row.subtitle)
+    ) best.set(row.href, { row, rank })
+  }
+  return [...best.values()]
     .sort((a, b) => a.rank - b.rank)
-    .flatMap(({ row }) => {
-      if (seen.has(row.href)) return []
-      seen.add(row.href)
-      return [row]
-    }).slice(0, 40)
+    .slice(0, 40).map(({ row }) => row)
 }
 
 /** The palette calls this factory on each opening. Search the lists already
@@ -80,7 +87,7 @@ export let jump = (
     let filter = (rows: Destination[]) =>
       rows.filter((r) =>
         (!r.action || words.includes(r.action.toLowerCase())) &&
-        matches(q, r.title, r.group, r.keywords)
+        matches(q, r.title, r.subtitle, r.group, r.keywords)
       )
     let pending = sources.map(async (source, i) => {
       if ('find' in source) {
