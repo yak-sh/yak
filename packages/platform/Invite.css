@@ -1,0 +1,38 @@
+.Invite_Details {
+  display: grid;
+  min-width: 0;
+  gap: .75rem;
+}
+.Invite_Benefit {
+  margin: 0;
+  font-size: var(--small);
+}
+.Invite_Link {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--half-gap);
+}
+.Invite_Link .Copy_Text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Invite_Scan {
+  display: grid;
+  justify-items: center;
+  gap: var(--half-gap);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.Invite_Code {
+  display: block;
+  width: min(100%, 10rem);
+}
+.Qr {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}

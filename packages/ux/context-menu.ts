@@ -54,6 +54,7 @@ import { Rendered } from '@yaks/react/rendered'
 import { type MenuEntity, menuEntity } from '@yaks/render/component'
 export type { MenuEntity } from '@yaks/render/component'
 import { Icon } from '@yaks/ui/Icon'
+import { IconButton } from '@yaks/ui/parts'
 import { Menu } from '@yaks/ui/Menu'
 import type { IconNode } from 'lucide'
 // @ts-types="@yaks/ui/lucide"
@@ -182,21 +183,22 @@ export let ActionMenu = (props: Offer): ReactNode => usePopup(props)
 type Trigger = { id: string; label: string; as?: typeof Menu.More }
 
 /** The item's ⋯, opening its menu `id`. Use MoreMenu when drawing both. */
-export let MoreButton = (
-  { id, label, as = Menu.More }: Trigger,
-): ReactNode =>
-  h(
-    as,
-    {
-      type: 'button',
-      popoverTarget: id,
-      'aria-haspopup': 'menu',
-      'aria-expanded': 'false',
-      'aria-label': label,
-      'data-tip': 'More',
-    },
-    h(Icon, { of: Ellipsis }),
-  )
+export let MoreButton = ({ id, label, as }: Trigger): ReactNode => {
+  let trigger = {
+    type: 'button',
+    popoverTarget: id,
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+    'aria-label': label,
+  }
+  return as
+    ? h(IconButton, { ...trigger, as, of: Ellipsis, label: 'More' })
+    : h(
+      Menu.More,
+      { ...trigger, 'data-tip': 'More' },
+      h(Icon, { of: Ellipsis }),
+    )
+}
 
 /** An item's menu and its ⋯ together. A title bar can supply its own
  * button with `as`. Neither appears without an item to offer. */

@@ -201,48 +201,6 @@
     font-weight: 800;
   }
 
-  .Invite_Title,
-  .Invite_Benefit {
-    margin: 0;
-  }
-  .Invite_Title {
-    color: var(--heading);
-    font-size: var(--size);
-    font-weight: 800;
-  }
-  .Invite_Benefit {
-    font-size: var(--small);
-  }
-  .Invite_Link {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    gap: var(--half-gap);
-  }
-  .Invite_Link .Copy_Text {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .Invite_Scan {
-    display: grid;
-    justify-items: center;
-    gap: var(--half-gap);
-    margin: 0;
-    color: var(--muted);
-    font-size: var(--small);
-  }
-  .Invite_Code {
-    display: block;
-    width: min(100%, 10rem);
-  }
-  .Qr {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: var(--radius);
-  }
-
   /* The dashboard's frame: the side with the brand and the tabs, and the body
      the current tab leans into. What fills the body is the style guide's cards,
      rows and forms (@yaks/ui, _ui.css); only what no other page draws is here.
@@ -1802,32 +1760,6 @@
    out as the button alone, a row's gap from the rest. */
 .Talk_Way form {
   display: contents;
-}
-
-/* Friends over every page (@yaks/platform/friends-dock-view): each friend a
-   row as the sidebar's links are (@yaks/ui SideNav), pressed to open their
-   conversation, their initial wearing a green dot
-   while they are online and their unread count at the right; a conversation
-   of bubbles, theirs at the left; and a line to write on, its button beside
-   it. */
-@layer sections {
-  .Dock_Friend > .Badge {
-    margin-left: auto;
-  }
-  .Dock_Quiet {
-    margin: auto 0;
-    text-align: center;
-  }
-  .Friend_Avatar {
-    position: relative;
-  }
-  .Friend_Dot {
-    position: absolute;
-    right: -.25rem;
-    bottom: -.25rem;
-    font-size: .75rem;
-    box-shadow: 0 0 0 .15rem var(--card);
-  }
 }
 
 .BrowserViewer_Panel {

@@ -1,46 +1,48 @@
 /**
- * A person's invite link, ready to copy, share or show as a QR code. The
- * sidecar draws it when the gift tab opens and keeps it current
- * (./invite-binding.ts).
+ * A person's invite pane. The composer remains mounted while the link,
+ * Copy, Share and QR code follow the page graph (./invite-binding.ts).
  *
  * @module
  */
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
+import { Composer } from '@yaks/ui/Composer'
+import { Copy } from '@yaks/ui/Copy'
 import { Dock } from '@yaks/ui/Dock'
+import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Icon } from '@yaks/ui/Icon'
 import { Loading } from '@yaks/ui/Loading'
+import { Notice } from '@yaks/ui/Notice'
 import { item, pane, Sidecar } from '@yaks/ui/Sidecar'
 // @ts-types="@yaks/ui/lucide"
 import gift from 'lucide/dist/esm/icons/gift.mjs'
-import type { Invitation } from './account-rows.ts'
-import { copyable } from './page-parts.ts'
 import { STARTER } from './plans.ts'
 import { qr } from './qr.ts'
 
-let reward = 'A free month for each friend'
+type Link = { link: string; share?: boolean }
 
 /** The link and what a friend gets for using it. */
-export let inviteView = ({ link }: Pick<Invitation, 'link'>): ReactNode =>
+export let inviteView = ({ link, share }: Link): ReactNode =>
   h(
     Fragment,
     null,
-    h('h2', { className: 'Invite_Title' }, reward),
+    h(
+      'div',
+      { className: 'Invite_Link' },
+      h(Copy, { what: 'invite link' }, link),
+      share
+        ? h(Button, {
+          type: 'button',
+          className: 'Invite_Share',
+          'data-share': link,
+        }, 'Share')
+        : null,
+    ),
+    h(ErrorNotice, null),
     h(
       'p',
       { className: 'Invite_Benefit' },
       `Friends get a free space and $${STARTER} to build apps. Their first app earns you a free month of the Plus plan.`,
-    ),
-    h(
-      'div',
-      { className: 'Invite_Link' },
-      copyable(link, 'invite link'),
-      h(Button, {
-        type: 'button',
-        className: 'Invite_Share',
-        hidden: true,
-        'data-share': link,
-      }, 'Share'),
     ),
     h(
       'figure',
@@ -75,20 +77,43 @@ export let inviteTab = (pane?: string) =>
     pane,
   })
 
-/** The sidecar's invite pane before its first open. */
-export let invitePane = () =>
+/** The invite pane, with its link when known. */
+export let invitePane = (invite?: Link) =>
   h(
     Sidecar.Pane,
     {
       id: INVITE_PANE,
       role: 'tabpanel',
-      hidden: true,
+      hidden: !invite,
       'aria-label': 'Invite a friend',
       'data-pane': INVITE_TAB,
+      'data-first-field': '[name=contact]',
     },
+    h(Sidecar.Head, { title: 'Invite a friend' }),
     h(
       Dock.Body,
-      { [INVITE_BODY]: '' },
-      h(Loading, null, 'Finding your invite…'),
+      null,
+      h(
+        Composer,
+        { as: 'form', 'data-friend-ask': '' },
+        h(Composer.Field, {
+          'aria-label': 'Email or phone number',
+          name: 'contact',
+          required: true,
+          autoCapitalize: 'none',
+          autoComplete: 'off',
+          spellCheck: false,
+          placeholder: 'Email or phone number',
+        }),
+        h(Composer.Send, { type: 'submit' }, 'Send'),
+        h(Notice, { role: 'status', 'data-said': '' }),
+        h(ErrorNotice, null),
+        h('a', { 'data-invite-draft': '', hidden: true, target: '_top' }),
+      ),
+      h(
+        'div',
+        { className: 'Invite_Details', [INVITE_BODY]: '' },
+        invite ? inviteView(invite) : h(Loading, null, 'Finding your invite…'),
+      ),
     ),
   )

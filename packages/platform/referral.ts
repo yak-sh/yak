@@ -59,10 +59,14 @@ export let texted = (number: string, said: string): string =>
 
 /// mailed('signup@yaks.app', 'Hi') -> 'mailto:signup@yaks.app?subject=Sign%20me%20up&body=Hi'
 /** The `mailto:` link that opens a letter to `address` holding `said`. */
-export let mailed = (address: string, said: string): string =>
-  `mailto:${address}?subject=${encodeURIComponent('Sign me up')}&body=${
-    encodeURIComponent(said)
-  }`
+export let mailed = (
+  address: string,
+  said: string,
+  subject = 'Sign me up',
+): string =>
+  `mailto:${encodeURIComponent(address).replace('%40', '@')}?subject=${
+    encodeURIComponent(subject)
+  }&body=${encodeURIComponent(said)}`
 
 /** How many times a fresh code is tried before minting gives up: two
  * collisions in a row among 28 million codes is already a bug. */

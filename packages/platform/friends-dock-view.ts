@@ -4,9 +4,8 @@
  * saying who is online and how many messages wait, and the pane it opens
  * over the page. The pane lists each friend, online first, with their last
  * message or when they were last on; pressed, a friend's conversation opens
- * in its place, with a box to write in; and a friend is asked by their
- * email, or sent the person's invite, in the side-car's invite pane, which
- * the list's Add a friend opens (./invite-view.ts). What can be done with a
+ * in its place, with a box to write in. Add a friend in the title bar
+ * opens the invite pane (./invite-view.ts). What can be done with a
  * friend (`friendActions`) is declared once: their row's press and their
  * menu (a right-click or a long press on the row, @yaks/ux/context-menu, and
  * the ⋯ in their conversation's head) are drawn from it.
@@ -17,7 +16,7 @@
  *
  * @module
  */
-import { createElement as h, type ReactNode } from 'react'
+import { createElement as h, Fragment, type ReactNode } from 'react'
 import { datedRows } from '@yaks/ux/conversation'
 import {
   ActionMenu,
@@ -26,20 +25,16 @@ import {
   menuOf,
   MoreMenu,
 } from '@yaks/ux/context-menu'
-import type { IconNode } from 'lucide'
 import { Badge } from '@yaks/ui/Badge'
-import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Composer } from '@yaks/ui/Composer'
 import { Dock } from '@yaks/ui/Dock'
 import { Dot } from '@yaks/ui/Dot'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
-import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
-import { More, Search, Toolbar } from '@yaks/ui/parts'
+import { IconButton, More, Search } from '@yaks/ui/parts'
 import { Identity } from '@yaks/ui/Identity'
 import { Loading } from '@yaks/ui/Loading'
-import { Modal } from '@yaks/ui/Modal'
 import { pane, Sidecar } from '@yaks/ui/Sidecar'
 import { Rows } from '@yaks/ui/Rows'
 import { SideNav } from '@yaks/ui/SideNav'
@@ -70,8 +65,6 @@ export type DockAt = {
   name?: string
   toast?: string
   refused?: string
-  ask?: { words: string; refused?: boolean }
-  askEmail?: string
 }
 
 /** A message as the dock holds it. */
@@ -87,8 +80,6 @@ export let TOASTS = 'data-dock-toasts'
 
 /** How many online friends' faces the tab shows. */
 let FACES = 3
-
-let glyph = (of: IconNode) => h(Icon, { of })
 
 let initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase()
 
@@ -142,7 +133,11 @@ export let dockTab = (
             )
           ),
         )
-        : h('span', { key: 'glyph', className: 'Sidecar_Face' }, glyph(Users)),
+        : h(
+          'span',
+          { key: 'glyph', className: 'Sidecar_Face' },
+          h(Icon, { of: Users }),
+        ),
       waiting
         ? h(Badge, { key: 'waiting', 'data-dock-waiting': '' }, String(waiting))
         : null,
@@ -248,45 +243,6 @@ let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
   )
 }
 
-let asking = (at: DockAt) =>
-  h(
-    Form,
-    { 'data-friend-ask': '', 'data-key': 'friend-ask' },
-    h(
-      Form.Field,
-      null,
-      h(Form.Label, { htmlFor: 'friend-email' }, 'Add a friend by email'),
-      h(
-        Composer,
-        null,
-        h(Composer.Field, {
-          id: 'friend-email',
-          name: 'email',
-          type: 'email',
-          defaultValue: at.askEmail,
-          required: true,
-          autoComplete: 'off',
-          spellCheck: false,
-          placeholder: 'Friend’s email',
-        }),
-        h(Composer.Send, { type: 'submit' }, 'Add'),
-      ),
-    ),
-    said(at.ask?.words, at.ask?.refused),
-  )
-
-// The invite opens in the sidecar, or on its account page from an app's dock.
-let inviting = (view: DockView) =>
-  h(
-    Button,
-    {
-      href: `https://${view.apex}${managePath('invite')}`,
-      'aria-controls': INVITE_PANE,
-    },
-    glyph(UserPlus),
-    'Add a friend',
-  )
-
 // Every friend, online first, with what each last said; while the rows are
 // not in yet, that they are coming.
 let list = (
@@ -297,24 +253,28 @@ let list = (
   at: DockAt,
 ) => {
   return [
-    friends?.length
-      ? h(
-        Toolbar,
-        { as: Dock.Head },
-        h(Toolbar.Text, null, h(Toolbar.Title, { as: 'h2' }, 'Friends')),
+    h(Sidecar.Head, {
+      title: 'Friends',
+      actions: h(
+        Fragment,
+        null,
         h(Search, {
           label: 'Search friends',
           controls: 'friends-list',
           items: '.Dock_Friend',
         }),
-      )
-      : null,
+        h(IconButton, {
+          of: UserPlus,
+          label: 'Add a friend',
+          href: `https://${view.apex}${managePath('invite')}`,
+          'aria-controls': INVITE_PANE,
+        }),
+      ),
+    }),
     h(
       Dock.Body,
       { id: 'friends-list' },
       at.refused ? h(ErrorNotice, null, at.refused) : null,
-      asking(at),
-      inviting(view),
       !friends ? h(Loading, null, 'Finding your friends…') : friends.length
         ? [
           h(
@@ -400,14 +360,12 @@ let conversation = (
   let talk = between(messages, view.person, f.person)
   let seen = seenWords(f.seen, now)
   return [
-    h(Modal.Head, {
-      as: Dock.Head,
-      leading: h(Card.Action, {
-        type: 'button',
-        'aria-label': 'All friends',
-        'data-tip': 'All friends',
+    h(Sidecar.Head, {
+      leading: h(IconButton, {
+        of: ChevronLeft,
+        label: 'All friends',
         'data-dock-back': '',
-      }, glyph(ChevronLeft)),
+      }),
       mark: face(f),
       title: f.name,
       subtitle: seen,
@@ -536,21 +494,19 @@ export let dockView = (
   }
 }
 
-/** The dock as a page draws it before its rows are in: the side-car's
- * friends pane, shut, saying they are coming. */
-export let dock = (view: DockView) =>
+/** The friends pane. It starts closed while its rows are loading. */
+export let dock = (view: DockView, friends?: Befriended[]) =>
   h(
     Sidecar.Pane,
     {
       id: DOCK,
       role: 'tabpanel',
-      hidden: true,
+      hidden: !friends,
       'aria-label': 'Friends',
       'data-pane': FRIENDS_TAB,
-      'data-first-field': '#friend-email, #dock-say',
       'data-friends-dock': JSON.stringify(view),
     },
-    ...dockView(view, undefined, []).pane,
+    ...dockView(view, friends, []).pane,
   )
 
 /** Where a toast about a message that just came stands, beside the tabs. */

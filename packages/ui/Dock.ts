@@ -103,7 +103,6 @@ let PEOPLE = [
 let friends = h(Rows, { as: 'ul' }, PEOPLE.slice(0, 2).map(row))
 let people = PEOPLE.map(row)
 let still = { position: 'relative', inset: 'auto' } as const
-let addFriend = h(Button, { mod: 'quiet', type: 'button' }, 'Add a friend')
 
 // The panel as it was drawn before it wore the pencil rule: a
 // hairline round it and under its head, a soft shadow, rounder corners.
@@ -126,7 +125,6 @@ let before = h(
     'header',
     { className: 'Dock_Head', style: { borderBottom: hairline } },
     h(Dock.Title, null, 'Friends'),
-    addFriend,
   ),
   h(Dock.Body, null, friends),
 )
@@ -136,7 +134,7 @@ let before = h(
 let after = h(
   Dock.Panel,
   { open: true, style: { ...still, height: 'auto' } },
-  h(Dock.Head, null, h(Dock.Title, null, 'Friends'), addFriend),
+  h(Dock.Head, null, h(Dock.Title, null, 'Friends')),
   h(Dock.Body, null, friends),
 )
 
@@ -158,8 +156,8 @@ let opening = h(
       h(Button, {
         mod: 'quiet',
         type: 'button',
-        popovertarget: PANEL,
-        popovertargetaction: 'hide',
+        popoverTarget: PANEL,
+        popoverTargetAction: 'hide',
       }, 'Close'),
     ),
     h(Dock.Body, null, h(Rows, { as: 'ul', 'data-arrive': '' }, people)),
@@ -168,7 +166,7 @@ let opening = h(
     Dock.Launcher,
     {
       type: 'button',
-      popovertarget: PANEL,
+      popoverTarget: PANEL,
       style: { display: 'inline-flex' },
     },
     h(
@@ -196,7 +194,6 @@ export let specimens = (): Specimen[] => [[
         Dock.Head,
         null,
         h(Dock.Title, null, 'Friends'),
-        addFriend,
         h(Button, { mod: 'quiet' }, 'Close'),
       ),
       h(Dock.Body, null, 'Ann, online now'),

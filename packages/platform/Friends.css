@@ -1,0 +1,17 @@
+.Dock_Friend > .Badge {
+  margin-left: auto;
+}
+.Dock_Quiet {
+  margin: auto 0;
+  text-align: center;
+}
+.Friend_Avatar {
+  position: relative;
+}
+.Friend_Dot {
+  position: absolute;
+  right: -.25rem;
+  bottom: -.25rem;
+  font-size: .75rem;
+  box-shadow: 0 0 0 .15rem var(--card);
+}

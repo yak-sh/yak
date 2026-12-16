@@ -4,6 +4,7 @@
 // makes its sheets (sheet-assets.ts `kit`), one of each theme's tokens and one
 // of each skin's parts, and the page links the two it is dressed in.
 import type { Host } from '@yaks/platform/host'
+import * as platform from '@yaks/platform/ui'
 import { gather } from '@yaks/ui/contributions'
 import { dressed, page } from '@yaks/ui/routes'
 import * as base from '@yaks/ui/ui'
@@ -11,7 +12,7 @@ import { ux } from '@yaks/ux/ui'
 import { asset } from './sheets.ts'
 
 /** What the guide shows: the ./ui facets of the packages yaks.app wears. */
-export let UI = gather([base, { ux }])
+export let UI = gather([base, platform, { ux }])
 
 let { allThemes, allSkins } = dressed(undefined, undefined, UI)
 

@@ -14,6 +14,7 @@
     "./admin-nav": "./admin-nav.ts",
     "./reference-files": "./reference-files.ts",
     "./reference-probe": "./reference-probe.ts",
+    "./ui": "./ui.ts",
     "./skins": "./skins.ts",
     "./skin-assets": "./skin-assets.ts",
     "./site-assets": "./site-assets.ts",

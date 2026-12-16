@@ -10,6 +10,9 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { Surface } from './Surface.ts'
 import { Button } from './Button.ts'
+import { IconButton } from './IconButton.ts'
+// @ts-types="./lucide.d.ts"
+import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 import { block, type Part, type Props } from './el.ts'
 import { withContents, withHeading } from './container.ts'
 import { State } from './State.ts'
@@ -233,6 +236,22 @@ export let specimens = (): Specimen[] => [
         ],
       }, 'The next meeting is on Friday.'),
     ),
+  ],
+  [
+    'Card with text and icon actions',
+    h(Card, {
+      title: 'Updates',
+      actions: [
+        h(Action, { key: 'open', href: '#' }, 'Open'),
+        h(IconButton, {
+          key: 'more',
+          as: Action,
+          of: ellipsis,
+          label: 'More',
+        }),
+      ],
+      empty: true,
+    }),
   ],
   [
     'Card with just a subtitle and an action',

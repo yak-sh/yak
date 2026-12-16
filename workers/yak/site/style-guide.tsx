@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { Button, Card, Chip, Chips, Form, kits, Select, Worn } from '@yaks/ui'
 import type { CSSProperties, ReactNode } from 'react'
-import { WORN, worn } from '../sheet-assets.ts'
+import { worn } from '../sheet-assets.ts'
 import { UI_GUIDE } from '../kept-page.ts'
 import { attr, said, type Slots, text } from './copy.ts'
 import { Page, Yours } from './frame.tsx'
@@ -13,8 +13,9 @@ let Code = (
 
 // The kit as these pages wear it, and its parts but the document's defaults,
 // which are this page's own type.
-let drawn = { ...worn, kits }
-let PARTS = WORN.filter((part) => part != 'base')
+let drawn = { ...worn, kits: { ...worn.kits, ...kits } }
+let PARTS = Object.values(worn.kits).flatMap((parts) => Object.keys(parts))
+  .filter((part) => part != 'base')
 
 // The props of an element showing this page's snippet at `key`.
 let say = (key: string, slots?: Slots) => text(`style-guide.${key}`, slots)

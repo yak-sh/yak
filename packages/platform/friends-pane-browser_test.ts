@@ -143,17 +143,22 @@ test('the framed dock waits for its parent before focusing the open Add field', 
   let f = await framed()
   let focused: (FocusOptions | undefined)[] = []
   let request = { name: FRIENDS_MESSAGE, type: 'focus' }
-  let field = f.car().root.querySelector<HTMLInputElement>('#friend-email')!
+  let pane = f.car().root.querySelector<HTMLElement>('[data-pane=invite]')!
+  let field = pane.querySelector<HTMLInputElement>('input')!
   field.focus = (options) => focused.push(options)
-  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'friends' })
+  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'invite' })
   await Promise.resolve()
   f.say(request, 'https://evil.com')
   equal(focused, [])
   f.say(request)
   equal(focused, [{ preventScroll: true }])
-  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'invite' })
+  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'friends' })
+  f.say(request)
+  // The Add action inside the frame also waits for the host's animation.
+  f.car().move({ type: 'open', name: 'invite' })
+  equal(focused.length, 1)
   f.say(request)
   f.say({ name: FRIENDS_MESSAGE, type: 'view', open: null })
   f.say(request)
-  equal(focused.length, 1)
+  equal(focused.length, 2)
 })

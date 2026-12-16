@@ -109,9 +109,6 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let friends = o.graph.watch(FRIENDS)
   let messages = o.graph.watch(FRIEND_MESSAGES)
   let at: DockAt = {}
-  let askResult: DockAt['ask']
-  let askEmail = ''
-  let askField = () => root.querySelector<HTMLInputElement>('#friend-email')
   let known: Set<string> | undefined
   let asked = new Set<string>()
   let field: { el: HTMLTextAreaElement; stop: () => void } | undefined
@@ -145,12 +142,18 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   // dock framed in an app's side-car (./friends-pane.ts) is a pane's width
   // at every width, and history is its parent's.
   let stepped = false
+  let restoration: ScrollRestoration | undefined
   let step = () => {
     if (stepped || win?.parent != win || !win?.matchMedia?.(PHONE).matches) {
       return
     }
-    let state = win.history.state
-    win.history.pushState({ ...state, [STEP]: true }, '', win.location.href)
+    // Returning to this entry only closes the pane. Keep any scroll the
+    // reader made behind it, including when switching from Friends to Invite.
+    let { history } = win
+    restoration = history.scrollRestoration
+    history.scrollRestoration = 'manual'
+    history.pushState({ ...history.state, [STEP]: true }, '', win.location.href)
+    history.scrollRestoration = restoration
     stepped = true
   }
   let unstep = () => {
@@ -178,10 +181,10 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
 
   // The composer of the open conversation kept as its friend's draft.
   let keep = () => {
-    let el = root.querySelector<HTMLTextAreaElement>(
-      '[data-friend-message] [name=say]',
-    )
+    let el = root.querySelector<HTMLTextAreaElement>('#dock-say')
     if (el == field?.el) return
+    if (el) root.dataset.firstField = '#dock-say'
+    else delete root.dataset.firstField
     field?.stop()
     field = el ? { el, stop: o.drafts().bind(el, at.friend!) } : undefined
   }
@@ -192,12 +195,7 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     let current = at.friend &&
       people?.find((f) => f.person == at.friend && !f.asking)
     if (current) at.name = current.name
-    askEmail = askField()?.value ?? askEmail
-    let drawn = dockView(view, people, rows, {
-      ...at,
-      ask: askResult,
-      askEmail,
-    }, now())
+    let drawn = dockView(view, people, rows, at, now())
     let next = root.cloneNode(false) as HTMLElement
     next.append(fragment(doc, h(Fragment, null, ...drawn.pane)))
     morph(root, next)
@@ -318,37 +316,8 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     else open(hit.dataset.dockFriend, hit.dataset.dockName)
   }
 
-  let ask = async (form: HTMLFormElement) => {
-    let input = form.querySelector<HTMLInputElement>('[name=email]')!
-    let email = input.value.trim()
-    if (!email) return
-    askResult = undefined
-    tell(form, '')
-    try {
-      await o.graph.mutate([{ entity: { eid: mint() }, friendAsk: { email } }])
-      let field = askField()
-      if ((field?.value ?? askEmail).trim() == email) {
-        if (field) field.value = ''
-        askEmail = ''
-      }
-      askResult = {
-        words: `Asked ${email}. They are in your friends, waiting to say yes.`,
-      }
-    } catch (error) {
-      askResult = {
-        words: refusal(error, 'That could not be sent. Try again.'),
-        refused: true,
-      }
-    }
-    draw()
-  }
-
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement
-    if (form.hasAttribute('data-friend-ask')) {
-      e.preventDefault()
-      return ask(form)
-    }
     let to = form.dataset.friendMessage
     if (to === undefined) return
     e.preventDefault()
@@ -394,7 +363,12 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
 
   // Back to the step under the pane's own closes it.
   let popped = () => {
-    if (!stepped || win!.history.state?.[STEP]) return
+    if (win!.history.state?.[STEP]) return
+    if (restoration) {
+      win!.history.scrollRestoration = restoration
+      restoration = undefined
+    }
+    if (!stepped) return
     stepped = false
     side.move({ type: 'close' })
   }

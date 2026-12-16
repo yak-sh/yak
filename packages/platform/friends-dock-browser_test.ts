@@ -94,6 +94,7 @@ let held = async (rows: Bundle[]) => {
 // `framed` in another's.
 let phone = (doc: Document, Made: typeof Event, framed = false, hash = '') => {
   let steps: unknown[] = [null], at = 0, visible = 844
+  let behind: number | undefined
   let focused: Element | null = null
   let grew: (() => void)[] = []
   let frames = new Map<number, FrameRequestCallback>(), next = 0
@@ -124,15 +125,20 @@ let phone = (doc: Document, Made: typeof Event, framed = false, hash = '') => {
         }
       },
       history: {
+        scrollRestoration: 'auto',
         get state() {
           return steps[at]
         },
         pushState: (state: unknown) => {
+          behind = win.history.scrollRestoration == 'auto'
+            ? win.scrollY
+            : undefined
           steps.splice(++at, Infinity, state)
         },
         back: () => {
           at--
           target.dispatchEvent(new Event('popstate'))
+          if (behind != undefined) win.scrollY = behind
         },
       },
       requestAnimationFrame: (
@@ -391,9 +397,33 @@ let inviteLink = `a[aria-controls="${INVITE_PANE}"]`
 test('Add a friend opens the sidecar’s invite pane', async () => {
   let d = await bound()
   d.toggle('open')
-  equal(text(d.root.querySelector(inviteLink)), 'Add a friend')
+  let head = d.root.querySelector('.Dock_Head')!
+  equal(text(head.querySelector('h2')), 'Friends')
+  equal(
+    [...head.querySelector('.Card_Actions')!.children].map((action) =>
+      action.getAttribute('aria-label') || text(action)
+    ),
+    ['Search friends', 'Add a friend', 'Close'],
+  )
+  equal(
+    d.root.querySelector(`.Dock_Body input, .Dock_Body ${inviteLink}`),
+    null,
+  )
   d.press(inviteLink)
   equal(d.car().state().open, 'invite')
+})
+
+test('switching to Invite preserves the page position under Friends on a phone', async () => {
+  let ph: ReturnType<typeof phone>
+  let d = await bound([], (doc, made) => ph = phone(doc, made))
+  ph!.win.scrollY = 425
+  d.toggle('open')
+  ph!.win.scrollY = 545
+  d.press(inviteLink)
+  equal(d.car().state().open, 'invite')
+  equal(ph!.win.scrollY, 545)
+  equal(ph!.win.history.scrollRestoration, 'auto')
+  d.stop()
 })
 
 test('an invite link outside Friends opens the pane and closes the phone menu', async () => {
@@ -429,46 +459,6 @@ test('the dashboard address for an invite opens the gift pane on arrival', async
   )
   equal(d.car().state().open, 'invite')
   equal(d.document.defaultView?.location.hash, '')
-})
-
-test('a friend’s email in Friends asks them, and a refusal says why', async () => {
-  let send = async (answer: (b: Bundle[]) => Promise<Bundle[]>) => {
-    let p = page()
-    let g = fixture(answer)
-    let off = bindDock(p.root, { graph: g, drafts: typed })
-    p.car().move({ type: 'open', name: 'friends' })
-    let form = p.root.querySelector<HTMLFormElement>('[data-friend-ask]')!
-    let input = form.querySelector('input')!
-    input.value = 'bo@example.com'
-    form.dispatchEvent(
-      new p.window.Event('submit', { bubbles: true, cancelable: true }),
-    )
-    await flush()
-    g.set(FRIENDS, friendRows(ME, FRIENDS_NOW))
-    // Search arrives above the email form with the list of friends.
-    equal(p.root.querySelector('[data-friend-ask]') === form, true)
-    let result = {
-      wrote: g.wrote.flat().map((b) => b.friendAsk),
-      status: text(form.querySelector('[data-said]')),
-      error: text(form.querySelector('[role=alert]')),
-      email: input.value,
-    }
-    off()
-    return result
-  }
-  let asked = await send((b) => Promise.resolve(b))
-  equal(asked.wrote, [{ email: 'bo@example.com' }])
-  equal(
-    asked.status,
-    'Asked bo@example.com. They are in your friends, waiting to say yes.',
-  )
-  equal(asked.email, '')
-  let no = 'Nobody on yaks.app signs in with that email yet.'
-  let refused = await send(() =>
-    Promise.reject(new WriteRefused([], { error: 'arguments', message: no }))
-  )
-  equal(refused.error, no)
-  equal(refused.email, 'bo@example.com')
 })
 
 test('someone asked is listed after the friends, pending until they accept, with nothing to press', async () => {
@@ -631,7 +621,7 @@ test("a dock framed in an app's side-car leaves history to its parent", async ()
   equal(ph!.steps(), [null])
 })
 
-test('Friends focuses Add, then the conversation, without refocusing on updates', async () => {
+test('only the open conversation focuses a field, once, even when a message arrives', async () => {
   let d = await bound()
   let focused: string[] = []
   d.root.addEventListener(
@@ -644,7 +634,7 @@ test('Friends focuses Add, then the conversation, without refocusing on updates'
     await d.g.mutate(said('m1', 'person-bo', ME, 'Hi', 1))
     await flush()
     d.press('[data-dock-back]')
-    equal(focused, ['friend-email', 'dock-say', 'friend-email'])
+    equal(focused, ['dock-say'])
   } finally {
     d.stop()
   }

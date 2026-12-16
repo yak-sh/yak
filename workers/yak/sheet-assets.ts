@@ -11,6 +11,7 @@ import {
   sheets,
   stylesheet,
 } from '@yaks/ui'
+import { kits as platform } from '@yaks/platform/ui'
 import { dressed } from '@yaks/ui/routes'
 import {
   APP_GUIDE_CSS,
@@ -111,7 +112,10 @@ export let WORN = [
 
 /** What yaks.app wears of the kit. */
 export let worn: Composition = {
-  kits: { base: Object.fromEntries(WORN.map((name) => [name, parts[name]])) },
+  kits: {
+    base: Object.fromEntries(WORN.map((name) => [name, parts[name]])),
+    ...platform,
+  },
   ...productSkin(),
 }
 
