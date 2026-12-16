@@ -60,7 +60,6 @@ export let sidecarView = (
     h(
       Sidecar.Bar,
       null,
-      yak(YAK, undefined, fold.tucked),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
@@ -69,6 +68,7 @@ export let sidecarView = (
         inviteTab(),
         feedbackTab(),
       ),
+      yak(YAK, undefined, fold.tucked),
     ),
     h('script', {
       [FIRST_PAINT]: '',

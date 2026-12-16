@@ -15,12 +15,19 @@
   height: calc(1.1 * var(--small, 1em));
 }
 
+/* Its label is read aloud and never seen, and it gives the button the line
+   of words a text button has: kit rows align their controls by first
+   baseline (a card's head, a title bar), and a glyph alone would put the
+   button's baseline at the glyph's foot, riding it above its neighbours.
+   So the label stands first in the row, no wider than nothing, and the
+   glyph keeps the middle (no gap between them). */
+.Button.IconButton {
+  gap: 0;
+}
 .IconButton_Label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  order: -1;
+  width: 0;
+  overflow: clip;
   white-space: nowrap;
 }
 

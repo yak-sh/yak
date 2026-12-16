@@ -86,7 +86,6 @@ export let SiteHeader = (
           ...text(`frame.nav.${home && key == 'how' ? 'how-home' : key}`),
         })
       ),
-      h(SearchButton, null),
       h('a', {
         className: 'Nav_Link Nav_SignIn',
         href: '/login',

@@ -119,7 +119,7 @@ export let Sidecar:
 
 /** What it is, in a line. */
 export let description =
-  "yaks.app's controls in a page's corner: a pill with the yak at its head, its tabs, and the pane a tab opens."
+  "yaks.app's controls in a page's corner: a pill of tabs with the yak at its end, and the pane a tab opens."
 
 /** A terminal lays it in the flow: the panes over the bar, the bar a row. */
 export let sheet = (c: Colors): Sheet => ({
@@ -323,7 +323,6 @@ let drawn = (
     h(
       Sidecar.Bar,
       null,
-      !alone && yak(YAK, tucked ? h(Badge, null, '2') : null, tucked),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
@@ -339,6 +338,7 @@ let drawn = (
           return tab
         }),
       ),
+      !alone && yak(YAK, tucked ? h(Badge, null, '2') : null, tucked),
     ),
   )
 

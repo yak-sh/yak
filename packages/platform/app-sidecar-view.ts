@@ -91,7 +91,6 @@ export let appSidecarView = () =>
     h(
       Sidecar.Bar,
       null,
-      yak(),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
@@ -110,6 +109,7 @@ export let appSidecarView = () =>
         }),
         feedbackTab(),
       ),
+      yak(),
     ),
   )
 
@@ -123,14 +123,14 @@ let visitor = () =>
       Sidecar.Bar,
       null,
       h(
-        'template',
-        { 'data-sidecar-yak': '' },
-        yak('https://yaks.app/yak.webp'),
-      ),
-      h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'Support' },
         feedbackTab(),
+      ),
+      h(
+        'template',
+        { 'data-sidecar-yak': '' },
+        yak('https://yaks.app/yak.webp'),
       ),
     ),
   )

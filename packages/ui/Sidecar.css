@@ -188,11 +188,12 @@
   display: grid;
   justify-items: end;
 }
-/* ---- The bar: the yak at the head of the pill ----------------------------
-   One raised pill, the yak first and the tabs after it. Tucked, the tabs
-   fold away and the pill closes round the yak into a circle: each tab
-   keeps its space from the one before as a margin that folds with it, so
-   no gap is left beside the yak. */
+/* ---- The bar: the tabs, then the yak at the pill's end -------------------
+   One raised pill, the tabs first and the yak last, so the yak stays put
+   at the corner as the tabs come and go. Tucked, the tabs fold away and
+   the pill closes round the yak into a circle: each tab keeps its space
+   to the one after as a margin that folds with it, so no gap is left
+   beside the yak. */
 
 .Sidecar_Bar {
   display: flex;
@@ -250,11 +251,11 @@
     var(--motion-stagger)),
     var(--press-transition);
 }
-/* Only a visible predecessor needs a gap. Keep it on the tab so it
+/* Only a visible successor needs a gap. Keep it on the tab so it
    folds away on the same beat as the tab. */
-:where(.Sidecar_Yak:not([hidden]) ~ .Sidecar_Pill) > .Sidecar_Item,
-:where(.Sidecar_Item:not([hidden])) ~ .Sidecar_Item {
-  margin-left: var(--sidecar-gap);
+:where(.Sidecar_Pill:has(~ .Sidecar_Yak:not([hidden]))) > .Sidecar_Item,
+.Sidecar_Item:where(:has(~ .Sidecar_Item:not([hidden]))) {
+  margin-right: var(--sidecar-gap);
 }
 :is(.Sidecar_Item, .Sidecar_Yak)[hidden] {
   display: none;
@@ -297,7 +298,7 @@
 .Sidecar[data-tucked] .Sidecar_Item {
   max-width: 0;
   min-width: 0;
-  margin-left: 0;
+  margin-right: 0;
   padding-inline: 0;
   opacity: 0;
   scale: .4;
