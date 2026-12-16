@@ -35,8 +35,8 @@ export type Entry = {
   hidden: boolean
 }
 
-/** A reply keeps the source message and the words the person chose. */
-export type ReplyReference = Pick<Entry, 'id' | 'text'>
+/** A reply quotes a message. A question about an entity carries its display label. */
+export type ReplyReference = Pick<Entry, 'id' | 'text'> & { entity?: true }
 
 /** What can be done with a line: copy its words, reply to it,
  * copy a link to it, and hide it or bring it back. */
