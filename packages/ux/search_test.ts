@@ -31,6 +31,10 @@ test('title bar search filters only its list, including rows added while typing'
   equal(visible(), ['Home', 'Calendar'])
   type('')
   equal(visible(), ['Home', 'Notes', 'Calendar'])
+  list.innerHTML =
+    '<li><b>Inbox</b><span>All updates</span><i>Today</i></li><li>Small updates</li>'
+  type('"all updates"')
+  equal(visible(), ['Home', 'InboxAll updatesToday'])
 })
 
 test('a page filter keeps quoted words together in the same field', () => {

@@ -25,6 +25,13 @@ export let searchFor = (root: Element): HTMLFormElement | null => {
   return null
 }
 
+// Adjacent labels have no separating whitespace in textContent. Read
+// their text without forcing layout or losing the text of hidden rows.
+let rowText = (node: Node): string =>
+  node.nodeType == 3
+    ? node.textContent ?? ''
+    : Array.from(node.childNodes, rowText).join(' ')
+
 // Keep the rows mounted so filtering never discards a draft or selection.
 let filter = (form: HTMLFormElement, root: HTMLElement, q: string) => {
   let groups = form.dataset.searchGroups
@@ -32,7 +39,7 @@ let filter = (form: HTMLFormElement, root: HTMLElement, q: string) => {
   let { matches } = prepare(q)
   let found = false
   for (let row of root.querySelectorAll<HTMLElement>(items)) {
-    let hit = matches(row.dataset.searchText ?? row.textContent ?? '')
+    let hit = !q || matches(row.dataset.searchText ?? rowText(row))
     if (row.hidden == hit) row.hidden = !hit
     found ||= hit
   }
