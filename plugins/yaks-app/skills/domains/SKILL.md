@@ -74,10 +74,11 @@ The domain belongs to your space. When it appears in **Your domains**, choose an
 app and save to attach it. You can choose another app or **Unattached** at any
 time. yaks.app sets up DNS and the certificate for you.
 
-To transfer a domain, open **Transfer** beside it and enter the receiving
-space's address. An owner of that space can accept the offer in **Updates**.
-Acceptance moves ownership and renewal to the receiving space. The domain
-arrives unattached, and its renewal then follows the receiving space's plan.
+To transfer a domain, open **Transfer** beside it and pick the space to receive
+it: one of your spaces, one you are a member of, or a friend's. An owner of that
+space can accept the offer in **Updates**. Acceptance moves ownership and
+renewal to the receiving space. The domain arrives unattached, and its renewal
+then follows the receiving space's plan.
 
 A paid order that cannot be registered is refunded in full.
 
