@@ -484,12 +484,19 @@ export let heirs = async (
   // The native transcripts wearing a persona homed there or running one of
   // them, then those at work. The status is a read of its own: in one
   // statement SQLite reads it off every session the path finds, outside ones
-  // included, before the tests beside it.
+  // included, before the tests beside it. An ended session is neither at work
+  // nor an operator who can hear, so only those not ended are asked for a
+  // `using` entry: asked of every session a persona ever wore, the box's
+  // 13,857 native transcripts, that search read 72 MB of entries for 11 s
+  // (bug 8f151260), where 27 are not ended.
   let personas = await reaching(graph, homes)
   if (!personas.length) return []
   let homed = await natives(
     graph,
-    [eq(`${SESSION}.persona`, value(personas))],
+    [
+      eq(`${SESSION}.persona`, value(personas)),
+      ...graph.vocab.prop(SESSION, 'ended') ? [absent(`${SESSION}.ended`)] : [],
+    ],
     ['session.standing', 'session.operator'],
   )
   let working = await atWork(graph, eids(homed))
