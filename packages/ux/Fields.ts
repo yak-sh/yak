@@ -1,6 +1,7 @@
-/** Controlled fields and repeat groups, composed from the UI kit's controls.
- * The caller supplies visible fields, values and validation feedback. @module */
-import { createElement as h, type JSX, type ReactNode } from 'react'
+/** Controlled fields and repeat groups, composed from the UI kit's controls,
+ * drawn as children of the caller's `Form`, which spaces them. The caller
+ * supplies visible fields, values and validation feedback. @module */
+import { createElement as h, Fragment, type JSX, type ReactNode } from 'react'
 import {
   Button,
   Card,
@@ -295,5 +296,6 @@ export let Fields = (
         : h(Form.Row, { key: `${named(row[0].path)}+` }, row.map(draw))
     )
 
-  return h(Stack, { className: 'Fields' }, laid(fields))
+  // Its fields are the form's own children, spaced by the form around them.
+  return h(Fragment, null, laid(fields))
 }

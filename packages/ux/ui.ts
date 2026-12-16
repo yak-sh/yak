@@ -186,7 +186,8 @@ let SortSample = (): JSX.Element => {
 }
 
 let controls: FieldSpec[] = [
-  { path: ['name'], label: 'Name', kind: 'text', required: true },
+  { path: ['first'], label: 'First name', kind: 'text', required: true },
+  { path: ['last'], label: 'Last name', kind: 'text', beside: true },
   {
     path: ['layout'],
     label: 'Layout',
@@ -356,7 +357,7 @@ export let kit: Kit = defineKit({
       specimens: () => [[
         'Typed inputs and choices',
         h(
-          'div',
+          Form,
           {},
           h(Fields, {
             at: 'guide/fields',
