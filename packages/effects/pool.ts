@@ -62,7 +62,9 @@
 //   failed. Resumed under the same one, or where the host names none, its
 //   process crashed under it, perhaps because of the run itself, and that
 //   spends an attempt like a reported failure, so a crash loop stops at the
-//   attempt limit.
+//   attempt limit. Under a version the host names, it also waits its backoff
+//   as a reported failure does, so a burst of restarts while one run waits
+//   minutes on a provider spends a few attempts, not all of them.
 //
 // How many attempts a run gets is the declaration's (`tries`), never a
 // handler's, so no effect carries retry code of its own. A run that spent them
@@ -1025,6 +1027,22 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           return abandon(`its process ended under it in attempt ${attempts}`)
         }
         if (await swap(g, eid, row, { state: 'failed', next: null, ...free })) {
+          progressed = true
+        }
+        return
+      }
+      // An interruption under the code this host names is a crash of that
+      // code, and that attempt's failure, so it waits its backoff as a thrown
+      // one does. Taken again at once, a burst of restarts during one long
+      // run spends every attempt in seconds (bug b18f146c: eight in forty).
+      // Where the host names no version, the interruption may be a deploy,
+      // and it runs again at once.
+      if (interrupted && !cut && opts.version) {
+        let error = `its process ended under it in attempt ${attempts}`
+        let next = stamp(now + wait(attempts))
+        if (
+          await swap(g, eid, row, { state: 'pending', error, next, ...free })
+        ) {
           progressed = true
         }
         return

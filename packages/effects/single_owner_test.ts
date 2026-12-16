@@ -270,6 +270,46 @@ for (
   })
 }
 
+// A crash under the same code waits its backoff before its next attempt, so
+// restarts every few seconds do not spend a run's attempts in seconds
+// (bug b18f146c).
+test('a run interrupted under its own version waits its backoff, then runs', async () => {
+  let t = 0
+  let a = proc(store(), {
+    version: 'v1',
+    clock: { ...system, now: () => t },
+    backoff: () => 10,
+  })
+  await a.g.apply([{ entity: { eid: 'p1' } }])
+  await a.g.apply([{
+    entity: { eid: 'crashed' },
+    effect: {
+      handler: 'post_note',
+      target: 'p1',
+      comp: 'post',
+      kind: 'created',
+      state: 'pending',
+      attempts: 1,
+      version: 'v1',
+    },
+  }], { trusted: true })
+  await a.fx.work(a.g)
+  let note = () =>
+    runs(a).then((rs) => rs.find((r) => r.handler == 'post_note'))
+  equal(a.ran, [])
+  let held = await note()
+  equal([held?.state, held?.attempts, held?.next], [
+    'pending',
+    1,
+    new Date(10).toISOString(),
+  ])
+  equal(a.errors, [])
+  t = 10
+  await a.fx.work(a.g)
+  equal(a.ran, ['p1'])
+  equal(await note(), undefined)
+})
+
 test('an attempt records the code version it started on', async () => {
   let a = proc(store(), { version: 'v1', report: () => {} })
   a.fx.handle({ post_note: () => Promise.reject(new Error('no')) })
