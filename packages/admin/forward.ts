@@ -72,10 +72,13 @@ export let forward = (doors: Forwarding) => async (request: Request) => {
     return new Response('Choose a platform control door', { status: 403 })
   }
   if (browsing && request.headers.get('content-type') == WIRE) {
-    let file = await readAsk<{ url: string }>(request.body).catch(() => null)
-    if (!file || !adminPage(file.head.url)) {
+    let file = await readAsk<Visit>(request.body).catch(() => null)
+    if (!file || !admitted(file.head)) {
       await file?.close()
-      return new Response('Choose an /admin page on yaks.app', { status: 403 })
+      return new Response(
+        'Choose an /admin page on yaks.app, or a look',
+        { status: 403 },
+      )
     }
     try {
       let response = await adminVisit(doors, request, target, packet(file))
@@ -91,8 +94,11 @@ export let forward = (doors: Forwarding) => async (request: Request) => {
     : await request.arrayBuffer()
   if (again) return adminVisit(doors, request, target)
   if (browsing) {
-    if (!adminPage(browsePage(body!))) {
-      return new Response('Choose an /admin page on yaks.app', { status: 403 })
+    if (!admitted(asked(body!))) {
+      return new Response(
+        'Choose an /admin page on yaks.app, or a look',
+        { status: 403 },
+      )
     }
     return adminVisit(doors, request, target, body!)
   }
@@ -126,13 +132,20 @@ let delegated = async (
   return relay(doors, response, credentials)
 }
 
-let browsePage = (body: ArrayBuffer): unknown => {
+type Visit = { url?: unknown; look?: unknown }
+
+let asked = (body: ArrayBuffer): Visit | null => {
   try {
-    return JSON.parse(new TextDecoder().decode(body))?.url
+    return JSON.parse(new TextDecoder().decode(body))
   } catch {
     return null
   }
 }
+
+// An /admin page, or a look at the platform owner's own pages, which the
+// kernel opens read-only and only in spaces they own (workers/yak/look.ts).
+let admitted = (visit: Visit | null) =>
+  visit?.look === true || adminPage(visit?.url)
 
 let sendTo = (
   doors: Forwarding,

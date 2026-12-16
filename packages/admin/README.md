@@ -196,13 +196,15 @@ sudo systemctl restart yak-admin-forward.service
 ```
 
 The forwarding door accepts only HTTPS platform control and built-in store
-paths, including browser visits to `/admin` on the apex. The private service
+paths, including browser visits to `/admin` on the apex and looks at the
+platform owner's pages (`yak admin browse --look`). The private service
 authorizes those visits with its OAuth grant. The remote browser receives a
-short-lived cookie scoped to `/admin`. The service never follows redirects and
-strips credential headers and plaintext credential echoes from responses. Unix
-ownership isolates the record from the ordinary agent user; a user with
-unrestricted sudo can still read it. Removing that host-wide privilege is a
-separate administrative change.
+short-lived cookie scoped to `/admin`, or for a look, the owner's ten-minute
+read-only sign-in that the kernel records (workers/yak/look.ts). The service
+never follows redirects and strips credential headers and plaintext credential
+echoes from responses. Unix ownership isolates the record from the ordinary
+agent user; a user with unrestricted sudo can still read it. Removing that
+host-wide privilege is a separate administrative change.
 
 ## Space comps
 

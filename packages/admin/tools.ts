@@ -521,14 +521,27 @@ export let runs = (
     // steps a person takes on it; its screenshots written beside the caller.
     admin_browse: verb(async (call) => {
       let a = argsOf(call)
-      let at = await acting(a, CHECKS_ACCOUNT)
+      let look = a.look === true
+      let at = await acting(a, look ? ADMIN : CHECKS_ACCOUNT)
       if (!isFleetAddress(at.address)) {
         throw new CallError(
           'access',
           'Choose a bot account for a browser visit',
         )
       }
+      if (look && at.address != ADMIN) {
+        throw new CallError(
+          'access',
+          "A look at the platform owner's pages is the platform admin's: use --as admin.",
+        )
+      }
       let directory = word(a, 'mockup')
+      if (look && (directory != null || a.stranger === true)) {
+        throw new CallError(
+          'browse_files',
+          'A look opens a page of yaks.app signed in: leave out --mockup and --stranger.',
+        )
+      }
       let page = String(
         a.url ?? (directory ? '/' : `https://${CHECKS_SPACE}.${zone()}/`),
       )
@@ -567,7 +580,15 @@ export let runs = (
         (file == null ? undefined : await documentAt(within(cwd, file)))
       let got = await browserVisit(
         at,
-        { url, view, steps, allow, signedOut, mockup: local?.mockup },
+        {
+          url,
+          view,
+          steps,
+          allow,
+          signedOut,
+          mockup: local?.mockup,
+          ...look ? { look } : {},
+        },
         to,
         upload,
         (e) =>
@@ -576,7 +597,11 @@ export let runs = (
       return [
         said(call, [
           `${url}${upload ? ` showing ${directory ?? file}` : ''} as ${
-            signedOut ? 'a stranger' : at.address
+            signedOut
+              ? 'a stranger'
+              : look
+              ? 'the platform owner, read-only'
+              : at.address
           }: HTTP ${got.status}, ${
             Math.round(got.duration / 100) / 10
           }s of browser`,

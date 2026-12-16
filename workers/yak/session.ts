@@ -95,6 +95,9 @@ export type Who = {
   /** The caller came in on a sign-in lent to one render (lib/token.ts
    * `render`), which names no session row, and neither does its page token. */
   render?: true
+  /** That render is a look (look.ts), asked for by this platform admin: the
+   * page reads as the person sees it and changes nothing. */
+  look?: string
   /** Whether the app's access lets this caller in, where a door that admits
    * strangers to some commands asks (@yaks/platform/app-command `admits`). */
   reads?: boolean
@@ -231,7 +234,7 @@ export let whoIs = async (
     // Render sign-ins are deliberately rowless. A derived session ID on
     // their page token would require a browser session the render never made.
     ...claims.render
-      ? { render: true as const }
+      ? { render: true as const, ...claims.look ? { look: claims.look } : {} }
       : { session: browsers.sessionId(claims) },
   }
 }

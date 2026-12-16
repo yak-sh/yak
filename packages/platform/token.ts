@@ -51,6 +51,9 @@ export type Claims = {
   /** A sign-in lent to one render (preview.ts): it ends when it was signed
    * to, never slides into a session, and is never kept as a browser. */
   render?: true
+  /** A look (workers/yak/look.ts): a render's sign-in the platform admin, this
+   * person, asked for, to read the person's own pages and never write. */
+  look?: string
 }
 
 // The cookie's name. Set on `Domain=yaks.app`, so every space's hostname
@@ -170,6 +173,9 @@ export let verify = async (
       ? { session: c.session }
       : {}),
     ...(c.render === true ? { render: true as const } : {}),
+    ...(c.render === true && typeof c.look == 'string' && c.look
+      ? { look: c.look }
+      : {}),
     ...(o.legacy ? { legacy: true as const } : {}),
   }
 }

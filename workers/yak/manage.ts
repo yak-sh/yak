@@ -650,7 +650,8 @@ export let manage = async (
         who,
         sidebar(true, !filter.archived && loading(req)),
         filter,
-        !lookingAhead(req),
+        // A look reads Updates as they stand, and marks none of them seen.
+        !lookingAhead(req) && !who.look,
         c,
         dir,
       ),

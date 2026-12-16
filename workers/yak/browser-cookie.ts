@@ -37,6 +37,15 @@ export let verifiedSession = async (
   return claims && claims.exp * 1000 > Date.now() ? claims : null
 }
 
+/** The claims of a look's sign-in a request comes in on (look.ts), or null
+ * for any other cookie or none. */
+export let looking = async (req: Request, env: Env) => {
+  let token = env.SESSION_SECRET && sessionCookie(req, env)
+  if (!token) return null
+  let claims = await verifiedSession(req, token, env.SESSION_SECRET!)
+  return claims?.look ? claims : null
+}
+
 /** An apex cookie is host-only, secure and rooted, so no space can shadow it. */
 export let hostCookie = (token: string, life: number) =>
   cookie(token, '', life).replace(`${COOKIE}=`, `${HOST_COOKIE}=`)

@@ -138,7 +138,8 @@ with `app_preview` before releasing. In a person's space, act
 `--as admin@bot.yak.sh` through the platform role, never a seat
 (workers/yak/README.md). Draft preview uses its own branch of app data. For a
 platform check, keep join, submit, post and send steps in the test space. When
-investigating a production report, use the platform admin's read-only view. For
+investigating a production report, use the platform admin's read-only view. To
+see Jeff's own pages as he does, use a look (`--look`, below). For
 Connections, open the space under **Spaces** in `/admin`, choose **View
 Connections as** for the owner, and open that address with
 `yak admin browse <address> --as admin`.
@@ -299,6 +300,32 @@ yak admin browse /manage/checks/operator --as checks --steps @.scratch/say.json
 yak admin browse https://checks.yaks.app/roster/ --width 1280 --height 800 --touch=false --as checks
 yak admin browse /manage/checks/people --dark --as checks   # the dark theme
 ```
+
+### What Jeff sees
+
+When you fix something Jeff saw on his own pages (his Operator conversation,
+his Activity, his apps), look at the page as he sees it before you call it
+done. Use `--look`:
+
+```sh
+yak admin browse /<his space>/updates --look
+yak admin browse /manage/<his space>/operator --look --width 1280 --height 800 --touch=false
+```
+
+A look is the platform admin's, and `--look` selects `--as admin` for you. The
+kernel seals a ten-minute sign-in as the platform's owner (the one owner of
+`yak` who is not a bot) and records each one as an `admin_action` with
+operation `look`. Cloudflare's browser holds it as the apex's own cookie, so it
+reaches pages on yaks.app and no space's host (`<space>.yaks.app`) or app.
+
+The gateway enforces read-only on every request the look makes
+(workers/yak/look.ts), before any part runs. It allows GET and HEAD only, in
+spaces Jeff owns. It refuses sockets, the sign-in, admin, invitation, Operator
+panel, connector and `/api` doors, and a voice asked for by query. A step that
+taps Send or Save is answered 403, and so is a page that keeps itself live
+over a socket: it shows what its first load drew. Opening Updates in a look
+marks nothing seen. Use a look for nobody else's account, and never take
+Jeff's own sign-in into a browser.
 
 A page from your checkout is seen the same way before it lands, with no
 deploy. `stillPage(k, path, cookie, file)` (workers/yak/probe.ts), called

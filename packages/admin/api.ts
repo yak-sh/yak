@@ -369,6 +369,9 @@ export type Browse = {
   allow?: string[]
   /** Open the page as a stranger, holding no cookie. */
   signedOut?: boolean
+  /** Open the page as the platform's owner sees it, read-only
+   * (workers/yak/look.ts): the platform admin's to ask. */
+  look?: boolean
   mockup?: MockupFile[]
 }
 

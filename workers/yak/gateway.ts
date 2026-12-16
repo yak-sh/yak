@@ -15,7 +15,7 @@ import {
 } from '@yaks/platform/routes'
 import { origin, pageAttempt } from '@yaks/tracker/report'
 import { carrying } from './apps.ts'
-import { protectedCookie } from './browser-cookie.ts'
+import { looking, protectedCookie } from './browser-cookie.ts'
 import { defect, filing, within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { oops } from './pages.ts'
@@ -44,6 +44,17 @@ let hosting = async (
   let r = route(host, new URL(req.url).pathname, env)
   try {
     req = unmounted(req)
+    // A look reads and nothing more (look.ts), before any part or host
+    // route sees it.
+    let look = await looking(req, env)
+    if (look) {
+      let [{ refusal }, { directoryAt }] = await Promise.all([
+        import('./look.ts'),
+        import('./directory.ts'),
+      ])
+      let refused = await refusal(req, env, directoryAt(env), look.person)
+      if (refused) return sealed(refused, env)
+    }
     let onHost = await resolve?.(req, env, host, r, next)
     if (onHost instanceof Response) return onHost
     // Space isolation (@yaks/platform/routes `admitted`), before `aim`

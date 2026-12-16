@@ -16,7 +16,8 @@
 // and the admin bot (@yaks/platform/bots `isFleetAddress`). The browser time is
 // the platform's, spent checking the platform, and a person's own sign-in never
 // goes into a browser that automation drives, the platform owner's included
-// (T-2254).
+// (T-2254). The admin bot may ask for a look at the platform owner's pages
+// instead (look.ts): a sealed, recorded, read-only sign-in of its own.
 // Account cookies go only to visits on our own zone. Mockups use a separate
 // origin held by the browser for that visit.
 import { COOKIE, cookieValue } from '@yaks/platform/cookie'
@@ -87,6 +88,9 @@ export type Asked = {
   allow?: string[]
   /** Open the page as a stranger, holding no cookie at all. */
   signedOut?: boolean
+  /** Open the page as the platform's owner sees it, read-only (look.ts): the
+   * admin bot's to ask. */
+  look?: boolean
   /** The document the page answers with, as a checkout renders it. */
   html?: string
   mockup?: MockupFile[]
@@ -141,6 +145,17 @@ let adminCookie = async (env: Env, person: string): Promise<Cookie> => ({
   ),
   url: `https://${apex(env)}${ADMIN}`,
   path: ADMIN,
+  secure: true,
+  httpOnly: true,
+})
+
+// A look's sign-in: the apex's own cookie alone, which no space's host reads,
+// so an app's page or worker never holds it.
+let lookCookie = (token: string, env: Env): Cookie => ({
+  name: HOST_COOKIE,
+  value: token,
+  url: `https://${apex(env)}/`,
+  path: '/',
   secure: true,
   httpOnly: true,
 })
@@ -217,6 +232,12 @@ let sessionCaller = async (
   }
 }
 
+let dirOf = (env: Env) =>
+  directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+    copy: copyOf(env),
+    time: env.CLOCK,
+  })
+
 let callerOf = (
   req: Request,
   env: Env,
@@ -226,12 +247,25 @@ let callerOf = (
   (path == ADMIN_PATH ? adminCaller : sessionCaller)(
     req,
     env,
-    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-      copy: copyOf(env),
-      time: env.CLOCK,
-    }),
+    dirOf(env),
     waitingOn,
   )
+
+// A look's sign-in for the admin bot, sealed and recorded (look.ts), or the
+// refusal: only the admin's door asks for one.
+let lookOf = async (env: Env, path: string, person: string) => {
+  if (path != ADMIN_PATH) {
+    return json(403, 'look', "A look is the platform admin bot's to ask for.")
+  }
+  let { lookFor } = await import('./look.ts')
+  let looked = await lookFor(env, dirOf(env), person)
+  return looked?.token ?? json(
+    403,
+    'look',
+    'The look was not opened: the platform has no single owner to look as, ' +
+      'or the look could not be recorded.',
+  )
+}
 
 // A reply whose stream was lost on its way to the caller, asked for again by
 // its visit's id once the visit has ended (browser.ts `keptKey`). Only the
@@ -273,8 +307,25 @@ let visitOf = async (
         'Use a browse stream to upload a mockup.',
       )
     }
+    let look: string | undefined
+    if (asked?.look === true) {
+      if (URL.parse(String(asked.url))?.host != apex(env)) {
+        return json(403, 'look', `A look opens pages of ${apex(env)} alone.`)
+      }
+      waitingOn('Sealing and recording the look')
+      let sealed = await lookOf(env, path, person)
+      if (sealed instanceof Response) return sealed
+      look = sealed
+    }
     waitingOn('Preparing the browser visit and its cookies')
-    let visit = await prepared(asked, env, person, token, file?.size ?? 0)
+    let visit = await prepared(
+      asked,
+      env,
+      person,
+      token,
+      file?.size ?? 0,
+      look,
+    )
     if (visit instanceof Response) return visit
     signal.throwIfAborted()
     let ready = { visit, person, file }
@@ -291,6 +342,7 @@ let prepared = async (
   person: string,
   token: string | null,
   bytes: number,
+  look?: string,
 ): Promise<BrowseVisit | Response> => {
   let mockup = asked?.mockup
   // The page, and every page an `open` step goes on to, is one of ours (or
@@ -325,7 +377,10 @@ let prepared = async (
       } million characters at most`,
     )
   }
-  if (!token && !adminPage(url, env)) {
+  if (look && (mockup != null || asked.signedOut === true)) {
+    return json(400, 'look', 'A look opens a page of ours, signed in.')
+  }
+  if (!token && !look && !adminPage(url, env)) {
     return json(403, 'admin_page', `choose an ${ADMIN} page on ${apex(env)}`)
   }
   // Every page of ours the visit opens names the fleet's checks as its
@@ -340,6 +395,8 @@ let prepared = async (
     view: { ...PHONE, ...asked.view },
     cookies: mockup != null || asked.signedOut === true
       ? []
+      : look
+      ? [lookCookie(look, env)]
       : token
       ? held(token, env)
       : [await adminCookie(env, person)],
