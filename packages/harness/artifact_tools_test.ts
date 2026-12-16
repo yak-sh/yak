@@ -5,7 +5,7 @@ import { artifactTools, imageContext } from './artifact_tools.ts'
 import { local } from './local.ts'
 import { input } from '@yaks/openai'
 import type { Bundle, Comp } from '@yaks/graph'
-import type { Item } from '@yaks/model'
+import type { Item, Reply, Request } from '@yaks/model'
 import { artifactBytes, memoryBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import { fileBlobs } from '@yaks/file/blobs'
@@ -78,6 +78,25 @@ test('file import snapshots bytes; attach is user-only; explicit view projects b
     assertEquals(wire[1].role, 'user')
     assert(JSON.stringify(wire[1]).includes('data:image/png;base64,'))
     assert(!JSON.stringify(rows).includes('base64'))
+    // A model that reads no image is told of it in words, never sent its bytes.
+    let text = Object.assign(() => Promise.reject(new Error('unused')), {})
+    assertEquals(
+      (await imageContext(h.g, [result], rows, blobs, {
+        model: text,
+        name: 'text',
+      })).get(result.entity.eid)!.map((i) => i.kind),
+      ['user'],
+    )
+    let sees = Object.assign(() => Promise.reject(new Error('unused')), {
+      reads: { 'image/png': 1024 },
+    })
+    assertEquals(
+      (await imageContext(h.g, [result], rows, blobs, {
+        model: sees,
+        name: 'sees',
+      })).get(result.entity.eid)!.map((i) => i.kind),
+      ['image'],
+    )
     // Explicit image exposure only follows its result, not unrelated subsequent windows.
     assertEquals(
       await imageContext(h.g, [], rows, blobs),
@@ -111,7 +130,9 @@ test('tool-driven vision reaches the next model request and survives database re
   let a = await local({
     h,
     name: 'fake',
-    model: (req) => {
+    // It reads a PNG as it is (@yaks/model `reads`); a model that reads none
+    // is told of the image in words.
+    model: Object.assign((req: Request): Promise<Reply> => {
       requests.push(req.items.slice())
       if (requests.length == 1) {
         return Promise.resolve({
@@ -143,7 +164,7 @@ test('tool-driven vision reaches the next model request and survives database re
           ? [{ kind: 'assistant', text: 'seen' }]
           : [],
       })
-    },
+    }, { reads: { 'image/png': 1024 } }),
   })
   try {
     let session = await a.start('inspect and attach')

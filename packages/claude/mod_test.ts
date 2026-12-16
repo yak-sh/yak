@@ -1,6 +1,6 @@
 import { assertEquals, assertRejects } from '@std/assert'
 import { clock, test, until } from '@yaks/testing'
-import { ModelError } from '@yaks/model'
+import { ModelError, modelReads } from '@yaks/model'
 import type { Reply, Request, TextDelta } from '@yaks/model'
 import { execPath } from 'node:process'
 import {
@@ -613,4 +613,54 @@ test('a request without web access cannot enable the CLI web tools', async () =>
       'checked arguments',
     )
   }
+})
+
+test('an image or document is shown as itself after the text naming it', async () => {
+  let png = new Uint8Array([137, 80, 78, 71])
+  let content = JSON.parse(input({
+    ...req,
+    items: [
+      ...req.items,
+      { kind: 'image', bytes: png, mediaType: 'image/png', label: 'Shot' },
+      {
+        kind: 'document',
+        bytes: new TextEncoder().encode('notes'),
+        mediaType: 'text/plain',
+        label: 'Notes',
+        filename: 'notes.txt',
+      },
+    ],
+  })).message.content
+  assertEquals(content.slice(1), [
+    {
+      type: 'text',
+      text: JSON.stringify({
+        kind: 'image',
+        mediaType: 'image/png',
+        label: 'Shot',
+      }),
+    },
+    {
+      type: 'image',
+      source: { type: 'base64', media_type: 'image/png', data: 'iVBORw==' },
+    },
+    {
+      type: 'text',
+      text: JSON.stringify({
+        kind: 'document',
+        mediaType: 'text/plain',
+        label: 'Notes',
+        filename: 'notes.txt',
+      }),
+    },
+    {
+      type: 'document',
+      title: 'notes.txt',
+      source: { type: 'text', media_type: 'text/plain', data: 'notes' },
+    },
+  ])
+  assertEquals(
+    (await modelReads(claude(), 'opus'))['image/png'] > 0,
+    true,
+  )
 })

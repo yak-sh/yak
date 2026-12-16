@@ -1,4 +1,6 @@
 import { trash } from '@yaks/process/trash'
+import { toBase64 } from '@yaks/fp'
+import { READS } from '@yaks/anthropic/reads'
 import * as io from '@yaks/file/io'
 import {
   type ChildProcess,
@@ -78,21 +80,57 @@ export let listing = (): Listed[] =>
  * is started with ({@link CACHE_ENV}): a block kept an hour may not follow
  * one kept five minutes. */
 export let input = (req: Request): string => {
-  let items = req.items.map(block)
-  let after = (req.turnContext ?? []).map(block)
-  let last = items.at(-1)
+  let items = req.items.map(blocks)
+  let after = (req.turnContext ?? []).flatMap(blocks)
+  let last = items.at(-1)?.at(-1)
   if (last && after.length) last.cache_control = HOUR
   return JSON.stringify({
     type: 'user',
-    message: { role: 'user', content: [...items, ...after] },
+    message: { role: 'user', content: [...items.flat(), ...after] },
   }) + '\n'
 }
 
-type Block = { type: 'text'; text: string; cache_control?: typeof HOUR }
-let block = (item: Item): Block => ({
-  type: 'text',
-  text: JSON.stringify(item),
-})
+type Base64 = { type: 'base64'; media_type: string; data: string }
+type Block =
+  & (
+    | { type: 'text'; text: string }
+    | { type: 'image'; source: Base64 }
+    | {
+      type: 'document'
+      title?: string
+      source: Base64 | { type: 'text'; media_type: 'text/plain'; data: string }
+    }
+  )
+  & { cache_control?: typeof HOUR }
+
+/** An item's blocks: its JSON as text, or an image or document as itself
+ * after the text naming it, as the Messages API takes them (@yaks/anthropic),
+ * which the CLI passes on. */
+let blocks = (item: Item): Block[] => {
+  if (item.kind != 'image' && item.kind != 'document') {
+    return [{ type: 'text', text: JSON.stringify(item) }]
+  }
+  let { bytes, ...named } = item
+  let source = {
+    type: 'base64' as const,
+    media_type: item.mediaType,
+    data: toBase64(bytes),
+  }
+  return [
+    { type: 'text', text: JSON.stringify(named) },
+    item.kind == 'image' ? { type: 'image', source } : {
+      type: 'document',
+      ...item.filename ? { title: item.filename } : {},
+      source: item.mediaType == 'text/plain'
+        ? {
+          type: 'text',
+          media_type: 'text/plain',
+          data: new TextDecoder().decode(bytes),
+        }
+        : source,
+    },
+  ]
+}
 let HOUR = { type: 'ephemeral', ttl: '1h' } as const
 
 /** What every step's CLI starts with for its prompt cache: entries kept an
@@ -555,14 +593,10 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
         'Claude Code answers no typed questions',
       )
     }
-    if (
-      req.input ||
-      [...req.items, ...req.turnContext ?? []].some((i) => 'bytes' in i) ||
-      req.modalities?.some((m) => m != 'text')
-    ) {
+    if (req.input || req.modalities?.some((m) => m != 'text')) {
       throw new ModelError(
         'claude_input',
-        'Claude Code provider supports text and harness tools only',
+        'Claude Code provider writes text and harness tool calls only',
       )
     }
     req.signal?.throwIfAborted()
@@ -688,6 +722,7 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
       Promise.resolve(listing().find((m) => m.name == name)),
     mark,
     vocab: claudeDoc,
+    reads: READS,
     /** Ends the processes waiting for steps. */
     [Symbol.asyncDispose]: async () => {
       let held = [...spares.values()]

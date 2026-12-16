@@ -148,16 +148,23 @@ export let artifactTools = (
   })),
 ]
 
-/** Add pixels only for successful inspection results in the request window. */
+/** Add pixels only for successful inspection results in the request window.
+ * A model that reads no image of its type (`current`, @yaks/model `reads`) is
+ * told the image is not shown instead, so a text-only model's next step is
+ * never refused for it. */
 export let imageContext = async (
   g: Graph,
   window: Bundle[],
   entries: Bundle[],
   blobs?: Blobs,
+  current?: { model: Model; name: string },
 ): Promise<Map<string, Item[]>> => {
   let items = new Map<string, Item[]>()
   let total = 0
   let byId = new Map(entries.map((b) => [b.entity.eid, b]))
+  let reads = current
+    ? await modelReads(current.model, current.name)
+    : undefined
   for (let entry of window) {
     let result = entry.result as Comp | undefined
     if (!result) continue
@@ -179,13 +186,19 @@ export let imageContext = async (
     if (imageType(bytes) != mediaType) {
       throw new ToolError('image', 'Unsupported or invalid image type')
     }
-    items.set(entry.entity.eid, [{
-      kind: 'image',
-      bytes,
-      mediaType,
-      label: 'Image requested by tool call ' +
-        String((call?.call as Comp)?.id) + ': ' + eid,
-    }])
+    let label = 'Image requested by tool call ' +
+      String((call?.call as Comp)?.id) + ': ' + eid
+    if (reads && bytes.length > (reads[mediaType] ?? -1)) {
+      total -= bytes.length
+      items.set(entry.entity.eid, [{
+        kind: 'user',
+        from: 'the system',
+        text: `${label}, which is not shown here: this model reads no ` +
+          `${mediaType} of ${bytes.length} bytes.`,
+      }])
+      continue
+    }
+    items.set(entry.entity.eid, [{ kind: 'image', bytes, mediaType, label }])
   }
   return items
 }

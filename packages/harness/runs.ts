@@ -47,6 +47,7 @@ import {
   planWaitLine,
   requested,
   seqOf,
+  textOf,
   usingOf,
 } from '@yaks/session'
 import { human } from '@yaks/id'
@@ -444,6 +445,24 @@ export let runs = (host?: Host): Runs => ({
         ...actor ? { $actor: actor } : {},
       }))
     }
+    // A transcript whose last turn failed runs again on these words; its
+    // sender is told it had failed, and why, so a run that fails the same
+    // way again is no surprise and a message is never sent into silence.
+    // The store's computed status, one read; the reason only where it failed.
+    let [named] = await graph.get([s], ['session'])
+    let failed = (named?.session as Comp | undefined)?.status == 'failed'
+      ? textOf(await newestOf(graph, s) ?? { entity: { eid: s } })
+      : undefined
+    let told = (rows: Bundle[]): Bundle[] =>
+      failed == undefined ? rows : [
+        text(
+          call,
+          `${named ? human(graph.vocab)(named) : s}'s last turn failed` +
+            (failed ? `: ${failed}` : '') +
+            '. These words open its next turn.',
+        ),
+        ...rows,
+      ]
     let words = await quoted(graph, from)
     // Taking over another harness's conversation, the model is told so.
     let note = over ? await handoffOf(graph, s) : undefined
@@ -475,10 +494,12 @@ export let runs = (host?: Host): Runs => ({
         })
         : [],
     ])
-    if (args.wait === false) return await graph.get([s])
-    return command
-      ? await begun(graph, s, request, host?.stopping)
-      : await settled(graph, s, host?.stopping)
+    if (args.wait === false) return told(await graph.get([s]))
+    return told(
+      command
+        ? await begun(graph, s, request, host?.stopping)
+        : await settled(graph, s, host?.stopping),
+    )
   },
   model_list: async (call, graph) => {
     if (!host) throw new Error('model list needs a host')

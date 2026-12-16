@@ -4568,7 +4568,9 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/anthropic@0.2.43",
             "npm:@yaks/file@0.2.43",
+            "npm:@yaks/fp@0.2.43",
             "npm:@yaks/model@0.2.43",
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/testing@0.2.43",

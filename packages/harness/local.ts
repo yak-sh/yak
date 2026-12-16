@@ -222,7 +222,7 @@ export let here = async (
     context: async (window, entries, current) =>
       new Map([
         ...await sentContext(h.g, window, current, h.artifacts),
-        ...await imageContext(h.g, window, entries, h.artifacts),
+        ...await imageContext(h.g, window, entries, h.artifacts, current),
       ]),
     requestItems: (_, _entries, current) => skillItems(h.g, current),
     report,

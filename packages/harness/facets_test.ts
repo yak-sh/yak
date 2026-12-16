@@ -657,3 +657,42 @@ test('session new through the runner answers the session it opened', () => {
   let tool = declared.find((t) => t.name == 'session_new')!
   assertEquals(keeps(tool, 'done'), false)
 })
+
+test('words sent to a failed transcript tell the sender it failed, and why', async () => {
+  let h = await harness()
+  let s = mint()
+  try {
+    await h.g.apply([
+      { entity: { eid: s }, session: { id: s }, native: {} },
+      {
+        entity: { eid: mint() },
+        entry: { session: s, seq: 1 },
+        content: { body: 'go' },
+      },
+      {
+        entity: { eid: mint() },
+        entry: { session: s, seq: 2 },
+        refusal: { code: 'claude_input' },
+        content: { body: 'Claude Code provider refused it' },
+      },
+    ], { trusted: true })
+    let [said] = await runs().session_send!({
+      entity: { eid: mint() },
+      call: { args: { session: s, text: 'are you there?', wait: false } },
+    }, h.g)
+    let [row] = await h.g.get([s])
+    assertEquals(
+      textOf(said),
+      `${human(h.g.vocab)(row)}'s last turn failed: ` +
+        'Claude Code provider refused it. ' +
+        'These words open its next turn.',
+    )
+    // The words themselves are in the transcript, for its next turn.
+    let [asked] = await h.g.read(
+      line`.entry.session=${s}&.order=-entry.seq&.limit=1&*`,
+    )
+    assertEquals(textOf(asked), 'are you there?')
+  } finally {
+    await h.close()
+  }
+})

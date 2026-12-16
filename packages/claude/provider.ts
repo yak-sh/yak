@@ -18,6 +18,7 @@ import {
 import { mark } from './mark.ts'
 import type { Options } from './mod.ts'
 import { claudeDoc } from './vocab.ts'
+import { READS } from '@yaks/anthropic/reads'
 
 /** `claude`, the local Claude Code CLI. */
 export let providers = (
@@ -27,7 +28,7 @@ export let providers = (
   let dir = accountHome('claude', lent.env)
   let account = dir ? accountEid(dir) : undefined
   let web = options.web ?? lent.env('HARNESS_WEB') != '0'
-  let metadata = { vocab: claudeDoc, info: true, mark } as const
+  let metadata = { vocab: claudeDoc, info: true, mark, reads: READS } as const
   return {
     claude: Object.assign(
       deferredModel(
@@ -51,7 +52,7 @@ export let providers = (
               import('./mod.ts').then(({ claude }) =>
                 claude({ env: lent.env, web, subscriptionOnly: true })
               ),
-            { vocab: claudeDoc, mark },
+            { vocab: claudeDoc, mark, reads: READS },
           ),
         },
       },
