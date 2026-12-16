@@ -17,7 +17,7 @@ import {
   WorkerEntrypoint,
 } from 'cloudflare:workers'
 import { type Deferred, type WorkerFacet, workerUpgrade } from '@yaks/workerd'
-import type { Caller } from '@yaks/egress'
+import type { Calling } from '@yaks/platform/door'
 import type { Inference, InferenceReceipt, Mark } from '@yaks/model'
 import { type Env, type Inbound } from '../env.ts'
 import type { Lent } from '../kernel.ts'
@@ -356,7 +356,7 @@ export let classes: Record<string, Deferred> = {
   // this Worker rolls out ahead of it.
   Outbound: entered(WorkerEntrypoint, ['send', 'fetch'], async (_ctx, env) => {
     let { fromApp } = await import('../outbound.ts')
-    let send = (req: Request, caller: Caller) =>
+    let send = (req: Request, caller: Calling) =>
       fromApp(
         req,
         env,

@@ -490,12 +490,20 @@ test('what the worker sends out is said to be the app’s, for this visitor', as
       visit(),
       asking,
     )
+    // When the page's wait ends rides along, so the app's calls back into
+    // the platform end first (outbound.ts `fromApp`); the rest is who.
+    let options = asked[2] as { outbound: { CALLER: { until?: number } } }
+    let { until, ...said } = options?.outbound.CALLER ?? {}
+    if (options) options.outbound.CALLER = said
+    deadlines.push(until)
     return asked
   }
+  let deadlines: (number | undefined)[] = []
   assertEquals(await caller(who), ['jeff_recipes', {}, {
     outbound: { CALLER: { app: app.eid, level: 'editor', person: 'p1' } },
     limits: { cpuMs: 50, subRequests: 50 },
   }])
+  assertEquals(typeof deadlines[0], 'number')
   // A stranger's visit is an editor of its own store, and nothing at the app.
   let [, , { outbound }] = await caller({
     ...who,

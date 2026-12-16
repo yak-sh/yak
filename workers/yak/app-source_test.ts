@@ -61,6 +61,25 @@ test('a worker call to a custom domain keeps its request and uses its app as sou
   })
 })
 
+test('a worker call back into the platform says how long its page still waits', async () => {
+  let req = new Request('https://source.yaks.app/notes/data/index.json')
+  let left = async (until?: number, headers: Record<string, string> = {}) => {
+    let asked = new Request(req, { headers })
+    let res = await fromApp(
+      asked,
+      { ...p.env, CLOCK: { now: () => 1_000, after: () => () => {} } },
+      { app: crypto.randomUUID(), level: null, person: null, until },
+      (served) =>
+        Promise.resolve(new Response(served.headers.get('x-yak-time-left'))),
+    )
+    return await res.text()
+  }
+  assertEquals(await left(9_000), '8000')
+  assertEquals(await left(500), '0')
+  assertEquals(await left(9_000, { 'x-yak-time-left': '2000' }), '2000')
+  assertEquals(await left(), '')
+})
+
 let worker = new Outbound({}, p.env) as unknown as {
   send(req: Request, caller: Caller): Promise<Response>
 }

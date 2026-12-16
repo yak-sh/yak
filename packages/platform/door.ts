@@ -135,7 +135,13 @@ export type Fetcher = import('@yaks/workerd/fetch').Bound
 // what env.ts is made of, and naming this one from dispatch.ts made the whole
 // of that module — and everything it reaches — part of the type graph of
 // anything that reads `Env`. That is the same reason `Fetcher` is here.
-export type Dispatch = import('@yaks/platform/app-outbound').Dispatch<Caller>
+export type Dispatch = import('@yaks/platform/app-outbound').Dispatch<Calling>
+
+/** What the dispatch namespace hands its outbound Worker for every fetch a
+ * script makes: who calls out (@yaks/egress `Caller`), and when the request
+ * that ran the script stops waiting, in ms since the epoch, so a call back
+ * into the platform is answered before then (app-outbound.ts `callerLeft`). */
+export type Calling = Caller & { until?: number }
 
 /** The store the git object graph lives in (git.ts, D-34943). One object for
  * the whole platform, because a git object is named by its own bytes: the same

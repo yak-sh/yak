@@ -49,7 +49,8 @@ import { directory, directoryOf } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { manageAt } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
-import { appRequest } from '@yaks/platform/app-outbound'
+import { appRequest, callerLeft } from '@yaks/platform/app-outbound'
+import type { Calling } from '@yaks/platform/door'
 
 // The outside service's own failure, carried past the catch below unchanged.
 class Wire extends Error {
@@ -177,7 +178,7 @@ export let scriptOutbound = async (
 export let fromApp = async (
   req: Request,
   env: Env,
-  caller: Caller,
+  caller: Calling,
   serve: (req: Request) => Promise<Response>,
 ): Promise<Response> => {
   let host = new URL(req.url).hostname
@@ -185,8 +186,12 @@ export let fromApp = async (
     await directory(bound(env.DIRECTORY, dirPart.fetch, env)).serves(host)
   if (!ours) return sent(env, caller, req)
   // The runtime's caller, rather than anything the app put in its request,
-  // names the source at every platform door, including custom domains.
-  return serve(appRequest(req, caller.app))
+  // names the source at every platform door, including custom domains. It
+  // is answered before the request that ran the worker stops waiting, so a
+  // stall in it is filed as ours (defects-runtime.ts `observed`), never as
+  // the app's timeout (bug f8a63358).
+  let now = env.CLOCK?.now() ?? Date.now()
+  return serve(callerLeft(appRequest(req, caller.app), caller.until, now))
 }
 
 // What a page's request says about the page and the platform, none of which

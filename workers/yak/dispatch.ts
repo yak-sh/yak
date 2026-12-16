@@ -724,9 +724,15 @@ export let script = (
   app: Pick<App, 'eid'>,
   who: Pick<Who, 'person' | 'role' | 'visit' | 'service'>,
   cpuMs = workerLimits.request,
+  until?: number,
 ) =>
   dispatch.get(name, {}, {
-    outbound: { CALLER: outboundCaller(app, who) },
+    outbound: {
+      CALLER: {
+        ...outboundCaller(app, who),
+        ...until == null ? {} : { until },
+      },
+    },
     limits: { cpuMs, subRequests: workerLimits.subRequests },
   })
 
@@ -834,8 +840,16 @@ let called = <T>(
         // The app's own calls back into the kernel end before this wait does
         // (the shim's `sent`), so a stall behind them is filed where it is.
         out.headers.set(TIME_LEFT, String(Math.max(0, ms - age())))
-        let response = await script(dispatch, name, app, who, opts.cpuMs)
-          .fetch(out, { signal: out.signal })
+        // A plain `fetch` of the app's own address skips the shim's doors,
+        // so the caller carries the same deadline (outbound.ts `fromApp`).
+        let response = await script(
+          dispatch,
+          name,
+          app,
+          who,
+          opts.cpuMs,
+          started + ms,
+        ).fetch(out, { signal: out.signal })
         attempt.headers = age()
         return response
       }

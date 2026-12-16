@@ -1,6 +1,6 @@
 import { apex, type Host } from './host.ts'
 import { bearing, queryRequest } from './routes.ts'
-import type { Bound } from '@yaks/workerd/fetch'
+import { type Bound, TIME_LEFT, timeLeft } from '@yaks/workerd/fetch'
 
 export let upgrading = (req: Request): boolean =>
   req.headers.get('upgrade')?.toLowerCase() === 'websocket'
@@ -64,6 +64,28 @@ export let incoming = <T>(
   if (!caller) return Promise.resolve(new Response(null, { status: 400 }))
   headers.delete(CALLER)
   return serve(new Request(req, { headers }), JSON.parse(caller) as T)
+}
+
+/// callerLeft(new Request('https://a.test/'), 9_000, 1_000).headers.get('x-yak-time-left') -> '8000'
+/// callerLeft(new Request('https://a.test/'), undefined, 1_000).headers.get('x-yak-time-left') -> null
+/** A call an app's worker makes back into the platform, saying how long the
+ * request that ran the worker still waits: until `until` (ms since the
+ * epoch, as dispatch handed it in the caller). The platform then answers the
+ * call before the worker's own wait ends and files the stall where it is,
+ * rather than the app wearing a timeout that was the platform's. A shorter
+ * wait the call already says stands. */
+export let callerLeft = (
+  req: Request,
+  until: number | undefined,
+  now: number,
+): Request => {
+  if (until == null || !Number.isFinite(until)) return req
+  let left = Math.max(0, Math.round(until - now))
+  let said = timeLeft(req)
+  if (said != null && said <= left) return req
+  let headers = new Headers(req.headers)
+  headers.set(TIME_LEFT, String(left))
+  return new Request(req, { headers })
 }
 
 type DispatchOptions<Caller> = {
