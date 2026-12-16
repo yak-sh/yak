@@ -96,6 +96,23 @@ let withPalette = async (
   }
 }
 
+test('the field comes first in tab order, keeps the full active label, and tapping outside closes search', () =>
+  withPalette(async ({ get, document, field, key, requests }) => {
+    await act(() => {
+      key(document.body, '/')
+    })
+    let first = get('dialog :is(button, input):not([tabindex="-1"])')
+    equal(first == field(), true)
+    let title =
+      'Which plants should move to the south side of the garden next spring?'
+    let group = 'Conversation · Garden'
+    await act(() => requests[0].show([{ ...inbox, title, group }]))
+    let id = field().getAttribute('aria-activedescendant')!
+    equal(document.getElementById(id)?.textContent, title + group)
+    await act(() => get('button[aria-label="Close search"]').click())
+    equal(document.querySelector('dialog'), null)
+  }))
+
 test('arrows keep the chosen destination as more matches arrive, Enter follows its link', () =>
   withPalette(async ({ get, document, field, key, opened, requests }) => {
     await act(() => {

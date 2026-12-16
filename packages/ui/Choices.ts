@@ -1,9 +1,10 @@
 /**
- * A list of choices, one to a row, one of them picked: a raised surface
- * whose `Choices.List` scrolls, each `Choices.Item` holding its `Text` and,
- * after it, a `Note` saying what it is. Its words are in the body face;
- * `Choices-code` sets them in the code face, for a list of code. Which one is
- * picked, what taking one does and where the list floats are the caller's.
+ * A list of choices, one to a row, one of them picked. Use `Choices.List`
+ * with `mod="inline"` directly on an existing surface, or wrap it in
+ * `Choices` to raise it. Each `Choices.Item` holds its `Text` and,
+ * after it, a `Note` saying what it is. Set `mod="code"` on the list or its
+ * surface for the code face. The caller chooses which item is active, what
+ * happens on selection and where the list floats.
  *
  * @module
  */
@@ -40,8 +41,21 @@ let { List, Item, Text, Note } = Choices
 let choice = (text: string, note: string, mod?: string) =>
   h(Item, { key: text, mod }, h(Text, {}, text), h(Note, {}, note))
 
-/** People, the first picked, the last under the pointer; and code. */
+/** Inline search results and floating suggestions for people and code. */
 export let specimens = (): Specimen[] => [
+  [
+    'Choices.List inline',
+    h(
+      List,
+      { mod: 'inline' },
+      choice('Garden planner', 'App · Garden', 'on'),
+      choice(
+        'Which plants should move to the south side of the garden next spring?',
+        'Conversation · Garden',
+      ),
+      choice('Schedule the first planting', 'Task · Garden'),
+    ),
+  ],
   [
     'Choices, List, Item-on, Item-hover, Text, Note',
     h(

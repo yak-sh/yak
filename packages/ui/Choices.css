@@ -14,20 +14,25 @@
 .Choices_List {
   display: flex;
   flex-direction: column;
-  padding: .35rem 0;
-  border-radius: inherit;
   max-block-size: min(22rem, 45dvh);
   overflow: auto;
 }
+.Choices > .Choices_List {
+  padding: .35rem 0;
+  clip-path: inset(0 round var(--radius));
+}
 .Choices_Item {
+  flex: none;
   display: flex;
   align-items: baseline;
   gap: var(--half-gap) var(--gap);
-  margin: 0 .35rem;
   padding: .4rem .65rem;
   border-radius: var(--radius);
   color: var(--text);
   cursor: pointer;
+}
+.Choices .Choices_Item {
+  margin-inline: .35rem;
 }
 .Choices_Item:where(button) {
   min-block-size: var(--tap);
@@ -46,11 +51,24 @@
 .Choices_Text {
   min-inline-size: 0;
 }
-.Choices-code .Choices_Text {
+:is(.Choices-code, .Choices_List-code) .Choices_Text {
   font-family: var(--mono);
   font-size: var(--small);
 }
 .Choices_Note {
   color: var(--muted);
   font-size: var(--small);
+}
+
+/* Inline suggestions share the host's surface. Reserve the end of the row
+   for its note, leaving room for the label even beside a long note. */
+.Choices_List-inline :is(.Choices_Text, .Choices_Note) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Choices_List-inline .Choices_Note {
+  margin-inline-start: auto;
+  flex: none;
+  max-inline-size: 60%;
 }

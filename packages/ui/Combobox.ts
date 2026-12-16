@@ -38,11 +38,12 @@ type ListProps = {
   side?: FloatProps['side']
   /** the choices are code, set in the code face */
   code?: boolean
+  /** Render the list directly in its host, which owns dismissal. */
+  inline?: boolean
   Float?: (props: ListFloatProps) => ReturnType<typeof Float>
 }
 
 let optionId = (list: string, index: number) => list + '-' + index
-let Inline = ({ children }: ListFloatProps) => h(Fragment, null, children)
 
 /** Wires a separately hosted field to its suggestion list. */
 export let comboboxAttrs = (
@@ -63,8 +64,7 @@ export let comboboxAttrs = (
   'aria-activedescendant': options[active] ? optionId(id, active) : undefined,
 })
 
-/** Floating results for a field whose value and keyboard are managed by its
- * host: under the field, flush with its start and as wide as it. */
+/** Results for a host-managed field, inline or floating below it. */
 let List = (
   {
     id,
@@ -75,56 +75,59 @@ let List = (
     onDismiss,
     side = 'below',
     code,
+    inline,
     Float: Floating = Float,
     onHover,
   }: ListProps,
-): ReactElement<ListFloatProps> | null => {
+): ReactElement | null => {
   let list = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     list.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })
   }, [active, options[active]?.value])
-  return options.length
-    ? h<ListFloatProps>(
-      Floating,
-      { anchor, side, align: 'start' },
+  if (!options.length) return null
+  let choices = h(
+    Choices.List,
+    {
+      id,
+      role: 'listbox',
+      elRef: list,
+      mod: [inline && 'inline', code && 'code'],
+    },
+    options.map(({ value, label, note, content }, i) =>
       h(
-        Choices,
+        Choices.Item,
         {
-          mod: code && 'code',
-          onCancel: onDismiss,
-          overlay: { opener: anchor.current, blur: false },
+          as: 'button',
+          type: 'button',
+          key: value,
+          id: optionId(id, i),
+          mod: i == active ? 'on' : undefined,
+          role: 'option',
+          'aria-selected': i == active,
+          tabIndex: -1,
+          onPointerDown: (e: PointerEvent) => e.preventDefault(),
+          onClick: () => onChoose(value, i),
+          onMouseEnter: onHover && (() => onHover(i)),
         },
-        h(
-          Choices.List,
-          { id, role: 'listbox', elRef: list },
-          options.map(({ value, label, note, content }, i) =>
-            h(
-              Choices.Item,
-              {
-                as: 'button',
-                type: 'button',
-                key: value,
-                id: optionId(id, i),
-                mod: i == active ? 'on' : undefined,
-                role: 'option',
-                'aria-selected': i == active,
-                tabIndex: -1,
-                onPointerDown: (e: PointerEvent) => e.preventDefault(),
-                onClick: () => onChoose(value, i),
-                onMouseEnter: onHover && (() => onHover(i)),
-              },
-              content ?? h(
-                Fragment,
-                null,
-                h(Choices.Text, null, label),
-                note && h(Choices.Note, null, note),
-              ),
-            )
-          ),
+        content ?? h(
+          Fragment,
+          null,
+          h(Choices.Text, null, label),
+          note && h(Choices.Note, null, note),
         ),
-      ),
-    )
-    : null
+      )
+    ),
+  )
+  if (inline) return choices
+  return h<ListFloatProps>(
+    Floating,
+    { anchor, side, align: 'start' },
+    h(
+      Choices,
+      { onCancel: onDismiss, overlay: { opener: anchor.current, blur: false } },
+      choices,
+    ),
+  )
 }
 
 type Props = FieldProps & {
@@ -223,7 +226,7 @@ let Input = (
       options: shown,
       active: pick,
       onChoose: choose,
-      Float: inline ? Inline : undefined,
+      inline,
       onDismiss: inline ? undefined : () => setOpen(false),
     }),
   )

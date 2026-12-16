@@ -56,13 +56,12 @@ let open = (
         h(
           Modal.Body,
           { style: { marginBlockStart: 'min(10dvh, 5rem)' } },
-          h(Modal.Head, { title: label, close: { onClick: close } }),
           h(Combobox, {
             inline: true,
             autoFocus: true,
             type: 'search',
             defaultValue: initial,
-            placeholder: 'Search by name or keyword',
+            placeholder: label,
             'aria-label': label,
             options: results.map(({ href, title, group }) => ({
               value: href,
