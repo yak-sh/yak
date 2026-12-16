@@ -19,7 +19,7 @@ export let recipientChoice = (m, picked) =>
  * app's own rows. */
 export let FILTERS = {
   people:
-    '.individual&.fields=individual.first,individual.middle,individual.last,individual.nickname,individual.suffix,individual.phone,individual.status,individual.deceased',
+    '.individual&.fields=individual.first,individual.middle,individual.last,individual.nickname,individual.suffix,individual.phone,individual.slug,individual.photo,individual.status,individual.deceased',
   church: '.congregation',
   lists:
     '(.group|.membership|.broadcast|.phone|.sms_consent|.help)&?doc&?group&?membership&?broadcast&?phone&?sms_consent&?help&?created',

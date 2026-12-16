@@ -1,6 +1,7 @@
 // The page: reads the store, draws the screen the address names, and turns
 // what the person does into writes.
 import './kit.js'
+import { foldMenus } from '@yaks/ui/menus-browser'
 import { apply, drafts, me, morph, router, subscribe } from './api/client.js'
 import {
   actionError,
@@ -36,6 +37,10 @@ let ui = { words: null, group: null, confirm: null, body: '' }
 let bound = []
 let base = new URL(document.baseURI)
 let main = document.getElementById('main')
+foldMenus(document)
+main.addEventListener('error', (event) => {
+  if (event.target.matches?.('.profile-photo')) event.target.hidden = true
+}, true)
 let pageStatus = document.getElementById('page-status')
 let announce = (words) => toast(document.getElementById('page-feedback'), words)
 let report = (error) => {

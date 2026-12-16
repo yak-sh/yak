@@ -1,4 +1,5 @@
 import { html } from './html.js'
+import { button } from './controls.js'
 import {
   numberReview,
   NUMBERS,
@@ -124,13 +125,19 @@ export let confirm = (
           ? html`<p class="bad">This message is too long to send. Shorten it.</p>`
           : ''}
         <div class="actions">
-          <button class="Button Button-go send-action" type="button" data-act="send" ${to
-              .length && !long && !sending
-            ? ''
-            : 'disabled'}>${sending ? 'Sending…' : 'Send now'}</button>
-          <button class="Button send-action" type="button" data-act="cancel" ${sending
-            ? 'disabled'
-            : ''}>Not yet</button>
+          ${button({
+            mod: 'go',
+            class: 'send-action',
+            type: 'button',
+            'data-act': 'send',
+            disabled: !to.length || long || sending,
+          }, sending ? 'Sending…' : 'Send now')}
+          ${button({
+            class: 'send-action',
+            type: 'button',
+            'data-act': 'cancel',
+            disabled: !!sending,
+          }, 'Not yet')}
         </div>
       </div>
   `

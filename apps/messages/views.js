@@ -1,6 +1,7 @@
 // The screens, as HTML from the model. A button names what it does with
 // `data-act` and the thing it does it to with `data-id`; app.js answers them.
 import { html, icon } from './html.js'
+import { button, field, form } from './controls.js'
 import { confirm, count, numberRow } from './review.js'
 import {
   conversations,
@@ -108,14 +109,18 @@ let action = (t, who) => {
   if (!who.writes) return ''
   if (t.delivery?.canWithdraw) {
     return html`
-      <button class="Button" type="button" data-act="unsend"
-        data-id="${t.eid}">Unsend</button>
+      ${button(
+        { type: 'button', 'data-act': 'unsend', 'data-id': t.eid },
+        'Unsend',
+      )}
     `
   }
   if (t.state == 'withdrawn' && t.number) {
     return html`
-      <button class="Button" type="button" data-act="use"
-        data-id="${t.eid}">Use draft</button>
+      ${button(
+        { type: 'button', 'data-act': 'use', 'data-id': t.eid },
+        'Use draft',
+      )}
     `
   }
   return ''
@@ -161,24 +166,40 @@ export let thread = (m, number, who, ui) => {
     `
     : who.writes
     ? html`
-      <form class="reply" data-form="reply" data-id="${c.number}">
-        <label for="reply-text" class="sr">Reply to ${c.name}</label>
-        <textarea id="reply-text" name="body" rows="3" placeholder="Write a reply…"
-          required></textarea>
-        <div class="actions">
-                <button class="Button Button-go" type="submit">${icon(
-                  'send',
-                )}Send reply</button>
-                ${c.waiting
-                  ? html`
-                    <button class="Button" type="button" data-act="done"
-                      data-id="${c.number}">${icon(
-                        'check',
-                      )}Mark as answered</button>
-                  `
-                  : ''}
-              </div>
-      </form>
+      ${form(
+        { class: 'reply', 'data-form': 'reply', 'data-id': c.number },
+        html`
+          <label for="reply-text" class="sr">Reply to ${c.name}</label>
+          ${field({
+            id: 'reply-text',
+            name: 'body',
+            lines: 3,
+            rows: 3,
+            placeholder: 'Write a reply…',
+            required: true,
+          })}
+          <div class="actions">
+                  ${button(
+                    { mod: 'go', type: 'submit' },
+                    icon('send'),
+                    'Send reply',
+                  )}
+                  ${c.waiting
+                    ? html`
+                      ${button(
+                        {
+                          type: 'button',
+                          'data-act': 'done',
+                          'data-id': c.number,
+                        },
+                        icon('check'),
+                        'Mark as answered',
+                      )}
+                    `
+                    : ''}
+                </div>
+        `,
+      )}
     `
     : readOnly
   return html`
@@ -199,59 +220,70 @@ export let send = (m, who, ui) => {
   let groups = [...m.groups.values()]
   let pick = recipientChoice(m, ui.group)
   let past = [...m.broadcasts.values()].sort((a, b) => b.at.localeCompare(a.at))
-  let compose = !who.writes
-    ? readOnly
-    : html`<form class="compose" data-form="broadcast">
-      <fieldset class="recipient-choices" ${
-      ui.confirm ? 'disabled' : ''
-    }><legend>Send to</legend>
-        ${
-      groups.map((g) => {
-        let n = recipientCount(m, g.eid)
-        return html`
-          <label
-            class="choice"><input class="choice_Input" type="radio" name="group" id="recipient-${g
-              .eid}" value="${g
-              .eid}" ${g.eid == pick
-              ? 'checked'
-              : ''} data-act="pick"><span class="choice_Text"><b>${g
-              .name}</b><small class="choice_Count">${plural(
-                n,
-                g.numbers ? 'number' : 'person',
-                g.numbers ? 'numbers' : 'people',
-              )}</small></span></label>
-        `
-      })
-    }
+  let compose = !who.writes ? readOnly : form(
+    { class: 'compose', 'data-form': 'broadcast' },
+    html`
+      <fieldset class="recipient-choices" ${ui.confirm
+        ? 'disabled'
+        : ''}><legend>Send to</legend>
+        ${groups.map((g) => {
+          let n = recipientCount(m, g.eid)
+          return html`
+            <label
+              class="choice"><input class="choice_Input" type="radio" name="group" id="recipient-${g
+                .eid}" value="${g
+                .eid}" ${g.eid == pick
+                ? 'checked'
+                : ''} data-act="pick"><span class="choice_Text"><b>${g
+                .name}</b><small class="choice_Count">${plural(
+                  n,
+                  g.numbers ? 'number' : 'person',
+                  g.numbers ? 'numbers' : 'people',
+                )}</small></span></label>
+          `
+        })}
         <label class="choice"><input class="choice_Input choice_Numbers" type="radio" name="group" id="recipient-numbers"
-          value="${NUMBERS}" ${
-      pick == NUMBERS ? 'checked' : ''
-    } data-act="pick">
+          value="${NUMBERS}" ${pick == NUMBERS
+            ? 'checked'
+            : ''} data-act="pick">
           <span class="choice_Text"><b>Phone numbers</b></span></label>
           <div class="number-field">
             <label for="broadcast-numbers"
               class="label">Paste or type phone numbers</label>
-            <textarea id="broadcast-numbers" name="numbers" rows="3"
-              placeholder="(269) 555-0142, 269-555-0143"
-              aria-describedby="numbers-hint numbers-status"
-              aria-invalid="${String(!!ui.numbersStatus)}"></textarea>
+            ${field({
+              id: 'broadcast-numbers',
+              name: 'numbers',
+              lines: 3,
+              rows: 3,
+              placeholder: '(269) 555-0142, 269-555-0143',
+              'aria-describedby': 'numbers-hint numbers-status',
+              'aria-invalid': String(!!ui.numbersStatus),
+            })}
             <p class="hint"
               id="numbers-hint">Separate numbers with a new line, comma or space.</p>
-            <p class="Notice Notice-negative" id="numbers-status" role="status">${ui.numbersStatus}</p>
+            <p class="Notice Notice-negative" id="numbers-status" role="status">${ui
+              .numbersStatus}</p>
           </div>
       </fieldset>
       <label for="broadcast-text" class="label">Message</label>
-      <textarea id="broadcast-text" name="body" rows="6" placeholder="Write the message…" aria-describedby="broadcast-count" required ${
-      ui.confirm ? 'readonly' : ''
-    }></textarea>
+      ${field({
+        id: 'broadcast-text',
+        name: 'body',
+        lines: 6,
+        rows: 6,
+        placeholder: 'Write the message…',
+        'aria-describedby': 'broadcast-count',
+        required: true,
+        readonly: !!ui.confirm,
+      })}
       <p class="hint" id="broadcast-count">${count(m, ui.body)}</p>
-      ${
-      ui.confirm ? confirm(m, ui.confirm, ui.body, ui) : html`
-        <button class="Button Button-go send-action"
-          type="submit">${icon('send')}Review and send</button>
-      `
-    }
-    </form>`
+      ${ui.confirm ? confirm(m, ui.confirm, ui.body, ui) : button(
+        { mod: 'go', class: 'send-action', type: 'submit' },
+        icon('send'),
+        'Review and send',
+      )}
+    `,
+  )
   return html`<h1>Send a message</h1>
     ${compose}
     <h2>Sent</h2>
@@ -334,13 +366,17 @@ export let sent = (m, eid, who, ui) => {
               : ''}
             <ul class="people">${r.bounced.map(person)}</ul>
             ${retry
-              ? html`<p><button class="Button" type="button" data-act="again" data-id="${eid}">${
-                icon('send')
-              }Send again to ${
-                b.numbers
-                  ? plural(retry, 'number')
-                  : plural(retry, 'person', 'people')
-              }</button></p>`
+              ? html`<p>${
+                button(
+                  { type: 'button', 'data-act': 'again', 'data-id': eid },
+                  icon('send'),
+                  `Send again to ${
+                    b.numbers
+                      ? plural(retry, 'number')
+                      : plural(retry, 'person', 'people')
+                  }`,
+                )
+              }</p>`
               : ''}
           `
           : ''}
@@ -370,12 +406,21 @@ export let sent = (m, eid, who, ui) => {
           ? html`
             <details class="Card_Frame add" id="save-group">
               <summary>Save as a group</summary>
-              <form class="inline" data-form="save-group" data-id="${eid}">
-                <label for="saved-group-name" class="label">Group name</label>
-                <div
-                  class="field"><input class="field_Input" id="saved-group-name" name="list"
-                  placeholder="Like “Youth parents”" required autocomplete="off"><button class="Button" type="submit">Save group</button></div>
-              </form>
+              ${form(
+                { class: 'inline', 'data-form': 'save-group', 'data-id': eid },
+                html`
+                  <label for="saved-group-name" class="label">Group name</label>
+                  <div
+                    class="field">${field({
+                      class: 'field_Input',
+                      id: 'saved-group-name',
+                      name: 'list',
+                      placeholder: 'Like “Youth parents”',
+                      required: true,
+                      autocomplete: 'off',
+                    })}${button({ type: 'submit' }, 'Save group')}</div>
+                `,
+              )}
             </details>
           `
           : ''}
@@ -409,17 +454,43 @@ export let lists = (m, who) => {
     ${
     who.writes
       ? html`
-        <form class="inline" data-form="group">
-          <label for="group-name" class="label">New list</label>
-          <div
-            class="field"><input class="field_Input" id="group-name" name="list" placeholder="Like “Youth parents”" required autocomplete="off"><button class="Button" type="submit">${icon(
-              'plus',
-            )}Make list</button></div>
-        </form>
+        ${form(
+          { class: 'inline', 'data-form': 'group' },
+          html`
+            <label for="group-name" class="label">New list</label>
+            <div
+              class="field">${field({
+                class: 'field_Input',
+                id: 'group-name',
+                name: 'list',
+                placeholder: 'Like “Youth parents”',
+                required: true,
+                autocomplete: 'off',
+              })}${button({ type: 'submit' }, icon('plus'), 'Make list')}</div>
+          `,
+        )}
       `
       : ''
   }`
 }
+
+let directory = '/directory/'
+let profileName = (p) =>
+  html`
+    <a class="profile-link" href="${directory}people/${encodeURIComponent(
+      p.slug || p.eid,
+    )}">${p.name}</a>
+  `
+let profileAvatar = (p) =>
+  html`
+    <span class="avatar profile-avatar"
+      aria-hidden="true">${initials(p.name)}${p.photo
+        ? html`
+          <img class="profile-photo" alt="" loading="lazy" decoding="async"
+            src="${directory}api/blob/${encodeURIComponent(p.photo)}">
+        `
+        : ''}</span>
+  `
 
 export let list = (m, eid, who, ui) => {
   let g = m.groups.get(eid)
@@ -431,42 +502,65 @@ export let list = (m, eid, who, ui) => {
   let left = new Map(
     recipients(m, eid).left.map(({ person, why }) => [person.eid, why]),
   )
+  let removal = (name, act, id) =>
+    who.writes
+      ? html`
+        <details class="Menu_Fold person-menu" data-menu>
+          <summary class="Menu_Summary Menu_Summary-icon"
+            aria-label="Actions for ${name}"
+            title="Actions for ${name}">${icon('more')}</summary>
+          <div class="Surface_Raised Menu Menu-popover Menu-end" popover="manual">
+            <div class="Menu_List">
+              ${button({
+                type: 'button',
+                mod: 'quiet',
+                class: 'Menu_Item Menu_Item-danger',
+                'data-act': act,
+                'data-id': id,
+              }, 'Remove from list')}
+            </div>
+          </div>
+        </details>
+      `
+      : ''
+  let member = (p, number, note, action) =>
+    html`
+      <li class="people_Person person">
+        ${p ? profileAvatar(p) : avatar(number)}
+        <span class="grow">
+          ${p ? profileName(p) : html`<b>${number}</b>`}
+          ${p
+            ? html`<span class="muted small">${number || 'No mobile number'}${
+              note
+                ? html`
+                  · <span class="bad">${note}</span>
+                `
+                : ''
+            }</span>`
+            : note
+            ? html`<span class="bad small">${note}</span>`
+            : ''}
+        </span>
+        ${action}
+      </li>
+    `
   let members = g.numbers
-    ? numberReview(m, eid).entries.map((entry) =>
-      numberRow(
-        entry,
-        who.writes
-          ? html`
-            <button class="Button Button-quiet IconButton" type="button"
-              data-act="remove-number"
-              data-id="${entry.number}"
-              aria-label="Take ${shown(entry.number)} off the list">${icon(
-                'x',
-              )}</button>
-          `
-          : '',
+    ? numberReview(m, eid).entries.map(({ number, person, why }) =>
+      member(
+        person,
+        shown(number),
+        why,
+        removal(person?.name || shown(number), 'remove-number', number),
       )
     )
-    : g.members.map(({ person: p }) => {
-      let no = left.get(p.eid)
-      return html`
-        <li
-          class="people_Person person"><span class="grow"><b>${p
-            .name}</b><span class="muted small">${shown(p.mobile) ||
-            'No mobile number'}${no
-            ? html`
-              · <span class="bad">${no}</span>
-            `
-            : ''}</span></span>${who.writes
-            ? html`
-              <button class="Button Button-quiet IconButton" type="button" data-act="leave"
-                data-id="${p
-                  .eid}"
-                aria-label="Take ${p.name} off the list">${icon('x')}</button>
-            `
-            : ''}</li>
-      `
-    })
+    : g.members.map(({ person: p }) =>
+      member(
+        p,
+        shown(p.mobile),
+        left.get(p.eid),
+        removal(p.name, 'leave', p.eid),
+      )
+    )
   let on = new Set(g.members.map((x) => x.person.eid))
   let found = ui.words != null ? findPeople(m, ui.words, on).slice(0, 30) : []
   let add = !who.writes || g.numbers ? '' : html`
@@ -477,22 +571,34 @@ export let list = (m, eid, who, ui) => {
           .church?.name ||
           'the church'}. Adding them records that they agreed.</p>
       <label for="find" class="sr">Find someone in the directory</label>
-      <input class="add_Input" id="find" type="search" data-act="find"
-        placeholder="Name or phone number" value="${ui.words ??
-          ''}" autocomplete="off">
+      ${field({
+        class: 'add_Input',
+        id: 'find',
+        type: 'search',
+        'data-act': 'find',
+        placeholder: 'Name or phone number',
+        value: ui.words ?? '',
+        autocomplete: 'off',
+      })}
       <ul class="people">${found.map((p) =>
         html`
           <li
-            class="people_Person person"><span class="grow"><b>${p
-              .name}</b><span class="muted small">${shown(
-                p.mobile,
-              )}${m.stopped.has(p.mobile)
+            class="people_Person person">${profileAvatar(
+              p,
+            )}<span class="grow">${profileName(
+              p,
+            )}<span class="muted small">${shown(
+              p.mobile,
+            )}${m.stopped.has(p.mobile)
               ? html`
                 · <span class="bad">texted STOP</span>
               `
               : ''}</span></span>${m.stopped.has(p.mobile) ? '' : html`
-              <button class="Button" type="button" data-act="join"
-                data-id="${p.eid}">${icon('plus')}Add</button>
+              ${button(
+                { type: 'button', 'data-act': 'join', 'data-id': p.eid },
+                icon('plus'),
+                'Add',
+              )}
             `}</li>
         `
       )}</ul>
@@ -500,14 +606,24 @@ export let list = (m, eid, who, ui) => {
   `
   return html`${back('lists', 'Lists')}
     <h1>${g.name}</h1>
-    <p class="muted">${groupSize(g)}</p>
+    <div class="list-meta"><p class="muted">${groupSize(g)}</p>
+      <a href="${directory}" class="profile-link">Church Directory</a></div>
     ${add}
-    <ul class="people">${members}</ul>
+    ${
+    members.length
+      ? html`<ul class="people list-members">${members}</ul>`
+      : html`<p class="empty">No one is on this list yet.</p>`
+  }
     ${
     who.writes
       ? html`
         <p
-          class="delete-list"><button class="Button Button-quiet Button-danger" type="button" data-act="drop" data-id="${eid}">Delete this list</button></p>
+          class="delete-list">${button({
+            mod: ['quiet', 'danger'],
+            type: 'button',
+            'data-act': 'drop',
+            'data-id': eid,
+          }, 'Delete this list')}</p>
       `
       : ''
   }`
