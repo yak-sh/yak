@@ -1,5 +1,6 @@
 /** Routing an app visitor's feedback and the replies to it. @module */
 
+import { possessive } from '@yaks/text'
 import type { Page } from './page.ts'
 
 type Origin = {
@@ -80,3 +81,46 @@ export let pageLines = (
   `Page trail: ${JSON.stringify(page.trail)}`,
   ...page.screenshot ? [`Screenshot: ${address(page.screenshot)}`] : [],
 ]
+
+/** Whose feedback a hosted app's page takes: the app, its space and the
+ * space's Operator, by the names its people know them by. */
+export type Recipient = { app?: string; space?: string; operator?: string }
+
+/** The feedback pane's title, its one line and who replies, named from where
+ * it opened. yaks.app's own pages (no `api`) reach the yaks.app team; an
+ * app's page reaches its space's Operator alone (`notice`).
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { addressed } from '@yaks/feedback/routing'
+ * equal(addressed('').title, 'Feedback about yaks.app')
+ * let to = { app: 'Recipes', space: 'Locust Grove', operator: 'Nova' }
+ * equal(addressed('/recipes/', to), {
+ *   title: 'Feedback about Recipes',
+ *   line: 'Your message goes to Nova, Locust Grove’s Operator. ' +
+ *     'Replies and updates appear here.',
+ *   from: 'Nova',
+ * })
+ * ```
+ */
+export let addressed = (
+  api: string,
+  { app, space, operator }: Recipient = {},
+): { title: string; line: string; from: string } => {
+  let then = 'Replies and updates appear here.'
+  if (!api) {
+    return {
+      title: 'Feedback about yaks.app',
+      line: `Your message goes to the yaks.app team. ${then}`,
+      from: 'yaks.app',
+    }
+  }
+  let role = `${space ? possessive(space) : 'the space’s'} Operator`
+  return {
+    title: `Feedback about ${app || 'this app'}`,
+    line: `Your message goes to ${
+      operator ? `${operator}, ${role}` : role
+    }. ${then}`,
+    from: operator || 'Operator',
+  }
+}

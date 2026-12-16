@@ -9,6 +9,7 @@ import type { Drafts } from '@yaks/ux'
 import { conversationAt } from '@yaks/ux/conversation'
 import { capture, report } from './capture.ts'
 import { chat } from './chat.ts'
+import { addressed, type Recipient } from './routing.ts'
 import type { Page } from './page.ts'
 
 /** A thread as it comes back from support. A signed-out reader uses the
@@ -60,11 +61,13 @@ export let sendFeedback = async (
   return value
 }
 
-/** The pane and the app's mount, including its trailing slash. Without a
- * mount, the page itself takes the report. */
+/** The pane and the app's mount, including its trailing slash, with the
+ * names its pane says the report goes to. Without a mount, the page itself
+ * takes the report. */
 export type FeedbackOptions = {
   pane: HTMLElement
   api?: string
+  to?: Recipient
   person?: string
   drafts?: Drafts
   capture?: (doc: Document, api: string) => Promise<Page>
@@ -85,6 +88,7 @@ let storage = (doc: Document) => {
 export let bindFeedback = ({
   pane,
   api = '',
+  to: names,
   person,
   drafts: supplied,
   capture: take = capture,
@@ -113,6 +117,7 @@ export let bindFeedback = ({
     ++generation
     stop()
   }
+  let to = addressed(api, names)
   let place = () => current?.thread ?? 'new'
   let draw = () => {
     if (!opened) return
@@ -125,7 +130,7 @@ export let bindFeedback = ({
         sending,
         failure,
         status,
-        audience: api ? 'this app’s Operator' : 'support',
+        to,
         loading: !!thread && !current,
         e: state ?? { entity: { eid: conversationAt('feedback', place()) } },
         change: (e) => {

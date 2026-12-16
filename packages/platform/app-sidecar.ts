@@ -25,13 +25,14 @@ import { redacted } from '@yaks/tracker/report'
 import { friendsCorner } from './friends-corner.ts'
 import { FRIENDS_TAB } from './friends-pane.ts'
 import type { PageContext } from './operator-panel.ts'
+import type { Recipient } from '@yaks/feedback/routing'
 
 /** The tab that turns edit mode on and off. */
 export let EDIT = 'edit'
 
 /** Where the side-car stands and what its tag said: the app's mount, its
- * own `api/`, the Operator's chat for it, where a save's time is sent, and
- * the release the page is. */
+ * own `api/`, the Operator's chat for it, where a save's time is sent, the
+ * release the page is, and the names its feedback goes to. */
 export type Opening = {
   root: ShadowRoot
   host: HTMLElement
@@ -42,6 +43,7 @@ export type Opening = {
   propose?: boolean
   report?: string
   version: () => string | undefined
+  to?: Recipient
 }
 
 /** Keep the side-car drawn in `root` moving: its chat, its friends, edit
@@ -57,7 +59,7 @@ export let appSidecar = (o: Opening) => {
     car.querySelector(`[data-pane="${EDIT}"]`)?.remove()
   }
   let side = sidecar(car)
-  feedbackCorner(car, api == at ? api : '')
+  feedbackCorner(car, api == at ? api : '', undefined, o.to)
   let chat = car.querySelector<HTMLElement>(`[data-item="${CHAT}"]`)!
   let pane = car.querySelector<HTMLElement>(`[data-pane="${CHAT}"]`)!
   let yak = car.querySelector<HTMLImageElement>('.Sidecar_Mark')

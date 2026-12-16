@@ -13,6 +13,7 @@ import {
 import type { Drafts } from '@yaks/ux'
 import { Conversation, type Line } from '@yaks/ux/conversation'
 import type { FeedbackThread } from './browser.ts'
+import type { addressed } from './routing.ts'
 import type { Page } from './page.ts'
 
 type View = {
@@ -20,7 +21,7 @@ type View = {
   place: string
   page?: Page
   current?: FeedbackThread
-  audience: string
+  to: ReturnType<typeof addressed>
   loading: boolean
   sending: boolean
   failure: string
@@ -55,15 +56,11 @@ let include = (
   )
 
 let preview = (v: View) => {
-  let { page, audience } = v
+  let { page, to } = v
   return h(
     Dock.Body,
     { style: { flex: 1, gridTemplateColumns: 'minmax(0, 1fr)' } },
-    h(
-      'div',
-      null,
-      `Your message goes to ${audience}. Replies and updates appear here.`,
-    ),
+    h('div', null, to.line),
     !page ? h(Form.Hint, { role: 'status' }, 'Preparing a preview…') : h(
       Fragment,
       null,
@@ -107,15 +104,15 @@ let line = (
   id: string,
   words: string,
   at: string | null,
-  support = false,
+  from?: string,
 ): Line => ({
   id,
   at: at ?? undefined,
   node: h(
     Transcript.Entry,
-    { mod: support ? 'other' : 'theirs' },
+    { mod: from ? 'other' : 'theirs' },
     h(Transcript.Bubble, null, words),
-    h(Transcript.Meta, null, support ? 'Support' : 'You'),
+    h(Transcript.Meta, null, from ?? 'You'),
   ),
 })
 
@@ -125,14 +122,19 @@ let history = (v: View, t: FeedbackThread) =>
     { style: { padding: '.75rem' } },
     h(Conversation, {
       role: 'log',
-      'aria-label': 'Support chat',
+      'aria-label': v.to.title,
       fitViewport: false,
       e: v.e,
       onChange: v.change,
       lines: [
         line(v.e.entity.eid, t.words, t.at),
         ...t.messages.map((m) =>
-          line(m.message, m.words, m.at, m.from == 'platform')
+          line(
+            m.message,
+            m.words,
+            m.at,
+            m.from == 'platform' ? v.to.from : undefined,
+          )
         ),
       ],
       now: t.completed ? 'Marked complete.' : undefined,
@@ -147,7 +149,7 @@ export let chat = (v: View): ReactNode => {
     Fragment,
     null,
     h(Sidecar.Head, {
-      title: chatting ? 'Support chat' : 'Send feedback',
+      title: v.to.title,
       actions: (chatting || v.back) && h(Button, {
         type: 'button',
         mod: 'quiet',

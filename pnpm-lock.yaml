@@ -2335,6 +2335,9 @@ importers:
       '@yaks/react':
         specifier: 0.2.43
         version: link:../react
+      '@yaks/text':
+        specifier: 0.2.43
+        version: link:../text
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools

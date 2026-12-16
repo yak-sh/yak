@@ -8,9 +8,10 @@
 //
 // Its tag says where the Operator's chat for this app is (`data-yak-edit`),
 // whether the pencil sends changes for review (`data-yak-propose`),
-// where a save's time is sent (`data-yak-interaction`), and where the app's
+// where a save's time is sent (`data-yak-interaction`), where the app's
 // own `api/` is when it is not under the mount (`data-yak-api`): the home
-// app's at yaks.app, whose `/api/` is the platform's.
+// app's at yaks.app, whose `/api/` is the platform's, and the names its
+// feedback goes to (`data-yak-app`, `data-yak-space`, `data-operator-name`).
 ;(() => {
   // One side-car to a document, however many copies of this script run (a
   // page naming it from two releases).
@@ -68,6 +69,11 @@
           version,
           editable,
           propose,
+          to: {
+            app: script?.dataset.yakApp,
+            space: script?.dataset.yakSpace,
+            operator: script?.dataset.operatorName,
+          },
         })
       },
     ).catch((error) => {

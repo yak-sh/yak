@@ -3,10 +3,11 @@ import { mint } from '@yaks/graph'
 import { act, actNow } from '@yaks/react/testing'
 import { cleanup, clock, equal, lend, ok, test } from '@yaks/testing'
 import { bindFeedback } from './browser.ts'
+import type { Recipient } from './routing.ts'
 
 let screenshot = 'data:image/jpeg;base64,/9j/2Q=='
 let trail = ['page: /menu', 'click: Save']
-let setup = async (api = '') => {
+let setup = async (api = '', to?: Recipient) => {
   let { document, Event } = parseHTML(
     '<html><body><section></section></body></html>',
   )
@@ -25,6 +26,7 @@ let setup = async (api = '') => {
   let responses: Response[] = [Response.json({ ...answer, receipt })]
   let support = bindFeedback({
     api,
+    to,
     pane,
     capture: () => Promise.resolve({ trail, screenshot }),
     clock: time,
@@ -51,7 +53,13 @@ let setup = async (api = '') => {
 }
 
 test('feedback previews the page, sends it to the app and follows replies in the same private thread', async () => {
-  let p = await setup('/menu/')
+  let p = await setup('/menu/', {
+    app: 'Menu',
+    space: 'Locust Grove',
+    operator: 'Nova',
+  })
+  ok(p.pane.textContent!.includes('Feedback about Menu'))
+  ok(p.pane.textContent!.includes('goes to Nova, Locust Grove’s Operator.'))
   equal(p.pane.querySelector('img')?.getAttribute('src'), screenshot)
   ok(p.pane.textContent!.includes('click: Save'))
   await p.send('Save is stuck')
@@ -61,6 +69,7 @@ test('feedback previews the page, sends it to the app and follows replies in the
     screenshot,
   }]])
   ok(p.pane.textContent!.includes('Received'))
+  ok(p.pane.textContent!.includes('Nova'))
   equal(p.field().value, '')
   p.answer.messages.push({
     message: mint(),
@@ -92,6 +101,8 @@ test('feedback previews the page, sends it to the app and follows replies in the
 
 test('context can be excluded and a refused message survives closing the pane', async () => {
   let p = await setup()
+  ok(p.pane.textContent!.includes('Feedback about yaks.app'))
+  ok(p.pane.textContent!.includes('goes to the yaks.app team.'))
   p.responses.unshift(Response.json({ error: 'Try later.' }, { status: 429 }))
   for (let option of p.pane.querySelectorAll('input')) {
     option.checked = false
