@@ -138,27 +138,88 @@ let input: Partial<
   },
 }
 
+// The browser's autofill word for a directory property a question fills.
+let filled: Record<string, string> = {
+  'individual.first': 'given-name',
+  'individual.middle': 'additional-name',
+  'individual.last': 'family-name',
+  'individual.suffix': 'honorific-suffix',
+  'individual.email': 'email',
+  'individual.phone': 'tel',
+  'individual.born': 'bday',
+  'household.street': 'street-address',
+  'household.city': 'address-level2',
+  'household.region': 'address-level1',
+  'household.postal': 'postal-code',
+  'household.email': 'email',
+  'household.phone': 'tel',
+}
+
+// The same word for a question that fills nothing, by what its label says.
+let labelled: [RegExp, string][] = [
+  [/^(your )?(first|given) name$/, 'given-name'],
+  [/^(your )?middle name$/, 'additional-name'],
+  [/^(your )?(last|family) name$|^surname$/, 'family-name'],
+  [/^suffix$/, 'honorific-suffix'],
+  [/^(city|town)( or (city|town))?$/, 'address-level2'],
+  [/^(state|province|region)( or (state|province|region))?$/, 'address-level1'],
+  [/^(zip|zip code|postal code|postcode)$/, 'postal-code'],
+]
+
+/** The browser's autofill word for a question (`given-name`,
+ * `postal-code`), from the property it `fills` or else its label. */
+export let autofill = ({ question: q }: Question): string | undefined => {
+  if (q.fills) return filled[q.fills]
+  let said = q.label.trim().toLowerCase().replace(/[\s:*?]+$/, '')
+  return labelled.find(([re]) => re.test(said))?.[1]
+}
+
+// Parts that share a line, in the order they are written on it.
+let lines = [
+  ['given-name', 'additional-name', 'family-name', 'honorific-suffix'],
+  ['address-level2', 'address-level1', 'postal-code'],
+]
+
+/** Whether `q` sits on the line of `before`, the question shown before it:
+ * its own `beside`, else whether both are parts of one line (a name; a city,
+ * region and postal code) in its order. */
+export let beside = (before: Question | undefined, q: Question): boolean => {
+  if (!before) return false
+  if (q.question.beside != null) return q.question.beside
+  let a = autofill(before), b = autofill(q)
+  return lines.some((line) =>
+    a != null && b != null && line.indexOf(a) >= 0 &&
+    line.indexOf(a) < line.indexOf(b)
+  )
+}
+
 let fields = (shown: Asked[], questions: readonly Question[]): FieldSpec[] =>
-  shown.map(({ question: { question: q, entity }, path, entries }) => ({
-    path,
-    label: q.label,
-    required: q.required,
-    hint: q.hint,
-    kind: q.kind == 'repeat'
-      ? 'repeat'
-      : q.kind == 'choose' || q.kind == 'choices'
-      ? 'choice'
-      : q.kind == 'check' || q.kind == 'file'
-      ? q.kind
-      : q.kind == 'lines' || q.kind == 'address'
-      ? 'lines'
-      : 'text',
-    ...(input[q.kind] ?? {}),
-    options: q.choices,
-    multiple: q.kind == 'choices',
-    entries: entries?.map((shown) => fields(shown, questions)),
-    blank: q.kind == 'repeat' ? entry(questions, entity.eid) : undefined,
-  }))
+  shown.map(({ question, path, entries }, i) => {
+    let { question: q, entity } = question
+    let kind = input[q.kind] ?? {}
+    return {
+      path,
+      label: q.label,
+      required: q.required,
+      hint: q.hint,
+      kind: q.kind == 'repeat'
+        ? 'repeat'
+        : q.kind == 'choose' || q.kind == 'choices'
+        ? 'choice'
+        : q.kind == 'check' || q.kind == 'file'
+        ? q.kind
+        : q.kind == 'lines' || q.kind == 'address'
+        ? 'lines'
+        : 'text',
+      ...kind,
+      autocomplete: autofill(question) ?? kind.autocomplete,
+      beside: beside(shown[i - 1]?.question, question),
+      options: q.choices,
+      multiple: q.kind == 'choices',
+      entries: entries?.map((shown) => fields(shown, questions)),
+      blank: q.kind == 'repeat' ? entry(questions, entity.eid) : undefined,
+    }
+  })
 
 /** Form-specific transport can be replaced by the embedding page. */
 export type FillProps =

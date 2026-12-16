@@ -12,6 +12,26 @@
   color-scheme: light;
 }
 
+/* The kit's theme names, said in the site's own colors and type, so every
+   part drawn from @yaks/ui here (each sign-up form's fields, choices and
+   Send) wears the site's look: its green, its serif and its pill buttons. */
+:root {
+  --text: var(--ink);
+  --heading: var(--ink);
+  --muted: #6b6457;
+  --accent: var(--green);
+  --link: var(--green);
+  --font: var(--sans);
+  --well: #fff;
+  --edge-color: #cfc4ab;
+  --hollow: none;
+  --border2: #cfc4ab;
+  --radius: 8px;
+  --button-radius: 999px;
+  --button-weight: 600;
+  --button-padding: 0 1.4rem;
+}
+
 * {
   box-sizing: border-box;
 }

@@ -45,14 +45,14 @@ Load `formsDoc` from `@yaks/forms/vocab` beside `kernelDoc` from
 `@yaks/kernel/vocab`, which declares the shared completion and cancellation
 marks. Add `doc{title, body}` to a form for its title and introduction.
 
-| Component      | Properties                                                                                                      |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| `form`         | `opens`, `closes`, `capacity`, `thanks`, `from`, `closed`, `notify`, `seen`, `shares`                           |
-| `question`     | `form`, `label`, `kind`, `choices`, `required`, `hint`, `within`, `when`, `fills`, `relates`, `shared`, `order` |
-| `registration` | `form`, `person`, `answers`, `at`                                                                               |
-| `shared`       | `form`, `registration`, `answers`, `at`                                                                         |
-| `waitlisted`   | stamped `at`, `by`, `via`                                                                                       |
-| `held`         | `why` (`trap` or `quick`), stamped `at`                                                                         |
+| Component      | Properties                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `form`         | `opens`, `closes`, `capacity`, `thanks`, `from`, `closed`, `notify`, `seen`, `shares`                                     |
+| `question`     | `form`, `label`, `kind`, `choices`, `required`, `hint`, `within`, `when`, `fills`, `relates`, `shared`, `order`, `beside` |
+| `registration` | `form`, `person`, `answers`, `at`                                                                                         |
+| `shared`       | `form`, `registration`, `answers`, `at`                                                                                   |
+| `waitlisted`   | stamped `at`, `by`, `via`                                                                                                 |
+| `held`         | `why` (`trap` or `quick`), stamped `at`                                                                                   |
 
 Question kinds are `line`, `lines`, `choose`, `choices`, `check`, `date`,
 `email`, `phone`, `address`, `file` and `repeat`. `fills` names a directory
@@ -350,19 +350,34 @@ a refusal keeps it. A newer edit made while a send waits remains a draft.
 What it draws:
 
 - **Each kind its control.** `line`, `email`, `phone` and `date` are one-line
-  fields typed for a phone's keyboard; `lines` and `address` are several lines
-  (@yaks/ui's `Address` is a web address, not a postal one). `choose` is a row
-  of radios to press, or a list to pick from past six choices; `choices` is a
-  box for each; `check` is one box, and unticked is no answer, so a required one
-  must be ticked. `file` uploads the chosen file to the form app and keeps its
-  blob reference as the answer. With IndexedDB, `fill` keeps the bytes on this
-  device using [the upload queue](../client/README.md). Reopening the same draft
-  resumes each pending file at the form's own address, including forms in
-  another app. The person can edit other answers, retry a refused file or cancel
-  a pending replacement and keep the previous answer. Sending waits until every
-  upload finishes or is cancelled. A custom `upload` callback controls its own
+  fields typed for a phone's keyboard; `lines` and `address` are a field one
+  line tall that grows with each line typed (@yaks/ui's `Address` is a web
+  address, not a postal one). `choose` is a row of radios to press, or a list to
+  pick from past six choices; `choices` is a box for each; `check` is one box,
+  and unticked is no answer, so a required one must be ticked. `file` uploads
+  the chosen file to the form app and keeps its blob reference as the answer.
+  With IndexedDB, `fill` keeps the bytes on this device using
+  [the upload queue](../client/README.md). Reopening the same draft resumes each
+  pending file at the form's own address, including forms in another app. The
+  person can edit other answers, retry a refused file or cancel a pending
+  replacement and keep the previous answer. Sending waits until every upload
+  finishes or is cancelled. A custom `upload` callback controls its own
   recovery. Without IndexedDB the form uses `./file`'s one-shot `upload`, which
   retries parts while the page stays open.
+- **Fields side by side.** A question with `beside` sits on the line of the
+  question shown before it, and `beside: false` keeps it on its own line.
+  Absent, a name's parts (first, middle, last, suffix) share a line, and so do a
+  city, region and postal code, written in that order: `autofill(question)`
+  reads which part a question is from the property it `fills`
+  (`individual.first`, `household.postal`) or, filling none, its label ("First
+  name", "ZIP code"), and the same word is its control's `autocomplete`. A line
+  holds as many fields as fit at 10rem each, so a phone stacks them (@yaks/ui
+  `Form.Row`).
+- **The site's look.** A form is drawn from @yaks/ui parts only. A page on a kit
+  skin draws it in its skin; a page with its own stylesheet sets the kit's theme
+  names in it once (`--accent`, `--font`, `--text`, `--card`, `--border2`,
+  `--radius`, `--button-radius`, `--button-weight`), after the kit's sheet, and
+  every form and kit part on it wears them.
 - **Repeat groups.** Each entry of a `repeat` is a card of its own questions,
   numbered from its label ("Child 1"), with Add and Remove. A required repeat
   starts with one entry and keeps at least one.

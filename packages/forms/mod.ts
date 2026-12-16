@@ -49,6 +49,7 @@ export type Question = {
     relates?: 'child' | 'parent' | 'spouse' | 'sibling'
     shared?: boolean
     order?: number
+    beside?: boolean
   }
 }
 

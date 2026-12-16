@@ -856,3 +856,48 @@ test('cancelling an offline replacement keeps the previous answer', async () => 
   await p.submit()
   equal(p.sent, [{ people: [{ resume: 'first' }] }])
 })
+
+// A contact form like Locust Grove's: what is on their mind, then who they
+// are, then where they live.
+let contact: Door = {
+  doc: { title: 'Contact us' },
+  form: {},
+  open: true,
+  questions: [
+    ask('mind', 'lines', 'What’s on your mind?', { required: true }),
+    ask('first', 'line', 'First name', { order: 1 }),
+    ask('last', 'line', 'Last name', { order: 2 }),
+    ask('email', 'email', 'Email', { order: 3 }),
+    ask('phone', 'phone', 'Phone number', { order: 4, beside: true }),
+    ask('city', 'line', 'Town', { order: 5, fills: 'household.city' }),
+    ask('state', 'line', 'State', { order: 6 }),
+    ask('zip', 'line', 'ZIP code', { order: 7 }),
+    ask('nick', 'line', 'Last name', { order: 8, beside: false }),
+  ],
+}
+
+test('a name’s parts and a town, state and ZIP share a line; beside says otherwise', async () => {
+  await using p = await page(contact)
+  let rows = p.$$('.Form_Row').map((row) =>
+    [...row.querySelectorAll('[name]')].map((el) => el.getAttribute('name'))
+  )
+  equal(rows, [['first', 'last'], ['email', 'phone'], [
+    'city',
+    'state',
+    'zip',
+  ]])
+  equal(
+    ['first', 'last', 'city', 'state', 'zip', 'nick'].map((n) =>
+      p.$(`[name="${n}"]`).getAttribute('autocomplete')
+    ),
+    [
+      'given-name',
+      'family-name',
+      'address-level2',
+      'address-level1',
+      'postal-code',
+      'family-name',
+    ],
+  )
+  equal(p.$('[name="mind"]').tagName, 'TEXTAREA')
+})

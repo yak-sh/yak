@@ -28,6 +28,8 @@ export type FieldSpec = {
   inputMode?: string
   entries?: FieldSpec[][]
   blank?: Values
+  /** on the line of the field before it, in one `Form.Row` */
+  beside?: boolean
 }
 
 /** Values and feedback are supplied by the caller; edits name their path. */
@@ -42,6 +44,16 @@ export type FieldsProps = {
   onChange: (path: Path, value: unknown) => void
   onFile?: (path: Path, chosen: File) => void
 }
+
+/** Fields in runs: each `beside` field joins the run before it. */
+let rowsOf = (fields: readonly FieldSpec[]): FieldSpec[][] =>
+  fields.reduce<FieldSpec[][]>(
+    (rows, f) =>
+      f.beside && rows.length
+        ? [...rows.slice(0, -1), [...rows.at(-1)!, f]]
+        : [...rows, [f]],
+    [],
+  )
 
 let idOf = (at: string, path: Path) =>
   `field-${at}-${named(path)}`.replace(/[^\w.-]/g, '-')
@@ -113,7 +125,7 @@ export let Fields = (
                 }, 'Remove')
                 : null,
             },
-            asked.map(draw),
+            laid(asked),
           )
         })
         return h(
@@ -275,5 +287,13 @@ export let Fields = (
     }
   }
 
-  return h('div', { className: 'Fields' }, fields.map(draw))
+  // A run of one is its field; a longer one shares a line.
+  let laid = (fields: FieldSpec[]) =>
+    rowsOf(fields).map((row) =>
+      row.length == 1
+        ? draw(row[0])
+        : h(Form.Row, { key: `${named(row[0].path)}+` }, row.map(draw))
+    )
+
+  return h('div', { className: 'Fields' }, laid(fields))
 }

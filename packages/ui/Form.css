@@ -63,6 +63,17 @@
   height: 1px;
   overflow: hidden;
 }
+/* Fields that share a line (a first and last name; a city, region and
+   postal code): as many columns as fit at 10rem each, so a phone stacks them
+   in one column, together no wider than one field. */
+.Form_Row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--gap);
+  align-items: start;
+  min-width: 0;
+  max-width: var(--measure);
+}
 .Form_Line,
 .Form_Actions {
   display: flex;

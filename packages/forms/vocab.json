@@ -187,6 +187,11 @@
           "$id": "urn:uuid:68261c16-af2c-4663-8f1a-aaf70a6ccd2c",
           "type": "number",
           "description": "question order; absent is zero and ties sort by entity id"
+        },
+        "beside": {
+          "$id": "urn:uuid:213051f2-eea7-432b-b0e2-6d2f73471906",
+          "type": "boolean",
+          "description": "whether this question sits on the line of the shown question before it; absent, a name's parts and a city, region and postal code share a line, and false keeps it on its own"
         }
       }
     },

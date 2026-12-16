@@ -660,8 +660,9 @@ repeat groups using @yaks/ui's `Form`, `Field`, `Check` and `Card`. A
 `FieldSpec` names the input by `path`, `label` and interface `kind`; optional
 `required`, `hint`, `type`, `autocomplete` and `inputMode` describe its control.
 Choices supply `options` and `multiple`; repeats supply visible `entries` and
-`blank`, the values for an added entry. The caller supplies visibility,
-validation and the values themselves.
+`blank`, the values for an added entry. A field with `beside` shares a
+`Form.Row` with the fields before it. The caller supplies visibility, validation
+and the values themselves.
 
 ```ts
 import { createElement as h } from 'react'

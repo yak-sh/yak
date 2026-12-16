@@ -1,6 +1,8 @@
 /* A press: a small bordered word in the accent, as tall as every control
    (Surface.css). The variants re-point its colour and its border, never its
-   size. */
+   size. A page dresses every press in its own shape by two theme names:
+   --button-radius (the theme's --radius by default, 999px for a pill) and
+   --button-weight (normal by default). */
 :is(.Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Sidecar_Item, .Sidecar_Yak, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
   --button-ink: var(--accent);
   --button-line: var(--border2);
@@ -15,10 +17,11 @@
   }
   font: inherit;
   font-size: var(--small);
+  font-weight: var(--button-weight, normal);
   color: var(--button-color);
   background: none;
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--button-radius, var(--radius));
   cursor: pointer;
   justify-self: start;
   white-space: nowrap;
@@ -27,8 +30,9 @@
     display: inline-flex;
     align-items: center;
     font: var(--small)/1.25 var(--font);
+    font-weight: var(--button-weight, normal);
     border: 1px solid var(--button-outline);
-    border-radius: var(--radius);
+    border-radius: var(--button-radius, var(--radius));
     background: var(--button-fill, none);
     color: var(--button-color);
     appearance: none;

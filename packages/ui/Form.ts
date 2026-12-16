@@ -3,7 +3,9 @@
  * one left edge and one width, and what sends it at the end, in
  * `Form.Actions`. A field never trails a sentence: what explains it is its
  * hint, under it. A label says a field may be left empty in a
- * `Form.Optional` beside its words. `Form.Line` keeps one field and the
+ * `Form.Optional` beside its words. `Form.Row` lays fields that belong
+ * together (a first and last name) side by side, one column on a phone.
+ * `Form.Line` keeps one field and the
  * button that sends it on one line while they fit. A value nobody may change
  * here (JSON Schema's `readOnly`) is `Form.Value`, its words where a control
  * would be, under a label that is no `label` for: `Form.Value-none` says
@@ -37,6 +39,7 @@ let tags = {
   Optional: 'span',
   Hint: 'p',
   Value: 'p',
+  Row: 'div',
   Line: 'div',
   Actions: 'div',
   Trap: 'div',
@@ -74,16 +77,17 @@ export let sheet = (c: Colors): Sheet => ({
   Form_Hint: { fg: c.muted },
   Form_Value: { fg: c.text, wrap: true },
   'Form_Value-none': { fg: c.dim },
+  Form_Row: { spaced: true },
   Form_Line: { spaced: true },
   Form_Actions: { spaced: true },
   Form_Trap: { hidden: true },
 })
 
-let { Label, Optional, Hint, Value, Line, Actions } = Form
+let { Label, Optional, Hint, Value, Row, Line, Actions } = Form
 
 /** A form of two fields, one optional and one on a line with its button, and
- * a value the form shows but does not change; and a choice of pills with a
- * note folded beside its send. */
+ * a value the form shows but does not change; a first and last name side by
+ * side; and a choice of pills with a note folded beside its send. */
 export let specimens = (): Specimen[] => [
   [
     'Form, Field, Label, Optional, Hint, Line, Actions, Trap',
@@ -143,6 +147,40 @@ export let specimens = (): Specimen[] => [
         ),
       ),
       h(Actions, {}, h(Button, { type: 'submit', mod: 'go' }, 'Save key')),
+    ),
+  ],
+  [
+    'Form, Row',
+    h(
+      Form,
+      { onSubmit: (e: Event) => e.preventDefault() },
+      h(
+        Row,
+        {},
+        h(
+          Form.Field,
+          {},
+          h(Label, { for: 'form-first' }, 'First name'),
+          h(Field, {
+            id: 'form-first',
+            placeholder: 'Type your answer…',
+            value: 'Ada',
+            autoComplete: 'given-name',
+          }),
+        ),
+        h(
+          Form.Field,
+          {},
+          h(Label, { for: 'form-last' }, 'Last name'),
+          h(Field, {
+            id: 'form-last',
+            placeholder: 'Type your answer…',
+            value: 'Lovelace',
+            autoComplete: 'family-name',
+          }),
+        ),
+      ),
+      h(Actions, {}, h(Button, { type: 'submit', mod: 'go' }, 'Send')),
     ),
   ],
   [
