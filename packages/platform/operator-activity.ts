@@ -75,6 +75,8 @@ let text = (v: unknown) => typeof v == 'string' && v ? v : undefined
  * assertEquals(told(undefined, 'A helper reported', 'Found it.'), { title: 'Found it.' })
  * assertEquals(told('Fix the save', 'Request'), { title: 'Fix the save' })
  * assertEquals(told(undefined, 'Scheduled work'), { title: 'Scheduled work' })
+ * assertEquals(told('Fix the save', 'Request', 'No alert: `notification_send` is missing.'),
+ *   { title: 'Fix the save' })
  * ```
  */
 export let told = (
@@ -84,11 +86,50 @@ export let told = (
 ): { title: string; about?: string } => {
   // the whole first sentence: its row cuts it short where it runs past, and
   // a cut inside a link would show the link's marks
+  // a sentence naming code (`notification_send`) is the Operator's own
+  // bookkeeping, never words for a person: its label stands for it
   let said = detail && summary(detail, Infinity)
+  if (said && /`[^`]+`/.test(said) && label) said = undefined
   return said
     ? { title: said, ...label && label != said ? { about: label } : {} }
     : { title: label ?? none }
 }
+
+// An eid anywhere in a line shown to a person: a raw id is never words.
+let EID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi
+let AN_EID = new RegExp(EID.source, 'i')
+
+/**
+ * A line with each eid it holds said in words: the title of the entity it
+ * names, where this store has one, or "an item" where it has none, as a
+ * row told from another store (the person's machine) names its own.
+ *
+ * ```ts
+ * import { worded } from '@yaks/platform/operator-activity'
+ * import { assertEquals } from '@std/assert'
+ * let a = '0e513227-de00-4000-8000-000000000001'
+ * let b = '0e513227-de00-4000-8000-000000000002'
+ * let titles = new Map([[a, 'Fix the save']])
+ * assertEquals(worded(`${a} is done`, titles), '“Fix the save” is done')
+ * assertEquals(worded(`${b} assigned to Jeff`, titles), 'An item assigned to Jeff')
+ * assertEquals(worded(`See ${b}.`, titles), 'See an item.')
+ * ```
+ */
+export let worded = (text: string, titles: Map<string, string>): string =>
+  text.replace(EID, (eid, at: number) => {
+    let title = titles.get(eid.toLowerCase())
+    if (title) return `“${title}”`
+    return at == 0 || /[.!?]\s*$/.test(text.slice(0, at))
+      ? 'An item'
+      : 'an item'
+  })
+
+/** The eids the lines hold, once each. */
+let eidsIn = (lines: (string | undefined)[]) => [
+  ...new Set(
+    lines.flatMap((l) => l?.match(EID) ?? []).map((e) => e.toLowerCase()),
+  ),
+]
 
 let item = (
   b: Bundle,
@@ -327,6 +368,18 @@ export let operatorActivity = async (
       })
     }),
   ].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')).slice(0, 16)
+  // A line names what it tells of by its title, never its eid (T-7994).
+  let named = eidsIn(activity.flatMap((a) => [a.title, a.about]))
+  let titles = new Map(
+    (named.length ? await g.get(named, ['doc']) : []).flatMap((b) => {
+      let title = text(comp(b, 'doc').title)
+      return title && !AN_EID.test(title) ? [[b.entity.eid, title]] : []
+    }),
+  )
+  for (let a of activity) {
+    a.title = worded(a.title, titles)
+    if (a.about) a.about = worded(a.about, titles)
+  }
   return {
     watching: [
       ...waits.map((row) => {

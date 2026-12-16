@@ -411,13 +411,19 @@ let told = async (
 }
 
 /** A change worth telling: what happened, what it says (the task's title, or
- * the comment's words), who did it and through what. */
+ * the comment's words), who did it and through what. `title` and `done` say
+ * it to a person, who reads the work by its name and never an id: what was
+ * done to it, and to whom (`to`, who reads it as `yours`). */
 type Change = {
   key: string
   what: string
   text: string
   by: Eid
   via: Eid
+  title: string
+  done: string
+  to?: Eid
+  yours?: string
   decision?: boolean
 }
 
@@ -426,11 +432,11 @@ let marked = (g: G, task: Bundle): Change | undefined => {
   let id = human(g.vocab)(task)
   let decided = comp(task, 'decided')
   let mark = task.decided && task.completed
-    ? { name: 'decided', what: `${id} answered "${str(decided.choice)}"` }
+    ? { name: 'decided', done: `answered "${str(decided.choice)}"` }
     : task.cancelled
-    ? { name: 'cancelled', what: `${id} cancelled` }
+    ? { name: 'cancelled', done: 'cancelled' }
     : task.completed
-    ? { name: 'completed', what: `${id} completed` }
+    ? { name: 'completed', done: 'completed' }
     : undefined
   if (!mark) return
   let c = comp(task, mark.name)
@@ -443,8 +449,10 @@ let marked = (g: G, task: Bundle): Change | undefined => {
     : ''
   return {
     key: `${task.entity.eid} ${mark.name} ${str(c.at)}`,
-    what: `${mark.what}${reason}`,
+    what: `${id} ${mark.done}${reason}`,
     text: str(comp(task, 'doc').title),
+    title: str(comp(task, 'doc').title),
+    done: `${mark.done}${reason}`,
     by: str(c.by),
     via: str(c.via),
     decision: mark.name == 'decided',
@@ -463,6 +471,8 @@ let reopened = (g: G, task: Bundle, moved: Moved): Change | undefined => {
     key: `${task.entity.eid} reopened ${moved.at ?? str(touched.at)}`,
     what: `${human(g.vocab)(task)} reopened`,
     text: str(comp(task, 'doc').title),
+    title: str(comp(task, 'doc').title),
+    done: 'reopened',
     by,
     via,
   }
@@ -484,13 +494,15 @@ let assigned = async (
   )
   if (!who?.person) return
   let wrote = comp(task, 'updated').by ? 'updated' : 'created'
+  let done = `assigned to ${str(comp(who, 'doc').title) || human(g.vocab)(who)}`
   return {
     to,
     key: `${task.entity.eid} assigned ${to} ${at}`,
-    what: `${human(g.vocab)(task)} assigned to ${
-      str(comp(who, 'doc').title) || human(g.vocab)(who)
-    }`,
+    what: `${human(g.vocab)(task)} ${done}`,
     text: str(comp(task, 'doc').title),
+    title: str(comp(task, 'doc').title),
+    done,
+    yours: 'assigned to you',
     by: str(comp(task, wrote).by),
     via: str(comp(task, wrote).via),
   }
@@ -542,6 +554,8 @@ export let knocks = async (
       key: `${eid} comment`,
       what: `${human(g.vocab)(row)} on ${human(g.vocab)(task)}`,
       text: str(comp(row, 'doc').body),
+      title: str(comp(task, 'doc').title),
+      done: 'commented on',
       by: str(made.by),
       via: str(made.via),
     }
@@ -594,11 +608,13 @@ export let knocks = async (
     to = to.filter((t) => [replied, ''].includes(stood.get(t) ?? ''))
   }
   if (!to.length) return []
-  let actorFields = change.decision
-    ? ['doc', 'persona', 'project'].filter((c) => g.vocab.comp(c))
-    : ['doc']
-  let [who] = change.by ? await g.get([change.by], actorFields) : []
-  let name = who ? str(comp(who, 'doc').title) || human(g.vocab)(who) : ''
+  let [who] = change.by
+    ? await g.get(
+      [change.by],
+      ['doc', 'persona', 'project'].filter((c) => g.vocab.comp(c)),
+    )
+    : []
+  let name = who ? await actorName(g, who) : ''
   let prefix = change.decision && (who?.persona || who?.project)
     ? 'Agent decision: '
     : ''
@@ -607,9 +623,21 @@ export let knocks = async (
   let text = fold(change.text, Infinity)
   let body = `${prefix}${change.what}${name ? ` by ${name}` : ''}` +
     (text ? `: ${text}` : '')
+  // A person's conversation hears the work by its title, and themselves as
+  // "you": what it is told may be shown to them as it is (T-7994).
+  let title = change.title && `“${fold(change.title, Infinity)}”`
+  let toPerson = (person: Eid) =>
+    !title
+      ? body
+      : row.comment
+      ? `${name || 'Someone'} commented on ${title}` + (text ? `: ${text}` : '')
+      : `${prefix}${title} ${
+        change.to == person && change.yours ? change.yours : change.done
+      }${name ? ` by ${name}` : ''}`
   let named = to.map((target) => ({
     target,
     eid: derivedEid(`session watch ${target} ${change.key}`),
+    body: stood.get(target) ? toPerson(stood.get(target)!) : body,
   }))
   let had = new Set(
     (await g.get(named.map((n) => n.eid), ['knock']))
@@ -624,8 +652,23 @@ export let knocks = async (
       about: row.comment ? eid : task.entity.eid,
       ...change.by ? { from: change.by } : {},
     },
-    doc: { body },
+    doc: { body: n.body },
   }))
+}
+
+/** What an actor is called: its title, or for a project's common persona
+ * (the one the project `contains` and is home to), the project's, since that
+ * persona is the project at work. */
+let actorName = async (g: G, who: Bundle): Promise<string> => {
+  let own = str(comp(who, 'doc').title) || human(g.vocab)(who)
+  let home = str(comp(who, 'persona').home)
+  if (!home || !g.vocab.comp('contains') || !g.vocab.comp('edge')) return own
+  let [held] = await g.read(
+    line`.contains&.edge.from=${home}&.edge.to=${who.entity.eid}&.limit=1&.fields=edge.from`,
+  )
+  if (!held) return own
+  let [project] = await g.get([home], ['doc'])
+  return str(comp(project, 'doc').title) || own
 }
 
 /** The code behind `session_watch`: knock the watchers of the task `eid` is,

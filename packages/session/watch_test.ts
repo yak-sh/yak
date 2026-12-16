@@ -515,7 +515,7 @@ test('work Jeff commented on tells his conversation when an agent finishes it, n
   await o.write(comment('c1', 'use the vault key'))
   equal(await o.heard('his'), [])
   await o.write(done, { by: 'taskmaster', via: 'worker' })
-  equal(await o.heard('his'), [`${o.id} completed by Shep: ${TITLE}`])
+  equal(await o.heard('his'), [`“${TITLE}” completed by Shep`])
   await o.write(comment('c2', 'landed 1234abc'), {
     by: 'taskmaster',
     via: 'worker',
@@ -544,7 +544,7 @@ test("a comment reaches Jeff's conversation only when it answers his own", async
   )
   equal(
     (await o.heard('his')).map((line) => line.split(' on ')[1]),
-    [`${o.id} by Shep: the vault one`],
+    [`“${TITLE}”: the vault one`],
   )
   await o.write(
     comment('c5', 'got it', { comment: { target: 't', reply_to: 'c4' } }),
@@ -560,7 +560,7 @@ test("a task filed through Jeff's conversation tells it when it finishes, not of
   })
   equal(await o.heard('his'), [])
   await o.write(done, { by: 'taskmaster', via: 'worker' })
-  equal(await o.heard('his'), [`${o.id} completed by Shep: ${TITLE}`])
+  equal(await o.heard('his'), [`“${TITLE}” completed by Shep`])
 })
 
 test('a person with no conversation standing here is knocked nowhere', async () => {
@@ -575,7 +575,7 @@ test('a task assigned to Jeff knocks his conversation alone, once', async () => 
   await o.g.apply([his], { trusted: true })
   await o.write(assign('jeff'), { by: 'taskmaster', via: 'operator' })
   equal(await o.heard('his'), [
-    `${o.id} assigned to Jeff by Shep: ${TITLE}`,
+    `“${TITLE}” assigned to you by Shep`,
   ])
   equal(await o.heard('worker'), [])
   await o.write([{ entity: { eid: 't' }, filed: { priority: 1 } }], {
