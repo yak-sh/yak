@@ -12,10 +12,9 @@
   background: var(--card-fill, var(--card));
 }
 .Choices_List {
-  --choices-height: min(22rem, 45dvh);
   display: flex;
   flex-direction: column;
-  max-block-size: var(--choices-height);
+  max-block-size: min(22rem, 45dvh);
   overflow: auto;
 }
 .Choices > .Choices_List {
@@ -56,31 +55,32 @@
   font-family: var(--mono);
   font-size: var(--small);
 }
-.Choices_Note {
+.Choices_Note,
+.Choices_Subtitle {
   color: var(--muted);
   font-size: var(--small);
 }
 
-/* Inline suggestions share the host's surface. Reserve the end of the row
-   for its note, leaving room for the label even beside a long note. Keep a
-   whole number of rows visible when the phone keyboard takes up space. */
-.Choices_List-inline {
-  --choice-height: max(var(--control-height), var(--tap), 1lh + .8rem);
-  max-block-size: max(var(--choice-height), round(down, var(--choices-height),
-    var(--choice-height)));
+/* The note shares the title line. The subtitle can use the full width,
+   and only choices with a subtitle need space for a second line. */
+.Choices_List-inline .Choices_Item,
+.Choices_Item:has(> .Choices_Subtitle) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(60%);
+  row-gap: 0;
+  align-content: center;
+
+  & > :is(.Choices_Text, .Choices_Note, .Choices_Subtitle) {
+    min-inline-size: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & > .Choices_Text {
+    font-weight: 700;
+  }
 }
-.Choices_List-inline .Choices_Item {
-  block-size: var(--choice-height);
-  align-items: center;
-  padding-block: 0;
-}
-.Choices_List-inline :is(.Choices_Text, .Choices_Note) {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.Choices_List-inline .Choices_Note {
-  margin-inline-start: auto;
-  flex: none;
-  max-inline-size: 60%;
+.Choices_Subtitle {
+  grid-column: 1 / -1;
+  font-weight: 400;
 }

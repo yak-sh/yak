@@ -113,6 +113,36 @@ test('the field comes first in tab order, keeps the full active label, and tappi
     equal(document.querySelector('dialog'), null)
   }))
 
+test('an excerpt marks the matched words in the same option that opens the conversation', () =>
+  withPalette(async ({ get, document, field, key, requests, opened }) => {
+    await act(() => {
+      key(document.body, '/')
+    })
+    let chat = {
+      title: 'Planning next spring',
+      group: 'Conversation · Garden',
+      href: '/chat#row-2',
+      subtitle: '…move the \x01tomatoes\x02 beside the \x01fence\x02.',
+    }
+    await act(() => requests[0].show([inbox, chat]))
+    await act(() => {
+      key(field(), 'ArrowDown')
+    })
+    let option = get('[aria-selected=true]')
+    equal(
+      option.textContent,
+      chat.title + chat.group + '…move the tomatoes beside the fence.',
+    )
+    equal([...option.querySelectorAll('mark')].map((m) => m.textContent), [
+      'tomatoes',
+      'fence',
+    ])
+    await act(() => {
+      key(field(), 'Enter')
+    })
+    equal(opened, [chat.href])
+  }))
+
 test('arrows keep the chosen destination as more matches arrive, Enter follows its link', () =>
   withPalette(async ({ get, document, field, key, opened, requests }) => {
     await act(() => {

@@ -3,7 +3,7 @@ import { caught } from '@yaks/client/caught'
 import { render } from '@yaks/react/draw'
 import { LEAVE } from '@yaks/ui/navigate'
 import { openOverlay } from '@yaks/ui/overlays'
-import { Combobox, ErrorNotice, Modal, Notice } from '@yaks/ui/parts'
+import { Combobox, ErrorNotice, marked, Modal, Notice } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 import type { Destination, Search } from './jump.ts'
 
@@ -63,10 +63,11 @@ let open = (
             defaultValue: initial,
             placeholder: label,
             'aria-label': label,
-            options: results.map(({ href, title, group }) => ({
+            options: results.map(({ href, title, group, subtitle }) => ({
               value: href,
               label: title,
               note: group,
+              subtitle: subtitle && marked(subtitle),
             })),
             active,
             onActive: (index) => {

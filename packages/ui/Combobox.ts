@@ -20,6 +20,7 @@ export type Suggestion = {
   value: string
   label: string
   note?: string
+  subtitle?: ReactNode
   content?: ReactNode
 }
 
@@ -93,7 +94,7 @@ let List = (
       elRef: list,
       mod: [inline && 'inline', code && 'code'],
     },
-    options.map(({ value, label, note, content }, i) =>
+    options.map(({ value, label, note, subtitle, content }, i) =>
       h(
         Choices.Item,
         {
@@ -114,6 +115,7 @@ let List = (
           null,
           h(Choices.Text, null, label),
           note && h(Choices.Note, null, note),
+          subtitle && h(Choices.Subtitle, null, subtitle),
         ),
       )
     ),
