@@ -249,6 +249,59 @@ await proof(
   },
 )
 
+// The runtime stops running the directory with the copy fenced and holding
+// nothing current (2026-12-11 22:07 UTC, 148 s): a read that names nobody
+// stands on the copy's kept row once the directory has said nothing for
+// PAUSED, and says it is stale. A person's read keeps waiting.
+for (let anonymous of [true, false]) {
+  await proof(
+    `a copy-first read ${
+      anonymous ? 'naming nobody stands on the kept row' : 'of a person waits'
+    } through a directory pause`,
+    async () => {
+      let time = clock(), f = independent(time), used = 0
+      f.core().publish(0, 'route', 'public')
+      // A fence that keeps no standing answers: the copy is cold.
+      f.core().begin(0, false)
+      let transport = servingDirectory(
+        { fetch: () => new Promise(() => {}) },
+        {
+          copy: {
+            ...f.door,
+            kept: (key) => Promise.resolve(f.core().kept(key)),
+          },
+          time,
+          copyFirst: true,
+          public: anonymous,
+          used: () => used++,
+        },
+      )
+      let answer = observing(transport.fetch(query('route')))
+      await time.advance(PAUSED - LOOK)
+      await flush()
+      let waited = answer.pending()
+      for (let at = 0; at <= 2 * LOOK; at += LOOK) {
+        await time.advance(LOOK)
+        await flush()
+      }
+      let pending = answer.pending()
+      let said = pending
+        ? null
+        : [await answer.answer().text(), answer.answer().headers.get(EPOCH)]
+      return () => {
+        ok(waited, 'a fresh pause is waited on')
+        if (anonymous) {
+          equal(said, ['public', '0'])
+          equal([transport.stale, used], [true, 1])
+        } else {
+          ok(pending, "a person's read never stands on a kept row")
+          equal([transport.stale, used], [undefined, 0])
+        }
+      }
+    },
+  )
+}
+
 await proof(
   'a fence between copy read and validity check refuses the old body',
   async () => {

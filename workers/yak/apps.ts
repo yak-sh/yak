@@ -3126,13 +3126,15 @@ let routeApp = (
   let identity = () => ids ??= identify()
   let reading = req.method == 'GET' || req.method == 'HEAD'
   // The directory as a read that names nobody asks it: the serving copy
-  // first, the directory only where the copy cannot answer.
-  let strangers = () =>
+  // first, the directory only where the copy cannot answer. One that names
+  // nobody at all stands on the copy's kept row through a directory pause.
+  let strangers = (anonymous: boolean) =>
     directory(direct, {
       git: env,
       copy: serving,
       time: env.CLOCK,
       copyFirst: true,
+      public: anonymous,
       memory: env.STORE,
     })
   let step = rung({
@@ -3163,7 +3165,7 @@ let routeApp = (
       let { person } = await identity()
       let recursive = edge && anonymousRead(req) && fence.loopedFromRoot(path)
       let route = reading && (upload || !person && (!edge || recursive))
-        ? strangers()
+        ? strangers(!person)
         : dir
       // Public data and addressed uploads use the same directory question at
       // Site and the gateway. Only a page render needs its release view.
@@ -3215,7 +3217,8 @@ let routeApp = (
     // A signed-in person's own reading waits on the directory itself; what
     // anyone is sent on by is read as a stranger's is, copy first.
     anyone: !edge && reading && possiblePerson(req)
-      ? (space, app) => c.time('forward', () => strangers().page(space, app))
+      ? (space, app) =>
+        c.time('forward', () => strangers(false).page(space, app))
       : undefined,
     formerly: (space) => c.time('moved', () => dir.formerly(space)),
     former: (space, app) => dir.former(space, app),

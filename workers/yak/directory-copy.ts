@@ -734,7 +734,14 @@ export let servingDirectory = (
     )
   }
   if (options.copyFirst) {
-    return signedDirectory(direct, options.copy, options.time, true)
+    return signedDirectory(
+      direct,
+      options.copy,
+      options.time,
+      true,
+      options.public,
+      options.used,
+    )
   }
   return options.public
     ? publicDirectory(direct, options.copy, options.time, options.used)
@@ -892,13 +899,21 @@ export let anonymousPage = (req: Request) =>
  * directory's own answer stands, and is copied behind it. A copied body is
  * data, not authority: it answers only when the directory has not within the
  * deadline, and only while the copy holds its revision current, unfenced. Never
- * share this door across requests. */
+ * share this door across requests.
+ *
+ * A read that names nobody (`kept`) also stands, as `publicDirectory` does, on
+ * the copy's kept row for its key once the directory has answered nobody for
+ * PAUSED: the runtime stopped running it, and a fenced or cold copy holds
+ * nothing current to answer with (serving-copy.ts). Such an answer is stale,
+ * and says so (`stale`, `used`). */
 export let signedDirectory = (
   via: Fetcher,
   copy: ServingCopyDoor | undefined,
   time: Clock = system,
   copyFirst = false,
-): Fetcher => {
+  kept = false,
+  used: () => void = () => {},
+): Fetcher & { stale?: boolean } => {
   if (!copy) return via
   let reads = gathered(via)
   let late = false
@@ -957,12 +972,13 @@ export let signedDirectory = (
     // A copy the directory mended takes the body it refused.
     await published([revision, key, body])
   }
-  return {
+  let door: Fetcher & { stale?: boolean } = {
     fetch: async (req) => {
       if (req.method !== 'GET') return via.fetch(req)
       let { signal } = req
       signal.throwIfAborted()
       let key = new URL(req.url).searchParams.get('q') ?? ''
+      let began = time.now()
       // A copy read observes its revision and fence together. Many blobs
       // share the same routing row and need the directory on a miss.
       if (copyFirst && copy.read) {
@@ -994,17 +1010,33 @@ export let signedDirectory = (
           clear()
           resolve(answer)
         }
+        // A directory silent for PAUSED is one the runtime stopped running:
+        // a read that names nobody then stands on the copy's kept row.
+        let standing = async () => {
+          if (!kept || !copy.kept || time.now() - began < PAUSED) return false
+          let answer = await copy.kept(key).catch(() => null)
+          if (!answer || settled || signal.aborted) return false
+          door.stale = true
+          used()
+          done(
+            new Response(answer.body, {
+              headers: { [EPOCH]: String(answer.revision) },
+            }),
+          )
+          return true
+        }
         let fallback = async () => {
           try {
             let answer = await copy.read?.(key)
             // A miss cannot turn a healthy but slow first read into a 503, and
             // a fenced copy is no answer: the directory read keeps waiting.
-            if (!answer || settled) return false
-            let accepted = await accept(answer.revision, answer.body)
-            if (accepted) done(accepted)
-            return !!accepted
+            if (answer && !settled) {
+              let accepted = await accept(answer.revision, answer.body)
+              if (accepted) done(accepted)
+              if (accepted) return true
+            }
           } catch { /* Wait for the directory on a cold or fenced miss. */ }
-          return false
+          return !settled && await standing()
         }
         // Asked again while the directory says nothing: a copy fenced now
         // answers once its fence has stood past PAUSED (serving-copy.ts).
@@ -1089,6 +1121,7 @@ export let signedDirectory = (
       })
     },
   }
+  return door
 }
 
 // A failure's words, and a refusal body's `message` (@yaks/api), cut short:
