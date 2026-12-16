@@ -49,7 +49,9 @@ export type Usage = {
  * on its row. `cached` is the price of an input token the provider read from
  * its cache, where it has one; `cache_write` of one it wrote there, and
  * `cache_write_1h` of one written to be kept an hour. `web_search` is dollars
- * per web search its provider runs for a request. */
+ * per web search its provider runs for a request. `video_second` is dollars
+ * per second of video a video model generates, with its audio, at its default
+ * resolution. */
 export type Price = {
   input: number
   output: number
@@ -60,6 +62,7 @@ export type Price = {
   cache_write_1h?: number
   cache_write_12h?: number
   web_search?: number
+  video_second?: number
 }
 
 /**

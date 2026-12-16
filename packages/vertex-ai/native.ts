@@ -9,7 +9,6 @@ import {
   requestBound,
   type Spending,
 } from '@yaks/model'
-import { NANO_BANANA } from './catalogue.ts'
 
 let item = (value: unknown): Item => {
   let { role, content } = Object(value)
@@ -57,14 +56,15 @@ let asked = (model: string, input: unknown): Request => {
   }
 }
 
+/** The metered text door to `model`, serving the text models `names`. */
 export let direct = (
   model: Model,
   names: string[],
   spending: Spending,
 ): Native => ({
-  serves: (name) => name != NANO_BANANA && names.includes(name),
+  serves: (name) => names.includes(name),
   run: async (name, input) => {
-    let info = name == NANO_BANANA ? undefined : await model.info?.(name)
+    let info = names.includes(name) ? await model.info?.(name) : undefined
     if (!info?.price || !info.context) {
       throw new ModelError(
         'model',

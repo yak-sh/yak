@@ -11,6 +11,7 @@ guide:
     receive. Model family names select the latest available version.
     Instructions, typed questions answered as rows (a choice, a
     yes-or-no, a score), image generation with GPT Image and Nano Banana,
+    video generation with Veo,
     audio from a connected model, builders over stored
     rows, a single synchronous call through ./api/ai/run or a worker's AI
     binding, speech spoken and heard through ./api/speech (a recording posted
@@ -54,6 +55,7 @@ page, or a worker.
 | Transcribe a recording or microphone | [ElevenLabs or Deepgram](#speech-with-apispeech) through `./api/speech/hear` for recordings or `./api/speech/listen` for microphones, using the space budget, or a connected [OpenRouter](#openrouter-transcription-provideropenrouter) account for recordings.                                     |
 | Generate spoken audio                | [ElevenLabs](#elevenlabs-voices-provider-elevenlabs) through `./api/speech/speak` or the Operator’s `speech_new`. Uses the space budget or the connected account when selected.                                                                                                                     |
 | Generate an image                    | [GPT Image or Nano Banana](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                             |
+| Generate a video                     | [Veo](#video-generation) writes an MP4 attachment, with sound, the app can play.                                                                                                                                                                                                                    |
 | Upload a file                        | [`upload` or `POST ./api/blob`](https://yaks.app/docs/files#http-endpoints-for-uploads-apiblob). An agent with a local file can use a [space grant](https://yaks.app/docs/steps#the-two-tools).                                                                                                     |
 | Use an outside service               | [Connections and egress](https://yaks.app/docs/code#api-keys-and-connections) let pages, workers and agent scripts call a connected service.                                                                                                                                                        |
 | Run a workflow                       | [Workflow rules and recorded calls](https://yaks.app/docs/code#workflow-rules-and-calls) run in the store. The person's own agent can also [answer a builder step](https://yaks.app/docs/steps) using its own tools and subscription.                                                               |
@@ -83,6 +85,9 @@ provider, pass the family’s `provider` as well.
 | `gemini`          | `vertex-ai` | Text   | Gemini Flash: quick answers at a low price                  | mid      |
 | `gpt-image`       | `openai`    | Image  | OpenAI's image model                                        |          |
 | `nano-banana`     | `vertex-ai` | Image  | Google's image model, up to 8K                              |          |
+| `veo`             | `vertex-ai` | Video  | Google's video model, with sound, up to 4K                  |          |
+| `veo-fast`        | `vertex-ai` | Video  | Veo at about a quarter of the price, for most clips         |          |
+| `veo-lite`        | `vertex-ai` | Video  | Veo's cheapest clips, up to 1080p; a preview                |          |
 
 A grade says how capable a model is, weakest first: small, mid, strong,
 frontier. A stronger grade costs more of the space's budget per token. Google
@@ -262,6 +267,33 @@ later request with `audience: 'model'`.
 Reference requests reserve a finite cost estimate from the same space budget.
 The provider's measured text, image input and output usage settles once, even if
 it exceeds the estimate; later calls use the updated balance.
+
+## Video generation
+
+Use `using: { model: 'veo-fast' }` for the latest Veo Fast model from Google
+Cloud Vertex AI, `veo` for its best quality, or `veo-lite` for its cheapest
+clips. The entry's text is the prompt, and an image attached to the same entry
+with `audience: 'model'` is the video's first frame (one PNG or JPEG, up to 14
+MiB). `sending.input` may set `duration` (`4`, `6` or `8` seconds; 8 when
+unset), `resolution` (`720p`, the default, or `1080p`; `4k` on `veo` and
+`veo-fast`), `audio` (`false` for a silent clip, which costs less) and
+`aspect_ratio` (`16:9`, the default, or `9:16`). The store refuses other fields.
+
+    await apply({
+      entity: { eid: '$clip' },
+      entry: { session: reel },
+      content: { body: 'A yak walks through falling snow at dusk' },
+      using: { model: 'veo-fast' },
+      sending: { input: { duration: 4 } },
+    })
+
+A 4-second `veo-lite` clip takes about 20 seconds, and a longer or finer one
+longer. The reply is an `entry` with `attachment.artifact` pointing to an
+`artifact` row of type `video/mp4`, as with images, and the page plays it from
+`./api/blob/<artifact-id>`. A prompt Google declines, or a video its safety
+filters hold back, receives a `refusal` entry. Veo bills each second it makes,
+so the call holds and is charged exactly that, as the table in
+[Models and pricing](#models-and-pricing) prices it.
 
 ## Audio generation with a connected model
 
@@ -819,6 +851,16 @@ These platform models spend the space's monthly yaks.app budget:
 | `gemini-3.8-flash` (until January 1, 2027)                 | chat, and tools | $0.75                 | $3.75 |
 | `gemini-3.5-flash-lite`                                    | chat, and tools | $0.30                 | $2.50 |
 | `gemini-nano-banana-3`                                     | images          | $1.50                 | $30   |
+
+Veo is priced per second of video, by its resolution and whether it has sound:
+
+| model                       | 720p, sound | 720p, silent | 1080p, sound | 1080p, silent | 4K, sound | 4K, silent |
+| --------------------------- | ----------- | ------------ | ------------ | ------------- | --------- | ---------- |
+| `veo-3.1-generate-001`      | $0.40       | $0.20        | $0.40        | $0.20         | $0.60     | $0.40      |
+| `veo-3.1-fast-generate-001` | $0.10       | $0.08        | $0.12        | $0.10         | $0.30     | $0.25      |
+| `veo-3.1-lite-generate-001` | $0.05       | $0.03        | $0.08        | $0.05         | —         | —          |
+
+An 8-second `veo-fast` clip at 720p with sound costs $0.80.
 
 A GPT Image call holds twice what OpenAI's calculator says its image costs (the
 largest size and `max` quality when unset) and is charged what OpenAI reports it

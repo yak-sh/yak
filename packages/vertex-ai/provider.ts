@@ -21,7 +21,8 @@ export let providers = (
   [PROVIDER]: vertex({ ...lent, key: () => options.key }),
 })
 
-/** The metered direct text door. Generated images use the model artifact path. */
+/** The metered direct text door. Generated images and videos use the model
+ * artifact path. */
 export let native = (
   lent: Lent,
   options: Options,
@@ -29,6 +30,8 @@ export let native = (
 ): Native =>
   direct(
     providers(lent, options)[PROVIDER],
-    catalogue(Date.now()).map((model) => model.name),
+    catalogue(Date.now()).flatMap((model) =>
+      model.modalities ? [] : [model.name]
+    ),
     spending,
   )

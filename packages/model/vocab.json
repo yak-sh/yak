@@ -189,7 +189,8 @@
             "enum": [
               "text",
               "image",
-              "audio"
+              "audio",
+              "video"
             ]
           },
           "uniqueItems": true,
@@ -324,7 +325,7 @@
       "$id": "urn:uuid:7a123476-b227-4f09-8276-ebcb9aad494d",
       "component": true,
       "type": "object",
-      "description": "what a model costs, in dollars per million tokens and per web search, on the model's own row; a request its provider reports no dollars for is weighed at it",
+      "description": "what a model costs, in dollars per million tokens, per web search and per second of video, on the model's own row; a request its provider reports no dollars for is weighed at it",
       "properties": {
         "input": {
           "$id": "urn:uuid:e6616db0-c509-473b-855a-b8bda15dc8cd",
@@ -370,6 +371,11 @@
           "$id": "urn:uuid:90dff11c-e90e-4bf3-987e-d6539ac85161",
           "type": "number",
           "description": "dollars per web search the provider runs for a request"
+        },
+        "video_second": {
+          "$id": "urn:uuid:3fc9b764-e21e-45ff-8834-39e1c8556a70",
+          "type": "number",
+          "description": "dollars per second of video the model generates, with its audio, at its default resolution"
         }
       }
     },

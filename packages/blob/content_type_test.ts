@@ -1,6 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { contentType } from './identify.ts'
+import { matchesMediaType } from './content_type.ts'
 
 let bytes = (...parts: (string | number[])[]) =>
   new Uint8Array(
@@ -30,6 +31,11 @@ test('artifact types survive when their supported signatures are shorter than fi
     await contentType(bytes('RIFF', [0, 0, 0, 0], 'WAVE'), 'audio/wav'),
     'audio/wav',
   )
+  assertEquals(
+    matchesMediaType(bytes([0, 0, 0, 24], 'ftypmp42'), 'video/mp4'),
+    true,
+  )
+  assertEquals(matchesMediaType(mp3, 'video/mp4'), false)
 })
 
 test('text keeps its declared format when its bytes are valid text', async () => {

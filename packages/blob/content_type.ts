@@ -55,4 +55,5 @@ export let matchesMediaType = (bytes: Uint8Array, mime: string): boolean =>
   (mime == 'audio/flac' && at(bytes, 0, 'fLaC')) ||
   (mime == 'audio/opus' &&
     (at(bytes, 0, 'OggS') || at(bytes, 0, 'OpusHead'))) ||
-  (mime == 'audio/pcm' && bytes.length > 0 && bytes.length % 2 == 0)
+  (mime == 'audio/pcm' && bytes.length > 0 && bytes.length % 2 == 0) ||
+  (mime == 'video/mp4' && at(bytes, 4, 'ftyp'))

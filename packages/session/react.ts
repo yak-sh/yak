@@ -75,6 +75,7 @@ import {
   type Listed,
   message,
   metering,
+  modalitiesOf,
   MODEL,
   type Model,
   ModelError,
@@ -2378,11 +2379,7 @@ export let react = async (
     : undefined
   const inputs = await deps.inputText?.(entries)
   let questions = asking && comp(asking, QUESTIONS)!.asked as Questions
-  let modalities = Array.isArray(served?.modalities)
-    ? served.modalities.filter((v): v is 'text' | 'image' | 'audio' =>
-      v == 'text' || v == 'image' || v == 'audio'
-    )
-    : undefined
+  let modalities = modalitiesOf(served?.modalities)
   // Resolve media once, before admission, and project beside its source entry.
   let media: Map<Eid, Item[]> | undefined
   let dynamic: Item[]

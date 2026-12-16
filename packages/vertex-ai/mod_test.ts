@@ -1,16 +1,20 @@
-import { fromBase64url, toBase64 } from '@yaks/fp'
+import { fromBase64, fromBase64url, toBase64 } from '@yaks/fp'
 import type { Lent, MediaReceipt, Request as Asked } from '@yaks/model'
 import { equal, ok, test, throws } from '@yaks/testing'
-import { NANO_BANANA, PROVIDER } from './mod.ts'
-import { native, providers } from './provider.ts'
+import { NANO_BANANA, vertex } from './mod.ts'
+import { native } from './provider.ts'
 
 const FLASH = 'gemini-3.5-flash-lite'
+const VEO = 'veo-3.1-fast-generate-001'
 const PROJECT = 'vertex-test-project'
 const TOKEN = 'https://oauth2.googleapis.com/token'
 const MODEL =
   `https://aiplatform.googleapis.com/v1/projects/${PROJECT}/locations/global/publishers/google/models/`
 const PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9WQAAAAASUVORK5CYII='
+const MP4 = toBase64(
+  new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode('ftypmp42')]),
+)
 let pair = await crypto.subtle.generateKey(
   {
     name: 'RSASSA-PKCS1-v1_5',
@@ -99,7 +103,7 @@ let fixture = (answer: (path: string, body: unknown) => Response) => {
     keyed,
     kept,
     receipts,
-    model: providers(lent, keyed)[PROVIDER],
+    model: vertex({ ...lent, key: () => keyed.key, poll: 0 }),
     counts: () => [tokens, calls],
   }
 }
@@ -207,6 +211,82 @@ test('Nano Banana 3 persists and recovers an image with the original call and me
   equal(f.kept, [PNG])
   equal(await f.model.recover?.('image-call'), reply)
   equal(f.counts(), [1, 1])
+})
+
+test('Veo films this turn from its first frame, asks after it until done and charges its seconds', async () => {
+  let op = MODEL + VEO + '/operations/op-1'
+  let polls = 0
+  let f = fixture((path, body) => {
+    if (path == VEO + ':predictLongRunning') {
+      equal(body, {
+        instances: [{
+          prompt: 'a blue cup',
+          image: { bytesBase64Encoded: PNG, mimeType: 'image/png' },
+        }],
+        parameters: {
+          sampleCount: 1,
+          durationSeconds: 4,
+          resolution: '1080p',
+          generateAudio: false,
+        },
+      })
+      return Response.json({ name: op })
+    }
+    equal([path, body], [VEO + ':fetchPredictOperation', { operationName: op }])
+    if (++polls == 1) return new Response('busy', { status: 503 })
+    return Response.json(
+      polls == 2 ? { name: op } : {
+        name: op,
+        done: true,
+        response: {
+          videos: [{ bytesBase64Encoded: MP4, mimeType: 'video/mp4' }],
+        },
+      },
+    )
+  })
+  let req: Asked = {
+    ...ask(VEO),
+    items: [
+      { kind: 'user', text: 'a red cup' },
+      { kind: 'assistant', text: 'Generated media' },
+      { kind: 'user', text: 'a blue cup' },
+      {
+        kind: 'image',
+        bytes: fromBase64(PNG),
+        mediaType: 'image/png',
+        label: 'cup.png',
+      },
+    ],
+    call: 'video-call',
+    input: { duration: 4, resolution: '1080p', audio: false },
+  }
+  equal(f.model.quote?.(req, 0.39), null)
+  equal(f.model.quote?.(req, 1), { dollars: 0.4, tokens: 0 })
+  let reply = await f.model(req)
+  equal([reply.artifacts?.[0]?.call, reply.cost, polls], ['video-call', 0.4, 3])
+  equal(f.kept, [MP4])
+  equal(await f.model.recover?.('video-call'), reply)
+})
+
+test('Veo refuses what it cannot film, and says why an operation failed', async () => {
+  let done: unknown
+  let f = fixture((path) =>
+    Response.json(
+      path.endsWith(':predictLongRunning')
+        ? { name: 'op' }
+        : { name: 'op', done: true, ...done as object },
+    )
+  )
+  let refused = async (input: Record<string, unknown>, said: string) =>
+    await throws(() => f.model({ ...ask(VEO), input }), said)
+  await refused({ duration: 5 }, 'A Veo duration is 4, 6 or 8 seconds')
+  await refused({ resolution: '8k' }, `${VEO} renders 720p, 1080p, 4k`)
+  await refused({ fps: 24 }, 'Unsupported Veo option: fps')
+  equal(f.counts(), [0, 0])
+  done = { error: { code: 8, message: 'Quota exceeded' } }
+  await refused({}, 'Vertex AI refused the request (HTTP 429): Quota exceeded')
+  done = { response: { raiMediaFilteredReasons: ['Faces'] } }
+  await refused({}, 'Vertex AI filtered the video: Faces')
 })
 
 test('Vertex direct text limits output to the host budget before buying', async () => {

@@ -99,7 +99,8 @@ export let mediaReply = async (
   }
 }
 
-export let refusal = (status: number): ModelError => {
+/** A refusal by HTTP status, with what Vertex AI said of it where it did. */
+export let refusal = (status: number, said?: string): ModelError => {
   let code = ({
     400: 'bad_request',
     401: 'no_credential',
@@ -108,7 +109,8 @@ export let refusal = (status: number): ModelError => {
   } as Record<number, string>)[status] ?? 'http_' + status
   return new ModelError(
     code,
-    `Vertex AI refused the request (HTTP ${status})`,
+    `Vertex AI refused the request (HTTP ${status})` +
+      (said ? ': ' + said : ''),
     status == 429 || status >= 500 ? { after: 0 } : undefined,
   )
 }

@@ -5,6 +5,40 @@ export const NANO_BANANA = 'gemini-nano-banana-3'
 
 export const IMAGE_OUTPUT_PRICE = 30
 
+/** Dollars per second of Veo video by resolution, with its audio and silent,
+ * the first resolution its default.
+ * https://cloud.google.com/vertex-ai/generative-ai/pricing#veo */
+export let veoRates: Record<
+  string,
+  Record<string, { audio: number; silent: number }>
+> = {
+  'veo-3.1-generate-001': {
+    '720p': { audio: 0.40, silent: 0.20 },
+    '1080p': { audio: 0.40, silent: 0.20 },
+    '4k': { audio: 0.60, silent: 0.40 },
+  },
+  'veo-3.1-fast-generate-001': {
+    '720p': { audio: 0.10, silent: 0.08 },
+    '1080p': { audio: 0.12, silent: 0.10 },
+    '4k': { audio: 0.30, silent: 0.25 },
+  },
+  'veo-3.1-lite-generate-001': {
+    '720p': { audio: 0.05, silent: 0.03 },
+    '1080p': { audio: 0.08, silent: 0.05 },
+  },
+}
+
+let veo = (name: string, label: string): Listed => ({
+  name,
+  label,
+  modalities: ['video'],
+  price: {
+    input: 0,
+    output: 0,
+    video_second: Object.values(veoRates[name])[0].audio,
+  },
+})
+
 // Global Standard PayGo rates per million tokens.
 // https://cloud.google.com/model-garden/pricing
 export let catalogue = (now: number): Listed[] => [
@@ -63,6 +97,9 @@ export let catalogue = (now: number): Listed[] => [
       image_output: IMAGE_OUTPUT_PRICE,
     },
   },
+  veo('veo-3.1-generate-001', 'Veo 3.1'),
+  veo('veo-3.1-fast-generate-001', 'Veo 3.1 Fast'),
+  veo('veo-3.1-lite-generate-001', 'Veo 3.1 Lite'),
 ]
 
 export const MAX_IMAGE = 14 * 1024 * 1024

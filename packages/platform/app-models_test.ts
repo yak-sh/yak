@@ -25,10 +25,14 @@ let vertex = [
   'gemini-3.8-flash',
   'gemini-3.5-flash-lite',
   'gemini-3.5-flash',
+  'veo-3.1-generate-001',
+  'veo-3.1-fast-generate-001',
+  'veo-3.1-lite-generate-001',
 ].map((name) => ({ name, price }))
 
 // A store holding `held`, over a platform catalogue of `catalogued`: which
-// release a turn using `name` is asked of, after `prior` where it continues.
+// release a turn using `name` is asked of, after `prior` where it continues,
+// and what it is asked to write where that is not text.
 let chosen = async (
   name: string,
   { catalogued = [] as Bundle[], held = [] as Bundle[], ...more }: {
@@ -51,8 +55,13 @@ let chosen = async (
     ...more.provider ? { provider: more.provider } : {},
   }
   let picked = await choose(using, row(name), more.prior)
+  let made = picked?.listing.modalities
   return picked &&
-    [(picked.row.model as Comp).name, picked.listing.price ?? null]
+    [
+      (picked.row.model as Comp).name,
+      picked.listing.price ?? null,
+      ...made ? [made] : [],
+    ]
 }
 
 test("a family's turn is asked of its newest priced release", async () => {
@@ -119,4 +128,10 @@ test("each Gemini family is asked of its own line's newest release", async () =>
   equal(await picked('gemini-neon'), 'gemini-4-neon')
   equal(await picked('gemini-hydrogen'), 'gemini-4-hydrogen')
   equal(await picked('gemini'), 'gemini-3.8-flash')
+})
+
+test("each Veo family is asked of its own line's newest release, for video", async () => {
+  equal(await chosen('veo'), ['veo-3.1-generate-001', price, ['video']])
+  equal((await chosen('veo-fast'))![0], 'veo-3.1-fast-generate-001')
+  equal((await chosen('veo-lite'))![0], 'veo-3.1-lite-generate-001')
 })

@@ -19,6 +19,7 @@ import {
   confirmed,
   type Executor,
   type Listed,
+  modalitiesOf,
   type Model,
   ModelError,
   offerFor,
@@ -139,10 +140,7 @@ export let providerResolver = (
       listing?: Listed,
       provider?: Comp,
     ) => {
-      let modalities = listing?.modalities?.filter(
-        (m): m is 'text' | 'image' | 'audio' =>
-          m == 'text' || m == 'image' || m == 'audio',
-      )
+      let modalities = modalitiesOf(listing?.modalities)
       // A stall timeout the row names, else the provider's default.
       let stall = provider?.stall_timeout
       return {

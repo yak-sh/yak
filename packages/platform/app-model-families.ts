@@ -23,6 +23,9 @@ export const families = {
     'text',
   ],
   'nano-banana': ['vertex-ai', /^gemini-nano-banana-(\d+(?:\.\d+)*)$/, 'image'],
+  veo: ['vertex-ai', /^veo-(\d+(?:\.\d+)*)-generate-\d+$/, 'video'],
+  'veo-fast': ['vertex-ai', /^veo-(\d+(?:\.\d+)*)-fast-generate-\d+$/, 'video'],
+  'veo-lite': ['vertex-ai', /^veo-(\d+(?:\.\d+)*)-lite-generate-\d+$/, 'video'],
   'gpt-image': [
     'openai',
     /^gpt-image-(\d+(?:\.\d+)*)(-flare|-sunburst)?$/,

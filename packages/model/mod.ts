@@ -276,6 +276,26 @@ export type Item =
     from?: string
   }
 
+/** What a model can be asked to write. */
+export type Modality = 'text' | 'image' | 'audio' | 'video'
+
+const MODALITIES: readonly unknown[] = ['text', 'image', 'audio', 'video']
+
+/** The modalities a stored row names, the words no model writes left out.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { modalitiesOf } from '@yaks/model'
+ *
+ * assertEquals(modalitiesOf(['video', 'smell']), ['video'])
+ * assertEquals(modalitiesOf('video'), undefined)
+ * ```
+ */
+export let modalitiesOf = (value: unknown): Modality[] | undefined =>
+  Array.isArray(value)
+    ? value.filter((v): v is Modality => MODALITIES.includes(v))
+    : undefined
+
 /** A tool as it is declared to the model. */
 export type Tool = {
   name: string
@@ -323,7 +343,7 @@ export type Request = {
    * supporting native inputs validates them; never inferred from prose. */
   input?: Record<string, unknown>
   /** Output modalities requested of a model that can generate media. */
-  modalities?: ('text' | 'image' | 'audio')[]
+  modalities?: Modality[]
   effort?: string
   /** Processing tier the caller requests when the provider offers it. */
   serviceTier?: 'fast'

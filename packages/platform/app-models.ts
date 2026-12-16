@@ -20,8 +20,8 @@ export let modelFamily = (name: unknown): ModelFamily | undefined =>
 
 export let familyProvider = (family: ModelFamily): string => families[family][0]
 
-/** Whether a family's releases answer with text or with images. */
-export let familyOutput = (family: ModelFamily): 'text' | 'image' =>
+/** Whether a family's releases answer with text, images or video. */
+export let familyOutput = (family: ModelFamily): 'text' | 'image' | 'video' =>
   families[family][2]
 
 // Compare release numbers component by component, including 6.10 after 6.9.
@@ -136,7 +136,7 @@ async (using, model, prior) => {
   }
   let [held, defaults] = await Promise.all([
     catalog(),
-    familyOutput(family) == 'image' || vendor == 'vertex-ai'
+    familyOutput(family) != 'text' || vendor == 'vertex-ai'
       ? media(vendor).then((models) => models.map((m) => catalogRow(m, vendor)))
       : initialTextModels(),
   ])
@@ -159,9 +159,8 @@ async (using, model, prior) => {
   let picked = latestModel(family, [...all.values()])
   if (!picked) throw new ModelError('model', `No priced release of ${family}`)
   let listed = asListing(picked)
-  let listing = familyOutput(family) == 'image'
-    ? { ...listed, modalities: ['image'] }
-    : listed
+  let output = familyOutput(family)
+  let listing = output == 'text' ? listed : { ...listed, modalities: [output] }
   let row = catalogRow(listing, vendor)
   let applied = await graph.apply([row], { trusted: true })
   let stored = applied.find((b) => (b.model as Comp)?.name == listing.name)
