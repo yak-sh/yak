@@ -1,11 +1,14 @@
 import { equal, test } from '@yaks/testing'
 import { navigable } from './navigable.ts'
 
-// A browser's session history: entries with state and an address, a cursor
-// Back and Forward move, popstate after each move.
+// A browser's session history: entries with state, an address, the scroll
+// each was left at and whether it restores it, a cursor Back and Forward
+// move, popstate after each move.
+type Entry = { state: unknown; at: string; y?: number; mode?: string }
 let browser = (start = '/chat') => {
-  let entries: { state: unknown; at: string }[] = [{ state: null, at: start }]
+  let entries: Entry[] = [{ state: null, at: start }]
   let i = 0
+  let scrollY = 0
   let listeners: (() => void)[] = []
   let parts = () => {
     let [path, hash] = entries[i].at.split('#')
@@ -14,7 +17,9 @@ let browser = (start = '/chat') => {
   let move = (by: number) => {
     let next = i + by
     if (next < 0 || next >= entries.length) return
+    entries[i].y = scrollY
     i = next
+    if (entries[i].mode != 'manual') scrollY = entries[i].y ?? 0
     listeners.forEach((fn) => fn())
   }
   let win = {
@@ -31,13 +36,20 @@ let browser = (start = '/chat') => {
       get state() {
         return entries[i].state
       },
+      get scrollRestoration() {
+        return entries[i].mode ?? 'auto'
+      },
+      set scrollRestoration(mode: string) {
+        entries[i].mode = mode
+      },
       pushState: (state: unknown, _: string, at = entries[i].at) => {
         entries = entries.slice(0, i + 1)
-        entries.push({ state, at })
+        entries[i].y = scrollY
+        entries.push({ state, at, mode: entries[i].mode })
         i++
       },
       replaceState: (state: unknown, _: string, at = entries[i].at) => {
-        entries[i] = { state, at }
+        entries[i] = { ...entries[i], state, at }
       },
       back: () => move(-1),
       forward: () => move(1),
@@ -49,6 +61,8 @@ let browser = (start = '/chat') => {
     win,
     at: () => entries[i].at,
     length: () => entries.length,
+    scroll: (y?: number) => y == undefined ? scrollY : (scrollY = y),
+    mode: () => entries[i].mode ?? 'auto',
   }
 }
 
@@ -94,4 +108,17 @@ test('a loaded address opens it, and closing replaces the address', async () => 
   equal(shown, ['a.png'])
   await nav.closed()
   equal([at(), length()], ['/chat', 1])
+})
+
+test('returning under it keeps the page where the reader scrolled it', async () => {
+  for (let close of ['back', 'closed'] as const) {
+    let { win, scroll, mode } = browser()
+    let { nav } = modal(win)
+    scroll(100)
+    nav.opened('a.png')
+    scroll(400)
+    if (close == 'back') win.history.back()
+    else await nav.closed()
+    equal([scroll(), mode()], [400, 'auto'])
+  }
 })

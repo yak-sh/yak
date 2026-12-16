@@ -21,11 +21,12 @@ import { overlays } from '@yaks/ui/overlays'
  * never a dialog.
  *
  * The sidecar keeps the open pane above a phone's keyboard. A
- * conversation at its newest stays there as it shortens. At
- * a phone's width the open pane is a sheet of its own, and the phone's
- * back closes it: opening it adds a step to history at the same address,
- * which navigation leaves be, and closing it any other way takes that step
- * back.
+ * conversation at its newest stays there as it shortens. The open pane has
+ * an address (@yaks/ui/navigable): opening it pushes one entry naming the
+ * pane, or the friend whose conversation shows (./friends-pane.ts
+ * `paneAddress`); Back closes it, closing it any other way takes the entry
+ * back, and a loaded address opens it. A dock framed in an app's side-car
+ * leaves history to its parent.
  *
  * @module
  */
@@ -33,14 +34,14 @@ import { fragment } from '@yaks/html/dom'
 import { createElement as h, Fragment } from 'react'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
-import { hold, morph, PAGE } from '@yaks/ui/navigate'
+import { hold, LEAVE, morph, PAGE } from '@yaks/ui/navigate'
+import { navigable } from '@yaks/ui/navigable'
 import { type Anchored, anchored } from '@yaks/ux/anchored'
 import { composing } from '@yaks/ux/composer'
 import { type Change, focusFirstField, sidecar } from '@yaks/ux/sidecar'
 import {
   accountWords,
   FRIEND_MESSAGES,
-  friendHash,
   FRIENDS,
   friendsOf,
   messagesOf,
@@ -58,6 +59,7 @@ import {
   TOASTS,
   unread,
 } from './friends-dock-view.ts'
+import { PANE, paneValue } from './friends-pane.ts'
 import { INVITE_PANE } from './invite-view.ts'
 import { openInvite } from './open-invite.ts'
 import { managePath } from './routes.ts'
@@ -70,12 +72,6 @@ export let TOAST = 6_000
 
 /** The dock's element. */
 export let VIEW = `#${DOCK}[data-friends-dock]`
-
-/** Where the open pane is a sheet over the screen (@yaks/ui/Sidecar.css). */
-export let PHONE = '(max-width: 700px)'
-
-/** The step in history an open pane stands on at a phone's width. */
-let STEP = 'friends-pane'
 
 /** The drafts the dock keeps what is typed to each friend in, by the
  * friend's eid. */
@@ -138,29 +134,33 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
       : undefined
     list?.held.newest()
   }
-  // The step in history the open panel stands on, at a phone's width. A
-  // dock framed in an app's side-car (./friends-pane.ts) is a pane's width
-  // at every width, and history is its parent's.
-  let stepped = false
-  let restoration: ScrollRestoration | undefined
-  let step = () => {
-    if (stepped || win?.parent != win || !win?.matchMedia?.(PHONE).matches) {
-      return
-    }
-    // Returning to this entry only closes the pane. Keep any scroll the
-    // reader made behind it, including when switching from Friends to Invite.
-    let { history } = win
-    restoration = history.scrollRestoration
-    history.scrollRestoration = 'manual'
-    history.pushState({ ...history.state, [STEP]: true }, '', win.location.href)
-    history.scrollRestoration = restoration
-    stepped = true
+  // What the open pane's address names, and whether the open pane holds
+  // its entry: one opened over this page does, one kept open across a swap
+  // to another page does not. A dock framed in an app's side-car
+  // (./friends-pane.ts) leaves history to its parent.
+  let address = () => {
+    let open = side.state().open
+    return open && paneValue(open, open == FRIENDS_TAB ? at.friend : undefined)
   }
-  let unstep = () => {
-    if (!stepped) return
-    stepped = false
-    if (win!.history.state?.[STEP]) win!.history.back()
-  }
+  let addressed = false
+  // A conversation named by an address before the friends are known.
+  let wanted: string | undefined
+  let nav = win && win.parent == win
+    ? navigable(win, PANE, {
+      show: (value) => {
+        let [tab, friend] = value.split('/')
+        let panes = car.querySelectorAll<HTMLElement>('.Sidecar_Pane')
+        if (![...panes].some((p) => p.dataset.pane?.split(' ').includes(tab))) {
+          return void nav?.closed()
+        }
+        addressed = true
+        if (tab != FRIENDS_TAB) return side.move({ type: 'open', name: tab })
+        wanted = friend ?? ''
+        arrive()
+      },
+      hide: () => side.move({ type: 'close' }),
+    })
+    : undefined
 
   // The open conversation's messages to the person, read once it shows.
   let read = () => {
@@ -221,6 +221,8 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     keep()
     hold(body())
     read()
+    let value = address()
+    if (addressed && value) nav?.opened(value)
   }
 
   // A message to the person that came since the last answer, where its
@@ -252,18 +254,15 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     focusFirstField(root)
   }
 
-  let fromAddress = () => {
-    let hash = win?.location?.hash
-    if (!hash) return
-    if (hash == `#${INVITE_PANE}`) openInvite(doc)
-    if (hash.startsWith('#friend-')) {
-      let friend = listed()?.find((f) =>
-        !f.asking && friendHash(f.person) == hash
-      )
-      if (!friend) return
-      win!.location.replace('#')
-      open(friend.person, friend.name)
-    }
+  // The friends pane an address named, once the friends are known: the
+  // friend's conversation, or the list where they are not one.
+  let arrive = () => {
+    if (wanted === undefined) return
+    let people = listed()
+    if (wanted && !people) return
+    let friend = people?.find((f) => !f.asking && f.person == wanted)
+    wanted = undefined
+    open(friend?.person, friend?.name)
   }
 
   // A friend removed, or a request withdrawn (./friends-dock-view.ts
@@ -352,30 +351,29 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   }
 
   let moved = (e: Event) => {
-    let was = opened
-    opened = (e as CustomEvent<Change>).detail.state.open == FRIENDS_TAB
-    if (opened == was) return
-    if (opened) step()
-    else unstep()
-    if (opened) at.toast = undefined
+    let { state, was } = (e as CustomEvent<Change>).detail
+    if (state.open && !was.open) addressed = true
+    if (!state.open && addressed) {
+      addressed = false
+      void nav?.closed()
+    }
+    let showing = opened
+    opened = state.open == FRIENDS_TAB
+    if (opened && !showing) at.toast = undefined
     draw()
   }
 
-  // Back to the step under the pane's own closes it.
-  let popped = () => {
-    if (win!.history.state?.[STEP]) return
-    if (restoration) {
-      win!.history.scrollRestoration = restoration
-      restoration = undefined
-    }
-    if (!stepped) return
-    stepped = false
-    side.move({ type: 'close' })
+  // A page leaving keeps the pane open over the next, which has its own
+  // address; one the next page's address names opens on it.
+  let leave = () => {
+    addressed = false
+    nav?.forget()
   }
+  let named = () => nav?.start()
 
   let off = [
     friends.subscribe(() => {
-      fromAddress()
+      arrive()
       draw()
     }),
     messages.subscribe(() => {
@@ -387,22 +385,23 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   doc.addEventListener('click', click)
   root.addEventListener('submit', submit)
   car.addEventListener('sidecar', moved)
-  win?.addEventListener('popstate', popped)
   let page = () => {
-    fromAddress()
+    named()
     draw()
   }
+  doc.addEventListener(LEAVE, leave)
   doc.addEventListener(PAGE, page)
-  win?.addEventListener('hashchange', fromAddress)
+  win?.addEventListener('hashchange', named)
   heard()
   page()
   return () => {
+    doc.removeEventListener(LEAVE, leave)
     doc.removeEventListener(PAGE, page)
     doc.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
     car.removeEventListener('sidecar', moved)
-    win?.removeEventListener('popstate', popped)
-    win?.removeEventListener('hashchange', fromAddress)
+    win?.removeEventListener('hashchange', named)
+    nav?.stop()
     list?.held.stop()
     field?.stop()
     for (let stop of off) stop()

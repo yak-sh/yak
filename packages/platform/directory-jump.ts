@@ -1,6 +1,6 @@
 /** Search destinations drawn from the directory as the person sees it. @module */
 import type { Destination } from '@yaks/ux/jump'
-import { friendHash } from './account-rows.ts'
+import { FRIENDS_TAB, paneAddress } from './friends-pane.ts'
 import { appActions } from './app-actions.ts'
 import {
   type Connections,
@@ -120,7 +120,7 @@ export let directoryDestinations = (
       title: p.name,
       group: 'Friend',
       keywords: 'chat message conversation',
-      href: managePath('friends') + friendHash(p.person),
+      href: managePath('friends') + paneAddress(FRIENDS_TAB, p.person),
     })),
     ...places.flatMap((place) => {
       let links = appLinks(place, host)

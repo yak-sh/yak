@@ -49,7 +49,7 @@ test('a friend opens their conversation and pending requests reveal no conversat
     standing,
   }))
   equal(directoryDestinations(host, [], [], friends).map((r) => r.href), [
-    '/manage/account/friends#friend-friend',
+    '/manage/account/friends#pane=friends/friend',
   ])
 })
 

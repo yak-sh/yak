@@ -113,10 +113,6 @@ export type Seen = {
   apps: { slug: string; title: string; space: string }[]
 }
 
-/** A link to a confirmed friend's conversation in the dock. */
-export let friendHash = (person: string): string =>
-  `#friend-${encodeURIComponent(person)}`
-
 /** A friend as the Friends page lists them, or someone the person asked
  * to be one, waiting on their yes (`asking`). */
 export type Befriended = {

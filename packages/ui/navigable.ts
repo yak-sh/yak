@@ -6,7 +6,8 @@
  * made the page's own again first, so Forward onto it shows the page and
  * never reopens the modal. A modal shown because its address was loaded
  * has no entry of its own to go back from, so closing it replaces the
- * address instead.
+ * address instead. Returning to the entry under it keeps the page where
+ * the reader left it: the browser restores no scroll of its own there.
  *
  * The address names the modal in its fragment, `#name=value`, so the
  * server and the page navigator see the page it stands over. Each entry's
@@ -16,8 +17,8 @@
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { fragment, named } from '@yaks/ui/navigable'
- * equal(fragment('picture', '/a b.png'), '#picture=%2Fa%20b.png')
- * equal(named('#picture=%2Fa%20b.png', 'picture'), '/a b.png')
+ * equal(fragment('picture', '/a b.png'), '#picture=/a%20b.png')
+ * equal(named('#picture=/a%20b.png', 'picture'), '/a b.png')
  * equal(named('#invite', 'picture'), undefined)
  * ```
  *
@@ -48,9 +49,10 @@ export type Navigable = {
 
 let STATE = 'yakModals'
 
-/** The address fragment naming `name` showing `value`. */
+/** The address fragment naming `name` showing `value`, its slashes kept
+ * as they read. */
 export let fragment = (name: string, value: string): string =>
-  `#${name}=${encodeURIComponent(value)}`
+  `#${name}=${encodeURIComponent(value).replaceAll('%2F', '/')}`
 
 /** What `hash` names `name` showing, if it names it. */
 export let named = (hash: string, name: string): string | undefined => {
@@ -94,14 +96,27 @@ export let navigable = (
   let pushed = false
   let from = ''
   let moved: (() => void) | undefined
+  // The scroll restoration of the entry under its own, while the history
+  // is away from it.
+  let under: ScrollRestoration | undefined
   let write = (open: Held, at: string, push = false) => {
     let state = { ...object(history.state), [STATE]: open }
-    if (push) history.pushState(state, '', at)
-    else history.replaceState(state, '', at)
+    if (!push) return history.replaceState(state, '', at)
+    // The entry left behind restores no scroll: the page may have moved
+    // under the modal, and Back only closes it.
+    let mode = history.scrollRestoration
+    history.scrollRestoration = 'manual'
+    history.pushState(state, '', at)
+    history.scrollRestoration = mode
+    under = mode
   }
   let popped = () => {
     let done = moved
     moved = undefined
+    if (under && held(history.state)[name] === undefined) {
+      history.scrollRestoration = under
+      under = undefined
+    }
     done?.()
     let value = held(history.state)[name]
     if (value === here) return

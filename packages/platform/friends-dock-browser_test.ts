@@ -5,8 +5,10 @@ import { client, WriteRefused } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { graph as fixture } from './page-graph_fixture_test.ts'
-import { bindDock, PHONE, start, type Typed } from './friends-dock-browser.ts'
+import { bindDock, start, type Typed } from './friends-dock-browser.ts'
 import { DOCK } from './friends-dock-view.ts'
+import { paneAddress } from './friends-pane.ts'
+import { LEAVE, PAGE } from '@yaks/ui/navigate'
 import { INVITE_PANE } from './invite-view.ts'
 import { SIDECAR, sidecarView } from './sidecar-view.ts'
 import { sidecar } from '@yaks/ux/sidecar'
@@ -88,13 +90,16 @@ let held = async (rows: Bundle[]) => {
 }
 
 // A phone's window for `doc`, 844px tall: its history, at a page's own
-// address, and its visual viewport, which `keyboard` shortens by that many
-// px; `typing` moves focus into a field or out. The window is its own, as
-// what is set on linkedom's is set on globalThis; it is the tab's, unless
-// `framed` in another's.
+// address, each entry with the scroll it was left at and whether it
+// restores it, and its visual viewport, which `keyboard` shortens by that
+// many px; `typing` moves focus into a field or out. The window is its own,
+// as what is set on linkedom's is set on globalThis; it is the tab's,
+// unless `framed` in another's.
+type Entry = { state: unknown; at: string; y?: number; mode?: string }
 let phone = (doc: Document, Made: typeof Event, framed = false, hash = '') => {
-  let steps: unknown[] = [null], at = 0, visible = 844
-  let behind: number | undefined
+  let address = new URL(`https://yaks.app/settings${hash}`)
+  let steps: Entry[] = [{ state: null, at: address.href }], at = 0
+  let visible = 844
   let focused: Element | null = null
   let grew: (() => void)[] = []
   let frames = new Map<number, FrameRequestCallback>(), next = 0
@@ -104,7 +109,14 @@ let phone = (doc: Document, Made: typeof Event, framed = false, hash = '') => {
     scale: { value: 1 },
   })
   let target = new EventTarget()
-  let address = new URL(`https://yaks.app/settings${hash}`)
+  let go = (to: number) => {
+    if (to < 0 || to >= steps.length) return
+    steps[at].y = win.scrollY
+    at = to
+    address.href = steps[at].at
+    if (steps[at].mode != 'manual') win.scrollY = steps[at].y ?? 0
+    target.dispatchEvent(new Event('popstate'))
+  }
   let win = Object.assign(
     target,
     {
@@ -113,9 +125,12 @@ let phone = (doc: Document, Made: typeof Event, framed = false, hash = '') => {
       scrollY: 0,
       scrollTo: () => {},
       location: Object.assign(address, {
-        replace: (to: string) => address.hash = to,
+        replace: (to: string) => {
+          address.href = new URL(to, address).href
+          steps[at] = { state: null, at: address.href }
+        },
       }),
-      matchMedia: (q: string) => ({ matches: q == PHONE }),
+      matchMedia: () => ({ matches: false }),
       // The page's own events, as its window makes them.
       CustomEvent: class extends Made {
         detail: unknown
@@ -125,21 +140,30 @@ let phone = (doc: Document, Made: typeof Event, framed = false, hash = '') => {
         }
       },
       history: {
-        scrollRestoration: 'auto',
+        get scrollRestoration() {
+          return steps[at].mode ?? 'auto'
+        },
+        set scrollRestoration(mode: string) {
+          steps[at].mode = mode
+        },
         get state() {
-          return steps[at]
+          return steps[at].state
         },
-        pushState: (state: unknown) => {
-          behind = win.history.scrollRestoration == 'auto'
-            ? win.scrollY
-            : undefined
-          steps.splice(++at, Infinity, state)
+        pushState: (state: unknown, _: string, to = address.href) => {
+          steps[at].y = win.scrollY
+          address.href = new URL(to, address).href
+          steps.splice(++at, Infinity, {
+            state,
+            at: address.href,
+            mode: steps[at - 1].mode,
+          })
         },
-        back: () => {
-          at--
-          target.dispatchEvent(new Event('popstate'))
-          if (behind != undefined) win.scrollY = behind
+        replaceState: (state: unknown, _: string, to = address.href) => {
+          address.href = new URL(to, address).href
+          steps[at] = { ...steps[at], state, at: address.href }
         },
+        back: () => go(at - 1),
+        forward: () => go(at + 1),
       },
       requestAnimationFrame: (
         fn: FrameRequestCallback,
@@ -162,8 +186,10 @@ let phone = (doc: Document, Made: typeof Event, framed = false, hash = '') => {
   })
   return {
     win,
-    steps: () => steps.slice(0, at + 1),
+    // The addresses Back can reach, up to the one shown, by their fragment.
+    steps: () => steps.slice(0, at + 1).map((e) => new URL(e.at).hash),
     back: () => win.history.back(),
+    forward: () => win.history.forward(),
     keyboard: (px: number) => {
       visible = 844 - px
       view.dispatchEvent(new Event('resize'))
@@ -377,18 +403,19 @@ test('one press on a friend whose messages wait opens their conversation, which 
   equal(d.root.querySelector(`${cy} .Badge`), null)
 })
 
-test('a friend link opens their conversation and leaves a stranger out', async () => {
+test('a friend’s address opens their conversation, and a stranger’s the list', async () => {
   let d = await bound(
     said('m1', ME, 'person-cy', 'Hello'),
-    (doc, event) => phone(doc, event, false, '#friend-person-cy'),
+    (doc, event) =>
+      phone(doc, event, false, paneAddress('friends', 'person-cy')),
   )
   equal(d.car().state().open, 'friends')
   equal(d.lines(), ['> Hello'])
   let win = d.document.defaultView!
-  equal(win.location.hash, '')
-  win.location.hash = '#friend-someone-else'
+  win.location.hash = paneAddress('friends', 'someone-else')
   win.dispatchEvent(new Event('hashchange'))
-  equal(d.lines(), ['> Hello'])
+  equal(d.lines(), [])
+  equal(win.location.hash, paneAddress('friends'))
   d.stop()
 })
 
@@ -413,7 +440,7 @@ test('Add a friend opens the sidecar’s invite pane', async () => {
   equal(d.car().state().open, 'invite')
 })
 
-test('switching to Invite preserves the page position under Friends on a phone', async () => {
+test('switching to Invite keeps the one entry, and Back keeps the page where it was scrolled', async () => {
   let ph: ReturnType<typeof phone>
   let d = await bound([], (doc, made) => ph = phone(doc, made))
   ph!.win.scrollY = 425
@@ -421,7 +448,9 @@ test('switching to Invite preserves the page position under Friends on a phone',
   ph!.win.scrollY = 545
   d.press(inviteLink)
   equal(d.car().state().open, 'invite')
-  equal(ph!.win.scrollY, 545)
+  equal(ph!.steps(), ['', paneAddress('invite')])
+  ph!.back()
+  equal([d.car().state().open, ph!.win.scrollY], [undefined, 545])
   equal(ph!.win.history.scrollRestoration, 'auto')
   d.stop()
 })
@@ -437,7 +466,7 @@ test('an invite link outside Friends opens the pane and closes the phone menu', 
   })
   d.press(inviteLink)
   equal(d.car().state().open, 'invite')
-  equal(menu!.win.location.hash, '')
+  equal(menu!.steps(), ['', paneAddress('invite')])
 })
 
 test('a plain link to the invite opens the pane without navigating', async () => {
@@ -452,13 +481,26 @@ test('a plain link to the invite opens the pane without navigating', async () =>
   equal(d.car().state().open, 'invite')
 })
 
-test('the dashboard address for an invite opens the gift pane on arrival', async () => {
+test('the dashboard address for an invite opens the gift pane on arrival, and closing it replaces the address', async () => {
+  let ph: ReturnType<typeof phone>
   let d = await bound(
     [],
-    (doc, event) => phone(doc, event, false, `#${INVITE_PANE}`),
+    (doc, event) => ph = phone(doc, event, false, paneAddress('invite')),
   )
   equal(d.car().state().open, 'invite')
-  equal(d.document.defaultView?.location.hash, '')
+  d.toggle('closed')
+  equal(ph!.steps(), [''])
+  d.stop()
+})
+
+test('an address naming no pane opens nothing and is taken off', async () => {
+  let ph: ReturnType<typeof phone>
+  let d = await bound(
+    [],
+    (doc, event) => ph = phone(doc, event, false, paneAddress('nope')),
+  )
+  equal([d.car().state().open, ph!.steps()], [undefined, ['']])
+  d.stop()
 })
 
 test('someone asked is listed after the friends, pending until they accept, with nothing to press', async () => {
@@ -600,25 +642,52 @@ test('a toast pressed in another conversation opens its own, with its own draft'
   })
 })
 
-test('at a phone’s width the open pane stands on a step of history at the same address, which back closes', async () => {
+test('the open pane pushes one entry naming it, Back closes it, and closing takes it back so Forward never reopens', async () => {
+  let ph: ReturnType<typeof phone>
+  let d = await bound(
+    said('m1', ME, 'person-cy', 'Hello'),
+    (doc, made) => ph = phone(doc, made),
+  )
+  d.toggle('open')
+  equal(ph!.steps(), ['', paneAddress('friends')])
+  d.press('[data-dock-friend="person-cy"]')
+  equal(ph!.steps(), ['', paneAddress('friends', 'person-cy')])
+  ph!.back()
+  equal([d.car().state().open, ph!.steps()], [undefined, ['']])
+  ph!.forward()
+  equal(d.car().state().open, 'friends')
+  equal(d.lines(), ['> Hello'])
+  ph!.back()
+  d.toggle('open')
+  d.toggle('closed')
+  await flush()
+  equal(ph!.steps(), [''])
+  // Forward reaches the page's own entry again.
+  ph!.forward()
+  equal([d.car().state().open, ph!.steps()], [undefined, ['', '']])
+})
+
+test('a pane kept open across a page swap leaves the next page’s address be', async () => {
   let ph: ReturnType<typeof phone>
   let d = await bound([], (doc, made) => ph = phone(doc, made))
   d.toggle('open')
-  equal(ph!.steps(), [null, { 'friends-pane': true }])
-  ph!.back()
-  equal([d.car().state().open, ph!.steps()], [undefined, [null]])
-  d.toggle('open')
+  d.document.dispatchEvent(new d.window.Event(LEAVE))
+  ph!.win.history.pushState(null, '', '/next')
+  d.document.dispatchEvent(new d.window.Event(PAGE))
+  d.press(inviteLink)
   d.toggle('closed')
-  equal(ph!.steps(), [null])
+  equal(ph!.steps(), ['', paneAddress('friends'), ''])
+  equal(ph!.win.location.pathname, '/next')
+  d.stop()
 })
 
 test("a dock framed in an app's side-car leaves history to its parent", async () => {
   let ph: ReturnType<typeof phone>
   let d = await bound([], (doc, made) => ph = phone(doc, made, true))
   d.toggle('open')
-  equal([d.car().state().open, ph!.steps()], ['friends', [null]])
+  equal([d.car().state().open, ph!.steps()], ['friends', ['']])
   d.toggle('closed')
-  equal(ph!.steps(), [null])
+  equal(ph!.steps(), [''])
 })
 
 test('only the open conversation focuses a field, once, even when a message arrives', async () => {

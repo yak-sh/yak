@@ -18,6 +18,7 @@
  *
  * @module
  */
+import { fragment } from '@yaks/ui/navigable'
 
 /** The platform's page of the friends dock, framed in an app's side-car. */
 export let FRIENDS_PANE = '/_friends-pane'
@@ -27,6 +28,20 @@ export let FRIENDS_MESSAGE = 'yaks-friends'
 
 /** The side-car's tab and pane the friends dock draws into. */
 export let FRIENDS_TAB = 'friends'
+
+/** The name the side-car's open pane goes by in a page's address
+ * (@yaks/ui/navigable). */
+export let PANE = 'pane'
+
+/** What the address names open in the side-car: a tab's pane, or a
+ * friend's conversation in the friends pane. */
+export let paneValue = (tab: string, friend?: string): string =>
+  friend ? `${tab}/${friend}` : tab
+
+/** The address fragment that opens `tab`'s pane, or `friend`'s
+ * conversation in it: `#pane=invite`, `#pane=friends/…`. */
+export let paneAddress = (tab: string, friend?: string): string =>
+  fragment(PANE, paneValue(tab, friend))
 
 /** The mark on the friends tab's face, which the dock draws into. */
 export let FACE = 'data-dock-face'

@@ -449,11 +449,14 @@ export let manage = async (
     if (
       at.account == 'invite' && (req.method == 'GET' || req.method == 'HEAD')
     ) {
-      let [{ INVITE_PANE }, own] = await Promise.all([
+      let [{ INVITE_TAB }, { paneAddress }, own] = await Promise.all([
         import('@yaks/platform/invite-view'),
+        import('@yaks/platform/friends-pane'),
         dir.own(person),
       ])
-      return redirect(hostUrl(env, `${dashboardPath(own.slug)}#${INVITE_PANE}`))
+      return redirect(
+        hostUrl(env, dashboardPath(own.slug) + paneAddress(INVITE_TAB)),
+      )
     }
     return mine(
       req,
