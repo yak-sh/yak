@@ -394,8 +394,24 @@ with the child it was handed to.
 - **Outside CLIs** a managed spawn runs (Claude Code, the Codex CLI) find their
   own logins through `HOME`.
 - **A tool a person runs**: `STRIPE_KEY` for the Stripe sandbox (the `testing`
-  skill), `JSR_TOKEN` for `deno task jsr`. Local Worker secrets go in
-  `workers/yak/.dev.vars`, which git ignores.
+  skill). Local Worker secrets go in `workers/yak/.dev.vars`, which git ignores.
+
+## Registering and linking JSR packages
+
+On the box, the `full access token` field of `jsr @yaks` in the 1Password vault
+`Yak Shaving LLC` can create package pages and change their settings. Pass it
+directly to the registration process as `JSR_TOKEN`. Put the package name in
+`pkg` first to limit the write to that package.
+
+```sh
+JSR_TOKEN="$(op item get 'jsr @yaks' --vault 'Yak Shaving LLC' \
+  --fields 'label=full access token' --format json | jq -er .value)" \
+  deno task jsr --apply --create "$pkg"
+```
+
+The release agent runs this from a session with access to the box's 1Password
+service account, then cuts a release. The release publishes through GitHub
+OIDC (`packages-and-plugins`).
 
 ## Reading Cloudflare telemetry and traces
 

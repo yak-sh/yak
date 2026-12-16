@@ -4,16 +4,9 @@
 # validates publication through `deno task check:types --all`, including the
 # package-local Deno settings and public types, after each push.
 #
-# No token. JSR takes GitHub's OIDC identity (`id-token: write`) and trusts it
-# because the package is LINKED to this repository on jsr.io — which is the
-# owner's to do, once (T-34168). Until then the publish step would fail on
-# every tag with an authorization error, so it is guarded by a repository
-# variable the owner sets in the same sitting:
-#
-#   gh variable set JSR_LINKED --body 1
-#
-# Set it only after every @yaks/* package on jsr.io names yak-sh/yak as its
-# linked repository. A version cannot be unpublished.
+# JSR trusts GitHub's OIDC identity (`id-token: write`) for packages linked to
+# this repository. The release agent registers and links them with
+# `deno task jsr --apply --create` before cutting the tag.
 name: publish
 
 on:
@@ -56,18 +49,7 @@ jobs:
         shell: bash
         run: bin/workspace-dependencies
 
-      - name: are the packages linked on jsr.io yet
-        id: linked
-        run: |
-          if [ "${{ vars.JSR_LINKED }}" != "1" ]; then
-            echo "JSR_LINKED is not 1 — the @yaks/* packages are not linked to this repo on jsr.io yet (T-34168 is the owner's). Not publishing ${{ github.ref_name }}."
-            echo "go=no" >> "$GITHUB_OUTPUT"
-          else
-            echo "go=yes" >> "$GITHUB_OUTPUT"
-          fi
-
       # The same one command, without `--allow-dirty`: a tag's checkout is
       # pristine, and a tree that is not is a reason to stop.
       - name: deno publish
-        if: steps.linked.outputs.go == 'yes'
         run: deno task publish

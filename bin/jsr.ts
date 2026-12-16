@@ -14,8 +14,8 @@
 //   deno task jsr --apply --create   # and mint the pages JSR lacks
 //   deno task jsr --apply --create @yaks/x   # mint only the pages named
 //
-// Reading is anonymous. Writing needs a JSR personal access token in
-// JSR_TOKEN, minted at https://jsr.io/account/tokens.
+// Reading is anonymous. Writing uses the authorized JSR_TOKEN from
+// .claude/skills/secrets-and-connections/SKILL.md.
 //
 // PATCH takes one field per request — the API's UpdatePackageRequest is a
 // oneOf (https://api.jsr.io/.well-known/openapi) — so an edit here is a field
@@ -25,8 +25,6 @@ import { manifest, publishing } from './release.ts'
 import { runtimeExports } from './package-runtimes.ts'
 
 export let API = 'https://api.jsr.io'
-export let TOKENS = 'https://jsr.io/account/tokens'
-
 // The one repository every @yaks/* package is cut from. Written out here rather
 // than read from `git remote`, because a workspace is a repository and asking
 // git would buy a --allow-run for an answer that cannot differ per package.
@@ -278,7 +276,10 @@ export let main = async (args = Deno.args, get = fetch, root = '.') => {
   let named = args.filter((arg) => !arg.startsWith('-'))
   let token = Deno.env.get('JSR_TOKEN')
   if (apply && !token) {
-    console.error(`JSR_TOKEN is not set. Mint one at ${TOKENS}.`)
+    console.error(
+      'JSR_TOKEN is not set. Use the release credential in ' +
+        '.claude/skills/secrets-and-connections/SKILL.md under Registering and linking JSR packages.',
+    )
     return 1
   }
 

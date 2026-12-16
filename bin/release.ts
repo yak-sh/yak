@@ -16,7 +16,7 @@
 //
 //   git push origin v0.2.34
 
-import { newest, read, REPO, row } from './jsr.ts'
+import { newest, read, row } from './jsr.ts'
 import { versions } from './release-packages.ts'
 import { members } from '@yaks/cli/dependencies'
 import { land } from '@yaks/git/land'
@@ -188,9 +188,8 @@ export let release = async (version: string, root = '.') => {
   let missing = picked.filter((m) => !m.listed).map((m) => m.name)
   if (missing.length) {
     throw new Error(
-      `${missing.join(', ')}: no package on jsr.io yet. Create it there ` +
-        `(deno task jsr --apply --create ${missing.join(' ')}) and link it ` +
-        `to ${REPO.owner}/${REPO.name} in its settings, then release.`,
+      'Register and link the missing JSR packages with ' +
+        `(deno task jsr --apply --create ${missing.join(' ')}).`,
     )
   }
   let [dir, common] = (await git(

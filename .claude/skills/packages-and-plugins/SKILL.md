@@ -199,9 +199,9 @@ deno task jsr                              # dry run: what would change on every
 deno task jsr --apply --create             # write them, and mint the missing pages
 ```
 
-The release agent registers and links new packages using the existing authorized
-JSR credential (`secrets-and-connections`). A session without `JSR_TOKEN`
-leaves registration with the release workflow; that is not an ask for Jeff.
+Follow `secrets-and-connections` under "Registering and linking JSR packages"
+for the box credential. If the session lacks access to it, hand the task to a
+release agent with access to the box's 1Password service account.
 
 ## Landing over someone's newer change
 
