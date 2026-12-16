@@ -54,6 +54,25 @@ export let searchChoices = async (
   }
 }
 
+/** Active Operators can still send the previous kind and space label
+ * during a rollout. Preserve a matched excerpt when separating them. */
+export let operatorResults = (
+  space: Pick<Space, 'slug' | 'title'>,
+  rows: Destination[],
+): Destination[] => {
+  let suffix = ' · ' + space.slug
+  return rows.map((row) =>
+    row.group.endsWith(suffix)
+      ? {
+        ...row,
+        group: row.group.slice(0, -suffix.length),
+        subtitle: row.subtitle ?? (space.title || space.slug),
+        fullText: true,
+      }
+      : row
+  )
+}
+
 type Seat = { space: Space; role: Role }
 type Reader<S extends Seat> = {
   seats: () => Promise<S[]>
@@ -142,6 +161,7 @@ export let searchResponse = async <S extends Seat>(
     let answers = await Promise.all([
       ...seats.map((seat) =>
         reader.operator(seat, q)
+          .then((rows) => operatorResults(seat.space, rows))
           .catch((e) => failed(e, 'Search Operator', seat.space.slug))
       ),
       reader.updates(seats.filter(({ role }) => writes(role)), q)
