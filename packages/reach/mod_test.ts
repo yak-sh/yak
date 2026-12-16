@@ -574,3 +574,28 @@ test('a query naming eids is read from the members that hold them', async () => 
   assertEquals(await fan.read(all, '.entity.eid=wild&.book'), [])
   assertEquals(await fan.read(all, '.entity.eid=wild&.count'), { count: 0 })
 })
+
+test('an entity a write mints is read from the member it landed in', async () => {
+  let { fan, books, loans } = await setup()
+  let asked: string[] = []
+  let counted = (m: Member): Member => ({
+    ...m,
+    read: (line, opts) => (asked.push(m.at), m.read(line, opts)),
+  })
+  let idle = member('me/idle', { $defs: {} })
+  let all = [counted(books), counted(loans), counted(idle)]
+  let { aliases } = await fan.written(all, undefined, [
+    { entity: { eid: '$new' }, book: { pages: 9 } },
+  ])
+  asked = []
+  let got = await fan.read(all, `.entity.eid=${aliases.$new}&.book`)
+  assertEquals((got as Bundle[]).map((b) => b.book), [{ pages: 9 }])
+  assertEquals([...new Set(asked)], ['me/books'])
+  // An eid the caller named may already be held elsewhere: asked of all.
+  await fan.written(all, undefined, [
+    { entity: { eid: 'kim' }, book: { pages: 1 } },
+  ])
+  asked = []
+  await fan.read(all, '.entity.eid=kim&.book')
+  assertEquals([...new Set(asked)].sort(), ['me/books', 'me/idle', 'me/loans'])
+})

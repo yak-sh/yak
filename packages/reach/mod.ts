@@ -563,6 +563,9 @@ export type Spoken = {
 export type Routed = {
   parts: { member: Member; entities: Bundle[] }[]
   aliases: Record<string, string>
+  /** The eids this batch minted for entities it creates: no member held any
+   * of them before it. */
+  fresh: Set<string>
 }
 
 /** The operations every set of members is asked through. */
@@ -714,17 +717,24 @@ export let reach = (words: Words): Reach => {
   // most of which hold nothing of it and may have to start to say so (a cold
   // Durable Object each). An eid one of them no longer answers is asked of
   // every member again. A write through here adds the member it landed in,
-  // and a death forgets the eid. A piece written past this composition
-  // (another process) into a member that held none of the entity is missed
-  // until the note is `KEPT` old.
-  let homes = new Map<string, { ats: string[]; of: Set<string>; at: number }>()
+  // and a death forgets the eid. An entity a write here minted is noted
+  // where it landed with no `of`: its id is new, so no member, asked or not,
+  // holds a piece of it elsewhere, and the read that follows a write (the
+  // Operator's check of who wrote what it answers) asks its home alone
+  // rather than waking every store in the space (bug f76bbfe5). A piece
+  // written past this composition (another process) into a member that held
+  // none of the entity is missed until the note is `KEPT` old.
+  let homes = new Map<
+    string,
+    { ats: string[]; of: Set<string> | null; at: number }
+  >()
   let homesOf = (key: string, asking: Set<string>) => {
     let h = homes.get(key)
     if (!h || now() - h.at > KEPT) return undefined
-    for (let a of asking) if (!h.of.has(a)) return undefined
+    if (h.of) { for (let a of asking) if (!h.of.has(a)) return undefined }
     return h.ats.length && h.ats.every((a) => asking.has(a)) ? h.ats : undefined
   }
-  let learn = (key: string, ats: string[], of: Set<string>) => {
+  let learn = (key: string, ats: string[], of: Set<string> | null) => {
     homes.delete(key)
     if (!ats.length) return
     homes.set(key, { ats, of, at: now() })
@@ -1331,7 +1341,7 @@ export let reach = (words: Words): Reach => {
       : scope.filter(({ doc }) => !doc.local)
     members = own.map(({ m }) => m)
     let { words, apart, vocab } = await spoken(members, own)
-    let { entities, eids, aliases } = await minted(
+    let { entities, eids, aliases, fresh } = await minted(
       bundles,
       vocab,
       key,
@@ -1492,6 +1502,7 @@ export let reach = (words: Words): Reach => {
     return {
       parts: [...parts].map(([member, entities]) => ({ member, entities })),
       aliases,
+      fresh,
     }
   }
 
@@ -1515,7 +1526,7 @@ export let reach = (words: Words): Reach => {
     if (!bundles.length) {
       return { bundles: [], aliases: {}, where: '' }
     }
-    let { parts, aliases } = await routed(
+    let { parts, aliases, fresh } = await routed(
       members,
       named,
       bundles,
@@ -1539,15 +1550,20 @@ export let reach = (words: Words): Reach => {
     })
     let applied = outs.flat()
     if (!check) {
+      let born = new Map<string, string[]>()
       for (let { member, entities } of parts) {
         for (let e of entities) {
-          let h = homes.get(e.entity.eid)
-          if (dead(e)) homes.delete(e.entity.eid)
-          else if (h && !h.ats.includes(seat(member))) {
-            h.ats = [...h.ats, seat(member)]
+          let eid = e.entity.eid
+          let h = homes.get(eid)
+          if (dead(e)) homes.delete(eid)
+          else if (h) {
+            if (!h.ats.includes(seat(member))) h.ats = [...h.ats, seat(member)]
+          } else if (fresh.has(eid)) {
+            born.set(eid, [...born.get(eid) ?? [], seat(member)])
           }
         }
       }
+      for (let [eid, ats] of born) learn(eid, ats, null)
     }
     // Where a `$alias` landed. A member may put a bundle somewhere other than
     // the id minted for it: one carrying a name somebody already holds is a
@@ -1690,10 +1706,14 @@ let minted = async (
   held: (eids: string[]) => Promise<Bundle[]>,
 ) => {
   let ordinal = 0
-  let mint = () =>
-    key
+  let fresh = new Set<string>()
+  let mint = () => {
+    let eid = key
       ? derivedEid(JSON.stringify(['outbox', key, ordinal++]))
       : crypto.randomUUID()
+    fresh.add(eid)
+    return eid
+  }
   let stated = bundles.map((e): Bundle => {
     let eid = e.entity?.eid
     if (typeof eid == 'string') return e
@@ -1755,5 +1775,5 @@ let minted = async (
         : {}),
     }
   })
-  return { entities, eids, aliases }
+  return { entities, eids, aliases, fresh }
 }
