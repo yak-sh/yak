@@ -10,7 +10,8 @@ import type { mountVoice, voicePage } from './operator-voice-browser.ts'
 import { panelLink } from './operator-panel-view.ts'
 import type { VocabDoc } from '@yaks/vocab'
 import { entityPopups, openEntity } from '@yaks/ux/entity-popup-browser'
-import type { ReplyReference } from './entry-actions.ts'
+import { askTarget } from '@yaks/ux/context-menu-browser'
+import { entityReference, type ReplyReference } from './entry-actions.ts'
 import { entryPresses } from './entry-actions-browser.ts'
 import { chatPath } from './routes.ts'
 import { lightboxes } from '@yaks/ux/lightbox-browser'
@@ -161,6 +162,7 @@ export let mountPanel = (
   let mine = (slug?: string) => !app || slug == app.slug
   let signal = new AbortController()
   let doc = document
+  doc.documentElement.dataset.operatorName = panel.asking.operator
   let element = <T extends HTMLElement = HTMLElement>(selector: string) =>
     doc.querySelector<T>(selector)!
   let box = element('[data-conversation]')
@@ -466,6 +468,10 @@ export let mountPanel = (
     drafts,
     onSend: write,
   })
+  let attachEntity = (entity?: { eid?: unknown; title?: unknown }) => {
+    let reference = entityReference(entity?.eid, entity?.title)
+    if (reference) boxed.quote(reference)
+  }
   entryPresses(doc, {
     quote: boxed.quote,
     link: (id) =>
@@ -604,6 +610,7 @@ export let mountPanel = (
     shown = event.data.open === true
     if (!shown && was) turns.obscured()
     page = pageContext(event.data.page, pages)
+    if (app && shown && page) attachEntity(event.data.entity)
     voice?.page(page)
     if (shown && !was && !problem.hidden) readAgain()
     newest()
@@ -611,6 +618,7 @@ export let mountPanel = (
   // A link opens in a tab of its own, apart from the space picker's, which
   // opens the chat again in this frame in the space chosen.
   doc.addEventListener('click', (event) => {
+    attachEntity(askTarget(event.target))
     let link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
     if (
       !link || event.defaultPrevented || link.closest('.Toast') ||
@@ -673,6 +681,6 @@ export let mountPanel = (
   }, signal.signal)
   showImages()
   box.hidden = false
-  post('ready')
+  post('ready', { operator: panel.asking.operator })
   newest()
 }

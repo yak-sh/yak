@@ -164,7 +164,11 @@ export let pencil = async (
   req: Request,
   env: Env,
 ): Promise<Record<string, string> | null> => {
-  let { edit, skin, person, sidecar } = await cornerAt(req, env, homeTarget)
+  let { edit, operator, skin, person, sidecar } = await cornerAt(
+    req,
+    env,
+    homeTarget,
+  )
   let fold = person
     ? sidecarFoldAttrs(person, sidecar, ACCOUNT_SIDECAR_FOLD)
     : null
@@ -173,6 +177,7 @@ export let pencil = async (
       ...fold,
       'data-yak-at': '/',
       'data-yak-edit': edit,
+      ...operator && { 'data-operator-name': operator },
       'data-yak-sidecar': sidecarScript(skin),
       'data-yak-api': HOME_API,
       'data-yak-interaction': INTERACTION_PATH,

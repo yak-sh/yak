@@ -38,6 +38,19 @@ export type Entry = {
 /** A reply quotes a message. A question about an entity carries its display label. */
 export type ReplyReference = Pick<Entry, 'id' | 'text'> & { entity?: true }
 
+/** A menu selection crossing from an app into the conversation. Keep the
+ * identifier separate from its display label and from draft key separators. */
+export let entityReference = (
+  id: unknown,
+  text: unknown,
+): ReplyReference | undefined => {
+  if (
+    typeof id != 'string' || !/^[\w-]{1,64}$/.test(id) ||
+    typeof text != 'string' || !text.trim()
+  ) return
+  return { id, text: text.trim(), entity: true }
+}
+
 /** What can be done with a line: copy its words, reply to it,
  * copy a link to it, and hide it or bring it back. */
 export let entryActions = (e: Entry): Actions => ({

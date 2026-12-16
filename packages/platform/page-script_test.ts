@@ -39,7 +39,7 @@ let page = () =>
     badgeOut,
     '/a/',
     1,
-    { badge: '/a/', edit: '/edit' },
+    { badge: '/a/', edit: '/edit', operator: 'Elihu' },
     (e) => failures.push(e),
   )
 let partial = await page()
@@ -49,6 +49,7 @@ test('a missing badge leaves the reporter, release listener and Operator working
   equal(failures.length, 1)
   equal(partial.tags.includes("void '/report.js'"), true)
   equal(partial.tags.includes('data-yak-edit="/edit"'), true)
+  equal(partial.tags.includes('data-operator-name="Elihu"'), true)
   equal(partial.tags.includes('data-yak-badge'), false)
   equal(partial.hashes.length, recovered.hashes.length - 1)
 })

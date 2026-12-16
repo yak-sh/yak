@@ -921,6 +921,7 @@ let sidecarOf = (who: Who) =>
 /** The address the edit mode uses for the Operator and its app chat panel. */
 export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
   edit: editOf(space, app, env, who),
+  operator: space.operator,
   repair: !!who.role && !who.guest && !sandboxed(app),
   ...who.skin ? { skin: who.skin } : {},
   ...sidecarOf(who),
@@ -940,7 +941,13 @@ export let cornerAt = async (
     } | null
   >,
 ) => {
-  let none = { edit: null, skin: undefined, person: null, sidecar: undefined }
+  let none = {
+    edit: null,
+    operator: undefined,
+    skin: undefined,
+    person: null,
+    sidecar: undefined,
+  }
   let person = await sessionPerson(req, env)
   if (!person) return none
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {

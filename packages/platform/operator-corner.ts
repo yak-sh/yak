@@ -10,6 +10,7 @@ import { heard, replied } from '@yaks/extension/frame'
 import { camera } from '@yaks/feedback/capture'
 import { bindHighlights } from '@yaks/ux/highlight'
 import { screenSummary } from '@yaks/ux/screen'
+import { askTarget, contextMenus } from '@yaks/ux/context-menu-browser'
 import type { Bound, Change } from '@yaks/ux/sidecar'
 import { slideAddress } from '@yaks/ui/slide'
 import { attentive, editing } from './operator-go-browser.ts'
@@ -71,15 +72,22 @@ export let operatorCorner = (
   let ready = false
   let restored = false
   let page = context()
-  let post = () =>
+  // Hold the selection until the chat is ready, including across a renewed
+  // ticket. Later view changes must leave the person's draft alone.
+  let selected: ReturnType<typeof askTarget>
+  let post = () => {
+    let entity = ready && open && selected
     frame.contentWindow?.postMessage({
       name: PANEL_MESSAGE,
       type: 'view',
       open,
+      ...entity ? { entity } : {},
       // Its size, so the panel draws a message's picture at once.
       page: { ...page, viewport: viewportOf(win) },
       chat: ask,
     }, platform)
+    if (entity) selected = undefined
+  }
   let launch = () => {
     ready = false
     frame.src = api + 'api' + PANEL_START
@@ -123,6 +131,9 @@ export let operatorCorner = (
     ) return
     switch (event.data.type) {
       case 'ready':
+        if (event.data.operator) {
+          doc.documentElement.dataset.operatorName = event.data.operator
+        }
         restored = false
         ready = true
         post()
@@ -206,6 +217,14 @@ export let operatorCorner = (
     if (now != (was.open == CHAT)) show(now, now ? context() : page)
   }
   win.addEventListener('message', tell)
+  contextMenus(doc)
+  doc.addEventListener('click', (e) => {
+    let entity = askTarget(e.target)
+    if (!entity) return
+    selected = entity
+    if (open) show(true, context())
+    else side.move({ type: 'open', name: CHAT })
+  })
   win.addEventListener('popstate', moved)
   win.addEventListener('hashchange', moved)
   let navigation = (win as Window & { navigation?: EventTarget }).navigation

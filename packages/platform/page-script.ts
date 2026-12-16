@@ -60,6 +60,8 @@ export type Scripts = {
   byline?: string
   draft?: string
   edit?: string | null
+  /** The Operator's name in entity menus, available before the chat loads. */
+  operator?: string
   /** Signed-in members follow a failure they encountered in this page. */
   repair?: boolean
   repairKey?: string
@@ -154,6 +156,7 @@ export let pageScript = async (
     preview,
     byline,
     edit,
+    operator,
     repair,
     repairKey,
     skin,
@@ -239,6 +242,7 @@ export let pageScript = async (
     if (edit) {
       add('edit.js', {
         'data-yak-edit': edit,
+        ...operator && { 'data-operator-name': operator },
         'data-yak-sidecar': sidecarScript(skin),
         'data-yak-interaction': timings,
         ...fold,
