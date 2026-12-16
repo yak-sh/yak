@@ -14,16 +14,25 @@
  * kept in its transcript and sent nowhere ({@link passes}). */
 export let PASS = '(listening)'
 
-/** Whether an answer is {@link PASS}, which no channel sends.
+/** Whether an answer is {@link PASS}, which no channel sends, or a sentinel
+ * a model writes in its place to say nothing: `NO_REPLY` and its variants,
+ * with or without brackets, in any case.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { passes } from '@yaks/session/turn'
  * equal(passes(' (listening)\n'), true)
+ * equal(passes('(NO_REPLY)'), true)
+ * equal(passes('NO_REPLY'), true)
+ * equal(passes('[no reply]'), true)
+ * equal(passes('No-reply.'), true)
  * equal(passes('Sure, (listening) to you.'), false)
+ * equal(passes('No reply came from them yet.'), false)
  * ```
  */
-export let passes = (text: string): boolean => text.trim() == PASS
+export let passes = (text: string): boolean => QUIET.test(text.trim())
+
+let QUIET = /^[([{<]?\s*(listening|no[\s_-]*reply)\s*[)\]}>]?\.?$/i
 
 /** Whether `text` names the listener by one of `names`, as words of their
  * own, in any case: how a channel without mentions (a group text) knows the
