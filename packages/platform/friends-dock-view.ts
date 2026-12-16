@@ -547,6 +547,7 @@ export let dock = (view: DockView) =>
       hidden: true,
       'aria-label': 'Friends',
       'data-pane': FRIENDS_TAB,
+      'data-first-field': '#friend-email, #dock-say',
       'data-friends-dock': JSON.stringify(view),
     },
     ...dockView(view, undefined, []).pane,

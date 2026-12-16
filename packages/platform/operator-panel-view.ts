@@ -117,7 +117,11 @@ export let panelView = (
 ) =>
   h(
     Sidecar.Content,
-    { className: 'OperatorPanel_Chat', 'aria-label': 'Operator chat' },
+    {
+      className: 'OperatorPanel_Chat',
+      'aria-label': 'Operator chat',
+      'data-first-field': '[data-ask] [name=say]',
+    },
     h(EntityPopup, null),
     h(LightboxShell, null),
     space &&

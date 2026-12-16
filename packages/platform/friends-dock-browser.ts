@@ -20,10 +20,8 @@ import { overlays } from '@yaks/ui/overlays'
  * conversation is not on screen raises a quiet toast and the tab's count,
  * never a dialog.
  *
- * While the pane is open it holds the page to what a person sees, as the
- * Operator's chat does (@yaks/ux/conversation `fit`): a phone's keyboard
- * shortens the panel rather than scrolling the page, so the box sits on the
- * keyboard, and a conversation at its newest stays there as it shortens. At
+ * The sidecar keeps the open pane above a phone's keyboard. A
+ * conversation at its newest stays there as it shortens. At
  * a phone's width the open pane is a sheet of its own, and the phone's
  * back closes it: opening it adds a step to history at the same address,
  * which navigation leaves be, and closing it any other way takes that step
@@ -36,10 +34,9 @@ import { createElement as h, Fragment } from 'react'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { hold, morph, PAGE } from '@yaks/ui/navigate'
-import { fit } from '@yaks/ux/conversation'
 import { type Anchored, anchored } from '@yaks/ux/anchored'
 import { composing } from '@yaks/ux/composer'
-import { type Change, sidecar } from '@yaks/ux/sidecar'
+import { type Change, focusFirstField, sidecar } from '@yaks/ux/sidecar'
 import {
   accountWords,
   FRIEND_MESSAGES,
@@ -125,8 +122,6 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let listed = () => friends.ready ? friendsOf(friends.value) : undefined
   let body = () => root.querySelector<HTMLElement>('[data-dock-said]')
   let win = doc.defaultView
-  // What holds the page to what a person sees while the panel is open.
-  let unfit = () => {}
   // The open conversation, held where its reader is (@yaks/ux/anchored):
   // at its newest as it opens.
   let list: { at: HTMLElement; held: Anchored } | undefined
@@ -254,11 +249,9 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
 
   let open = (friend: string | undefined, name?: string) => {
     at = { friend, name }
-    if (!shown()) side.move({ type: 'open', name: FRIENDS_TAB })
+    if (!shown()) return side.move({ type: 'open', name: FRIENDS_TAB })
     draw()
-    if (friend && globalThis.matchMedia?.('(pointer: fine)').matches) {
-      field?.el.focus()
-    }
+    focusFirstField(root)
   }
 
   let fromAddress = () => {
@@ -393,14 +386,8 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     let was = opened
     opened = (e as CustomEvent<Change>).detail.state.open == FRIENDS_TAB
     if (opened == was) return
-    if (opened) {
-      unfit = fit(doc)
-      step()
-    } else {
-      unfit()
-      unfit = () => {}
-      unstep()
-    }
+    if (opened) step()
+    else unstep()
     if (opened) at.toast = undefined
     draw()
   }
@@ -443,7 +430,6 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     win?.removeEventListener('popstate', popped)
     win?.removeEventListener('hashchange', fromAddress)
     list?.held.stop()
-    unfit()
     field?.stop()
     for (let stop of off) stop()
     friends.close()

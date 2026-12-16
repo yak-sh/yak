@@ -55,6 +55,7 @@ export let appSidecarView = () =>
         hidden: true,
         'aria-label': 'Friends',
         'data-pane': `${FRIENDS_TAB} ${INVITE_TAB}`,
+        'data-first-field': 'iframe[data-pane-ready]',
       }),
       h(Sidecar.Pane, {
         id: pane(CHAT),
@@ -63,6 +64,7 @@ export let appSidecarView = () =>
         hidden: true,
         'aria-label': 'Chat with the Operator',
         'data-pane': CHAT,
+        'data-first-field': 'iframe[data-pane-ready]',
       }),
       feedbackPane(),
     ),

@@ -14,7 +14,7 @@
  *
  * @module
  */
-import type { Bound, Change } from '@yaks/ux/sidecar'
+import { type Bound, type Change, paneFrame } from '@yaks/ux/sidecar'
 import {
   FACE,
   FRIENDS_MESSAGE,
@@ -56,12 +56,12 @@ export let friendsCorner = ({ pane, tab, side, platform }: Corner) => {
     'sandbox',
     'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation',
   )
-  let ready = false
+  let channel = paneFrame(frame, origin, FRIENDS_MESSAGE)
   // Of the tabs sharing the pane, `open` if it is one, and the one open.
   let ours = (open?: string) => open && names.includes(open) ? open : null
   let opened = () => ours(side.state().open)
   let post = () =>
-    ready && frame.contentWindow?.postMessage(
+    channel.ready && frame.contentWindow?.postMessage(
       { name: FRIENDS_MESSAGE, type: 'view', open: opened() },
       origin,
     )
@@ -73,7 +73,7 @@ export let friendsCorner = ({ pane, tab, side, platform }: Corner) => {
     ) return
     switch (d.type) {
       case 'ready':
-        ready = true
+        channel.ready = true
         post()
         break
       case 'tab':

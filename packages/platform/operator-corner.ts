@@ -11,7 +11,7 @@ import { camera } from '@yaks/feedback/capture'
 import { bindHighlights } from '@yaks/ux/highlight'
 import { screenSummary } from '@yaks/ux/screen'
 import { askTarget, contextMenus } from '@yaks/ux/context-menu-browser'
-import type { Bound, Change } from '@yaks/ux/sidecar'
+import { type Bound, type Change, paneFrame } from '@yaks/ux/sidecar'
 import { slideAddress } from '@yaks/ui/slide'
 import { attentive, editing } from './operator-go-browser.ts'
 import { destination, goUrl, type Home } from './operator-go.ts'
@@ -69,14 +69,14 @@ export let operatorCorner = (
     'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox',
   )
   let open = false
-  let ready = false
+  let channel = paneFrame(frame, platform, PANEL_MESSAGE)
   let restored = false
   let page = context()
   // Hold the selection until the chat is ready, including across a renewed
   // ticket. Later view changes must leave the person's draft alone.
   let selected: ReturnType<typeof askTarget>
   let post = () => {
-    let entity = ready && open && selected
+    let entity = channel.ready && open && selected
     frame.contentWindow?.postMessage({
       name: PANEL_MESSAGE,
       type: 'view',
@@ -89,7 +89,7 @@ export let operatorCorner = (
     if (entity) selected = undefined
   }
   let launch = () => {
-    ready = false
+    channel.ready = false
     frame.src = api + 'api' + PANEL_START
   }
   let waiting = (on: boolean) => {
@@ -106,7 +106,7 @@ export let operatorCorner = (
     try {
       win.sessionStorage.setItem(key, String(open))
     } catch { /* optional storage */ }
-    if (ready) post()
+    if (channel.ready) post()
   }
   let capture = async (id: string, screen: boolean) => {
     let current = context()
@@ -135,7 +135,7 @@ export let operatorCorner = (
           doc.documentElement.dataset.operatorName = event.data.operator
         }
         restored = false
-        ready = true
+        channel.ready = true
         post()
         break
       case 'restore':
@@ -207,7 +207,7 @@ export let operatorCorner = (
     let next = context()
     if (next.page == page.page && next.title == page.title) return
     page = next
-    if (ready) post()
+    if (channel.ready) post()
   }
   // The side-car opened the pane or shut it: the context is the page as it
   // stood when its tab was pressed.
@@ -246,7 +246,7 @@ export let operatorCorner = (
   try {
     kept = win.sessionStorage.getItem(key) == 'true'
   } catch { /* optional storage */ }
-  if (kept) side.move({ type: 'open', name: CHAT })
+  if (kept) side.move({ type: 'open', name: CHAT, focus: false })
   else show(false)
 }
 

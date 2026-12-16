@@ -11,7 +11,7 @@
  * @module
  */
 import { inPage } from '@yaks/ui/in-page'
-import { type Change, sidecar } from '@yaks/ux/sidecar'
+import { type Change, focusFirstField, sidecar } from '@yaks/ux/sidecar'
 import {
   FACE,
   FRIENDS_MESSAGE,
@@ -66,12 +66,23 @@ export let relay = (doc: Document = document): () => void => {
   let heard = (e: MessageEvent) => {
     if (
       e.source != win.parent || e.origin != to ||
-      e.data?.name != FRIENDS_MESSAGE || e.data.type != 'view'
+      e.data?.name != FRIENDS_MESSAGE
     ) return
+    if (e.data.type == 'focus') {
+      let pane = paneOf(side.state().open)
+      if (pane) focusFirstField(pane)
+      return
+    }
+    if (e.data.type != 'view') return
     let open = viewed(e.data.open)
     wanted = paneOf(open) ? open : undefined
     if (wanted != side.state().open) {
-      side.move(wanted ? { type: 'open', name: wanted } : { type: 'close' })
+      // The parent knows when the frame's entrance has finished.
+      side.move(
+        wanted
+          ? { type: 'open', name: wanted, focus: false }
+          : { type: 'close' },
+      )
     }
   }
   let moved = (e: Event) => {

@@ -23,6 +23,7 @@ export let feedbackPane = (): ReactNode =>
     hidden: true,
     'aria-label': 'Feedback and support',
     'data-pane': FEEDBACK,
+    'data-first-field': '.Composer_Field',
     'data-private': '',
     'data-replay-block': '',
   })

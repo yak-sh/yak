@@ -45,6 +45,13 @@ that single frame. A pane in an iframe uses `Sidecar.Content` to get the same
 control sizes even when the host app has a different root font size. Use
 `Composer` for the field and send button together.
 
+For a pane that opens ready to type, set `data-first-field` on the pane to the
+field's selector, such as `.Composer_Field`. The kit waits for the opening
+motion and the field, then focuses it without scrolling. For a frame, use
+`iframe[data-pane-ready]` on the outer pane and name the field on the inner
+pane. Wire `paneFrame` and `focusFirstField` from `@yaks/ux/sidecar` into the
+frame's trusted message channel.
+
 ## Card title bars
 
 Give `Card` the content of its title bar. The title wraps above its subtitle and

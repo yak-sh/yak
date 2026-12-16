@@ -12,6 +12,7 @@
   position: fixed;
   right: var(--sidecar-edge);
   bottom: calc(var(--sidecar-foot) + var(--sidecar-lift, 0px));
+  translate: var(--sidecar-shift, none);
   z-index: 60;
   display: grid;
   justify-items: end;
@@ -46,7 +47,7 @@
 .Sidecar_Panes {
   /* The room over the bar: the window, less its foot and lift, the bar, the
      gap and what a page keeps at its head (--sidecar-top). */
-  --sidecar-room: calc(100dvh - var(--sidecar-foot) - var(--sidecar-lift,
+  --sidecar-room: calc(var(--viewport-height, 100dvh) - var(--sidecar-foot) - var(--sidecar-lift,
     0px) - var(--sidecar-height) - .75rem - var(--sidecar-top, 4rem));
   display: grid;
   width: min(24rem, 100vw - 2 * var(--sidecar-edge));

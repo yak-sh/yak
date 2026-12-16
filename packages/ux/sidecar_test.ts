@@ -90,6 +90,98 @@ let page = (fold?: SidecarFold, send?: SaveFold) => {
   return { document, root, press, shown, bound: bindSidecar(root, send) }
 }
 
+let writing = () => {
+  let { document, root, bound, press } = page()
+  let pane = root.querySelector<HTMLElement>('[data-pane=setup]')!
+  pane.dataset.firstField = '#write'
+  pane.innerHTML = '<input type=search><textarea id=write></textarea>'
+  let field = pane.querySelector('textarea')!
+  let calls: (FocusOptions | undefined)[] = []
+  field.focus = (options) => calls.push(options)
+  return {
+    pane,
+    field,
+    calls,
+    bound,
+    document,
+    toggle: () => press('[data-item=setup]'),
+  }
+}
+
+let settled = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+test('a pane waits for entry before focusing the named field without scrolling', async () => {
+  let { pane, calls, bound, toggle } = writing()
+  let motion = Promise.withResolvers<void>()
+  Object.assign(pane, { getAnimations: () => [{ finished: motion.promise }] })
+  toggle()
+  equal(calls, [])
+  motion.resolve()
+  await settled()
+  equal(calls, [{ preventScroll: true }])
+  bound.stop()
+})
+
+test('closing during entry cancels focus even when the animation finishes', async () => {
+  let { pane, calls, bound, toggle } = writing()
+  let motion = Promise.withResolvers<void>()
+  Object.assign(pane, { getAnimations: () => [{ finished: motion.promise }] })
+  toggle()
+  toggle()
+  motion.resolve()
+  await settled()
+  equal(calls, [])
+  bound.stop()
+})
+
+test('a delayed field waits for the entrance its arrival starts', async () => {
+  let { pane, field, calls, bound, toggle } = writing()
+  field.remove()
+  toggle()
+  let motion = Promise.withResolvers<void>()
+  Object.assign(pane, { getAnimations: () => [{ finished: motion.promise }] })
+  pane.append(field)
+  await settled()
+  equal(calls, [])
+  motion.resolve()
+  await settled()
+  equal(calls, [{ preventScroll: true }])
+  bound.stop()
+})
+
+test('a delayed field takes focus just once and only for the current opening', async () => {
+  let { pane, field, calls, bound, toggle } = writing()
+  field.remove()
+  toggle()
+  toggle()
+  pane.append(field)
+  await settled()
+  equal(calls, [])
+  field.remove()
+  toggle()
+  pane.append(field)
+  await settled()
+  pane.append('Reply received')
+  await settled()
+  equal(calls, [{ preventScroll: true }])
+  bound.stop()
+})
+
+test('a restored pane or a person choosing another field cancels automatic focus', async () => {
+  let { pane, field, calls, bound, toggle, document } = writing()
+  bound.move({ type: 'open', name: 'setup', focus: false })
+  toggle()
+  field.remove()
+  toggle()
+  pane.querySelector('input')!.dispatchEvent(
+    new document.defaultView!.Event('focusin', { bubbles: true }),
+  )
+  pane.append(field)
+  await settled()
+  equal(calls, [])
+  bound.stop()
+})
+
 test('a saved fold survives scrolling and temporarily opened panes', () => {
   let { root, bound, shown } = page({ tucked: true, at: 1 })
   try {

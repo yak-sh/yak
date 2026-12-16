@@ -138,3 +138,22 @@ test('a page framed by a hostname not the platform’s tells it nothing', async 
   let f = await framed('https://shop.example.com')
   equal(f.told(), [])
 })
+
+test('the framed dock waits for its parent before focusing the open Add field', async () => {
+  let f = await framed()
+  let focused: (FocusOptions | undefined)[] = []
+  let request = { name: FRIENDS_MESSAGE, type: 'focus' }
+  let field = f.car().root.querySelector<HTMLInputElement>('#friend-email')!
+  field.focus = (options) => focused.push(options)
+  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'friends' })
+  await Promise.resolve()
+  f.say(request, 'https://evil.com')
+  equal(focused, [])
+  f.say(request)
+  equal(focused, [{ preventScroll: true }])
+  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: 'invite' })
+  f.say(request)
+  f.say({ name: FRIENDS_MESSAGE, type: 'view', open: null })
+  f.say(request)
+  equal(focused.length, 1)
+})

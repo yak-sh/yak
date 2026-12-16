@@ -4,6 +4,8 @@
  * share a pane by listing their names in its `data-pane`.
  * Use `Sidecar.Content` at the root of a pane's iframe to give it the
  * same control and text sizes as a pane in the page.
+ * On a pane for typing, `data-first-field` selects the field to focus
+ * after opening, including a composer loaded on demand.
  *
  * @yaks/ux/sidecar moves the selection (`data-open`), slides panes in
  * tab order (`data-slide`) and folds the pill into the yak (`data-tucked`).
@@ -25,6 +27,7 @@ import { block, type Part, type Props } from './el.ts'
 import { withContents } from './container.ts'
 import { Badge } from './Badge.ts'
 import { Button } from './Button.ts'
+import { Composer } from './Composer.ts'
 import { Dock } from './Dock.ts'
 import { Dot } from './Dot.ts'
 import { Field } from './Field.ts'
@@ -198,6 +201,25 @@ let TABS: Tab[] = [
 let paneWords = (words: string) =>
   h('p', { style: { margin: 0, padding: '1rem' } }, words)
 
+let chatPane = () => [
+  h(Dock.Body, { key: 'history', style: { flex: 1 } }, 'How can I help?'),
+  h(
+    Dock.Foot,
+    { key: 'write' },
+    h(
+      Composer,
+      null,
+      h(Composer.Field, {
+        lines: true,
+        placeholder: 'Message the Operator',
+        'aria-label': 'Message the Operator',
+        'data-example': 'focus',
+      }),
+      h(Composer.Send, { type: 'button' }, 'Send'),
+    ),
+  ),
+]
+
 let editPane = (changed: boolean) =>
   h(
     Sidecar.Edit,
@@ -246,6 +268,7 @@ let drawn = (
           id: pane(open),
           mod: open == 'chat' ? 'tall' : undefined,
           'data-pane': open,
+          'data-first-field': open == 'chat' ? '.Composer_Field' : undefined,
           role: 'tabpanel',
           empty: empty && paneWords(empty),
         },
@@ -253,6 +276,8 @@ let drawn = (
           ? null
           : open == 'edit'
           ? editPane(!!changed)
+          : open == 'chat'
+          ? chatPane()
           : paneWords('What the tab opens'),
       ),
     ),
@@ -305,7 +330,7 @@ export let specimens = (): Specimen[] => [
     'Sidecar, an empty pane',
     drawn({ open: 'friends', empty: 'No friends yet.' }),
   ],
-  ['Sidecar, a tall pane', drawn({ open: 'chat' })],
+  ['Sidecar, a tall pane ready to type', drawn({ open: 'chat' })],
   ['Sidecar, editing', drawn({ open: 'edit' })],
   ['Sidecar, changes to save', drawn({ open: 'edit', changed: true })],
   ['Sidecar, a toast over the tabs', drawn({ toast: true })],

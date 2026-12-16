@@ -16,20 +16,27 @@ export let LEAVING = 'data-leaving'
 /** The mark of a list whose rows arrive and leave as a person watches. */
 export let ARRIVE = 'data-arrive'
 
-// What plays on `el` and ends: a pulse that breathes forever is not waited on.
-let ending = (el: Element) =>
-  (el.getAnimations?.() ?? []).filter((a) =>
+/** Run after the element's finite animations settle, immediately when
+ * there are none. Ignore continuous effects such as a breathing pulse. */
+export let afterMotion = (
+  el: Element,
+  run: () => void,
+): Promise<void> | undefined => {
+  let ends = (el.getAnimations?.() ?? []).filter((a) =>
     a.effect?.getTiming().iterations != Infinity
   )
+  if (ends.length) {
+    return Promise.allSettled(ends.map((a) => a.finished)).then(run)
+  }
+  run()
+}
 
 /** Mark `el` leaving and call `gone` once its way out has played: at once,
  * in the same turn, where there is nothing to play. A leave taken back
  * (`stay`) before then is never gone. */
 export let depart = (el: Element, gone: () => void): void => {
   el.setAttribute(LEAVING, '')
-  let ends = ending(el)
-  if (!ends.length) return gone()
-  void Promise.all(ends.map((a) => a.finished.catch(() => {}))).then(() => {
+  void afterMotion(el, () => {
     if (el.hasAttribute(LEAVING)) gone()
   })
 }

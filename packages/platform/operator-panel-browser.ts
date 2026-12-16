@@ -25,6 +25,7 @@ import {
 } from './operator-go-browser.ts'
 import { destination, type Go, goUrl } from './operator-go.ts'
 import { layer } from '@yaks/ux/keys'
+import { focusFirstField } from '@yaks/ux/sidecar'
 import { BROWSER_ZONE } from './local-time.ts'
 import { pageDrafts } from './operator-drafts-browser.ts'
 import type { ChatMark } from './operator-replies.ts'
@@ -605,6 +606,10 @@ export let mountPanel = (
     ) return
     if (event.data.type == 'snapshot') return receive(event.data)
     if (event.data.type == 'answer') return lent.answered(event.data.answer)
+    if (event.data.type == 'focus') {
+      if (shown) focusFirstField(element('.Sidecar_Content'))
+      return
+    }
     if (event.data.type != 'view') return
     let was = shown
     shown = event.data.open === true

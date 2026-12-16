@@ -18,7 +18,9 @@
  *
  * @module
  */
+import { afterMotion } from '@yaks/ui/motion'
 import { layer } from './keys.ts'
+import { bindPaneViewport, paneVisible } from './pane-viewport.ts'
 import { bindFold, presentFold, type SaveFold } from './sidecar-fold.ts'
 
 /** Which pane is open, whether the tabs are folded into the yak, and the
@@ -38,7 +40,7 @@ export type Move =
   | { type: 'tuck' }
   | { type: 'scroll'; down: boolean }
   | { type: 'close' }
-  | { type: 'open'; name: string }
+  | { type: 'open'; name: string; focus?: boolean }
   | { type: 'fold'; tucked: boolean }
 
 /** The state after `move`. A tab opens its pane, or shuts it if it is the
@@ -95,6 +97,93 @@ let FOLD = 80
 let PANE = '.Sidecar_Pane'
 let ITEM = '.Sidecar_Item'
 
+/** A framed pane receives focus over its existing trusted channel. Mark it
+ * ready in the same turn that sends its view. The observer will request
+ * focus after that view is posted. */
+export let paneFrame = (
+  frame: HTMLIFrameElement,
+  origin: string,
+  name: string,
+): { ready: boolean } => {
+  frame.addEventListener(
+    'sidecar-focus',
+    () => frame.contentWindow?.postMessage({ name, type: 'focus' }, origin),
+  )
+  return {
+    get ready() {
+      return frame.hasAttribute('data-pane-ready')
+    },
+    set ready(value: boolean) {
+      frame.toggleAttribute('data-pane-ready', value)
+    },
+  }
+}
+
+let firstField = (pane: HTMLElement) => {
+  let selector = pane.dataset.firstField
+  if (!selector || pane.hidden) return
+  let field = pane.querySelector<HTMLElement>(selector)
+  if (
+    field && !field.matches(':disabled') && !field.closest('[hidden], [inert]')
+  ) return field
+}
+
+/** The pane names its own writing field. Never guess from DOM order, which
+ * may put a search box, attachment or editable quote ahead of it. */
+export let focusFirstField = (pane: HTMLElement): boolean => {
+  let field = firstField(pane)
+  if (!field) return false
+  if (paneVisible(field)) {
+    if (field.localName == 'iframe') {
+      let win = field.ownerDocument.defaultView
+      field.dispatchEvent(
+        new (win?.CustomEvent ?? CustomEvent)('sidecar-focus'),
+      )
+    } else field.focus({ preventScroll: true })
+  }
+  return true
+}
+
+// A lazy composer can start the pane's animation when it arrives. Wait for
+// the field first, then for motion, and let a later user action win.
+let entering = (pane: HTMLElement) => {
+  let doc = pane.ownerDocument
+  let observer: MutationObserver | undefined
+  let cancelled = false
+  let stop = () => {
+    cancelled = true
+    observer?.disconnect()
+    doc.removeEventListener('pointerdown', stop, true)
+    doc.removeEventListener('focusin', stop, true)
+    doc.defaultView?.removeEventListener('blur', stop)
+  }
+  doc.addEventListener('pointerdown', stop, true)
+  doc.addEventListener('focusin', stop, true)
+  doc.defaultView?.addEventListener('blur', stop)
+  let ready = () => {
+    if (cancelled) return
+    if (firstField(pane)) {
+      observer?.disconnect()
+      void afterMotion(pane, () => {
+        if (cancelled) return
+        if (focusFirstField(pane)) stop()
+        else ready()
+      })
+      return
+    }
+    let Observer = doc.defaultView?.MutationObserver
+    if (!Observer) return stop()
+    observer ??= new Observer(ready)
+    observer.observe(pane, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['hidden', 'disabled', 'inert', 'data-pane-ready'],
+    })
+  }
+  ready()
+  return stop
+}
+
 // Whether `pane` answers the tab `name`, one of those its `data-pane` names.
 let answers = (pane: HTMLElement, name?: string) =>
   !!name && (pane.dataset.pane ?? '').split(/\s+/).includes(name)
@@ -117,6 +206,8 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
     tucked: root.hasAttribute('data-tucked'),
   }
   let unlayer: (() => void) | undefined
+  let cancelFocus: (() => void) | undefined
+  let unfit = bindPaneViewport(root)
 
   // Each shown tab's place counted out from the yak, which the fold's
   // beats run by.
@@ -166,19 +257,11 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
     name ? shownItems().findIndex((el) => el.dataset.item == name) : -1
   let going = (pane: HTMLElement) => {
     pane.setAttribute('data-going', '')
-    let ends = (pane.getAnimations?.() ?? []).filter((a) =>
-      a.effect?.getTiming().iterations != Infinity
-    )
-    let gone = () => {
+    return afterMotion(pane, () => {
       if (!pane.hasAttribute('data-going')) return
       pane.removeAttribute('data-going')
       if (!answers(pane, state.open)) pane.hidden = true
-    }
-    if (!ends.length) {
-      gone()
-      return
-    }
-    return Promise.allSettled(ends.map((a) => a.finished)).then(gone)
+    })
   }
   let play = (name: string) => {
     root.removeAttribute('data-yak')
@@ -232,12 +315,21 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
       fold.choose(state.tucked)
     }
     if (state.open == was.open && state.tucked == was.tucked) return
+    if (state.open != was.open) cancelFocus?.()
     let leaving = draw(was)
+    let open = state.open
     root.dispatchEvent(
       new (win?.CustomEvent ?? CustomEvent)<Change>('sidecar', {
         detail: { state, was, leaving },
       }),
     )
+    if (
+      open && open != was.open && state.open == open &&
+      (m.type == 'tab' || m.type == 'open' && m.focus !== false)
+    ) {
+      let pane = paneOf(open)
+      if (pane?.dataset.firstField) cancelFocus = entering(pane)
+    }
   }
 
   let fold = bindFold(
@@ -333,6 +425,8 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
     move,
     state: () => state,
     stop: () => {
+      cancelFocus?.()
+      unfit()
       fold?.stop()
       unlayer?.()
       watch?.disconnect()

@@ -18,6 +18,7 @@ let corner = async (origin = 'https://acme.yaks.app') => {
   let { document, window } = parseHTML(`<html><body>${html}</body></html>`)
   let win = Object.assign(new EventTarget(), {
     location: { origin },
+    MutationObserver: window.MutationObserver,
     CustomEvent: window.CustomEvent,
     Event: window.Event,
   })
@@ -78,15 +79,21 @@ test("the tab wears the frame's words and face, and the pane its size", async ()
 test('the frame is told when the pane opens and shuts once it is ready, and shuts it when the person did', async () => {
   let c = await corner()
   c.side.move({ type: 'tab', name: 'friends' })
+  await Promise.resolve()
   equal(c.told, [])
   c.say({ type: 'ready' })
+  await Promise.resolve()
   c.side.move({ type: 'close' })
   let view = (open: string | null) => ({
     name: FRIENDS_MESSAGE,
     type: 'view',
     open,
   })
-  equal(c.told, [view('friends'), view(null)])
+  equal(c.told, [
+    view('friends'),
+    { name: FRIENDS_MESSAGE, type: 'focus' },
+    view(null),
+  ])
   c.side.move({ type: 'tab', name: 'friends' })
   c.say({ type: 'close' })
   equal(c.side.state().open, undefined)
@@ -97,11 +104,12 @@ test('the gift tab opens the same frame at the invite, and the frame turns the p
   let gift = c.side.root.querySelector<HTMLElement>('[data-item="invite"]')!
   c.say({ type: 'ready' })
   c.side.move({ type: 'tab', name: 'invite' })
-  equal([c.pane.hidden, c.told.at(-1)], [false, {
+  equal(c.pane.hidden, false)
+  equal(c.told.slice(-2), [{
     name: FRIENDS_MESSAGE,
     type: 'view',
     open: 'invite',
-  }])
+  }, { name: FRIENDS_MESSAGE, type: 'focus' }])
   c.say({ type: 'open', tab: 'friends' })
   equal(c.side.state().open, 'friends')
   // The frame turns only the pane it fills, and only while it is open.

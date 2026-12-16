@@ -631,13 +631,32 @@ test("a dock framed in an app's side-car leaves history to its parent", async ()
   equal(ph!.steps(), [null])
 })
 
+test('Friends focuses Add, then the conversation, without refocusing on updates', async () => {
+  let d = await bound()
+  let focused: string[] = []
+  d.root.addEventListener(
+    'focusin',
+    (e) => focused.push((e.target as Element).id),
+  )
+  try {
+    d.toggle('open')
+    d.press('[data-dock-friend="person-bo"]')
+    await d.g.mutate(said('m1', 'person-bo', ME, 'Hi', 1))
+    await flush()
+    d.press('[data-dock-back]')
+    equal(focused, ['friend-email', 'dock-say', 'friend-email'])
+  } finally {
+    d.stop()
+  }
+})
+
 test('while the pane is open a keyboard shortens it to what shows, and the newest message stays in view', async () => {
   let ph: ReturnType<typeof phone>
   let d = await bound(
     said('m1', 'person-bo', ME, 'Hi', 1),
     (doc, made) => ph = phone(doc, made),
   )
-  let root = d.document.documentElement
+  let root = d.car().root
   let height = () => root.style.getPropertyValue('--viewport-height')
   d.toggle('open')
   d.press('[data-dock-friend="person-bo"]')

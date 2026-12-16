@@ -1,7 +1,9 @@
 // What the Operator's chat on an app's page tells its frame of the page.
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { sidecar } from '@yaks/ux/sidecar'
+import { appSidecarView } from './app-sidecar-view.ts'
 import { entityReference } from './entry-actions.ts'
 import { CHAT, operatorCorner } from './operator-corner.ts'
 import { pageContext, PANEL_MESSAGE, pictured } from './operator-panel.ts'
@@ -41,28 +43,30 @@ test("the page's size goes with the panel's view, so its picture is sized at onc
   equal(pictured(seen, 3)?.width, 1170)
 })
 
-let app = () => {
+let app = (restored = false) => {
   let { document, window } = parseHTML(`<html><body>
     <button data-ask-entity="lentil" data-ask-title="Lentil soup">Ask</button>
-    <aside><div class="Sidecar_Pane" data-pane="chat"></div>
-    <button class="Sidecar_Item" data-item="chat"></button></aside>
+    ${renderToStaticMarkup(appSidecarView())}
   </body></html>`)
   let location = new URL('https://ada.yaks.app/recipes/')
   let win = Object.assign(new EventTarget(), {
     location,
+    MutationObserver: window.MutationObserver,
     CustomEvent: window.CustomEvent,
     matchMedia: () => ({ matches: false }),
+    sessionStorage: { getItem: () => String(restored), setItem: () => {} },
   })
   Object.defineProperty(document, 'defaultView', { value: win })
-  let host = document.querySelector('aside')!
+  let host = document.querySelector<HTMLElement>('.Sidecar')!
   let side = sidecar(host)
   let platform = 'https://yaks.app'
+  let tab = host.querySelector<HTMLElement>('[data-item=chat]')!
   operatorCorner({
     host,
     side,
     api: location.pathname,
-    pane: host.querySelector('div')!,
-    tab: host.querySelector('button')!,
+    pane: host.querySelector<HTMLElement>('[data-pane=chat]')!,
+    tab,
     ask: platform + '/ada/operator?app=recipes',
     context: () => ({ page: location.href, title: 'Recipes' }),
   }, { warm: () => Promise.resolve(), take: () => Promise.resolve(null) })
@@ -71,38 +75,45 @@ let app = () => {
     page: { page: string }
     entity?: { eid: string; title: string }
   }[] = []
+  let sent: string[] = []
   let source = {
-    postMessage: (m: typeof views[number], to: string) =>
-      to == platform && views.push(m),
+    postMessage: (
+      m: typeof views[number] & { name: string; type: string },
+      to: string,
+    ) => {
+      if (to != platform || m.name != PANEL_MESSAGE) return
+      sent.push(m.type)
+      if (m.type == 'view') views.push(m)
+    },
   }
   Object.defineProperty(host.querySelector('iframe')!, 'contentWindow', {
     value: source,
   })
-  let ready = (origin: string) =>
+  let say = (type: string, origin = platform) =>
     win.dispatchEvent(Object.assign(new Event('message'), {
       source,
       origin,
-      data: { name: PANEL_MESSAGE, type: 'ready', operator: 'Elihu' },
+      data: { name: PANEL_MESSAGE, type, operator: 'Elihu' },
     }))
   return {
     ask: document.querySelector('button')!,
     side,
-    ready,
+    tab,
+    sent,
+    say,
     views,
     document,
     location,
-    platform,
   }
 }
 
-let corner = app()
 test('an app menu opens the chat and passes its entity only once, even when the frame is loading', () => {
-  let { ask, side, ready, views, document, location, platform } = corner
+  let { ask, side, say, views, document, location } = app()
   ask.click()
   equal(side.state().open, CHAT)
-  ready(location.origin)
+  say('ready', location.origin)
   equal(views, [])
-  ready(platform)
+  say('ready')
   equal(document.documentElement.dataset.operatorName, 'Elihu')
   equal(views[0].open, true)
   equal(views[0].page.page, location.href)
@@ -118,6 +129,34 @@ test('an app menu opens the chat and passes its entity only once, even when the 
     undefined,
     undefined,
   ])
+  side.stop()
+})
+
+test('the chat frame learns its view before taking focus, including after a ticket renewal', async () => {
+  let { tab, sent, say, side } = app()
+  tab.click()
+  await Promise.resolve()
+  equal(sent, [])
+  say('ready')
+  await Promise.resolve()
+  equal(sent, ['view', 'focus'])
+  tab.click()
+  say('renew')
+  tab.click()
+  await Promise.resolve()
+  equal(sent, ['view', 'focus', 'view'])
+  say('ready')
+  await Promise.resolve()
+  equal(sent.slice(-2), ['view', 'focus'])
+  side.stop()
+})
+
+test('a restored chat stays open without taking focus', async () => {
+  let { sent, say, side } = app(true)
+  say('ready')
+  await Promise.resolve()
+  equal(side.state().open, CHAT)
+  equal(sent, ['view'])
   side.stop()
 })
 
