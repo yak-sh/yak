@@ -469,7 +469,7 @@ export let runs = (
       // a new run does not undo what an earlier one was told.
       let instruction = [
         `Work ${name} in your own checkout. You already hold its claim under this session.`,
-        ...await briefs(graph, [on]),
+        ...await briefs(graph, session, [on]),
         str(args.instruction),
         words,
       ].filter(Boolean).join('\n\n')
