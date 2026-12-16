@@ -28,7 +28,7 @@ test('title bar search opens its own field, clears in place and returns on Escap
   open.click()
   equal(focused, ['field'])
   equal(open.getAttribute('aria-expanded'), 'true')
-  field.dispatchEvent(new Event('focusout', { bubbles: true }))
+  field.blur()
   equal(open.getAttribute('aria-expanded'), 'false')
   field.value = 'one'
   clear.click()
