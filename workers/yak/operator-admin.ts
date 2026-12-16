@@ -20,7 +20,7 @@ import { freePlan, standing } from './budget.ts'
 import { budgetLines, freeBudgetLine } from '@yaks/platform/budget'
 import { rate } from '@yaks/platform/fee'
 import { perUnit } from '@yaks/platform/price'
-import { refuse } from '@yaks/tools/arguments'
+import { refuse, rejected } from '@yaks/tools/arguments'
 import { feeOf } from './sell.ts'
 
 let text = (v: unknown) => typeof v == 'string' ? v.trim() : ''
@@ -80,7 +80,7 @@ let bugs = async (env: Env, params: Record<string, string>) => {
     undefined,
     go,
   )
-  if (!got.ok) throw Error(got.error)
+  if (!got.ok) throw rejected(got.status, got.error)
   return JSON.stringify(got.value)
 }
 

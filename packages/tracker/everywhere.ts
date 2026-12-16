@@ -3,6 +3,7 @@
 // lists the space trackers it has routed to; each is read in parallel through
 // the same scoped read, and its rows name the scope they came from.
 import type { Bundle } from '@yaks/graph'
+import { rejected } from '@yaks/tools/arguments'
 import { spaces } from './remote.ts'
 import { type Options, read } from './routes.ts'
 
@@ -45,7 +46,9 @@ export let everywhere = async (
 }
 
 /** A page of the bugs `query` answers in the tracker `scope` names, at most
- * `limit`; a refusal throws. */
+ * `limit`. The tracker's refusal of what was asked (a query it cannot
+ * compile, a bug it does not hold) throws as the caller's refusal, with its
+ * reason (@yaks/tools `rejected`); any other failure throws as ours. */
 export let bugsIn = async (
   options: Options,
   scope: string,
@@ -60,7 +63,7 @@ export let bugsIn = async (
     undefined,
     go,
   )
-  if (!got.ok) throw Error(got.error)
+  if (!got.ok) throw rejected(got.status, got.error)
   if (!Array.isArray(got.value)) throw Error('tracker answered no bug rows')
   return got.value as Bundle[]
 }
