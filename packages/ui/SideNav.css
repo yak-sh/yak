@@ -73,8 +73,8 @@
 .SideNav_Link-on {
   border-color: var(--border2);
 }
-/* The hover face stays equally clear of both sides of a group. */
-.SideNav_Edge .SideNav-column:not(.SideNav-alone) {
+/* Controls alongside the navigation use the same inset as its links. */
+.SideNav_Edge:has(.SideNav-column:not(.SideNav-alone)) {
   --nav-gap: .375rem;
 }
 :where(.SideNav_Edge .SideNav-column:not(.SideNav-alone)) .SideNav_Link {

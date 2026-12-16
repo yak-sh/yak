@@ -1478,6 +1478,9 @@
     display: grid;
     gap: .4rem;
   }
+  .Sidebar_Whose {
+    margin-inline: var(--nav-gap);
+  }
   /* A long space name or a closed menu must never set the width of
      the whole group. Give each label only what the icon leaves it. */
   .Sidebar_Space,
@@ -1491,8 +1494,8 @@
     align-items: center;
     justify-content: center;
     grid-template-columns: 1.5rem minmax(0, 1fr);
-    column-gap: .65rem;
-    padding-inline: .6rem;
+    column-gap: var(--half-gap);
+    padding-inline: var(--half-gap);
   }
   .Sidebar_Whose .Select_Button {
     grid-template-columns: 1.5rem minmax(0, 1fr) 1em;
@@ -1683,6 +1686,12 @@
       right: .1rem;
       min-width: 1.1rem;
       margin: 0;
+    }
+    .Sidebar_Whose {
+      transition: margin-inline var(--nav-fold) var(--ease-out);
+    }
+    .Sidebar-rail .Sidebar_Whose {
+      margin-inline: 0;
     }
     .Sidebar_Whose .Select_Button,
     .Sidebar_Whose > :is(.Identity, .Identity_Add) {
