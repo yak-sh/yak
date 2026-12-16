@@ -137,7 +137,11 @@ let named = async (g: Graph, person: string, name?: string) => {
 // comments they wrote, and the comments that quote them by name, each where
 // the vocabulary has the kind. It does not ask for what was written before
 // `before`: `quotes` keeps to that, and on the box `.created.at<` doubled the
-// read of 9,387 rows' ids that a prompt's 700 ms wait shares (T-7651).
+// read of 9,387 rows' ids that a prompt's 700 ms wait shares (T-7651). Nor
+// does it ask for what an entry wears when it is not typed words (UNSAID):
+// `ownWords` drops those, 3 of the person's 8,423 entries, and asking the
+// screen for 13 absences probed 13 tables a row, 270-580 ms against 80 ms
+// without them on the box's NVMe file (T-7729).
 let theirs = (
   g: Graph,
   { person, name, among }: {
@@ -148,11 +152,7 @@ let theirs = (
 ): Built => {
   let has = (c: string) => !!g.vocab.comp(c)
   let by = line`.created.by=${person}`
-  let unsaid = UNSAID.filter(has).reduce<Built>(
-    (l, c) => line`${sub(l)} !${c}`,
-    line``,
-  )
-  let typed = line`.entry ${sub(by)}${sub(unsaid)}${
+  let typed = line`.entry ${sub(by)}${
     sub(among ? line` (${sub(among)})` : line``)
   }`
   let kinds = [
