@@ -66,7 +66,11 @@ let app = () => {
     ask: platform + '/ada/operator?app=recipes',
     context: () => ({ page: location.href, title: 'Recipes' }),
   }, { warm: () => Promise.resolve(), take: () => Promise.resolve(null) })
-  let views: { open: boolean; entity?: { eid: string; title: string } }[] = []
+  let views: {
+    open: boolean
+    page: { page: string }
+    entity?: { eid: string; title: string }
+  }[] = []
   let source = {
     postMessage: (m: typeof views[number], to: string) =>
       to == platform && views.push(m),
@@ -101,6 +105,7 @@ test('an app menu opens the chat and passes its entity only once, even when the 
   ready(platform)
   equal(document.documentElement.dataset.operatorName, 'Elihu')
   equal(views[0].open, true)
+  equal(views[0].page.page, location.href)
   equal(views[0].entity, { eid: 'lentil', title: 'Lentil soup' })
   ask.dataset.askEntity = 'bean'
   ask.dataset.askTitle = 'Bean soup'
