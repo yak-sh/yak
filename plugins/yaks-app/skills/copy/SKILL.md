@@ -158,9 +158,10 @@ its own file, such as `copy.sv.json`, `copy.es.json`, or `copy.lg.json`. Use
 canonical BCP 47 language tags, such as `pt-BR` for Brazilian Portuguese.
 Missing translated keys show their default text.
 
-Open the pencil and choose **Add a language**, or ask the Operator to add it. To
-configure languages in files, add them to `copy.locale.json` and deploy. Set its
-default to the language of `copy.json`.
+Ask the Operator to add a language to the app. To configure languages in files,
+use `app_files` to add the language tag to `languages` in `copy.locale.json`.
+Keep the existing languages and their settings. If the file is new, set
+`default` to the language of `copy.json`. Release the draft with `app_deploy`.
 
 ```json
 {
@@ -174,11 +175,12 @@ default to the language of `copy.json`.
 }
 ```
 
-The deployment translates missing keys and keys whose default text changed, then
-releases all the files together. Saving source copy with the pencil does the
-same. The release records the source used for each translation. A correction
-made on the page or in a translation file stays until its source text changes.
-Machine translations use the space's AI budget.
+The platform generates `copy.<lang>.json` for each translation and records the
+source for each key in `copy.locale.json`. Deploying the app or saving source
+copy with the pencil translates missing keys and keys whose default text
+changed, then releases all the files together. A correction made on the page or
+in a translation file stays until its source text changes. Machine translations
+use the space's AI budget.
 
 Put the language switch where visitors can find it. The platform fills it with
 links and remembers the visitor's selection for the app.
@@ -235,11 +237,10 @@ for what belongs in the store and what ships with a copy.
 
 ## Editing on the page
 
-A member of the app's space who may write its files, an owner or an editor, sees
-a pencil in the bottom-right corner of every page of the app. Nobody else is
-sent it: not a visitor, not a guest.
+Owners and editors see a pencil tab beside the yak in the corner of each app
+page. If the tabs are folded, select the yak to see them.
 
-1. Click or tap the pencil to enter edit mode. Every marked element is outlined.
+1. Select the pencil to open the edit pane. Every marked element is outlined.
 2. Click one and type over its text where it stands. Links and buttons do not
    act while editing, and a slot's own element is edited on its own.
 3. In a list, Enter adds an item after the one being typed in, drawn as the
@@ -248,18 +249,20 @@ sent it: not a visitor, not a guest.
    Alt with the up or down arrow moves it too.
 4. Each change is kept as the person's draft of that snippet, `copy:<key>`, or
    of the whole list, `copy-list:<key>`, as it is typed: it is there after a
-   reload and on their other devices. The pencil's panel counts the changes, "3
-   changes", and Discard empties them. Typing a snippet back to its original
-   words removes that change. Edit mode stays on across a reload until Done.
+   reload and on their other devices. The pane counts the changes. Discard
+   clears them. Typing a snippet back to its original words removes that change.
 5. Save writes the person's changed snippets and lists into the live `copy.json`
    or the selected language's file and releases the app. A source edit releases
    updated translations with it. Other unreleased files stay in the draft, and
    two people saving different snippets each keep theirs. The release's message
    names the snippets it changed, `app_versions` lists it, and `app_rollback`
    takes it back. Once it is released the drafts are spent; a save that is
-   refused or fails keeps every one. The panel then says which version it saved
+   refused or fails keeps every one. The pane then says which version it saved
    and offers Undo, which goes back to the version before it while it is still
    live and makes the changes drafts again.
+6. Select Done, close the pane or switch to another tab beside the yak to leave
+   edit mode. Unsaved changes stay in your drafts. Reloading the page with the
+   edit pane open returns you to edit mode.
 
 A page with nothing marked says so, and offers to ask the Operator to move its
 copy into `copy.json`.

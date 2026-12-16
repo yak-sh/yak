@@ -12,6 +12,7 @@ let setup = async (api = '') => {
   )
   let pane = document.querySelector('section')!
   cleanup(lend('document', document))
+  cleanup(lend('window', document.defaultView))
   let time = clock()
   let calls: unknown[][] = []
   let thread = mint()
@@ -32,7 +33,7 @@ let setup = async (api = '') => {
       return Promise.resolve(responses.shift() ?? Response.json(answer))
     },
   })
-  cleanup(support.close)
+  cleanup(() => act(support.close))
   await act(support.open)
   let field = () => pane.querySelector('textarea')!
   let send = (text: string) => {

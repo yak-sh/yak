@@ -13,16 +13,8 @@ import { askAnchor } from '@yaks/notify/alerts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { createElement as h, type ReactNode as Node } from 'react'
-import {
-  Badge,
-  Button,
-  Card,
-  Empty,
-  Field,
-  Form,
-  More,
-  Rows,
-} from '@yaks/ui/parts'
+import { Badge, Button, Card, Empty, Form, More, Rows } from '@yaks/ui/parts'
+import { answerBox } from '@yaks/platform/updates-view'
 import { runConnectedCommands } from './connected-mcp.ts'
 import { type Asked, reachedIn } from '@yaks/connections/mcp'
 import { caught } from '@yaks/workerd/defects'
@@ -417,21 +409,7 @@ let row = (
           h(
             More.Body,
             {},
-            answering(
-              a,
-              action,
-              server,
-              back,
-              h(Field, {
-                className: 'Asks_Input',
-                lines: true,
-                name: 'choice',
-                required: true,
-                placeholder: 'Your own answer…',
-                'aria-label': 'Your own answer',
-              }),
-              h(Button, { mod: 'go', type: 'submit' }, 'Answer'),
-            ),
+            answering(a, action, server, back, answerBox()),
           ),
         )
         : null,

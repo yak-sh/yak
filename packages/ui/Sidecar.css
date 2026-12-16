@@ -54,6 +54,24 @@
   overflow-x: clip;
   overflow-clip-margin: 1rem;
 }
+/* An app and its frames can have different web fonts, root sizes and
+   breakpoints. Use the same local face and compact controls throughout
+   the panes, keeping the full touch target on touchscreens. */
+.Sidecar_Pane,
+.Sidecar_Content {
+  --font: system-ui, sans-serif;
+  --size: 16px;
+  --small: 15px;
+  --control-small: 34px;
+  --control-height: var(--control-small);
+  --control-pad-inline: 12px;
+  --tap: var(--control-small);
+  font: var(--size)/1.25 var(--font);
+
+  @media (pointer: coarse) {
+    --control-small: 44px;
+  }
+}
 .Sidecar_Pane {
   --arrive-window: var(--motion-slow);
   --pane-animation: Sidecar-rise var(--motion-slow) var(--ease-spring);
@@ -262,8 +280,7 @@
   }
 }
 /* Into the yak, farthest first, quickly. */
-.Sidecar[data-tucked] .Sidecar_Item,
-.Sidecar[data-editing] .Sidecar_Item {
+.Sidecar[data-tucked] .Sidecar_Item {
   max-width: 0;
   min-width: 0;
   margin-left: 0;
@@ -290,23 +307,15 @@
     0 2px 6px color-mix(in srgb, var(--text) 18%, transparent);
   pointer-events: none;
 }
-.Sidecar[data-editing] .Sidecar_Capsule {
-  display: none;
-}
 /* The current pane keeps a solid accent behind its icon. */
-.Sidecar_Item:is([aria-selected='true'], [aria-pressed='true']) {
+.Sidecar_Item[aria-selected='true'] {
+  background: none;
   --sidecar-highlight: color-mix(in srgb, var(--accent),
     var(--press-wash) var(--press-wash-weight));
   --sidecar-down: color-mix(in srgb, var(--accent),
     var(--press-down-wash) var(--press-wash-weight));
   color: var(--bg);
   outline-color: currentColor;
-}
-.Sidecar_Item[aria-selected='true'] {
-  background: none;
-}
-.Sidecar_Item[aria-pressed='true'] {
-  background-color: var(--sidecar-face, var(--accent));
 }
 .Sidecar_Face {
   display: inline-flex;
@@ -335,7 +344,7 @@
   font-size: var(--small);
   font-variant-numeric: tabular-nums;
 }
-.Sidecar_Item:is([aria-pressed='true'], [aria-selected='true']) .Sidecar_Of {
+.Sidecar_Item[aria-selected='true'] .Sidecar_Of {
   color: inherit;
 }
 .Sidecar_Item .Badge {
@@ -352,41 +361,29 @@
   right: 2px;
   box-shadow: 0 0 0 2px var(--card);
 }
-/* Edit mode has the pill: how many changes, Save and Done, in place of the
-   tabs, while the tabs are tucked away. */
+/* Edit keeps the tabs in reach while the person changes the page. */
 .Sidecar_Edit {
-  display: none;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: .5rem;
-  margin-left: 2px;
-  max-width: min(30rem, 100vw - 2 * var(--sidecar-edge) - var(--sidecar-button)
-    -
-    1rem);
-  padding: .25rem .25rem .25rem .85rem;
-}
-.Sidecar[data-editing] .Sidecar_Edit {
   display: flex;
-  transform-origin: right center;
-  animation: Sidecar-rise var(--motion-slow) var(--ease-spring);
+  flex-direction: column;
+  gap: var(--half-gap);
+  padding: var(--gap);
+  overflow-wrap: anywhere;
 }
-.Sidecar_Edit:empty {
-  display: none;
-}
-/* What edit mode says and offers wraps onto more lines where there is more
-   to say, and the pill rounds to hold them. */
-.Sidecar[data-editing] .Sidecar_Bar {
-  border-radius: calc(var(--sidecar-height) / 2);
-}
-.Sidecar_Edit > [hidden] {
-  display: none;
-}
-.Sidecar_Edit > p {
+.Sidecar_Edit > * {
+  flex: none;
   margin: 0;
 }
-.Sidecar_Edit > .Field {
-  flex: 1 1 12rem;
+.Sidecar_Edit > :is([hidden], span:empty) {
+  display: none;
+}
+.Sidecar_Edit > .Button {
+  align-self: flex-end;
+}
+.Sidecar_Actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--half-gap);
 }
 .Sidecar_Words {
   font-size: var(--small);

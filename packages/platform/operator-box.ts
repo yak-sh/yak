@@ -43,7 +43,7 @@ export type Asking = {
   thread?: string
   /** on a helper's page, the person's conversation, where the words go */
   to?: string
-  /** a new chat's, sitting in the page rather than at its foot */
+  /** a new chat or panel whose box shares the paper it sits on */
   inline?: boolean
   /** whether the page offers a voice call from the box, which then draws
    * its button from the first paint (operator-voice-browser.ts

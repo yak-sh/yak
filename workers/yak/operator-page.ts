@@ -2116,6 +2116,7 @@ export let panelPage = async (
   let asking = {
     ...askingAt(env, space, here),
     at: PANEL,
+    inline: true,
     // The panel calls only where it is lent (`mountVoice` below).
     voice: lent,
     ...app

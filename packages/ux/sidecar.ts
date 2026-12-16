@@ -2,17 +2,17 @@
  * What yaks.app's side-car does (@yaks/ui `Sidecar`): its tabs open one pane
  * at a time and close it again, the yak folds the tabs away (shutting an
  * open pane with them) and back, scrolling down folds them and scrolling up
- * brings them out, and edit mode takes the pill while it is on. Escape and a
- * press anywhere else shut the open pane.
+ * brings them out. Escape shuts the open pane. A press on the page does too,
+ * unless the pane works with the page itself (`data-keep-open`).
  *
  * `step` is the whole of it as data. `bindSidecar` keeps a drawn side-car
  * moving by it, on a page or inside an app's shadow root alike: it marks
- * the root (`data-open`, `data-tucked`, `data-editing`), the tabs and the
- * panes, slides the capsule under the open tab and the panes the way the
- * tabs run, and has the yak play the opened tab's turn. A pane may answer
+ * the root (`data-open`, `data-tucked`), the tabs and the panes, slides
+ * the capsule under the open tab and the panes the way the tabs run, and
+ * has the yak play the opened tab's turn. A pane may answer
  * more than one tab, its `data-pane` naming each: it stays open as the
- * capsule moves between them. A tab with no pane (edit) is the page's to
- * answer: pressing it sends `sidecar-press` naming it. Every change sends `sidecar` with what is open, and what was.
+ * capsule moves between them. A tab with no pane sends `sidecar-press`
+ * naming it. Every change sends `sidecar` with what is open, and what was.
  * Every script on a page that moves the one side-car shares one binding of
  * it (`sidecar`).
  *
@@ -21,18 +21,17 @@
 import { layer } from './keys.ts'
 import { bindFold, presentFold, type SaveFold } from './sidecar-fold.ts'
 
-/** Which pane is open, whether the tabs are folded into the yak, and
- * whether edit mode has the pill. */
+/** Which pane is open, whether the tabs are folded into the yak, and the
+ * person's saved fold. */
 export type SidecarState = {
   open?: string
   tucked: boolean
-  editing: boolean
   fold?: boolean
 }
 
 /** What moves it: a tab pressed (one that opens a pane), the yak pressed,
  * the tabs folded away by the page, the page scrolled down or up, the open
- * pane shut, edit mode on or off. */
+ * pane shut, or a fold preference received. */
 export type Move =
   | { type: 'tab'; name: string }
   | { type: 'yak' }
@@ -40,13 +39,12 @@ export type Move =
   | { type: 'scroll'; down: boolean }
   | { type: 'close' }
   | { type: 'open'; name: string }
-  | { type: 'edit'; on: boolean }
   | { type: 'fold'; tucked: boolean }
 
 /** The state after `move`. A tab opens its pane, or shuts it if it is the
  * one open. The yak folds the tabs, shutting any open pane, and unfolds
- * them. Scrolling down folds them while nothing is open and edit mode is
- * off; scrolling up brings them out. */
+ * them. Scrolling down folds them while nothing is open. Scrolling up
+ * brings them out. */
 export let step = (s: SidecarState, move: Move): SidecarState => {
   let { open: _, ...shut } = s
   switch (move.type) {
@@ -66,15 +64,9 @@ export let step = (s: SidecarState, move: Move): SidecarState => {
         : { ...s, tucked: false }
     case 'scroll':
       if (!move.down) return s.tucked && !s.fold ? { ...s, tucked: false } : s
-      return s.open || s.editing || s.tucked ? s : { ...s, tucked: true }
-    case 'edit':
-      return { ...s, editing: move.on, tucked: !move.on && !s.open && !!s.fold }
+      return s.open || s.tucked ? s : { ...s, tucked: true }
     case 'fold':
-      return {
-        ...s,
-        fold: move.tucked,
-        tucked: !s.open && !s.editing && move.tucked,
-      }
+      return { ...s, fold: move.tucked, tucked: !s.open && move.tucked }
   }
 }
 
@@ -88,7 +80,12 @@ export type Bound = {
 }
 
 /** The event every change sends from the root. */
-export type Change = { state: SidecarState; was: SidecarState }
+export type Change = {
+  state: SidecarState
+  was: SidecarState
+  /** When the outgoing pane finishes moving, if it has an exit animation. */
+  leaving?: Promise<void>
+}
 
 // How far a page scrolls before the tabs fold or come back, and how far
 // down it is before they fold at all.
@@ -118,7 +115,6 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
   let state: SidecarState = {
     open: root.dataset.open || undefined,
     tucked: root.hasAttribute('data-tucked'),
-    editing: root.hasAttribute('data-editing'),
   }
   let unlayer: (() => void) | undefined
 
@@ -178,8 +174,11 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
       pane.removeAttribute('data-going')
       if (!answers(pane, state.open)) pane.hidden = true
     }
-    if (!ends.length) return gone()
-    void Promise.all(ends.map((a) => a.finished.catch(() => {}))).then(gone)
+    if (!ends.length) {
+      gone()
+      return
+    }
+    return Promise.allSettled(ends.map((a) => a.finished)).then(gone)
   }
   let play = (name: string) => {
     root.removeAttribute('data-yak')
@@ -188,15 +187,13 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
   }
 
   let draw = (was: SidecarState) => {
-    let { open, tucked, editing } = state
+    let { open, tucked } = state
+    let motion: Promise<void> | undefined
     if (open) root.setAttribute('data-open', open)
     else root.removeAttribute('data-open')
     presentFold(root, tucked)
-    root.toggleAttribute('data-editing', editing)
     for (let el of items()) {
-      if (el.hasAttribute('aria-pressed')) {
-        el.setAttribute('aria-pressed', String(editing))
-      } else el.setAttribute('aria-selected', String(el.dataset.item == open))
+      el.setAttribute('aria-selected', String(el.dataset.item == open))
     }
     line()
     if (open != was.open) {
@@ -205,7 +202,7 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
       else delete root.dataset.slide
       let leaving = was.open ? paneOf(was.open) : null
       let coming = open ? paneOf(open) : null
-      if (leaving && leaving != coming) going(leaving)
+      if (leaving && leaving != coming) motion = going(leaving)
       unlayer?.()
       unlayer = undefined
       if (coming) {
@@ -222,9 +219,9 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
       if (open) play(open)
       else root.removeAttribute('data-yak')
     }
-    if (editing && !was.editing) play('edit')
     place()
     waits()
+    return motion
   }
 
   let move = (m: Move) => {
@@ -234,14 +231,11 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
       state.fold = state.tucked
       fold.choose(state.tucked)
     }
-    if (
-      state.open == was.open && state.tucked == was.tucked &&
-      state.editing == was.editing
-    ) return
-    draw(was)
+    if (state.open == was.open && state.tucked == was.tucked) return
+    let leaving = draw(was)
     root.dispatchEvent(
       new (win?.CustomEvent ?? CustomEvent)<Change>('sidecar', {
-        detail: { state, was },
+        detail: { state, was, leaving },
       }),
     )
   }
@@ -274,8 +268,8 @@ export let bindSidecar = (root: HTMLElement, sendFold?: SaveFold): Bound => {
     inside = e
   }
   let away = (e: Event) => {
-    if (!state.open) return
-    if (inside === e) return
+    if (!state.open || inside === e) return
+    if (paneOf(state.open)?.hasAttribute('data-keep-open')) return
     move({ type: 'close' })
   }
   let last = win?.scrollY ?? 0

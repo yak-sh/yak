@@ -3,6 +3,8 @@
 // browser.
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { appSidecarView } from './app-sidecar-view.ts'
 import { browserDrafts } from '@yaks/draft/browser'
 import type { Bundle } from '@yaks/graph'
 import { editMode, hint, listOf, placeOf, SAVED } from './edit-mode.ts'
@@ -18,6 +20,8 @@ let BODY = `
 type Answer = { status: number; body: unknown }
 let OK = (body: unknown): Answer => ({ status: 200, body })
 let REPORT = 'https://ada.yaks.app/cookbook/_web/assets/interaction'
+let note = parseHTML(renderToStaticMarkup(appSidecarView())).document
+  .querySelector<HTMLTemplateElement>('[data-translation-note]')!
 let later = () => {
   let answer!: (a: Answer) => void
   let held = new Promise<Answer>((go) => answer = go)
@@ -27,11 +31,17 @@ let later = () => {
 let load = async (
   body = BODY,
   answers: Record<string, Answer | Promise<Answer>> = {},
+  language = '',
 ) => {
   let win = parseHTML(
     `<html><head></head><body>${body}</body></html>`,
   ) as unknown as Window & typeof globalThis
   let doc = win.document
+  if (language) {
+    doc.documentElement.lang = language
+    doc.documentElement.setAttribute('data-yak-copy-source', 'en')
+    doc.documentElement.setAttribute('data-yak-copy-version', '7')
+  }
   // linkedom's window is a Proxy over globalThis, so the page's address is
   // given on a window of this document's own, never on the process's global.
   let at = new URL('https://ada.yaks.app/cookbook/about')
@@ -68,24 +78,32 @@ let load = async (
   let done = 0
   let sent: { url: string; body: unknown }[] = []
   let timed: { points: { page: string; target: string; ms: number }[] }[] = []
-  let mode = editMode(doc, drafts, {
-    panel,
-    at: '/cookbook/',
-    fetch: async (url, init) => {
-      let body = JSON.parse(String(init?.body))
-      if (String(url) == REPORT) {
-        timed.push(body)
-        return new Response(null, { status: 204 })
-      }
-      sent.push({ url: String(url), body })
-      let path = String(url).split('/api/')[1]
-      let answer = await (answers[path] ?? { status: 404, body: null })
-      return Response.json(answer.body, { status: answer.status })
-    },
-    ask: 'https://yaks.app/manage/ada?app=cookbook',
-    report: REPORT,
-    done: () => done++,
-  })
+  let start = () =>
+    editMode(doc, drafts, {
+      panel,
+      note,
+      at: '/cookbook/',
+      fetch: async (url, init) => {
+        if (!init?.body) {
+          return Response.json({ hero: { title: 'Build your ideas' } }, {
+            headers: { 'x-yak-copy-version': '7' },
+          })
+        }
+        let body = JSON.parse(String(init?.body))
+        if (String(url) == REPORT) {
+          timed.push(body)
+          return new Response(null, { status: 204 })
+        }
+        sent.push({ url: String(url), body })
+        let path = String(url).split('/api/')[1]
+        let answer = await (answers[path] ?? { status: 404, body: null })
+        return Response.json(answer.body, { status: answer.status })
+      },
+      ask: 'https://yaks.app/manage/ada?app=cookbook',
+      report: REPORT,
+      done: () => done++,
+    })
+  let mode = start()
   await drafts.ready
   await Promise.resolve()
   let q = (css: string) => doc.querySelector(css)!
@@ -100,15 +118,24 @@ let load = async (
   }
   let says = () => panel.textContent
   let shown = () =>
-    [...panel.children].filter((el) =>
-      !(el as HTMLElement).hidden && el.tagName != 'TEXTAREA'
+    [...panel.querySelectorAll('p,span,button')].filter((el) =>
+      !el.closest('[hidden]') && !!el.textContent
     )
       .map((el) => el.textContent).join(' · ')
+  let message = () =>
+    panel.querySelector<HTMLTextAreaElement>('[data-release-message]')!
+  let describe = () => {
+    message().value = 'Explain the updated copy.'
+    press(message(), 'input')
+  }
   let button = (name: string) =>
     panel.querySelector(`[data-${name}]`) as HTMLButtonElement
   let settled = () => new Promise((go) => setTimeout(go, 0))
   return {
     shown,
+    start,
+    describe,
+    message,
     button,
     settled,
     sent,
@@ -134,9 +161,24 @@ let load = async (
 test('edit mode outlines the page, and Done takes the outlines off', async () => {
   let p = await load()
   ok(p.doc.documentElement.hasAttribute('data-yak-editing'))
-  equal(p.shown(), 'Click any outlined words to change them. ·  · Done')
+  equal(p.shown(), 'Click any outlined words to change them. · Done')
   p.mode.stop()
   ok(!p.doc.documentElement.hasAttribute('data-yak-editing'))
+  equal(p.says(), '')
+})
+
+test('the pane keeps its contents through exit without clearing a reopened editor', async () => {
+  let p = await load()
+  let exit = Promise.withResolvers<void>()
+  let words = p.shown()
+  await p.mode.stop(exit.promise)
+  ok(!p.doc.documentElement.hasAttribute('data-yak-editing'))
+  equal(p.shown(), words)
+  let reopened = p.start()
+  exit.resolve()
+  await exit.promise
+  equal(p.shown(), words)
+  await reopened.stop(Promise.resolve())
   equal(p.says(), '')
 })
 
@@ -161,7 +203,31 @@ test('a press lets the person type over a snippet, kept as their draft at copy:<
   // The same snippet elsewhere on the page shows it too.
   equal(p.q('footer span').textContent, 'Build it by asking')
   ok(h1.hasAttribute('data-yak-changed'))
-  equal(p.shown(), '1 change · Save · Discard ·  · Done')
+  equal(
+    p.shown(),
+    'Click any outlined words to change them. · 1 change · Save · Discard · Done',
+  )
+  p.mode.stop()
+})
+
+test('a translation note sends for the selected snippet and clears on success', async () => {
+  let p = await load(BODY, { 'copy/suggest': OK({ version: 7 }) }, 'fr')
+  p.press(p.q('h1'), 'pointerdown')
+  let form = p.panel.querySelector('form')!
+  let field = form.querySelector('textarea')!
+  field.value = 'Use the plural.'
+  ok(p.press(form, 'submit').defaultPrevented)
+  await p.settled()
+  equal(p.sent, [{
+    url: 'https://ada.yaks.app/cookbook/api/copy/suggest',
+    body: {
+      locale: 'fr',
+      key: 'hero.title',
+      note: 'Use the plural.',
+      version: 7,
+    },
+  }])
+  equal(field.value, '')
   p.mode.stop()
 })
 
@@ -203,7 +269,10 @@ test('a draft typed on another device shows in place, and Discard empties every 
   p.heard(placeOf('cost.plans'), 'See the plans')
   equal(p.q('button').textContent, 'Start cooking')
   equal(p.q('a').textContent, 'See the plans')
-  equal(p.shown(), '2 changes · Save · Discard ·  · Done')
+  equal(
+    p.shown(),
+    'Click any outlined words to change them. · 2 changes · Save · Discard · Done',
+  )
   p.press(p.panel.querySelector('[data-discard]')!)
   await new Promise((go) => setTimeout(go, 0))
   equal(p.q('button').textContent, 'Start')
@@ -211,7 +280,7 @@ test('a draft typed on another device shows in place, and Discard empties every 
     p.applied.map((b) => (b.draft as { text: string }).text),
     ['', ''],
   )
-  equal(p.shown(), 'Click any outlined words to change them. ·  · Done')
+  equal(p.shown(), 'Click any outlined words to change them. · Done')
   p.mode.stop()
 })
 
@@ -235,6 +304,22 @@ test('off, the page shows its own words again and the drafts stay', async () => 
   equal(p.drafts.text(placeOf('cta')), 'Start cooking')
 })
 
+test('switching panes keeps the release message with the drafts until Discard', async () => {
+  let p = await load()
+  p.heard(placeOf('cta'), 'Start cooking')
+  p.describe()
+  await p.mode.stop()
+  let next = p.start()
+  await p.drafts.ready
+  equal(p.message().value, 'Explain the updated copy.')
+  equal(p.q('button').textContent, 'Start cooking')
+  p.press(p.button('discard'))
+  await p.settled()
+  equal(p.drafts.places(), [])
+  equal(p.message().value, '')
+  await next.stop()
+})
+
 test('a page with nothing marked says so and offers the Operator, the ask typed', async () => {
   let p = await load('<h1>Hello</h1>')
   let link = p.panel.querySelector('a')!
@@ -254,8 +339,7 @@ test('a page with nothing marked says so and offers the Operator, the ask typed'
 test('Save sends the drafts, and the page then shows the saved words as its own', async () => {
   let p = await load(BODY, { save: OK({ version: 4, keys: ['hero.title'] }) })
   p.heard(placeOf('hero.title'), 'Build it by asking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   await p.settled()
   equal(p.sent, [{
@@ -279,8 +363,7 @@ test('Save shows the words saved at once, and spends the drafts only once it ans
   let { held, answer } = later()
   let p = await load(BODY, { save: held })
   p.heard(placeOf('hero.title'), 'Build it by asking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   equal(p.q('h1').textContent, 'Build it by asking')
   ok(!p.q('h1').hasAttribute('data-yak-changed'))
@@ -307,8 +390,7 @@ test('a save that fails after showing puts the page back, keeps the draft, and s
   let { held, answer } = later()
   let p = await load(BODY, { save: held })
   p.heard(placeOf('cta'), 'Start cooking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   equal(p.q('button').textContent, 'Start cooking')
   // Pressed into and left while on its way, the draft stays.
@@ -320,7 +402,7 @@ test('a save that fails after showing puts the page back, keeps the draft, and s
   ok(p.q('button').hasAttribute('data-yak-changed'))
   equal(
     p.shown(),
-    '1 change · Save · Discard · The app is busy. Please try again. ' +
+    'Click any outlined words to change them. · 1 change · Save · Discard · The app is busy. Please try again. ' +
       'Your changes are still in your draft. · Done',
   )
   equal(p.timed.map((t) => t.points[0].target), ['saved'])
@@ -332,12 +414,10 @@ test('a Save pressed while one is on its way goes after it', async () => {
   let first = later()
   let p = await load(BODY, { save: first.held })
   p.heard(placeOf('cta'), 'Start cooking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   p.heard(placeOf('hero.title'), 'Build it by asking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   await p.settled()
   equal(p.sent.length, 1)
@@ -362,13 +442,11 @@ test('Undo after a queued save returns to the last confirmed words', async () =>
   let p = await load(BODY, answers)
   let place = placeOf('cta')
   p.heard(place, 'Start cooking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   await p.settled()
   p.heard(place, 'Start baking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   answers.save = OK({ version: 4, keys: ['cta'] })
   first.answer({ status: 503, body: null })
@@ -386,8 +464,7 @@ test('a save that fails after Done restores the page and keeps the draft', async
   let p = await load(BODY, { save: held })
   let place = placeOf('cta')
   p.heard(place, 'Start cooking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   let stopped = p.mode.stop()
   equal(p.q('button').textContent, 'Start cooking')
@@ -409,14 +486,13 @@ test('a refused save keeps the draft without showing app diagnostics', async () 
     },
   })
   p.heard(placeOf('cta'), 'Start cooking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   await p.settled()
   equal(p.drafts.text(placeOf('cta')), 'Start cooking')
   equal(
     p.shown(),
-    '1 change · Save · Discard · The update could not be saved. ' +
+    'Click any outlined words to change them. · 1 change · Save · Discard · The update could not be saved. ' +
       'Your changes are still in your draft. · Done',
   )
   p.mode.stop()
@@ -428,8 +504,7 @@ test('Undo takes the save back, and its changes are drafts again', async () => {
     'save/undo': OK({ version: 3 }),
   })
   p.heard(placeOf('cta'), 'Start cooking')
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   await p.settled()
   p.press(p.button('undo'))
@@ -438,7 +513,7 @@ test('Undo takes the save back, and its changes are drafts again', async () => {
   equal(p.drafts.text(placeOf('cta')), 'Start cooking')
   equal(
     p.shown(),
-    '1 change · Save · Discard · Version 4 is taken back. ' +
+    'Click any outlined words to change them. · 1 change · Save · Discard · Version 4 is taken back. ' +
       'Your changes are drafts again. · Done',
   )
   p.mode.stop()
@@ -479,7 +554,10 @@ test('an item is typed over in place, and the draft is the whole list', async ()
   p.type(members, 'Members, as many as you like')
   equal(p.drafts.text(ALWAYS), '["Members, as many as you like","Visitors"]')
   ok(p.q('ul').hasAttribute('data-yak-changed'))
-  equal(p.shown(), '1 change · Save · Discard ·  · Done')
+  equal(
+    p.shown(),
+    'Click any outlined words to change them. · 1 change · Save · Discard · Done',
+  )
   p.mode.stop()
 })
 
@@ -565,8 +643,7 @@ test('Save sends the list whole, and a list typed on another device is drawn', a
     p.q('ul').innerHTML,
     '<li class="Plan_Item">Members</li><li class="Plan_Item">Visitors</li><li class="Plan_Item">Guests</li>',
   )
-  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
-    .value = 'Explain the updated copy.'
+  p.describe()
   p.press(p.button('save'))
   await p.settled()
   equal(p.sent.map((s) => s.body), [{

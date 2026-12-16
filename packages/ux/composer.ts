@@ -35,21 +35,26 @@ export let sends = (ev: Key): boolean =>
  * carries, and any other field that sends, such as the home page's box. */
 export let SENDS = '[enterkeyhint="send"]'
 
-let bound = new WeakSet<Document>()
+let bound = new WeakSet<Document | HTMLElement>()
 
 /** Enter in any field in `doc` that sends ({@link SENDS}) sends its form, as its button
  * does (`requestSubmit`, so the form checks its fields and its listeners
  * hear it). A field whose own handler took the key (`defaultPrevented`) is
  * left to it. Binding a document twice binds it once. */
-export let composing = (doc: Document): void => {
+export let composing = (doc: Document | HTMLElement): void => {
   if (bound.has(doc)) return
   bound.add(doc)
   doc.addEventListener('keydown', (ev) => {
     let field = ev.target as Element | null
-    if (ev.defaultPrevented || !sends(ev)) return
+    if (ev.defaultPrevented || !sends(ev as KeyboardEvent)) return
     let form = field?.matches?.(SENDS) && field.closest('form')
     if (!form) return
     ev.preventDefault()
-    form.requestSubmit()
+    // Match implicit submission, including the primary action's name and
+    // value on forms with several ways to send.
+    let send = form.querySelector<HTMLButtonElement | HTMLInputElement>(
+      'button[type=submit], button:not([type]), input[type=submit]',
+    )
+    if (!send?.disabled) form.requestSubmit(send ?? undefined)
   })
 }

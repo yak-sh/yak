@@ -1,28 +1,16 @@
 /**
- * yaks.app's own controls over any page, pinned to the window's foot at its
- * right where a thumb reaches: a floating `Bar`, the `Yak` at its head and
- * the `Pill` of tabs after it. Each `Item` is a tab with its `Face` (an icon, a few faces), what
- * waits on it (`Of`, "3/4"; a `Badge`; an `Unread` dot, in the negative
- * tone as a badge is) and a `Tip` naming it
- * under the pointer. A tab opens its `Pane`, which rises over the pill out
- * of the tab, one at a time, with no head of its own: the open tab is a
- * raised `Capsule` under it, sliding from tab to tab as another opens, and
- * the pill is the pane's tab bar. A pane may answer more than one tab, its
- * `data-pane` naming each, and stays open as the capsule moves between them.
- * `Toasts`
- * over the pill holds a quiet word about what just came (a Dock `Toast`).
+ * A corner pill holds the yak and a row of tabs. The selected tab has a
+ * raised capsule under its face. Its pane opens above the bar. Tabs can
+ * share a pane by listing their names in its `data-pane`.
+ * Use `Sidecar.Content` at the root of a pane's iframe to give it the
+ * same control and text sizes as a pane in the page.
  *
- * What it shows is on the root, so a page draws it and @yaks/ux/sidecar
- * moves it: `data-open` names the open pane, `data-tucked` folds the tabs
- * into the yak, `data-editing` gives the pill to edit mode's `Edit` (its
- * count of changes, Save and Done) in place of the tabs, and `data-slide`
- * says which way the panes move as one tab gives way to another, in the
- * tabs' order. Tucked, the yak wears a `Badge` of what waits on the tabs. The yak plays a little turn of its own for each tab as it
- * opens (`data-yak`, the tab's name).
+ * @yaks/ux/sidecar moves the selection (`data-open`), slides panes in
+ * tab order (`data-slide`) and folds the pill into the yak (`data-tucked`).
+ * While folded the yak carries the badge for everything waiting.
  *
- * `Sidecar-held` stands it where what holds it puts it rather than in the
- * window's corner: in the flow, as the style guide shows it, or in an app's
- * corner that moves it off the app's own controls.
+ * `Sidecar-held` puts the pill in the flow for a host positioning it
+ * over an app or showing it in the style guide.
  *
  * @module
  */
@@ -39,6 +27,7 @@ import { Badge } from './Badge.ts'
 import { Button } from './Button.ts'
 import { Dock } from './Dock.ts'
 import { Dot } from './Dot.ts'
+import { Field } from './Field.ts'
 import { Icon } from './Icon.ts'
 import { Identity } from './Identity.ts'
 import { Surface, tagged } from './Surface.ts'
@@ -53,6 +42,7 @@ import message from 'lucide/dist/esm/icons/message-circle.mjs'
 let Base = block('div', 'Sidecar', {
   Panes: 'div',
   Pane: tagged(Surface.Raised, 'section'),
+  Content: 'section',
   Toasts: 'div',
   Bar: Surface.Raised,
   Pill: 'div',
@@ -63,6 +53,7 @@ let Base = block('div', 'Sidecar', {
   Of: 'span',
   Unread: Dot,
   Edit: 'div',
+  Actions: 'div',
   Words: 'span',
   Yak: 'button',
   Mark: 'img',
@@ -75,6 +66,7 @@ export let Sidecar:
   & Record<
     | 'Panes'
     | 'Pane'
+    | 'Content'
     | 'Toasts'
     | 'Bar'
     | 'Pill'
@@ -85,6 +77,7 @@ export let Sidecar:
     | 'Of'
     | 'Unread'
     | 'Edit'
+    | 'Actions'
     | 'Words'
     | 'Yak'
     | 'Mark',
@@ -109,28 +102,24 @@ export let sheet = (c: Colors): Sheet => ({
   Sidecar_Item: { row: true, fg: c.text },
   Sidecar_Of: { fg: c.muted, bold: true },
   Sidecar_Capsule: { hidden: true },
-  Sidecar_Edit: { row: true, spaced: true },
+  Sidecar_Edit: { col: true, gap: true },
+  Sidecar_Actions: { row: true, spaced: true },
 })
 
-/** One tab as a page draws it: its name (the pane it opens, or the mode it
- * turns on), what it says to a reader who cannot see it, its face and what
- * waits on it. */
+/** A tab names the pane it opens, its accessible label, face and badges. */
 export type Tab = {
   name: string
   label: string
   face: ReactNode
   waits?: ReactNode
-  /** a mode it turns on and off (edit), not a pane it opens */
-  mode?: boolean
   /** the pane it opens where another tab's answers it too, whose
    * `data-pane` names them both */
   pane?: string
 }
 
-/** A tab of the pill: a pane's tab, or a mode's toggle, `on` when its
- * pane is open, the capsule in it, or its mode is. */
+/** Only the current tab holds the sliding capsule. */
 export let item = (
-  { name, label, face, waits, mode, pane: opens = name }: Tab,
+  { name, label, face, waits, pane: opens = name }: Tab,
   on = false,
 ): ReactElement<Props> =>
   h(
@@ -141,13 +130,11 @@ export let item = (
       'data-item': name,
       'aria-label': label,
       'data-tip': label,
-      ...mode ? { 'aria-pressed': String(on) } : {
-        role: 'tab',
-        'aria-selected': String(on),
-        'aria-controls': pane(opens),
-      },
+      role: 'tab',
+      'aria-selected': String(on),
+      'aria-controls': pane(opens),
     },
-    on && !mode ? h(Sidecar.Capsule, { 'aria-hidden': 'true' }) : null,
+    on ? h(Sidecar.Capsule, { 'aria-hidden': 'true' }) : null,
     h(Sidecar.Face, null, face),
     waits ?? null,
   )
@@ -199,7 +186,6 @@ let TABS: Tab[] = [
     name: 'edit',
     label: "Edit this page's words",
     face: h(Icon, { of: pencil }),
-    mode: true,
   },
   {
     name: 'chat',
@@ -212,12 +198,33 @@ let TABS: Tab[] = [
 let paneWords = (words: string) =>
   h('p', { style: { margin: 0, padding: '1rem' } }, words)
 
+let editPane = (changed: boolean) =>
+  h(
+    Sidecar.Edit,
+    null,
+    h(Sidecar.Words, null, 'Choose any outlined words to change them.'),
+    changed && h('span', null, '2 changes'),
+    changed &&
+      h(Field, { lines: true, rows: 2, placeholder: 'What changed and why?' }),
+    changed && h(
+      Sidecar.Actions,
+      null,
+      h(Button, { mod: 'go', type: 'button' }, 'Save'),
+      h(Button, { mod: 'quiet', type: 'button' }, 'Discard'),
+    ),
+    h(
+      Sidecar.Actions,
+      null,
+      h(Button, { mod: 'quiet', type: 'button' }, 'Done'),
+    ),
+  )
+
 let drawn = (
-  { open, tucked, editing, toast, empty, examples }: {
+  { open, tucked, changed, toast, empty, examples }: {
     examples?: boolean
     open?: string
     tucked?: boolean
-    editing?: boolean
+    changed?: boolean
     toast?: boolean
     empty?: string
   },
@@ -228,7 +235,6 @@ let drawn = (
       mod: 'held',
       'data-open': open,
       'data-tucked': tucked ? '' : undefined,
-      'data-editing': editing ? '' : undefined,
     },
     h(
       Sidecar.Panes,
@@ -237,12 +243,16 @@ let drawn = (
         Sidecar.Pane,
         {
           id: pane(open),
-          mod: 'tall',
+          mod: open == 'chat' ? 'tall' : undefined,
           'data-pane': open,
           role: 'tabpanel',
           empty: empty && paneWords(empty),
         },
-        empty ? null : paneWords('What the tab opens'),
+        empty
+          ? null
+          : open == 'edit'
+          ? editPane(!!changed)
+          : paneWords('What the tab opens'),
       ),
     ),
     h(
@@ -259,7 +269,7 @@ let drawn = (
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
         TABS.map((t) => {
-          if (!examples) return item(t, t.mode ? !!editing : t.name == open)
+          if (!examples) return item(t, t.name == open)
           let tab = item({ ...t, waits: null }, t.name == 'chat')
           if (t.name == 'edit') {
             return cloneElement(tab, { 'data-example': 'hover' })
@@ -269,13 +279,6 @@ let drawn = (
           }
           return tab
         }),
-        h(
-          Sidecar.Edit,
-          null,
-          h(Sidecar.Words, null, h('b', null, '2 changes')),
-          h(Button, { mod: 'go', type: 'button' }, 'Save'),
-          h(Button, { mod: 'quiet', type: 'button' }, 'Done'),
-        ),
       ),
     ),
   )
@@ -291,6 +294,8 @@ export let specimens = (): Specimen[] => [
     'Sidecar, an empty pane',
     drawn({ open: 'friends', empty: 'No friends yet.' }),
   ],
-  ['Sidecar, editing', drawn({ editing: true })],
+  ['Sidecar, a tall pane', drawn({ open: 'chat' })],
+  ['Sidecar, editing', drawn({ open: 'edit' })],
+  ['Sidecar, changes to save', drawn({ open: 'edit', changed: true })],
   ['Sidecar, a toast over the tabs', drawn({ toast: true })],
 ]

@@ -265,6 +265,7 @@ summary:is(.Setup_Line, .Setup_Head),
   border-radius: 50%;
 }
 :is(textarea.Field, :where([data-yak-kit]) textarea):not(.Field-bare) {
+  box-sizing: border-box;
   min-block-size: max(var(--control-height), var(--tap));
 }
 /* A native select has no wrapper to draw its raised face. */

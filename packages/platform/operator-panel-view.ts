@@ -3,9 +3,11 @@
 import { createElement as h, type ReactNode } from 'react'
 import {
   Button,
+  Dock,
   ErrorNotice,
   IconButton,
   Notice,
+  Sidecar,
   State,
   Surface,
   Transcript,
@@ -18,7 +20,7 @@ export let panelStyles: string = `
 body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_Main { height: 100%; min-height: 0; max-width: none; padding: 0; text-align: start; }
 .OperatorPanel_Chat { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; timeline-scope: --under; }
-.OperatorPanel_Chat { --panel-gutter: 1rem; }
+.OperatorPanel_Chat { --panel-gutter: 1rem; padding-bottom: env(safe-area-inset-bottom); }
 /* The panel has no head: what closes it floats over the conversation's
    top corner. The conversation's foot keeps clear of the yak that sits on
    the box. */
@@ -29,7 +31,6 @@ body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
   padding: .75rem var(--panel-gutter) 2.75rem;
 }
 .OperatorPanel_Empty { margin: 0; }
-.OperatorPanel_Write { flex: none; padding-bottom: env(safe-area-inset-bottom); }
 .OperatorPanel_Problem { padding: 1rem; }
 .OperatorPanel_History > .OperatorPanel_Problem { padding: 0; }
 .OperatorPanel_Problem[hidden] { display: none; }
@@ -115,7 +116,7 @@ export let panelView = (
   { empty, chat, conversation, composer, closable = true, space }: PanelView,
 ) =>
   h(
-    'section',
+    Sidecar.Content,
     { className: 'OperatorPanel_Chat', 'aria-label': 'Operator chat' },
     h(EntityPopup, null),
     h(LightboxShell, null),
@@ -157,5 +158,5 @@ export let panelView = (
         empty,
       ),
     ),
-    h('div', { className: 'OperatorPanel_Write', 'data-ask': '' }, composer),
+    h(Dock.Foot, { 'data-ask': '' }, composer),
   )

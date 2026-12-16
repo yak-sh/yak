@@ -9,10 +9,19 @@ let page = () => {
     <form id="say"><textarea id="words" enterkeyhint="send"></textarea></form>
     <form id="note"><textarea id="plain"></textarea></form>
     <form id="own"><textarea id="mine" enterkeyhint="send"></textarea></form>
+    <form id="support"><textarea id="reply" enterkeyhint="send"></textarea>
+      <button type="button">Attach</button>
+      <button type="submit" name="act" value="reply">Reply</button>
+      <button type="submit" name="act" value="resolve">Reply and resolve</button>
+    </form>
+    <form><textarea id="pending" enterkeyhint="send"></textarea>
+      <button type="submit" disabled>Sending</button>
+    </form>
   </body></html>`)
   let sent: string[] = []
   for (let form of document.querySelectorAll('form')) {
-    ;(form as HTMLFormElement).requestSubmit = () => sent.push(form.id)
+    ;(form as HTMLFormElement).requestSubmit = (button) =>
+      sent.push(button?.getAttribute('value') ?? form.id)
   }
   document.getElementById('mine')!.addEventListener(
     'keydown',
@@ -40,4 +49,10 @@ test('Enter elsewhere, or taken by the field itself, is left alone', () => {
   let press = page()
   equal(press('plain'), [[], false])
   equal(press('mine'), [[], true])
+})
+
+test('Enter submits the primary action only while it is available', () => {
+  let press = page()
+  equal(press('reply'), [['reply'], true])
+  equal(press('pending'), [[], true])
 })

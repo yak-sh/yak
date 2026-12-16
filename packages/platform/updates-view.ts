@@ -400,24 +400,23 @@ let composer = (
     h(Composer.Send, { type: 'submit' }, label),
   )
 
+/** A free-form answer, in Updates and beside the conversation. */
+export let answerBox = (): ReactNode =>
+  composer(
+    {
+      name: 'choice',
+      placeholder: 'Your own answer…',
+      'aria-label': 'Your own answer',
+    },
+    'Answer',
+  )
+
 // The last choice, always there: "Other", opened in place, a box for the
 // person's own words, which answer the question as theirs and reach the
 // Operator as the answer. A question with no choices asks for their words
 // alone, so its box is open.
 let other = (at: At, u: Update) => {
-  let box = form(
-    at,
-    [['choose', u.eid]],
-    undefined,
-    composer(
-      {
-        name: 'choice',
-        placeholder: 'Your own answer…',
-        'aria-label': 'Your own answer',
-      },
-      'Answer',
-    ),
-  )
+  let box = form(at, [['choose', u.eid]], undefined, answerBox())
   return u.choices?.length
     ? h(
       More,

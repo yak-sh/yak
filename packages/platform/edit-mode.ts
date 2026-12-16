@@ -44,6 +44,7 @@ import {
 } from '@yaks/copy'
 import { phases } from '@yaks/timing/interaction'
 import { editKey } from '@yaks/ux/edit-keys'
+import { composing } from '@yaks/ux/composer'
 
 /** What edit mode needs of the person's drafts: the desk client.js gives
  * (`drafts()`, @yaks/draft/browser). */
@@ -59,6 +60,8 @@ export type Desk = {
 /** Where edit mode draws its panel, and the Operator's chat it offers. */
 export type Opts = {
   panel: HTMLElement
+  /** The side-car's Composer for feedback on a translation. */
+  note: HTMLTemplateElement
   /** The app's address, whose `api/save` Save sends to (`/cookbook/`). */
   at: string
   /** How Save, and a save's time, reach it; the page's own fetch (and
@@ -622,6 +625,8 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   message.setAttribute('aria-label', 'Release message')
   message.dataset.releaseMessage = ''
   message.className = 'Field'
+  let release = lang ? 'copy-message@' + lang : 'copy-message'
+  message.addEventListener('input', () => drafts.type(release, message.value))
   // The kit's press (@yaks/ui Button), as the side-car's sheet draws it.
   let button = (says: string, press: () => void, mod = 'quiet') => {
     let b = doc.createElement('button')
@@ -634,6 +639,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let done = button('Done', () => opts.done())
   let mine = () => drafts.places().filter(parsed)
   let discard = button('Discard', () => {
+    if (drafts.text(release)) drafts.spend(release)
     for (let place of mine()) {
       if (!pending.has(place)) drafts.spend(place)
     }
@@ -674,51 +680,12 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     }
     return await res.json()
   }
-  let languages = doc.createElement('details')
-  languages.className = 'More'
-  let addLabel = doc.createElement('summary')
-  addLabel.className = 'More_Summary DisclosureMark'
-  addLabel.textContent = 'Add a language'
-  let newLanguage = doc.createElement('input')
-  newLanguage.setAttribute('aria-label', 'Language tag')
-  newLanguage.placeholder = 'Language tag (e.g. sv)'
-  newLanguage.maxLength = 90
-  let releasedLanguage = doc.createElement('a')
-  releasedLanguage.hidden = true
-  let addLanguage = button('Translate and publish', async () => {
-    if (!newLanguage.value.trim()) return
-    addLanguage.disabled = true
-    said.textContent = 'Translating…'
-    try {
-      let out = await post('copy/language', {
-        locale: newLanguage.value.trim(),
-        source: base || page.lang || 'en',
-      })
-      version = out.version
-      let to = new URL(win.location.href)
-      to.searchParams.set('lang', out.lang)
-      releasedLanguage.href = to.href
-      releasedLanguage.textContent = `Open ${out.lang} translation`
-      releasedLanguage.hidden = false
-      said.textContent = 'Language published.'
-      newLanguage.value = ''
-    } catch (e) {
-      said.textContent = problem(e, 'The translation could not be published.')
-    } finally {
-      addLanguage.disabled = false
-    }
-  })
-  languages.append(addLabel, newLanguage, addLanguage, releasedLanguage)
   let review = doc.createElement('section')
   review.hidden = true
   let sourceText = doc.createElement('div')
   sourceText.setAttribute('aria-live', 'polite')
   let length = doc.createElement('div')
   length.setAttribute('role', 'status')
-  let noteField = doc.createElement('textarea')
-  noteField.setAttribute('aria-label', 'Translation note')
-  noteField.placeholder = 'Translation note'
-  noteField.maxLength = 1000
   let selected: Element | undefined
   let source = lang
     ? send(door(`copy?lang=${encodeURIComponent(base!)}`)).then(async (res) => {
@@ -762,7 +729,9 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       }
     }
   }
-  let sendNote = button('Send translation note', async () => {
+  let sendTranslation = async (form: HTMLFormElement) => {
+    let noteField = form.querySelector('textarea')!
+    let sendNote = form.querySelector('button')!
     if (!selected || !noteField.value.trim()) return
     let { key } = parsed(placeAt(selected))!
     sendNote.disabled = true
@@ -783,8 +752,16 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     } finally {
       sendNote.disabled = false
     }
-  })
-  review.append(sourceText, length, noteField, sendNote)
+  }
+  if (lang) {
+    review.append(sourceText, length, opts.note.content.cloneNode(true))
+    let form = review.querySelector('form')!
+    composing(form)
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault()
+      sendTranslation(form)
+    })
+  }
   // The last save, for Undo: its version, what it sent, and the words each
   // place had before it.
   let last: {
@@ -858,6 +835,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
         })
         version = released
         if (message.value == note) message.value = ''
+        if (drafts.text(release) == note) drafts.spend(release)
         for (let place of places) {
           becomes(place, sent[place])
           // Spend only the last submission for this place and only its text.
@@ -927,6 +905,14 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   })
   undo.dataset.undo = ''
   undo.hidden = true
+  let actions = (...buttons: HTMLButtonElement[]) => {
+    let row = doc.createElement('div')
+    row.className = 'Sidecar_Actions'
+    row.append(...buttons)
+    return row
+  }
+  let changesRow = actions(save, discard)
+  message.hidden = changesRow.hidden = true
   if (!marked.length) {
     let says = doc.createElement('p')
     says.textContent = 'Nothing on this page is editable yet.'
@@ -937,19 +923,20 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     link.target = '_blank'
     link.rel = 'noopener'
     link.textContent = 'Ask the Operator to make it editable'
-    panel.replaceChildren(says, link, done)
+    panel.replaceChildren(says, link, actions(done))
   } else {
+    let instructions = doc.createElement('p')
+    instructions.className = 'Sidecar_Words'
+    instructions.textContent = hint(win)
     count.textContent = 'Loading your changes…'
     panel.replaceChildren(
+      instructions,
       count,
       message,
-      save,
-      discard,
+      changesRow,
       said,
-      undo,
-      done,
-      ...base || page.lang ? [languages] : [],
       ...lang ? [review] : [],
+      actions(undo, done),
     )
   }
 
@@ -959,8 +946,10 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let redraw = () => {
     if (!ready || closed) return
     let changes = mine().filter(changed).length
-    count.textContent = changes ? counted(changes) : hint(win)
-    message.hidden = save.hidden = discard.hidden = !changes
+    count.textContent = changes ? counted(changes) : ''
+    message.hidden = changesRow.hidden = !changes
+    let note = drafts.text(release)
+    if (message.value != note) message.value = note
     for (let el of marked) {
       let place = placeAt(el), value = shows(place)
       el.toggleAttribute(CHANGED, changed(place))
@@ -988,7 +977,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
 
   return {
     picked: () => picked?.isConnected ? picked : null,
-    stop: () => {
+    stop: (leaving?: Promise<void>) => {
       closed = true
       finish()
       stop()
@@ -1001,7 +990,12 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       doc.documentElement.removeAttribute(EDITING)
       restorePage()
       sheet()
-      panel.replaceChildren()
+      if (leaving) {
+        let first = panel.firstChild
+        void leaving.then(() => {
+          if (panel.firstChild == first) panel.replaceChildren()
+        })
+      } else panel.replaceChildren()
       return turn
     },
   }

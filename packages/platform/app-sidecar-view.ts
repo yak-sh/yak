@@ -12,6 +12,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { feedbackPane, feedbackTab } from '@yaks/feedback/sidecar-view'
 import { Icon } from '@yaks/ui/Icon'
+import { Composer } from '@yaks/ui/Composer'
 import { item, pane, Sidecar, yak } from '@yaks/ui/Sidecar'
 // @ts-types="@yaks/ui/lucide"
 import pencil from 'lucide/dist/esm/icons/pencil.mjs'
@@ -36,6 +37,18 @@ export let appSidecarView = () =>
     h(
       Sidecar.Panes,
       null,
+      h(
+        Sidecar.Pane,
+        {
+          id: pane(EDIT),
+          role: 'tabpanel',
+          hidden: true,
+          'aria-label': 'Edit mode',
+          'data-pane': EDIT,
+          'data-keep-open': '',
+        },
+        h(Sidecar.Edit, null),
+      ),
       h(Sidecar.Pane, {
         id: DOCK,
         role: 'tabpanel',
@@ -54,6 +67,25 @@ export let appSidecarView = () =>
       feedbackPane(),
     ),
     h(
+      'template',
+      { 'data-translation-note': '' },
+      h(
+        Composer,
+        { as: 'form' },
+        h(Composer.Field, {
+          lines: true,
+          placeholder: 'Translation note',
+          'aria-label': 'Translation note',
+          maxLength: 1000,
+          required: true,
+        }),
+        h(Composer.Send, {
+          type: 'submit',
+          'aria-label': 'Send translation note',
+        }, 'Send'),
+      ),
+    ),
+    h(
       Sidecar.Bar,
       null,
       yak(),
@@ -64,7 +96,6 @@ export let appSidecarView = () =>
           name: EDIT,
           label: "Edit this page's words",
           face: h(Icon, { of: pencil }),
-          mode: true,
         }),
         friendsTab(),
         inviteTab(FRIENDS_TAB),
@@ -75,7 +106,6 @@ export let appSidecarView = () =>
           waits: h(Sidecar.Unread, { hidden: true }),
         }),
         feedbackTab(),
-        h(Sidecar.Edit, { role: 'group', 'aria-label': 'Edit mode' }),
       ),
     ),
   )

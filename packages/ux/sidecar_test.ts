@@ -14,7 +14,6 @@ import {
 
 let at = (s: Partial<SidecarState> = {}): SidecarState => ({
   tucked: false,
-  editing: false,
   ...s,
 })
 
@@ -36,11 +35,11 @@ test('the yak folds the tabs, shutting an open pane, and unfolds them', () => {
   equal(step(at({ tucked: true }), { type: 'yak' }), at())
 })
 
-test('scrolling folds the tabs only while nothing is open or being edited', () => {
+test('scrolling folds the tabs only while nothing is open', () => {
   let down = { type: 'scroll', down: true } as const
   equal(step(at(), down).tucked, true)
   equal(step(at({ open: 'chat' }), down).tucked, false)
-  equal(step(at({ editing: true }), down).tucked, false)
+  equal(step(at({ open: 'edit' }), down).tucked, false)
   equal(
     step(at({ tucked: true }), { type: 'scroll', down: false }).tucked,
     false,
@@ -52,7 +51,7 @@ let page = (fold?: SidecarFold, send?: SaveFold) => {
     { name: 'setup', label: 'Finish setting up', face: 'S' },
     { name: 'friends', label: 'Friends', face: 'F' },
     { name: 'invite', label: 'Add a friend', face: 'G', pane: 'friends' },
-    { name: 'edit', label: 'Edit', face: 'E', mode: true },
+    { name: 'edit', label: 'Edit', face: 'E' },
   ]
   let { document } = parseHTML(
     `<html><body><p id=page>Page</p>${
@@ -64,6 +63,10 @@ let page = (fold?: SidecarFold, send?: SaveFold) => {
             Sidecar.Panes,
             null,
             h(Sidecar.Pane, { 'data-pane': 'setup' }, 'Steps'),
+            h(Sidecar.Pane, {
+              'data-pane': 'edit',
+              'data-keep-open': '',
+            }, 'Edit words'),
             h(Sidecar.Pane, { 'data-pane': 'friends invite' }, 'People'),
           ),
           h(
@@ -99,9 +102,9 @@ test('a saved fold survives scrolling and temporarily opened panes', () => {
     equal(bound.state().tucked, false)
     bound.move({ type: 'close' })
     equal(bound.state().tucked, true)
-    bound.move({ type: 'edit', on: true })
+    bound.move({ type: 'open', name: 'edit' })
     equal(bound.state().tucked, false)
-    bound.move({ type: 'edit', on: false })
+    bound.move({ type: 'close' })
     equal(bound.state().tucked, true)
   } finally {
     bound.stop()
@@ -222,20 +225,37 @@ test('a pane two tabs share stays open as the capsule moves between them', () =>
   equal(shown(), [])
 })
 
-test('a tab with no pane asks the page, and edit mode lights it', () => {
-  let { root, press, bound } = page()
+test('editing keeps the selected pane open while the person works on the page', () => {
+  let { document, root, press, shown } = page()
+  press('[data-item=edit]')
+  document.getElementById('page')!.dispatchEvent(
+    new document.defaultView!.Event('pointerdown', { bubbles: true }),
+  )
+  let pencil = root.querySelector('[data-item=edit]')!
+  equal(shown(), ['edit'])
+  equal(pencil.getAttribute('aria-selected'), 'true')
+  equal(!!pencil.querySelector('.Sidecar_Capsule'), true)
+  press('[data-item=friends]')
+  equal(shown(), ['friends'])
+  equal(pencil.getAttribute('aria-selected'), 'false')
+  press('[data-item=edit]')
+  document.dispatchEvent(
+    Object.assign(new document.defaultView!.Event('keydown'), {
+      key: 'Escape',
+    }),
+  )
+  equal(shown(), [])
+})
+
+test('a tab with no pane asks the page', () => {
+  let { root, press } = page()
+  root.querySelector('[data-pane=setup]')!.remove()
   let asked: string[] = []
   root.addEventListener('sidecar-press', (e) => {
     asked.push((e as CustomEvent).detail.name)
-    bound.move({ type: 'edit', on: true })
   })
-  press('[data-item=edit]')
-  equal(asked, ['edit'])
-  equal(root.hasAttribute('data-editing'), true)
-  equal(
-    root.querySelector('[data-item=edit]')!.getAttribute('aria-pressed'),
-    'true',
-  )
+  press('[data-item=setup]')
+  equal(asked, ['setup'])
 })
 
 test('a press inside a closed shadow root stays inside its open pane', () => {

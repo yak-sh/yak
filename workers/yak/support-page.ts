@@ -11,7 +11,7 @@ import { canAnswer, forApp } from '@yaks/feedback/routing'
 // answers exactly what a thread that does not exist answers, so an id says
 // nothing about anybody's thread, a thread said signed out included.
 import { createElement as h } from 'react'
-import { Button, Card, Field, Form, Time } from '@yaks/ui/parts'
+import { Button, Card, Composer, Form, Time } from '@yaks/ui/parts'
 import { bound, type Env } from './env.ts'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
@@ -139,25 +139,24 @@ export let view = (
       : null,
     notice(say, no),
     h(
-      Form,
-      { className: 'Support_Form', method: 'post' },
-      h(Field, {
-        className: 'Support_Input',
+      Composer,
+      { as: 'form', method: 'post' },
+      h(Composer.Field, {
         lines: true,
         name: 'text',
         placeholder: 'Write a reply…',
         required: true,
         'aria-label': 'Add to the thread',
       }),
+      h(
+        Composer.Send,
+        { type: 'submit', ...owner ? { name: 'act', value: 'reply' } : {} },
+        owner ? 'Reply as support' : 'Send',
+      ),
       owner
         ? h(
-          'div',
-          { className: 'Support_Actions' },
-          h(
-            Button,
-            { mod: 'go', type: 'submit', name: 'act', value: 'reply' },
-            'Reply as support',
-          ),
+          Form.Actions,
+          null,
           h(
             Button,
             { type: 'submit', name: 'act', value: 'complete' },
@@ -167,7 +166,7 @@ export let view = (
             ? h(Button, { type: 'submit' }, 'Add as yourself')
             : null,
         )
-        : h(Button, { mod: 'go', type: 'submit' }, 'Send'),
+        : null,
     ),
   )
 

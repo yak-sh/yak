@@ -31,6 +31,19 @@ draft, showing an edit at once, walking by keys) comes from
 Open `/ui` or run `yak ui` to see parts and variants. See the
 [yaks.app UI Kits guide](https://yaks.app/docs/kits.md) for the app starter.
 
+## Corner pill
+
+Use `Sidecar` for a floating bar that folds into the yak. The selected tab keeps
+its solid capsule. Hover and keyboard focus tint the other tabs. Pair each tab
+with a `Sidecar.Pane` and let `@yaks/ux/sidecar` move the selection. Use
+`data-keep-open` on a pane when its controls work with the page behind it, as
+the pencil does during editing.
+
+A pane fits its content up to the available height. Its contents scroll inside
+that single frame. A pane in an iframe uses `Sidecar.Content` to get the same
+control sizes even when the host app has a different root font size. Use
+`Composer` for the field and send button together.
+
 ## Card title bars
 
 Give `Card` the content of its title bar. The title wraps above its subtitle and
