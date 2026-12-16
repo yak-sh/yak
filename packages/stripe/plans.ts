@@ -44,6 +44,7 @@ import type {
 import { ask, found, idOf, type Keyed, list, minimum } from './mod.ts'
 import { checkout } from './checkout.ts'
 import { addOnPrice, invoiceMethods, invoiceOnce } from './invoices.ts'
+import { planPayment, refundedBill, subscriptionOf } from './plan-payments.ts'
 import { refund } from './refunds.ts'
 
 /** What a config gives the plans: the key and clock every call is made with
@@ -267,6 +268,7 @@ let tagsOf = (o: Record<string, unknown>): Tags => {
     | { subscription_details?: { metadata?: Tags } }
     | undefined
   return {
+    ...(o.subscription_details as { metadata?: Tags } | undefined)?.metadata,
     ...parent?.subscription_details?.metadata,
     ...o.metadata as Tags | undefined,
   }
@@ -675,17 +677,10 @@ export let changed =
         ...payer,
       }
     }
-    let parent = (o.parent ?? {}) as {
-      subscription_details?: { subscription?: string | { id?: string } }
-    }
     let itself = (e.type ?? '').startsWith('customer.subscription.')
     let whole = itself && o.collection_method != 'send_invoice'
-    let named = idOf(
-      itself
-        ? o.id as string | undefined
-        : (o.subscription as string | { id?: string } | undefined) ??
-          parent.subscription_details?.subscription,
-    )
+    let named = itself ? idOf(o.id as string | undefined) : subscriptionOf(o)
+    let payment = named && e.type == 'invoice.paid' && planPayment(options, o)
     // A completed checkout says where its payer is billed, when Stripe asked
     // (under Managed Payments, what tax needs: at least the country). Only
     // the town, state and country are read of it.
@@ -703,6 +698,7 @@ export let changed =
       ...referred,
       ...payer,
       ...billed && Object.keys(billed).length ? { billed } : {},
+      ...payment ? { payment: { kind: 'paid', read: payment } } : {},
       subscription: () =>
         whole
           ? Promise.resolve(read(o as Sub, options))
@@ -711,3 +707,22 @@ export let changed =
           : Promise.resolve(undefined),
     }
   }
+
+/** The platform's refund events share a door with house sales. Only refunds
+ * of a plan invoice are handled here. */
+export let refundedPlan = async (
+  options: Options,
+  event: unknown,
+): Promise<Changed | undefined> => {
+  let e = (event ?? {}) as Event
+  if (e.type != 'refund.created' && e.type != 'refund.updated') return
+  let result = await refundedBill(options, e.data?.object ?? {})
+  if (!result) return
+  let { bill, refund } = result
+  let payment = planPayment(options, bill, refund)
+  if (!payment) return
+  let heard = changed(options)({ ...e, data: { object: bill } })
+  if (heard.about == 'subscription') {
+    return { ...heard, payment: { kind: 'refunded', read: payment } }
+  }
+}

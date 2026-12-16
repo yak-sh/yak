@@ -19,7 +19,8 @@
  */
 import { isFleetAddress, testIs } from './bots.ts'
 import { cameSays } from './funnel.ts'
-import { amount, planAmount } from './price.ts'
+import { amount, perUnit } from './price.ts'
+import type { PlanPayment } from '@yaks/host/payments'
 import { NAMES, paid as paidTier, planName } from './plans.ts'
 import type { Plan } from './directory-types.ts'
 
@@ -163,7 +164,7 @@ export let accepted = (
 
 /** An amount paid, and how often where it is paid again. */
 let spent = (cents: number, per?: Per | null) =>
-  `${amount(cents)}${per ? ` a ${per}` : ''}`
+  per ? perUnit(amount(cents), per) : amount(cents)
 
 /**
  * Someone paid: who, how much, and for what, which reads after the amount
@@ -181,7 +182,7 @@ let spent = (cents: number, per?: Per | null) =>
  *     words: 'bo@example.com paid $24 to PrintBound in printbound: Storybook × 1.',
  *   },
  * )
- * equal(paid('in_1', { who: 'bo@example.com' }, 500, 'to Recipes in ann', 'month').subject, 'bo@example.com paid $5 a month')
+ * equal(paid('in_1', { who: 'bo@example.com' }, 500, 'to Recipes in ann', 'month').subject, 'bo@example.com paid $5 per month')
  * ```
  */
 export let paid = (
@@ -256,42 +257,81 @@ export let cancelled = (
 })
 
 /** A space's plan as the news reads it (./directory-types.ts `Plan`). */
-export type Planned = Pick<
-  Plan,
-  'tier' | 'per' | 'subscription' | 'until' | 'ending'
->
+export type Planned = Pick<Plan, 'tier' | 'subscription' | 'until' | 'ending'>
 
-/**
- * What a space's plan moving from `was` to `next` is news of, paid for by
- * `who`: a paid plan started, moved to another, renewed, cancelled or ended,
- * with what it costs at its list price (the provider's word on a
- * subscription carries no amount). Null where nothing was paid or stopped.
+let money = (value: number, currency: string): string => {
+  if (currency.toLowerCase() == 'usd') return amount(value)
+  let format = new Intl.NumberFormat('en-US', { style: 'currency', currency })
+  let digits = format.resolvedOptions().maximumFractionDigits ?? 2
+  // Stripe still represents these zero-decimal currencies with two places.
+  let places = ['isk', 'ugx'].includes(currency.toLowerCase()) ? 2 : digits
+  return format.format(value / 10 ** places)
+}
+
+/** One invoice paid or refunded, independently of when the plan row moved. */
+export let planPaid = (
+  slug: string,
+  who: Named,
+  tier: Plan['tier'],
+  per: Per | undefined,
+  payment: PlanPayment,
+): News => {
+  let name = planName(tier)
+  let cadence = payment.per ?? per
+  let interval = cadence ? ` (billed per ${cadence})` : ''
+  let total = money(payment.cents, payment.currency)
+  let person = called(who)
+  if (payment.refund) {
+    let back = money(payment.refund.cents, payment.currency)
+    return {
+      id: `plan-refund|${payment.refund.id}`,
+      subject: `${back} refunded for ${slug}`,
+      words:
+        `${person} received a ${back} refund on the ${total} invoice for ${name} for ${slug}${interval}.`,
+    }
+  }
+  let action = payment.reason == 'started'
+    ? `started ${name} for ${slug}`
+    : payment.reason == 'renewed'
+    ? `renewed ${name} for ${slug}`
+    : payment.reason == 'changed'
+    ? `paid for a change to ${name} for ${slug}`
+    : `paid an invoice for ${name} for ${slug}`
+  let paid = payment.cents == 0
+    ? `${total} charged`
+    : payment.outside
+    ? `${total} paid outside the payment provider`
+    : `${total} paid`
+  let subject = `${person} ${action}: ${paid}${interval}`
+  return {
+    id: `plan-payment|${payment.invoice}`,
+    subject,
+    words: `${subject}.`,
+  }
+}
+
+/** A paid plan was cancelled or ended. Its subscription tells us when.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { planMoved } from './owner-news.ts'
+ * import { planStopped } from './owner-news.ts'
  * let ann = { name: 'Ann', who: 'ann@example.com' }
  * let space = { eid: 's1', slug: 'recipes' }
- * let plus = { tier: 'plus', per: 'month', subscription: 'sub_1', until: '2027-01-01', ending: null } as const
- * equal(planMoved(space, ann, null, plus)?.words, 'Ann (ann@example.com) started the Plus plan for recipes: $12 a month.')
- * equal(planMoved(space, ann, plus, { ...plus, until: '2027-02-01' })?.subject, 'recipes renewed the Plus plan: $12 a month')
- * equal(planMoved(space, ann, plus, { ...plus, tier: 'pro', per: 'year' })?.words, 'Ann (ann@example.com) moved recipes from the Plus plan to the Pro plan: $490 a year.')
- * equal(planMoved(space, ann, plus, { ...plus, ending: '2027-01-01' })?.words, 'Ann (ann@example.com) cancelled the Plus plan for recipes; it ends 2027-01-01.')
- * equal(planMoved(space, ann, plus, { ...plus, tier: 'free' })?.subject, 'The Plus plan for recipes ended')
- * equal(planMoved(space, ann, plus, plus), null)
- * equal(planMoved(space, ann, null, { ...plus, tier: 'free' }), null)
+ * let plus = { tier: 'plus', subscription: 'sub_1', until: '2027-01-01', ending: null } as const
+ * equal(planStopped(space, ann, plus, { ...plus, ending: '2099-01-01' })?.words, 'Ann (ann@example.com) cancelled the Plus plan for recipes; it ends 2099-01-01.')
+ * equal(planStopped(space, ann, plus, { ...plus, tier: 'free' })?.subject, 'The Plus plan for recipes ended')
+ * equal(planStopped(space, ann, plus, plus), null)
+ * equal(planStopped(space, ann, null, { ...plus, tier: 'free' }), null)
  * ```
  */
-export let planMoved = (
+export let planStopped = (
   space: { eid: string; slug: string },
   who: Named,
   was: Planned | null | undefined,
   next: Planned,
 ): News | null => {
+  if (!was || !paidTier(was.tier)) return null
   let { slug } = space
-  let costs = paidTier(next.tier)
-    ? spent(planAmount(next.tier, next.per ?? 'month'), next.per ?? 'month')
-    : ''
   let news = (kind: string, subject: string, words: string): News => ({
     id: `plan|${space.eid}|${next.subscription}|${kind}|${
       next.ending ?? next.until ?? ''
@@ -299,50 +339,20 @@ export let planMoved = (
     subject,
     words,
   })
-  if (!paidTier(was?.tier)) {
-    return paidTier(next.tier)
-      ? news(
-        'started',
-        `${called(who)} started ${planName(next.tier)}: ${costs}`,
-        `${called(who)} started ${planName(next.tier)} for ${slug}: ${costs}.`,
-      )
-      : null
-  }
   if (!paidTier(next.tier)) {
     return news(
       'ended',
-      `The ${NAMES[was!.tier]} plan for ${slug} ended`,
-      `The ${NAMES[was!.tier]} plan for ${slug} ended; it is on the free plan.`,
+      `The ${NAMES[was.tier]} plan for ${slug} ended`,
+      `The ${NAMES[was.tier]} plan for ${slug} ended; it is on the free plan.`,
     )
   }
-  if (
-    was!.tier != next.tier || (was!.per ?? 'month') != (next.per ?? 'month')
-  ) {
-    return news(
-      'moved',
-      `${slug} moved to ${planName(next.tier)}: ${costs}`,
-      `${called(who)} moved ${slug} from ${planName(was!.tier)} to ${
-        planName(next.tier)
-      }: ${costs}.`,
-    )
-  }
-  if (next.ending && next.ending != was!.ending) {
+  if (next.ending && next.ending != was.ending) {
     return news(
       'cancelled',
       `${called(who)} cancelled ${planName(next.tier)} for ${slug}`,
       `${called(who)} cancelled ${planName(next.tier)} for ${slug}; it ${
         Date.parse(next.ending) > Date.now() ? 'ends' : 'ended'
       } ${next.ending.slice(0, 10)}.`,
-    )
-  }
-  if (
-    !next.ending && next.subscription == was!.subscription && next.until &&
-    (!was!.until || next.until > was!.until)
-  ) {
-    return news(
-      'renewed',
-      `${slug} renewed ${planName(next.tier)}: ${costs}`,
-      `${called(who)} renewed ${planName(next.tier)} for ${slug}: ${costs}.`,
     )
   }
   return null

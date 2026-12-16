@@ -178,6 +178,19 @@ export type Bought = {
 /** The name and address a completed checkout reported for its payer. */
 export type PayerName = { name: string; email?: string }
 
+/** What was paid on a plan invoice, and what one refund gave back, where
+ * applicable. Amounts are in the invoice currency's smallest unit. */
+export type PlanPayment = {
+  invoice: string
+  cents: number
+  currency: string
+  per?: Per
+  tier?: string
+  reason?: 'started' | 'renewed' | 'changed'
+  outside?: boolean
+  refund?: { id: string; cents: number }
+}
+
 /** A subscription changed, as one verified event the provider posted says:
  * when and how it happened, what the object it is about carries, and the
  * subscription it is about. */
@@ -197,6 +210,12 @@ export type Changed = {
    * province, and the two-letter country */
   billed?: { city?: string; state?: string; country?: string }
   payerName?: PayerName
+  /** A paid invoice, or a refund of one. Either can arrive with no change
+   * to the subscription's standing. */
+  payment?: {
+    kind: 'paid' | 'refunded'
+    read: () => Promise<PlanPayment>
+  }
   /** the subscription it is about, read off it or asked for: undefined
    * where it is about none, null where the provider holds none by the name
    * it gives */

@@ -1129,6 +1129,40 @@ export let apply = async (env: Env, heard: Changed) => {
     )
     return 'unattributed'
   }
+  let did = heard.payment?.kind == 'refunded'
+    ? 'plan payment refunded'
+    : await updatePlan(env, dir, space, next, lent)
+  // An older invoice is still news. Apply entitlement first so a failed
+  // notice lookup can retry independently of the plan change.
+  if (heard.payment) {
+    let payment = await heard.payment.read()
+    let tier = payment.tier == 'plus' || payment.tier == 'pro'
+      ? payment.tier
+      : sub.tier == 'plus' || sub.tier == 'pro'
+      ? sub.tier
+      : next.tier
+    let owners = await dir.owners(space)
+    if (paid(tier)) {
+      told(env, owners, (rows) =>
+        news.planPaid(
+          space.slug,
+          news.namedOf(rows.get(owners[0])!),
+          tier,
+          sub.per,
+          payment,
+        ))
+    }
+  }
+  return did
+}
+
+let updatePlan = async (
+  env: Env,
+  dir: Dir,
+  space: Space,
+  next: Plan,
+  lent: Plans,
+) => {
   if (stale(space.plan, next, lent.standing)) return 'stale'
   // A different subscription's snapshot may itself be old. Read its current
   // standing before replacing the subscription this space already knows.
@@ -1138,7 +1172,7 @@ export let apply = async (env: Env, heard: Changed) => {
   ) {
     let current = await lent.subscription(next.subscription)
     if (!current) return 'stale'
-    next = planOf(current, heard.at, lent.standing)
+    next = planOf(current, next.at, lent.standing)
   }
   let others = space.plan?.subscription == next.subscription &&
       strength(next, lent.standing) < strength(space.plan, lent.standing) &&
@@ -1146,7 +1180,7 @@ export let apply = async (env: Env, heard: Changed) => {
     ? (await lent.subscriptions(next.customer)).filter((other) =>
       other.id != next.subscription && holds(lent.standing(other.status)) &&
       (!other.tags.space || other.tags.space == space.eid) &&
-      !elsewhere(other.tags, here)
+      !elsewhere(other.tags, apex(env))
     )
     : []
   return await follow(
@@ -1155,7 +1189,7 @@ export let apply = async (env: Env, heard: Changed) => {
     space,
     next,
     lent.standing,
-    others.map((other) => planOf(other, heard.at, lent.standing)),
+    others.map((other) => planOf(other, next.at, lent.standing)),
   )
 }
 
@@ -1190,7 +1224,7 @@ let follow = async (
     env,
     owners,
     (rows) =>
-      news.planMoved(
+      news.planStopped(
         space,
         news.namedOf(rows.get(owners[0])!),
         space.plan,

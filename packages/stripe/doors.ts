@@ -12,7 +12,7 @@
 // JSON throws, since only our own secret could have signed it.
 import type { Door, Heard } from '@yaks/host/payments'
 import { ours, refusal } from '@yaks/hook'
-import { changed, type Options as Priced } from './plans.ts'
+import { changed, type Options as Priced, refundedPlan } from './plans.ts'
 import {
   housed,
   type Options as Shopping,
@@ -56,7 +56,10 @@ export let doors = (options: Options): Record<string, Door> => {
   return {
     webhook: door(
       () => options.doors?.webhook,
-      (event) => housed(event) ? shop(event) : plan(event),
+      async (event) =>
+        housed(event)
+          ? (await refundedPlan(options, event)) ?? await shop(event)
+          : plan(event),
       options,
     ),
     connect: door(() => options.doors?.connect, shop, options),
