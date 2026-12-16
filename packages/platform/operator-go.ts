@@ -101,3 +101,13 @@ export let goUrl = (
   if (phone && (to.kind == 'app' || to.kind == 'chat')) address.hash = 'app'
   return address
 }
+
+/** Whether a destination is the view the person already has: the page at its
+ * address, or, from beside an app's page (`app`), a view of that app, which
+ * opens in place. Such a destination is no move and no offer. */
+export let alreadyShown = (
+  to: Destination,
+  address: URL,
+  page?: string,
+  app?: string,
+): boolean => to.kind == 'app' && to.app == app || address.href == page

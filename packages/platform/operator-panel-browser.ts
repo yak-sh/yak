@@ -23,7 +23,7 @@ import {
   goOnce,
   latestOffers,
 } from './operator-go-browser.ts'
-import { destination, type Go, goUrl } from './operator-go.ts'
+import { alreadyShown, destination, type Go, goUrl } from './operator-go.ts'
 import { layer } from '@yaks/ux/keys'
 import { focusFirstField } from '@yaks/ux/sidecar'
 import { BROWSER_ZONE } from './local-time.ts'
@@ -536,6 +536,8 @@ export let mountPanel = (
       let to = destination(move.to)
       if (!to || !once(move.turn)) continue
       let address = goUrl(to, panel.slug, location.origin, undefined, phone())
+      if (!shown) post('unread', { unread: true })
+      if (alreadyShown(to, address, page?.page, app?.slug)) return
       let popup = to.kind == 'entity'
       let allowed = shown && attentive(doc) && !isEditing()
       let take = () => {
@@ -547,7 +549,6 @@ export let mountPanel = (
         if (allowed) post('go', { to })
         goNotice(doc, address, false, take)
       }
-      if (!shown) post('unread', { unread: true })
       return
     }
   }

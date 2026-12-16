@@ -3,7 +3,7 @@ import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
 import { goSteps } from './operator-go-step.ts'
-import { destination, goPath, goUrl } from './operator-go.ts'
+import { alreadyShown, destination, goPath, goUrl } from './operator-go.ts'
 
 test('the first successful navigation of a turn travels on its live step', () => {
   let session = mint(), input = mint(), task = mint()
@@ -85,5 +85,38 @@ test("a view of the app the panel sits in opens in that app; any other opens the
       'https://yaks.app/jeff/operator?app=dice',
       'https://yaks.app/jeff/operator?app=dice#app',
     ],
+  )
+})
+
+test('a destination the person already sees is no offer', () => {
+  let here = goUrl({ kind: 'manage', tab: 'apps' }, 'jeff', 'https://yaks.app/')
+    .href
+  let offered = (
+    to: Parameters<typeof goUrl>[0],
+    page?: string,
+    app?: string,
+  ) => alreadyShown(to, goUrl(to, 'jeff', 'https://yaks.app/'), page, app)
+  equal(
+    [
+      offered({ kind: 'manage', tab: 'apps' }, here),
+      offered({ kind: 'manage', tab: 'people' }, here),
+      offered({ kind: 'manage', tab: 'apps' }),
+      offered(
+        { kind: 'app', app: 'dice' },
+        'https://jeff.yaks.app/dice/',
+        'dice',
+      ),
+      offered(
+        { kind: 'app', app: 'notes' },
+        'https://jeff.yaks.app/dice/',
+        'dice',
+      ),
+      offered(
+        { kind: 'chat', app: 'dice' },
+        'https://jeff.yaks.app/dice/',
+        'dice',
+      ),
+    ],
+    [true, false, false, true, false, false],
   )
 })

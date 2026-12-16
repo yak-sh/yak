@@ -3,7 +3,7 @@ import { caught } from '@yaks/client/caught'
 import { visit } from '@yaks/ui/navigate'
 import { leave } from '@yaks/ui/motion'
 import { openEntity } from '@yaks/ux/entity-popup-browser'
-import { destination, type Go, goUrl } from './operator-go.ts'
+import { alreadyShown, destination, type Go, goUrl } from './operator-go.ts'
 import { covers } from './operator-talk.ts'
 
 /** The page can move only while it has the person's attention. */
@@ -124,7 +124,7 @@ export let pageGo = (
         !signal.aborted && win.location.href == here && showing() &&
         attentive(doc) && !isEditing() &&
         (!move.app || !selected() || move.app == selected())
-      if (address.href == here) return
+      if (alreadyShown(to, address, here)) return
       if (allowed()) {
         let outcome = popup
           ? openEntity(doc, address) ? 'opened' : 'entity popup unavailable'
