@@ -6331,6 +6331,15 @@ export class Store extends Durable {
     if (!store || (path != '/query' && path != '/apply')) return
     if (store == PLATFORM_STORE && mending(request, url)) return
     let stands = standing()
+    // How much of the wait to arrive was before this incarnation began: the
+    // runtime making the object, not work queued in it. Live, a township read
+    // arrived 9,205 ms late with nothing logged by the object meanwhile, and
+    // nothing said which (bug 9e9b3e3e, 2026-12-16 13:06 UTC).
+    let { unborn } = lateness(
+      Number(request.headers.get(SENT) ?? NaN),
+      this.#born,
+      this.#now(),
+    )
     return left(
       request,
       () => this.#now(),
@@ -6344,6 +6353,7 @@ export class Store extends Durable {
             request: `store ${path}`,
             store,
             arrived_ms: arrived == null ? 'unknown' : String(arrived),
+            before_start_ms: unborn ? String(unborn) : undefined,
             held_ms: String(held),
             waiting: tagged(waits, 'nothing'),
             waited: tagged(waited, 'none'),
