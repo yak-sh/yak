@@ -151,13 +151,20 @@ let theirs = (
   },
 ): Built => {
   let has = (c: string) => !!g.vocab.comp(c)
-  let by = line`.created.by=${person}`
-  let typed = line`.entry ${sub(by)}${
-    sub(among ? line` (${sub(among)})` : line``)
-  }`
+  // What they wrote, asked once of the author: an arm each for typed words
+  // and comments walked the person's 10,902 `created_by_at` rows twice and
+  // read their 9,706 ids in 374 ms on the box, where one walk read them in
+  // 185 ms (T-7729).
+  let authored = [
+    ...has('entry')
+      ? [among ? line`.entry (${sub(among)})` : line`.entry`]
+      : [],
+    ...has('comment') ? [line`.comment`] : [],
+  ]
   let kinds = [
-    ...has('entry') ? [typed] : [],
-    ...has('comment') ? [line`.comment ${sub(by)}`] : [],
+    ...authored.length
+      ? [line`.created.by=${person} (${sub(joined(authored, '|'))})`]
+      : [],
     // Only a verbatim quotation is their words (ownWords), and asking for
     // both strings halves the bodies read: "Jeff, " alone is in 4,751 docs.
     ...has('comment') && name
