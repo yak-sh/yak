@@ -106,6 +106,7 @@ never writes its own scrolling, draft keeping or Enter handling:
 | rows put in order by dragging                                      | `Order`                                                 |
 | a table sorted by a column                                         | `Sort` from `@yaks/ux/sort` over `Table`                |
 | keyboard search across pages                                       | `jump` and `palette` from the search modules below      |
+| a modal with its own address, closed by Back                       | `navigable` from `@yaks/ui/navigable`                   |
 | several values picked by typing                                    | `TokenPicker` from `@yaks/ux/token-picker`              |
 | files dropped, picked or pasted, uploaded with resume              | [`bindUploads`](./files.md#uploading-files-from-a-page) |
 

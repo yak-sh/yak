@@ -31,7 +31,7 @@ there.
 **Search everywhere.** On yaks.app, press Cmd-K on Mac or Ctrl-K on Windows and
 Linux. You can also press `/` when you're outside a field. Type an app name, a
 setting, or words from a task or conversation. Use the arrow keys to pick a
-result and Enter to open it. Escape closes search.
+result and Enter to open it. Escape or Back closes search.
 
 Put quotes around a phrase like `"all updates"` to require those words together.
 Without quotes, search puts the phrase first within each group, followed by
