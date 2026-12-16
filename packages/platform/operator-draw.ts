@@ -26,7 +26,6 @@ import {
   Button,
   ChannelBadge,
   Icon,
-  MessageOrigin,
   More,
   Notice,
   Quote,
@@ -735,9 +734,6 @@ export let framed = (
         'data-chat': line.chat ? JSON.stringify(line.chat) : undefined,
         ...menuOf(menu),
       },
-      line.chat?.origin?.title
-        ? h(MessageOrigin, { app: line.chat.origin, mine: line.is == 'theirs' })
-        : null,
       aside
         ? h(Annotated, {}, h(Annotated.Content, {}, line.node), aside)
         : line.node,

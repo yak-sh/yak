@@ -70,8 +70,9 @@ let page = (
   unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>,
   tab: 'new' | 'same' = 'new',
   chat?: Record<string, ChatMark>,
-  // Threads drawn only beside an app, as the Operator's own page draws them.
-  beside = false,
+  // Threads drawn only beside an app, as the Operator's own page draws them,
+  // or only that app's, as its panel inside the app draws them.
+  beside: boolean | 'inside' = false,
   opened?: {
     hash: string
     query: NonNullable<Parameters<typeof mountTalk>[0]['query']>
@@ -114,10 +115,13 @@ let page = (
     clock: () => at,
     ...chat
       ? {
-        threaded: beside ? { root: task.entity.eid, enabled: false } : {
-          root: task.entity.eid,
-          app: { slug: 'recipes', title: 'Recipe Box' },
-        },
+        threaded: beside === true
+          ? { root: task.entity.eid, enabled: false }
+          : {
+            root: task.entity.eid,
+            app: { slug: 'recipes', title: 'Recipe Box' },
+            onlyApp: beside == 'inside',
+          },
       }
       : {},
   })
@@ -768,6 +772,24 @@ test('the app view opens its replies and folds other messages in place', () => {
   equal(link.getAttribute('href'), origin.href)
   equal(link.querySelector('img')?.getAttribute('src'), origin.icon)
   equal(p.box.querySelector('#row-aside .Transcript_Origin'), null)
+})
+
+test('inside an app, its own messages go without its name', () => {
+  let origin = { title: 'Recipe Box', icon: '/icon.png', href: '/recipes' }
+  using p = page(
+    [asked, answer],
+    undefined,
+    undefined,
+    undefined,
+    'new',
+    {
+      asked: { app: 'recipes', origin },
+      answer: { to: asked.entity.eid, app: 'recipes', origin },
+    },
+    'inside',
+  )
+  equal(p.box.querySelector('#row-asked') != null, true)
+  equal(p.box.querySelector('.Transcript_Origin'), null)
 })
 
 test('opening a conversation match beside an app reveals the folded message and leaves search', () => {

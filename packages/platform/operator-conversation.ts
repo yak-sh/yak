@@ -118,6 +118,16 @@ let quoted = (lines: TalkLine[], called = 'Operator') => {
   })
 }
 
+// A message names the app it was said in, except in a view inside that app,
+// where every line is said there.
+let origins = (lines: TalkLine[], inside?: string) =>
+  lines.map((line) => {
+    let app = line.chat?.origin
+    return app?.title && line.chat?.app != inside
+      ? { ...line, origin: { app, mine: line.is == 'theirs' } }
+      : line
+  })
+
 /** Whether a line arriving below a reader who scrolled up is news to them:
  * only what the Operator wrote to them, never a step it took or anything
  * else that lands folded. */
@@ -220,7 +230,10 @@ export let Talk = (
         display,
       }
       : {},
-    lines: quoted(lines, called),
+    lines: origins(
+      quoted(lines, called),
+      threaded?.onlyApp ? app?.slug : undefined,
+    ),
     news,
     earlier,
     more,

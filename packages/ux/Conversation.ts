@@ -46,7 +46,13 @@ import {
 } from 'react'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { MessageQuote, type ReplyTo, Transcript } from '@yaks/ui/parts'
+import {
+  type MessageApp,
+  MessageOrigin,
+  MessageQuote,
+  type ReplyTo,
+  Transcript,
+} from '@yaks/ui/parts'
 import { flash } from '@yaks/ui/highlight-target'
 import { DrawnAt, useNow } from '@yaks/ui/Time'
 import {
@@ -91,6 +97,8 @@ export type Line = Timed & {
   html?: string
   /** The earlier message to quote above this line and jump back to. */
   replyTo?: ReplyTo
+  /** The app it was said in, named above it where the view is not that app. */
+  origin?: { app: MessageApp; mine?: boolean }
   /** In-progress work, drawn in the reserved activity slot. */
   transient?: boolean
   /** The lines grouped in this row. */
@@ -260,7 +268,7 @@ export let transcriptRow = (
   divider?: ReactNode,
   { hidden, before }: RowAs & { before?: string } = {},
 ): JSX.Element => {
-  let { replyTo } = line
+  let { replyTo, origin } = line
   let props = {
     id: `row-${line.id}`,
     'data-eid': line.id,
@@ -281,6 +289,7 @@ export let transcriptRow = (
       Transcript.Row,
       props,
       divider,
+      origin ? h(MessageOrigin, origin) : null,
       replyTo ? h(MessageQuote, replyTo) : null,
       line.html == null
         ? h(Transcript.Content, { key: 'node' }, line.node)
