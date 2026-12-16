@@ -90,3 +90,21 @@
   grid-column: 1 / -1;
   font-weight: 400;
 }
+
+/* A choice a form sends: a label holding its radio, then what it is (an
+   avatar, its words), lit once it is the one picked. */
+.Choices_Item:where(label) {
+  align-items: center;
+}
+.Choices_Item > input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.Choices_Item:has(> input:checked) {
+  background-color: var(--soft);
+}
+.Choices_Item:has(> input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

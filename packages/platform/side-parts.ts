@@ -38,6 +38,7 @@ import {
   talkPath,
 } from './routes.ts'
 import type { Picked } from './side-rows.ts'
+import { spaceTile } from './space-pick.ts'
 import { aboutPath, switchPage } from './space-switch.ts'
 import { menuOf } from '@yaks/ux/context-menu'
 import { appActions, appMenuId } from './app-actions.ts'
@@ -221,24 +222,6 @@ export let section = (at: Section, collapsed: boolean) =>
   )
 
 let named = (s: Picked) => s.title || s.slug
-
-/** A space's logo, or where it has none its first letter. */
-export let spaceTile = (s: Picked, mod?: string) =>
-  s.logo
-    ? h(Identity.Avatar, {
-      as: 'img',
-      mod,
-      src: s.logo,
-      width: 32,
-      height: 32,
-      alt: '',
-      decoding: 'async',
-    })
-    : h(
-      Identity.Avatar,
-      { mod, 'aria-hidden': 'true' },
-      named(s).charAt(0).toUpperCase(),
-    )
 
 /** How many of the person's Updates wait on them in each space, by slug,
  * once the page graph has said, or the server read them for the page: the

@@ -40,6 +40,27 @@ test('title bar search filters only its list, including rows added while typing'
   equal(visible(), ['Home', 'InboxAll updatesToday'])
 })
 
+test('a search inside another form filters its rows and leaves that form’s submit alone', () => {
+  let { document, Event } = parseHTML(
+    `<form><div data-search-items="label"><input type="search">
+    <span data-search-empty hidden></span>
+    <label>Loved First</label><label>Oak Studio</label></div></form>`,
+  )
+  searchLists(document)
+  let field = document.querySelector('input')!
+  field.value = 'oak'
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  equal(
+    [...document.querySelectorAll('label:not([hidden])')].map((e) =>
+      e.textContent
+    ),
+    ['Oak Studio'],
+  )
+  let sent = new Event('submit', { bubbles: true, cancelable: true })
+  document.querySelector('form')!.dispatchEvent(sent)
+  equal(sent.defaultPrevented, false)
+})
+
 test('a page filter keeps quoted words together in the same field', () => {
   equal(matches('"all updates"', 'Read ALL updates here'), true)
   equal(matches('"all updates"', 'Small updates'), false)

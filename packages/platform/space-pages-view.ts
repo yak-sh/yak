@@ -39,7 +39,7 @@ import {
   send,
 } from './page-parts.ts'
 import { logoUpload, managePath, type MarkedApp } from './routes.ts'
-import { spaceTile } from './side-parts.ts'
+import { type SpaceChoice, spaceTile } from './space-pick.ts'
 import { LOGO_TYPES } from './space-logo.ts'
 import {
   type Binned,
@@ -76,6 +76,8 @@ export type SpaceView = {
   page: SpacePage
   apex: string
   machines?: { id: string; name: string; browser: boolean }[]
+  /** The spaces a domain can be offered to (./space-pick.ts). */
+  spaces?: SpaceChoice[]
   checkout?: boolean
   renewed?: string
   ordered?: string
@@ -170,7 +172,7 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
         enctype: 'multipart/form-data',
       },
       spaceTile(
-        { slug: s.slug, title: s.title, owner: true, own: false, logo: s.logo },
+        { slug: s.slug, title: s.title, logo: s.logo },
         'large',
       ),
       h(Field, {
@@ -469,4 +471,5 @@ export let spacePageView = (view: SpaceView, rows: SpaceRows) =>
       renewed: view.renewed,
       ordered: view.ordered,
       notes: rows.notes,
+      spaces: view.spaces,
     })

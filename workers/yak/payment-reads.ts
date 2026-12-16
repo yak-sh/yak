@@ -32,6 +32,7 @@ import {
 } from './billing.ts'
 import { caught, defect } from '@yaks/workerd/defects'
 import type { Directory } from './directory.ts'
+import { reachableSpaces } from './friend-reads.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { sentence } from './html.ts'
@@ -76,23 +77,28 @@ export let invoiceProgress = async (
   }
 }
 
+/** What `space` shares of its donation account and borrows, and the
+ * spaces its owner `person` could share it with. */
 export let donationAccountsFor = async (
   dir: Directory,
   space: Space,
+  person: string,
 ): Promise<Donations | null> => {
   let read = await readPart(
-    () => donationsOf(dir, space, via),
+    () => donationsOf(dir, space, via, () => reachableSpaces(dir, person)),
     report(space, 'read donation accounts'),
   )
   return read.ok ? read.value : null
 }
 
-/** The rows of `space` the page graph's `part` line holds. */
+/** The rows of `space` the page graph's `part` line holds, as its owner
+ * `person` reads them. */
 export let paymentRead = async (
   env: Env,
   dir: Directory,
   space: Space & { invoicing?: Progress | null },
   part: Exclude<Part, 'allowances'>,
+  person: string,
   donationAccounts?: Donations | null,
 ): Promise<Bundle[]> => {
   let pay = await payments(env)
@@ -120,7 +126,7 @@ export let paymentRead = async (
         report(space, 'read seller fee'),
       ),
       donationAccounts === undefined
-        ? donationAccountsFor(dir, space)
+        ? donationAccountsFor(dir, space, person)
         : donationAccounts,
     ])
     let missing = [
@@ -191,10 +197,16 @@ export let paymentApply = async (
     refusing(await setCap(env, req, space, cap))
     return [
       act,
-      ...await paymentRead(env, dir, {
-        ...space,
-        overage: { spent: 0, billed: 0, ...space.overage, cap },
-      }, 'planCard'),
+      ...await paymentRead(
+        env,
+        dir,
+        {
+          ...space,
+          overage: { spent: 0, billed: 0, ...space.overage, cap },
+        },
+        'planCard',
+        person,
+      ),
     ]
   }
   if (act.filesExtra) {
@@ -202,7 +214,13 @@ export let paymentApply = async (
     refusing(await setFilesExtra(env, req, space, gb))
     return [
       act,
-      ...await paymentRead(env, dir, { ...space, extraFiles: gb }, 'planCard'),
+      ...await paymentRead(
+        env,
+        dir,
+        { ...space, extraFiles: gb },
+        'planCard',
+        person,
+      ),
     ]
   }
   if (act.invoiceAsk) {
@@ -214,7 +232,13 @@ export let paymentApply = async (
     if (space.seller?.account) await disconnect(env, space)
     return [
       act,
-      ...await paymentRead(env, dir, { ...space, seller: null }, 'selling'),
+      ...await paymentRead(
+        env,
+        dir,
+        { ...space, seller: null },
+        'selling',
+        person,
+      ),
     ]
   }
   if (act.donationLoan) {
@@ -226,7 +250,7 @@ export let paymentApply = async (
       throw new CallError('arguments', 'Choose a space to grant or withdraw.')
     }
     await shareDonationAccount(env, dir, space, person, act.donationLoan)
-    return [act, ...await paymentRead(env, dir, space, 'selling')]
+    return [act, ...await paymentRead(env, dir, space, 'selling', person)]
   }
   if (!act.leave) return []
   let { door, tier, per } = act.leave

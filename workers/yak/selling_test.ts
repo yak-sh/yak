@@ -5,6 +5,7 @@ import { meta } from './speaks.ts'
 // Selling through the platform in memory: the shop example, checkout inputs,
 // a seller's signed events, account removal and the platform fee.
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { friendSide } from '@yaks/platform/friends'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { stub } from '@std/testing/mock'
@@ -1714,6 +1715,8 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
         doc: { title: 'Community Pantry' },
         comped: { until: '2100-01-01T00:00:00.000Z' },
       },
+      friendSide(owner, ADA, { decided: { verdict: 'approved' } }),
+      friendSide(ADA, owner, { decided: { verdict: 'approved' } }),
     ],
   })
   let store = metaOf(appStore(env.STORE, k.space, k.app, env), {
@@ -1742,6 +1745,16 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     (await apps.fetch(visit(`/shop/api/pay/give?status=1&fund=${id}`), env))
       .json()
   assertEquals((await fundStatus(autoFund)).test, true)
+  let selling = async (slug: string, person: string) =>
+    await (await apps.fetch(
+      new Request('https://yaks.app/manage/' + slug + '/selling', {
+        headers: { cookie: await as(person) },
+      }),
+      env,
+    )).text()
+  // A friend's space is one to pick, until it is shared with.
+  let pantry = `name="borrower" value="${k.space.eid}"`
+  assertStringIncludes(await selling('trust', owner), pantry)
   let wallets = walletDomains(globalThis.fetch)
   let grant = { space: lender, borrower: 'ada', withdraw: false }
   assertEquals((await pressed(env, { donationLoan: grant })).status, 403)
@@ -1762,17 +1775,9 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   assertStringIncludes(listed.text!, 'ada — designated Community Pantry')
   assertEquals((await fundStatus(autoFund)).test, false)
   assertEquals((await fundStatus(testFund)).test, true)
-  let selling = async (slug: string, person: string) =>
-    await (await apps.fetch(
-      new Request('https://yaks.app/manage/' + slug + '/selling', {
-        headers: { cookie: await as(person) },
-      }),
-      env,
-    )).text()
-  assertStringIncludes(
-    await selling('trust', owner),
-    'Withdraw donation access for Community Pantry',
-  )
+  let lent = await selling('trust', owner)
+  assertStringIncludes(lent, 'Stop sharing this account with Community Pantry')
+  assert(!lent.includes(pantry))
   assertStringIncludes(
     await selling('ada', ADA),
     'Donations go to Community Trust’s account, designated Community Pantry.',

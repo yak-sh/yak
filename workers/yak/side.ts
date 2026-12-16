@@ -668,7 +668,7 @@ let paymentRows = async (
         : {},
     },
     ...(part == 'selling'
-      ? { donations: await donationAccountsFor(dir, space) }
+      ? { donations: await donationAccountsFor(dir, space, person) }
       : {}),
   }]
 }

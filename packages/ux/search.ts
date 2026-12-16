@@ -33,7 +33,7 @@ let rowText = (node: Node): string =>
     : Array.from(node.childNodes, rowText).join(' ')
 
 // Keep the rows mounted so filtering never discards a draft or selection.
-let filter = (form: HTMLFormElement, root: HTMLElement, q: string) => {
+let filter = (form: HTMLElement, root: HTMLElement, q: string) => {
   let groups = form.dataset.searchGroups
   let items = form.dataset.searchItems!
   let { matches } = prepare(q)
@@ -56,20 +56,26 @@ let filter = (form: HTMLFormElement, root: HTMLElement, q: string) => {
 }
 
 /** A Search with `items` filters rows under the id it controls, or within
- * its parent for an inline list. Only a nonempty query watches for redraws. */
+ * its parent for an inline list. So does any other element marked with
+ * `data-search-items` around a search field, such as a picker inside a form
+ * that sends something else: only a search form's own submit is held.
+ * Only a nonempty query watches for redraws. */
 export let searchLists = (doc: Document): void => {
   searchFields(doc)
-  let selector = 'form[data-search-items]'
+  let selector = '[data-search-items]'
   hold(doc.documentElement, selector, () => {
-    let active = new Map<HTMLFormElement, () => void>()
-    let stop = (form: HTMLFormElement) => {
+    let active = new Map<HTMLElement, () => void>()
+    let stop = (form: HTMLElement) => {
       active.get(form)?.()
       active.delete(form)
     }
     let search = (event: Event) => {
-      let form = (event.target as Element).closest<HTMLFormElement>(selector)
+      let form = (event.target as Element).closest<HTMLElement>(selector)
       if (!form) return
-      if (event.type == 'submit') event.preventDefault()
+      if (event.type == 'submit') {
+        if (form != event.target) return
+        event.preventDefault()
+      }
       let field = form.querySelector<HTMLInputElement>('input[type=search]')!
       let id = field.getAttribute('aria-controls')
       let root = id ? doc.getElementById(id) : form.parentElement

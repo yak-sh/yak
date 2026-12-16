@@ -72,6 +72,7 @@
     "./update-waiting": "./update-waiting.ts",
     "./side-rows": "./side-rows.ts",
     "./side-parts": "./side-parts.ts",
+    "./space-pick": "./space-pick.ts",
     "./space-switch": "./space-switch.ts",
     "./side-browser": "./side-browser.ts",
     "./account-rows": "./account-rows.ts",

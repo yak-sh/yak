@@ -438,7 +438,7 @@ export let reachDoor = async (
       if (paid && paid.part != 'allowances') {
         let space = await ownedSpace(dir, person, paid.space)
         return Response.json(
-          space ? await paymentRead(env, dir, space, paid.part) : [],
+          space ? await paymentRead(env, dir, space, paid.part, person) : [],
         )
       }
       let app = makingApp(line)
@@ -854,7 +854,8 @@ let socketFor = (
                     ...row.paymentAccount as Partial<typeof space>,
                   },
                   part,
-                  row.donations as Parameters<typeof paymentRead>[4],
+                  person,
+                  row.donations as Parameters<typeof paymentRead>[5],
                 )
                 : []
             ).then(

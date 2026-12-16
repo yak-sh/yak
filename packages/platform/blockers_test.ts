@@ -123,7 +123,7 @@ test('each step is done from where its truth lives, and only then', () => {
   equal(at({}), [
     ['Set up Stripe', 'done'],
     ['Turn on ACH Direct Debit', 'off'],
-    ['Grant Loved First donation access', 'ungranted'],
+    ['Share your donation account with Loved First', 'ungranted'],
     ['Apply for nonprofit pricing', 'unmarked'],
   ])
   equal(
@@ -146,7 +146,9 @@ test('a step requiring an undone one waits on it, below the steps to do now', ()
     ['Set up Stripe', 'unstarted', undefined],
     ['Connect Gmail', 'needed', undefined],
     ['Turn on ACH Direct Debit', 'waiting', ['Set up Stripe']],
-    ['Grant Loved First donation access', 'waiting', ['Set up Stripe']],
+    ['Share your donation account with Loved First', 'waiting', [
+      'Set up Stripe',
+    ]],
     ['Apply for nonprofit pricing', 'waiting', ['Set up Stripe']],
   ])
 })
@@ -157,7 +159,7 @@ test('done steps come first, and a step done before its prerequisite is still do
     'done Apply for nonprofit pricing',
     'unstarted Set up Stripe',
     'waiting Turn on ACH Direct Debit',
-    'waiting Grant Loved First donation access',
+    'waiting Share your donation account with Loved First',
   ])
 })
 
@@ -170,7 +172,7 @@ test('each step says what its button does and where it goes', () => {
     [
       ['Set up payments', '/manage/grove/selling'],
       ['Open payment methods', 'https://pay.example/methods'],
-      ['Grant donation access', undefined],
+      ['Share account', undefined],
       ['Mark done', undefined],
     ],
   )
@@ -279,7 +281,7 @@ test('the read asks the space’s connections, links, needs and grants, then log
     { title: 'Stripe' },
   )
   equal(all.map((b) => [b.title, b.state, b.logo, b.directions]), [
-    ['Grant loved donation access', 'done', undefined, undefined],
+    ['Share your donation account with loved', 'done', undefined, undefined],
     ['Apply', 'done', undefined, undefined],
     ['Set up Stripe', 'unstarted', undefined, undefined],
     [
@@ -382,7 +384,7 @@ test('a step that opens is named by its own address, a done one is not', () => {
   equal(names, [
     ['Set up Stripe', null],
     ['Turn on ACH Direct Debit', '/grove?blocker=b'],
-    ['Grant Loved First donation access', '/grove?blocker=l'],
+    ['Share your donation account with Loved First', '/grove?blocker=l'],
     ['Apply for nonprofit pricing', '/grove?blocker=m'],
   ])
 })
@@ -395,7 +397,7 @@ test('a step’s button sits in its pane: a link where it is done, or a press', 
   equal(go('b').textContent, 'Open payment methods')
   equal(go('b').getAttribute('target'), '_blank')
   equal(go('l').getAttribute(NEED), 'l')
-  equal(go('l').textContent, 'Grant donation access')
+  equal(go('l').textContent, 'Share account')
   equal(go('m').textContent, 'Open stripe.com')
   equal(go('m').getAttribute('href'), program)
   equal(go('m').getAttribute('target'), '_blank')
@@ -563,7 +565,7 @@ test('an app called what the space is goes unnamed in what a step holds up', () 
     [
       ['Set up Stripe', []],
       ['Turn on ACH Direct Debit', []],
-      ['Grant Loved First donation access', []],
+      ['Share your donation account with Loved First', []],
       ['Apply for nonprofit pricing', []],
     ],
   )

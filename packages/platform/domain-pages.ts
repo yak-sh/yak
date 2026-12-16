@@ -16,6 +16,7 @@ import { copyable, section } from './page-parts.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
 import { amount } from './price.ts'
 import { managePath } from './routes.ts'
+import { type SpaceChoice, spacePick } from './space-pick.ts'
 
 export let domainSections = {
   owned: section('owned-domains', 'Your domains', 'renew transfer'),
@@ -189,7 +190,12 @@ let suggestions = (
 let option = (id: string, name: string, current: string) =>
   h('option', { value: id, selected: id == current }, name)
 
-let transfer = (path: string, name: string, note?: Note) =>
+let transfer = (
+  path: string,
+  name: string,
+  spaces: SpaceChoice[],
+  note?: Note,
+) =>
   h(
     More,
     { mod: 'quiet' },
@@ -201,29 +207,18 @@ let transfer = (path: string, name: string, note?: Note) =>
         Form,
         { method: 'post', action: path, 'data-domain-transfer': '' },
         hidden('transfer_domain', name),
-        h(
-          Form.Field,
-          null,
-          h(Form.Label, { for: `transfer-${name}` }, 'Receiving space'),
-          h(
-            Form.Line,
-            null,
-            h(Field, {
-              id: `transfer-${name}`,
-              name: 'receiving_space',
-              placeholder: 'e.g. oak-studio',
-              autocomplete: 'off',
-              maxLength: 63,
-              required: true,
-            }),
-            h(Button, { type: 'submit' }, 'Offer transfer'),
-          ),
-          h(
-            Form.Hint,
-            null,
-            'An owner can accept in Updates. The domain and its renewal then move to their space.',
-          ),
-        ),
+        spacePick({
+          id: `transfer-${name}`,
+          name: 'receiving_space',
+          label: 'Space to receive it',
+          spaces,
+          by: 'slug',
+          hint:
+            'An owner of that space can accept in Updates. The domain and its renewal then move to their space.',
+          empty:
+            'You have no other space to move it to yet. Make one, or add a friend on yaks.app.',
+        }),
+        spaces.length ? h(Button, { type: 'submit' }, 'Offer transfer') : null,
         noted(note, 'data-domain-message'),
       ),
     ),
@@ -286,6 +281,7 @@ export let ownedDomain = (
   apps: DomainApp[],
   checkout = false,
   notes: Notes = {},
+  spaces: SpaceChoice[] = [],
 ) => {
   let app = apps.find((a) => a.eid == domain.destination)
   let destination = domain.destination == 'space'
@@ -354,7 +350,12 @@ export let ownedDomain = (
         } and automatically refunds ${amount(domain.payment.extra)}.`,
       ),
       domain.canTransfer
-        ? transfer(path, domain.name, notes[`transfer:${domain.name}`])
+        ? transfer(
+          path,
+          domain.name,
+          spaces,
+          notes[`transfer:${domain.name}`],
+        )
         : null,
     ),
     domain.canPoint
@@ -401,6 +402,8 @@ export type DomainPage = {
   ordered?: string
   /** What came of each press. */
   notes?: Notes
+  /** The spaces a domain can be offered to. */
+  spaces?: SpaceChoice[]
 }
 
 // A domain bought elsewhere, attached to an app here: its name and the app,
@@ -498,7 +501,14 @@ export let domainsPage = (
           Rows,
           { as: 'ul' },
           page.domains.map((d) =>
-            ownedDomain(path, d, apps, page.checkout, page.notes)
+            ownedDomain(
+              path,
+              d,
+              apps,
+              page.checkout,
+              page.notes,
+              page.spaces,
+            )
           ),
         )
         : h(Card.Sub, null, 'This space has no domains yet.'),

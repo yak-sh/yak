@@ -188,6 +188,56 @@ test('Disconnect stops selling, and the page redraws as the door answers', async
   )
 })
 
+test('picking a space to share donations with names the fund after it and sends its eid', async () => {
+  let rows = paymentRows({
+    plan: { tier: 'plus', ends: '', known: true, sold: SOLD },
+    selling: {
+      state: 'ready',
+      house: false,
+      linkable: false,
+      provider: 'Paybox',
+      fee: 0,
+      donations: {
+        canLend: true,
+        lent: [],
+        spaces: [
+          { eid: 'loved', slug: 'loved', title: 'Loved First', note: 'Yours' },
+          { eid: 'oak', slug: 'oak', title: 'Oak Studio', note: 'Member' },
+        ],
+      },
+    },
+  })
+  let { root, g } = bound({ view: paymentShown({ view: 'selling' }), rows })
+  let form = root.querySelector<HTMLFormElement>('[data-donation-loan]')!
+  let fund = form.querySelector<HTMLInputElement>('[name=designation]')!
+  let { Event } = root.ownerDocument.defaultView!
+  // As a browser picks a radio: the others of its group let go.
+  let pick = (eid: string) => {
+    let all = [...form.querySelectorAll<HTMLInputElement>('[name=borrower]')]
+    for (let r of all) r.checked = r.value == eid
+    all.find((r) => r.checked)!
+      .dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  pick('oak')
+  equal(fund.value, 'Oak Studio')
+  pick('loved')
+  equal(fund.value, 'Loved First')
+  fund.value = 'Loved First building fund'
+  pick('oak')
+  equal(fund.value, 'Loved First building fund')
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  for (let n = 0; n < 5; n++) await Promise.resolve()
+  equal(acts(g), [[{
+    donationLoan: {
+      space: SPACE,
+      borrower: 'oak',
+      designation: 'Loved First building fund',
+      withdraw: false,
+    },
+  }]])
+  equal(fund.value, '')
+})
+
 test('until the plan is in, the page stays as the server drew it', () => {
   let root = page()
   let before = root.innerHTML

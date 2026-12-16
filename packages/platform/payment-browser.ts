@@ -181,12 +181,25 @@ export let bindPayment = (
     let scope = button.closest<HTMLElement>('[data-action-feedback], form')
     button.disabled = true
     tell(scope, '')
+    let done = true
     try {
       await graph.mutate([{ ...act, entity: { eid: mint() } }])
     } catch (error) {
       tell(scope, actionFailure(error, lost), true)
+      done = false
     }
     button.disabled = false
+    return done
+  }
+  // A space picked to take donations names the fund after itself, unless
+  // the person wrote a designation of their own.
+  let picked = (e: Event) => {
+    let pick = e.target as HTMLInputElement
+    let form = pick.closest<HTMLFormElement>('[data-donation-loan]')
+    if (!form || pick.name != 'borrower') return
+    let fund = form.querySelector<HTMLInputElement>('[name=designation]')
+    if (!fund || fund.value.trim() && fund.value != fund.dataset.filled) return
+    fund.value = fund.dataset.filled = pick.dataset.title ?? ''
   }
   let click = async (e: Event) => {
     let target = e.target as Element
@@ -226,14 +239,20 @@ export let bindPayment = (
         ''
     let send = form.querySelector<HTMLButtonElement>('[type=submit]')
     if (grant && send) {
-      return await change(send, {
+      let borrower = [
+        ...form.querySelectorAll<HTMLInputElement>('[name=borrower]'),
+      ].find((r) => r.checked)
+      let shared = await change(send, {
         donationLoan: {
           space,
-          borrower: field('borrower'),
+          borrower: borrower?.value ?? '',
           designation: field('designation'),
           withdraw: false,
         },
       })
+      let fund = form.querySelector<HTMLInputElement>('[name=designation]')
+      if (shared && fund) fund.value = fund.dataset.filled = ''
+      return
     }
     if (send) send.disabled = true
     tell(form, '')
@@ -264,10 +283,12 @@ export let bindPayment = (
   }
   root.addEventListener('click', click)
   root.addEventListener('submit', submit)
+  root.addEventListener('change', picked)
   draw()
   return () => {
     root.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
+    root.removeEventListener('change', picked)
     for (let stop of off) stop()
     for (let w of all) w.close()
   }

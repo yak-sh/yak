@@ -28,6 +28,7 @@ import {
   spaceView,
 } from './space-pages_fixture_test.ts'
 import type { SpacePage } from './space-pages-view.ts'
+import type { SpaceChoice } from './space-pick.ts'
 
 // A space page bound to a page graph holding `rows`, each write answered by
 // `answer`.
@@ -37,9 +38,10 @@ let bound = (
     rows = held(),
     answer = ok,
     posted = (_: HTMLFormElement) => Promise.resolve(Response.json({})),
+    spaces = [] as SpaceChoice[],
   } = {},
 ) => {
-  let root = page(spaceView(on), rows)
+  let root = page(spaceView(on, { spaces }), rows)
   let g = graph(answer)
   for (let [line, kept] of lines(rows)) g.set(line, kept)
   let went: string[] = []
@@ -207,18 +209,21 @@ test('a refused restore puts the row back and says why', async () => {
   ])
 })
 
-test('a domain pointed or offered is written as its act, and what it came to said beside it', async () => {
+test('a domain pointed or offered to a space picked is written as its act, and what it came to said beside it', async () => {
   let { root, g, submit } = bound({
     on: 'domains',
     rows: held({ domains: [domain()] }),
     answer: said('Offered to oak.'),
+    spaces: [
+      { eid: 'e-loved', slug: 'loved', title: 'Loved First', note: 'Yours' },
+      { eid: 'e-oak', slug: 'oak', title: 'Oak Studio', note: 'Bo’s' },
+    ],
   })
   let point = root.querySelector('[data-domain-target]')!
   submit(point)
   await tick()
   let offer = root.querySelector('[data-domain-transfer]')!
-  offer.querySelector<HTMLInputElement>('[name=receiving_space]')!.value =
-    ' Oak '
+  offer.querySelector<HTMLInputElement>('[value=oak]')!.checked = true
   submit(offer)
   await tick()
   equal(acts(g), [

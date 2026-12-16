@@ -314,9 +314,11 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       let to = first.borrower ?? ''
       return {
         ...base,
-        title: `Grant ${asked.spaces.get(to) ?? 'a space'} donation access`,
+        title: `Share your donation account with ${
+          asked.spaces.get(to) ?? 'a space'
+        }`,
         state: asked.lent.includes(to) ? 'done' : 'ungranted',
-        go: 'Grant donation access',
+        go: 'Share account',
       }
     }
     if (of == 'domain') {

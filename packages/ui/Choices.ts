@@ -5,7 +5,9 @@
  * after it, a `Note` saying what it is. An optional `Subtitle` runs below
  * both on its own line. A `Rule` separates groups. Set `mod="code"` on the
  * list or its surface for the code face. The caller chooses which item is
- * active, what happens on selection and where the list floats.
+ * active, what happens on selection and where the list floats. A choice a
+ * form sends is an `Item` as a `label` holding its radio: it is lit while
+ * its radio is checked, and the form sends the radio's value.
  *
  * @module
  */
@@ -14,6 +16,7 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { block, type Part } from './el.ts'
 import { marked } from './Match.ts'
+import { Identity } from './Identity.ts'
 import { Surface } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
 
@@ -60,8 +63,38 @@ let choice = (text: string, note: string, mod?: string, subtitle?: ReactNode) =>
     subtitle && h(Subtitle, {}, subtitle),
   )
 
-/** Inline search results and floating suggestions for people and code. */
+// A choice a form sends: its radio, its avatar and its name.
+let radio = (name: string, note: string, checked = false) =>
+  h(
+    Item,
+    { key: name, as: 'label' },
+    h('input', {
+      type: 'radio',
+      name: 'choices-space',
+      defaultChecked: checked,
+    }),
+    h(Identity.Avatar, { mod: 'small', 'aria-hidden': 'true' }, name[0]),
+    h(Text, {}, name),
+    h(Note, {}, note),
+  )
+
+/** Inline search results and floating suggestions for people and code, and
+ * radios a form sends. */
 export let specimens = (): Specimen[] => [
+  [
+    'Choices, radios a form sends',
+    h(
+      Choices,
+      {},
+      h(
+        List,
+        {},
+        radio('Loved First', 'Yours', true),
+        radio('Oak Studio', 'Member'),
+        radio('Community Fund', 'Ada Lovelace’s'),
+      ),
+    ),
+  ],
   [
     'Choices.List inline',
     h(

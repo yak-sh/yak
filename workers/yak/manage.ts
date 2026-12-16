@@ -28,6 +28,7 @@ import {
   connectionsAsked,
   connectionsRow,
 } from './connections.ts'
+import { reachableSpaces } from './friend-reads.ts'
 import { invoiceProgress, paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/platform/payment-rows'
 import { type DeskPage, nothingHere, page, sentence } from './pages.ts'
@@ -1348,6 +1349,7 @@ let desk = async (
     renewals,
     support,
     machines,
+    reach,
   ] = await Promise.all([
     import('./desk-pages.ts'),
     shelved,
@@ -1414,6 +1416,8 @@ let desk = async (
     view == 'settings' && env.BROWSER_MACHINES && who.role == 'owner'
       ? spaceMachines(env, space.eid)
       : [],
+    // The spaces a domain can be offered to, picked rather than typed.
+    view == 'domains' ? reachableSpaces(dir, owner) : undefined,
   ])
   let connected = await inHand(agentsRow)
   reached('desk_read', null)
@@ -1459,6 +1463,7 @@ let desk = async (
           browser: !!browser,
         })),
         apex: apex(env),
+        ...reach ? { spaces: reach.filter((s) => s.eid != space.eid) } : {},
         checkout: provider.plans.on(),
         renewed: q.get('renewed') ?? undefined,
         ordered: q.get('domain') ?? undefined,
@@ -1509,12 +1514,12 @@ let paymentDrawn = async (
   if (view == 'selling') {
     let parts: Exclude<Part, 'allowances'>[] = ['planCard', 'selling']
     return (await Promise.all(
-      parts.map((part) => paymentRead(env, dir, space, part)),
+      parts.map((part) => paymentRead(env, dir, space, part, person)),
     )).flat()
   }
   return (await Promise.all([
     invoiceProgress(dir, { slug: space.slug }).then((invoicing) =>
-      paymentRead(env, dir, { ...space, invoicing }, 'planCard')
+      paymentRead(env, dir, { ...space, invoicing }, 'planCard', person)
     ),
     personRows(dir, person, allowancesLine(space.eid), env),
   ])).flat()

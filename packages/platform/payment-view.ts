@@ -14,7 +14,7 @@
  *
  * @module
  */
-import { createElement as h, type ReactNode as Kids } from 'react'
+import { createElement as h, Fragment, type ReactNode as Kids } from 'react'
 import {
   Button,
   Card,
@@ -34,6 +34,7 @@ import { size } from '@yaks/fp'
 import type { Costs } from '@yaks/host/payments'
 import { possessive } from '@yaks/text'
 import type { Donations } from './donation-loans.ts'
+import { spacePick } from './space-pick.ts'
 import { type Host, spaceHost, url } from './host.ts'
 import { kept, rate } from './fee.ts'
 import { extraPrice } from './plans.ts'
@@ -648,7 +649,7 @@ let sellingPage = (view: PaymentView, rows: PaymentRows) => {
   ]
 }
 
-let donationAccounts = ({ borrowed, canLend, lent }: Donations) =>
+let donationAccounts = ({ borrowed, canLend, lent, spaces }: Donations) =>
   borrowed || canLend || lent.length
     ? h(
       Card,
@@ -685,8 +686,9 @@ let donationAccounts = ({ borrowed, canLend, lent }: Donations) =>
                   h(Button, {
                     type: 'button',
                     'data-donation-withdraw': loan.borrower,
-                    'aria-label': `Withdraw donation access for ${loan.title}`,
-                  }, 'Withdraw'),
+                    'aria-label':
+                      `Stop sharing this account with ${loan.title}`,
+                  }, 'Stop sharing'),
                   true,
                 ),
               ),
@@ -698,36 +700,45 @@ let donationAccounts = ({ borrowed, canLend, lent }: Donations) =>
         ? h(
           Form.Hint,
           null,
-          'Withdrawal stops new checkouts. Open checkouts and existing monthly gifts continue on this account.',
+          'When you stop sharing, new checkouts end. Open checkouts and monthly gifts already set up continue on this account.',
         )
         : null,
       canLend
         ? h(
           Form,
           { 'data-donation-loan': '' },
-          labeled(
-            'donation-borrower',
-            'Borrowing space slug',
-            h(Field, {
-              id: 'donation-borrower',
-              name: 'borrower',
-              placeholder: 'e.g. community-fund',
-              required: true,
-              maxlength: 63,
-            }),
+          h(
+            Form.Label,
+            { as: 'h3' },
+            'Let another space take donations through this account',
           ),
-          labeled(
-            'donation-designation',
-            'Fund designation',
-            h(Field, {
-              id: 'donation-designation',
-              name: 'designation',
-              maxlength: 200,
-              placeholder: 'Borrowing space name',
-            }),
-          ),
-          h(Button, { type: 'submit' }, 'Grant donation access'),
-          said(),
+          spacePick({
+            id: 'donation-borrower',
+            name: 'borrower',
+            label: 'Space',
+            spaces: spaces ?? [],
+            empty:
+              'You have no other space yet. Make one, or add a friend on yaks.app, to share this account with it.',
+          }),
+          spaces?.length
+            ? h(
+              Fragment,
+              null,
+              labeled(
+                'donation-designation',
+                'Fund designation',
+                h(Field, {
+                  id: 'donation-designation',
+                  name: 'designation',
+                  maxlength: 200,
+                  placeholder: 'e.g. Building fund',
+                }),
+                'What donors read their gift is for. It starts as the space’s name.',
+              ),
+              h(Button, { type: 'submit' }, 'Share account'),
+              said(),
+            )
+            : null,
         )
         : null,
     )

@@ -8,7 +8,9 @@ import {
   standings,
 } from '@yaks/platform/friends'
 import type { Row } from '@yaks/notify/whereabouts'
-import type { Directory } from './directory.ts'
+import { logoPath } from '@yaks/platform/routes'
+import type { SpaceChoice } from '@yaks/platform/space-pick'
+import type { Directory, Seat } from './directory.ts'
 import { nameOf } from './names.ts'
 
 // Every friend side `person` is at either end of, and the people at their
@@ -67,4 +69,43 @@ export let friendWhereabouts = async (
     if (person) seen.get(person)?.push(row)
   }
   return seen
+}
+
+/** Every space `person` can reach, to pick one (@yaks/platform/space-pick):
+ * those they own, then those they are a member of, then those their friends
+ * own, each once, none in the trash. A friend's space wears no logo, since a
+ * logo is private to its space's members. */
+export let reachableSpaces = async (
+  dir: Directory,
+  person: string,
+): Promise<SpaceChoice[]> => {
+  let friends = (await friendsOf(dir, person)).filter((f) =>
+    f.standing == 'friend'
+  )
+  let [mine, theirs] = await Promise.all([
+    dir.seats(person),
+    Promise.all(friends.map((f) => dir.seats(f.person, 'owner'))),
+  ])
+  let seen = new Set<string>()
+  let choice = (s: Seat, note: string, logo?: string) =>
+    s.space.trashed || seen.has(s.space.eid) ? [] : (seen.add(s.space.eid), [{
+      eid: s.space.eid,
+      slug: s.space.slug,
+      title: s.space.title || s.space.slug,
+      note,
+      ...logo ? { logo } : {},
+    }])
+  let byName = (a: Seat, b: Seat) => a.space.title.localeCompare(b.space.title)
+  let owned = (s: Seat) => s.role == 'owner'
+  return [
+    ...mine.filter(owned).sort(byName).flatMap((s) =>
+      choice(s, 'Yours', logoPath(s.space))
+    ),
+    ...mine.filter((s) => !owned(s)).sort(byName).flatMap((s) =>
+      choice(s, 'Member', logoPath(s.space))
+    ),
+    ...friends.flatMap((f, i) =>
+      theirs[i].sort(byName).flatMap((s) => choice(s, `${f.name}’s`))
+    ),
+  ]
 }

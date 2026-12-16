@@ -7,6 +7,7 @@ import { type Line, line } from '@yaks/query'
 import { opened, signed } from '@yaks/secrets/signed'
 import { CallError } from '@yaks/tools/errors'
 import { SLUG } from './names.ts'
+import type { SpaceChoice } from './space-pick.ts'
 
 type Seller = {
   via: string
@@ -46,6 +47,9 @@ type Loan = {
 export type Donations = {
   canLend: boolean
   lent: { borrower: string; slug: string; title: string; designation: string }[]
+  /** The spaces the reader could let take donations here: those they can
+   * reach, but this one and those already let. */
+  spaces?: SpaceChoice[]
   borrowed?: { lender: string; designation: string; active: boolean }
 }
 
@@ -120,10 +124,13 @@ export let donationsOf = async (
   dir: Directory,
   space: Space,
   via: string,
+  reach?: () => Promise<SpaceChoice[]>,
 ): Promise<Donations> => {
-  let [rows, incoming] = await Promise.all([
+  let canLend = !!donationSeller(space, via)
+  let [rows, incoming, reached] = await Promise.all([
     outgoing(dir, space),
     borrowedFrom(dir, space, via),
+    canLend && reach ? reach() : undefined,
   ])
   let lent = await Promise.all(rows.map(async (row) => {
     let loan = loanOf(row)!
@@ -135,9 +142,17 @@ export let donationsOf = async (
       designation: designationOf(loan, borrower),
     }
   }))
+  let granted = new Set(rows.map((row) => loanOf(row)!.borrower))
   return {
-    canLend: !!donationSeller(space, via),
+    canLend,
     lent: lent.flatMap((row) => row ? [row] : []),
+    ...(reached
+      ? {
+        spaces: reached.filter((s) =>
+          s.eid != space.eid && !granted.has(s.eid)
+        ),
+      }
+      : {}),
     ...(incoming
       ? {
         borrowed: {
