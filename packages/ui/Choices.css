@@ -66,7 +66,8 @@
    whole number of rows visible when the phone keyboard takes up space. */
 .Choices_List-inline {
   --choice-height: max(var(--control-height), var(--tap), 1lh + .8rem);
-  max-block-size: max(var(--choice-height), round(down, var(--choices-height), var(--choice-height)));
+  max-block-size: max(var(--choice-height), round(down, var(--choices-height),
+    var(--choice-height)));
 }
 .Choices_List-inline .Choices_Item {
   block-size: var(--choice-height);

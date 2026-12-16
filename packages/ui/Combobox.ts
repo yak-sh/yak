@@ -79,7 +79,7 @@ let List = (
     Float: Floating = Float,
     onHover,
   }: ListProps,
-): ReactElement | null => {
+): ReactElement<ListFloatProps> | ReactElement | null => {
   let list = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     list.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })

@@ -57,6 +57,15 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
+    'Choices.List inline code',
+    h(
+      List,
+      { mod: ['inline', 'code'] },
+      choice('task_new', 'Create a task', 'on'),
+      choice('task_list', 'List tasks'),
+    ),
+  ],
+  [
     'Choices, List, Item-on, Item-hover, Text, Note',
     h(
       Choices,
