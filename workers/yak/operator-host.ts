@@ -1,4 +1,4 @@
-import { goSteps } from '@yaks/platform/operator-go-step'
+import { appWrites, draftOf, goSteps } from '@yaks/platform/operator-go-step'
 import { CONVERSATION } from '@yaks/platform/talk-views'
 import { type Go } from '@yaks/platform/operator-go'
 import {
@@ -1820,7 +1820,7 @@ export let frameOf = async (
   let go = await moveApps(
     store,
     goSteps(
-      entries,
+      await withDrafts(store, entries),
       from ?? seq - TAIL,
       space,
       comp(row, 'fork')?.request as string | undefined,
@@ -1973,6 +1973,34 @@ export type Opens = {
   slug?: string
 }
 
+/** `entries` as `goSteps` reads them: a session's lines are drawn without
+ * their results' values (`SLIM`), so each answer to an app write is given
+ * the draft its value names, read here, and the write offers that draft. */
+export let withDrafts = async (
+  store: Pick<Store, 'g'>,
+  entries: Bundle[],
+): Promise<Bundle[]> => {
+  let writes = new Set(
+    entries.filter((b) => appWrites.has(String(comp(b, 'call')?.to)))
+      .map((b) => b.entity.eid),
+  )
+  let answers = entries.filter((b) =>
+    writes.has(String(comp(b, 'result')?.call))
+  ).map((b) => b.entity.eid)
+  if (!answers.length) return entries
+  let drafts = new Map(
+    (await store.g.read(
+      q`.entity.eid=${answers}&.fields=entity.eid,result.value`,
+    )).map((b) => [b.entity.eid, draftOf(comp(b, 'result')?.value)]),
+  )
+  return entries.map((b) => {
+    let draft = drafts.get(b.entity.eid)
+    return draft
+      ? { ...b, result: { ...comp(b, 'result'), value: { draft } } }
+      : b
+  })
+}
+
 let moveApps = async (store: Store, go: Go[]): Promise<Go[]> => {
   if (!go.length) return go
   let inputs = await store.g.get([...new Set(go.map((move) => move.turn))], [
@@ -2004,7 +2032,7 @@ let missedMoves = async (
       linesOf(store, session, TAIL),
     ])
     return goSteps(
-      entries,
+      await withDrafts(store, entries),
       0,
       space,
       comp(row, 'fork')?.request as string | undefined,
