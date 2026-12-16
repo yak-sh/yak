@@ -1244,7 +1244,7 @@ let BY: Record<
   email: (request, id) =>
     `By email${request.signup ? ', signing up' : ''} (letter ${
       short(id)
-    }; what you answer, a fork's report too, goes back to them as your letter in its thread, so never write them one yourself). ${LETTER_GREETING} By email: `,
+    }; what you answer, a fork's report too, goes back to them as your letter in its thread, so never write them one yourself): `,
   signup: () => 'By text, signing up for a form: ',
   text: (request) => byText(request),
   group: (request) =>
