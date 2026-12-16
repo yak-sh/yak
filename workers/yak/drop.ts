@@ -30,7 +30,8 @@ import { dropped, nothingHere } from './pages.ts'
 import { hostOf, route } from '@yaks/platform/routes'
 import { SLUG } from '@yaks/platform/names'
 import { whoIs } from './session.ts'
-import { call, inApp, pinning, wrotePinned } from './tools.ts'
+import { call, pinning, wrotePinned } from './tools.ts'
+import { inAppCode } from './tool.ts'
 import { unfolded, unzip } from './unzip.ts'
 import { FILES } from '@yaks/platform/plans'
 import { writes } from '@yaks/member'
@@ -235,7 +236,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     }
     // The member guard again, and this time it is the tool's own: `inApp` is
     // what every write in tools.ts goes through.
-    let it = await inApp(ctx, { space: space.slug, app: slug }, true)
+    let it = await inAppCode(ctx, { space: space.slug, app: slug }, true)
     let { paths, draft } = await wrotePinned(
       env,
       space,

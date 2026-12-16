@@ -191,7 +191,7 @@ let seats = (space: string): RoleOffer[] => [
   {
     name: 'editor',
     title: 'Editor',
-    body: `Uses and changes every app in ${space}.`,
+    body: `Edits content and code and deploys apps in ${space}.`,
   },
   {
     name: 'viewer',
@@ -205,6 +205,16 @@ let seats = (space: string): RoleOffer[] => [
       'connections and people.',
   },
 ]
+
+let askRoles = (space: string, app: PeopleApp, label: string) =>
+  h(
+    'a',
+    {
+      href: managePath('operator', space) + '?' +
+        new URLSearchParams({ app: app.slug }),
+    },
+    label,
+  )
 
 // Roles as pills under their legend, and under them what the chosen ones
 // let someone do: one role of the whole space, or any of an app's (`many`).
@@ -259,7 +269,12 @@ let RolePills = ({ id, legend, name, offers, chosen, many, children }: {
 }
 
 // An app's roles, its own before the defaults, any of them chosen.
-let roleChecks = (app: PeopleApp, id: string, selected: string[]) =>
+let roleChecks = (
+  app: PeopleApp,
+  id: string,
+  selected: string[],
+  hint?: Kids,
+) =>
   h(
     RolePills,
     {
@@ -267,11 +282,20 @@ let roleChecks = (app: PeopleApp, id: string, selected: string[]) =>
       id,
       legend: `Roles in ${named(app)}`,
       name: 'roles',
-      offers: [...app.roles ?? [], ...defaults],
+      offers: [
+        ...app.roles?.map(({ name, title, body, reviewer }) => ({
+          name,
+          title,
+          body: [body, reviewer && `${reviewer} will review code proposals.`]
+            .filter(Boolean).join(' '),
+        })) ?? [],
+        ...defaults,
+      ],
       chosen: selected,
       many: true,
     },
     hidden('app-roles', '1'),
+    hint ? h(Form.Hint, null, hint) : null,
   )
 
 // Inviting someone (member_add): a friend or their address, the whole space
@@ -367,6 +391,13 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
           choosing,
           `invite-${choosing.eid}`,
           draft.roles?.split(',') ?? ['editor'],
+          choosing.roles?.length
+            ? 'Roles add together. For limited editing, select the custom role and clear Editor.'
+            : askRoles(
+              at.space.slug,
+              choosing,
+              'Ask your Operator to define a custom app role',
+            ),
         )
         : h(RolePills, {
           key: 'space',
@@ -526,7 +557,7 @@ let roleDialog = (
       ? `${possessive(them)} roles in ${named(app)}`
       : `${possessive(them)} role`,
     app
-      ? 'Clear every role to remove app access. A space member keeps the access their seat gives them.'
+      ? 'Roles add together. Clearing every app role restores a space member’s space role and removes a guest’s app access.'
       : `What ${them} may do in ${named(at.space)}.`,
     (cancel) =>
       acting(
@@ -663,9 +694,9 @@ let list = (
         `${named(app)} roles: ${
           app.roles.map((role) => role.title).join(', ')
         }. `,
-        h(
-          'a',
-          { href: managePath('operator', at.space.slug) },
+        askRoles(
+          at.space.slug,
+          app,
           'Ask your Operator to change app roles',
         ),
       )

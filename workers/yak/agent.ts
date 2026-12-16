@@ -447,6 +447,16 @@ export let named = async (
   write = false,
   reach?: Reach[],
 ): Promise<Reach> => {
+  if (ctx.contentApp) {
+    let [target] = (reach ?? await inReach(ctx)).filter(({ space, app }) =>
+      app.eid == ctx.contentApp &&
+      [app.eid, app.slug, `${space.slug}/${app.slug}`].includes(said)
+    )
+    if (!target) {
+      throw refuse('access', 'This conversation only reaches its app.')
+    }
+    return target
+  }
   // A named app in the composed reach needs the caller's standing. The
   // anonymous door resolves the app from the call itself (anon.ts `opened`).
   if (!ctx.person) {

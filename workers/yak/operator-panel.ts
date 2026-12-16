@@ -2,6 +2,7 @@
 // writer's beside their app or anyone's in the yaks.app extension's side
 // panel (@yaks/extension): a ticket the frame bears on every request.
 import { writes } from '@yaks/member'
+import { appCodes } from '@yaks/platform/app-authority'
 import { minted } from '@yaks/graph'
 import { apex, url } from '@yaks/platform/host'
 import {
@@ -18,7 +19,7 @@ import {
 import { instrumentEid } from '@yaks/platform/instrument'
 import { sandboxed } from '@yaks/platform/installs'
 import type { Answer } from './apps.ts'
-import { directoryAt } from './directory.ts'
+import { appRoleFor, directoryAt } from './directory.ts'
 import type { Env } from './env.ts'
 import { opened, seal } from '@yaks/platform/token'
 import { carried } from './protocol.ts'
@@ -78,7 +79,7 @@ export let startPanel: Answer = async ({ env, req, path, space, app, who }) => {
   if (path != PANEL_START) return null
   if (!navigation(req)) return denied()
   if (!who.person) return launch(env, { problem: 'signin' })
-  if (!writes(who.role) || who.guest || who.visit || sandboxed(app)) {
+  if (!who.role || who.visit || who.appToken || sandboxed(app)) {
     return launch(env, { problem: 'connect' })
   }
   if (!env.SESSION_SECRET) {
@@ -106,6 +107,22 @@ export let startPanel: Answer = async ({ env, req, path, space, app, who }) => {
     env.SESSION_SECRET,
   )
   return launch(env, { ticket })
+}
+
+/** Recheck the app and its standing for a scoped Operator conversation. */
+export let contentAccess = async (
+  env: Env,
+  space: string,
+  app: string,
+  person: string,
+) => {
+  let dir = directoryAt(env)
+  let found = await dir.appAt(app)
+  if (
+    !found || found.space.eid != space || found.space.trashed ||
+    found.app.trashed || sandboxed(found.app)
+  ) return false
+  return !!(await appRoleFor(env, dir, found.space, found.app, person)).role
 }
 
 /** The yaks.app extension's side panel opens the person's own conversation,
@@ -204,13 +221,21 @@ export let answerPanel = async (
   ])
   if (!signed) return problem('signin', 401)
   if (
-    !writes(role) || !space || space.trashed ||
+    !space || space.trashed || lent && !writes(role) ||
     !lent && (!app || app.space != space.eid || app.trashed || sandboxed(app))
   ) return problem('connect')
+  let standing = app && !lent
+    ? await appRoleFor(env, dir, space, app, ticket.person)
+    : null
+  if (standing && !standing.role) return problem('connect')
+  let contentApp = app && standing && !(writes(role) && appCodes(standing))
+    ? app.eid
+    : undefined
   let who: Who = {
     person: ticket.person,
     skin: panes?.skin,
     role: role ?? null,
+    contentApp,
     via: instrumentEid(ticket.via),
     session: sessionId(ticket),
     until: ticket.exp,
@@ -246,6 +271,7 @@ export let answerPanel = async (
   if (door) return storeAnswer(req, env, space, who, door)
   let item = address.searchParams.get('item')
   if (item && minted(item) && req.method == 'GET') {
+    if (contentApp) return denied(404)
     let detail = new URL(taskEntityPath(space.slug, item), address)
     detail.searchParams.set('popup', '')
     let { tasksPage } = await import('./tasks.ts')

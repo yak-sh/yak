@@ -1,9 +1,30 @@
 // Role assignment and definition patches, shared by the app tools and People.
 import { type Bundle, type Comp, mint } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
+import { derivedEid, eidOf } from '@yaks/graph/identity'
 import { type Level } from '@yaks/member'
+import type { VocabDoc } from '@yaks/vocab'
+import directoryJson from './vocab/directory.vocab.json' with { type: 'json' }
 
 export type AppGrant = { eid: string; access: string; build: boolean }
+
+let reviewEid = eidOf(directoryJson as VocabDoc, 'app_role_review')
+
+/** Store or clear a local reviewer. It stays with the app's space. */
+export let roleReview = (
+  app: string,
+  role: string,
+  reviewer: string | null,
+): Bundle => ({
+  entity: { eid: reviewEid(app, role) },
+  app_role_review: reviewer
+    ? {
+      app,
+      role,
+      person: reviewer == 'operator' ? null : reviewer,
+      operator: reviewer == 'operator' ? true : null,
+    }
+    : null,
+})
 
 /** Store one grant per app, person and role. Preserve the app's build grant. */
 export let roleGrants = (

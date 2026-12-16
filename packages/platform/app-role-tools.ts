@@ -25,6 +25,9 @@ type Target<S> = {
   select: (names: unknown) => Promise<string[]>
   grants: (person: string) => Promise<AppGrant[]>
   assign: (person: string, rows: Bundle[]) => Promise<unknown>
+  reviewers: () => Promise<Map<string, string>>
+  canReview: (person: string) => Promise<boolean>
+  setReviewer: (role: string, reviewer: string | null) => Promise<unknown>
 }
 type Host<C, S> = {
   target: (ctx: C, args: Args) => Promise<Target<S>>
@@ -65,13 +68,15 @@ export let appRoleTools = <C, S>(
       readOnly: true,
       input: { type: 'object', properties: roleProperties, required: ['app'] },
       run: async (ctx, args) => {
-        let { space, definitions: load, holders: roster } = await target(
-          ctx,
-          args,
-        )
-        let [definitions, holders] = await Promise.all([
+        let { space, definitions: load, holders: roster, reviewers } =
+          await target(
+            ctx,
+            args,
+          )
+        let [definitions, holders, assignedReviewers] = await Promise.all([
           load(),
           roster(),
+          reviewers(),
         ])
         let removed = knownRoles(definitions, holders.map(({ role }) => role))
         let value = {
@@ -79,6 +84,7 @@ export let appRoleTools = <C, S>(
           definitions,
           holders,
           removed,
+          reviewers: Object.fromEntries(assignedReviewers),
         }
         return { text: JSON.stringify(value), value, space }
       },
@@ -95,6 +101,11 @@ export let appRoleTools = <C, S>(
           title: str('the name shown on the People page'),
           body: str('one line describing the role'),
           level: { type: 'string', enum: ['editor', 'viewer'] },
+          reviewer: {
+            type: ['string', 'null'],
+            description:
+              "email of a space owner or full editor, 'operator' for this space's Operator, or null for the space owners",
+          },
           abilities: {
             type: 'array',
             items: {
@@ -119,6 +130,9 @@ export let appRoleTools = <C, S>(
           vocab: readVocab,
           write,
           reach,
+          personAt,
+          canReview,
+          setReviewer,
         } = await target(ctx, args)
         let name = text(args.name, 'name'), level = args.level
         if (!/^[a-z][a-z0-9_-]*$/.test(name) || builtIn(name)) {
@@ -129,6 +143,18 @@ export let appRoleTools = <C, S>(
         }
         if (level !== 'editor' && level !== 'viewer') {
           throw refuse('arguments', 'Choose editor or viewer for the level')
+        }
+        let reviewer: string | null | undefined
+        if (args.reviewer === null || args.reviewer === 'operator') {
+          reviewer = args.reviewer
+        } else if (args.reviewer !== undefined) {
+          reviewer = await personAt(address(args.reviewer))
+          if (!reviewer || !await canReview(reviewer)) {
+            throw refuse(
+              'arguments',
+              'Choose a space owner or a full editor of this app as its reviewer',
+            )
+          }
         }
         let vocab = await readVocab()
         let abilities = args.abilities
@@ -161,6 +187,7 @@ export let appRoleTools = <C, S>(
             abilities,
           ),
         )
+        if (reviewer !== undefined) await setReviewer(name, reviewer)
         let assignments = await roster()
         let holders = await Promise.all(
           assignments.filter((row) => row.role == name).map(async (row) => {
@@ -175,7 +202,11 @@ export let appRoleTools = <C, S>(
         )
         return {
           text: `Saved ${name}. Holders: ${JSON.stringify(holders)}`,
-          value: { name, holders },
+          value: {
+            name,
+            holders,
+            ...reviewer === undefined ? {} : { reviewer },
+          },
           space,
         }
       },
@@ -190,10 +221,11 @@ export let appRoleTools = <C, S>(
         required: ['app', 'name'],
       },
       run: async (ctx, args) => {
-        let { space, slug, definitions, holders: roster, write } = await target(
-          ctx,
-          args,
-        )
+        let { space, slug, definitions, holders: roster, write, setReviewer } =
+          await target(
+            ctx,
+            args,
+          )
         let name = text(args.name, 'name')
         let [rows, assignments] = await Promise.all([definitions(), roster()])
         let found = rows.find((row) =>
@@ -206,6 +238,7 @@ export let appRoleTools = <C, S>(
           entity: found.entity,
           tombstone: {},
         }])
+        await setReviewer(name, null)
         let holders = assignments.filter((row) => row.role == name)
         return {
           text: `Removed ${name}. Holders: ${JSON.stringify(holders)}`,

@@ -516,7 +516,7 @@ export let narrowed = (
       let r = await past(got.space)
       return got.space && matches(got.space)
         ? got
-        : { ...got, role: r?.role ?? null }
+        : { ...got, role: r?.role ?? null, grants: undefined }
     },
     own: narrowedTo,
     narrowedTo,

@@ -1,7 +1,7 @@
 import { type Bundle, mint } from '@yaks/graph'
 import { appRolesOf } from '@yaks/platform/people-rows'
 import { managePath } from '@yaks/platform/routes'
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import {
   accepted,
@@ -155,6 +155,25 @@ test('coaching writes match any write ability both before and after the batch', 
   equal(await apply(first, row(playerB, 'player', { team: teamA })), 403)
   equal(await read(first, line), [playerA, practiceB].sort())
   equal(await apply(editor, row(playerB, 'player', { name: 'Edited' })), 200)
+})
+
+test('composed graph tools use the same app role as the app page', async () => {
+  let guests = connector(k, first.cookie), members = connector(k, second.cookie)
+  let listed = async (agent: typeof guests) =>
+    (await agent.answer('graph_query', { query: line })).rows.map((row) =>
+      row.entity.eid
+    ).sort()
+  equal(await listed(guests), [playerA, practiceB].sort())
+  equal(await listed(members), [playerB, practiceB].sort())
+  let change = (person: typeof guests, eid: string, name: string) =>
+    person.tool('graph_apply', { entities: [row(eid, 'player', { name })] })
+  await change(guests, playerA, 'Plays for A')
+  await throws(() => change(guests, playerB, 'Plays for A'), 'may not write')
+  let [player] = (await op.answer('graph_query', {
+    app,
+    query: `.entity.eid=${playerA}`,
+  })).rows
+  equal((player.player as { name: string }).name, 'Plays for A')
 })
 
 test('installing the coaching app copies its role definitions without the source grants', async () => {

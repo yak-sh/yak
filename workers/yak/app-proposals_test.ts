@@ -1,0 +1,123 @@
+import { talkPath } from '@yaks/platform/routes'
+import { assert } from '@std/assert'
+import { equal, ok, test } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
+import { accepted, connector, kernel, plainPage } from './probe.ts'
+
+let k = await kernel()
+let owner = await k.account()
+let reviewer = await k.account()
+let author = await k.account()
+let admin = connector(k, owner.cookie)
+let propose = connector(k, author.cookie)
+let review = connector(k, reviewer.cookie)
+let space = (await k.dir.own(owner.person))!.slug
+let app = 'church'
+let at = { space, app }
+let initial = plainPage('Kids Sunday')
+let proposed = plainPage('Kids Sunday at nine')
+let path = 'kids/index.html'
+let request = 'Please post the Kids Sunday time.'
+
+await admin.tool('app_new', {
+  space,
+  slug: app,
+  title: 'Church',
+  access: 'public',
+  blank: true,
+})
+await admin.tool('app_files', {
+  ...at,
+  files: [
+    { path: 'index.html', content: plainPage('Church') },
+    { path, content: initial },
+  ],
+})
+await admin.tool('app_deploy', at)
+await admin.tool('member_add', { space, email: reviewer.email, role: 'editor' })
+await accepted(k, reviewer.email, reviewer.cookie)
+await admin.tool('role_set', {
+  ...at,
+  name: 'kids',
+  title: 'Kids ministry',
+  level: 'editor',
+  reviewer: reviewer.email,
+  abilities: [{ act: 'write', query: '.doc' }],
+})
+await admin.tool('member_add', { ...at, email: author.email, roles: ['kids'] })
+await accepted(k, author.email, author.cookie)
+
+let live = async () => {
+  let page = await k.at(`${space}.yaks.app`, `/${app}/kids/`)
+  equal(page.status, 200)
+  return parseHTML(await page.text()).document.querySelector('h1')?.textContent
+}
+let offered = async () => {
+  let { value } = await propose.answer('app_propose', {
+    ...at,
+    request,
+    files: [{ path, content: proposed }],
+  })
+  let id = value?.proposal
+  assert(typeof id == 'string')
+  equal(value?.reviewer, reviewer.person)
+  return id
+}
+let updates = async () => {
+  let response = await k.at('yaks.app', talkPath('updates', space), {
+    headers: { cookie: reviewer.cookie },
+  })
+  equal(response.status, 200)
+  return parseHTML(await response.text()).document
+}
+let press = async (
+  page: Document,
+  proposal: string,
+  action: string,
+  reason?: string,
+) => {
+  let form = page.querySelector(
+    `input[name="${action}"][value="${proposal}"]`,
+  )?.closest('form')
+  assert(form, `The reviewer can ${action}`)
+  let fields = new URLSearchParams()
+  for (let field of form.querySelectorAll('input[type=hidden]')) {
+    fields.set(field.getAttribute('name')!, field.getAttribute('value')!)
+  }
+  if (reason) fields.set('answer', reason)
+  let response = await k.at('yaks.app', form.getAttribute('action')!, {
+    method: 'POST',
+    headers: { cookie: reviewer.cookie },
+    body: fields,
+    redirect: 'manual',
+  })
+  equal(response.status, 303, await response.text())
+}
+
+test('a church guest proposes source text and the reviewer releases it from Updates', async () => {
+  let id = await offered()
+  equal(await live(), 'Kids Sunday')
+  let refused = await propose.call('tools/call', {
+    name: 'app_proposal_review',
+    arguments: { ...at, proposal: id, act: 'publish' },
+  })
+  ok(refused.isError)
+  let page = await updates()
+  let card = page.querySelector(`[data-key="${id}"]`)
+  equal(card?.querySelector('.Update_ProposalWords')?.textContent, request)
+  equal(card?.querySelector('pre code')?.textContent, proposed)
+  await press(page, id, 'approveProposal')
+  equal(await live(), 'Kids Sunday at nine')
+  await review.tool('app_rollback', at)
+  equal(await live(), 'Kids Sunday')
+})
+
+test('a returned church proposal keeps the reviewer’s reason and the live page', async () => {
+  let id = await offered()
+  let reason = 'Wait until the volunteer rota is confirmed.'
+  await press(await updates(), id, 'returnProposal', reason)
+  let answer = await propose.answer('app_proposals', { ...at, proposal: id })
+  let [saved] = answer.value?.proposals as { returned?: { reason: string } }[]
+  equal(saved.returned?.reason, reason)
+  equal(await live(), 'Kids Sunday')
+})

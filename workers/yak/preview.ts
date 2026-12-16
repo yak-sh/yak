@@ -96,6 +96,7 @@ import { assetAtPage, moduleAt } from '@yaks/platform/kept'
 import { moduleNamed, moduleServed } from '@yaks/platform/app-file'
 import { CLEAN_PAGE, door as filesDoor, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
+import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from '@yaks/platform/token'
 import { onHold } from './model-spend.ts'
@@ -1822,9 +1823,7 @@ let directoryAt = (env: Env) =>
     time: env.CLOCK,
   })
 
-/** A preview's space and app with the role its person stands at there: their
- * seat's, or an owner's for the platform's admin, who stands as one in every
- * space without a seat (tool.ts `roleIn`). */
+/** A preview opens a person's current access to the app's source. */
 export let targetOf = async (
   dir: Pick<Directory, 'target' | 'platform' | 'sitting'>,
   space: string,
@@ -1832,9 +1831,12 @@ export let targetOf = async (
   app?: string,
 ) => {
   let found = await dir.target(space, person, app)
-  if (!found.space || writes(found.role)) return found
-  return await admin({ dir, person })
-    ? { ...found, role: 'owner' as const }
+  if (!found.space) return found
+  let code = appStanding(found.role, found.grants)
+  if (appCodes(code)) return { ...found, role: code.role }
+  if (await admin({ dir, person })) return { ...found, role: 'owner' as const }
+  return found.grants?.length
+    ? { ...found, role: writes(code.role) ? null : code.role }
     : found
 }
 

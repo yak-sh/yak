@@ -17,7 +17,8 @@ import {
 } from '@yaks/platform/operator-settings'
 import { routeOf } from '@yaks/notify/alerts'
 import { targetEid } from '@yaks/push'
-import { writes } from '@yaks/member'
+import { type Level, writes } from '@yaks/member'
+import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import type { Bundle } from '@yaks/graph'
 import { logoPath } from '@yaks/platform/routes'
 import {
@@ -31,7 +32,13 @@ import {
 } from '@yaks/platform/side-rows'
 import type { Env } from './env.ts'
 import { visitDayRows, visitRows } from './views.ts'
-import { appRoleRows, type Directory, type Seat, walkTo } from './directory.ts'
+import {
+  appRoleReviewers,
+  appRoleRows,
+  type Directory,
+  type Seat,
+  walkTo,
+} from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { warmApps } from './app-warm.ts'
 import { type Listed, listedRows, listedSpace } from '@yaks/platform/space-apps'
@@ -489,12 +496,36 @@ let peopleRows = async (
     // independent of unrelated stores, including on a speculative menu fetch.
     let apps = live.filter((app) => !app.trashed)
     if (opening) apps = initialRoleApps(apps, people.held, opening.inviteApp)
+    let reviews = appRoleReviewers(dir, apps.map(({ eid }) => eid))
+      .catch((error) => {
+        caught(error, { request: 'People role reviewers', space: space.slug })
+        return new Map<string, Map<string, string>>()
+      })
     let roles = await Promise.all(
       apps.map(async (app) => {
         try {
-          return (await appRoleRows(env, space, app)).flatMap((row) => {
+          let [definitions, reviewers] = await Promise.all([
+            appRoleRows(env, space, app),
+            reviews,
+          ])
+          return definitions.flatMap((row) => {
             let name = (row.app_role as { name?: string } | undefined)?.name
             let doc = row.doc as { title?: string; body?: string } | undefined
+            let assigned = name && reviewers.get(app.eid)?.get(name)
+            let reviewer = 'The space owners'
+            if (assigned == 'operator') reviewer = 'The space’s Operator'
+            else if (assigned) {
+              let held = people.held.filter((place) => place.person == assigned)
+              let seat = held.find((place) => place.held == 'seat')?.role as
+                | Level
+                | undefined
+              let grants = held.filter((place) =>
+                place.held == 'grant' && place.on == app.eid
+              ).map((place) => place.role)
+              if (appCodes(appStanding(seat, grants, definitions))) {
+                reviewer = people.persons.get(assigned)?.name || reviewer
+              }
+            }
             return name
               ? [
                 appRoleRow({
@@ -502,6 +533,7 @@ let peopleRows = async (
                   name,
                   title: doc?.title ?? name,
                   body: doc?.body ?? '',
+                  reviewer,
                 }),
               ]
               : []
@@ -571,7 +603,7 @@ let sideRows = async (
   if (offered) {
     return suggestionRows(person, eid, await suggestionsFor(dir, space, who))
   }
-  if (!apps) return offerRows(person, eid, await offersIn(dir, space, who))
+  if (!apps) return offerRows(person, eid, await offersIn(env, dir, space, who))
   // Drawn in the side, each is a press away (app-warm.ts).
   let mine = await appsFor(dir, space, who)
   warmApps(env, space, mine)

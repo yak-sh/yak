@@ -34,6 +34,7 @@ export type Held = {
   role: Level | null
   space: string
   administrative?: boolean
+  contentApp?: string
   /** the agent asking for the person, where it is not their own hand (an
    * outside agent through the connector or the CLI, M-31958): what it says is
    * recorded as its own, never as theirs */
@@ -97,12 +98,14 @@ export let operatorReady = async (
  * asker's seat there (session.ts `vouched`): the object takes the kernel's
  * word for both, as a store does, rather than reading them again. */
 export let SEAT = 'x-yak-seat'
+export let CONTENT_APP = 'x-yak-content-app'
 
 /** The headers saying `space` and `who`'s seat in it (`SEAT`). */
 export let seated = (space: Space, who: Who): Record<string, string> => ({
   [SPACE]: space.eid,
   // A header holds Latin-1 alone, and a title or a name may not.
   [SEAT]: encodeURIComponent(JSON.stringify(space)),
+  ...who.contentApp ? { [CONTENT_APP]: who.contentApp } : {},
   ...vouched(who),
 })
 

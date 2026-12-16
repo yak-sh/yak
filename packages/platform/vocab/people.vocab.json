@@ -325,6 +325,11 @@
         "body": {
           "$id": "urn:uuid:cfd7fa7f-ad45-44f8-afd8-f519f7890fec",
           "type": "string"
+        },
+        "reviewer": {
+          "$id": "urn:uuid:23d7cc42-7c0f-42b2-9a36-ff4c5e9b2309",
+          "type": "string",
+          "description": "The display name of the role's configured code reviewer."
         }
       },
       "required": [

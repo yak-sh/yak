@@ -65,11 +65,11 @@ export let LAPSE = 10 * 60_000
 
 /** A socket's read as it holds its seat: `seated` is when `level` was read
  * (the clock's milliseconds). */
-type Seated = ReadOpts & { seated?: number }
+type Seated = ReadOpts & { seated?: number; contentApp?: string }
 
 /** Who a request is from, as the kernel said: a person who writes in a
  * space (build.ts `#operate`). */
-export type Asker = { person: string; space: string }
+export type Asker = { person: string; space: string; contentApp?: string }
 
 /** What the door asks of the object it stands in. */
 export type Seating = {
@@ -78,7 +78,11 @@ export type Seating = {
    * handshake) read as theirs: the level it gives, or null for none. Read
    * when a seat moved (`reseat`), when a held one is older than FRESH, and
    * for a socket that holds no level. */
-  seat: (person: string, administrative: boolean) => Promise<Level | null>
+  seat: (
+    person: string,
+    administrative: boolean,
+    contentApp?: string,
+  ) => Promise<Level | null>
   report?: (error: Error) => void
   clock?: Clock
   hold?: (work: Promise<void>) => void
@@ -260,8 +264,8 @@ export let operatorApi = (
   // The level of a socket that holds none (one accepted before sockets held
   // theirs), read once for the incarnation, until a seat moves.
   let unheld = new Map<string, Promise<Level | null>>()
-  let key = (person: string, administrative: boolean) =>
-    `${person} ${administrative}`
+  let key = (person: string, administrative: boolean, contentApp?: string) =>
+    `${person} ${administrative} ${contentApp ?? ''}`
   // When the space's seats last moved, as the directory said.
   let moved = -Infinity
   // Each person's seat as it is being read for their sockets, and when a
@@ -271,17 +275,23 @@ export let operatorApi = (
   // `person`'s seat read again, and each of their sockets holding what it
   // gives, as read now. A read under way is shared unless `again` (a seat
   // moved since it began), and only the last one begun is held.
-  let confirm = (person: string, admin: boolean, again = false) => {
-    let at = key(person, admin)
+  let confirm = (
+    person: string,
+    admin: boolean,
+    contentApp?: string,
+    again = false,
+  ) => {
+    let at = key(person, admin, contentApp)
     let under = confirming.get(at)
     if (under && !again) return under
     let seated = clock.now()
-    let reading: Promise<Level | null> = seat(person, admin).then(
+    let reading: Promise<Level | null> = seat(person, admin, contentApp).then(
       async (level) => {
         if (confirming.get(at) !== reading) return level
         missed.delete(at)
         await live.restand((read) =>
-          read?.person == person && !!read.administrative == admin
+          read?.person == person && !!read.administrative == admin &&
+            (read as Seated | undefined)?.contentApp == contentApp
             ? { ...read, level, seated } as Seated
             : read
         )
@@ -300,23 +310,24 @@ export let operatorApi = (
   }
   let levelOf = (read: ReadOpts) => {
     let person = String(read.person), admin = !!read.administrative
+    let { seated, contentApp } = read as Seated
+    let at = key(person, admin, contentApp)
     if ('level' in read) {
       // A read held before holds were dated (`seated`) is read again, and
       // never lapses.
       let level = read.level as Level | null, now = clock.now()
-      let { seated } = read as Seated
       if (seated != undefined && now - seated < FRESH) return level
       let held = seated != undefined && now - seated > LAPSE ? null : level
-      if (now - (missed.get(key(person, admin)) ?? -Infinity) < FRESH) {
+      if (now - (missed.get(at) ?? -Infinity) < FRESH) {
         return held
       }
-      return confirm(person, admin).catch(() => held)
+      return confirm(person, admin, contentApp).catch(() => held)
     }
-    let known = unheld.get(key(person, admin))
+    let known = unheld.get(at)
     if (!known) {
-      known = seat(person, admin)
-      known.catch(() => unheld.delete(key(person, admin)))
-      unheld.set(key(person, admin), known)
+      known = seat(person, admin, contentApp)
+      known.catch(() => unheld.delete(at))
+      unheld.set(at, known)
     }
     return known
   }
@@ -360,14 +371,19 @@ export let operatorApi = (
       // seat stands.
       read: (read) => {
         let person = String(read?.person)
-        let member = members.get(person) ?? false
-        return { person, ...sight(store, { person, member }) }
+        let { contentApp } = (read ?? {}) as Seated
+        let member = !contentApp && (members.get(person) ?? false)
+        return {
+          person,
+          ...sight(store, { person, member }),
+          ...contentApp ? { contentApp } : {},
+        }
       },
       authorize: (_read, _writer, held) => {
         let person = held?.person
         if (!held || !person) return false
         return after(levelOf(held), (level) => {
-          members.set(person, level != null)
+          if (!(held as Seated).contentApp) members.set(person, level != null)
           return writes(level)
         })
       },
@@ -378,7 +394,7 @@ export let operatorApi = (
       graph: store.g,
       subs,
       authenticate: () => ({ by: who.person }),
-      read: () => sight(store, { person: who.person, member: true }),
+      read: () => sight(store, { person: who.person, member: !who.contentApp }),
       write: async (_request, bundles) => {
         let routed = operatorWrite(bundles)
         let rows = routed?.space == who.space ? routed.bundles : bundles
@@ -396,7 +412,11 @@ export let operatorApi = (
     ): Response | Promise<Response> => {
       let url = new URL(request.url)
       url.pathname = url.pathname.slice('/api'.length)
-      let read = { person: who.person, administrative }
+      let read: Seated = {
+        person: who.person,
+        administrative,
+        contentApp: who.contentApp,
+      }
       if (url.pathname != '/ws' && url.pathname != '/waiting/ws') {
         return as(who)(new Request(url, request))
       }
@@ -406,7 +426,7 @@ export let operatorApi = (
         // The kernel read this seat before the socket reached here, so a
         // notice that came in the meantime found no socket of theirs.
         if (clock.now() - moved < FRESH) {
-          let again = confirm(who.person, administrative)
+          let again = confirm(who.person, administrative, who.contentApp)
           hold?.(again.then(() => {}, () => {}))
         }
         return ok
@@ -420,18 +440,22 @@ export let operatorApi = (
     reseat: async () => {
       moved = clock.now()
       unheld.clear()
-      let held = new Map<string, [string, boolean]>()
+      let held = new Map<string, [string, boolean, string?]>()
       for (let ws of ctx.getWebSockets()) {
-        let read = (ws.deserializeAttachment() as { read?: ReadOpts } | null)
+        let read = (ws.deserializeAttachment() as { read?: Seated } | null)
           ?.read
         if (read?.person) {
           let admin = !!read.administrative
-          held.set(key(read.person, admin), [read.person, admin])
+          held.set(key(read.person, admin, read.contentApp), [
+            read.person,
+            admin,
+            read.contentApp,
+          ])
         }
       }
       let read = await Promise.allSettled(
-        [...held.values()].map(([person, admin]) =>
-          confirm(person, admin, true)
+        [...held.values()].map(([person, admin, contentApp]) =>
+          confirm(person, admin, contentApp, true)
         ),
       )
       let failed = read.find((r) => r.status == 'rejected')

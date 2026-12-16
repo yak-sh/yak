@@ -164,6 +164,7 @@ let fixture = () => {
             ? { ...now, policy: core.revision }
             : null,
           role,
+          grants: undefined,
         }
       },
     }

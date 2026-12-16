@@ -16,6 +16,8 @@ import { short } from '@yaks/id'
 import { decisionRequest } from '@yaks/platform/operator-decisions'
 import { topOf } from '@yaks/session'
 import { owns } from '@yaks/platform/operator-access'
+import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
+import { PROPOSAL_REVIEW } from './operator-proposal.ts'
 import type { Choice } from '@yaks/task'
 import { breakTask } from '@yaks/platform/task-rows'
 import { cancel } from '@yaks/wake'
@@ -1227,24 +1229,27 @@ let byText = (request: Request) =>
 let LETTER_GREETING =
   'Use the recipient’s name only in the opening greeting. Address them as “you” in the rest of the letter.'
 
+let inChat = (request: Request) => {
+  let { hint, context } = besideScreen(request.context)
+  return hint + (request.rebuild ? REBUILDING + '\n\n' : '') +
+    (request.stepped ? STEPPING(request.stepped) : '') +
+    (request.task && request.task == request.about
+      ? `From the Tasks page. The person already filed task ${request.task}. Work from this task, update its status as the work moves, and reply here. If it is for a specific app, use the app's slug as the task's domain. `
+      : request.new_app
+      ? NEW_APP
+      : context && request.page
+      ? fromApp(request.page, request.app, context)
+      : request.page
+      ? onPage(request.page, request.app, request.pane)
+      : '')
+}
+
 let BY: Record<
   string,
   (request: Request, id: string, subject?: Bundle) => string
 > = {
-  chat: (request) => {
-    let { hint, context } = besideScreen(request.context)
-    return hint + (request.rebuild ? REBUILDING + '\n\n' : '') +
-      (request.stepped ? STEPPING(request.stepped) : '') +
-      (request.task && request.task == request.about
-        ? `From the Tasks page. The person already filed task ${request.task}. Work from this task, update its status as the work moves, and reply here. If it is for a specific app, use that app's slug as the task's domain. `
-        : request.new_app
-        ? NEW_APP
-        : context && request.page
-        ? fromApp(request.page, request.app, context)
-        : request.page
-        ? onPage(request.page, request.app, request.pane)
-        : '')
-  },
+  chat: inChat,
+  [CONTENT_CHAT]: inChat,
   // The letter's id is theirs to name (an attachment, an approval), never
   // one to write back to: the turn's answer is that letter (`LETTERED`).
   email: (request, id) =>
@@ -2108,13 +2113,33 @@ export let handleChannels = (
         if (request.channel == HANDOFF && role != 'owner') {
           throw refuse('access', 'You no longer administer this space.')
         }
-        if (!role && !chat && !ANSWERING.has(request.channel)) {
+        let proposalReview = request.channel == PROPOSAL_REVIEW
+          ? request.about
+          : undefined
+        let contentApp = request.channel == CONTENT_CHAT
+          ? request.about
+          : proposalReview
+          ? String(request.context?.app ?? '')
+          : undefined
+        if (!role && !chat && !contentApp && !ANSWERING.has(request.channel)) {
           throw refuse(
             'access',
             'Only a member can ask the operator.',
           )
         }
-        if (role == 'owner' && !access.administrative && attempt?.defer) {
+        if (contentApp && !proposalReview) {
+          let { contentAccess } = await import('./operator-panel.ts')
+          if (!await contentAccess(env, space.eid, contentApp, person)) {
+            throw refuse(
+              'access',
+              'Your role in this app no longer opens its Operator.',
+            )
+          }
+        }
+        if (
+          !contentApp && role == 'owner' && !access.administrative &&
+          attempt?.defer
+        ) {
           let wait = await buildSlot(env, g, row, request)
           if (wait != null) return await attempt.defer(wait)
         }
@@ -2227,7 +2252,8 @@ export let handleChannels = (
               task,
               session: derivedEid('operator-session|' + row.entity.eid),
               ...request.resume &&
-                  (request.channel == PAGE || request.channel == 'chat')
+                  (request.channel == PAGE || request.channel == 'chat' ||
+                    contentApp)
                 ? {
                   resume: request.resume,
                   ...request.channel == PAGE && request.app
@@ -2237,6 +2263,7 @@ export let handleChannels = (
                 : resuming
                 ? { resume }
                 : {},
+              ...contentApp ? { contentApp, proposalReview } : {},
               files,
               channel: request.channel,
               ...request.channel == 'signup' ? { signup: request.address } : {},

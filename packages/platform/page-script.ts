@@ -55,6 +55,7 @@ export type Scripts = {
   byline?: string
   draft?: string
   edit?: string | null
+  chat?: string | null
   /** The Operator's name in entity menus, available before the chat loads. */
   operator?: string
   /** Signed-in members follow a failure they encountered in this page. */
@@ -151,6 +152,7 @@ export let pageScript = async (
     preview,
     byline,
     edit,
+    chat,
     operator,
     repair,
     repairKey,
@@ -233,9 +235,9 @@ export let pageScript = async (
     let fold = person
       ? sidecarFoldAttrs(person, sidecar, `${api || at}api/${APP_SIDECAR_FOLD}`)
       : {}
-    if (edit) {
+    if (edit || chat) {
       add('edit.js', {
-        'data-yak-edit': edit,
+        ...edit ? { 'data-yak-edit': edit } : { 'data-yak-chat': chat! },
         ...operator && { 'data-operator-name': operator },
         'data-yak-sidecar': sidecarScript(skin),
         'data-yak-interaction': timings,

@@ -6,6 +6,8 @@ export let actionKinds = [
   'seen',
   'reply',
   'message',
+  'approveProposal',
+  'returnProposal',
 ] as const
 
 export type ActionKind = typeof actionKinds[number]
@@ -40,6 +42,10 @@ export let actionLabel = ({ kind, answer }: InboxAction): string => {
       return 'Dismissed'
     case 'transfer':
       return answer == 'decline' ? 'Declining…' : 'Accepting…'
+    case 'approveProposal':
+      return 'Releasing…'
+    case 'returnProposal':
+      return 'Returning…'
     case 'seen':
       return 'Read'
     case 'reply':

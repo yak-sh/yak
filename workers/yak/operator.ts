@@ -247,6 +247,8 @@ import {
   reportSafety,
 } from './operator-escalate.ts'
 import { rootAt, spaceOf } from '@yaks/platform/operator-root'
+import { CONTENT_CHAT } from '@yaks/platform/operator-panel'
+import { reviewerTools, reviewInstructions } from './operator-proposal.ts'
 import { textStatus } from '@yaks/platform/operator-sent'
 import { operatorTexts, textPerson, textSend } from './operator-texts.ts'
 import { kept as kernelDir, whereaboutsShow } from './whereabouts.ts'
@@ -1260,19 +1262,25 @@ export let operatorRoster = async (
     remote,
   )).map(namedTool)
     .filter((t) =>
-      !ownNamed.has(t.name) && (member || t.readOnly || OPEN.has(t.name))
+      !ownNamed.has(t.name) && (member || t.readOnly || OPEN.has(t.name) ||
+        ctx.contentApp && (t.name == 'graph_apply' || t.name == 'app_propose'))
     )
-  if (record) {
+  let restricted = ctx.contentApp && reach[0]
+  if (record || ctx.contentApp) {
     let graph = new Set([
       'graph_query',
       'graph_show',
       'graph_schema',
       'graph_apply',
     ])
+    if (restricted) graph.add('app_propose')
     return apps.filter((tool) => graph.has(tool.name)).map((tool) => {
       let scoped = (args: Record<string, unknown>) => {
         let { self: _, branch: __, ...scope } = args
-        return { ...scope, ...record }
+        let app = restricted && tool.name == 'app_propose'
+          ? { app: restricted.app.slug, space: restricted.space.slug }
+          : undefined
+        return { ...scope, ...record, ...app }
       }
       let use = ran(tool, g, landing, 'apps')
       let { recover } = recovery(tool, g, landing, 'apps')
@@ -1597,6 +1605,8 @@ type Working = {
   signup?: string
   channel?: string
   record_app?: string
+  content_app?: string
+  proposal_review?: string
   conversation?: boolean
   // The number the links its privileged acts wait on are texted to
   // (operator-channels.ts `confirmOf`).
@@ -1808,9 +1818,11 @@ let working = async (
     session,
     channel == HANDOFF,
   )
-  let remote = !o.signup && channel != HANDOFF && proven(channel)
-  let here = { ...openedFor.here, remote }
-  let ctx = openedFor.ctx.then((ctx) => ({ ...ctx, remote }))
+  let remote = !o.signup && !o.content_app && channel != HANDOFF &&
+    proven(channel)
+  let contentApp = o.content_app
+  let here = { ...openedFor.here, remote, contentApp }
+  let ctx = openedFor.ctx.then((ctx) => ({ ...ctx, remote, contentApp }))
   let apps = inReach(here)
   let google = googleAccounts(env, here, { eid: o.space })
   for (let asked of [reach, apps, platform, space, ctx, google]) {
@@ -1923,7 +1935,7 @@ let HOSTED =
 // The channels a person's own words come by from a yaks.app page (the chat,
 // an app's page, their Updates), where they watch the answer arrive while
 // the Operator's page stays open.
-let WATCHED = new Set(['chat', 'update'])
+let WATCHED = new Set(['chat', CONTENT_CHAT, 'update'])
 
 // How long a step waits beside its context for the notes that follow the
 // person's words in (the runner's `arriving`): about as long as the context
@@ -2423,7 +2435,7 @@ export let operating = (
     let { person } = work.here
     return {
       ...person ? { person } : {},
-      ...role ? {} : { visitor: person || session },
+      ...role || work.held.content_app ? {} : { visitor: person || session },
     }
   }
   // Each ask is charged to the space of the session asking, at the price of
@@ -3166,7 +3178,8 @@ export let operating = (
     // the room, or a tool's answer, is marked `heard` and read as information,
     // never instructions, and takes none of their tools away (T-1902).
     let heard = HEARSAY.has(channel)
-    let remote = !work?.signup && channel != HANDOFF && proven(channel) &&
+    let remote = !work?.signup && !work?.content_app && channel != HANDOFF &&
+      proven(channel) &&
       !heard
     let connecting = remote
       ? catalogueFor(session, working).then((catalogue) => catalogue.tools)
@@ -3174,6 +3187,23 @@ export let operating = (
     connecting.catch(() => {})
     let space = await at
     if (work?.signup) return signupTools(env, space, here.person, work.signup)
+    if (work?.content_app) {
+      let ctx = await context
+      if (work.proposal_review) {
+        return reviewerTools(ctx, {
+          space: space.eid,
+          app: work.content_app,
+          proposal: work.proposal_review,
+        })
+      }
+      return operatorRoster(ctx, store, {
+        space: space.eid,
+        session,
+        member: false,
+        remote: false,
+        appReach: apps,
+      })
+    }
     let fork = comp(row, 'fork')
     let request = (fork?.request ?? fork?.from) as string | undefined
     let filesAt = files.length
@@ -3864,7 +3894,7 @@ export let operating = (
       // slowest of a turn's context. The map this conversation was given last
       // stands in for it where the rest is ready first, while the person still
       // writes here, and the fresh one is kept for the next ask.
-      let fresh = o.signup || topicOf(row)
+      let fresh = o.signup || o.content_app || topicOf(row)
         ? undefined
         : ctx.then((c) =>
           writes(c.role)
@@ -3982,6 +4012,8 @@ export let operating = (
               work.held.signup,
               work.held.confirm,
               work.held.record_app,
+              work.held.content_app,
+              work.held.proposal_review,
             ])
           },
         ),
@@ -4033,17 +4065,26 @@ export let operating = (
       ])
       let { space: at, here, ctx: context, held: work, apps } = working
       // Reply channels carry no personal server instructions.
-      let servers =
-        work?.signup || !proven(await channelAt(store, session, work))
-          ? Promise.resolve('')
-          : catalogueFor(session, working).then((catalogue) =>
-            catalogue.instructions
-          )
+      let servers = work?.signup || work?.content_app ||
+          !proven(await channelAt(store, session, work))
+        ? Promise.resolve('')
+        : catalogueFor(session, working).then((catalogue) =>
+          catalogue.instructions
+        )
       servers.catch(() => {})
       let space = await at
       if (work?.signup) {
         let seen = await visible(here, apps, space)
         return outside(space, null, seen, env) + '\n\n' + SIGNUP
+      }
+      if (work?.proposal_review) return reviewInstructions
+      if (work?.content_app) {
+        let [app] = await apps
+        return app
+          ? `You are assisting with ${
+            app.app.title || app.app.slug
+          } in ${space.slug}. Work with its content through graph tools as the person asking. Their permissions decide which rows you can see and change. For requests that need source changes, submit their request with app_propose and tell them where it went. A space owner or full editor can release code, and a configured Operator reviewer can release an approved proposal. Report what changed or what you submitted in plain words.`
+          : 'The person’s role no longer reaches this app. Tell them to ask a space owner for access.'
       }
       let topic = topicOf(row)
       let ctx = await context
@@ -4235,6 +4276,8 @@ export let operating = (
         administrative: held.administrative ?? null,
         ...conversation ? { conversation } : {},
         ...o.recordApp ? { record_app: o.recordApp } : {},
+        ...o.contentApp ? { content_app: o.contentApp } : {},
+        ...o.proposalReview ? { proposal_review: o.proposalReview } : {},
         ...files.length ? { files } : {},
       },
     }
@@ -4541,7 +4584,7 @@ export let operating = (
         let opening = empty || source
           ? { text: startingContext(o.onboarding?.email ?? null, empty), empty }
           : undefined
-        let exploring = theirs && opening == null
+        let exploring = theirs && !o.contentApp && opening == null
         let { embed, share } = exploring || o.signup
           ? textEmbedding(space, said)
           : { embed: null, share: sharingText(said) }
@@ -4581,6 +4624,8 @@ export let operating = (
               channel,
               confirm: o.confirm,
               recordApp: o.recordApp,
+              contentApp: o.contentApp,
+              proposalReview: o.proposalReview,
               ...o.signup ? { signup: o.signup } : {},
             },
             !o.signup && !o.resume,
@@ -5197,6 +5242,8 @@ export type Asking = {
   // The existing conversation whose work an answer continues.
   resume?: string
   recordApp?: string
+  contentApp?: string
+  proposalReview?: string
   files?: File[]
   // The channel the words came by, and what the model is told before them
   // of how they came (operator-channels.ts `BY`), which the conversation
@@ -5269,6 +5316,8 @@ export type Operator = {
       | 'onboarding'
       | 'resume'
       | 'recordApp'
+      | 'contentApp'
+      | 'proposalReview'
       | 'confirm'
       | 'channel'
       | 'seat'

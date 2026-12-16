@@ -64,6 +64,12 @@ export type Update = {
   /** They dismissed it, and nothing has happened on it since. */
   dismissed: boolean
   transfer?: { editor: boolean; kind?: 'domain' }
+  /** A proposed app change and the file text the reviewer can release. */
+  proposal?: {
+    files: { path: string; content: string }[]
+    canPublish: boolean
+    outcome?: string
+  }
   /** A friend request or suggestion from this person (friends.ts). */
   friend?: { person: string; suggested: boolean }
   /** A friend's messages the person has not read, oldest first, as the

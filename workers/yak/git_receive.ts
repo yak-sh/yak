@@ -13,7 +13,6 @@ import { type Bundle } from '@yaks/graph'
 import { spaceHost } from '@yaks/platform/host'
 import { owned } from '@yaks/platform/versions'
 import { CallError } from '@yaks/tools/errors'
-import { appStore } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import {
   atCommit,
@@ -28,7 +27,7 @@ import { type Ctx, reacquire } from './tool.ts'
 import {
   type DeferredRelease,
   paused,
-  pinnedGit,
+  pinRelease,
   released,
   takenBack,
   wroteGitDraft,
@@ -157,10 +156,6 @@ let releaseSpace = async (
   let wentLive: (() => void)[] = []
   let releases: Parameters<typeof recordPush>[3] = []
   let lookup = await listing
-  // The last seat read, which each release and the live write stand on. A
-  // push's door gives no app its own seat, so the space's holds for each of
-  // its apps as the listing read them, until a release takes a fence: that
-  // is a directory commit, and what follows it reads both again.
   let seat = await seating
   paused(ctx, seat.space)
   // The release is made of what the push carried, in hand, while the push's
@@ -200,13 +195,7 @@ let releaseSpace = async (
   try {
     for (let { app, versions } of targets) {
       await refusing(app.slug, async () => {
-        let at = seat = clean.length
-          ? await time('standing', () => reacquire(ctx, space, app))
-          : {
-            ...seat,
-            app,
-            store: appStore(ctx.env.STORE, seat.space, app, ctx.env),
-          }
+        let at = await time('standing', () => reacquire(ctx, space, app))
         let standing = at.app!
         // The app's own branch tip is only the parent of its commit, which
         // follows the live write: read beside the release, not before it.
@@ -250,7 +239,7 @@ let releaseSpace = async (
               ),
           )
           let { files: release, kept } = await time('pin', () =>
-            pinnedGit(
+            pinRelease(
               ctx,
               space,
               standing,

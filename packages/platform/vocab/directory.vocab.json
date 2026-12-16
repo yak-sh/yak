@@ -6,6 +6,41 @@
   },
   "title": "directory",
   "$defs": {
+    "app_role_review": {
+      "$id": "urn:uuid:fcf70148-036a-4bab-a937-a2e60f7b9651",
+      "description": "Who reviews code proposals from one app role in this space.",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "identity": ["app", "role"],
+      "required": ["app", "role"],
+      "properties": {
+        "app": {
+          "$id": "urn:uuid:e6598dd7-c8d9-4939-b5b2-4142f30e9826",
+          "type": "string",
+          "ref": "app",
+          "death": "cascade",
+          "stamped": true
+        },
+        "role": {
+          "$id": "urn:uuid:070f8f7e-77c3-475e-9420-92d693ae0341",
+          "type": "string",
+          "stamped": true
+        },
+        "person": {
+          "$id": "urn:uuid:ff314845-09b9-49b6-958f-e675e8db3555",
+          "type": "string",
+          "ref": "person",
+          "death": "cascade",
+          "stamped": true
+        },
+        "operator": {
+          "$id": "urn:uuid:e59a1baa-d52e-4af9-bd10-250a140957e3",
+          "type": "boolean",
+          "stamped": true
+        }
+      }
+    },
     "search_choices": {
       "$id": "urn:uuid:4d31fd01-ae67-4050-a65d-2c63b4daa8ba",
       "description": "A person's recent selections from site search. The palette reads the list together to rank the destinations the person can still open.",

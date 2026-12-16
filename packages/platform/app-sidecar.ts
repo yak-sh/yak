@@ -38,6 +38,7 @@ export type Opening = {
   at: string
   api: string
   ask: string
+  editable?: boolean
   report?: string
   version: () => string | undefined
 }
@@ -50,29 +51,35 @@ export let appSidecar = (o: Opening) => {
   let win = doc.defaultView!
   tips(root)
   let car = root.querySelector<HTMLElement>('.Sidecar')!
+  if (o.editable === false) {
+    car.querySelector(`[data-item="${EDIT}"]`)?.remove()
+    car.querySelector(`[data-pane="${EDIT}"]`)?.remove()
+  }
   let side = sidecar(car)
   feedbackCorner(car, api == at ? api : '')
   let chat = car.querySelector<HTMLElement>(`[data-item="${CHAT}"]`)!
   let pane = car.querySelector<HTMLElement>(`[data-pane="${CHAT}"]`)!
   let yak = car.querySelector<HTMLImageElement>('.Sidecar_Mark')
   if (yak) yak.src = new URL('/yak.webp', ask).href
-  let pickedElement = editCorner(side, at, async () => {
-    let [client, edit] = await Promise.all([
-      import(api + 'api/client.js'),
-      import(api + 'api/_edit.js'),
-    ])
-    return (panel, done) =>
-      edit.editMode(doc, client.drafts(), {
-        panel,
-        note: root.querySelector<HTMLTemplateElement>(
-          '[data-translation-note]',
-        ),
-        at: api,
-        ask,
-        report: o.report,
-        done,
-      })
-  })
+  let pickedElement = o.editable === false
+    ? () => null
+    : editCorner(side, at, async () => {
+      let [client, edit] = await Promise.all([
+        import(api + 'api/client.js'),
+        import(api + 'api/_edit.js'),
+      ])
+      return (panel, done) =>
+        edit.editMode(doc, client.drafts(), {
+          panel,
+          note: root.querySelector<HTMLTemplateElement>(
+            '[data-translation-note]',
+          ),
+          at: api,
+          ask,
+          report: o.report,
+          done,
+        })
+    })
 
   // What the person is looking at: the page, its title, what they have
   // selected and the section it is in, the element edit mode picked, and

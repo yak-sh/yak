@@ -607,6 +607,20 @@
           "type": "string",
           "description": "The app slug of an item conversation. App-originated turns can only use that app's graph."
         },
+        "content_app": {
+          "$id": "urn:uuid:d35d7e61-281a-43ff-a9e6-3839efc8a4bf",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "The app whose data this conversation is authorized to edit as the person."
+        },
+        "proposal_review": {
+          "$id": "urn:uuid:d509f804-daf6-48e2-8dd8-dc12e3a02441",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "The pending app proposal this Operator session was authorized to review."
+        },
         "files": {
           "$id": "urn:uuid:314a3742-56af-4a9c-ae47-c011e661aaa5",
           "type": "array",

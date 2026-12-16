@@ -6,6 +6,7 @@ import bindingJson from './vocab/connection-binding.vocab.json' with {
   type: 'json',
 }
 import directoryJson from './vocab/directory.vocab.json' with { type: 'json' }
+import proposalJson from './vocab/app-proposal.vocab.json' with { type: 'json' }
 import useJson from './vocab/use.vocab.json' with { type: 'json' }
 import servingJson from './vocab/serving.vocab.json' with { type: 'json' }
 import referralJson from './vocab/referral.vocab.json' with { type: 'json' }
@@ -37,6 +38,7 @@ let presenceDoc: VocabDoc = presenceJson as VocabDoc
 export let docs: VocabDoc[] = [
   appPermissionsWords,
   directoryDoc,
+  proposalJson as VocabDoc,
   bindingJson as VocabDoc,
   presenceDoc,
   gmailMailboxJson as VocabDoc,

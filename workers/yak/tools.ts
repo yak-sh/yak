@@ -1,15 +1,21 @@
-import { APP_ROLES } from '@yaks/platform/app-authority'
+import { APP_ROLES, appCodes } from '@yaks/platform/app-authority'
 import { builtIn } from '@yaks/member'
 import { appRoleTools } from '@yaks/platform/app-role-tools'
 import { an, memberTools } from '@yaks/member/seats'
 import { grantTool } from '@yaks/member/grant'
-import { type AppGrant, knownRoles, roleGrants } from '@yaks/platform/app-roles'
-import { appRoleRows } from './directory.ts'
+import {
+  type AppGrant,
+  knownRoles,
+  roleGrants,
+  roleReview,
+} from '@yaks/platform/app-roles'
+import { appRoleFor, appRoleReviewers, appRoleRows } from './directory.ts'
 import { appVocab } from './vocab.ts'
 import { DOMAIN_RENEWAL } from '@yaks/platform/plans'
 import { RAN } from '@yaks/platform/operator-timing'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
+import { proposalTools } from './app-proposals.ts'
 import { FRIEND, friendTools, recipientOf } from './friends.ts'
 import { binnedDomain, trashedDomain } from './domain-trash.ts'
 import { permit } from './newcomer.ts'
@@ -1700,6 +1706,7 @@ let published = async (
   deferred?: DeferredRelease,
   releaseEid?: string,
   tests?: Tests,
+  recordWith?: (version: number, who: Who) => Bundle[],
 ): Promise<Released> => {
   let c = ctx.clock ?? clock()
   let blobs = files.files
@@ -1826,7 +1833,7 @@ let published = async (
   // pins every package it names.
   // A draft carries no lock, which the compile kept in the release it made:
   // the serving release's goes on in this one. A push's files carry it
-  // already (`pinnedGit`).
+  // already (`pinRelease`).
   let modular = !kept && hashing(ctx.env, space)
   if (modular && !files.manifest()[LOCK] && standing.source && !deferred) {
     let lock = await blobs.read(`${standing.source}/${LOCK}`)
@@ -2356,6 +2363,7 @@ let published = async (
       sourceCommit,
       releaseEid,
       made: committing,
+      extra: recordWith?.(version, who),
     },
   ]
   // What the draft's preview wrote on its branch merges into the live rows
@@ -2719,6 +2727,7 @@ export let released = async (
     copyFeedback,
     releaseEid,
     tests,
+    recordWith,
   }: {
     target?: Version
     reload?: Reload
@@ -2753,7 +2762,7 @@ export let released = async (
      * beside the reacquire. */
     draft?: AppDraft | null | Promise<AppDraft | null>
     /** The files to release, pinned already, in place of a draft's: a space
-     * push releases what it carried with no draft between (`pinnedGit`). */
+     * push releases what it carried with no draft between (`pinRelease`). */
     files?: Files
     /** Which rows the draft's preview wrote merge into the live ones
      * (app_deploy `rows`): none, the default, keeps them on its branch. */
@@ -2771,6 +2780,7 @@ export let released = async (
     /** The app's tests run on this release, and act as the app's setting
      * says unless `skip` (app_deploy `skip_gate`). */
     tests?: Tests
+    recordWith?: (version: number, who: Who) => Bundle[]
   } = {},
 ): Promise<Released> => {
   if (!target && message != null) message = releaseMessage(message)
@@ -2824,7 +2834,7 @@ export let released = async (
       )
       : app
     fence = null
-    if (expectedVersion != null && standing.version != expectedVersion) {
+    if (expectedVersion != null && (standing.version ?? 0) != expectedVersion) {
       throw refuse('stale', `v${expectedVersion} is no longer live`)
     }
   } else {for (;;) {
@@ -2833,7 +2843,9 @@ export let released = async (
         () => waiting(ctx.dir, space, app, who, undefined, patience),
       )
       looked = false
-      if (expectedVersion != null && standing.version != expectedVersion) {
+      if (
+        expectedVersion != null && (standing.version ?? 0) != expectedVersion
+      ) {
         throw refuse('stale', `v${expectedVersion} is no longer live`)
       }
       if (base != null && base > (standing.version ?? 0)) {
@@ -3053,6 +3065,7 @@ export let released = async (
       },
       releaseEid,
       tests,
+      recordWith,
     )
     released = true
     if (deferred) {
@@ -3819,13 +3832,13 @@ let admitted = async (
   if (stopped) throw refuse('limit', stopped)
 }
 
-/** A Git snapshot made ready to release with no draft between (a space
- * push, git_receive.ts): each file the release it follows (`live`) lacks is
+/** A source snapshot made ready to release: each file the release it
+ * follows (`live`) lacks is
  * checked as any write is and put at its content address. The answer is the
  * files the release serves, the snapshot with that release's build, and
  * `kept`, the puts, which the release's record waits for and nothing before
  * it does: a release reads the bytes a push carried from its hand. */
-export let pinnedGit = async (
+export let pinRelease = async (
   ctx: Ctx,
   space: Space,
   app: App,
@@ -5016,6 +5029,15 @@ let roleTools = appRoleTools({
           },
         ),
       personAt: (email) => ctx.dir.personAt(email),
+      reviewers: async () =>
+        (await appRoleReviewers(ctx.dir, [app.eid])).get(app.eid) ?? new Map(),
+      canReview: async (person) =>
+        appCodes(await appRoleFor(ctx.env, ctx.dir, space, app, person)),
+      setReviewer: (role, reviewer) =>
+        ctx.dir.stamp(
+          { entities: [roleReview(app.eid, role, reviewer)] },
+          vouched(who),
+        ),
       select: (names) => selectedRoles(ctx, space, app, names),
       grants: (person) => ctx.dir.appGrants(app, person),
       assign: async (person, rows) => {
@@ -7019,7 +7041,7 @@ let OURS: Row[] = [
       if (!call || args.repair_vocab != null || args.clean_page_links != null) {
         return
       }
-      ctx.buildApp = true
+      ctx.buildApp = 'transfer'
       let { space, app, who } = await inApp(ctx, args, true)
       let release = await ctx.dir.deployReceipt(app, deployReceipt(call))
       // No release committed: the run died, and a fence it held would keep
@@ -9742,12 +9764,19 @@ let OURS: Row[] = [
   },
 ]
 
-let appBuildTools = new Set([
+let appTransferTools = new Set([
   'app_files',
   'app_preview',
   'app_deploy',
   'app_versions',
   'app_rollback',
+])
+
+let appBuildTools = new Set([
+  'app_test',
+  'app_set',
+  'app_update',
+  'sandbox_ship',
 ])
 
 /** The fixed public roster, named once per release (T-34541). */
@@ -9760,6 +9789,7 @@ export let TOOLS: Tool[] = [
   ...friendTools.map(worded),
   ...OURS.map(worded),
   ...roleTools.map(worded),
+  ...proposalTools.map(worded),
   ...operatorTools.map(worded),
   ...libraryTools.map(worded),
   ...uploadTools.map(worded),
@@ -9779,7 +9809,11 @@ export let TOOLS: Tool[] = [
     // this call alone, whatever else it calls.
     let was = ctx.need, building = ctx.buildApp
     ctx.need = tool.role
-    ctx.buildApp = appBuildTools.has(tool.name)
+    ctx.buildApp = appTransferTools.has(tool.name)
+      ? 'transfer'
+      : appBuildTools.has(tool.name)
+      ? 'member'
+      : undefined
     try {
       return await tool.run(ctx, args)
     } finally {

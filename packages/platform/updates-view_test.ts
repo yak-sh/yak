@@ -25,6 +25,36 @@ let notice = {
   words: 'It happened.',
 }
 
+test('a draft proposal shows the file as text and can be approved or returned', () => {
+  let text = '<h1>Sunday service</h1>'
+  let update: Update = {
+    ...notice,
+    needs: true,
+    subject: 'Church site proposal',
+    words: 'Update the welcome heading.',
+    proposal: {
+      files: [{ path: 'index.html', content: text }],
+      canPublish: true,
+    },
+  }
+  let { document } = parseHTML(renderToStaticMarkup(card(at, update, apps)))
+  equal(document.querySelector('pre code')?.textContent, text)
+  equal(document.querySelector('pre h1'), null)
+  equal(
+    document.querySelector('form[data-inbox-action="approveProposal"] button')
+      ?.textContent,
+    'Approve and release',
+  )
+  let returned = document.querySelector(
+    'form[data-inbox-action="returnProposal"]',
+  )!
+  equal(
+    returned.querySelector('textarea[name="answer"]')?.hasAttribute('required'),
+    true,
+  )
+  equal(returned.querySelector('button')?.textContent, 'Return proposal')
+})
+
 test('Updates in adjacent views open their own menus and send their own forms', () => {
   let view = (props: Partial<UpdatesView>) =>
     renderToStaticMarkup(cardsView(

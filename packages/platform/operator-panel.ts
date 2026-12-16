@@ -1,11 +1,17 @@
 /** An Operator chat framed beside a page, an app’s or a browser extension’s side panel’s, and the page’s context. @module */
 
 import { snapshotScale } from '@yaks/feedback/limits'
+import { derivedEid } from '@yaks/graph/identity'
 import { screenId } from '@yaks/extension/wire'
 export { snapshotScale }
 
 export let PANEL = '/_operator-panel'
 export let PANEL_START = '/operator/panel'
+
+/** A person's content conversation for one app. */
+export let CONTENT_CHAT = 'app-content'
+export let contentThread = (space: string, app: string, person: string) =>
+  derivedEid(`operator-content|${space}|${app}|${person}`)
 /** The name each message between the frame and its parent carries: an app's
  * page, or the yaks.app extension's side panel, whose half of them is
  * @yaks/extension/frame. */

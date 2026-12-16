@@ -21,6 +21,7 @@ import {
 } from '@yaks/copy'
 import { visitorKey } from '@yaks/workerd/rate'
 import { seedy } from '@yaks/platform/files'
+import { appCodes } from '@yaks/platform/app-authority'
 import {
   addressed,
   BUILT,
@@ -346,7 +347,7 @@ export let suggested = async (
       'Name a translated snippet and write a note of up to 1,000 characters.',
     )
   }
-  let member = !who.guest && (who.role == 'owner' || who.role == 'editor')
+  let member = appCodes(who)
   let raw = r2RawObjects(ctx.env.BLOBS)
   let verify = async (live: Files) => {
     let config = locales(await copyText(raw, live, LOCALES))

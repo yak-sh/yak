@@ -1,4 +1,5 @@
 import { answerTransfer, transferUpdates } from './app-transfer.ts'
+import { answerProposal, proposalUpdates } from './app-proposal-updates.ts'
 import {
   answerFriend,
   friendUpdates,
@@ -154,7 +155,7 @@ export let updatesAcross = async (
         operatorDoor(env, space, who, 'updates', args) as Promise<
           { updates: Update[]; waiting: number }
         >,
-        index ? offersIn(index, space, who, q) : [],
+        index ? offersIn(env, index, space, who, q) : [],
       ]).then(([{ updates, waiting }, offers]) => ({
         space,
         waiting: waiting + offers.filter((u) => u.needs).length,
@@ -223,23 +224,33 @@ export let updatesOf = async (
 // What the directory holds for a person beside their Operator's
 // Updates: apps offered to the space, and friend requests and suggestions.
 let requestsOf = async (
+  env: Env,
   dir: Directory,
   space: Space,
   who: Who,
   history = false,
+  includeFiles = true,
 ) =>
   (await Promise.all([
     transferUpdates(dir, space, who, history),
     friendUpdates(dir, space, who),
+    proposalUpdates(env, dir, space, who, includeFiles),
   ])).flat()
 
 /** The seats and the directory's share of their Updates counts. */
-export let waitingSeats = async (dir: Directory, person: string) =>
+export let waitingSeats = async (env: Env, dir: Directory, person: string) =>
   Promise.all(
     (await dir.seated(person))
       .filter(({ space, role }) => !space.trashed && writes(role))
       .map(async ({ space, role }) => {
-        let requests = await requestsOf(dir, space, { person, role })
+        let requests = await requestsOf(
+          env,
+          dir,
+          space,
+          { person, role },
+          false,
+          false,
+        )
         return {
           space,
           role,
@@ -262,7 +273,7 @@ export let waitingRows = async (
   dir: Directory,
   who: Who & { person: string },
 ): Promise<Bundle[]> => {
-  let seats = await waitingSeats(dir, who.person)
+  let seats = await waitingSeats(env, dir, who.person)
   let rows = await Promise.all(seats.map(async ({ space, role, bundle }) => {
     try {
       let answer = await operatorDoor(env, space, { ...who, role }, 'updates', {
@@ -282,13 +293,14 @@ export let waitingRows = async (
  * in a space (`requestsOf`), and their friends' unread messages, which
  * Updates shows as the friend chat holds them and never marks read. */
 export let offersIn = async (
+  env: Env,
   dir: Directory,
   space: Space,
   who: Who,
   q?: string,
 ) => {
   let offers = (await Promise.all([
-    requestsOf(dir, space, who, !!q),
+    requestsOf(env, dir, space, who, !!q),
     messageUpdates(dir, space, who, q),
   ])).flat()
   if (!q) return offers
@@ -496,6 +508,17 @@ let commitAction = async (
   id: string,
 ): Promise<InboxReceipt> => {
   switch (kind) {
+    case 'approveProposal':
+    case 'returnProposal':
+      return await answerProposal(
+        env,
+        directoryOf(env.STORE, env),
+        space,
+        who,
+        target,
+        kind == 'approveProposal' ? 'publish' : 'return',
+        answer,
+      )
     case 'transfer': {
       let kind = await answerTransfer(env, space, who, target, answer)
       return {

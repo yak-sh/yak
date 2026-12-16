@@ -282,6 +282,7 @@ export type AppRole = {
   name: string
   title: string
   body?: string
+  reviewer?: string
 }
 
 /** Role definitions needed to draw the initial member lists and an invitation

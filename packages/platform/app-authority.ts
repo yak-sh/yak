@@ -19,6 +19,7 @@ import {
   type Policy,
   reads,
   roleLevel,
+  writes,
 } from '@yaks/member'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
 import { instrumentEid } from './instrument.ts'
@@ -43,6 +44,20 @@ export let appStanding = (
     ...seat ? {} : { guest: true },
   }
 }
+
+/** Whether this app standing includes changing its source and releases. A
+ * custom role's level can open data writes without granting source access. */
+export let appCodes = (
+  { role, roles, guest, visit, appToken }: {
+    role: Level | null
+    roles?: readonly string[]
+    guest?: boolean
+    visit?: unknown
+    appToken?: unknown
+  },
+): boolean =>
+  writes(role) && !guest && !visit && !appToken &&
+  (!roles || roles.some((name) => name == 'owner' || name == 'editor'))
 
 /** The header that carries the app role names alongside the compatibility level. */
 export let APP_ROLES = 'x-yak-roles'

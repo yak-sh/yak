@@ -24,6 +24,7 @@ test('the pencil is sent to whoever the file door lets write the app', () => {
   let edit = (who: object, of = app) => editOf(space, of, {}, who as never)
   equal(edit({ person: 'p', role: 'owner' }), CHAT)
   equal(edit({ person: 'p', role: 'editor' }), CHAT)
+  equal(edit({ person: 'p', role: 'editor', roles: ['ministry'] }), null)
   equal(edit({ person: 'p', role: 'viewer' }), null)
   equal(edit({ person: 'p', role: 'editor', guest: true }), null)
   equal(edit({ person: null, role: null }), null)

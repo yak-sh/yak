@@ -11,6 +11,8 @@ import {
 import { Refused, Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
 import { requestAnswer } from '@yaks/platform/operator-record'
+import { CONTENT_CHAT, contentThread } from '@yaks/platform/operator-panel'
+import { PROPOSAL_REVIEW, proposalIntake } from './operator-proposal.ts'
 import { type Built, type Line, line as q, sub } from '@yaks/query'
 import {
   openedIn,
@@ -1240,7 +1242,7 @@ export let openedOf = async (
   let read = async (id: string) => {
     if (brief) {
       let [session] = await store.g.read(
-        q`.entity.eid=${id}&.session&.fields=session.source,spawned.parent,spawned.call,spawned.quiet,operator_session.person,operator_session.space,operator_session.record_app,doc.title,created.at,stalled.fault`,
+        q`.entity.eid=${id}&.session&.fields=session.source,spawned.parent,spawned.call,spawned.quiet,operator_session.person,operator_session.space,operator_session.record_app,operator_session.content_app,doc.title,created.at,stalled.fault`,
       )
       if (session) return { ...session, session: session.session ?? {} }
     }
@@ -1397,7 +1399,7 @@ let arriving = async (
 ): Promise<{ lines: Bundle[]; waiting: Bundle[] }> => {
   let own = comp(row, 'operator_session')
   let person = String(own?.person ?? '')
-  let record = !!own?.record_app
+  let record = !!(own?.record_app || own?.content_app)
   if (
     !person ||
     !record && row.entity.eid != (root ??
@@ -1608,7 +1610,8 @@ export let conversationOf = async (
     let row = found.session
     let eid = row.entity.eid
     let helper = !!row.spawned
-    let record = !!comp(row, 'operator_session')?.record_app
+    let session = comp(row, 'operator_session')
+    let record = !!(session?.record_app || session?.content_app)
     let { entries, more, ...began } = await historyOf(
       store,
       eid,
@@ -2017,6 +2020,7 @@ type Watch = {
   id: string
   person: string
   talk: TalkWatch
+  contentRoot?: string
   opened: string
   n: number
   ready: boolean
@@ -2071,7 +2075,8 @@ let clearCaption = (w: Watch, line?: string) => {
 }
 
 let hears = (w: Watch, c: Caption) =>
-  w.person == c.person && (w.talk.task == null || w.talk.task == c.task)
+  !w.contentRoot && w.person == c.person &&
+  (w.talk.task == null || w.talk.task == c.task)
 
 /**
  * The person's conversations on this Operator, as their chat pages watch
@@ -2156,7 +2161,12 @@ export let operatorFrames = (
   let ownersOf = async (session: string) => {
     if (!all().length) return []
     let owner = await chatOwner(store, session)
-    return owner ? all().filter((w) => w.person == owner.person) : []
+    return owner
+      ? all().filter((w) =>
+        w.person == owner.person &&
+        (!w.contentRoot || w.contentRoot == session)
+      )
+      : []
   }
   // A step's frame on each of `watches`, ending the reply it wrote.
   let step = (
@@ -2189,6 +2199,11 @@ export let operatorFrames = (
   }
   let open = (sink: Sink, id: string, line: string, read?: ReadOpts) => {
     let talk = talkAsked(line), person = read?.person
+    let contentApp = (read as (ReadOpts & { contentApp?: string }) | undefined)
+      ?.contentApp
+    let contentRoot = contentApp && talk && person
+      ? contentThread(talk.space, contentApp, person)
+      : undefined
     let mine = held.get(sink) ?? new Map<string, Watch>()
     held.set(sink, mine)
     let w: Watch = {
@@ -2196,6 +2211,7 @@ export let operatorFrames = (
       id,
       person: typeof person == 'string' ? person : '',
       talk: talk ?? { space: '' },
+      contentRoot,
       opened: crypto.randomUUID(),
       n: 0,
       ready: false,
@@ -2208,7 +2224,10 @@ export let operatorFrames = (
       if (!current()) return
       let space = await spaceOf(store)
       if (!current()) return
-      if (!talk || !w.person || talk.space != space) {
+      if (
+        !talk || !w.person || talk.space != space ||
+        contentRoot && talk.task !== contentRoot
+      ) {
         close(sink, id)
         return send(w, { bundles: [], reset: true })
       }
@@ -2230,7 +2249,9 @@ export let operatorFrames = (
       // A step told meanwhile is in no answer: the page reads it.
       w.standing = standing
       let stands = w.missed ? undefined : standing
-      let [writing] = [...replies].filter(([, r]) => r.person == w.person)
+      let [writing] = [...replies].filter(([session, r]) =>
+        r.person == w.person && (!w.contentRoot || w.contentRoot == session)
+      )
       let hearing = writing && begin(w, writing[0])
       let heard = [...captions.values()].filter((c) => hears(w, c))
         .map((c) => captionFrame(w, c))
@@ -2457,7 +2478,10 @@ export let operatorFrames = (
         reply.text += text
         let sent = false
         for (let w of all()) {
-          if (w.person != reply.person || !w.ready) continue
+          if (
+            w.person != reply.person || !w.ready ||
+            w.contentRoot && w.contentRoot != session
+          ) continue
           sent = true
           if (w.typing?.session == session) {
             send(w, { transient: [typed(w, 'append', text)] })
@@ -2542,6 +2566,8 @@ export let operatorReply = async (
   sender?: string | null,
 ): Promise<Response> => {
   let { store } = operator
+  let proposal = await proposalIntake(operator, space, path, args, armed)
+  if (proposal) return proposal
   // Shep's answer in a support thread of someone here
   // (support-reply.ts): their Update, and the note in their conversation.
   if (path == '/operator/support') {
@@ -2871,6 +2897,14 @@ export let operatorRequest = async (
       space: spaceId,
       administrative: access.administrative === true,
     }
+    if (held.contentApp) {
+      intake.channel = CONTENT_CHAT
+      intake.about = held.contentApp
+      intake.resume = contentThread(spaceId, held.contentApp, person)
+      intake.administrative = false
+    } else if (
+      intake.channel == CONTENT_CHAT || intake.channel == PROPOSAL_REVIEW
+    ) return missing()
     if (intake.channel == 'chat' && (threaded || intake.app)) {
       intake.threaded = true
     } else delete intake.threaded
@@ -2957,7 +2991,10 @@ export let operatorRequest = async (
     let [row] = await store.g.get([id])
     let requested = comp(row, 'operator_request')
     let app = args.recordApp
-    let allowed = args.chat
+    let allowed = held.contentApp
+      ? requested?.channel == CONTENT_CHAT &&
+        requested.about == held.contentApp && await own(id)
+      : args.chat
       ? requested?.channel == 'chat' && await own(id)
       : app == null
       ? access.administrative || await own(id)
@@ -3062,7 +3099,10 @@ export let operatorRequest = async (
         row.operator_request ? row : await chatRequest(store.g, row),
         'operator_request',
       )
-      if (request?.channel != 'chat' || request.app != args.app) {
+      let belongs = held.contentApp
+        ? request?.channel == CONTENT_CHAT && request.about == held.contentApp
+        : request?.channel == 'chat' && request.app == args.app
+      if (!belongs) {
         return Response.json({ message: 'That attachment is missing.' }, {
           status: 404,
         })
@@ -3227,8 +3267,10 @@ export let operatorRequest = async (
   // `root` names either way, begun or not. With `updates`, the person's
   // Updates beside it: a chat page's two reads in one request.
   if (path == '/operator/conversation') {
-    let root = await rootAt(store, spaceId, person)
-    let open = String(args.open || root)
+    let root = held.contentApp
+      ? contentThread(spaceId, held.contentApp, person)
+      : await rootAt(store, spaceId, person)
+    let open = held.contentApp ? root : String(args.open || root)
     let activity = args.activity === true && person
       ? import('@yaks/platform/operator-activity').then((
         { operatorActivity },

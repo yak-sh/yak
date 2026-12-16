@@ -455,6 +455,7 @@ export class Builder extends Durable {
           url.pathname == '/operator/ask' ||
           url.pathname == '/operator/app-decision' ||
           url.pathname == '/operator/app-decision/answer' ||
+          url.pathname == '/operator/proposal-review' ||
           url.pathname == '/operator/rerun' ||
           url.pathname == '/operator/chat' ||
           url.pathname == '/operator/call' ||
@@ -706,7 +707,20 @@ export class Builder extends Durable {
     let role = access.administrative ? 'owner' as const : access.role ?? null
     let path = new URL(request.url).pathname
     let tasks = path == '/operator/tasks' || path == '/operator/search'
-    if (!writes(role) && !(tasks && role == 'viewer')) {
+    let { CONTENT_APP } = await import('./build-door.ts')
+    let contentApp = request.headers.get(CONTENT_APP) ?? undefined
+    let inContentPanel = API.test(path) || [
+      '/operator/receive',
+      '/operator/conversation',
+      '/operator/retry',
+      '/operator/attachment',
+      '/operator/turn-timing',
+    ].includes(path)
+    if (
+      contentApp
+        ? !inContentPanel
+        : !writes(role) && !(tasks && role == 'viewer')
+    ) {
       return no(403, NOT_A_WRITER)
     }
     let read = await reading
@@ -717,12 +731,12 @@ export class Builder extends Durable {
       return Response.json([...await recordStatuses(read.store.g, threads)])
     }
     if (API.test(new URL(request.url).pathname)) {
-      let asker = { person, space: spaceId }
+      let asker = { person, space: spaceId, contentApp }
       return await read.door.answer(
         request,
         asker,
         access.administrative,
-        role,
+        contentApp ? 'editor' : role,
       )
     }
     if (new URL(request.url).pathname == '/operator/settings') {
@@ -800,6 +814,7 @@ export class Builder extends Durable {
       space: spaceId,
       administrative: access.administrative,
       called: space.operator,
+      contentApp,
       ...askedBy(request.headers, person),
     }
     let operate = () =>
@@ -1092,9 +1107,16 @@ export class Builder extends Durable {
           arm: this.clock.arm,
           // A page's socket stands by its person's seat in the space as it is
           // now, an administrator's read as an owner's, as `#operate` reads it.
-          seat: async (person, administrative) => {
+          seat: async (person, administrative, contentApp) => {
             let space = await spaceOf(store)
-            return space ? this.#level(space, person, administrative) : null
+            if (!space) return null
+            if (contentApp) {
+              let { contentAccess } = await import('./operator-panel.ts')
+              return await contentAccess(this.#env, space, contentApp, person)
+                ? 'editor'
+                : null
+            }
+            return this.#level(space, person, administrative)
           },
           report: (e) => caught(e, { request: 'operator socket' }),
         })

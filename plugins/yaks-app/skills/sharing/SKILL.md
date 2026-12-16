@@ -157,8 +157,9 @@ you declare with `personal` makes each person's rows readable only by that
 person, and owners and editors cannot read them either:
 <https://yaks.app/docs/components.md>, "Private per-person rows: `personal`".
 
-Under every access setting, **only a member can write an app's files**. An
-`open` app accepts a visitor's rows, never a visitor's deploy.
+App access settings govern the app's pages and data. Writing its release files
+and deploying code require build access. Space owners and space editors have
+build access through their space roles.
 
 ## Inviting people: `member_add` and `member_remove`
 
@@ -170,10 +171,11 @@ permissions. Each owner can manage Billing, Selling and Stripe setup,
 Connections, membership, and deletion. Billing shows who the payment provider
 bills for the subscription.
 
-Choose **Owner**, **Editor**, or **Viewer** for the invitation's role on the
-People page. To add an owner, choose **All of** followed by the space name. That
-choice grants access to the whole space. With `member_add`, pass `role: 'owner'`
-and omit `app`. Editors can read and write, and viewers can read. Inviting an
+On the People page, choose **All of** followed by the space name for whole-space
+access. A space **Owner** can also manage access and publish apps for others to
+install. A space **Editor** can edit app content, change code and deploy. A
+space **Viewer** can read. With `member_add`, omit `app` for a whole-space
+invitation and pass `role: 'owner'`, `'editor'` or `'viewer'`. Inviting an
 address that is already a member changes their role immediately.
 
 An invitation is pending until the invited person accepts it by clicking the
@@ -216,8 +218,9 @@ and nothing else of yours to browse.
 app in it, including every app you make later. That makes them a collaborator,
 not a guest.
 
-Only a member can write an app's files. A guest can use the app's pages, and
-their connector does not list your apps. A guest can approve a
+A guest with the built-in **Editor** app role can edit all of that app's data.
+An app-only invitation on the People page grants access to the app and its data.
+A guest can approve a
 [temporary token for an agent](./store.md#using-an-app-from-an-agent) to work
 with this app's data and commands under the guest's permissions. The token gives
 no access to deployment files.
@@ -235,11 +238,18 @@ invitation to one app. An app's Operator can make the same assignments with
 `member_roles(app, email, roles)` or invite someone with
 `member_add(email, app, roles)`.
 
-Use `role_set(app, name, title, body, level, abilities)` to define a role and
-its abilities. Each ability has an `act` of `read` or `write` and a graph
-`query` that selects its rows. Omit the query to select every row. Use
-`app_roles(app)` to inspect the definitions and assignments, and
-`role_remove(app, name)` to retire a definition.
+Use `role_set(app, name, title, body, level, abilities, reviewer?)` to define a
+role and its abilities. Each ability has an `act` of `read` or `write` and a
+graph `query` that selects its rows. Omit the query to select every row. Use
+`app_roles(app)` to inspect the definitions, assignments and reviewer settings.
+Use `role_remove(app, name)` to retire a definition.
+
+The optional `reviewer` setting chooses who receives code proposals from the
+role. Use a space owner's or full editor's email address, or use `'operator'` to
+let the space's Operator review them. Pass `null` to send proposals to the space
+owners. Leaving out `reviewer` preserves the current setting. The People page
+shows the reviewer alongside the role. Installed copies use their own reviewer
+settings.
 
 For a coaching app, make `team{coach}` reference the coach's person entity and
 make `player{team}` and `practice{team}` reference the team. Give the Coach role
@@ -257,6 +267,8 @@ abilities apply in every access mode.
 `me().role` gives the highest permission level the person holds and `me().roles`
 gives the role names. Installed copies carry the role definitions. Each copy has
 its own assignments.
+
+### Invitation emails
 
 The `app` argument also decides the link in the invitation email. With `app`, it
 links to that app; without it, it links to the space's own address, which shows
@@ -300,6 +312,50 @@ Before removing or demoting the last owner, promote an existing member or invite
 another owner and wait for them to accept. Removing someone from a space leaves
 their yaks.app sign-in working. `member_remove(email, app)` removes access to
 that one app and leaves the rest.
+
+## Content editors and ministry roles
+
+1. Have the site builder put editable pages, events and image records in the
+   app's store, give each record a ministry area and provide controls for
+   editing those records. The built-in Edit mode edits outlined wording in
+   [`copy.json`](./copy.md), which is part of the app's release files.
+2. As a space owner, ask the space's Operator to define a **Content editor** app
+   role with read and write abilities for the website's content records. For a
+   **Kids ministry editor** role, give it write abilities only for records in
+   the Kids area. For example, with an `area` property on each record, the write
+   queries could be `.ministry_page.area=kids`, `.ministry_event.area=kids` and
+   `.ministry_image.area=kids`. The role uses `level: 'editor'` and the app's
+   own record and property names.
+3. In **People**, choose the website under **Invite to**. Select **Content
+   editor** or the ministry role and clear the built-in **Editor** checkbox. For
+   someone already listed under the website, choose **Roles** beside their name
+   to change their app roles. Keep the built-in Editor unchecked when their
+   changes should be limited to the records selected by their custom roles.
+4. After accepting the invitation, the person opens the website to make changes
+   in its editing controls. The app's store checks each write against their
+   roles. A space owner or a space editor with build access can edit the
+   outlined wording in Edit mode and make and deploy code changes.
+
+## Code proposals
+
+A signed-in person with an app role can suggest a code change with
+`app_propose(app, request, files?, role?)`, including proposed text files if
+they have them. A person with several roles chooses which role to propose
+through. The Operator can submit a proposal for the person asking. The
+requester, reviewer and space owners can see it with `app_proposals`.
+
+The reviewer opens the proposal in **Updates**, reads the request and any
+proposed file changes, then publishes the change or returns it with a reason.
+For a request without files, the Operator can draft the changes for the chosen
+reviewer. An Operator chosen as reviewer can send a proposal to a space owner
+with its reason when it needs a person's judgment. `app_proposal_review` offers
+the same review actions through the connector. Each proposal starts from a
+specific live version. If the site has moved to a different version, submit an
+updated proposal before publishing it.
+
+An approved code change goes through the app's usual release workflow. You can
+see it in `app_versions` and restore an earlier release with `app_rollback`. The
+app's content records remain in its store.
 
 ## Inviting a friend to yaks.app
 

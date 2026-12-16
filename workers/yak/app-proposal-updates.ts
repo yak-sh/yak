@@ -1,0 +1,98 @@
+import type { Space } from '@yaks/platform/directory-types'
+import type { InboxReceipt } from '@yaks/inbox/actions'
+import type { Update } from '@yaks/platform/update-rows'
+import { refuse } from '@yaks/tools/arguments'
+import {
+  proposalRows,
+  proposalStanding,
+  reviewProposal,
+} from './app-proposals.ts'
+import type { Directory } from './directory.ts'
+import type { Env } from './env.ts'
+import type { Who } from './session.ts'
+
+export let proposalUpdates = async (
+  env: Env,
+  dir: Directory,
+  space: Space,
+  who: Who,
+  includeFiles = true,
+): Promise<Update[]> => {
+  if (!who.person) return []
+  let apps = new Map<string, ReturnType<Directory['appAt']>>()
+  let proposals = await proposalRows(dir, space)
+  let updates = await Promise.all(proposals.map(async (proposal) => {
+    let app = apps.get(proposal.app)
+    if (!app) apps.set(proposal.app, app = dir.appAt(proposal.app))
+    let found = await app
+    if (!found || found.app.trashed || found.space.eid != space.eid) return
+    let standing = await proposalStanding(
+      env,
+      dir,
+      space,
+      found.app,
+      who,
+      proposal,
+    )
+    if (!standing.view) return
+    let { published, returned, prepared, referred } = proposal
+    let needs = standing.review && !published && !returned
+    let outcome = published
+      ? `Released as version ${published.version}.`
+      : returned
+      ? `Returned for changes. ${returned.reason}`
+      : referred && who.role == 'owner'
+      ? `The Operator asked for an owner’s review. ${referred.reason}`
+      : needs
+      ? undefined
+      : 'Waiting for review.'
+    return {
+      eid: proposal.eid,
+      about: found.app.eid,
+      at: published?.at ?? returned?.at ?? referred?.at ?? prepared?.at ??
+        proposal.at,
+      subject: `${found.app.title || found.app.slug} proposal`,
+      words: proposal.request,
+      needs,
+      unread: false,
+      dismissed: false,
+      proposal: {
+        files: includeFiles && needs
+          ? proposal.files.map(({ path, content }) => ({ path, content }))
+          : [],
+        canPublish: needs && !!proposal.files.length,
+        outcome,
+      },
+    } satisfies Update
+  }))
+  return updates.filter((update) => update != null)
+}
+
+/** An Updates action uses the proposal tool's current review authority. */
+export let answerProposal = async (
+  env: Env,
+  dir: Directory,
+  space: Space,
+  who: Who,
+  id: string,
+  act: 'publish' | 'return',
+  reason?: string,
+): Promise<InboxReceipt> => {
+  if (!who.person) throw refuse('access', 'Sign in to review this proposal.')
+  let [proposal] = await proposalRows(dir, space, undefined, id)
+  let found = proposal && await dir.appAt(proposal.app)
+  if (!found || found.space.eid != space.eid || found.app.trashed) {
+    throw refuse('missing', 'The proposal is no longer available.')
+  }
+  await reviewProposal(
+    { env, dir, person: who.person },
+    space,
+    found.app,
+    id,
+    act,
+    reason,
+  )
+  return {
+    label: act == 'publish' ? 'Approved and released' : 'Returned for changes',
+  }
+}

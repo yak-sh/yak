@@ -62,6 +62,8 @@ export type Who = {
   role: Role | null
   friend?: boolean
   roles?: string[]
+  /** An Operator panel admitted to the content conversation for this app. */
+  contentApp?: string
   /** The instrument the kernel verified, independent of the person's level. */
   via?: string
   /** How that instrument first came to the app, as its cookie said when the

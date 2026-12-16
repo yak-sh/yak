@@ -485,6 +485,8 @@ type Recorded = {
    * wait for it. */
   sourceCommit?: string | Promise<string>
   releaseEid?: string
+  /** Rows committed atomically with the release they describe. */
+  extra?: Bundle[]
   head?: Awaited<ReturnType<Directory['deployHead']>>
   /** A release without a fence commits only while the app stays private. */
   accessWas?: App['access']
@@ -639,6 +641,7 @@ export let record = async (...args: Parameters<typeof releaseRecord>) => {
         entities: [
           ...canonical?.rows ?? [],
           ...selected({ made, canonical: canonical?.sha }),
+          ...options?.extra ?? [],
         ],
       }, vouched(actor))
     } catch (error) {

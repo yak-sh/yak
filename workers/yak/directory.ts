@@ -32,7 +32,7 @@ import type {
 } from '@yaks/platform/directory-types'
 import { MODES } from '@yaks/member'
 import { ownerFriend } from '@yaks/platform/friends'
-import { appStanding } from '@yaks/platform/app-authority'
+import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import {
   byId,
   directoryPages,
@@ -2163,6 +2163,51 @@ export let appRoleFor = async (
   return appRoleStanding(env, space, app, seat, grants.map((g) => g.access))
 }
 
+/** One directory read gets the configured reviewers of all the named apps. */
+export let appRoleReviewers = async (
+  dir: Pick<Directory, 'read'>,
+  apps: readonly string[],
+): Promise<Map<string, Map<string, string>>> => {
+  let settings = new Map<string, Map<string, string>>()
+  if (!apps.length) return settings
+  let rows = await dir.read(line`.app_role_review.app=${[...apps]}`)
+  for (let row of rows) {
+    let rule = row.app_role_review as {
+      app: Id
+      role: string
+      person?: Id
+      operator?: boolean
+    } | undefined
+    if (!rule) continue
+    let reviewer = rule.operator ? 'operator' : rule.person && idOf(rule.person)
+    if (!reviewer) continue
+    let app = idOf(rule.app)
+    let roles = settings.get(app) ?? new Map()
+    roles.set(rule.role, reviewer)
+    settings.set(app, roles)
+  }
+  return settings
+}
+
+/** The reviewer a proposal can still reach. An empty setting opens it to owners. */
+export let appRoleReviewer = async (
+  env: Env,
+  space: Space,
+  app: App,
+  role: string,
+): Promise<string | null> => {
+  let dir = directoryAt(env)
+  let reviewer = (await appRoleReviewers(dir, [app.eid])).get(app.eid)?.get(
+    role,
+  )
+  if (!reviewer || reviewer == 'operator') return reviewer ?? null
+  let [present, standing] = await Promise.all([
+    dir.hasPerson(reviewer),
+    appRoleFor(env, dir, space, app, reviewer),
+  ])
+  return present && appCodes(standing) ? reviewer : null
+}
+
 /** Prepare a declaration without selecting it for ordinary Store requests.
  * The directory's pointer moves only when record() commits. */
 export let draftStore = (
@@ -4124,6 +4169,7 @@ export let directoryRows = (rows: {
           ...person
             ? [
               line`(.member.space=${space}&.member.person=${person})`,
+              ...app ? [line`(.grant.app=${app}&.grant.person=${person})`] : [],
             ]
             : [],
         ], '|'),
@@ -4140,6 +4186,7 @@ export let directoryRows = (rows: {
         space: found ? spaceOf(found) : null,
         app: named ? appOf(named) : null,
         role: seat?.member?.role ?? null,
+        grants: named ? grantNames(rows).get(named.entity.eid) : undefined,
       }
     },
     // What a hostname someone else owns is aimed at (T-33037, T-34596): the
@@ -5055,6 +5102,14 @@ export let directoryRows = (rows: {
     // signed in, and `.grant.person=` would read as that property being absent
     // and hand a stranger somebody's grant.
     appGrants: (app: App, person: string) => appGrants(app, person),
+    spaceAppGrants: async (space: Space, person: string) =>
+      person
+        ? grantNames(
+          await query(
+            line`.grant.app.app.space=${space.eid}&.grant.person=${person}`,
+          ),
+        )
+        : new Map<string, string[]>(),
     grant: async (app: App, person: string) => {
       let grants = await appGrants(app, person)
       let access = roleLevel(grants.map((g) => g.access))
@@ -5653,7 +5708,13 @@ export let directoryRows = (rows: {
     reachable: async (
       person: string,
       withGrants = false,
-    ): Promise<{ space: Space; app: App; role: Role; guest?: true }[]> => {
+    ): Promise<{
+      space: Space
+      app: App
+      role: Role
+      roles?: string[]
+      guest?: true
+    }[]> => {
       if (!person) return []
       let mine = line`.members_space.member.person=${person}`
       let granted = line`.grants_app.grant.person=${person}`
@@ -5693,8 +5754,16 @@ export let directoryRows = (rows: {
         let seat = roles.get(space.eid)
         return apps.filter((app) => app.space == space.eid)
           .flatMap((app) => {
-            let { role, guest } = appStanding(seat, grants.get(app.eid))
-            return role ? [{ space, app, role, ...guest ? { guest } : {} }] : []
+            let { role, roles, guest } = appStanding(seat, grants.get(app.eid))
+            return role
+              ? [{
+                space,
+                app,
+                role,
+                ...roles ? { roles } : {},
+                ...guest ? { guest } : {},
+              }]
+              : []
           })
       })
     },

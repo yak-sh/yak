@@ -28,7 +28,7 @@
 // in is reachable on the web and not here, because a call names an app by slug
 // and has no space to resolve it against — the door would have to remember
 // which apps this session has opened, and it remembers nothing (mcp.ts).
-import { appStore, type Directory } from './directory.ts'
+import { appRoleStanding, appStore, type Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { type Host, spaceHost } from '@yaks/platform/host'
@@ -114,13 +114,20 @@ type Reached = Awaited<ReturnType<typeof reachable>>[number]
 // the top of this file), so someone with no seat there also reaches that
 // space's apps anyone may read, as a visitor to their pages does (`visiting`).
 export let inReach = async (ctx: Ctx): Promise<Reach[]> => {
-  let held = await ctx.dir.reachable(ctx.person, true)
-  let mine = held.flatMap(({ space, app, role, guest }) => {
-    let who = asCaller(ctx, role)
-    if (guest) who.guest = true
-    return reads(mode(app.access), who.role) ? [{ space, app, who }] : []
-  })
-  return [...mine, ...await visiting(ctx, held)]
+  let reachable = await ctx.dir.reachable(ctx.person, true)
+  let held = ctx.contentApp
+    ? reachable.filter(({ app }) => app.eid == ctx.contentApp)
+    : reachable
+  let mine =
+    (await Promise.all(held.map(async ({ space, app, role, roles, guest }) => {
+      let standing = roles
+        ? await appRoleStanding(ctx.env, space, app, guest ? null : role, roles)
+        : { role }
+      let who = { ...asCaller(ctx, standing.role), ...standing }
+      if (guest) who.guest = true
+      return { space, app, who }
+    }))).filter(({ app, who }) => reads(mode(app.access), who.role))
+  return ctx.contentApp ? mine : [...mine, ...await visiting(ctx, held)]
 }
 
 // The public and open apps of the space an Operator works in, for whoever

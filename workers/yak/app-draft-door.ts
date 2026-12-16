@@ -5,7 +5,7 @@ import { caught } from '@yaks/workerd/defects'
 import { noted } from './unseen.ts'
 import type { DraftAction } from '@yaks/platform/app-canvas'
 import { issued } from './preview.ts'
-import { type Ctx, inApp } from './tool.ts'
+import { type Ctx, inAppCode } from './tool.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { call, discardOpen } from './tools.ts'
 import { openDraft } from './written.ts'
@@ -13,7 +13,7 @@ import { openDraft } from './written.ts'
 let draftIn = async (ctx: Ctx, app: string, draft: string) => {
   let at = await ctx.dir.appAt(app)
   if (!at) throw refuse('missing', 'The requested app is unavailable.')
-  let found = await inApp(ctx, { space: at.space.slug, app }, true)
+  let found = await inAppCode(ctx, { space: at.space.slug, app }, true)
   return { ...found, of: await openDraft(ctx.dir, found.app, draft) }
 }
 

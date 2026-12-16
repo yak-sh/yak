@@ -2990,9 +2990,8 @@ export class Store extends Durable {
               return await personRows(dir, read.person, line, this.#bind as Env)
             }
             let { waitingSeats } = await import('./updates.ts')
-            return (await waitingSeats(dir, read.person)).map(({ bundle }) =>
-              bundle
-            )
+            return (await waitingSeats(this.#bind as Env, dir, read.person))
+              .map(({ bundle }) => bundle)
           }
         },
         tags: { request: 'directory read of a person' },

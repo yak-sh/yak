@@ -240,6 +240,7 @@
     "./presence": "./presence.ts",
     "./app-roles": "./app-roles.ts",
     "./app-role-tools": "./app-role-tools.ts",
+    "./app-proposal": "./app-proposal.ts",
     "./app-authority": "./app-authority.ts",
     "./app-writes": "./app-writes.ts",
     "./app-read": "./app-read.ts",

@@ -19,7 +19,9 @@
   let script = document.currentScript
   let at = script?.dataset.yakAt || ''
   let api = script?.dataset.yakApi || at
-  let ask = script?.dataset.yakEdit || 'https://yaks.app/'
+  let editable = !!script?.dataset.yakEdit
+  let ask = script?.dataset.yakEdit || script?.dataset.yakChat ||
+    'https://yaks.app/'
   let report = script?.dataset.yakInteraction
   let version = () =>
     document.documentElement.dataset.yakVersion || script?.dataset.yakVersion
@@ -66,8 +68,8 @@
         root.append(document.createRange().createContextualFragment(look.html))
         prepareSidecarFold?.(root, script)
         inCorner(host)
-        appSidecar({ root, host, at, api, ask, report, version })
-        if (script?.dataset.yakEdit) drawn()
+        appSidecar({ root, host, at, api, ask, report, version, editable })
+        if (editable || script?.dataset.yakChat) drawn()
       },
     ).catch((error) => {
       // The reporter (report.js) hears it.

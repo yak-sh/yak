@@ -1717,14 +1717,23 @@ app_roles:
     doing: 'Looking at the roles of %{app}…'
     done: 'Looked at the roles of %{app}'
     icon: list
-  description: List the built-in and custom roles on an app, their abilities, and who holds them.
+  description: List the built-in and custom roles on an app, their abilities, their code proposal reviewers, and who holds them.
+app_propose:
+  title: Propose an app change
+  description: Send a requested app change and optional text files to the role’s reviewer. The proposal leaves the live app unchanged until approved.
+app_proposals:
+  title: Read app proposals
+  description: Read your app proposals and proposals you can review. Pass a proposal id to see its requested change, files, and outcome.
+app_proposal_review:
+  title: Review an app proposal
+  description: The assigned reviewer publishes the reviewed file changes or returns the proposal with a reason. A proposal is tied to the app version it was made against.
 role_set:
   title: Define app role
   step:
     doing: 'Defining a role on %{app}…'
     done: 'Defined a role on %{app}'
     icon: edit
-  description: Define an app role and replace its abilities. Ability queries can use me to refer to the person asking.
+  description: Define an app role, replace its abilities, and optionally set who reviews its code proposals. Ability queries can use me to refer to the person asking.
 role_remove:
   title: Remove app role
   step:

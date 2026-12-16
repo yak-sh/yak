@@ -123,7 +123,7 @@ export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
   let { space, apex } = at
   let id = ids(at, u)
   let offer = offered(u)
-  let told = !offer && !u.message
+  let told = !offer && !u.message && !u.proposal
   let game = u.message?.said.findLast((m) => m.invite)?.invite
   let app = told ? apps.find((a) => a.eid == u.about) : undefined
   let about = !told
@@ -546,6 +546,68 @@ let notice = (at: At, u: Update, actions: Actions) =>
     replying(at, u),
   )
 
+// Review a proposal as text. Opening this card never loads the proposed app.
+let proposal = (at: At, u: Update, change: NonNullable<Update['proposal']>) =>
+  h(
+    Fragment,
+    null,
+    h('p', { className: 'Update_Words Update_ProposalWords' }, u.words),
+    change.files.map(({ path, content }) =>
+      h(
+        More,
+        { key: path, mod: 'quiet' },
+        h(More.Summary, null, path),
+        h(
+          More.Body,
+          { className: 'Update_Prose' },
+          h(
+            'pre',
+            { className: 'Update_ProposalCode' },
+            h('code', null, content),
+          ),
+        ),
+      )
+    ),
+    change.outcome
+      ? h('p', { className: 'Update_ProposalWords' }, change.outcome)
+      : !change.files.length
+      ? h(
+        'p',
+        { className: 'Update_Meta' },
+        'This request needs proposed files before release.',
+      )
+      : null,
+    u.needs && change.canPublish
+      ? form(
+        at,
+        [['approveProposal', u.eid]],
+        undefined,
+        h(Button, { type: 'submit', mod: 'go' }, 'Approve and release'),
+      )
+      : null,
+    u.needs
+      ? h(
+        More,
+        { mod: 'quiet', 'data-inbox-pending': '' },
+        h(More.Summary, null, 'Return for changes'),
+        h(
+          More.Body,
+          null,
+          form(
+            at,
+            [['returnProposal', u.eid]],
+            undefined,
+            composer({
+              name: 'answer',
+              placeholder: 'What needs to change?',
+              'aria-label': 'Reason for returning the proposal',
+            }, 'Return proposal'),
+          ),
+        ),
+      )
+      : null,
+  )
+
 /** One of the person's Updates as its card, `where` naming where it came
  * from on a page of several spaces'. A card's id for its actions is fresh
  * each time it is drawn, and kept when it is drawn again in place
@@ -575,7 +637,7 @@ export let card = (
       'data-inbox-card': crypto.randomUUID(),
       'data-inbox-waits': u.needs ? at.space.slug : undefined,
       ...menuOf(menu),
-      title: asking
+      title: asking && !u.proposal
         ? h(State, {
           className: 'Update_Needs',
           mod: 'negative',
@@ -602,7 +664,7 @@ export let card = (
         }),
       ),
     },
-    offer
+    u.proposal ? proposal(at, u, u.proposal) : offer
       ? offerBody(
         at,
         u,

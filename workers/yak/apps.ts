@@ -287,7 +287,12 @@ import {
 import { sessionCookie } from './browser-cookie.ts'
 import { noted, refusal, serving } from './unseen.ts'
 import { door as reportDoor, flood } from '@yaks/tracker/report'
-import { appReads, appStanding, writer } from '@yaks/platform/app-authority'
+import {
+  appCodes,
+  appReads,
+  appStanding,
+  writer,
+} from '@yaks/platform/app-authority'
 import { ADDRESS, shownRoot } from '@yaks/platform/routes'
 import { FORM } from '@yaks/forms/routes'
 import {
@@ -919,7 +924,7 @@ export let seenBadge = <B extends { badge: string | null; preview?: string }>(
  * with its panel and pencil (public/edit.js), or null where it wears none: for whoever the file
  * door would not let write the app's files (`api`'s `/files/`). */
 export let editOf = (space: Space, app: App, env: Host, who: Who) =>
-  writes(who.role) && !who.guest && !sandboxed(app)
+  appCodes(who) && !sandboxed(app)
     ? `${hostUrl(env, chatPath(space.slug))}?app=${
       encodeURIComponent(app.slug)
     }`
@@ -931,6 +936,9 @@ let sidecarOf = (who: Who) =>
 /** The address the edit mode uses for the Operator and its app chat panel. */
 export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
   edit: editOf(space, app, env, who),
+  chat: who.role && !who.visit && !who.appToken && !sandboxed(app)
+    ? hostUrl(env, '/')
+    : null,
   operator: space.operator,
   repair: !!who.role && !who.guest && !sandboxed(app),
   ...who.skin ? { skin: who.skin } : {},
@@ -953,6 +961,7 @@ export let cornerAt = async (
 ) => {
   let none = {
     edit: null,
+    chat: null,
     operator: undefined,
     skin: undefined,
     person: null,
@@ -984,8 +993,16 @@ export let cornerAt = async (
     space.eid,
     dir,
   )
+  let standing = await appRoleStanding(
+    env,
+    space,
+    app,
+    who.role,
+    page.grants?.get(app.eid),
+  )
   return cornerOf(space, app, env, {
     ...who,
+    ...standing,
     skin: page.skin,
     sidecar: page.sidecar,
   })
@@ -1984,7 +2001,7 @@ let appDoor = async (
     // Nor is a sandboxed app's (installed.ts): its API hears only its page
     // token, and that token is the page's — writing the app's code stays a
     // member's act through the tools, never something its own page does.
-    if (!writes(who.role) || who.guest || sandboxed(app)) return refuse()
+    if (!appCodes(who) || sandboxed(app)) return refuse()
     // Into the draft as app_files writes: a file the draft already holds as
     // sent is not sent again.
     let file = decodedPath(path.slice('/files/'.length))
@@ -2033,7 +2050,7 @@ let appDoor = async (
   }
   if (path == '/copy/language') {
     if (req.method != 'POST') return json(405, 'method_not_allowed')
-    if (!writes(who.role) || who.guest || sandboxed(app)) return refuse()
+    if (!appCodes(who) || sandboxed(app)) return refuse()
     try {
       let { addLanguage } = await import('./save.ts')
       return Response.json(
@@ -2090,7 +2107,7 @@ let appDoor = async (
   // as that door holds it.
   if (path == '/save' || path == '/save/undo') {
     if (req.method != 'POST') return json(405, 'method_not_allowed')
-    if (!writes(who.role) || who.guest || sandboxed(app)) return refuse()
+    if (!appCodes(who) || sandboxed(app)) return refuse()
     try {
       let sent = await req.json().catch(() => ({})) as {
         copy?: unknown
@@ -2139,7 +2156,7 @@ let appDoor = async (
   // writing the app's files, and listing them is too: what this app put on
   // the public web is its members' business.
   if (path == '/public' || path.startsWith('/public/')) {
-    if (!writes(who.role) || who.guest || sandboxed(app)) return refuse()
+    if (!appCodes(who) || sandboxed(app)) return refuse()
     return await publicDoor(
       { req, env, dir, space, app, at: mount },
       path.slice('/public'.length),
@@ -3671,7 +3688,7 @@ let aheadOfApp = async (
 ) => {
   let url = new URL(req.url)
   if (edge && claims(home, url.pathname)) return passed()
-  if (home?.access == 'friends' && claims(home, url.pathname)) {
+  if (home && claims(home, url.pathname)) {
     if (who.person && who.role != 'owner') {
       let held = await dir.appGrants(home, who.person)
       who = {
@@ -3685,7 +3702,7 @@ let aheadOfApp = async (
         ),
       }
     }
-    if (!appReads(home.access, who)) {
+    if (home.access == 'friends' && !appReads(home.access, who)) {
       if (!who.person || !await dir.friendOfOwner(space.eid, who.person)) {
         return null
       }

@@ -1132,6 +1132,15 @@
     max-height: 20rem;
     overflow: auto;
   }
+  .Update_ProposalWords {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .Update_ProposalCode {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .Update_Draft .Preview_Frame {
     height: 20rem;
   }

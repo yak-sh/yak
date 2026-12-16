@@ -21,12 +21,12 @@ import * as directory from './directory.ts'
 import { copyOf } from './directory-copy.ts'
 import { bound, type Env } from './env.ts'
 import { metaOf } from '@yaks/platform/meta'
-import { APP, byCaller, type Ctx, inApp, SPACE } from './tool.ts'
+import { APP, byCaller, type Ctx, inAppRows, SPACE } from './tool.ts'
 import { integerIn, refuse, rejected, str, text } from '@yaks/tools/arguments'
 import type { Row } from './tool-words.ts'
 import { belowFloor, uploaded } from './uploads.ts'
 
-type Target = Awaited<ReturnType<typeof inApp>>
+type Target = Awaited<ReturnType<typeof inAppRows>>
 let SIZE = { minimum: 0, maximum: UPLOAD_LIMIT }
 
 let mayUpload = async (env: Env, { space, app, who }: Target) => {
@@ -92,7 +92,7 @@ export let uploadTools: Row[] = [{
   },
   meta: { 'openai/fileParams': ['file'] },
   run: async (ctx, args) => {
-    let target = await inApp(ctx, args, true)
+    let target = await inAppRows(ctx, args, true, false)
     await mayUpload(ctx.env, target)
     let file = args.file as ChatFile | undefined
     if (!file?.download_url || !file.file_id) {
@@ -131,7 +131,7 @@ export let uploadTools: Row[] = [{
     required: ['app', 'name', 'sha256', 'bytes'],
   },
   run: async (ctx, args) => {
-    let target = await inApp(ctx, args, true)
+    let target = await inAppRows(ctx, args, true, false)
     await mayUpload(ctx.env, target)
     let secret = ctx.env.SESSION_SECRET
     if (!secret) throw refuse('unavailable', 'Upload links are unavailable.')
@@ -204,10 +204,11 @@ export let receiveUpload = async (request: Request, env: Env) => {
     who: { person, actor, instrument, via: 'grant' },
   }
   try {
-    let target = await inApp(
+    let target = await inAppRows(
       ctx,
       { space: ticket.space, app: ticket.app },
       true,
+      false,
     )
     await mayUpload(env, target)
     let value = await save(ctx, target, bodyOf(request), file, file)

@@ -36,7 +36,7 @@ import { meta } from './speaks.ts'
 import { linkOf } from './preview.ts'
 import { watching } from './reach.ts'
 import { vouched, type Who } from './session.ts'
-import { inApp } from './tool.ts'
+import { inAppCode } from './tool.ts'
 import {
   type AppDraft,
   drafting,
@@ -45,7 +45,7 @@ import {
   type Written,
 } from './written.ts'
 
-type Found = NonNullable<Awaited<ReturnType<typeof inApp>>>
+type Found = NonNullable<Awaited<ReturnType<typeof inAppCode>>>
 
 // The app `eid` as `who` may open it with the tools' own access (tool.ts
 // `inApp`); null for one they may not open, or one gone.
@@ -58,7 +58,11 @@ let opened = async (
   let at = await dir.appAt(eid)
   if (!at) return null
   let ctx = { env, dir, person: who.person ?? '' }
-  let found = await inApp(ctx, { space: at.space.slug, app: at.app.slug }, true)
+  let found = await inAppCode(
+    ctx,
+    { space: at.space.slug, app: at.app.slug },
+    true,
+  )
     .catch((e) => e instanceof CallError ? null : Promise.reject(e))
   return found ? { space: at.space, found } : null
 }

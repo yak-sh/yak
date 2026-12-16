@@ -11,6 +11,7 @@ import { transcribed } from './operator-voice.ts'
 import { appMark, type MarkedApp } from './routes.ts'
 import { aboutPath } from './space-switch.ts'
 import { scheduledNotice } from './operator-source.ts'
+import { CONTENT_CHAT } from './operator-panel.ts'
 
 let part = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -53,7 +54,8 @@ export let chatRequest = async (g: Graph, input: Bundle) => {
   let item = part(input, 'intake')?.item
   if (typeof item != 'string') return
   let [row] = await g.get([item], ['operator_request', 'doc', 'created'])
-  return part(row, 'operator_request')?.channel == 'chat' ? row : undefined
+  let channel = part(row, 'operator_request')?.channel
+  return channel == 'chat' || channel == CONTENT_CHAT ? row : undefined
 }
 
 /** Earlier app exchanges omitted from the fork's inherited model window.
@@ -151,7 +153,10 @@ export let recentAppInputs = async (
 ): Promise<string[]> =>
   (
     await g.read(
-      line`.operator_request.session=${session}&.operator_request.channel=chat&.operator_request.app=${app}&.order=-created.at&.limit=${count}&.fields=entity.eid`,
+      line`.operator_request.session=${session}&.operator_request.channel=${[
+        'chat',
+        CONTENT_CHAT,
+      ]}&.operator_request.app=${app}&.order=-created.at&.limit=${count}&.fields=entity.eid`,
     )
   ).map((request) => inputOf(request.entity.eid))
 
@@ -320,7 +325,9 @@ export let chatMarks = async (
       continue
     }
     if (!b.intake || b.system || b.notice || scheduledNotice(b)) continue
-    let app = request?.channel == 'chat' ? request.app : undefined
+    let app = request?.channel == 'chat' || request?.channel == CONTENT_CHAT
+      ? request.app
+      : undefined
     let body = String(part(asked, 'doc')?.body ?? textOf(b))
     marks[b.entity.eid] = {
       ...typeof app == 'string' ? { app } : {},

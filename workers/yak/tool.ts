@@ -14,6 +14,7 @@
 // is the vocabulary a row is written in.
 import type { Security } from '@yaks/mcp'
 import { edits, type Level, mode, writes } from '@yaks/member'
+import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { appRoleStanding } from './directory.ts'
 import type { Binding } from '@yaks/platform/connected-activity'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -160,11 +161,15 @@ export type Ctx = {
   rollbackApp?: string
   /** The Operator uses a separate roster for privileged platform reads. */
   surface?: 'operator'
+  /** The sole app a scoped panel conversation reaches. */
+  contentApp?: string
+  /** Authority vouched by the proposal review runner for one proposal. */
+  proposalReview?: { space: string; app: string; proposal: string }
   // The least role the tool being run declares (`Tool.role`), set by the
   // roster for the length of its call (tools.ts `TOOLS`): admitting the
   // caller to a space refuses a seat below it (`callerIn`).
   need?: Need
-  buildApp?: boolean
+  buildApp?: 'member' | 'transfer'
 }
 
 /** Where a call was admitted, as {@link Ctx} `entered` keeps it. */
@@ -900,18 +905,31 @@ let callerIn = async (
   if (standing.administrative ?? (over && await admin(ctx))) {
     who.administrative = true
   }
-  if (who.role != 'owner' && app && appGrant) {
+  let grants = who.role != 'owner' && app && appGrant
+    ? await appGrant()
+    : undefined
+  if (app && ctx.buildApp && who.role != 'owner') {
+    let code = appStanding(who.role, grants)
+    if (appCodes(code)) Object.assign(who, code)
+    else {
+      let grant = ctx.buildApp == 'transfer'
+        ? await ctx.dir.grant(app, ctx.person)
+        : null
+      if (grant?.build && grant.access == 'editor') {
+        who.role = 'editor'
+        who.guest = true
+      } else if (who.role || grants?.length) {
+        throw refuse(
+          'access',
+          `Only a space owner or a full editor of this app can access its source and releases. Ask a ${space.slug} owner or full editor to make this change.`,
+        )
+      }
+    }
+  } else if (who.role != 'owner' && app && appGrant) {
     Object.assign(
       who,
-      await appRoleStanding(ctx.env, space, app, who.role, await appGrant()),
+      await appRoleStanding(ctx.env, space, app, who.role, grants),
     )
-  }
-  if (app && ctx.buildApp && !writes(who.role)) {
-    let grant = await ctx.dir.grant(app, ctx.person)
-    if (grant?.build && grant.access == 'editor') {
-      who.role = 'editor'
-      who.guest = true
-    }
   }
   if (write == 'owner') owner({ space, who })
   if (!who.role) {
@@ -926,7 +944,9 @@ let callerIn = async (
   }
   if (
     write &&
-    !(app && appGrant ? edits(mode(app.access), who.role) : writes(who.role))
+    !(app && appGrant && !ctx.buildApp
+      ? edits(mode(app.access), who.role)
+      : writes(who.role))
   ) throw below(space, 'editor')
   if (ctx.need && ctx.need != 'self' && !allows(who.role, ctx.need)) {
     throw below(space, ctx.need)
@@ -1109,6 +1129,7 @@ export let reacquire = async (
         now.role,
         undefined,
         app,
+        app && scope.buildApp ? () => Promise.resolve(now.grants) : undefined,
       )
       if (!trash) await awake(scope, space, who, app)
       ctx.dir = scope.dir
@@ -1179,6 +1200,10 @@ export let inApp = (
   advice?: 'first-deploy',
 ) => reached(ctx, args, write, over, false, false, advice)
 
+/** The app's source and drafts, through the same admission as build tools. */
+export let inAppCode = (ctx: Ctx, args: Args, write = false) =>
+  reached(ctx, args, write, false, false, false, undefined, undefined, true)
+
 /** File operations can use an app's former address or exact title. An
  * existence probe for a first push uses only the requested slug. */
 export let inAppFiles = (
@@ -1199,8 +1224,8 @@ export let inPreviewApp = (ctx: Ctx, args: Args, write: boolean) =>
   })
 
 /** The app's data is open to its guests too. */
-export let inAppRows = (ctx: Ctx, args: Args, write = false) =>
-  reached(ctx, args, write, true, false, true)
+export let inAppRows = (ctx: Ctx, args: Args, write = false, over = true) =>
+  reached(ctx, args, write, over, false, true)
 
 /** Read a retained app's store without restoring it. The caller still needs
  * a seat; the diagnostic tools additionally require ownership. */
@@ -1228,6 +1253,8 @@ function reached(
   trash: boolean,
   rows?: boolean,
   advice?: 'first-deploy',
+  files?: undefined,
+  code?: boolean,
 ): Promise<AppTarget>
 function reached(
   ctx: Ctx,
@@ -1258,6 +1285,7 @@ async function reached(
   rows = false,
   advice?: 'first-deploy',
   files?: { allowMissing: boolean; preview?: true },
+  code = false,
 ) {
   let selectedSpace: Space | undefined
   let selectedApp: App | undefined
@@ -1265,6 +1293,7 @@ async function reached(
   let slug = text(args.app, 'app')
   for (let attempt = 0;; attempt++) {
     let scope = { ...ctx, dir: ctx.reopen?.() ?? ctx.dir }
+    if (code || files) scope.buildApp ??= 'member'
     // As in `seated`: the call's directory from this attempt's first read.
     ctx.dir = scope.dir
     try {
@@ -1316,7 +1345,7 @@ async function reached(
         page?.role,
         page?.administrative,
         target,
-        rows && target
+        (rows || scope.buildApp) && target
           ? async () =>
             page?.grants
               ? page.grants.get(target.eid)

@@ -29,6 +29,7 @@
 import { DRAFT, objects, RECEIVE } from '@yaks/git'
 import { door, type Found } from '@yaks/git/door'
 import { writes } from '@yaks/member'
+import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import { background, bound as bindReport, caught } from '@yaks/workerd/defects'
 import { r2Objects } from './lib/objects.ts'
 import { type Directory, directory } from './directory.ts'
@@ -100,9 +101,21 @@ async (
   if (slug && (!app || app.trashed)) return null
   let repository = app?.eid ?? space.eid
   let who = await c.time('who', () => cloner(env, req, said, dir, space))
+  let code = writes(who.role) && await (async () => {
+    if (who.role == 'owner' || !who.person) return who.role == 'owner'
+    if (app) {
+      let grants = await dir.appGrants(app, who.person)
+      return appCodes(appStanding(who.role, grants.map((g) => g.access)))
+    }
+    // The space repository contains the source of each of its apps.
+    let grants = await dir.spaceAppGrants(space, who.person)
+    return [...grants.values()].every((names) =>
+      appCodes(appStanding(who.role, names))
+    )
+  })()
   let pushing = new URL(req.url).pathname.endsWith('/' + RECEIVE) ||
     new URL(req.url).searchParams.get('service') == RECEIVE
-  let writesHere = writes(who.role) && !space.trashed
+  let writesHere = code && !space.trashed
   let head: Promise<string | null> | undefined
   let current = () => head ??= refAt(held(meta(env)), repository)
   let from = objects(graphOf(env.STORE), bodies(r2Objects(env.BLOBS)))
@@ -110,7 +123,7 @@ async (
     ? async () => await refAt(held(meta(env)), repository, DRAFT)
     : null
   return {
-    reads: pushing ? writesHere : writes(who.role),
+    reads: pushing ? writesHere : code,
     proven: !!who.person,
     refs: {
       list: async () => {
@@ -141,7 +154,14 @@ async (
               waiting('git accept', async () => {
                 let { received } = await import('./git_receive.ts')
                 await received(
-                  { env, dir, reopen, person: who.person!, clock: c },
+                  {
+                    env,
+                    dir,
+                    reopen,
+                    person: who.person!,
+                    clock: c,
+                    buildApp: 'member',
+                  },
                   space,
                   app,
                   push,
