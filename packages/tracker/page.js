@@ -657,6 +657,19 @@
   }
 
   let probe = Symbol.for('yaks.reachability-probe')
+  // A fetch the page began before this script wrapped fetch, which rejected:
+  // the early buffer (@yaks/platform/early-report) watched it and hands it
+  // here, to be judged as one asked through the wrapper below is. An answer
+  // that never came is the connection dropping, not a break. A timeout is left
+  // to whoever caught it: from here no try of it can be named.
+  let earlier = (input, init, e) => {
+    if (input?.[probe]) return
+    let where = at((input && input.url) || input)
+    if (!where || !mine(where)) return
+    if (timedOut(e, init?.signal ?? input?.signal)) return
+    if (e && typeof e == 'object') judged.add(e)
+    crumb('fetch', `${where.pathname}: ${said(e)}`)
+  }
   globalThis.fetch = async (input, init) => {
     // The socket uses this probe as evidence for its own outage report.
     if (input?.[probe]) return plain(input, init)
@@ -1005,7 +1018,7 @@
   }
 
   let earlyKey = Symbol.for('yaks.early-report')
-  let early = globalThis[earlyKey]?.() ?? []
+  let early = globalThis[earlyKey]?.(earlier) ?? []
   globalThis[installed] = true
   for (let event of early) {
     if (event.type == 'error') error(event)

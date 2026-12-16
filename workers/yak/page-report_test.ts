@@ -36,7 +36,10 @@ let loaded = (
   page: string,
   status = 204,
   headers: Record<string, string> = {},
-  before?: (window: Window) => void,
+  before?: (
+    window: Window,
+    scope: { fetch: (url: string) => Promise<Response> },
+  ) => void,
   read?: (url: string) => Promise<Response>,
 ) => {
   let { document, window } = parseHTML(html)
@@ -66,7 +69,7 @@ let loaded = (
       window.addEventListener.bind(window),
       window.removeEventListener.bind(window),
     )
-    before(window as unknown as Window)
+    before(window as unknown as Window, scope)
   }
   new Function(
     'document',
@@ -384,6 +387,39 @@ test('a parser-time throw reaches the tracker when the reporter arrives', async 
   equal(sent.length, 1)
   let [row] = await filed(sent[0].body)
   ok(JSON.stringify(row).includes('parser-time throw'))
+})
+
+test('a fetch the page began before the reporter arrived that never had an answer is not filed', async () => {
+  let html = await shell({}, 'Operator', null, 200, '').text()
+  let drop!: (e: unknown) => void
+  let conversation = new Promise<Response>((_, no) => drop = no)
+  let heard: Promise<unknown> | undefined
+  let { window, sent } = loaded(
+    html,
+    at,
+    204,
+    {},
+    (_, scope) => {
+      // The conversation's module asks before the async reporter has run.
+      heard = scope.fetch('https://yaks.app/ada/operator?conversation=1')
+        .then(() => null, (e) => e)
+    },
+    (url) =>
+      url.includes('conversation=1')
+        ? conversation
+        : Promise.resolve(new Response(null, { status: 204 })),
+  )
+  drop(new TypeError('Failed to fetch'))
+  let error = await heard
+  // The page shows its own Try again and hands the error to reportError.
+  window.dispatchEvent(Object.assign(new window.Event('error'), {
+    error,
+    message: 'Failed to fetch',
+    filename: 'https://yaks.app/_yak/_operator-opening.js',
+    lineno: 1,
+  }))
+  await Promise.resolve()
+  equal(sent.length, 0)
 })
 
 test('the page files a rejected service worker registration with its browser error and state', async () => {
