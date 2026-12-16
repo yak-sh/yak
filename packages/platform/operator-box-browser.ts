@@ -6,7 +6,8 @@ import { createElement as h } from 'react'
 import { hydrate, render } from '@yaks/react/draw'
 import type { BrowserDrafts } from '@yaks/draft/browser'
 import type { ReplyReference } from './entry-actions.ts'
-import { replyPlace } from './operator-drafts.ts'
+import { receiveEntity } from './ask-entity-browser.ts'
+import { replyAt, replyPlace } from './operator-drafts.ts'
 import type { CanvasChoice } from './app-canvas-view.ts'
 import { type Filed, PICTURES } from '@yaks/session/conversation'
 import {
@@ -43,10 +44,12 @@ export let mountAsk = (
   let empty: ReplyReference | undefined
   let quote = (next?: ReplyReference) => {
     empty = next?.text === '' ? next : undefined
-    if (now.replyTo && now.replyTo.id != next?.id) {
-      drafts.type(replyPlace(place, now.replyTo.id), '')
+    if (
+      now.replyTo && replyPlace(place, now.replyTo) != replyPlace(place, next)
+    ) {
+      drafts.type(replyPlace(place, now.replyTo), '')
     }
-    if (next) drafts.type(replyPlace(place, next.id), next.text)
+    if (next) drafts.type(replyPlace(place, next), next.text)
     if (now.replyTo?.text === '' || empty) syncReply()
   }
   let input = root.querySelector<HTMLInputElement>('input[type=file]')
@@ -110,26 +113,32 @@ export let mountAsk = (
   let syncReply = () => {
     let key = drafts.places().find((key) => key.startsWith(prefix))
     let replyTo = key
-      ? { id: key.slice(prefix.length), text: drafts.text(key) }
+      ? replyAt(key.slice(prefix.length), drafts.text(key))
       : empty
-    if (now.replyTo?.id == replyTo?.id && now.replyTo?.text == replyTo?.text) {
+    if (
+      now.replyTo?.entity == replyTo?.entity &&
+      now.replyTo?.id == replyTo?.id && now.replyTo?.text == replyTo?.text
+    ) {
       return
     }
     now = { ...now, replyTo }
     draw()
   }
   let stop = drafts.follow(syncReply)
-  let replies = () => now.replyTo ? [replyPlace(place, now.replyTo.id)] : []
+  let replies = () => now.replyTo ? [replyPlace(place, now.replyTo)] : []
+  let attach = (reply: ReplyReference) => {
+    quote(reply)
+    field()?.focus()
+  }
+  let release = receiveEntity(root, attach)
   return {
-    quote: (reply: ReplyReference) => {
-      quote(reply)
-      field()?.focus()
-    },
+    quote: attach,
     spend: (request: string) =>
       drafts.spend(place, [{ entity: { eid: request } }], { with: replies() }),
     flush: () =>
       Promise.all([place, ...replies()].map((key) => drafts.flush(key))),
     close: () => {
+      release()
       stop()
       render(null, root)
       for (let src of sources.values()) URL.revokeObjectURL(src)

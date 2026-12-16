@@ -104,13 +104,13 @@ let quoted = (lines: TalkLine[], called = 'Operator') => {
     let reply = line.chat?.replyTo
     let last = previous
     if (!line.transient && (!line.is || line.is == 'theirs')) previous = line.id
-    return reply && !line.chat?.to && reply.id != last
+    return reply && !line.chat?.to && (reply.entity || reply.id != last)
       ? {
         ...line,
         replyTo: {
-          id: reply.id,
+          id: reply.entity ? undefined : reply.id,
           text: reply.text,
-          sender: reply.own ? 'You' : called,
+          sender: reply.entity ? 'About' : reply.own ? 'You' : called,
           mine: true,
         },
       }

@@ -772,9 +772,11 @@ export let mountTalk = (
         ? { app: app?.slug, origin: app?.origin }
         : undefined
       if (replyTo && chat) {
-        let original = held.lines.find((l) => l.id == replyTo.id)
+        let original = replyTo.entity
+          ? undefined
+          : held.lines.find((l) => l.id == replyTo.id)
         chat.replyTo = {
-          id: replyTo.id,
+          ...replyTo,
           text: replyPreview(replyTo.text),
           own: original?.mine,
         }

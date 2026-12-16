@@ -200,25 +200,31 @@ export let Ask = (
           ? h(
             Composer.Reply,
             {},
-            h(Composer.Quote, {
-              lines: true,
-              placeholder: 'Quoted text',
-              value: replyTo.text,
-              'aria-label': 'Edit quote',
-              'data-tip': 'Edit quote',
-              onBlur: (ev: Event) => {
-                if (!(ev.currentTarget as HTMLTextAreaElement).value) {
-                  onQuote?.()
-                }
-              },
-              onInput: (ev: Event) =>
-                onQuote?.({
-                  id: replyTo.id,
-                  text: (ev.currentTarget as HTMLTextAreaElement).value,
-                }),
-            }),
+            replyTo.entity
+              ? h(
+                Composer.Reference,
+                { 'data-tip': replyTo.text },
+                replyTo.text,
+              )
+              : h(Composer.Quote, {
+                lines: true,
+                placeholder: 'Quoted text',
+                value: replyTo.text,
+                'aria-label': 'Edit quote',
+                'data-tip': 'Edit quote',
+                onBlur: (ev: Event) => {
+                  if (!(ev.currentTarget as HTMLTextAreaElement).value) {
+                    onQuote?.()
+                  }
+                },
+                onInput: (ev: Event) =>
+                  onQuote?.({
+                    id: replyTo.id,
+                    text: (ev.currentTarget as HTMLTextAreaElement).value,
+                  }),
+              }),
             h(Pills.Remove, {
-              label: 'Remove quote',
+              label: replyTo.entity ? 'Remove reference' : 'Remove quote',
               onClick: () => onQuote?.(),
             }),
           )

@@ -98,9 +98,9 @@ export let Transcript:
     Error: 'div',
   })
 
-/** A reply points back to one earlier message. */
+/** A quote links back when its source is a message in this conversation. */
 export type ReplyTo = {
-  id: string
+  id?: string
   sender: string
   text: string
   mine?: boolean
@@ -112,9 +112,9 @@ export let MessageQuote: FunctionComponent<ReplyTo> = (
   h(
     Transcript.Quote,
     {
-      href: '#row-' + id,
+      href: id ? '#row-' + id : undefined,
       mod: mine && 'mine',
-      'data-tip': 'Go to original message',
+      'data-tip': id ? 'Go to original message' : undefined,
     },
     h(Transcript.Sender, {}, sender),
     h(Transcript.Excerpt, {}, text),
@@ -210,6 +210,19 @@ let recipe = {
 
 /** A complete example. */
 export let specimens = (): Specimen[] => [
+  [
+    'Transcript, asking about an item',
+    h(
+      Transcript.Row,
+      {},
+      h(MessageQuote, {
+        sender: 'About',
+        text: 'Invitation to edit the family recipe collection',
+        mine: true,
+      }),
+      h(Transcript.Bubble, {}, 'What is this?'),
+    ),
+  ],
   [
     'Transcript, reply to an earlier message',
     h(

@@ -76,6 +76,7 @@ export let Composer:
     | 'Tools'
     | 'Well'
     | 'Reply'
+    | 'Reference'
     | 'Attach'
     | 'File'
     | 'Stop'
@@ -98,6 +99,7 @@ export let Composer:
       Tools: 'div',
       Well,
       Reply,
+      Reference: 'span',
       Attach,
       File: Drop.File,
       Stop: Button,
@@ -125,6 +127,7 @@ export let sheet = (c: Colors): Sheet => ({
   Composer_Tools: { row: true, spaced: true },
   Composer_Well: { grow: true },
   Composer_Reply: { row: true, spaced: true, bg: c.surface },
+  Composer_Reference: { grow: true, fg: c.muted, ellipsis: true },
   Composer_Quote: { grow: true, fg: c.muted, ellipsis: true },
   Composer_Figure: { hidden: true },
   Composer_Status: { fg: c.muted },
@@ -193,6 +196,26 @@ export let specimens = (): Specimen[] => [
       ),
       attach(),
       h(Composer.Field, { lines: true, placeholder: 'Write a reply…' }),
+      h(Composer.Send, { type: 'button' }, 'Send'),
+    ),
+  ],
+  [
+    'Composer, asking about an item',
+    h(
+      Composer,
+      { as: 'form' },
+      h(
+        Composer.Reply,
+        {},
+        h(
+          Composer.Reference,
+          {},
+          'When the invitation to edit the family recipe collection has been accepted',
+        ),
+        h(Pills.Remove, { label: 'Remove reference' }),
+      ),
+      attach(),
+      h(Composer.Field, { lines: true, placeholder: 'Message Elihu' }),
       h(Composer.Send, { type: 'button' }, 'Send'),
     ),
   ],

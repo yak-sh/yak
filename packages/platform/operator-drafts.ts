@@ -9,6 +9,7 @@
  *
  * @module
  */
+import type { ReplyReference } from './entry-actions.ts'
 import type { Bundle } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Client } from '@yaks/client'
@@ -19,7 +20,13 @@ import operatorDraftsJson from './vocab/operator-drafts.vocab.json' with {
 
 // Each editable excerpt is a draft of its own. Its source stays outside
 // the text so simultaneous edits never merge two different message ids.
-export let replyPlace = (place: string, id = '') => place + ':reply:' + id
+export let replyPlace = (place: string, ref?: ReplyReference) =>
+  place + ':reply:' + (ref?.entity ? 'entity:' : '') + (ref?.id ?? '')
+
+export let replyAt = (source: string, text: string): ReplyReference =>
+  source.startsWith('entity:')
+    ? { id: source.slice('entity:'.length), text, entity: true }
+    : { id: source, text }
 
 export let messagePlace = (place: string) => place.split(':reply:', 1)[0]
 

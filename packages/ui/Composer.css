@@ -57,6 +57,14 @@
 .Composer_Reply:focus-within {
   outline: 2px solid var(--accent);
 }
+.Composer_Reference {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
 .Composer_Reply > .Composer_Quote {
   field-sizing: content;
   min-width: 0;

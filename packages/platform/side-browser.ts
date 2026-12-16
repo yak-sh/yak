@@ -36,6 +36,8 @@ import { ActionMenu, WANTED } from '@yaks/ux/context-menu'
 import type { MarkedApp } from './routes.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
 import { UPDATE_WAITING, waitingCounts } from './update-waiting.ts'
+import { askTarget } from '@yaks/ux/context-menu-browser'
+import { askEntity } from './ask-entity-browser.ts'
 import { switchPage } from './space-switch.ts'
 
 // Keep an open selector and its placement when its rows redraw.
@@ -112,7 +114,13 @@ let drawParts = (
   let counts = rows.waiting && waitingCounts(rows.waiting)
   let collapsed = choice?.collapsed ?? false
   let apps = view.talk && rows.apps ? appsOf(rows.apps, view.talk.space) : []
-  let parts = sideParts(view, pickedOf(rows.spaces), apps, counts)
+  let spaces = pickedOf(rows.spaces)
+  let operator = spaces.find((s) => s.slug == view.here.slug)?.operator ??
+    view.here.operator
+  if (operator && root.dataset.operatorName != operator) {
+    root.dataset.operatorName = operator
+  }
+  let parts = sideParts(view, spaces, apps, counts)
   let whose = root.querySelector('.Sidebar_Whose')
   if (whose) {
     morph(
@@ -162,8 +170,18 @@ export let bindSide = (
       waiting: held.waiting,
     }, choice?.(view.person))
   }
-  let page = () => {
+  let ask = (e: Event) => {
+    let item = askTarget(e.target)
+    if (!item) return
     let view = viewOf(doc.querySelector<HTMLElement>(SIDE))
+    if (view) void askEntity(doc, item, view.here.slug)
+  }
+  let page = () => {
+    let root = doc.querySelector<HTMLElement>(SIDE)
+    let view = viewOf(root)
+    if (root && view?.here.operator) {
+      root.dataset.operatorName = view.here.operator
+    }
     let lines = view
       ? [
         SIDE_SPACES,
@@ -228,11 +246,13 @@ export let bindSide = (
   doc.addEventListener(PAGE, swapped)
   doc.addEventListener(SHOWN, shown)
   doc.addEventListener(WANTED, wanted)
+  doc.addEventListener('click', ask)
   return () => {
     bound = false
     doc.removeEventListener(PAGE, swapped)
     doc.removeEventListener(SHOWN, shown)
     doc.removeEventListener(WANTED, wanted)
+    doc.removeEventListener('click', ask)
     close()
   }
 }
