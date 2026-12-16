@@ -517,7 +517,7 @@ let visible = async (here: Ctx, reach: Promise<Reach[]>, space: Space) =>
 let SELF = {
   type: 'boolean',
   description:
-    'Use your own store instead of the apps: your conversations and every entry in them, your forks and helpers, your memories, your persona, your app and space topics, and your tasks and requests.',
+    'Use your store for chats, entries, forks, helpers, memories, persona, app and space topics, tasks and requests.',
 }
 // What a refusal of an id that names nothing adds, where the id may be one
 // of the other store's: the Operator reads two, and an id names an entity in
