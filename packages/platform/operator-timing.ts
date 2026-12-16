@@ -107,6 +107,14 @@ export let RAN = 'command'
  * only what yaks.app spent around the call. */
 export let REMOTE = 'mcp_call'
 
+/** The stage a text reports for the time its phone provider took to take it
+ * (workers/yak phones.ts `guarded`): a carrier's API, such as voip.ms or
+ * Telnyx, answering a send on hardware nobody here runs. An approval link
+ * texted from approval_request waited 2.2 to 5.4 s on it in December 2026
+ * (bug f0bc77f8), so the tool's budget leaves it out and holds only what
+ * yaks.app spent around the send. */
+export let CARRIER = 'carrier'
+
 /** The stage a tool reports for the time the compiler's container spent on
  * the app's code once it was up (@yaks/esbuild/container `compiler`): a
  * service of its own, so the tool's budget leaves it out and the compile is
@@ -171,6 +179,7 @@ export let turnRows = (
   let ran = stageOf(part.stages, RAN)
   let compiled = stageOf(part.stages, COMPILED)
   let remote = stageOf(part.stages, REMOTE)
+  let carrier = stageOf(part.stages, CARRIER)
   let ms = Math.round(part.ms)
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
   // One step can serve several turns and is recorded in each: keyed by the
@@ -210,7 +219,16 @@ export let turnRows = (
       },
     })
   let asides = Object.fromEntries(
-    Object.entries({ waited, called, browsed, woke, ran, compiled, remote })
+    Object.entries({
+      waited,
+      called,
+      browsed,
+      woke,
+      ran,
+      compiled,
+      remote,
+      carrier,
+    })
       .filter((
         [, n],
       ) => n),
@@ -226,9 +244,11 @@ export let turnRows = (
     ran && `${ran} ms running its command`,
     compiled && `${compiled} ms in the compiler`,
     remote && `${remote} ms in the MCP server`,
+    carrier && `${carrier} ms at the phone carrier`,
   ].filter(Boolean)
   let beside = said.length ? `, beside ${said.join(' and ')}` : ''
-  let own = ms - waited - called - browsed - woke - ran - compiled - remote
+  let own = ms - waited - called - browsed - woke - ran - compiled - remote -
+    carrier
   return [
     row,
     ...budget != null && own > budget

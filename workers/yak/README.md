@@ -1846,7 +1846,9 @@ call through receipt of the result, including protocol setup if the SDK session
 was cold. The full tool time includes platform access checks and credential
 lookup; for a cached client those happen before `mcp_call`. The server's own
 time is not yaks.app's latency, so the tool's budget leaves `mcp_call` out and
-holds only the platform's part around it.
+holds only the platform's part around it. A text's send to its phone provider is
+traced as `carrier` at phones.ts, and a tool that texts, such as an
+approval_request texting its link, is held only to the time around it.
 
 An outlasting tool reports `outlast_rpc` from the caller beside the stages
 returned by Outlast. The RPC includes the run, so these times are not additive.

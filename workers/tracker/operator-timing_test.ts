@@ -3,6 +3,7 @@ import { equal, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import {
+  CARRIER,
   COMPILE,
   compilerStages,
   RAN,
@@ -197,6 +198,21 @@ test("an MCP tool is slow only beyond its server's own time", () => {
   equal(mcp(2881, 2600), [])
   equal(mcp(4000, 1500), [
     'Slow turn: tool DeepWiki__read_wiki_structure took 4000 ms (budget 2000 ms, beside 1500 ms in the MCP server)',
+  ])
+})
+
+test("a tool that texts is slow only beyond its carrier's own time", () => {
+  let texting = (ms: number, carrier: number) =>
+    turnRows({ turn: turn.turn }, {
+      at,
+      phase: 'tool',
+      ms,
+      name: 'approval_request',
+      stages: `directory_wait;dur=288, ${CARRIER};dur=${carrier}`,
+    }).flatMap((row) => row.error ? [(row.error as Comp).message] : [])
+  equal(texting(5766, 5400), [])
+  equal(texting(4000, 1500), [
+    'Slow turn: tool approval_request took 4000 ms (budget 2000 ms, beside 1500 ms at the phone carrier)',
   ])
 })
 
