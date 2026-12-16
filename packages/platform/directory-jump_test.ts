@@ -1,7 +1,12 @@
 import { equal, test } from '@yaks/testing'
+import { jump } from '@yaks/ux/jump'
+import { parseHTML } from 'linkedom'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { connections, shown } from './connections_fixture_test.ts'
 import { chosen, holds } from './connections-view.ts'
 import { connectionLinks, directoryDestinations } from './directory-jump.ts'
+import { pageLinks } from './jump-browser.ts'
+import { aboutPath, link } from './side-parts.ts'
 import {
   DIARY,
   holder,
@@ -71,6 +76,38 @@ test('shared apps keep their deployment, data editor and the permitted menu link
       ?.href,
     '/gift/operator?app=diary#app',
   )
+})
+
+test('an app on the sidebar has a single search result until the query names an action', async () => {
+  let app = { ...apps[0], title: 'Garden diary' }
+  let side = renderToStaticMarkup(link({
+    app,
+    href: aboutPath(SPACE.slug, app.slug, 'chat'),
+    label: app.title,
+    icon: [],
+  }))
+  let { document } = parseHTML(`<nav class="Sidebar">${side}</nav>
+    <nav class="Contents"><a href="#garden">Garden overview</a></nav>`)
+  let place = { ...owner, apps: [app] }
+  let search = jump([
+    { list: () => pageLinks(document) },
+    { list: () => directoryDestinations(host, [place], [], []) },
+  ])()
+  let hits = async (q: string) => {
+    let links: string[] = []
+    await search(q, new AbortController().signal, (rows) => {
+      links = rows.map((r) => r.href)
+    })
+    return links
+  }
+  let root = 'https://gift.example.org/diary/'
+  equal(await hits('garden diary'), [root])
+  equal(await hits('garden'), ['#garden', root])
+  equal(await hits(''), ['#garden', root])
+  equal(await hits('diary edit'), ['/gift/operator?app=diary#app'])
+  equal(await hits('edit data garden'), [root + '_web/data'])
+  equal(await hits('Visits diary'), ['/manage/gift/visits#visits-diary'])
+  equal(await hits('diary version 1'), ['/gift/versions/diary/1'])
 })
 
 test('connections resolve to the right account or server without exposing server URLs', () => {

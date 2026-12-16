@@ -22,15 +22,18 @@ let read = async (source: string, q = '', signal?: AbortSignal) => {
     : rows
 }
 
-// The navigation already on screen can answer before the first read.
-let links = (doc: Document): Destination[] =>
+/** The navigation on screen can answer before the first read. The directory
+ * supplies apps and their Edit actions. Sidebar shortcuts to those editors
+ * carry the current conversation, so their addresses vary from page to page. */
+export let pageLinks = (doc: Document): Destination[] =>
   [...doc.querySelectorAll<HTMLAnchorElement>(
     '.Sidebar .SideNav_Link[href], .Top .Nav_Link[href], .Toolbar .Tabs_Tab[href], .Contents a[href]',
   )].flatMap((a) => {
     if (
-      a.closest('[hidden], [inert]') || a.matches('[data-signed] .Nav_SignIn')
+      a.closest('[hidden], [inert]') ||
+      a.matches('[data-side-app], [data-signed] .Nav_SignIn')
     ) return []
-    let title = (a.querySelector('.Sidebar_Label') ?? a).textContent?.trim()
+    let title = (a.querySelector('.SideNav_Label') ?? a).textContent?.trim()
     let href = a.getAttribute('href')
     if (
       !title || !href || href == '#' || !/^(?:\/(?![\/\\])|#|\?)/.test(href)
@@ -40,7 +43,7 @@ let links = (doc: Document): Destination[] =>
 
 if (inPage()) {
   let search = jump([
-    { list: () => links(document) },
+    { list: () => pageLinks(document) },
     ...['pages', 'directory', 'connections'].map((name) => ({
       list: () => read(name),
     })),

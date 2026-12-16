@@ -8,6 +8,8 @@ export type Destination = {
   href: string
   group: string
   keywords?: string
+  /** Only list this destination when the query names this action. */
+  action?: string
 }
 
 /** A source can still answer from the stores that were available. */
@@ -64,6 +66,7 @@ export let jump = (
     })
   return async (query, signal, show) => {
     let q = query.trim()
+    let words = q.toLowerCase().split(/\s+/)
     let found: Destination[][] = []
     let partial = false
     let unpack = (answer: Results) => {
@@ -75,7 +78,10 @@ export let jump = (
       if (!signal.aborted) show(ranked(q, found.flat()))
     }
     let filter = (rows: Destination[]) =>
-      rows.filter((r) => matches(q, r.title, r.group, r.keywords))
+      rows.filter((r) =>
+        (!r.action || words.includes(r.action.toLowerCase())) &&
+        matches(q, r.title, r.group, r.keywords)
+      )
     let pending = sources.map(async (source, i) => {
       if ('find' in source) {
         if (!q) return

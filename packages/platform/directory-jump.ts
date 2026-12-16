@@ -60,6 +60,7 @@ let appLinks = ({ space, role, apps }: Visible, host: Host): Destination[] => {
     return Object.entries(actions).flatMap(([key, action]) =>
       !action?.href || key == 'open' && first != 'open' ? [] : [{
         title: key == first ? name(app) : `${action.label} · ${name(app)}`,
+        action: key == first ? undefined : key,
         href: action.href,
         group: `App · ${name(space)}`,
         keywords: `${action.label} ${space.slug} ${app.slug} ${at}/${app.slug}`,
