@@ -76,7 +76,9 @@ test('nothing sent is nothing to read; a history is read once its seal comes bac
   let h = await sentTo(g, ['ana'], { now: NOW })
   equal([seen(h, undefined), seen(h, seal(h))], [false, true])
   let text = review(h, 'to ana · hi')
-  equal(text.includes(`seen="${seal(h)}"`), true)
+  // A long history reaches a model shortened to its opening (@yaks/context
+  // keeps 256 characters of a string), so the mark leads.
+  equal(text.slice(0, 256).includes(`seen="${seal(h)}"`), true)
   equal(
     text.includes('to them · letter b · from hello@books.example · b'),
     true,

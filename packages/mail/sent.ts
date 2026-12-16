@@ -205,18 +205,20 @@ export let seen = (history: History, said: unknown): boolean =>
   !history.rows.length || str(said) == seal(history)
 
 /** What a send path answers instead of sending until the writer has read the
- * person's history: the history, the draft, and how to send it. */
+ * person's history: how to send it, the history, and the draft. The mark
+ * leads, so a long history shortened to its first lines (@yaks/context's
+ * preview) still shows it. */
 export let review = (
   history: History,
   draft: string,
   id?: (b: Bundle) => string,
 ): string =>
   [
-    'Not sent yet. Here is everything this person was sent in the last ' +
-    'week (or their last 10 messages), with their replies, oldest first. ' +
-    'Read it: if your message repeats something, crowds them, or answers ' +
-    'what was already answered, change or drop it. To send, call again ' +
-    `with seen="${seal(history)}".`,
+    `Not sent yet. To send, call again with seen="${seal(history)}" once ` +
+    'you have read what follows: everything this person was sent in the ' +
+    'last week (or their last 10 messages), with their replies, oldest ' +
+    'first. If your message repeats something, crowds them, or answers ' +
+    'what was already answered, change or drop it.',
     '',
     told(history, id),
     '',
