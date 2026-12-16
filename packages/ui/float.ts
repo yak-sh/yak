@@ -176,13 +176,15 @@ export let tips = (
   let host: Element | null = null
   let cancel: (() => void) | undefined
   let drop: (() => void) | undefined
+  let visible = (node: Element) =>
+    node.isConnected && node.checkVisibility?.() !== false
   let sideOf = (node: Element) =>
     doc.defaultView?.getComputedStyle?.(node).getPropertyValue('--tip-side')
       ?.trim()
   let follow = () => {
     if (!host) return
     let side = sideOf(host)
-    if (!host.isConnected || side == 'none') return hide()
+    if (!visible(host) || side == 'none') return hide()
     place(tip, host.getBoundingClientRect(), side == 'right' ? side : 'above')
   }
   let describe = (node: Element, on: boolean) => {
@@ -214,8 +216,7 @@ export let tips = (
     host = next
     if (!next) return
     cancel = clock.after(wait, () => {
-      if (!host?.isConnected) return
-      if (sideOf(host) == 'none') return hide()
+      if (!host || !visible(host) || sideOf(host) == 'none') return hide()
       // Stay in the dialog's or popover's accessible scope, then above it in
       // the top layer.
       let layer = host.closest('dialog[open], [popover]') ?? main
@@ -289,7 +290,10 @@ export let tips = (
     let { clientX: x, clientY: y } = e
     let still = hover?.x == x && hover?.y == y
     // Press styling and redraws can dispatch out/over without moving the mouse.
-    if (hover?.steady && still && (e.type != 'pointerout' || e.relatedTarget)) {
+    if (
+      hover?.steady && still && (e.type != 'pointerout' || e.relatedTarget) &&
+      visible(hover.node)
+    ) {
       return
     }
     if (e.type != 'pointermove' || hover?.steady) {

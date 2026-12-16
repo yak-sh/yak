@@ -266,6 +266,24 @@ test('a hovered tooltip stays open through a click, focus changes and a redraw',
   assertEquals(shown(), null)
 })
 
+test('a control hidden by its own action loses its open or pending tooltip', async () => {
+  let { document, button, mouse, shown, time } = await hovered()
+  let visible = true
+  button.checkVisibility = () => visible
+  mouse('pointerdown')
+  visible = false
+  mouse('pointerout', button, 20, document.body)
+  assertEquals(shown(), null)
+  assertEquals(button.getAttribute('aria-describedby'), 'help')
+
+  visible = true
+  mouse('pointerover')
+  mouse('pointerdown')
+  visible = false
+  await time.advance(300)
+  assertEquals(shown(), null)
+})
+
 test('an opened popover dismisses the trigger tooltip until the mouse returns', async () => {
   let { document, button, mouse, fire, time, shown } = await hovered(
     '<button data-tip="More" popovertarget="menu">⋯</button><div popover id="menu"></div>',
