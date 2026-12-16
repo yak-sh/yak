@@ -5,7 +5,7 @@ import { system as systemClock } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { absolute } from '@yaks/file/local'
-import { accountEid, ACCOUNTS } from '@yaks/model'
+import { accountEid, ACCOUNTS, exhausted } from '@yaks/model'
 import { freed, freest, type Reading } from '@yaks/model/route'
 import { line } from '@yaks/query'
 
@@ -268,6 +268,43 @@ let localRunner = async (g: Graph, provider: unknown) => {
   return Object.hasOwn(ACCOUNTS, runner) ? runner : undefined
 }
 
+// A provider that runs no CLI here but spends another's plan
+// (`provider.plan`: `openai` signed in with a ChatGPT grant spends Codex's)
+// has no account to choose, so it asks nothing once a window of that plan's
+// account here reads used up: past it, every request spends paid credits.
+let planUsedUp = async (
+  g: Graph,
+  provider: unknown,
+  now: number,
+  login?: (runner: string) => string | undefined,
+): Promise<string | undefined> => {
+  if (!provider || !g.vocab.comp('rate_limit')) return
+  let plan = comp(
+    (await g.get([String(provider)], ['provider']))[0],
+    'provider',
+  )
+    ?.plan
+  if (!plan) return
+  let name = String(
+    comp((await g.get([String(plan)], ['provider']))[0], 'provider')?.name ??
+      'its',
+  )
+  let home = Object.hasOwn(ACCOUNTS, name) ? login?.(name) : undefined
+  let readings = (await g.read(
+    line`.rate_limit.provider=${String(plan)} .fields=rate_limit`,
+  )).map((b) => b.rate_limit as Reading)
+  let used = exhausted(
+    readings.filter((r) =>
+      !r.model && (!home || r.account == accountEid(home))
+    ),
+    now,
+  )
+  return used &&
+    `${name}'s plan has used ${used.used}% of a window that resets ` +
+      `${used.resets ?? 'at a time it did not say'}; past its limit every ` +
+      'request spends paid credits.'
+}
+
 /** Whether a local process model has no account to run on: the one its
  * `using` names is full or withdrawn from runs, or the offered one is full.
  * Remote machines, recordings and transports that do not use a local CLI
@@ -324,7 +361,11 @@ export let accountUsing = async (
   login?: (runner: string) => string | undefined,
 ): Promise<{ using?: Comp; home?: string; spent?: string }> => {
   let runner = await localRunner(g, using?.provider)
-  if (!using || !runner) return { using }
+  if (!using) return { using }
+  if (!runner) {
+    let spent = await planUsedUp(g, using.provider, now, login)
+    return spent ? { using, spent } : { using }
+  }
   let own = login?.(runner)
   let rows = await offeredTo(g, runner, now, own)
   let realtime = using.realtime === true

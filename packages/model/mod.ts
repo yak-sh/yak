@@ -156,6 +156,7 @@ export {
   ACCOUNTS,
   creditOverage,
   dry,
+  exhausted,
   limitEid,
   limitRows,
   metering,

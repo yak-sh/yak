@@ -134,3 +134,41 @@ test('a woken run on an account since withdrawn has none to go on with', async (
   equal(await accountFull(g, { provider: claude, account: own }, NOW), true)
   equal(await accountFull(g, { provider: claude, account: teams }, NOW), false)
 })
+
+test('a provider that spends another plan asks nothing once a window of that plan is used up', async () => {
+  let { g, codex, sign } = await box()
+  let plan = identityEid('provider', ['codex'])
+  let reading = mint()
+  let read = (used: number) => ({
+    entity: { eid: reading },
+    rate_limit: {
+      provider: plan,
+      account: accountEid('/u/.codex'),
+      window: 10080,
+      used,
+      resets: '2026-11-18T00:00:00Z',
+    },
+  })
+  await g.apply([
+    { entity: { eid: plan }, provider: { name: 'codex' } },
+    {
+      entity: { eid: codex },
+      provider: { name: 'openai', transport: 'http', plan },
+    },
+    read(99),
+  ])
+  equal((await sign({ provider: codex })).spent, undefined)
+  await g.apply([read(100)])
+  equal(
+    (await sign({ provider: codex })).spent,
+    "codex's plan has used 100% of a window that resets " +
+      '2026-11-18T00:00:00Z; past its limit every request spends paid credits.',
+  )
+  // Once the window resets, it asks again.
+  let reset = read(100)
+  await g.apply([{
+    ...reset,
+    rate_limit: { ...reset.rate_limit, resets: '2026-11-13T00:00:00Z' },
+  }])
+  equal((await sign({ provider: codex })).spent, undefined)
+})

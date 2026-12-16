@@ -108,9 +108,29 @@ let DRY = new Set([
 export let dry = (
   e: { code?: string; limits?: Limit[] },
   now: number = Date.now(),
-): boolean =>
-  DRY.has(e.code ?? '') ||
-  !!e.limits?.some((l) =>
+): boolean => DRY.has(e.code ?? '') || !!exhausted(e.limits ?? [], now)
+
+/**
+ * The first reading of a window used up that has not reset by `now`: past
+ * it, a plan that allows overage spends paid credits on every request, so
+ * nothing more is asked of it until it resets.
+ *
+ * ```ts
+ * import { exhausted } from './limits.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let now = Date.parse('2026-12-16T18:30:00Z')
+ * let week = { window: 10080, used: 100, resets: '2026-12-22T16:21:27Z' }
+ * equal(exhausted([{ ...week, used: 99 }, week], now), week)
+ * equal(exhausted([{ ...week, resets: '2026-12-16T18:00:00Z' }], now), undefined)
+ * equal(exhausted([{ ...week, used: 99 }], now), undefined)
+ * ```
+ */
+export let exhausted = <T extends Pick<Limit, 'used' | 'resets'>>(
+  limits: readonly T[],
+  now: number = Date.now(),
+): T | undefined =>
+  limits.find((l) =>
     l.used >= 100 && !(l.resets && Date.parse(l.resets) <= now)
   )
 

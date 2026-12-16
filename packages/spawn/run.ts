@@ -62,6 +62,7 @@ import {
   accounted,
   CLAIM,
   cleanEnd,
+  codexRollout,
   latestRequest,
   parked,
   planWait,
@@ -81,8 +82,20 @@ import {
   waitsOnPlans,
 } from '@yaks/session'
 import { pull, recount, type Tail, tail } from '@yaks/session/tail'
-import { home as signedIn, moveThread } from '@yaks/session/files'
-import { accountEid, accountHome, resetSaid, signingIn } from '@yaks/model'
+import {
+  home as signedIn,
+  moveThread,
+  rollouts,
+  transcriptsOf,
+} from '@yaks/session/files'
+import {
+  accountEid,
+  accountHome,
+  exhausted,
+  limitRows,
+  resetSaid,
+  signingIn,
+} from '@yaks/model'
 import { cached } from '@yaks/session/usage'
 import { kept } from '@yaks/session/service'
 import {
@@ -185,6 +198,9 @@ export type Opts = {
   clock?: Clock
   /** the Claude usage cache directory */
   usage?: string
+  /** how often a running run's plan readings are looked at (ms, default
+   * 10_000): one whose account has used up a window is cut off ({@link endAtLimit}) */
+  capped?: number
   /** mint an entry's eid (default a uuid) */
   mint?: () => string
   /** where a failure that has nobody to throw at goes: the host's tracker
@@ -618,6 +634,7 @@ export let follow = async (
 ): Promise<void> => {
   let poll = o.poll ?? 250
   let t: Tail | undefined = run.tail
+  let looked = 0
   while (!o.signal?.aborted) {
     let wait = poll
     try {
@@ -625,6 +642,11 @@ export let follow = async (
       let row = await ran(g, session)
       let over = comp(row, EXIT) != null
       await pull(g, t, read, { final: over, report: told(o) })
+      if (!over && Date.now() - looked >= (o.capped ?? CAPPED)) {
+        looked = Date.now()
+        let used = await usedUp(g, session, o)
+        if (used) await endAtLimit(g, session, used, o)
+      }
       if (over) {
         let now = await ran(g, session)
         let pid = (b?: Bundle) => comp(b, PROCESS)?.pid
@@ -652,6 +674,107 @@ export let follow = async (
     }
     await sleep(wait, o.signal)
   }
+}
+
+const CAPPED = 10_000
+
+type Used = { window: number; used: number; resets?: string; model?: string }
+
+// The rollout file of each Codex thread a run is on, once found.
+let rolloutOf = new Map<string, string>()
+
+// Codex's CLI says its plan's limits only in the rollout it keeps of the
+// thread, never on the stream a run prints, so a Codex run's newest reading
+// is read from there and kept as its account's.
+let rolloutLimits = async (
+  g: Graph,
+  session: string,
+  job: Asked,
+  dir: string,
+): Promise<void> => {
+  let thread = comp((await g.get([session], [SESSION]))[0], SESSION)?.id
+  if (typeof thread != 'string') return
+  let path = rolloutOf.get(thread) ??
+    (await rollouts(transcriptsOf({ runner: 'codex', dir })))
+      .find((f) => f.id == thread)?.path
+  if (!path) return
+  rolloutOf.set(thread, path)
+  let text = disk.tailTextSync(path, 256 * 1024)?.text ?? ''
+  let read = accounted(metered(codexRollout, job), accountEid(dir))
+  for (let l of text.split('\n').reverse()) {
+    let e: Record<string, unknown>
+    try {
+      e = JSON.parse(l)
+    } catch {
+      continue
+    }
+    let said = read(e)
+    if (!said.limits?.length) continue
+    let rows = limitRows(said.limits, said.at).filter((b) => b.rate_limit)
+    await g.apply(rows, { trusted: true, stamp: false })
+    return
+  }
+}
+
+// A window of its plan a running run's account has used up, and has not
+// reset: past it, a plan that allows overage spends paid credits on every
+// turn. A limit on one model counts only for the model the run asked.
+let usedUp = async (
+  g: Graph,
+  session: string,
+  o: Opts,
+): Promise<Used | undefined> => {
+  if (!g.vocab.comp('rate_limit')) return
+  let job = await launchedJob(g, session)
+  let adapter = adapterOf(job, o)
+  if (!job || job.recorded || !adapter?.account) return
+  let env = runEnv(adapter, job, o)
+  let dir = signedIn(adapter.account, { get: (name) => env[name] })
+  if (!dir) return
+  if (adapter.account == 'codex') await rolloutLimits(g, session, job, dir)
+  let readings = (await g.read(
+    line`.rate_limit.account=${accountEid(dir)} .fields=rate_limit`,
+  )).map((b) => b.rate_limit as Used)
+  return exhausted(
+    readings.filter((r) => !r.model || r.model == job.ask.to),
+    (o.clock ?? systemClock).now(),
+  )
+}
+
+/**
+ * Cut a running run off at its plan's limit, before another turn spends paid
+ * credits: its transcript says the plan refused it (`rate_limit`) and its
+ * process is ended. It then ends as any run its plan's limit ended does: it
+ * goes on in another account with room, or waits on budget for its operator
+ * to resume it once one has room ({@link finish}).
+ */
+let endAtLimit = async (
+  g: Graph,
+  session: string,
+  used: Used,
+  o: Opts,
+): Promise<void> => {
+  let request = proc(await ran(g, session))?.request
+  if (!request) return
+  let hours = used.window % 60 == 0 ? used.window / 60 : undefined
+  let span = used.window == 10080
+    ? 'week'
+    : hours
+    ? `${hours} hours`
+    : `${used.window} minutes`
+  await g.apply([{
+    entity: { eid: derivedEid(`spawn used up ${request}`) },
+    entry: { session },
+    refusal: { code: 'rate_limit' },
+    content: {
+      body: `Its account has used ${used.used}% of its ${span}` +
+        (used.resets ? `, which resets ${used.resets}` : '') +
+        ". Past its plan's limit every turn spends paid credits, so the run " +
+        'was ended before its next one.',
+    },
+    output: { source: session },
+  }], { trusted: true })
+  loose(o, down(g, session, o))
 }
 
 /** One run of a session, as its reader needs it. */
@@ -1057,8 +1180,11 @@ export let finish = async (
     if (next == 'restart') return true
     let row = await ran(g, session)
     let code = comp(row, EXIT)?.code
+    // A run cut off at its plan's limit (`endAtLimit`) was signalled to end, and
+    // goes on like any other its plan's limit ended.
     if (
-      !row?.stop && ![129, 130, 143].includes(Number(code)) &&
+      !row?.stop &&
+      (next == 'limit' || ![129, 130, 143].includes(Number(code))) &&
       await requested(g, session)
     ) {
       return true
@@ -1378,7 +1504,8 @@ let ended = async (
   // A shell or service manager can ask the provider to stop without writing
   // through session_stop. These signals request termination; SIGKILL and
   // crash signals still report a failure.
-  let stopped = !!row?.stop || [129, 130, 143].includes(code ?? 0)
+  let signalled = [129, 130, 143].includes(code ?? 0)
+  let stopped = !!row?.stop || signalled
   let reboot = exit?.reason == 'reboot'
   if (reboot && !stopped && request) {
     await restart(g, session, request, o)
@@ -1387,6 +1514,8 @@ let ended = async (
   if (await answered(g, session, request)) return undefined
   let said = code === 0 ? undefined : await refused(g, session, seq(request))
   let no = declined(said?.code)
+  // A run cut off at its plan's limit (`endAtLimit`) was signalled, not asked, to end.
+  if (signalled && !row?.stop && no == DECLINED.rate_limit) stopped = false
   // An unreachable provider gets one retry before its failure is reported.
   let again = !stopped && no == DECLINED.server_error &&
     !await retried(g, request)
