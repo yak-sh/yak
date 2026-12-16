@@ -376,13 +376,13 @@ export let mountTalk = (
     if (!held) return then()
     let { task } = held
     let lines = kept()
-    let keys = threads(task) ? covering(lines, app?.slug, id) : []
+    let keys = threads(task) ? covering(lines, id) : []
     let changes: Bundle[] = keys.map((key) => ({
       entity: { eid: replyFold(task, key) },
       Disclosure: { open: true },
     }))
-    // A group is named by its first visible row. Draw the window that
-    // covering() used, including any earlier rows read with this message.
+    // Draw the window that covering() used, including any earlier rows read
+    // with this message.
     let reader = state(task)
     if (lines.length > (conversingOf(reader).take ?? TAKE)) {
       changes.push(conversed(reader, { take: lines.length }))

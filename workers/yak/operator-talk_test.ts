@@ -77,6 +77,9 @@ let page = (
     hash: string
     query: NonNullable<Parameters<typeof mountTalk>[0]['query']>
   },
+  // A pane its lines fill, read far from its top, so nothing earlier is
+  // brought to fill it.
+  filled = false,
 ) => {
   let find = chat && conversationSearch()
   let { document, Event } = parseHTML(
@@ -113,6 +116,16 @@ let page = (
     retry: (request) => Promise.resolve(void retries.push(request)),
     onError: (e) => void errors.push(e.message),
     clock: () => at,
+    ...filled
+      ? {
+        pane: () =>
+          Object.assign(document.createElement('div'), {
+            scrollTop: 5000,
+            clientHeight: 500,
+            scrollHeight: 10000,
+          }),
+      }
+      : {},
     ...chat
       ? {
         threaded: beside === true
@@ -695,7 +708,7 @@ test('a reply under the words it answers quotes none, past its steps too', () =>
   }
 })
 
-test('the app view opens its replies and folds other messages in place', () => {
+test('the conversation shows every message, each named for its app, a thread’s earlier replies folded', () => {
   let lines = [
     asked,
     entry('aside', 2, { content: { body: 'Can I share the garden?' } }),
@@ -719,53 +732,17 @@ test('the app view opens its replies and folds other messages in place', () => {
     progress: to,
     answer: to,
   })
-  let fold = (name: string) =>
-    [...p.box.querySelectorAll('summary')].find((s) =>
-      s.textContent?.includes(name)
-    )?.closest('details')
-  let others = fold('1 message about other things')!
-  let aside = p.box.querySelector('#row-aside')!
-  equal(others.hasAttribute('open'), false)
-  equal(aside.hasAttribute('data-folded'), true)
-  act(() => {
-    others.open = true
-    others.dispatchEvent(new p.Event('toggle'))
-  })
-  equal(others.hasAttribute('open'), true)
-  equal(aside.hasAttribute('data-folded'), false)
-  equal(fold('2 replies')?.hasAttribute('open'), true)
-  equal(
-    p.box.querySelector('#row-progress')?.hasAttribute('data-folded'),
-    false,
-  )
-  let quoted = (id: string) => {
-    let links = p.box.querySelectorAll('.Transcript_Quote')
-    equal(links.length, 1)
-    let link = links[0]
-    equal(link.closest('.Transcript_Row')?.id, 'row-' + id)
-    equal(link.getAttribute('href'), '#row-asked')
-    equal([...link.children].map((e) => e.textContent), [
-      'You',
-      'Find the recipe',
-    ])
-  }
-  quoted('progress')
-  let all = Array.from(p.box.querySelectorAll('button')).find((button) =>
-    button.textContent == 'All messages'
-  )!
-  let rows = () => [...p.box.querySelectorAll('[id^="row-"]')]
-  let drawn = rows()
-  act(() => void all.dispatchEvent(new p.Event('click', { bubbles: true })))
-  equal(fold('1 message about other things'), undefined)
-  // Each line keeps its row whichever view shows it.
-  equal(rows().every((row, i) => row == drawn[i]), true)
-  equal(rows().length, drawn.length)
-  equal(fold('2 replies')?.hasAttribute('open'), false)
-  equal(
-    p.box.querySelector('#row-progress')?.hasAttribute('data-folded'),
-    true,
-  )
-  quoted('answer')
+  let rows = [...p.box.querySelectorAll('[id^="row-"]')]
+  equal(rows.some((row) => row.hasAttribute('data-folded')), true)
+  equal(p.box.querySelector('#row-aside')?.hasAttribute('data-folded'), false)
+  equal(p.box.querySelector('[aria-label="Conversation view"]'), null)
+  let replies = [...p.box.querySelectorAll('summary')].find((s) =>
+    s.textContent?.includes('2 replies')
+  )?.closest('details')
+  equal(replies?.hasAttribute('open'), false)
+  let quote = p.box.querySelector('.Transcript_Quote')!
+  equal(quote.closest('.Transcript_Row')?.id, 'row-answer')
+  equal(quote.getAttribute('href'), '#row-asked')
   let label = p.box.querySelector('#row-asked .Transcript_Origin')!
   let link = label.querySelector('a')!
   equal(label.textContent, 'You, in Recipe Box')
@@ -774,41 +751,17 @@ test('the app view opens its replies and folds other messages in place', () => {
   equal(p.box.querySelector('#row-aside .Transcript_Origin'), null)
 })
 
-test('inside an app, its own messages go without its name', () => {
-  let origin = { title: 'Recipe Box', icon: '/icon.png', href: '/recipes' }
-  using p = page(
-    [asked, answer],
-    undefined,
-    undefined,
-    undefined,
-    'new',
-    {
-      asked: { app: 'recipes', origin },
-      answer: { to: asked.entity.eid, app: 'recipes', origin },
-    },
-    'inside',
-  )
-  equal(p.box.querySelector('#row-asked') != null, true)
-  equal(p.box.querySelector('.Transcript_Origin'), null)
-})
-
-test('opening a conversation match beside an app reveals the folded message and leaves search', () => {
+test('opening a conversation match shows its message and leaves search', () => {
   using p = page([asked, answer], undefined, undefined, undefined, 'new', {
     asked: { app: 'garden' },
     answer: { app: 'recipes' },
   })
   let view = p.box.ownerDocument
   let field = view.querySelector<HTMLInputElement>('header input[type=search]')!
-  let row = p.box.querySelector('#row-asked')!
-  equal(row.hasAttribute('data-folded'), true)
   field.value = 'recipe'
   field.dispatchEvent(new p.Event('input', { bubbles: true }))
   view.querySelector<HTMLAnchorElement>('#conversation-results a')!.click()
-  equal([field.value, row.hasAttribute('data-folded'), p.box.hidden], [
-    '',
-    false,
-    false,
-  ])
+  equal([field.value, p.box.hidden], ['', false])
 })
 
 test('choosing an app threads the conversation without drawing a line again', () => {
@@ -837,50 +790,35 @@ test('choosing an app threads the conversation without drawing a line again', ()
   equal(p.box.querySelector('.Transcript_Quote'), null)
   act(() => p.talk.focus({ slug: 'recipes', title: 'Recipe Box' }))
   equal(p.box.querySelector('.Transcript_Quote') != null, true)
-  equal(p.box.querySelector('#row-aside')?.hasAttribute('data-folded'), true)
   equal(rows().length, drawn.length)
   equal(rows().every((row) => drawn.includes(row)), true)
 })
 
-test('jumping from a reply reveals the original in a separate closed group', () => {
-  let aside = entry('aside', 2, { content: { body: 'And the soup?' } })
-  using p = page(
-    [asked, aside, answer],
-    undefined,
-    undefined,
-    undefined,
-    'new',
-    {
-      asked: { app: 'garden' },
-      aside: { app: 'recipes' },
-      answer: { app: 'garden', to: 'asked', quote: 'Find the recipe' },
-    },
-  )
-  let link = p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote')!
-  let group = [...p.box.querySelectorAll('details')].at(-1)!
-  act(() => {
-    group.open = true
-    group.dispatchEvent(new p.Event('toggle'))
-  })
-  equal(link.closest('[data-folded]'), null)
-  let row = p.box.querySelector('#row-asked')!
-  equal(row.hasAttribute('data-folded'), true)
-  let seen = false
-  row.scrollIntoView = () => seen = !row.hasAttribute('data-folded')
-  act(() => link.click())
-  equal(seen, true)
-})
-
-test('jumping to earlier words loads the original past a closed group', async () => {
+test('jumping to earlier words loads the original before the drawn lines', async () => {
   let aside = entry('aside', 3, { content: { body: 'And the soup?' } })
   let earlier = store(
     [asked, entry('old', 2, { content: { body: 'Bread?' } })],
     1,
   )
-  using p = page([aside, answer], earlier.older, undefined, undefined, 'new', {
-    aside: { app: 'garden' },
-    answer: { app: 'recipes', to: 'asked', toSeq: 1, quote: 'Find the recipe' },
-  })
+  using p = page(
+    [aside, answer],
+    earlier.older,
+    undefined,
+    undefined,
+    'new',
+    {
+      aside: { app: 'garden' },
+      answer: {
+        app: 'recipes',
+        to: 'asked',
+        toSeq: 1,
+        quote: 'Find the recipe',
+      },
+    },
+    false,
+    undefined,
+    true,
+  )
   await act(() => tick())
   equal(earlier.asked, [])
   p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote')!.click()
@@ -1014,6 +952,9 @@ test('a missing original never reads past its own history window', async () => {
       'said-3': { app: 'garden' },
       answer: { app: 'recipes', to: 'gone', toSeq: 3, quote: 'Missing' },
     },
+    false,
+    undefined,
+    true,
   )
   p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote')!.click()
   await act(() => tick())

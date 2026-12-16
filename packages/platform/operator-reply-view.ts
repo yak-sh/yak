@@ -1,11 +1,6 @@
 import { createElement as h, type ReactNode } from 'react'
-import { Button, type MessageApp, More, Transcript } from '@yaks/ui/parts'
-import {
-  type DatedRow,
-  datedRows,
-  type Line,
-  type RowAs,
-} from '@yaks/ux/conversation'
+import { type MessageApp, More, Transcript } from '@yaks/ui/parts'
+import { type DatedRow, datedRows, type Line } from '@yaks/ux/conversation'
 import type { ChatMark } from './operator-replies.ts'
 
 export type ChatLine = Line & { chat?: ChatMark }
@@ -26,7 +21,7 @@ let follows = (shown: ChatLine[], thread: ChatLine[]) => {
 }
 
 /** Which folds the replies draw are open, each by its key: a thread's
- * replies, and a run of messages about other things. A fold the page holds
+ * replies. A fold the page holds
  * nothing of is as `otherwise` says. */
 export type Folded = {
   open: (key: string, otherwise: boolean) => boolean
@@ -58,7 +53,6 @@ let drawThread = (
   now: number,
   folded: Folded,
   divider?: ReactNode,
-  { hidden }: RowAs = {},
 ): ReactNode[] => {
   let latest = lines.at(-1)!
   let { chat } = latest
@@ -73,7 +67,7 @@ let drawThread = (
   let head = earlier.length
     ? h(
       Transcript.Row,
-      { key, mod: 'thread', 'data-folded': hidden ? '' : undefined },
+      { key, mod: 'thread' },
       divider,
       fold(folded, key, open, `${lines.length} replies`),
     )
@@ -82,16 +76,18 @@ let drawThread = (
     head,
     ...datedRows(
       earlier,
-      (b, time) => row(answer(b), time, { hidden: hidden || !open }),
+      (b, time) => row(answer(b), time, { hidden: !open }),
       now,
       latest.at,
     ),
-    row(answer(latest), head ? undefined : divider, { hidden }),
+    row(answer(latest), head ? undefined : divider),
   ]
 }
 
 type Item = { line: ChatLine; thread?: ChatLine[]; at?: string }
-let groupsOf = (lines: ChatLine[], app?: string) => {
+
+// Each line once, a thread of replies drawn at its newest.
+let itemsOf = (lines: ChatLine[]): Item[] => {
   let byRequest = new Map<string, ChatLine[]>()
   for (let b of lines) {
     let to = b.chat?.to
@@ -100,152 +96,51 @@ let groupsOf = (lines: ChatLine[], app?: string) => {
     thread.push(b)
     byRequest.set(to, thread)
   }
-  let groups: { at?: string; items: Item[]; other: boolean }[] = []
-  for (let b of lines) {
+  return lines.flatMap((b) => {
     let thread = b.chat?.to ? byRequest.get(b.chat.to) : undefined
-    if (thread && thread.at(-1) != b) continue
-    let item = { line: b, thread, at: b.at }
-    let other = !!app && b.chat?.app != app
-    let last = groups.at(-1)
-    if (other && last?.other) last.items.push(item)
-    else groups.push({ at: b.at, items: [item], other })
-  }
-  return groups.flatMap(({ at, items, other }) => {
-    let count = other
-      ? items.reduce(
-        (sum, b) =>
-          sum +
-          (b.thread?.length ?? Number(!!b.line.chat && !b.line.chat.work)),
-        0,
-      )
-      : 0
-    return count ? [{ at, items, count }] : items.map((item) => ({
-      at: item.at,
-      items: [item],
-      count: 0,
-    }))
+    return thread && thread.at(-1) != b ? [] : [{ line: b, thread, at: b.at }]
   })
 }
 
-let otherKey = (items: Item[]) => 'other-' + items[0].line.id
 let replyKey = (line: ChatLine) => 'reply-' + (line.chat?.to ?? line.id)
 
 /** Open the folds containing a message reached by its address. */
-export let covering = (
-  lines: ChatLine[],
-  app: string | undefined,
-  id: string,
-): string[] => {
-  for (let { items, count } of groupsOf(lines, app)) {
-    let item = items.find(({ line, thread }) =>
-      line.id == id || thread?.some((b) => b.id == id)
-    )
-    if (item) {
-      return [
-        ...count ? [otherKey(items)] : [],
-        ...item.line.id != id ? [replyKey(item.line)] : [],
-      ]
+export let covering = (lines: ChatLine[], id: string): string[] => {
+  for (let { line, thread } of itemsOf(lines)) {
+    if (line.id != id && thread?.some((b) => b.id == id)) {
+      return [replyKey(line)]
     }
   }
   return []
 }
 
-/** Thread and app grouping over the visible transcript, in display order.
- * Every line keeps its row in the one list whether an app is chosen or not,
- * and however its lines are threaded, so choosing one draws no line again: a
- * fold (a thread's earlier replies, a run of messages about other things) is
- * a row before the rows it folds, which stand hidden while it is closed. */
+/** Thread grouping over the visible transcript, in display order. Every
+ * line keeps its row in the one list however its lines are threaded, so
+ * opening a thread draws no line again: a thread's earlier replies fold
+ * under a row before them, which stand hidden while it is closed. A
+ * `focused` view (one app's own messages) opens its threads. */
 export let displayReplies = (
   shown: Line[],
   row: DatedRow<Line>,
   now: number,
   folded: Folded,
-  app?: string,
+  focused = false,
 ): ReactNode[] => {
   let lines: ChatLine[] = shown
-  let draw = ({ line, thread }: Item, divider?: ReactNode, as?: RowAs) =>
-    thread
-      ? drawThread(
-        thread,
-        row,
-        !!app,
-        !follows(lines, thread),
-        now,
-        folded,
-        divider,
-        as,
-      )
-      : row(line, divider, as)
   return datedRows(
-    groupsOf(lines, app),
-    ({ at, items, count }, time) => {
-      if (!count) return draw(items[0], time)
-      let key = otherKey(items)
-      let open = folded.open(key, false)
-      return [
-        h(
-          Transcript.Row,
-          { key },
-          time,
-          fold(
-            folded,
-            key,
-            open,
-            `${count} message${count == 1 ? '' : 's'} about other things`,
-          ),
-        ),
-        ...datedRows(
-          items,
-          (item, divider) => draw(item, divider, { hidden: !open }),
+    itemsOf(lines),
+    ({ line, thread }, time) =>
+      thread
+        ? drawThread(
+          thread,
+          row,
+          focused,
+          !follows(lines, thread),
           now,
-          at,
-        ),
-      ]
-    },
+          folded,
+          time,
+        )
+        : row(line, time),
     now,
-    // A group's rows and a thread's, each in the one list.
-  ).flat(2)
+  ).flat()
 }
-
-export let replyViews = (
-  app: AppView,
-  all: boolean,
-  change: (all: boolean) => void,
-) =>
-  h(
-    'div',
-    {
-      className: 'OperatorReply_Views',
-      role: 'group',
-      'aria-label': 'Conversation view',
-    },
-    h(Button, {
-      type: 'button',
-      mod: all ? undefined : 'quiet',
-      'aria-pressed': String(all),
-      onClick: () => change(true),
-    }, 'All messages'),
-    h(Button, {
-      type: 'button',
-      mod: all ? 'quiet' : undefined,
-      'aria-pressed': String(!all),
-      onClick: () => change(false),
-    }, app.title || app.slug),
-  )
-
-export let replyStyle = h(
-  'style',
-  null,
-  `
-.OperatorReply_Views {
-  display: flex;
-  gap: .375rem;
-  flex-wrap: wrap;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding-block: .25rem;
-  background: var(--bg);
-}
-`,
-)

@@ -15,14 +15,12 @@
 //
 // `Talk`, `heard`, `reread` and `prior` are pure; operator-talk-browser.ts
 // reads what the server drew (`parsed`) and mounts it (`mountTalk`).
-import { createElement as h, Fragment } from 'react'
+import { createElement as h } from 'react'
 import type { ChatMark } from './operator-replies.ts'
 import {
   type AppView,
   displayReplies,
   type Folded,
-  replyStyle,
-  replyViews,
 } from './operator-reply-view.ts'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -186,17 +184,8 @@ export let Talk = (
   let take = conversingOf(rest.e).take ?? TAKE
   let before = earlier +
     Math.max(0, lines.filter((l) => !l.transient).length - take)
-  let app = threaded?.app
-  let focus = app &&
-    rest.state?.(derivedEid(['All messages', task, app.slug].join('|')))
-  let all = (focus?.Disclosure as { open?: boolean } | undefined)?.open === true
-  let select = (open: boolean) => {
-    if (!app) return
-    rest.onChange({
-      entity: { eid: derivedEid(['All messages', task, app.slug].join('|')) },
-      Disclosure: { open },
-    })
-  }
+  // A view inside an app shows that app's own messages, threads open.
+  let inside = threaded?.onlyApp ? threaded.app?.slug : undefined
   // The folds the replies draw, open or closed in the page graph.
   let foldAt = (key: string) => replyFold(task, key)
   let folded: Folded = {
@@ -208,32 +197,16 @@ export let Talk = (
       rest.onChange({ entity: { eid: foldAt(key) }, Disclosure: { open } }),
   }
   let display: ConversationProps['display'] = threaded
-    ? (shown, row, now) =>
-      displayReplies(
-        shown,
-        row,
-        now,
-        folded,
-        all ? undefined : app?.slug,
-      )
+    ? (shown, row, now) => displayReplies(shown, row, now, folded, !!inside)
     : undefined
   return h(Conversation, {
     ...rest,
     ...threaded
       ? {
-        beforeLines: h(
-          Fragment,
-          null,
-          replyStyle,
-          app && !threaded.onlyApp ? replyViews(app, all, select) : null,
-        ),
         display,
       }
       : {},
-    lines: origins(
-      quoted(lines, called),
-      threaded?.onlyApp ? app?.slug : undefined,
-    ),
+    lines: origins(quoted(lines, called), inside),
     news,
     earlier,
     more,
