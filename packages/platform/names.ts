@@ -200,6 +200,7 @@ export let RESERVED: Set<string> = new Set([
 export let ROOT: Set<string> = new Set([
   // The apex's own pages and doors (workers/yak apex.ts).
   'acceptable-use',
+  'agent',
   'approve',
   'build',
   'churches',

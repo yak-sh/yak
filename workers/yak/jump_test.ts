@@ -62,7 +62,9 @@ let search = async (
   return response.json()
 }
 let open = async (href: string, cookie?: string) => {
-  let response = await get(href, cookie)
+  let response = await k.at(k.host, href, {
+    headers: { accept: 'text/html', ...cookie ? { cookie } : {} },
+  })
   assertEquals(response.status, 200, href)
   let { document } = parseHTML(await response.text())
   assert(document.querySelector('script[src$="/_jump.js"]'), href)
@@ -73,7 +75,7 @@ test('a visitor can search from guide pages and a signed-in person from a Profil
   let pages = await search('pages')
   let profile = managePath('profile')
   assert(!pages.some((d) => d.href.startsWith(profile)))
-  for (let path of ['/', '/docs/querying']) {
+  for (let path of ['/', '/docs/querying', '/agent']) {
     let result = pages.find((d) => d.href == path)
     assert(result, path)
     await open(result.href)
