@@ -81,9 +81,9 @@
   /* Lighter ink on the accent needs more contrast than a plain face. */
   --press-brighten: 4%;
   --button-ink: var(--bg);
-  --button-line: var(--accent);
+  --button-line: var(--button-fill);
   --button-fill: var(--accent);
-  background: var(--accent);
+  background: var(--button-fill);
 }
 /* a glyph that waits for the pointer */
 .Button-quiet {

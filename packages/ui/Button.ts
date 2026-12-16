@@ -62,12 +62,16 @@ export let native = (c: Colors): Native => ({
   Button: { color: c.accent, paddingHorizontal: 16 },
   'Button-add': { color: c.muted },
   'Button-danger': { color: c.negative },
-  'Button-go': { backgroundColor: c.accent, color: c.bg },
+  'Button-go': {
+    backgroundColor: c.accent,
+    borderColor: c.accent,
+    color: c.bg,
+  },
   'Button-quiet': { color: c.muted, paddingHorizontal: 6 },
 })
 
 // Hold the same action in each state so the guide shows how its face moves.
-let states = (label: string, text: string, mod?: string): Specimen[] => {
+let states = (label: string, text: string, mod?: Props['mod']): Specimen[] => {
   let sample = (state?: string) =>
     h(Button, { type: 'button', mod, 'data-example': state }, text)
   return [
@@ -81,6 +85,7 @@ let states = (label: string, text: string, mod?: string): Specimen[] => {
 export let specimens = (): Specimen[] => [
   ...states('Button', 'Send'),
   ...states('Button-go', 'Save', 'go'),
+  ...states('Button-go Button-danger', 'Delete', ['go', 'danger']),
   ['Native button', h('button', { type: 'button' }, 'Send')],
   ['Submit', h('input', { type: 'submit', value: 'Save changes' })],
   ['Button-add', h(Button, { type: 'button', mod: 'add' }, '+ component')],

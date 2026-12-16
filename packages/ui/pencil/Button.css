@@ -34,6 +34,7 @@
   /* Lighter ink on the accent needs more contrast than a plain face. */
   --press-brighten: 4%;
   --button-fill: var(--accent);
+  --pencil: var(--button-fill);
   --button-ink: var(--bg);
 }
 .Button-quiet {

@@ -120,3 +120,14 @@ test('where the skin says nothing, the kit’s variants decide', () => {
   })
   assertEquals(worn('Button Button-danger').color, 'var(--negative)')
 })
+
+test('a coloured primary button carries its fill to the edge', async () => {
+  let clover = await Deno.readTextFile(
+    new URL('./clover/Button.css', import.meta.url),
+  )
+  assertEquals(worn('Button Button-go', clover).border, 'var(--accent)')
+  assertEquals(
+    worn('Button Button-go Button-danger', clover).border,
+    'var(--negative)',
+  )
+})

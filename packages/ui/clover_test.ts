@@ -22,6 +22,7 @@ for (
       let phone = native({ ...c, theme: { ...c.theme, colors } })
       assertEquals(phone['Tabs_Tab-on'].color, web.accent)
       assertEquals(phone['Button-go'].backgroundColor, web.accent)
+      assertEquals(phone['Button-go'].borderColor, web.accent)
       assertEquals(phone.Transcript_Bubble.backgroundColor, web.bubble)
       assertEquals(phone.Card.backgroundColor, web.card)
       assertEquals(phone.Field.color, web.text)
