@@ -109,6 +109,9 @@
   padding: var(--row-pad) var(--row-inset);
   line-height: 1.35;
 }
+.Rows_Item > .More-row > .More_Body {
+  margin-block: 0 var(--row-pad);
+}
 .Rows_Link:has(+ .More) > .Rows_Meta {
   padding-right: 4rem;
 }

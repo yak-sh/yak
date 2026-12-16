@@ -168,6 +168,17 @@ h1.Card_Title {
   --row-inset: var(--pad-inline);
   margin-inline: calc(-1 * var(--row-inset));
 }
+/* The rows supply their own vertical padding at the card edges and
+   against the title bar. Keep the gap beside other body content. */
+.Card > .Rows:first-child:has(> .Rows_Item) {
+  margin-block-start: calc(-1 * var(--pad-block));
+}
+.Card > .Card_Head + .Rows:has(> .Rows_Item) {
+  margin-block-start: calc(-1 * var(--card-gap));
+}
+.Card > .Rows:last-child:has(> .Rows_Item) {
+  margin-block-end: calc(-1 * var(--pad-block));
+}
 .Card > .Rows > :is(.Rows_Item, .Rows_Note, .Rows_More) {
   padding-inline: var(--row-inset);
 }

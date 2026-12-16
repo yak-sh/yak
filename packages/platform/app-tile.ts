@@ -3,6 +3,7 @@
 // where it drew none (apps.ts `unwritten`); under its name, a quiet line
 // says where it lives and when it last changed, and who changed it where that
 // was not the person looking, such as an agent writing for them.
+// A repair update leads that same line so it never shifts the rows below.
 // Glyphs show who may use the app and whether it is the homepage.
 // Open the menu with ⋯, a right-click or a long press
 // (@yaks/ux/context-menu). What can be done with an app is `appActions`, the
@@ -135,6 +136,8 @@ export let app: ComponentRenderer = {
         h(
           Rows.Meta,
           null,
+          ctx.repair ? h('span', { role: 'status' }, String(ctx.repair)) : null,
+          ctx.repair ? ' · ' : null,
           `${ctx.host ?? ''}/${a.slug}`,
           changed
             ? [
@@ -145,9 +148,6 @@ export let app: ComponentRenderer = {
             : null,
           ctx.gallery ? ` · ${ctx.gallery}` : null,
         ),
-        ctx.repair
-          ? h(Rows.Meta, { role: 'status' }, String(ctx.repair))
-          : null,
       ),
       h(
         Rows.Actions,

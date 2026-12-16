@@ -92,6 +92,7 @@ test('the Apps page ignores error reports left in a tab by an older page', () =>
 
 test('the affected app shows its repair progressing and clearing without a reload', () => {
   let { root, g } = bound(apps(2))
+  let meta = root.querySelectorAll('#apps .Rows_Meta')[1]
   let read = () =>
     [...root.querySelectorAll('#apps [role=status]')].map((s) => [
       s.closest('li')?.querySelector('.Rows_Open')?.textContent,
@@ -100,9 +101,11 @@ test('the affected app shows its repair progressing and clearing without a reloa
   for (let says of ['I’m fixing this.', 'Fixed.']) {
     g.set(appRepairs(SPACE), repairRows('ada', SPACE, new Map([['a0', says]])))
     equal(read(), [['Kite', says]])
+    equal(meta.textContent?.startsWith(`${says} · /kite`), true)
   }
   g.set(appRepairs(SPACE), [])
   equal(read(), [])
+  equal(meta.textContent?.startsWith('/kite'), true)
 })
 
 test('the connect card settles once the agents are known', () => {

@@ -52,6 +52,7 @@ import type { Colors, Specimen } from './theme.ts'
 import { Dot } from './Dot.ts'
 import { Tile } from './Tile.ts'
 import { Button } from './Button.ts'
+import { Card } from './Card.ts'
 import { ErrorNotice } from './ErrorNotice.ts'
 import { Badge } from './Badge.ts'
 import { Icon } from './Icon.ts'
@@ -254,20 +255,28 @@ export let specimens = (): Specimen[] => [
   [
     'Rows, Item, Mark, Name, Open, Meta, Status, Actions-compact',
     h(
-      Rows,
-      {},
-      opens('Recipes', 'ada.yaks.app/recipes · changed 2 days ago', '#4f7a5a'),
-      opens(
-        'Book club',
-        'ada.yaks.app/books · changed 4 minutes ago by an agent',
-        '#3f6b8a',
-        2,
-      ),
-      opens(
-        'The neighbourhood garden and community seed exchange',
-        'ada.yaks.app/garden · changed 3 days ago',
-        '#845b3c',
-        12,
+      Card,
+      { title: 'Apps' },
+      h(
+        Rows,
+        {},
+        opens(
+          'Recipes',
+          'ada.yaks.app/recipes · changed 2 days ago',
+          '#4f7a5a',
+        ),
+        opens(
+          'Book club',
+          'ada.yaks.app/books · changed 4 minutes ago by an agent',
+          '#3f6b8a',
+          2,
+        ),
+        opens(
+          'The neighbourhood garden and community seed exchange',
+          'ada.yaks.app/garden · changed 3 days ago',
+          '#845b3c',
+          12,
+        ),
       ),
     ),
   ],
@@ -320,10 +329,14 @@ export let specimens = (): Specimen[] => [
   [
     'Rows, Item, Main, Name, Meta, Actions',
     h(
-      Rows,
+      Card,
       {},
-      person('Dana', 'dana@example.com · editor'),
-      person('sam', 'sam@example.com · viewer', 'Resend', 'Take off'),
+      h(
+        Rows,
+        {},
+        person('Dana', 'dana@example.com · editor'),
+        person('sam', 'sam@example.com · viewer', 'Resend', 'Take off'),
+      ),
     ),
   ],
   [
