@@ -33,6 +33,7 @@ import {
   BODY,
   draftCommit,
   held,
+  indexManifests,
   MAIN,
   prepared,
   refAt,
@@ -580,4 +581,24 @@ test('the Git wake answers before importing retained releases, once', async () =
   // their commit chain.
   await fire(fired + 1)
   assertEquals(await chain(env, git, app), again)
+})
+
+test('the git sweep keeps the manifest of a commit an app serves', async () => {
+  let p = platform('a probe secret')
+  let { env } = p
+  let { app } = await standing(env)
+  let live = await deploy(p, app, 1, { 'index.html': 'live' }, 'live', true)
+  let commit = await headOf(env, app)
+  assert(commit)
+  let raw = r2RawObjects(env.BLOBS)
+  // A commit made before the index, or whose keeping was cut off.
+  await raw.delete(BODY + 'manifest-' + commit)
+  let dir = held(meta(env))
+  assertEquals(await indexManifests(env, dir), 1)
+  assertEquals(
+    JSON.parse(text.decode((await raw.read(BODY + 'manifest-' + commit))!)),
+    live,
+  )
+  // Kept once: the next pass has nothing to do.
+  assertEquals(await indexManifests(env, dir), 0)
 })

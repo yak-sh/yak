@@ -440,6 +440,63 @@ export let atCommits = async (env: Bound, commits: string[]) => {
 export let atCommit = async (env: Bound, commit: string) =>
   (await atCommits(env, [commit])).get(commit)!
 
+/** A commit's manifest as the index keeps it, none where it keeps none: never
+ * a walk. Read before the caller knows its other commits, so the
+ * {@link atCommits} after it finds this one held. */
+export let keptManifest = async (env: Bound, commit: string) => {
+  let held = recalled(env, commit)?.files
+  if (held) return held
+  let files = await manifestStore(env)?.read(commit)
+  return files && remember(env, commit, files)
+}
+
+/** Keep the manifest of every commit an app serves or an open draft names
+ * that the index lacks, so no request walks a commit's trees (T-5250). A
+ * commit made since the index is kept as it is made (`remembered`); one made
+ * before it, or whose keeping was cut off, would otherwise be walked by the
+ * first read that finds it cold: a second or more of an Operator's
+ * app_files call. Each manifest is stored before this answers. Answers how
+ * many it kept. */
+export let indexManifests = async (
+  env: Bound,
+  dir: Held,
+  spent = () => false,
+): Promise<number> => {
+  let stored = manifestStore(env)
+  if (!stored || !env.STORE) return 0
+  let [apps, drafts, kept] = await Promise.all([
+    directoryPages(dir.read, line`.app&.app.commit&.fields=app.commit`, 256),
+    directoryPages(
+      dir.read,
+      line`.app_draft&.app_draft.commit&.fields=app_draft.commit`,
+      256,
+    ),
+    stored.kept(),
+  ])
+  let commits = new Set([
+    ...apps.map((row) => str((row.app as Record<string, unknown>)?.commit)),
+    ...drafts.map((row) =>
+      str((row.app_draft as Record<string, unknown>)?.commit)
+    ),
+  ])
+  let missing = [...commits].filter((c) => c && !kept.has(c))
+  let { objects, bytes } = objectsOf(env)
+  let made = 0
+  // One commit at a time in each lane: a commit whose objects are gone is
+  // reported and passed, and the trees commits share are read once (`seen`).
+  await lanes(4)(missing, async (commit) => {
+    if (spent()) return
+    try {
+      let files = await atTree(env, await commitTree(objects, bytes, commit))
+      await stored.put(commit, files)
+      made++
+    } catch (e) {
+      caught(e, { request: 'git manifest backfill', commit })
+    }
+  })
+  return made
+}
+
 let receivedCommit = async (
   storage: ReturnType<typeof objectsOf>,
   oid: string,

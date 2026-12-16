@@ -11,9 +11,14 @@ let ROOM = 512 * 1024
  * derived from the commit's tree, so a missing entry can be rebuilt from Git.
  * No blob bodies are stored here. */
 export let storedManifests = (
-  objects: Pick<Objects, 'read' | 'put'>,
+  objects: Pick<Objects, 'read' | 'put' | 'list'>,
   prefix: string,
 ) => ({
+  /** Every commit whose manifest is kept, in one listing of the prefix. */
+  kept: async (): Promise<Set<string>> =>
+    new Set(
+      (await objects.list(prefix)).map((key) => key.slice(prefix.length)),
+    ),
   read: async (commit: string): Promise<Files | undefined> => {
     if (!OID.test(commit)) return
     let bytes = await objects.read(prefix + commit)

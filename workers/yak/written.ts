@@ -53,6 +53,7 @@ import {
   type Bound,
   draftCommit,
   type Held,
+  keptManifest,
 } from './gitobj.ts'
 import { type Line, line } from '@yaks/query'
 import { directoryPages } from '@yaks/platform/directory-pages'
@@ -566,11 +567,19 @@ export let drafting = async (
   let snapshot = snapshotOf(raw, app)
   // A draft-selection refusal still takes precedence over this read failing.
   snapshot.catch(() => {})
+  // So can the live commit's manifest: only a draft's own commit waits on
+  // the choice. A failed read is read again, and reported, by `atCommits`.
+  let live = app.commit && dir.git
+    ? keptManifest(dir.git, app.commit).catch(() => undefined)
+    : undefined
   let of = await selected
   let ids = [app.commit, of?.commit].filter((id): id is string => !!id)
+  let git = dir.git
   let [built, manifests, rows] = await Promise.all([
     snapshot,
-    dir.git && ids.length ? atCommits(dir.git, ids) : null,
+    git && ids.length
+      ? Promise.resolve(live).then(() => atCommits(git, ids))
+      : null,
     of ? dir.written(app, of.eid) : [],
   ])
   let source = app.commit ? manifests?.get(app.commit) : undefined

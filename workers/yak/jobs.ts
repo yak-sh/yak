@@ -26,13 +26,17 @@ export let gitSweep = async (
   env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'APEX' | 'CLOCK'>,
   spent: () => boolean,
 ): Promise<boolean> => {
-  let { backfilled, held } = await import('./gitobj.ts')
+  let { backfilled, held, indexManifests } = await import('./gitobj.ts')
   let { importDrafts } = await import('./written.ts')
   let { r2RawObjects } = await import('./lib/objects.ts')
   let dir = held(meta(env))
   let made = await backfilled(env, dir, spent)
   if (made) console.log(`yak-git: ${made} deploys committed`)
   if (!spent()) await importDrafts(r2RawObjects(env.BLOBS), env, dir, spent)
+  if (!spent()) {
+    let kept = await indexManifests(env, dir, spent)
+    if (kept) console.log(`yak-git: ${kept} commit manifests kept`)
+  }
   return spent()
 }
 
