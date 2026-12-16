@@ -193,6 +193,10 @@
 .Menu_Summary.Menu_Summary-icon::after {
   content: none;
 }
+/* A row that can only be asked about has no menu without an Operator. */
+:root:not([data-operator-name], :has([data-operator-name])) [aria-haspopup="menu"]:has(+ .Menu[data-ask-only]) {
+  display: none;
+}
 .Menu_More {
   border: 1px solid transparent;
   border-radius: var(--radius);

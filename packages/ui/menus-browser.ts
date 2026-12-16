@@ -3,6 +3,19 @@ import { overlays } from './overlays.ts'
 import { place } from './placement.ts'
 import { resizes } from './resizes.ts'
 
+/** Insert an additional action when a menu opens. Keep destructive
+ * actions last, below the divider. */
+export let menuButton = (menu: HTMLElement): HTMLButtonElement => {
+  let button = menu.ownerDocument.createElement('button')
+  button.type = 'button'
+  button.className = 'Menu_Item'
+  button.setAttribute('role', 'menuitem')
+  let end = menu.querySelector('[role="separator"], .Menu_Item-danger')
+  if (end) end.before(button)
+  else (menu.querySelector('.Menu_List') ?? menu).append(button)
+  return button
+}
+
 /** Follow menus rendered on the page and those drawn into it later. */
 export let foldMenus = (doc: Document): void => {
   overlays(doc)

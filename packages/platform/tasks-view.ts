@@ -72,7 +72,12 @@ let row = (space: string, item: TaskItem, group: string) => {
       { mod: 'compact' },
       // A long press on its link is the phone's menu for a link; its ⋯ is
       // the row's own.
-      h(MoreMenu, { id: menu, label: `More for ${item.title}`, actions }),
+      h(MoreMenu, {
+        id: menu,
+        label: `More for ${item.title}`,
+        entity: { eid: item.eid, title: item.title, space },
+        actions,
+      }),
     ),
   )
 }

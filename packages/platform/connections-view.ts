@@ -48,6 +48,7 @@ import {
   ActionMenu,
   actionProps,
   type Actions,
+  type MenuEntity,
   menuOf,
   MoreMenu,
 } from '@yaks/ux/context-menu'
@@ -154,6 +155,7 @@ let Offered = (
     label: string
     actions: Actions
     more?: boolean
+    entity?: MenuEntity
   },
 ) => {
   let offered = useContext(Inspection) ? { open: actions.open } : actions
@@ -581,6 +583,7 @@ let connection = (
     ? h(Offered, {
       more: true,
       id: `${menu}-in`,
+      entity: { eid: c.eid, title: c.face.title },
       label: `More for ${c.face.title}`,
       actions: { reconnect, disconnect },
     })
@@ -1101,7 +1104,7 @@ let menuId = (key: string) => `menu-${encodeURIComponent(key)}`
 // account it is, and one line.
 let card = (
   env: Host,
-  face: Pick<Face, 'name' | 'title' | 'logo' | 'image'>,
+  face: Pick<Face, 'name' | 'title' | 'logo' | 'image'> & { eid?: string },
   line: Kids,
   key: string,
   actions: Actions,
@@ -1127,7 +1130,12 @@ let card = (
       },
       line ? h(Card.Sub, null, line) : null,
     ),
-    h(Offered, { id: menuId(key), label: face.title, actions }),
+    h(Offered, {
+      id: menuId(key),
+      label: face.title,
+      entity: face.eid ? { eid: face.eid, title: face.title } : undefined,
+      actions,
+    }),
   )
 
 let serviceFace = (name: string) => ({
@@ -1975,7 +1983,7 @@ export let connectionsView = (
   let shown = (one: Shown) =>
     card(
       env,
-      one.face,
+      { ...one.face, eid: one.eid },
       one.each && !one.own
         ? `Each person connects their own, from ${
           one.apps.map((a) => a.title).join(', ') || 'the app'
@@ -2020,7 +2028,7 @@ export let connectionsView = (
     ).map((b) =>
       card(
         env,
-        b.face,
+        { ...b.face, eid: b.eid },
         `${b.app.title} borrows ${b.lender}’s`,
         b.eid,
         ofBorrowed(b),
@@ -2127,7 +2135,7 @@ export let connectionsView = (
   let serverTile = (s: McpPage['servers'][number]) =>
     card(
       env,
-      serviceFace(s.name),
+      { ...serviceFace(s.name), eid: s.id },
       mcpLine(s),
       mcpKey(s),
       ofServer(s),
@@ -2377,7 +2385,7 @@ export let connectionsView = (
           c.trash?.filter((one) => matches(q, one.integration)).map((one) =>
             card(
               env,
-              serviceFace(one.integration),
+              { ...serviceFace(one.integration), eid: one.id },
               retainedLine(one),
               retainedKey(one),
               ofRetained(one),

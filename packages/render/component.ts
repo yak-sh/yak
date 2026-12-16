@@ -15,6 +15,18 @@ export type Subscribe = (eid: string, notify: () => void) => () => void
 /** An entity address and view; all remaining props are renderer context. */
 export type EntityProps = Context & Events & { eid: string; view?: string }
 
+/** The entity behind a menu, and its name in this view. */
+export type MenuEntity = { eid: string; title: string; space?: string }
+
+/** The same address on a portable menu and a kit menu. */
+export let menuEntity = (
+  { eid, title, space }: MenuEntity,
+): Record<string, string | undefined> => ({
+  'data-menu-entity': eid,
+  'data-menu-title': title,
+  'data-menu-space': space,
+})
+
 /** Whether a portable handler contains an action to run. */
 export let action = (value: unknown): value is Action =>
   value != null && typeof value == 'object' && 'run' in value &&
@@ -54,13 +66,22 @@ export let change =
     ctx.onPatch?.(patch, bundle)
   }
 
-/** Preserve native change events for handlers in portable renders. */
+/** Bind a portable menu or change handler to its rendered entity. */
 export let committed = (
   props: Record<string, unknown> | null,
   bundle: Bundle,
   ctx: Events,
 ): Record<string, unknown> | null => {
   if (!props) return props
+  if (props.role == 'menu' && !props['data-menu-entity']) {
+    props = {
+      ...menuEntity({
+        eid: bundle.entity.eid,
+        title: String(props['aria-label'] || 'This item'),
+      }),
+      ...props,
+    }
+  }
   let { onChange, ref, ...rest } = props
   let changed = action(onChange)
     ? change(onChange, bundle, ctx)

@@ -37,6 +37,7 @@ export type {
   Subscribe,
 } from '@yaks/render/component'
 import type { Vocab } from '@yaks/vocab'
+import { Rendered } from './rendered.ts'
 
 /** A native component; the host mounts it so React owns its hooks and identity. */
 export type ComponentRenderer<E = Bundle> = Registration & {
@@ -50,6 +51,7 @@ export type HostRegistry<E = Bundle> = Selection<
 type Node<E = Bundle> =
   | ReactElement<Record<string, unknown>>
   | ReactElement<Context & Events & { e: E }>
+  | ReactElement<{ value: string }>
 
 /** The values bound once when an application creates its Entity component. */
 export type Options = {
@@ -152,6 +154,12 @@ export let renderSelected = <E>(
     },
   }
   if ('Render' in renderer) {
+    let native = (node: Node<E>): Node<E> =>
+      h<{ value: string }>(
+        Rendered.Provider,
+        { value: bundle.entity.eid },
+        node,
+      )
     let words = viewIn(renderer, vocab)
     if (words) {
       let e = props?.e as unknown
@@ -165,7 +173,7 @@ export let renderSelected = <E>(
         local = { ...value, ...components } as Bundle
       }
       let comp = context.comp
-      return h(renderer.Render, {
+      return native(h(renderer.Render, {
         ...context,
         ...props,
         e: local as E,
@@ -193,10 +201,10 @@ export let renderSelected = <E>(
                 : overrides.prop,
             },
           ),
-      })
+      }))
     }
     // Without explicit props the public overload requires E to be Bundle.
-    return h(
+    return native(h(
       renderer.Render,
       {
         ...context,
@@ -204,7 +212,7 @@ export let renderSelected = <E>(
         render: context.render,
         e: props ? props.e : bundle as E,
       },
-    )
+    ))
   }
   return rendering(renderer, context)?.(bundle, hyperscript(bundle, ctx), {
     ...context,

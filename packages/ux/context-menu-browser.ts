@@ -17,7 +17,16 @@
  * @module
  */
 import { place, placeAt } from '@yaks/ui/placement'
-import { HOLD, ITEM, moved, opensMenu, SLOP, WANTED } from './context-menu.ts'
+import { menuButton } from '@yaks/ui/menus-browser'
+import {
+  HOLD,
+  ITEM,
+  moved,
+  opensMenu,
+  SLOP,
+  WANTED,
+} from './context-menu-keys.ts'
+import type { MenuEntity } from './context-menu.ts'
 
 // The items of an open menu a person can press.
 let items = (menu: HTMLElement) => [
@@ -87,6 +96,33 @@ let near = (target: EventTarget | null, sel: string) => {
   return (el?.closest ? el.closest(sel) : null) as HTMLElement | null
 }
 
+/** The subject of a press on Ask, ready for a host's composer. */
+export let askTarget = (target: EventTarget | null): MenuEntity | undefined => {
+  let button = near(target, '[data-ask-entity]')
+  if (!button) return
+  let { askEntity: eid, askTitle: title, askSpace: space } = button.dataset
+  if (eid && title) return { eid, title, ...space && { space } }
+}
+
+// Resolve against the current page on every open, including menus drawn
+// lazily and ones retained across navigation.
+let offerAsk = (menu: HTMLElement) => {
+  let { menuEntity: eid, menuTitle: title, menuSpace: space, menuOperator } =
+    menu.dataset
+  let button = menu.querySelector<HTMLElement>('[data-ask-entity]')
+  if (!eid && !button) return
+  let name = menu.ownerDocument.querySelector<HTMLElement>(
+    '[data-operator-name]',
+  )?.dataset.operatorName
+  if (!name || !eid) return button?.remove()
+  button ??= menuButton(menu)
+  button.textContent = `Ask ${menuOperator || name}`
+  button.dataset.askEntity = eid
+  button.dataset.askTitle = title || 'This item'
+  if (space) button.dataset.askSpace = space
+  else delete button.dataset.askSpace
+}
+
 // What can hold the focus: the item, else the first thing in it that can,
 // such as its link or the summary of its fold, which the focus goes back to when its menu closes.
 let FOCUSABLE =
@@ -96,6 +132,7 @@ let focusable = (item: HTMLElement) =>
     ? item
     : item.querySelector<HTMLElement>(FOCUSABLE) ?? item
 
+let MENU = '[role="menu"]:is(.Menu, [data-menu-entity])'
 let open = (menu: HTMLElement) => menu.matches(':popover-open')
 
 // Whether a finger held on `el` is the browser's rather than `item`'s: on a
@@ -136,6 +173,9 @@ let timer: After = (ms, then) => {
 /** Follow every item's menu in `doc`, now and as its pages are drawn anew;
  * `after` keeps time for a long press. */
 export let contextMenus = (doc: Document, after: After = timer): void => {
+  let key = Symbol.for('@yaks/ux/context-menu')
+  if (key in doc) return
+  Object.defineProperty(doc, key, { value: true })
   // The open menu, what gets the focus back when it closes, and what held the
   // focus before it opened, which the browser gives it back to on its own.
   let shown:
@@ -193,7 +233,9 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
     ) return
     let item = el.closest<HTMLElement>(`[${ITEM}]`)
     let menu = item && menuFor(item)
-    return item && menu && items(menu).length ? { item, menu } : undefined
+    if (!item || !menu) return
+    offerAsk(menu)
+    return items(menu).length ? { item, menu } : undefined
   }
 
   let letGo = () => {
@@ -203,7 +245,7 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
 
   doc.addEventListener('contextmenu', (e) => {
     // Within a menu of ours, the browser's own would cover it.
-    if (near(e.target, '.Menu[role="menu"]')) {
+    if (near(e.target, MENU)) {
       return e.preventDefault()
     }
     let at = found(e.target)
@@ -294,7 +336,7 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
   // A menu closing gives the focus back to what opened it.
   doc.addEventListener('toggle', (e) => {
     let menu = e.target as HTMLElement
-    if (!menu.matches?.('.Menu[role="menu"]')) return
+    if (!menu.matches?.(MENU)) return
     let mores = doc.querySelectorAll<HTMLElement>(
       `[popovertarget="${menu.id}"]`,
     )
@@ -302,6 +344,8 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
       if (shown?.menu == menu) return
       let more = [...mores].find((b) => b == doc.activeElement) ?? mores[0]
       if (!more) return
+      offerAsk(menu)
+      if (!items(menu).length) return menu.hidePopover()
       let box = more.getBoundingClientRect()
       show(menu, more, { x: box.right, y: box.bottom + 4, align: 'right' })
       return

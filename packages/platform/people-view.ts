@@ -611,6 +611,7 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
       ),
       h(MoreMenu, {
         id: id.menu,
+        entity: { eid: p.place, title: p.name || them, space: at.space.slug },
         label: `What to do with ${them}`,
         actions,
       }),

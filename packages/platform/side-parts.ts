@@ -406,6 +406,7 @@ export let sideMenu = (view: SideView, a: MarkedApp) =>
   view.talk?.at
     ? {
       id: `side-${appMenuId(a.eid)}`,
+      entity: { eid: a.eid, title: a.title || a.slug, space: view.here.slug },
       label: a.title || a.slug,
       actions: appActions(a.slug, {
         at: view.talk.at,

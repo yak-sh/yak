@@ -190,6 +190,7 @@ let friendMenu = (f: Befriended) =>
   h(ActionMenu, {
     key: f.person,
     id: friendMenuId(f.person),
+    entity: { eid: f.person, title: f.name },
     label: f.name,
     actions: friendActions(f),
   })
@@ -414,6 +415,7 @@ let conversation = (
         ? h(MoreMenu, {
           as: Card.Action,
           id: friendMenuId(f.person),
+          entity: { eid: f.person, title: f.name },
           label: `What to do with ${f.name}`,
           actions: { remove: friendActions(f).remove },
         })

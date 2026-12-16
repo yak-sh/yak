@@ -5,11 +5,15 @@
   "exports": {
     ".": "./mod.ts",
     "./host": "./host.ts",
+    "./rendered": "./rendered.ts",
     "./draw": "./draw.ts",
     "./testing": "./testing.ts"
   },
   "runs": {
     ".": [
+      "browser"
+    ],
+    "./rendered": [
       "browser"
     ],
     "./host": [

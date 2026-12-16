@@ -70,7 +70,12 @@ let Row = ({ row, space }: { row: ActivityItem; space: string }) => {
         )
         : null,
     ),
-    h(ActionMenu, { id: menu, label: row.title, actions }),
+    h(ActionMenu, {
+      id: menu,
+      label: row.title,
+      entity: { eid: row.id, title: row.title, space },
+      actions,
+    }),
   )
 }
 

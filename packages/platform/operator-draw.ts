@@ -744,7 +744,15 @@ export let framed = (
       h(
         Transcript.Meta,
         { mod: 'actions' },
-        h(MoreMenu, { id: menu, label: 'Entry actions', actions }),
+        h(MoreMenu, {
+          id: menu,
+          label: 'Entry actions',
+          entity: {
+            eid: line.id,
+            title: cut(text, 140) || 'Conversation entry',
+          },
+          actions,
+        }),
       ),
     ),
   }

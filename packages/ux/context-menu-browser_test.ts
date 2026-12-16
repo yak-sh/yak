@@ -1,16 +1,19 @@
 import { clock, equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode } from 'react'
+import { render } from '@yaks/react'
+import { define } from '@yaks/render'
+import { loadVocab } from '@yaks/vocab'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { ActionMenu, ITEM, menuOf, MoreMenu, WANTED } from './context-menu.ts'
-import { contextMenus } from './context-menu-browser.ts'
+import { askTarget, contextMenus } from './context-menu-browser.ts'
 
 // One app's row, its ⋯ and its menu, as a page draws them beside a field
 // of its own, in a document
 // with a 1000 × 800 window. Linkedom has no popovers, focus or layout, so
 // the menu keeps its own open state and each item says when it is focused;
 // nor a capture phase, so its toggle, which a browser does not bubble, does.
-let page = () => {
+let page = (popup?: ReactNode) => {
   let actions = {
     open: { label: 'Open', href: '/recipes/', tab: true },
     copy: { label: 'Copy link', link: '/recipes/' },
@@ -24,7 +27,7 @@ let page = () => {
     h('a', { href: '/recipes/' }, 'Recipes'),
     h('p', null, 'Soup for a ', h('em', null, 'cold'), ' night'),
     h('input', { name: 'note' }),
-    h(MoreMenu, {
+    popup ?? h(MoreMenu, {
       id,
       label: 'Recipes',
       triggerLabel: 'More for Recipes',
@@ -105,6 +108,64 @@ test('a menu with nothing to offer has no trigger or popup', () => {
   equal(renderToString(h(ActionMenu, props)), '')
 })
 
+test('a renderer’s menu inherits the entity even when Ask is the only action', () => {
+  let id = 'menu-recipes'
+  let label = 'Lentil soup'
+  let bundle = { entity: { eid: 'lentil' } }
+  let words = loadVocab([])
+  let kit = define([{
+    view: 'Tile',
+    match: true as const,
+    Render: () => h(MoreMenu, { id, label, actions: {} }),
+  }])
+  let portable = define([{
+    view: 'Tile',
+    match: true,
+    render: (_, h) =>
+      h('div', { id, role: 'menu', popover: 'auto', 'aria-label': label }),
+  }])
+  for (let registry of [kit, portable]) {
+    let { $, menu, send } = page(render(registry, bundle, 'Tile', words))
+    let press = () => send($('a'), 'contextmenu', { clientX: 10, clientY: 10 })
+    equal(press(), false)
+    $('body').setAttribute('data-operator-name', 'Elihu')
+    equal(press(), true)
+    equal($('[role=menuitem]').textContent, 'Ask Elihu')
+    equal(askTarget($('[role=menuitem]')), { eid: 'lentil', title: label })
+    menu.hidePopover()
+    $('body').setAttribute('data-operator-name', 'Bo')
+    press()
+    equal(menu.textContent, 'Ask Bo')
+    menu.hidePopover()
+    $('body').removeAttribute('data-operator-name')
+    equal(press(), false)
+  }
+})
+
+test('a card in another space names its own Operator and keeps destructive actions last', () => {
+  let entity = { eid: 'lentil', title: 'Lentil soup', space: 'kitchen' }
+  let { $, menu } = page(h(MoreMenu, {
+    id: 'menu-recipes',
+    label: 'Actions',
+    actions: {
+      open: { label: 'Open', href: '/recipes/' },
+      remove: { label: 'Delete', danger: true },
+    },
+    operator: 'Bo',
+    entity,
+  }))
+  $('body').setAttribute('data-operator-name', 'Elihu')
+  menu.showPopover()
+  equal(
+    [...menu.querySelectorAll('[role=menuitem], [role=separator]')].map((el) =>
+      el.textContent || '—'
+    ),
+    ['Open', 'Ask Bo', '—', 'Delete'],
+  )
+  equal(askTarget($('[data-ask-entity]')), entity)
+  equal(askTarget($('a')), undefined)
+})
+
 test('an item’s menu draws what can be offered, the losing one last', () => {
   let { menu } = page()
   equal(
@@ -153,7 +214,12 @@ test('a menu not on the page is asked for as it is wanted, then opened', () => {
     let actions = { open: { label: 'Open', href: '/recipes/' } }
     document.body.insertAdjacentHTML(
       'beforeend',
-      renderToString(h(ActionMenu, { id, label: 'Recipes', actions })),
+      renderToString(h(ActionMenu, {
+        id,
+        label: 'Recipes',
+        actions,
+        entity: { eid: 'app', title: 'Recipes' },
+      })),
     )
     Object.assign(document.getElementById(id)!, {
       matches: (s: string) => s == ':popover-open' && shown,
@@ -161,6 +227,7 @@ test('a menu not on the page is asked for as it is wanted, then opened', () => {
     })
   })
   contextMenus(document as unknown as Document, clock().after)
+  document.documentElement.dataset.operatorName = 'Bo'
   let click = () =>
     document.querySelector('a')!.dispatchEvent(
       Object.assign(
@@ -174,6 +241,10 @@ test('a menu not on the page is asked for as it is wanted, then opened', () => {
   // Taken: dispatchEvent answers false for the browser's menu prevented.
   equal(click(), false)
   equal([asked, shown], [['menu-recipes'], true])
+  equal(askTarget(document.querySelector('[data-ask-entity]')), {
+    eid: 'app',
+    title: 'Recipes',
+  })
   // Once drawn, it is the page's: a second right-click asks for nothing.
   click()
   equal(asked, ['menu-recipes'])

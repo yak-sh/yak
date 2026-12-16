@@ -38,6 +38,7 @@ never into the one screen that needs it first.
 | a list that says loading, empty or could not load from its query      | `Answer` over `useAnswered`; `useRows` for the rows alone                   |
 | an edit shown at once, put back with the refusal's words if refused   | `useStoreEdit`                                                              |
 | a fold that remembers being open                                      | `Disclosure`, `Fold`                                                        |
+| a row or card with a menu that can ask the Operator about the entity  | [Entity context menus](#entity-context-menus)                               |
 | rows put in order, or an entity moved between lists, by dragging      | `Order`, `drag`                                                             |
 | a table sorted by a column                                            | `Sort` (`@yaks/ux/sort`)                                                    |
 | a live search on the right of the title bar, before page actions      | `Search` + `controls` and `items` with `@yaks/ux/search-browser`            |
@@ -105,6 +106,34 @@ equal(
 A field can be located by its label without exposing its value. Mark an element
 `data-private` or `data-sensitive` to exclude its entire subtree from the
 description and the [feedback camera](../feedback/README.md).
+
+## Entity context menus
+
+In a React entity renderer, `ActionMenu` and `MoreMenu` inherit the entity's
+eid. A list drawing several entities can pass each row's `entity` directly.
+`MoreMenu` includes a ⋯ button for the same menu.
+
+```ts
+import { createElement as h } from 'react'
+import { type MenuEntity, menuOf, MoreMenu } from '@yaks/ux/context-menu'
+
+let row = (entity: MenuEntity) => {
+  let id = `menu-${entity.eid}`
+  let actions = { copy: { label: 'Copy title', copy: entity.title } }
+  return h(
+    'li',
+    menuOf(id),
+    entity.title,
+    h(MoreMenu, { id, label: entity.title, entity, actions }),
+  )
+}
+```
+
+The host binds `contextMenus(document)` from `@yaks/ux/context-menu-browser`
+once. A host with an Operator sets `data-operator-name` on the page and uses
+`askTarget(event.target)` in its click handler to get the selected entity's
+`eid`, `title` and optional `space`. The yaks app Operator panel handles this
+for hosted apps.
 
 ## Use
 

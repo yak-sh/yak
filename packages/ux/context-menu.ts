@@ -49,12 +49,25 @@
  *
  * @module
  */
-import { createElement as h, Fragment, type ReactNode } from 'react'
+import { createElement as h, Fragment, type ReactNode, useContext } from 'react'
+import { Rendered } from '@yaks/react/rendered'
+import { type MenuEntity, menuEntity } from '@yaks/render/component'
+export type { MenuEntity } from '@yaks/render/component'
 import { Icon } from '@yaks/ui/Icon'
 import { Menu } from '@yaks/ui/Menu'
 import type { IconNode } from 'lucide'
 // @ts-types="@yaks/ui/lucide"
 import Ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
+
+import { ITEM } from './context-menu-keys.ts'
+export {
+  HOLD,
+  ITEM,
+  moved,
+  opensMenu,
+  SLOP,
+  WANTED,
+} from './context-menu-keys.ts'
 
 /** One thing a person can do with an item. */
 export type Action = {
@@ -79,21 +92,6 @@ export type Action = {
 /** An item's actions by name, in the order its menu offers them; a name
  * whose action the page cannot offer is left undefined. */
 export type Actions = Record<string, Action | undefined>
-
-/** The attribute naming the menu an item opens. */
-export let ITEM = 'data-context-menu'
-
-/** What an item whose menu is not on the page is sent as it wants it, as a
- * bubbling event naming the menu (`detail`): a list of many like items draws
- * each one's menu only then, rather than all of them with the page. The
- * script that draws the list answers it by putting the menu on the page
- * before the event returns. */
-export let WANTED = 'yak-menu-wanted'
-
-/** How long a finger rests on an item before its menu opens, ms. */
-export let HOLD = 500
-/** How far a finger may wander and still be holding, px. */
-export let SLOP = 10
 
 /** The props an item wears to open the menu `id`. */
 export let menuOf = (id: string): Record<string, string> => ({ [ITEM]: id })
@@ -135,11 +133,22 @@ let offered = (actions: Actions) => {
   return [all.filter((a) => !a.danger), all.filter((a) => a.danger)]
 }
 
-type Offer = { id: string; label: string; actions: Actions }
+type Offer = {
+  id: string
+  label: string
+  actions: Actions
+  /** Defaults to the entity being rendered. Supply the subject directly
+   * for a list of rows drawn together by one renderer. */
+  entity?: MenuEntity
+  /** A page spanning several spaces can name each item's own Operator. */
+  operator?: string
+}
 
-let popup = ({ id, label, actions }: Offer) => {
+let usePopup = ({ id, label, actions, entity, operator }: Offer) => {
+  let eid = useContext(Rendered)
+  entity ??= eid ? { eid, title: label } : undefined
   let [safe, danger] = offered(actions)
-  if (!safe.length && !danger.length) return null
+  if (!safe.length && !danger.length && !entity) return null
   let item = (a: Action) =>
     h(
       Menu.Item,
@@ -154,7 +163,13 @@ let popup = ({ id, label, actions }: Offer) => {
     )
   return h(
     Menu.Context,
-    { id, 'aria-label': label },
+    {
+      id,
+      'aria-label': label,
+      ...entity && menuEntity(entity),
+      'data-menu-operator': operator,
+      'data-ask-only': !safe.length && !danger.length ? '' : undefined,
+    },
     safe.map(item),
     safe.length && danger.length ? h(Menu.Rule, { role: 'separator' }) : null,
     danger.map(item),
@@ -162,7 +177,7 @@ let popup = ({ id, label, actions }: Offer) => {
 }
 
 /** The item's menu, `id`, offering `actions` on right-click or long press. */
-export let ActionMenu = (props: Offer): ReactNode => popup(props)
+export let ActionMenu = (props: Offer): ReactNode => usePopup(props)
 
 type Trigger = { id: string; label: string; as?: typeof Menu.More }
 
@@ -191,7 +206,7 @@ export let MoreMenu = (
     triggerLabel?: string
   },
 ): ReactNode => {
-  let menu = popup(props)
+  let menu = usePopup(props)
   return menu && h(
     Fragment,
     null,
@@ -199,21 +214,3 @@ export let MoreMenu = (
     menu,
   )
 }
-
-/** Whether a key opens the focused item's menu: the menu key, or Shift+F10. */
-export let opensMenu = (e: { key: string; shiftKey: boolean }): boolean =>
-  e.key == 'ContextMenu' || (e.key == 'F10' && e.shiftKey)
-
-/** Where the arrow keys, Home and End move from item `at` of `n`, wrapping
- * at either end, or undefined for a key that does not move. */
-export let moved = (
-  key: string,
-  at: number,
-  n: number,
-): number | undefined =>
-  !n ? undefined : {
-    ArrowDown: (at + 1) % n,
-    ArrowUp: (at - 1 + n) % n,
-    Home: 0,
-    End: n - 1,
-  }[key]

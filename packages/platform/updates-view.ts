@@ -591,6 +591,12 @@ export let card = (
         h(MoreMenu, {
           as: Card.Action,
           id: menu,
+          entity: {
+            eid: u.eid,
+            title: u.subject || u.words || 'This update',
+            space: at.space.slug,
+          },
+          operator: at.space.operator,
           actions,
           label: u.subject || 'This update',
           triggerLabel: 'More for this update',
