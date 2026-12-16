@@ -59,6 +59,10 @@ let open = (request: Request): Promise<boolean> =>
 // nothing was said before on its subject.
 let NOTICE = /^\s*<task-notification>/
 
+// What the warming recall asks: any words a recall ranks, so it reads every
+// screen a prompt's does.
+let WARM = 'warm the recall screens before the first prompt'
+
 /** `POST /session/hook`: one hook event in, the context it adds out. */
 export let routes = (
   host: Door & Recalling & {
@@ -66,9 +70,17 @@ export let routes = (
     runner?: Runner
     text?: Host['text']
     tailText?: Host['tailText']
+    early?: Host['early']
   },
   { wait = RECALL }: { wait?: number } = {},
 ): Route[] => {
+  // A new process's first recall reads its screens cold: on the box it took
+  // 616-660 ms of the prompt's 700, and one past it lost the person's words.
+  // One recall made as the host warms, before a web taking over a port
+  // listens, brought the first prompt's to 446-460 ms (T-7729).
+  host.early?.(() =>
+    recall(host, null, 'warm').detailed(WARM, new Date().toISOString())
+  )
   return [saidRoute(host), activityRoute(host), {
     method: 'POST',
     path: STATUS,
