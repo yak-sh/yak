@@ -64,3 +64,30 @@ export let superseded = (ready: string): () => Promise<boolean> => {
     return false
   }
 }
+
+/**
+ * Call `stop` once an instance of the same role as `ready` becomes ready after
+ * it ({@link superseded}), checking every `every` milliseconds. A web leaves
+ * this way, as a worker does through {@link lifetime}: the peer a unit's stop
+ * hook warmed (./restart.ts `beforeStop`) gives way once the unit it covered
+ * comes back from an in-place restart. Answers the function that stops
+ * watching.
+ */
+export let leaving = (
+  ready: string,
+  stop: () => unknown,
+  every = 1000,
+  report: (error: unknown) => void = console.error,
+): () => void => {
+  let replaced = superseded(ready)
+  let left = false
+  let timer = setInterval(() => {
+    void replaced().then((gone) => {
+      if (!gone || left) return
+      left = true
+      clearInterval(timer)
+      stop()
+    }, report)
+  }, every)
+  return () => clearInterval(timer)
+}

@@ -107,6 +107,15 @@ export let start = async (argv: string[]): Promise<void> => {
     import('./main.ts'),
   ])
   let ran = main(argv)
+  // A web leaves once a newer one of its role is ready, as a worker does
+  // (./lifetime.ts): the peer its stop hook warmed gives way to the unit that
+  // came back, and an old web gives way to its handover's replacement.
+  let unwatch = () => {}
+  if (ready && argv[0] == 'serve') {
+    let { leaving } = await import('./lifetime.ts')
+    unwatch = leaving(ready, () => held.stop())
+  }
+  ran.then(unwatch, unwatch)
   wind.hold({
     drain: () => held.stop() ? ran : undefined,
     force: () => held.cut(),

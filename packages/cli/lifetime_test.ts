@@ -2,7 +2,7 @@
 // to serve.
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { lifetime, superseded } from './lifetime.ts'
+import { leaving, lifetime, superseded } from './lifetime.ts'
 
 let dir = await Deno.makeTempDir({ prefix: 'yak-lifetime-' })
 let results: boolean[] = []
@@ -75,6 +75,32 @@ test('a handoff worker leaves after the boot instance comes back ready', async (
     assertEquals(await superseded(peer)(), false)
     await Deno.utime(boot, 300, 300)
     assertEquals(await superseded(peer)(), true)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+test('a web leaves once, after a newer instance of its role is ready', async () => {
+  let dir = await Deno.makeTempDir({ prefix: 'yak-leaving-' })
+  try {
+    let peer = `${dir}/yak-web-${crypto.randomUUID()}.ready`
+    let back = `${dir}/yak-web-${crypto.randomUUID()}.ready`
+    await Deno.writeTextFile(peer, '1\n')
+    await Deno.utime(peer, 100, 100)
+    let stops = 0
+    let left = Promise.withResolvers<void>()
+    let unwatch = leaving(peer, () => {
+      stops++
+      left.resolve()
+    }, 5)
+    await new Promise((done) => setTimeout(done, 30))
+    let before = stops
+    await Deno.writeTextFile(back, '1\n')
+    await Deno.utime(back, 200, 200)
+    await left.promise
+    await new Promise((done) => setTimeout(done, 30))
+    unwatch()
+    assertEquals([before, stops], [0, 1])
   } finally {
     await Deno.remove(dir, { recursive: true })
   }
