@@ -12,9 +12,10 @@
   background: var(--card-fill, var(--card));
 }
 .Choices_List {
+  --choices-height: min(22rem, 45dvh);
   display: flex;
   flex-direction: column;
-  max-block-size: min(22rem, 45dvh);
+  max-block-size: var(--choices-height);
   overflow: auto;
 }
 .Choices > .Choices_List {
@@ -61,7 +62,17 @@
 }
 
 /* Inline suggestions share the host's surface. Reserve the end of the row
-   for its note, leaving room for the label even beside a long note. */
+   for its note, leaving room for the label even beside a long note. Keep a
+   whole number of rows visible when the phone keyboard takes up space. */
+.Choices_List-inline {
+  --choice-height: max(var(--control-height), var(--tap), 1lh + .8rem);
+  max-block-size: max(var(--choice-height), round(down, var(--choices-height), var(--choice-height)));
+}
+.Choices_List-inline .Choices_Item {
+  block-size: var(--choice-height);
+  align-items: center;
+  padding-block: 0;
+}
 .Choices_List-inline :is(.Choices_Text, .Choices_Note) {
   white-space: nowrap;
   overflow: hidden;
