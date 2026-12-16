@@ -40,10 +40,11 @@ export let place = (
   rect: DOMRect,
   side: 'above' | 'below' | 'right',
   align: Align = 'center',
+  gap = GAP,
 ): void => {
   let frame = viewport(el)
   if (!frame) return
-  let below = rect.bottom + GAP
+  let below = rect.bottom + gap
   el.style.setProperty(
     '--float-space-below',
     `${Math.max(0, Math.floor(frame.bottom - below - MARGIN))}px`,
@@ -51,7 +52,7 @@ export let place = (
   el.style.setProperty('--float-anchor-width', `${Math.round(rect.width)}px`)
   el.style.setProperty('--float-viewport-width', `${frame.width}px`)
   if (side == 'right') {
-    let left = Math.max(frame.left + MARGIN, rect.right + GAP)
+    let left = Math.max(frame.left + MARGIN, rect.right + gap)
     el.style.setProperty(
       '--float-space-right',
       `${Math.max(0, Math.floor(frame.right - left - MARGIN))}px`,
@@ -71,7 +72,7 @@ export let place = (
     frame.right,
     w,
   )
-  let above = rect.top - h - GAP
+  let above = rect.top - h - gap
   let [first, second] = side == 'above' ? [above, below] : [below, above]
   let y = fits(frame, first, h)
     ? first

@@ -58,3 +58,18 @@ export let LENDS = '{"lends":true}'
 /// lendsOf('{"tab":{}}') -> false
 /** Whether a frame says its socket lends the browser. */
 export let lendsOf = (data: unknown): boolean => parsed(data)?.lends === true
+
+/** The identifier minted by the page for the life of its screen. */
+export let screenId = (id: unknown): string | undefined =>
+  typeof id == 'string' &&
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
+    ? id
+    : undefined
+
+/** A socket offers either one page or the extension's browser. */
+export let offered = (data: unknown): { screen?: string } | undefined => {
+  let frame = parsed(data)
+  if (frame?.lends === true) return {}
+  let screen = screenId(frame?.screen)
+  return screen ? { screen } : undefined
+}

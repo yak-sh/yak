@@ -75,10 +75,23 @@ equal(render(registry, bundle, 'Board.List.Tile', vocab), '## A document')
 
 ## Exports
 
-| Module               | Exports                                                                                                                                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@yaks/render`       | `define`, `extend`, `resolve`, `applicable`, `actions`, `edit`; types `Registration`, `Renderer`, `Registry`, `Selection`, `Options`, `H`, `Child`, `Context`, `RenderContext`, `Action`, `Contributor`, `Patch`, `EditOptions`, `ArchetypeLookup`; re-exported `Bundle` and `Query` |
-| `@yaks/render/views` | `views`, `sheet`, `passage`; types `Shown`, `Related`, `Said`                                                                                                                                                                                                                        |
+| Module                | Exports                                                                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@yaks/render`        | `define`, `extend`, `resolve`, `applicable`, `actions`, `edit`; types `Registration`, `Renderer`, `Registry`, `Selection`, `Options`, `H`, `Child`, `Context`, `RenderContext`, `Action`, `Contributor`, `Patch`, `EditOptions`, `ArchetypeLookup`; re-exported `Bundle` and `Query` |
+| `@yaks/render/views`  | `views`, `sheet`, `passage`; types `Shown`, `Related`, `Said`                                                                                                                                                                                                                        |
+| `@yaks/render/screen` | `onScreen`                                                                                                                                                                                                                                                                           |
+
+## Screen references
+
+A **screen reference** names a region, control or item across renders. Spread
+`onScreen(ref, { label, purpose, eid, data })` from `@yaks/render/screen` on the
+element that displays it. Give a region a stable name such as `orders`. Use the
+entity's eid for a row. The built-in page, tile, inline, passage and comment
+views already expose their eid as `data-eid`.
+
+The attributes are part of the markup. Include only data the renderer displays.
+For an example that reads these attributes and highlights an item, see
+[screen descriptions](../ux/README.md#screen-descriptions).
 
 ## Selection
 

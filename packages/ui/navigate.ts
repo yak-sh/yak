@@ -348,11 +348,11 @@ type Holding = { [BOUND]?: Map<string, (() => void) | void> }
  * answer), and otherwise leaves it to the older. Answers whether `bind` ran.
  */
 export let hold = (
-  e: Element,
+  e: Element | Document,
   name: string,
   bind: () => (() => void) | void,
 ): boolean => {
-  let held = (e as Element & Holding)[BOUND] ??= new Map()
+  let held = (e as typeof e & Holding)[BOUND] ??= new Map()
   if (held.has(name)) {
     let stop = held.get(name)
     if (!stop) return false

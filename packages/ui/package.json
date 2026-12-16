@@ -27,6 +27,7 @@
     "./Attachments": "./Attachments.ts",
     "./modal-browser": "./modal-browser.ts",
     "./palette-browser": "./palette-browser.ts",
+    "./highlight-browser": "./highlight-browser.ts",
     "./modal-head": "./modal-head.ts",
     "./SideNav": "./SideNav.ts",
     "./side-nav": "./side-nav.ts",

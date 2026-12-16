@@ -21,6 +21,9 @@ import { sidecar } from '@yaks/ux/sidecar'
 export { prepareSidecarFold } from '@yaks/ux/sidecar-fold'
 import { tips } from '@yaks/ui/parts'
 import { CHAT, operatorCorner } from './operator-corner.ts'
+import { selected } from './operator-page-context.ts'
+import { OMIT, visibleText } from '@yaks/ux/screen'
+import { redacted } from '@yaks/tracker/report'
 import { friendsCorner } from './friends-corner.ts'
 import { FRIENDS_TAB } from './friends-pane.ts'
 import type { PageContext } from './operator-panel.ts'
@@ -65,16 +68,9 @@ export let appSidecar = (o: Opening) => {
   // selected and the section it is in, the element edit mode picked, and
   // the release.
   let context = (): PageContext => {
-    let sel = doc.getSelection?.()
-    let node = sel?.anchorNode
-    let anchor = node?.nodeType == 1
-      ? node as Element
-      : node?.parentElement ?? null
-    let secret = anchor?.closest(
-      'input,textarea,select,[data-private],[data-sensitive]',
-    )
-    let text = sel && !sel.isCollapsed && !secret ? String(sel).trim() : ''
+    let { el: anchor, text } = selected(doc) ?? {}
     let picked = mode?.picked() ?? null
+    if (picked?.closest(OMIT)) picked = null
     let el = picked ?? (text ? anchor : null)
     let section = ''
     for (let up = el; up && !section; up = up.parentElement) {
@@ -83,14 +79,14 @@ export let appSidecar = (o: Opening) => {
         s && !section;
         s = s.previousElementSibling
       ) {
-        if (/^H[1-6]$/.test(s.tagName)) section = s.textContent!.trim()
+        if (/^H[1-6]$/.test(s.tagName)) section = visibleText(s)
       }
     }
     let release = o.version()
     return {
-      page: win.location.href,
+      page: redacted(win.location.href),
       title: doc.title.slice(0, 200),
-      ...text ? { selection: text.slice(0, 1000) } : {},
+      ...text ? { selection: text } : {},
       ...section ? { section: section.slice(0, 200) } : {},
       ...picked
         ? {

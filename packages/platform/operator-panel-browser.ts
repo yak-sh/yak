@@ -4,6 +4,7 @@ import type { Filed } from '@yaks/session/conversation'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { BrowserDrafts } from '@yaks/draft/browser'
 import { protocols } from './socket-bearer.ts'
+import { type Capture, panelSnapshots } from './operator-panel-snapshot.ts'
 import { lending } from './operator-lend-browser.ts'
 import type { mountVoice, voicePage } from './operator-voice-browser.ts'
 import { panelLink } from './operator-panel-view.ts'
@@ -35,8 +36,6 @@ import {
   PANEL_MESSAGE,
   pictured,
   RENEW_EARLY,
-  SNAPSHOT,
-  SNAPSHOT_BYTES,
   ticketed,
 } from './operator-panel.ts'
 
@@ -178,7 +177,7 @@ export let mountPanel = (
   } catch { /* storage is optional */ }
   let gotBaseline = !!seen
   let captureKey = seenKey + ':context'
-  let lastCapture: { hash: string; request: string } | undefined
+  let lastCapture: Capture | undefined
   try {
     lastCapture = JSON.parse(sessionStorage.getItem(captureKey) ?? 'null') ??
       undefined
@@ -186,66 +185,10 @@ export let mountPanel = (
   let page: PageContext | null = null
   let post = (type: string, detail: object = {}) =>
     parent.postMessage({ name: PANEL_MESSAGE, type, ...detail }, parentOrigin)
-  let pending = new Map<
-    string,
-    (data: { detail: unknown; image: unknown }) => void
-  >()
-  let snapshot = async () => {
-    let fallback = page
-    let id = crypto.randomUUID()
-    let { promise, resolve } = Promise.withResolvers<
-      { detail: unknown; image: unknown }
-    >()
-    pending.set(id, resolve)
-    let timer = setTimeout(
-      () => resolve({ detail: fallback, image: null }),
-      3200,
-    )
-    post('snapshot', { id })
-    let data = await promise
-    clearTimeout(timer)
-    pending.delete(id)
-    let detail = pageContext(data.detail, pages) ?? fallback
-    let image = data.image instanceof Blob && data.image.type == 'image/jpeg' &&
-        data.image.size <= SNAPSHOT_BYTES
-      ? data.image
-      : null
-    return { detail, image }
-  }
-  // The page the panel sits over goes with every message: what it says of
-  // itself, and a picture of it, unless both are what the last message
-  // carried, which this one then names (`sameAs`).
-  let attach = async (form: FormData, request: string) => {
-    if (!page) {
-      form.delete('page')
-      return { image: null, detail: null }
-    }
-    let { detail, image } = await snapshot()
-    if (!detail) {
-      form.delete('page')
-      return { image: null, detail: null }
-    }
-    let { page: address, ...fields } = detail
-    let screenshot = image ? SNAPSHOT : undefined
-    let sent = { ...fields, ...screenshot ? { screenshot } : {} }
-    let bytes = new Blob([
-      JSON.stringify([address, sent]),
-      ...image ? [image] : [],
-    ])
-    let hash = new Uint8Array(
-      await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer()),
-    ).toHex()
-    let repeat = lastCapture?.hash == hash ? lastCapture.request : undefined
-    let context = repeat ? { sameAs: repeat } : sent
-    form.set('page', address)
-    form.set('context', JSON.stringify(context))
-    if (image && !repeat) form.set('page_snapshot', image, screenshot!)
-    return {
-      captured: { hash, request: repeat ?? request },
-      image: repeat ? null : image,
-      detail,
-    }
-  }
+  let { screen, attach, receive } = panelSnapshots(
+    pages,
+    (request) => post('snapshot', request),
+  )
   let failedSend =
     'The message could not be sent. Your draft is kept. Try again.'
   let disconnected = (error: Error) => {
@@ -265,8 +208,7 @@ export let mountPanel = (
     } else post('renew')
     signal.abort()
   }
-  // Beside a tab in the extension, the chat's socket lends the browser.
-  let lent = panel.lent ? lending((call) => post('call', { call })) : null
+  let lent = lending((call) => post('call', { call }), undefined, screen)
   let ticketing = ticketed(ticket, panel.until, renew)
   let sendTo = (url: string | Request, init: RequestInit = {}) =>
     ticketing.fetch(url, { signal: signal.signal, ...init })
@@ -332,10 +274,7 @@ export let mountPanel = (
       vault: false,
       wireVault: false,
       fetch: (request) => sendTo(request),
-      connect: (address) =>
-        lent
-          ? lent.connect(address, protocols(ticket))
-          : new WebSocket(address, protocols(ticket)),
+      connect: (address) => lent.connect(address, protocols(ticket)),
     })
   let newest = () => {
     let latest = talk.latestReply(app?.slug)
@@ -482,11 +421,11 @@ export let mountPanel = (
       file instanceof File && !!file.name
     )
     let names = files.map((file) => file.name)
-    let shot = page && pictured(page, devicePixelRatio, app?.slug)
+    let shot = panel.lent && page && pictured(page, devicePixelRatio, app?.slug)
     let sending = (pictures: Filed[] = []) =>
       talk.sent(request, body, names, pictures, replyTo)
     let undo = sending(shot ? [shot] : [])
-    let taking = attach(sent, request)
+    let taking = attach(sent, request, page, lastCapture)
     submission = { form: sent, page: taking }
     let spending = boxed.spend(request)
     boxed.hold([])
@@ -658,11 +597,8 @@ export let mountPanel = (
       event.source != parent || event.origin != parentOrigin ||
       event.data?.name != PANEL_MESSAGE
     ) return
-    if (event.data.type == 'snapshot') {
-      pending.get(event.data.id)?.(event.data)
-      return
-    }
-    if (event.data.type == 'answer') return lent?.answered(event.data.answer)
+    if (event.data.type == 'snapshot') return receive(event.data)
+    if (event.data.type == 'answer') return lent.answered(event.data.answer)
     if (event.data.type != 'view') return
     let was = shown
     shown = event.data.open === true

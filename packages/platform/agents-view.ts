@@ -178,6 +178,7 @@ let asking = (space: string) =>
       {
         className: 'Desk_Ask',
         method: 'post',
+        'data-operator-start': '',
         action: managePath('operator', space),
         enctype: 'multipart/form-data',
       },

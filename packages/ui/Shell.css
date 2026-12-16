@@ -189,7 +189,8 @@
       --scrollbar-ink var(--motion) step-start;
     border-right: 0;
   }
-  .Shell-open .Shell_Side {
+  .Shell-open .Shell_Side,
+  .Shell_Side:is([data-yak-highlight], :has([data-yak-highlight])) {
     --scrollbar-ink: inherit;
     transform: none;
     box-shadow: var(--shadow);
@@ -275,7 +276,7 @@
 .Shell_Aside[hidden] {
   display: none;
 }
-:is(.Shell-shut, .Shell:where(:has(.Shell_AsideFold :checked))) > .Shell_Aside {
+:is(.Shell-shut, .Shell:where(:has(.Shell_AsideFold :checked))) > .Shell_Aside:not([data-yak-highlight], :has([data-yak-highlight])) {
   --scrollbar-ink: 0%;
   --shell-fold: 1;
   pointer-events: none;
@@ -336,11 +337,11 @@
 }
 @container shell-overlay (width > 0px) {
   .Shell :is(.Shell_AsideFold, .Shell_Grip),
-  .Shell > .Shell_Aside:not(:target, :has(:target)) {
+  .Shell > .Shell_Aside:not(:target, [data-yak-highlight], :has(:target, [data-yak-highlight])) {
     display: none;
   }
-  .Shell:not(:has(> .Shell_Aside:target, > .Shell_Aside :target)) .Shell_AsideOpen,
-  .Shell:has(> .Shell_Aside:target, > .Shell_Aside :target) .Shell_AsideClose {
+  .Shell:not(:has(> .Shell_Aside:is(:target, [data-yak-highlight]), > .Shell_Aside :is(:target, [data-yak-highlight]))) .Shell_AsideOpen,
+  .Shell:has(> .Shell_Aside:is(:target, [data-yak-highlight]), > .Shell_Aside :is(:target, [data-yak-highlight])) .Shell_AsideClose {
     display: inline-flex;
   }
   /* Keep the overlay fixed through the last frame of its exit. Only its
@@ -365,7 +366,7 @@
     transition: translate var(--motion-slow) var(--ease-out),
       display var(--motion-slow) allow-discrete,
       --scrollbar-ink var(--motion-slow) step-end;
-    &:not(:target, :has(:target)) {
+    &:not(:target, [data-yak-highlight], :has(:target, [data-yak-highlight])) {
       --scrollbar-ink: 0%;
       translate: 100% 0;
       transition-duration: var(--motion);
@@ -376,4 +377,9 @@
       translate: 100% 0;
     }
   }
+}
+/* An addressed item must have a layout box when its caller scrolls it
+   into view, even while opening a previously hidden pane. */
+.Shell_Aside:is([data-yak-highlight], :has([data-yak-highlight])) {
+  transition: none;
 }

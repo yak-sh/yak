@@ -92,6 +92,23 @@ let model = ai([
   { calls: [{ name: 'browser_text', arguments: {} }] },
   { calls: [{ name: 'browser_screenshot', arguments: {} }] },
   { text: 'It says hello, and the order could not be placed.' },
+  {
+    calls: [{
+      name: 'tool_load',
+      arguments: {
+        names: ['screen_read', 'screen_highlight', 'screen_screenshot'],
+      },
+    }],
+  },
+  { calls: [{ name: 'screen_read', arguments: {} }] },
+  {
+    calls: [{
+      name: 'screen_highlight',
+      arguments: { ref: 'watching', note: 'Your watches' },
+    }],
+  },
+  { calls: [{ name: 'screen_screenshot', arguments: {} }] },
+  { text: 'Here are your watches.' },
 ])
 let env!: Env
 let k = await fresh({
@@ -187,7 +204,73 @@ let listed = await agent.answer('graph_query', {
   self: true,
   q: '.attachment&*',
 })
+// A second socket is the page the person writes from. Its calls must
+// reach that page even while the extension is still lending its browser.
+let screen = { id: crypto.randomUUID(), summary: 'Right sidebar, Watching' }
+let page = wire((frame) => {
+  let c = callOf(frame)
+  if (!c) return
+  let said = c.tool == 'screen_screenshot'
+    ? { id: c.id, image: { mime: 'image/png', base64: PNG } }
+    : {
+      id: c.id,
+      text: c.tool == 'screen_read'
+        ? 'Watching for a new invoice'
+        : 'Highlighted.',
+    }
+  queueMicrotask(() =>
+    k.builder(eids[slug]).webSocketMessage(page, answer(said))
+  )
+})
+let at = `/manage/${slug}/operator`
+factory.WebSocketPair = function () {
+  return { 0: {}, 1: page }
+}
+try {
+  let upgraded = await k.at('yaks.app', at + '/ws', {
+    headers: { cookie, upgrade: 'websocket', origin: 'https://yaks.app' },
+  })
+  assertEquals(upgraded.status, 101)
+} finally {
+  delete factory.WebSocketPair
+}
+k.builder(eids[slug]).webSocketMessage(
+  page,
+  JSON.stringify({ screen: screen.id }),
+)
+await until(() =>
+  !!(page.deserializeAttachment() as { lends?: unknown })?.lends
+)
+let body = new FormData()
+body.set('say', 'What is this Watching section? Highlight it.')
+body.set('context', JSON.stringify({ screen }))
+let sent = await k.at('yaks.app', at, {
+  method: 'POST',
+  headers: { cookie, accept: 'application/json' },
+  body,
+})
+assertEquals(sent.status, 200)
+await k.settled()
 await k.stop()
+
+test('a page turn can read, point after reading and see the resulting screenshot', () => {
+  let messages = (i: number) => JSON.stringify(model.asked[i].input.messages)
+  assertStringIncludes(messages(4), screen.summary)
+  assertEquals(messages(4).includes(screen.id), false)
+  assertEquals(
+    page.sent.map(callOf).filter(Boolean).map((c) => [c!.tool, c!.args]),
+    [
+      ['screen_read', {}],
+      ['screen_highlight', { ref: 'watching', note: 'Your watches' }],
+      ['screen_screenshot', {}],
+    ],
+  )
+  assertStringIncludes(messages(6), 'Watching for a new invoice')
+  assertStringIncludes(messages(7), 'Highlighted.')
+  let images = (i: number) =>
+    messages(i).split(`data:image/png;base64,${PNG}`).length - 1
+  assertEquals(images(8), images(7) + 1)
+})
 
 test("the panel's chat lends the person's browser through its own socket", () => {
   assertEquals(opened.status, 101)

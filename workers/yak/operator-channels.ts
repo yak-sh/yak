@@ -71,7 +71,12 @@ import {
   intakeFailure,
   type OperatorStore,
 } from '@yaks/platform/operator-store'
-import { fromApp, NEW_APP, onPage } from '@yaks/platform/operator-view'
+import {
+  besideScreen,
+  fromApp,
+  NEW_APP,
+  onPage,
+} from '@yaks/platform/operator-view'
 import { REBUILDING } from './newcomer.ts'
 import { type Stepped, STEPPING } from './walkthrough.ts'
 import { inputOf, type Intake } from '@yaks/session/intake'
@@ -1227,18 +1232,20 @@ let BY: Record<
   string,
   (request: Request, id: string, subject?: Bundle) => string
 > = {
-  chat: (request) =>
-    (request.rebuild ? REBUILDING + '\n\n' : '') +
-    (request.stepped ? STEPPING(request.stepped) : '') +
-    (request.task && request.task == request.about
-      ? `From the Tasks page. The person already filed task ${request.task}. Work from this task, update its status as the work moves, and reply here. If it is for a specific app, use that app's slug as the task's domain. `
-      : request.new_app
-      ? NEW_APP
-      : request.context && request.page
-      ? fromApp(request.page, request.app, request.context)
-      : request.page
-      ? onPage(request.page, request.app, request.pane)
-      : ''),
+  chat: (request) => {
+    let { hint, context } = besideScreen(request.context)
+    return hint + (request.rebuild ? REBUILDING + '\n\n' : '') +
+      (request.stepped ? STEPPING(request.stepped) : '') +
+      (request.task && request.task == request.about
+        ? `From the Tasks page. The person already filed task ${request.task}. Work from this task, update its status as the work moves, and reply here. If it is for a specific app, use that app's slug as the task's domain. `
+        : request.new_app
+        ? NEW_APP
+        : context && request.page
+        ? fromApp(request.page, request.app, context)
+        : request.page
+        ? onPage(request.page, request.app, request.pane)
+        : '')
+  },
   // The letter's id is theirs to name (an attachment, an approval), never
   // one to write back to: the turn's answer is that letter (`LETTERED`).
   email: (request, id) =>
@@ -1253,11 +1260,12 @@ let BY: Record<
     }${cue({ group: true, to: !!request.addressed })}From ${request.address}: `,
   rcs: (request) => byText(request),
   voice: (request) => {
+    let { hint, context } = besideScreen(request.context)
     let how = request.via == BROWSER_VOICE
-      ? `On a voice call in chat${
-        request.page && request.context
+      ? `${hint}On a voice call in chat${
+        request.page && context
           ? ` beside the page ${request.page}, which gave this context: ${
-            JSON.stringify(request.context)
+            JSON.stringify(context)
           }`
           : request.app
           ? ` beside the app ${request.app}`

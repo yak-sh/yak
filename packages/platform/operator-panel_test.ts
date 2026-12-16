@@ -1,7 +1,15 @@
 // The panel's ticket: carried on every request, renewed once it is spent.
 import { stub } from '@std/testing/mock'
 import { equal, test } from '@yaks/testing'
-import { RENEW_EARLY, ticketed } from './operator-panel.ts'
+import { RENEW_EARLY, screenOf, ticketed } from './operator-panel.ts'
+
+test('a turn carries a short summary and a page address', () => {
+  let id = crypto.randomUUID()
+  let summary = 'Watching'.repeat(80)
+  equal(screenOf({ id, summary }), { id, summary: summary.slice(0, 240) })
+  equal(screenOf({ id: '', summary }), undefined)
+  equal(screenOf({ id, summary: {} }), undefined)
+})
 
 let until = 10_000
 let panel = async (now: number, status = 200) => {

@@ -45,7 +45,7 @@ import {
   browsers,
   type Lent,
 } from '@yaks/platform/operator-browser'
-import { lendsOf } from '@yaks/extension/wire'
+import { offered } from '@yaks/extension/wire'
 import { managePath } from '@yaks/platform/routes'
 import type { Handoff } from '@yaks/platform/operator-handoff'
 import { HEARD, WAKE, WARM } from '@yaks/platform/door'
@@ -1454,17 +1454,24 @@ export class Builder extends Durable {
 
   // The person at a page's socket lends their browser through it: the
   // Operator's calls to it go down that socket.
-  async #lends(ws: Wire, held: Paged) {
+  async #lends(ws: Wire, held: Paged, offer: Pick<Lent, 'screen'>) {
     let { person, administrative } = held.read ?? {}
     if (!person || held.lends) return
-    let { store } = await this.#stored()
-    let { spaceOf } = await import('@yaks/platform/operator-root')
-    let space = this.ctx.id?.name ?? await spaceOf(store)
+    let space = this.ctx.id?.name
+    if (!space) {
+      let { spaceOf } = await import('@yaks/platform/operator-root')
+      space = await spaceOf((await this.#stored()).store)
+    }
     if (!space) return
     // Read again: the store may have kept a subscription on it meanwhile.
     ws.serializeAttachment({
       ...ws.deserializeAttachment() as Paged,
-      lends: { person, space, ...administrative ? { administrative } : {} },
+      lends: {
+        person,
+        space,
+        ...offer,
+        ...administrative ? { administrative } : {},
+      },
     })
   }
 
@@ -1476,8 +1483,9 @@ export class Builder extends Durable {
     let held = ws.deserializeAttachment() as Paged | null
     // A page reading the Operator's store through @yaks/api.
     if (paged(held)) {
-      if (lendsOf(data)) {
-        return void this.#lends(ws, held!).catch((e) =>
+      let offer = offered(data)
+      if (offer) {
+        return void this.#lends(ws, held!, offer).catch((e) =>
           caught(e, { request: 'operator browser' })
         )
       }

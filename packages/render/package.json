@@ -5,6 +5,7 @@
   "exports": {
     ".": "./mod.ts",
     "./views": "./views.ts",
+    "./screen": "./screen.ts",
     "./component": "./component.ts",
     "./host": "./host.ts"
   },

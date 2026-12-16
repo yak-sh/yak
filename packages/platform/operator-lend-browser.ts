@@ -1,8 +1,6 @@
-/** The Operator chat beside a tab in the yaks.app extension lends the person's
- * browser through its own socket to the Operator's store: each time the
- * socket opens it says so (@yaks/extension/wire `LENDS`), each browser call
- * that comes down it goes to the extension's side panel, which answers from
- * the tab, and the answer goes back up the socket it came down.
+/** The Operator chat lends its own screen or a tab in the yaks.app extension
+ * through its socket to the Operator's store. Each time the socket opens it
+ * says which it lends. The answer goes up the socket the call came down.
  * @module */
 import { type Answer, answer, callOf, LENDS } from '@yaks/extension/wire'
 
@@ -13,6 +11,7 @@ export let lending = (
   ask: (call: NonNullable<ReturnType<typeof callOf>>) => void,
   open: (address: string, protocols: string[]) => WebSocket = (a, p) =>
     new WebSocket(a, p),
+  screen?: string,
 ) => {
   let asked = new Map<string, WebSocket>()
   return {
@@ -20,7 +19,10 @@ export let lending = (
      * comes first, so a call never reaches the store's own. */
     connect: (address: string, protocols: string[]) => {
       let ws = open(address, protocols)
-      ws.addEventListener('open', () => ws.send(LENDS))
+      ws.addEventListener(
+        'open',
+        () => ws.send(screen ? JSON.stringify({ screen }) : LENDS),
+      )
       ws.addEventListener('message', (e) => {
         let call = callOf(e.data)
         if (!call) return

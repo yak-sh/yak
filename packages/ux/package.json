@@ -3,6 +3,8 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./screen": "./screen.ts",
+    "./highlight": "./highlight.ts",
     "./jump": "./jump.ts",
     "./palette": "./palette.ts",
     "./palette-keys": "./palette-keys.ts",
@@ -46,6 +48,12 @@
     "./face-tagger": "./face/FaceTagger.ts"
   },
   "runs": {
+    "./screen": [
+      "browser"
+    ],
+    "./highlight": [
+      "browser"
+    ],
     "./jump": [
       "browser"
     ],

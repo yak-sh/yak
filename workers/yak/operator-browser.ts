@@ -55,5 +55,11 @@ export let browserTools = (
   person: string,
   lent: BrowsersLent,
   store: Pick<OperatorStore, 'g'>,
+  turn?: Parameters<typeof lentTools>[3],
 ): Tool[] =>
-  lentTools(person, lent, (said, ctx) => told(env, space, store, ctx, said))
+  lentTools(
+    person,
+    lent,
+    (said, ctx) => told(env, space, store, ctx, said),
+    turn,
+  )

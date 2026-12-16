@@ -252,6 +252,7 @@ export let transcriptRow = (
   let { replyTo } = line
   let props = {
     id: `row-${line.id}`,
+    'data-eid': line.id,
     'data-folded': hidden ? '' : undefined,
     'data-line-at': line.at,
     'data-line-of': line.of?.join(','),

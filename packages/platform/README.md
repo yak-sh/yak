@@ -32,6 +32,22 @@ this package for yaks.app's own, @yaks/stripe, @yaks/domains, @yaks/mail and the
 others for theirs. Code still in `workers/yak` is moving out (D-456), and a new
 operation is written in a package, never there (M-17).
 
+## The page beside an Operator
+
+A message from the chat or an app panel carries up to 240 characters of
+[screen headings](../ux/README.md#screen-descriptions). The Operator can call
+`screen_read` for the current structure and displayed data or pass `ref` to read
+one section. `screen_screenshot` asks that page to draw the viewport using the
+[feedback camera](../feedback/README.md). `screen_highlight` takes the same
+`ref` and an optional `note`. It scrolls to the target and returns a link such
+as `/checks/operator#highlight=watching`. A link carrying a private ticket stays
+on the page.
+
+The chat opens its Operator store socket on the first send or call. The app
+panel uses its existing socket and forwards calls to its parent. The socket
+answers for one screen and one signed-in person. If that screen closes, the call
+fails without switching to another tab.
+
 ## Connected agent conversations
 
 An authenticated MCP client with a durable conversation reference can put its

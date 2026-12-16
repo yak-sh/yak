@@ -31,6 +31,7 @@ import {
   VIEWPORT,
 } from './Conversation.ts'
 import { docs } from './vocab.ts'
+import { screenTarget } from './screen.ts'
 import { DrawnAt } from '@yaks/ui/Time'
 
 let lines = (n: number, from = 0): Line[] =>
@@ -333,6 +334,8 @@ test('a line drawn as the server drew it, then from its entries, keeps its row',
   let [first, ...rest] = lines(3)
   p.draw([{ id: first.id, html: '<p>line 0</p>' }, ...rest])
   let row = p.root.querySelector(`#row-${first.id}`)
+  let doc = p.root.ownerDocument as unknown as Document
+  equal(screenTarget(doc, first.id) === row, true)
   p.draw([first, ...rest])
   equal(
     [p.root.querySelector(`#row-${first.id}`) == row, row?.textContent],

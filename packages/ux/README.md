@@ -41,6 +41,8 @@ never into the one screen that needs it first.
 | rows put in order, or an entity moved between lists, by dragging      | `Order`, `drag`                                                             |
 | a table sorted by a column                                            | `Sort` (`@yaks/ux/sort`)                                                    |
 | a live search on the right of the title bar, before page actions      | `Search` + `controls` and `items` with `@yaks/ux/search-browser`            |
+| an outline of the rendered page or its full structure and data        | [Screen descriptions](#screen-descriptions)                                 |
+| a highlight or a link to a control, entity or section                 | [Highlights](#point-to-a-region-entity-or-control)                          |
 | a keyboard search across pages and plugins                            | [Search across pages](#search-across-pages)                                 |
 | several values picked by typing                                       | `TokenPicker` (`@yaks/ux/token-picker`), `completion` for what is offered   |
 | Enter keeping and Escape cancelling in an editor of no one property   | `editKeys` (`@yaks/ux/edit-keys`)                                           |
@@ -59,6 +61,50 @@ never into the one screen that needs it first.
 For live search, give `Search` the list's id as `controls` and a row selector as
 `items`. `searchFor(list)` from `@yaks/ux/search` finds the form from its list.
 To search on the server, use `data-search-get` in place of `items`.
+
+## Screen descriptions
+
+`screenSummary(document)` from `@yaks/ux/screen` lists named regions and
+headings in the viewport in at most 240 characters. `readScreen(document, ref?)`
+reads the current tree or one part of it, including each part's label, purpose,
+displayed data, text and children. A part outside the viewport has
+`offscreen: true`. Use a
+[screen reference](../render/README.md#screen-references), an eid or an element
+id to [point to an item](#point-to-a-region-entity-or-control).
+
+```ts
+import { onScreen } from '@yaks/render/screen'
+import { readScreen, screenSummary } from '@yaks/ux/screen'
+import { highlightLink } from '@yaks/ux/highlight'
+import { equal } from '@yaks/testing'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { parseHTML } from 'linkedom'
+
+let list = h(
+  'section',
+  onScreen('orders', {
+    label: 'Orders',
+    purpose: 'Orders ready to ship',
+  }),
+  h('h2', null, 'Orders'),
+  h('p', onScreen('a', { eid: 'a', data: { quantity: 2 } }), '2 books'),
+)
+let { document } = parseHTML(
+  '<html><body>' + renderToStaticMarkup(list) + '</body></html>',
+)
+let doc = document as unknown as Document
+equal(screenSummary(doc), 'Orders')
+equal(readScreen(doc, 'orders')?.children?.at(-1)?.data, { quantity: 2 })
+equal(
+  highlightLink('https://example.org/', 'a'),
+  'https://example.org/#highlight=a',
+)
+```
+
+A field can be located by its label without exposing its value. Mark an element
+`data-private` or `data-sensitive` to exclude its entire subtree from the
+description and the [feedback camera](../feedback/README.md).
 
 ## Use
 
@@ -1119,3 +1165,15 @@ Render the person's saved folds on the server. Run `sidebarScript()` in an
 inline `FIRST_PAINT` script after the links and in the picture's `prepare` hook.
 The same kit projection restores the folds and resolves the destination from the
 address before measurement. Only the folds persist between documents.
+
+## Point to a region, entity or control
+
+Call `bindHighlights(document)` from `@yaks/ux/highlight` once when a page
+starts. It follows `#highlight=` links on load and navigation, including when
+the item renders later. The function it returns stops listening.
+
+`highlight(document, ref, note?)` scrolls to a screen reference, outlines the
+target and optionally shows a short plain text note. A click or Escape dismisses
+it. The return value is a URL for the same target, or `null` if the target is
+missing. The note stays on this page. To create a link without opening it, use
+`highlightLink(url, ref)` with the page’s absolute URL.

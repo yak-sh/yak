@@ -5,7 +5,14 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { clock, test, until } from '@yaks/testing'
 import { answer, callOf } from '@yaks/extension/wire'
 import { CallError } from '@yaks/tools/errors'
-import { browsers, GONE, type Lent, NONE, WAIT } from './operator-browser.ts'
+import {
+  browsers,
+  browserTools,
+  GONE,
+  type Lent,
+  NONE,
+  WAIT,
+} from './operator-browser.ts'
 
 // A socket its host holds: what it was sent, and who lends through it.
 let socket = (lends: Lent | null) => ({
@@ -49,6 +56,31 @@ test('a call goes to the person’s newest browser and its answer settles it', a
   assertEquals(tab.heard(reading, answer({ id: sent.id })), false)
   tab.heard(newer, answer({ id: sent.id, text: 'Hello' }))
   assertEquals(await asked, { id: sent.id, text: 'Hello' })
+})
+
+test('a screen call stays with the sending page even when the person opens another', async () => {
+  let screen = { id: crypto.randomUUID(), summary: 'Watching' }
+  let page = socket({ ...lent, screen: screen.id })
+  let next = socket({ ...lent, screen: crypto.randomUUID() })
+  let other = socket({ ...lent, screen: screen.id, person: 'someone else' })
+  open.splice(0, open.length, page, next, other)
+  let tools = browserTools(ADA, tab, (a) => Promise.resolve(a.text!), {
+    channel: 'chat',
+    person: ADA,
+    context: { screen },
+  })
+  let read = tools.find((t) => t.name == 'screen_read')!
+  let asked = read.run({ ref: 'watching' })
+  await until(() => page.sent.length > 0)
+  let call = callOf(page.sent[0])!
+  assertEquals(call.args, { ref: 'watching' })
+  tab.heard(next, answer({ id: call.id, text: 'another page' }))
+  tab.heard(page, answer({ id: call.id, text: 'a watch' }))
+  assertEquals(await asked, 'a watch')
+  open.shift()
+  await assertRejects(async () => await read.run({}), CallError)
+  await assertRejects(() => tab.ask(ADA, 'browser_text', {}), CallError)
+  assertEquals([next.sent, other.sent], [[], []])
 })
 
 test('no browser is a refusal, and a browser that never answers an error', async () => {

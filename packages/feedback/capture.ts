@@ -4,9 +4,7 @@ import { redacted } from '@yaks/tracker/report'
 import { TRAIL_LENGTH, TRAIL_WIDTH } from './limits.ts'
 import type { Page } from './page.ts'
 
-/** Never include what someone typed or what an app marks as private. */
-export let PRIVATE: string =
-  'input, textarea, select, [contenteditable], [data-private], [data-sensitive]'
+export { PRIVATE } from '@yaks/ux/screen'
 
 type Crumbs = { category: string; message: string }[]
 let crumbKey = Symbol.for('yaks.report-context')

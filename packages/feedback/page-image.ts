@@ -1,11 +1,23 @@
 /** The visible page, as the person sees it, made in the app's own page.
  * @module */
 import paint from 'html2canvas-pro'
-import { PRIVATE } from './capture.ts'
+import { OMIT } from '@yaks/ux/screen'
 import { SNAPSHOT_BYTES, snapshotScale } from './limits.ts'
 
 // The qualities a snapshot is kept at, the first whose bytes fit.
 let QUALITIES = [.85, .7, .5]
+
+// The painter traverses closed details, including direct text nodes.
+// Popovers lose their open state when cloned, so copy only the open ones.
+let restore = (copy: Document) => {
+  for (let fold of copy.querySelectorAll('details:not([open])')) {
+    let summary = fold.querySelector(':scope > summary')
+    fold.replaceChildren(...summary ? [summary] : [])
+  }
+  for (let layer of copy.querySelectorAll<HTMLElement>('[popover]')) {
+    layer.showPopover?.()
+  }
+}
 
 /** The whole viewport at the device's pixel ratio, so its words read as
  * sharp as on the screen. A page may omit protected assets. Form values and
@@ -31,10 +43,10 @@ export let pageImage = async (
     useCORS: true,
     logging: false,
     ignoreElements: (el) =>
-      el.matches(
-        PRIVATE +
-          ', iframe, yaks-corner, yaks-sidecar, .Sidecar, yaks-operator-chat',
-      ),
+      el.matches(OMIT) ||
+      (el.hasAttribute('popover') &&
+        win.getComputedStyle(el).display == 'none'),
+    onclone: restore,
   })
   for (let quality of QUALITIES) {
     let jpeg = await new Promise<Blob | null>((done) =>

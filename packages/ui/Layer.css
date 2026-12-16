@@ -44,10 +44,10 @@
     position: relative;
     box-shadow: -.25rem 0 var(--layer-shadow);
   }
-  .Layer-under:is(:target, :has(:target)) ~ .Layer_Cover {
+  .Layer-under:is(:target, [data-yak-highlight], :has(:target, [data-yak-highlight])) ~ .Layer_Cover {
     translate: var(--layer-width) 0;
   }
-  .Layer-under:is(:target, :has(:target)) ~ .Layer_Cover .Layer_Shut {
+  .Layer-under:is(:target, [data-yak-highlight], :has(:target, [data-yak-highlight])) ~ .Layer_Cover .Layer_Shut {
     display: block;
     position: absolute;
     inset: 0;
@@ -71,7 +71,7 @@
   .Layer-under {
     --layer-off: none;
   }
-  .Layer:not(:target, :has(:target), [open], :popover-open) {
+  .Layer:not(:target, [data-yak-highlight], :has(:target, [data-yak-highlight]), [open], :popover-open) {
     --scrollbar-ink: 0%;
     translate: var(--layer-off);
     transition-duration: var(--motion);
@@ -91,7 +91,7 @@
     transition: translate var(--motion) var(--ease-in),
       --layer-reveal var(--motion) var(--ease-in);
   }
-  .Layer-under:is(:target, :has(:target)) ~ .Layer_Cover {
+  .Layer-under:is(:target, [data-yak-highlight], :has(:target, [data-yak-highlight])) ~ .Layer_Cover {
     --layer-reveal: 1;
     transition: translate var(--motion-slow) var(--ease-out),
       --layer-reveal var(--motion-slow) var(--ease-out);

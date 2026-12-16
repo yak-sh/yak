@@ -1,0 +1,29 @@
+/* Also loaded on pages that have no kit. The outline follows the element
+   through scrolling and layout changes without intercepting presses. */
+[data-yak-highlight] {
+  outline: 3px solid var(--accent, Highlight);
+  outline-offset: 2px;
+}
+
+.Highlight {
+  box-sizing: border-box;
+  inline-size: fit-content;
+  max-inline-size: min(24rem, calc(var(--float-viewport-width, 100vw) - 12px));
+  padding: var(--half-gap, .5rem) var(--gap, 1rem);
+  border: 1px solid var(--accent, Highlight);
+  border-radius: var(--radius, .5rem);
+  background: var(--card, Canvas);
+  color: var(--text, CanvasText);
+  font: 500 var(--small, .875rem)/1.4 var(--font, system-ui);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.Highlight[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 200;
+  overflow: visible;
+}

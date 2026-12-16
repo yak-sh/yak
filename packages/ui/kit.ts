@@ -99,6 +99,7 @@ import * as tabs from './Tabs.ts'
 import * as tile from './Tile.ts'
 import * as timeline from './Timeline.ts'
 import * as tip from './Tip.ts'
+import * as highlight from './Highlight.ts'
 import * as time from './Time.ts'
 import * as turns from './Turns.ts'
 import * as value from './Value.ts'
@@ -159,6 +160,7 @@ let modules = {
     Spark: spark,
     Chart: chart,
     Tip: tip,
+    Highlight: highlight,
     Time: time,
   },
   Controls: {

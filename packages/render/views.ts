@@ -134,7 +134,7 @@ let sentence = <Node>(
 let inline = <Node>(b: Bundle, h: H<Node>, ctx: RenderContext<Node>): Node =>
   h(
     'a',
-    { href: shown(ctx).link?.(b.entity.eid) },
+    { href: shown(ctx).link?.(b.entity.eid), 'data-eid': b.entity.eid },
     ctx.render?.('Title', { in: 'Reference' }),
   )
 
@@ -142,7 +142,7 @@ let tile = <Node>(b: Bundle, h: H<Node>, ctx: RenderContext<Node>): Node => {
   let s = shown(ctx)
   return h(
     'a',
-    { class: 'Tile', href: s.link?.(b.entity.eid) },
+    { class: 'Tile', href: s.link?.(b.entity.eid), 'data-eid': b.entity.eid },
     h('span', { class: 'Tile_Id' }, s.id(b)),
     ' ',
     h('span', { class: 'Tile_Title' }, ctx.render?.('Title', { in: 'Tile' })),
@@ -189,7 +189,7 @@ let comment = <Node>(b: Bundle, h: H<Node>, ctx: RenderContext<Node>): Node => {
   let made = (b.created ?? {}) as { by?: string; at?: string }
   return h(
     'article',
-    { class: 'Comment', id: s.id(b) },
+    { class: 'Comment', id: s.id(b), 'data-eid': b.entity.eid },
     h(
       'header',
       { class: 'Comment_Head' },
@@ -309,7 +309,11 @@ export let passage = (
     ].filter((p): p is Node => !!p)
     return h(
       'a',
-      { class: 'Passage', href: s.link?.(b.entity.eid) },
+      {
+        class: 'Passage',
+        href: s.link?.(b.entity.eid),
+        'data-eid': b.entity.eid,
+      },
       h(
         'span',
         { class: 'Passage_By' },
@@ -334,7 +338,7 @@ let page = <Node>(b: Bundle, h: H<Node>, ctx: RenderContext<Node>): Node => {
     )
   return h(
     'article',
-    { class: 'Page' },
+    { class: 'Page', 'data-eid': b.entity.eid },
     h(
       'header',
       { class: 'Page_Head' },

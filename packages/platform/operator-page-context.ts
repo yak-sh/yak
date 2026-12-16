@@ -1,28 +1,45 @@
 // Page context is gathered outside the frame. Control values stay on the page.
-import { PRIVATE, trailOf } from '@yaks/feedback/capture'
+import { trailOf } from '@yaks/feedback/capture'
+import { OMIT, visibleText } from '@yaks/ux/screen'
 import type { PageContext } from './operator-panel.ts'
 
 let words = (text: string | null | undefined) =>
   text?.trim().replace(/\s+/g, ' ').slice(0, 120) ?? ''
 
+let read = (el: Element | null) => el ? words(visibleText(el)) : ''
+
+/** The selection's endpoints can be public while the text between is private. */
+export let selected = (doc: Document) => {
+  let sel = doc.getSelection?.()
+  if (!sel || sel.isCollapsed || sel.rangeCount != 1) return
+  let range = sel.getRangeAt(0)
+  let node = range.commonAncestorContainer
+  let el = node.nodeType == 1 ? node as Element : node.parentElement
+  if (!el || el.closest(OMIT)) return
+  if (
+    node == el &&
+    [...el.querySelectorAll(OMIT)].some((excluded) =>
+      range.intersectsNode(excluded)
+    )
+  ) return
+  return { el, text: String(sel).trim().slice(0, 800) }
+}
+
 let labelOf = (el: Element) => {
-  let field = el as HTMLInputElement
-  let label = [...field.labels ?? []].map((l) => words(l.textContent)).join(' ')
-  if (label) return label
   let named = el.getAttribute('aria-labelledby')?.split(/\s+/).map((id) =>
-    words(el.ownerDocument.getElementById(id)?.textContent)
+    read(el.ownerDocument.getElementById(id))
   ).join(' ')
   return named ||
     words(el.getAttribute('aria-label') ?? el.getAttribute('name'))
 }
 
 let label = (el: Element) => {
-  if (el.closest(PRIVATE)) return labelOf(el) || el.localName
+  if (el.closest(OMIT)) return el.localName
   return labelOf(el) ||
     (el.matches('section,article,nav,main,aside')
-      ? words(el.querySelector('h1,h2,h3,h4,h5,h6')?.textContent)
+      ? read(el.querySelector('h1,h2,h3,h4,h5,h6'))
       : el.matches('h1,h2,h3,h4,h5,h6,a,button,p,li')
-      ? words(el.textContent)
+      ? read(el)
       : '') ||
     el.id || el.localName
 }
@@ -95,8 +112,21 @@ export let snapshotOf = (doc: Document, key: string) => {
   win.addEventListener('pointerdown', remember, { passive: true })
   win.addEventListener('focusin', remember)
   recent()
+  let details = () => {
+    let { el, text: passage } = selected(doc) ?? {}
+    return {
+      viewport: viewportOf(win),
+      scroll: { x: Math.round(win.scrollX), y: Math.round(win.scrollY) },
+      ...passage && el
+        ? { selection: passage, element: pathOf(el), surroundings: read(el) }
+        : {},
+      pointer: pointer?.isConnected ? pathOf(pointer) : '',
+      focus: focus?.isConnected ? pathOf(focus) : '',
+    }
+  }
   return {
     moved: recent,
+    details,
     capture: (page: PageContext): PageContext => {
       let width = win.innerWidth, height = win.innerHeight
       let headings = [
@@ -105,25 +135,13 @@ export let snapshotOf = (doc: Document, key: string) => {
         .filter((el) => {
           let { top, right, bottom, left } = el.getBoundingClientRect()
           return top < height && bottom > 0 && left < width && right > 0 &&
-            !el.closest(PRIVATE) &&
+            !el.closest(OMIT) &&
             win.getComputedStyle(el).visibility == 'visible'
-        }).slice(0, 4).map((el) => words(el.textContent)).filter(Boolean)
-      let sel = doc.getSelection()
-      let anchor = sel?.anchorNode
-      let el = anchor?.nodeType == 1 ? anchor as Element : anchor?.parentElement
-      let passage = el && !el.closest(PRIVATE) && sel && !sel.isCollapsed
-        ? String(sel).trim().slice(0, 800)
-        : ''
-      let surroundings = passage && el ? words(el.textContent) : ''
+        }).slice(0, 4).map(read).filter(Boolean)
       return {
         ...page,
-        viewport: viewportOf(win),
-        scroll: { x: Math.round(win.scrollX), y: Math.round(win.scrollY) },
+        ...details(),
         headings,
-        ...(passage && el ? { selection: passage, element: pathOf(el) } : {}),
-        ...(surroundings ? { surroundings } : {}),
-        pointer: pointer?.isConnected ? pathOf(pointer) : '',
-        focus: focus?.isConnected ? pathOf(focus) : '',
         trail: trailOf(win).slice(-12),
         recentPages: recent(),
       }

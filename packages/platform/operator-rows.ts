@@ -68,6 +68,7 @@ export { sleep } from '@yaks/fp'
 // The page's store, asked through @yaks/api (yaks.app's operator-api.ts), and the
 // person's drafts and conversation in it, kept in the page graph, what the
 // page does with its conversation's row, and its reads of it.
+export { operatorScreen } from './screen-browser.ts'
 export { operatorAt } from './operator-api-page.ts'
 export { keptOffline, pageDrafts } from './operator-drafts-browser.ts'
 export { pageTalk } from './operator-talk-browser.ts'

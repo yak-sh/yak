@@ -6,6 +6,7 @@
  * @module
  */
 import { createElement as h } from 'react'
+import { onScreen } from '@yaks/render/screen'
 import { MarkdownInline } from '@yaks/markdown'
 import { markdown } from '@yaks/session/prose'
 import { Card, Rows, Stamp, Time } from '@yaks/ui/parts'
@@ -34,7 +35,11 @@ let Row = ({ row, space }: { row: ActivityItem; space: string }) => {
   let menu = `activity-menu-${row.id}`
   return h(
     Rows.Item,
-    { id: row.id, ...menuOf(menu) },
+    {
+      id: row.id,
+      ...onScreen(row.id, { eid: row.id, data: row }),
+      ...menuOf(menu),
+    },
     h(
       Disclosure,
       {
@@ -69,16 +74,36 @@ let Row = ({ row, space }: { row: ActivityItem; space: string }) => {
   )
 }
 
-let list = (title: string, rows: ActivityItem[], space: string) =>
+let list = (
+  title: string,
+  purpose: string,
+  rows: ActivityItem[],
+  space: string,
+) =>
   h(
     Card,
-    { as: 'section', key: title, title },
+    {
+      as: 'section',
+      key: title,
+      title,
+      ...onScreen(title.toLowerCase(), { label: title, purpose }),
+    },
     h(Rows, null, rows.map((row) => h(Row, { row, space, key: row.id }))),
   )
 
 export let ActivityLists = (
   { data, space }: { data: Activity; space: string },
 ) => [
-  list('Watching', data.watching, space),
-  list('Activity', data.activity, space),
+  list(
+    'Watching',
+    'Changes the Operator watches for and scheduled work. Open a row to see what triggers it and what happens next.',
+    data.watching,
+    space,
+  ),
+  list(
+    'Activity',
+    'Recent work and reports from the Operator and its helpers. Open a row to read the report.',
+    data.activity,
+    space,
+  ),
 ]

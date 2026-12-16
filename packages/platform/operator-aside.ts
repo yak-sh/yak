@@ -14,6 +14,7 @@
 // place on the page draws it with: the Helpers box, the step that started
 // it, the aside on its own page, and the admin's list of the Operator's work.
 import { createElement as h, type ReactNode as Node } from 'react'
+import { onScreen } from '@yaks/render/screen'
 import { MarkdownInline } from '@yaks/markdown'
 import {
   Card,
@@ -152,7 +153,11 @@ export let Work = (
   let title = [x.standing && h(Mark, { standing: x.standing }), ' ', x.title]
   return h(
     Rows.Item,
-    { 'data-help': x.session, 'data-going': going(x) ? '' : undefined },
+    {
+      'data-eid': x.session,
+      'data-help': x.session,
+      'data-going': going(x) ? '' : undefined,
+    },
     h(
       Rows.Link,
       {
@@ -286,7 +291,14 @@ export let Aside = (
       : null,
     h(
       Card,
-      { title: 'Helpers', 'data-helpers': '' },
+      {
+        title: 'Helpers',
+        'data-helpers': '',
+        ...onScreen('helpers', {
+          label: 'Helpers',
+          purpose: 'Work the Operator delegated and how it is progressing.',
+        }),
+      },
       h(
         Rows,
         { 'data-helping': '' },

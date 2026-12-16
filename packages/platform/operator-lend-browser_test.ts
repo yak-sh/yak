@@ -2,7 +2,7 @@
 // so as the socket opens, a call that comes down goes to the panel and never
 // to the store's own listener, and the answer goes up the socket it came down.
 import { equal, test } from '@yaks/testing'
-import { answerOf, call, LENDS } from '@yaks/extension/wire'
+import { answerOf, call, LENDS, offered } from '@yaks/extension/wire'
 import { lending } from './operator-lend-browser.ts'
 
 // A socket as a browser opens one: what it sent, and frames to hear.
@@ -44,4 +44,19 @@ test('a call comes down to the panel, and its answer goes back up', () => {
   ])
   equal(sockets.map((ws) => ws.sent[0]), [LENDS, LENDS])
   equal(two == (sockets[1] as unknown as WebSocket), true)
+})
+
+test('a screen reconnects under the same id without lending the extension', () => {
+  let screen = crypto.randomUUID()
+  let ws: Fake
+  let page = lending(() => {}, () => {
+    ws = new Fake()
+    return ws as unknown as WebSocket
+  }, screen)
+  for (let i = 0; i < 2; i++) {
+    let socket = page.connect('wss://a', [])
+    socket.dispatchEvent(new Event('open'))
+    equal(offered(ws!.sent[0]), { screen })
+    socket.dispatchEvent(new Event('close'))
+  }
 })

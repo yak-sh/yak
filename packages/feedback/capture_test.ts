@@ -52,7 +52,13 @@ let { document } = parseHTML(`<html><body>
   <aside class="Sidecar"></aside>
 </body></html>`)
 Object.defineProperty(document, 'defaultView', {
-  value: { innerWidth: 390, innerHeight: 844, scrollX: 0, scrollY: 800 },
+  value: {
+    innerWidth: 390,
+    innerHeight: 844,
+    scrollX: 0,
+    scrollY: 800,
+    getComputedStyle: (el: HTMLElement) => el.style,
+  },
 })
 
 test('only the visible viewport is painted, excluding private content and controls', async () => {
@@ -71,4 +77,29 @@ test('only the visible viewport is painted, excluding private content and contro
   equal(snapshot?.size, jpeg.size)
   equal(viewport, [0, 800, 390, 844])
   equal(shown, ['p'])
+})
+
+let copy = parseHTML(`<html><body>
+  <details><summary>Watching</summary>Hidden <p>report</p></details>
+  <details open><summary>Activity</summary>Finished</details>
+  <div popover>Note</div><div popover style="display:none">Closed</div>
+</body></html>`).document
+
+test('a captured view retains open popovers and the visible parts of disclosures', async () => {
+  let shown: string[] = []
+  let canvas = document.createElement('canvas')
+  canvas.toBlob = (done) => done(jpeg)
+  await pageImage(document, (_, options) => {
+    for (let layer of copy.querySelectorAll<HTMLElement>('[popover]')) {
+      if (options!.ignoreElements!(layer)) layer.remove()
+      layer.showPopover = () => shown.push(layer.textContent!)
+    }
+    options!.onclone?.(copy, copy.body)
+    return Promise.resolve(canvas)
+  })
+  equal(shown, ['Note'])
+  equal([...copy.querySelectorAll('details')].map((d) => d.textContent), [
+    'Watching',
+    'ActivityFinished',
+  ])
 })

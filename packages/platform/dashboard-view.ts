@@ -215,6 +215,7 @@ let askPart = (view: DashboardView, offered: Kids) => {
         as: 'form',
         className: 'Dash_AskForm',
         method: 'post',
+        'data-operator-start': '',
         action: managePath('operator', slug),
         enctype: 'multipart/form-data',
       },

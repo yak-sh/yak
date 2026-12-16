@@ -6,13 +6,17 @@
  *
  * @module
  */
+import { heard, replied } from '@yaks/extension/frame'
 import { camera } from '@yaks/feedback/capture'
+import { bindHighlights } from '@yaks/ux/highlight'
+import { screenSummary } from '@yaks/ux/screen'
 import type { Bound, Change } from '@yaks/ux/sidecar'
 import { slideAddress } from '@yaks/ui/slide'
 import { attentive, editing } from './operator-go-browser.ts'
 import { destination, goUrl, type Home } from './operator-go.ts'
 import { managed, spaced } from './routes.ts'
 import { snapshotOf, viewportOf } from './operator-page-context.ts'
+import { screenAnswer } from './screen-browser.ts'
 import {
   type PageContext,
   PANEL_MESSAGE,
@@ -39,6 +43,7 @@ type Corner = {
 /** The app's panel persists across document loads in the same tab. */
 export let operatorCorner = (
   { pane, tab, side, host, api, at: mount, ask, context }: Corner,
+  picture = camera(pane.ownerDocument, api),
 ) => {
   let doc = pane.ownerDocument
   let win = doc.defaultView!
@@ -50,8 +55,8 @@ export let operatorCorner = (
   let home: Home | undefined = app && mount ? { app, at: mount } : undefined
   let isEditing = editing(doc, new AbortController().signal)
   let key = 'yaks:operator-panel:' + ask
+  bindHighlights(doc)
   let snapshot = snapshotOf(doc, ask)
-  let picture = camera(doc, api)
   let unread = tab.querySelector<HTMLElement>('.Sidecar_Unread')
   let label = tab.getAttribute('aria-label') ?? ''
   let frame = doc.createElement('iframe')
@@ -89,27 +94,26 @@ export let operatorCorner = (
   let show = (next: boolean, at = page) => {
     page = at
     open = next
-    if (open) {
-      void picture.warm()
-      waiting(false)
-    }
+    if (open) waiting(false)
     try {
       win.sessionStorage.setItem(key, String(open))
     } catch { /* optional storage */ }
     if (ready) post()
   }
-  let capture = async (id: string) => {
+  let capture = async (id: string, screen: boolean) => {
     let current = context()
-    let detail = snapshot.capture(
-      current.page == page.page ? { ...page, ...current } : current,
-    )
-    let image = await picture.take()
+    let detail = current.page == page.page ? { ...page, ...current } : current
+    // Older frames expect a picture alongside the message. A screen-aware
+    // frame asks for a picture separately, only when the Operator needs one.
+    let seen = screen ? { detail, summary: screenSummary(doc) } : {
+      detail: snapshot.capture(detail),
+      image: await picture.take(),
+    }
     frame.contentWindow?.postMessage({
       name: PANEL_MESSAGE,
       type: 'snapshot',
       id,
-      detail,
-      image,
+      ...seen,
     }, platform)
   }
   let tell = (event: MessageEvent) => {
@@ -144,9 +148,23 @@ export let operatorCorner = (
         break
       case 'snapshot':
         if (open && typeof event.data.id == 'string') {
-          void capture(event.data.id)
+          void capture(event.data.id, event.data.screen === true)
         }
         break
+      case 'call': {
+        let call = heard(event.data)?.call
+        if (!call) break
+        let send = (answer: Parameters<typeof replied>[0]) =>
+          frame.contentWindow?.postMessage(replied(answer), platform)
+        if (open) {
+          void screenAnswer(doc, call, {
+            context: snapshot.details,
+            take: picture.take,
+          })
+            .then(send)
+        } else send({ id: call.id, error: 'The app panel is closed.' })
+        break
+      }
       case 'go': {
         let to = destination(event.data.to)
         if (!open || !space || !to || !attentive(doc)) break

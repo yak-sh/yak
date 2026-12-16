@@ -1,6 +1,7 @@
 /** An Operator chat framed beside a page, an app’s or a browser extension’s side panel’s, and the page’s context. @module */
 
 import { snapshotScale } from '@yaks/feedback/limits'
+import { screenId } from '@yaks/extension/wire'
 export { snapshotScale }
 
 export let PANEL = '/_operator-panel'
@@ -46,9 +47,21 @@ export let ticketed = (
   return { due, fetch: ticketFetch }
 }
 
+/** What a page carries beside the person's words. Only the summary goes to
+ * the model. The id routes its tools to that page's socket. */
+export let screenOf = (value: unknown) => {
+  if (!value || typeof value != 'object') return
+  let { id, summary } = value as Record<string, unknown>
+  let screen = screenId(id)
+  if (screen && typeof summary == 'string') {
+    return { id: screen, summary: summary.trim().slice(0, 240) }
+  }
+}
+
 export type PageContext = {
   page: string
   title: string
+  screen?: { id: string; summary: string }
   section?: string
   selection?: string
   element?: string
@@ -162,6 +175,7 @@ export let pageContext = (
   let pointer = text('pointer', 160)
   let focus = text('focus', 160)
   let screenshot = text('screenshot', 100)
+  let screen = screenOf(value.screen)
   let sameAs = text('sameAs', 36)
   if (sameAs && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sameAs)) {
     return { page: address.href, title: '', sameAs }
@@ -169,6 +183,7 @@ export let pageContext = (
   return {
     page: address.href,
     title: text('title', 200),
+    ...screen ? { screen } : {},
     ...section ? { section } : {},
     ...selection ? { selection } : {},
     ...element ? { element } : {},

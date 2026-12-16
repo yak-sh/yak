@@ -744,3 +744,10 @@ Application meaning, state and press behavior belong to callers; reusable
 interaction components belong to [@yaks/ux](../ux/README.md). Terminal rendering
 belongs to [@yaks/tui](../tui/README.md). A terminal host supplies no `Float`;
 `Float` itself returns no rendered children when there is no browser body.
+
+## Highlights
+
+`[data-yak-highlight]` outlines a target, revealing its containing sidebar while
+the mark is present. The `Highlight` part is the optional note beside it.
+[Pointing and deep links](../ux/README.md#point-to-a-region-entity-or-control)
+in `@yaks/ux/highlight` handle placement, scrolling and dismissal.

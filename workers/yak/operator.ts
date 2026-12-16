@@ -3339,7 +3339,9 @@ export let operating = (
       await privateIn(store, session)
     // What another conversation raised, which an approval this turn asks is
     // part of (operator-escalate.ts `linkedTo`).
-    let answering = asking ? (await requestAt(store, session))?.request : null
+    let answering = asking || channel == 'chat' || channel == 'voice'
+      ? (await requestAt(store, session))?.request
+      : null
     let raised = answering?.channel == 'escalated'
       ? answering.raised
       : undefined
@@ -3504,7 +3506,14 @@ export let operating = (
         member || t.readOnly
       ),
       ...member && options.browsers
-        ? browserTools(env, space, ctx.person, options.browsers, store)
+        ? browserTools(
+          env,
+          space,
+          ctx.person,
+          options.browsers,
+          store,
+          answering,
+        )
         : [],
     ]))))
   }

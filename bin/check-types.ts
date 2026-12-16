@@ -348,7 +348,7 @@ let host = (name: 'workers' | 'browser') =>
 }
 `,
             }
-            : {},
+            : { 'text.d.ts': TEXT },
         hosted: name == 'workers',
         examples: false,
         boundaries,

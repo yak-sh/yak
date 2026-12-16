@@ -3204,7 +3204,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, readConversation, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
+import { afterPaint, asideDrawn, browserDrafts, dates, entryPresses, glanceDrawn, heed, helperDrawn, keepTurn, keptOffline, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, operatorScreen, ordered, pageDrafts, pageGo, pageTalk, readConversation, refreshing, rememberChat, rereading, selfDrawn, showError, showing, takeEarlyDraft, takeTurn, turnClock } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3292,6 +3292,7 @@ let failedSend = 'The message could not be sent. Your draft is kept. Try again.'
 // While its socket cannot reach the store, the page says the draft is kept.
 let page = pageDrafts('${space.eid}', '${who.person}')
 let store = operatorAt(location.origin + '${at}', signal)
+let screen = operatorScreen(document, '${at}', open, signal)
 let unheard = keptOffline(page.connected, () => boxed, { wait: WAIT })
 // A draft sent with the words it holds is spent by the same request that
 // takes the words in.
@@ -3537,6 +3538,7 @@ if (form && typed) {
 if (form && !given.asking.to) {
   mountVoice(form.querySelector('[data-voice]'), {
     at: '${at}?voice=1' + appQuery(),
+    page: screen.page,
     worklet: '${file('_operator-mic.js')}',
     style: '${file('_operator-voice.css')}',
   }, signal)
@@ -3829,6 +3831,7 @@ let send = async (b, replyTo) => {
   turns.start(request)
   submission = new FormData(form)
   submission.set('request', request)
+  screen.send(submission)
   // The tab of the app beside the chat in front of them, and which preview.
   let made = document.querySelector('input[name=made]:checked')
   let preview = document.querySelector('input[name=preview]:checked')?.value ??
@@ -3856,6 +3859,7 @@ let send = async (b, replyTo) => {
       void turns.visible(request, 'acknowledgment', chatShowing)
       return void (refresh(), poll())
     }
+    screen.handoff(request)
     let sentAt = turns.handoff(request)
     if (sentAt != null) keepTurn(window, '${space.eid}', '${who.person}', request, sentAt)
     let app = canvas()

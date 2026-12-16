@@ -2,6 +2,8 @@
 // tab's page graph (./page-graph.ts) on each page the navigator lays in, so a
 // write still pending when the page changes lands all the same; and the
 // sidebar drawn from the same graph (./side-browser.ts).
+import { bindHighlights } from '@yaks/ux/highlight'
+import { handoffScreen } from './screen-browser.ts'
 import { bindSidebar, sidebar } from '@yaks/ux/sidebar-browser'
 import { uxDoc } from '@yaks/ux/vocab'
 import { inPage } from '@yaks/ui/in-page'
@@ -27,6 +29,12 @@ let start = (doc: Document & { [BOUND]?: boolean }) => {
     }
     return client
   }
+  bindHighlights(doc)
+  doc.addEventListener('formdata', (e) => {
+    let form = e.target as HTMLFormElement
+    if (!form.matches('[data-operator-start]')) return
+    handoffScreen(doc, new URL(form.action).pathname, e.formData)
+  })
   bindSidebar(doc, graph)
   bindSide(doc, graph, (person) => sidebar(graph(person), person))
   let page = () => {

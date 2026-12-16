@@ -1737,7 +1737,7 @@
       width: var(--layer-width);
       height: auto;
     }
-    .Sidebar:target {
+    .Sidebar:is(:target, [data-yak-highlight], :has([data-yak-highlight])) {
       display: flex;
     }
     .Sidebar_Scroll {
