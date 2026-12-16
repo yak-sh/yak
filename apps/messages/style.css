@@ -413,8 +413,15 @@ blockquote {
 }
 
 /* The kit draws the fields and buttons; keep the message and its actions full width. */
-.compose.Form, .reply.Form, .inline.Form { gap: 0; }
-.compose .send-action { inline-size: 100%; max-inline-size: none; }
+.compose.Form,
+.reply.Form,
+.inline.Form {
+  gap: 0;
+}
+.compose .send-action {
+  inline-size: 100%;
+  max-inline-size: none;
+}
 
 .list-meta {
   display: flex;
@@ -427,8 +434,13 @@ blockquote {
   color: var(--accent);
   text-underline-offset: .19em;
 }
-.person .profile-link { font-weight: 600; }
-.profile-avatar { position: relative; overflow: hidden; }
+.person .profile-link {
+  font-weight: 600;
+}
+.profile-avatar {
+  position: relative;
+  overflow: hidden;
+}
 .profile-photo {
   position: absolute;
   inset: 0;
@@ -441,11 +453,28 @@ blockquote {
   inline-size: 100%;
   max-inline-size: none;
 }
-.add, .list-members { inline-size: 100%; max-inline-size: none; }
-.list-members .person { padding-inline: 16px; }
-.person-menu { flex: none; margin-inline-start: auto; }
-.person-menu .Menu_Summary { min-inline-size: 44px; min-block-size: 44px; }
-.person-menu .Menu-popover { min-inline-size: 10rem; }
+.add,
+.list-members {
+  inline-size: 100%;
+  max-inline-size: none;
+}
+.list-members .person {
+  padding-inline: 16px;
+}
+.person-menu {
+  flex: none;
+  margin-inline-start: auto;
+}
+.person-menu .Menu_Summary {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+.person-menu .Menu-popover {
+  min-inline-size: 10rem;
+}
 @media (max-width: 420px) {
-  .list-members .person { padding-inline: 8px; gap: 9px; }
+  .list-members .person {
+    padding-inline: 8px;
+    gap: 9px;
+  }
 }
