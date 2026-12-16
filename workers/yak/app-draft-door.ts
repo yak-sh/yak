@@ -1,6 +1,7 @@
 import type { Bundle } from '@yaks/graph'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { memberRelease } from '@yaks/platform/draft-choice'
+import { within } from '@yaks/platform/preview'
 import { caught } from '@yaks/workerd/defects'
 import { noted } from './unseen.ts'
 import type { DraftAction } from '@yaks/platform/app-canvas'
@@ -10,23 +11,35 @@ import { refuse } from '@yaks/tools/arguments'
 import { call, discardOpen } from './tools.ts'
 import { openDraft } from './written.ts'
 
-let draftIn = async (ctx: Ctx, app: string, draft: string) => {
-  let at = await ctx.dir.appAt(app)
-  if (!at) throw refuse('missing', 'The requested app is unavailable.')
-  let found = await inAppCode(ctx, { space: at.space.slug, app }, true)
+// The app by its id, or by its slug in `space`.
+let draftIn = async (
+  ctx: Ctx,
+  app: string,
+  draft: string,
+  space?: string | null,
+) => {
+  let slug = space || (await ctx.dir.appAt(app))?.space.slug
+  if (!slug) throw refuse('missing', 'The requested app is unavailable.')
+  let found = await inAppCode(ctx, { space: slug, app }, true)
   return { ...found, of: await openDraft(ctx.dir, found.app, draft) }
 }
 
+/** The person's own link to a draft, opened at `path` within the app, as
+ * the page they were on (@yaks/platform/routes `draftPreview`). */
 export let previewDraft = async (ctx: Ctx, q: URLSearchParams) => {
   let { space, app, of } = await draftIn(
     ctx,
     q.get('app') ?? '',
     q.get('draft') ?? '',
+    q.get('space'),
   )
   let link = await issued(ctx, space, app, of.eid)
   return new Response(null, {
     status: 303,
-    headers: { location: link.at, 'cache-control': 'private, no-store' },
+    headers: {
+      location: link.at + (within(q.get('path')) ?? ''),
+      'cache-control': 'private, no-store',
+    },
   })
 }
 

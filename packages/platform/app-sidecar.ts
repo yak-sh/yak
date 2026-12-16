@@ -105,6 +105,7 @@ export let appSidecar = (o: Opening) => {
       }
     }
     let release = o.version()
+    let draft = doc.documentElement.dataset.yakDraft
     return {
       page: redacted(win.location.href),
       title: doc.title.slice(0, 200),
@@ -120,6 +121,7 @@ export let appSidecar = (o: Opening) => {
         }
         : {},
       ...release ? { release: Number(release) } : {},
+      ...draft ? { draft } : {},
     }
   }
   // A press on the chat's tab clears the selection it means to send, so

@@ -54,6 +54,9 @@ export type Scripts = {
   /** What the paid space's optional "Website by yaks.app" byline opens. */
   byline?: string
   draft?: string
+  /** A draft's frame page (@yaks/platform/draft-frame), which wears the
+   * reporter and the side-car alone around the draft its frame shows. */
+  frame?: boolean
   edit?: string | null
   /** Whether the pencil sends its words for review. */
   propose?: boolean
@@ -150,6 +153,7 @@ export let pageScript = async (
   {
     badge,
     draft,
+    frame,
     bar,
     preview,
     byline,
@@ -197,6 +201,24 @@ export let pageScript = async (
     let timings = api
       ? INTERACTION_PATH
       : `${at.replace(/\/$/, '')}/_web/assets/interaction`
+    let fold = person
+      ? sidecarFoldAttrs(person, sidecar, `${api || at}api/${APP_SIDECAR_FOLD}`)
+      : {}
+    let corner = () =>
+      add('edit.js', {
+        ...edit ? { 'data-yak-edit': edit } : { 'data-yak-chat': chat! },
+        ...edit && propose ? { 'data-yak-propose': '' } : {},
+        ...operator && { 'data-operator-name': operator },
+        'data-yak-sidecar': sidecarScript(skin),
+        'data-yak-interaction': timings,
+        ...fold,
+        ...doors,
+      })
+    if (frame) {
+      add('report.js')
+      if (edit || chat) corner()
+      return tagged(at, version, worn)
+    }
     let follow: Record<string, string> = repair && !api
       ? { 'data-yak-repair': repairKey ?? '' }
       : {}
@@ -235,20 +257,8 @@ export let pageScript = async (
     if (byline) {
       add('badge.js', { 'data-yak-badge': byline, 'data-yak-byline': '' })
     }
-    let fold = person
-      ? sidecarFoldAttrs(person, sidecar, `${api || at}api/${APP_SIDECAR_FOLD}`)
-      : {}
-    if (edit || chat) {
-      add('edit.js', {
-        ...edit ? { 'data-yak-edit': edit } : { 'data-yak-chat': chat! },
-        ...edit && propose ? { 'data-yak-propose': '' } : {},
-        ...operator && { 'data-operator-name': operator },
-        'data-yak-sidecar': sidecarScript(skin),
-        'data-yak-interaction': timings,
-        ...fold,
-        ...doors,
-      })
-    } else if (person && !api) {
+    if (edit || chat) corner()
+    else if (person && !api) {
       // The home app's island chooses its sidecar after checking sign-in.
       add('edit.js', { 'data-yak-sidecar': FEEDBACK_PILL, ...fold })
     }

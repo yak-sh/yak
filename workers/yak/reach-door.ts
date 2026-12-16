@@ -63,7 +63,7 @@ import {
   ACTIVITY_LINK,
   ACTIVITY_WS,
 } from '@yaks/platform/connected-activity'
-import { chatPath } from '@yaks/platform/routes'
+import { chatPath, DRAFT_PREVIEW } from '@yaks/platform/routes'
 import { activityCall, wireOf } from './stream.ts'
 import { type Tab, tabSaid } from '@yaks/notify/whereabouts'
 import {
@@ -93,7 +93,7 @@ import { paymentPart, paymentWrite } from '@yaks/platform/payment-rows'
 import { ownedSpace, paymentApply, paymentRead } from './payment-reads.ts'
 import { needDo, needWrite } from '@yaks/platform/blockers'
 import { shareDonationAccount } from './payments.ts'
-import { DRAFT_PREVIEW, makingApp } from '@yaks/platform/app-canvas'
+import { makingApp } from '@yaks/platform/app-canvas'
 import { making, watchMaking } from './canvas-read.ts'
 import {
   actedRow,

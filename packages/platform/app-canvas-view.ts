@@ -37,8 +37,8 @@ import ArrowLeft from 'lucide/dist/esm/icons/arrow-left.mjs'
 import ExternalLink from 'lucide/dist/esm/icons/external-link.mjs'
 import { Time } from '@yaks/ui/Time'
 import { does, keeps, runs } from './app-made.ts'
-import { draftPreview, type Making, type ShownDraft } from './app-canvas.ts'
-import { appMark, type MarkedApp } from './routes.ts'
+import { type Making, type ShownDraft } from './app-canvas.ts'
+import { appMark, draftPreview, type MarkedApp } from './routes.ts'
 
 /** What the canvas is drawn for, beside its rows: where the space's apps
  * answer (`https://<space host>`), what its Operator is called, and the app,

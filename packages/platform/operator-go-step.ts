@@ -71,9 +71,17 @@ export let goSteps = (
     let [scope, app] = typeof named == 'string' && named.includes('/')
       ? named.split('/', 2)
       : [args.space, named]
-    let to = name == GO
-      ? destination(args)
-      : (!scope || scope == space) && destination({ kind: 'app', app })
+    // A write to a draft offers the draft, which the app's page beside the
+    // chat opens at the page the person is on (operator-go.ts `goUrl`).
+    let draft = appWrites.has(name)
+      ? (comp(row, 'result')?.value as { draft?: unknown } | undefined)?.draft
+      : undefined
+    let to = name == GO ? destination(args) : (!scope || scope == space) &&
+      destination(
+        typeof draft == 'string'
+          ? { kind: 'draft', app, draft }
+          : { kind: 'app', app },
+      )
     if (!to) continue
     let seq = Number(comp(row, 'entry')?.seq)
     let picks = following == 'worked' ? worked : turns

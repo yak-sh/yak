@@ -119,12 +119,12 @@ export let pageGo = (
       let address = goUrl(to, space, win.location.href, conversation, phone)
       let here = win.location.href
       let popup = to.kind == 'entity'
-      let opensApp = to.kind == 'app' || to.kind == 'chat'
+      let opensApp = 'app' in to
       let allowed = () =>
         !signal.aborted && win.location.href == here && showing() &&
         attentive(doc) && !isEditing() &&
         (!move.app || !selected() || move.app == selected())
-      if (alreadyShown(to, address, here)) return
+      if (alreadyShown(to, address, { page: here })) return
       if (allowed()) {
         let outcome = popup
           ? openEntity(doc, address) ? 'opened' : 'entity popup unavailable'
@@ -133,7 +133,7 @@ export let pageGo = (
             address,
             allowed,
             () => doc.querySelector(opensApp ? '#app' : '#content'),
-            to.kind == 'app' || to.kind == 'chat'
+            'app' in to
               ? (page) =>
                 page.querySelector('#app')?.getAttribute('data-app') == to.app
               : undefined,

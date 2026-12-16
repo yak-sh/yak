@@ -181,7 +181,14 @@ export let operatorCorner = (
         let chosen = event.data.chosen === true
         if (!chosen && (doc.activeElement != host || isEditing())) break
         let phone = win.matchMedia?.('(max-width: 700px)').matches
-        let address = goUrl(to, space, platform, undefined, phone, home)
+        let address = goUrl(
+          to,
+          space,
+          platform,
+          undefined,
+          phone,
+          home && { ...home, here: win.location.href },
+        )
         // A view of this app opens in it, and the panel stays open across
         // the load. Already in the app, a press shows its newest release.
         if (address.href != home?.at) win.location.assign(slideAddress(address))

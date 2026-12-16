@@ -23,7 +23,7 @@ import { type Level, writes } from '@yaks/member/words'
 import { upgrading } from './app-outbound.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
 import { fill, letter } from './monogram.ts'
-import { PLATFORM, RESERVED, ROOT, SLUG } from './names.ts'
+import { PLATFORM, REACH, RESERVED, ROOT, SLUG } from './names.ts'
 import type { LogoSize } from './space-logo.ts'
 import { releaseId } from './versions.ts'
 
@@ -1615,3 +1615,22 @@ export let firstOf = (home?: { first?: string | null } | null): string[] => {
     return []
   }
 }
+
+/** The platform's door that opens a draft's preview link for the person
+ * asking (workers/yak app-draft-door.ts): `app` by its id, or by its slug in
+ * `space`, and the page at `path` within it. */
+export let DRAFT_PREVIEW = '/draft-preview'
+
+/// draftPreview('a', 'd') -> '/manage/account/reach/draft-preview?app=a&draft=d'
+/// draftPreview('notes', 'd', { space: 'club', path: 'lists/1' }) -> '/manage/account/reach/draft-preview?app=notes&draft=d&space=club&path=lists%2F1'
+export let draftPreview = (
+  app: string,
+  draft: string,
+  at: { space?: string; path?: string } = {},
+) =>
+  `${REACH}${DRAFT_PREVIEW}?${new URLSearchParams({
+    app,
+    draft,
+    ...at.space ? { space: at.space } : {},
+    ...at.path ? { path: at.path } : {},
+  })}`

@@ -23,7 +23,6 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Step } from '@yaks/builders/workflow'
 import type { Made, Page } from './app-made.ts'
-import { REACH } from './names.ts'
 import {
   type AppDraft,
   crossedPaths,
@@ -83,11 +82,6 @@ export type DraftAction = {
   act: 'release' | 'discard'
   message?: string
 }
-
-export let DRAFT_PREVIEW = '/draft-preview'
-
-export let draftPreview = (app: string, draft: string) =>
-  `${REACH}${DRAFT_PREVIEW}?${new URLSearchParams({ app, draft })}`
 
 /** What an app beside the chat is made of as it is being made: its kinds and
  * commands (./app-made.ts), its pages, its workflow stage by stage, and its

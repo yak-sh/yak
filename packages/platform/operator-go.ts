@@ -2,6 +2,7 @@
 import { minted } from '@yaks/graph'
 import { SLUG } from './names.ts'
 import {
+  draftPreview,
   managePath,
   type Setting,
   type Talk,
@@ -32,6 +33,7 @@ export let manageTabs = [
 type Tab = typeof manageTabs[number]
 export type Destination =
   | { kind: 'app' | 'chat'; app: string }
+  | { kind: 'draft'; app: string; draft: string }
   | { kind: 'manage'; tab: Tab }
   | { kind: 'entity'; entity: string }
 
@@ -45,11 +47,15 @@ export type Go = {
 
 export let destination = (raw: unknown): Destination | undefined => {
   if (!raw || typeof raw != 'object') return
-  let { kind, app, tab, entity } = raw as Record<string, unknown>
+  let { kind, app, tab, entity, draft } = raw as Record<string, unknown>
   if (
     (kind == 'app' || kind == 'chat') && typeof app == 'string' &&
     SLUG.test(app)
   ) return { kind: kind == 'app' ? 'app' : 'chat', app }
+  if (
+    kind == 'draft' && typeof app == 'string' && SLUG.test(app) &&
+    typeof draft == 'string' && minted(draft)
+  ) return { kind: 'draft', app, draft }
   if (kind == 'manage' && manageTabs.includes(tab as Tab)) {
     return { kind: 'manage', tab: tab as Tab }
   }
@@ -70,6 +76,7 @@ export let goPath = (
 ): string => {
   switch (to.kind) {
     case 'app':
+    case 'draft':
       return aboutPath(space, to.app, conversation)
     case 'chat':
       return aboutPath(space, to.app)
@@ -82,8 +89,27 @@ export let goPath = (
   }
 }
 
-/** An app's own page, where a view of that app is the app itself. */
-export type Home = { app: string; at: string }
+/** An app's own page, where a view of that app is the app itself: the app's
+ * slug, its mount, and the page the person is on (`here`), live or in a
+ * draft's link, which a draft of it opens at. */
+export type Home = { app: string; at: string; here?: string }
+
+/** Where `href` is within the app mounted at `at`, live or in one of its
+ * draft's links (`/<app>/~<code>/`), or '' outside it. */
+/// placeIn('https://s.yaks.app/m/', 'https://s.yaks.app/m/lists/1?x=2#y') -> 'lists/1?x=2#y'
+/// placeIn('https://s.yaks.app/m/', 'https://s.yaks.app/m/~k3f9x2ab7q1z/lists') -> 'lists'
+/// placeIn('https://s.yaks.app/m/', 'https://s.yaks.app/other/') -> ''
+/// placeIn('https://s.yaks.app/m/', 'https://s.yaks.app/m/') -> ''
+export let placeIn = (at: string, href: string): string => {
+  let here = new URL(href), mount = new URL(at)
+  if (here.origin != mount.origin) return ''
+  if (!here.pathname.startsWith(mount.pathname)) return ''
+  let path = here.pathname.slice(mount.pathname.length).replace(
+    /^~[a-z0-9]+\/?/,
+    '',
+  )
+  return path + here.search + here.hash
+}
 
 /** Where a destination opens. From inside an app's page (`home`), a view of
  * that app is the app at its mount; every other view, and every view from
@@ -97,17 +123,33 @@ export let goUrl = (
   home?: Home,
 ): URL => {
   if (home && to.kind == 'app' && to.app == home.app) return new URL(home.at)
+  // A draft of the app open in front of the person opens their own link to
+  // it, at the page they are on.
+  if (home && to.kind == 'draft' && to.app == home.app) {
+    let path = home.here ? placeIn(home.at, home.here) : ''
+    return new URL(
+      draftPreview(to.app, to.draft, {
+        space,
+        ...path ? { path } : {},
+      }),
+      base,
+    )
+  }
   let address = new URL(goPath(to, space, conversation), base)
-  if (phone && (to.kind == 'app' || to.kind == 'chat')) address.hash = 'app'
+  if (phone && to.kind != 'manage' && to.kind != 'entity') address.hash = 'app'
   return address
 }
 
 /** Whether a destination is the view the person already has: the page at its
- * address, or, from beside an app's page (`app`), a view of that app, which
- * opens in place. Such a destination is no move and no offer. */
+ * address, the draft the page shows (`page.draft`), or, from beside an app's
+ * page (`app`), a view of that app, which opens in place. Such a destination
+ * is no move and no offer. */
 export let alreadyShown = (
   to: Destination,
   address: URL,
-  page?: string,
+  page?: { page: string; draft?: string },
   app?: string,
-): boolean => to.kind == 'app' && to.app == app || address.href == page
+): boolean =>
+  to.kind == 'app' && to.app == app ||
+  to.kind == 'draft' && to.draft == page?.draft ||
+  address.href == page?.page

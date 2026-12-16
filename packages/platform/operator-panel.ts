@@ -2,6 +2,7 @@
 
 import { snapshotScale } from '@yaks/feedback/limits'
 import { derivedEid } from '@yaks/graph/identity'
+import { minted } from '@yaks/graph'
 import { screenId } from '@yaks/extension/wire'
 export { snapshotScale }
 
@@ -72,6 +73,8 @@ export type PageContext = {
   selection?: string
   element?: string
   release?: number
+  /** The open draft of the app the page shows (@yaks/platform/draft-frame). */
+  draft?: string
   viewport?: { width: number; height: number; device: string; theme: string }
   scroll?: { x: number; y: number }
   headings?: string[]
@@ -183,6 +186,7 @@ export let pageContext = (
   let screenshot = text('screenshot', 100)
   let screen = screenOf(value.screen)
   let sameAs = text('sameAs', 36)
+  let draft = text('draft', 36)
   if (sameAs && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sameAs)) {
     return { page: address.href, title: '', sameAs }
   }
@@ -215,5 +219,6 @@ export let pageContext = (
     ...typeof value.release == 'number' && Number.isSafeInteger(value.release)
       ? { release: value.release }
       : {},
+    ...minted(draft) ? { draft } : {},
   }
 }

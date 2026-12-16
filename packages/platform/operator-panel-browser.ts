@@ -537,7 +537,7 @@ export let mountPanel = (
       if (!to || !once(move.turn)) continue
       let address = goUrl(to, panel.slug, location.origin, undefined, phone())
       if (!shown) post('unread', { unread: true })
-      if (alreadyShown(to, address, page?.page, app?.slug)) return
+      if (alreadyShown(to, address, page ?? undefined, app?.slug)) return
       let popup = to.kind == 'entity'
       let allowed = shown && attentive(doc) && !isEditing()
       let take = () => {

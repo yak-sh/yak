@@ -479,7 +479,7 @@
         "context": {
           "$id": "urn:uuid:beaf81b1-f7cf-44fc-a515-eef687adae15",
           "type": "object",
-          "description": "What an app's page gave beside the words: on the page channel, beside the words its code sent (`./api/operator/send`); on the chat channel, beside the person's note from the page's corner. Such as the passage they selected and the app's release. The app's own JSON."
+          "description": "What an app's page gave beside the words: on the page channel, beside the words its code sent (`./api/operator/send`); on the chat channel, beside the person's note from the page's corner. Such as the passage they selected, the app's release, and `draft`, the id of the open draft the page shows, which a change they ask for there is written to. The app's own JSON."
         },
         "author": {
           "$id": "urn:uuid:7294df65-1979-4d1b-a4d4-e5398ec97ce4",

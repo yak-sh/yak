@@ -91,11 +91,19 @@ test("a view of the app the panel sits in opens in that app; any other opens the
 test('a destination the person already sees is no offer', () => {
   let here = goUrl({ kind: 'manage', tab: 'apps' }, 'jeff', 'https://yaks.app/')
     .href
+  let draft = mint(), other = mint()
   let offered = (
     to: Parameters<typeof goUrl>[0],
     page?: string,
     app?: string,
-  ) => alreadyShown(to, goUrl(to, 'jeff', 'https://yaks.app/'), page, app)
+    shows?: string,
+  ) =>
+    alreadyShown(
+      to,
+      goUrl(to, 'jeff', 'https://yaks.app/'),
+      page == null ? undefined : { page, ...shows ? { draft: shows } : {} },
+      app,
+    )
   equal(
     [
       offered({ kind: 'manage', tab: 'apps' }, here),
@@ -116,7 +124,66 @@ test('a destination the person already sees is no offer', () => {
         'https://jeff.yaks.app/dice/',
         'dice',
       ),
+      offered(
+        { kind: 'draft', app: 'dice', draft },
+        'https://jeff.yaks.app/dice/',
+        'dice',
+      ),
+      offered(
+        { kind: 'draft', app: 'dice', draft },
+        'https://jeff.yaks.app/dice/~k3f9x2ab7q1z/',
+        'dice',
+        draft,
+      ),
+      offered(
+        { kind: 'draft', app: 'dice', draft },
+        'https://jeff.yaks.app/dice/~k3f9x2ab7q1z/',
+        'dice',
+        other,
+      ),
     ],
-    [true, false, false, true, false, false],
+    [true, false, false, true, false, false, false, true, false],
+  )
+})
+
+test("a write to a draft offers the draft, opened from the app's page at the page the person is on", () => {
+  let session = mint(), input = mint(), call = mint(), draft = mint()
+  let rows: Bundle[] = [
+    { entity: { eid: input }, entry: { session, seq: 1 }, intake: {} },
+    {
+      entity: { eid: call },
+      entry: { session, seq: 2 },
+      call: { to: toolEid('app_files'), args: { app: 'messages' } },
+    },
+    {
+      entity: { eid: mint() },
+      entry: { session, seq: 3 },
+      result: { call, value: { draft } },
+    },
+  ]
+  let [go] = goSteps(rows, 0, 'locustgrove')
+  equal(go.to, { kind: 'draft', app: 'messages', draft })
+  let at = 'https://locustgrove.yaks.app/messages/'
+  let opened = (here: string) =>
+    goUrl(go.to, 'locustgrove', 'https://yaks.app/', undefined, false, {
+      app: 'messages',
+      at,
+      here,
+    }).href
+  equal(
+    [
+      opened(at + 'lists/11?sort=new'),
+      opened(at + '~k3f9x2ab7q1z/lists/11'),
+      opened(at),
+    ],
+    [
+      `https://yaks.app/manage/account/reach/draft-preview?app=messages&draft=${draft}&space=locustgrove&path=lists%2F11%3Fsort%3Dnew`,
+      `https://yaks.app/manage/account/reach/draft-preview?app=messages&draft=${draft}&space=locustgrove&path=lists%2F11`,
+      `https://yaks.app/manage/account/reach/draft-preview?app=messages&draft=${draft}&space=locustgrove`,
+    ],
+  )
+  equal(
+    goPath(go.to, 'locustgrove'),
+    goPath({ kind: 'app', app: 'messages' }, 'locustgrove'),
   )
 })

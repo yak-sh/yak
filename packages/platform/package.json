@@ -199,6 +199,7 @@
     "./regional-route-storage": "./regional-route-storage.ts",
     "./preview": "./preview.ts",
     "./draft-choice": "./draft-choice.ts",
+    "./draft-frame": "./draft-frame.ts",
     "./home": "./home/mod.tsx",
     "./home/sky": "./home/sky.tsx",
     "./home/assets": "./home/assets.ts",

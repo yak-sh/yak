@@ -1955,6 +1955,18 @@ let serve = async (
   if (!found) return no()
   let { dir, space, who, path, mount } = found
   let visitor = req
+  // A page of the link opened in a tab by a signed-in member of the app is
+  // the platform's frame page, which wears their side-car around the walled
+  // draft; the frame's own request is answered below, as anyone's is.
+  if (
+    !found.staticFile && !path.startsWith('/api/') && !path.startsWith(FORM) &&
+    !bearing(req)
+  ) {
+    let { framePage, opensTab } = await import('./draft-frame-page.ts')
+    let page = opensTab(req) &&
+      await framePage(req, env, space, found.app, mount, found.of?.eid)
+    if (page) return page
+  }
   // No ambient platform login follows a preview or reaches its app code.
   let headers = new Headers(req.headers)
   headers.delete('cookie')
