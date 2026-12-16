@@ -1758,8 +1758,9 @@ publishes its posts, a private notebook publishes one page for a friend.
 - **With no path**, the file goes to a new UUID path: a link known only to the
   people you give it to, and anyone holding it can pass it on.
 - **Its type** is the Blob's, so a page goes in a Blob of `text/html`; with
-  none, the path's extension decides. A page is served with the reporter and, on
-  the free plan, the badge, as every page of the app is.
+  none, the path's extension decides. HTML pages include the error reporter.
+  Signed-in visitors get the feedback pill. On the free plan, signed-out
+  visitors see the “Made with yaks.app” badge.
 - **Publishing the same path again replaces the file.** It is part of no
   release, so a deploy or a rollback never moves it.
 - **Only the app's owners and editors publish**, as writing its files is theirs:
