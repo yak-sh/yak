@@ -753,7 +753,7 @@ export let cardsView = (
           'p',
           { key: 'more', className: 'Note' },
           view.filter?.q
-            ? `The newest ${SHOWN} that match. A narrower search finds the rest.`
+            ? `The top ${SHOWN} matches. A narrower search finds the rest.`
             : `The newest ${SHOWN}. Search finds the rest.`,
         )
         : null,

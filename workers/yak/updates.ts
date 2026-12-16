@@ -36,12 +36,12 @@ import {
   type UpdatesView,
 } from '@yaks/platform/updates-view'
 import {
-  matchesUpdate,
   newsOrder,
   offerRows,
   SHOWN,
   type UpdateFilter,
   updateRows,
+  updateSearch,
 } from '@yaks/platform/update-rows'
 import { appRows } from '@yaks/platform/side-rows'
 import type { MarkedApp } from '@yaks/platform/routes'
@@ -286,11 +286,18 @@ export let offersIn = async (
   space: Space,
   who: Who,
   q?: string,
-) =>
-  (await Promise.all([
+) => {
+  let offers = (await Promise.all([
     requestsOf(dir, space, who, !!q),
     messageUpdates(dir, space, who, q),
-  ])).flat().filter((u) => !q || matchesUpdate(q, u))
+  ])).flat()
+  if (!q) return offers
+  let search = updateSearch(q)
+  return offers.flatMap((u) => {
+    let rank = search(u)
+    return rank == 3 ? [] : [{ ...u, rank }]
+  })
+}
 
 /** How long the Updates page waits on the day's lines beyond its other
  * reads before it is drawn without them, for the browser to say once their

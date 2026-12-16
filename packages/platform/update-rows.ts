@@ -16,6 +16,7 @@
  * @module
  */
 import type { Bundle } from '@yaks/graph'
+import { prepare } from '@yaks/fts/terms'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Choice } from '@yaks/task'
@@ -39,6 +40,8 @@ export type Shown = {
 /** One item of a person's Updates, as their page draws it. */
 export type Update = {
   eid: string
+  /** Search relevance, retained when results from several spaces merge. */
+  rank?: number
   /** It asks them something (Needs you). */
   needs: boolean
   at: string
@@ -87,13 +90,13 @@ export let updateFilter = (params: URLSearchParams): UpdateFilter => {
   return q ? { q } : params.has('dismissed') ? { archived: true } : {}
 }
 
-export let matchesUpdate = (
-  q: string,
-  { subject, words, doc }: Pick<Update, 'subject' | 'words' | 'doc'>,
-): boolean => {
-  let text = [subject ?? '', words, doc?.title ?? '', doc?.body ?? '']
-    .join('\n').toLowerCase()
-  return q.toLowerCase().split(/\s+/).every((word) => text.includes(word))
+type UpdateText = Pick<Update, 'subject' | 'words' | 'doc'>
+
+/** Rank before limiting the cards in each space. */
+export let updateSearch = (q: string): (u: UpdateText) => number => {
+  let { rank } = prepare(q)
+  return ({ subject, words, doc }) =>
+    rank(subject, words, doc?.title, doc?.body)
 }
 
 /** Where an update's card is on its page, for a link to it. */
@@ -163,9 +166,11 @@ export let updatesIn = (rows: Bundle[], space: string): Update[] =>
  * rest. */
 export let SHOWN = 50
 
-/** The order a page lists Updates in: what needs the person first, then the
- * newest. */
+/** Within each search rank or in the inbox, what needs the person first,
+ * then the newest. */
 export let newsOrder = (
-  a: Pick<Update, 'needs' | 'at'>,
-  b: Pick<Update, 'needs' | 'at'>,
-): number => +b.needs - +a.needs || b.at.localeCompare(a.at)
+  a: Pick<Update, 'rank' | 'needs' | 'at'>,
+  b: Pick<Update, 'rank' | 'needs' | 'at'>,
+): number =>
+  (a.rank ?? 0) - (b.rank ?? 0) ||
+  +b.needs - +a.needs || b.at.localeCompare(a.at)

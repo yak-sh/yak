@@ -51,6 +51,7 @@ await db.install()
 await db.tx((tx) =>
   tx.patch([
     ...visible,
+    notice('This card is oldest', 1200),
     ...archived.flatMap((row, i) => [row, mark(row, 21 + i)]),
     old,
     lateMark,
@@ -98,10 +99,18 @@ test('Archived ranks eligible updates and reads only thread roots near its page'
     equal(roots.has(archived[60].entity.eid), false)
     equal(visible.some((row) => roots.has(row.entity.eid)), false)
     let history = await updatesOf({ g, vocab }, person, space, Infinity, {
-      q: 'Oldest card',
+      q: '"Oldest card"',
     })
     equal(history.updates.map((u) => [u.words, u.dismissed]), [
       ['Oldest card', true],
+    ])
+    let found = await updatesOf({ g, vocab }, person, space, 3, {
+      q: 'Oldest card',
+    })
+    equal(found.updates.map((u) => u.words), [
+      'Oldest card',
+      'This card is oldest',
+      'Card 124',
     ])
   } finally {
     driver.close()

@@ -381,6 +381,12 @@ test('Updates searches the inbox and archive, in one space or across spaces', as
     1,
   )
   assertEquals(await waiting(), counted, 'history leaves unread counts alone')
+  let newest = 'A different date for the rain.'
+  await tell(own, { to: other.person, words: newest })
+  let ranked = list(await page(updatesAt(all, search)))
+  assertEquals(ranked.at(-1), newest)
+  let exact = await page(updatesAt(all, { q: '"RAIN date"' }))
+  assertEquals(list(exact).sort(), [active, archived].sort())
 })
 
 test('the chat and All updates sidebars link to Admin, and hold its frame, only for the platform admin', async () => {

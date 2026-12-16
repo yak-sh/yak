@@ -27,12 +27,12 @@ import { markAttention } from '@yaks/notify/attention'
 import { isMade } from './operator-docs.ts'
 import { type Choice, showing, shown as shownBy } from '@yaks/task'
 import {
-  matchesUpdate,
   type Place,
   SHOWN,
   type Shown,
   type Update,
   type UpdateFilter,
+  updateSearch,
 } from './update-rows.ts'
 
 export type { Place, Shown, Update }
@@ -119,6 +119,7 @@ let updateOf = (
   from?: Place,
   doc?: Update['doc'],
   about?: Bundle,
+  rank?: number,
 ): Update => {
   let decision = comp(row, 'decision')
   let note = comp(row, 'notification')
@@ -131,6 +132,7 @@ let updateOf = (
     : undefined
   return {
     eid: t.eid,
+    ...rank != null ? { rank } : {},
     needs: t.lane == 'Needs you',
     at: t.at,
     unread: t.unread,
@@ -421,7 +423,7 @@ export let updatesOf = async (
     ),
   ])
   return {
-    updates: shown.map(({ t, row }, i) =>
+    updates: shown.map(({ t, row, rank }, i) =>
       updateOf(
         t,
         row,
@@ -429,6 +431,7 @@ export let updatesOf = async (
         places[i],
         madeFor(row, abouts),
         abouts.get(String(comp(row, 'notification')?.about)),
+        rank,
       )
     ),
     waiting: waitingIn(kept),
@@ -497,14 +500,14 @@ let keptOf = async (
 
 let keptThreads = async (store: Store, threads: Thread[], q?: string) => {
   let rows = await store.g.get(threads.map((t) => t.eid))
-  let live = threads.map((t, i) => ({ t, row: rows[i] }))
-  let abouts = await aboutsOf(store, live.map(({ row }) => row))
+  let abouts = await aboutsOf(store, rows)
   // A search reads the doc an update points to as well as its own words.
-  let matching = q
-    ? live.filter(({ row }) =>
-      matchesUpdate(q, { ...wordsOf(row), doc: madeFor(row, abouts) })
-    )
-    : live
+  let search = q ? updateSearch(q) : undefined
+  let matching = threads.flatMap((t, i) => {
+    let row = rows[i]
+    let rank = search?.({ ...wordsOf(row), doc: madeFor(row, abouts) })
+    return rank == 3 ? [] : [{ t, row, rank }]
+  })
   let held = matching.map(({ row }) => row)
   let [reports, ended] = await Promise.all([
     reportsOf(store, held, abouts),
@@ -513,7 +516,7 @@ let keptThreads = async (store: Store, threads: Thread[], q?: string) => {
   let kept = matching.filter(({ t }) =>
     !reports.has(t.eid) && !ended.has(t.eid)
   )
-  kept.sort(updateOrder)
+  kept.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0) || updateOrder(a, b))
   return { kept, abouts }
 }
 

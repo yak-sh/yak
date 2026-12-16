@@ -6,7 +6,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Befriended, Seen, Shared } from '@yaks/platform/account-rows'
 import { appReads, appStanding } from '@yaks/platform/app-authority'
 import { derivedEid } from '@yaks/graph/identity'
-import { matchesUpdate } from '@yaks/platform/update-rows'
+import { updateSearch } from '@yaks/platform/update-rows'
 import { codeIn } from '@yaks/platform/referral'
 import {
   type Request as FriendRequest,
@@ -666,11 +666,12 @@ export let messageUpdates = async (
   ])
   let subject = (name: string, n: number) =>
     `${n == 1 ? 'Message' : 'Messages'} from ${name}`
+  let search = q ? updateSearch(q) : undefined
   let heard = Map.groupBy(
     messages.filter((m) =>
       !m.outgoing &&
-      (q
-        ? matchesUpdate(q, { subject: subject(m.name, 1), words: m.words })
+      (search
+        ? search({ subject: subject(m.name, 1), words: m.words }) < 3
         : !m.read)
     ).reverse(),
     (m) => m.friend,

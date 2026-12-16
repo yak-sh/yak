@@ -32,6 +32,14 @@ test('a search hit in archived notes opens the matching card in its space', () =
   )
   let { document } = parseHTML(renderToStaticMarkup(cards))
   equal(document.querySelector(url.hash)?.getAttribute('data-key'), update.eid)
+  let [phrase] = updateResults('"all updates"', [{
+    ...update,
+    words: 'All the details in the updates. Show All updates here.',
+  }])
+  equal(phrase.subtitle, '…updates. Show \x01All updates\x02 here.')
+  let link = new URL(phrase.href, url)
+  equal(updateFilter(link.searchParams), { q: '"all updates"' })
+  equal(link.hash, url.hash)
 })
 
 test('a hit inside a friend’s message shows the match underneath its subject', () => {
