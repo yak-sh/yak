@@ -75,6 +75,24 @@ test('a failure with an answer or off the page is still filed', () => {
   equal(filed({ message: '/a/api/query: signal timed out' }), 1)
 })
 
+test('an old reporter is not filed for a socket probe it wrapped', () => {
+  let probe = (message: string, more: Record<string, unknown> = {}) =>
+    filed({
+      message,
+      url: 'https://yaks.app/john/operator',
+      mechanism: 'wrapper',
+      ...more,
+    })
+  equal(probe('/manage/account/reach/ws: signal timed out'), 0)
+  equal(probe('503 /manage/account/reach/ws: body', { status: 503 }), 0)
+  equal(probe('/manage/account/reach/apply: signal timed out'), 1)
+  equal(probe('/manage/ada/operator: signal timed out'), 1)
+  equal(
+    filed({ message: '/manage/account/reach/ws: x', mechanism: 'onerror' }),
+    1,
+  )
+})
+
 test('old iOS shells do not file caught fetch disconnects as bugs', () => {
   let lost = {
     type: 'shell',

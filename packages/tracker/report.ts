@@ -543,6 +543,17 @@ let unanswered = (b: Record<string, unknown>) => {
     last.message.endsWith(`: ${own}`)
 }
 
+// A sync socket's reachability probe (@yaks/sync/socket `reaches`): an HTTP
+// ask of the socket's own `/ws` door, which nothing else on a page fetches.
+// The socket judges what it heard and reports an outage itself (`Dropped`),
+// and the reporter has left the probe to it since T-4523. A tab opened before
+// then, or a copy reopened from the cache, still files the probe's timeout or
+// refusal as the wrapper's: `<path>/ws: signal timed out`, or `503 <path>/ws:
+// …`. Bug db01eb42: an Android tab left open a day filed two.
+let PROBE = /^(?:\d{3} )?\/\S*\/ws: /
+let probed = (b: Record<string, unknown>) =>
+  b.mechanism == 'wrapper' && PROBE.test(String(b.message ?? ''))
+
 /** A no the page was answered on purpose: a 4xx status. */
 export let meant = (_answer: string, status: number): boolean =>
   status >= 400 && status < 500
@@ -653,7 +664,7 @@ export let broken = (
     // report with no status at all is a script error or an unhandled
     // rejection, and those are breaks.
     if (!filed && refusal(String(b.answer ?? ''), Number(b.status))) return []
-    if ((b.filed && !filed) || unanswered(b)) return []
+    if ((b.filed && !filed) || unanswered(b) || probed(b)) return []
     // Installed shells may still report a caught iOS fetch disconnect. An
     // HTTP answer, or the trail for a known failure, is not a disconnect.
     if (
