@@ -1,4 +1,5 @@
 import { mint } from '@yaks/graph'
+import { builtIn, roleLevel, writes } from '@yaks/member'
 import { sha256 } from '@yaks/graph/sha256'
 import {
   pendingProposal,
@@ -239,31 +240,43 @@ let chooseRole = async (
   app: App,
   who: Who,
   asked: unknown,
+  copy = false,
 ) => {
   let names = who.roles ?? [who.role!]
-  if (names.length > 1 && asked == null) {
+  let definitions = who.roles ? await appRoleRows(ctx.env, space, app) : []
+  if (copy) {
+    names = names.filter((name) => writes(roleLevel([name], definitions)))
+      .sort((a, b) =>
+        Number(builtIn(a)) - Number(builtIn(b)) || a.localeCompare(b)
+      )
+  }
+  if (!copy && names.length > 1 && asked == null) {
     throw refuse('arguments', `Choose a role you hold: ${names.join(', ')}.`)
   }
   let name = asked == null ? names[0] : text(asked, 'role')
   if (!names.includes(name)) throw refuse('access', 'Choose a role you hold.')
   if (
-    !['owner', 'editor', 'viewer'].includes(name) &&
-    !(await appRoleRows(ctx.env, space, app)).some((row) =>
+    !builtIn(name) &&
+    !definitions.some((row) =>
       (row.app_role as { name: string } | undefined)?.name == name
     )
   ) throw refuse('access', 'This app role has been removed.')
   return name
 }
 
-let offered = async (ctx: Ctx, args: Args) => {
-  let { who, space, app } = await inAppRows(ctx, args, false, false)
+/** Submit reviewed source changes from a caller admitted to this app. */
+export let proposeAppChange = async (
+  ctx: Ctx,
+  { who, space, app }: { who: Who; space: Space; app: App },
+  args: { role?: unknown; request: unknown; files?: unknown; copy?: boolean },
+) => {
   if (ctx.contentApp && ctx.contentApp != app.eid) {
     throw refuse(
       'access',
       'This conversation can propose changes to its own app.',
     )
   }
-  let role = await chooseRole(ctx, space, app, who, args.role)
+  let role = await chooseRole(ctx, space, app, who, args.role, args.copy)
   let reviewer = await reviewerOf(ctx.env, space, app, role)
   let request = text(args.request, 'request').trim()
   if (!request || request.length > 10_000) {
@@ -308,10 +321,20 @@ let offered = async (ctx: Ctx, args: Args) => {
       return undefined
     })
   }
+  return { proposal: id, base, reviewer }
+}
+
+let offered = async (ctx: Ctx, args: Args) => {
+  let target = await inAppRows(ctx, args, false, false)
+  let value = await proposeAppChange(ctx, target, {
+    role: args.role,
+    request: args.request,
+    files: args.files,
+  })
   return {
     text: 'Saved the proposal for review. The live app is unchanged.',
-    value: { proposal: id, base, reviewer },
-    space,
+    value,
+    space: target.space,
   }
 }
 

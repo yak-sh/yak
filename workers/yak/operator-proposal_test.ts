@@ -34,7 +34,10 @@ await author.tool('app_new', {
 })
 await author.tool('app_files', {
   ...app,
-  files: page('<h1>Volunteer days</h1>'),
+  files: [
+    { path: 'index.html', content: '<h1 data-copy="heading"></h1>' },
+    { path: 'copy.json', content: '{"heading":"Volunteer days"}' },
+  ],
 })
 await author.tool('app_deploy', app)
 for (
@@ -47,7 +50,7 @@ for (
     ...app,
     name,
     title: name,
-    level: 'viewer',
+    level: name == 'volunteer' ? 'editor' : 'viewer',
     reviewer,
     abilities: [{ act: 'read' }],
   })
@@ -85,22 +88,36 @@ let live = async () => {
   return await response.text()
 }
 
-test('the configured Operator reviews and publishes one scoped app proposal', async () => {
+test('the configured Operator reviews and releases a content pencil proposal', async () => {
   let first = model.asked.length
   steps.push(
     call('app_proposals'),
-    call('proposal_source', { path: 'index.html' }),
+    call('proposal_source', { path: 'copy.json' }),
     call('app_proposal_review', { act: 'publish' }),
     { text: 'Published the revised volunteer page.' },
   )
-  let proposal = await submit(
-    'volunteer',
-    'Rename the page to Volunteer calendar.',
-    page('<h1>Volunteer calendar</h1>'),
-  )
+  let sent = await k.at(`${space.slug}.yaks.app`, `/${app.app}/api/save`, {
+    method: 'POST',
+    headers: { cookie: guest.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      copy: { heading: 'Volunteer calendar' },
+      message: 'Use the title Volunteer calendar.',
+      propose: true,
+    }),
+  })
+  equal(sent.status, 200)
+  let receipt = await sent.json()
+  equal(receipt.reviewer, 'operator')
+  equal(receipt.keys, ['heading'])
+  await k.settled()
+  let result = await author.answer('app_proposals', {
+    ...app,
+    proposal: receipt.proposal,
+  })
+  let [proposal] = result.value?.proposals as Proposal[]
   equal(proposal.published?.version, proposal.base + 1)
   equal(proposal.published?.by, space.eid)
-  ok((await live()).includes('<h1>Volunteer calendar</h1>'))
+  ok((await live()).includes('>Volunteer calendar</h1>'))
   let tools = model.asked[first]?.input.tools as {
     function: { name: string }
   }[]
@@ -110,7 +127,7 @@ test('the configured Operator reviews and publishes one scoped app proposal', as
     'app_proposals',
     'proposal_source',
   ])
-  ok(JSON.stringify(model.asked[first + 2]).includes('<h1>Volunteer days</h1>'))
+  ok(JSON.stringify(model.asked[first + 2]).includes('Volunteer days'))
 })
 
 test('the Operator prepares files and leaves a person’s proposal pending', async () => {

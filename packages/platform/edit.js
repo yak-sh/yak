@@ -7,6 +7,7 @@
 // the app's own controls.
 //
 // Its tag says where the Operator's chat for this app is (`data-yak-edit`),
+// whether the pencil sends changes for review (`data-yak-propose`),
 // where a save's time is sent (`data-yak-interaction`), and where the app's
 // own `api/` is when it is not under the mount (`data-yak-api`): the home
 // app's at yaks.app, whose `/api/` is the platform's.
@@ -20,6 +21,7 @@
   let at = script?.dataset.yakAt || ''
   let api = script?.dataset.yakApi || at
   let editable = !!script?.dataset.yakEdit
+  let propose = script?.hasAttribute('data-yak-propose')
   let ask = script?.dataset.yakEdit || script?.dataset.yakChat ||
     'https://yaks.app/'
   let report = script?.dataset.yakInteraction
@@ -68,7 +70,17 @@
         root.append(document.createRange().createContextualFragment(look.html))
         prepareSidecarFold?.(root, script)
         inCorner(host)
-        appSidecar({ root, host, at, api, ask, report, version, editable })
+        appSidecar({
+          root,
+          host,
+          at,
+          api,
+          ask,
+          report,
+          version,
+          editable,
+          propose,
+        })
         if (editable || script?.dataset.yakChat) drawn()
       },
     ).catch((error) => {

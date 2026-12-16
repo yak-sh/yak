@@ -29,7 +29,8 @@ await admin.tool('app_new', {
 await admin.tool('app_files', {
   ...at,
   files: [
-    { path: 'index.html', content: plainPage('Church') },
+    { path: 'index.html', content: '<h1 data-copy="welcome"></h1>' },
+    { path: 'copy.json', content: '{"welcome":"Welcom to church"}' },
     { path, content: initial },
   ],
 })
@@ -120,4 +121,37 @@ test('a returned church proposal keeps the reviewer’s reason and the live page
   let [saved] = answer.value?.proposals as { returned?: { reason: string } }[]
   equal(saved.returned?.reason, reason)
   equal(await live(), 'Kids Sunday')
+})
+
+test('the content pencil proposes wording and the role reviewer releases it', async () => {
+  let host = `${space}.yaks.app`
+  let base = `/${app}/`
+  let pageAs = async (cookie?: string) => {
+    let res = await k.at(host, base, { headers: cookie ? { cookie } : {} })
+    equal(res.status, 200)
+    return parseHTML(await res.text()).document
+  }
+  let draft = await pageAs(author.cookie)
+  ok(draft.querySelector('script[data-yak-edit][data-yak-propose]'))
+  equal((await pageAs()).querySelector('h1')?.textContent, 'Welcom to church')
+  let save = await k.at(host, `${base}api/save`, {
+    method: 'POST',
+    headers: { cookie: author.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      copy: { welcome: 'Welcome to church' },
+      message: 'Fix the welcome heading typo.',
+    }),
+  })
+  equal(save.status, 200)
+  let { proposal, reviewer: assigned, keys, version } = await save.json()
+  assert(typeof proposal == 'string')
+  equal(assigned, reviewer.person)
+  equal(keys, ['welcome'])
+  equal(version, undefined)
+  equal((await pageAs()).querySelector('h1')?.textContent, 'Welcom to church')
+  let pending = await updates()
+  let source = pending.querySelector(`[data-key="${proposal}"] pre code`)
+  equal(JSON.parse(source?.textContent ?? ''), { welcome: 'Welcome to church' })
+  await press(pending, proposal, 'approveProposal')
+  equal((await pageAs()).querySelector('h1')?.textContent, 'Welcome to church')
 })

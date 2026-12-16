@@ -32,6 +32,7 @@ let load = async (
   body = BODY,
   answers: Record<string, Answer | Promise<Answer>> = {},
   language = '',
+  propose = false,
 ) => {
   let win = parseHTML(
     `<html><head></head><body>${body}</body></html>`,
@@ -76,12 +77,14 @@ let load = async (
   )
   let panel = doc.createElement('div')
   let done = 0
+  let chat = 0
   let sent: { url: string; body: unknown }[] = []
   let timed: { points: { page: string; target: string; ms: number }[] }[] = []
   let start = () =>
     editMode(doc, drafts, {
       panel,
       note,
+      propose,
       at: '/cookbook/',
       fetch: async (url, init) => {
         if (!init?.body) {
@@ -100,6 +103,7 @@ let load = async (
         return Response.json(answer.body, { status: answer.status })
       },
       ask: 'https://yaks.app/manage/ada?app=cookbook',
+      openChat: propose ? () => chat++ : undefined,
       report: REPORT,
       done: () => done++,
     })
@@ -149,6 +153,7 @@ let load = async (
     drafts,
     applied,
     mode,
+    openedChat: () => chat,
     heard: (place: string, text: string) =>
       hear([{
         entity: { eid: place },
@@ -336,6 +341,15 @@ test('a page with nothing marked says so and offers the Operator, the ask typed'
   p.mode.stop()
 })
 
+test('a proposal pencil opens the app’s chat when a page has nothing marked', async () => {
+  let p = await load('<h1>Hello</h1>', {}, '', true)
+  let open = p.panel.querySelector('button')!
+  equal(open.textContent, 'Open Operator chat')
+  p.press(open)
+  equal(p.openedChat(), 1)
+  await p.mode.stop()
+})
+
 test('Save sends the drafts, and the page then shows the saved words as its own', async () => {
   let p = await load(BODY, { save: OK({ version: 4, keys: ['hero.title'] }) })
   p.heard(placeOf('hero.title'), 'Build it by asking')
@@ -357,6 +371,47 @@ test('Save sends the drafts, and the page then shows the saved words as its own'
   )
   p.mode.stop()
   equal(p.q('footer span').textContent, 'Build it by asking')
+})
+
+test('sending a pencil draft for review leaves the page’s live words in place', async () => {
+  let { held, answer } = later()
+  let p = await load(BODY, { save: held }, '', true)
+  let place = placeOf('cta')
+  p.press(p.q('button'), 'pointerdown')
+  p.typeInto(p.q('button'), 'Start cooking')
+  p.describe()
+  equal(p.button('save').textContent, 'Send for review')
+  p.press(p.button('save'))
+  ok(p.shown().includes('Sending for review…'))
+  equal(p.drafts.text(place), 'Start cooking')
+  ok(!p.panel.querySelector('[data-undo]'))
+  answer(OK({ proposal: 'recipe-review', keys: ['cta'] }))
+  await p.settled()
+  equal(p.sent[0].body, {
+    copy: { cta: 'Start cooking' },
+    message: 'Explain the updated copy.',
+    propose: true,
+  })
+  equal(p.drafts.places(), [])
+  ok(p.shown().includes('Sent for review.'))
+  equal(p.q('button').textContent, 'Start')
+  await p.mode.stop()
+  equal(p.q('button').textContent, 'Start')
+})
+
+test('leaving edit mode while sending a proposal shows the live words and keeps a refused draft', async () => {
+  let { held, answer } = later()
+  let p = await load(BODY, { save: held }, '', true)
+  let place = placeOf('cta')
+  p.heard(place, 'Start cooking')
+  p.describe()
+  p.press(p.button('save'))
+  let stopped = p.mode.stop()
+  equal(p.q('button').textContent, 'Start')
+  answer({ status: 503, body: null })
+  await stopped
+  equal(p.drafts.text(place), 'Start cooking')
+  ok(p.shown().includes('Your changes are still in your draft.'))
 })
 
 test('Save shows the words saved at once, and spends the drafts only once it answers', async () => {

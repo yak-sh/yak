@@ -920,11 +920,13 @@ export let seenBadge = <B extends { badge: string | null; preview?: string }>(
   who: Pick<Who, 'person'>,
 ): B => who.person && !b.preview ? { ...b, badge: null } : b
 
-/** The Operator's chat for this app, which the corner of its pages offers
- * with its panel and pencil (public/edit.js), or null where it wears none: for whoever the file
- * door would not let write the app's files (`api`'s `/files/`). */
+let editsCopy = (who: Who) =>
+  !!who.person && writes(who.role) && !who.visit && !who.appToken &&
+  !who.service && !who.customer
+
+/** The chat address for a pencil that can release or propose page wording. */
 export let editOf = (space: Space, app: App, env: Host, who: Who) =>
-  appCodes(who) && !sandboxed(app)
+  editsCopy(who) && !sandboxed(app)
     ? `${hostUrl(env, chatPath(space.slug))}?app=${
       encodeURIComponent(app.slug)
     }`
@@ -936,6 +938,7 @@ let sidecarOf = (who: Who) =>
 /** The address the edit mode uses for the Operator and its app chat panel. */
 export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
   edit: editOf(space, app, env, who),
+  propose: editsCopy(who) && !appCodes(who) && !sandboxed(app),
   chat: who.role && !who.visit && !who.appToken && !sandboxed(app)
     ? hostUrl(env, '/')
     : null,
@@ -961,6 +964,7 @@ export let cornerAt = async (
 ) => {
   let none = {
     edit: null,
+    propose: false,
     chat: null,
     operator: undefined,
     skin: undefined,
@@ -2101,13 +2105,15 @@ let appDoor = async (
       })
     }
   }
-  // Save in edit mode (save.ts): the person's drafted snippets set in the
-  // app's copy.json and released, and Undo taking that release back. Writing
-  // the app's files and releasing them is the file door's member's act, held
-  // as that door holds it.
+  // Save sets the drafted snippets in copy.json. A content editor submits
+  // the resulting files for review. A code editor can release them and undo
+  // a release through the same authority as the file door.
   if (path == '/save' || path == '/save/undo') {
     if (req.method != 'POST') return json(405, 'method_not_allowed')
-    if (!appCodes(who) || sandboxed(app)) return refuse()
+    let direct = appCodes(who)
+    if (!editsCopy(who) || sandboxed(app) || path == '/save/undo' && !direct) {
+      return refuse()
+    }
     try {
       let sent = await req.json().catch(() => ({})) as {
         copy?: unknown
@@ -2115,9 +2121,24 @@ let appDoor = async (
         version?: unknown
         locale?: unknown
         source?: unknown
+        propose?: unknown
+        role?: unknown
       }
-      let { saved, snippets, undone } = await import('./save.ts')
+      let { proposedCopy, saved, snippets, undone } = await import('./save.ts')
       let ctx = { env, dir, person: who.person!, clock: c }
+      if (path == '/save' && (!direct || sent?.propose === true)) {
+        return Response.json(
+          await proposedCopy(
+            ctx,
+            space,
+            app,
+            who,
+            snippets(sent?.copy),
+            sent?.message,
+            sent,
+          ),
+        )
+      }
       let store = appStore(env.STORE, space, app, env)
       return Response.json(
         path == '/save'

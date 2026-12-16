@@ -55,6 +55,8 @@ export type Scripts = {
   byline?: string
   draft?: string
   edit?: string | null
+  /** Whether the pencil sends its words for review. */
+  propose?: boolean
   chat?: string | null
   /** The Operator's name in entity menus, available before the chat loads. */
   operator?: string
@@ -152,6 +154,7 @@ export let pageScript = async (
     preview,
     byline,
     edit,
+    propose,
     chat,
     operator,
     repair,
@@ -238,6 +241,7 @@ export let pageScript = async (
     if (edit || chat) {
       add('edit.js', {
         ...edit ? { 'data-yak-edit': edit } : { 'data-yak-chat': chat! },
+        ...edit && propose ? { 'data-yak-propose': '' } : {},
         ...operator && { 'data-operator-name': operator },
         'data-yak-sidecar': sidecarScript(skin),
         'data-yak-interaction': timings,

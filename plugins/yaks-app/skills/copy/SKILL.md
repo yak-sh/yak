@@ -251,16 +251,18 @@ page. If the tabs are folded, select the yak to see them.
    of the whole list, `copy-list:<key>`, as it is typed: it is there after a
    reload and on their other devices. The pane counts the changes. Discard
    clears them. Typing a snippet back to its original words removes that change.
-5. Save writes the person's changed snippets and lists into the live `copy.json`
-   or the selected language's file and releases the app. A source edit releases
-   updated translations with it. Other unreleased files stay in the draft, and
-   two people saving different snippets each keep theirs. The release's message
-   names the snippets it changed, `app_versions` lists it, and `app_rollback`
-   takes it back. Once it is released the drafts are spent; a save that is
-   refused or fails keeps every one. The pane then says which version it saved
-   and offers Undo, which goes back to the version before it while it is still
-   live and makes the changes drafts again.
-6. Select Done, close the pane or switch to another tab beside the yak to leave
+5. With build access, **Save** releases the changed snippets and lists in
+   `copy.json` or the selected language's file. A source edit also updates its
+   translations. Other unreleased files stay in the draft, and two people saving
+   different snippets each keep theirs. The pane shows the saved version and
+   offers Undo while that version is live. Undo restores the earlier release and
+   makes the changes drafts again. `app_versions` lists each release and
+   `app_rollback` can restore one later.
+6. With a content editing role, **Send for review** puts the wording changes in
+   the role reviewer's Updates. They can release the changes or return them with
+   a reason. The page keeps serving its current wording until the proposal is
+   released. If sending fails, the edits stay in the person's draft.
+7. Select Done, close the pane or switch to another tab beside the yak to leave
    edit mode. Unsaved changes stay in your drafts. Reloading the page with the
    edit pane open returns you to edit mode.
 

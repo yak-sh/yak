@@ -12,13 +12,14 @@ import {
   type Tx,
   withPerson,
 } from '@yaks/graph'
-import { actorOf } from '@yaks/graph/provenance'
-import { absent, and, or, type Query } from '@yaks/query'
+import { actorOf, PROVENANCE } from '@yaks/graph/provenance'
+import { absent, type And, and, eq, or, type Query } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { abilityQuery } from './ability.ts'
 import { Denied } from './deny.ts'
 import { PASS, passReads } from './passes.ts'
 import { modeOn } from './policy.ts'
+import { PRIVACY } from './privacy.ts'
 import { type Level, LEVELS, writes } from './words.ts'
 
 /** The rows shared by a published app and its installed copies. */
@@ -95,6 +96,12 @@ type AppRoles = {
   app: string
   vocab: Vocab
   holder: (actor: Actor) => Holder | undefined
+  /** Personal components the host keeps available to its editors, and the
+   * companion components each may hold. Ownership is still checked by the
+   * personal policy. */
+  personalRows?: Record<string, readonly string[]>
+  /** The host's predicate for a committed shape, where it keeps one. */
+  readShape?: (component: string, optional: string[]) => And
   /** The clock a pass's `from` and `until` are read against. */
   now?: () => number
 }
@@ -117,14 +124,53 @@ let permits = (
   )
 }
 
+let alone = (vocab: Vocab, component: string, optional: string[]) => {
+  let own = new Set(['entity', component, ...optional])
+  return and(...vocab.all.filter((word) => !own.has(word)).map(absent))
+}
+
 /** Scope private reads, to a role's abilities or to what a pass opens
  * (./passes.ts), and check a role's writes in both transaction states. */
 export let appRoles = (
-  { app, vocab, holder, now = Date.now }: AppRoles,
+  { app, vocab, holder, personalRows = {}, readShape, now = Date.now }:
+    AppRoles,
 ): Plugin => {
+  // An editor's private working rows are independent of app data grants.
+  // The exception covers the entire shape, so attaching a personal component
+  // cannot give another route to an app row or a permission record.
+  let personal = Object.entries(personalRows).flatMap(([name, companions]) => {
+    let comp = vocab.comp(name)
+    let by = comp?.keywords.personal
+    if (typeof by != 'string' || !vocab.prop(name, by)?.ref) return []
+    let optional = [PRIVACY, ...PROVENANCE, ...companions]
+      .filter((word) => vocab.comp(word))
+    // A transaction's component patches can precede its classification.
+    let pending = alone(vocab, name, optional)
+    let reads = comp?.wire === false
+      ? undefined
+      : readShape?.(name, optional) ?? pending
+    return [{
+      write: (person: string) => and(eq(`${name}.${by}`, person), pending),
+      read: reads &&
+        ((person: string) => and(eq(`${name}.${by}`, person), reads)),
+    }]
+  })
+  let forRole = (
+    person: string,
+    roles: readonly string[],
+    definitions: Bundle[],
+    act: 'read' | 'write',
+  ) => {
+    let query = fits(vocab, person, roles, definitions, act)
+    if (!query || !personal.length || !writes(roleLevel(roles, definitions))) {
+      return query
+    }
+    let owned = personal.flatMap((row) => row[act] ? [row[act](person)] : [])
+    return owned.length ? and(or(query, ...owned)) : query
+  }
   let checking = (tx: Tx, found: Holder, bundles: Bundle[], before: boolean) =>
     after(roleRows(tx), (definitions) => {
-      let query = fits(vocab, found.person, found.roles, definitions, 'write')
+      let query = forRole(found.person, found.roles, definitions, 'write')
       if (!query) return bundles
       let ids = [
         ...new Set(
@@ -184,7 +230,7 @@ export let appRoles = (
     let rows = roleRows(tx)
     return {
       entity: Array.isArray(rows)
-        ? fits(vocab, person!, roles!, rows, 'read')
+        ? forRole(person!, roles!, rows, 'read')
         : none,
       dependencies: ROLE_DEFINITIONS,
     }

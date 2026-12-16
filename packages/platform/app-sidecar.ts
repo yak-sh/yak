@@ -39,6 +39,7 @@ export type Opening = {
   api: string
   ask: string
   editable?: boolean
+  propose?: boolean
   report?: string
   version: () => string | undefined
 }
@@ -76,6 +77,10 @@ export let appSidecar = (o: Opening) => {
           ),
           at: api,
           ask,
+          openChat: o.propose
+            ? () => side.move({ type: 'open', name: CHAT })
+            : undefined,
+          propose: o.propose,
           report: o.report,
           done,
         })

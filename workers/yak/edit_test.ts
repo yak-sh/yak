@@ -4,8 +4,9 @@
 // edit-mode_test.ts.
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { aloneOf, editOf, seenBadge } from './apps.ts'
+import { aloneOf, cornerOf, seenBadge } from './apps.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
+import type { Who } from './session.ts'
 import { pageScript } from './page-script.ts'
 import { assets } from './binding-probe.ts'
 import { FEEDBACK_PILL } from '@yaks/platform/skins'
@@ -20,16 +21,26 @@ let space = { slug: 'ada' } as Space
 let app = { slug: 'cookbook' } as App
 let CHAT = `https://yaks.app${chatPath('ada')}?app=cookbook`
 
-test('the pencil is sent to whoever the file door lets write the app', () => {
-  let edit = (who: object, of = app) => editOf(space, of, {}, who as never)
-  equal(edit({ person: 'p', role: 'owner' }), CHAT)
-  equal(edit({ person: 'p', role: 'editor' }), CHAT)
-  equal(edit({ person: 'p', role: 'editor', roles: ['ministry'] }), null)
-  equal(edit({ person: 'p', role: 'viewer' }), null)
-  equal(edit({ person: 'p', role: 'editor', guest: true }), null)
-  equal(edit({ person: null, role: null }), null)
+test('the pencil releases for full editors and sends other editors’ changes for review', () => {
+  let edit = (who: Who, of = app) => {
+    let { edit, propose } = cornerOf(space, of, {}, who)
+    return [edit, propose]
+  }
+  equal(edit({ person: 'p', role: 'owner' }), [CHAT, false])
+  equal(edit({ person: 'p', role: 'editor' }), [CHAT, false])
+  equal(edit({ person: 'p', role: 'editor', roles: ['ministry'] }), [
+    CHAT,
+    true,
+  ])
+  equal(edit({ person: 'p', role: 'editor', guest: true }), [CHAT, true])
+  equal(edit({ person: 'p', role: 'viewer' }), [null, false])
+  equal(edit({ person: 'p', role: 'editor', appToken: { readOnly: false } }), [
+    null,
+    false,
+  ])
+  equal(edit({ person: null, role: null }), [null, false])
   let installed = { ...app, installed: { sandboxed: true } } as unknown as App
-  equal(edit({ person: 'p', role: 'owner' }, installed), null)
+  equal(edit({ person: 'p', role: 'owner' }, installed), [null, false])
 })
 
 test('the badge is for a visitor not signed in, but a preview says what it is to everyone', () => {
@@ -45,11 +56,12 @@ test('Site can share the view drawn for a stranger', () => {
   equal(aloneOf({ person: 'p' }), null)
 })
 
-let woven = async (edit?: string, person?: string) => {
+let woven = async (edit?: string, person?: string, propose = false) => {
   let { tags, hashes } = await pageScript(ASSETS, '/cookbook/', 1, {
     badge: 'https://yaks.app/',
     edit,
     person,
+    propose,
   })
   let scripts = [...parseHTML(tags).document.querySelectorAll('script')]
   return { scripts, hashes }
@@ -60,9 +72,13 @@ test('the side-car is woven after the badge, saying where the chat is', async ()
   let pencil = scripts.at(-1)!
   equal(pencil.textContent, code)
   equal(pencil.getAttribute('data-yak-edit'), CHAT)
+  ok(!pencil.hasAttribute('data-yak-propose'))
   ok(!pencil.hasAttribute('data-yak-note'))
   ok(scripts.at(-2)!.hasAttribute('data-yak-badge'))
   equal(hashes.length, scripts.length)
+  let reviewPencil = (await woven(CHAT, 'ada', true)).scripts.at(-1)!
+  equal(reviewPencil.getAttribute('data-yak-edit'), CHAT)
+  ok(reviewPencil.hasAttribute('data-yak-propose'))
 })
 
 test('only a signed-in reader gets the feedback pill', async () => {

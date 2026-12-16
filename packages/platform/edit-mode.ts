@@ -1,7 +1,7 @@
 // Edit mode on an app's page: the words a member may type over where they
 // stand. public/edit.js draws the pencil and loads this, served at the app's
-// `./api/_edit.js` (assets.ts), once it is pressed; a stranger, a guest
-// and a sandboxed page are never sent either (apps.ts `editOf`).
+// `./api/_edit.js` (assets.ts), once it is pressed. The app's authority
+// determines whether a save releases its copy or sends it for review.
 //
 // Each element naming a snippet (`data-copy`, @yaks/copy) is outlined, and a
 // press on one lets the person type over it. What they type is their draft
@@ -32,6 +32,7 @@
 // it made and offers Undo (`api/save/undo`), which takes that release back
 // and makes the changes drafts again, as they were before Save. How long the
 // answer took is timed as a press is (@yaks/timing), at `report`.
+// A proposal receipt spends the drafts while keeping the live words in place.
 // A page with nothing marked says so, and offers the Operator's chat with the
 // ask to mark this page already typed.
 import {
@@ -69,6 +70,10 @@ export type Opts = {
   fetch?: typeof fetch
   /** The Operator's chat for this app (`/manage/<space>?app=<slug>`). */
   ask: string
+  /** Open the app's chat pane when the space's standalone chat is unavailable. */
+  openChat?: () => void
+  /** Send the typed words for review. */
+  propose?: boolean
   /** Where a save's time is sent, as a press's is (page-report.ts
    * `interactions`); none sends nothing. */
   report?: string
@@ -134,6 +139,10 @@ export let savePoint = (ms: number, server: number) => ({
 })
 
 class EditRefusal extends Error {}
+
+type SaveReceipt =
+  | { version: number | null; keys: string[] }
+  | { proposal: string; keys: string[] }
 
 let problem = (e: unknown, fallback: string) => {
   if (e instanceof EditRefusal) return e.message || fallback
@@ -270,6 +279,7 @@ export let draw = (el: Element, value: string) => {
 /** Edit mode on `doc`, until `stop()`. */
 export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let win = doc.defaultView!
+  let proposing = opts.propose === true
   let page = doc.documentElement
   let base = page.getAttribute('data-yak-copy-source')
   let lang = base && page.lang != base ? page.lang : ''
@@ -303,9 +313,11 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let held = new Map<Element, Held>()
   for (let el of marked) {
     held.set(el, {
-      // A list's items are typed in and moved where they stand, so its own
-      // are kept apart.
-      was: [...el.childNodes].map((n) => isList(el) ? n.cloneNode(true) : n),
+      // Edits mutate text in place. Keep original elements for their event
+      // handlers, and copies of text and list items for restoring the page.
+      was: [...el.childNodes].map((n) =>
+        isList(el) || n.nodeType == 3 ? n.cloneNode(true) : n
+      ),
       value: '',
     })
   }
@@ -316,7 +328,9 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     held.get(marked.find((el) => placeAt(el) == place)!)?.value ?? ''
   // A place can have several submitted values, in request order.
   let pending = new Map<string, string[]>()
-  let own = (place: string) => pending.get(place)?.at(-1) ?? confirmed(place)
+  let sending = (place: string) => pending.get(place)?.at(-1)
+  let own = (place: string) =>
+    (!proposing ? sending(place) : undefined) ?? confirmed(place)
   let becomes = (place: string, value: string) => {
     for (let [el, h] of held) {
       if (placeAt(el) == place) Object.assign(h, { was: null, value })
@@ -331,7 +345,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   // A draft is a change while it differs from the page's own words.
   let changed = (place: string) => {
     let text = draftAt(place)
-    return !!text && text != own(place)
+    return !!text && text != (sending(place) ?? confirmed(place))
   }
 
   let sheet = style(doc)
@@ -622,7 +636,10 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let message = doc.createElement('textarea')
   message.rows = 2
   message.placeholder = 'What changed and why?'
-  message.setAttribute('aria-label', 'Release message')
+  message.setAttribute(
+    'aria-label',
+    proposing ? 'Proposal message' : 'Release message',
+  )
   message.dataset.releaseMessage = ''
   message.className = 'Field'
   let release = lang ? 'copy-message@' + lang : 'copy-message'
@@ -753,8 +770,9 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       sendNote.disabled = false
     }
   }
-  if (lang) {
-    review.append(sourceText, length, opts.note.content.cloneNode(true))
+  if (lang) review.append(sourceText, length)
+  if (lang && !proposing) {
+    review.append(opts.note.content.cloneNode(true))
     let form = review.querySelector('form')!
     composing(form)
     form.addEventListener('submit', (ev) => {
@@ -784,7 +802,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   // Saves and Undo go one after another, each after the one before answered.
   let turn = Promise.resolve()
   let saves = 0
-  let save = button('Save', () => {
+  let save = button(proposing ? 'Send for review' : 'Save', () => {
     let began = perf.now()
     finish()
     let sent: Record<string, string> = {}
@@ -795,7 +813,9 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     if (!places.length) return
     let note = message.value
     if (!note.trim()) {
-      said.textContent = 'Write what changed and why for the next agent.'
+      said.textContent = proposing
+        ? 'Tell the reviewer what changed and why.'
+        : 'Write what changed and why for the next agent.'
       message.focus()
       return
     }
@@ -810,7 +830,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       return [key, list ? listOf(sent[place]) : sent[place]]
     }))
     let n = ++saves
-    said.textContent = SAVED
+    said.textContent = proposing ? 'Sending for review…' : SAVED
     undo.hidden = true
     redraw()
     turn = turn.then(async () => {
@@ -828,16 +848,20 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
             ),
           )
           : undefined
-        let { version: released, keys: made } = await post('save', {
+        let receipt: SaveReceipt = await post('save', {
           copy,
           message: note,
+          ...proposing ? { propose: true } : {},
           ...lang ? { locale: lang, source: seen } : {},
         })
-        version = released
+        let proposed = 'proposal' in receipt
+        if ('version' in receipt && receipt.version != null) {
+          version = receipt.version
+        }
         if (message.value == note) message.value = ''
         if (drafts.text(release) == note) drafts.spend(release)
         for (let place of places) {
-          becomes(place, sent[place])
+          if (!proposed) becomes(place, sent[place])
           // Spend only the last submission for this place and only its text.
           if (
             pending.get(place)?.length == 1 &&
@@ -845,8 +869,10 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
           ) drafts.spend(place)
         }
         if (n != saves) return
-        let saved = places.filter((place) => made.includes(parsed(place)!.key))
-        last = saved.length
+        let saved = places.filter((place) =>
+          receipt.keys.includes(parsed(place)!.key)
+        )
+        last = !proposed && saved.length
           ? {
             version,
             sent: Object.fromEntries(
@@ -855,13 +881,24 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
             before,
           }
           : null
-        said.textContent = savedAs(version)
+        said.textContent = proposed
+          ? 'Sent for review.'
+          : proposing && !saved.length
+          ? 'These words are already live.'
+          : savedAs(version)
         undo.hidden = !last
       } catch (e) {
         if (n == saves) last = null
-        said.textContent = problem(e, 'The update could not be saved.') +
+        said.textContent = problem(
+          e,
+          proposing
+            ? 'The changes could not be sent for review.'
+            : 'The update could not be saved.',
+        ) +
           ' Your changes are still in your draft.'
-        if (closed && !panel.childNodes.length) panel.append(said)
+        if (closed && !panel.childNodes.length) {
+          panel.append(said)
+        }
       } finally {
         for (let place of places) {
           let values = pending.get(place)!
@@ -916,14 +953,19 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   if (!marked.length) {
     let says = doc.createElement('p')
     says.textContent = 'Nothing on this page is editable yet.'
-    let link = doc.createElement('a')
-    let to = new URL(opts.ask)
-    to.searchParams.set('say', asking(win.location.href))
-    link.href = to.href
-    link.target = '_blank'
-    link.rel = 'noopener'
-    link.textContent = 'Ask the Operator to make it editable'
-    panel.replaceChildren(says, link, actions(done))
+    let ask: HTMLElement
+    if (opts.openChat) ask = button('Open Operator chat', opts.openChat)
+    else {
+      let link = doc.createElement('a')
+      let to = new URL(opts.ask)
+      to.searchParams.set('say', asking(win.location.href))
+      link.href = to.href
+      link.target = '_blank'
+      link.rel = 'noopener'
+      link.textContent = 'Ask the Operator to make it editable'
+      ask = link
+    }
+    panel.replaceChildren(says, ask, actions(done))
   } else {
     let instructions = doc.createElement('p')
     instructions.className = 'Sidecar_Words'
@@ -936,7 +978,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       changesRow,
       said,
       ...lang ? [review] : [],
-      actions(undo, done),
+      proposing ? actions(done) : actions(undo, done),
     )
   }
 

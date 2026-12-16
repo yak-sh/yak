@@ -350,8 +350,9 @@ that one app and leaves the rest.
    changes should be limited to the records selected by their custom roles.
 4. After accepting the invitation, the person opens the website to make changes
    in its editing controls. The app's store checks each write against their
-   roles. A space owner or a space editor with build access can edit the
-   outlined wording in Edit mode and make and deploy code changes.
+   roles. For outlined wording, use the pencil and choose **Send for review**.
+   The app role's reviewer can release that wording from Updates. An owner or
+   editor with build access can save outlined wording and deploy code directly.
 
 ## Code proposals
 

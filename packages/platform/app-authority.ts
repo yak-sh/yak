@@ -1,9 +1,12 @@
 // App authority is the kernel's vouch and the graph's membership policy.
 // The Store and other app graph hosts compose these same functions.
 import { type Authenticate, Unauthorized } from '@yaks/api'
+import { eidOf, namingOf } from '@yaks/archetype'
+import { personalRows as drafts } from '@yaks/draft/vocab'
 import type { Actor, Bundle, Plugin, ReadOpts } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { DELIVER } from '@yaks/mail'
+import { and, eq, list } from '@yaks/query'
 import {
   appRoles,
   builtIn,
@@ -336,6 +339,17 @@ export let floorsOf = (manifest: VocabDoc, visit = false): Floors =>
  * ask for, stay in transcripts they started. */
 let WITHIN = { entry: 'session' }
 
+let appShape = (vocab: Vocab) => (component: string, optional: string[]) => {
+  // The set of optional aspects is bounded. Test the entity's whole shape
+  // directly so a scoped read does not probe the app's component tables.
+  let name = namingOf(vocab).id
+  let sets = [[name(component)]]
+  for (let aspect of optional) {
+    sets = [...sets, ...sets.map((set) => [...set, name(aspect)])]
+  }
+  return and(eq('entity.archetype', list(...sets.map(eidOf))))
+}
+
 /** The write guard an app's store holds every writer to: @yaks/member's rule,
  * over this platform's floors as the app's manifest leaves them
  * ({@link floorsOf}) and its {@link WITHIN}. `level` is the standing the door
@@ -363,7 +377,23 @@ export let appGuard = (
     ...standing,
   })
   let roles = standing.holder &&
-    appRoles({ app, vocab, holder: standing.holder, now: standing.now })
+    appRoles({
+      app,
+      vocab,
+      holder: standing.holder,
+      now: standing.now,
+      readShape: vocab.prop('entity', 'archetype')
+        ? appShape(vocab)
+        : undefined,
+      personalRows: Object.fromEntries(
+        Object.entries(drafts).filter(
+          ([name, companions]) =>
+            [name, ...companions].every((word) =>
+              vocab.comp(word)?.namespace?.label == '@yaks/draft'
+            ),
+        ),
+      ),
+    })
   return {
     ...guard,
     ...(roles && {

@@ -58,6 +58,7 @@ import {
   waiting,
 } from './versions.ts'
 import { served } from './written.ts'
+import { proposeAppChange } from './app-proposals.ts'
 
 /** What a save answers: the version it released, or the live one where
  * nothing it was sent differed, and the keys it changed. */
@@ -284,6 +285,34 @@ export let saved = async (
     },
   })
   return { version, keys }
+}
+
+/** Keep the pencil's edits as a proposal against the release they were
+ * merged into. The usual reviewer releases these same files. */
+export let proposedCopy = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  who: Who,
+  sent: Record<string, Value>,
+  note: unknown,
+  edition: Edition & { role?: unknown } = {},
+) => {
+  let raw = r2RawObjects(ctx.env.BLOBS)
+  let live = await served(raw, app, ctx.env)
+  let { keys, texts } = await editsOf(raw, live, sent, edition)
+  if (!keys.length) return { version: app.version ?? null, keys }
+  let files = Object.entries(texts).map(([path, content]) => ({
+    path,
+    content,
+  }))
+  let proposal = await proposeAppChange(ctx, { space, app, who }, {
+    role: edition.role,
+    copy: true,
+    request: releaseMessage(note),
+    files,
+  })
+  return { ...proposal, keys }
 }
 
 /** Add a language and release its full translation. */

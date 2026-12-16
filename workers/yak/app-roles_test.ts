@@ -1,4 +1,6 @@
 import { type Bundle, mint } from '@yaks/graph'
+import { draftEid } from '@yaks/draft'
+import { idOf } from '@yaks/platform/listing'
 import { appRolesOf } from '@yaks/platform/people-rows'
 import { managePath } from '@yaks/platform/routes'
 import { equal, test, throws } from '@yaks/testing'
@@ -155,6 +157,55 @@ test('coaching writes match any write ability both before and after the batch', 
   equal(await apply(first, row(playerB, 'player', { team: teamA })), 403)
   equal(await read(first, line), [playerA, practiceB].sort())
   equal(await apply(editor, row(playerB, 'player', { name: 'Edited' })), 200)
+})
+
+test('scoped app editors keep their drafts and app edits still need the app ability', async () => {
+  let place = 'copy:coaching.title'
+  let eid = draftEid(first.person, place)
+  let writer = mint()
+  let drafted = (text: string, order: number): Bundle => ({
+    entity: { eid },
+    draft: { by: first.person, place, text },
+    typed: { over: order == 1 ? '' : 'Coaching notes', writer, order },
+  })
+  equal(await apply(first, drafted('Coaching notes', 1)), 200)
+  let contents = async (person: Reader) => {
+    let response = await at(
+      person,
+      `query?live=1&q=${encodeURIComponent('.draft')}`,
+    )
+    equal(response.status, 200)
+    let rows = await response.json() as {
+      draft: {
+        by: Parameters<typeof idOf>[0]
+        place: string
+        text: string
+        rev: number
+      }
+    }[]
+    return rows.map(({ draft }) => ({ ...draft, by: idOf(draft.by) }))
+  }
+  equal(await contents(first), [{
+    by: first.person,
+    place,
+    text: 'Coaching notes',
+    rev: 1,
+  }])
+  equal(await contents(second), [])
+  equal(await apply(second, drafted('Another editor’s notes', 2)), 403)
+  equal(
+    await apply(first, {
+      ...drafted('Private notes', 2),
+      player: { team: teamB, name: 'Outside coaching scope' },
+    }),
+    403,
+  )
+  equal(await contents(first), [{
+    by: first.person,
+    place,
+    text: 'Coaching notes',
+    rev: 1,
+  }])
 })
 
 test('composed graph tools use the same app role as the app page', async () => {
