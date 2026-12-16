@@ -72,6 +72,10 @@ let page = (
   chat?: Record<string, ChatMark>,
   // Threads drawn only beside an app, as the Operator's own page draws them.
   beside = false,
+  opened?: {
+    hash: string
+    query: NonNullable<Parameters<typeof mountTalk>[0]['query']>
+  },
 ) => {
   let find = chat && conversationSearch()
   let { document, Event } = parseHTML(
@@ -82,6 +86,13 @@ let page = (
     }</div></main></body></html>`,
   )
   let prior = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  if (opened) {
+    Object.defineProperty(document, 'defaultView', {
+      value: Object.create(document.defaultView!, {
+        location: { value: { hash: opened.hash } },
+      }),
+    })
+  }
   Object.defineProperty(globalThis, 'document', {
     value: document,
     configurable: true,
@@ -95,7 +106,7 @@ let page = (
     box,
     words: docs,
     person: 'ada',
-    query: () => Promise.resolve([]),
+    query: opened?.query ?? (() => Promise.resolve([])),
     older,
     unfold,
     retry: (request) => Promise.resolve(void retries.push(request)),
@@ -854,6 +865,92 @@ test('jumping to earlier words loads the original past a closed group', async ()
   await act(() => tick())
   equal(earlier.asked, ['3', '2'])
   equal(p.box.querySelector('#row-asked')?.hasAttribute('data-folded'), false)
+  equal(p.box.querySelector('[data-yak-highlight]')?.id, 'row-asked')
+})
+
+test('a copied link and a quote without a sequence both find a message before the loaded window', async () => {
+  let aside = entry('aside', 3, { content: { body: 'And the soup?' } })
+  for (let hash of ['#row-asked', '']) {
+    let earlier = store([
+      asked,
+      entry('old', 2, { content: { body: 'Bread?' } }),
+    ], 1)
+    let queries = 0
+    using p = page(
+      [aside, answer],
+      earlier.older,
+      undefined,
+      undefined,
+      'new',
+      {
+        aside: { app: 'garden' },
+        answer: hash
+          ? { app: 'recipes' }
+          : { app: 'recipes', to: 'asked', quote: 'Find the recipe' },
+      },
+      false,
+      {
+        hash,
+        query: () => {
+          queries++
+          return Promise.resolve([asked])
+        },
+      },
+    )
+    if (!hash) {
+      p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote')!.click()
+    }
+    await act(() => tick())
+    equal([queries, earlier.asked], [1, ['3', '2']])
+    equal(p.box.querySelector('[data-yak-highlight]')?.id, 'row-asked')
+    p.talk.close()
+  }
+})
+
+test("a reply to a voice request points to the caller's words that contain it", async () => {
+  let call = { call: 'voice-call', via: 'browser' }
+  let channel = { name: 'browser' }
+  let content = { body: 'Find the recipe' }
+  let spoken = entry('heard', 1, {
+    notice: {},
+    operator_call: call,
+    channel,
+    content,
+  })
+  let request = entry('request', 2, {
+    intake: { item: 'post' },
+    operator_call: { ...call, asked: true },
+    channel,
+    content,
+  })
+  let earlier = store([
+    spoken,
+    request,
+    entry('progress', 3, {
+      output: {},
+      content: { body: 'Looking into this.' },
+    }),
+  ], TAKE)
+  let aside = entry('aside', 4, { content: { body: 'And the soup?' } })
+  let reply = entry('reply', 5, {
+    output: {},
+    delivery: {},
+    operator_reply: { to: 'request' },
+    content: { body: 'Here is the recipe.' },
+  })
+  let chat = await chatMarks({
+    get: (ids) => ids.includes('request') ? [request] : [],
+  }, [aside, reply])
+  using p = page([aside, reply], earlier.older, undefined, undefined, 'new', {
+    ...chat,
+    aside: { app: 'garden' },
+  })
+  let link = p.box.querySelector<HTMLAnchorElement>('a.Transcript_Quote')!
+  equal(link.getAttribute('href'), '#row-request')
+  link.click()
+  await act(() => tick())
+  equal(p.box.querySelector('[data-yak-highlight]')?.id, 'row-heard')
+  p.talk.close()
 })
 
 test("a person's reply to their earlier words names them and opens the original outside the window", async () => {

@@ -139,6 +139,7 @@ export type TalkProps = {
   /** the page graph's state, where its folds are open or closed */
   state?: (eid: string) => Bundle | undefined
   pane?: () => HTMLElement | null
+  onReveal?: ConversationProps['onReveal']
   threaded?: { app?: AppView; onlyApp?: boolean }
 }
 

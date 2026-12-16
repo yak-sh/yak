@@ -1,8 +1,9 @@
 /** The highlight and its floating note in a rendered document. @module */
+import { highlightTarget } from './highlight-target.ts'
 import css from './Highlight.css' with { type: 'text' }
 import { place } from './placement.ts'
 
-export let mark = 'data-yak-highlight'
+export { mark } from './highlight-target.ts'
 
 /** Outline a target and keep its note beside it until dismissed. */
 export let paint = (target: Element, note?: string): () => void => {
@@ -14,13 +15,7 @@ export let paint = (target: Element, note?: string): () => void => {
     sheet.textContent = css
     doc.head.append(sheet)
   }
-  target.setAttribute(mark, '')
-  target.scrollIntoView?.({
-    block: 'center',
-    inline: 'nearest',
-    behavior: 'instant',
-  })
-  let clear = () => target.removeAttribute(mark)
+  let clear = highlightTarget(target)
   if (!note) return clear
   let win = doc.defaultView!
   let tip = doc.createElement('div')

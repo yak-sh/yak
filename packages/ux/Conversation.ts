@@ -47,6 +47,7 @@ import {
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { MessageQuote, type ReplyTo, Transcript } from '@yaks/ui/parts'
+import { flash } from '@yaks/ui/highlight-target'
 import { DrawnAt, useNow } from '@yaks/ui/Time'
 import {
   type DatedRow,
@@ -140,6 +141,13 @@ export type ConversationProps = {
   /** the page graph's state an eid names: its folds', which it emits through
    * `onChange` too; without it every fold is drawn closed */
   state?: (eid: string) => Bundle | undefined
+  /** Bring an addressed row into the list and open groups hiding it.
+   * Call shown once it can be scrolled to. A new address cancels the last. */
+  onReveal?: (
+    id: string,
+    shown: (row: string) => void,
+    signal: AbortSignal,
+  ) => void
   lines: Line[]
   display?: (lines: Line[], row: DatedRow<Line>, now: number) => ReactNode
   beforeLines?: ReactNode
@@ -374,6 +382,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     e,
     onChange,
     state,
+    onReveal,
     lines,
     display,
     beforeLines,
@@ -422,6 +431,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     e,
     onChange,
     state,
+    onReveal,
     kept,
     lines,
     news,
@@ -441,7 +451,16 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     rows: -1,
     older: () => {},
   })
-  at.current = { ...at.current, e, onChange, state, kept, lines, news }
+  at.current = {
+    ...at.current,
+    e,
+    onChange,
+    state,
+    onReveal,
+    kept,
+    lines,
+    news,
+  }
   let fromServer = (target: Element) => {
     // A grouped line can hold rows of its own, including a sub-thread.
     let row = target.closest?.('.Transcript_Row')
@@ -533,9 +552,9 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       },
     })
     at.current.list = list
-    let opened = () => {
-      let line = addressed(el)
-      if (!line || !el.contains(line)) return void newest()
+    let clear: (() => void) | undefined
+    let seeking: AbortController | undefined
+    let opened = (line: Element) => {
       // A copied link can name an entry within an activity fold.
       for (
         let fold = line.closest('details');
@@ -553,14 +572,37 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
           })
         }
       }
-      line.scrollIntoView({ block: 'center', behavior: 'instant' })
+      clear = flash(line)
+      // Read the new position before a layout change can restore the old one.
       list.read()
     }
-    opened()
-    let hash = () => {
-      if (addressed(el)) opened()
-      else if (!at.current.away) newest()
+    let visit = (hash: string, opening = false) => {
+      seeking?.abort()
+      clear?.()
+      let id = decodeURIComponent(hash.slice(1))
+      let row = id && el.ownerDocument.getElementById(id)
+      if (row && el.contains(row) && !row.closest('[data-folded]')) {
+        return opened(row)
+      }
+      let reveal = at.current.onReveal
+      if (id.startsWith('row-') && reveal && !unseen()) {
+        seeking = new AbortController()
+        let { signal } = seeking
+        let shown = (rowId: string) => {
+          let doc = el.ownerDocument
+          let target = doc.getElementById(id) ??
+            doc.getElementById('row-' + rowId)
+          if (!signal.aborted && target && el.contains(target)) opened(target)
+        }
+        // Opening a fold can redraw the conversation synchronously. Finish
+        // the initial mount before asking its owner to bring that row.
+        let bring = () => !signal.aborted && reveal(id.slice(4), shown, signal)
+        if (opening) queueMicrotask(bring)
+        else bring()
+      } else if (!at.current.away) newest()
     }
+    let hash = () => visit(win.location?.hash ?? '')
+    visit(win.location?.hash ?? '', true)
     // A fold of a line kept as the server drew it that the browser opened or
     // closed by itself (a find in the page), which the page then holds so;
     // one drawn from its state only says what it was told.
@@ -579,9 +621,22 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     // and the page hear of it later, and a drawing in between (a scroll, a
     // word streamed) would put it back as the page last held it. Live
     // components handle their own events through their renderer.
-    let pressed = (ev: Event) => {
+    let pressed = (ev: MouseEvent) => {
       if (ev.defaultPrevented) return
       let target = ev.target as Element
+      let quote = target.closest?.('a.Transcript_Quote')?.getAttribute('href')
+      if (
+        quote?.startsWith('#row-') && !ev.metaKey && !ev.ctrlKey &&
+        !ev.shiftKey && !ev.altKey
+      ) {
+        ev.preventDefault()
+        // Repeating the same jump has no hashchange. Avoid the browser's
+        // second scroll to the top of the row after we have centered it.
+        if (win.location?.hash != quote) {
+          win.history?.pushState(win.history.state, '', quote)
+        }
+        return visit(quote)
+      }
       if (!fromServer(target)) return
       let mark = target.closest?.('[data-disclosure-mark]')
       let summary = mark ? null : target.closest?.('summary')
@@ -599,6 +654,8 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     el.addEventListener('click', pressed)
     win.addEventListener('hashchange', hash)
     return () => {
+      seeking?.abort()
+      clear?.()
       el.removeEventListener('toggle', toggled, true)
       el.removeEventListener('click', pressed)
       win.removeEventListener('hashchange', hash)

@@ -42,6 +42,10 @@
 .Transcript_Lines > .Transcript_Row {
   contain: layout style paint;
 }
+.Transcript_Row[data-yak-highlight] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: var(--radius);
+}
 .Transcript_Lines > .Transcript_Row:has(.Transcript_Meta-actions) {
   padding-block-end: 1.25rem;
   margin-block-end: -1.25rem;

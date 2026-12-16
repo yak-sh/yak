@@ -525,6 +525,18 @@ test('scrolling under a layer over it is not the reader', () => {
 test('an address naming a line opens at it, away from the newest', () => {
   using p = page('#row-l1')
   equal(p.state().away, true)
+  equal(p.root.querySelector('[data-yak-highlight]')?.id, 'row-l1')
+})
+
+test('a repeated quote jump holds the original through subsequent layout changes', () => {
+  let rows = lines(3)
+  rows[2].replyTo = { id: 'l1', sender: 'You', text: 'line 1' }
+  using p = page('#row-l1', rows)
+  p.back()
+  equal(p.newest(), true)
+  p.press(p.root.querySelector('.Transcript_Quote')!)
+  p.grow(300)
+  equal([p.state().away, p.pane.scrollTop], [true, 1000])
 })
 
 test('it draws the last TAKE lines, and earlier ones above as the reader comes within a screen of the oldest, where they are', async () => {

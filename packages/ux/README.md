@@ -410,13 +410,16 @@ gives it `lines`, each `{id, node}` already drawn (or `{id, html}`, a line a
 server drew, kept as it is), what the conversation is doing now (`now`), how
 many lines came before these that it was not given (`earlier`), and whether
 there are more of unknown count (`more`). Any other prop lands on the
-`Transcript` it draws. Each line is at `#row-<id>`: an address naming one opens
-there, and scrolling while the address names a place outside it (a menu over it)
-is not the reader's. Where the reader is, it keeps in an anchored list (below),
-so lines loading above, a picture or a fold sizing in and a reply streaming
-below never move what they were reading. A line with
-`replyTo: { id, sender, text }` quotes the original message above the reply. The
-whole preview jumps to the original row.
+`Transcript` it draws. An [anchored list](#anchored-lists) keeps the reader's
+place while earlier lines load, pictures resize or replies stream in. Scrolling
+in a menu over the conversation leaves that place alone.
+
+A line with `replyTo: { id, sender, text }` quotes the original message above
+the reply. Clicking the preview or opening `#row-<id>` centers the original,
+highlights it briefly and keeps the reader there. For history loaded on demand,
+supply `onReveal(id, shown, signal)`. Load the missing lines, open any group
+hiding the message and call `shown(rowId)` once the row is on the page. Several
+entries can share one row. A new destination aborts the previous signal.
 
 In a pane with a set height, put `Conversation` inside the kit's
 `Transcript.History`, with `Conversation.Box` after it in a flex column. History

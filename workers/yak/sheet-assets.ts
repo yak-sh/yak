@@ -93,6 +93,7 @@ export let WORN = [
   'Identity',
   'Toolbar',
   'Transcript',
+  'Highlight',
   'Attachments',
   'Lightbox',
   'Annotated',

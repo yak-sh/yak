@@ -750,4 +750,7 @@ belongs to [@yaks/tui](../tui/README.md). A terminal host supplies no `Float`;
 `[data-yak-highlight]` outlines a target, revealing its containing sidebar while
 the mark is present. The `Highlight` part is the optional note beside it.
 [Pointing and deep links](../ux/README.md#point-to-a-region-entity-or-control)
-in `@yaks/ux/highlight` handle placement, scrolling and dismissal.
+in `@yaks/ux/highlight` handle placement, scrolling and dismissal. For a brief
+highlight, include the `Highlight` stylesheet and call `flash(element)` from
+`@yaks/ui/highlight-target`. It centers the element and clears the mark after
+1.8 seconds. Call the returned function to clear it early.

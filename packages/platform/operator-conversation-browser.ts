@@ -4,6 +4,7 @@
 // what the server draws with the runtime's globals, which have no DOM, so the
 // DOM half of a module lives in its `-browser` file.
 import { createElement as h } from 'react'
+import { line } from '@yaks/query'
 import { type AppView, covering } from './operator-reply-view.ts'
 import type { Hearing } from './operator-talk.ts'
 import { BROWSER_VOICE } from './operator-voice.ts'
@@ -52,6 +53,7 @@ import {
   replyFold,
   reread,
   Talk,
+  type TalkProps,
   typingAt,
 } from './operator-conversation.ts'
 
@@ -225,7 +227,13 @@ export let mountTalk = (
   // that answers after a read again moved where the page's lines begin is
   // read again from there.
   let closing = new AbortController()
-  let seeking: string | undefined
+  type Destination = {
+    id: string
+    seq?: number
+    shown: (row: string) => void
+    signal: AbortSignal
+  }
+  let seeking: Destination | undefined
   let short = () =>
     !!held && !!(held.more || held.earlier) &&
     (!!seeking || wanted > kept().length)
@@ -347,6 +355,7 @@ export let mountTalk = (
             }
             : {},
           onChange: change,
+          onReveal,
           state: (eid: string) => front.ent(eid),
           pane,
         }),
@@ -383,45 +392,50 @@ export let mountTalk = (
   }
   // A reply can reach outside the current window or into a folded group.
   // Use the same history reads as scrolling, even when the oldest row is hidden.
-  let jump = (id: string) => {
+  let jump = (to: Destination) => {
     seeking = undefined
-    if (!held) return false
-    if (!held.lines.some((l) => l.id == id)) {
+    if (!held || to.signal.aborted) return false
+    let row = held.lines.find((l) => standsFor(l)(to.id))
+    if (!row) {
       // An archived original may no longer be drawn. Never search past it.
-      let seq = held.lines.find((l) =>
-        (l.chat?.to ?? l.chat?.replyTo?.id) == id
-      )?.chat?.toSeq
       if (
-        (held.more || held.earlier) && seq != null && Number(begins()) >= seq
+        (held.more || held.earlier) && to.seq != null &&
+        Number(begins()) >= to.seq
       ) {
-        seeking = id
+        seeking = to
       }
       return !!seeking
     }
-    reveal(id, () => {
+    reveal(row.id, () => {
+      if (to.signal.aborted) return
       draw()
-      box.ownerDocument.getElementById('row-' + id)?.scrollIntoView?.({
-        block: 'center',
-      })
+      to.shown(row.id)
     })
     return true
   }
-  box.addEventListener('click', (event) => {
-    let target = (event.target as Element).closest('a.Transcript_Quote')
-      ?.getAttribute('href')
-    if (
-      !target?.startsWith('#row-') || event.defaultPrevented ||
-      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
-    ) return
-    seeking = undefined
-    let row = box.ownerDocument.getElementById(target.slice(1))
-    if (row && !row.hasAttribute('data-folded')) return
-    jump(target.slice(5))
-    if (seeking) ask()
-  }, { signal: closing.signal })
-  let hash = box.ownerDocument.defaultView?.location?.hash
-  if (hash?.startsWith('#row-')) reveal(hash.slice(5), draw)
-  else draw()
+  let onReveal: NonNullable<TalkProps['onReveal']> = (id, shown, signal) => {
+    if (!held) return
+    let { task, lines } = held
+    let seq = lines.find((l) => (l.chat?.to ?? l.chat?.replyTo?.id) == id)?.chat
+      ?.toSeq
+    let to = { id, shown, signal, seq }
+    if (jump(to)) {
+      if (seeking) ask()
+      return
+    }
+    // A copied link can outlive the reply that supplies the sequence.
+    if (!query || !older || !(held.more || held.earlier) || seq != null) return
+    refreshing(async () => {
+      let [target] = await query(
+        line`.entry.session=${task}&.entity.eid=${id}&.fields=entry.seq`,
+        signal,
+      )
+      if (signal.aborted) return
+      to.seq = (target?.entry as { seq?: number } | undefined)?.seq
+      if (jump(to) && seeking) ask()
+    }, { signal, report: onError })()
+  }
+  draw()
   if (query) {
     searchConversation(
       box,

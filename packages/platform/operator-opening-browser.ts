@@ -110,9 +110,6 @@ export let openSlot = (
         },
       }),
     )
-    if (win.location.hash.startsWith('#row-')) {
-      doc.getElementById(win.location.hash.slice(1))?.scrollIntoView()
-    }
   }
   let retarget = () => {
     let url = requested()
