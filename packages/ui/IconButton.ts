@@ -24,7 +24,7 @@ let Mark = el('span', 'IconButton_Mark')
 /** An icon control whose label also appears on hover and keyboard focus.
  * One that opens and closes a region (`aria-expanded`) can wear `closed`,
  * the glyph it shows while the region is closed, and `mark`, a summary of
- * what the region holds, shown beside the glyph while it is closed. */
+ * what the region holds, over the button's corner while it is closed. */
 export let IconButton: FunctionComponent<
   Props & {
     of: IconProps['of']
