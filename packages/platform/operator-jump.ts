@@ -23,7 +23,7 @@ import { admits, chatPath, taskEntityPath } from './routes.ts'
 import { taskItem, taskPart, taskWord } from './task-rows.ts'
 
 type Reader = { person: string; role: Level | null }
-type Place = Pick<Space, 'slug' | 'eid' | 'trashed'>
+type Place = Pick<Space, 'slug' | 'title' | 'eid' | 'trashed'>
 type Terms = ReturnType<typeof matching>
 
 let work = parse(
@@ -73,7 +73,7 @@ let workAt = async (
       : undefined,
     rank: terms.rank(item.title, body),
     href: taskEntityPath(slug, item.eid),
-    group: `${item.kind[0].toUpperCase()}${item.kind.slice(1)} · ${slug}`,
+    group: item.kind[0].toUpperCase() + item.kind.slice(1),
   }]
 }
 
@@ -124,7 +124,7 @@ let chatsAt = async (
     subtitle,
     rank,
     href: chatPath(space.slug, session) + at,
-    group: `Conversation · ${space.slug}`,
+    group: 'Conversation',
   }))
 }
 
@@ -152,5 +152,9 @@ export let operatorJump = async (
     Promise.all(items.map((row) => workAt(store, slug, who, row, terms))),
     chatsAt(store, space, who.person, terms, titles, lines),
   ])
-  return [...results.flat(), ...links]
+  return [...results.flat(), ...links].map((row) => ({
+    ...row,
+    fullText: true,
+    subtitle: row.subtitle ?? (space.title || slug),
+  }))
 }

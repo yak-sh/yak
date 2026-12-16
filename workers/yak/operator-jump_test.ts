@@ -8,7 +8,7 @@ import { conversationTask } from '@yaks/platform/task-rows'
 import { chatPath, taskEntityPath } from '@yaks/platform/routes'
 
 let store = await operatorStore(durable())
-let space = { slug: 'ada', eid: mint(), trashed: null }
+let space = { slug: 'ada', title: 'Ada Press', eid: mint(), trashed: null }
 let person = mint(), other = mint(), task = mint()
 let session = mint(),
   repair = mint(),
@@ -111,18 +111,26 @@ test('members find a completed task by title prefix, body or number and open its
 })
 
 test('viewers can find decisions reserved for them', async () => {
-  equal((await jump('Approve', viewer)).map((d) => d.title), [
-    'Approve printing?',
-  ])
+  let found = await jump('Approve', viewer)
+  equal(found.map((d) => d.title), ['Approve printing?'])
+  equal(found[0].group, 'Decision')
+  equal(found[0].subtitle, space.title)
+  equal(found[0].fullText, true)
   equal(await jump('Approve', owner), [])
 })
 
 test('a conversation title opens the chat and a matching message opens to its line', async () => {
   let chat = chatPath(space.slug, session)
-  equal((await jump('office')).map((d) => d.href), [chat])
+  let titles = await jump('office')
+  equal(titles.map((d) => d.href), [chat])
+  equal(titles[0].subtitle, space.title)
+  equal(titles[0].group, 'Conversation')
+  equal(titles[0].fullText, true)
   let [hit] = await jump('stationery')
   equal(hit.href, chat + '?from=2#row-' + line)
   equal(hit.title, 'Office supplies')
+  equal(hit.group, 'Conversation')
+  equal(hit.fullText, true)
   equal(hit.subtitle, 'Buy more \x01stationery\x02 and supplies')
   equal((await jump('supplies')).map((d) => d.href), [hit.href])
 })
