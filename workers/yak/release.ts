@@ -578,8 +578,12 @@ let alike = (index: Index, earlier: (Index | null)[]): Index => {
  * with is a sha already stored. Only `finish` makes its index visible, with
  * the texts it carries read beside each other (`packed`), and the app row
  * selects it later still, in `record`. `built` is an index this one carries
- * files of (the draft's preview state, preview.ts `fromPreview`): what it
- * knows of the same bytes, their text and their check, is not read again.
+ * files of (the draft's preview state, preview.ts `fromPreview`, or the state
+ * a preview is built after): what it knows of the same bytes, their text and
+ * their check, is not read again. `released` is a release whose fingerprints
+ * are kept where no `previous` comes before (a preview's live release): only
+ * a release's bytes outlive the sweep (written.ts `pruned`), so a preview
+ * state's own rewritten files are never taken as already stored.
  */
 export let staged = (
   raw: Objects,
@@ -587,6 +591,7 @@ export let staged = (
   prefix: string,
   incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
   built: Index | null = null,
+  released: Index | null = null,
 ) => {
   // Bytes at a content address never change, so every reader of this release
   // (its references, its modules, its compile and its index) shares one read
@@ -635,10 +640,10 @@ export let staged = (
       reader,
       files,
       config,
-      prior,
+      prior ?? released,
       hashed,
     )
-    let seen = alike(candidate, [prior, built])
+    let seen = alike(candidate, [prior, built, released])
     let assets = assetsOf(candidate)
     let [index] = await Promise.all([
       packed(reader, candidate, seen, texts).then((index) =>

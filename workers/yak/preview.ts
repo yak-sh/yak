@@ -509,7 +509,8 @@ let built = async (
     d,
     source,
   )
-  let prev = previous ? await filesIn(raw, previous) : null
+  let before = previous ? await atRelease(raw, previous) : null
+  let prev = before && filesOf(before)
   let was = prev && previous ? await recorded(ctx.env, previous) : null
   let start = starting(
     d.files,
@@ -517,7 +518,13 @@ let built = async (
     beforeFiles,
     d.rows.some((w) => w.path == LOCK),
   )
-  let files = staged(raw, start, source)
+  // What the state before and the release know of the same bytes (their
+  // texts and checks, and the release's fingerprints) is taken, not read and
+  // written again: built from nothing, a state read every script, stylesheet
+  // and file of the app twice over, most of 12 to 18 s of a preview (bug
+  // 8afb4151).
+  let release = app.source ? await atRelease(raw, app.source) : null
+  let files = staged(raw, start, source, undefined, before, release)
   let read = (path: string) => files.files.read(`${source}/${path}`)
   let parsed = await configured(read)
   if (parsed.refused.length) {

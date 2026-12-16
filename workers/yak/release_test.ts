@@ -141,6 +141,48 @@ test('a release of a built state asks the bucket only to keep what is new', asyn
   assertEquals(asked, [`put ${added}`, `put ${next}${META}`])
 })
 
+// A draft's preview state is built after the release, which already
+// fingerprinted, packed and checked the same bytes: none of them is read
+// again, nor any rewritten file put again (bug 8afb4151).
+test('a preview state after a release reads none of the files it shares', async () => {
+  let { files } = memory()
+  let sources = {
+    'index.html': '<script type="module" src="./app.js"></script>',
+    'app.js': "import { x } from './util.js'\nconsole.log(x)\n",
+    'util.js': 'export let x = 1\n',
+    'look.css': "body { background: url('./bg.svg') }\n",
+    'bg.svg': '<svg></svg>',
+  }
+  let made: Record<string, string> = {}
+  for (let [path, body] of Object.entries(sources)) {
+    let sha = await digest(bytes(body))
+    await files.put(addressed(sha), bytes(body))
+    made[path] = sha
+  }
+  let { index } = await staged(files, made, 'alice/.releases/app/before')
+    .finish()
+  let asked: string[] = []
+  let counted = Object.fromEntries(
+    Object.entries(files).map(([name, call]) => [
+      name,
+      (key: string, ...rest: unknown[]) => (
+        asked.push(`${name} ${key}`),
+          (call as (...a: unknown[]) => unknown)(key, ...rest)
+      ),
+    ]),
+  ) as Objects
+  let page = bytes('<p>changed</p>')
+  let next = 'alice/.releases/app/next'
+  let stage = staged(counted, made, next, undefined, null, index)
+  await stage.files.put(`${next}/index.html`, page)
+  let after = (await stage.finish()).index!
+  let added = addressed(await digest(page))
+  assertEquals(asked, [`put ${added}`, `put ${next}${META}`])
+  for (let path of ['app.js', 'util.js', 'look.css']) {
+    assertEquals(after[path].asset?.sha, index![path].asset?.sha)
+  }
+})
+
 // An erasure counts an app's files, then sweeps its release. One that died
 // partway (an interrupted sweep, retried as a durable effect) finds the
 // release gone and must still finish, so its count reads a swept release as
