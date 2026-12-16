@@ -103,6 +103,7 @@ let drawn = (
     pageHeight = 800,
     home = '',
     framed = '',
+    beneath = undefined as unknown[] | undefined,
   } = {},
 ) => {
   let page =
@@ -170,6 +171,12 @@ let drawn = (
       bottom: '0px',
       left: 'auto',
     }),
+  }
+  // What a framed page told the frame page around it (draft-frame.ts).
+  if (beneath) {
+    ;(doc.documentElement as unknown as Record<symbol, unknown>)[
+      Symbol.for('yaks.corner.beneath')
+    ] = beneath
   }
   // One copy of the badge's script running, as a release serves it.
   let run = () => {
@@ -265,4 +272,17 @@ test('the corner avoids absolute controls anchored inside a full-screen workspac
       .host.getAttribute('at')
   equal(at(800), 'raised')
   equal(at(1200), 'br')
+})
+
+test('on a frame page, the corner keeps off the pinned controls its framed page tells, as off its own', () => {
+  let at = (beneath: [DOMRect, DOMRect][]) =>
+    drawn({ beneath: beneath.map(([rect, pin]) => ({ rect, pin })) })
+      .host.getAttribute('at')
+  equal([
+    at([]),
+    // A bar pinned along the bottom, its button in the corner's place.
+    at([[box(300, 755, 380, 795), box(0, 750, 390, 800)]]),
+    // A tall button standing in the corner's place, and in the raised one.
+    at([[box(300, 600, 380, 780), box(300, 600, 380, 780)]]),
+  ], ['br', 'raised', 'bl'])
 })

@@ -1,75 +1,32 @@
 /** Live Operator calls answered by the page that sent the message. @module */
 import { type Answer, type Call, screenId } from '@yaks/extension/wire'
 import { camera, report } from '@yaks/feedback/capture'
-import { toBase64 } from '@yaks/fp'
 import { redacted } from '@yaks/tracker/report'
 import { wire } from '@yaks/sync/socket'
-import { highlight } from '@yaks/ux/highlight'
-import { readScreen, screenSummary } from '@yaks/ux/screen'
+import { screenSummary } from '@yaks/ux/screen'
+import { answerScreen } from './screen-answer.ts'
 import { lending } from './operator-lend-browser.ts'
 
 /** The same calls work in a chat page and in an app around a framed chat. */
 export let screenAnswer = async (
   doc: Document,
-  { id, tool, args }: Call['call'],
+  call: Call['call'],
   { context, take }: {
     context?: () => unknown
     take?: (wait: number) => Promise<Blob | null>
   } = {},
 ): Promise<Answer['answer']> => {
   try {
-    let ref = typeof args.ref == 'string' ? args.ref : undefined
-    let missing = {
-      id,
-      error: 'That target is not on this page. Read the screen again.',
-    }
-    switch (tool) {
-      case 'screen_read': {
-        let screen = readScreen(doc, ref)
-        if (!screen) return missing
-        return {
-          id,
-          text: JSON.stringify({
-            screen,
-            context: !ref ? context?.() : undefined,
-          }),
-        }
-      }
-      case 'screen_highlight': {
-        if (!ref) return missing
-        let link = highlight(
-          doc,
-          ref,
-          typeof args.note == 'string' ? args.note : undefined,
-        )
-        if (!link) return missing
-        // An app preview can carry the person's access ticket.
-        return {
-          id,
-          text: redacted(link) == link
-            ? link
-            : 'Highlighted on the private page.',
-        }
-      }
-      case 'screen_screenshot': {
-        // An explicit request can wait for a long page to paint. Leave
-        // room for the image to travel back before the browser call expires.
-        let image = await (take ?? camera(doc).take)(20_000)
-        if (!image) return { id, error: 'The page could not draw this view.' }
-        return {
-          id,
-          image: {
-            mime: image.type,
-            base64: toBase64(new Uint8Array(await image.arrayBuffer())),
-          },
-        }
-      }
-      default:
-        return { id, error: 'Unknown screen tool.' }
-    }
+    return await answerScreen(doc, call, {
+      context,
+      take: take ?? camera(doc).take,
+    })
   } catch (error) {
-    report(error, 'Operator screen ' + tool)
-    return { id, error: 'The page could not answer this screen request.' }
+    report(error, 'Operator screen ' + call.tool)
+    return {
+      id: call.id,
+      error: 'The page could not answer this screen request.',
+    }
   }
 }
 

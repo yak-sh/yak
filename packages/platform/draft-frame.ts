@@ -64,8 +64,10 @@ let CSS = 'html,body{margin:0;height:100%;overflow:hidden;background:Canvas}' +
   'iframe{position:fixed;inset:0;width:100%;height:100%;border:0;' +
   'display:block;color-scheme:normal}'
 
-// The draft's address and title become the page's. The frame answers from
-// no origin at all, so its window, not its origin, says the message is its.
+// The draft's address and title become the page's, and where its controls
+// stand is the corner's to keep off (corner.js `framed`). The frame answers
+// from no origin at all, so its window, not its origin, says the message is
+// its.
 let FOLLOW = `;(() => {
   let frame = document.querySelector('iframe[data-draft]')
   let mount = frame.dataset.mount
@@ -84,6 +86,16 @@ let FOLLOW = `;(() => {
     }
     if (typeof title == 'string' && title.trim()) {
       document.title = title.trim().slice(0, 200)
+    }
+    let under = event.data && event.data['yak-beneath']
+    if (Array.isArray(under)) {
+      let box = (b) =>
+        b && ['left', 'top', 'right', 'bottom'].every((side) =>
+          Number.isFinite(b[side])
+        )
+      document.documentElement[Symbol.for('yaks.corner.beneath')] = under
+        .filter((c) => c && box(c.rect) && box(c.pin)).slice(0, 500)
+      dispatchEvent(new Event('yaks-corner-beneath'))
     }
   })
   frame.addEventListener('load', () => {

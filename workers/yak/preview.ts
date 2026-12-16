@@ -2169,7 +2169,10 @@ let serve = async (
       await pageLinksAt(env, app, mount, req.url),
     )
   }
-  return privateResponse(new Response(res.body, res))
+  // The draft's own files answer its page, which has no origin, so it can
+  // draw its pictures into its own picture (@yaks/feedback/svg-image).
+  let file = new Response(res.body, res)
+  return privateResponse(worker ? file : cors(file))
 }
 
 // A preview read an app's worker makes (its FILES door) is answered before

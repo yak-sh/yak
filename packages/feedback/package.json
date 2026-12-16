@@ -13,7 +13,8 @@
     "./page-image": "./page-image.ts",
     "./routing": "./routing.ts",
     "./sidecar": "./sidecar.ts",
-    "./sidecar-view": "./sidecar-view.ts"
+    "./sidecar-view": "./sidecar-view.ts",
+    "./svg-image": "./svg-image.ts"
   },
   "license": "Apache-2.0",
   "description": "The feedback tool and support thread workflow for yak and yaks.app.",
@@ -45,6 +46,9 @@
       "browser"
     ],
     "./sidecar-view": [
+      "browser"
+    ],
+    "./svg-image": [
       "browser"
     ]
   },

@@ -175,10 +175,13 @@ export let operatorCorner = (
         let send = (answer: Parameters<typeof replied>[0]) =>
           frame.contentWindow?.postMessage(replied(answer), platform)
         if (open) {
-          void screenAnswer(doc, call, {
-            context: snapshot.details,
-            take: picture.take,
-          })
+          // A draft in the frame page reads its own screen.
+          void (picture.answer
+            ? picture.answer(call, snapshot.details())
+            : screenAnswer(doc, call, {
+              context: snapshot.details,
+              take: picture.take,
+            }))
             .then(send)
         } else send({ id: call.id, error: 'The app panel is closed.' })
         break

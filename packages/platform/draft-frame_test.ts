@@ -31,9 +31,17 @@ let framed = () => {
     },
   }
   let follow = document.querySelector('script')!.textContent!
-  new Function('document', 'addEventListener', 'history', 'location', follow)(
+  new Function(
+    'document',
+    'addEventListener',
+    'dispatchEvent',
+    'history',
+    'location',
+    follow,
+  )(
     document,
     win.addEventListener.bind(win),
+    win.dispatchEvent.bind(win),
     history,
     location,
   )
@@ -42,7 +50,7 @@ let framed = () => {
     Object.defineProperty(event, 'source', { value: source })
     win.dispatchEvent(event)
   }
-  return { document, tell, moved }
+  return { document, tell, moved, win }
 }
 
 test("the frame page takes the draft's address and title as the draft moves, and nothing else's", () => {
@@ -85,4 +93,26 @@ test("a frame page wears the reporter and the app's side-car, its chat the app's
     'https://yaks.app/locustgrove/operator?app=messages',
   )
   equal(corner.dataset.yakEdit, undefined)
+})
+
+test('the frame page keeps where the draft says its controls stand, for its corner', () => {
+  let { document, tell, win } = framed()
+  let woke = 0
+  win.addEventListener('yaks-corner-beneath', () => woke++)
+  let box = { left: 300, top: 700, right: 380, bottom: 780 }
+  tell({
+    'yak-beneath': [
+      { rect: box, pin: box },
+      { rect: { left: 'x' }, pin: box },
+      null,
+    ],
+  })
+  tell({ 'yak-beneath': [{ rect: box, pin: box }] }, {})
+  equal(
+    (document.documentElement as unknown as Record<symbol, unknown>)[
+      Symbol.for('yaks.corner.beneath')
+    ],
+    [{ rect: box, pin: box }],
+  )
+  equal(woke, 1)
 })

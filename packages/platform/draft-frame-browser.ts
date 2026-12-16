@@ -9,6 +9,7 @@
  * @module
  */
 import { within } from '@yaks/fp'
+import type { Answer, Call } from '@yaks/extension/wire'
 
 /** What a camera gives the Operator's chat beside a message. */
 export type Eye = {
@@ -16,9 +17,22 @@ export type Eye = {
   take: (wait?: number) => Promise<Blob | null>
   /** The outline of what the page shows, where the camera reads it. */
   summary?: () => Promise<string>
+  /** An Operator's screen call answered by the page the camera sees, with
+   * the corner's page `context` for a whole read, where that is not the
+   * corner's own document. */
+  answer?: (call: Call['call'], context?: unknown) => Promise<Answer['answer']>
 }
 
 type Look = { image: Blob | null; summary: string }
+
+// What crosses into the draft: data alone.
+let structuredSafe = (value: unknown) => {
+  try {
+    return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+  } catch {
+    return undefined
+  }
+}
 
 /** The frame page's draft frame, if this is one. */
 export let draftFrameOf = (doc: Document) =>
@@ -48,6 +62,29 @@ export let frameCamera = (frame: HTMLIFrameElement, wait = 3000): Eye => {
       win.addEventListener('message', heard)
       frame.contentWindow?.postMessage({ 'yak-picture': id }, '*')
     })
+  let asking = (call: Call['call'], context?: unknown) =>
+    new Promise<Answer['answer']>((resolve) => {
+      let id = crypto.randomUUID()
+      let heard = (event: MessageEvent) => {
+        if (
+          event.source != frame.contentWindow ||
+          event.data?.['yak-screen'] != id
+        ) return
+        win.removeEventListener('message', heard)
+        let said = event.data.answer
+        resolve(
+          said && typeof said == 'object' && said.id == call.id
+            ? said
+            : { id: call.id, error: 'The draft could not answer.' },
+        )
+      }
+      win.addEventListener('message', heard)
+      frame.contentWindow?.postMessage({
+        'yak-screen': id,
+        call,
+        context: structuredSafe(context),
+      }, '*')
+    })
   let look = (ms = wait) =>
     asked ??= within(ask(crypto.randomUUID()), ms)
       .then((seen) => seen ?? { image: null, summary: '' })
@@ -60,5 +97,9 @@ export let frameCamera = (frame: HTMLIFrameElement, wait = 3000): Eye => {
     },
     take: async (ms) => (await look(ms)).image,
     summary: async () => (await look()).summary,
+    // A screenshot may wait for a long page to paint (screen-answer.ts).
+    answer: async (call, context) =>
+      await within(asking(call, context), 25_000) ??
+        { id: call.id, error: 'The draft did not answer in time.' },
   }
 }

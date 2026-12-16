@@ -529,11 +529,14 @@ export let personal = (url: string): boolean =>
 export let scope = (host: string, mount: string | null, at: string): string =>
   `${host} ${mount ?? ''} ${at}`
 
-/** The three modules a visitor can load on any app or preview. */
+/** The modules a visitor can load on any app or preview: the feedback pill,
+ * its page painter, and what a walled draft does for the frame page around
+ * it (@yaks/platform/framed-draft). */
 export let FEEDBACK_MODULES = [
   '/' + FEEDBACK_PILL,
   '/_feedback.js',
   '/_operator-page-image.js',
+  '/_framed-draft.js',
 ]
 
 /** The platform's modules an app's pages import from its `/api/`: one file

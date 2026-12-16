@@ -52,7 +52,7 @@ import {
   CLIENT_IMPORTS,
   CLIENT_MODULES,
 } from '../../packages/platform/client-modules.ts'
-import { cornerTools } from '../../packages/platform/corner.js'
+import { cornerTools, pinned } from '../../packages/platform/corner.js'
 
 let here = (path: string) => new URL(path, import.meta.url)
 let of = (specifier: string) => new URL(import.meta.resolve(specifier))
@@ -63,7 +63,7 @@ let cornerPiece = (name: string): Asset => ({
   named: true,
   body: async () => {
     let piece = await Deno.readTextFile(here('../../packages/platform/' + name))
-    return `;(() => {\nlet { inCorner, previewed, shade, withBody } = (${cornerTools})()\n${piece}\n})()\n`
+    return `;(() => {\nlet pinned = (${pinned})\nlet { inCorner, previewed, shade, withBody } = (${cornerTools})()\n${piece}\n})()\n`
   },
 })
 
@@ -177,6 +177,9 @@ export let ASSETS: Asset[] = [
     name: '_operator-page-image.js',
     bundle: of('@yaks/platform/operator-page-image'),
   },
+  // A walled draft's own drawing, outline, screen answers and controls, for
+  // the frame page around it (public/location.js).
+  { name: '_framed-draft.js', bundle: of('@yaks/platform/framed-draft') },
   {
     name: '_operator-panel.js',
     bundle: of('@yaks/platform/operator-panel-browser'),
