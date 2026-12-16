@@ -201,24 +201,27 @@ let TABS: Tab[] = [
 let paneWords = (words: string) =>
   h('p', { style: { margin: 0, padding: '1rem' } }, words)
 
-let chatPane = () => [
-  h(Dock.Body, { key: 'history', style: { flex: 1 } }, 'How can I help?'),
+let chatPane = () =>
   h(
-    Dock.Foot,
-    { key: 'write' },
+    Sidecar.Content,
+    { style: { display: 'flex', flexDirection: 'column' } },
+    h(Dock.Body, { style: { flex: 1 } }, 'How can I help?'),
     h(
-      Composer,
+      Dock.Foot,
       null,
-      h(Composer.Field, {
-        lines: true,
-        placeholder: 'Message the Operator',
-        'aria-label': 'Message the Operator',
-        'data-example': 'focus',
-      }),
-      h(Composer.Send, { type: 'button' }, 'Send'),
+      h(
+        Composer,
+        null,
+        h(Composer.Field, {
+          lines: true,
+          placeholder: 'Message the Operator',
+          'aria-label': 'Message the Operator',
+          'data-example': 'focus',
+        }),
+        h(Composer.Send, { type: 'button' }, 'Send'),
+      ),
     ),
-  ),
-]
+  )
 
 let editPane = (changed: boolean) =>
   h(

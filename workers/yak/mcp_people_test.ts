@@ -160,11 +160,11 @@ test('feedback reaches the platform, in the words it was said in', async () => {
       app: `${kitchen43}/recipes`,
       text: words,
     })
-    // One sentence the agent can repeat: it is kept, and answered in the
-    // thread it names.
-    assertStringIncludes(said.text, 'people who run yaks.app')
-    assertStringIncludes(said.text, `${kitchen43}/recipes v1`)
+    // The transcript names the same thread as the structured response.
     let thread = (said.value as { thread: string }).thread
+    assertStringIncludes(said.text, thread)
+    assertStringIncludes(said.text, words)
+    assertStringIncludes(said.text, `${kitchen43}/recipes v1`)
 
     // The letter: the words first, the context under a rule beneath them.
     let sent = await letter(k, FEEDBACK, 'app_rename')
@@ -180,7 +180,10 @@ test('feedback reaches the platform, in the words it was said in', async () => {
     // the thread it names.
     assertEquals(sent.to, [FEEDBACK])
     assertStringIncludes(sent.body, `thread ${thread}`)
-    assertStringIncludes(sent.body, `yak admin support ${thread} '<reply>'`)
+    assertStringIncludes(
+      sent.body,
+      `admin_support(thread: '${thread}', text: '<reply>')`,
+    )
 
     // The row, in the meta store: the words, who said them, and where they
     // were standing — the app, the deploy it was serving, and the platform's
@@ -218,10 +221,9 @@ test('feedback reaches the platform, in the words it was said in', async () => {
 
     // In another MCP session the space still rides along, and the letter carries no
     // link to a page nobody named.
-    let plain = await other.tool('feedback', {
-      text: 'The sign-in code took four minutes to arrive.',
-    })
-    assertStringIncludes(plain, 'people who run yaks.app')
+    let issue = 'The sign-in code took four minutes to arrive.'
+    let plain = await other.tool('feedback', { text: issue })
+    assertStringIncludes(plain, issue)
     let second = await letter(k, FEEDBACK, 'four minutes')
     assertEquals(second.body.includes('/recipes/'), false)
     let reports = await meta(k).query(

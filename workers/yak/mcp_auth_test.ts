@@ -642,10 +642,9 @@ test('signed out: the gallery, the guide, and one public app', async () => {
 
     // Feedback, from somebody with no account: the words are kept and the
     // letter says who it is from, which is nobody.
-    let sent = await anon.tool('feedback', {
-      text: 'The gallery could say how many people installed each one.',
-    })
-    assertStringIncludes(sent, 'people who run yaks.app')
+    let suggestion = 'The gallery could say how many people installed each one.'
+    let sent = await anon.tool('feedback', { text: suggestion })
+    assertStringIncludes(sent, suggestion)
     let mailed = await letter(k, FEEDBACK, 'how many people installed')
     assertStringIncludes(mailed.body, 'someone, signed out')
 

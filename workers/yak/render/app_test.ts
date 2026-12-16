@@ -103,6 +103,7 @@ test('app Tile resolves by component and draws the same row served and mounted',
     manage: '/ada/operator?app=recipes#app',
     trash: 'trash-app-app-1',
     rename: 'rename-app-app-1',
+    chat: 'chat-app-app-1',
     visits: '/manage/ada/visits#visits-recipes',
   }))
   try {
