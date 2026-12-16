@@ -6035,7 +6035,6 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
       !readsStored(ctx.d, ctx.v, comp)
   ) return
   let index = indexFor(ctx, comp, prop, ast.clauses)?.name
-  if (!index) return
   let filters = ast.clauses.filter((c) => !directive(c))
   // A disjunction bounds the sort when an index seeks every arm: comment
   // routing's `.comment.target=A|.comment.target=B` is a few comments, where
@@ -6066,6 +6065,7 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
       road,
       n,
     )
+  if (!index) return parted(ctx, comp, filters, limit, after, page)
   // A test requiring the ordered value excludes nulls already. One index
   // walk answers it, including empty text where that test admits it; there
   // is no missing-value half to scan before an ascending page.
@@ -6265,13 +6265,17 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
             t: 'compound',
             op: 'union all',
             parts: [
-              page({ walk: null }, [{ ...lacking, path: [comp] }], limit.n),
+              lacks(ctx, comp, filters, limit, limit.n),
               ...points.map((point) => page(pinned(point), [lacking], limit.n)),
             ],
           }),
+          // Each part is its own first page in the whole order, and the
+          // statement around them sorts and cuts. Cut here, before any sort,
+          // the page kept whichever part SQLite read first: the rows lacking
+          // the component ahead of earlier ones holding it blank.
           limit: typeof n == 'number'
-            ? val(n)
-            : { t: 'case', arms: [[n, val(0)]], else: val(limit.n) },
+            ? val(-1)
+            : { t: 'case', arms: [[n, val(0)]], else: val(-1) },
         })),
       })
       : page({ walk: null }, [lacking], n)
@@ -6335,6 +6339,69 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
     }),
     ctx.v,
   )))
+}
+
+// A page in the order of a property no index keeps, where the filter admits
+// rows without its component (`.videoqueue.status!=done
+// .order=videoqueue.rank .limit=20`). Read as one statement it sorted every
+// entity in the store: 208,546 rows of an app's store for a page of 20 (bug
+// a8d82d0a). The rows are two parts. Those lacking the component hold no
+// value, so their order is the page's own tie-break, the default order of a
+// page, which reads about a page of them; those holding it are the
+// component's own rows, read and sorted. A page of each, in the whole order,
+// holds the whole order's page, which the statement around it sorts and cuts.
+let parted = (
+  ctx: Ctx,
+  comp: string,
+  filters: Clause[],
+  limit: Limit,
+  after: After | undefined,
+  page: (road: Partial<Ctx>, has: Pred[], n: Cond | number) => Query,
+): Frag | undefined => {
+  // A filter that needs the component already reads only its rows.
+  if (after || filters.some((c) => requiredOwners(ctx, c).includes(comp))) {
+    return
+  }
+  let holding: Pred = { kind: 'pred', path: [comp], op: '!', value: null }
+  return render(
+    select({
+      from: from({
+        t: 'compound',
+        op: 'union',
+        parts: [
+          lacks(ctx, comp, filters, limit, limit.n),
+          page({ walk: null }, [holding], limit.n),
+        ],
+      }),
+    }),
+    ctx.v,
+  )
+}
+
+// The first `n` rows lacking `comp` that `filters` admit, in a page's default
+// order. Every one of them holds no value of the ordered property, so the
+// whole order puts them in its tie-break's order, which this one is: read
+// in the ordered property's order, SQLite sorted every row the store holds
+// to learn they all tie. A test of the component's property that holds
+// without it (`!=`, an absence) holds for each of them, and is left out.
+let lacks = (
+  ctx: Ctx,
+  comp: string,
+  filters: Clause[],
+  limit: Limit,
+  n: Cond | number,
+): Query => {
+  let lacking: Pred = {
+    kind: 'pred',
+    path: [comp],
+    op: '=',
+    value: { kind: 'scalar', raw: '' },
+  }
+  let kept = filters.filter((c) =>
+    !(c.kind == 'pred' && !c.not && !c.where && c.path.length == 2 &&
+      c.path[0] == comp && !needs(opOf(c), c.value))
+  )
+  return arm(ctx, [...kept, lacking, limit], limit.n, { walk: null }, n)
 }
 
 // Only rows strictly ahead of the prefix's last value can make a page.
