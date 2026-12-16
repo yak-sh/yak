@@ -369,6 +369,13 @@ test('what the writing session was told since its compaction is left out', async
     ['#own', '#told'],
   )
 })
+test('at a floor nothing reaches, nothing is read', async () => {
+  let asked = 0
+  let found = await ids(bears({ own: .99 }, {
+    meaning: () => (asked++, Promise.resolve([])),
+  }))
+  equal([found, asked], [[], 0])
+})
 test('with no meaning index, nothing bears', async () => {
   equal(await ids(bears({ own: .9 }, { meaning: undefined })), [])
 })
@@ -376,6 +383,7 @@ test('recall beside a write reports its deadline and answers without hits', asyn
   let time = clock(), failures: string[] = []
   let ranking = Promise.withResolvers<[]>()
   let slow = bears({ own: .9 }, {
+    floor: .8,
     wait: 5,
     clock: time,
     meaning: () => ranking.promise,

@@ -482,8 +482,9 @@ export let FEW = { said: 3, decided: 2 }
  * something an agent just wrote: their nearest earlier words at least `floor`
  * similar (default {@link SAID}), and the nearest answered decisions and
  * designs at least that and {@link FLOOR} similar. What the writing session already `held` is left out.
- * There is no ranking by words here: without a meaning index, or past `wait`
- * milliseconds, nothing bears.
+ * There is no ranking by words here: without a meaning index, at a floor
+ * nothing reaches (as {@link SAID} is), or past `wait` milliseconds, nothing
+ * bears, and nothing is read for it.
  */
 export function bearing(
   g: Graph,
@@ -493,7 +494,7 @@ export function bearing(
   let { person, words, before, meaning } = options
   let floor = options.floor ?? SAID
   if (
-    !person || !meaning || !words.trim() ||
+    !person || !meaning || !words.trim() || !Number.isFinite(floor) ||
     !Number.isFinite(Date.parse(before))
   ) return Promise.resolve(none)
   let fresh = (b: Bundle) => !holds(options.held)(b)

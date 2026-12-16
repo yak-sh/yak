@@ -19,7 +19,7 @@ import { called } from '@yaks/graph/hit'
 import type { Host } from '@yaks/host'
 import { and, eq, present } from '@yaks/query'
 import { became, type Reply } from '@yaks/tools'
-import { bearing, clip, type Held, titleOf } from './earlier.ts'
+import { bearing, clip, type Held, SAID, titleOf } from './earlier.ts'
 
 /** How long a write's answer waits for what was said before, in
  * milliseconds: as long as it waits for its neighbours (@yaks/embedding
@@ -58,7 +58,8 @@ let held = async (host: Host, via?: Eid): Promise<Held | undefined> => {
  * earlier words and answered decisions, as `hit` bundles. */
 export let reply = (host: Host): Reply => async (call, _answer, wrote) => {
   let configured = host.config.person
-  if (!configured || !host.meaning) return []
+  // At a floor nothing reaches, nothing bears: read nothing for it.
+  if (!configured || !host.meaning || !Number.isFinite(SAID)) return []
   let born = wrote.filter((b) =>
     (became(host.vocab, b) ?? 'entity') != 'entity'
   )
