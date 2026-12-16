@@ -188,31 +188,29 @@ The pieces can be used independently:
 
 ## Matching and ranking
 
-Words match prefixes: `research` can match `researching`. Quoted phrases remain
-phrases, and a trailing `*` requests a prefix. Other FTS5 operators are quoted
-as text. The default tokenizer does not stem words.
+Words match prefixes. `research` can match `researching`. Quotes require the
+exact word or sequence of words. A trailing `*` requests a prefix. Other FTS5
+operators are quoted as text. The default tokenizer does not stem words.
 
 The SQL extension ANDs separate text clauses; each clause can match a different
 component index on the same entity, so a bare word in a query is a filter. A
 ranked `find()`/`hits()` search answers first the rows holding every word within
-one component index. When those leave room under its `limit`, it fills the rest
-with the rows holding most of the distinctive words (`keywords`, the words less
-the common ones): bm25 ranks the rows holding any of them, and of its best
-`WIDE` (3) for each place left, those holding more of the words go first. A
+one component index. For unquoted searches with room under the `limit`, it fills
+the rest with the rows holding most of the distinctive words (`keywords`, the
+words less the common ones): bm25 ranks the rows holding any of them, and of its
+best `WIDE` (3) for each place left, those holding more of the words go first. A
 question names its subject in a few of its words, so a search of many words
 still answers the rows that say most of them; asking for every word answered
 nothing for half of an agent's searches over its own history. Results across
 indexes are merged, with one result per entity using its best index score and
 corresponding snippet, which marks whichever of the words the row holds.
 
-FTS5 `bm25` supplies the rank, where lower numbers are better matches. One tier
-sits above it: a hit whose stored text is exactly the words, ignoring case
-(`hobbit` for a book titled "The Hobbit" does not; `the hobbit` does), comes
-before every other, so searching a thing's name finds the thing first. bm25
-alone would put a title saying the word twice ahead of a title that is the word.
-Text kept outside its row is compared as stored, so a blob-backed body never
-ranks this way. Equal matches go newest first. No recency or popularity
-weighting is added.
+An exact name comes first, ignoring case. A phrase anywhere in the text comes
+next, followed by the words in any order. Within each group, FTS5 `bm25`
+supplies the rank, where lower numbers are better matches. bm25 alone would put
+a title saying the word twice ahead of a title that is the word. Text kept
+outside its row is compared as stored, so a blob-backed body never ranks this
+way. Equal matches go newest first. No recency or popularity weighting is added.
 
 A ranking runs a statement a step, and each statement admits through one index's
 screen: workerd's SQLite refuses to name a common table expression once a

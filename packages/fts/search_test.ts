@@ -74,6 +74,29 @@ test('a word reaches the longer word it starts', () => {
   )
 })
 
+test('a phrase outranks separated and partial matches before the page is cut', () => {
+  let db = shelf()
+  for (
+    let [i, title] of [
+      'Read all updates from the people in this space',
+      'All the updates',
+      'Updates',
+    ].entries()
+  ) {
+    entity(db, i + 5, `book-${i + 5}`)
+    db.query(insert('book', { entity: i + 5, title, price: 1 }))
+  }
+  let ids = (q: string) => find(db, text, q).map((h) => h.entity)
+  assertEquals(ids('all updates'), ['book-5', 'book-6', 'book-7'])
+  assertEquals(ids('"all updates"'), ['book-5'])
+  assertEquals(ids('"all updates" people'), ['book-5'])
+  assertEquals(ids('"update"'), [])
+  let first = compile(parse('all updates .limit=1'), shop, {
+    extend: [search(text, db)],
+  })
+  assertEquals(db.query(first).map((r) => r.eid), ['book-5'])
+})
+
 let lifecycle = shelf()
 for (
   let [id, title] of [

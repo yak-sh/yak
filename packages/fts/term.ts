@@ -41,7 +41,7 @@ export let term = (text: string): string => {
   let star = /\*+$/.test(text)
   let phrase = text.replace(/\*+$/, '').replaceAll('"', '').trim()
   if (!phrase) return ''
-  let open = !/\s/.test(phrase) && !common(phrase) &&
+  let open = !text.startsWith('"') && !/\s/.test(phrase) && !common(phrase) &&
     (phrase.match(TOKEN)?.at(-1)?.length ?? 0) > 2
   return `"${phrase}"${star || open ? '*' : ''}`
 }

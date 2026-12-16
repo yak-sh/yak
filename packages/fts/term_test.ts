@@ -12,6 +12,7 @@ test('a word is quoted, so every character in it is literal', () => {
 
 test('a word prefix-matches; a run of words is the phrase it reads as', () => {
   assertEquals(term('research'), '"research"*')
+  assertEquals(match('"research"'), '"research"')
   assertEquals(term('a burglar and a dragon'), '"a burglar and a dragon"')
 })
 

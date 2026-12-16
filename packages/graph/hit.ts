@@ -107,11 +107,13 @@ let runs = function* (text: string): Generator<Run> {
 }
 let matcher = (words: string[]): Wanted[] | null => {
   let wanted = words
-    .map((w) => w.replace(/\*+$/, '').replaceAll('"', '').trim())
-    .map((w) => ({
-      runs: [...runs(w)].map((r) => r.low),
-      prefix: w.length > 1 && !/\s/.test(w),
-    }))
+    .map((word) => {
+      let w = word.replace(/\*+$/, '').replaceAll('"', '').trim()
+      return {
+        runs: [...runs(w)].map((r) => r.low),
+        prefix: !word.startsWith('"') && w.length > 1 && !/\s/.test(w),
+      }
+    })
     .filter((w) => w.runs.length)
   return wanted.length ? wanted : null
 }

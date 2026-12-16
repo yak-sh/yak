@@ -28,6 +28,7 @@ test('a title-only search excerpt shows a marked body window of a large transcri
   )
 })
 test('a snippet finds a late phrase across punctuation and marks only its window', () => {
+  equal(snippet('updates update', ['"update"']), 'updates \x01update\x02')
   equal(
     snippet(late, ['"𝓐lpha Café"', 'dragon']),
     '…padding padding padding padding padding padding padding padding \x01𝓐lpha Café\x02 \x01dragon\x02 ends here',

@@ -3,6 +3,7 @@ import { clock, equal, test } from '@yaks/testing'
 import { markup } from '@yaks/html'
 import { namer } from '@yaks/session/conversation'
 import type { Bundle } from '@yaks/graph'
+import { parse, words } from '@yaks/query'
 import { conversationSearch, talk } from './operator-view.ts'
 import { searchConversation } from './operator-search-browser.ts'
 
@@ -77,4 +78,41 @@ test('conversation search combines the mounted messages with earlier matches, ig
   type('recipe')
   leave.abort()
   equal([field.value, links()], ['', []])
+})
+
+test('a quoted phrase finds mounted and earlier messages and marks the full phrase', async () => {
+  let time = clock(), leave = new AbortController()
+  searchConversation(
+    box,
+    (q) =>
+      Promise.resolve(
+        words(parse(q))[0] == '"lentil soup"'
+          ? [entry('old', 3, 'More lentil\nsoup today.')]
+          : Array.from({ length: 41 }, (_, i) =>
+            entry(`apart-${i}`, 44 - i, 'Lentil and bean soup')),
+      ),
+    leave.signal,
+    (e) => {
+      throw e
+    },
+    (_id, opened) => opened(),
+    time,
+  )
+  type('"lentil soup"')
+  equal(links(), ['#row-reply'])
+  await time.advance(200)
+  equal(links(), ['#row-reply', '?from=2#row-old'])
+  equal([...results.querySelectorAll('mark')].map((m) => m.textContent), [
+    'lentil soup',
+    'lentil soup',
+  ])
+  type('lentil soup')
+  await time.advance(200)
+  equal(links().slice(0, 3), [
+    '#row-reply',
+    '?from=2#row-old',
+    '?from=43#row-apart-0',
+  ])
+  equal(links().length, 40)
+  leave.abort()
 })

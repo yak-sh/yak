@@ -13,6 +13,7 @@ let person = mint(), other = mint(), task = mint()
 let session = mint(),
   repair = mint(),
   line = mint(),
+  phrase = mint(),
   anchor = conversationTask(session)
 let editor = { person, role: 'editor' } as const
 let viewer = { person, role: 'viewer' } as const
@@ -60,6 +61,21 @@ await store.g.apply([
     entry: { session, seq: 4 },
     content: { body: 'Private instruction' },
     prompt: {},
+  },
+  {
+    entity: { eid: phrase },
+    entry: { session, seq: 5 },
+    content: { body: 'Show all updates for this week.' },
+  },
+  {
+    entity: { eid: mint() },
+    entry: { session, seq: 6 },
+    content: { body: 'All the updates' },
+  },
+  {
+    entity: { eid: mint() },
+    entry: { session, seq: 7 },
+    content: { body: 'Updates' },
   },
   {
     entity: { eid: anchor },
@@ -117,6 +133,16 @@ test('a private memory shows the late match under its title to its reader', asyn
   equal(hit.subtitle, '…Use matching \x01envelopes\x02 for letters.')
   equal(await jump('envel', owner), [])
   equal(await jump('envel', viewer), [])
+})
+
+test('quoted words match as one phrase in indexed messages and their excerpts', async () => {
+  let q = '"all updates"'
+  let [hit, ...more] = await jump(q)
+  equal(hit.href, chatPath(space.slug, session) + '?from=4#row-' + phrase)
+  equal(hit.subtitle, 'Show \x01all updates\x02 for this week.')
+  equal(more, [])
+  equal(await jump(q, owner), [])
+  equal((await jump('all updates')).map((hit) => hit.rank), [0, 1])
 })
 
 test('viewers and other owners cannot find a private conversation', async () => {

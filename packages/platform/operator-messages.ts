@@ -17,15 +17,6 @@ export let saved = (row: Bundle) => ({
   session: (row.entry as { session: string }).session,
 })
 
-export let excerpt = (text: string, q: string) => {
-  let start = Math.max(
-    0,
-    text.toLowerCase().indexOf(q.toLowerCase().split(/\s+/)[0]) - 50,
-  )
-  return (start ? '…' : '') + text.slice(start, start + 180) +
-    (text.length > start + 180 ? '…' : '')
-}
-
 export let atMessage = (id: string, seq?: number, search = '') => {
   let where = new URLSearchParams(search)
   if (seq) where.set('from', String(seq - 1))

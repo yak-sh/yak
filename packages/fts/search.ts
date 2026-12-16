@@ -57,7 +57,15 @@ import {
   trim,
   worded,
 } from './fields.ts'
-import { excerpt, keywords, match, named, term, wordings } from './term.ts'
+import {
+  excerpt,
+  keywords,
+  match,
+  named,
+  split,
+  term,
+  wordings,
+} from './term.ts'
 import { cut } from './snippet.ts'
 
 // One search hit: the entity, its rank, and a snippet marking the matches.
@@ -294,8 +302,9 @@ let most = (
 ): Candidate[] => {
   let limit = opts.limit ?? 20
   let room = limit - every.length
+  if (room <= 0 || split(text).some((w) => w.startsWith('"'))) return []
   let terms = [...new Set(keywords(text).map(term).filter(Boolean))]
-  if (room <= 0 || !terms.length || terms.join(' OR ') == match(text)) return []
+  if (!terms.length || terms.join(' OR ') == match(text)) return []
   let any = terms.filter((t) => rare(db, fields, t)).join(' OR ')
   if (!any) return []
   let seen = new Set(every.map((c) => c.owner))
@@ -396,6 +405,24 @@ export let ranked = (
 // in (`arm`), and whether its stored text is the words exactly (`named`).
 type Candidate = { owner: number; rank: number; arm: number; named: number }
 
+// Read phrases before cutting the page. A short row repeating the words
+// separately can outrank a long passage containing them together by bm25.
+let best = (
+  db: Driver,
+  fields: Field[],
+  t: string,
+  opts: RankOpts,
+): Candidate[] | null => {
+  let phrase = opts.name?.includes(' ') && term(opts.name)
+  if (!phrase || !t || t == phrase) return page(db, fields, t, opts)
+  let first = page(db, fields, `(${t}) AND ${phrase}`, opts)
+  let limit = opts.limit ?? 20
+  if (!first || first.length >= limit) return first
+  let rest = page(db, fields, t, { ...opts, name: undefined }) ?? []
+  let seen = new Set(first.map((r) => r.owner))
+  return [...first, ...rest.filter((r) => !seen.has(r.owner))].slice(0, limit)
+}
+
 // The best `limit` entities, one row each. An entity's best rank is its
 // `min` across indexes, and its arm the index that rank came from.
 //
@@ -430,7 +457,7 @@ type Candidate = { owner: number; rank: number; arm: number; named: number }
 // rank before every other. They are found through the index as rows whose
 // text begins with the words (FTS5's `^`), and only those rows are read to
 // compare.
-let best = (
+let page = (
   db: Driver,
   fields: Field[],
   t: string,

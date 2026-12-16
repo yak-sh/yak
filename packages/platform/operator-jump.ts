@@ -1,5 +1,7 @@
 // Search each part of the space's work in its own ranked window. A long
 // conversation must not push a matching task or a conversation title out.
+import { split } from '@yaks/fts/term'
+import { prepare } from '@yaks/fts/terms'
 import type { Bundle, Graph } from '@yaks/graph'
 import { snippet, titleOf } from '@yaks/graph/hit'
 import { minted } from '@yaks/graph/identity'
@@ -22,6 +24,7 @@ import { taskItem, taskPart, taskWord } from './task-rows.ts'
 
 type Reader = { person: string; role: Level | null }
 type Place = Pick<Space, 'slug' | 'eid' | 'trashed'>
+type Terms = ReturnType<typeof matching>
 
 let work = parse(
   '(.task|.goal|.decision|.memory|.comment)&.fields=task,goal,decision,memory,comment,filed.assignee,doc.title,doc.body,created.by,prompt,notice,entry',
@@ -36,10 +39,20 @@ let messages = parse(
 // The query is a person's words or an entity id. None of the text they
 // type is parsed as a graph filter.
 let matching = (g: Graph, q: string) => {
+  let words = split(q)
+  let { rank } = prepare(q)
   let clauses = HUMAN.test(q) || minted(q)
     ? [eq('entity.eid', q)]
-    : q.split(/\s+/).map(text)
-  return (which: Query) => g.read(and(...which.clauses, ...clauses, limit(12)))
+    : words.map(text)
+  return {
+    words,
+    find: (which: Query) =>
+      g.read(and(...which.clauses, ...clauses, limit(12))),
+    // The index already required every word. Score the complete text before
+    // an excerpt loses some of them or the phrase that made it rank first.
+    rank: (...fields: (string | undefined)[]) =>
+      words.length > 1 ? Math.min(1, rank(...fields)) : undefined,
+  }
 }
 
 let workAt = async (
@@ -47,7 +60,7 @@ let workAt = async (
   slug: string,
   who: Reader,
   row: Bundle,
-  words: string[],
+  terms: Terms,
 ) => {
   let item = taskItem(row, who.person)
   if (!item || !minted(item.eid) || !await opensItem(store, who, row)) return []
@@ -56,8 +69,9 @@ let workAt = async (
   return [{
     title: item.title,
     subtitle: body && body != item.title
-      ? snippet(body, words, { before: 10 })
+      ? snippet(body, terms.words, { before: 10 })
       : undefined,
+    rank: terms.rank(item.title, body),
     href: taskEntityPath(slug, item.eid),
     group: `${item.kind[0].toUpperCase()}${item.kind.slice(1)} · ${slug}`,
   }]
@@ -67,7 +81,7 @@ let chatsAt = async (
   store: Store,
   space: Place,
   person: string,
-  words: string[],
+  terms: Terms,
   titles: Bundle[],
   lines: Bundle[],
 ) => {
@@ -84,11 +98,13 @@ let chatsAt = async (
     ...titles.filter((r) => !matched.has(r.entity.eid)).map((r) => ({
       session: r.entity.eid,
       subtitle: undefined,
+      rank: terms.rank(titleOf(r)),
       at: '',
     })),
     ...passages.map(({ session, text, id, seq }) => ({
       session,
-      subtitle: snippet(text, words, { before: 10 }),
+      subtitle: snippet(text, terms.words, { before: 10 }),
+      rank: terms.rank(text),
       at: atMessage(id, seq),
     })),
   ]
@@ -102,10 +118,11 @@ let chatsAt = async (
     )),
   )
   return found.filter((hit) => visible.has(hit.session)).map((
-    { session, subtitle, at },
+    { session, subtitle, at, rank },
   ) => ({
     title: names.get(session) || 'Conversation',
     subtitle,
+    rank,
     href: chatPath(space.slug, session) + at,
     group: `Conversation · ${space.slug}`,
   }))
@@ -123,18 +140,17 @@ export let operatorJump = async (
   let q = query.trim()
   let reading = { reading: true, trashed: !!space.trashed }
   if (!q || admits('tasks', who.role, reading) != 'page') return []
-  let find = matching(seenBy(store, { person: who.person, member: true }), q)
+  let terms = matching(seenBy(store, { person: who.person, member: true }), q)
   let chat = admits('operator', who.role, reading) == 'page'
   let [items, titles, lines] = await Promise.all([
-    find(work),
-    chat ? find(conversations) : [],
-    chat ? find(messages) : [],
+    terms.find(work),
+    chat ? terms.find(conversations) : [],
+    chat ? terms.find(messages) : [],
   ])
   let { slug } = space
-  let words = q.split(/\s+/)
   let [results, links] = await Promise.all([
-    Promise.all(items.map((row) => workAt(store, slug, who, row, words))),
-    chatsAt(store, space, who.person, words, titles, lines),
+    Promise.all(items.map((row) => workAt(store, slug, who, row, terms))),
+    chatsAt(store, space, who.person, terms, titles, lines),
   ])
   return [...results.flat(), ...links]
 }
