@@ -17,7 +17,8 @@ import { consume } from './queue.ts'
 
 let tracker = store(ram(vocab, options), { sink: () => {}, store: platform })
 let turn = { turn: crypto.randomUUID(), space: crypto.randomUUID() }
-let at = Date.parse('2026-12-02T12:00:00Z')
+// Keep this turn inside the digest's window. Grouping clears older warnings.
+let at = Date.now() - 30_000
 let parts = [
   turnRows(turn, { at, phase: 'wake store', ms: 85 }),
   // Past its budget, a first word is a warning: no bug.
@@ -102,7 +103,7 @@ test('turn parts can be read as one trace and only over-budget parts file bugs',
     errors.map((row) => (row.error as Comp).level).sort(),
     ['error', 'error', 'warning'],
   )
-  let tool = rows.find((row) => (row.turn_part as Comp).phase == 'tool')!
+  let tool = rows.find((row) => (row.turn_part as Comp).name == 'read_open')!
   let slow = errors.find((row) =>
     (row.error as Comp).fault == 'operator turn|tool read_open'
   )!
