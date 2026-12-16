@@ -16,11 +16,17 @@ test('both short and long lists can be searched and ordered, newest change first
 })
 
 test('what the address asked for, the page answers sifted', () => {
-  let asked = page(appsAt({ sift: { q: 'E M', sort: 'name' } }), apps(10))
-  equal(names(asked), ['Elm', 'Gem'])
+  let [kite, plane, jam] = apps(3)
+  let q = 'Flight log'
+  let asked = page(appsAt({ sift: { q, sort: 'name' } }), [
+    { ...kite, title: 'Kite flight', slug: 'kite-log' },
+    { ...plane, title: 'Plane log', slug: 'plane-flight' },
+    { ...jam, title: 'Jam log' },
+  ])
+  equal(names(asked), ['Kite flight', 'Plane log'])
   equal(
     search(asked)?.querySelector('input[name=q]')?.getAttribute('value'),
-    'E M',
+    q,
   )
   equal(!!asked.querySelector('option[value=name][selected]'), true)
   let none = page(appsAt({ sift: { q: 'zebra', sort: '' } }), apps(10))
