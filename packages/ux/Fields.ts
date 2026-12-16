@@ -295,5 +295,5 @@ export let Fields = (
         : h(Form.Row, { key: `${named(row[0].path)}+` }, row.map(draw))
     )
 
-  return h('div', { className: 'Fields' }, laid(fields))
+  return h(Stack, { className: 'Fields' }, laid(fields))
 }
