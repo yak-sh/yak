@@ -25,7 +25,7 @@ let DEFAULT = 'yak-save-default'
 /** Tell the Save bar what a live field now has saved. Keep a pending edit
  * captured before the page was redrawn. */
 export let rebaseSave = (
-  field: HTMLSelectElement,
+  field: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
   saved: string,
   previous: string,
 ): void => {
@@ -105,6 +105,14 @@ let changed = (g: Group) => !same(read(g.controls), shown(g))
 let unconfirmed = (g: Group) => !same(read(g.controls), g.before)
 let privateForm = (form: HTMLFormElement) =>
   form.hasAttribute('data-save-reset')
+// A draft that only empties a required field the page holds as saved could
+// never be saved, so it is never put back over the saved text: an empty name
+// drawn over a saved one read as the name gone (T-7998).
+let emptying = (g: Group, value: string[]) =>
+  g.controls.every((c) => c.hasAttribute('required')) && value.every((v) =>
+    !v
+  ) &&
+  shown(g).some(Boolean)
 let strings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((v) => typeof v == 'string')
 let draftOf = (text: string): Draft | undefined => {
@@ -374,7 +382,7 @@ let bindForms = (
     void save(event)
   }
   let rebase = (event: Event) => {
-    let field = event.target as HTMLSelectElement
+    let field = event.target as Control
     let group = groups.find((g) => g.controls.includes(field))
     if (!group) return
     event.preventDefault()
@@ -405,7 +413,10 @@ let bindForms = (
       if (privateForm(g.form)) continue
       try {
         let draft = draftOf(texts[i])
-        put(g.controls, draft?.value ?? shown(g))
+        put(
+          g.controls,
+          draft && !emptying(g, draft.value) ? draft.value : shown(g),
+        )
       } catch (error) {
         report(error)
       }

@@ -26,12 +26,17 @@ export let refusal = (error: unknown, unreached: string): string => {
   throw error
 }
 
-/** What a settings form holding `body` makes of `account`. */
+/** What a settings form holding `body` makes of `account`; a blank name
+ * leaves the saved one. */
 export let accountFrom = (account: Account, body: FormData): AccountWrite => ({
   name: account.name,
   email: account.email,
   hidden: account.hidden,
-  ...body.has('name') ? { name: String(body.get('name')) } : {},
+  // A blank name field keeps the saved name: it is a field drawn before the
+  // name arrived, or emptied, never a name chosen.
+  ...String(body.get('name') ?? '').trim()
+    ? { name: String(body.get('name')) }
+    : {},
   ...body.has('presence') ? { hidden: body.get('presence') == 'hidden' } : {},
   ...body.has('skin') && body.get('skin') != account.skin
     ? { skin: String(body.get('skin')) }

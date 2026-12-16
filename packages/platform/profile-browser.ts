@@ -20,6 +20,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
+import { rebaseSave } from '@yaks/ux/save'
 import { bind, reveal } from '@yaks/passkey/browser'
 import {
   ACCOUNT,
@@ -59,6 +60,11 @@ export let drawProfile = (
 ): void => {
   let account = accountOf(rows.account)
   if (!account) return
+  // The name as the page last drew it saved, and as it shows now, which may
+  // be typing.
+  let field = root.querySelector<HTMLInputElement>('input[name=name]')
+  let saved = field?.getAttribute('value') ?? ''
+  let typed = field?.value ?? ''
   wearSkin(skin(account.skin), root.ownerDocument)
   let next = root.cloneNode(false) as HTMLElement
   next.append(
@@ -75,6 +81,13 @@ export let drawProfile = (
     ),
   )
   morph(root, next, KEPT)
+  // A name that arrives or changes fills the field and becomes what the Save
+  // bar holds as saved, unless the person typed in it.
+  let name = root.querySelector<HTMLInputElement>('input[name=name]')
+  if (name && field && saved != account.name) {
+    rebaseSave(name, account.name, typed)
+    if (typed != saved) name.value = typed
+  }
   reveal(root)
 }
 

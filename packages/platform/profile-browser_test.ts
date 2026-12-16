@@ -143,6 +143,40 @@ test('the Profile page draws again as its rows move: a name from another tab, a 
   })
 })
 
+test('a name drawn empty fills when the account arrives, keeping what was typed, and a blank name never saves over it', async () => {
+  let drawnEmpty = (typing?: string) => {
+    let html = renderToString(
+      h(
+        'div',
+        { 'data-view': 'profile', 'data-profile-view': JSON.stringify(view) },
+        profileView(view, { ...ada, name: '' }, spaces, browsers, []),
+      ),
+    )
+    let { document } = parseHTML(`<html><body>${html}</body></html>`)
+    let root = document.querySelector<HTMLElement>('[data-view]')!
+    let field = root.querySelector<HTMLInputElement>('[name=name]')!
+    // Linkedom keeps a field's value in its attribute; typing in a browser
+    // leaves the attribute as drawn.
+    if (typing) {
+      Object.defineProperty(field, 'value', { value: typing, writable: true })
+    }
+    return { root, field }
+  }
+  let empty = drawnEmpty()
+  let g = held()
+  bindProfile(empty.root, g)
+  let name = empty.root.querySelector<HTMLInputElement>('[name=name]')!
+  equal([name.value, name.getAttribute('placeholder')], ['Ada', ''])
+  let typed = drawnEmpty('Ada Lovelace')
+  bindProfile(typed.root, held())
+  equal(
+    typed.root.querySelector<HTMLInputElement>('[name=name]')!.value,
+    'Ada Lovelace',
+  )
+  await saveOf(empty.root)(body({ name: ' ', presence: 'shown' }))
+  equal(g.wrote.map((b) => (b[0].account as Account).name), ['Ada'])
+})
+
 test("Connect leaves to sign in there, asking for the platform's link", () => {
   let { root } = page()
   let form = root.querySelector<HTMLFormElement>('form[method=get]')!

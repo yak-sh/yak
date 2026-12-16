@@ -228,6 +228,25 @@ test('reload restores unsaved fields and Discard restores their saved values', (
   equal(p.binding.count, 0)
 })
 
+test('a draft that only empties a required field never stands over its saved text', () => {
+  let drafts = stash()
+  let required = markup.replace(
+    'id="name" name="name"',
+    'id="name" name="name" required',
+  )
+  {
+    using p = page(1280, drafts, {}, required)
+    p.type('name', '')
+    p.type('instructions', '')
+  }
+  using p = page(390, drafts, {}, required)
+  equal([p.field('name').value, p.field('instructions').value], [
+    'My space',
+    '',
+  ])
+  equal(p.binding.count, 1)
+})
+
 test('a failed write keeps its draft and leaves successfully saved forms clean', async () => {
   let failed = new Error('Connection interrupted')
   using p = page(1280, stash(), {

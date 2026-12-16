@@ -62,7 +62,9 @@ export let accountApply = async (
         throw new CallError('access', 'The account belongs to someone else.')
       }
       let said = b.account as AccountWrite
-      if (said.name !== undefined) {
+      // A blank name is a field that was empty, never a name: the saved one
+      // stays.
+      if (said.name?.trim()) {
         await keepName(meta(env), person, chose(said.name), 'said', {
           by: person,
         })
