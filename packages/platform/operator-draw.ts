@@ -898,7 +898,7 @@ let drawing = (
   let folds = new Map<string, Fold>()
   let drawn: (Line | Fold)[] = []
   let byId = new Map(entries.map((b) => [b.entity.eid, b]))
-  for (let { entry: b, result } of joined(entries)) {
+  for (let { entry: b, result, working } of joined(entries)) {
     let id = b.entity.eid
     let body = String(comp(b, 'content')?.body ?? '')
     let helping = b.call && helpers.some((one) => one.call == id)
@@ -909,6 +909,7 @@ let drawing = (
       result,
       came: b.call ? came(id) : undefined,
       told,
+      working,
     })
     let unwrapped: Line[] = thread
       ? [{ id, uses: [id], ...threaded(thread, whole) }]

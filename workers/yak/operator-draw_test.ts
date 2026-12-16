@@ -194,6 +194,32 @@ test('each line sent alone draws from its own entries what the conversation draw
   assertStringIncludes(sentRows(sent)[0].html, 'Read notes for Jeff')
 })
 
+test('words said beside a call are a step of the turn, so a message gets one answer', () => {
+  let turn = [
+    entry('in', 1, { content: { body: 'Is it live?' } }),
+    entry('i', 2, {
+      content: { body: 'I’ll release it.' },
+      output: { source: 'k' },
+    }),
+    entry('c', 3, { call: { to: 'deploy', source: 'k' } }),
+    entry('r', 4, { result: { call: 'c' }, content: { body: '{"ok":1}' } }),
+    entry('a', 5, {
+      content: { body: 'It’s live.' },
+      output: { source: 'k2' },
+    }),
+  ]
+  let drawn = lines(turn, namer({}), {})
+  assertEquals(drawn.map((l) => [l.of ?? l.id, l.is]), [
+    ['in', 'theirs'],
+    [['i', 'c'], 'step'],
+    ['a', undefined],
+  ])
+  assertStringIncludes(
+    renderToString(h(Fragment, null, drawn[1].node)),
+    'I’ll release it.',
+  )
+})
+
 test('a view draws what it loads: the context a model was given, a margin beside each line', () => {
   let names = namer(seen)
   let drawn = (view?: View) =>

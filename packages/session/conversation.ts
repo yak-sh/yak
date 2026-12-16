@@ -150,6 +150,8 @@ export type Beside = {
   came?: Node[]
   who?: string
   stalled?: boolean
+  /** the words are prose written beside a call (`Joined.working`) */
+  working?: boolean
 }
 
 /** A kind of line: a `Conversation.Line` registration and what it draws of an
@@ -613,7 +615,16 @@ export let kinds: Registry<Kind> = define<Kind>([
   kind('.output&.exception', (_, beside) => failed(beside)),
   // Words that are only blank space (a model's break between its tool calls)
   // draw nothing: no empty line with a menu between real ones.
-  kind('.output', (b) => body(b).trim() ? { node: reply(body(b)) } : undefined),
+  // Prose written beside a call is the turn under way, a step on the way to
+  // the reply that answers: one message from a person gets one answer.
+  kind('.output', (b, { working }) =>
+    !body(b).trim() ? undefined : working
+      ? {
+        node: h(StepLabel, { icon: 'chat' }, body(b).trim()),
+        text: body(b).trim(),
+        is: 'step',
+      }
+      : { node: reply(body(b)) }),
   kind('.failed', (_, beside) => failed(beside)),
   kind('.exception', (_, beside) => failed(beside)),
   kind('.stop', stopped),

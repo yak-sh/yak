@@ -20,6 +20,7 @@ import {
   sourceOf,
   textOf,
 } from './state.ts'
+import { besideCall } from './joined.ts'
 import { PASS } from './turn.ts'
 import { transcriptBack } from './window.ts'
 
@@ -53,14 +54,8 @@ export let said = (b: Bundle): boolean =>
  * ```
  */
 export let replies = (entries: Bundle[]): (b: Bundle) => boolean => {
-  let calling = new Set(entries.flatMap((b) => {
-    let source = comp(b, 'call')?.source
-    return source ? [String(source)] : []
-  }))
-  return (b) => {
-    let source = comp(b, 'output')?.source
-    return said(b) && !(source && calling.has(String(source)))
-  }
+  let working = besideCall(entries)
+  return (b) => said(b) && !working(b)
 }
 
 // Where the reply at `i` stopped hearing, as an end to slice before: past the
