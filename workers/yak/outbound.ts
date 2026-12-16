@@ -242,7 +242,7 @@ export let fetchDoor: Answer = async (asked) => {
     ? null
     : new Uint8Array(await req.arrayBuffer())
   if (
-    !sentinelsIn(to, headers, body ? new TextDecoder().decode(body) : '').length
+    !sentinelsIn(to, headers, body ?? '').length
   ) {
     return json(
       400,

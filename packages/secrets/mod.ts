@@ -68,6 +68,7 @@ export {
   sentinel,
   sentinels,
   swap,
+  swapBytes,
 } from './sentinel.ts'
 export {
   type Local,

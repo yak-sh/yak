@@ -33,7 +33,7 @@
 
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { callsOut, type Level } from '@yaks/member'
-import { sentinels, swap } from '@yaks/secrets'
+import { sentinels, swap, swapBytes } from '@yaks/secrets'
 import {
   CONNECTION,
   credential,
@@ -106,17 +106,9 @@ export class Capped extends Refused {
 
 let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
 
-// A body as one character per byte, and back: a sentinel is ASCII, so it is
-// found in any body, text or not, and every other byte passes as it was.
-let latin = (b: Uint8Array) => {
-  let s = ''
-  for (let i = 0; i < b.length; i += 8192) {
-    s += String.fromCharCode(...b.subarray(i, i + 8192))
-  }
-  return s
-}
-let bytes = (s: string) => Uint8Array.from(s, (ch) => ch.charCodeAt(0))
-let utf8 = (s: string) => latin(new TextEncoder().encode(s))
+// A value as one character per byte: how it goes into a Basic pair, which
+// atob decodes the same way.
+let utf8 = (s: string) => String.fromCharCode(...new TextEncoder().encode(s))
 
 // The body goes whole, so its length is the runtime's to say.
 let SIZED = ['content-length', 'transfer-encoding']
@@ -141,13 +133,15 @@ let basic = (v: string) => {
 export let sentinelsIn = (
   url: string,
   headers: Iterable<[string, string]>,
-  body = '',
+  body: string | Uint8Array = '',
 ): string[] => [
   ...new Set([
-    url,
-    ...[...headers].flatMap(([, v]) => [v, basic(v)?.pair ?? '']),
-    body,
-  ].flatMap(sentinels)),
+    ...[
+      url,
+      ...[...headers].flatMap(([, v]) => [v, basic(v)?.pair ?? '']),
+    ].flatMap((text) => sentinels(text)),
+    ...sentinels(body),
+  ]),
 ]
 
 // One connection a request's sentinel stands for, checked, with the value that
@@ -303,7 +297,9 @@ let prepare = async (
   let url = new URL(req.url)
   let tail = url.pathname + url.search
   let headers = [...req.headers].filter(([k]) => !SIZED.includes(k))
-  let body = req.body ? latin(new Uint8Array(await req.arrayBuffer())) : null
+  // A body is searched and swapped as bytes, where they lie: an image upload
+  // is megabytes, and the executor has 128 MB for all of its call.
+  let body = req.body ? new Uint8Array(await req.arrayBuffer()) : null
   let found = sentinelsIn(tail, headers, body ?? '')
   let sent = (by: readonly Grant[]) => {
     let values = new Map(by.map((h) => [h.sentinel, h.value]))
@@ -318,7 +314,7 @@ let prepare = async (
       new Request(url.origin + swap(tail, values), {
         method: req.method,
         headers: headers.map(([k, v]): [string, string] => [k, header(v)]),
-        body: body == null ? null : bytes(swap(body, raw)),
+        body: body == null ? null : swapBytes(body, values),
         redirect: by.length ? 'manual' : req.redirect,
         signal: req.signal,
       }),

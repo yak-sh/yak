@@ -34,6 +34,7 @@ import {
   sentinelOf,
   sentinels,
   swap,
+  swapBytes,
   unsealed,
   type Vault,
 } from './mod.ts'
@@ -226,6 +227,21 @@ test('a swap replaces the sentinels it has values for, and nothing else', async 
     swap(text, new Map([[a, 'sk-live']])),
     `Bearer sk-live; ${b}x; ${SENTINEL}short; yak_secret_a`,
   )
+})
+
+test('sentinels are found and swapped in bytes as in text, and every other byte passes as it was', async () => {
+  let a = await sentinel(new Uint8Array(32), 'yak_secret_a')
+  let b = await sentinel(new Uint8Array(32), 'yak_secret_b')
+  let text = `${a}${SENTINEL}short ${b}x ${a.slice(0, -1)} ${SENTINEL}${a}`
+  let bytes = (s: string) => new TextEncoder().encode(s)
+  assertEquals(sentinels(bytes(text)), sentinels(text))
+  let binary = Uint8Array.of(0xff, 0, ...bytes(a), 0xfe, ...bytes(b), 0x80)
+  assertEquals(
+    swapBytes(binary, new Map([[a, 'clé']])),
+    Uint8Array.of(0xff, 0, ...bytes('clé'), 0xfe, ...bytes(b), 0x80),
+  )
+  let plain = Uint8Array.of(0xff, ...bytes(SENTINEL), 0)
+  assertEquals(swapBytes(plain, new Map([[a, 'x']])) === plain, true)
 })
 
 let deletingSecrets = await (async () => {

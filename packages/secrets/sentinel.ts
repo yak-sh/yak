@@ -88,10 +88,56 @@ export let sentinel = async (
 // A sentinel as it appears in text: the prefix and a SHA-256 in base64url.
 let FOUND = new RegExp(`${SENTINEL}[\\w-]{43}`, 'g')
 
-/** Every sentinel a text carries. */
-export let sentinels = (text: string): string[] => text.match(FOUND) ?? []
+// The same sentinels found in bytes where they lie: a request body can be
+// megabytes of image, and decoded to text to be searched, then encoded back,
+// it took over ten times its size in heap (yak-model-v3, Dec 12).
+let PREFIXED = new TextEncoder().encode(SENTINEL)
+let LENGTH = PREFIXED.length + 43
+let tail = (b: number) =>
+  (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5a) ||
+  (b >= 0x61 && b <= 0x7a) || b == 0x5f || b == 0x2d
+let spans = function* (bytes: Uint8Array) {
+  let at = bytes.indexOf(PREFIXED[0])
+  while (at >= 0 && at + LENGTH <= bytes.length) {
+    let i = 1
+    while (i < PREFIXED.length && bytes[at + i] == PREFIXED[i]) i++
+    if (i == PREFIXED.length) { while (i < LENGTH && tail(bytes[at + i])) i++ }
+    if (i == LENGTH) yield at
+    at = bytes.indexOf(PREFIXED[0], at + (i == LENGTH ? LENGTH : 1))
+  }
+}
+let at = (bytes: Uint8Array, start: number) =>
+  String.fromCharCode(...bytes.subarray(start, start + LENGTH))
+
+/** Every sentinel a text, or bytes read as they are, carries. */
+export let sentinels = (text: string | Uint8Array): string[] =>
+  typeof text == 'string'
+    ? text.match(FOUND) ?? []
+    : [...spans(text)].map((start) => at(text, start))
 
 /** The text with each sentinel `values` has a value for replaced by it,
  * verbatim: the swap on the way out. */
 export let swap = (text: string, values: Map<string, string>): string =>
   text.replace(FOUND, (s) => values.get(s) ?? s)
+
+/** The bytes with each sentinel `values` has a value for replaced by its
+ * UTF-8, verbatim, and every other byte as it was: the swap on the way out for
+ * a body. Bytes with nothing to swap come back as they are, uncopied. */
+export let swapBytes = (
+  bytes: Uint8Array<ArrayBuffer>,
+  values: Map<string, string>,
+): Uint8Array<ArrayBuffer> => {
+  let parts: Uint8Array<ArrayBuffer>[] = [], from = 0
+  for (let start of spans(bytes)) {
+    let value = values.get(at(bytes, start))
+    if (value === undefined) continue
+    parts.push(bytes.subarray(from, start), new TextEncoder().encode(value))
+    from = start + LENGTH
+  }
+  if (!parts.length) return bytes
+  parts.push(bytes.subarray(from))
+  let out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0))
+  let offset = 0
+  for (let part of parts) out.set(part, offset), offset += part.length
+  return out
+}

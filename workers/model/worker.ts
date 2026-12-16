@@ -21,7 +21,7 @@ import {
 } from '@yaks/model'
 
 // The release name wrangler.toml gives this Worker and its Workflow.
-export let RELEASE = 'yak-model-v4'
+export let RELEASE = 'yak-model-v5'
 
 /** Only references appear in Workflow parameters or results. */
 export type WorkflowBinding = {
