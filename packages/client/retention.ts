@@ -81,6 +81,11 @@ export type Retained = Replica & {
    * answer `graph.read` gives. Nothing is matched locally and no unrelated
    * pending write is added to it. */
   answer: (id: string) => Bundle[]
+  /** whether this subscription's result is known at all: the server has
+   * answered it, on this connection or an earlier one, or an answer saved on
+   * an earlier visit filled it in. An empty result that is known is empty;
+   * one that is not is still loading. */
+  known: (id: string) => boolean
   /** an aggregate subscription's last answer (`.count`, `.tally`,
    * `.distinct`), in place of members; undefined until the server has given
    * one, and for a subscription that names members */
@@ -135,6 +140,8 @@ export let retention = (
     prime: boolean
     key?: string
     confirmed: boolean
+    /** filled from an answer saved on an earlier visit */
+    restored?: boolean
     reduced?: Reduced
   }
   let subscriptions = new Map<
@@ -515,6 +522,10 @@ export let retention = (
       )
     },
     reduced: (id) => subscriptions.get(id)?.reduced,
+    known: (id) => {
+      let sub = subscriptions.get(id)
+      return !!sub && (sub.confirmed || !!sub.restored)
+    },
     onRows: (fn) => {
       rowListeners.add(fn)
       return () => {
@@ -553,6 +564,7 @@ export let retention = (
         prime,
         key: subOpts.answerKey,
         confirmed: false,
+        restored: !!cached,
       }
       subscriptions.set(id, sub)
       let next = payloads(sub)
@@ -805,6 +817,7 @@ export let retention = (
           if (cached) {
             sub.members = floor(cached.members)
             sub.peers = floor(cached.peers)
+            sub.restored = true
           } else if (sub.query !== true && sub.prime) {
             for (let b of store.read(sub.query)) {
               sub.members.set(b.entity.eid, delivered(b))

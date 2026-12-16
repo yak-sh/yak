@@ -31,9 +31,12 @@ Every app has its own graph of data, the app's **store**. The platform serves
 
 On a kit page, read the query the component draws with `useAnswered()` and draw
 it through `Answer`. The hook opens and closes the live query as the component
-mounts and unmounts; `Answer` says the list is loading until the store answers,
-empty when it answered nothing, and why when it refused, and draws the rows
-otherwise. `useRows()` gives the rows alone.
+mounts and unmounts; `Answer` says the list is loading until anything is known,
+empty only once the store answered nothing (or answered nothing before and the
+page is now offline), and why when it refused, and draws the rows otherwise.
+Rows from the store's first snapshot show at once; while the live answer is
+awaited or the page is offline, a note says so in a corner over the rows, and no
+state change moves what is on screen. `useRows()` gives the rows alone.
 
 ```ts ignore
 import { createElement as h } from 'react'
@@ -53,9 +56,12 @@ let Recipes = () =>
 ```
 
 On a plain JavaScript page, `subscribe(filter, draw)` gives the view its initial
-rows and calls `draw` again when the answer changes. Use `watch(filter)` when
-you need a live query handle and `readOnce(filter)` when an operation needs a
-snapshot.
+rows and calls `draw` again when the answer changes. `draw(rows, state)` is also
+told what is known: `state.status` is `loading` (nothing yet), `cached` (an
+earlier answer, catching up), `live` or `refused`, and `state.offline` says the
+page is cut off. Say "none yet" only when the status is not `loading`. Use
+`watch(filter)` when you need a live query handle and `readOnce(filter)` when an
+operation needs a snapshot.
 
 Save shared changes with `apply()`. The live query updates every open view of
 the same data, including another person's page. Keep unsaved input while the
@@ -330,10 +336,12 @@ body snippet with each match wrapped between `\x01` and `\x02`, and
 
 ### subscribe(filter, cb)
 
-Calls back with the current stored and relayed rows as they change. The first
-stored rows can arrive over HTTP while the live client loads. `subscribe`
-returns the function that ends the subscription. Its `ready` property is a
-promise of the first rows available in the live client.
+Calls back with the current stored and relayed rows as they change, and with
+`{status, offline, refused}` as the second argument (see
+[Live data](#live-data-and-collaboration)). The first stored rows can arrive
+over HTTP while the live client loads. `subscribe` returns the function that
+ends the subscription. Its `ready` property is a promise of the first rows
+available in the live client.
 
 ### uploads()
 

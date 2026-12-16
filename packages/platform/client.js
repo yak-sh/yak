@@ -588,7 +588,10 @@ export let store = (base, {
   /** @type {(bundles: any, options?: { key?: string, server?: boolean }) => Promise<any>} */
   let apply = client.apply
   let edit = client.edit
-  /** @type {(filter: string, draw: (rows: any) => void) => (() => void) & { ready: Promise<any> }} */
+  // `draw(rows, state)`: `state` is `{status, offline, refused?}`, status
+  // `loading`, `cached` (an earlier answer, catching up), `live` or
+  // `refused`, so a page says "none yet" only once it is known.
+  /** @type {(filter: string, draw: (rows: any, state: { status: 'loading' | 'cached' | 'live' | 'refused', offline: boolean, refused?: string }) => void) => (() => void) & { ready: Promise<any> }} */
   let subscribe = client.subscribe
   let upload =
     /** @type {ReturnType<typeof import('@yaks/blob/browser').uploading>} */ (

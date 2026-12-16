@@ -28,10 +28,15 @@ export let useAnswered = (
     return () => {
       let { value: rows, refused } = watch
       let ready = refused === undefined && (watch.ready ?? true)
+      let status = refused !== undefined
+        ? 'refused' as const
+        : watch.status ?? (ready ? 'live' as const : 'loading' as const)
+      let offline = !!watch.offline
       if (
         last?.rows !== rows || last.ready !== ready ||
-        last.refused !== refused
-      ) last = { rows, ready, refused }
+        last.refused !== refused || last.status !== status ||
+        last.offline !== offline
+      ) last = { rows, ready, refused, status, offline }
       return last
     }
   }, [watch])

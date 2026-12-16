@@ -20,3 +20,39 @@
 .Loading_Image {
   display: block;
 }
+
+/* A read with nothing to show yet holds the room a list's rows take (as
+   Rows-held does), so what arrives moves nothing after it. */
+.Loading-held {
+  min-height: calc(2rem + 5 * (2.875rem + 1.5rem));
+  align-content: start;
+}
+/* What is awaited while rows already show: said in a corner over them,
+   taking no room, so its coming and going moves nothing. */
+.Loading-over {
+  position: relative;
+  height: 0;
+  padding: 0;
+  z-index: 1;
+}
+.Loading-over > .Loading_Words {
+  display: block;
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(-1 * var(--half-gap));
+  padding: .125rem var(--half-gap);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+/* Said only when the wait is long enough to notice, so a quick catch-up
+   draws nothing at all. */
+.Loading-late > .Loading_Words {
+  animation: Loading-late 0s 1s both;
+}
+@keyframes Loading-late {
+  from {
+    visibility: hidden;
+  }
+}

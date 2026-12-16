@@ -81,6 +81,8 @@ export type Network = {
   online: () => boolean
   /** call `fn` each time the network comes back; returns its removal */
   back: (fn: () => void) => () => void
+  /** call `fn` each time the network goes away; returns its removal */
+  away?: (fn: () => void) => () => void
 }
 
 /** What a subscriber asks for: a query, or `true` for the raw feed of every
@@ -239,6 +241,13 @@ export type Wire = {
    * time an open one closes under it; not called immediately. The returned
    * function removes the listener. */
   onConnection: (fn: (open: boolean) => void) => () => void
+  /** whether this page is cut off from the server now: an outage is under way
+   * and no socket is open, or the machine has no network. A first connection
+   * still opening is not offline. */
+  offline: () => boolean
+  /** be called with `offline()` each time it changes; not called
+   * immediately. The returned function removes the listener. */
+  onOffline: (fn: (offline: boolean) => void) => () => void
   /** open a new socket in place of the one open now, at once and with no
    * outage: the server said its address now reaches another store
    * (outbound.ts `MOVED`), which the new socket subscribes to afresh */
@@ -323,6 +332,10 @@ let browser = (): Network => {
       g.addEventListener?.('online', fn)
       return () => g.removeEventListener?.('online', fn)
     },
+    away: (fn) => {
+      g.addEventListener?.('offline', fn)
+      return () => g.removeEventListener?.('offline', fn)
+    },
   }
 }
 
@@ -383,6 +396,18 @@ export let wire = (opts: WireOpts): Wire => {
   let hearing = new Set<(open: boolean) => void>()
   let say = (open: boolean) => {
     for (let fn of hearing) fn(open)
+    cut()
+  }
+  // Whether the page is cut off, said to its listeners each time it changes.
+  let isOffline = () =>
+    !closed && socket?.readyState != OPEN && (!!down || !network.online())
+  let wasOffline = false
+  let cutting = new Set<(offline: boolean) => void>()
+  let cut = () => {
+    let now = isOffline()
+    if (now == wasOffline) return
+    wasOffline = now
+    for (let fn of cutting) fn(now)
   }
   let n = 0
   let waiting: Bundle[] = []
@@ -656,7 +681,9 @@ export let wire = (opts: WireOpts): Wire => {
     retrying = false
     wait = first
     open()
+    cut()
   })
+  let stopAway = network.away?.(cut) ?? (() => {})
 
   let open = () => {
     if (closed || !connect) return
@@ -847,6 +874,7 @@ export let wire = (opts: WireOpts): Wire => {
         if (!refused.has(id)) opts.pending?.(id)
       }
       if (opened !== undefined) say(false)
+      else cut()
     }
     s.addEventListener('close', (e) => lost((e as CloseEvent).code))
     // A handshake the network holds unanswered can wait minutes before the
@@ -914,10 +942,17 @@ export let wire = (opts: WireOpts): Wire => {
       hearing.add(fn)
       return () => hearing.delete(fn)
     },
+    offline: isOffline,
+    onOffline: (fn) => {
+      cutting.add(fn)
+      return () => cutting.delete(fn)
+    },
     close: () => {
       closed = true
       hearing.clear()
+      cutting.clear()
       stopBack()
+      stopAway()
       stopClock()
       waiting = []
       let s = socket

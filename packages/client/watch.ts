@@ -60,6 +60,15 @@ export type Watch = {
    * even when cached rows are already on screen. False again on
    * disconnect. */
   readonly ready: boolean
+  /** what is known of the result, for a screen to say: `loading` while
+   * nothing is known yet, `cached` while rows (or a known empty result) from
+   * an earlier answer or a saved one show and the server has not answered on
+   * this connection, `live` once it has, and `refused` beside `refused`. An
+   * empty result is empty for sure only when `live`, or `cached` and offline. */
+  readonly status: WatchStatus
+  /** the page is cut off from the server: an outage is under way, or the
+   * machine has no network. A local watch is never offline. */
+  readonly offline: boolean
   /** an aggregate query's answer (`.count`, `.tally`, `.distinct`), in place
    * of rows: the server's, so only a watch it answers carries one, and only
    * once it has. Undefined for a query that names members. */
@@ -76,6 +85,9 @@ export type Watch = {
   /** stop watching: the registry forgets it and no listener fires again */
   close: () => void
 }
+
+/** What is known of a watch's result (`Watch.status`). */
+export type WatchStatus = 'loading' | 'cached' | 'live' | 'refused'
 
 /** The options one watch takes. */
 export type WatchOpts = {
@@ -293,6 +305,10 @@ export let watches = (graph: Graph, base: WatchesOpts = {}): Watches => {
       get ready() {
         return w.ready.value
       },
+      get status() {
+        return w.ready.value ? 'live' : 'loading'
+      },
+      offline: false,
       subscribe: (fn) => {
         if (!active || closed) return () => {}
         w.listeners.add(fn)

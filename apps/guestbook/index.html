@@ -313,12 +313,14 @@
       err = document.getElementById('err'),
       send = document.getElementById('send')
     const thanks = document.getElementById('thanks')
-    function draw(rows) {
+    // `state.status` says what is known: "no messages" only once the book
+    // has answered (`live`), or answered before and is now offline.
+    function draw(rows, state = { status: 'live' }) {
       rows = (rows || []).filter((r) => r.wish && r.wish.message).sort((a, b) =>
         String(b.wish.at || '').localeCompare(String(a.wish.at || ''))
       )
       msgs.replaceChildren()
-      empty.hidden = rows.length > 0
+      empty.hidden = rows.length > 0 || state.status == 'loading'
       for (const r of rows) {
         const d = document.createElement('div')
         d.className = 'msg'

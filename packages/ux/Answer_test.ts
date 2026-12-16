@@ -38,8 +38,24 @@ test('Answer draws each state of a query', () => {
     [{ rows: [], ready: false }, { loading: 'Loading…' }],
     [{ rows: [], ready: true }, { empty: 'No signatures yet' }],
     [{ rows: ['Ada'], ready: true }, { rows: ['Ada'] }],
-    // rows already on screen stay while the next answer is awaited
-    [{ rows: ['Ada'], ready: false }, { rows: ['Ada'], loading: 'Loading…' }],
+    // rows already on screen stay while the next answer is awaited, and
+    // what is awaited is said over them
+    [{ rows: ['Ada'], ready: false }, { rows: ['Ada'], loading: 'Updating…' }],
+    // an earlier answer that was empty is known to be empty
+    [{ rows: [], ready: false, status: 'cached' }, {
+      empty: 'No signatures yet',
+    }],
+    // nothing known and no way to ask: never "empty"
+    [{ rows: [], ready: false, status: 'loading', offline: true }, {
+      loading: 'Waiting for a connection…',
+    }],
+    [{ rows: ['Ada'], ready: false, status: 'cached', offline: true }, {
+      rows: ['Ada'],
+      loading: 'Offline: showing what was here last',
+    }],
+    [{ rows: ['Ada'], ready: true, status: 'live', offline: false }, {
+      rows: ['Ada'],
+    }],
     [
       { rows: ['Ada'], ready: false, refused: 'unknown component sig' },
       { error: 'The book could not load. unknown component sig' },

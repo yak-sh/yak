@@ -18,6 +18,12 @@ import { named, unnamed } from './listing.ts'
 
 type BundleMeta = { $was?: Bundle['$was']; kind?: Bundle['kind'] }
 type Snapshot = Bundle[] | Reduced
+/** What a subscription's draw is told beside its rows. */
+type Standing = {
+  status: 'loading' | 'cached' | 'live' | 'refused'
+  offline: boolean
+  refused?: string
+}
 type Patch = Omit<Bundle, 'entity'> & { entity?: Bundle['entity'] }
 type Receipt = { ok: true; aliases: Record<string, Eid>; bundles: Bundle[] }
 type Engine = typeof import('./_client-replica.js')
@@ -305,13 +311,26 @@ export let appClient = (opts: Options) => {
         ? rows
         : next
     }
+    // What the screen is told besides the rows: a change to it alone wakes
+    // the listeners too, so a list says offline or live without new rows.
+    let stood = ''
+    // The store's first read found no way there: offline until the live
+    // client says otherwise.
+    let unreached = false
+    let standing = () => `${handle.status}|${handle.offline}`
+    let restate = () => {
+      let now = standing()
+      if (now === stood) return
+      stood = now
+      for (let fn of listeners) fn(rows)
+    }
     let draw = () => {
       if (shut || !inner) return
       refused = inner.refused
       if (
         provisional !== undefined && !inner.ready && !inner.value.length &&
         !refused
-      ) return
+      ) return restate()
       let nextRows = project(inner.value)
       let nextReduced = inner.reduced
       if (
@@ -321,15 +340,17 @@ export let appClient = (opts: Options) => {
         if (inner.ready) {
           provisional = undefined
           first.resolve(reduced ?? rows)
+          stood = standing()
           for (let fn of listeners) fn(rows)
         }
-        return
+        return restate()
       }
       provisional = undefined
       rows = nextRows
       reduced = nextReduced
       if (refused) first.reject(new Error(refused))
       else if (inner.ready) first.resolve(reduced ?? rows)
+      stood = standing()
       for (let fn of listeners) fn(rows)
     }
     let handle = {
@@ -340,6 +361,22 @@ export let appClient = (opts: Options) => {
       },
       get snapshot() {
         return provisional
+      },
+      /** what is known of the result (@yaks/client `WatchStatus`): the
+       * store's first snapshot, drawn before the live client answers, is
+       * `cached` */
+      get status(): 'loading' | 'cached' | 'live' | 'refused' {
+        if (refused !== undefined) return 'refused'
+        let live = inner?.status
+        if (live == 'live' || live == 'refused') return live
+        if (provisional !== undefined) return 'cached'
+        return live ?? 'loading'
+      },
+      /** cut off from the store */
+      get offline() {
+        return inner
+          ? inner.offline
+          : unreached || globalThis.navigator?.onLine === false
       },
       get value() {
         return rows
@@ -409,7 +446,13 @@ export let appClient = (opts: Options) => {
             for (let fn of listeners) fn(rows)
             return true
           },
-          () => false,
+          (error) => {
+            if (error?.status == null && !shut) {
+              unreached = true
+              restate()
+            }
+            return false
+          },
         )
       void startWatching(seed).then(open).catch(first.reject).finally(() =>
         filling.delete(line)
@@ -417,19 +460,35 @@ export let appClient = (opts: Options) => {
     }
     return handle
   }
-  let subscribe = (query: string, draw: (rows: Snapshot) => void) => {
+  // `draw(rows, state)`: called once something is known (never with an
+  // empty result that is only not loaded yet), and again when the rows
+  // change; a draw that takes `state` is also called when only it changes.
+  let subscribe = (
+    query: string,
+    draw: (rows: Snapshot, state: Standing) => void,
+  ) => {
     let watching = watch(query)
     let shown: Snapshot | undefined
+    let said = ''
     let update = () => {
       if (
         shown === undefined && watching.snapshot === undefined &&
-        !watching.ready &&
-        !watching.value.length
+        !watching.ready && !watching.refused &&
+        !watching.value.length && (draw.length < 2 || !watching.offline)
       ) return
       let next = watching.reduced ?? watching.value
-      if (next === shown) return
+      let state: Standing = {
+        status: watching.status,
+        offline: watching.offline,
+        ...(watching.refused === undefined
+          ? {}
+          : { refused: watching.refused }),
+      }
+      let key = JSON.stringify(state)
+      if (next === shown && (draw.length < 2 || key === said)) return
       shown = next
-      draw(next)
+      said = key
+      draw(next, state)
     }
     watching.subscribe(update)
     update()

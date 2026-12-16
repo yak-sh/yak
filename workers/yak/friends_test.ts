@@ -199,6 +199,8 @@ test('an owner invites a friend by picking them, never typing their email', asyn
       query,
       value: [],
       ready: false,
+      status: 'loading',
+      offline: false,
       subscribe: () => () => {},
       close: () => {},
     }),

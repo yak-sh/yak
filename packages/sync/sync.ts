@@ -149,6 +149,12 @@ export type Sync = {
   /** be called with true each time the socket opens, and with false each
    * time an open one closes; not called immediately */
   onConnection: (fn: (open: boolean) => void) => () => void
+  /** whether this page is cut off from the server now: an outage is under
+   * way, or the machine has no network (@yaks/sync socket `offline`) */
+  offline: () => boolean
+  /** be called with `offline()` each time it changes; not called
+   * immediately */
+  onOffline: (fn: (offline: boolean) => void) => () => void
   /** whether this subscription has successfully applied an answer on the
    * current connection. Cached rows alone never make it ready. */
   ready: (id: string) => boolean
@@ -672,6 +678,8 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
     connected: w.connected,
     tab: w.tab,
     onConnection: w.onConnection,
+    offline: w.offline,
+    onOffline: w.onOffline,
     ready: (id) => states.get(id)?.ready ?? false,
     onReady: (fn) => {
       listeners.add(fn)

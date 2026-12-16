@@ -373,6 +373,9 @@ export let replica = (
         let refused = (opts.signal ?? (<T>(value: T) => ({ value })))(
           wire!.refusal(id)?.message,
         )
+        let offline = (opts.signal ?? (<T>(value: T) => ({ value })))(
+          wire!.offline(),
+        )
         let listeners = new Set<(bundles: Bundle[]) => void>()
         let publish = (force = false) => {
           let answered = cache.reduced(id)
@@ -418,8 +421,13 @@ export let replica = (
           ready.value = value
           publish(true)
         })
+        let stopOffline = wire!.onOffline((now) => {
+          offline.value = now
+          publish(true)
+        })
         release = () => {
           stopReady()
+          stopOffline()
           stopMembership()
           stopLocal()
           listeners.clear()
@@ -433,6 +441,17 @@ export let replica = (
           },
           get ready() {
             return ready.value && (local?.ready ?? true)
+          },
+          get status() {
+            if (refused.value !== undefined) return 'refused'
+            if (ready.value && (local?.ready ?? true)) return 'live'
+            return cache.known(id) || value.value.length ||
+                reduced.value !== undefined
+              ? 'cached'
+              : 'loading'
+          },
+          get offline() {
+            return offline.value
           },
           get reduced() {
             return reduced.value
@@ -473,6 +492,12 @@ export let replica = (
       },
       get ready() {
         return own.watch.ready
+      },
+      get status() {
+        return own.watch.status
+      },
+      get offline() {
+        return own.watch.offline
       },
       get reduced() {
         return own.watch.reduced

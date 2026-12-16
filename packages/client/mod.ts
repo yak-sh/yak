@@ -78,6 +78,7 @@ export {
   watches,
   type WatchesOpts,
   type WatchOpts,
+  type WatchStatus,
 } from './watch.ts'
 export {
   keep,

@@ -41,6 +41,11 @@ export type Front = {
     readonly ready?: boolean
     /** why the query was refused */
     readonly refused?: string
+    /** what is known of the result (@yaks/client `WatchStatus`); a watch
+     * without it is `live` when ready and `loading` before */
+    readonly status?: 'loading' | 'cached' | 'live' | 'refused'
+    /** cut off from the server */
+    readonly offline?: boolean
     subscribe: (fn: (rows: Bundle[]) => void) => () => void
     close?: () => void
   }
