@@ -13,6 +13,7 @@
     "./durable-transfer": "./durable-transfer.ts",
     "./staged-worker": "./staged-worker.ts",
     "./hook": "./hook.ts",
+    "./builds": "./builds.ts",
     "./wrangler": "./wrangler.ts",
     "./scripts": "./scripts.ts",
     "./r2": "./r2.ts",

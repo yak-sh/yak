@@ -1309,6 +1309,32 @@
       "readOnly": true,
       "openWorld": true
     },
+    "admin_builds": {
+      "tool": true,
+      "noun": "admin",
+      "verb": "builds",
+      "title": "Read a Workers Build's log by its UUID",
+      "description": "What one Workers Build of yaks.app printed, read by its build UUID (the last segment of a failed build's dashboard link, which the tracker's failed-build report carries): the commit it checked out, the failing step and its error, what that step left deployed, then the log's last lines with everything shaped like a credential replaced. Reads with the box's own user-owned token, the cloudflare-build-logs connection's key (Workers CI read on the yaks account), the same way yaks.app's failed-build consumer reads with BUILD_LOG_TOKEN, so a fixer reads its bug's evidence itself.\n\n  yak admin builds 138a9d6e-1a6b-4354-9257-a06f361d7e3e\n  yak admin builds 138a9d6e-1a6b-4354-9257-a06f361d7e3e --lines 2000",
+      "input": {
+        "uuid": {
+          "type": "string",
+          "description": "the build's UUID"
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "how many of the log's last lines to show; 200 by default, 0 for the summary alone"
+        }
+      },
+      "required": [
+        "uuid"
+      ],
+      "readOnly": true,
+      "openWorld": true,
+      "positional": [
+        "uuid"
+      ]
+    },
     "admin_tail": {
       "tool": true,
       "surfaces": [

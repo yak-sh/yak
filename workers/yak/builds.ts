@@ -32,7 +32,7 @@ import { wakeRecentStores } from '@yaks/platform/store-wake'
 import { type Hooked, hooked } from '@yaks/cloudflare/hook'
 import { meta } from './speaks.ts'
 import { type Breaks, metaBreaks } from './unseen.ts'
-import { accountUrl, resent } from '@yaks/cloudflare/api'
+import { deployed, logsOf as read } from '@yaks/cloudflare/builds'
 import { purge } from '@yaks/workerd/purge'
 import { SITE_TAG } from '@yaks/platform/kept'
 import { toolkitCompiled } from './esbuild.ts'
@@ -117,220 +117,27 @@ export let asked = async (env: Env, b: Broke): Promise<Broke> => {
   return commit ? named(b, commit) : b
 }
 
-type Logs = {
-  success?: boolean
-  result?: {
-    lines?: (string | number)[][]
-    cursor?: string
-    truncated?: boolean
-  }
-}
-
-// Build output can print credentials, so no line leaves here as printed. The
-// failing step is a fixed label. The error is the one statement that names it
-// (a compiler's, the runtime's or wrangler's) with its place in the repo and
-// its code, everything shaped like a credential replaced, and the whole
-// capped. A failure that prints no statement keeps a fixed label for what it
-// looks like: a timeout, a full disk.
-
-/** Replace what could be a credential in one printed line. */
-export let scrub = (line: string) =>
-  line
-    .replace(/\b(Bearer|Basic)\s+\S+/gi, '$1 [redacted]')
-    .replace(/:\/\/[^\s/@]+@/g, '://[redacted]@')
-    .replace(/(https?:\/\/[^\s?#)"']+)[?#][^\s)"']*/g, '$1')
-    .replace(
-      /\b(\w*(?:token|secret|password|passwd|credential|api_?key)\w*)(\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)/gi,
-      '$1$2[redacted]',
+/** Read the build's log with `BUILD_LOG_TOKEN` alone: the Builds API takes a
+ * user-owned token and refuses the Worker's account-owned ones with a 401
+ * that would hide that the secret is missing. A broken logs API leaves the
+ * build report intact and says why details are absent. */
+let logsOf = (env: Env, uuid?: string) =>
+  !uuid || !env.CF_ACCOUNT
+    ? Promise.resolve('build UUID or account unavailable')
+    : !env.BUILD_LOG_TOKEN
+    ? Promise.resolve('BUILD_LOG_TOKEN unavailable')
+    : read(
+      {
+        CF_ACCOUNT: env.CF_ACCOUNT,
+        WORKERS_API: env.WORKERS_API,
+        token: env.BUILD_LOG_TOKEN,
+      },
+      uuid,
+      {
+        caught: (error) =>
+          caught(error, { request: 'read build logs', build: uuid }),
+      },
     )
-    .replace(
-      /\b(?:(?:sk|pk|rk)[-_][\w-]{6,}|(?:ghp|gho|ghs|whsec)_\w{6,}|xox[abp]-[\w-]+|AKIA[A-Z0-9]{12,}|eyJ[\w-]{10,}(?:\.[\w-]+)*)/g,
-      '[redacted]',
-    )
-    .replace(/\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,}/g, '[redacted]')
-
-/// scrub('https://u:p@h.test/x?k=1') -> 'https://[redacted]@h.test/x'
-/// scrub('error: TS2322 at sk-proj-private-value') -> 'error: TS2322 at [redacted]'
-/// scrub('API_TOKEN=abc123 Bearer xyz') -> 'API_TOKEN=[redacted] Bearer [redacted]'
-
-let STEPS: [RegExp, string][] = [
-  [/Executing user build command/, 'build command'],
-  [/--- installing deno/, 'install Deno'],
-  [/--- deno task check/, 'deno task check'],
-  [/--- deno task test/, 'deno task test'],
-  [/Executing user deploy command/, 'deploy command'],
-  [/Task deploy:yak-staging\b|^--- deploy staging$/, 'deploy staging'],
-  [/Task deploy:yak\b|^--- deploy yak$/, 'deploy yak'],
-]
-
-let stepOf = (line: string) => STEPS.find(([p]) => p.test(line))?.[1]
-let order = (step: string) => STEPS.findIndex(([, s]) => s == step)
-
-// Builds' closing line names the command that failed. Its log can lose the
-// lines that opened that command, so a step before it yields to it.
-let FAILED = /^Failed: error occurred while running (build|deploy) command/
-let ranOf = (line: string) => line.match(FAILED)?.[1]
-
-let labelOf = (line: string) => {
-  let type = line.match(/\bTS\d{4}\b/)?.[0]
-  let http = line.match(
-    /\b(?:HTTP|status|returned(?: error:)?|response)\s*(4\d\d|5\d\d)\b/i,
-  )?.[1]
-  return type
-    ? `TypeScript ${type}`
-    : http
-    ? `HTTP ${http}`
-    : /\binternal server error\b/i.test(line)
-    ? 'Cloudflare internal error'
-    : /\bcould not resolve file type\b/i.test(line)
-    ? 'file type could not be resolved'
-    : /\b(?:timed? out|timeout|ETIMEDOUT)\b/i.test(line)
-    ? 'timeout'
-    : /\b(?:ENOTFOUND|could not resolve host|DNS lookup failed)\b/i.test(line)
-    ? 'DNS failure'
-    : /\b(?:ECONNRESET|connection reset)\b/i.test(line)
-    ? 'connection reset'
-    : /\b(?:ENOSPC|no space left on device)\b/i.test(line)
-    ? 'disk full'
-    : /\b(?:out of memory|OOM)\b/i.test(line)
-    ? 'out of memory'
-    : /\b(?:test failed|failed test|FAILURES)\b/i.test(line)
-    ? 'test failure'
-    : /\bwhile fetching repository\b/i.test(line)
-    ? 'repository fetch failed'
-    : /\bwhile installing tools\b/i.test(line)
-    ? 'tool install failed'
-    : /\bSegmentation fault\b/.test(line)
-    ? 'segmentation fault'
-    : /\bbuild token\b.*\bno longer valid\b/i.test(line)
-    ? 'build token invalid'
-    : undefined
-}
-
-// A compiler diagnostic says more than the error that wraps it, and a named
-// exception says more than a marker that only announces a failed request.
-// The deploy door's own wrappers (wrangler.ts: a host's "deploy failed with
-// code", a bundle's "generation failed") only say that a step it ran failed:
-// the step's own line above them, such as Wrangler's `✘ [ERROR]`, says why.
-let WRAPPER = /\b\w+ deploy failed with code \d+|\bmodules generation failed\b/
-let NAMED = /\b\w*(?:Error|Exception):\s+\S|\bTS\d{4}\b/
-let MARKER = /^(?:✘\s*\[ERROR\]|error(?:\[[^\]]*\])?:)\s*/i
-let PLUGIN = /\s\[plugin [^\]]+\]\s*$/
-let LOCATED_PLUGIN = /^\s*[^\s].*?:\d+:\d+:\s+ERROR:\s+\[plugin:[^\]]+\]/
-let rank = (line: string) =>
-  /Could not resolve ["']/.test(line) ||
-    MARKER.test(line.trimStart()) && PLUGIN.test(line) ||
-    LOCATED_PLUGIN.test(line)
-    ? 3
-    : /\bBuild failed with \d+ errors?:/.test(line)
-    ? 0
-    : WRAPPER.test(line)
-    ? 0.5
-    : NAMED.test(line)
-    ? 2
-    : MARKER.test(line.trim())
-    ? 1
-    : 0
-
-let REPO = /(?:file:\/\/)?\/opt\/buildhome\/repo\//g
-
-/** The statement at `i`, with the repo place and code printed under it. */
-let statement = (lines: string[], i: number) => {
-  let following = lines.slice(i + 1, i + 16)
-  let next = following.findIndex((line) =>
-    rank(line) > 0 || MARKER.test(line.trimStart()) || stepOf(line)
-  )
-  let near = (next < 0 ? following : following.slice(0, next)).join('\n')
-  let place = near.match(/\/repo\/([^\s:)'"]+):(\d+)/)
-  let code = near.match(/\[code:\s*(\d+)\]/)?.[1]
-  let text = lines[i].trim().replace(MARKER, '').replace(REPO, '')
-    .replace(/\.$/, '')
-  let said = scrub(
-    [text, place && `at ${place[1]}:${place[2]}`, code && `[code ${code}]`]
-      .filter(Boolean).join(' '),
-  )
-  return said.length > 300 ? said.slice(0, 299) + '…' : said
-}
-
-/** The failing step and its error, from a build's whole log. The step is the
- * last one the log entered, or the failed command when its opening was lost;
- * the error is its first compiler diagnostic, named error or marked line,
- * in that order, else a label for what the step's lines look like. */
-export let failure = (lines: string[]) => {
-  let step = 'Workers Builds setup'
-  let label = 'see build log'
-  let at = -1
-  let best = 0
-  lines.forEach((line, i) => {
-    let s = stepOf(line)
-    if (s) [step, at, best] = [s, -1, 0]
-    let ran = ranOf(line)
-    if (ran && order(step) < order(`${ran} command`)) step = `${ran} command`
-    label = labelOf(line) ?? label
-    let r = rank(line)
-    if (r > best) [at, best] = [i, r]
-  })
-  return { step, reason: at < 0 ? label : statement(lines, at) }
-}
-
-/** What a failing step left deployed: staging deploys after production, so
- * only its own failure leaves production's deploy standing. */
-export let deployed = (step: string) =>
-  step == 'deploy staging'
-    ? 'production deployed; staging did not'
-    : 'production did not deploy'
-
-/// deployed('deploy staging') -> 'production deployed; staging did not'
-/// deployed('deno task check') -> 'production did not deploy'
-
-/** Read every log page so the failing step at the end is visible. A broken
- * logs API leaves the build report intact and says why details are absent.
- * Only `BUILD_LOG_TOKEN` is sent: the Builds API takes a user-owned token and
- * refuses the Worker's account-owned ones with a 401 that would hide that the
- * secret is missing. */
-export let logsOf = async (env: Env, uuid?: string) => {
-  if (!uuid || !env.CF_ACCOUNT) return 'build UUID or account unavailable'
-  if (!env.BUILD_LOG_TOKEN) return 'BUILD_LOG_TOKEN unavailable'
-  let lines: string[] = []
-  let seen = new Set<string>()
-  let cursor: string | undefined
-  let signal = AbortSignal.timeout(20_000)
-  try {
-    do {
-      let url = accountUrl(
-        env,
-        `/builds/builds/${encodeURIComponent(uuid)}/logs`,
-      )
-      let at = new URL(url)
-      if (cursor) at.searchParams.set('cursor', cursor)
-      let res = await resent(at.href, {
-        headers: { authorization: `Bearer ${env.BUILD_LOG_TOKEN}` },
-        signal,
-      })
-      if (!res.ok) return `build logs returned HTTP ${res.status}`
-      let page = await res.json() as Logs
-      if (!page.success || !page.result) return 'build logs response failed'
-      for (let row of page.result.lines ?? []) {
-        let line = row.at(-1)
-        if (typeof line == 'string') lines.push(line)
-      }
-      cursor = page.result.truncated ? page.result.cursor : undefined
-      if (page.result.truncated && !cursor) {
-        return 'build logs pagination failed'
-      }
-      if (cursor && seen.has(cursor)) return 'build logs repeated a page'
-      if (cursor) seen.add(cursor)
-    } while (cursor)
-    let commit = lines.map((line) =>
-      line.match(/^Build commit: ([a-f0-9]{40})$/)?.[1]
-    )
-      .find(Boolean)
-    return { ...failure(lines), commit }
-  } catch (error) {
-    caught(error, { request: 'read build logs', build: uuid })
-    return signal.aborted ? 'build logs timed out' : 'build logs request failed'
-  }
-}
 
 /** Enrich one failure at the reporting boundary, leaving raw logs behind.
  * It names the commit it built, from its event, the kernel's note or its log.

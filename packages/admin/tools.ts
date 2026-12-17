@@ -127,6 +127,7 @@ import { registered } from './released.ts'
 import { fileHistory, saveCarried, workingSource } from './git-files.ts'
 import { errors, tail } from './logs.ts'
 import { observe } from './observed.ts'
+import { buildRead, buildToken } from './built.ts'
 import { script as wrangled } from '@yaks/cloudflare/deployed'
 import { revert } from './revert.ts'
 import { modelLine, operatorModel, operatorRows } from './model.ts'
@@ -1537,6 +1538,25 @@ export let runs = (
         token,
         now: Date.now(),
       }, host.fetch)
+      return [said(call, lines.join('\n'))]
+    }),
+
+    // Read-only and the box's own, as admin_logs: a fixer reads a failed
+    // Workers Build's log with the user-owned token kept here (./built.ts).
+    admin_builds: verb(async (call, vault, _keep, graph) => {
+      let a = argsOf(call)
+      let toml = await fs.readTextFile(`${checkout}/workers/yak/wrangler.toml`)
+      let lines = await buildRead(
+        {
+          CF_ACCOUNT: wrangled(toml).account ?? '',
+          token: await buildToken({ graph, vault }),
+        },
+        String(a.uuid ?? ''),
+        {
+          lines: a.lines == undefined ? undefined : Number(a.lines),
+          fetch: host.fetch,
+        },
+      )
       return [said(call, lines.join('\n'))]
     }),
 

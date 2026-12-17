@@ -154,6 +154,18 @@ yaks.app changed that bears on its apps (@yaks/platform/platform-news): its
 Operator is started on it, on the `platform` channel, and the words ride once on
 the next write of the agent its person connected.
 
+`builds` reads one Workers Build's log by its UUID (the last segment of the
+build link a failed-build report carries): the commit, the failing step and its
+error, what it left deployed, then the last lines (`--lines`, 200 by default),
+each scrubbed of credential-shaped text. It reads with the key of the box's
+`cloudflare-build-logs` connection, a user-owned Workers CI read token, through
+@yaks/cloudflare `./builds`, the reader yaks.app's consumer uses with
+`BUILD_LOG_TOKEN` (`./built`).
+
+```sh
+yak admin builds 138a9d6e-1a6b-4354-9257-a06f361d7e3e
+```
+
 ## Keeping the platform admin private
 
 On the shared box, `@yaks/admin` config names `forward` as

@@ -15,9 +15,9 @@ import {
   builds,
   type Built,
   diagnosed,
-  failure,
   rebuild,
 } from './builds.ts'
+import { failure } from '@yaks/cloudflare/builds'
 import type { Env } from './env.ts'
 import type { Meta } from '@yaks/platform/meta'
 import { mint } from '@yaks/graph'

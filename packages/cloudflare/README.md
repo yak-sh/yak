@@ -88,6 +88,14 @@ repository's.
 - `./hook`: `hooked(status, body)` reads Workers Builds' answer to a deploy hook
   POST: whether it started a build, which, and in words. `PENDING` is what it
   says when a build of the branch already waits, which started nothing.
+- `./builds`: a Workers Build's log, read by its UUID with a user-owned token
+  (Workers CI read; the Builds API refuses every account-owned one).
+  `buildLog({CF_ACCOUNT, token}, uuid, {fetch?, caught?})` reads every page and
+  answers the lines, or why they are unread; `failure(lines)` names the failing
+  step and its error, `commitOf(lines)` the commit checked out, `deployed(step)`
+  what that step left deployed, and `scrub(line)` replaces what is shaped like a
+  credential. `logsOf` is the three together. yaks.app's failed-build consumer
+  and the box's `yak admin builds` both read through it.
 - `./wrangler`: `WRANGLER` is the argv prefix that runs the pinned Wrangler,
   `WRANGLER_VERSION` its version. `command(args)` is the subcommand past any
   `--env`; `failure(args, result)` is what a failed run throws, one
