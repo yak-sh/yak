@@ -56,3 +56,29 @@ test('a draft typed elsewhere draws, and stops being followed on unmount', async
     back()
   }
 })
+
+test('a form with nothing to read draws on its first frame', async () => {
+  let { document } = parseHTML('<html><body><main></main></body></html>')
+  let back = lend('document', document)
+  let root = document.querySelector('main')!
+  let Bare = () => {
+    let [e, setE] = useState<Bundle>()
+    return h(Submit<object>, {
+      at: 'bare',
+      place: 'bare:body',
+      drafts: desk,
+      e,
+      onChange: setE,
+      send: () => Promise.resolve(undefined),
+      render: () => h('form', {}, 'ready'),
+    })
+  }
+  try {
+    await act(() => render(h(Bare, {}), root))
+    equal(root.querySelector('form')?.textContent, 'ready')
+    equal(root.querySelector('.Loading'), null)
+    await act(() => render(null, root))
+  } finally {
+    back()
+  }
+})

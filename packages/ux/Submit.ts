@@ -48,7 +48,9 @@ export type SubmitProps<T> = {
   drafts?: Drafts
   e?: Bundle
   onChange: (b: Bundle) => void
-  read: Read<T>
+  /** loads the content the form edits; a form without one has nothing to
+   * wait for, so it draws on its first frame and moves nothing after it */
+  read?: Read<T>
   send: Send
   upload?: Upload
   initial?: (content: T) => Values
@@ -94,6 +96,7 @@ export let Submit = <T>(
     onChange({ entity: { eid: submitAt(at) }, Submit: latest.current })
   }
   let load = async () => {
+    if (!read) return
     emit({ unread: undefined })
     let content = await read(at)
     emit(
@@ -102,7 +105,7 @@ export let Submit = <T>(
         : { content, shown: Date.now() },
     )
   }
-  let content = state.content
+  let content = state.content ?? (read ? undefined : {} as T)
   useEffect(() => {
     if (JSON.stringify(state.values) != JSON.stringify(values)) {
       emit({ values })
@@ -114,7 +117,7 @@ export let Submit = <T>(
       if (result.sent) drafts.spend(place)
       emit(result)
     }
-    if (!content && !state.unread) void load()
+    if (read && !content && !state.unread) void load()
   }, [at])
   if (!content) {
     return h(

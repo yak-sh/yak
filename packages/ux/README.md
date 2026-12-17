@@ -694,7 +694,8 @@ to its caller. `owed` is a set of dot-separated paths requiring an answer;
 `disabled` holds all controls while an operation is pending. Fields hold no page
 state and require no host.
 
-`Submit` loads content through `read(at)` and keeps draft values through the
+`Submit` loads content through `read(at)`, or, with no `read`, draws its form on
+the first frame with nothing to wait for, and keeps draft values through the
 supplied `drafts` desk, or the enclosing `Ux` host. A desk that offers
 `follow(fn)` is followed at the draft's place, so a draft restored once the
 person is known, or typed in another tab, draws even where the page's Preact

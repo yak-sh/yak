@@ -262,7 +262,8 @@
       <section id="list" aria-live="polite">
         <h2 data-copy="list.title"></h2>
         <div id="msgs"></div>
-        <p class="empty" id="empty" data-copy="list.empty" hidden></p>
+        <p class="empty" id="empty" data-copy="list.empty"
+          style="visibility: hidden"></p>
       </section>
     </main>
     <footer data-copy="foot"></footer>
@@ -314,13 +315,15 @@
       send = document.getElementById('send')
     const thanks = document.getElementById('thanks')
     // `state.status` says what is known: "no messages" only once the book
-    // has answered (`live`), or answered before and is now offline.
+    // has answered (`live`), or answered before and is now offline. Until
+    // then its line keeps its room, unseen, so saying it moves nothing.
     function draw(rows, state = { status: 'live' }) {
       rows = (rows || []).filter((r) => r.wish && r.wish.message).sort((a, b) =>
         String(b.wish.at || '').localeCompare(String(a.wish.at || ''))
       )
       msgs.replaceChildren()
-      empty.hidden = rows.length > 0 || state.status == 'loading'
+      empty.hidden = rows.length > 0
+      empty.style.visibility = state.status == 'loading' ? 'hidden' : ''
       for (const r of rows) {
         const d = document.createElement('div')
         d.className = 'msg'

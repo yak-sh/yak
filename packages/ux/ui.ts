@@ -205,7 +205,6 @@ let SubmitSample = (): JSX.Element => {
     place: at,
     e: row,
     onChange: setRow,
-    read: () => Promise.resolve({}),
     send: () => Promise.resolve(undefined),
     render: ({ state, change, send }) =>
       state.sent ? h(Notice, { role: 'status' }, 'Saved.') : h(
