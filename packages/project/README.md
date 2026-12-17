@@ -15,10 +15,12 @@ deno add jsr:@yaks/project
   as by id.
 - `filed{project, priority, domain, assignee}` — the filing itself, kept
   separate from being a task so that a task can have none. `priority` orders a
-  queue (lower is more urgent) and `domain` names the area of work.
-  `filed.project` is a reference declared `death: detach`, so deleting a project
-  removes that reference instead of deleting the tasks. A project filed under
-  another project is its sub-project (below).
+  queue (lower is more urgent) and `domain` names the area of work. `rank` is a
+  hand-set place in a queue (lower first), for work someone has placed on
+  purpose; see `.order=queue` below. `filed.project` is a reference declared
+  `death: detach`, so deleting a project removes that reference instead of
+  deleting the tasks. A project filed under another project is its sub-project
+  (below).
 - `board{query, view, columns}` — a saved filter over the portfolio, with
   optional display preferences. `view` chooses the opening view and `columns`
   chooses which components the Table shows. Only `query` determines membership:
@@ -129,7 +131,12 @@ await g.apply([
   string or `null`), `lineage(g, eid)`, and `nesting` (the hook keeping projects
   a tree).
 - `@yaks/project/vocab`: schema documents in `docs`.
-- `@yaks/project/graph`: `plugins(host)` supplies the validation plugin.
+- `@yaks/project/graph`: `plugins(host)` supplies the validation plugin, and
+  `extend()` the `.order=queue` ranking: work with a `filed.rank` first, in rank
+  order, then the rest by priority (none after every priority), then work an
+  open task `requires` before work nothing waits on, then oldest first. A board
+  that says `.order=queue` is a default order with hand placement on top: set
+  `filed.rank` to move an item up, clear it to return it to the default.
 - `@yaks/project/tools`: `runs(host, options)` supplies the two checks above;
   `options.through` chooses containment relation tags.
 - `@yaks/project/views`: `destinations`, the Projects and Saved searches pages a

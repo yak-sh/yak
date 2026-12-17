@@ -236,14 +236,15 @@ let OPS: Record<string, string> = {
   '>=': '>=',
 }
 
-// `.order=hot`, `.order=search`, and `.order=similar` are rankings, not
+// `.order=hot`, `.order=queue` (@yaks/project), `.order=search`, and
+// `.order=similar` are rankings, not
 // filters: matchQuery lets them through, adopt() ignores them, and orderOf()
 // hands the value to whoever sorts. The server answers a window of words best
 // match first (@yaks/fts); a filter with no words stays newest first.
 // Similar asks the evaluator that owns the embedding service for
 // vector-neighbor rank.
 export let ORDER = 'order'
-export let RANKS = ['hot', 'search', 'similar']
+export let RANKS = ['hot', 'queue', 'search', 'similar']
 
 export let orderOf = (preds: Pred[]) => preds.find((p) => p.op == ORDER)?.value
 
@@ -308,7 +309,9 @@ export let predComps = (preds: Pred[]): Set<string> | null => {
       continue
     }
     if (p.refs || p.at || p.rev) return null
-    if (p.op == ORDER && p.value == 'hot') return null
+    // hot and queue read other entities (recall, requires edges): any batch
+    // may move a row.
+    if (p.op == ORDER && (p.value == 'hot' || p.value == 'queue')) return null
     // A column order reads its column: a write to it can move a row across a
     // window's edge. One through a reference reads another entity.
     if (p.op == ORDER && !RANKS.includes(p.value)) {

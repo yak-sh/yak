@@ -46,6 +46,11 @@
           "format": "priority",
           "description": "queue order — lower is more urgent"
         },
+        "rank": {
+          "$id": "urn:uuid:909dfeb6-1d75-4b0d-a17b-9ce2afb80449",
+          "type": "number",
+          "description": "a hand-set place in the queue, lower first: `.order=queue` puts ranked work ahead of the rest, in rank order, and the default order (priority, then work that blocks open work, then oldest) places everything unranked after it"
+        },
         "project": {
           "$id": "urn:uuid:8834f7f3-03a1-43dc-8dc7-01cab994b0f2",
           "type": "string",
