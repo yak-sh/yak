@@ -177,6 +177,11 @@ export let asked = async (
   let account = using.account
     ? await accountOf(g, String(using.account))
     : undefined
+  // A premium session's own subagents run on the provider's coding model
+  // unless the session names another when it starts one.
+  let subagents = served?.grade == 'frontier'
+    ? (await graded(g, String(using.provider), 'strong'))?.name
+    : undefined
   return {
     provider: name,
     speaks: String(row?.api ?? name),
@@ -185,6 +190,7 @@ export let asked = async (
     ...row?.recorded ? { recorded: true as const } : {},
     session,
     ...spelled ? { model: spelled } : {},
+    ...subagents ? { subagents } : {},
     effort: effort || undefined,
     ...Array.isArray(tools) && !tools.length ? { bare: true } : {},
     instruction: String(said?.body ?? ''),

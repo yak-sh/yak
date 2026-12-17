@@ -22,8 +22,11 @@ The detail an agent needs to build it (components, package boundaries,
 migration) goes into the tasks of the task tree, where the agent who builds it
 will look.
 
-When a design looks good and can be undone, decide it yourself and start the
-build. Bring irreversible choices to Jeff. Prioritize yaks.app over local
+When a design looks good and can be undone, decide it yourself and file its
+build tasks. The design session ends at the decided design: a premium model
+(Astra, Fable) designs and a coding model (Opus, Sol) builds, each build task
+started as its own session, never by the session that designed it (M-37542).
+Bring irreversible choices to Jeff. Prioritize yaks.app over local
 harness experiments (M-38025).
 
 It's the document around parts other skills shape: each component is shaped
@@ -158,8 +161,8 @@ the new one lives only in a chat reply that goes when your context does.
 ## Deciding it
 
 When a design looks good, `design_decide` it yourself with design `D-…`
-(verdict defaults to `approved`; pass `declined` to decline) and build:
-the tool stamps the caller as the decider, which is the agent's decision
+(verdict defaults to `approved`; pass `declined` to decline) and file the build
+tasks for a coding model: the tool stamps the caller as the decider, which is the agent's decision
 recorded as the agent's (M-31958). When he approves in conversation, put his
 approval verbatim in a comment beside it. `design_decide` accepts `by` to record
 his explicit verdict on that design (`yak design decide D-… approved --by

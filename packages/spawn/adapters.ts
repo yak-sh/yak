@@ -44,6 +44,10 @@ export type Job = {
   /** the model, by the name its provider knows it by; none leaves it to the
    * CLI's own default */
   model?: string
+  /** the model the CLI's own subagents run when their parent names none, by
+   * the provider's name for it: the coding model, so a premium session does
+   * not spend its model on every helper it starts */
+  subagents?: string
   /** how hard to think, where the provider accepts such a setting */
   effort?: string
   /** what it was asked to do */
@@ -308,6 +312,9 @@ export let codex: Adapter = {
       // the run's worktree is its blast radius (the fleet's posture, 2026-07-17).
       '--dangerously-bypass-approvals-and-sandbox',
       ...(j.model ? ['-m', j.model] : []),
+      ...(j.subagents
+        ? ['-c', `agents.default_subagent_model=${toml(j.subagents)}`]
+        : []),
       ...(j.effort ? ['-c', `model_reasoning_effort=${j.effort}`] : []),
       '-c',
       `project_doc_max_bytes=${WHOLE}`,

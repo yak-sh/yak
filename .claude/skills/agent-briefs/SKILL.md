@@ -173,6 +173,11 @@ task_update({task: "T-123", body: "<revised brief>"})
 session_spawn({task: "T-123", tier: "strong", effort: "high"})
 ```
 
+A session on a premium model (Astra, Fable) designs and ends at the decided
+design; each build is its own task, spawned on a coding tier (`strong`: Opus,
+Sol), never in the session that designed it (M-37542). Its own subagents run
+the coding model too, unless it names a premium one for design work.
+
 The edit is optional. `provider: "claude"` or `provider: "codex"` holds it to
 one subscription, still in the native harness; `model` names a model and
 `effort` its reasoning setting. An outside agent's own CLI runs only when named

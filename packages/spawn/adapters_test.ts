@@ -373,3 +373,12 @@ test("grok's stream reads as a transcript, its thread named by its opening line"
   assertEquals(lines[1].entries[1].call?.to, 'read_file')
   assertEquals(lines[2].entries[0].result?.call, 'c1')
 })
+
+test("a codex run's own subagents run the coding model it names", () => {
+  let key = 'agents.default_subagent_model'
+  assertEquals(
+    setting(codex.argv({ ...job, subagents: 'sol-2' }), key),
+    'sol-2',
+  )
+  assertEquals(setting(said, key), undefined)
+})
