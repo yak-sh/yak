@@ -9,6 +9,8 @@ import {
 } from './preparation-service.ts'
 import type { Quote, QuoteReceipt } from '@yaks/host/payments'
 import {
+  cadence,
+  CADENCE_MS,
   fulfill,
   type Fulfillment,
   type Manifest,
@@ -422,8 +424,9 @@ export let schedule = async (
   order: string,
   delay = 0,
   tool?: string,
+  every?: string,
 ): Promise<void> => {
-  await ports.store.apply([await scheduled(ports, order, delay, tool)])
+  await ports.store.apply([await scheduled(ports, order, delay, tool, every)])
 }
 
 export let step = async (
@@ -479,7 +482,14 @@ export let step = async (
       call: null,
       wake: null,
     }])
-  } else await schedule(ports, orderId, 60_000, tool)
+  } else {
+    // A wake already at this order's cadence recurs on its own; it is
+    // written again only when what the order waits for changes its pace.
+    let every = cadence(order)
+    if ((row?.wake as { every?: string } | undefined)?.every !== every) {
+      await schedule(ports, orderId, CADENCE_MS[every], tool, every)
+    }
+  }
   return summary(order)
 }
 

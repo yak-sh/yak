@@ -96,6 +96,29 @@ export let progress = (order: Order): string => {
     : 'payment_pending'
 }
 
+/** How often an unfinished order is looked at again, as `wake.every` says it,
+ * by what it waits for: a payment or a submission is moments away, a seller's
+ * review minutes, and Lulu printing and shipping a book takes days. Each look
+ * writes rows (the firing, its call, the wake), so a book in production for a
+ * week is looked at hourly, not every minute. A command (a cancel) or a
+ * payment starts the step again at once, whatever the cadence. */
+export let cadence = (order: Order): string => {
+  let status = order.print_receipt?.status
+  if (status && PRINTING.includes(status)) return '1h'
+  if (status || progress(order) === 'awaiting_review') return '10m'
+  return '1m'
+}
+
+/** Lulu's statuses that last hours or days before anything changes. */
+let PRINTING = ['PRODUCTION_DELAYED', 'PRODUCTION_READY', 'IN_PRODUCTION']
+
+/** `cadence` in milliseconds, for the first firing at the new pace. */
+export let CADENCE_MS: Record<string, number> = {
+  '1m': 60_000,
+  '10m': 600_000,
+  '1h': 3_600_000,
+}
+
 // The receipt is written guarded on the one `order` holds: written, it is the
 // order's now; lost, another step wrote first, and the order is read again.
 let received = async (
@@ -107,6 +130,12 @@ let received = async (
   if (
     previous?.changed && value.changed &&
     Date.parse(value.changed) < Date.parse(previous.changed)
+  ) return order
+  // What Lulu said again is no news: nothing is written.
+  if (
+    previous && previous.status === value.status &&
+    previous.changed === value.changed && previous.message === value.message &&
+    JSON.stringify(previous.tracking) === JSON.stringify(value.tracking)
   ) return order
   let print_receipt = { ...value, observed: ports.now() }
   return await ports.orders.receipt(id, print_receipt, previous)

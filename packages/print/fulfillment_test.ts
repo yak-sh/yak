@@ -1,5 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import {
+  cadence,
   fulfill,
   type Fulfillment,
   type Order,
@@ -353,4 +354,33 @@ test('a status tick on an order the step has read reads it no more', async () =>
   f.jobs[0].status = 'IN_PRODUCTION'
   let order = await fulfill(f.ports, 'order', await read('order'))
   equal([progress(order), reads], ['in_production', 0])
+})
+
+test('a receipt Lulu says again unchanged is not written again', async () => {
+  let f = setup()
+  await fulfill(f.ports, 'order')
+  f.jobs[0].status = 'IN_PRODUCTION'
+  await fulfill(f.ports, 'order')
+  let writes = 0, receipt = f.ports.orders.receipt
+  f.ports.orders.receipt = (...a) => (writes++, receipt(...a))
+  await fulfill(f.ports, 'order')
+  await fulfill(f.ports, 'order')
+  equal(writes, 0)
+  f.jobs[0] = {
+    ...f.jobs[0],
+    status: 'SHIPPED',
+    changed: '2026-11-12T00:00:00Z',
+  }
+  equal(progress(await fulfill(f.ports, 'order')), 'shipped')
+  equal(writes, 1)
+})
+
+test('an order is looked at again by what it waits for: a book in production hourly', async () => {
+  let f = setup()
+  let { print_paid: _, ...unpaid } = await f.ports.orders.read('order')
+  equal(cadence(unpaid), '1m')
+  equal(cadence(await f.ports.orders.read('order')), '10m')
+  await fulfill(f.ports, 'order')
+  f.jobs[0].status = 'IN_PRODUCTION'
+  equal(cadence(await fulfill(f.ports, 'order')), '1h')
 })

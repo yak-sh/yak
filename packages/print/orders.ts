@@ -11,6 +11,7 @@ export let scheduled = async (
   delay = 0,
   // The command a running step was called by: the same one, not looked up.
   tool?: string,
+  every = '1m',
 ) => {
   if (!tool) {
     let [row] = await ports.store.query<{ entity: { eid: string } }>(
@@ -24,7 +25,7 @@ export let scheduled = async (
     call: { to: tool, args: { order } },
     wake: {
       at: new Date(Date.parse(ports.now()) + delay).toISOString(),
-      every: '1m',
+      every,
     },
   }
 }
