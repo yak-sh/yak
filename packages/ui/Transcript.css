@@ -181,6 +181,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* How many of a fold's steps did not work, when its work ended on them: small
+   beside the muted label, the one place it shows the failure. */
+.Transcript_StepFailed {
+  flex: none;
+  font-size: .8em;
+  font-weight: normal;
+  color: var(--negative);
+}
 .Transcript_Note {
   display: grid;
   gap: .25rem;

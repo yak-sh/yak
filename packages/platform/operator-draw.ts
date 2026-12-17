@@ -783,18 +783,20 @@ export let standsFor = (line: { id: string; of?: string[] }) => {
 }
 
 // The line a run of steps is drawn as: the one step alone, or one step
-// named for how many they are, opening on them, under way or failed when one
-// of them is. Its id is made from its first step's, so it stays put as steps
-// join it, and it draws every entry they draw (`of`), so the page puts it in
-// place of the line its first step was.
+// named for how many they are, opening on them. A step that did not work
+// while the work went on leaves the run's line as it is; a run whose last
+// step did not work failed, and its line says how many did in a small mark.
+// Its id is made from its first step's, so it stays put as steps join it,
+// and it draws every entry they draw (`of`), so the page puts it in place of
+// the line its first step was.
 let gathered = (
   run: Line[],
   frame: (line: Line, rows: Bundle[]) => Line,
   framedWith: (line: Line) => Bundle[],
 ): Line => {
   if (run.length < 2) return run[0]
-  let tone = run.find((l) => l.tone == 'no')?.tone ??
-    run.find((l) => l.tone)?.tone
+  let tone = run.at(-1)!.tone == 'no' ? 'no' as const : undefined
+  let failed = tone ? run.filter((l) => l.tone == 'no').length : 0
   let updates = run.some((l) => l.is == 'notice')
   let name = `${run.length} ${updates ? 'updates' : 'steps'}`
   let at = run.find((line) => line.at)?.at
@@ -806,8 +808,8 @@ let gathered = (
     node: h(
       ActivityFold,
       {
-        mod: ['quiet', 'step', tone ?? ''],
-        summary: h(StepLabel, { group: true }, name),
+        mod: ['quiet', 'step'],
+        summary: h(StepLabel, { group: true, failed }, name),
       },
       rows(run, at),
     ),

@@ -646,3 +646,34 @@ test('a run of steps takes the place of a shorter run from one of its steps', ()
   let run = { id: derivedEid('Steps|a'), of: ['a', 'b', 'c'] }
   assertEquals(put(held, run).map((l) => l.id), ['ask', run.id, 'after'])
 })
+
+test('a run of steps shows a failure only when its work ended on one', () => {
+  let call = (n: number, ok: boolean) => [
+    entry('c' + n, n * 2, { call: { to: 'files', args: { app: 'notes' } } }),
+    entry('r' + n, n * 2 + 1, {
+      result: { call: 'c' + n },
+      ...ok ? { content: { body: '{}' } } : { refusal: { message: 'No' } },
+    }),
+  ]
+  // The run's tone, whether its head is red, its mark, and its red steps.
+  let fold = (...oks: boolean[]) => {
+    let turn = [
+      entry('in', 1, { content: { body: 'Open notes' } }),
+      ...oks.flatMap((ok, i) => call(i + 1, ok)),
+    ]
+    let at = { ...seen, helpers: [] }
+    let run = lines(turn, namer(at), at).find((l) => l.of)!
+    let { document } = parseHTML(
+      `<main>${renderToString(h(Fragment, null, run.node))}</main>`,
+    )
+    let head = document.querySelector('.More')!
+    return [
+      run.tone,
+      head.classList.contains('More-no'),
+      head.querySelector('.Transcript_StepFailed')?.textContent,
+      document.querySelectorAll('.More-no').length,
+    ]
+  }
+  assertEquals(fold(false, true), [undefined, false, undefined, 1])
+  assertEquals(fold(true, false, false), ['no', false, '2 failed', 2])
+})

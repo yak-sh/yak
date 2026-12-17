@@ -54,6 +54,7 @@ export let Transcript:
     | 'Divider'
     | 'Step'
     | 'StepText'
+    | 'StepFailed'
     | 'Note'
     | 'Source'
     | 'Origin'
@@ -82,6 +83,7 @@ export let Transcript:
     Divider: 'div',
     Step: 'span',
     StepText: 'span',
+    StepFailed: 'span',
     Note: tagged(Surface, 'aside'),
     Source: 'div',
     Origin: 'div',
@@ -139,17 +141,21 @@ export let MessageOrigin: FunctionComponent<
   )
 
 /** The one-line label of a step, led by the glyph its `icon` word names
- * (`Glyph`), or of an activity fold (`group`), led by `steps`. */
+ * (`Glyph`), or of an activity fold (`group`), led by `steps`. A fold whose
+ * work ended on steps that did not work says how many (`failed`) in a small
+ * mark after its label, which stays muted. */
 export let StepLabel: FunctionComponent<{
   children?: ReactNode
   icon?: string
   group?: boolean
-}> = ({ children, icon, group }) =>
+  failed?: number
+}> = ({ children, icon, group, failed }) =>
   h(
     Transcript.Step,
     {},
     h(Glyph, { of: group ? 'steps' : icon ?? 'tool' }),
     h(Transcript.StepText, {}, children),
+    failed ? h(Transcript.StepFailed, {}, `${failed} failed`) : null,
   )
 /** The channel a message came through, named on hover and keyboard focus. */
 export let ChannelBadge: FunctionComponent<{
@@ -173,7 +179,8 @@ export let sheet = (c: Colors): Sheet => ({
   Transcript_Bubble: { fg: c.text, bg: c.surface, wrap: true },
   Transcript_Meta: { fg: c.muted, row: true },
   Transcript_Divider: { fg: c.muted },
-  Transcript_Step: { fg: c.muted, row: true },
+  Transcript_Step: { fg: c.muted, row: true, gap: true },
+  Transcript_StepFailed: { fg: c.negative },
   Transcript_Note: { fg: c.text, bg: c.surface, col: true },
   Transcript_Source: { fg: c.muted },
   Transcript_Origin: { fg: c.muted, row: true },
@@ -185,7 +192,7 @@ export let sheet = (c: Colors): Sheet => ({
   Transcript_Status: { fg: c.muted },
 })
 // A turn's steps, each led by the glyph of what it did.
-let STEPS: [string, string][] = [
+let STEPS: [string, string, string?][] = [
   ['search', 'Searched for “soup”'],
   ['look', 'Looked up the details'],
   ['list', 'Listed the files of recipes'],
@@ -194,6 +201,19 @@ let STEPS: [string, string][] = [
   ['deploy', 'Released recipes'],
   ['send', 'Sent a note'],
   ['tool', 'Used a tool'],
+]
+// A step that did not work, then the same step again that did.
+let RETRIED: [string, string, string?][] = [
+  ['read', 'Read index.html'],
+  ['look', 'Tried opening recipes at phone size', 'no'],
+  ['look', 'Opened recipes at phone size'],
+  ['edit', 'Edited index.html'],
+]
+// The work's last step did not work, and nothing came after it.
+let ENDED: [string, string, string?][] = [
+  ['read', 'Read index.html'],
+  ['edit', 'Edited index.html'],
+  ['deploy', 'Tried releasing recipes', 'no'],
 ]
 
 // A page's picture, wider than it is tall, drawn here so the guide loads
@@ -290,8 +310,12 @@ export let specimens = (): Specimen[] => [
       ),
     ),
   ]),
-  [
-    'Transcript, steps',
+  ...([
+    ['Transcript, steps', STEPS, 0],
+    ['Transcript, steps where one failed and the work went on', RETRIED, 0],
+    ['Transcript, steps that ended on a failure', ENDED, 1],
+  ] as const).map(([name, steps, failed]): Specimen => [
+    name,
     h(
       Transcript,
       {},
@@ -304,11 +328,19 @@ export let specimens = (): Specimen[] => [
           h(
             More,
             { mod: ['quiet', 'step'] },
-            h(More.Summary, {}, h(StepLabel, { group: true }, '8 steps')),
-            ...STEPS.map(([icon, said]) =>
+            h(
+              More.Summary,
+              {},
+              h(
+                StepLabel,
+                { group: true, failed },
+                `${steps.length} steps`,
+              ),
+            ),
+            ...steps.map(([icon, said, tone], i) =>
               h(
                 More,
-                { key: icon, mod: ['quiet', 'step'] },
+                { key: i, mod: ['quiet', 'step', tone ?? ''] },
                 h(More.Summary, {}, h(StepLabel, { icon }, said)),
               )
             ),
@@ -316,7 +348,7 @@ export let specimens = (): Specimen[] => [
         ),
       ),
     ),
-  ],
+  ]),
   [
     'Transcript, variants',
     h(
@@ -499,6 +531,7 @@ export let native = (c: Colors): Native => ({
   Transcript_When: { fontSize: 12, color: c.dim },
   Transcript_Divider: { alignItems: 'center' },
   Transcript_Step: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  Transcript_StepFailed: { fontSize: 12, color: c.negative },
   Transcript_Note: { padding: 10, borderRadius: 8, backgroundColor: c.surface },
   Transcript_Source: { fontWeight: '600', fontSize: 13, color: c.muted },
   Transcript_Origin: { flexDirection: 'row', alignItems: 'center', gap: 4 },
