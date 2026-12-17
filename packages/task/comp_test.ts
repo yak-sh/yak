@@ -73,6 +73,7 @@ test('a bare task has no writable properties; filing is optional and routes alon
     'domain',
     'priority',
     'project',
+    'rank',
   ])
   for (let prop of ['project', 'priority', 'domain', 'assignee']) {
     assertEquals(team.aim(`filed.${prop}`), [{ comp: 'filed', prop }])

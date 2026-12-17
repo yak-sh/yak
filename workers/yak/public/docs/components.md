@@ -128,9 +128,11 @@ keep delayed saves from restoring the cleared draft. The event is transient.
       typed: { over: 'ship it' },
     })
 
-**`filed`** — `priority` (number), `project` (eid), `assignee` (eid), `domain`
-(text). Optional filing in the portfolio, separate from the `task` component. A
-microtask needs no filing; add it when the work belongs on a project board.
+**`filed`** — `priority` (number), `rank` (number), `project` (eid), `assignee`
+(eid), `domain` (text). `rank` is a hand-set place in the queue, lower first,
+ahead of the default order (`.order=queue`). Optional filing in the portfolio,
+separate from the `task` component. A microtask needs no filing; add it when the
+work belongs on a project board.
 
 **`task`** — no stored properties. Anything with a status: a chore, a to-do, a
 suggestion waiting on someone. Use it instead of a `status` property of your
