@@ -22,6 +22,7 @@ import {
 import { recording } from './browser-record.ts'
 import {
   BROWSE_ID,
+  clip,
   HTML_BYTES,
   HTML_LIMIT,
   PROGRESS,
@@ -608,7 +609,8 @@ let TIMELINE = `(async () => {
       seen.observe({ type: 'long-animation-frame', buffered: true })
       setTimeout(() => done([]), 200)
     })
-  let file = (url) => url.split('/').pop().split('?')[0]
+  // A script's address can be a data: URL the page built, megabytes long.
+  let file = (url) => url.split('/').pop().split('?')[0].slice(0, 200)
   for (let f of frames) {
     let end = f.startTime + f.duration
     let scripts = [...f.scripts]
@@ -630,7 +632,7 @@ let TIMELINE = `(async () => {
             ':' + s.sourceCharPosition,
             round(s.duration) + 'ms',
             'forced ' + round(s.forcedStyleAndLayoutDuration) + 'ms',
-          ].join(' '),
+          ].join(' ').slice(0, 500),
         ])),
       },
       server: {},
@@ -704,13 +706,19 @@ let evaluate = async (
   if (!answer) return `error: did not settle within ${ms / 1000} seconds`
   let { result, exceptionDetails } = answer
   if (exceptionDetails) {
-    return `error: ${
-      exceptionDetails.exception?.description?.split('\n')[0] ??
-        exceptionDetails.text
-    }`
+    return clip(
+      `error: ${
+        exceptionDetails.exception?.description?.split('\n')[0] ??
+          exceptionDetails.text
+      }`,
+      EVALUATED,
+    )
   }
-  return JSON.stringify(result.value) ?? 'undefined'
+  return clip(JSON.stringify(result.value) ?? 'undefined', EVALUATED)
 }
+
+/** How many characters of each `eval` step's answer a visit carries. */
+export let EVALUATED = 100_000
 
 // The audit runs in its own JavaScript world over the page's DOM, so what a
 // page adds to its globals and prototypes never reaches axe-core.

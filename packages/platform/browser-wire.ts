@@ -31,6 +31,45 @@ export let header = (head: object, size = 0): Uint8Array<ArrayBuffer> => {
   return bytes
 }
 
+// A string past `most` characters, cut to them with a note of what is left.
+export let clip = (text: string, most: number) =>
+  text.length > most
+    ? `${text.slice(0, most)}… ${text.length - most} characters left out`
+    : text
+
+let clipped = (value: unknown, most: number): unknown =>
+  typeof value == 'string'
+    ? clip(value, most)
+    : Array.isArray(value)
+    ? value.map((v) => clipped(v, most))
+    : value && typeof value == 'object'
+    ? Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, clipped(v, most)]),
+    )
+    : value
+
+let bytes = (value: unknown) =>
+  new TextEncoder().encode(JSON.stringify(value)).length
+
+/** `head` cut to fit a header with room to spare for a note: past the wire's
+ * limit, every string is cut to the longest of a few lengths that fits.
+ * `cut` names the top-level fields that were shortened. */
+export let fitted = <H extends object>(head: H): { head: H; cut: string[] } => {
+  let room = MAX_HEAD - 64 * 1024
+  if (bytes(head) <= room) return { head, cut: [] }
+  let fit = head
+  for (let most of [100_000, 10_000, 2_000, 500, 100]) {
+    fit = clipped(head, most) as H
+    if (bytes(fit) <= room) break
+  }
+  let was = head as Record<string, unknown>
+  let now = fit as Record<string, unknown>
+  let cut = Object.keys(was).filter((k) =>
+    JSON.stringify(was[k]) != JSON.stringify(now[k])
+  )
+  return { head: fit, cut }
+}
+
 export let streamed = <T>(
   source: AsyncGenerator<T>,
 ): ReadableStream<T> =>

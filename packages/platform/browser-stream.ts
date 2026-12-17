@@ -1,11 +1,26 @@
 import type { Clock } from '@yaks/fp'
 import type { BrowseFrame, Result } from './browser-visit.ts'
-import { BROWSE_BEAT, header, PROGRESS, WIRE } from './browser-wire.ts'
+import { BROWSE_BEAT, fitted, header, PROGRESS, WIRE } from './browser-wire.ts'
 
 export type Screens = {
   progress: (stage: string) => void
   reset: () => Promise<void>
   shot: (name: string, image: string) => Promise<void>
+}
+
+// A result past the wire's header limit loses its long text, not the visit.
+// The caller reads which fields were cut on its errors, and the cut is a
+// fault, so the kernel reports it.
+let fit = (result: Result): Result => {
+  let { head, cut } = fitted(result)
+  if (!cut.length) return result
+  let failed = `The browse result was too large for the browse wire, so ` +
+    `long text in ${cut.join(', ')} was cut.`
+  return {
+    ...head,
+    ...'errors' in head ? { errors: [...head.errors, failed] } : {},
+    faults: [...head.faults ?? [], { failed }],
+  }
 }
 
 export let streamBrowse = (
@@ -67,7 +82,7 @@ export let streamBrowse = (
   }
   if (progress) beat()
   let reply = async () => {
-    let result = await run(screens)
+    let result = fit(await run(screens))
     cancel()
     await send(async () => {
       await frame({ kind: 'result', result })
