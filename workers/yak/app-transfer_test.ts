@@ -154,3 +154,56 @@ test('an owner transfers the same private app on the named recipient’s accepta
     his.tool('app_transfer', { ...moved, email: bystander.email })
   )
 })
+
+test('an owner moves an app to another space of theirs at once, its old address forwarding', async () => {
+  let second = unique('second')
+  await k.dir.stamp({
+    entities: [{ entity: { eid: source.eid }, plan: { tier: 'plus' } }],
+  })
+  await his.tool('space_new', { slug: second, title: 'Second' })
+  let mover = unique('mover')
+  let at = { space: source.slug, app: mover }
+  await his.tool('app_new', { ...at, slug: mover, title: 'Mover' })
+  await his.tool('app_files', {
+    ...at,
+    op: 'write',
+    path: 'index.html',
+    content: '<!doctype html><h1>Mover</h1>',
+  })
+  await his.tool('app_deploy', at)
+  await his.tool('app_set', { ...at, chat: 'anyone' })
+  let before = (await k.dir.app(source, mover))!
+  let gmail = crypto.randomUUID()
+  await k.dir.stamp({
+    entities: [
+      {
+        entity: { eid: gmail },
+        connection: { integration: 'gmail', owner: source.eid },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        edge: { from: before.eid, to: gmail },
+        uses: { binding: 'GMAIL' },
+      },
+    ],
+  })
+  await assertRejects(() =>
+    his.tool('app_transfer', { ...at, to: target.slug })
+  )
+  let done = await his.answer('app_transfer', { ...at, to: second })
+  assertStringIncludes(done.text, 'moved to Second')
+  let there = (await k.dir.app((await k.dir.space(second))!, mover))!
+  assertEquals([there.eid, there.chat, there.store], [
+    before.eid,
+    'anyone',
+    before.store,
+  ])
+  assertEquals(await k.dir.app(source, mover), null)
+  let [held] = await k.dir.read(line`.entity.eid=${gmail}`)
+  assertEquals(comp(held, 'connection').owner, there.space)
+  let old = await k.at(`${source.slug}.${k.host}`, `/${mover}/`)
+  assertStringIncludes(
+    old.headers.get('location')!,
+    `${second}.${k.host}/${mover}/`,
+  )
+})

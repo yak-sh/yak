@@ -22,11 +22,13 @@ export type Request =
     person: string
     at: string
   }
-  & ({ eid: string; offer: Omit<Offer, 'giver' | 'to'> } | {
-    transfer: string
-    space: string
-    answer: Answer
-  })
+  & (
+    | { eid: string; offer: Omit<Offer, 'giver' | 'to'> }
+    | { transfer: string; space: string; answer: Answer }
+    // One person moving an app between two spaces they own: done at once,
+    // with no offer to answer, and its receipt left as a transfer's is.
+    | { eid: string; move: { app: string; from: string; to: string } }
+  )
 
 export let answers: Answer[] = ['accept', 'accept-with-editor', 'decline']
 
@@ -107,12 +109,75 @@ let offered = (
     },
   )
 
+// What an app's shared links bring with it when its owner moves it to
+// another space of theirs: each connection the source space keeps moves to
+// the target, so the app calls out as it did. One another app still uses
+// can't leave, and the refusal names it, as does another app's store it
+// still reads. A person's own connection, or another space's, stays where
+// it is.
+let carry = async (tx: Tx, o: Offer, links: Bundle[]) => {
+  let out: Bundle[] = []
+  for (let link of links) {
+    let eid = id(part(link, 'edge')?.to)
+    let [row, users] = await Promise.all([
+      one(tx, eid),
+      tx.read(line`.edge.to=${eid}&.uses&!trashed`),
+    ])
+    let held = part(row, 'connection')
+    if (part(row, 'app')) {
+      throw new Refused(
+        'Before moving this app, detach the other apps’ stores it uses.',
+      )
+    }
+    if (!held || id(held.owner) != o.from) continue
+    let others = users.filter((u) => id(part(u, 'edge')?.from) != o.app)
+    if (others.length) {
+      throw new Refused(
+        `Another app in this space uses its ${
+          held.integration ?? 'shared'
+        } connection${
+          held.account ? ` (${held.account})` : ''
+        }. Disconnect it from the other app, or connect a separate one, before moving this app.`,
+      )
+    }
+    out.push({ entity: { eid }, connection: { owner: o.to } })
+  }
+  return out
+}
+
+// One person moving an app of theirs to another space they own.
+let moved = (
+  tx: Tx,
+  { person, eid, at, move }: Extract<Request, { move: unknown }>,
+) =>
+  after(
+    together([owners(tx, person), one(tx, move.to)]),
+    ([seats, target]) => {
+      if (
+        move.to == move.from || !live(target, 'space') ||
+        platformSpace(part(target, 'space')) ||
+        !seats.some((r) => id(part(r, 'member')?.space) == move.to)
+      ) {
+        throw new Refused('Choose another active space you own.')
+      }
+      return changed(
+        tx,
+        eid,
+        { ...move, giver: person, recipient: person, editor: false },
+        'accept',
+        at,
+        true,
+      )
+    },
+  )
+
 let changed = (
   tx: Tx,
   transfer: string,
   o: Offer,
   answer: Answer,
   at: string,
+  own = false,
 ) =>
   after(
     together([
@@ -126,7 +191,7 @@ let changed = (
       tx.read(line`.edge.from=${o.app}&.uses`),
       tx.read(line`.edge.to=${o.app}&.uses`),
     ]),
-    (
+    async (
       [
         app,
         source,
@@ -138,7 +203,7 @@ let changed = (
         connections,
         attachments,
       ],
-    ): Bundle[] => {
+    ): Promise<Bundle[]> => {
       if (
         !live(app, 'app') || id(part(app, 'app')?.space) != o.from ||
         !live(source, 'space') || !live(target, 'space') ||
@@ -170,12 +235,12 @@ let changed = (
           'This app is releasing a version. Try again when it finishes.',
         )
       }
-      if (
-        connections.some((row) => {
-          let use = part(row, 'uses')!
-          return use.direct || !use.each && !use.lender
-        })
-      ) {
+      let shared = connections.filter((row) => {
+        let use = part(row, 'uses')!
+        return use.direct || !use.each && !use.lender
+      })
+      let carried = own ? await carry(tx, o, shared) : []
+      if (!own && shared.length) {
         throw new Refused(
           'Before transferring this app, detach any stores it uses and disconnect any shared credentials. Personal connections and borrowed integrations can stay.',
         )
@@ -191,14 +256,16 @@ let changed = (
           entity: { eid: o.app },
           app: {
             space: o.to,
-            // A new space pays for chat only once its owner opts in.
-            chat: 'off',
+            // A new owner's space pays for chat only once its owner opts in;
+            // the same owner moving it keeps what they chose.
+            ...(own ? {} : { chat: 'off' }),
             files: data.files ?? `${prefix}/${slug}`,
             store: data.store ?? `${part(source, 'space')?.slug}/${slug}`,
           },
           former: { slug, slugs: slug },
           ...(app?.home ? { home: null } : {}),
         },
+        ...carried,
         ...attachments.map(({ entity: { eid } }): Bundle => ({
           entity: { eid },
           $delete: true,
@@ -223,6 +290,7 @@ let changed = (
           : []),
         {
           entity: { eid: transfer },
+          ...(own ? { app_transfer: o } : {}),
           app_transfer_answer: {
             at,
             answer,
@@ -280,4 +348,8 @@ let answered = (tx: Tx, asked: Extract<Request, { transfer: string }>) =>
   })
 
 export let decide = (tx: Tx, asked: Request) =>
-  'offer' in asked ? offered(tx, asked) : answered(tx, asked)
+  'offer' in asked
+    ? offered(tx, asked)
+    : 'move' in asked
+    ? moved(tx, asked)
+    : answered(tx, asked)

@@ -93,6 +93,9 @@ export let transferTool: ToolRow = {
     properties: {
       space: SPACE,
       app: APP,
+      to: str(
+        'the address of another space you own, to move the app there now instead of offering it to a person',
+      ),
       friend: FRIEND,
       email: str('the recipient’s yaks.app sign-in email, when not a friend'),
       editor: {
@@ -106,6 +109,7 @@ export let transferTool: ToolRow = {
   run: async (ctx, args) => {
     let { space, app, who } = owner(await inApp(ctx, args, true))
     let dir = open(ctx.env)
+    if (args.to != null) return move(dir, ctx.person, who, space, app, args)
     let email = await transferEmail(dir, ctx.person, args)
     let recipient = await dir.personAt(email)
     if (!recipient) {
@@ -134,6 +138,35 @@ export let transferTool: ToolRow = {
       value: { transfer: offer.entity.eid },
     }
   },
+}
+
+// An owner moving an app to another space of theirs: at once, keeping its
+// data, releases and shared connections, its old address forwarding to the
+// new one (`transferredApp`).
+let move = async (
+  dir: Directory,
+  person: string,
+  who: Who,
+  space: Space,
+  app: { eid: string; slug: string; title?: string | null },
+  args: Record<string, unknown>,
+) => {
+  let to = String(args.to).trim().replace(/\.yaks\.app\/?$/, '')
+  let target = await dir.space(to)
+  if (!target) throw refuse('missing', `No space has the address ${to}.`)
+  await apply(dir, who, {
+    person,
+    at: new Date().toISOString(),
+    eid: mint(),
+    move: { app: app.eid, from: space.eid, to: target.eid },
+  })
+  return {
+    text: `${app.title || app.slug} moved to ${
+      target.title || target.slug
+    }. Its data, releases and connections came with it, and links to its old address, QR codes included, open it at its new one.`,
+    space: target,
+    value: { space: target.slug, app: app.slug },
+  }
 }
 
 /** The offers of apps and domains to the space at `walk` that `person` is

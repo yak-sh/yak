@@ -1608,7 +1608,11 @@ app_transfer:
     where it is until that person accepts in
     their Updates. Acceptance moves the app, its data, files, releases and
     future billing to their space. Offer to keep editing access only if the
-    giver asks for it. The recipient chooses whether to allow it.
+    giver asks for it. The recipient chooses whether to allow it. To move an
+    app to another space the person owns, pass to with that space's address
+    instead of a recipient: it moves at once, keeping its data, releases,
+    history and the connections its space held for it, and its old address,
+    QR codes included, forwards to the new one.
 
 app_unpublish:
   title: Unpublish an app
