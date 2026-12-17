@@ -109,18 +109,8 @@ let works = (() => {
   g.apply([
     { entity: { eid: 'p1' }, person: {} },
     { entity: { eid: 'tasks' }, project: {} },
-    { entity: { eid: 'lab' }, project: {}, helper: { persona: 'shep' } },
+    { entity: { eid: 'lab' }, project: {} },
     { entity: { eid: 'common' }, persona: { home: 'tasks' } },
-    { entity: { eid: 'labs' }, persona: { home: 'lab' } },
-    { entity: { eid: 'shep' }, persona: { home: 'lab' } },
-    {
-      entity: { eid: 'operator' },
-      session: { persona: 'labs', operator: true },
-    },
-    {
-      entity: { eid: 'worker' },
-      session: { persona: 'labs', operator: false },
-    },
     { entity: { eid: 'oracle' }, persona: {} },
     { entity: { eid: 'worn' }, session: { actor: 'p1', persona: 'common' } },
     { entity: { eid: 'worn' }, filed: { project: 'lab' } },
@@ -154,8 +144,6 @@ for (
     ['child', 'common'],
     ['grandchild', 'common'],
     ['forked', 'oracle'],
-    ['operator', 'shep'],
-    ['worker', 'labs'],
   ]
 ) {
   test(`${run} writes by ${by}, through itself`, async () => {

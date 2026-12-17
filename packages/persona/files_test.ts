@@ -7,6 +7,7 @@ import type { Bundle, Graph } from '@yaks/graph'
 import { memo, sync } from '@yaks/mirror'
 import { checkout, fleet, nested } from './testing.ts'
 import { link, personaFiles, personaMirror } from './files.ts'
+import { agentPersona } from './agent.ts'
 
 let then = (g: Graph, ...bundles: Bundle[]): Graph => (g.apply(bundles), g)
 
@@ -65,6 +66,18 @@ test('an id kept as an alias is no name: the specialist keeps its own', async ()
     alias: {},
   }))
   assert(by.has('/r/.tasks/personas/coder.md'), [...by.keys()].join())
+})
+
+test('an agent file finds its persona by name, a name it was keyed by, or its id', async () => {
+  let g = then(fleet('/r'), {
+    entity: { eid: 'k8' },
+    key: { of: 'n2', value: 'Taskmaster' },
+    alias: {},
+  })
+  for (let name of ['coder', 'taskmaster']) {
+    assertEquals(await agentPersona(g, name), 'n2', name)
+  }
+  assertEquals(await agentPersona(g, 'nobody'), undefined)
 })
 
 test('an archived project keeps what it last had', async () => {

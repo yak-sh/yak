@@ -57,6 +57,7 @@ export {
   wearLayers,
 } from './worn.ts'
 export { christened, given, LONGEST, named, NAMES, pick } from './name.ts'
+export { agentPersona } from './agent.ts'
 export {
   type As,
   carried,

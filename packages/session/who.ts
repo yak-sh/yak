@@ -201,7 +201,6 @@ export let actorOf = async (
   let fields = [
     `${SESSION}.persona`,
     `${SESSION}.actor`,
-    `${SESSION}.operator`,
     'filed.project',
     'spawned.parent',
   ].filter((f) => g.vocab.prop(...f.split('.') as [string, string]))
@@ -215,34 +214,9 @@ export let actorOf = async (
     let named = s[SESSION] as Comp | undefined
     let project = str((s.filed as Comp | undefined)?.project)
     let by = str(named?.persona) || str(named?.actor) || project
-    if (by && named?.operator === true) by = await leading(g, by) ?? by
     if (by) return by as Eid
     at = str((s.spawned as Comp | undefined)?.parent) as Eid
   }
-}
-
-/**
- * The persona an operator session works as: an operator wears its checkout's
- * common persona, and its project names the persona its operator is
- * (`helper{persona}` on the persona's home, ./routine.ts), so what it writes
- * is by that persona, not the common one every agent there contains.
- */
-let leading = async (
-  g: Pick<Graph, 'read' | 'vocab'>,
-  persona: string,
-): Promise<Eid | undefined> => {
-  if (!g.vocab.prop('helper', 'persona') || !g.vocab.prop('persona', 'home')) {
-    return
-  }
-  let [worn] = await g.read(
-    line`.entity.eid=${persona} ${sub(projected(['persona.home']))}`,
-  )
-  let home = str((worn?.persona as Comp | undefined)?.home)
-  if (!home) return
-  let [project] = await g.read(
-    line`.entity.eid=${home} ${sub(projected(['helper.persona']))}`,
-  )
-  return str((project?.helper as Comp | undefined)?.persona) as Eid || undefined
 }
 
 /**

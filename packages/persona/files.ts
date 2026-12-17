@@ -41,6 +41,7 @@ import { DOC, TITLE } from '@yaks/doc'
 import { human, parse } from '@yaks/id'
 import { lineage } from '@yaks/project'
 import { PERSONA } from './comp.ts'
+import { slug } from './agent.ts'
 import { voice, type Worn } from './voice.ts'
 import { beside, fold, wear } from './worn.ts'
 import { banner, common, projection } from './owed.ts'
@@ -122,9 +123,6 @@ let names = async (g: Graph, eids: Eid[]): Promise<Map<Eid, string>> => {
   }
   return out
 }
-
-let slug = (name: string): string =>
-  name.toLowerCase().replace(/[^a-z0-9-]+/g, '-')
 
 /** What the persona files are: each file's path and text, the `.tasks`
  * directories they are written into (where a file the graph no longer says is

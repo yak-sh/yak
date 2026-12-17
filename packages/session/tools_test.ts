@@ -128,8 +128,8 @@ test('a release drops the component', async () => {
   assertEquals(said.claim, null)
 })
 
-test('a hook payload names the session, where it started and its subagent; anything else says nothing', () => {
-  let none = { session: '', cwd: '', agent: '' }
+test('a hook payload names the session, where it started, its subagent and the agent it wears; anything else says nothing', () => {
+  let none = { session: '', cwd: '', agent: '', wears: '' }
   assertEquals(hooked('{"session_id":"abc","cwd":"/r"}'), {
     ...none,
     session: 'abc',
@@ -139,6 +139,11 @@ test('a hook payload names the session, where it started and its subagent; anyth
     ...none,
     session: 'abc',
     agent: 'a1',
+  })
+  assertEquals(hooked('{"session_id":"abc","agent_type":"shep"}'), {
+    ...none,
+    session: 'abc',
+    wears: 'shep',
   })
   assertEquals(hooked('not json at all'), none)
   assertEquals(hooked(undefined), none)
@@ -156,12 +161,14 @@ checkouts.apply([{
   entity: { eid: 's1' },
   session: { id: 'chose', persona: 'n2' },
 }])
-let wears = async (session_id: string, cwd: string) =>
+let wears = async (session_id: string, cwd: string, agent_type?: string) =>
   comp(
     (await tools.session_context!(
       {
         entity: { eid: 'c1' },
-        call: { args: { hook: JSON.stringify({ session_id, cwd }) } },
+        call: {
+          args: { hook: JSON.stringify({ session_id, cwd, agent_type }) },
+        },
       },
       checkouts,
     ) as Bundle[])[0],
@@ -175,6 +182,11 @@ test('a session wears the persona of the checkout it starts anywhere in', async 
 
 test('a session that wears a persona keeps it', async () => {
   assertEquals(await wears('chose', '/r'), undefined)
+})
+
+test("a session started with an agent wears that agent's persona", async () => {
+  assertEquals(await wears('abc', '/r', 'coder'), 'n2')
+  assertEquals(await wears('chose', '/r', 'coder'), undefined)
 })
 
 // Saved queries: the common persona n1 contains "open", and n3, the persona

@@ -113,20 +113,22 @@ let str = (v: unknown): string => v == null ? '' : String(v)
  * parse says nothing, and does so quietly. */
 export let hooked = (
   hook: unknown,
-): { session: string; cwd: string; agent: string } => {
+): { session: string; cwd: string; agent: string; wears: string } => {
   try {
     let said = JSON.parse(str(hook)) as {
       session_id?: unknown
       cwd?: unknown
       agent_id?: unknown
+      agent_type?: unknown
     }
     return {
       session: str(said.session_id),
       cwd: str(said.cwd),
       agent: str(said.agent_id),
+      wears: str(said.agent_type),
     }
   } catch {
-    return { session: '', cwd: '', agent: '' }
+    return { session: '', cwd: '', agent: '', wears: '' }
   }
 }
 
@@ -442,13 +444,19 @@ export let runs = (
     ])
     let actor = str(args.actor)
     let eid = found?.entity.eid ?? '$session'
-    // A session wearing no persona wears the one its checkout carries, which
-    // is the one its instruction files say: that is the project it works for
-    // (./listen.ts).
-    let worn = !str(comp(found, SESSION).persona) &&
-      graph.vocab.prop(SESSION, 'persona') &&
-      await (await personas()).carried(graph, hooked(args.hook).cwd)
-    let persona = worn ? worn.persona.entity.eid : undefined
+    // A session wears the persona whose agent file it was started with
+    // (Claude Code's `--agent`, the hook's `agent_type`); one started without
+    // and wearing none yet wears the one its checkout carries, which is the
+    // one its instruction files say: that is the project it works for
+    // (./listen.ts). Only a persona it does not already wear is written.
+    let recorded = str(comp(found, SESSION).persona)
+    let { wears, cwd } = hooked(args.hook)
+    let chosen = graph.vocab.prop(SESSION, 'persona')
+      ? wears && await (await personas()).agentPersona(graph, wears) ||
+        !recorded &&
+          (await (await personas()).carried(graph, cwd))?.persona.entity.eid
+      : undefined
+    let persona = chosen && chosen != recorded ? chosen : undefined
     // A fresh transcript holds nothing: it has no entity yet, so nothing in
     // the graph can name it as a holder.
     let held = minted(eid)
@@ -456,7 +464,7 @@ export let runs = (
       : []
     let operator = comp(found, SESSION).operator == true
     let [told, connected] = await Promise.all([
-      asked(graph, str(comp(found, SESSION).persona) || persona, operator),
+      asked(graph, persona || recorded, operator),
       operator && host.config?.person
         ? recentConnected(
           graph,

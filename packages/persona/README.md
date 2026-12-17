@@ -328,7 +328,9 @@ beside it.
 
 `carried(graph, path)` is that common persona alone, as `wear` returns it: the
 persona a session started anywhere in the checkout wears (@yaks/session's
-`session_context`).
+`session_context`), unless it was started with an agent file
+(`claude --agent shep`): then it wears the persona `agentPersona(graph, name)`
+finds for that file, by the persona's name, a name it was keyed by, or its id.
 
 ## Sub-projects
 
