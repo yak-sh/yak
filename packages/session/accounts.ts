@@ -383,8 +383,10 @@ export let accountUsing = async (
   if (chosen && !chosen.full) {
     return { using: { ...using, account: chosen.eid }, home: chosen.home }
   }
+  // A refused step keeps the offered account it ran on, so the session goes
+  // on there once that account has room again, its prompt cache intact.
   let { account: _, ...rest } = using
-  if (chosen) return { using: rest, spent: spentPlan(chosen) }
+  if (chosen) return { using: named ? using : rest, spent: spentPlan(chosen) }
   let [mine] = own ? await g.get([accountEid(own)], ['account']) : []
   return withdrawn(comp(mine, 'account'), now)
     ? {
