@@ -161,10 +161,10 @@ let ref = {
 /** What an agent can ask a page over the same wire as a lent browser. */
 export let screenTools: BrowserTool[] = [{
   name: 'screen_read',
-  title: 'Read the screen',
+  title: 'Read the page',
   step: {
-    doing: 'Reading your screen…',
-    done: 'Read your screen',
+    doing: 'Reading this page…',
+    done: 'Read this page',
     icon: 'read',
   },
   description:
@@ -173,10 +173,10 @@ export let screenTools: BrowserTool[] = [{
   readOnly: true,
 }, {
   name: 'screen_screenshot',
-  title: 'Look at the screen',
+  title: 'Look at the page',
   step: {
-    doing: 'Looking at your screen…',
-    done: 'Looked at your screen',
+    doing: 'Looking at this page…',
+    done: 'Looked at this page',
     icon: 'image',
   },
   description:
@@ -185,10 +185,10 @@ export let screenTools: BrowserTool[] = [{
   readOnly: true,
 }, {
   name: 'screen_highlight',
-  title: 'Point to something on screen',
+  title: 'Point to something on the page',
   step: {
-    doing: 'Highlighting on your screen…',
-    done: 'Highlighted on your screen',
+    doing: 'Highlighting on this page…',
+    done: 'Highlighted on this page',
     icon: 'look',
   },
   description:

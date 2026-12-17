@@ -81,7 +81,7 @@ export let TOOLS: BrowserTool[] = [{
   readOnly: true,
 }, {
   name: 'browser_screenshot',
-  title: 'Look at your screen',
+  title: 'Look at the page',
   step: {
     doing: 'Taking a screenshot of the page…',
     done: 'Took a screenshot of the page',
