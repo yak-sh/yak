@@ -223,6 +223,8 @@ export type Given = {
   brokered: string
   /** its grant, where the broker was already asked for it */
   grant?: Grant
+  /** the account its grant names, where it was already read (`settle`) */
+  account?: string
 }
 
 /** A direct sign-in started without an app's existing connection request. */
@@ -1723,7 +1725,7 @@ export let settle = async (
       },
     }])
   }
-  return adopt(c, b, found.id, grant)
+  return adopt(c, b, found.id, grant, account)
 }
 
 /** Connect the grant held for its approver (`settle`), once the account that
@@ -1738,7 +1740,11 @@ export let approve = async (
   let b = await held(c.graph.read, connection)
   let waiting = comp(b, APPROVING)
   if (waiting.id != id) return []
-  if (!lapsedHold(waiting, (c.now ?? Date.now)())) return adopt(c, b, id)
+  // The hold names the account its grant was read as, so confirming asks
+  // the service for it no second time.
+  if (!lapsedHold(waiting, (c.now ?? Date.now)())) {
+    return adopt(c, b, id, undefined, String(waiting.account ?? ''))
+  }
   await forgetting(c, b)
   return []
 }
@@ -1886,13 +1892,23 @@ let forgetting = async (c: Ctx, b: Bundle, i?: Integration) => {
   }])
 }
 
-// Connect the broker's grant `id` into `b`. Signing in again leaves the new
-// grant at the broker beside the one kept, which goes once the connection
-// holds the new one.
-let adopt = async (c: Ctx, b: Bundle, id: string, grant?: Grant) => {
+// Connect the broker's grant `id` into `b`, naming `account` where it was
+// already read. Signing in again leaves the new grant at the broker beside
+// the one kept, which goes once the connection holds the new one.
+let adopt = async (
+  c: Ctx,
+  b: Bundle,
+  id: string,
+  grant?: Grant,
+  account?: string,
+) => {
   let keeps = records<Kept>(c.graph, c.vault, '')
   let kept = b[RECONNECTING] ? await keeps.read(nameOf(b)) : undefined
-  let out = await connect(c, b.entity.eid, { brokered: id, grant })
+  let out = await connect(c, b.entity.eid, {
+    brokered: id,
+    grant,
+    ...account ? { account } : {},
+  })
   let now = kept && await keeps.read(nameOf(b))
   if (
     now?.id == id && kept?.id && kept.id != id && kept.broker &&
@@ -2009,8 +2025,9 @@ export let connect = async (
     let g = given.grant ??
       await (await brokering(c, name)).grant(integration, given.brokered)
     Object.assign(tokens, keptGrant(name, integration, given.brokered, g))
-    account = await grantAccount(c, i, g)
-      .catch((e) => (c.report?.(e), undefined)) ?? account
+    account = (given.account ||
+      await grantAccount(c, i, g)
+        .catch((e) => (c.report?.(e), undefined))) ?? account
     made = { broker: name, ...g.scopes ? { scopes: g.scopes } : {} }
   } else {
     await (await signIn(c, b, tokens)).complete(given.attempt, given.callback)

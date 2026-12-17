@@ -53,7 +53,7 @@ let MAIL: Integration = {
 // it as `settle` and `approve` ask; `asked` lists each request it was sent,
 // and `down` makes it answer 503 to each.
 let nango = (eid: () => string) => {
-  let asked: string[] = [], at = { down: false }
+  let asked: string[] = [], at = { down: false, unnamed: false }
   let routes = (): Record<string, [number, unknown]> => ({
     'GET /connections?': [200, {
       connections: [{
@@ -63,7 +63,7 @@ let nango = (eid: () => string) => {
       }],
     }],
     'GET /connections/n1': [200, {
-      connection_config: { emailAddress: 'bob@example.com' },
+      connection_config: at.unnamed ? {} : { emailAddress: 'bob@example.com' },
       credentials: { access_token: 'T1' },
     }],
     'DELETE /connections/n1': [200, {}],
@@ -192,6 +192,17 @@ test('a hold answered within the day connects', async () => {
   await time.advance(DAY - 1)
   assert((await approve(c, eid, 'n1')).length)
   assertEquals(await holding(), true)
+})
+
+// The service was asked whose the grant is when it was held; confirming it
+// asks no second time, as reading Gmail's profile again cost a quarter of a
+// second of the press (bug ba66235d).
+test('a confirmed hold is connected as the account it was held for', async () => {
+  let { g, c, eid, broker } = await held()
+  broker.at.unnamed = true
+  assert((await approve(c, eid, 'n1')).length)
+  let [b] = await g.read(line`.entity.eid=${eid}&.connection`)
+  assertEquals((b.connection as Comp).account, 'bob@example.com')
 })
 
 // A connection that goes for good takes what the broker holds for it: the
