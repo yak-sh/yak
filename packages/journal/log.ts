@@ -79,7 +79,7 @@ import {
 } from '@yaks/sql'
 import type { Batch, Delta, Entry, Patch } from './batch.ts'
 import { dec, enc } from './value.ts'
-import { heldRows, heldSql } from './held.ts'
+import { heldNow } from './held.ts'
 import { names, words, wordTable } from './names.ts'
 
 /** A statement, run for its rows: the whole of what the caller has to supply.
@@ -930,9 +930,10 @@ export let log = (opts: LogOpts): Log => {
         ?.m,
     )
 
-  /** The changes the log holds per component: one pass over the index on
-   * `component`, reading no change row. A deletion counts under `entity`. */
-  let held = (): Record<string, number> => heldRows(rows(heldSql()), opts.vocab)
+  /** The changes the log holds per component: a walk of the index on
+   * `component` in short statements (./held.ts), reading no change row. A
+   * deletion counts under `entity`. */
+  let held = (): Record<string, number> => heldNow(rows, opts.vocab)
 
   /** Has anything touched this entity since `seq`? The coarse "something
    * changed" question an undo asks where there is no property to put a

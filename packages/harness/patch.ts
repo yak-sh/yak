@@ -76,6 +76,36 @@ git diff --cached --binary --no-ext-diff --no-textconv --color=never "$base" |
 
 type Saved = { workspace?: string; diff?: string }
 
+// What each session's saves wait on: the save before.
+let saving = new Map<Eid, Promise<unknown>>()
+
+/**
+ * `run` once every earlier run for `key` has ended, however it ended. A save
+ * stages the whole checkout with `git add -A` into its one object store, and
+ * two tool calls that end together saved at once and collided writing the
+ * same new object (bug 512dd2d5), so a session's saves run one at a time.
+ *
+ * ```ts
+ * import { serial } from './patch.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let order: string[] = []
+ * let late = Promise.withResolvers<void>()
+ * let a = serial('s', async () => (await late.promise, order.push('a')))
+ * let b = serial('s', async () => order.push('b'))
+ * late.resolve()
+ * await Promise.all([a, b])
+ * equal(order, ['a', 'b'])
+ * ```
+ */
+export let serial = <T>(key: Eid, run: () => Promise<T>): Promise<T> => {
+  let mine = (saving.get(key) ?? Promise.resolve()).then(run, run)
+  let ended = mine.then(() => {}, () => {})
+  saving.set(key, ended)
+  ended.then(() => saving.get(key) === ended && saving.delete(key))
+  return mine
+}
+
 export let patches = (g: Graph, box: Box, session: Eid) => {
   let entity = { eid: derivedEid(`sandbox patch ${session}`) }
   let read = async (): Promise<Saved> => {
@@ -92,7 +122,8 @@ export let patches = (g: Graph, box: Box, session: Eid) => {
       },
     },
   })
-  let save = async () => {
+  let save = () => serial(session, saveNow)
+  let saveNow = async () => {
     for (;;) {
       let prior = await read()
       let { at, workspace } = await box.open(session)

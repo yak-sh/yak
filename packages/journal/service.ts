@@ -16,7 +16,7 @@ import { sleep } from '@yaks/fp'
 import { onDisk } from '@yaks/file/local'
 import { CHANGES } from './kept.ts'
 import { type Bound, logFor } from './graph.ts'
-import { heldRows, heldSql } from './held.ts'
+import { heldBy } from './held.ts'
 
 /** How long a pass waits for the next, in milliseconds: an hour. */
 export let EVERY = 60 * 60 * 1000
@@ -127,7 +127,7 @@ export let service = async (
   let bound = host.storage?.statements ? host as Bound : undefined
   let read = host.reader?.statements?.query
   let held = read
-    ? async () => heldRows(await read(heldSql()), host.graph.vocab)
+    ? () => heldBy(read, host.graph.vocab)
     : bound && (() => logFor(bound).held())
   for (;;) {
     try {
