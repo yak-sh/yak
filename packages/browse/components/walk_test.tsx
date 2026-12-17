@@ -106,6 +106,10 @@ let seen = await (async () => {
     await press('Enter')
     await until(peeking)
     let peek = peeked.value.at(-1)?.eid
+    await until(() => !!root.querySelector('.Peek form textarea'))
+    let box = root.querySelector('.Peek form textarea')?.getAttribute(
+      'data-eid',
+    )
     await press('j')
     let walksPeek = !!cursor()?.closest('.Peek')
     await press('Escape')
@@ -138,6 +142,7 @@ let seen = await (async () => {
       page,
       side,
       peek,
+      box,
       walksPeek,
       esc,
       q,
@@ -173,6 +178,10 @@ test('j puts the cursor on the page, not the focus; gg reaches the sidebar', () 
 test('Enter on a link peeks it, and the keys walk the peek while it is up', () => {
   equal(seen.peek, two)
   equal(seen.walksPeek, true)
+})
+
+test('a peek has the comment box its page has', () => {
+  equal(seen.box, two)
 })
 
 test('Esc and q close the peek, the cursor back on its link', () => {

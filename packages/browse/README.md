@@ -249,11 +249,13 @@ Changing a page's view replaces its address rather than adding one.
 
 A **peek** is a pressed link's entity shown over the page, which stays where it
 was: whole, in the Full view its own page draws, its title and body typed into
-right there. There is one at a time, and a link pressed inside it shows its
-entity in its place. A second press on a link to it, its Id in the head, or the
-head's open button goes to its page; Esc, q, the close button or a press
-anywhere else puts it away. The head moves it and its corner sizes it. Only a
-fine pointer peeks: a phone and the terminal open the page at once.
+right there, and its comments under them with the page's comment box at its
+foot, so a comment is posted from the peek and shows in it. There is one at a
+time, and a link pressed inside it shows its entity in its place. A second press
+on a link to it, its Id in the head, or the head's open button goes to its page;
+Esc, q, the close button or a press anywhere else puts it away. The head moves
+it and its corner sizes it. Only a fine pointer peeks: a phone and the terminal
+open the page at once.
 
 Vim's keys move a cursor over the page and the sidebar beside it, in a browser
 and a terminal alike ([@yaks/ux/keys](../ux/README.md#vims-keys)). The status

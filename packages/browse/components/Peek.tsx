@@ -2,7 +2,9 @@
 // The Peek: what a pressed link to an entity opens where a fine pointer reads
 // (nav.tsx openAt). The entity floats over the page it was pressed on, whole,
 // in the Full view its own page draws, with its title and body typed into
-// right there; the page beneath stays where it was. A link pressed inside it
+// right there and its comments under them, the page's comment box at its
+// foot; the page beneath stays where it was. Only the page's chat column
+// stays on the page. A link pressed inside it
 // opens another peek over it, under that link, and the first stays where it
 // was. Its Id and the head's open button go to the entity's page; Esc, q or
 // the close button put it away, and a press outside every peek puts them all
@@ -149,7 +151,7 @@ let Card = ({ p }: { p: Peeked }) => {
             // Its own owner, so its editors keep apart from the page's
             // editors of the same values (@yaks/ux).
             <Ux at='Peek'>
-              <Entity eid={p.eid} view={view} talkback={false} />
+              <Entity eid={p.eid} view={view} chat={false} />
             </Ux>
           )
           : <Loading />}
