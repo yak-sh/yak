@@ -53,10 +53,9 @@ import {
 import { parse as query } from '@yaks/query/core'
 import { loadVocab } from '@yaks/vocab/runtime'
 import { type Step, stepOf, type Steps } from '@yaks/tools/title'
-import { markdown } from './prose.ts'
+import { markdown } from '@yaks/ui/prose'
 
 export { type Joined, joined } from './joined.ts'
-export { markdown } from './prose.ts'
 export { NOT_INPUT, theirs } from './theirs.ts'
 
 type Comp = Record<string, unknown>

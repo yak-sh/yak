@@ -8,7 +8,7 @@
 import { createElement as h } from 'react'
 import { onScreen } from '@yaks/render/screen'
 import { MarkdownInline } from '@yaks/markdown'
-import { markdown } from '@yaks/session/prose'
+import { markdown } from '@yaks/ui/prose'
 import { Card, Rows, Stamp, Time } from '@yaks/ui/parts'
 import { Disclosure } from '@yaks/ux'
 import { ActionMenu, type Actions, menuOf } from '@yaks/ux/context-menu'

@@ -370,6 +370,10 @@ and a toast to replay. Each plays with no script, so it is judged there.
 | `Catalog`     | `Group`, `Heading`, `Entry`, `Title`, `Sub`                                                                                                                                            |                                                                                                                                                           |
 | `Gallery`     | `Figure`, `Caption`, `Stage`                                                                                                                                                           |                                                                                                                                                           |
 
+`markdown(text)` from `@yaks/ui/prose` draws Markdown (@yaks/markdown) in a
+flowing `Body`: what an Operator's replies and a yaks app's chat replies are
+drawn with.
+
 A `hover` variant lets specimens show a pseudo-class without a pointer. Every
 piece supplies specimens; use them to see the parts and their variants without
 inventing application behavior.

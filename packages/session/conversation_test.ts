@@ -17,9 +17,9 @@ import {
   kinds,
   MARGIN,
   margin,
-  markdown,
   namer,
 } from './conversation.ts'
+import { markdown } from '@yaks/ui/prose'
 
 let e = (eid: string, comps: object = {}) =>
   ({ entity: { eid }, entry: { session: 's' }, ...comps }) as Bundle

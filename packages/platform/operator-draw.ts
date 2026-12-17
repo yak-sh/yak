@@ -59,7 +59,6 @@ import {
   kinds as conversation,
   lazyStep,
   margin,
-  markdown,
   type Named,
   namer,
   type Names,
@@ -77,6 +76,7 @@ import {
   words,
   yours,
 } from '@yaks/session/conversation'
+import { markdown } from '@yaks/ui/prose'
 import { passes } from '@yaks/session/turn'
 import { type HelperLine, Helping, Work } from './operator-aside.ts'
 import { going } from './work-standing.ts'

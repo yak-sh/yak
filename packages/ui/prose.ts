@@ -6,7 +6,8 @@ import {
   type ReactNode as Node,
 } from 'react'
 import { blocks, parse, useHost } from '@yaks/markdown'
-import { Body, Button } from '@yaks/ui/parts'
+import { Body } from './Body.ts'
+import { Button } from './Button.ts'
 
 // A bare URL is drawn as its hostname.
 let shortened = (href: unknown, kids: Node[]): Node[] => {

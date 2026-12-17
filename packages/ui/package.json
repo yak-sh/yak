@@ -13,6 +13,7 @@
     "./clover": "./clover.ts",
     "./chart": "./chart-marks.ts",
     "./parts": "./parts.ts",
+    "./prose": "./prose.ts",
     "./Badge": "./Badge.ts",
     "./More": "./More.ts",
     "./Tabs": "./Tabs.ts",

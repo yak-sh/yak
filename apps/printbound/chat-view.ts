@@ -12,6 +12,7 @@ import {
   type Part,
   Transcript,
 } from '@yaks/ui/parts'
+import { markdown } from '@yaks/ui/prose'
 import { Conversation, conversationAt, type Drafts, useDraft } from '@yaks/ux'
 import type { Author } from './author.ts'
 import { COUNT } from '@yaks/print/photos'
@@ -43,7 +44,7 @@ let reply = (body: string, base: string) => {
       Chat.Samples,
       {},
       pieces.map((piece) =>
-        'text' in piece ? h('div', {}, piece.text) : h(
+        'text' in piece ? markdown(piece.text) : h(
           Chat.Page,
           {},
           h('strong', {}, 'Page ' + piece.page),
@@ -155,7 +156,7 @@ export let Write = (
     }
   }, [available, place, remaining, book.photoScope])
   useLayoutEffect(() => {
-    if (!book.pending) return
+    if (!book.pending && !book.drawing) return
     let timeout = setTimeout(() => {
       ask().then(
         (answer) => {
@@ -257,10 +258,10 @@ export let Write = (
               photos: [],
             }, base),
           ],
-        now: book.drawing
-          ? 'Astra is drawing your character sheet…'
-          : book.pending
+        now: book.pending
           ? 'Astra is writing…'
+          : book.drawing
+          ? 'Astra is drawing your character sheet…'
           : posting
           ? 'Sending…'
           : undefined,

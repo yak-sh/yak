@@ -223,9 +223,17 @@ test('a saved request changes the character sheet once, then the conversation co
 
 test('drawing or retrying the sheet holds checkout and leaves the next message alone', async () => {
   {
-    using p = await visit({ ...draft, pending: true, drawing: true })
+    using p = await visit({ ...draft, ready: false, drawing: true })
     ok(p.root.textContent!.includes('drawing your character sheet'))
     equal(p.field('email'), null)
+    let said = 'It’s for Eva, who just became a big sister.'
+    await p.type(said)
+    equal(
+      p.root.querySelector('button[type="submit"]')!.hasAttribute('disabled'),
+      false,
+    )
+    await p.send()
+    equal(p.posts[0].get('message'), said)
   }
   using p = await visit({ ...draft, sheetFailed: true })
   equal(p.field('email'), null)
@@ -320,4 +328,25 @@ test('when every photo expires the old sheet stays in chat and the story can con
   await p.type('Use the story alone.')
   await p.send()
   equal(p.posts[0].has('action'), false)
+})
+
+test('Astra’s replies are drawn as Markdown', async () => {
+  using p = await visit({
+    ...draft,
+    lines: [draft.lines[0], {
+      ...draft.lines[1],
+      body:
+        'Check **“Redraw the character sheet”** with *your* next message.\n\n- Eva\n- Elijah',
+    }],
+  })
+  equal(
+    p.root.querySelector('strong')!.textContent,
+    '“Redraw the character sheet”',
+  )
+  equal(p.root.querySelector('em')!.textContent, 'your')
+  equal([...p.root.querySelectorAll('li')].map((li) => li.textContent), [
+    'Eva',
+    'Elijah',
+  ])
+  ok(!p.root.textContent!.includes('**'))
 })

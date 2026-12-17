@@ -37,11 +37,7 @@ export let drawing = (swatch: string, lines: AuthorLine[]): Drawing => ({
   ].join('\n\n'),
 })
 
-type Turn = {
-  entity: { eid: string }
-  author_sheet?: Drawing
-  output?: { source: string }
-}
+type Turn = { entity: { eid: string }; author_sheet?: Drawing }
 type Build = {
   entity: { eid: string }
   build: { for: string; stale?: boolean }
@@ -50,7 +46,7 @@ type Build = {
 type Take = { built: { build: string; artifact: string } }
 
 // Each request lives on its own turn. A late take can only illustrate the
-// reply to that turn. Ordinary conversation leaves the last sheet in place.
+// reply that follows that turn. Ordinary conversation leaves the last sheet in place.
 export let illustrate = async (db: Store, chat: Author, entries: Turn[]) => {
   let asks = entries.filter((turn) => turn.author_sheet)
   let photos = chat.lines.flatMap((line) => line.photos)
@@ -73,13 +69,13 @@ export let illustrate = async (db: Store, chat: Author, entries: Turn[]) => {
     : []
   let art = new Map(takes.map(({ built }) => [built.build, built.artifact]))
   for (let build of active) {
-    let turn = build.build.for
+    let at = chat.lines.findIndex((line) => line.id === build.build.for)
     let picture = art.get(build.entity.eid)
-    let reply = entries.find((row) => row.output?.source === turn)
-    let line = chat.lines.find((line) =>
-      line.id === (reply?.entity.eid ?? turn)
-    )
-    if (picture && line && (reply || !chat.pending)) line.sheet = picture
+    let reply = chat.lines[at + 1]?.role === 'assistant'
+      ? chat.lines[at + 1]
+      : undefined
+    let line = reply ?? (chat.pending ? undefined : chat.lines[at])
+    if (picture && line) line.sheet = picture
   }
   if (!photos.length) return
   let last = asks.at(-1)
@@ -91,8 +87,9 @@ export let illustrate = async (db: Store, chat: Author, entries: Turn[]) => {
     chat.error ??=
       'Your story is saved. Please try drawing the character sheet again.'
   } else if (!current || !art.has(current.entity.eid)) {
+    // Drawing holds checkout, never the conversation: Astra's reply can
+    // arrive first and ask something.
     chat.ready = false
-    chat.pending = true
     chat.drawing = true
   }
 }
