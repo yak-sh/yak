@@ -5,6 +5,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { after, together } from '@yaks/fp'
 import { line } from '@yaks/query'
 import { ceilings } from './plans.ts'
+import { meteredOf, type MeteredRow } from './meter.ts'
 
 export type Offer = {
   app: string
@@ -223,8 +224,10 @@ let changed = (
       ) {
         throw new Refused(`The address ${to.slug}/${slug} is already in use.`)
       }
+      // The space's plan as everything else reads it: a comp, a comped
+      // month or a trial gives a plan its row's `plan` does not say.
       let cap = ceilings(
-        part(target, 'plan')?.tier as Parameters<typeof ceilings>[0],
+        meteredOf(target as MeteredRow).tier,
         { slug: String(to.slug), store: to.store },
       )?.apps
       if (cap != null && apps.length >= cap) {

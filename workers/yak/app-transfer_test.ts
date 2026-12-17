@@ -207,3 +207,47 @@ test('an owner moves an app to another space of theirs at once, its old address 
     `${second}.${k.host}/${mover}/`,
   )
 })
+
+test('a move counts the destination’s plan as its comp gives it, not its row’s tier alone', async () => {
+  let seats = await k.dir.read(
+    line`.member.person=${giver.person}&.member.role=owner`,
+  )
+  await k.dir.stamp({
+    entities: seats.map((r) => ({
+      entity: {
+        eid: String(
+          (comp(r, 'member').space as { eid?: string })?.eid ??
+            comp(r, 'member').space,
+        ),
+      },
+      plan: { tier: 'plus' },
+    })),
+  })
+  let full = unique('full')
+  await his.tool('space_new', { slug: full, title: 'Full' })
+  let there = (await k.dir.space(full))!
+  for (let n = 0; n < 5; n++) {
+    await his.tool('app_new', {
+      space: full,
+      slug: `filler${n}`,
+      title: 'Filler',
+    })
+  }
+  let mover = unique('comped')
+  let at = { space: source.slug, app: mover }
+  await his.tool('app_new', { ...at, slug: mover, title: 'Comped' })
+  await assertRejects(
+    () => his.tool('app_transfer', { ...at, to: full }),
+    Error,
+    'app limit',
+  )
+  await k.dir.stamp({
+    entities: [{
+      entity: { eid: there.eid },
+      plan: { tier: 'free' },
+      comp: { tier: 'pro', reason: 'test', trial: true, by: giver.person },
+    }],
+  })
+  await his.tool('app_transfer', { ...at, to: full })
+  assertEquals((await k.dir.app(there, mover))?.slug, mover)
+})
