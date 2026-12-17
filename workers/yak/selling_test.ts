@@ -1753,7 +1753,7 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
       env,
     )).text()
   // A friend's space is one to pick, until it is shared with.
-  let pantry = `name="borrower" value="${k.space.eid}"`
+  let pantry = `<option value="${k.space.eid}"`
   assertStringIncludes(await selling('trust', owner), pantry)
   let wallets = walletDomains(globalThis.fetch)
   let grant = { space: lender, borrower: 'ada', withdraw: false }

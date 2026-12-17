@@ -223,7 +223,9 @@ test('a domain pointed or offered to a space picked is written as its act, and w
   submit(point)
   await tick()
   let offer = root.querySelector('[data-domain-transfer]')!
-  offer.querySelector<HTMLInputElement>('[value=oak]')!.checked = true
+  for (let o of offer.querySelectorAll('option')) {
+    o.toggleAttribute('selected', o.getAttribute('value') == 'oak')
+  }
   submit(offer)
   await tick()
   equal(acts(g), [
