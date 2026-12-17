@@ -22,9 +22,12 @@ deno add jsr:@yaks/persona
 
 A person identifies a human and a persona contains agent instructions. Keeping
 them apart lets provenance fields such as `created.by` identify the actual
-author. What a session wearing a persona is about is the session's, not the
-persona's: a session opened on a topic ([@yaks/topic](../topic)) names it as
-`session.topic` and wears one persona, the oracle, whatever the topic.
+author. A persona is that author for what its agents write, so its `doc.title`
+is its name as an actor: short, and read after "by" ("by Shep", "by Task Graph
+agent"), never a description. What a session wearing a persona is about is the
+session's, not the persona's: a session opened on a topic
+([@yaks/topic](../topic)) names it as `session.topic` and wears one persona, the
+oracle, whatever the topic.
 
 ## Rendering a persona
 

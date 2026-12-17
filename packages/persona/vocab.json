@@ -52,7 +52,7 @@
           "description": "the persona this one is worn on, whose text and documents come first; it may be kept in another store, which whoever wears this one reads it from"
         }
       },
-      "description": "instructions an agent runs with: the doc body on the same entity is the instruction text"
+      "description": "instructions an agent runs with: the doc body on the same entity is the instruction text, and its doc title is its name as an actor, short and read after \"by\" (\"by Shep\")"
     },
     "runs": {
       "$id": "urn:uuid:0ce3af4d-fc17-4486-9d37-f4f9f6df1437",
@@ -248,7 +248,7 @@
     },
     "persona": {
       "$id": "urn:uuid:f6028db6-760b-413e-8a89-d8f398b491a0",
-      "description": "instructions an agent runs with: the doc body on the same entity is the instruction text",
+      "description": "instructions an agent runs with: the doc body on the same entity is the instruction text, and its doc title is its name as an actor, short and read after \"by\" (\"by Shep\")",
       "with": {
         "doc": true
       },

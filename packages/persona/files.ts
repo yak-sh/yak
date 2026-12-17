@@ -181,16 +181,31 @@ export let personaFiles = async (g: Graph): Promise<Files> => {
       let own = await everyone(home)
       let whole = heard(own ? fold(w, own) : w)
       let name = slug(named.get(eidOf(p)) ?? id(p))
-      let title = str(comp(p, DOC)[TITLE])
       files.push({
         path: `${dir}/personas/${name}.md`,
-        text: `---\nname: ${name}\ndescription: ${JSON.stringify(title)}\n` +
+        text:
+          `---\nname: ${name}\ndescription: ${
+            JSON.stringify(described(comp(p, DOC)))
+          }\n` +
           `---\n${head(p)}\n\n${render(base ? beside(whole, base) : whole)}`,
       })
     }
   }
   let roots = [...new Set(homes.values())].map((r) => `${r}/.tasks`)
   return { files, roots, said }
+}
+
+/** What a persona's agent file says it is: its title, which is its name as
+ * an actor ("by Shep"), then the first sentence of its text, so a harness
+ * choosing an agent reads what it does. */
+/// described({ title: 'Gleaner', body: 'You read the news. You file ideas.' })
+///   -> 'Gleaner — You read the news.'
+/// described({ title: 'Coder' }) -> 'Coder'
+export let described = (doc: Comp): string => {
+  let title = str(doc[TITLE])
+  let first = str(doc.body).trim().split('\n')[0].match(/^.*?[.!?](?=\s|$)/)
+    ?.[0] ?? ''
+  return first ? `${title} — ${first}` : title
 }
 
 // What an owned directory holds now: its AGENTS.md and its personas. Owned
