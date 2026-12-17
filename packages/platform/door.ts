@@ -430,6 +430,14 @@ export type QueryVocab = () => Promise<Vocab>
 
 let GRAPH_WAIT = 10_000
 
+/** How long a write waits for its receipt. A write is never cancelled: its one
+ * send commits whether or not anyone still listens. A Store that restarts onto
+ * a deploy's code, or whose directory does, can hold a write's directory reads
+ * for 15 s before it commits (checks/printbound-photo-proof, Dec 17). Waiting
+ * out that restart answers the write with its receipt instead of a 504 that
+ * says nothing was confirmed. */
+let WRITE_WAIT = 30_000
+
 /** What a request waiting on an app's store waits as (`doorOf`), with what it
  * asked: `<store> <path>`. */
 let STORE_WAIT = 'store_wait'
@@ -858,7 +866,7 @@ export let storeOf = (
           })
           return sent
         },
-        GRAPH_WAIT,
+        write ? WRITE_WAIT : GRAPH_WAIT,
         (ms) => {
           let error = Error(
             'The Store did not answer its graph request in time',

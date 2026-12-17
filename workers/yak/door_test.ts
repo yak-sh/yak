@@ -146,6 +146,7 @@ test('a queued graph read gives up while an unconfirmed write keeps its receipt'
   let write = store('/apply', { method: 'POST', body: '[]' })
   await time.advance(10_000)
   assertEquals((await read).status, 504)
+  await time.advance(20_000)
   let unconfirmed = await write
   assertEquals(unconfirmed.status, 504)
   assertEquals(
@@ -157,6 +158,28 @@ test('a queued graph read gives up while an unconfirmed write keeps its receipt'
   assertEquals(await arrived[1].text(), '[]')
   late.resolve(Response.json([]))
   assertEquals(arrived.length, 2)
+})
+
+test('a write its Store commits after a restart answers with its receipt', async () => {
+  let time = clock()
+  let late = Promise.withResolvers<Response>()
+  let store = door(
+    {
+      idFromName: (name) => name,
+      get: () => ({ fetch: () => late.promise }),
+    },
+    'ada/cookbook',
+    { eid: 'app', access: 'private' },
+    undefined,
+    undefined,
+    time,
+  )
+  let write = store('/apply', { method: 'POST', body: '[]' })
+  await time.advance(15_000)
+  late.resolve(Response.json({ ok: true, aliases: {}, bundles: [] }))
+  let answer = await write
+  assertEquals(answer.status, 200)
+  assertEquals((await answer.json()).ok, true)
 })
 
 for (let headers of [false, true]) {
