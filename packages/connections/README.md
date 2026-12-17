@@ -100,10 +100,10 @@ them.
   and only when the service says something other than the mark already there.
   `standing` computes from them how a connection stands, which its card says:
   Connected once a call worked, Connecting… while a new credential waits on its
-  check, Not Tried Yet where there is no check and no call yet, and Not
-  Connected with no credential or the service's refusal. Nothing else says how a
-  connection stands: a reconnect button, a blocker and a key box read the same
-  credential and marks.
+  check, Saved where there is no check and no call yet, and Not Connected with
+  no credential or the service's refusal. Nothing else says how a connection
+  stands: a reconnect button, a blocker and a key box read the same credential
+  and marks.
 - `asks` is the relation on an @yaks/edge link from a task to the connection it
   asks a person for. The task shows the box the key is pasted in while the
   connection holds no key or its service refused the one it holds, and is

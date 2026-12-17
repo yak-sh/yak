@@ -18,7 +18,7 @@ let match = parse('.connection .connection.integration .secret.name')
 let words = {
   connected: 'Connected',
   connecting: 'Connecting…',
-  untried: 'Not Tried Yet',
+  untried: 'Saved',
   unconnected: 'Not Connected',
 }
 
