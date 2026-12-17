@@ -3,6 +3,7 @@ import { metadata as readMetadata } from '@yaks/client'
 import { WriteRefused } from '@yaks/sync'
 import { STATUS } from '@yaks/graph/errors'
 import { appClient } from './app-client.ts'
+import { held } from './hold.ts'
 import { router as routes } from '@yaks/client/router'
 import { mint } from '@yaks/graph/identity'
 import { decode, stringify } from '@yaks/vocab/wire'
@@ -351,8 +352,11 @@ export let store = (base, {
   // A read is asked again while it has no answer, so a page that loads as
   // the connection drops, or as its store starts after a deploy, gets its
   // rows once they come, not an empty page.
+  // A read asked while the page is held for its first paint holds it until
+  // its answer is in (@yaks/platform/hold `held`), so the page first shows
+  // drawn from it, never from defaults that its answer then replaces.
   let rawAsk = (path, init, read = READ) =>
-    init ? once(path, init) : again(() => once(path), read)
+    init ? once(path, init) : held(again(() => once(path), read))
   // The store's words: each component it declares, by name, its documents
   // (`vocab.json`) merged. Asked once, and again after a failure.
   let vocabulary, definitions, documents
@@ -591,8 +595,31 @@ export let store = (base, {
   // `draw(rows, state)`: `state` is `{status, offline, refused?}`, status
   // `loading`, `cached` (an earlier answer, catching up), `live` or
   // `refused`, so a page says "none yet" only once it is known.
+  // A subscription's first answer holds the first paint as a read does. The
+  // draw keeps its arity: one that takes `state` is told when only it changes.
   /** @type {(filter: string, draw: (rows: any, state: { status: 'loading' | 'cached' | 'live' | 'refused', offline: boolean, refused?: string }) => void) => (() => void) & { ready: Promise<any> }} */
-  let subscribe = client.subscribe
+  let subscribe = (filter, draw) => {
+    let drew = Promise.withResolvers()
+    let off = client.subscribe(
+      filter,
+      draw.length < 2
+        ? (rows) => (drew.resolve(), draw(rows))
+        : (rows, state) => (drew.resolve(), draw(rows, state)),
+    )
+    held(Promise.race([drew.promise, off.ready]).catch(() => {}))
+    return off
+  }
+  // And a watch's (`useRows`), once its listeners first hear rows.
+  let watch = (filter) => {
+    let handle = client.watch(filter)
+    held(
+      new Promise((heard) => {
+        let off = handle.subscribe(() => (off(), heard()))
+        handle.first.then(heard, heard)
+      }),
+    )
+    return handle
+  }
   let upload =
     /** @type {ReturnType<typeof import('@yaks/blob/browser').uploading>} */ (
       // In parts whatever its size: a connection that fails a file sent whole
@@ -707,7 +734,7 @@ export let store = (base, {
     prepareEdits: client.prepareEdits,
     syncStatus: (element) => bindSync(client.outbox, element, events, apply),
     outbox: client.outbox,
-    watch: client.watch,
+    watch,
     readOnce: query,
     close,
     me,

@@ -15,6 +15,7 @@ let page = (head = '') => {
     timers.push({ at: clock + ms, run, id: ++ids })
     return ids
   }
+  let win: Record<string | symbol, unknown> = { MutationObserver }
   new Function(
     'window',
     'document',
@@ -23,7 +24,7 @@ let page = (head = '') => {
     'requestAnimationFrame',
     holdProgram,
   )(
-    { MutationObserver },
+    win,
     document,
     later,
     (id: number) => timers = timers.filter((t) => t.id != id),
@@ -53,6 +54,11 @@ let page = (head = '') => {
   return {
     to,
     sheet,
+    // What the store's client does with a read it asks (`held`).
+    hold: (promise: Promise<unknown>) => {
+      let hold = win[Symbol.for('yaks.hold')]
+      if (typeof hold == 'function') hold(promise)
+    },
     parsed: () => document.dispatchEvent(new Event('DOMContentLoaded')),
     seen: () =>
       document.documentElement.style.getPropertyValue('visibility') !=
@@ -85,6 +91,48 @@ test('a sheet that never arrives holds it no longer than three seconds', async (
   let p = page()
   p.parsed()
   p.sheet('lost.css')
+  await p.to(2990)
+  equal(p.seen(), false)
+  await p.to(3000)
+  equal(p.seen(), true)
+})
+
+test('what the page asks its store as it starts holds it until the answer is in', async () => {
+  let p = page()
+  let answer = Promise.withResolvers<void>()
+  p.hold(answer.promise)
+  p.parsed()
+  await p.to(800)
+  equal(p.seen(), false)
+  answer.resolve()
+  await p.to(820)
+  equal(p.seen(), true)
+})
+
+test('a refused read lets the page show as an answer does', async () => {
+  let p = page()
+  let answer = Promise.withResolvers<void>()
+  p.hold(answer.promise)
+  p.parsed()
+  answer.reject(new Error('refused'))
+  await p.to(20)
+  equal(p.seen(), true)
+})
+
+test('a read asked after the page shows holds nothing', async () => {
+  let p = page()
+  p.parsed()
+  await p.to(20)
+  equal(p.seen(), true)
+  p.hold(new Promise(() => {}))
+  await p.to(500)
+  equal(p.seen(), true)
+})
+
+test('a read that never answers holds it no longer than three seconds', async () => {
+  let p = page()
+  p.hold(new Promise(() => {}))
+  p.parsed()
   await p.to(2990)
   equal(p.seen(), false)
   await p.to(3000)

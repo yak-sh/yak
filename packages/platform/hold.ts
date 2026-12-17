@@ -14,6 +14,14 @@
  * and never longer than `LONGEST`: a sheet that never arrives costs the page
  * its look, not its content.
  *
+ * What the page asks its store as it starts holds it the same way (`held`):
+ * an app draws its chrome from its rows (a space's name, its accent, its
+ * icon), and a page shown before they come paints defaults, then repaints
+ * them (T-8003). The store's client hands each read and each subscription's
+ * first answer to the hold while the page is out of sight, so the first
+ * thing a person sees is the page drawn from them. One asked after the page
+ * shows is content filling in, and holds nothing.
+ *
  * It runs inline at the page's start, before its first frame, and hides the
  * page through its root's own style, which a page's Content-Security-Policy
  * leaves to scripts it admits.
@@ -32,11 +40,24 @@ export let holdProgram: string = `(() => {
   let sheets = () => doc.querySelectorAll('link[rel~=stylesheet i][href]:not([rel~=alternate i], [disabled])')
   // A sheet in before this ran (one the parser held for) said so already.
   let done = new WeakSet([...sheets()].filter((link) => link.sheet))
-  let pending = () => [...sheets()].some((link) => !done.has(link))
+  // What the page has asked of its store and not yet heard (\`held\`).
+  let asked = 0
+  let pending = () => asked > 0 || [...sheets()].some((link) => !done.has(link))
   let shown = false
+  let key = Symbol.for('yaks.hold')
+  window[key] = (promise) => {
+    if (shown) return
+    asked++
+    let heard = () => {
+      asked--
+      check()
+    }
+    Promise.resolve(promise).then(heard, heard)
+  }
   let show = () => {
     if (shown) return
     shown = true
+    delete window[key]
     clearTimeout(longest)
     watch.disconnect()
     for (let type of ['load', 'error']) doc.removeEventListener(type, heard, true)
@@ -62,3 +83,13 @@ export let holdProgram: string = `(() => {
     check()
   }, { once: true })
 })()`
+
+/** Keep an app page out of sight until `promise` settles, while it is still
+ * held for its first paint (`holdProgram`): a read of the page's store, or a
+ * subscription's first answer. Anywhere else, and once the page shows, it
+ * does nothing. Answers `promise`. */
+export let held = <T>(promise: Promise<T>): Promise<T> => {
+  let hold = (globalThis as Record<symbol, unknown>)[Symbol.for('yaks.hold')]
+  if (typeof hold == 'function') hold(promise)
+  return promise
+}
