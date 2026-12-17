@@ -1,0 +1,101 @@
+[
+  {
+    "entity": {
+      "eid": "24c10708-b59c-4ebd-8c2f-c937ec9544a7"
+    },
+    "doc": {
+      "title": "The good pancakes"
+    },
+    "recipe": {
+      "category": "Breakfast",
+      "serves": "4 (12 pancakes)",
+      "duration": "25 min (10 prep + 15 cook)",
+      "ingredients": "250 g AP flour\n2 tbsp sugar\n2 tsp baking powder\n1/2 tsp baking soda\n3/4 tsp salt\n400 ml buttermilk\n2 eggs\n50 g melted butter",
+      "steps": "Whisk the dry ingredients in one bowl, the wet in another.\nCombine with as few strokes as you can manage. Lumps are correct.\nRest the batter 10 min while the pan heats over medium-low.\nCook until bubbles open on the surface and stay open, then flip once.",
+      "notes": "A rested batter and a patient pan. Rushing the heat gives you raw middles and burnt faces. — Ana"
+    }
+  },
+  {
+    "entity": {
+      "eid": "56d7e95c-f996-4fb5-9c97-c8c688dc7ed2"
+    },
+    "doc": {
+      "title": "Charred Broccoli with Anchovy"
+    },
+    "recipe": {
+      "category": "Sides",
+      "serves": "4",
+      "duration": "25 min (5 prep + 20 cook)",
+      "ingredients": "600 g broccoli, cut into long spears\n4 anchovy fillets\n3 cloves garlic, sliced\n60 ml olive oil\nChilli flakes\nLemon, to finish",
+      "steps": "Heat oven to 230C/450F.\nToss the broccoli in half the oil and a good pinch of salt. Roast 15-18 min until properly charred at the edges.\nMeanwhile melt the anchovies into the rest of the oil over low heat with the garlic and chilli.\nPour the warm dressing over the hot broccoli and finish with lemon.",
+      "notes": "Nobody will identify the anchovy. They will only notice the dish tastes complete."
+    }
+  },
+  {
+    "entity": {
+      "eid": "15037439-a1d2-476c-90cd-54c4e2597283"
+    },
+    "doc": {
+      "title": "Overnight Oats",
+      "body": ""
+    },
+    "recipe": {
+      "category": "Breakfast",
+      "serves": "1",
+      "duration": "5 min + overnight",
+      "ingredients": "45 g rolled oats\n120 ml milk or yoghurt\n1 tbsp chia seeds\n1 tsp honey or maple\nPinch of salt\nFruit, to finish",
+      "steps": "Stir everything except the fruit together in a jar.\nRefrigerate overnight, or at least 4 hours.\nAdd the fruit in the morning, not the night before.",
+      "notes": ""
+    }
+  },
+  {
+    "entity": {
+      "eid": "65b38c79-3e89-47dd-a124-efe72cde6cd0"
+    },
+    "doc": {
+      "title": "Grandma's lemon cake"
+    },
+    "recipe": {
+      "category": "Baking",
+      "serves": "10",
+      "duration": "1 hr (15 prep + 45 cook)",
+      "ingredients": "200 g caster sugar\n3 eggs\n180 ml olive oil\n120 ml whole milk\nZest of 2 lemons + 60 ml juice\n250 g AP flour\n2 tsp baking powder\n3/4 tsp salt",
+      "steps": "Heat oven to 175C/350F. Line a 23 cm tin.\nWhisk sugar and eggs until pale and thick, about 3 min.\nStream in the oil, then the milk, lemon juice and zest.\nFold in the dry ingredients until just combined; stop while it still looks slightly rough.\nBake 40-45 min until a skewer comes out clean. Cool in the tin 10 min.",
+      "notes": "Use an olive oil you would happily eat on bread. A harsh one carries straight through."
+    }
+  },
+  {
+    "entity": {
+      "eid": "06ab3e70-c772-4176-9f1a-918c190f96b3"
+    },
+    "doc": {
+      "title": "Tuesday soup",
+      "body": ""
+    },
+    "recipe": {
+      "category": "Soups",
+      "serves": "4",
+      "duration": "35 min (10 prep + 25 cook)",
+      "ingredients": "2 tins (800 g) whole peeled tomatoes\n1 onion, sliced thin\n4 cloves garlic, smashed\n60 ml olive oil\n1 tsp sugar\n500 ml stock or water\nSmall handful basil\nSalt to taste",
+      "steps": "Cook the onion gently in the oil with a good pinch of salt until soft and sweet, about 10 min. Do not brown it.\nAdd the garlic and cook one minute more.\nCrush the tomatoes in by hand, add the sugar, and simmer 15 min.\nAdd stock, blend smooth, then tear in the basil off the heat.\nTaste for salt twice. It always needs more than you think.",
+      "notes": "Tinned whole tomatoes are better than chopped."
+    }
+  },
+  {
+    "entity": {
+      "eid": "5dd30e64-cc74-46f6-b321-d77b653c7866"
+    },
+    "doc": {
+      "title": "Sunday Roast Chicken",
+      "body": ""
+    },
+    "recipe": {
+      "category": "Mains",
+      "serves": "4",
+      "duration": "1 hr 30 min (20 prep + 70 cook)",
+      "ingredients": "1 whole chicken, ~1.8 kg\n1 lemon, halved\n1 head garlic, halved crosswise\nSmall bunch thyme\n30 g softened butter\n1 tsp flaky salt\nFreshly ground black pepper\n500 g potatoes, halved",
+      "steps": "Take the chicken out of the fridge an hour before it goes in the oven. Pat it very dry.\nHeat the oven to 220C/425F.\nRub the butter over the skin, season heavily with salt and pepper, and put the lemon, garlic and thyme in the cavity.\nSit the chicken on the potatoes in a roasting tin. Roast 20 min at high heat, then drop to 190C/375F for 50 min more.\nRest it, uncovered, for 20 minutes before carving. This is not optional.",
+      "notes": "The resting time is what makes it juicy. Tip the resting juices back over the carved meat."
+    }
+  }
+]
