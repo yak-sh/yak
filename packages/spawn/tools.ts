@@ -111,7 +111,7 @@ export let cliOf = (provider: Comp | undefined): boolean =>
 
 let automatic = async (
   g: Graph,
-  ask: { model: string; work: Work },
+  ask: { model: string; work: Work; realtime?: boolean },
   now: number,
   defaultCodex?: string,
 ) => {
@@ -127,7 +127,7 @@ let automatic = async (
     return offeredTo(g, cli, now, defaultCodex)
   }))
   let accounts = eligible.flat()
-  let choice = await best(g, accounts, now, readUsage)
+  let choice = await best(g, accounts, now, readUsage, ask.realtime)
   if (!choice) {
     throw new CallError(
       'provider',
@@ -457,6 +457,8 @@ export let runs = (
         )
       }
       let effort = str(args.effort)
+      // Forced work is realtime: it may start over pace, never past a limit.
+      let realtime = args.force === true
       let work = (str(args.work) || 'code') as Work
       let grade = (str(args.tier) || str(args.grade) || WORK[work]) as Grade
       let routed = !provider && !model
@@ -490,7 +492,7 @@ export let runs = (
           let { env } = await box()
           let { using, spent } = await subscriptionUsing(
             graph,
-            { grade, work },
+            { grade, work, ...realtime ? { realtime } : {} },
             NATIVE_SUBSCRIPTIONS,
             now,
             readUsage,
@@ -505,7 +507,7 @@ export let runs = (
           let { env } = await box()
           let choice = await automatic(
             graph,
-            { model, work },
+            { model, work, realtime },
             now,
             accountHome('codex', env.get),
           )
@@ -523,6 +525,7 @@ export let runs = (
             account ? rows.filter((b) => b.entity.eid == account) : rows,
             now,
             readUsage,
+            realtime,
           )
           if (choice?.full) throw new CallError('account', spentPlan(choice))
           account = choice?.eid ?? account
@@ -573,6 +576,7 @@ export let runs = (
                 ...(model ? { model } : {}),
                 ...(effort ? { effort } : {}),
                 ...(account ? { account } : {}),
+                ...realtime ? { realtime } : {},
               },
             },
             { entity: { eid: task }, claim: { session } },

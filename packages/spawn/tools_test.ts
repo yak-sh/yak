@@ -383,6 +383,58 @@ test('spawns skip spent windows and refuse exhausted choices before claiming the
   assertEquals((await g.get([other], ['claim']))[0].claim, undefined)
 })
 
+test('a forced spawn starts over pace as realtime work, never past a limit', async () => {
+  let { g } = host()
+  let claude = identityEid('provider', ['claude'])
+  let model = identityEid('model', ['routed'])
+  let task = mint(), other = mint()
+  let home = '/u/.claude-jeff'
+  let account = accountEid(home)
+  let meter = limitEid(claude, 10080, account)
+  let now = Date.now()
+  let week = (used: number) => ({
+    entity: { eid: meter },
+    rate_limit: {
+      account,
+      provider: claude,
+      used,
+      window: 10080,
+      at: new Date(now - 60_000).toISOString(),
+      resets: new Date(now + 48 * 3_600_000).toISOString(),
+      overage: false,
+    },
+  })
+  await g.apply([
+    { entity: { eid: model }, model: { name: 'routed', grade: 'strong' } },
+    { ...link(claude, 'serves', model), serves: { name: 'routed' } },
+    {
+      entity: { eid: claude },
+      provider: { name: 'claude', transport: 'process' },
+    },
+    {
+      entity: { eid: account },
+      account: { provider: claude, home, offered: true },
+    },
+    week(90),
+    ...[task, other].map((eid) => ({ entity: { eid }, task: {} })),
+  ])
+  let spawn = (args: Record<string, unknown>) =>
+    through(g, 'session_spawn', { provider: claude, ...args })
+  await assertRejects(() => spawn({ task }), Error, 'plan capacity')
+  await spawn({ task, force: true })
+  let session = String(
+    comp((await g.get([task], ['claim']))[0], 'claim')?.session,
+  )
+  let [request] = await g.read(line`.entry.session=${session} .using *`)
+  assertEquals(comp(request, 'using')?.realtime, true)
+  await g.apply([week(100)])
+  await assertRejects(
+    () => spawn({ task: other, force: true }),
+    Error,
+    'plan capacity',
+  )
+})
+
 test('a duration is what a person says', () => {
   assertEquals(every('45m', 0), 45 * 60_000)
   assertEquals(every('2h', 0), 2 * 3600_000)

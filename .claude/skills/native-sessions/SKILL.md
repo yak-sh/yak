@@ -111,6 +111,9 @@ pinned one, else the one whose plan has the most usage left (@yaks/model
 `route`, over the `rate_limit` readings), else that row's `using`. The
 session's first input records the choice and why as
 `using{provider, model, why}`, and a session that names a model keeps it.
+A spawn over pace waits for an account under it; `yak session spawn T-… --force`
+(`force: true`) starts it now as realtime work, for a person waiting on it, and
+still never past a limit or into credits.
 `yak model pin <model>` pins the default to one routed model and
 `yak model pin --clear` resumes routing; a pin moves heal's fixers too.
 `yak model list` is the configured

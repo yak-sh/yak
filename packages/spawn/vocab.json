@@ -72,6 +72,10 @@
           "type": "string",
           "description": "the account the named provider's CLI signs in with, by id or directory. A tier picks a subscription with verified capacity and keeps its selection while the account remains eligible"
         },
+        "force": {
+          "type": "boolean",
+          "description": "start the run even when every account is over its weekly pace, as realtime work a person is waiting on (`using.realtime`); it still never runs past a weekly or five-hour limit or spends credits"
+        },
         "instruction": {
           "type": "string",
           "description": "additional instructions beside the task body, which is the agent’s spec"
