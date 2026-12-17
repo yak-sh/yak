@@ -92,6 +92,7 @@ lists named parts. For example, use
 | Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |
 | Feedback                 | `Notice` beside the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                              |
+| Markdown text            | `markdown(text)` from `@yaks/ui/prose`, as an Operator's replies are drawn.                                                                                                  |
 
 The parts are how a screen looks. What it does comes from `@yaks/ux`, so an app
 never writes its own scrolling, draft keeping or Enter handling:
