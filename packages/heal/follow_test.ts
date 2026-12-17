@@ -1879,6 +1879,31 @@ test('heal waits for tier capacity and retries a lost-capacity race', async () =
     f.close()
   }
 })
+let overPace = await fixture({
+  now: () => Date.parse('2026-12-17T12:00:00Z'),
+  subscriptionAvailable: (using) => Promise.resolve(using.realtime === true),
+})
+await put(overPace.g, [{
+  entity: { eid: HARNESS },
+  using: { grade: 'strong', work: 'code' },
+}])
+test('a blocking bug starts its fixer as realtime work over weekly pace', async () => {
+  let f = overPace
+  try {
+    await f.run()
+    equal(await count(f.g, 'fixer'), 0)
+    await put(f.tracker, [{
+      entity: { eid: bug },
+      bug: { hits: 9, days: { '2026-12-16': 4, '2026-12-17': 5 } },
+    }])
+    await f.run()
+    equal(await count(f.g, 'fixer'), 1)
+    let [input] = await rows(f.g, 'entry')
+    equal(comp(input, 'using').realtime, true)
+  } finally {
+    f.close()
+  }
+})
 let resolvedSettled = await settledCase()
 await put(resolvedSettled.f.tracker, [{
   entity: { eid: bug },

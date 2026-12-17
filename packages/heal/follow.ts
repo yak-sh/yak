@@ -12,6 +12,7 @@ import { absent, and, eq, fields, list, present } from '@yaks/query'
 import { handing } from '@yaks/session'
 import { remoteBug } from '@yaks/tracker'
 import { active, fixing, live, type Options } from './fix.ts'
+import { blocking } from './fault.ts'
 
 // Only the platform's tracker records failures in people's apps (tagged
 // `source: app`); archiving the bug there leaves the owner's record alone.
@@ -139,6 +140,7 @@ export let follow = (
   scope?: string,
 ) => Promise<Settle> => {
   let decide = fixing(g, options)
+  let now = () => (options.now ?? Date.now)()
   // What a decision reads off a task, never its computed components.
   let parts = [
     'task',
@@ -424,6 +426,7 @@ export let follow = (
             task,
             bug: evidence,
             hits: Number(comp(bug, 'bug')?.hits ?? 0),
+            blocking: blocking(comp(bug, 'bug'), now()),
             reopen,
             opening: str(comp(bug, 'regressed')?.at),
             open: true,
@@ -462,6 +465,7 @@ export let follow = (
           task,
           bug: evidence,
           hits: Number(comp(bug, 'bug')?.hits ?? 0),
+          blocking: blocking(comp(bug, 'bug'), now()),
           handed: !!session,
           last: last(bug, url, scope),
           writes: [task, link(eid, 'about', evidence)],
