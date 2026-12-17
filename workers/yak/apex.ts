@@ -21,6 +21,7 @@ import * as billing from './billing.ts'
 import * as budget from './budget.ts'
 import * as comp from './comp.ts'
 import * as freeSpaces from './free-spaces.ts'
+import * as inviteCredit from './invite-credit.ts'
 import * as browse from './browse.ts'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
@@ -333,6 +334,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
   }
   if (path == '/api/comp') return comp.fetch(req, env)
   if (path == '/api/spaces') return freeSpaces.fetch(req, env)
+  if (path == '/api/invite-credit') return inviteCredit.fetch(req, env)
   // A page of ours in Cloudflare's browser, for the platform's test accounts
   // (browse.ts, T-1637), before the connector for the same reason as the fee's.
   if (path == browse.PATH || path == browse.ADMIN_PATH) {

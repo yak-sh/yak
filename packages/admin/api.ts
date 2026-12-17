@@ -627,6 +627,23 @@ export let setFreeSpaces = (
 ): Promise<FreeSpaces> =>
   said(posted(apex('/api/spaces'), { ...of, spaces }, session))
 
+/** A sign-up credited by hand to who invited them (workers/yak
+ * invite-credit.ts), as an invite link would have: the month it owes comes
+ * when they build, or at once if they already have. Only an owner of the
+ * `yak` space is answered. */
+export type InviteCredit = {
+  credited: boolean
+  inviter: string | null
+  already?: boolean
+  rewarded?: boolean
+}
+export let creditInvite = (
+  session: string,
+  invitee: string,
+  inviter: string,
+): Promise<InviteCredit> =>
+  said(posted(apex('/api/invite-credit'), { invitee, inviter }, session))
+
 /** The support threads people open with feedback (workers/yak
  * support-door.ts), each with `text`, the thread as Shep reads it. Only
  * an owner of the `yak` space is answered. */

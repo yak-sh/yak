@@ -1598,6 +1598,31 @@
         "reason"
       ]
     },
+    "admin_credit": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "noun": "admin",
+      "verb": "credit",
+      "title": "Credit a sign-up to the person who invited them",
+      "description": "Record who invited somebody who signed up without the invite link, the way the link would have: the inviter earns the free month of the Plus plan when the newcomer builds their first app, or at once if they already have. A sign-up already credited stays as it is. Only an owner of the yak space may give a credit, and it is recorded as the account used; pass the owner's own account when they asked for it.\n\n  yak admin credit john@example.com matt@example.com",
+      "input": {
+        "invitee": {
+          "type": "string",
+          "description": "who signed up, by their email address"
+        },
+        "inviter": {
+          "type": "string",
+          "description": "who invited them, by their email address"
+        },
+        "as": {
+          "type": "string",
+          "description": "the yaks.app account to use, matched by email address or local part. Defaults to admin@bot.yak.sh"
+        }
+      },
+      "openWorld": true,
+      "positional": ["invitee", "inviter"]
+    },
     "admin_spaces": {
       "tool": true,
       "destructive": false,

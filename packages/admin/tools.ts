@@ -42,6 +42,7 @@ import {
   callsNow,
   close,
   compNow,
+  creditInvite,
   doomedIn,
   feeNow,
   firstsNow,
@@ -902,6 +903,27 @@ export let runs = (
         } create another.`
         : ''
       return [said(call, `${who}: ${now.spaces} free spaces${room}`)]
+    }),
+
+    admin_credit: verb(async (call) => {
+      let a = argsOf(call)
+      let invitee = word(a, 'invitee'), inviter = word(a, 'inviter')
+      if (!invitee) throw new CallError('invitee', 'name who signed up')
+      if (!inviter) throw new CallError('inviter', 'name who invited them')
+      let at = await writing(a)
+      let now = await creditInvite(at.bearer, invitee, inviter)
+      return [said(
+        call,
+        now.already
+          ? `${invitee} was already credited${
+            now.credited ? ` to ${inviter}` : ' to someone else'
+          }.`
+          : `${invitee} is credited to ${inviter}; ${
+            now.rewarded
+              ? 'they have built, so the month is given'
+              : 'the month comes when they build their first app'
+          }.`,
+      )]
     }),
 
     // The server answers support threads only to the account's seat in yak.
