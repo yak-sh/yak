@@ -17,6 +17,7 @@ type Manifest = RuntimeManifest & {
   dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
   yaksRenderer?: Renderer
+  yaksSheets?: Record<string, string[]>
   workspaces?: string[]
 }
 type Member = {
@@ -238,12 +239,16 @@ export let catalog = async (
     let files = ordered(member.files)
     let resources = ordered({ ...member.resources, ...generated[name] })
     let renderer = member.manifest.yaksRenderer
+    let sheets = member.manifest.yaksSheets
     out[name] = {
       files,
       resources,
       dependencies,
       ...(renderer && { renderer }),
-      version: await digest(JSON.stringify({ files, resources, renderer })),
+      ...(sheets && { sheets }),
+      version: await digest(
+        JSON.stringify({ files, resources, renderer, sheets }),
+      ),
     }
   }
   return ordered(out)

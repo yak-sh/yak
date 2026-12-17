@@ -22,7 +22,9 @@ let page = (title: string): string =>
 `
 
 // The page asks for the kit itself: `wearStock` links @yaks/ui's sheet ahead
-// of theme.css before anything is drawn. The platform adds no CSS to a page.
+// of theme.css before anything is drawn. A served release links that sheet in
+// the page's head already (@yaks/platform/asset-url `withSheets`), so the
+// first paint wears it.
 let kitModule = `import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { AppShell, Button } from '@yaks/ui'

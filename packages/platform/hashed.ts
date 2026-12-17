@@ -40,6 +40,7 @@ import {
   packageKey,
   packageLater,
   packageLinks,
+  packageName,
   scriptLater,
   scriptLinks,
   Unexported,
@@ -132,6 +133,47 @@ export type Hashed = {
    * that pinned too little: what it pinned that its package.json still
    * allows, and the rest as the registry resolves it. */
   lock?: string
+  /** Each stylesheet a toolkit module links when it runs, by the module's
+   * address in the map (`sheetsOf`), which a page reaching it links in its
+   * head (./asset-url.ts `assetMaps`). */
+  sheets?: Record<string, string[]>
+}
+
+/** Each stylesheet the toolkit packages of `packages` link when one of their
+ * modules runs (@yaks/esbuild `Toolkit.sheets`), by that module's address
+ * in `imports`, each at its file in its package's home under `MODULES_AT`
+ * on `origin`, where the module's own `import.meta.url` finds it.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { packageKey, packageName } from '@yaks/esbuild/file'
+ * let kit = { files: {}, dependencies: {}, version: 'v', sheets: { './stock': ['./k.css'] } }
+ * let base = await packageName(packageKey('@yaks/ui', 'v'))
+ * assertEquals(
+ *   await sheetsOf([['@yaks/ui', 'v', kit]], { '@yaks/ui/stock': 'https://y/__m/s.js' }, 'https://y'),
+ *   { 'https://y/__m/s.js': [`https://y/__m/${base}/k.css`] },
+ * )
+ * ```
+ */
+export let sheetsOf = async (
+  packages: Pinned[],
+  imports: Record<string, string>,
+  origin: string,
+): Promise<Record<string, string[]>> => {
+  let out: Record<string, string[]> = {}
+  for (let [name, version, toolkit] of packages) {
+    let declared = Object.entries(toolkit?.sheets ?? {})
+    if (!declared.length) continue
+    let base = await packageName(packageKey(name, version))
+    for (let [subpath, files] of declared) {
+      let at = imports[subpath == '.' ? name : name + subpath.slice(1)]
+      if (!at) continue
+      out[at] = files.map((file) =>
+        `${origin}${MODULES_AT}${base}/${file.replace(/^\.\//, '')}`
+      )
+    }
+  }
+  return out
 }
 
 // What names a module in a server upload's pack, by its node in a release's
@@ -676,6 +718,7 @@ export let hashedModules = async (
         ...standing,
         modules: Object.fromEntries(named),
         imports,
+        sheets: await sheetsOf(packages, imports, modules.origin),
         graph: Object.fromEntries(nodes.map((node) => [node, graph[node]])),
         later: { ...packagesOf(standing.later), ...ownLater },
       })
@@ -705,6 +748,7 @@ export let hashedModules = async (
       reach(graph, imports).map((node) => [node, graph[node] ?? []]),
     ),
     later: { ...packageLater(compiled, modules.origin), ...ownLater },
+    sheets: await sheetsOf(packages, imports, modules.origin),
   })
 }
 
@@ -739,7 +783,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
   }
   let { imports, subpaths, basis, graph, later, linking, server, loose } =
     hashed
-  let { batches } = hashed
+  let { batches, sheets } = hashed
   assets[IMPORTS] = {
     sha: '',
     original: '',
@@ -753,6 +797,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
     ...server ? { server } : {},
     ...loose && Object.keys(loose).length ? { loose } : {},
     ...batches && Object.keys(batches).length ? { batches } : {},
+    ...sheets && Object.keys(sheets).length ? { sheets } : {},
   }
   return assets
 }

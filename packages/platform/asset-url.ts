@@ -566,13 +566,66 @@ let reaches = (
   }).join('')
 }
 
+// The stylesheets a toolkit module links when it runs (fingerprint.ts
+// `Asset.sheets`, @yaks/ui/stock's kit), for each one the page's scripts
+// reach by static imports in its release's graph, as links: linked in the
+// head, the page paints in them once, where a module linking them after its
+// first paint restyled it, and the module finds them linked. The graph is the
+// release's own, not a pack's, since a pack holds the module inside it.
+let sheetsReached = (
+  html: string,
+  mount: string,
+  bare: string,
+  reserved: (path: string) => boolean,
+  base: string,
+  assets: Assets,
+): string[] => {
+  let record = assets[IMPORTS]
+  if (!record?.sheets || !record.graph) return []
+  let roots = scriptRefs(html).flatMap((ref) => {
+    let path = localAsset(ref, mount, bare, reserved, base)?.path
+    let at = path && decoded(path)
+    if (!at) return []
+    at = record.loose?.[at] ?? at
+    return assets[at]?.module ? [`./${at}`] : []
+  })
+  let sheets = reached(record.graph, record.imports ?? {}, roots)
+    .flatMap((node) => record.sheets![node] ?? [])
+  return [...new Set(sheets)]
+}
+
+/// withSheets('<head><link rel="stylesheet" href="t.css"></head>', ['k.css']) -> '<head><link rel="stylesheet" href="k.css"><link rel="stylesheet" href="t.css"></head>'
+/// withSheets('<head><title>x</title></head><body><style>b{}</style>', ['k.css']) -> '<head><title>x</title><link rel="stylesheet" href="k.css"></head><body><style>b{}</style>'
+/// withSheets('<head><link rel="stylesheet" href="k.css"></head>', ['k.css']) -> '<head><link rel="stylesheet" href="k.css"></head>'
+/** `page` with a link to each of `sheets` it does not link yet, ahead of its
+ * first stylesheet in its head, so its own sheets still win; at the end of
+ * its head where it has none there. */
+export let withSheets = (page: string, sheets: string[]): string => {
+  let tags = sheets
+    .filter((href) => !page.includes(`href="${esc(href)}"`))
+    .map((href) => `<link rel="stylesheet" href="${esc(href)}">`).join('')
+  if (!tags) return page
+  let end = page.search(/<\/head\s*>/i)
+  let first = page.search(
+    /<link\b[^>]*\brel\s*=\s*["']?[^"'>]*\bstylesheet\b[^>]*>|<style\b/i,
+  )
+  let at = first >= 0 && (end < 0 || first < end)
+    ? first
+    : end >= 0
+    ? end
+    : Math.max(0, page.search(/<script\b/i))
+  return page.slice(0, at) + tags + page.slice(at)
+}
+
 /** Keep a page's local modules with its release: an import map's local
  * targets and scopes move to it, and what the page's scripts import by
  * address is added to the page's import map (one written at the head when
  * the page has none), where the author's own entry for the same address
  * wins. A page of modules imports the store client by `client`, its name
  * below the app's `api/` (sheets.ts `client`), and asks for it beside the
- * map, so it arrives with the page's first module rather than after it. */
+ * map, so it arrives with the page's first module rather than after it.
+ * The stylesheets a toolkit module the page reaches links are linked in its
+ * head (`withSheets`). */
 export let assetMaps = (
   html: string,
   mount: string,
@@ -597,6 +650,7 @@ export let assetMaps = (
     assets,
   )
   let named = imports[`${mount}api/client.js`]
+  let sheets = sheetsReached(html, mount, bare, reserved, base, assets)
   let ahead = reaches(html, mount, bare, reserved, base, assets, imports)
   let preload = (map: Record<string, unknown>) =>
     (named && map[`${mount}api/client.js`] == named
@@ -652,14 +706,17 @@ export let assetMaps = (
     return whole.replace(body, mapJson(map)) +
       (first ? preload(map.imports as Record<string, unknown>) : '')
   })
-  if (merged || !Object.keys(imports).length) return page
+  if (merged || !Object.keys(imports).length) return withSheets(page, sheets)
   // Ahead of every module, and of any `<meta>` policy the head carries.
   let head = /<head\b[^>]*>/i.exec(page)
   let at = head ? head.index + head[0].length : page.search(/<script\b/i)
   let body = mapJson({ imports })
   generated?.(body)
-  return page.slice(0, at) + `<script type="importmap">${body}</script>` +
-    preload(imports) + page.slice(at)
+  return withSheets(
+    page.slice(0, at) + `<script type="importmap">${body}</script>` +
+      preload(imports) + page.slice(at),
+    sheets,
+  )
 }
 
 /** The elements whose address a page loads as a file of its release, and the

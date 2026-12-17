@@ -9,8 +9,11 @@
  * ```
  *
  * The sheet is one file the compiler writes beside this module
- * (wear-build.ts), so a page loads no part modules to get it. A page that
- * composes its own kit, theme or skin uses `@yaks/ui/wear`.
+ * (wear-build.ts), so a page loads no part modules to get it. package.json
+ * names it in `yaksSheets`, so a page served from a release whose scripts
+ * reach this module already links it in its head (@yaks/platform/asset-url
+ * `assetMaps`) and paints in it once; `wearStock` then finds it linked. A
+ * page that composes its own kit, theme or skin uses `@yaks/ui/wear`.
  *
  * @module
  */

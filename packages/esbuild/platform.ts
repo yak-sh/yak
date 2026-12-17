@@ -16,6 +16,11 @@ export type Toolkit = {
   /** Runtime text files, relative to the package root. */
   resources?: Record<string, string>
   renderer?: Renderer
+  /** The stylesheets an export links into the page when it runs, by its
+   * subpath (`./stock`), each a resource's path from the package root
+   * (`./wear-linen.css`): what a page that reaches it links in its head, so
+   * it paints once (package.json `yaksSheets`). */
+  sheets?: Record<string, string[]>
   version: string
 }
 

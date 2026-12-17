@@ -358,7 +358,7 @@ let withAssets = async (
   if (hashed) {
     let { imports, subpaths, basis, graph, later, linking, server, loose } =
       hashed
-    let { batches } = hashed
+    let { batches, sheets } = hashed
     files[IMPORTS] = await write(
       JSON.stringify({
         imports,
@@ -370,6 +370,7 @@ let withAssets = async (
         server,
         loose,
         batches,
+        sheets,
       }),
     )
     assets[IMPORTS] = {
@@ -385,6 +386,7 @@ let withAssets = async (
       ...server ? { server } : {},
       ...loose ? { loose } : {},
       ...batches ? { batches } : {},
+      ...sheets && Object.keys(sheets).length ? { sheets } : {},
     }
   }
   let folder = rootOf('', config)

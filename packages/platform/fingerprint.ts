@@ -61,6 +61,10 @@ export type Asset = {
    * script but one a compile finds, with that script (./hashed.ts
    * `Hashed.loose`), which a page's map names at its module. */
   loose?: Record<string, string>
+  /** At `IMPORTS`: each stylesheet a toolkit module links when it runs, by
+   * its node as in `graph` (./hashed.ts `Hashed.sheets`), which a page whose
+   * scripts reach it links in its head. */
+  sheets?: Record<string, string[]>
   /** At `IMPORTS`, for one page: its modules packed (./hashed.ts
    * `packFor`), which its scripts load in place of their own modules. */
   pack?: Pack

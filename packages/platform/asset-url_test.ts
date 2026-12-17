@@ -211,3 +211,37 @@ test('a release missing a file says where else the file is', () => {
       'then app_deploy again.',
   )
 })
+
+test("a page links the sheets its scripts' toolkit modules link, ahead of its own, so it paints once", () => {
+  let S = 'https://yaks.app/__m/s.js'
+  let K = 'https://yaks.app/__m/b/wear-linen.css'
+  let kit: Assets = {
+    ...assets,
+    'kit.js': { ...a, module: 'k' },
+    [IMPORTS]: {
+      ...a,
+      imports: { preact: P, '@yaks/ui/stock': S },
+      graph: {
+        './main.ts': ['./lib/n.ts'],
+        './lib/n.ts': ['preact'],
+        './kit.js': ['@yaks/ui/stock'],
+        [P]: [],
+        [S]: [],
+      },
+      sheets: { [S]: [K] },
+    },
+  }
+  let maps = (html: string, assets: Assets) =>
+    assetMaps(html, '/', '/', 'r', () => false, '/', null, () => true, assets)
+  let own = '<head><link rel="stylesheet" href="./theme.css"></head>'
+  let html = maps(own + '<script type="module" src="./kit.js"></script>', kit)
+  let links = [...html.matchAll(/rel="stylesheet" href="([^"]+)"/g)]
+    .map(([, href]) => href)
+  equal(links, [K, './theme.css'])
+  // A page that never reaches the kit links nothing more.
+  equal(
+    maps(own + '<script type="module" src="./main.ts"></script>', kit)
+      .includes(K),
+    false,
+  )
+})
