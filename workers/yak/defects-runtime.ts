@@ -102,6 +102,10 @@ export let observed = <T>(
       invoke(() => {
         let tags = {
           elapsed_ms: String(ms),
+          // What the caller still waited when it sent this: a request that
+          // arrived with under MARGIN left times out at once, its time spent
+          // before it came.
+          ...left == null ? {} : { left_ms: String(left) },
           waiting: tagged(waits, 'handler'),
           waited: tagged(waited, 'none'),
           server_timing: timing,
