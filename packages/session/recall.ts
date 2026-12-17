@@ -10,6 +10,7 @@ import { line } from '@yaks/query'
 import {
   earlierAnswer,
   emptyRecall,
+  type Held,
   type RecallAnswer,
 } from '@yaks/memory/earlier'
 import { type Clock, deadline, system } from '@yaks/fp'
@@ -61,18 +62,16 @@ export type Recall = {
   beside: Beside
 }
 
-// What `session`'s model no longer has in front of it: what was said in
-// another session, or in this one before its newest checkpoint.
-let unseen = async (g: Graph, session: Eid) => {
+// What `session`'s model still has in front of it: its own lines since its
+// newest checkpoint, or all of them where it has none.
+let holding = async (g: Graph, session: Eid): Promise<Held> => {
   let [cut] = g.vocab.comp('checkpoint')
     ? await g.read(
       line`.entry.session=${session}&.checkpoint&.order=-entry.seq&.limit=1&.fields=created.at`,
     )
     : []
   let at = cut && comp(cut, 'created').at
-  return at
-    ? line`(.entry.session!=${session})|(.created.at<${String(at)})`
-    : line`(.entry.session!=${session})`
+  return at ? { via: session, since: String(at) } : { via: session }
 }
 
 // The configured person names one entity for the life of a host, so it is
@@ -121,7 +120,7 @@ export let recall = (
       let ready = await deadline(
         (async () => ({
           by: by ?? await person(),
-          among: o.session ? await unseen(host.graph, o.session) : undefined,
+          held: o.session ? await holding(host.graph, o.session) : undefined,
         }))(),
         { wait, clock, failed: report },
         undefined,
@@ -138,7 +137,7 @@ export let recall = (
         wait: wait == null ? null : Math.max(0, wait - (clock.now() - begun)),
         clock: host.clock,
         failed: report,
-        ...ready.among ? { among: ready.among } : {},
+        ...ready.held ? { held: ready.held } : {},
       })
     } catch (error) {
       if (!report) throw error

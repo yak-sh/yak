@@ -253,9 +253,9 @@ already quoted; a memory kept on an untitled entry shows its words. Agent prose
 outside a quotation is not returned, and duplicate quotations are shown once.
 
 A person the graph has no name for has no attributed quotations, only their own
-inputs. `among` is a filter line those inputs are kept to, such as the ones the
-agent answering does not already have in front of it. With `wait`, a recall
-slower than that many milliseconds answers nothing.
+inputs. `held` names what the agent answering already has in front of it (its
+session's lines since a checkpoint), and none of it is quoted. With `wait`, a
+recall slower than that many milliseconds answers nothing.
 
 ```ts
 import { ownWords } from '@yaks/memory/earlier'

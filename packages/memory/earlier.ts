@@ -115,9 +115,9 @@ type Asked = Deadline & {
   words: string
   before: string
   meaning?: Meaning
-  /** a filter line the person's own inputs are kept to, such as those the
-   * agent answering does not already have in front of it */
-  among?: Built
+  /** what the agent answering already has in front of it, left out of the
+   * person's words quoted */
+  held?: Held
   /** the similarity a memory, decision or design must reach to be listed (default
    * {@link FLOOR}) */
   floor?: number
@@ -138,17 +138,16 @@ let named = async (g: Graph, person: string, name?: string) => {
 // the vocabulary has the kind. It does not ask for what was written before
 // `before`: `quotes` keeps to that, and on the box `.created.at<` doubled the
 // read of 9,387 rows' ids that a prompt's 700 ms wait shares (T-7651). Nor
+// does it ask what the answering session already holds (`Held`): `quotes`
+// leaves that out too, where on the box `(.entry.session!=S)|(.created.at<T)`
+// took the screen from 204-268 ms to 593-743 ms (T-7729). Nor
 // does it ask for what an entry wears when it is not typed words (UNSAID):
 // `ownWords` drops those, 3 of the person's 8,423 entries, and asking the
 // screen for 13 absences probed 13 tables a row, 270-580 ms against 80 ms
 // without them on the box's NVMe file (T-7729).
 let theirs = (
   g: Graph,
-  { person, name, among }: {
-    person: string
-    name: string
-    among?: Built
-  },
+  { person, name }: { person: string; name: string },
 ): Built => {
   let has = (c: string) => !!g.vocab.comp(c)
   // What they wrote, asked once of the author: an arm each for typed words
@@ -156,9 +155,7 @@ let theirs = (
   // read their 9,706 ids in 374 ms on the box, where one walk read them in
   // 185 ms (T-7729).
   let authored = [
-    ...has('entry')
-      ? [among ? line`.entry (${sub(among)})` : line`.entry`]
-      : [],
+    ...has('entry') ? [line`.entry`] : [],
     ...has('comment') ? [line`.comment`] : [],
   ]
   let kinds = [
@@ -183,8 +180,9 @@ let nearest = async (
   words: string,
   line: Built,
   floor: number,
+  limit = 24,
 ): Promise<Bundle[] | undefined> => {
-  let hits = meaning ? await meaning(words, { within: line, limit: 24 }) : []
+  let hits = meaning ? await meaning(words, { within: line, limit }) : []
   if (!hits.length) return
   let ids = hits.filter((h) => h.similarity >= floor).map((h) => h.entity)
   if (!ids.length) return []
@@ -199,20 +197,26 @@ let nearest = async (
 /** One thing the person said before, and the row that holds it. */
 export type Said = Earlier & { from: Bundle }
 
-type Quoting = { person: string; name: string; words: string; before: string }
+type Quoting = {
+  person: string
+  name: string
+  words: string
+  before: string
+  held?: Held
+}
 
 // The first `most` different things these rows hold that the person said
-// before `before`, other than `words` itself.
+// before `before`, other than `words` itself and what is `held`.
 let quotes = (
   g: Graph,
   rows: Bundle[],
-  { person, name, words, before }: Quoting,
+  { person, name, words, before, held }: Quoting,
   most: number,
 ): Said[] => {
   let id = human(g.vocab)
   let seen = new Set<string>()
   let out: Said[] = []
-  for (let b of rows) {
+  for (let b of rows.filter((b) => !holds(held)(b))) {
     for (let q of ownWords(b, person, name)) {
       if (
         Date.parse(String(part(b, 'created').at)) >= Date.parse(before) ||
@@ -318,7 +322,7 @@ export async function earlierAnswer(
   let tokens = keywords(words)
   let subject = lifecycleSubject(words)
   if (tokens.length < 2 && !subject) return emptyRecall()
-  let source = { person, name: '', words, before, among: options.among }
+  let source = { person, name: '', words, before, held: options.held }
   let held: Bundle[] = [], related: Bundle[] = [], grounded: Bundle[] = []
   // Start the authored premise read before the broader ranking brings in
   // attributed quotations, memories, decisions and designs.
@@ -335,10 +339,14 @@ export async function earlierAnswer(
   let relatedWords = async () => {
     let name = source.name = await naming
     let own = theirs(g, source)
-    related = await nearest(g, meaning, words, own, options.quoted ?? QUOTED) ??
-      ((await focused).length
-        ? []
-        : await lexical(g, own, tokens, person, name))
+    // What the session holds is ranked too and left out after, so the
+    // ranking is asked for room beyond it.
+    let most = options.held ? 48 : 24
+    related =
+      await nearest(g, meaning, words, own, options.quoted ?? QUOTED, most) ??
+        ((await focused).length
+          ? []
+          : await lexical(g, own, tokens, person, name))
   }
   let relating = relatedWords()
   let keeping = naming
@@ -500,7 +508,7 @@ export let FEW = { said: 3, decided: 2 }
  */
 export function bearing(
   g: Graph,
-  options: Asked & { held?: Held },
+  options: Asked,
 ): Promise<Bearing> {
   let none: Bearing = { said: [], decided: [] }
   let { person, words, before, meaning } = options
@@ -525,8 +533,8 @@ export function bearing(
     return {
       said: quotes(
         g,
-        (rows ?? []).filter(fresh),
-        { person, name, words, before },
+        rows ?? [],
+        { person, name, words, before, held: options.held },
         FEW.said,
       ),
       decided: settled.filter(fresh).slice(0, FEW.decided),
