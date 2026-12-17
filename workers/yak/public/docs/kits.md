@@ -47,8 +47,10 @@ await wearStock()
 ```
 
 `wearStock` links the kit's stylesheet ahead of the page's own, so `theme.css`
-and the app's CSS come after it. yaks.app adds no CSS to an app's pages: a page
-that doesn't ask for the kit doesn't get it.
+and the app's CSS come after it. When yaks.app serves a page whose scripts
+import `@yaks/ui/stock`, it links that stylesheet in the page's head already, so
+the page's first paint has the kit's styles and `wearStock` finds the link in
+place. A page that doesn't ask for the kit doesn't get it.
 
 ## Skin selection
 
