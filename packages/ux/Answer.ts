@@ -42,6 +42,8 @@ export type AnswerProps<T> = {
   empty: ReactNode
   /** what is awaited, in words; `Loading…` */
   loading?: ReactNode
+  /** what is awaited over rows already shown, in words; `Updating…` */
+  updating?: ReactNode
   /** a diagnostic name for the read, on its `Loading` */
   name?: string
   /** what could not load, as a person reads it; the refusal follows */
@@ -76,9 +78,16 @@ export let Refused = ({ failed, refused, retry }: RefusedProps): ReactNode =>
  * already shown stay while the next answer is awaited, and what is awaited
  * is said in a corner over them, taking no room. */
 export let Answer = <T>(
-  { answered, empty, loading, name, failed, retry, children }: AnswerProps<
-    T
-  >,
+  {
+    answered,
+    empty,
+    loading,
+    updating = 'Updating…',
+    name,
+    failed,
+    retry,
+    children,
+  }: AnswerProps<T>,
 ): ReactNode => {
   let { rows, ready, refused, offline } = answered
   let status = answered.status ??
@@ -102,7 +111,7 @@ export let Answer = <T>(
     ? undefined
     : offline
     ? 'Offline: showing what was here last'
-    : 'Updating…'
+    : updating
   // The corner takes no height, so its coming and going moves nothing. A
   // catch-up keeps the read's diagnostic mark, so one that never ends is
   // reported; being offline is no failure of the read, so it carries none.

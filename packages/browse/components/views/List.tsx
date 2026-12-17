@@ -190,7 +190,7 @@ export let QueryList = (
       <Answer
         answered={answered}
         empty='No results.'
-        loading={rows?.length ? 'Loading more…' : 'Loading…'}
+        updating='Loading more…'
         failed='The list could not load.'
         retry={retryOf(boardRead)}
       >

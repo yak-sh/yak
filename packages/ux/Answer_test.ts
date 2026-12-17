@@ -64,6 +64,12 @@ test('Answer draws each state of a query', () => {
   for (let [answered, want] of cases) {
     equal(drawn(answered), { ...none, ...want }, JSON.stringify(answered))
   }
+  // a list growing says what it awaits over the rows it shows
+  equal(
+    drawn({ rows: ['Ada'], ready: false }, { updating: 'Loading more…' })
+      .loading,
+    'Loading more…',
+  )
 })
 
 test('Answer offers to ask again beside a refusal', () => {

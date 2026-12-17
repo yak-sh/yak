@@ -416,7 +416,7 @@ export let Board = ({ e }: { e: Ent }) => {
                     <Answer
                       answered={answeredOf(list, read)}
                       empty={`No ${s} tasks`}
-                      loading={list.length ? 'Loading more…' : 'Loading…'}
+                      updating='Loading more…'
                     >
                       {(rows) => (
                         <>
