@@ -286,6 +286,12 @@ export let ESCALATING: Record<
     } as ${roleOf(a)}`,
   app_transfer: async (a, { transferEmail }) => {
     let app = text(a.app, 'app')
+    if (a.to != null) {
+      return {
+        say: `Move the app ${app}, its data and files to ${text(a.to, 'to')}`,
+        args: a,
+      }
+    }
     if (!transferEmail) {
       throw new Error('App transfer recipient lookup is missing')
     }

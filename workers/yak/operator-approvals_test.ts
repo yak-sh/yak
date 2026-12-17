@@ -722,6 +722,19 @@ test('an explicit transfer approval names and binds the friend’s email', async
   })
 })
 
+test('a move to another space of theirs is asked as a move, with no recipient to look up', async () => {
+  let args = { app: 'recipe-box', to: 'church' }
+  let [, request] = confirming(
+    [tool('app_transfer')],
+    (act) => Promise.resolve(JSON.stringify(act)),
+    { known, role: 'owner' },
+  )
+  equal(
+    JSON.parse(String(await request.run({ tool: 'app_transfer', args }))).say,
+    'Move the app recipe-box, its data and files to church',
+  )
+})
+
 test("an act beyond the person's role waits for everyone whose role allows it, and the first to answer decides it for the rest, as themselves", async () => {
   let said = String(
     await room('editor').run({ email: 'cy@x.com', role: 'owner' }),
