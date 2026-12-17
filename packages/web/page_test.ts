@@ -7,3 +7,11 @@ test('the page opens its head with the reporter', async () => {
   equal(made.includes('<head><script data-yak-at="/">'), true)
   equal(made.includes('api/report'), true)
 })
+
+test("the page fetches its manifest with the person's cookies", async () => {
+  let made = await page()
+  equal(
+    /<link rel="manifest"[^>]*crossorigin="use-credentials"/.test(made),
+    true,
+  )
+})

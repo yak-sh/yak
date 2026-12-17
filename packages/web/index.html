@@ -33,7 +33,11 @@
       }
     }
     </style>
-    <link rel="manifest" href="/web/manifest.webmanifest" />
+    <!-- a browser fetches a manifest without cookies unless told to, and
+         a sign-in in front of the page (Cloudflare Access on the public
+         tasks.yak.sh) answers that fetch 401 -->
+    <link rel="manifest" href="/web/manifest.webmanifest"
+      crossorigin="use-credentials" />
     <link rel="icon" type="image/png" sizes="192x192"
       href="/web/icon-192.png" />
     <link rel="icon" type="image/png" sizes="512x512"
