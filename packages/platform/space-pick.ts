@@ -1,10 +1,12 @@
 /**
  * Picking a space instead of typing its address: every space the person can
- * reach (their own, those they are a member of, their friends'), each its
- * logo or first letter and its name, as radios a form sends, under a field
- * that finds one by name (@yaks/ux/search `searchLists`). The form sends the
+ * reach (their own, those they are a member of, their friends'), in the
+ * kit's `Select`, so the choices float over the page and are found by typing
+ * a name, and a phone opens its own sheet. Each choice shows its space's logo
+ * or first letter, its name and whose it is (@yaks/ux/select draws an option
+ * carrying `data-logo` or `data-note` as an identity). The form sends the
  * picked space's eid, or its address where the caller asks for that, under
- * `name`; each radio carries its space's name as `data-title`, for a field
+ * `name`; each option carries its space's name as `data-title`, for a field
  * the pick fills (./payment-browser.ts fills a fund's designation).
  *
  * ```ts
@@ -17,6 +19,7 @@
  *   label: 'Space',
  *   spaces: [{ eid: 'e1', slug: 'loved', title: 'Loved First', note: 'Yours' }],
  * }))
+ * assertStringIncludes(html, '<select')
  * assertStringIncludes(html, 'value="e1"')
  * assertStringIncludes(html, 'data-title="Loved First"')
  * ```
@@ -24,7 +27,7 @@
  * @module
  */
 import { createElement as h, type ReactNode } from 'react'
-import { Choices, Field, Form, Identity } from '@yaks/ui/parts'
+import { Form, Identity, Select } from '@yaks/ui/parts'
 
 /** A space a person can pick: its address, its name, a word on whose it
  * is, and where its logo is drawn from (./routes.ts `logoPath`), where the
@@ -59,47 +62,21 @@ export let spacePick = ({
   h(
     Form.Field,
     { 'data-space-pick': '' },
-    h(Form.Label, { htmlFor: `${id}-find` }, label),
+    h(Form.Label, { htmlFor: id }, label),
     spaces.length
       ? h(
-        'div',
-        { 'data-search-items': '.Choices_Item' },
-        h(Field, {
-          id: `${id}-find`,
-          type: 'search',
-          placeholder: 'Find a space by name',
-          autoComplete: 'off',
-          'aria-controls': id,
-        }),
-        h(
-          Choices,
-          null,
-          h(
-            Choices.List,
-            { id, role: 'radiogroup', 'aria-label': label },
-            spaces.map((s, i) =>
-              h(
-                Choices.Item,
-                { key: s.eid, as: 'label', 'data-search-text': s.title },
-                h('input', {
-                  type: 'radio',
-                  name,
-                  value: s[by],
-                  required: i == 0,
-                  'data-title': s.title,
-                }),
-                spaceTile(s, 'small'),
-                h(Choices.Text, null, s.title || s.slug),
-                s.note ? h(Choices.Note, null, s.note) : null,
-              )
-            ),
-          ),
+        Select,
+        { id, name, required: true, defaultValue: '' },
+        h('option', { value: '', disabled: true }, 'Pick a space'),
+        spaces.map((s) =>
+          h('option', {
+            key: s.eid,
+            value: s[by],
+            'data-title': s.title,
+            'data-note': s.note,
+            'data-logo': s.logo,
+          }, s.title || s.slug)
         ),
-        h(Form.Hint, {
-          'data-search-empty': '',
-          role: 'status',
-          hidden: true,
-        }, 'No space has that name.'),
       )
       : h(Form.Hint, null, empty),
     hint ? h(Form.Hint, null, hint) : null,

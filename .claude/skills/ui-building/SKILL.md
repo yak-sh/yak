@@ -103,9 +103,12 @@ there when a value moves fast.
 Start by looking at what's built, on both shelves.
 
 The kit is how it looks. packages/ui/kit.ts lists the parts by group (Prose,
-Marks, Controls, Navigation, Lists, Page). A text box is `Field`, a dropdown is
-`Select`, a box and its send button on one line is `Composer`, and a list of pickable
-rows is `Choices`.
+Marks, Controls, Navigation, Lists, Page). A text box is `Field`, picking one
+of many (a sort, a space, a person, an app) is `Select`, suggestions as someone
+types are `Combobox`, and a box and its send button on one line is `Composer`.
+Both pickers float their lists over the page, so picking never moves what's
+under them. `Choices` paints the rows inside those floating lists, and a few
+choices shown in full on the page are `Pills`.
 
 @yaks/ux is how it behaves, and its behavior lookup lists it. A chat or log that
 stays at the newest line is `Conversation`, the box under it that keeps its

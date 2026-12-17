@@ -211,12 +211,13 @@ test('picking a space to share donations with names the fund after it and sends 
   let form = root.querySelector<HTMLFormElement>('[data-donation-loan]')!
   let fund = form.querySelector<HTMLInputElement>('[name=designation]')!
   let { Event } = root.ownerDocument.defaultView!
-  // As a browser picks a radio: the others of its group let go.
+  // As a browser picks an option: the others let go.
   let pick = (eid: string) => {
-    let all = [...form.querySelectorAll<HTMLInputElement>('[name=borrower]')]
-    for (let r of all) r.checked = r.value == eid
-    all.find((r) => r.checked)!
-      .dispatchEvent(new Event('change', { bubbles: true }))
+    let select = form.querySelector<HTMLSelectElement>('[name=borrower]')!
+    for (let o of select.querySelectorAll('option')) {
+      o.toggleAttribute('selected', o.value == eid)
+    }
+    select.dispatchEvent(new Event('change', { bubbles: true }))
   }
   pick('oak')
   equal(fund.value, 'Oak Studio')

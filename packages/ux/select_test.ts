@@ -156,3 +156,28 @@ test("a fold's links are walked by key and found by typing, and Escape shuts it"
   equal(details.open, false)
   equal(document.activeElement, summary)
 })
+
+test('an option with a logo or a note is listed as an identity, and found by its name', () => {
+  let spaces = `<label for="to">Space</label><span class="Select">
+  <select id="to" name="to" class="Select_Native">
+    <option value="" disabled selected>Pick a space</option>
+    <option value="loved" data-note="Yours" data-logo="/loved.png">Loved First</option>
+    <option value="oak" data-note="Member">Oak Studio</option>
+  </select></span>`
+  let { document, fire, press } = page(spaces)
+  fire(document.querySelector('select')!, 'mousedown')
+  let rows = [...document.querySelectorAll('[role=option]')]
+  equal(rows.map((o) => o.querySelector('.Identity_Name')?.textContent), [
+    undefined,
+    'Loved First',
+    'Oak Studio',
+  ])
+  equal(rows[1].querySelector('img')?.getAttribute('src'), '/loved.png')
+  equal(rows[2].querySelector('.Identity_Avatar')?.textContent, 'O')
+  equal(rows[2].querySelector('.Identity_Note')?.textContent, 'Member')
+  press('o')
+  equal(
+    document.activeElement?.querySelector('.Identity_Name')?.textContent,
+    'Oak Studio',
+  )
+})

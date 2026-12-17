@@ -74,6 +74,40 @@ export let typed = (
 // How long typed letters keep adding to one search, in ms.
 let PAUSE = 700
 
+/** A choice drawn as an identity, as the space switcher lists a space: its
+ * logo (`data-logo`) or else its first letter, its words, and a note
+ * (`data-note`), for an option that carries either. */
+let identity = (
+  doc: Document,
+  words: string,
+  logo?: string,
+  note?: string,
+): HTMLElement => {
+  let make = (tag: string, cls: string, text?: string) => {
+    let el = doc.createElement(tag)
+    el.className = cls
+    if (text != null) el.textContent = text
+    return el
+  }
+  let row = make('div', 'Identity')
+  let avatar = logo
+    ? Object.assign(make('img', 'Identity_Avatar Identity_Avatar-small'), {
+      src: logo,
+      alt: '',
+    })
+    : make(
+      'span',
+      'Identity_Avatar Identity_Avatar-small',
+      words.trim().charAt(0).toUpperCase(),
+    )
+  avatar.setAttribute('aria-hidden', 'true')
+  let text = make('span', 'Identity_Text')
+  text.append(make('b', 'Identity_Name', words))
+  if (note) text.append(make('small', 'Identity_Note', note))
+  row.append(avatar, text)
+  return row
+}
+
 /** The class of the native select inside a Select, which the binder opens
  * the kit's list for. */
 export let NATIVE = 'Select_Native'
@@ -177,7 +211,10 @@ export let selecting = (doc: Document): void => {
       if (o.disabled ?? o.hasAttribute('disabled')) {
         item.setAttribute('aria-disabled', 'true')
       }
-      item.textContent = o.label || o.textContent
+      let words = o.label || o.textContent || ''
+      let { logo, note } = o.dataset
+      if (logo == null && note == null) item.textContent = words
+      else item.append(identity(doc, words, logo, note))
       return item
     }
     for (let kid of select.children) {

@@ -194,12 +194,14 @@ export let bindPayment = (
   // A space picked to take donations names the fund after itself, unless
   // the person wrote a designation of their own.
   let picked = (e: Event) => {
-    let pick = e.target as HTMLInputElement
+    let pick = e.target as HTMLSelectElement
     let form = pick.closest<HTMLFormElement>('[data-donation-loan]')
     if (!form || pick.name != 'borrower') return
     let fund = form.querySelector<HTMLInputElement>('[name=designation]')
     if (!fund || fund.value.trim() && fund.value != fund.dataset.filled) return
-    fund.value = fund.dataset.filled = pick.dataset.title ?? ''
+    let chosen = [...pick.querySelectorAll('option')]
+      .find((o) => o.value == pick.value)
+    fund.value = fund.dataset.filled = chosen?.dataset.title ?? ''
   }
   let click = async (e: Event) => {
     let target = e.target as Element
@@ -239,13 +241,10 @@ export let bindPayment = (
         ''
     let send = form.querySelector<HTMLButtonElement>('[type=submit]')
     if (grant && send) {
-      let borrower = [
-        ...form.querySelectorAll<HTMLInputElement>('[name=borrower]'),
-      ].find((r) => r.checked)
       let shared = await change(send, {
         donationLoan: {
           space,
-          borrower: borrower?.value ?? '',
+          borrower: field('borrower'),
           designation: field('designation'),
           withdraw: false,
         },
