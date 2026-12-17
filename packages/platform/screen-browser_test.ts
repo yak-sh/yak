@@ -40,15 +40,20 @@ class Socket extends EventTarget {
   sent: string[] = []
   send(frame: string) {
     this.sent.push(frame)
+    this.dispatchEvent(new Event('sent'))
   }
   close() {
     this.readyState = 3
   }
+  // The page's answer is the next frame it sends.
   async ask(tool: string, args = {}) {
+    let answered = new Promise((done) =>
+      this.addEventListener('sent', done, { once: true })
+    )
     this.dispatchEvent(
       new MessageEvent('message', { data: call('test', tool, args) }),
     )
-    await Promise.resolve()
+    await answered
     return answerOf(this.sent.at(-1))!
   }
 }

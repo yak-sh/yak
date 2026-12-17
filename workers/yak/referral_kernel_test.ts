@@ -2,7 +2,8 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { dashboardPath, managePath } from '@yaks/platform/routes'
-import { INVITE_PANE } from '@yaks/platform/invite-view'
+import { INVITE_PANE, INVITE_TAB } from '@yaks/platform/invite-view'
+import { paneAddress } from '@yaks/platform/friends-pane'
 import { INVITE_PAGE, inviteOf } from '@yaks/platform/account-rows'
 import { kernel, signIn } from './probe.ts'
 import { personRows } from './side.ts'
@@ -13,8 +14,10 @@ let open = (path: string) =>
   k.at('yaks.app', path, { headers: { cookie: them.cookie } })
 let invite = managePath('invite')
 let own = (await k.dir.own(them.person))!
-let address = new URL(dashboardPath(own.slug), 'https://yaks.app')
-address.hash = INVITE_PANE
+let address = new URL(
+  dashboardPath(own.slug) + paneAddress(INVITE_TAB),
+  'https://yaks.app',
+)
 let answer = await open(invite)
 let dashboard = parseHTML(await (await open(address.pathname)).text()).document
 

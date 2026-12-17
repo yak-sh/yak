@@ -1393,12 +1393,12 @@ test('Profile saves the name, and Settings the address', async () => {
     let [them] = await dir.query(`.entity.eid=${person}&?doc`)
     assertEquals((them.doc as { title: string }).title, 'Dana')
 
-    // Cleared, the front of their address comes back: a person is always
-    // called something, or a member row reads back as an eid (T-32733).
+    // A blank name is a field left empty, never a name: the saved one stays,
+    // so a person is always called something (T-32733).
     await (await saveAccount(k, { person, cookie }, { name: '  ' })).body
       ?.cancel()
     let [quiet] = await dir.query(`.entity.eid=${person}&?doc`)
-    assertEquals((quiet.doc as { title: string }).title, slug)
+    assertEquals((quiet.doc as { title: string }).title, 'Dana')
 
     // A taken address is refused in a sentence, and nothing has moved.
     let space = (await dir.query(`.space.slug=${slug}`))[0].entity.eid
