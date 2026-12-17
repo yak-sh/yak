@@ -632,6 +632,14 @@ withdraws its duties before its in-flight work ends. Config `duties: false`
 disables this too, for deliberately inert hosts. Readiness names the worker's
 own process.
 
+A process whose pid lives but whose main thread is held for good looks covered
+here and serves nothing: its leases run out and no one takes them. So a process
+given `--ready` pings systemd's watchdog from its main thread
+([`watchdog.ts`](./watchdog.ts)) wherever its unit sets one, which
+[`yak-unit-watchdog.conf`](./yak-unit-watchdog.conf) does (installed as
+`<template>.service.d/watchdog.conf`): a thread held three minutes goes quiet,
+systemd stops the process, its failure hook reports it, and the unit restarts.
+
 A **process layout** is the config's `processes` list of systemd unit templates.
 `yak work --process <unit>` selects that entry's `roles` (or all duties when
 omitted), minus `except`. An explicit `--roles` selects duties instead, still

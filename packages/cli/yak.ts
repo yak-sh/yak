@@ -91,8 +91,17 @@ export let start = async (argv: string[]): Promise<void> => {
   let ready = flag(argv, 'ready')
   let forget = async () => {}
   if (ready) {
-    let { codeFile, record } = await import('./code.ts')
-    forget = record(codeFile(ready), flag(argv, 'config')).stop
+    let [{ codeFile, record }, { watchdog }] = await Promise.all([
+      import('./code.ts'),
+      import('./watchdog.ts'),
+    ])
+    let recorded = record(codeFile(ready), flag(argv, 'config')).stop
+    // A unit's watchdog hears this main thread while it runs (./watchdog.ts).
+    let quiet = watchdog()
+    forget = () => {
+      quiet()
+      return recorded()
+    }
   }
   // Resolve the repository's default from the same frozen tree as the CLI.
   // Children inherit it, and a new launcher can select its own tree's pin.
