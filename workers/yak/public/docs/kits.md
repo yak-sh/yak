@@ -316,7 +316,6 @@ let Sign = () => {
     drafts: desk,
     e,
     onChange: setE,
-    read: () => Promise.resolve({}),
     send: async (_at, v) => {
       try {
         await apply([{
