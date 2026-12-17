@@ -5,7 +5,7 @@
   --gap: 1rem;
   --radius: 14px;
   --measure: 38rem;
-  --font: 'Nunito', system-ui, sans-serif;
+  --font: 'Nunito', 'Nunito Fallback', system-ui, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --size: 1.0625rem;
   --small: .9375rem;

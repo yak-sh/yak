@@ -21,7 +21,7 @@
   --measure: 38rem;
   --shadow: 0 12px 32px -16px light-dark(#5238283d, #1d1714b3);
 
-  --font: 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font: 'Nunito', 'Nunito Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --size: 1.0625rem;
   --small: 0.9375rem;
