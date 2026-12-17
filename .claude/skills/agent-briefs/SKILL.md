@@ -170,17 +170,18 @@ subscription has room:
 ```text
 task_new({title: "<outcome>", project: "Task Graph", body: "<brief>"})
 task_update({task: "T-123", body: "<revised brief>"})
-session_spawn({task: "T-123", tier: "strong", effort: "high"})
+session_spawn({task: "T-123", tier: "small", effort: "max"})
 ```
 
-A session on a premium model (Astra, Fable) designs and ends at the decided
-design; each build is its own task, spawned on a coding tier (`strong`: Opus,
-Sol), never in the session that designed it (M-37542). Its own subagents run
-the coding model too, unless it names a premium one for design work.
+Ask by tier, never by a provider's model (M-37542): `frontier` designs and
+writes a plan in steps a small model can build from; `small` builds each step,
+even in large work; one run on `strong` reviews the result and lands it. Copy,
+CSS and moving a control skip the review. Work with no plan, such as a bug whose
+cause is unknown, runs on `strong`. The session that designed never builds.
 
 The edit is optional. `provider: "claude"` or `provider: "codex"` holds it to
-one subscription, still in the native harness; `model` names a model and
-`effort` its reasoning setting. An outside agent's own CLI runs only when named
+one subscription, still in the native harness; `model` names one model, for a
+trial or when Jeff named it, and `effort` its reasoning setting. An outside agent's own CLI runs only when named
 as its provider (`claude-code`, `codex-cli`). The CLI equivalents are
 `yak task new`, `yak task update` and `yak session spawn T-123`. `session_peek`
 reads progress and `session_wait` reads its ending; no reply file, shell

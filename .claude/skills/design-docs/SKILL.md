@@ -23,9 +23,10 @@ migration) goes into the tasks of the task tree, where the agent who builds it
 will look.
 
 When a design looks good and can be undone, decide it yourself and file its
-build tasks. The design session ends at the decided design: a premium model
-(Astra, Fable) designs and a coding model (Opus, Sol) builds, each build task
-started as its own session, never by the session that designed it (M-37542).
+build tasks. The design session ends at the decided design, its build tasks
+filed as steps a small model can build from: each names its files, the
+interface it meets and how to check it. Each step runs as its own session on
+the `small` tier, and one `strong` review lands the result (M-37542).
 Bring irreversible choices to Jeff. Prioritize yaks.app over local
 harness experiments (M-38025).
 

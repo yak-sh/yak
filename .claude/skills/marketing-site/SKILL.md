@@ -240,7 +240,7 @@ outside the repo, given a screenshot taken with `yak admin browse --stranger
 
 ```sh
 claude -p --setting-sources "" --strict-mcp-config --tools Read \
-  --allowedTools Read --model claude-haiku-5-5 \
+  --allowedTools Read --model haiku \
   --system-prompt "You read Hacker News." "Read ./phone.png: …"
 ```
 

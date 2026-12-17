@@ -87,7 +87,7 @@ background because it returns only when the session settles:
 
 ```sh
 yak session new --work T-<n> --prompt @<scratchpad>/brief.md \
-  --provider openai --model <model-name> --effort high
+  --tier strong --effort high
 ```
 
 Starting the local command from a checkout selects that checkout. Code work
@@ -97,7 +97,7 @@ See packages/machine/README.md for execution and packages/sandbox/README.md for
 provisioning. A missing or pending placement is not the graph host's disk.
 
 ```sh
-yak session new --prompt @<scratchpad>/brief.md --workspace <workspace-id> --cwd <directory-in-that-filesystem> --provider openai --model <model-name> --effort high
+yak session new --prompt @<scratchpad>/brief.md --workspace <workspace-id> --cwd <directory-in-that-filesystem> --tier strong --effort high
 ```
 
 `--workspace` names a workspace record, not a path. An explicit workspace admits
