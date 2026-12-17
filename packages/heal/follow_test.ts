@@ -2693,3 +2693,39 @@ test('the task a bug was raised on stays finished as the bug resolves and comes 
     ok(!own.completed)
   }
 })
+
+// An Operator's platform_bug report is tagged `waiting`: its person waits on
+// it, so its fixer starts as realtime work where paced work finds no room.
+let waitingFixer = await fixture({
+  subscriptionAvailable: (using) => Promise.resolve(using.realtime === true),
+})
+await put(waitingFixer.g, [{
+  entity: { eid: HARNESS },
+  using: { grade: 'strong', work: 'code' },
+}])
+await put(waitingFixer.tracker, [{
+  entity: { eid: crypto.randomUUID() },
+  error: {
+    bug,
+    at: '2026-10-02T00:00:01Z',
+    message: 'app_transfer refused',
+    tags: { request: 'operator found a platform fault', waiting: 'operator' },
+  },
+}])
+test('a bug a person waits on starts its fixer as realtime work', async () => {
+  let f = waitingFixer
+  try {
+    await f.run()
+    let [fixer] = await rows(f.g, 'fixer')
+    ok(fixer?.native)
+    let [input] = await rows(f.g, 'entry')
+    equal(input.using, {
+      grade: 'strong',
+      work: 'code',
+      realtime: true,
+      effort: 'high',
+    })
+  } finally {
+    f.close()
+  }
+})

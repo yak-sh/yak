@@ -41,7 +41,7 @@ import {
   Unavailable,
 } from '@yaks/tracker/remote'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
-import { follow, owed, type Settle } from './follow.ts'
+import { follow, owed, type Settle, waited } from './follow.ts'
 import type { Options as FixOptions } from './fix.ts'
 
 export { follow, taskEid } from './follow.ts'
@@ -494,7 +494,11 @@ export let service = async (
       // one whose turn was longest ago, so a fixer that fails again, or wakes
       // at each deploy, cannot keep the rest of the bugs waiting. Among equals
       // the trackers' order stands.
-      queue.sort((a, b) => a.turn < b.turn ? -1 : a.turn > b.turn ? 1 : 0)
+      // A bug a person waits on goes before all of them.
+      queue.sort((a, b) =>
+        Number(waited(b.bug)) - Number(waited(a.bug)) ||
+        (a.turn < b.turn ? -1 : a.turn > b.turn ? 1 : 0)
+      )
       for (let { bug, key, row, settle } of queue) {
         if (stopped()) return
         await settling(settle, bug, key, row)

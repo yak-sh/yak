@@ -36,6 +36,10 @@ let comp = (row: Bundle | undefined, name: string) =>
   row?.[name] as Comp | undefined
 let str = (value: unknown) => value == null ? '' : String(value)
 let moment = (value: unknown) => Date.parse(str(value))
+/** Whether a person waited on any of a bug's occurrences (`bug.waited`), as
+ * on an Operator's platform_bug report: it is blocking, and goes first. */
+export let waited = (bug: Bundle): boolean =>
+  Number(comp(bug, 'bug')?.waited ?? 0) > 0
 
 // What a task neither completed nor cancelled is about.
 let opened = and(

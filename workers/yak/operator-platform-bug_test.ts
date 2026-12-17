@@ -65,6 +65,7 @@ test('platform_bug joins the bug of the break it is about', async () => {
   )
 
   let fresh = await report({ text: 'app_deploy lost a file' })
+  assertEquals(tags(fresh).waiting, 'operator')
   assertEquals((fresh.error as { fault?: string }).fault, undefined)
   assertEquals(
     (fresh.error as { commit?: string }).commit,
@@ -110,4 +111,25 @@ test('a report about an answered worker 5xx joins the app-specific platform grou
   assertEquals((report.error as { message: string }).message, text)
   assertEquals(faultOf(report), faultOf(copy))
   assertEquals(tags(report).occurrence, tags(copy).occurrence)
+})
+
+test('platform_bug opens a support thread its answer comes back to', async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { dir, space } = await seeded(env)
+  let ctx = { env, dir, person: ADA }
+  let said = await within(
+    { ...env, CF_VERSION_METADATA: { id: crypto.randomUUID() } },
+    {},
+    () =>
+      platformBug(ctx, space).run(
+        { text: 'app_transfer refused a Pro space' },
+        {} as never,
+      ),
+    { now: Date.now, after: () => () => {} },
+  )
+  let thread = String(said).match(/support thread (\S+)\./)?.[1]
+  assertEquals(typeof thread, 'string')
+  let read = await call(ctx, 'feedback', { thread })
+  assertEquals(read.text.includes('app_transfer refused a Pro space'), true)
 })

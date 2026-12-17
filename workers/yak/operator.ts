@@ -185,6 +185,7 @@ import {
   caught,
   defect,
   filed,
+  refused,
 } from '@yaks/workerd/defects'
 import { hearing } from './refusals.ts'
 import {
@@ -1453,7 +1454,12 @@ export let operatorRoster = async (
 // the platform's tracker (M-37965), where its people fix it, and changes
 // nothing in the app to get around it. A report about a break the tracker
 // already has files under that break's fault, at the time and release where
-// it happened. The Operator's report adds its words to the bug's history.
+// it happened. The Operator's report adds its words to the bug's history,
+// tagged `waiting`, since its person waits on it: heal starts its fixer as
+// realtime work (@yaks/heal `waited`). It also opens a support thread, as
+// feedback does (feedback.ts), or adds to the one it names, so the people
+// who run yaks.app hear it at once and their answer comes back to this
+// conversation (support-reply.ts).
 export let platformBug = (ctx: Ctx, space: Space): Tool => ({
   name: 'platform_bug',
   title: 'Report a yaks.app fault',
@@ -1463,7 +1469,7 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
     icon: 'send',
   },
   description:
-    "Report that yaks.app itself is at fault, not the app's own files: a tool that answered wrongly, a refusal the guide says should pass, a deploy that lost what was sent. Say what you did, what yaks.app answered, and why the app is not the cause. When it is about an app's error, give that error's id, as app_errors lists it, and the report joins what yaks.app already knows of it. It reaches the people who run yaks.app; leave the app as it is. Report it yourself as soon as you meet it, without being asked, and before you tell the person something went wrong.",
+    "Report that yaks.app itself is at fault, not the app's own files: a tool that answered wrongly, a refusal the guide says should pass, a deploy that lost what was sent. Say what you did, what yaks.app answered, and why the app is not the cause. When it is about an app's error, give that error's id, as app_errors lists it, and the report joins what yaks.app already knows of it. It reaches the people who run yaks.app in a support thread, whose answer comes back here; leave the app as it is. Report it yourself as soon as you meet it, without being asked, and before you tell the person something went wrong.",
   parameters: {
     type: 'object',
     properties: {
@@ -1473,6 +1479,10 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
         type: 'string',
         description:
           'The id of the app error this is about, as app_errors lists it (#13dea90f50).',
+      },
+      thread: {
+        type: 'string',
+        description: "An earlier report's support thread, to add this to.",
       },
     },
     required: ['text'],
@@ -1495,13 +1505,32 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
         `no error ${word} in ${space.slug}; give an id app_errors lists, or none`,
       )
     }
-    defect(text, {
+    let occurrence = filed(text, {
       request: 'operator found a platform fault',
+      waiting: 'operator',
       space: space.slug,
       ...typeof args.app == 'string' ? { app: args.app } : {},
       ...about ? { scope: space.eid, occurrence: about.occurrence } : {},
     }, about ? { fault: about.fault, at: about.at, commit: about.commit } : {})
-    return 'Reported to the people who run yaks.app.'
+    let thread = typeof args.thread == 'string' && args.thread.trim()
+    let told = await import('./feedback.ts').then(({ hostedFeedback }) =>
+      hostedFeedback.run(ctx, {
+        // The app goes in the words: a name the directory cannot place
+        // would refuse the thread, and the report must reach a person.
+        text: `${text}\n\nReported by the Operator with platform_bug${
+          typeof args.app == 'string' ? ` in app ${args.app}` : ''
+        }${occurrence ? `; tracker occurrence ${occurrence.entity.eid}` : ''}.`,
+        ...thread ? { thread } : { space: space.slug },
+      })
+    ).catch((error) => {
+      // The tracker has it either way; a thread it could not open is ours.
+      if (!refused(error)) caught(error, { request: 'operator support thread' })
+      return undefined
+    })
+    let id = (told?.value as { thread?: string } | undefined)?.thread
+    return id
+      ? `Reported to the people who run yaks.app, in support thread ${id}. Their answer comes back to this conversation.`
+      : 'Reported to the people who run yaks.app.'
   },
 })
 

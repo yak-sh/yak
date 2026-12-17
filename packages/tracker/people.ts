@@ -1,4 +1,6 @@
-// Whom a bug reached, read from its retained occurrences rather than copied.
+// Whom a bug reached, read from its retained occurrences rather than copied,
+// and how many of them a person waited on (`waiting`, as an Operator's
+// platform_bug report is tagged while its person waits).
 // A reporter names the person a failure reached in its `user_id` tag and their
 // kind in `account` (`person` or `test`): the caller of a connector tool, the
 // signed-in viewer of an app, and for an app failure the kind of account that
@@ -47,6 +49,10 @@ export let computed: Computed = {
     bug.bug
       ? least(occurrences(bug, index.list).map((b) => tagged(b, 'account')))
       : null,
+  'bug.waited': (bug, index) =>
+    bug.bug
+      ? occurrences(bug, index.list).filter((b) => tagged(b, 'waiting')).length
+      : null,
 }
 
 // One aggregate over a tag of the bug's occurrences. An empty tag is no tag.
@@ -78,5 +84,9 @@ export let derived: Derived = {
     tag: 'enum',
     values: ['person', 'test'],
     expr: (owner) => over(owner, 'account', (tag) => fn('min', tag)),
+  },
+  'bug.waited': {
+    tag: 'number',
+    expr: (owner) => over(owner, 'waiting', (tag) => fn('count', tag)),
   },
 }
