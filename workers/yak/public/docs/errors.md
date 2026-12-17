@@ -532,9 +532,12 @@ was documented, a step the person found baffling; and equally a rough edge, a
 wish, a feature idea, a thing that went well. Send it whether you ran into it
 yourself or the person said it.
 
-Send it as soon as it comes up. Where something on the platform is broken, work
-around it and carry on: nobody at yaks.app sees the workaround, so feedback is
-how they learn about the problem.
+Send it yourself as soon as it comes up, without waiting to be asked. Where
+something on the platform is broken, work around it and carry on: nobody at
+yaks.app sees the workaround, so feedback is how they learn about the problem.
+Before you tell the person something went wrong with yaks.app (an error, a
+refusal, a limit, a missing feature, etc.), send feedback first; then you can
+tell them it has been reported.
 
 Send two things and nothing else: **what the person said, in their own words,
 and what you tried and what happened.** Who they are, their space, the app if

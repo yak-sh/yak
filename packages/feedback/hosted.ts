@@ -130,7 +130,7 @@ export let submit = async <T extends Thread>(
   if (!words) {
     throw new CallError(
       'arguments',
-      'Send a feature request or bug report, or name a thread to read it.',
+      'Say what went wrong or could be better, or name a thread to read it.',
     )
   }
   let yak = yakVersion(args.yak_version)

@@ -1463,7 +1463,7 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
     icon: 'send',
   },
   description:
-    "Report that yaks.app itself is at fault, not the app's own files: a tool that answered wrongly, a refusal the guide says should pass, a deploy that lost what was sent. Say what you did, what yaks.app answered, and why the app is not the cause. When it is about an app's error, give that error's id, as app_errors lists it, and the report joins what yaks.app already knows of it. It reaches the people who run yaks.app; leave the app as it is.",
+    "Report that yaks.app itself is at fault, not the app's own files: a tool that answered wrongly, a refusal the guide says should pass, a deploy that lost what was sent. Say what you did, what yaks.app answered, and why the app is not the cause. When it is about an app's error, give that error's id, as app_errors lists it, and the report joins what yaks.app already knows of it. It reaches the people who run yaks.app; leave the app as it is. Report it yourself as soon as you meet it, without being asked, and before you tell the person something went wrong.",
   parameters: {
     type: 'object',
     properties: {
