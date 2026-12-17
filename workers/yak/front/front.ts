@@ -95,7 +95,7 @@ import {
 } from '@yaks/workerd/fetch'
 import { workerWaits } from '@yaks/platform/app-worker'
 import { gzipped } from '@yaks/workerd/gzip'
-import { pageKind } from '@yaks/platform/interaction'
+import { ANSWERS, pageKind } from '@yaks/platform/interaction'
 import { releaseFile, releaseScript } from '@yaks/web/release-assets'
 import { wakeStore } from '@yaks/platform/store-wake'
 import { visitorLocation } from '@yaks/platform/visitor-location'
@@ -575,8 +575,14 @@ let recoverModule = async (
 // spent. An app's redirect is not judged: it is an answer of the app's whole
 // path (its site, route, release and worker), as long as any of its pages,
 // and none of those is held to this budget. 70 of them filed one bug when a
-// cold custom domain's moved image took 2.2 s (T-7711).
+// cold custom domain's moved image took 2.2 s (T-7711). A form press's 303 is
+// not a decision either: it answers the write the press made, so it is held
+// to a save's budget (@yaks/platform/interaction `ANSWERS`). A Connections
+// save on staging took 2.6 s, nearly all of it the store's write, and filed a
+// bug against the 1 s a decision gets.
 export let REDIRECT_BUDGET = 1000
+let budgetFor = (req: Request) =>
+  req.method == 'GET' || req.method == 'HEAD' ? REDIRECT_BUDGET : ANSWERS.saved
 let REDIRECTS = new Set([301, 302, 303, 307, 308])
 
 export let slowRedirect = (
@@ -586,8 +592,9 @@ export let slowRedirect = (
   env: FrontEnv,
   ctx: Lent,
 ) => {
+  let budget = budgetFor(req)
   if (
-    !REDIRECTS.has(res.status) || ms <= REDIRECT_BUDGET ||
+    !REDIRECTS.has(res.status) || ms <= budget ||
     hostOf(req, env) != apex(env)
   ) return
   let page = pageKind(new URL(req.url).pathname)
@@ -600,20 +607,20 @@ export let slowRedirect = (
   )
   ctx.waitUntil(caught(
     Object.assign(
-      Error(`${page} redirect took ${ms} ms (budget ${REDIRECT_BUDGET} ms)`),
+      Error(`${page} redirect took ${ms} ms (budget ${budget} ms)`),
       { name: 'Slow redirect' },
     ),
     {
       sink: env.ERRORS ? queue(env.ERRORS as never) : (() => {}) as Sink,
       ...source,
-      level: ms > 2 * REDIRECT_BUDGET ? 'error' : 'warning',
+      level: ms > 2 * budget ? 'error' : 'warning',
       fault: `slow redirect|${page}`,
       tags: {
         ...source.tags,
         page,
         status: res.status,
         ms,
-        budget: REDIRECT_BUDGET,
+        budget,
         ...timing ? { timing } : {},
       },
     },

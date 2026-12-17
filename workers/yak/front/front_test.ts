@@ -1463,11 +1463,12 @@ test("a platform page's redirect the server spends past its budget is filed by i
     ms: number,
     status = 303,
     at = 'https://yaks.app/login?return=x',
+    method = 'GET',
   ) => {
     let time = clock(), answer = Promise.withResolvers<Response>()
     let f = front(() => page(), () => answer.promise)
     f.env.CLOCK = time
-    let result = f.go(at, signedIn)
+    let result = f.go(at, { ...signedIn, method })
     await time.advance(ms)
     answer.resolve(new Response(null, { status, headers: { location: '/' } }))
     assertEquals((await result).status, status)
@@ -1482,4 +1483,9 @@ test("a platform page's redirect the server spends past its budget is filed by i
   assertEquals(await filed(2500, 302), [['error', 'slow redirect|login']])
   assertEquals(await filed(2500, 200), [])
   assertEquals(await filed(2500, 307, 'https://ada.yaks.app/recipes/a.png'), [])
+  // A press's 303 answers its write, held to a save's budget.
+  assertEquals(await filed(2634, 303, connections, 'POST'), [])
+  assertEquals(await filed(3500, 303, connections, 'POST'), [
+    ['warning', 'slow redirect|connections'],
+  ])
 })
