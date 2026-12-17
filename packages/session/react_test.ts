@@ -2945,7 +2945,7 @@ test('a finished reply prepares its next checkpoint off the send path', async ()
 })
 
 test('a prepared checkpoint reports its defects, not a provider failure that may pass', async () => {
-  for (let passes of [true, false]) {
+  for (let passes of ['retry', 'limit', false] as const) {
     let g = world()
     await appendEntry(g, ids.s, 'Earlier decision. '.repeat(5000))
     await appendEntry(g, ids.s, 'Keep this latest request.')
@@ -2969,8 +2969,10 @@ test('a prepared checkpoint reports its defects, not a provider failure that may
       },
       compactModel: {
         model: () => {
-          throw passes
+          throw passes == 'retry'
             ? new ModelError('server_error', 'responses: failed', { after: 0 })
+            : passes == 'limit'
+            ? new ModelError('limit', 'No eligible account has plan capacity.')
             : new TypeError('broken summarizer')
         },
         name: 'fake-1',
