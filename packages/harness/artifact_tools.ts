@@ -162,9 +162,10 @@ export let imageContext = async (
   let items = new Map<string, Item[]>()
   let total = 0
   let byId = new Map(entries.map((b) => [b.entity.eid, b]))
-  let reads = current
-    ? await modelReads(current.model, current.name)
-    : undefined
+  // Asked of the model's provider once, and only when an image is here.
+  let reading: Promise<Record<string, number>> | undefined
+  let reads = () =>
+    current && (reading ??= modelReads(current.model, current.name))
   for (let entry of window) {
     let result = entry.result as Comp | undefined
     if (!result) continue
@@ -188,7 +189,8 @@ export let imageContext = async (
     }
     let label = 'Image requested by tool call ' +
       String((call?.call as Comp)?.id) + ': ' + eid
-    if (reads && bytes.length > (reads[mediaType] ?? -1)) {
+    let read = await reads()
+    if (read && bytes.length > (read[mediaType] ?? -1)) {
       total -= bytes.length
       items.set(entry.entity.eid, [{
         kind: 'user',
