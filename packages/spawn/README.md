@@ -28,15 +28,18 @@ yak session spawn T-123 --tier strong --effort high
 
 Without a provider or model override, spawn picks the newest model of the tier
 on a verified Claude or Codex subscription: the one furthest under its weekly
-pace; only realtime work (`using{realtime}`) takes one over pace. The session is
-native (`native{}`): the harness reaches Claude's subscription through
-`claude -p` per step (@yaks/claude) and Codex's through the ChatGPT backend
-signed in with the account's `auth.json` (@yaks/openai, provider `codex`). A
-provider is how a model is reached, one row among many. Naming `claude`, `codex`
-or any provider the harness serves runs natively on it. Naming an outside
-agent's command line runs that CLI in place of the harness: a process provider
-that names the CLI it speaks (`provider{transport: process, api}`), such as
-`claude-code`, `codex-cli`, `grok`, `gemini` or `antigravity`
+pace; only realtime work (`using{realtime}`) starts on one over pace. Pace
+decides only where a session starts: once running, it keeps its model and
+account over pace, and stops only when that account would spend paid credits
+(its week or five hours used up, or overage on). The session is native
+(`native{}`): the harness reaches Claude's subscription through `claude -p` per
+step (@yaks/claude) and Codex's through the ChatGPT backend signed in with the
+account's `auth.json` (@yaks/openai, provider `codex`). A provider is how a
+model is reached, one row among many. Naming `claude`, `codex` or any provider
+the harness serves runs natively on it. Naming an outside agent's command line
+runs that CLI in place of the harness: a process provider that names the CLI it
+speaks (`provider{transport: process, api}`), such as `claude-code`,
+`codex-cli`, `grok`, `gemini` or `antigravity`
 (`yak session spawn T-1 --provider codex-cli`).
 
 A native run claims the task, so the harness cuts it its own worktree (@yaks/cli

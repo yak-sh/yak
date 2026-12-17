@@ -19,7 +19,9 @@ export const NATIVE_SUBSCRIPTIONS: readonly SubscriptionProvider[] = [
   { name: 'codex', plan: 'codex' },
 ]
 
-/** Resolve a tier on the subscription transports the caller can use. */
+/** Resolve a tier on the subscription transports the caller can use. A
+ * session an earlier step routed keeps that model and account over pace,
+ * until the account would spend paid credits. */
 export let subscriptionUsing = async (
   g: Graph,
   using: Comp,
@@ -113,6 +115,9 @@ export let subscriptionUsing = async (
       ...comp(b, 'account')?.paced === true ? { paced: true } : {},
     })),
     realtime: using.realtime === true,
+    ...using.model && using.account
+      ? { held: { model: String(using.model), account: String(using.account) } }
+      : {},
     readings: accounts.length ? await readingsOf(g, accounts, readUsage) : [],
   })
   if (!choice) return unavailable

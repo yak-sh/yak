@@ -92,6 +92,31 @@ test('a native step keeps the offered account its session already has while it h
   )
 })
 
+test('a native step finishes over pace on its account, and stops where a window is spent', async () => {
+  let { g, claude, own, teams, sign } = await box()
+  let over = (account: string, used: number, at = '2026-11-13T23:00:00Z') => ({
+    ...week(account, used),
+    rate_limit: { ...week(account, used).rate_limit, at },
+  })
+  await g.apply([over(own, 90), over(teams, 90)])
+  equal(await sign({ provider: claude, account: teams }), {
+    using: { provider: claude, account: teams },
+    home: '/u/.claude-teams',
+  })
+  // Pace decides where new work starts: none over it finds room.
+  equal(
+    (await sign({ provider: claude })).spent?.startsWith('No eligible'),
+    true,
+  )
+  await g.apply([over(teams, 100, '2026-11-13T23:30:00Z')])
+  equal(
+    (await sign({ provider: claude, account: teams })).spent?.startsWith(
+      'No eligible',
+    ),
+    true,
+  )
+})
+
 test('a provider that runs no local CLI keeps its using and names no account', async () => {
   let { codex, sign } = await box()
   equal(await sign({ provider: codex, model: 'sol' }), {

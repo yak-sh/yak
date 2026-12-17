@@ -372,7 +372,10 @@ const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
  * `realtime` work (a person waiting: support, feedback, an outage) then takes
  * the one with the most room that spends no money, never a `paced` one. An
  * account spends money once its week is used up, its five hours are nearly
- * used, or it has turned on overage; none of those is ever chosen.
+ * used, or it has turned on overage; none of those is ever chosen. Pace only
+ * decides where work starts: a session `held` on the model and account an
+ * earlier step was routed to stays there over pace, until that account would
+ * spend money.
  */
 export let subscriptionRoute = ({
   offers,
@@ -382,6 +385,7 @@ export let subscriptionRoute = ({
   work,
   now,
   realtime,
+  held,
 }: {
   offers: SubscriptionOffer[]
   accounts: SubscriptionAccount[]
@@ -390,6 +394,7 @@ export let subscriptionRoute = ({
   work: Work
   now: number
   realtime?: boolean
+  held?: { model: Eid; account: Eid }
 }): (Routed & { account: Eid }) | undefined => {
   let fresh = (at: number, start: number) =>
     at >= start && at <= now && now - at < HOURS * 60_000
@@ -461,7 +466,11 @@ export let subscriptionRoute = ({
     ranked.find((r) => r.under > 0 && !r.a.last) ??
       ranked.find((r) => r.under > 0)
   let room = (ranked: typeof routes) => ranked.find((r) => !r.a.paced)
-  let chosen = paced(routes) ?? paced(capped) ??
+  let kept = held &&
+    [...routes, ...capped].find((r) =>
+      r.route.model == held.model && r.a.account == held.account
+    )
+  let chosen = kept ?? paced(routes) ?? paced(capped) ??
     (realtime ? room(routes) ?? room(capped) : undefined)
   if (!chosen) return
   let { route, a, under } = chosen
@@ -472,6 +481,8 @@ export let subscriptionRoute = ({
     why: `${route.name}: ${a.name} is ${Math.abs(under).toFixed(1)} points ${
       under > 0
         ? 'under its weekly pace'
+        : chosen == kept
+        ? 'over its weekly pace, where this session runs'
         : 'over its weekly pace, the most room of any account'
     }`,
   }
@@ -550,7 +561,10 @@ export let freed = (
  * with room, however close its week is to resetting, and the answer says
  * `full` where none has any. Unless the work is `realtime`, an account over
  * its weekly pace has no room either; a `paced` account never does over
- * pace, and a `last` one goes after every other with room. An account a person's session runs on (`kept`)
+ * pace, and a `last` one goes after every other with room. Pace only decides
+ * where work starts: work `continuing` on an account it already runs on
+ * finishes over pace, and stops only where a window is spent, past which
+ * every request spends paid credits. An account a person's session runs on (`kept`)
  * goes after every other account with room, however far over its pace that
  * one is, so runs leave it to the person: it is taken only where every other
  * is spent. Nothing where there are no accounts.
@@ -608,6 +622,8 @@ export let freed = (
  * // most, though never a `paced` account's.
  * let over = [week('a', 60), week('b', 50)]
  * equal(freest({ accounts, readings: over, now })?.full, true)
+ * equal(freest({ accounts: accounts.slice(0, 1), readings: over, now, continuing: true })?.full, undefined)
+ * equal(freest({ accounts: accounts.slice(0, 1), readings: [week('a', 100)], now, continuing: true })?.full, true)
  * equal(freest({ accounts, readings: over, now, realtime: true }), {
  *   account: 'b',
  *   why: '.claude-teams is 7 points over its weekly pace, .claude is 17 points over its weekly pace',
@@ -628,6 +644,7 @@ export let freest = (
     now: number
     kept?: Eid[]
     realtime?: boolean
+    continuing?: boolean
   },
 ): Freest | undefined => {
   let { readings, now } = asked
@@ -660,7 +677,8 @@ export let freest = (
       running,
       score: pace.under / 2 - used - running * RUN,
       spent: spent(week, hours),
-      over: pace.under < 0 && (!asked.realtime || !!a.paced),
+      over: pace.under < 0 && !asked.continuing &&
+        (!asked.realtime || !!a.paced),
       kept: kept.has(a.account),
     }
   })

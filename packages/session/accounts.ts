@@ -199,13 +199,15 @@ export let roomAt = async (
 }
 
 /** Rank offered account rows with the usage and assignments in this graph:
- * over pace, only `realtime` work (a person waiting) finds room. */
+ * over pace, only `realtime` work (a person waiting) finds room, and work
+ * `continuing` on its account finishes there until a window is spent. */
 export let best = async (
   g: Graph,
   rows: Bundle[],
   now: number,
   readUsage?: ReadUsage,
   realtime = false,
+  continuing = false,
 ): Promise<Choice | undefined> => {
   if (!rows.length) return
   let homes = new Map(
@@ -225,6 +227,7 @@ export let best = async (
     now,
     kept,
     realtime,
+    continuing,
   })
   return chosen && {
     eid: chosen.account,
@@ -338,7 +341,9 @@ export let accountFull = async (
  * the one {@link offered} gives it, written into `using{account}` so the
  * step's ask records it and every later step reads it back: a session keeps
  * one account, and its prompt cache, until it moves to another provider or
- * that account's plan is spent.
+ * that account's plan is spent. Pace chose that account when the session
+ * started; once it runs there it finishes over pace, and stops only where a
+ * window is spent, past which every request spends paid credits.
  *
  * Where no offered account has room, the step is not asked: `spent` says why,
  * and the session moves on as from a spent plan. So does one with no offered
@@ -370,7 +375,7 @@ export let accountUsing = async (
   let rows = await offeredTo(g, runner, now, own)
   let realtime = using.realtime === true
   let named = rows.find((b) => b.entity.eid == using.account)
-  let kept = named && await best(g, [named], now, readUsage, realtime)
+  let kept = named && await best(g, [named], now, readUsage, realtime, true)
   if (named && !kept?.full) {
     return { using, home: String(comp(named, 'account')!.home) }
   }
