@@ -2697,6 +2697,7 @@ test('the task a bug was raised on stays finished as the bug resolves and comes 
 // An Operator's platform_bug report is tagged `waiting`: its person waits on
 // it, so its fixer starts as realtime work where paced work finds no room.
 let waitingFixer = await fixture({
+  cap: 0,
   subscriptionAvailable: (using) => Promise.resolve(using.realtime === true),
 })
 await put(waitingFixer.g, [{

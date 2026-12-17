@@ -37,7 +37,8 @@ let comp = (row: Bundle | undefined, name: string) =>
 let str = (value: unknown) => value == null ? '' : String(value)
 let moment = (value: unknown) => Date.parse(str(value))
 /** Whether a person waited on any of a bug's occurrences (`bug.waited`), as
- * on an Operator's platform_bug report: it is blocking, and goes first. */
+ * on an Operator's platform_bug report: it is blocking, goes first, and
+ * starts past the cap. */
 export let waited = (bug: Bundle): boolean =>
   Number(comp(bug, 'bug')?.waited ?? 0) > 0
 
@@ -431,6 +432,7 @@ export let follow = (
             bug: evidence,
             hits: Number(comp(bug, 'bug')?.hits ?? 0),
             blocking: blocking(comp(bug, 'bug'), now()),
+            waiting: waited(bug),
             reopen,
             opening: str(comp(bug, 'regressed')?.at),
             open: true,
@@ -470,6 +472,7 @@ export let follow = (
           bug: evidence,
           hits: Number(comp(bug, 'bug')?.hits ?? 0),
           blocking: blocking(comp(bug, 'bug'), now()),
+          waiting: waited(bug),
           handed: !!session,
           last: last(bug, url, scope),
           writes: [task, link(eid, 'about', evidence)],

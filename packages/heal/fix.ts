@@ -108,6 +108,9 @@ export type Work = {
   /** A person or an Operator met it, or it is ongoing: its fixer is
    * realtime work and may start over weekly pace (`blocking`). */
   blocking?: boolean
+  /** A person waits on it (the tracker's `bug.waited`, an Operator's
+   * platform_bug report): its fixer starts past the cap too. */
+  waiting?: boolean
   writes?: Bundle[]
   /** The knocks telling of this opening, which also tell whether a fixer
    * starts on it, so whoever hears one knows whether the work waits for them. */
@@ -255,7 +258,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
     return str(comp(latest, 'deployed')?.live)
   }
   // The gate that holds a fixer back, as a line for the bug's knock.
-  let blocked = async ({ task }: Work, history: Bundle[], pass: Pass) => {
+  let blocked = async (work: Work, history: Bundle[], pass: Pass) => {
+    let { task } = work
     let project = str(comp(task, 'filed')?.project)
     let home = await pass.home()
     for (let p of new Set([home, project])) {
@@ -270,6 +274,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
       return 'Its fixer starts once the last one for it has cooled down.'
     }
     let cap = options.cap ?? 2
+    if (work.waiting) return
     let running = (await pass.unexited()).filter((f) => active(f, now))
     if (running.length >= cap) {
       return `Its fixer starts when one of the ${cap} running ends.`
