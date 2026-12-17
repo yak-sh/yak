@@ -55,6 +55,13 @@
       font-family: var(--mono);
       font-size: 12px;
     }
+    @media (max-width: 520px) {
+      /* "6 cards in the box · viewing only — sign in to edit" takes two
+         lines on a phone; hold them from the first paint. */
+      .count {
+        min-height: 2lh;
+      }
+    }
     .count .count_Link {
       color: #F0E3BE;
     }
@@ -326,6 +333,9 @@
     let stopCookingInputs = () => {}
     function renderCooking() {
       const root = $('cooking')
+      // Below the list, so it waits for the box: drawn before the cards, it
+      // would be pushed down the page when they arrive.
+      if (!synced) return
       root.innerHTML = cookingHTML(cookingRows, who, recipes)
       stopCookingInputs = wireCooking(cookingRows, who, fail, root, recipes)
     }
