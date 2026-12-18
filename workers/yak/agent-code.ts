@@ -324,7 +324,12 @@ export let coded = <T extends Options>(
           return await offered(args, call.entity.eid, timed)
         }
         let tool = await (watch ? watch.time('open', open) : open())
-        return await tool.run(call, graph)
+        // The run itself, beside the open: a slow turn part whose stages
+        // leave time unnamed says by `run` whether it went inside the
+        // script's run or around it, in the caller's wrappers (bug bdf40021:
+        // 2.3 s of a 2.6 s call named by no stage).
+        let run = async () => await tool.run(call, graph)
+        return await (watch ? watch.time('run', run) : run())
       } finally {
         if (lent) ctx.staged?.(call.entity.eid, lent.stages())
         if (nested.length) ctx.called?.(call.entity.eid, nested)
