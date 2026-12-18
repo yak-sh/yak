@@ -14,6 +14,7 @@
         "number": {
           "$id": "urn:uuid:f00536ce-3037-4020-b595-28fe70177404",
           "type": "string",
+          "index": true,
           "description": "the number in E.164 form (see `mobile`)",
           "examples": [
             "+12695550142"
@@ -155,6 +156,7 @@
         "from": {
           "$id": "urn:uuid:6446f986-f863-4296-bbd9-c1c87dda45e6",
           "type": "string",
+          "index": true,
           "description": "the number it came from, in E.164 form; on one sent, the number it left from, written once it leaves (absent before, when it goes from the sender's own)",
           "examples": [
             "+12695550142"
@@ -163,6 +165,7 @@
         "to": {
           "$id": "urn:uuid:e414defd-678f-4d52-99e0-81f6d0036ce7",
           "type": "string",
+          "index": true,
           "description": "the number it went to, or the RCS agent's id for an RCS text that arrived; on an outbound text this can be set before sending to require that exact number on the consenting recipient",
           "examples": [
             "+12695550100"

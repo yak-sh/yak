@@ -132,7 +132,11 @@ export let sentTo = async (
 ): Promise<History> => {
   let all = [stores].flat()
   let reach = await reachOf(all, handles)
-  let read = async (k: Source): Promise<Bundle[]> => {
+  // A person's whole correspondence can run to hundreds of letters, and the
+  // history keeps a week or the last ten. So each store is read first for
+  // what places a message in time and says who wrote it, and only the
+  // messages kept are read whole, words and all.
+  let light = async (k: Source): Promise<Bundle[]> => {
     let channels = declared(k)
     let q = some([
       ...reach.eids.length
@@ -148,21 +152,54 @@ export let sentTo = async (
           : []
       }),
     ])
-    if (!q) return []
-    return (await k.read(line`${sub(q)}&*`))
-      .filter((b) => channels.some((c) => comp(b, c.message)))
+    let worn = some(channels.map((c) => line`.${sub(c.message as Built)}`))
+    if (!q || !worn) return []
+    return await k.read(
+      line`(${sub(q)})&(${sub(worn)})&.fields=${sub(fieldsOf(k, channels))}`,
+    )
   }
-  let byEid = new Map(
-    (await Promise.all(all.map(read))).flat().map((b) => [b.entity.eid, b]),
+  let placed = (await Promise.all(all.map(async (k) => {
+    let rows = await light(k)
+    return rows.map((b) => ({ k, b }))
+  }))).flat()
+  let byEid = new Map(placed.map((p) => [p.b.entity.eid, p]))
+  let found = [...byEid.values()].sort((a, b) =>
+    when(a.b).localeCompare(when(b.b))
   )
-  let found = [...byEid.values()].sort((a, b) => when(a).localeCompare(when(b)))
   let week = new Date(Date.parse(now) - days * 864e5).toISOString()
-  let sent = found.filter((b) => !fromThem(b, reach))
+  let sent = found.filter((p) => !fromThem(p.b, reach))
   let from = sent.length <= last
     ? ''
-    : [when(sent[sent.length - last]), week].sort()[0]
-  return { rows: found.filter((b) => when(b) >= from), reach }
+    : [when(sent[sent.length - last].b), week].sort()[0]
+  let kept = found.filter((p) => when(p.b) >= from)
+  let whole = new Map<Eid, Bundle>()
+  for (let k of all) {
+    let eids = kept.filter((p) => p.k == k).map((p) => p.b.entity.eid)
+    if (!eids.length) continue
+    for (let b of await k.read(line`.entity.eid=${eids}&*`)) {
+      whole.set(b.entity.eid, b)
+    }
+  }
+  return {
+    rows: kept.map((p) => whole.get(p.b.entity.eid)).filter((b) =>
+      b != null
+    ) as Bundle[],
+    reach,
+  }
 }
+
+// What places a message in time ({@link when}) and says who wrote it
+// ({@link fromThem}), on the channels a store keeps, among what its
+// vocabulary declares.
+let fieldsOf = ({ vocab }: Source, channels: Channel[]): Built =>
+  [
+    'entity.eid',
+    ...channels.flatMap((c) => [`${c.message}.at`, `${c.message}.from`]),
+    ...['delivered.at', 'created.at'].filter((f) => {
+      let [c, p] = f.split('.')
+      return !vocab || !!vocab.prop(c, p)
+    }),
+  ].join(',') as Built
 
 // FNV-1a, as eight hex digits: enough to tell one history from the next.
 let fnv = (s: string): string => {
