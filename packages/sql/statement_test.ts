@@ -6,6 +6,7 @@ import {
   col,
   count,
   eq,
+  exists,
   type Expr,
   fn,
   over,
@@ -15,6 +16,7 @@ import {
   sub,
   table,
   val,
+  when,
   writing,
 } from './mod.ts'
 
@@ -66,9 +68,45 @@ for (
     ['window count', over(count())],
     ['scalar subquery', sub(select({ cols: [count()] }))],
     ['ordinary column', col('n')],
+    [
+      'case of an ordinary column',
+      when([[col('a'), sub(select({ cols: [count()] }))]], col('n')),
+    ],
+    [
+      'grouped count subquery',
+      sub(select({ cols: [count()], group: [col('k')] })),
+    ],
   ] as [string, Expr][]
 ) {
   test(`a ${name} does not measure outer selection cardinality`, () => {
+    let beside = select({ cols: [as(expr, 'n')], from: table('turn_part') })
+    equal(cardinality(beside, [{ n: 48_755 }]), 1)
+    if (name == 'scalar subquery') return
     equal(cardinality(select({ cols: [as(expr, 'n')] }), [{ n: 48_755 }]), 1)
   })
 }
+
+// A count in a time window reads the narrower of the window and its
+// component, and answers one row (bind.ts `countInRange`, bug 0916f0d9).
+test('a select of no table represents the count its chosen subquery answers', () => {
+  let tally = (from: string) =>
+    sub(select({ cols: [count()], from: table(from) }))
+  let chosen = select({
+    cols: [
+      as(val(''), 'value'),
+      as(
+        when(
+          [[exists(select({ from: table('created') })), tally('turn_part')]],
+          tally('created'),
+        ),
+        'n',
+      ),
+    ],
+  })
+  equal(cardinality(chosen, [{ value: '', n: 24_306 }]), 24_306)
+  equal(cardinality(render(chosen), [{ value: '', n: 24_306 }]), 24_306)
+  equal(
+    cardinality(select({ cols: [as(tally('created'), 'n')] }), [{ n: 9 }]),
+    9,
+  )
+})

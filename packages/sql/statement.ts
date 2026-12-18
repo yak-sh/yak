@@ -1,6 +1,6 @@
 // Structural SQL observations. Lowered SQL retains its origin, so observers
 // inspect the statement's nodes without parsing its text.
-import type { Source, Stmt } from './ast.ts'
+import type { Expr, Query, Source, Stmt } from './ast.ts'
 import type { Row } from './driver.ts'
 
 let source = (s?: Source | Source[]): string => {
@@ -56,9 +56,33 @@ export let writing = (s: Stmt): boolean =>
     ? writing(s.origin)
     : s.t == 'insert' || s.t == 'update' || s.t == 'delete'
 
+// A direct, named COUNT(*): the rows its selection matched.
+let tally = (e: Expr): boolean =>
+  e.t == 'fn' && e.name.toLowerCase() == 'count' && !e.distinct &&
+  e.args.length == 1 && e.args[0].t == 'star'
+
+// A scalar subquery that answers one COUNT(*) of its own selection.
+let counted = (q: Query): boolean =>
+  q.t == 'select' && !q.group?.length && q.cols?.length == 1 &&
+  tally(q.cols[0].t == 'as' ? q.cols[0].e : q.cols[0])
+
+// What a FROM-less select's column counts: a COUNT(*), a scalar subquery of
+// one, or a CASE whose every outcome is one of those. A store's count in a
+// time window chooses its road that way (bind.ts `countInRange`); a day's
+// count of the tracker's turn parts read 103,564 rows for its answer and was
+// told as a scan that returned 1 (bug 0916f0d9).
+let measures = (e: Expr): boolean =>
+  tally(e) ||
+  e.t == 'sub' && counted(e.q) ||
+  e.t == 'case' && e.else != null &&
+    e.arms.every(([, then]) => measures(then)) &&
+    measures(e.else)
+
 /** Rows represented by an answer, including each group's COUNT(*) inputs.
  * Only a direct, named COUNT(*) qualifies: nullable/distinct counts, windows
- * and scalar subqueries do not measure the outer selection's cardinality. An
+ * and scalar subqueries do not measure the outer selection's cardinality. A
+ * select that reads no table answers one row, so there a scalar subquery's
+ * COUNT(*), or a CASE choosing among such counts, is what it represents. An
  * `ANALYZE` answers nothing, but its statistics count every row it `read`, so
  * it represents them all; so does a `CREATE INDEX`, which weighs every row of
  * its table for the index, though a partial one keeps few of them. */
@@ -68,11 +92,9 @@ export let cardinality = (s: Stmt, rows: Row[], read = 0): number => {
     return Math.max(rows.length, read)
   }
   if (s.t != 'select') return rows.length
+  let alone = s.from == null || Array.isArray(s.from) && !s.from.length
   let counts = (s.cols ?? []).flatMap((c) =>
-    c.t == 'as' && c.e.t == 'fn' && c.e.name.toLowerCase() == 'count' &&
-      !c.e.distinct && c.e.args.length == 1 && c.e.args[0].t == 'star'
-      ? [c.name]
-      : []
+    c.t == 'as' && (alone ? measures(c.e) : tally(c.e)) ? [c.name] : []
   )
   return Math.max(
     rows.length,
