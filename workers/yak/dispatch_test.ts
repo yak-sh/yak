@@ -1379,10 +1379,63 @@ test('a wrapper whose call into the platform is still unanswered says so before 
   assertEquals(res.status, 504)
   let stall = stalledBy(res)!
   assertEquals(stall.call, 'GET /math/data/index.json')
-  assert(stall.waited >= 200 && stall.waited < 400, String(stall.waited))
+  assert(stall.waited >= 200, String(stall.waited))
+  // The read went once more when the first hop held it half the time left.
   assertEquals(asked.map((r) => r.url), [
     'https://jeff.yaks.app/math/data/index.json',
+    'https://jeff.yaks.app/math/data/index.json',
   ])
+})
+
+test('a wrapper sends a read the platform lost once more, and its answer stands', async () => {
+  let { default: worker } = await loaded(`export default {
+    async fetch(req, env) {
+      let data = await env.FILES.fetch('data/index.json')
+      return new Response(await data.text())
+    },
+  }`)
+  let asked: Request[] = []
+  let res = await worker.fetch(
+    new Request('https://jeff.yaks.app/math/p/313', {
+      headers: { 'x-yak-time-left': '400', 'x-yak-app': 'math' },
+    }),
+    {},
+    {},
+    (out: Request) => {
+      asked.push(out)
+      return asked.length == 1
+        ? new Promise<Response>(() => {})
+        : Promise.resolve(new Response('the index'))
+    },
+  )
+  assertEquals([res.status, await res.text()], [200, 'the index'])
+  assertEquals(asked.map((r) => r.signal.aborted), [true, false])
+})
+
+test('a wrapper keeps a write into the platform to its one send', async () => {
+  let { default: worker } = await loaded(`export default {
+    async fetch(req, env) {
+      let saved = await env.APP.fetch('/apply', { method: 'POST', body: '{}' })
+      return new Response(await saved.text())
+    },
+  }`)
+  let asked: Request[] = []
+  let res = await worker.fetch(
+    new Request('https://jeff.yaks.app/math/p/313', {
+      headers: { 'x-yak-time-left': '400', 'x-yak-app': 'math' },
+    }),
+    {},
+    {},
+    (out: Request) => {
+      asked.push(out)
+      return new Promise<Response>(() => {})
+    },
+  )
+  assertEquals([res.status, stalledBy(res)?.call], [
+    504,
+    'POST /math/api/apply',
+  ])
+  assertEquals(asked.length, 1)
 })
 
 test("a wrapper leaves an app that is slow on its own to the page's timeout", async () => {

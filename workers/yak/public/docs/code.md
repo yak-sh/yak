@@ -1567,8 +1567,11 @@ acknowledgment, and process the job in bounded steps with
 [wakes](https://yaks.app/docs/wakes).
 
 An expired deadline answers with HTTP 504 and records the app and route in
-`app_errors`. A home router has one second to answer before normal routing
-continues.
+`app_errors`. When your worker was still waiting on a call into the platform (a
+store read, one of its files), the platform records the stall as its own failure
+rather than in `app_errors`, and a read the platform has not answered after half
+the time left is sent once more. A home router has one second to answer before
+normal routing continues.
 
 Let errors throw. An error you can see is more useful than a `catch` that hides
 it, and the platform records each of these:

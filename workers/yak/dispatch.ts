@@ -235,6 +235,61 @@ let first = true
 // through the platform (yak-out, then the kernel's Outbound).
 let calls = new Set()
 let watching = false
+// When the latest request this isolate was handed stops being waited for,
+// for a plain fetch that says nothing of its own wait, and the addresses
+// this isolate has been asked at, which are the platform's.
+let due = null
+let origins = new Set()
+
+// A read into the platform still unanswered after half the time its page has
+// left is sent once more on a fresh hop, the lost one aborted: the runtime
+// has held such a hop 13 s before the kernel saw it (bug f8a63358), and a
+// lost hop is what @yaks/workerd/fetch \`resending\` already answers for the
+// kernel's own. A write keeps its one send.
+let again = (send, input, init) => {
+  // Only a read is copied: a Request handed on with a body gives that body
+  // to its copy, so a write goes on as it came.
+  let method = (init?.method ?? (input instanceof Request ? input.method : 'GET'))
+    .toUpperCase()
+  if (method != 'GET' && method != 'HEAD') return send(input, init)
+  let asked = new Request(input, init)
+  let said = asked.headers.get(TIME_LEFT)
+  let left = said != null ? Number(said) : due == null ? NaN : due - Date.now()
+  if (
+    asked.headers.has('upgrade') || !Number.isFinite(left) ||
+    !origins.has(new URL(asked.url).origin)
+  ) return send(asked)
+  let late = false
+  let stop = new AbortController()
+  let timer
+  let lost = new Promise((ok) => {
+    timer = setTimeout(() => {
+      late = true
+      stop.abort()
+      ok(null)
+    }, Math.min(5000, Math.max(0, left / 2)))
+  })
+  let signal = AbortSignal.any([asked.signal, stop.signal])
+  let first = Promise.resolve(send(new Request(asked, { signal }))).then(
+    (answer) => {
+      if (!late) return answer
+      answer.body?.cancel().catch(() => {})
+      return null
+    },
+    (error) => {
+      if (late) return null
+      throw error
+    },
+  )
+  return Promise.race([first, lost])
+    .finally(() => clearTimeout(timer))
+    .then((answer) => {
+      if (answer) return answer
+      asked.signal.throwIfAborted()
+      return send(new Request(asked))
+    })
+}
+
 let watched = (send) => (input, init) => {
   let call = {
     at: Date.now(),
@@ -244,7 +299,7 @@ let watched = (send) => (input, init) => {
   calls.add(call)
   let done = () => void calls.delete(call)
   try {
-    let answer = Promise.resolve(send(input, init))
+    let answer = Promise.resolve(again(send, input, init))
     answer.then(done, done)
     return answer
   } catch (e) {
@@ -305,6 +360,7 @@ export default {
     let left = Number(headers.get(TIME_LEFT) ?? NaN)
     let end = Number.isFinite(left) ? Date.now() + left : null
     headers.delete(TIME_LEFT)
+    if (end != null) due = end
     if (end != null && !send && !watching) {
       watching = true
       globalThis.fetch = watched(globalThis.fetch)
@@ -327,6 +383,7 @@ export default {
     headers.delete(GRANT)
     headers.delete(SELF)
     let origin = new URL(req.url).origin
+    origins.add(origin)
     let slug = req.headers.get('x-yak-app') || ''
     // What a door is handed, as a Fetcher takes it: a path, a URL or a
     // Request. Sent where \`to\` aims what it names, with the Request's own
