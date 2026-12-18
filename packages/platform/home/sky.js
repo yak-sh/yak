@@ -832,12 +832,16 @@
     return ready
   }
   // staged again once the page is idle, and not while the sky turns, when
-  // what it reads is the turn's
+  // what it reads is the turn's. By then the person may have gone to another
+  // view, which leaves the sky out of the page or inert: its styles read as
+  // nothing then (Safari's addColorStop throws on that), so it is staged
+  // when next it turns or is laid out.
+  let idle = () => active() ? prepare() : soon = null
   let later = () => {
     if (soon || turning) return
     soon = self.requestIdleCallback
-      ? requestIdleCallback(prepare, { timeout: 3000 })
-      : setTimeout(prepare, 500)
+      ? requestIdleCallback(idle, { timeout: 3000 })
+      : setTimeout(idle, 500)
   }
   dark.addEventListener?.('change', later)
   calm.addEventListener?.('change', later)

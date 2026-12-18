@@ -332,6 +332,14 @@ test('once the page is idle a touch turns the sky without reading its styles', (
   assertEquals(reads(), before)
 })
 
+test('a sky the page has left is not staged once it is idle', () => {
+  let { el, wait, reads } = sky()
+  el('.Sky').remove()
+  let before = reads()
+  wait()
+  assertEquals(reads(), before)
+})
+
 test('a touch while the sky turns is ignored, and once round it can turn again', () => {
   let { touchSun, played, el } = sky()
   touchSun()
