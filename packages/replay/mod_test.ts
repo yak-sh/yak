@@ -21,6 +21,7 @@ import {
 import { replayDoc } from './vocab.ts'
 import { recorded, tabOf } from './start.ts'
 import { masking, scrub } from './privacy.ts'
+import { inert } from './inert.ts'
 
 let SESSION = crypto.randomUUID()
 let VIEW = crypto.randomUUID()
@@ -229,6 +230,35 @@ test('what attributes say is hidden outside what is shown, and values everywhere
   })
   equal(changed.data.adds[0].node.attributes['data-view'], '*'.repeat(25))
   equal(changed.data.attributes[0].attributes.href, '/ada')
+})
+
+test('a replay drops what its frame cannot load or run, and keeps the rest', () => {
+  let changed = {
+    type: 3,
+    data: {
+      source: 0,
+      adds: [{
+        node: {
+          id: 3,
+          attributes: <Record<string, unknown>> {
+            href: '/ada',
+            srcset: '*** **',
+            onclick: 'go()',
+          },
+        },
+      }],
+      attributes: [{
+        id: 2,
+        attributes: <Record<string, unknown>> {
+          src: 'blob:https://yaks.app/1',
+          content: '***',
+        },
+      }],
+    },
+  }
+  inert(changed)
+  equal(changed.data.adds[0].node.attributes, { href: '/ada' })
+  equal(changed.data.attributes[0].attributes, { src: null, content: null })
 })
 
 test('a tab is recorded unless it declines, is driven, framed or skipped', () => {

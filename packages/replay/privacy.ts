@@ -126,9 +126,38 @@ let scrubAll = (
   }
 }
 
-let scrubNode = (n: Serial, shownAt: (id: number) => boolean) => {
-  if (n.attributes) scrubAll(n.attributes, shownAt(n.id))
-  for (let child of n.childNodes ?? []) scrubNode(child, shownAt)
+let eachNode = (
+  n: Serial,
+  f: (attributes: Record<string, unknown>, id: number) => void,
+) => {
+  if (n.attributes) f(n.attributes, n.id)
+  for (let child of n.childNodes ?? []) eachNode(child, f)
+}
+
+/**
+ * Call `f` on each set of attributes an event carries, to change in place:
+ * every node of a whole snapshot and of what a change adds, and each change
+ * of attributes, where `changed` is true and a null removes one.
+ */
+export let attributesOf = <E extends Recorded>(
+  event: E,
+  f: (
+    attributes: Record<string, unknown>,
+    id: number,
+    changed: boolean,
+  ) => void,
+): E => {
+  let { data } = event
+  let node = (attributes: Record<string, unknown>, id: number) =>
+    f(attributes, id, false)
+  if (event.type == FULL && data?.node) eachNode(data.node, node)
+  if (event.type == INCREMENTAL && data?.source == MUTATION) {
+    for (let add of data.adds ?? []) eachNode(add.node, node)
+    for (let change of data.attributes ?? []) {
+      f(change.attributes, change.id, true)
+    }
+  }
+  return event
 }
 
 /**
@@ -139,17 +168,8 @@ let scrubNode = (n: Serial, shownAt: (id: number) => boolean) => {
 export let scrub = <E extends Recorded>(
   event: E,
   shownAt: (id: number) => boolean,
-): E => {
-  let { data } = event
-  if (event.type == FULL && data?.node) scrubNode(data.node, shownAt)
-  if (event.type == INCREMENTAL && data?.source == MUTATION) {
-    for (let add of data.adds ?? []) scrubNode(add.node, shownAt)
-    for (let change of data.attributes ?? []) {
-      scrubAll(change.attributes, shownAt(change.id))
-    }
-  }
-  return event
-}
+): E =>
+  attributesOf(event, (attributes, id) => scrubAll(attributes, shownAt(id)))
 
 /** Whether an element's text and attributes are recorded as written. */
 export let shows = (show: string | undefined, at: Element | null): boolean =>

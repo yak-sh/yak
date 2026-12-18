@@ -77,5 +77,7 @@ back from its chunks. The viewer (`@yaks/replay/view`) plays the events at
 `data-replay-events` in each `[data-replay-player]` with rrweb-player, and in
 each `[data-replay-heat]` draws the clicks in `data-replay-spots` over the
 recording's first snapshot, as far from its middle as from the middle of the
-window each was clicked in (`placed`). `@yaks/replay/assets` names the player's
-stylesheet.
+window each was clicked in (`placed`). Both play the events without what their
+sandboxed frame can't load or run (`inert`): handlers, autofocus, masked
+addresses and `content`, and the tab's own `blob:` URLs. `@yaks/replay/assets`
+names the player's stylesheet.

@@ -3,10 +3,13 @@
 // of it in each `[data-replay-heat]`. Both read the page view's events from the
 // address in `data-replay-events` (mod.ts `eventsOf`, as JSON); a heatmap
 // reads its clicks, as mod.ts `Spot`s, from the JSON in `data-replay-spots`.
-// Both are rrweb-player's, so one copy of rrweb plays and draws.
+// Both are rrweb-player's, so one copy of rrweb plays and draws, from the
+// events as ./inert.ts leaves them: nothing their sandboxed frame can't do.
 import Player from 'rrweb-player'
 import type { eventWithTime } from '@rrweb/types'
 import { placed, type Spot } from './heat.ts'
+import { inert } from './inert.ts'
+import type { Recorded } from './privacy.ts'
 
 let say = (at: HTMLElement, text: string) => {
   let p = document.createElement('p')
@@ -17,7 +20,8 @@ let say = (at: HTMLElement, text: string) => {
 let eventsAt = async (at: HTMLElement): Promise<eventWithTime[] | null> => {
   let answer = await fetch(at.dataset.replayEvents!)
   if (!answer.ok) throw new Error(`replay events answered ${answer.status}`)
-  let events = await answer.json() as eventWithTime[]
+  let events = (await answer.json() as (eventWithTime & Recorded)[])
+    .map(inert)
   if (events.length >= 2) return events
   say(at, 'Nothing was recorded here.')
   return null
