@@ -1017,6 +1017,38 @@ test('a fork replays an older request that offered fork, then continues from its
   assertEquals(asked.map((r) => r.anchor), [undefined, undefined, 'current'])
 })
 
+test('a fork told to load fork hears that it is a fork, not that no such tool exists', async () => {
+  let g = world()
+  let shout = { ...echo, name: 'shout', deferred: true }
+  let { model } = scripted([{
+    id: 'r1',
+    model: 'fake-1',
+    items: [{
+      kind: 'call',
+      id: 'c1',
+      name: 'tool_load',
+      args: '{"names":["fork"]}',
+    }],
+  }, says('r2', 'done')])
+  await g.apply([{
+    entity: { eid: ids.f },
+    session: {},
+    fork: { from: 'e1' },
+  }])
+  await appendEntry(g, ids.f, 'build it, then fork the follow-up')
+  await rest(g, ids.f, {
+    model,
+    tools: [echo, shout, ...sessionTools(g)],
+    mint,
+  })
+  let said = (await transcript(g, ids.f)).map((b) => textOf(b) ?? '').join('\n')
+  assertEquals(
+    said.includes('fork is not held in this turn: you are a fork'),
+    true,
+  )
+  assertEquals(said.includes('There is no tool called fork'), false)
+})
+
 test('a provider that keeps nothing replays the whole transcript', async () => {
   let g = world()
   let { model, asked } = scripted(

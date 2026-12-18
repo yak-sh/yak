@@ -280,6 +280,10 @@ export type Tool = Declared & {
   withheld?: string
 }
 
+/** Why a fork does not hold a tool its transcript offered (`excludeFromForks`). */
+export let FORKED =
+  'you are a fork: do this work here yourself, and give your report as your final reply'
+
 /** How long a background call (`tool_async`) runs before it is given a
  * Pending entry (`tool_progress`), in milliseconds. A model turn starts when
  * there is something new to read: an input, a result, or that Pending, which
@@ -1854,8 +1858,14 @@ export let react = async (
   let hidden = forked && !(unfinished && executor)
     ? selected.filter((t) => t.excludeFromForks)
     : []
+  // A tool a fork does not hold stays named, so a `tool_load` or a call
+  // naming it is told why rather than that no such tool exists.
   const tools = loading(
-    hidden.length ? selected.filter((t) => !hidden.includes(t)) : selected,
+    hidden.length
+      ? selected.map((t) =>
+        hidden.includes(t) && !t.withheld ? { ...t, withheld: FORKED } : t
+      )
+      : selected,
     !!deps.requestInstructions,
   )
   // Keep names for transcript history and handlers for calls already recorded.
