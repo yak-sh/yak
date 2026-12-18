@@ -223,6 +223,9 @@ type Part = {
   eid: string
   slots: Slot[]
   relations: Map<string, string>
+  /** the stored components the pattern requires, any of which it may be
+   * found from */
+  required: Set<string>
 }
 
 // A batch overlays a relation as a union of committed and pending rows.
@@ -369,6 +372,20 @@ export let rule = (
       eid: `${entity}."eid"`,
       slots: [],
       relations,
+      required: new Set(
+        [
+          ...binds.flatMap((b) => spine(b.hops[0]) ? [] : [b.hops[0].comp]),
+          ...p.filter.clauses.flatMap((c) =>
+            c.kind == 'pred' && !c.not && !c.where && c.path.length == 1 &&
+              c.op == '!'
+              ? [c.path[0]]
+              : []
+          ),
+        ].filter((comp) =>
+          comp != 'entity' && !vocab.comp(comp)?.computed &&
+          !opts.absent?.includes(comp)
+        ),
+      ),
     }
     parts.push(part)
 
@@ -563,10 +580,30 @@ export let rule = (
         })
         : p.joins
       if (owner && !point) conds.push(eq(raw(`${q(entity)}."id"`), owner))
+      // With no key to find it by, a pattern is found from the rows of a
+      // component it requires, never from the whole spine: a builder's
+      // selection, `$turn .author_sheet.swatch=$swatch, …`, read all 128,774
+      // entities of a store to find its one sheet (bug 6eff296d).
+      let lead = !owner && root?.t == 'raw' &&
+          root.sql == `${source('entity')} ${q(entity)}`
+        ? p.joins.find((j) =>
+          j.how == 'left' && j.on && j.src.t == 'raw' &&
+          p.required.has(p.relations.get(j.src.sql) ?? '')
+        )
+        : undefined
       let found = select({
         cols: [as(fn('json_array', ...values), 'row')],
-        from: point ? [byOwner('entity', entity, owner!), ...rest] : p.from,
-        joins,
+        from: point
+          ? [byOwner('entity', entity, owner!), ...rest]
+          : lead
+          ? [lead.src, ...rest]
+          : p.from,
+        joins: lead
+          ? [
+            { how: 'cross', src: root, on: lead.on },
+            ...joins.filter((j) => j != lead),
+          ]
+          : joins,
         where: and(...conds),
         limit: val(-1),
       })

@@ -238,3 +238,58 @@ test('a rule asked of a batch compiles to a statement that grows with its patter
     ok(ops < 12_500, `${n} patterns: ${ops} operations`)
   }
 })
+
+// A match asked with no batch (a builder's selection, a template) has no key
+// to start from, so it starts from a component its pattern requires: a
+// store's one character sheet was found by reading all 128,774 of its
+// entities (bug 6eff296d).
+test('a match asked with no batch costs its component, whatever else the file holds', () => {
+  let run = (others: number) => {
+    let { db, d } = file(10)
+    let steps = 0
+    let counted: Driver = {
+      ...d,
+      query: (s: Stmt): Row[] => {
+        let text = render(s)
+        let stmt = db.prepare(text.sql)
+        try {
+          let rows = stmt.all(...text.params) as Row[]
+          steps += counters.symbols.sqlite3_stmt_status(
+            stmt.unsafeHandle,
+            VM_STEP,
+            0,
+          )
+          return rows
+        } finally {
+          stmt.finalize()
+        }
+      },
+    }
+    try {
+      let s = storage(d, shop)
+      s.tx((tx) =>
+        tx.patch(Array.from({ length: others }, (_, i) => ({
+          entity: { eid: `other${i}` },
+          doc: { title: `o${i}` },
+        })))
+      )
+      let m = match('$s .shelf.aisle=$a')
+      s.tx((tx) =>
+        tx.patch([{ entity: { eid: 'p3' }, shelf: { aisle: 'north' } }])
+      )
+      let [found] = bindings(counted, shop, [m], [], [
+        ...new Set(reads(m, shop)),
+      ])
+      return { found: found.map((b) => [b.entities, b.vars]), steps }
+    } finally {
+      db.close()
+    }
+  }
+  let small = run(10), large = run(1000)
+  equal(small.found, [[['p3'], { s: 'p3', a: 'north' }]])
+  equal(large.found, small.found)
+  ok(
+    large.steps <= small.steps,
+    `${large.steps} steps beside 1,000 other entities, ${small.steps} beside 10`,
+  )
+})
