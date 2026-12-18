@@ -303,11 +303,21 @@ let helpersOf = async (
   return await helpedBy(store, started)
 }
 
-// These helper sessions, each with the call that started it and its newest
-// lines, every helper's read together (`filled`).
+// These helper sessions, each with the call that started it and the lines
+// its conversation draws of it, every helper's read together (`filled`):
+// of its newest `SHOWN`, what it was told (its asks and notes, which its
+// brief draws) and its newest `TAIL`, which its row says how it stands from
+// (operator-view.ts `helping`). Its calls and their words between are drawn
+// on its own page alone: read whole for every helper of a page, they were
+// 300 lines each, and a page of a conversation that had started many
+// overran the Builder's memory (T-1616).
 let helpedBy = async (store: Store, started: Bundle[]): Promise<Helper[]> => {
   let slims = await Promise.all(
-    started.map((b) => store.g.read(newestOf(b.entity.eid, SHOWN))),
+    started.map(async (b) =>
+      (await store.g.read(
+        newestOf(b.entity.eid, SHOWN, [...SLIM, 'ask', 'prompt']),
+      )).filter((s, i) => i < TAIL || s.ask || s.prompt)
+    ),
   )
   let rows = new Map(
     (await filled(store, slims.flat())).map((b) => [b.entity.eid, b]),
