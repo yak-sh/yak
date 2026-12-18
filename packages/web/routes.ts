@@ -29,7 +29,7 @@ import { Refused } from '@yaks/graph/errors'
 import { addressId } from '@yaks/id'
 import type { Vocab } from '@yaks/vocab'
 import { type Kept, kept } from '@yaks/cli/page'
-import { OUTDATED, RUNS } from './outlived.ts'
+import { OUTDATED, RUNS, strong } from './outlived.ts'
 import { made } from './canvas.ts'
 import { dressing, page as html } from './page.ts'
 import { served } from './assets.ts'
@@ -104,7 +104,8 @@ let bundle = (host: Hosting, options: Options): Kept => {
  * bundle tagged `now`. A page names the tag it loaded with (./outlived.ts
  * `running`); one that names none is a page from before it did, told by its
  * browser's `origin`, which a terminal or extension never sends as http(s).
- * Never before the bundle is made, nor for a page that cannot tell its tag.
+ * Never before the bundle is made, nor for a page that cannot tell its tag. A
+ * tag a proxy weakened (`W/`) names the same bundle (./outlived.ts `strong`).
  *
  * ```ts
  * import { behind } from '@yaks/web/routes'
@@ -117,6 +118,7 @@ let bundle = (host: Hosting, options: Options): Kept => {
  * let page = 'https://box.example'
  * equal(behind(ws('?runs="a"'), '"b"'), true)
  * equal(behind(ws('?runs="b"'), '"b"'), false)
+ * equal(behind(ws('?runs=W/"b"'), '"b"'), false)
  * equal(behind(ws('?runs='), '"b"'), false)
  * equal(behind(ws('', page), '"b"'), true)
  * equal(behind(ws(''), '"b"'), false)
@@ -128,7 +130,7 @@ export let behind = (request: Request, now: string | undefined): boolean => {
   let url = new URL(request.url)
   if (url.pathname != '/ws' || !now) return false
   let runs = url.searchParams.get(RUNS)
-  if (runs != null) return !!runs && runs != now
+  if (runs != null) return !!runs && strong(runs) != now
   return /^https?:/.test(request.headers.get('origin') ?? '')
 }
 
@@ -238,13 +240,10 @@ export let routes = (host: Hosting, options: Options = {}): Route[] => {
     {
       method: 'POST',
       path: '/api/report',
-      // Whoever is looking at the page is the configured person. A page
-      // telling of its own outdated code (./outlived.ts `OUTDATED`) is no
-      // break.
+      // Whoever is looking at the page is the configured person.
       handle: door({
         flooding: () => over('page'),
         file: async (b) => {
-          if (b.message.includes(OUTDATED.message)) return
           let by = await owner()
           await host.report?.(...thrown(b, by ? { user_id: by } : {}))
         },

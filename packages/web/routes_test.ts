@@ -73,7 +73,7 @@ test('the served bundle imports nothing a browser cannot load', async () => {
   }
 })
 
-test('a page telling of its own outdated code is no break; any other is', async () => {
+test('a page still told it runs older code after reloading is reported, as any break is', async () => {
   let vocab = loadVocab([])
   let told: string[] = []
   let report = routes({
@@ -90,7 +90,10 @@ test('a page telling of its own outdated code is no break; any other is', async 
     )
   await page(`live client — Refused: ${OUTDATED.message}`)
   await page('live client — Refused: something else')
-  equal(told, ['live client — Refused: something else'])
+  equal(told, [
+    `live client — Refused: ${OUTDATED.message}`,
+    'live client — Refused: something else',
+  ])
 })
 
 test("a page's break carries the release it ran, and a page in a loop is told to stop", async () => {

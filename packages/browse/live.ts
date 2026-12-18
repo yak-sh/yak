@@ -241,6 +241,8 @@ let makeClient = () => {
     outbox,
     frame: (subs, f, reset) => {
       if (replacing) return
+      // The page reloads on it (`report`) and never draws it.
+      if (f.refused?.error == OUTDATED.name) return
       let changes = changesOf(f.bundles ?? [])
       // An aggregate answers whole, every time: a count under the empty key.
       let agg = f.count != null ? { '': f.count } : f.tally ??

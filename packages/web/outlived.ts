@@ -15,13 +15,32 @@ export let BUNDLE = '/web/app.js'
  * compile it again (T-132047). */
 export let TAG = `${BUNDLE}?tag`
 
+/**
+ * A tag as the server made it. A proxy that compresses the bundle on its way
+ * to the page (Caddy, Cloudflare) weakens its etag to `W/"…"`, which still
+ * names the same bytes: compared as it arrives, every page behind one is told
+ * it runs older code on every load (T-8223).
+ *
+ * ```ts
+ * import { strong } from '@yaks/web/outlived'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(strong('W/"a"'), '"a"')
+ * equal(strong('"a"'), '"a"')
+ * ```
+ */
+export let strong = (tag: string): string => tag.replace(/^W\//, '')
+
 /** The tag the server gives its bundle now, or null where it gives none. */
 export let tagged = (
   get: typeof fetch = fetch,
 ): () => Promise<string | null> =>
 () =>
   get(TAG, { method: 'HEAD', cache: 'no-store' })
-    .then((r) => r.ok ? r.headers.get('etag') : null, () => null)
+    .then((r) => {
+      let tag = r.ok ? r.headers.get('etag') : null
+      return tag && strong(tag)
+    }, () => null)
 
 /**
  * Whether the bundle served now differs from the one served when this was
@@ -66,9 +85,8 @@ export let outlived: () => Promise<boolean> = page
 export let RUNS = 'runs'
 
 /** What the server refuses such a socket with: every subscription it opens is
- * answered with it, and a page reloads on it. A page whose code cannot tell
- * it outlived a deploy reports it instead, which is expected, not a failure:
- * the server drops that report (./routes.ts `/api/report`). */
+ * answered with it, and a page reloads on it, never drawing it. A page still
+ * told it moments after reloading is stuck on old code, and reports it. */
 export let OUTDATED = {
   name: 'Outdated',
   message: 'this page runs older code than the server: reload it',
