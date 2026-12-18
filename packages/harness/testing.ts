@@ -11,6 +11,8 @@ import { mount as tui } from '@yaks/tui/testing'
 import { ansi } from '../tui/paint.ts'
 import { dress } from './sheet.ts'
 import { HARNESS } from './default.ts'
+import type { Comp, Eid, Graph } from '@yaks/graph'
+import { line } from '@yaks/query'
 
 /** The packages a harness graph is made of in these tests: what a transcript
  * is (@yaks/session), what it asks for and what answers (@yaks/tools,
@@ -118,6 +120,22 @@ export let working = (h: Harness, deps: Omit<Runner, 'holder'>) => {
       await work
     },
   }
+}
+
+/** Why a session's step waits in the pool (`effect{waiting}`, as a turn
+ * with no subscription room does), once one does; nothing while none does. */
+export let waiting = async (
+  g: Pick<Graph, 'read'>,
+  session: Eid,
+): Promise<string | undefined> => {
+  let ours = new Set([
+    session,
+    ...(await g.read(line`.entry.session=${session} .fields=entry`))
+      .map((b) => b.entity.eid),
+  ])
+  let rows = await g.read(line`.effect.waiting .fields=effect`)
+  let row = rows.find((b) => ours.has(String((b.effect as Comp).target)))
+  return row && String((row.effect as Comp).waiting)
 }
 
 /** A harness view on a fake terminal, dressed as the harness is. */

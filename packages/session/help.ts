@@ -234,10 +234,17 @@ let fold = (text: string, max: number): string => {
   return line.length > max ? `${line.slice(0, max)}…` : line
 }
 
-// Whether a helper is at work for the project. One that said nothing for
-// `quiet`, or is past the limit, is asked to stop and handed up with its last
-// words, and does not count: what waits behind it would otherwise wait for
-// good.
+// A transcript's first ask: where a helper's work begins.
+let begun = async (g: G, session: Eid): Promise<Bundle | undefined> =>
+  (await g.read(
+    line`.entry.session=${session}&.ask&.order=entry.seq&.limit=1&.fields=created`,
+  ))[0]
+
+// Whether a helper is at work for the project. One not yet asked waits for an
+// account with room (./react.ts `ROOM_WAIT`) and keeps what it took. One that
+// said nothing for `quiet`, or is past the limit since its first ask, is asked
+// to stop and handed up with its last words, and does not count: what waits
+// behind it would otherwise wait for good.
 let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
   let now = (o.now ?? Date.now)()
   let limit = o.limit ?? LIMIT, quiet = o.quiet ?? QUIET
@@ -246,9 +253,10 @@ let atWork = async (g: G, project: Eid, o: Opts): Promise<boolean> => {
   let min = (ms: number) => Math.round(ms / 60_000)
   let busy = false
   for (let b of await going(g, project)) {
-    let last = await newest(g, b.entity.eid)
-    let over = since(b) >= limit
-    if (!over && since(last ?? b) < quiet) {
+    let first = await begun(g, b.entity.eid)
+    let last = first && await newest(g, b.entity.eid)
+    let over = !!first && since(first) >= limit
+    if (!first || !over && since(last) < quiet) {
       busy = true
       continue
     }

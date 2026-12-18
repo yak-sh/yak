@@ -1,7 +1,7 @@
 // A session that names no model asks the offering the router chooses among
 // those the harness routes, and records why; one that names a model keeps it.
 import { line } from '@yaks/query'
-import { equal, test } from '@yaks/testing'
+import { equal, test, until } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import type { Model } from '@yaks/model'
 import { type Comp, identityEid } from '@yaks/graph'
@@ -9,7 +9,7 @@ import { link } from '@yaks/edge'
 import { defaultUsing, HARNESS, pin, usingFor } from './default.ts'
 import { seed } from './agent.ts'
 import { local } from './local.ts'
-import { harness } from './testing.ts'
+import { harness, waiting } from './testing.ts'
 
 let P = (name: string) => identityEid('provider', [name])
 let M = (name: string) => identityEid('model', [name])
@@ -140,10 +140,13 @@ test('the default is the routed offering whose plan has the most usage left', as
       using: { grade: 'strong', work: 'code' },
     }], { trusted: true })
     equal(await defaultUsing(h.g), { grade: 'strong', work: 'code' })
+    // With no subscription room, the turn waits for one, unasked.
     let s = await a.start('hello')
-    await a.idle(s)
-    let [refusal] = await h.g.read(line`.entry.session=${s} .refusal *`)
-    equal(refusal.refusal, { code: 'subscription_capacity' })
+    equal(
+      await until(() => waiting(h.g, s)),
+      'No subscription has verified room.',
+    )
+    equal(await h.g.read(line`.entry.session=${s} .refusal`), [])
     equal(asked.at(-1), 'openai sol')
     await pin(h.g, 'opus')
     equal(await start(), 'opus is pinned')

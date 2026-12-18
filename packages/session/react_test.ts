@@ -38,7 +38,14 @@ import { kindOf, seqOf, statusOf, textOf } from './state.ts'
 import { appendEntry } from './append.ts'
 import { sessionTools } from './children.ts'
 import { sessions } from './plugin.ts'
-import { type Deps, react, recent, ToolError, transcript } from './react.ts'
+import {
+  type Deps,
+  react,
+  recent,
+  ROOM_WAIT,
+  ToolError,
+  transcript,
+} from './react.ts'
 import { running, runningAt, settle } from './run.ts'
 import { took } from './timing.ts'
 import { GAP, KEEP } from './compact.ts'
@@ -2101,6 +2108,37 @@ test('outside the pool, a failure that may pass stands at once as an interruptio
       assertEquals(line.response, error().response)
     }
   }
+})
+
+test('a graded step with no subscription room waits in the pool, and refuses outside it', async () => {
+  let g = world()
+  await g.apply([{
+    entity: { eid: 'e1' },
+    using: { provider: null, model: null, effort: null, grade: 'mid' },
+  }])
+  let why = 'No subscription has verified room.'
+  let waits: unknown[] = []
+  let deps: Deps = {
+    model: scripted([]).model,
+    tools: [],
+    mint,
+    account: () => Promise.resolve({ spent: why }),
+  }
+  let attempt = {
+    last: () => true,
+    progressed: () => Promise.resolve(),
+    defer: (ms: number, reason?: string) =>
+      Promise.resolve(void waits.push([ms, reason])),
+  }
+  assertEquals((await react(g, ids.s, { ...deps, attempt })).did, 'nothing')
+  assertEquals(waits, [[ROOM_WAIT, why]])
+  assertEquals(await kinds(g, ids.s), ['input'])
+  await react(g, ids.s, deps)
+  let last = (await transcript(g, ids.s)).at(-1)!
+  assertEquals([last.refusal, textOf(last)], [
+    { code: 'subscription_capacity' },
+    why,
+  ])
 })
 
 test('a wait for something outside stays owed on its last try, files nothing, and one turn answers what came meanwhile', async () => {

@@ -548,9 +548,25 @@ test('a helper that ended badly gives back what it took, each with its task', as
   equal((await o.helpers()).length, 1)
 })
 
+// The model was asked for a helper's first turn: its work has begun.
+let asked = (o: Awaited<ReturnType<typeof office>>, session: string) =>
+  o.write([{ entity: { eid: `ask ${session}` }, entry: { session }, ask: {} }])
+
+test('a helper waiting for an account with room keeps what it took, however long it waits', async () => {
+  let o = await office()
+  await o.knock('bug a')
+  o.later(LIMIT + 1)
+  await o.knock('bug b')
+  equal((await o.helpers()).map((h) => [h.told, h.stopped]), [
+    [['bug a'], false],
+  ])
+  equal(await o.heard(), [])
+})
+
 test('a helper still going past the limit is stopped, and the next knock starts another', async () => {
   let o = await office()
   await o.knock('bug a')
+  await asked(o, (await o.helpers())[0].eid)
   o.later(LIMIT + 1)
   await o.knock('bug b')
   equal((await o.helpers()).map((h) => [h.told, h.stopped]), [
@@ -569,6 +585,7 @@ test('a helper that said nothing for a while is stopped with its last words', as
   await o.knock('bug a')
   let [h] = await o.helpers()
   // Its run said its last words and lingers, its process still up.
+  await asked(o, h.eid)
   await o.write([
     { entity: { eid: h.eid }, process: { pid: 1 } },
     {

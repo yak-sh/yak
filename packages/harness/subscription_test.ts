@@ -4,19 +4,19 @@ import type { Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { accountEid, limitRows, type Model, ModelError } from '@yaks/model'
 import { line } from '@yaks/query'
-import { equal, test } from '@yaks/testing'
+import { equal, test, until } from '@yaks/testing'
 import { tick } from '@yaks/wake'
 import { effects } from '@yaks/workflow/effects'
 import { seed } from './agent.ts'
 import { HARNESS } from './default.ts'
 import { local } from './local.ts'
 import { hosted } from './store.ts'
-import { at } from './testing.ts'
+import { at, waiting } from './testing.ts'
 
 let provider = (name: string) => identityEid('provider', [name])
 let model = (name: string) => identityEid('model', [name])
 
-test('a scheduled native turn selects a measured subscription, over pace when none is under, and skips when every one spends money', async () => {
+test('a scheduled native turn selects a measured subscription, over pace when none is under, and waits while every one would spend money', async () => {
   let config = at()
   let host = await compose({
     ...config,
@@ -102,9 +102,16 @@ test('a scheduled native turn selects a measured subscription, over pace when no
     }])
     await tick(g, now)
     await host.fx.work(g)
-    let [session] = await g.read(line`.native .doc.title=${eid}`)
-    await a.idle(session.entity.eid)
-    return await g.read(line`.entry.session=${session.entity.eid} *`)
+    // The turn ends, or waits for a subscription with room.
+    let [{ entity: { eid: s } }] = await g.read(
+      line`.native .doc.title=${eid}`,
+    )
+    let done = false
+    let waited = until(async () => done || await waiting(g, s))
+    await Promise.race([a.idle(s).then(() => done = true), waited])
+    done = true
+    await waited
+    return await g.read(line`.entry.session=${s} *`)
   }
   try {
     await write([
@@ -138,11 +145,9 @@ test('a scheduled native turn selects a measured subscription, over pace when no
       ...metered('claude', 100, false),
       ...metered('codex', 10, true),
     ])
-    let refused = await fire('strong', 'code')
-    equal(refused.filter((e) => e.ask).length, 0)
-    equal(refused.find((e) => e.refusal)?.refusal, {
-      code: 'subscription_capacity',
-    })
+    // With none, the turn waits for one, unasked and unrefused.
+    let waits = await fire('strong', 'code')
+    equal(waits.filter((e) => e.ask || e.refusal).length, 0)
     equal(asked, [])
 
     // Over pace, work nobody waits on waits; realtime work runs on the

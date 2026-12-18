@@ -292,6 +292,10 @@ export let FORKED =
  * one. */
 export let PATIENCE = 10_000
 
+/** How long a pooled step that found no subscription with room waits before
+ * it asks again, in milliseconds. */
+export let ROOM_WAIT = 60_000
+
 /** A model as one provider serves it: the adapter that asks, and the name
  * that provider knows the model by (`serves.name`). */
 export type Served = {
@@ -2207,9 +2211,17 @@ export let react = async (
   let signed = subscription ? await deps.account?.(using) : undefined
   if (subscription) {
     if (signed?.spent || !signed?.using?.model || !signed?.home) {
+      let why = signed?.spent ?? 'No subscription transport is available.'
+      // Pool work waits for an account with room, as the same step: a
+      // session started while every plan is spent starts once one has room,
+      // never fails for it, and never spends paid credits instead.
+      if (signed?.spent && deps.attempt?.defer) {
+        await deps.attempt.defer(ROOM_WAIT, why)
+        return nothing
+      }
       return append([line(
         { [REFUSAL]: { code: 'subscription_capacity' } },
-        signed?.spent ?? 'No subscription transport is available.',
+        why,
       )])
     }
     using = signed.using
