@@ -2,6 +2,7 @@
 // controls until it ends. The composer only supplies an entry point to it.
 import { microphone, player } from './operator-voice-audio.ts'
 import type { VoiceState } from './operator-voice.ts'
+import { loudness, type Peer, peer } from './operator-voice-rtc.ts'
 
 type Door = {
   at: string
@@ -20,6 +21,8 @@ type Door = {
 
 type CallFrame = {
   ready?: true
+  /** the talking model's answer to the browser's WebRTC offer */
+  answer?: string
   audio?: string
   clear?: true
   state?: VoiceState
@@ -36,6 +39,13 @@ let microphoneError = (error: unknown) => {
   }
   return null
 }
+let videoError = (error: unknown, source: Source) =>
+  error instanceof DOMException && error.name == 'NotAllowedError'
+    ? `Allow the ${source} in your browser’s settings to share it.`
+    : `The ${source} could not be shared. You can keep talking.`
+
+// What the caller can show the model.
+type Source = 'camera' | 'screen'
 
 let draw = (template: HTMLTemplateElement, style: string) => {
   let doc = template.ownerDocument
@@ -51,6 +61,9 @@ let draw = (template: HTMLTemplateElement, style: string) => {
   let mute = bar.querySelector<HTMLButtonElement>('[data-call-mute]')!
   let end = bar.querySelector<HTMLButtonElement>('[data-call-end]')!
   let meter = bar.querySelector<HTMLMeterElement>('meter')!
+  let camera = bar.querySelector<HTMLButtonElement>('[data-call-camera]')
+  let screen = bar.querySelector<HTMLButtonElement>('[data-call-screen]')
+  let view = bar.querySelector<HTMLVideoElement>('[data-call-view]')
   let room = doc.getElementById('operator-voice') ?? doc.body
   room.append(bar)
   return {
@@ -58,6 +71,9 @@ let draw = (template: HTMLTemplateElement, style: string) => {
     mute,
     end,
     status,
+    camera,
+    screen,
+    view,
     level: (value: number) => {
       let level = Math.round(value * 20) / 20
       if (meter.value != level) meter.value = level
@@ -83,12 +99,23 @@ let start = async (
   trigger: HTMLElement,
 ) => {
   let ui = draw(template, style)
+  let doc = trigger.ownerDocument
   let context: AudioContext | undefined
   let wire: WebSocket | undefined
   let mic: MediaStreamTrack | undefined
+  let output: ReturnType<typeof player> | undefined
   let live = false, speaking = false
   let state: VoiceState = 'listening'
   let released = new AbortController()
+  // The browser's own connection to the model, where it makes one: its
+  // microphone and what it shares go there, the model's voice comes back,
+  // and the socket carries the rest. `got` once the call sent its answer,
+  // `answered` once the connection took it.
+  let rtc:
+    | { peer: Peer; off: AbortController; got: boolean; answered: boolean }
+    | undefined
+  // What the caller shows the model: their camera or their screen.
+  let seen: { source: Source; track: MediaStreamTrack } | undefined
   let status = (label: string) => {
     if (ui.status.textContent != label) ui.status.textContent = label
   }
@@ -103,15 +130,21 @@ let start = async (
         : 'Microphone muted',
     )
   }
+  let tell = (frame: string) => {
+    if (live && wire?.readyState == WebSocket.OPEN) wire.send(frame)
+  }
   let release = (error?: string) => {
     if (released.signal.aborted) return
     released.abort()
+    seen?.track.stop()
+    seen = undefined
     wire?.close()
     if (context) void context.close().catch(reportError)
     if (active?.bar == ui.bar) active = undefined
     if (error) {
       status(error)
-      ui.mute.hidden = true
+      for (let b of [ui.mute, ui.camera, ui.screen]) if (b) b.hidden = true
+      if (ui.view) ui.view.hidden = true
       ui.end.disabled = false
       ui.end.textContent = 'Dismiss'
       ui.end.onclick = () => ui.bar.remove()
@@ -133,103 +166,7 @@ let start = async (
     socket.addEventListener('close', () => clearTimeout(timer), { once: true })
     release()
   }
-  let address = new URL(at, location.href)
-  let app = address.searchParams.get('app') ?? ''
-  let move = (next: URL) => {
-    if (next.pathname != address.pathname || next.origin != address.origin) {
-      return
-    }
-    let shown = next.searchParams.get('app') ?? ''
-    if (shown == app) return
-    app = shown
-    if (wire?.readyState == WebSocket.OPEN) wire.send('app:' + app)
-  }
-  let beside = (now: unknown) => {
-    if (live && wire?.readyState == WebSocket.OPEN) {
-      wire.send('page:' + JSON.stringify(now ?? null))
-    }
-  }
-  active = { bar: ui.bar, move, page: beside }
-  ui.end.onclick = end
-  addEventListener('pagehide', () => release(), {
-    signal: released.signal,
-    once: true,
-  })
-  try {
-    context = new AudioContext()
-    let resumed = context.resume()
-    let recording = microphone(
-      context,
-      worklet,
-      released.signal,
-      (audio, level) => {
-        if (!live) return
-        ui.level(mic?.enabled ? level : 0)
-        if (
-          wire?.readyState == WebSocket.OPEN && wire.bufferedAmount < 64_000
-        ) {
-          wire.send(audio)
-        }
-      },
-    )
-    mic = (await Promise.all([recording, resumed]))[0]
-    mic.addEventListener('ended', () => release('The microphone disconnected.'))
-    let output = player(context, (on) => {
-      if (speaking == on) return
-      speaking = on
-      show()
-    })
-    let socket = new URL(address)
-    socket.protocol = location.protocol == 'https:' ? 'wss:' : 'ws:'
-    wire = new WebSocket(socket, protocols)
-    let timer = setTimeout(() => release(unavailable), 15_000)
-    released.signal.addEventListener('abort', () => clearTimeout(timer))
-    wire.addEventListener('message', ({ data }) => {
-      if (released.signal.aborted) return
-      let frame = JSON.parse(data) as CallFrame
-      if (frame.error) return release(frame.error)
-      if (frame.clear) output.clear()
-      if (frame.ready) {
-        clearTimeout(timer)
-        live = true
-        ui.mute.disabled = false
-        if (app != (address.searchParams.get('app') ?? '')) {
-          wire!.send('app:' + app)
-        }
-        if (page) beside(page())
-      }
-      if (frame.state) state = frame.state
-      if (frame.audio) output.play(frame.audio)
-      if (live) show()
-    })
-    wire.addEventListener(
-      'close',
-      ({ code }) => release(code == 1000 && live ? undefined : unavailable),
-    )
-    let gesture = () => {
-      if (context?.state != 'running') void context?.resume().catch(reportError)
-    }
-    trigger.ownerDocument.addEventListener('pointerdown', gesture, {
-      signal: released.signal,
-    })
-    // A hidden page may stop its microphone, as a phone's browser does, and
-    // send nothing until it is shown: the call is told, so that a line quiet
-    // while hidden ends without being reported lost.
-    let doc = trigger.ownerDocument
-    doc.addEventListener('visibilitychange', () => {
-      let hidden = doc.visibilityState == 'hidden'
-      if (live && wire?.readyState == WebSocket.OPEN) {
-        wire.send(hidden ? 'hidden' : 'shown')
-      }
-    }, { signal: released.signal })
-    ui.mute.onclick = () => {
-      if (!mic) return
-      mic.enabled = !mic.enabled
-      ui.mute.setAttribute('aria-pressed', String(!mic.enabled))
-      ui.mute.textContent = mic.enabled ? 'Mute' : 'Unmute'
-      show()
-    }
-  } catch (error) {
+  let failed = (error: unknown) => {
     if (released.signal.aborted) return
     let message = microphoneError(error)
     if (!message) reportError(error)
@@ -242,6 +179,218 @@ let start = async (
       )
     }
     release(message ?? unavailable)
+  }
+  let address = new URL(at, location.href)
+  let app = address.searchParams.get('app') ?? ''
+  let move = (next: URL) => {
+    if (next.pathname != address.pathname || next.origin != address.origin) {
+      return
+    }
+    let shown = next.searchParams.get('app') ?? ''
+    if (shown == app) return
+    app = shown
+    if (wire?.readyState == WebSocket.OPEN) wire.send('app:' + app)
+  }
+  let beside = (now: unknown) => tell('page:' + JSON.stringify(now ?? null))
+  active = { bar: ui.bar, move, page: beside }
+  ui.end.onclick = end
+  addEventListener('pagehide', () => release(), {
+    signal: released.signal,
+    once: true,
+  })
+  // Sharing: one source at a time, the model told as it starts and stops.
+  let pressed = () => {
+    for (let [b, source] of [[ui.camera, 'camera'], [ui.screen, 'screen']]) {
+      ;(b as HTMLElement | null)?.setAttribute(
+        'aria-pressed',
+        String(seen?.source == source),
+      )
+    }
+  }
+  let unshare = async () => {
+    let was = seen
+    if (!was) return
+    seen = undefined
+    was.track.stop()
+    if (ui.view) ui.view.srcObject = null, ui.view.hidden = true
+    pressed()
+    await rtc?.peer.share(null)
+    tell('video:')
+  }
+  let share = async (source: Source) => {
+    if (!rtc?.answered) return
+    let was = seen?.source
+    await unshare()
+    if (was == source) return
+    try {
+      let media = source == 'camera'
+        ? await navigator.mediaDevices.getUserMedia({ video: true })
+        : await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: false,
+        })
+      let [track] = media.getVideoTracks()
+      if (released.signal.aborted || !rtc || !track) {
+        return media.getTracks().forEach((t) => t.stop())
+      }
+      seen = { source, track }
+      // Stopped from the browser's own bar, as a shared screen can be.
+      track.addEventListener('ended', () => {
+        if (seen?.track == track) void unshare()
+      })
+      await rtc.peer.share(track)
+      if (ui.view) ui.view.srcObject = media, ui.view.hidden = false
+      pressed()
+      tell('video:' + source)
+    } catch (error) {
+      if (!(error instanceof DOMException)) reportError(error)
+      status(videoError(error, source))
+    }
+  }
+  if (ui.camera) ui.camera.onclick = () => void share('camera')
+  if (ui.screen) ui.screen.onclick = () => void share('screen')
+  // The socket's audio both ways: where the browser makes no connection of
+  // its own, or the call's model takes none.
+  let overSocket = async () => {
+    mic = await microphone(
+      context!,
+      worklet,
+      released.signal,
+      (audio, level) => {
+        if (!live) return
+        ui.level(mic?.enabled ? level : 0)
+        if (
+          wire?.readyState == WebSocket.OPEN && wire.bufferedAmount < 64_000
+        ) {
+          wire.send(audio)
+        }
+      },
+    )
+    mic.addEventListener('ended', () => release('The microphone disconnected.'))
+    output = player(context!, (on) => {
+      if (speaking == on) return
+      speaking = on
+      show()
+    })
+  }
+  // A connection of the browser's own, its offer sent as the socket opens.
+  let connecting = async () => {
+    let off = new AbortController()
+    let signal = AbortSignal.any([released.signal, off.signal])
+    let stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        channelCount: 1,
+      },
+    })
+    let stop = () => stream.getTracks().forEach((track) => track.stop())
+    if (signal.aborted) stop()
+    signal.throwIfAborted()
+    signal.addEventListener('abort', stop, { once: true })
+    mic = stream.getAudioTracks()[0]
+    mic.addEventListener('ended', () => release('The microphone disconnected.'))
+    let voice = doc.createElement('audio')
+    voice.autoplay = true
+    signal.addEventListener('abort', () => voice.srcObject = null)
+    let heard: (() => number) | undefined
+    let made = await peer(
+      stream,
+      voice,
+      signal,
+      (s) => heard = loudness(context!, s),
+    )
+    let level = loudness(context!, stream)
+    // The meter and whether the model is speaking, read off the audio.
+    let timer = setInterval(() => {
+      if (!live || !rtc?.answered) return
+      ui.level(mic?.enabled ? level() : 0)
+      let on = (heard?.() ?? 0) > 0.02
+      if (on != speaking) speaking = on, show()
+    }, 100)
+    // Its audio goes elsewhere, so the socket says the caller is still on.
+    let beat = setInterval(() => tell('beat'), 2000)
+    signal.addEventListener('abort', () => {
+      clearInterval(timer)
+      clearInterval(beat)
+    })
+    rtc = { peer: made, off, got: false, answered: false }
+  }
+  try {
+    context = new AudioContext()
+    let resumed = context.resume()
+    await Promise.all([
+      globalThis.RTCPeerConnection ? connecting() : overSocket(),
+      resumed,
+    ])
+    let socket = new URL(address)
+    socket.protocol = location.protocol == 'https:' ? 'wss:' : 'ws:'
+    if (rtc) socket.searchParams.set('rtc', '')
+    let opened = wire = new WebSocket(socket, protocols)
+    if (rtc) {
+      let offer = rtc.peer.offer
+      let send = () => opened.send('offer:' + offer)
+      if (opened.readyState == WebSocket.OPEN) send()
+      else opened.addEventListener('open', send, { once: true })
+    }
+    let timer = setTimeout(() => release(unavailable), 15_000)
+    released.signal.addEventListener('abort', () => clearTimeout(timer))
+    opened.addEventListener('message', ({ data }) => {
+      if (released.signal.aborted) return
+      let frame = JSON.parse(data) as CallFrame
+      if (frame.error) return release(frame.error)
+      if (frame.clear) output?.clear()
+      if (frame.answer && rtc) {
+        let mine = rtc
+        mine.got = true
+        mine.peer.answered(frame.answer).then(() => {
+          mine.answered = true
+          for (let b of [ui.camera, ui.screen]) if (b) b.hidden = false
+        }, failed)
+      }
+      if (frame.ready) {
+        clearTimeout(timer)
+        live = true
+        ui.mute.disabled = false
+        // A model that takes no connection of the browser's own hears it
+        // over the socket.
+        if (rtc && !rtc.got) {
+          rtc.off.abort()
+          rtc = undefined
+          void overSocket().then(show, failed)
+        }
+        if (app != (address.searchParams.get('app') ?? '')) {
+          opened.send('app:' + app)
+        }
+        if (page) beside(page())
+      }
+      if (frame.state) state = frame.state
+      if (frame.audio) output?.play(frame.audio)
+      if (live) show()
+    })
+    opened.addEventListener(
+      'close',
+      ({ code }) => release(code == 1000 && live ? undefined : unavailable),
+    )
+    let gesture = () => {
+      if (context?.state != 'running') void context?.resume().catch(reportError)
+    }
+    doc.addEventListener('pointerdown', gesture, { signal: released.signal })
+    // A hidden page may stop its microphone, as a phone's browser does, and
+    // send nothing until it is shown: the call is told, so that a line quiet
+    // while hidden ends without being reported lost.
+    doc.addEventListener('visibilitychange', () => {
+      tell(doc.visibilityState == 'hidden' ? 'hidden' : 'shown')
+    }, { signal: released.signal })
+    ui.mute.onclick = () => {
+      if (!mic) return
+      mic.enabled = !mic.enabled
+      ui.mute.setAttribute('aria-pressed', String(!mic.enabled))
+      ui.mute.textContent = mic.enabled ? 'Mute' : 'Unmute'
+      show()
+    }
+  } catch (error) {
+    failed(error)
   }
 }
 

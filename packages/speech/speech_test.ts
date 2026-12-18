@@ -4,6 +4,7 @@ import {
   accept,
   balance,
   base64,
+  connect,
   DEEPGRAM,
   ELEVENLABS,
   type Format,
@@ -1767,4 +1768,79 @@ test('a provider that makes no voices refuses to design one', async () => {
     SpeechError,
     'Deepgram makes no voices',
   )
+})
+
+test('a browser connecting to GPT-Live itself makes its session from its offer, on the next model where refused', async () => {
+  let o = answering((url) =>
+    new Response(
+      JSON.stringify(
+        url.endsWith('/v1/live/sessions') && seen++ == 0
+          ? { error: { message: 'No access to model `gpt-live-1.2`' } }
+          : { session: { id: 'live_1' }, transport: { sdp: 'answer' } },
+      ),
+      { status: seen == 1 ? 403 : 201 },
+    ), OPENAI)
+  let seen = 0
+  let made = await connect({
+    ...o,
+    model: 'gpt-live-1.2',
+    instructions: 'Be brief.',
+    voice: 'marin',
+    sdp: 'offer',
+  })
+  equal(made, { session: 'live_1', sdp: 'answer', model: 'gpt-live-1.1' })
+  let bodies = o.asked.map((a) => JSON.parse(String(a.init.body)))
+  equal(bodies.map((b) => b.session.model), ['gpt-live-1.2', 'gpt-live-1.1'])
+  equal(bodies[1].transport, { type: 'webrtc', sdp: 'offer' })
+  equal(bodies[1].session.audio, { output: { voice: 'marin' } })
+})
+
+test('a stream beside a browser’s own GPT-Live session attaches, hears its reflected audio, and bills the video shared', async () => {
+  let time = clock()
+  let s = socket()
+  let played = 0, heard: string[] = [], audio = 0
+  let PCM = { encoding: 'linear16', rate: 24000 } as const
+  let stream = talk({
+    provider: OPENAI,
+    key: 'k1',
+    model: 'gpt-live-1.2',
+    format: PCM,
+    instructions: 'Be brief.',
+    session: 'live_1',
+    open: s.open,
+    time,
+    told: {
+      audio: () => void audio++,
+      plays: () => void played++,
+      heard: (text) => void heard.push(text),
+      call: () => Promise.resolve(''),
+    },
+  })
+  equal(s.opened[0].url, 'wss://api.openai.com/v1/live/sessions/live_1/attach')
+  s.fire('open')
+  equal(s.json().some((m) => m.type == 'session.start'), false)
+  // The browser carries the caller's audio: nothing is sent from here.
+  stream.send(new Uint8Array(4800))
+  equal(s.sent.length, 0)
+  let event = (e: object) => s.fire('message', JSON.stringify(e))
+  // A minute of the caller, reflected.
+  let second = base64(new Uint8Array(48_000).fill(0x10))
+  for (let i = 0; i < 60; i++) {
+    event({ type: 'session.input_audio.append', audio: second })
+  }
+  event({ type: 'session.input_transcript.delta', delta: 'What is this?' })
+  event({
+    type: 'session.output_audio.delta',
+    delta: base64(new Uint8Array(4800).fill(0x7f)),
+  })
+  equal([audio, played], [0, 1])
+  stream.see!('camera')
+  await time.advance(30_000)
+  stream.see!()
+  equal(s.json().filter((m) => m.type == 'session.thinking.append').length, 2)
+  // A minute of audio, half a minute of it with video.
+  let spent = stream.close()
+  equal(Math.round(spent.dollars * 1e4), 600)
+  equal(s.json().at(-1), { type: 'session.close' })
+  equal(heard, ['What is this?'])
 })

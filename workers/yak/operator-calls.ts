@@ -54,6 +54,7 @@ import { named } from '@yaks/session/turn'
 import type { Frame, Line, Ring } from '@yaks/phone'
 import {
   type Backend,
+  connect,
   type Eagerness,
   first,
   type Fragment,
@@ -165,8 +166,10 @@ export type Ticket = {
   /** how many minutes it lasts, where not MINUTES */
   minutes?: number
   /** A call opened by a signed-in browser, with the app beside its chat, or
-   * the page beside it in the yaks.app extension's side panel. */
-  browser?: { app?: string; page?: PageContext }
+   * the page beside it in the yaks.app extension's side panel; `rtc` where
+   * the browser offers to connect to the talking model itself over WebRTC,
+   * which carries its camera or screen too. */
+  browser?: { app?: string; page?: PageContext; rtc?: boolean }
   /** the languages the caller's browser names (Accept-Language), the one
    * they prefer first: the call speaks and hears the first */
   languages?: string[]
@@ -354,6 +357,8 @@ export type Call = {
   ended: Promise<void>
   /** on a line many share, `name` began speaking */
   spoke?: (name: string) => void
+  /** the caller began sharing their `camera` or `screen`, or none: stopped */
+  seeing?: (source?: string) => void
 }
 
 /** How long one of the caller's turns waited, in milliseconds from their
@@ -964,6 +969,7 @@ export let instructed = (
   duplex = false,
   room?: string,
   browser = false,
+  sees = false,
 ) =>
   [
     duplex
@@ -978,12 +984,19 @@ export let instructed = (
     LISTENING(name, duplex),
     ...browser
       ? [
-        `They may have a web page open beside the chat, which you cannot see: never bring it up yourself. When they ask about it, ${
+        `They may have a web page open beside the chat, which you cannot see${
+          sees ? ' unless they share their screen with you' : ''
+        }: never bring it up yourself. When they ask about it, ${
           duplex ? 'hand the question over' : 'read it with the page tool'
         }, never guess.`,
       ]
       : [],
+    ...browser && sees ? [SEEING] : [],
   ].join('\n\n')
+
+// What a talking model that sees is told of the caller's camera and screen.
+let SEEING =
+  'They can share their camera or their screen with you during the call, and you are told when they start and stop. While they share, you see it: answer a question about what it shows directly, and when you cannot make out a detail, ask them to bring it closer. Say what you see only when they ask or it bears on what they asked. When you hand over work about what you see, say in your request what it shows: the Operator cannot see it.'
 
 /** What a talking model is told of the language to speak: the first the
  * caller's browser names, until they speak another, which it answers in. */
@@ -1262,6 +1275,9 @@ export let talking = (o: Talking): Call => {
     spoke: (name) => {
       who = name
       if (!c.over()) talker?.tell(`${name} is speaking.`)
+    },
+    seeing: (source) => {
+      if (!c.over()) talker?.see?.(source)
     },
   }
 }
@@ -1626,6 +1642,9 @@ export let calling = async (
   // caller's reach; where those cannot be read, the call goes on handing its
   // work to the Operator.
   let t = talkerOf(setup.provider, setup.model)
+  // A browser that offered to connect itself, to a model that takes it,
+  // carries its own audio and lets the model see its camera or screen.
+  let sees = !!ticket.browser?.rtc && (t?.duplex ? !!t.webrtc : false)
   let own = t?.duplex && t.backends.includes(setup.backend)
     ? await operator.tools(
       { person: ticket.person },
@@ -1653,7 +1672,7 @@ export let calling = async (
     eagerness?: Eagerness
   } = {
     instructions: [
-      instructed(name, setup.duplex, roomTitle, !!ticket.browser),
+      instructed(name, setup.duplex, roomTitle, !!ticket.browser, sees),
       spokenIn(ticket.languages?.[0]),
       FIXED,
       known,
@@ -1689,6 +1708,8 @@ export let calling = async (
   return {
     around,
     asking,
+    /** the browser connects to the talking model itself (`connect`) */
+    sees,
     begin: (made: Call) => {
       call = made
       made.id = ticket.call
@@ -1915,6 +1936,13 @@ let openCall = async (
         frame: (data: string) => {
           let app = browserApp(data)
           if (app !== undefined) ticket.browser!.app = app || undefined
+          // The caller began sharing their camera or screen, or stopped.
+          let video = /^video:(camera|screen)?$/.exec(data)
+          if (video) {
+            let call = callOf(space.eid, ticket.person)
+            if (call?.id == ticket.call) call.seeing?.(video[1])
+            return {}
+          }
           let page = browserPage(data)
           if (page !== undefined) {
             // Read when asked (`PAGE`): told to a talking model as it moves,
@@ -1945,6 +1973,18 @@ let openCall = async (
   let hears = setup.talks ? speech : await speechOf(env, setup.hears) ?? speech
   return voiceSocket(async (wire) => {
     let send = (message: object) => wire.send(JSON.stringify(message))
+    // A browser that connects itself sends its offer as its socket opens,
+    // heard from the start, before the call is set up.
+    let offer = ticket.browser?.rtc
+      ? new Promise<string>((resolve) =>
+        wire.addEventListener('message', ({ data }) => {
+          let said = String(data)
+          if (said.startsWith('offer:')) resolve(said.slice(6))
+        })
+      )
+      : undefined
+    let gone = false
+    wire.addEventListener('close', () => void (gone = true))
     let hangup = 'hangup' in held
       ? held.hangup
       : () => Promise.resolve().then(() => wire.close(1000))
@@ -1985,41 +2025,72 @@ let openCall = async (
       wire.close(1000)
       return
     }
-    c.begin(
-      setup.talks
-        // A duplex model says its own filler lines too, in the voice and
-        // manner it says everything else; synthesized by another model, they
-        // sounded like someone else. A turned model says nothing while its
-        // tool runs, so another model says them in its voice.
-        ? c.talks(
-          { stream, ...setup.duplex ? {} : { say } },
-          (told, opens) =>
-            talk({
-              ...speech,
-              ...c.how,
-              format: line.format,
-              model: setup.model,
-              voice: setup.voice,
-              speed: setup.speed,
-              interruptible: !!browser,
-              told,
-              opens,
-              open: upgraded,
-            }),
-        )
-        : c.converses({
-          stream,
-          listen: (told) =>
-            turns({
-              ...hears,
-              format: line.format,
-              told,
-              open: upgraded,
-            }),
-          say,
-        }),
-    )
-    if (browser) send({ ready: true })
+    // A session the browser connects to itself: the stream attaches beside it.
+    let begin = (session?: { id: string; model: string }) => {
+      c.begin(
+        setup.talks
+          // A duplex model says its own filler lines too, in the voice and
+          // manner it says everything else; synthesized by another model,
+          // they sounded like someone else. A turned model says nothing while
+          // its tool runs, so another model says them in its voice.
+          ? c.talks(
+            { stream, ...setup.duplex ? {} : { say } },
+            (told, opens) =>
+              talk({
+                ...speech,
+                ...c.how,
+                format: line.format,
+                model: session?.model ?? setup.model,
+                voice: setup.voice,
+                speed: setup.speed,
+                interruptible: !!browser,
+                told,
+                opens,
+                ...session ? { session: session.id } : {},
+                open: upgraded,
+              }),
+          )
+          : c.converses({
+            stream,
+            listen: (told) =>
+              turns({
+                ...hears,
+                format: line.format,
+                told,
+                open: upgraded,
+              }),
+            say,
+          }),
+      )
+      if (browser) send({ ready: true })
+    }
+    // A model that takes no WebRTC hears the browser over its socket.
+    if (!offer || !c.sees) return begin()
+    // The browser's offer answered, it connects to the model itself.
+    offer.then(async (sdp) => {
+      let made = await connect({
+        ...speech,
+        ...c.how,
+        model: setup.model,
+        voice: setup.voice,
+        speed: setup.speed,
+        interruptible: true,
+        opens: c.around.hello,
+        sdp,
+      })
+      if (gone) return
+      if (callOf(space.eid, ticket.person)) {
+        send({ error: 'A voice call is already active.' })
+        return wire.close(1000)
+      }
+      send({ answer: made.sdp })
+      begin({ id: made.session, model: made.model })
+    }).catch((error) => {
+      defect(error, CALL)
+      if (gone) return
+      send({ error: 'Voice call interrupted. Try again.' })
+      wire.close(1000)
+    })
   })
 }
 
@@ -2032,7 +2103,8 @@ export let browserCall = async (
   request: Request,
   armed: () => Promise<void> | undefined,
 ): Promise<Response> => {
-  let app = new URL(request.url).searchParams.get('app') ?? ''
+  let asked = new URL(request.url).searchParams
+  let app = asked.get('app') ?? ''
   let answer = await answering(env, operator, space, {
     space: space.eid,
     person,
@@ -2041,7 +2113,10 @@ export let browserCall = async (
     to: '',
     via: BROWSER_VOICE,
     at: Date.now(),
-    browser: SLUG.test(app) ? { app } : {},
+    browser: {
+      ...SLUG.test(app) ? { app } : {},
+      ...asked.has('rtc') ? { rtc: true } : {},
+    },
     languages: browserLanguages(request.headers.get('accept-language') ?? ''),
   }, armed)
   // A frame's socket bears its ticket beside the platform's subprotocol,

@@ -207,6 +207,11 @@ export type Said = {
   /** the response last asked for was refused, one being under way: ask
    * again once it is done */
   busy?: true
+  /** the caller's audio as the provider heard it, reflected to a stream
+   * beside a connection the caller's own browser carries (`Talks.session`) */
+  input?: Uint8Array
+  /** the seconds of the session the provider has billed so far */
+  seconds?: number
   /** where the words `hearing` or `saying` brought fall on the stream's
    * timeline, in milliseconds from its start, where the provider says */
   at?: { start: number; end: number }
@@ -516,6 +521,19 @@ export type Duplex = {
   backends: string[]
   /** a backend's tool call answered, and its work let go on */
   result: (call: string, output: string) => string[]
+  /** a session the caller's browser connects to itself over WebRTC, its
+   * camera or screen included where the model sees: made from the
+   * browser's `sdp` offer (`connect`), whose answer goes back to it, and
+   * steered from a stream that attaches beside it (`Talks.session`) */
+  webrtc?: {
+    connect: (setup: Setup, sdp: string) => Asked
+    /** the session made, and the answer to the browser's offer */
+    connected: (body: unknown) => { session?: string; sdp?: string }
+    /** the path of the stream that attaches to the session */
+    attach: (session: string) => string
+    /** what ends the session, sent as its stream closes */
+    close: string
+  }
 }
 
 let MEDIA: Record<Format['encoding'], string> = {
@@ -1136,6 +1154,10 @@ export type Talk = {
   spent: () => { seconds: number; dollars: number }
   /** end the stream; what it cost */
   close: () => { seconds: number; dollars: number }
+  /** the caller began sharing video, their `camera` or `screen`, or none
+   * for stopped: the model is told, and the time shared is billed at its
+   * video rate (`Duplex.rates`) */
+  see?: (source?: string) => void
 }
 
 // What a caller says to show they are listening, not to be heard: a sound
@@ -1481,6 +1503,9 @@ export let talk = (
     format?: Raw
     /** the call a stream joins, one the provider's own line carries */
     call?: string
+    /** the session a browser's own connection carries (`connect`), which
+     * the stream attaches to beside it */
+    session?: string
     told: Talked
     open?: Open
     time?: Clock
@@ -1492,6 +1517,45 @@ export let talk = (
 
 /** What a talk stream is opened with. */
 type Talks = Parameters<typeof talk>[0]
+
+/**
+ * A session the caller's browser connects to itself over WebRTC, made from
+ * its `sdp` offer and set up as `talk` sets up a stream, but for its audio,
+ * which WebRTC carries: `sdp` in what it answers goes back to the browser,
+ * and `talk` given the `session` attaches beside it to steer it. Refused,
+ * as by an account that may not use the newest model yet, it is made
+ * again on the next, unless `fallback` is false; `model` says which.
+ */
+export let connect = async (
+  o: Calling & Talking & { sdp: string },
+): Promise<{ session: string; sdp: string; model: string }> => {
+  let t = talker(o.provider, o.model)
+  let webrtc = t.duplex ? t.webrtc : undefined
+  let set = setup(t, o)
+  if (!webrtc) {
+    throw new Error(`${o.provider.name}'s ${set.model} takes no WebRTC`)
+  }
+  let models = [
+    set.model,
+    ...o.fallback == false
+      ? []
+      : t.models.slice(t.models.indexOf(set.model) + 1),
+  ]
+  for (let [i, model] of models.entries()) {
+    let { path, init } = webrtc.connect({ ...set, model }, o.sdp)
+    try {
+      let made = webrtc.connected(await (await asking(o)(path, init)).json())
+      if (made.session && made.sdp) {
+        return { session: made.session, sdp: made.sdp, model }
+      }
+      throw new SpeechError(`${o.provider.name} made no WebRTC session`)
+    } catch (error) {
+      let refused = error instanceof SpeechError && !error.retry
+      if (!refused || i == models.length - 1) throw error
+    }
+  }
+  throw new Error('unreachable')
+}
 
 // What turns the caller's audio, in `format`, into what the talker's stream
 // carries, and what it says back into `format`, where it carries a `wire`
@@ -1771,6 +1835,8 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     throw new Error(`${o.provider.name}'s duplex model joins no call`)
   }
   let set = setup(t, o, format)
+  // A session the caller's browser carries: the stream attaches to it.
+  let attached = o.session
   // The talker's models after the one set up, newest first: a session
   // refused before it started, as by an account that may not use the newest
   // yet, is opened again on the next.
@@ -1782,8 +1848,11 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       `${o.provider.name}'s ${set.model} hands no work to ${set.backend.model}`,
     )
   }
-  // The stream's seconds and what its backend's work cost.
-  let bytes = 0, backed = 0
+  // The stream's seconds, those its provider billed, and what its
+  // backend's work cost; the milliseconds video was shared, and since when
+  // it is.
+  let bytes = 0, billed = 0, backed = 0
+  let shared = 0, since: number | undefined
   // Each side's words in the line it is saying, each kept once that side
   // pauses: never ended by the other's words, which a transcript brings late
   // and out of step with the audio. And the caller's since the model last
@@ -1839,7 +1908,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     cancelSaid = time.after(PAUSED * 1000, said)
   }
   // What is sent before the stream is ready, sent once it is.
-  let held: string[] | undefined = []
+  let held: string[] | undefined = attached ? undefined : []
   let send = (m: string) => held ? held.push(m) : s.send(m)
   // Its first words (`opens`): whether it has begun them, the seconds it has
   // been quiet since, and the seconds the caller's line ran before them.
@@ -1861,8 +1930,9 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   let opened = (): ReturnType<typeof stream> => {
     let me: ReturnType<typeof stream> = stream(
       o,
-      o.provider.live + t.path(set.model),
-      t.opening(set),
+      o.provider.live +
+        (attached ? t.webrtc!.attach(attached) : t.path(set.model)),
+      attached ? [] : t.opening(set),
       (data) => s == me && reading(data),
       (reason) => {
         if (s != me) return
@@ -1893,14 +1963,20 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         o.told.saying?.(saying)
         spokenPause()
       }
+      if (x.input) took(x.input)
+      if (x.seconds) billed = Math.max(billed, x.seconds)
       if (x.audio) {
         let audio = say(x.audio)
         spoken(audio)
-        if (sounds(audio, format)) {
+        let audible = sounds(audio, format)
+        if (audible) {
           if (saying) spokenPause()
           stop()
         }
-        o.told.audio(audio)
+        // Beside a browser's own connection its audio plays there, so here
+        // it only says it began.
+        if (!attached) o.told.audio(audio)
+        else if (audible) o.told.plays?.()
       }
       if (x.interrupted && !interrupted) {
         interrupted = true
@@ -1965,17 +2041,52 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       }
     }
   }
+  // The caller's audio heard: what it lasts, and whether they talk.
+  let took = (audio: Uint8Array) => {
+    bytes += audio.length
+    if (sounds(audio, format)) {
+      cancelHeard?.()
+      cancelHeard = undefined
+      if (!spoke) interrupted = false
+      spoke = talking = true, quiet = 0
+    } else {
+      quiet += audio.length / perSecond(format)!
+      if (!cancelHeard) heardPause()
+    }
+    if (talking && quiet >= QUIET) {
+      talking = false
+      unsaid.splice(0).forEach(send)
+    }
+  }
+  let see = (source?: string) => {
+    let now = time.now()
+    if (since != undefined) shared += now - since
+    since = source ? now : undefined
+    t.tell(wording(
+      source
+        ? `The caller is sharing their ${source} with you now: you see what it shows.`
+        : 'The caller stopped sharing what you saw. The last view may be out of date.',
+    )).forEach(send)
+  }
   let s = opened()
   let spent = () => {
-    let seconds = bytes / perSecond(format)!
-    let rate = t.rates?.[set.model]?.audio ?? t.perMinute
-    return { seconds, dollars: seconds / 60 * rate + backed }
+    let seconds = Math.max(bytes / perSecond(format)!, billed)
+    let rates = t.rates?.[set.model]
+    let rate = rates?.audio ?? t.perMinute
+    let seen = (shared + (since == undefined ? 0 : time.now() - since)) /
+      60_000
+    return {
+      seconds,
+      dollars: seconds / 60 * rate + seen * ((rates?.video ?? rate) - rate) +
+        backed,
+    }
   }
   if (o.opens) t.opens(o.opens).forEach(send)
   return {
+    // Beside a browser's own connection the caller's audio goes there, and
+    // what the provider heard of it comes back reflected (`Said.input`).
     send: (audio) => {
-      if (s.closed()) return
-      bytes += audio.length
+      if (s.closed() || attached) return
       let secs = audio.length / perSecond(format)!
       if (opens && !opens.began) {
         opens.waited += secs
@@ -1986,19 +2097,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       }
       if (opens) audio = muted(audio, format)
       send(t.audio(hear(audio)))
-      if (sounds(audio, format)) {
-        cancelHeard?.()
-        cancelHeard = undefined
-        if (!spoke) interrupted = false
-        spoke = talking = true, quiet = 0
-      } else {
-        quiet += audio.length / perSecond(format)!
-        if (!cancelHeard) heardPause()
-      }
-      if (talking && quiet >= QUIET) {
-        talking = false
-        unsaid.splice(0).forEach(send)
-      }
+      took(audio)
     },
     say: (text, from) => {
       let m = t.say(wording(text, from))
@@ -2006,9 +2105,10 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     },
     tell: (text, from) => t.tell(wording(text, from)).forEach(send),
     spent,
+    see,
     close: () => {
       heard(), said()
-      s.close()
+      s.close(attached ? t.webrtc?.close : undefined)
       return spent()
     },
   }

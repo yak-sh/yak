@@ -2,7 +2,13 @@
   position: fixed;
   z-index: 40;
   right: max(1rem, env(safe-area-inset-right));
-  bottom: max(6rem, calc(env(safe-area-inset-bottom) + 5rem));
+  /* Clear of yaks.app's side-car pill under it, lifted as the pill is
+     (@yaks/ui Sidecar: its foot, lift and height). */
+  bottom: max(
+    6rem,
+    calc(max(1rem, env(safe-area-inset-bottom)) + var(--sidecar-lift, 0px) +
+    42px + .75rem)
+  );
   max-width: calc(100vw - 2rem);
   border-color: var(--border2);
   box-shadow: var(--shadow);
@@ -14,4 +20,14 @@
   .VoiceCall {
     left: max(1rem, env(safe-area-inset-left));
   }
+}
+.VoiceCall_View {
+  width: 100%;
+  max-height: 30vh;
+  border-radius: var(--radius);
+  background: var(--floor);
+  object-fit: contain;
+}
+.VoiceCall_View[hidden] {
+  display: none;
 }

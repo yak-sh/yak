@@ -475,6 +475,7 @@ type Event = {
   item?: { id?: string; phase?: string }
   response?: { usage?: Usage }
   usage?: { type?: string; seconds?: number }
+  audio?: string
   error?: { message?: string; code?: string }
   start_ms?: number
   end_ms?: number
@@ -845,53 +846,31 @@ export let OPENAI: Provider = {
     voices: [...VOICES, ...LIVE_VOICES],
     speeds: { min: 1, max: 1 },
     path: () => '/v1/live/sessions',
-    opening: (setup) => [JSON.stringify({
-      type: 'session.start',
-      session: {
-        model: setup.model,
-        instructions: setup.instructions,
-        ...setup.eagerness ? { speech_eagerness: setup.eagerness } : {},
-        // Its first words are asked for from the start, and again once the
-        // session started (`opens`), as OpenAI has a greeting asked for.
-        // https://developers.openai.com/api/docs/guides/live-conversations#greet-before-the-caller-speaks
-        ...setup.opens
-          ? {
-            input: [{
-              type: 'message',
-              role: 'developer',
-              content: [{ type: 'input_text', text: greet(setup.opens) }],
-            }],
-          }
-          : {},
-        audio: {
-          ...setup.format ? { format: wired(setup.format) } : {},
-          output: { voice: setup.voice },
-        },
-        delegation: setup.backend
-          ? {
-            type: 'responses',
-            responses: {
-              model: openaiLiveBackend(setup.backend.model),
-              instructions: setup.backend.instructions,
-              tools: [
-                ...setup.backend.tools.map((t) => ({
-                  type: 'function',
-                  ...t,
-                  strict: false,
-                })),
-                ...setup.backend.webSearch == false
-                  ? []
-                  : [{ type: 'web_search' }],
-              ],
-              tool_choice: 'auto',
-              // One call at a time, each answered before the next.
-              parallel_tool_calls: false,
-              reasoning: { effort: 'low' },
-            },
-          }
-          : { type: 'client' },
+    opening: (setup) => [
+      JSON.stringify({ type: 'session.start', session: live(setup) }),
+    ],
+    // A browser's own connection: its offer makes a session, which a stream
+    // attaches to beside it to hear it and steer it. Its microphone, camera
+    // or screen, and the model's voice, go over WebRTC.
+    // https://developers.openai.com/api/docs/guides/voice-webrtc
+    // https://developers.openai.com/api/docs/guides/voice-server-controls
+    webrtc: {
+      connect: (setup, sdp) =>
+        posted('/v1/live/sessions', {
+          session: live(setup),
+          transport: { type: 'webrtc', sdp },
+        }),
+      connected: (body) => {
+        let b = body as {
+          session?: { id?: string }
+          transport?: { sdp?: string }
+        }
+        return { session: b.session?.id, sdp: b.transport?.sdp }
       },
-    })],
+      attach: (session) =>
+        `/v1/live/sessions/${encodeURIComponent(session)}/attach`,
+      close: JSON.stringify({ type: 'session.close' }),
+    },
     audio: (bytes) =>
       JSON.stringify({
         type: 'session.input_audio.append',
@@ -920,6 +899,12 @@ export let OPENAI: Provider = {
           return e.delta ? [{ saying: e.delta, ...timed(e) }] : []
         case 'session.output_audio.delta':
           return e.delta ? [{ audio: unbase64(e.delta) }] : []
+        // A stream attached beside a browser's connection hears the
+        // caller's audio reflected, 24 kHz PCM, and the seconds billed.
+        case 'session.input_audio.append':
+          return e.audio ? [{ input: unbase64(e.audio) }] : []
+        case 'session.usage.updated':
+          return e.usage?.seconds ? [{ seconds: e.usage.seconds }] : []
         // Work its backend does is no one's here but its tools'.
         case 'session.delegation.created':
           return e.delegation?.id && e.delegation.target != 'responses'
@@ -973,6 +958,51 @@ export let OPENAI: Provider = {
     tell: (text) => appended('thinking', text),
   }],
 }
+
+// What a GPT-Live session is set up with, on its stream or a browser's own
+// connection.
+let live = (setup: Setup) => ({
+  model: setup.model,
+  instructions: setup.instructions,
+  ...setup.eagerness ? { speech_eagerness: setup.eagerness } : {},
+  // Its first words are asked for from the start, and again once the
+  // session started (`opens`), as OpenAI has a greeting asked for.
+  // https://developers.openai.com/api/docs/guides/live-conversations#greet-before-the-caller-speaks
+  ...setup.opens
+    ? {
+      input: [{
+        type: 'message',
+        role: 'developer',
+        content: [{ type: 'input_text', text: greet(setup.opens) }],
+      }],
+    }
+    : {},
+  audio: {
+    ...setup.format ? { format: wired(setup.format) } : {},
+    output: { voice: setup.voice },
+  },
+  delegation: setup.backend
+    ? {
+      type: 'responses',
+      responses: {
+        model: openaiLiveBackend(setup.backend.model),
+        instructions: setup.backend.instructions,
+        tools: [
+          ...setup.backend.tools.map((t) => ({
+            type: 'function',
+            ...t,
+            strict: false,
+          })),
+          ...setup.backend.webSearch == false ? [] : [{ type: 'web_search' }],
+        ],
+        tool_choice: 'auto',
+        // One call at a time, each answered before the next.
+        parallel_tool_calls: false,
+        reasoning: { effort: 'low' },
+      },
+    }
+    : { type: 'client' },
+})
 
 // What GPT-Live is asked for as its stream opens.
 let greet = (text: string) =>
