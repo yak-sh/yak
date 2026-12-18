@@ -345,14 +345,34 @@ let manifestStore = (env: Bound) =>
 
 // The commit is already stored. Keeping its manifest is independent of
 // moving the ref, and only the Git tree is needed to rebuild the index.
-let keepManifest = (env: Bound, sha: string, files: Record<string, string>) => {
+// With its root, a commit made on it later in another isolate names its
+// parent from the index rather than from the object graph (T-5250).
+let keepManifest = (
+  env: Bound,
+  sha: string,
+  files: Record<string, string>,
+  root?: CommitTree,
+) => {
   let stored = manifestStore(env)
   if (stored) {
     background(
-      apart(() => stored.put(sha, files).catch(failing('keep Git manifest'))),
+      apart(async () => {
+        await Promise.all([
+          stored.put(sha, files),
+          root && stored.putRoot(root),
+        ]).catch(failing('keep Git manifest'))
+      }),
     )
   }
 }
+
+// A commit's root as the index keeps it; none where it keeps none, or where
+// it could not be read, which the parent's ids are then asked for instead.
+let keptRoot = (env: Bound, commit: string) =>
+  manifestStore(env)?.root(commit).catch((e) => {
+    failing('read Git commit root')(e)
+    return undefined
+  })
 
 // Keep only path and hash metadata for recently used immutable snapshots.
 let remember = (
@@ -374,7 +394,7 @@ let remembered = (
 ) => {
   remember(env, root.commit.oid, files, root)
   remember(env, root.tree.oid, files)
-  keepManifest(env, root.commit.oid, files)
+  keepManifest(env, root.commit.oid, files, root)
 }
 
 // The trees this isolate has read: a tree is its content, so listing one
@@ -421,8 +441,11 @@ export let atCommits = async (env: Bound, commits: string[]) => {
   if (!miss.length) return out
   let stored = manifestStore(env)
   let cold = (await Promise.all(miss.map(async (commit) => {
-    let files = await stored?.read(commit).catch(failing('read Git manifest'))
-    if (files) out.set(commit, remember(env, commit, files))
+    let [files, root] = await Promise.all([
+      stored?.read(commit).catch(failing('read Git manifest')),
+      keptRoot(env, commit),
+    ])
+    if (files) out.set(commit, remember(env, commit, files, root))
     else return commit
   }))).filter((commit) => commit != undefined)
   if (!cold.length) return out
@@ -446,8 +469,11 @@ export let atCommit = async (env: Bound, commit: string) =>
 export let keptManifest = async (env: Bound, commit: string) => {
   let held = recalled(env, commit)?.files
   if (held) return held
-  let files = await manifestStore(env)?.read(commit)
-  return files && remember(env, commit, files)
+  let [files, root] = await Promise.all([
+    manifestStore(env)?.read(commit),
+    keptRoot(env, commit),
+  ])
+  return files && remember(env, commit, files, root)
 }
 
 /** Keep the manifest of every commit an app serves or an open draft names
@@ -479,7 +505,9 @@ export let indexManifests = async (
       str((row.app_draft as Record<string, unknown>)?.commit)
     ),
   ])
-  let missing = [...commits].filter((c) => c && !kept.has(c))
+  let missing = [...commits].filter((c) =>
+    c && (!kept.manifests.has(c) || !kept.roots.has(c))
+  )
   let { objects, bytes } = objectsOf(env)
   let made = 0
   // One commit at a time in each lane: a commit whose objects are gone is
@@ -487,8 +515,14 @@ export let indexManifests = async (
   await lanes(4)(missing, async (commit) => {
     if (spent()) return
     try {
-      let files = await atTree(env, await commitTree(objects, bytes, commit))
-      await stored.put(commit, files)
+      let tree = await commitTree(objects, bytes, commit)
+      if (!kept.manifests.has(commit)) {
+        await stored.put(commit, await atTree(env, tree))
+      }
+      if (!kept.roots.has(commit)) {
+        let root = await rootOf(objects, commit, tree)
+        if (typeof root != 'string') await stored.putRoot(root)
+      }
       made++
     } catch (e) {
       caught(e, { request: 'git manifest backfill', commit })

@@ -446,6 +446,50 @@ test('a cold draft skips Git tree walks when its commits are indexed', async () 
   assertEquals(await read(), [])
 })
 
+test("a cold isolate names a draft commit's parent from the index", async () => {
+  let p = platform('a probe secret')
+  let { env } = p
+  let { app } = await standing(env)
+  let live = await deploy(p, app, 1, { 'index.html': 'live' }, 'live', true)
+  let commit = await headOf(env, app)
+  assert(commit)
+  await p.settled()
+  let body = utf8.encode('edited')
+  let edited = await digest(body)
+  await pins(r2Objects(env.BLOBS)).put(edited, body)
+  // Another isolate: the same stores, none of this one's remembered commits.
+  let cold = { ...env }
+  let queries = asked(cold)
+  let draft = await drafting(
+    r2RawObjects(env.BLOBS),
+    { git: cold, written: () => Promise.resolve([]) },
+    { ...app, commit },
+    null,
+  )
+  assertEquals(draft.files, live)
+  let tip = await draftCommit(
+    cold,
+    mint(),
+    { 'index.html': edited },
+    '2026-12-01T00:00:00Z',
+    commit,
+    live,
+  )
+  let { body: made } = await bodyOf(
+    env,
+    metaOf(storeOf(env.STORE, GIT_STORE)),
+    tip.sha,
+  )
+  assertEquals(made.match(/^parent ([0-9a-f]{40})$/m)?.[1], commit)
+  // The parent's ids came with its manifest: its commit row and its keys are
+  // never asked for.
+  let parent = queries.filter((q) =>
+    q.includes(commit) &&
+    (q.includes('.key.of') || q.includes('.gitobj.type=commit'))
+  )
+  assertEquals(parent, [])
+})
+
 test('the next deploy follows the last one and moves the branch', async () => {
   let p = platform('a probe secret')
   let { env } = p
