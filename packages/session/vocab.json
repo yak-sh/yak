@@ -470,6 +470,28 @@
         }
       }
     },
+    "operating": {
+      "$id": "urn:uuid:90b4fb34-f409-49bf-aec2-e612a99e20e8",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "on a project: the session operating it now, the lock its operator's `yak session listen` takes and renews while it listens (./operating.ts). Its project's knocks go to that session; another operator session listening for the project is told it is held, and the holder is told of it. A lock nobody renewed lapses at `until`",
+      "properties": {
+        "session": {
+          "$id": "urn:uuid:8df57b48-da95-47a5-92b4-f80a190697f8",
+          "type": "string",
+          "ref": "session",
+          "death": "release",
+          "description": "the session holding the project's operator role"
+        },
+        "until": {
+          "$id": "urn:uuid:7bd6a143-7bd3-4968-be3e-ede7a8f135ab",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the lock lapses unless its listener renews it"
+        }
+      }
+    },
     "task": {
       "component": true,
       "extends": true,

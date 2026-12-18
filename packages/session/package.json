@@ -28,6 +28,7 @@
     "./told": "./told.ts",
     "./turn": "./turn.ts",
     "./accounts": "./accounts.ts",
+    "./operating": "./operating.ts",
     "./subscription": "./subscription.ts"
   },
   "runs": {

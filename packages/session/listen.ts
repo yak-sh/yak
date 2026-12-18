@@ -117,6 +117,7 @@ import { safe } from '@yaks/text'
 import type { Vocab } from '@yaks/vocab'
 import { CLAIM, SESSION } from './comp.ts'
 import { MAIL_RECIPIENT, MAIL_SESSION } from './mail-route.ts'
+import { holders, operate } from './operating.ts'
 
 let NOTIFIED = 'notified'
 // A helper's to take (./help.ts): no session's listener says it.
@@ -339,8 +340,17 @@ let operators = async (
   let known = tree ?? await projects(g)
   let homes = new Map(reached.map((p) => [p, above(known, p)]))
   let choices = [...new Set([...homes.values()].flat())]
+  // The session holding a project's operator lock (./operating.ts) is its
+  // operator while it listens, whatever else is open, standing or ended.
+  let locks = await holders(g, choices)
+  let locked = new Map<Eid, Eid>()
+  for (let [project, ancestors] of homes) {
+    let holder = ancestors.map((p) => locks.get(p)).find(Boolean)
+    if (holder) locked.set(project, holder)
+  }
+  if (locked.size == homes.size) return locked
   let personas = await reaching(g, choices)
-  if (!personas.length) return new Map()
+  if (!personas.length) return locked
   let open = await g.read(and(
     eq(SESSION + '.operator', 'true'),
     eq(SESSION + '.persona', value(personas)),
@@ -350,7 +360,7 @@ let operators = async (
   ))
   let gone = await ended(g, open)
   let live = open.filter((s) => !gone.has(s.entity.eid))
-  if (!live.length) return new Map()
+  if (!live.length) return locked
   let persona = (b: Bundle) => str(comp(b, SESSION).persona)
   let tops = await roots(g, [...new Set(live.map(persona))])
   // With one operator there is no transcript ordering to read.
@@ -365,8 +375,9 @@ let operators = async (
       Number(!!comp(b.s, SESSION).standing) -
         Number(!!comp(a.s, SESSION).standing) || b.at.localeCompare(a.at)
     ).map(({ s }) => s)
-  let out = new Map<Eid, Eid>()
+  let out = new Map<Eid, Eid>(locked)
   for (let [project, ancestors] of homes) {
+    if (out.has(project)) continue
     let operator = ranked.find((s) =>
       tops.get(persona(s))?.some((p) => ancestors.includes(p))
     )
@@ -1102,6 +1113,22 @@ export let QUIET = 5000
  * as long as they came. */
 export let HOLD = 6
 
+/** The top projects a session a person opened (`session.operator`) works
+ * for, whose operator lock its listening holds: none for any other session. */
+let operated = async (
+  graph: Pick<Graph, 'vocab' | 'read' | 'get'>,
+  session: Eid,
+): Promise<Eid[]> => {
+  if (!graph.vocab.prop(SESSION, 'operator')) return []
+  let [owner] = await graph.read(and(
+    eq('entity.eid', session),
+    fields('session.persona', 'session.operator'),
+  ))
+  let persona = str(comp(owner, SESSION).persona)
+  if (comp(owner, SESSION).operator != true || !persona) return []
+  return (await roots(graph, [persona])).get(persona) ?? []
+}
+
 /** Say everything addressed to the session as it arrives, until `stop`
  * aborts or, when `once`, until something was said and nothing new came for
  * `quiet`. */
@@ -1121,8 +1148,11 @@ export let listen = async (
   }
   let first = true, prior: unknown
   let now = ear.now ?? Date.now, quiet = ear.quiet ?? 0
+  let tops = await operated(graph, session)
   let began: number | undefined, last = 0
   while (!ear.stop?.aborted) {
+    // An operator's listening holds its projects' operator lock.
+    if (tops.length) await operate(graph, actor, session, tops)
     // Sample before reading: a commit during hear must be read next beat.
     // SQLite revisions include other processes' commits; watch does not.
     let revision = await graph.storage?.revision?.()

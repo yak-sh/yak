@@ -218,7 +218,8 @@ let OVER = ['stopped', 'failed']
 
 // Whether a session's run goes on outside the graph: a command its provider
 // runs (@yaks/spawn), started or about to be, or a harness that reads its own
-// file. One that has ended is asked for its next run instead.
+// file. A command's run that has ended is asked for its next run instead; a
+// harness's file never is.
 export let outside = async (
   graph: Graph,
   s: Eid,
@@ -228,6 +229,8 @@ export let outside = async (
   let comps = ['native', 'process', 'exit', 'session']
   let [row] = await graph.get([s], comps.filter((c) => graph.vocab.comp(c)))
   let self = row?.session as Comp | undefined
+  // A harness's own file is never ours to run, over or not.
+  if (row && !row.process && self?.transcript) return true
   if (
     !row || row.native || row.exit || self?.ended == true ||
     OVER.includes(String(self?.status))

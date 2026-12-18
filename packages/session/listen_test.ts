@@ -1,5 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
+import { line } from '@yaks/query'
 import { type Bundle, type Graph, graph } from '@yaks/graph'
 import { idKeywords } from '@yaks/id'
 import { kernelDoc } from '@yaks/kernel/vocab'
@@ -14,7 +15,16 @@ import { loadVocab } from '@yaks/vocab'
 import { docDoc } from '@yaks/doc'
 import { edgeDoc, edgeEid } from '@yaks/edge'
 import { sessionDoc } from './comp.ts'
-import { ended, hear, heirs, listen, pending, said } from './listen.ts'
+import {
+  ended,
+  hear,
+  heirs,
+  listen,
+  operatorOf,
+  pending,
+  said,
+} from './listen.ts'
+import { LEASE, operate } from './operating.ts'
 import { statusComputed } from './state.ts'
 
 let vocab = loadVocab([docDoc, sessionDoc], [idKeywords])
@@ -734,3 +744,59 @@ test('a letter to a venture the persona runs wakes its native standing operator'
   equal(await heirs(woken, await woken.get(['letter', 'shop-bug'])), [
     'master',
   ]))
+
+// The operator's lock: the operator session whose listener holds a project's
+// lock is its operator, ahead of a native standing one, even marked ended.
+let locked = office()
+await locked.apply([
+  { entity: { eid: 'graph' }, project: {} },
+  { entity: { eid: 'common' }, persona: { home: 'graph' } },
+  { entity: { eid: 'shep' }, persona: { home: 'graph' } },
+  ...transcript('master', 'common', 'settled'),
+  { entity: { eid: 'master' }, session: { operator: true, standing: 'TM' } },
+  {
+    entity: { eid: 'outside' },
+    session: { id: 'outside', persona: 'shep', operator: true, ended: true },
+  },
+  {
+    entity: { eid: 'rival' },
+    session: { id: 'rival', persona: 'shep', operator: true },
+  },
+  { entity: { eid: 'bug' }, knock: { target: 'graph' }, doc: { body: 'x' } },
+], { trusted: true })
+let listened = async (session: string) => {
+  let stop = new AbortController()
+  await listen(locked, null, session, {
+    out: () => {},
+    every: () => Promise.resolve(stop.abort()),
+    stop: stop.signal,
+  })
+}
+let knocksAt = async (session: string) =>
+  (await locked.read(line`.knock.target=${session}&.fields=content.body`))
+    .length
+let unlocked = await operatorOf(locked, 'graph')
+test('with no listener, the standing operator takes the project', () =>
+  equal(unlocked, 'master'))
+await listened('outside')
+let holding = [
+  await operatorOf(locked, 'graph'),
+  await heirs(locked, await locked.get(['bug'])),
+]
+test("the operator session listening holds the project's operator role", () =>
+  equal(holding, ['outside', []]))
+await listened('rival')
+let vying = [
+  await operatorOf(locked, 'graph'),
+  await knocksAt('rival'),
+  await knocksAt('outside'),
+]
+test('a second operator listening takes nothing, and each is told of the other', () =>
+  equal(vying, ['outside', 1, 1]))
+test('a lock nobody renewed lapses, and the next listener takes it', async () => {
+  equal(
+    await operate(locked, null, 'rival', ['graph'], Date.now() + LEASE + 1),
+    ['graph'],
+  )
+  equal(await operate(locked, null, 'outside', ['graph']), [])
+})

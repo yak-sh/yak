@@ -1476,11 +1476,19 @@ what is held for it to any session that works for it. A mark said at the hook
 door or beside a tool reply names the session that heard it as `notified.via`,
 as `yak session listen` does.
 
+An operator session's `yak session listen` holds its projects' operator lock,
+`operating{session, until}` on the project (./operating.ts), renewing it while
+it listens; a lock nobody renews lapses after 30 minutes. The holder is the
+project's operator: its knocks go there ahead of every other session, standing
+or not. A second operator session that listens while the lock is held takes
+nothing, and the two are each knocked once about the other.
+
 A native operator marked `session{operator: true, standing}` hears its project's
-news between turns. It stays open while quiet and takes precedence over other
-operator sessions for the project's new knocks. Ordinary native sessions hear
-project news while working (`pending` or `running`), and they wake between turns
-for items addressed to them. Outside sessions hear news on their own calls.
+news between turns. It stays open while quiet and, while no listener holds the
+lock, takes precedence over other operator sessions for the project's new
+knocks. Ordinary native sessions hear project news while working (`pending` or
+`running`), and they wake between turns for items addressed to them. Outside
+sessions hear news on their own calls.
 
 Nothing starts a session for a held reply; it waits for one. A managed spawn in
 the project's checkout, with the thread as its brief and the project's common

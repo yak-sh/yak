@@ -408,7 +408,7 @@ let underEnding = (session: Eid, row: Bundle | undefined): Bundle[] =>
  * while its run is over, the precondition that it still is. A run starting
  * under them refuses the write with `Stale`, and asking again answers. A
  * transcript no request ever named a `using` for cannot be carried on, and
- * gets none. `eid` names the input, for a writer whose input is its receipt.
+ * gets none, nor does one a harness runs from its file. `eid` names the input, for a writer whose input is its receipt.
  *
  * ```ts
  * import { handing } from '@yaks/session'
@@ -423,6 +423,11 @@ export let handing = async (
   body: string,
   { eid }: { eid?: Eid } = {},
 ): Promise<Bundle[]> => {
+  // A harness runs a transcript read from its file (an outside Claude Code
+  // session): no input of ours starts its next turn, and a run started on it
+  // would be a second process on its thread, ending it under its harness.
+  let row = await one(g, session, SEEN)
+  if (comp(row, SESSION)?.transcript && !row?.process) return []
   let using = await inForce(g, session)
   if (!using) return []
   let held = comp(await one(g, task, [CLAIM]), CLAIM)?.session
@@ -435,7 +440,7 @@ export let handing = async (
       using,
     },
     ...held ? [] : [{ entity: { eid: task }, [CLAIM]: { session } }],
-    ...underEnding(session, await one(g, session, SEEN)),
+    ...underEnding(session, row),
   ]
 }
 
