@@ -314,6 +314,17 @@ export let coded = <T extends Options>(
         stage: (name, ms) => watch.include(`${name};dur=${ms}`),
         call: (c) => nested.push(c),
       }
+      // How long after the call was made its run here began: the time its
+      // caller's wrappers, or other work holding the object, kept it from
+      // starting (bug bdf40021: 2.3 s of a 2.6 s call passed before this
+      // run, with `open` at 0 ms).
+      let made = Date.parse(
+        String((call.created as { at?: unknown } | undefined)?.at ?? ''),
+      )
+      if (Number.isFinite(made)) {
+        let begun = (ctx.env.CLOCK?.now() ?? Date.now()) - made
+        if (begun > 0) timed?.stage('begun', begun)
+      }
       try {
         let open = async () => {
           if (typeof remote == 'function') {
