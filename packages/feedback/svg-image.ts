@@ -156,13 +156,17 @@ export let copyOf = (
 let escaped = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
-// Each address as data, where the page may read it; one it may not is left
-// out of the picture.
-let fetched = async (urls: Set<string>) =>
+/** Each address as data, where the page may read it; one it may not is
+ * left out of the picture (''). `credentials` are the person's where a
+ * picture on another origin is theirs to see (./page-image.ts). */
+export let fetched = async (
+  urls: Iterable<string>,
+  init: RequestInit = { credentials: 'omit' },
+): Promise<Map<string, string>> =>
   new Map(
     await Promise.all([...urls].map(async (url) => {
       try {
-        let res = await fetch(url, { credentials: 'omit' })
+        let res = await fetch(url, init)
         if (!res.ok) return [url, ''] as const
         let bytes = await res.blob()
         return [

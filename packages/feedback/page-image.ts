@@ -3,7 +3,7 @@
 import paint from 'html2canvas-pro'
 import { OMIT } from '@yaks/ux/screen'
 import { snapshotScale } from './limits.ts'
-import { jpegOf, svgPicture } from './svg-image.ts'
+import { fetched, jpegOf, svgPicture } from './svg-image.ts'
 
 // The painter traverses closed details, including direct text nodes.
 // Popovers lose their open state when cloned, so copy only the open ones.
@@ -15,6 +15,41 @@ let restore = (copy: Document) => {
   for (let layer of copy.querySelectorAll<HTMLElement>('[popover]')) {
     layer.showPopover?.()
   }
+}
+
+// How long a picture from another origin may take to come as data.
+let PICTURE_WAIT = 1000
+
+/** The copy's pictures from another origin, as data read with the person's
+ * credentials, where that origin lets this page read them: an apex page
+ * draws a space's app marks from the space's host (@yaks/platform/routes
+ * `apexMark`), and the painter's own reload of them asks with none, so a
+ * private app's mark came out blank. Read fresh, as a copy the browser kept
+ * from the page's own load says nothing of who may read it. One that cannot
+ * be read is left to the painter. */
+export let ownPictures = async (copy: Document, origin: string) => {
+  let away = [...copy.querySelectorAll('img')].filter((i) => {
+    try {
+      let at = new URL(i.currentSrc || i.src)
+      return /^https?:$/.test(at.protocol) && at.origin != origin
+    } catch {
+      return false
+    }
+  })
+  if (!away.length) return
+  let data = await fetched(away.map((i) => i.currentSrc || i.src), {
+    credentials: 'include',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(PICTURE_WAIT),
+  })
+  await Promise.all(away.map(async (i) => {
+    let as = data.get(i.currentSrc || i.src)
+    if (!as) return
+    i.removeAttribute('srcset')
+    i.src = as
+    // The painter reads `currentSrc`, which follows once it is decoded.
+    await i.decode().catch(() => {})
+  }))
 }
 
 /** The whole viewport at the device's pixel ratio, so its words read as
@@ -59,7 +94,12 @@ export let pageImage = async (
       el.matches(OMIT) ||
       (el.hasAttribute('popover') &&
         win.getComputedStyle(el).display == 'none'),
-    onclone: restore,
+    onclone: (copy) => {
+      restore(copy)
+      // The painter waits for what its hook returns.
+      let origin = win.location?.origin
+      return (origin ? ownPictures(copy, origin) : undefined) as unknown as void
+    },
   })
   return await jpegOf(canvas)
 }

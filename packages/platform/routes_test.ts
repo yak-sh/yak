@@ -4,6 +4,7 @@ import { assertEquals } from '@std/assert'
 import {
   admitted,
   aimedAt,
+  apexMark,
   askable,
   enabling,
   foreign,
@@ -519,5 +520,68 @@ test("a draft's link keeps the sign-in only for the tab that opens it", () => {
       asked('/notes/~abc.def/', 'document'),
     ].map(kept),
     [['yak=s', false], [null, true], [null, true], [null, true]],
+  )
+})
+
+test("an app's list mark answers the apex's own pages, with credentials, and no one else", () => {
+  let asked = (path: string, origin?: string, method = 'GET') =>
+    new Request('https://ada.yaks.app' + path, {
+      method,
+      headers: origin ? { origin } : {},
+    })
+  let said = (req: Request, host = 'ada.yaks.app') => {
+    let got = apexMark(req, host, new Response('x'))
+    return [
+      got.headers.get('access-control-allow-origin'),
+      got.headers.get('access-control-allow-credentials'),
+      got.headers.get('vary'),
+    ]
+  }
+  assertEquals(
+    [
+      said(asked('/box/icon.png?display&v=3', 'https://yaks.app')),
+      said(asked('/icon.png?display', 'https://yaks.app')),
+      said(asked('/box/icon.png?display', 'https://bob.yaks.app')),
+      said(asked('/box/icon.png?display')),
+      said(asked('/box/icon.png?v=3', 'https://yaks.app')),
+      said(asked('/box/api/query', 'https://yaks.app')),
+      said(asked('/box/icon.png?display', 'https://yaks.app'), 'yaks.app'),
+      said(asked('/box/icon.png?display', 'https://yaks.app', 'POST')),
+    ],
+    [
+      ['https://yaks.app', 'true', 'origin'],
+      ['https://yaks.app', 'true', 'origin'],
+      [null, null, 'origin'],
+      [null, null, 'origin'],
+      [null, null, null],
+      [null, null, null],
+      [null, null, null],
+      [null, null, null],
+    ],
+  )
+})
+
+test("a mark kept from the apex's read tells no other page it may read it", () => {
+  let kept = new Response('x', {
+    headers: {
+      'access-control-allow-origin': 'https://yaks.app',
+      'access-control-allow-credentials': 'true',
+      vary: 'origin',
+    },
+  })
+  let got = apexMark(
+    new Request('https://ada.yaks.app/box/icon.png?display', {
+      headers: { origin: 'https://bob.yaks.app' },
+    }),
+    'ada.yaks.app',
+    kept,
+  )
+  assertEquals(
+    [
+      got.headers.get('access-control-allow-origin'),
+      got.headers.get('access-control-allow-credentials'),
+      got.headers.get('vary'),
+    ],
+    [null, null, 'origin'],
   )
 })

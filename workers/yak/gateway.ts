@@ -5,6 +5,7 @@ import { apex } from '@yaks/platform/host'
 import { sealed } from '@yaks/platform/kept'
 import {
   admitted,
+  apexMark,
   collapsed,
   cors,
   hostOf,
@@ -68,7 +69,10 @@ let hosting = async (
       r = route(hostOf(req, env), new URL(req.url).pathname, env)
     }
     let answer = await next(req)
-    return sealed(given.anyone ? cors(answer) : answer, env)
+    return sealed(
+      apexMark(req, host, given.anyone ? cors(answer) : answer, env),
+      env,
+    )
   } catch (e) {
     if (req.signal.aborted && e === req.signal.reason) {
       return new Response(null, { status: 499 })

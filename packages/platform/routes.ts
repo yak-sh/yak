@@ -1609,6 +1609,78 @@ export let cors = (res: Response): Response => {
   })
 }
 
+/** Whether `path` on a space's host is an app's list mark (`appMark`). */
+let MARK_PATH = /^(?:\/[^/]+)?\/icon\.png$/
+
+/**
+ * An app's list mark (`appMark`) as the platform's own pages may read it.
+ * The apex draws a space's apps in its side and its dashboard from the
+ * space's host, and a page there that pictures itself (@yaks/feedback
+ * page-image) reads each mark back with the person's credentials: a
+ * private app's mark is theirs to see, not a stranger's. So the mark
+ * answers the apex's origin, and only it, with credentials, and always
+ * varies by `Origin`, so the browser never hands the image the page
+ * already holds, kept without these headers, to that read.
+ *
+ * Unlike `cors`, the origin is echoed and credentials allowed, because the
+ * apex has no app's code in it (`sameOrigin`) and a mark is a picture the
+ * page already shows. Nothing else on a space's host answers it.
+ *
+ * ```ts
+ * import { apexMark } from '@yaks/platform/routes'
+ * import { assertEquals } from '@std/assert'
+ * let asked = (origin: string) =>
+ *   new Request('https://ada.yaks.app/box/icon.png?display&v=3', {
+ *     headers: { origin },
+ *   })
+ * let ours = apexMark(asked('https://yaks.app'), 'ada.yaks.app', new Response())
+ * assertEquals(
+ *   ['access-control-allow-origin', 'access-control-allow-credentials', 'vary']
+ *     .map((h) => ours.headers.get(h)),
+ *   ['https://yaks.app', 'true', 'origin'],
+ * )
+ * let theirs = apexMark(asked('https://bob.yaks.app'), 'ada.yaks.app', new Response())
+ * assertEquals(theirs.headers.get('access-control-allow-origin'), null)
+ * assertEquals(theirs.headers.get('vary'), 'origin')
+ * ```
+ */
+export let apexMark = (
+  req: Request,
+  host: string,
+  res: Response,
+  env: Host = {},
+): Response => {
+  if (res.status == 101 || !['GET', 'HEAD'].includes(req.method)) return res
+  let { pathname, searchParams } = new URL(req.url)
+  if (
+    !host.endsWith(`.${apex(env)}`) || !MARK_PATH.test(pathname) ||
+    !searchParams.has('display')
+  ) return res
+  let headers = new Headers(res.headers)
+  let vary = headers.get('vary') ?? ''
+  if (!/(^|,)\s*(origin|\*)\s*(,|$)/i.test(vary)) {
+    headers.append('vary', 'origin')
+  }
+  let origin = req.headers.get('origin')
+  let from: string | undefined
+  try {
+    from = origin ? new URL(origin).hostname.toLowerCase() : undefined
+  } catch { /* an origin that is no address is nobody's */ }
+  if (origin && from == apex(env)) {
+    headers.set('access-control-allow-origin', origin)
+    headers.set('access-control-allow-credentials', 'true')
+  } else {
+    // A copy Site kept from the apex's read says nothing to anyone else.
+    headers.delete('access-control-allow-origin')
+    headers.delete('access-control-allow-credentials')
+  }
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  })
+}
+
 /// firstOf({first: '["/recipes/*"]'}) -> ['/recipes/*']
 /// firstOf(undefined) -> []
 /// firstOf({first: 'not json'}) -> []

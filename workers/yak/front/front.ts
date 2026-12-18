@@ -59,6 +59,7 @@ import {
 import { type Conversion, conversionOf, keep } from '../arrival.ts'
 import {
   ADMIN_BROWSE,
+  apexMark,
   appGuideRead,
   BROWSE,
   collapsed,
@@ -1040,6 +1041,9 @@ export let serve = (
     env.CLOCK,
   ).then((answer) => {
     slowRedirect(req, answer, now() - began, env, ctx)
+    // Site can answer a mark without the kernel's gateway, which says the
+    // same (@yaks/platform/routes `apexMark`).
+    answer = apexMark(req, hostOf(req, env), answer, env)
     return onSpace ? visitorLocation(req, answer) : answer
   })
 }
