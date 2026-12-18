@@ -1875,12 +1875,23 @@ let loaded = async (
         if ('open' in step) {
           waitingFor(`opening ${step.open}`)
           let address = new URL(step.open, url).href
-          status = await navigation.go(() =>
-            page.goto(address, {
-              waitUntil: 'domcontentloaded',
-              timeout: LOAD,
-            })
-          )
+          try {
+            status = await navigation.go(() =>
+              page.goto(address, {
+                waitUntil: 'domcontentloaded',
+                timeout: LOAD,
+              })
+            )
+          } catch (e) {
+            if (closed(e)) throw e
+            // A page that will not load, such as one opened off the network
+            // with nothing cached, is the page's answer: the visit says so on
+            // its errors and ends with what the browser shows, as a failed
+            // step does.
+            status = 0
+            error(new Error(`step ${i + 1} ${said(step)}: ${message(e)}`))
+            break
+          }
           path = sameOriginPath(origin, address) ?? path
           continue
         }

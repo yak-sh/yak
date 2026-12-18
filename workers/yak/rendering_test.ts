@@ -433,6 +433,32 @@ test('a slow phone opens the page cold, then again through what it cached', asyn
   ])
 })
 
+test('an open step the page cannot load is said on the errors, and the visit still ends with its screenshot', async () => {
+  let p = page()
+  let { goto } = p.p
+  let opens = 0
+  p.p.goto = (url, o) =>
+    opens++
+      ? Promise.reject(new Error(`net::ERR_INTERNET_DISCONNECTED at ${url}`))
+      : goto(url, o)
+  let result = await capture(p.browsing, {
+    url: 'https://yaks.app/checks',
+    view,
+    steps: [{ open: '/checks' }, { shot: 'offline' }],
+    audit: false,
+  })
+  assertEquals([result.status, result.image, result.shots], [
+    0,
+    'png-bytes',
+    [],
+  ])
+  assertStringIncludes(
+    result.errors.join('\n'),
+    'step 1 {"open":"/checks"}: Error: net::ERR_INTERNET_DISCONNECTED at https://yaks.app/checks',
+  )
+  assertEquals(p.closed(), true)
+})
+
 test("a visit pushes a message to its site's service worker, and takes it and the page off the network", async () => {
   let p = page()
   let sent = told(p)
