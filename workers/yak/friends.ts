@@ -302,13 +302,14 @@ export let friendTools: ToolRow[] = [
       // The person's own invite, as Manage > Account > Invite shows it. A
       // failure to read it is reported and the friends still answer.
       let invite = invitation(ctx.env, dir, ctx.person).then(
-        ({ link, said, share, joined, built }) => ({
+        ({ link, said, share, joined, built, through }) => ({
           link,
           code: codeIn(said),
           said,
           share,
           joined,
           built,
+          through,
         }),
         (error) => {
           caught(error, { request: 'friend_list invite' })

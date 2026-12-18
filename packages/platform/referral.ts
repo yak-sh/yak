@@ -171,6 +171,7 @@ export let invitation = async (
   let said = words(name ?? '', code)
   let address = signupAddress(env)
   let people = referrals.filter((r) => !r.badge)
+  let given = people.flatMap((r) => r.rewarded ? [r.rewarded.until] : [])
   return {
     said,
     link: linkOf(env, code),
@@ -179,7 +180,10 @@ export let invitation = async (
     mail: mailed(address, said),
     address,
     joined: people.length,
-    built: people.filter((r) => r.rewarded).length,
+    built: given.length,
+    through: given.length
+      ? given.reduce((a, b) => Date.parse(b) > Date.parse(a) ? b : a)
+      : null,
   }
 }
 

@@ -3,7 +3,13 @@
 import { equal, test } from '@yaks/testing'
 import { rows } from './directory-rows-probe.ts'
 import type { Env, Vars } from './env.ts'
-import { codeAhead, codeIn, codeOf, LENGTH } from '@yaks/platform/referral'
+import {
+  codeAhead,
+  codeIn,
+  codeOf,
+  LENGTH,
+  referralEid,
+} from '@yaks/platform/referral'
 import { invitation } from './referral.ts'
 
 let { dir } = rows()
@@ -84,4 +90,34 @@ test('the invite opens a text to the number, or a letter to the sign-up address,
 test('with no provider to text through, or signing up by text off, the invite is the letter alone', () => {
   equal([mailOnly.text, signupOff.text], [null, null])
   equal(mailOnly.mail, first.mail)
+})
+
+test('the invite counts who joined and built through it, and the day their months run through', async () => {
+  let inviter = await person('Dee')
+  let space = crypto.randomUUID()
+  let [joined, builtOne, builtTwo] = await Promise.all(
+    ['Eli', 'Fay', 'Gus'].map(person),
+  )
+  let referred = (invitee: string, until?: string) => ({
+    entity: { eid: referralEid(invitee) },
+    referral: { invitee, inviter },
+    ...until
+      ? { rewarded: { at: '2026-12-01T00:00:00.000Z', space, until } }
+      : {},
+  })
+  let none = await invitation({} as Env, dir, inviter)
+  await dir.stamp({
+    entities: [
+      referred(joined),
+      referred(builtOne, '2027-01-01T00:00:00.000Z'),
+      referred(builtTwo, '2027-02-01T00:00:00.000Z'),
+    ],
+  })
+  let some = await invitation({} as Env, dir, inviter)
+  equal([none.joined, none.built, none.through], [0, 0, null])
+  equal([some.joined, some.built, some.through], [
+    3,
+    2,
+    '2027-02-01T00:00:00.000Z',
+  ])
 })

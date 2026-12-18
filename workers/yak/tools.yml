@@ -1840,7 +1840,12 @@ friend_list:
     (code), the words a friend can text or mail to sign up with it (said),
     a link to yaks.app that credits them when shared anywhere (share), and
     how many people joined through it (joined) and built an app (built).
-    Give it when they ask for their invite, referral link or code.
+    Each who built gave one free month of the Plus plan on the person's own
+    space, months stacking; it is applied on its own, with nothing to claim,
+    and through is the day the latest such month runs through (null while
+    none was given). One who joined and has not built yet gives their month
+    once they build their first app. Give it when they ask for their invite,
+    referral link or code, or how many free months their invites earned.
 friend_message:
   title: Message a friend
   step:

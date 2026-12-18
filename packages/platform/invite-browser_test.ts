@@ -22,6 +22,7 @@ let invitation = (link = LINK): Invitation => ({
   address: 'signup@yaks.app',
   joined: 2,
   built: 1,
+  through: '2027-01-18T02:46:18.729Z',
 })
 
 let pane = (

@@ -84,7 +84,9 @@ export type Shared = { eid: string; slug: string; title: string; space: string }
 /** A person's referral details: the words carrying their code, the
  * link a friend opens on the web, the links that open the words as a text
  * (where there is a number to text) and as a letter to `address`, and how
- * many people signed up through it and how many of them built an app. */
+ * many people signed up through it and how many of them built an app, each
+ * of whom gave one free month of the Plus plan, applied on its own, and the
+ * day the latest of those months runs through, or null with none given. */
 export type Invitation = {
   said: string
   link: string
@@ -94,6 +96,7 @@ export type Invitation = {
   address: string
   joined: number
   built: number
+  through: string | null
 }
 
 /** A chat platform the person links their own account on: the integration
