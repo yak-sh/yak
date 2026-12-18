@@ -63,6 +63,11 @@ let NOTICE = /^\s*<task-notification>/
 // screen a prompt's does.
 let WARM = 'warm the recall screens before the first prompt'
 
+/** How long a web goes without a prompt's recall before it recalls once to
+ * keep what a recall reads warm: inside the five minutes Ollama keeps a model
+ * loaded after its last request by default. */
+export let REWARM = 4 * 60_000
+
 /** `POST /session/hook`: one hook event in, the context it adds out. */
 export let routes = (
   host: Door & Recalling & {
@@ -78,9 +83,35 @@ export let routes = (
   // 616-660 ms of the prompt's 700, and one past it lost the person's words.
   // One recall made as the host warms, before a web taking over a port
   // listens, brought the first prompt's to 446-460 ms (T-7729).
-  host.early?.(() =>
-    recall(host, null, 'warm').detailed(WARM, new Date().toISOString())
-  )
+  //
+  // What it warmed goes cold again while no prompt comes. The first prompt
+  // after hours with none recalled nothing in 700 ms (Dec 17 13:37Z after
+  // 15 h, 19:48Z after 2 h 21 min, Dec 18 02:29Z after 5 h), while the
+  // prompts after each took 300-530 ms, and one after 26 min took 342 ms
+  // (bug 672b794e). Other work kept writing meanwhile, so what went cold is
+  // what only a recall reads: the person's screen's pages, or the embedding
+  // model where nothing else asked it. So a web recalls once more whenever
+  // {@link REWARM} ms pass with no prompt.
+  let clock = host.clock ?? system
+  let cancel = () => {}
+  let warm = () =>
+    recall(host, null, 'warm').detailed(
+      WARM,
+      new Date(clock.now()).toISOString(),
+    )
+  let stopping = host.stopping
+  let rearm = host.early && stopping
+    ? () => {
+      cancel()
+      if (stopping.aborted) return
+      cancel = clock.after(REWARM, () =>
+        void warm().catch((error) =>
+          host.report?.(error, { tags: { step: 'recall', door: 'warm' } })
+        ).finally(rearm))
+    }
+    : () => {}
+  stopping?.addEventListener('abort', () => cancel(), { once: true })
+  host.early?.(() => warm().finally(rearm))
   return [saidRoute(host), activityRoute(host), {
     method: 'POST',
     path: STATUS,
@@ -149,6 +180,7 @@ export let routes = (
             words,
             new Date(begun).toISOString(),
           )
+        rearm()
         let ms = Math.max(0, Math.round(clock.now() - begun))
         let text = [
           promptContext(event, host.tailText),

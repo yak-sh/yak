@@ -1,7 +1,7 @@
 import { clock, equal, test } from '@yaks/testing'
 import type { Graph } from '@yaks/graph'
 import type { Host, Meaning } from '@yaks/host'
-import { PATH, routes } from './routes.ts'
+import { PATH, REWARM, routes } from './routes.ts'
 let g = {} as Graph
 let door = routes({ graph: g }).find((r) => r.path == '/session/earlier')!
 test('earlier words refuse browser-origin requests before reading the graph', async () => {
@@ -121,4 +121,51 @@ test('a prompt reports its deadline while keeping memories completed in time', a
 test("a background task's notification is nobody's words and recalls nothing", async () => {
   let notice = '<task-notification>\nimmutable attachments</task-notification>'
   equal(await prompted(hits('old'), notice).response, '')
+})
+
+test('a web with no prompt for a while recalls once more, until it stops', async () => {
+  let time = clock(Date.parse('2026-03-01T00:00:00Z'))
+  let asked = 0
+  let stopping = new AbortController()
+  let graph = {
+    vocab: { comp: (name: string) => name == 'entry' ? {} : undefined },
+    address: (ids: string[]) =>
+      Promise.resolve(new Map(ids.map((i) => [i, i]))),
+    get: () => Promise.resolve([]),
+    read: () => Promise.resolve([]),
+  } as unknown as Graph
+  let hook = routes({
+    graph,
+    config: { person: 'ada' },
+    clock: time,
+    stopping: stopping.signal,
+    early: (make) => void make(),
+    meaning: () => (asked++, Promise.resolve([])),
+  }).find((r) => r.path == PATH)!
+  await time.advance(0)
+  equal(asked, 1)
+  await time.advance(REWARM - 1)
+  equal(asked, 1)
+  await time.advance(1)
+  await time.advance(0)
+  equal(asked, 2)
+  // A prompt is a recall: the next warming waits REWARM from it.
+  await time.advance(REWARM / 2)
+  await hook.handle(
+    new Request(`http://localhost${PATH}`, {
+      method: 'POST',
+      body: JSON.stringify({
+        hook_event_name: 'UserPromptSubmit',
+        prompt: 'immutable attachments again',
+      }),
+    }),
+  )
+  equal(asked, 3)
+  await time.advance(REWARM - 1)
+  equal(asked, 3)
+  await time.advance(1)
+  await time.advance(0)
+  equal(asked, 4)
+  stopping.abort()
+  equal(time.pending(), 0)
 })
