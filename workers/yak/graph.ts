@@ -6507,18 +6507,21 @@ export class Store extends Durable {
     // A deploy moves the fit's version. Where the schema did not move with
     // it, the listing reads the tables as they stand (`unmoved`), once this
     // code composes every plugin the data requires: `#build` asks the same
-    // where the fit moved, and a rollback can find one it lacks.
-    let why = this.#stood(shape)
+    // where the fit moved, and a rollback can find one it lacks. The fit is
+    // the one `#build` records: main's words widened by every word a draft
+    // gave its branch (`#fitted`). Main's listing reads only main's words
+    // over those tables, as the full Store's main graph does; a branch's read
+    // names its branch, which `listingDoor` leaves to the full Store.
+    let fitted = this.#fitted(shape)
+    let why = this.#stood(fitted)
       ? null
-      : !unmoved(this.#sql, shape, (key) => this.#get(key as Word))
+      : !unmoved(this.#sql, fitted, (key) => this.#get(key as Word))
       ? 'schema moved'
       : !composes(configOf(planKind(name, this.#versioned)), held)
       ? 'plugins'
       : null
     why ??= shape.vocab.comp('_tx')
       ? 'transactions'
-      : this.#slots.branches().length
-      ? 'branches'
       : this.#versioned && seeding(this.#sql)
       ? 'seeding'
       : recovering(this.#sql)

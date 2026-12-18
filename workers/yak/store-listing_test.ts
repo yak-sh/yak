@@ -173,6 +173,31 @@ test('a store that keeps versions lists without the full Store after a deploy', 
   await ctx.settled()
 })
 
+test('a store whose draft said words of its own lists without the full Store after a deploy', async () => {
+  let { ctx, open, request, expected } = await cookbook()
+  using _db = ctx.storage
+  let kernel = { 'x-yak-kernel': '1' }
+  let full = open()
+  let made = await full.fetch(request('/branches', kernel, {}))
+  let { branch } = await made.json() as { branch: { id: number } }
+  let words = {
+    $defs: {
+      ...manifest.$defs,
+      note: { component: true, properties: { text: { type: 'string' } } },
+    },
+  }
+  let said = await full.fetch(
+    request('/vocab', { ...kernel, [BRANCH]: String(branch.id) }, words),
+  )
+  equal(said.status, 200, await said.text())
+  await ctx.settled()
+  equal(
+    await read(await open(testVersion('next')).fetch(request(listing))),
+    [200, false, expected],
+  )
+  await ctx.settled()
+})
+
 test('a listing under a newer policy writes its floor once the answer has left', async () => {
   let { ctx, open, request, expected } = await cookbook()
   using _db = ctx.storage
