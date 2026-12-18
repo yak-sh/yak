@@ -121,7 +121,7 @@ export type Spec = {
   /** The alarm's timing (`./alarm.ts`). */
   alarm?: Pick<
     Timing,
-    'slice' | 'backstop' | 'retry' | 'keep' | 'now' | 'around'
+    'slice' | 'backstop' | 'retry' | 'keep' | 'now' | 'around' | 'pause'
   >
   /** The deploy the object runs, whose first entry arms the alarm. */
   version?: string

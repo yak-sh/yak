@@ -20,7 +20,7 @@ import {
   type DurableStorage,
   freely,
 } from '@yaks/durable-object/sql'
-import { type Alarms, RETRY } from '@yaks/durable-object/alarm'
+import { type Alarms, RETRY, tick } from '@yaks/durable-object/alarm'
 import { Durable, type Spec } from '@yaks/durable-object/object'
 import { once } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
@@ -1453,6 +1453,9 @@ export class Builder extends Durable {
     report: (e, entry) => caught(e, { request: `operator ${entry}` }),
     alarm: {
       keep: this.#ctx.waitUntil && ((work) => this.#ctx.waitUntil!(work)),
+      // A person's tool call waited seconds behind the alarm's works run
+      // back to back (bug c02ee7b4), so the Operator yields between them.
+      pause: tick,
       // Which work held the object: the loop yields a timer tick between
       // works, so the clock moves at each boundary and a work's span is
       // its own (bug c02ee7b4).
