@@ -6624,7 +6624,7 @@ export class Store extends Durable {
     this.#recoverListingAlarm(listing.graph, shape)
     if (wake) return new Response(null, { status: 204 })
     let keep = await this.#readForCopy(request, listing.graph)
-    let answer = await this.#listed(request)
+    let answer = await this.#listed(request, listing.read)
     // A full request could have taken over while authorization or reading
     // yielded. It may have selected different words or replayed a write.
     if (this.#started.ran || this.#dormant) {
@@ -8443,10 +8443,14 @@ export class Store extends Durable {
     (request) => this.#directoryAsked(request),
   )
 
-  #listed = served(
-    (request) => this.#directoryAsked(request, this.#listing!.read),
-    { route: () => '/query', tags: () => this.#tags() },
-  )
+  // The listing a plain read began with, passed in: a full start that begins
+  // while the read yields clears `#listing` (`#open`), and the read must not
+  // look it up again (bug fc9e4b16).
+  #listed = (request: Request, read: Handler) =>
+    served(
+      (request) => this.#directoryAsked(request, read),
+      { route: () => '/query', tags: () => this.#tags() },
+    )(request)
 
   #queryMemory = queryMemory(() => this.#ctx.storage, onceRead, {
     admitting: (wait) => elapsed('admission_wait', wait),

@@ -1,3 +1,4 @@
+import { faults } from '@yaks/api'
 import { aside, keep } from '@yaks/api/log'
 import { driver } from '@yaks/durable-object'
 import { mint } from '@yaks/graph'
@@ -335,4 +336,29 @@ test("a caller's plain read, as a blob's redirect asks, uses the fitted reader",
     [200, false, expected],
   )
   await ctx.settled()
+})
+
+test('a listing read keeps its reader when a write starts the full Store beside it', async () => {
+  // The write's start clears the listing (`#open`) while the read yields;
+  // each delay lands that start on a different turn of the read. The full
+  // Store answers the read either way, so what broke shows as a fault.
+  let told: unknown[] = []
+  using _ = { [Symbol.dispose]: faults((e) => void told.push(e)) }
+  for (let turns = 0; turns < 40; turns++) {
+    let { ctx, open, request, owner } = await cookbook()
+    using _db = ctx.storage
+    let store = open()
+    let listed = store.fetch(request(listing, owner))
+    for (let i = 0; i < turns; i++) await Promise.resolve()
+    let write = await store.fetch(request('/apply', owner, [{
+      entity: { eid: mint() },
+      recipe: {},
+      doc: { title: 'Toast' },
+    }]))
+    equal(write.status, 200)
+    let [status, , body] = await read(await listed)
+    equal([turns, status], [turns, 200], body)
+    await ctx.settled()
+  }
+  equal(told.map(String), [])
 })
