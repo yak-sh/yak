@@ -3217,9 +3217,16 @@ import { mountVoice, moveVoice } from '${file('voice.js')}'
 // and a conversation standing hidden as one of its page's views starts when
 // a press first shows it, and runs on while another view shows
 // (@yaks/platform/talk-views).
+// A view shown in place runs its script again where it has not started yet
+// (@yaks/platform/talk-views \`STARTED\`), and a swap may have run it just
+// before, so two copies can run over one page: the first to run starts the
+// conversation and marks the script, and a later copy finds it marked and
+// leaves it be. Two copies mounted over one box each drew it, and React,
+// taking it down as the page was left, found its nodes gone.
 let mount = document.querySelector('[data-operator-mount="${visit}"]')
-let started = document.querySelector('script[data-operator-chat="${visit}"]:not([hidden] *)')
-mount?.setAttribute('data-yak-loading-stage', started ? 'started' : 'ran out of sight')
+let shown = document.querySelector('script[data-operator-chat="${visit}"]:not([hidden] *)')
+let started = shown?.hasAttribute('data-started') ? null : shown
+if (!shown?.hasAttribute('data-started')) mount?.setAttribute('data-yak-loading-stage', started ? 'started' : 'ran out of sight')
 if (started) {
 started.setAttribute('data-started', '')
 let signal = leaving(document)

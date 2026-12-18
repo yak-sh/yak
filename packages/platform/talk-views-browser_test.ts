@@ -190,6 +190,25 @@ test('a view hears it was shown after the frame that shows it, not in the press'
   equal(heard, ['chat', 'news'])
 })
 
+test('a view runs the scripts it held once shown, and none its showing brought and ran', () => {
+  let doc = page()
+  let news = doc.querySelector<HTMLElement>(`[${VIEW}][hidden]`)!
+  let held = doc.createElement('script')
+  held.setAttribute('type', 'module')
+  news.append(held)
+  // Its showing lays a page over it (an opening conversation, swapped in),
+  // which runs the script it brings there and then.
+  let brought: Element | undefined
+  news.addEventListener(VIEWED, () => {
+    if (brought) return
+    brought = doc.createElement('script')
+    brought.setAttribute('type', 'module')
+    news.append(brought)
+  })
+  press(doc, '/club/updates')
+  equal([held.isConnected, brought?.isConnected], [false, true])
+})
+
 test('an address the page holds no view of is left to the navigator', () => {
   let doc = page()
   equal(press(doc, '/club?app=packing'), false)

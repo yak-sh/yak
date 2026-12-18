@@ -150,13 +150,18 @@ export let show = (
     body.scrollTop = kept == 'end' ? body.scrollHeight : Number(kept)
   }
   let shown = () => {
+    // The scripts that stood in the view before it heard it was shown: one
+    // a view's own showing swapped out (an opening conversation laid over by
+    // its page, @yaks/ui/navigate `swap`) ran in that swap already, and run
+    // again here it ran twice over one page.
+    let scripts = [
+      ...next.querySelectorAll(`script:not([src]):not([${STARTED}])`),
+    ]
     for (let v of changed) {
       v.dispatchEvent(new (doc.defaultView ?? globalThis).Event(VIEWED))
     }
-    for (
-      let s of next.querySelectorAll(`script:not([src]):not([${STARTED}])`)
-    ) {
-      if (s.getAttribute('type') == 'module') rerun(s)
+    for (let s of scripts) {
+      if (s.isConnected && s.getAttribute('type') == 'module') rerun(s)
     }
     read(next)
   }
