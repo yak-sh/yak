@@ -134,21 +134,36 @@ export type Spec = {
 /** While an object runs an entry or an alarm work, a timer is set every
  * `every` ms and timed. The clock stands still while the isolate computes,
  * so no entry's own measure sees compute; a timer that runs `over` ms late
- * does, and is `heard` with what the object was running meanwhile. */
+ * does, and is `heard` with what the object was running meanwhile. Deployed,
+ * the clock moves only on I/O, and a timer's callback reads exactly the time
+ * it was due, never how late it ran, so the probe alone was never heard, not
+ * even past an alarm that computed 1.9 s (bug c02ee7b4). The timer is also
+ * timed as an entry or work starts and ends, where a request's arrival or an
+ * answer it awaited has moved the clock, and heard with the works that ended
+ * meanwhile, which is where a work that only computed is named. */
 export type Lag = {
   /** How late a timer is heard; {@link LAG} by default. */
   over?: number
   /** How often the timer is set while anything runs; {@link PROBE}. */
   every?: number
   /** A late timer: by how much, and what was running, each by how long
-   * it had run; logged as `yak durable lag` by default. */
-  heard?(ms: number, during: { name: string; ms: number }[]): unknown
+   * it had run, and the entries and works that ended since the timer was last
+   * heard, the latest last; logged as `yak durable lag` by default. */
+  heard?(
+    ms: number,
+    during: { name: string; ms: number }[],
+    ended: string[],
+  ): unknown
+  /** The object's clock; `Date.now` by default. */
+  now?: () => number
 }
 
 /** How late a timer is heard: a request waited that long behind compute. */
 export let LAG = 500
 /** How often the timer is set while the object runs anything. */
 export let PROBE = 100
+// How many entries and works that ended a hearing names.
+let ENDED = 8
 
 // Where the deploy an object last ran is kept, in its synchronous kv.
 let VERSION = '@yaks/durable-object:version'
@@ -168,6 +183,12 @@ export class Durable {
   // What the object runs now, each since when, and the timer timing it.
   #running = new Set<{ name: string; at: number }>()
   #probe?: ReturnType<typeof setTimeout>
+  // When the timer is due, and the latest the clock has read: a timer's
+  // callback reads the time it was due, which may be behind both.
+  #due?: number
+  #seen = 0
+  // What ended since the timer was last heard, the latest last.
+  #ended: string[] = []
 
   /** Without a `spec`, the object asks its `specify()` for one. */
   constructor(ctx: State, spec?: Spec) {
@@ -271,43 +292,64 @@ export class Durable {
 
   // `work`, named as running while it runs, with the timer set meanwhile.
   async #timed<T>(name: string, work: () => Promise<T>): Promise<T> {
-    let doing = { name, at: Date.now() }
+    this.#late()
+    let doing = { name, at: this.#now() }
     this.#running.add(doing)
     this.#time()
     try {
       return await work()
     } finally {
+      this.#late()
       this.#running.delete(doing)
+      this.#ended = [...this.#ended.slice(-(ENDED - 1)), name]
       if (!this.#running.size) {
         clearTimeout(this.#probe)
-        this.#probe = undefined
+        this.#probe = this.#due = undefined
+        this.#ended = []
       }
     }
   }
 
-  // One timer, heard when it runs late, set again while anything runs.
+  #now(): number {
+    return (this.spec.lag?.now ?? Date.now)()
+  }
+
+  // One timer, timed when it runs, set again while anything runs.
   #time() {
     if (this.#probe != null) return
-    let { over = LAG, every = PROBE, heard } = this.spec.lag ?? {}
-    let set = Date.now()
+    let { every = PROBE } = this.spec.lag ?? {}
+    this.#due = Math.max(this.#now(), this.#seen) + every
     this.#probe = setTimeout(() => {
       this.#probe = undefined
-      let now = Date.now(), late = now - set - every
-      if (late >= over) {
-        let during = [...this.#running]
-          .map(({ name, at }) => ({ name, ms: now - at }))
-        try {
-          heard ? heard(late, during) : console.info('yak durable lag', {
-            ms: late,
-            object: this.ctx.id?.name,
-            during,
-          })
-        } catch (e) {
-          this.spec.report(e, 'lag')
-        }
-      }
+      this.#late()
       if (this.#running.size) this.#time()
     }, every)
+  }
+
+  // The timer heard if it is `over` ms past due, with what the object was
+  // running meanwhile, and timed from now on so one hold is heard once.
+  #late() {
+    let now = this.#now()
+    this.#seen = Math.max(this.#seen, now)
+    if (this.#due == null) return
+    let late = now - this.#due
+    let { over = LAG, heard } = this.spec.lag ?? {}
+    if (late < over) return
+    this.#due = now
+    let during = [...this.#running]
+      .map(({ name, at }) => ({ name, ms: now - at }))
+    let ended = this.#ended
+    this.#ended = []
+    try {
+      heard ? heard(late, during, ended) : console.info('yak durable lag', {
+        ms: late,
+        object: this.ctx.id?.name,
+        during,
+        ended,
+      })
+    } catch (e) {
+      this.spec.report(e, 'lag')
+    }
   }
 
   /** A socket for this object's subscriptions: the door's to call. */

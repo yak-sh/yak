@@ -250,8 +250,11 @@ answers from `specify()` where the spec names the subclass's own members:
 - `lag` times the object's event loop while it runs anything: an entry or an
   alarm work. The clock stands still while the isolate computes, so no entry's
   own measure sees compute; a timer set every `every` ms (`PROBE`, 100) that
-  runs `over` ms late (`LAG`, 500) does. It is `heard` with what the object was
-  running meanwhile, each by how long it had run, and logged as
+  runs `over` ms late (`LAG`, 500) does. Deployed, the clock moves only on I/O
+  and a timer's callback reads the time it was due, so the timer is also timed
+  as each entry or work starts and ends, after an arrival or an answer moved the
+  clock. It is `heard` with what the object was running meanwhile, each by how
+  long it had run, and the entries and works that ended since, and logged as
   `yak durable lag` by default: the entry or work that held a request waiting.
 
 Every entry opens first and wakes the sockets the object inherited: `fetch`,

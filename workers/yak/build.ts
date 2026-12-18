@@ -122,6 +122,10 @@ let storeParts = () =>
     import('@yaks/platform/operator-tasks'),
   ])
 
+// The rows an alarm work reads that are logged however briefly it ran: what
+// holds the object for most of a second over its own SQLite.
+let HEAVY = 100_000
+
 export class Builder extends Durable {
   #ctx: State
   #env: Env
@@ -1468,23 +1472,28 @@ export class Builder extends Durable {
       // A person's tool call waited seconds behind the alarm's works run
       // back to back (bug c02ee7b4), so the Operator yields between them.
       pause: tick,
-      // Which work held the object (bug c02ee7b4). The clock stands still
-      // while a work computes over the object's own SQLite and moves only
-      // when a timer or I/O event runs, so the end is read after a tick:
-      // read at once, a work that only computed measured 0 ms and was never
-      // named, as when one held a person's graph_show 1.9 s (bug e9185374).
+      // Which work held the object (bug c02ee7b4): by what it awaited, and
+      // by the rows it read. The clock moves only on I/O, so a work that only
+      // computed over the object's own SQLite measures 0 ms here, and its
+      // rows are what name it.
       around: async (name, run) => {
-        let start = Date.now()
+        let start = Date.now(), before = this.#read()
         try {
           return await run()
         } finally {
-          await tick()
-          let ms = Date.now() - start
-          if (ms >= 500) console.info('yak operator alarm work', { name, ms })
+          let ms = Date.now() - start, read = this.#read() - before
+          if (ms >= 500 || read >= HEAVY) {
+            console.info('yak operator alarm work', { name, ms, read })
+          }
         }
       },
     },
   })
+
+  // The rows the object's statements read in its longest window so far.
+  #read(): number {
+    return this.ceiling.spent().at(-1)?.read ?? 0
+  }
 
   // Where `person` is on this Operator, across their tabs watching a
   // conversation of theirs here (all but `closing`), each a socket of its
