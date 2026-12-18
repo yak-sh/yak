@@ -247,6 +247,12 @@ answers from `specify()` where the spec names the subclass's own members:
 - `report(error, entry)` takes every failure the object catches.
 - `ceiling` is the row ceiling's options, refusing by default; `version` is the
   deploy the object runs.
+- `lag` times the object's event loop while it runs anything: an entry or an
+  alarm work. The clock stands still while the isolate computes, so no entry's
+  own measure sees compute; a timer set every `every` ms (`PROBE`, 100) that
+  runs `over` ms late (`LAG`, 500) does. It is `heard` with what the object was
+  running meanwhile, each by how long it had run, and logged as
+  `yak durable lag` by default: the entry or work that held a request waiting.
 
 Every entry opens first and wakes the sockets the object inherited: `fetch`,
 `alarm`, a socket's frame, and the subclass's own, `enter(name, work)`, which

@@ -127,7 +127,28 @@ export type Spec = {
   version?: string
   /** Each entry's work, run inside what the object measures it by. */
   around?<T>(entry: string, work: () => Promise<T>): Promise<T>
+  /** How the object's event loop is timed while it runs anything (`LAG`). */
+  lag?: Lag
 }
+
+/** While an object runs an entry or an alarm work, a timer is set every
+ * `every` ms and timed. The clock stands still while the isolate computes,
+ * so no entry's own measure sees compute; a timer that runs `over` ms late
+ * does, and is `heard` with what the object was running meanwhile. */
+export type Lag = {
+  /** How late a timer is heard; {@link LAG} by default. */
+  over?: number
+  /** How often the timer is set while anything runs; {@link PROBE}. */
+  every?: number
+  /** A late timer: by how much, and what was running, each by how long
+   * it had run; logged as `yak durable lag` by default. */
+  heard?(ms: number, during: { name: string; ms: number }[]): unknown
+}
+
+/** How late a timer is heard: a request waited that long behind compute. */
+export let LAG = 500
+/** How often the timer is set while the object runs anything. */
+export let PROBE = 100
 
 // Where the deploy an object last ran is kept, in its synchronous kv.
 let VERSION = '@yaks/durable-object:version'
@@ -144,6 +165,9 @@ export class Durable {
   #held?: Opened
   #live?: Sockets
   #restarted = false
+  // What the object runs now, each since when, and the timer timing it.
+  #running = new Set<{ name: string; at: number }>()
+  #probe?: ReturnType<typeof setTimeout>
 
   /** Without a `spec`, the object asks its `specify()` for one. */
   constructor(ctx: State, spec?: Spec) {
@@ -192,6 +216,11 @@ export class Durable {
         wait: () => this.ceiling.stopped(true),
         report: (e, work) => this.spec.report(e, `alarm ${work}`),
         ...this.spec.alarm,
+        around: (name, run) =>
+          this.#timed(`alarm ${name}`, async () => {
+            let around = this.spec.alarm?.around
+            return await (around ? around(name, run) : run())
+          }),
       },
     )
   }
@@ -236,7 +265,49 @@ export class Durable {
   }
 
   #around<T>(entry: string, work: () => Promise<T>): Promise<T> {
-    return this.spec.around ? this.spec.around(entry, work) : work()
+    let around = this.spec.around
+    return this.#timed(entry, () => around ? around(entry, work) : work())
+  }
+
+  // `work`, named as running while it runs, with the timer set meanwhile.
+  async #timed<T>(name: string, work: () => Promise<T>): Promise<T> {
+    let doing = { name, at: Date.now() }
+    this.#running.add(doing)
+    this.#time()
+    try {
+      return await work()
+    } finally {
+      this.#running.delete(doing)
+      if (!this.#running.size) {
+        clearTimeout(this.#probe)
+        this.#probe = undefined
+      }
+    }
+  }
+
+  // One timer, heard when it runs late, set again while anything runs.
+  #time() {
+    if (this.#probe != null) return
+    let { over = LAG, every = PROBE, heard } = this.spec.lag ?? {}
+    let set = Date.now()
+    this.#probe = setTimeout(() => {
+      this.#probe = undefined
+      let now = Date.now(), late = now - set - every
+      if (late >= over) {
+        let during = [...this.#running]
+          .map(({ name, at }) => ({ name, ms: now - at }))
+        try {
+          heard ? heard(late, during) : console.info('yak durable lag', {
+            ms: late,
+            object: this.ctx.id?.name,
+            during,
+          })
+        } catch (e) {
+          this.spec.report(e, 'lag')
+        }
+      }
+      if (this.#running.size) this.#time()
+    }, every)
   }
 
   /** A socket for this object's subscriptions: the door's to call. */

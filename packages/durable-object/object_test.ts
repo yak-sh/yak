@@ -193,3 +193,28 @@ test('a frame no sockets serve hangs its socket up, and the object reads around 
   assertEquals(closed, [1012])
   assertEquals(asked, ['1 taken false', 'frame 2', '2 taken true'])
 })
+
+test('a timer held late by compute is heard with what the object was running', async () => {
+  let heard: [number, string[]][] = []
+  let { made } = object({
+    open: () =>
+      Promise.resolve({
+        serve: async () => {
+          await new Promise((r) => setTimeout(r, 0))
+          let end = Date.now() + 80
+          while (Date.now() < end) { /* compute holding the loop */ }
+          await new Promise((r) => setTimeout(r, 0))
+          return new Response('ok')
+        },
+      }),
+    lag: {
+      over: 40,
+      every: 5,
+      heard: (ms, during) => void heard.push([ms, during.map((d) => d.name)]),
+    },
+  })
+  assertEquals(await (await get(made)).text(), 'ok')
+  assertEquals(heard.length, 1)
+  assertEquals(heard[0][1], ['GET /'])
+  assertEquals(heard[0][0] >= 40, true)
+})
