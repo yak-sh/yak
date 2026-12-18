@@ -1453,6 +1453,18 @@ export class Builder extends Durable {
     report: (e, entry) => caught(e, { request: `operator ${entry}` }),
     alarm: {
       keep: this.#ctx.waitUntil && ((work) => this.#ctx.waitUntil!(work)),
+      // Which work held the object: the loop yields a timer tick between
+      // works, so the clock moves at each boundary and a work's span is
+      // its own (bug c02ee7b4).
+      around: async (name, run) => {
+        let start = Date.now()
+        try {
+          return await run()
+        } finally {
+          let ms = Date.now() - start
+          if (ms >= 500) console.info('yak operator alarm work', { name, ms })
+        }
+      },
     },
   })
 

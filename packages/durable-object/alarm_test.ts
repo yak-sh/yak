@@ -157,3 +157,19 @@ test('arming keeps a sooner alarm, and replaces one the runtime gave up on', asy
   await time.arm(now + 900)
   assertEquals(storage.at, now + 900)
 })
+
+test('between works the loop hands the object back, so a request waiting meanwhile runs', async () => {
+  let seen: string[] = []
+  let { time } = loop({
+    a: () => {
+      seen.push('a')
+      void Promise.resolve().then(() =>
+        setTimeout(() => seen.push('request'), 0)
+      )
+      return null
+    },
+    b: () => (seen.push('b'), null),
+  }, { pause: () => new Promise<void>((r) => setTimeout(r, 1)) })
+  await time.ring()
+  assertEquals(seen, ['a', 'request', 'b'])
+})

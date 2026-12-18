@@ -15,6 +15,8 @@
  * - A work that fails is reported and tried again a minute on, and the works
  *   after it still run.
  * - A ring while a slice is still going starts no second slice.
+ * - Between works the loop yields a timer tick, so the object's other
+ *   requests wait for at most one work, not the whole slice.
  *
  * Writes arm the alarm with {@link Clock.arm}, which keeps an alarm already
  * set sooner. The loop is pure over the {@link Alarms} it is handed, so Deno
@@ -80,6 +82,9 @@ export type Options = {
   backstop?: number
   /** How long a failed work waits before it is tried again. */
   retry?: number
+  /** Hands the object back to its other requests between works; a timer
+   * tick by default. */
+  pause?: () => Promise<void>
 }
 
 /** An object's alarm loop. */
@@ -98,6 +103,12 @@ export let BACKSTOP = 15_000
 /** How long a failed work waits before it is tried again. */
 export let RETRY = 60_000
 
+/** One timer tick: what a request waiting on the object meanwhile (an
+ * answer to its read, a call that arrived) runs in. A resolved promise is
+ * not enough, since microtasks run before any of it. */
+export let tick = (): Promise<void> =>
+  new Promise<void>((resolve) => setTimeout(resolve, 0))
+
 /** The loop over `works`, run in the order given. Given as a function, the
  * works are asked for at each ring, so an object can name them once it has
  * opened what they work on. */
@@ -111,6 +122,7 @@ export let clock = (
   let backstop = opts.backstop ?? BACKSTOP
   let retry = opts.retry ?? RETRY
   let report = opts.report ?? ((e) => console.error(e))
+  let pause = opts.pause ?? tick
   // The alarm a ring took over: the one standing when it began, which the
   // works' answer supersedes even when it is later, or the backstop it set.
   // One armed since, by a write during the slice, stands where it is sooner,
@@ -138,7 +150,13 @@ export let clock = (
   let work = async () => {
     let until = now() + slice, next = Infinity
     let named = typeof works == 'function' ? works() : works
+    let first = true
     for (let [name, run] of Object.entries(named)) {
+      // A work over the object's own SQLite does no I/O, so works run
+      // back to back would hold every other request for the whole slice:
+      // a person's tool call waited seconds behind one (bug c02ee7b4).
+      if (!first) await pause()
+      first = false
       try {
         let at = await (opts.around
           ? opts.around(name, () => run(until))
