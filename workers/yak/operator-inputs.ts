@@ -193,51 +193,75 @@ export let fileContext = (
     _entries: Bundle[],
     current: { model: Model; name: string; session: string },
   ) => {
-    let shown: Shown | undefined
     let out = new Map<string, Item[]>()
-    let room = SHOWN
     let wanted = new Set<string>()
     let converted = new Set<string>()
-    let space: Promise<Space> | undefined
     let sent = await filesOf(store, window)
-    for (let entry of [...window].reverse()) {
-      let { message, files: attached = [] } = sent.get(entry.entity.eid) ?? {}
-      if (!attached.length) continue
-      let reads = shown ??= {
-        reads: await modelReads(current.model, current.name),
-        converts: !!current.model.converts,
-      }
-      let at = await (space ??= spaceOf(current.session))
-      let files = attached.map((file) => keptOf(at, file))
-      let extracted = files.some((file) => !asIs(reads, file) && !file.text)
-        ? await cached(message!)
+    // Newest first: the newest files take the room first.
+    let lines = [...window].reverse().flatMap((entry) => {
+      let { message, files = [] } = sent.get(entry.entity.eid) ?? {}
+      return files.length
+        ? [{ line: entry.entity.eid, message: message!, files }]
         : []
-      let items = await Promise.all(files.map(async (file): Promise<Item> => {
-        if (!asIs(reads, file)) {
-          converted.add(textKey(file))
-          let held = extracted.find((text) =>
-            text.attachment == attachmentId(file) && text.name == file.name &&
-            (text.mime == null || text.mime == file.mime)
-          )
-          return prose(
-            file,
-            file.text ?? held?.text ?? await textOf(file, at, message!),
-          )
-        }
-        let cost = shownCost(file.size!)
-        if (cost > room) {
-          return {
-            kind: 'user',
-            from: 'the system',
-            text:
-              `${file.name} was attached earlier, and is not shown again beside the newer files.`,
+    })
+    if (lines.length) {
+      let [reads, at] = await Promise.all([
+        modelReads(current.model, current.name),
+        spaceOf(current.session),
+      ])
+      let shown: Shown = { reads, converts: !!current.model.converts }
+      // Which files are shown as they are is settled in order before any is
+      // read, and then every line's files are read at once. Read a line at a
+      // time, a conversation of about twenty pictures waited 1.2 s on R2
+      // reads one after another before its model was asked (bug 52444713).
+      let room = SHOWN
+      let planned = lines.map(({ line, message, files }) => ({
+        line,
+        message,
+        files: files.map((attached) => {
+          let file = keptOf(at, attached)
+          if (!asIs(shown, file)) {
+            converted.add(textKey(file))
+            return { file, as: 'text' as const }
           }
-        }
-        room -= cost
-        wanted.add(file.key)
-        return native(file, await bytesOf(file))
+          let cost = shownCost(file.size!)
+          if (cost > room) return { file, as: 'unshown' as const }
+          room -= cost
+          wanted.add(file.key)
+          return { file, as: 'bytes' as const }
+        }),
       }))
-      out.set(entry.entity.eid, items)
+      let read = await Promise.all(
+        planned.map(async ({ line, message, files }) => {
+          let extracted = files.some((f) => f.as == 'text' && !f.file.text)
+            ? cached(message)
+            : undefined
+          let items = await Promise.all(
+            files.map(async ({ file, as }): Promise<Item> => {
+              if (as == 'unshown') {
+                return {
+                  kind: 'user',
+                  from: 'the system',
+                  text:
+                    `${file.name} was attached earlier, and is not shown again beside the newer files.`,
+                }
+              }
+              if (as == 'bytes') return native(file, await bytesOf(file))
+              let held = (await extracted ?? []).find((text) =>
+                text.attachment == attachmentId(file) &&
+                text.name == file.name &&
+                (text.mime == null || text.mime == file.mime)
+              )
+              return prose(
+                file,
+                file.text ?? held?.text ?? await textOf(file, at, message),
+              )
+            }),
+          )
+          return [line, items] as const
+        }),
+      )
+      for (let [line, items] of read) out.set(line, items)
     }
     for (let key of bytes.keys()) if (!wanted.has(key)) bytes.delete(key)
     for (let key of texts.keys()) if (!converted.has(key)) texts.delete(key)

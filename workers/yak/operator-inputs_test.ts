@@ -1,7 +1,8 @@
 import { resolvers } from '@yaks/fp'
 import { equal, test } from '@yaks/testing'
 import type { Model, Request } from '@yaks/model'
-import { showing } from './operator-inputs.ts'
+import { attachmentOf } from '@yaks/blob/attachment'
+import { fileContext, showing } from './operator-inputs.ts'
 import { SHOWN, shownCost } from './shown.ts'
 
 // Requests of `bytes` each, answered when the test lets each go.
@@ -66,4 +67,55 @@ test('a request costing more than the allowance goes alone', async () => {
   equal(started, ['big', 'small'])
   go('small')
   await Promise.all(runs)
+})
+
+test("a conversation's files are read from the bucket at once, not a line at a time", async () => {
+  let lines = ['one', 'two', 'three'].map((eid) => ({
+    entity: { eid },
+    entry: { session: 's', seq: 1 },
+    content: { body: eid },
+  }))
+  let attachments = lines.map((line) => ({
+    entity: { eid: attachmentOf(line.entity.eid, 0) },
+    attachment: {
+      message: line.entity.eid,
+      name: `${line.entity.eid}.png`,
+      media_type: 'image/png',
+      artifact: `sha${line.entity.eid}`,
+    },
+  }))
+  let g = {
+    read: () => Promise.resolve(attachments),
+    get: (ids: string[]) =>
+      Promise.resolve(
+        ids.map((eid) => ({ entity: { eid }, artifact: { size: 4 } })),
+      ),
+  }
+  let open = 0, most = 0
+  let BLOBS = {
+    get: async () => {
+      most = Math.max(most, ++open)
+      await turn()
+      open--
+      return { size: 4, arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)) }
+    },
+  }
+  let model = Object.assign(() => {}, { reads: { 'image/png': 1024 } })
+  let context = fileContext(
+    { g } as never,
+    { BLOBS } as never,
+    () => Promise.resolve({ store: 'ada' } as never),
+  )
+  let shown = await context(lines as never, [], {
+    model: model as never,
+    name: 'm',
+    session: 's',
+  })
+  equal(most, 3)
+  equal([...shown.keys()].toSorted(), ['one', 'three', 'two'])
+  equal([...shown.values()].map((items) => items[0].kind), [
+    'image',
+    'image',
+    'image',
+  ])
 })
