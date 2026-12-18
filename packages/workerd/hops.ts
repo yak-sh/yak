@@ -323,20 +323,25 @@ export let ARRIVE = 'arrive_wait'
  * durability, which the runtime holds its other requests behind. */
 export let ARRIVE_CONFIRMING = 'arrive_confirming_wait'
 
+/** How long a directory's answer, already made, waited for its serving copy
+ * to confirm the revision it answers at, up to the copy's limit (LOWERED). */
+export let LOWER = 'lower_wait'
+
 // The waits a store names that are traced as spans where they are heard, so a
 // turn part's stages say them (operator-timing.ts `waitedSince`): the others
 // are already inside the round trip's own span.
-let ARRIVALS = new Set([ARRIVE, ARRIVE_CONFIRMING])
+let TRACED = new Set([ARRIVE, ARRIVE_CONFIRMING, LOWER])
 
 /** The waits a store's answer names, onto this request's tally; its
- * arrival waits are traced too, as having ended now, with `what` it asked. */
+ * arrival and lowering waits are traced too, as having ended now, with
+ * `what` it asked. */
 export let heard = (header: string | null, what?: string): void => {
   let tally = here.getStore()
   for (let said of header?.split(',') ?? []) {
     let [name, ms] = said.split('=')
     if (!name?.endsWith('_wait') || !/^\d+$/.test(ms ?? '')) continue
     hop(name, Number(ms), tally)
-    if (ARRIVALS.has(name)) trace(tally, name, Date.now() - Number(ms), what)
+    if (TRACED.has(name)) trace(tally, name, Date.now() - Number(ms), what)
   }
 }
 

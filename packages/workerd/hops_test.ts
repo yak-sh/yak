@@ -246,7 +246,7 @@ test('arrival waits a store names are traced where heard, and its other waits on
   traced(tally)
   await tallying(tally, () => {
     heard(
-      'serve_wait=4,arrive_wait=900,arrive_confirming_wait=700',
+      'serve_wait=4,arrive_wait=900,arrive_confirming_wait=700,lower_wait=2000',
       'yak/platform /query',
     )
     return Promise.resolve()
@@ -258,6 +258,7 @@ test('arrival waits a store names are traced where heard, and its other waits on
     [
       ['arrive_wait', 900, 'yak/platform /query'],
       ['arrive_confirming_wait', 700, 'yak/platform /query'],
+      ['lower_wait', 2000, 'yak/platform /query'],
     ],
   )
 })

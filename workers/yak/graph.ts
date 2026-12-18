@@ -539,10 +539,12 @@ import {
   elapsed,
   heavy,
   hop,
+  LOWER,
   reported,
   type Tally,
   tallying,
   waited,
+  WAITS,
 } from '@yaks/workerd/hops'
 import { once, timed } from './lib/stage.ts'
 import { headed } from '@yaks/workerd/upgrade'
@@ -717,6 +719,16 @@ let crosses = (request: Request) => {
 let whole = async <T>(r: Response): Promise<T> => {
   if (!r.ok) throw await answered(r)
   return await r.json()
+}
+
+// A wait an answer made after its headers were counted, added to them
+// (`x-yak-waits`): the copy's confirmation of the revision it answers at.
+let withWait = (answer: Response, name: string, ms: number): Response => {
+  if (ms <= 0) return answer
+  let headers = new Headers(answer.headers)
+  let said = headers.get(WAITS)
+  headers.set(WAITS, `${said ? `${said},` : ''}${name}=${ms}`)
+  return headed(answer, headers)
 }
 
 let countedAnswer = (answer: Response, tally: Tally): Response => {
@@ -6223,6 +6235,7 @@ export class Store extends Durable {
               // A read or write can arrange the filter's first publication.
               // Any write that withdraws one leaves a rebuild on the alarm.
               let path = new URL(request.url).pathname
+              let lowering = this.#now()
               await this.#eidsAfter(
                 request.method != 'GET' && request.method != 'HEAD',
                 path == '/query' || path == '/apply',
@@ -6269,6 +6282,11 @@ export class Store extends Durable {
                   this.#turns.lowered(clockOf(this.#time))
                 )
               }
+              // The copy's confirmation, named to the caller: bounded by
+              // LOWERED, the same 2 s as a tool's budget, so a copy stall
+              // otherwise shows only as directory_wait (bugs bdf40021 and
+              // c02ee7b4, T-7986).
+              answer = withWait(answer, LOWER, this.#now() - lowering)
               return await this.#unskewed(request, answer)
             } finally {
               forget?.()
