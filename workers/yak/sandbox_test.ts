@@ -26,7 +26,7 @@ import {
 } from '@std/assert'
 import { parse } from 'smol-toml'
 import { imaged, pinned as from } from './sandbox/base.ts'
-import { directory, spaceOf } from './directory.ts'
+import { directory, META_STORE, spaceOf } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
 import * as apps from './apps.ts'
@@ -42,11 +42,13 @@ import {
   LIFE,
   NO_BOX,
   seconds,
+  signed,
   spending,
   swapped,
   workbench,
 } from './sandbox.ts'
 import { SENTINEL } from '@yaks/secrets'
+import { routed, tallying, wrote } from '@yaks/workerd/hops'
 import { HELD, named } from '@yaks/sandbox/cloudflare'
 import { doomed, erase, trashSpace } from './erase.ts'
 import { meta } from './speaks.ts'
@@ -645,6 +647,21 @@ test('every command is signed in as the caller, with one grant', async () => {
   assertEquals(grant?.spaceEid, space.eid)
   let hours = (grant!.exp - Math.floor(Date.now() / 1000)) / 3600
   assert(Math.abs(hours - LIFE) < 0.01, `${hours} hours is about ${LIFE}`)
+})
+
+// Bug 860dea81: a command whose container wore no live grant minted one, and
+// that write was counted as one that could move a seat, so the call's answer
+// read the caller's seat and the space's apps again after the command.
+test('minting a container grant moves no route, so the answer keeps its seat', async () => {
+  let { env, space } = await bench(() => ({ stdout: 'ok' }))
+  let container = named(space.eid, ADA)
+  await tallying(new Map(), async () => {
+    let seat = routed(META_STORE), writes = wrote(META_STORE)!
+    let said = await signed(env, container, space, ADA)
+    assert(said.YAKS_TOKEN?.startsWith(SENTINEL), 'a grant was worn')
+    assert(wrote(META_STORE)! > writes, 'its row was written')
+    assertEquals(routed(META_STORE), seat)
+  })
 })
 
 test('destroying the container revokes what it was wearing', async () => {

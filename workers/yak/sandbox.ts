@@ -307,11 +307,17 @@ export let signed = async (
   // A personal container reuses only its person's still-valid grant.
   let has = was?.person == person ? await book.held(was.person, was.id) : null
   if (!alive(has, now)) {
-    let { grant } = await mint(secret, book, {
-      person,
-      space,
-      hours: LIFE,
-    }, now)
+    // The grant's row is the container's credential, never a route or a seat
+    // in the space, so the call whose command minted it is still answered on
+    // the seat it was admitted with (agent.ts `answered`): counted as a
+    // routing write, it read the seat and the space's apps again after the
+    // command, 1.5 s on a busy directory (bug 860dea81).
+    let { grant } = await valuesOnly(META_STORE, () =>
+      mint(secret, book, {
+        person,
+        space,
+        hours: LIFE,
+      }, now))
     await book.wear(container, grant, now)
   }
   return {
