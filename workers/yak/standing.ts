@@ -39,7 +39,7 @@
 import { once } from '@yaks/fp'
 import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
 import { clock } from './timing.ts'
-import { r2Objects, r2RawObjects } from './lib/objects.ts'
+import { r2RawObjects, servedObjects } from './lib/objects.ts'
 import { META_STORE, releaseOf, url } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
@@ -146,8 +146,11 @@ export let notesOf = (env: Env, app: App): Promise<string> => {
 
 let notesAt = async (env: Env, source: string) => {
   // `read` rather than has-then-get: most apps have no notes, so a second
-  // round trip would land on the common case.
-  let bytes = await r2Objects(env.BLOBS).read(`${source}/${NOTES}`)
+  // round trip would land on the common case. Through the serving door's
+  // objects, whose release index is the colo's cached one: straight from the
+  // bucket, a cold isolate's index read took 1.75 s of a `commands` call, and
+  // the icon check beside it shares that read (bug 1b0cffc3).
+  let bytes = await servedObjects(env).read(`${source}/${NOTES}`)
   if (!bytes) return ''
   // The write refuses anything over CAP, so this slice only ever catches a
   // file written before the ceiling existed.
