@@ -225,7 +225,12 @@ test('another person cannot enclose a private setting in their own private entit
 for (let eid of ['bob', 'game']) {
   for (let by of ['bob', undefined]) {
     let enclosing = fixture()
-    enclosing.apply([{ entity: { eid: 'game' } }], { trusted: true })
+    enclosing.apply([{
+      entity: { eid: 'game' },
+      person: { name: 'Game night' },
+    }], {
+      trusted: true,
+    })
     test(`public ${eid} cannot become private with ${by ?? 'bound'} ownership`, () => {
       assertThrows(() =>
         enclosing.apply(signed([{
@@ -531,3 +536,26 @@ for (
   test(`an editorial write never reaches ${label}`, () =>
     assertThrows(() => by(reviewed(), patch)))
 }
+
+// An entity can outlive everything it held (a draft whose component was
+// removed leaves its derived eid standing, bare). It hides nothing, so a
+// person may make it their private row again, as on a fresh eid.
+test('a person makes a private row on an entity that holds nothing', () => {
+  let g = graph({ vocab, storage: ram(vocab) })
+  g.apply([
+    { entity: { eid: 'alice' }, person: { name: 'Alice' } },
+    { entity: { eid: 'bare' }, preference: { color: 'gone' } },
+    { entity: { eid: 'public' }, preference: { color: 'shown' } },
+  ])
+  g.apply([{ entity: { eid: 'bare' }, preference: null }])
+  g.use(personal(vocab, { draft: 'by' }))
+  g.apply(signed([{ entity: { eid: 'bare' }, draft: { text: 'again' } }], {
+    by: 'alice',
+  }))
+  equal(sync(g.get(['bare']))[0].draft, { by: 'alice', text: 'again' })
+  assertThrows(() =>
+    g.apply(signed([{ entity: { eid: 'public' }, draft: { text: 'hide' } }], {
+      by: 'alice',
+    }))
+  )
+})

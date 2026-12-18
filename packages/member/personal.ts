@@ -289,68 +289,104 @@ export let personal = (
     return after(missing.length ? tx.get(missing, owning) : [], (rows) => {
       for (let eid of missing) held.set(eid, undefined)
       for (let row of rows) held.set(row.entity.eid, row)
-      let person = writer.by ?? null
-      return bundles.map((bundle) => {
-        let b = bundle
-        let eid = b.entity.eid
-        let row = held.get(eid)
-        if (!row) born.add(eid)
-        // Whether the writer came through the instrument this row was made
-        // through, which holds what it made until a person is bound on it.
-        let through = !!writer.via &&
-          (born.has(eid) ? !viaOf(row) : viaOf(row) == writer.via)
-        for (let [name, by] of entries) {
-          let was = row?.[name] as Comp | null | undefined
-          let patch = b[name] as Comp | null | undefined
-          let touched = Object.hasOwn(b, name)
-          let refuse = () => {
-            throw new Denied(person, eid, 'person', 'write', name)
+      // The stored rows this batch makes private that hold none of it yet:
+      // read whole, to tell an entity holding nothing (a draft's eid whose
+      // draft was cleared) from a public row an owner would hide.
+      let unowned = [
+        ...new Set(
+          bundles.filter((b) => {
+            let row = held.get(b.entity.eid)
+            return row && !born.has(b.entity.eid) &&
+              entityOwned.some(([name]) => b[name] && !row[name])
+          }).map((b) => b.entity.eid),
+        ),
+      ]
+      return after(
+        unowned.length ? tx.get(unowned) : [],
+        (whole) => written(bundles, writer, bind, born, held, vacancies(whole)),
+      )
+    })
+  }
+  // The entities among `rows` that hold nothing but what the graph keeps
+  // about them.
+  let vacancies = (rows: Bundle[]) =>
+    new Set(
+      rows.filter((row) =>
+        partsOf(row).every(([name]) =>
+          PROVENANCE.includes(name) || vocab.comp(name)?.substantive === false
+        )
+      ).map((row) => row.entity.eid),
+    )
+  let written = (
+    bundles: Bundle[],
+    writer: Actor,
+    bind: boolean,
+    born: Set<string>,
+    held: Map<string, Bundle | undefined>,
+    vacant: Set<string>,
+  ) => {
+    let person = writer.by ?? null
+    return bundles.map((bundle) => {
+      let b = bundle
+      let eid = b.entity.eid
+      let row = held.get(eid)
+      if (!row) born.add(eid)
+      // Whether the writer came through the instrument this row was made
+      // through, which holds what it made until a person is bound on it.
+      let through = !!writer.via &&
+        (born.has(eid) ? !viaOf(row) : viaOf(row) == writer.via)
+      for (let [name, by] of entries) {
+        let was = row?.[name] as Comp | null | undefined
+        let patch = b[name] as Comp | null | undefined
+        let touched = Object.hasOwn(b, name)
+        let refuse = () => {
+          throw new Denied(person, eid, 'person', 'write', name)
+        }
+        if (by == 'entity') {
+          if (
+            (touched || was && (dead(b) ||
+                  entityOwned.some(([comp]) => b[comp] != null))) &&
+            (!person || eid != person)
+          ) refuse()
+          continue
+        }
+        if (was) {
+          // Every aspect of a private entity belongs to its owner. Dropping
+          // the ownership component could publish its other aspects. One
+          // bound to nobody is its instrument's, and a person writing
+          // through that instrument adopts it: binds it to themself.
+          let adopts = was[by] == null && through
+          if (!(person && was[by] == person) && !adopts) {
+            if (editorial(b)) continue
+            refuse()
           }
-          if (by == 'entity') {
-            if (
-              (touched || was && (dead(b) ||
-                    entityOwned.some(([comp]) => b[comp] != null))) &&
-              (!person || eid != person)
-            ) refuse()
-            continue
+          let binds = adopts && !!person && patch?.[by] == person
+          if (
+            touched && (patch == null ||
+              Object.hasOwn(patch, by) && patch[by] != was[by] && !binds)
+          ) refuse()
+          if (adopts && person && !binds) {
+            if (!bind) refuse()
+            b = { ...b, [name]: { ...patch, [by]: person } }
           }
-          if (was) {
-            // Every aspect of a private entity belongs to its owner. Dropping
-            // the ownership component could publish its other aspects. One
-            // bound to nobody is its instrument's, and a person writing
-            // through that instrument adopts it: binds it to themself.
-            let adopts = was[by] == null && through
-            if (!(person && was[by] == person) && !adopts) {
-              if (editorial(b)) continue
-              refuse()
-            }
-            let binds = adopts && !!person && patch?.[by] == person
-            if (
-              touched && (patch == null ||
-                Object.hasOwn(patch, by) && patch[by] != was[by] && !binds)
-            ) refuse()
-            if (adopts && person && !binds) {
-              if (!bind) refuse()
-              b = { ...b, [name]: { ...patch, [by]: person } }
-            }
-          } else if (patch) {
-            // Private ownership is chosen at birth. An editor cannot hide an
-            // existing public person or game row by claiming its identity.
-            if (
-              row && !born.has(eid) && !entityOwned.some(([comp]) => row[comp])
-            ) refuse()
-            if (patch[by] != null && patch[by] != person) refuse()
-            // A guest's row is bound to nobody: the instrument it comes
-            // through holds it.
-            if (!person && !writer.via) refuse()
-            if (patch[by] == null && person) {
-              if (!bind) refuse()
-              b = { ...b, [name]: { ...patch, [by]: person } }
-            }
+        } else if (patch) {
+          // Private ownership is chosen at birth. An editor cannot hide an
+          // existing public person or game row by claiming its identity.
+          if (
+            row && !born.has(eid) && !vacant.has(eid) &&
+            !entityOwned.some(([comp]) => row[comp])
+          ) refuse()
+          if (patch[by] != null && patch[by] != person) refuse()
+          // A guest's row is bound to nobody: the instrument it comes
+          // through holds it.
+          if (!person && !writer.via) refuse()
+          if (patch[by] == null && person) {
+            if (!bind) refuse()
+            b = { ...b, [name]: { ...patch, [by]: person } }
           }
         }
-        return b
-      })
+      }
+      return b
     })
   }
   // What a reader is not shown of an entity it sees: another person's own
