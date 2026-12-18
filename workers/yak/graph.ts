@@ -950,6 +950,9 @@ type Listening = 'borrowers' | 'operators'
 
 type Word =
   | 'directory-revision'
+  // The newest revision the serving copy has confirmed (directory-copy.ts
+  // `fenceTurns`), kept across incarnations.
+  | 'directory-confirmed'
   | 'app-copy-revision'
   // The eid filter this store last made and told (eid-filter.ts `Kept`).
   | 'eids'
@@ -1276,7 +1279,28 @@ export class Store extends Durable {
   // This object's write turns and the fences they hold: the isolate can
   // outlive the object, and a turn the reset one held must not hold this one
   // (directory-copy.ts `fenceTurns`).
-  #turns = fenceTurns()
+  #turns = fenceTurns({
+    // Only the directory keeps one: an app store's copy has none to read.
+    read: () => {
+      try {
+        return Number(this.#get('directory-confirmed') ?? 0)
+      } catch {
+        // Unread, the copy is asked again, as before it was kept.
+        return undefined
+      }
+    },
+    write: (revision) => {
+      try {
+        if (this.#get('name') != PLATFORM_STORE) return
+        this.#put('directory-confirmed', String(revision))
+      } catch (error) {
+        // Unkept, the next incarnation asks the copy, as before it was kept.
+        if (!stopped(error)) {
+          caught(error, { request: 'keep confirmed directory revision' })
+        }
+      }
+    },
+  })
   #regionalHeld = new Map<number, () => void>()
   #regionalRoutes?: RegionalAuthority
   #bind: Bindings

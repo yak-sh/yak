@@ -594,3 +594,25 @@ test('directory deadline: a directory silent for PAUSED is answered from the kep
   await done
   assertEquals([got, door.stale], ['public', true])
 })
+
+test('a directory started again confirms a revision its copy confirmed before, without a trip to the copy', async () => {
+  let kept = 0, repairs = 0
+  let memory = { read: () => kept, write: (at: number) => void (kept = at) }
+  let { state, copy } = fixture()
+  let before = fenceTurns(memory)
+  await before.mend(
+    {
+      ...copy,
+      revision: () => Promise.resolve(state.revision),
+      settle: (at, committed) => Promise.resolve(state.settle(at, committed)),
+    },
+    () => 5,
+  )
+  let after = fenceTurns(memory)
+  let repair = () => Promise.resolve(void repairs++)
+  assertEquals(
+    [kept, await after.confirmed(5, repair), await after.confirmed(4, repair)],
+    [5, true, true],
+  )
+  assertEquals(repairs, 0)
+})

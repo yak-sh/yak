@@ -348,8 +348,16 @@ export type FenceTurns = {
 /** How long an answer waits for the copy to lower a committed fence. */
 export let LOWERED = 2_000
 
+/** Where a directory keeps the newest revision its copy has confirmed, so an
+ * incarnation the runtime starts again knows it without asking the copy. */
+export type Confirmed = {
+  /** Undefined when it could not be read: the copy is asked again. */
+  read(): number | undefined
+  write(revision: number): void
+}
+
 /** The fences of one directory object, made with it. */
-export let fenceTurns = (): FenceTurns => {
+export let fenceTurns = (memory?: Confirmed): FenceTurns => {
   let raising = new Set<Turn>()
   let held = new Map<
     number,
@@ -372,9 +380,20 @@ export let fenceTurns = (): FenceTurns => {
       unlowered.delete(at)
     }
   }
-  let visible = 0
+  // The newest revision the copy cannot answer from before. It only ever
+  // rises: a copy lowered at a revision answers from it or a newer one, a
+  // fence raises it further, and a restarted copy stands fenced above it. So
+  // it outlives the incarnation that learned it (`memory`): one the runtime
+  // starts again, after a deploy or an idle eviction, otherwise repaired the
+  // copy before its first answer, two trips to a copy that may be cold too,
+  // and staging's took 3.1 s, past LOWERED (bug 658c431d, 2026-12-18 13:43).
+  let seen: number | undefined
+  let visible = () => (seen ??= memory?.read()) ?? 0
   let down = (revision: number) => {
-    visible = Math.max(revision, visible)
+    if (revision > visible()) {
+      seen = revision
+      memory?.write(revision)
+    }
     forget(revision)
   }
   let lowered = (clock: Clock = system) => {
@@ -384,27 +403,27 @@ export let fenceTurns = (): FenceTurns => {
     return within(Promise.all(up), LOWERED, clock).then(() => forget(top))
   }
   let confirmed: FenceTurns['confirmed'] = (revision, repair, clock) => {
-    if (visible >= revision) return true
+    if (visible() >= revision) return true
     // After a reset there may be no finish in flight. Repair the committed
     // revision before exposing it, including on a replay of a write receipt.
     let attempt = unlowered.get(revision)
     // Another request may lower the fence while its wake cannot reach this
     // request. Observe confirmation on this request's own clock too.
     let heard = waitFor(
-      () => visible >= revision || null,
+      () => visible() >= revision || null,
       LOWERED,
       { clock },
     )
     // An attempted repair can end while a newer write owns the fence. Only
     // proof of the revision or the full wait ends confirmation.
     let finished = (attempt?.promise ?? repair()).then(() =>
-      visible >= revision ? true : heard
+      visible() >= revision ? true : heard
     )
     return Promise.race([finished, heard]).then((done) => {
       if (done === null && unlowered.get(revision) === attempt) {
         unlowered.delete(revision)
       }
-      return visible >= revision
+      return visible() >= revision
     })
   }
   let writing = () => {

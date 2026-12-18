@@ -49,7 +49,7 @@ import {
   type ServingCopyState,
   ServingCopyUnavailable,
 } from '@yaks/platform/serving-copy'
-import { db, slot, state } from './testing.ts'
+import { db, keep, slot, state } from './testing.ts'
 import { mint, spend } from './signin.ts'
 import { metaKeywords } from './vocab.ts'
 import { vaultOf } from '@yaks/platform/vault'
@@ -267,7 +267,10 @@ let fixture = async (
     onSync: (fn: typeof beforeSync) => {
       beforeSync = fn
     },
-    restartPrimary: () => {
+    // `unconfirmed`: started for the first time on code that keeps the
+    // revision its copy confirmed (directory-copy.ts `fenceTurns`).
+    restartPrimary: ({ unconfirmed = false } = {}) => {
+      if (unconfirmed) keep(ctx, 'directory-confirmed', '0')
       store = new Store(ctx, env, rules)
     },
     restart: () => {
@@ -1042,7 +1045,7 @@ await proof(
   async () => {
     let time = clock()
     let f = await fixture([], time)
-    f.restartPrimary()
+    f.restartPrimary({ unconfirmed: true })
     let asked = resolvers<void>(), told = resolvers<void>()
     f.onRevision(() => {
       asked.resolve()
@@ -1536,7 +1539,7 @@ await proof(
     let written = await f.live(patch)
     await written.body?.cancel()
     await f.settle()
-    f.restartPrimary()
+    f.restartPrimary({ unconfirmed: true })
     let begun = resolvers<void>(), release = resolvers<void>()
     f.onBegin(() => {
       begun.resolve()
