@@ -1,6 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
-import { submission } from '@yaks/api/body'
+import { readBody, submission } from '@yaks/api/body'
+import { Refused } from '@yaks/graph/errors'
 
 let post = (body: BodyInit, headers: Record<string, string> = {}) =>
   new Request('https://a.test/signup', { method: 'POST', headers, body })
@@ -60,4 +61,18 @@ test('the submission reader propagates an unexpected stream failure', async () =
     SyntaxError,
     'stream failure',
   )
+})
+
+test('a body read after its request was answered is refused, not a failure', async () => {
+  for (
+    let said of [
+      "Can't read from request stream after response has been sent.",
+      "Can't read from request stream because client disconnected.",
+    ]
+  ) {
+    let stream = new ReadableStream({
+      start: (c) => c.error(new TypeError(said)),
+    })
+    await assertRejects(() => readBody(post(stream)), Refused)
+  }
 })
