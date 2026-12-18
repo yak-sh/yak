@@ -1968,9 +1968,12 @@ let HOSTED =
 // the Operator's page stays open.
 let WATCHED = new Set(['chat', CONTENT_CHAT, 'update'])
 
-// How long a step waits beside its context for the notes that follow the
-// person's words in (the runner's `arriving`): about as long as the context
-// takes to read.
+// How long after the person's words go in the notes that follow them (the
+// runner's `arriving`) may still hold a step's context back: about as long as
+// the context takes to read. The wait runs from when the notes began, beside
+// the context, never after it: in turn 85aa35e4 a wait begun only once the
+// instructions were read added 675 ms to a context already at 1982 ms
+// (bug 52444713).
 let NOTES_WAIT = 800
 // What a promise settles to within `ms`, else `otherwise`.
 let within = <T>(work: Promise<T>, ms: number, otherwise: T): Promise<T> => {
@@ -3844,15 +3847,16 @@ export let operating = (
       }
     },
     // The notes following the words this step answers (`arrive`), once,
-    // as far as they arrive within NOTES_WAIT. Later ones land in the
-    // transcript all the same, where the next step reads them: the words'
-    // embedding held a first word back 1.8 s (T-7711).
+    // as far as they arrive within NOTES_WAIT of their start. Later ones
+    // land in the transcript all the same, where the next step reads them:
+    // the words' embedding held a first word back 1.8 s (T-7711).
     arriving: async (session, entries) => {
       let held = arrivals.get(session)
       let input = await held?.input
       if (!held || !entries.some((b) => b.entity.eid == input)) return []
       if (arrivals.get(session) == held) arrivals.delete(session)
-      return reached('notes_arrived', await within(held.rows, NOTES_WAIT, []))
+      let left = Math.max(0, held.until - Date.now())
+      return reached('notes_arrived', await within(held.rows, left, []))
     },
     turnItems: async ({ session, background, entries }) => {
       reached('turn_items_start', null)
@@ -4715,7 +4719,7 @@ export let operating = (
   // read the words before it landed sends it all the same.
   let arrivals = new Map<
     string,
-    { input: Promise<string>; rows: Promise<Bundle[]> }
+    { input: Promise<string>; rows: Promise<Bundle[]>; until: number }
   >()
   let arrive = (
     session: string,
@@ -4750,6 +4754,7 @@ export let operating = (
     arrivals.set(session, {
       input: taking.then(({ input }) => input, () => ''),
       rows,
+      until: at.begun + NOTES_WAIT,
     })
     retain(rows.then(() => {}))
   }
