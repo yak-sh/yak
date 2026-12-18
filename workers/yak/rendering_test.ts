@@ -7,6 +7,7 @@ import {
 } from '@std/assert'
 import type { Clock } from '@yaks/fp'
 import {
+  allowed,
   answer,
   BROWSE_REPLY,
   type Browser,
@@ -28,6 +29,7 @@ import {
   RENDER,
   type Session,
   STEP,
+  type Step,
 } from '@yaks/platform/browser-visit'
 import { render, seen } from './browser.ts'
 import { actions } from './browser/testing.ts'
@@ -1891,9 +1893,16 @@ for (
           { pathname: '/card-box/~preview-secret/' },
         ),
     })
+    let steps: Step[] = [
+      ...Array.from({ length: 6 }, () => ({ shot: 'before' })),
+      { tap: selector },
+      { press: 'Enter' },
+      { into: '#private', type: 'private input' },
+    ]
     let time = clock()
     let waiting: AbortSignal | undefined
-    p.p.setViewport = () => time.advance(MOST - 1_000)
+    // The page's setup uses all but the last second of the visit's own time.
+    p.p.setViewport = () => time.advance(allowed({ steps }) - 1_000)
     p.p.waitForSelector = (_, options) => {
       waiting = options.signal
       return time.advance(options.timeout).then(() => null)
@@ -1905,12 +1914,7 @@ for (
           url: 'https://x.invalid/',
           view,
           audit: false,
-          steps: [
-            ...Array.from({ length: 6 }, () => ({ shot: 'before' })),
-            { tap: selector },
-            { press: 'Enter' },
-            { into: '#private', type: 'private input' },
-          ],
+          steps,
         }),
       }),
     )
