@@ -128,6 +128,7 @@ export {
   resending,
   reset,
   type Send,
+  sharedReads,
   type Stub,
   stubOf,
   thrown,

@@ -169,6 +169,63 @@ let copied = async (response: Response): Promise<() => Response> => {
   return () => new Response(body?.slice(0), init)
 }
 
+/** Answer every caller that asks `key` while its read runs from that one
+ * read, each with its own copy of the bytes. A read that has answered answers
+ * nobody after it: the next caller reads again. A caller who leaves stops
+ * waiting at once, but the read goes on to its answer, which a caller asking
+ * meanwhile still shares: work an object has begun runs to its end whether or
+ * not anyone waits, so a caller arriving after one left joins it rather than
+ * running it a second time beside it.
+ *
+ * A Durable Object answers each request it is sent, so a request sent again
+ * while the first is under way (a front's resend of a slow read, which leaves
+ * the first hop as it sends the second, or a page asking twice) ran the same
+ * read twice side by side; two drawings of one large conversation beside the
+ * Operator's turn overran a Builder's memory (bug b61fedd7).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { sharedReads } from '@yaks/durable-object'
+ * let shared = sharedReads(), runs = 0
+ * let read = () => shared('page 3', async () => new Response(`read ${++runs}`))
+ * let [a, b] = await Promise.all([read(), read()])
+ * assertEquals([await a.text(), await b.text(), runs], ['read 1', 'read 1', 1])
+ * ```
+ */
+export let sharedReads = (): (
+  key: string,
+  read: () => Promise<Response>,
+  signal?: AbortSignal,
+) => Promise<Response> => {
+  let running = new Map<string, Promise<() => Response>>()
+  return async (
+    key: string,
+    read: () => Promise<Response>,
+    signal?: AbortSignal,
+  ): Promise<Response> => {
+    signal?.throwIfAborted()
+    let answer = running.get(key)
+    if (!answer) {
+      let made = Promise.resolve().then(read).then(copied)
+      let forget = () => {
+        if (running.get(key) == made) running.delete(key)
+      }
+      made.then(forget, forget)
+      running.set(key, made)
+      answer = made
+    }
+    if (!signal) return (await answer)()
+    let { promise: left, reject } = resolvers<never>()
+    let leave = () => reject(signal.reason)
+    signal.addEventListener('abort', leave, { once: true })
+    try {
+      return (await Promise.race([answer, left]))()
+    } finally {
+      signal.removeEventListener('abort', leave)
+    }
+  }
+}
+
 // How long a caller waits on a batch another request sends before presuming
 // that request ended (`coalesced`): far past a read's round trip, and well
 // inside the minute after which a request that has not answered is a defect.

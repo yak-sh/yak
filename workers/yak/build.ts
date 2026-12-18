@@ -13,6 +13,7 @@ import {
   type Hibernation,
   queryMemory,
   QueryPage,
+  sharedReads,
   type Wire,
 } from '@yaks/durable-object'
 import {
@@ -161,6 +162,10 @@ export class Builder extends Durable {
   #reads = queryMemory(() => this.#ctx.storage, onceRead, {
     admitting: (wait) => elapsed('admission_wait', wait),
   })
+  // Conversation reads under way, each shared by every caller asking the
+  // same one meanwhile: two drawings of one large conversation at once,
+  // beside the Operator's turn, overran the isolate's memory (bug b61fedd7).
+  #drawing = sharedReads()
   // The browsers people lend the Operator, and the calls asked of them that
   // wait for an answer: in memory, as the step waiting on one is.
   #lent: Browsers<Wire>
@@ -828,11 +833,18 @@ export class Builder extends Durable {
       )
     if (path == '/operator/conversation') {
       try {
-        return await this.#reads(async () => {
-          let answer = await operate()
-          if (!answer) throw new Error('No conversation response')
-          return answer
-        }, { admission: 'page', signal: request.signal })
+        // The same read asked again while it runs (the front resends a
+        // read slow to answer) shares the one under way (bug b61fedd7).
+        let key = JSON.stringify([held, args])
+        // It runs to its answer whoever leaves, holding its allowance until
+        // then: a read freed when its caller left went on drawing beside the
+        // resend that replaced it.
+        return await this.#drawing(key, () =>
+          this.#reads(async () => {
+            let answer = await operate()
+            if (!answer) throw new Error('No conversation response')
+            return answer
+          }, { admission: 'page' }), request.signal)
       } catch (e) {
         if (!(e instanceof QueryPage)) throw e
         return no(

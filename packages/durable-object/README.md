@@ -506,6 +506,13 @@ original sender keeps its own trip until it answers or reaches `patience`.
 `wait` wraps the full wait so a host can name it. Wrap a resending door so
 reading the shared body participates in its retries.
 
+`sharedReads()` answers every caller that asks one key while its read runs from
+that one read, each with its own copy of the bytes:
+`shared(key, read, signal?)`. An answered read answers nobody after it. A caller
+whose signal aborts stops waiting, but the read runs to its answer, and a caller
+asking meanwhile still shares it, so a request sent again while the first is
+under way never runs the same work twice beside it.
+
 `resending(door, { report?, wait? })` sends a call again, as `retried` paces it,
 when the runtime reset the object or lost the call: thrown, or answered as a
 500's refusal body (`reset(response)`, `thrown(response)`). A call is sent again

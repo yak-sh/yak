@@ -230,3 +230,69 @@ test('a finite answer is read whole, a file is handed on as it comes', async () 
   assertEquals(pulls, 0)
   await file.body?.cancel()
 })
+
+test('callers asking one read while it runs share it, each with its own bytes', async () => {
+  let { sharedReads } = await import('./door.ts')
+  let shared = sharedReads()
+  let runs = 0
+  let gate = Promise.withResolvers<void>()
+  let read = () =>
+    shared('page', async () => {
+      runs++
+      await gate.promise
+      return new Response('drawn')
+    })
+  let first = read(),
+    second = read(),
+    other = shared('else', () => {
+      runs++
+      return Promise.resolve(new Response('else'))
+    })
+  gate.resolve()
+  assertEquals(
+    [await (await first).text(), await (await second).text()],
+    ['drawn', 'drawn'],
+  )
+  assertEquals([await (await other).text(), runs], ['else', 2])
+  // Answered, it answers nobody after it.
+  await (await read()).text()
+  assertEquals(runs, 3)
+})
+
+test('a caller who leaves stops waiting, and the read it began answers whoever asks next', async () => {
+  let { sharedReads } = await import('./door.ts')
+  let shared = sharedReads()
+  let runs = 0
+  let gate = Promise.withResolvers<void>()
+  let read = (signal?: AbortSignal) =>
+    shared('page', async () => {
+      runs++
+      await gate.promise
+      return new Response('drawn')
+    }, signal)
+  let leaving = new AbortController()
+  let first = read(leaving.signal)
+  leaving.abort(new Error('resent'))
+  await assertRejects(() => first, Error, 'resent')
+  let again = read()
+  gate.resolve()
+  assertEquals([await (await again).text(), runs], ['drawn', 1])
+})
+
+test('a failed shared read fails every caller and the next caller reads again', async () => {
+  let { sharedReads } = await import('./door.ts')
+  let shared = sharedReads()
+  let runs = 0
+  let failing = () =>
+    shared('page', () => {
+      runs++
+      return Promise.reject(new Error('too large'))
+    })
+  await Promise.all([
+    assertRejects(failing, Error, 'too large'),
+    assertRejects(failing, Error, 'too large'),
+  ])
+  assertEquals(runs, 1)
+  await assertRejects(failing, Error, 'too large')
+  assertEquals(runs, 2)
+})
