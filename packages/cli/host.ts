@@ -149,12 +149,18 @@ import { delivery } from './remote.ts'
 import { type Clock, system } from '@yaks/fp'
 import { files } from '@yaks/tracker/file'
 import type { Traces } from './traces.ts'
+import { pulse } from './pulse.ts'
 import { traceControl } from './trace_control.ts'
 import { upkeepThread } from './upkeep_thread.ts'
 import { watchRevision } from './watch_revision.ts'
 
 // One carrier per runtime, not per composed graph. Multiple CLI hosts can
 // coexist without replacing one another's async context.
+// How long a worker's pool may go without turning before the watchdog stops
+// pinging for it (./pulse.ts): a pass that takes this long has let every lease
+// it holds lapse ten times over.
+let STALLED = 5 * 60_000
+
 let traceLocal = new AsyncLocalStorage<TraceContext | undefined>()
 
 // What finds the processes that ended without closing, imported by the first
@@ -975,6 +981,7 @@ let composed = async (
             let { user, system } = process.cpuUsage()
             return (user + system) / 1000
           },
+          beat: pulse('the effects pool', STALLED),
           nudge: opts.thread?.nudge,
           // Runs another process commits wake this one's pool at once. Only
           // a new run wakes it: every other commit on the box would set it

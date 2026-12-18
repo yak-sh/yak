@@ -308,6 +308,10 @@ export type PoolOpts = {
    * user and system together): a worker that stays says from it how busy its
    * process is. Without it, a worker says nothing of its CPU. */
   cpu?: () => number
+  /** Told at each turn of a worker that stays, done or idle, so its host can
+   * tell a worker at rest from one whose pass never settles (@yaks/cli's
+   * watchdog stops pinging for it). */
+  beat?: () => void
   /** Hear the runs another process commits soon after they land (@yaks/sqlite
    * `Store.watch` of the `effect` component): `heard` is called, and a
    * worker that stays passes at once instead of at the next pass, up to
@@ -1323,6 +1327,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           if (signal.aborted) break
           told(err)
         }
+        opts.beat?.()
         // A turn for what the pass started, and a signal to stop, before
         // the next; a wake ends the nap at once, never the turn.
         await turn()
