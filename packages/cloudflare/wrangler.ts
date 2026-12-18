@@ -72,6 +72,13 @@ let UNREACHED = /^\s*fetch failed\b/
 // Worker that is in fact gone costs only the retries.
 let RACED = /\[code: (?:10007|100146|100312)\]/
 
+// Cloudflare saying in its own words that the failure is its own and passing:
+// on 2026-12-16 a staging Store version upload answered "binding VAULT of type
+// d1 failed to generate. Please try again later or contact support. [code:
+// 10021]". Its code alone says nothing: 10021 is also a script that fails
+// validation, which no retry gets past.
+let TRY_AGAIN = /\bPlease try again later\b/i
+
 // Cloudflare asking for a slower pace: HTTP 429, whose JSON error is 971
 // ("Please wait and consider throttling your request speed"). Deploys landing
 // minutes apart share the account API's rate limit, and a deploy's reads (its
@@ -98,7 +105,10 @@ let transient = ({ output, log = '' }: StepResult) => {
     output,
   )
   if (!malformed && !failed) return false
-  if (failed && (RACED.test(output) || THROTTLED.test(output))) return true
+  if (
+    failed &&
+    (RACED.test(output) || THROTTLED.test(output) || TRY_AGAIN.test(output))
+  ) return true
   let request = REQUEST.exec(output)
   if (request?.[2] == '401' && SESSION.test(request[1])) return true
   let status = request?.[2]

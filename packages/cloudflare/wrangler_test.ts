@@ -82,3 +82,29 @@ test("Cloudflare asking for a slower pace is waited out, not a deploy's failure"
   )
   assertEquals([done.code, waits], [0, [1000]])
 })
+
+test('a binding Cloudflare could not generate is asked again; an invalid script is not', async () => {
+  let ungenerated = {
+    code: 1,
+    output:
+      '\x1b[31m✘ [ERROR]\x1b[0m A request to the Cloudflare API (/accounts/a/workers/scripts/yak-store-staging/versions) failed.\n\n  binding VAULT of type d1 failed to generate. Please try again later or contact support. [code: 10021]\n',
+  }
+  let invalid = {
+    code: 1,
+    output:
+      '✘ [ERROR] A request to the Cloudflare API (/accounts/a/workers/scripts/yak/versions) failed.\n\n  Uncaught ReferenceError: x is not defined [code: 10021]\n',
+  }
+  assertEquals(
+    [ungenerated, invalid].map((r) =>
+      (failure(['deploy'], r) as { fault?: string }).fault
+    ),
+    ['cloudflare api failed', undefined],
+  )
+  let results = [ungenerated, { code: 0, output: 'ok' }]
+  let done = await retried(
+    ['deploy'],
+    () => Promise.resolve(results.shift()!),
+    { wait: () => Promise.resolve(), attempts: 3 },
+  )
+  assertEquals(done.code, 0)
+})
