@@ -1,8 +1,10 @@
 // A release's pages packed together (./hashed.ts `packsFor`).
-import { equal, ok, test } from '@yaks/testing'
+import { equal, ok, test, throws } from '@yaks/testing'
+import { CallError } from '@yaks/tools/errors'
 import { addressOf, appModules, heldIn, MODULES } from '@yaks/esbuild/file'
 import { specifiersOf } from '@yaks/esbuild/link'
 import {
+  compiledModules,
   type Hashed,
   hashedModules,
   type Modules,
@@ -162,4 +164,19 @@ export default config + seed`,
   equal(two.imports[0], one.imports[0])
   ok(two.imports[1] != one.imports[1])
   equal(Object.keys(two.hashed.imports).length, 2)
+})
+
+test('a script that does not parse refuses its compile as the app’s to fix', async () => {
+  let modules = {
+    compile: () => {
+      throw new SyntaxError('Unexpected token (82:2)')
+    },
+    store: { put: () => Promise.resolve() },
+  } as unknown as Modules
+  let files = [{ path: 'main.ts', address: 'a', read: () => 'let n: = 1' }]
+  let no = await throws(
+    () => compiledModules(modules, files),
+    'main.ts does not parse: Unexpected token (82:2)',
+  )
+  ok(no instanceof CallError && no.code == 'arguments')
 })

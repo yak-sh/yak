@@ -59,6 +59,7 @@ import { publicTextModules, TEXT } from './text-modules.ts'
 export type { Pack, Packing } from './fingerprint.ts'
 import { script } from './files.ts'
 import { type Files, LOCK, own } from './versions.ts'
+import { refuse } from '@yaks/tools/arguments'
 
 /** How a host compiles and keeps modules. */
 export type Modules = {
@@ -333,7 +334,17 @@ export let compiledModules = async (
   batches: Record<string, string>
 }> => {
   let known = new Set(Object.values(previous?.modules ?? {}))
-  let { names, fresh: compiled } = await compiledFiles(files, modules.compile, {
+  // A script that does not parse is the app's to fix: its compile refuses
+  // with where, as the bundle compile's does, rather than failing as ours.
+  let compile: Compile = async (path, source, options) => {
+    try {
+      return await modules.compile(path, source, options)
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e
+      throw refuse('arguments', `${path} does not parse: ${e.message}`)
+    }
+  }
+  let { names, fresh: compiled } = await compiledFiles(files, compile, {
     known,
     options,
   })
