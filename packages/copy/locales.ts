@@ -127,6 +127,18 @@ let preferences = (header: string) =>
     }
   }).filter(({ tag, q }) => tag && q > 0 && q <= 1).sort((a, b) => b.q - a.q)
 
+/** The languages an Accept-Language header names, the one preferred first.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { browserLanguages } from '@yaks/copy'
+ * equal(browserLanguages('es-AR,es;q=0.9,en;q=0.8'), ['es-AR', 'es', 'en'])
+ * equal(browserLanguages(''), [])
+ * ```
+ */
+export let browserLanguages = (header: string): string[] =>
+  preferences(header).map(({ tag }) => tag!)
+
 export type LanguageRequest = {
   explicit?: string | null
   remembered?: string | null

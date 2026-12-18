@@ -79,6 +79,15 @@ let choices = (
     offers.map((o) => choice(name, o, o.id == picked)),
   )
 
+// What a voice is like: its provider's words, then how it sounds in ours,
+// marked as ours, then what someone said of it after hearing it.
+let described = (v: Offered) =>
+  [
+    v.about,
+    v.sounds && `Sounds ${v.sounds} (our description)`,
+    v.heard && `${v.heard.by} heard it as ${v.heard.said}`,
+  ].filter(Boolean).join('. ')
+
 /** Where the people of `name` pick its voice from those offered, each played
  * from `sample(id)`, and, folded under one line, how fast it speaks. It posts
  * `voice` and `voice_speed`. */
@@ -103,16 +112,20 @@ export let VoiceCard = (
         h(
           Rows.Item,
           null,
-          choice(
-            'voice',
-            v,
-            v.id == setup.voice,
-            {},
-            v.like ? ` (like ${v.like})` : '',
+          h(
+            Rows.Main,
+            null,
+            choice(
+              'voice',
+              { ...v, about: described(v) },
+              v.id == setup.voice,
+              {},
+              v.like ? ` (like ${v.like})` : '',
+            ),
           ),
           h(
             Rows.Actions,
-            null,
+            { mod: 'compact' },
             h(IconButton, {
               'data-sample': sample(v.id),
               of: Play,

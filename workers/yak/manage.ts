@@ -101,6 +101,7 @@ import { background, caught, within as tagged } from '@yaks/workerd/defects'
 import { FILED } from '@yaks/api/refuse'
 import { codeAhead } from '@yaks/platform/referral'
 import { within } from '@yaks/fp'
+import { browserLanguages } from '@yaks/copy'
 import { waitingCounts } from '@yaks/platform/update-waiting'
 import { waitingRows } from './updates.ts'
 import { listedRows } from '@yaks/platform/space-apps'
@@ -1392,6 +1393,7 @@ let desk = async (
           who,
           dir,
           req.method == 'POST' || q.get('settings') == 'full',
+          browserLanguages(req.headers.get('accept-language') ?? ''),
         )
       )
       : undefined,

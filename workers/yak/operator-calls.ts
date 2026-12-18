@@ -32,6 +32,7 @@
 import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import { SLUG } from '@yaks/platform/names'
+import { browserLanguages } from '@yaks/copy'
 import type { VoiceLine } from '@yaks/platform/operator-talk'
 import { refusedSpend } from '@yaks/platform/standing'
 import {
@@ -166,6 +167,9 @@ export type Ticket = {
   /** A call opened by a signed-in browser, with the app beside its chat, or
    * the page beside it in the yaks.app extension's side panel. */
   browser?: { app?: string; page?: PageContext }
+  /** the languages the caller's browser names (Accept-Language), the one
+   * they prefer first: the call speaks and hears the first */
+  languages?: string[]
 }
 
 let secretOf = (env: Env) => {
@@ -981,6 +985,16 @@ export let instructed = (
       : [],
   ].join('\n\n')
 
+/** What a talking model is told of the language to speak: the first the
+ * caller's browser names, until they speak another, which it answers in. */
+export let spokenIn = (tag?: string) => {
+  let lang = tag?.split('-')[0]
+  if (!lang || lang == 'en') return ''
+  let name = new Intl.DisplayNames(['en'], { type: 'language' }).of(tag!) ??
+    tag
+  return `The caller's browser is set to ${name}: speak ${name} to them, and expect to hear it. If they speak another language, answer in theirs.`
+}
+
 /** What a larger model a talking model hands hard requests to on its
  * provider's side is told: that it works for the caller's Operator on a live
  * call, with the Operator's tools, and hands longer work to the Operator. */
@@ -1633,12 +1647,14 @@ export let calling = async (
     tools: Tool[]
     backend?: Backend
     words: string[]
+    language?: string
     addressed: (words: string) => boolean
     listening?: boolean
     eagerness?: Eagerness
   } = {
     instructions: [
       instructed(name, setup.duplex, roomTitle, !!ticket.browser),
+      spokenIn(ticket.languages?.[0]),
       FIXED,
       known,
     ].filter(Boolean).join('\n\n'),
@@ -1649,6 +1665,7 @@ export let calling = async (
     // voice room it always only listens, and speaks when named or when it
     // chooses to answer (@yaks/speech `talk`).
     words: [name],
+    ...ticket.languages?.[0] ? { language: ticket.languages[0] } : {},
     addressed: (words) =>
       named(words, [name, 'operator']) || heardAs(words, name),
     // In a room it chimes in least readily, leaving pauses to the people.
@@ -1830,7 +1847,9 @@ export let answering = async (
   env = await keyed(env)
   space = await settled(operator.store.g, bases(env), seen)
   let browser = ticket.browser
-  let setup = browser ? realtimeSetup(env, space) : setupOf(env, space)
+  let setup = browser
+    ? realtimeSetup(env, space, ticket.languages)
+    : setupOf(env, space, ticket.languages)
   let speech = setup && await speechOf(env, setup.provider)
   let refused = async () => {
     let { spaceNow } = await import('./model-spend.ts')
@@ -2023,6 +2042,7 @@ export let browserCall = async (
     via: BROWSER_VOICE,
     at: Date.now(),
     browser: SLUG.test(app) ? { app } : {},
+    languages: browserLanguages(request.headers.get('accept-language') ?? ''),
   }, armed)
   // A frame's socket bears its ticket beside the platform's subprotocol,
   // which the 101 names, as a browser requires (protocol.ts).

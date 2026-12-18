@@ -26,19 +26,358 @@ import {
 } from './mod.ts'
 import { base64, unbase64, wav } from './audio.ts'
 
-// The realtime models' voices.
+// The voices the realtime models speak, and GPT-Live too. OpenAI says
+// nothing of how each sounds, beyond recommending Cedar and Marin for the
+// best quality, and that they are optimized for English: `sounds` is what
+// gpt-realtime-2.1 said of each, hearing it say the sample line beside the
+// others (2026-12-18), leaving out the presentation where its listens
+// disagreed. `heard` is a person's word after hearing one.
+// https://developers.openai.com/api/docs/guides/text-to-speech#voice-options
 let VOICES: Voice[] = [
-  { id: 'cedar', name: 'Cedar', about: 'masculine, natural, calm, composed' },
-  { id: 'marin', name: 'Marin', about: 'feminine, natural, clear, warm' },
-  { id: 'alloy', name: 'Alloy', about: 'neutral, even, clear' },
-  { id: 'ash', name: 'Ash', about: 'masculine, soft, measured' },
-  { id: 'ballad', name: 'Ballad', about: 'masculine, warm, lyrical' },
-  { id: 'coral', name: 'Coral', about: 'feminine, warm, friendly' },
-  { id: 'echo', name: 'Echo', about: 'masculine, resonant, steady' },
-  { id: 'sage', name: 'Sage', about: 'feminine, calm, thoughtful' },
-  { id: 'shimmer', name: 'Shimmer', about: 'feminine, bright, energetic' },
-  { id: 'verse', name: 'Verse', about: 'masculine, expressive, dynamic' },
+  {
+    id: 'cedar',
+    name: 'Cedar',
+    about: 'Recommended by OpenAI for the best quality',
+    language: 'en',
+    sounds: 'masculine, low, gravelly, steady',
+  },
+  {
+    id: 'marin',
+    name: 'Marin',
+    about: 'GPT-Live’s default, recommended by OpenAI for the best quality',
+    language: 'en',
+    sounds: 'feminine, medium, smooth, measured, reassuring',
+  },
+  {
+    id: 'alloy',
+    name: 'Alloy',
+    about: '',
+    language: 'en',
+    sounds: 'masculine, metallic, brisk, precise',
+  },
+  {
+    id: 'ash',
+    name: 'Ash',
+    about: '',
+    language: 'en',
+    sounds: 'low, husky, unhurried',
+  },
+  {
+    id: 'ballad',
+    name: 'Ballad',
+    about: '',
+    language: 'en',
+    sounds: 'feminine, airy, lyrical, gentle',
+  },
+  {
+    id: 'coral',
+    name: 'Coral',
+    about: '',
+    language: 'en',
+    sounds: 'feminine, bright, crisp, upbeat',
+    heard: {
+      said: 'more clear and straightforward than Marin, not really friendly',
+      by: 'Matt Yoder',
+    },
+  },
+  {
+    id: 'echo',
+    name: 'Echo',
+    about: '',
+    language: 'en',
+    sounds: 'masculine, resonant, even, formal',
+  },
+  {
+    id: 'sage',
+    name: 'Sage',
+    about: '',
+    language: 'en',
+    sounds: 'low, mellow, thoughtful',
+  },
+  {
+    id: 'shimmer',
+    name: 'Shimmer',
+    about: '',
+    language: 'en',
+    sounds: 'feminine, high, airy, quick, playful',
+  },
+  {
+    id: 'verse',
+    name: 'Verse',
+    about: '',
+    language: 'en',
+    sounds: 'crisp, rhythmic, confident',
+  },
 ]
+
+// GPT-Live's own voices besides those, which no other model here speaks:
+// `about` is OpenAI's table in its words (presentation, language and regional
+// influence, and whether the voice is natural or generated), and `sounds` what
+// gpt-realtime-2.1 said of each, hearing it beside those of its language
+// (2026-12-18). Each speaks its language, and its sample says the line in it.
+// https://developers.openai.com/api/docs/guides/live-conversations#voice-options
+let LIVE_VOICES: Voice[] = ([
+  [
+    'yomna',
+    'Yomna',
+    'ar-EG',
+    'Feminine, Arabic (Egyptian), natural',
+    'high, smooth, warm',
+  ],
+  [
+    'nader',
+    'Nader',
+    'ar-EG',
+    'Masculine, Arabic (Egyptian), natural',
+    'low, firm, measured',
+  ],
+  [
+    'pearl',
+    'Pearl',
+    'en-AU',
+    'Feminine, English (Australian), natural',
+    'smooth, steady, polite',
+  ],
+  [
+    'quartz',
+    'Quartz',
+    'en-AU',
+    'Feminine, English (Australian), generated',
+    'low, husky, measured',
+  ],
+  [
+    'ripple',
+    'Ripple',
+    'en-AU',
+    'Masculine, English (Australian), natural',
+    'bright, brisk, upbeat',
+  ],
+  [
+    'halo',
+    'Halo',
+    'en-GB',
+    'Feminine, English (British), natural',
+    'bright, steady, courteous',
+  ],
+  [
+    'vesper',
+    'Vesper',
+    'en-GB',
+    'Masculine, English (British), natural',
+    'low, smooth, measured',
+  ],
+  [
+    'aabha',
+    'Aabha',
+    'en-IN',
+    'Feminine, English (Indian), natural',
+    'high, clear, quick, upbeat',
+  ],
+  [
+    'willow',
+    'Willow',
+    'en-IE',
+    'Feminine, English (Irish), natural',
+    'light, breathy, gentle',
+  ],
+  [
+    'stone',
+    'Stone',
+    'en-IE',
+    'Masculine, English (Irish), natural',
+    'deep, gravelly, deliberate',
+  ],
+  [
+    'gleam',
+    'Gleam',
+    'en-US',
+    'Feminine, English (North American), natural',
+    'bright, brisk, upbeat',
+  ],
+  [
+    'meridian',
+    'Meridian',
+    'en-US',
+    'Masculine, English (North American), natural',
+    'resonant, steady, confident',
+  ],
+  [
+    'bossa',
+    'Bossa',
+    'pt-BR',
+    'Feminine, Portuguese (Brazilian), natural',
+    'smooth, unhurried, soothing',
+  ],
+  [
+    'tempo',
+    'Tempo',
+    'pt-BR',
+    'Masculine, Portuguese (Brazilian), natural',
+    'low, brisk, straightforward',
+  ],
+  [
+    'beacon',
+    'Beacon',
+    'en-PH',
+    'Masculine, English (Filipino), generated',
+    'crisp, even, confident',
+  ],
+  [
+    'delta',
+    'Delta',
+    'en-US',
+    'Feminine, English (Southern U.S.), generated',
+    'low, husky, assured',
+  ],
+  [
+    'cinder',
+    'Cinder',
+    'en-US',
+    'Masculine, English (Southern U.S.), generated',
+    'gravelly, warm, casual',
+  ],
+  [
+    'calandria',
+    'Calandria',
+    'es-AR',
+    'Feminine, Spanish (Argentine), natural',
+    'smooth, steady, reassuring',
+  ],
+  [
+    'compas',
+    'Compás',
+    'es-AR',
+    'Masculine, Spanish (Argentine), natural',
+    'low, gravelly, measured',
+  ],
+  [
+    'hornero',
+    'Hornero',
+    'es-AR',
+    'Masculine, Spanish (Argentine), natural',
+    'bright, brisk, upbeat',
+  ],
+  [
+    'luciernaga',
+    'Luciérnaga',
+    'es-MX',
+    'Feminine, Spanish (Mexican), natural',
+    'high, airy, quick, playful',
+  ],
+  [
+    'destello',
+    'Destello',
+    'es-MX',
+    'Masculine, Spanish (Mexican), natural',
+    'crisp, relaxed, confident',
+  ],
+  [
+    'senda',
+    'Senda',
+    'es-ES',
+    'Feminine, Spanish (Spain), natural',
+    'low, warm, unhurried',
+  ],
+  [
+    'lino',
+    'Lino',
+    'es-ES',
+    'Masculine, Spanish (Spain), natural',
+    'clean, even, precise',
+  ],
+  [
+    'nuri',
+    'Nuri',
+    'de',
+    'Feminine, German, natural',
+    'clear, steady, reassuring',
+  ],
+  ['juni', 'Juni', 'de', 'Feminine, German, natural', 'soft, measured, gentle'],
+  ['flitz', 'Flitz', 'de', 'Masculine, German, natural', 'low, crisp, brisk'],
+  [
+    'brise',
+    'Brise',
+    'fr',
+    'Feminine, French, natural',
+    'smooth, steady, courteous',
+  ],
+  [
+    'sillage',
+    'Sillage',
+    'fr',
+    'Masculine, French, natural',
+    'low, measured, matter-of-fact',
+  ],
+  [
+    'nira',
+    'Nira',
+    'hi',
+    'Feminine, Hindi, natural',
+    'smooth, measured, reassuring',
+  ],
+  [
+    'harema',
+    'Harema',
+    'ja',
+    'Feminine, Japanese, natural',
+    'smooth, measured, polite',
+  ],
+  [
+    'shida',
+    'Shida',
+    'ja',
+    'Masculine, Japanese, natural',
+    'grainy, steady, formal',
+  ],
+  [
+    'noeul',
+    'Noeul',
+    'ko',
+    'Feminine, Korean, natural',
+    'smooth, steady, polite',
+  ],
+  [
+    'sandeul',
+    'Sandeul',
+    'ko',
+    'Masculine, Korean, natural',
+    'low, warm, assured',
+  ],
+  [
+    'bailin',
+    'Bailin',
+    'zh',
+    'Feminine, Mandarin Chinese, natural',
+    'smooth, steady, friendly',
+  ],
+  [
+    'tanyang',
+    'Tanyang',
+    'zh',
+    'Masculine, Mandarin Chinese, natural',
+    'low, gruff, measured',
+  ],
+  [
+    'yaz',
+    'Yaz',
+    'tr',
+    'Feminine, Turkish, natural',
+    'smooth, steady, courteous',
+  ],
+  [
+    'orkun',
+    'Orkun',
+    'tr',
+    'Masculine, Turkish, natural',
+    'low, rough, confident',
+  ],
+] as const).map(([id, name, language, about, sounds]) => ({
+  id,
+  name,
+  about,
+  language,
+  sounds,
+}))
 
 // What a line read aloud is asked to do with it.
 let READ =
@@ -503,7 +842,7 @@ export let OPENAI: Provider = {
       'gpt-live-1': { audio: 0.05 },
     },
     voice: 'cedar',
-    voices: VOICES,
+    voices: [...VOICES, ...LIVE_VOICES],
     speeds: { min: 1, max: 1 },
     path: () => '/v1/live/sessions',
     opening: (setup) => [JSON.stringify({
@@ -667,7 +1006,8 @@ let session = (setup: Setup) => ({
       // The names it is called by, which a transcript would mishear.
       transcription: {
         model: 'gpt-live-transcribe',
-        language: 'en',
+        // ISO 639-1, as the transcription takes it: `es` of `es-AR`.
+        language: (setup.language ?? 'en').split('-')[0].toLowerCase(),
         ...setup.words?.length && { prompt: setup.words.join(', ') },
       },
       // A phone held to the ear. The model says when the caller is done, in

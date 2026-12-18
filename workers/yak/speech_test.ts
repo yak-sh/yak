@@ -552,15 +552,12 @@ let offer = (
 let names = (xs: { name: string }[]) => xs.map((x) => x.name)
 let onlyDeepgram = { DEEPGRAM_API_KEY: 'a' }
 
-test('a few voices are offered, the butler-like first, with the one picked', () => {
-  equal(names(offer().voices), [
-    'Draco',
-    'Pandora',
-    'Cedar',
-    'Marin',
-    'Ash',
-    'Coral',
-  ])
+test('the butler-like voices are offered first, then every one of OpenAI’s, with the one picked', () => {
+  let all = names(offer().voices)
+  equal(all.slice(0, 6), ['Draco', 'Pandora', 'Cedar', 'Marin', 'Alloy', 'Ash'])
+  // GPT-Live's own voices too, in their languages, each with a sample.
+  equal(all.length, 2 + 10 + 38)
+  equal(all.includes('Luciérnaga'), true)
   equal(offer().setup.voice, 'cedar')
   equal(
     offer(undefined, undefined, onlyDeepgram).setup.voice,
@@ -571,9 +568,22 @@ test('a few voices are offered, the butler-like first, with the one picked', () 
   equal(names(offer(undefined, 'gpt-realtime-2.1-mini').voices), [
     'Cedar',
     'Marin',
+    'Alloy',
     'Ash',
+    'Ballad',
     'Coral',
+    'Echo',
+    'Sage',
+    'Shimmer',
+    'Verse',
   ])
+  // GPT-Live speaks every one of them; the Operator's own models, through a
+  // provider that says text aloud, none of GPT-Live's own.
+  equal(names(offer(undefined, 'gpt-live-1.2').voices).length, 48)
+  equal(
+    names(offer(undefined, 'claude-haiku-5-5').voices).includes('Halo'),
+    false,
+  )
   // A voice picked before and not offered is still offered, picked.
   let zeus = offer('aura-2-zeus-en')
   equal(zeus.setup.voice, 'aura-2-zeus-en')
@@ -648,6 +658,22 @@ test('the models that say answers are offered where a provider on has several, t
     voice_speaker: 'eleven_v4',
   })
   equal(picked.setup.speaker, 'eleven_v4')
+})
+
+test('nobody having picked a voice, a call speaks in one of their language', () => {
+  equal(
+    setupOf(bothOn, { voice_model: 'gpt-live-1.2' }, ['es-AR']).voice,
+    'calandria',
+  )
+  equal(
+    setupOf(bothOn, { voice_model: 'gpt-live-1.2' }, ['en-US']).voice,
+    'cedar',
+  )
+  equal(
+    setupOf(bothOn, { voice_model: 'gpt-live-1.2', voice: 'cedar' }, ['ja'])
+      .voice,
+    'cedar',
+  )
 })
 
 test('a few speeds are offered, Normal until another is picked', () => {

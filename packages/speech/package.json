@@ -5,7 +5,8 @@
     ".": "./mod.ts",
     "./service": "./service.ts",
     "./vocab": "./vocab.ts",
-    "./ui": "./ui.ts"
+    "./ui": "./ui.ts",
+    "./voices": "./voices.ts"
   },
   "runs": {
     ".": [
@@ -15,6 +16,9 @@
       "browser"
     ],
     "./ui": [
+      "browser"
+    ],
+    "./voices": [
       "browser"
     ]
   },

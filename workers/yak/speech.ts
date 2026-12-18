@@ -37,6 +37,7 @@ import {
   GOOGLE,
   hear,
   heard,
+  inTheirLanguage,
   keep,
   type Keyed,
   type Open,
@@ -130,8 +131,17 @@ export type Voiced = Voice & { provider: Provider }
 
 /** Every voice an Operator may speak in, provider by provider. */
 export let VOICES: Voiced[] = [...SECRETS.keys()].flatMap((provider) =>
-  (provider.speak?.voices ?? []).map((v) => ({ ...v, provider }))
+  [
+    ...provider.speak?.voices ?? [],
+    ...(provider.talk ?? []).flatMap((t) => t.voices),
+  ].filter((v, i, all) => all.findIndex((w) => w.id == v.id) == i)
+    .map((v) => ({ ...v, provider }))
 )
+
+// Whether its provider says `voice` aloud for a model that does not talk:
+// a voice only a talking model speaks, as GPT-Live's own, it does not.
+let aloud = (voice: Voiced) =>
+  !!voice.provider.speak?.voices.some((v) => v.id == voice.id)
 
 /** The voices like a butler's: British, cool and professional. The picker
  * lists them first, and an Operator nobody has picked a voice for speaks in
@@ -321,14 +331,11 @@ export let paceOf = (id: string) => {
 }
 
 // The voices the settings page offers, the butler-like ones first:
-// Deepgram's, OpenAI's, Google's, and ElevenLabs' George, Daniel, Alice and
-// Jon.
+// Deepgram's, every one of OpenAI's, Google's, and ElevenLabs' George,
+// Daniel, Alice and Jon.
 let OFFERED = [
   ...BUTLERS,
-  'cedar',
-  'marin',
-  'ash',
-  'coral',
+  ...VOICES.filter((v) => v.provider == OPENAI).map((v) => v.id),
   'Charon',
   'Kore',
   'JBFqnCBsd6RMkjVDRZzb',
@@ -338,19 +345,22 @@ let OFFERED = [
 ]
 
 /** Whether `model` can speak in the voice `id`: the Operator's own models
- * speak every voice, a talking model only its provider's own. */
+ * every voice but those only a talking model speaks, a talking model only
+ * its provider's own. */
 export let speaks = (model: string, id: string) =>
-  CALL_MODELS.includes(model) ||
-  VOICES.some((v) =>
-    v.id == id &&
-    !!talkerOf(v.provider, model)?.voices.some((t) => t.id == id)
-  )
+  CALL_MODELS.includes(model)
+    ? !VOICES.some((v) => v.id == id && !aloud(v))
+    : VOICES.some((v) =>
+      v.id == id &&
+      !!talkerOf(v.provider, model)?.voices.some((t) => t.id == id)
+    )
 
 /** What the settings page offers for `space`'s calls on the providers on
  * here (@yaks/speech's `VoiceCard`): a few voices, only those the platform's
  * way of answering speaks in where it picked one (`calls`), with the one it
  * speaks in now even where it is not among them, so a save never changes it
- * unasked, and the paces. */
+ * unasked, and the paces. The page puts those in the person's language
+ * first (@yaks/speech `byLanguage`). */
 export let offered = (
   env: Speaking,
   space: Pick<Space, 'voice' | 'voice_model' | 'voice_speed' | 'voice_backend'>,
@@ -523,18 +533,20 @@ export let modelOf = (id: string, voice: string) => {
  * are said by the voice's provider's model the platform picked (`speaker`),
  * else the quickest of them listed. Nothing picked is Normal, answered the
  * quickest way on here that speaks the voice picked, in its own voice when
- * none was. */
+ * none was, or in one of the first of the person's `languages` that speaks
+ * it. */
 export let setupOf = (
   env: Speaking,
   space:
     & Pick<Space, 'voice' | 'voice_model' | 'voice_speed' | 'voice_backend'>
     & Partial<Pick<Space, 'voice_speaker'>>,
+  languages: readonly string[] = [],
 ) => {
   let pace = PACES.find((p) => p.id == space.voice_speed) ?? paceOf('normal')
   let model = space.voice_model ??
-    WAYS.find((w) =>
+    (WAYS.find((w) =>
       answers(env, w.model) && (!space.voice || speaks(w.model, space.voice))
-    )!.model
+    ) ?? WAYS.find((w) => answers(env, w.model)))!.model
   // A talking model speaks only in its own provider's voices: one of another
   // provider's gives way to its own, as the model is the platform's choice.
   let talker = VOICES.find((v) => talkerOf(v.provider, model))?.provider
@@ -542,6 +554,15 @@ export let setupOf = (
   let picked = VOICES.find((v) => v.id == space.voice)
   let voice = (!talker || picked?.provider == talker ? picked : undefined) ??
     VOICES.find((v) => v.id == (own ?? BUTLERS[0])) ?? voiceOf(BUTLERS[0])
+  // Nobody picked one: a voice in the person's language, where the model
+  // speaks one.
+  if (!space.voice) {
+    voice = inTheirLanguage(
+      VOICES.filter((v) => isOn(env, v.provider) && speaks(model, v.id)),
+      voice,
+      languages,
+    )
+  }
   let talk = talkerOf(voice.provider, model)
   let { provider } = voice
   let models = (provider.speak?.models ?? []).map((m) => m.model)
@@ -581,8 +602,9 @@ export let setupOf = (
 export let realtimeSetup = (
   env: Speaking,
   space: Parameters<typeof setupOf>[1],
+  languages: readonly string[] = [],
 ): ReturnType<typeof setupOf> | undefined => {
-  let picked = setupOf(env, space)
+  let picked = setupOf(env, space, languages)
   if (picked.talks && isOn(env, picked.provider)) return picked
   let model = WAYS.find((w) =>
     !CALL_MODELS.includes(w.model) && answers(env, w.model)
@@ -592,7 +614,7 @@ export let realtimeSetup = (
     ...space,
     voice_model: model,
     voice: space.voice && speaks(model, space.voice) ? space.voice : null,
-  })
+  }, languages)
 }
 
 // What every voice's sample says, kept by voice and pace. A new line needs a
@@ -611,13 +633,19 @@ export let sampled = async (
   voice: string,
   pace = 'relaxed',
 ) => {
-  let { id, provider } = voiceOf(voice)
-  let { speed } = paceOf(pace)
+  let found = voiceOf(voice)
+  let { id, provider } = found
+  // A voice only a talking model speaks has no speeds, and its sample, said
+  // in its language, is kept beside the others when it is added.
+  let { speed } = aloud(found) ? paceOf(pace) : { speed: 1 }
   let type = provider.speak?.media?.({ encoding: 'mp3' }) ?? 'audio/mpeg'
   let key = SAMPLES + id + (speed == 1 ? '' : `-${pace}`) +
     (type == 'audio/wav' ? '.wav' : '.mp3')
   let kept = await env.BLOBS.get(key)
   if (kept) return { bytes: new Uint8Array(await kept.arrayBuffer()), type }
+  if (!aloud(found)) {
+    throw new CallError('arguments', 'This voice has no sample to play yet.')
+  }
   let said = await speaking(env, space, SAMPLE, { voice, provider, speed })
   let bytes = new Uint8Array(await new Response(said.body).arrayBuffer())
   await env.BLOBS.put(key, bytes)

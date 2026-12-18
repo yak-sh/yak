@@ -1271,6 +1271,7 @@ export let operatorBody = async (
   who: Who,
   dir = directoryOf(env.STORE),
   full = true,
+  languages: string[] = [],
 ) => {
   let at = managePath('operator', seen.slug)
   let person = who.person ?? ''
@@ -1319,6 +1320,7 @@ export let operatorBody = async (
     person,
     space: { eid: space.eid, slug: space.slug },
     at,
+    languages,
     connections: managePath('connections', seen.slug),
     operator: space.operator,
     pa,

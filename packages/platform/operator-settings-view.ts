@@ -28,6 +28,7 @@ import { discord, Icon } from '@yaks/ui/Icon'
 import { Time } from '@yaks/ui/Time'
 import { NameCard } from '@yaks/persona/ui'
 import { type Offer, VoiceCard } from '@yaks/speech/ui'
+import { byLanguage, inTheirLanguage } from '@yaks/speech/voices'
 import { CONSENT } from './consent.ts'
 import { chatPath, enabling } from './routes.ts'
 import { labeled, said, section } from './page-parts.ts'
@@ -93,6 +94,9 @@ export type OperatorView = {
   from?: string
   call?: string
   offer?: Offer
+  /** the languages the person reads, the one preferred first (BCP 47 tags):
+   * their voices come first, and one of them is picked until they pick */
+  languages?: string[]
   key: string | null
   chats: ChatOffer[]
 }
@@ -224,18 +228,29 @@ let about = (view: OperatorView, operator: string) =>
     ),
   )
 
-// The voice card's choices, the ones picked now being the settings', where
-// offered: a voice the platform's model cannot speak in is not, and the one
-// it gave way to is picked.
-let voiceOffer = (offer: Offer, s: ReadSettings): Offer => ({
-  ...offer,
-  setup: {
-    voice: offer.voices.some((v) => v.id == s.voice)
-      ? s.voice!
-      : offer.setup.voice,
-    pace: s.voice_speed ?? offer.setup.pace,
-  },
-})
+// The voice card's choices, those in the person's languages first, the ones
+// picked now being the settings', where offered: a voice the platform's
+// model cannot speak in is not, and the one it gave way to is picked. Nobody
+// having picked one, a voice in their language is, as their calls speak in.
+let voiceOffer = (
+  offer: Offer,
+  s: ReadSettings,
+  languages: readonly string[] = [],
+): Offer => {
+  let now = offer.voices.find((v) => v.id == offer.setup.voice)
+  return {
+    ...offer,
+    voices: byLanguage(offer.voices, languages),
+    setup: {
+      voice: offer.voices.some((v) => v.id == s.voice)
+        ? s.voice!
+        : now && !s.voice
+        ? inTheirLanguage(offer.voices, now, languages).id
+        : offer.setup.voice,
+      pace: s.voice_speed ?? offer.setup.pace,
+    },
+  }
+}
 
 /** Where a person chooses how their Operators tell them something away from
  * the page: the way an alert goes now is checked where they have not chosen.
@@ -624,7 +639,7 @@ export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
       operatorSections.voice.id,
       h(VoiceCard, {
         name: operator,
-        offer: voiceOffer(offer, settings),
+        offer: voiceOffer(offer, settings, view.languages),
         sample: (id) => `${at}?sample=${id}`,
       }),
       said('', false, 'reserved'),

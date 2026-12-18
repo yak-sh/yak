@@ -23,6 +23,7 @@ export {
   wav,
 } from './audio.ts'
 export { query } from './query.ts'
+export { byLanguage, inTheirLanguage, speaksIn } from './voices.ts'
 export { type Speech, speechFrom } from './speech-from.ts'
 import { message } from '@yaks/model'
 import { type Clock, system } from '@yaks/fp'
@@ -43,7 +44,17 @@ export type Raw = Extract<Format, { rate: number }>
 export type Voice = {
   id: string
   name: string
+  /** how its provider describes it, in its own words; empty where it says
+   * nothing */
   about: string
+  /** the language it speaks, a BCP 47 tag (`es-AR`), where its provider
+   * says; its sample says its line in it */
+  language?: string
+  /** how it sounds, in words we wrote: what an audio model said of it,
+   * hearing its sample */
+  sounds?: string
+  /** what a person said of it after hearing it, and who */
+  heard?: { said: string; by: string }
   sample?: string
   custom?: true
 }
@@ -226,6 +237,9 @@ export type Setup = {
   opens?: string
   /** words its hearing should expect, such as the names it is called by */
   words?: string[]
+  /** the language the caller speaks, a BCP 47 tag: its hearing expects it
+   * where the model's transcription is told one, English otherwise */
+  language?: string
   /** a larger model a duplex model hands its work to on the provider's
    * side, one of its `backends`, told `instructions` and calling `tools`
    * through `told.call`; without one, the work goes to whoever runs the
@@ -1319,6 +1333,9 @@ export type Talking = {
   eagerness?: Eagerness
   /** words its hearing should expect, such as the names it is called by */
   words?: string[]
+  /** the language the caller speaks, a BCP 47 tag, which its hearing
+   * expects (`Setup.language`) */
+  language?: string
   /** whether words heard are said to the model, such as naming it: while it
    * listens, a turn they end is answered in words */
   addressed?: (words: string) => boolean
@@ -1367,6 +1384,7 @@ let setup = (
     : [LISTEN, ...o.listening ? [] : [HUSH], ...o.tools ?? []],
   ...o.opens ? { opens: o.opens } : {},
   ...o.words?.length ? { words: o.words } : {},
+  ...o.language ? { language: o.language } : {},
   ...t.duplex && o.eagerness ? { eagerness: o.eagerness } : {},
   ...t.duplex && o.backend
     ? {

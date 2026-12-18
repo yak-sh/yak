@@ -116,6 +116,9 @@ export let bindSettings = (
   inspect = device,
 ): () => void => {
   let view = JSON.parse(root.dataset.operatorView!) as OperatorView
+  // The browser's own languages, where it names them, over its request's.
+  let read = root.ownerDocument.defaultView?.navigator.languages
+  if (read?.length) view = { ...view, languages: [...read] }
   let space = view.space.eid
   let watches = {
     settings: graph.watch(operatorSettings(space)),
