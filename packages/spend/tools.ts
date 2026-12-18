@@ -14,8 +14,9 @@ import { Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { shares } from '@yaks/topic/share'
-import { lineage, recompute } from './day.ts'
-import { done, merged, ranked, type Spend, spendOf } from './tally.ts'
+import { known, lineage, recompute, sessionRequests } from './day.ts'
+import { breakdown, cell, type Ranking } from './breakdown.ts'
+import { done, merged, ranked, type Spend, spendOf, tally } from './tally.ts'
 import { type Line, said, type Use, uses } from './use.ts'
 import {
   accountNames,
@@ -215,33 +216,15 @@ export let report = async (
   })
   if (o.plans) return paced.join('\n') || 'No plan limit has been read.'
   let given = await shared(g, now)
-  let top = o.top ?? 10
-  let pick = (m: Record<string, number[]>, at: number) =>
-    ranked(m, at).slice(0, top)
-  let sessions = pick(s.sessions, 1), tasks = pick(s.tasks, 1)
-  let models = pick(s.models, 4), entries = pick(s.entries, 1)
+  let rankings = breakdown(s, { top: o.top ?? 10 })
   let name = await named(
     g,
-    [
-      ...sessions,
-      ...tasks,
-      ...models,
-      ...entries,
-    ].map(([k]) => k).concat(given.flatMap((u) => u.topic ?? [])),
+    rankings.filter((r) => r.row != 'parts')
+      .flatMap((r) => r.rows.map((x) => x.key))
+      .concat(given.flatMap((u) => u.topic ?? [])),
   )
-  let line = (k: string, ns: number[], at: number, toks: number) =>
-    `  ${dollars(ns[at]).padStart(10)}  ${tokens(toks).padStart(7)}  ${
-      name.get(k) ?? k
-    }`
-  let sum = (ns: number[]) => ns.slice(0, 4).reduce((a, b) => a + b, 0)
   return [
-    `${from} to ${to}: ${dollars(s.dollars)}, ${s.requests} requests, ${
-      tokens(sum(s.tokens))
-    } tokens (${tokens(s.tokens[0])} read from cache, ${
-      tokens(s.tokens[1])
-    } written to it, ${tokens(s.tokens[2])} fresh, ${
-      tokens(s.tokens[3])
-    } generated)`,
+    `${from} to ${to}: ${totals(s)}`,
     ...paced,
     ...given.length
       ? [
@@ -271,21 +254,105 @@ export let report = async (
         ),
       ]
       : [],
+    ...rankings.flatMap((r) => ['', ...written(r, name)]),
+  ].join('\n')
+}
+
+let sum = (ns: number[]) => ns.slice(0, 4).reduce((a, b) => a + b, 0)
+
+// A tally's totals in a line.
+let totals = (s: Spend) =>
+  `${dollars(s.dollars)}, ${s.requests} requests, ${
+    tokens(sum(s.tokens))
+  } tokens (${tokens(s.tokens[0])} read from cache, ${
+    tokens(s.tokens[1])
+  } written to it, ${tokens(s.tokens[2])} fresh, ${
+    tokens(s.tokens[3])
+  } generated)`
+
+// A ranking as text: a heading naming its columns, then a row a line.
+let written = (r: Ranking, name: Map<string, string>): string[] => [
+  `${r.title} (dollars, ${r.heads.map(([n]) => n).join(', ')}):`,
+  ...r.rows.map((x) =>
+    `  ${
+      [
+        dollars(x.dollars).padStart(9),
+        ...x.cells.map((n, i) => cell(r.heads[i][1], n).padStart(6)),
+      ].join(' ')
+    }  ${name.get(x.key) ?? (x.key || 'none')}`
+  ),
+]
+
+/** A request as {@link session} reads it. */
+export type Asked = {
+  eid: Eid
+  at: string
+  model: Eid
+  account?: Eid
+  /** [read, written, fresh, generated] */
+  tokens: number[]
+  dollars: number
+}
+
+/** One session's requests in order, each with its time, model, account,
+ * tokens as paid and dollars, and the session's tally of them: what the Spend
+ * page's tally says of it, from the same {@link tally}. */
+export let session = async (
+  g: Graph,
+  eid: Eid,
+): Promise<{ spend: Spend; requests: Asked[] }> => {
+  let at = (b: Bundle) => String((b.created as { at?: string })?.at ?? '')
+  let day = (b?: Bundle) => b ? dayOf(Date.parse(at(b))) : ''
+  let seq = (b: Bundle) => Number((b.entry as { seq?: number })?.seq ?? 0)
+  let rows = (await sessionRequests(g, eid)).sort((a, b) => seq(a) - seq(b))
+  let k = await known(g, day(rows[0]), rows)
+  let requests = rows.map((b): Asked => {
+    let one = tally(day(b), [b], k)
+    return {
+      eid: b.entity.eid,
+      at: at(b),
+      model: Object.keys(one.models)[0] ?? '',
+      account: k.plans?.get(b.entity.eid),
+      tokens: one.tokens,
+      dollars: one.dollars,
+    }
+  })
+  return { spend: tally(day(rows[0]), rows, k), requests }
+}
+
+/** One session's report, as text: its totals, its parts and models, then
+ * its requests in order; past `top` requests, the costliest `top` of them. */
+export let sessionReport = async (
+  g: Graph,
+  eid: Eid,
+  top = 100,
+): Promise<string> => {
+  let { spend: s, requests } = await session(g, eid)
+  let { accounts } = await plans(g)
+  let rankings = breakdown(s, { only: ['parts', 'models'] })
+  let name = await named(g, [eid, ...requests.map((r) => r.model)])
+  let kept = new Set(
+    [...requests].sort((a, b) => b.dollars - a.dollars).slice(0, top),
+  )
+  return [
+    `${name.get(eid) ?? eid}: ${totals(s)}`,
+    ...rankings.flatMap((r) => ['', ...written(r, name)]),
     '',
-    'Parts of the context:',
-    ...pick(s.parts, 4).map(([k, ns]) => line(k, ns, 4, sum(ns))),
-    '',
-    'Sessions:',
-    ...sessions.map(([k, ns]) => line(k, ns, 1, ns[0])),
-    '',
-    'Tasks (a session split across the tasks it worked on):',
-    ...tasks.map(([k, ns]) => line(k, ns, 1, ns[0])),
-    '',
-    'Models:',
-    ...models.map(([k, ns]) => line(k, ns, 4, sum(ns))),
-    '',
-    'Entries carried most:',
-    ...entries.map(([k, ns]) => line(k, ns, 1, ns[0])),
+    `Requests (UTC, dollars, read, written, fresh, generated, model, account)${
+      kept.size < requests.length
+        ? `, the costliest ${kept.size} of ${requests.length}`
+        : ''
+    }:`,
+    ...requests.filter((r) => kept.has(r)).map((r) =>
+      `  ${r.at.slice(5, 19).replace('T', ' ')} ${
+        [
+          dollars(r.dollars).padStart(7),
+          ...r.tokens.map((n) => tokens(n).padStart(6)),
+        ].join(' ')
+      }  ${name.get(r.model) ?? r.model}  ${
+        r.account ? accounts.get(r.account) ?? r.account : 'by the token'
+      }`
+    ),
   ].join('\n')
 }
 
@@ -328,12 +395,18 @@ export let tallied = async (
 export let runs = (host?: { config?: { person?: string } }): Runs => ({
   spend_show: async (call, graph) => {
     let a = argsOf(call)
+    let top = a.top == null ? undefined : Number(a.top)
+    if (a.session) {
+      let said = String(a.session)
+      let eid = (await graph.address([said])).get(said) ?? said
+      return answer(call, await sessionReport(graph, eid, top))
+    }
     return answer(
       call,
       await report(graph, {
         since: dayArg(a.since),
         until: dayArg(a.until),
-        top: a.top == null ? undefined : Number(a.top),
+        top,
         plans: a.plans === true,
         done: a.done === true,
       }),

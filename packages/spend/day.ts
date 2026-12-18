@@ -341,6 +341,10 @@ export let requests = (g: Graph, day: string): Promise<Bundle[]> =>
     }`,
   )
 
+/** A session's requests, on every day. */
+export let sessionRequests = (g: Graph, session: Eid): Promise<Bundle[]> =>
+  every(g, line`.ask .usage .entry.session=${session}`)
+
 /** Give each of these models its list price on its row, where the table
  * holds its name: a row made before the table knew it, or by a writer that
  * names a model by its row. Says whether any took one. */

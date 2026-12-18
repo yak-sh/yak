@@ -15,6 +15,7 @@ import { labelOf } from '@yaks/model'
 import { partQuery } from '@yaks/session/parts'
 import { mention, type Props, useNamed, type View } from '@yaks/inspect'
 import { Head, Loading, Meter, Section, Table } from '@yaks/ui'
+import { breakdown, cell } from './breakdown.ts'
 import { merged, ranked, type Rows, type Spend, spendOf } from './tally.ts'
 import {
   accountNames,
@@ -31,8 +32,6 @@ import {
 import { dollars, percent, tokens } from './words.ts'
 
 let { Body, Cell, Heading, Row } = Table
-let TOP = 15
-
 let sum = (ns: number[]) => ns.slice(0, 4).reduce((a, b) => a + b, 0)
 
 let waiting = (got: Props['got'][string] | undefined, what: string) =>
@@ -287,8 +286,8 @@ let part = (io: Props['io'], [from, to]: [string, string]) => (k: string) => {
     : h('span', {}, k)
 }
 
-/** A tally of the days from one to another, ranked, beside an earlier one to
- * read it against. */
+/** A tally of the days from one to another, ranked as `spend_show` says it
+ * ({@link breakdown}), beside an earlier one to read it against. */
 let Breakdown = (
   { io, s, span, before, share }: {
     io: Props['io']
@@ -298,90 +297,44 @@ let Breakdown = (
     share?: Share
   },
 ) => {
-  let top = <T>(rows: T[]) => rows.slice(0, TOP)
-  let sessions = top(ranked(s.sessions, 1))
-  let tasks = top(ranked(s.tasks, 1))
-  let entries = top(ranked(s.entries, 1)).slice(0, 10)
-  let models = ranked(s.models, 4)
-  useNamed(io, [...sessions, ...tasks, ...entries, ...models].map(([k]) => k))
+  let rankings = breakdown(s)
+  useNamed(
+    io,
+    rankings.filter((r) => r.row != 'parts').flatMap((r) =>
+      r.rows.map((x) => x.key)
+    ),
+  )
   let named = (k: string) => k ? mention(io, k) : h('span', {}, 'none')
-  let was = (k: string) => before ? [dollars(before.parts[k]?.[4] ?? 0)] : []
+  let parts = part(io, span)
   return h(
     Fragment,
     {},
-    h(Ranking, {
-      title: 'What the context was made of',
-      row: 'parts',
-      share,
-      sub:
-        'Each part of what the requests carried, at what it cost as it was paid: read from the cache, written to it, sent fresh, or generated. A part is paid for on every request it rides in. The totals are measured; the split across parts is estimated from their sizes.',
-      rows: ranked(s.parts, 4).slice(0, 30),
-      at: 4,
-      name: part(io, span),
-      more: (ns, k) => [
-        tokens(ns[0]),
-        tokens(ns[1]),
-        tokens(ns[2]),
-        tokens(ns[3]),
-        ...was(k),
-      ],
-      heads: [
-        'read',
-        'written',
-        'fresh',
-        'generated',
-        ...before ? ['week before'] : [],
-      ],
-    }),
-    h(Ranking, {
-      title: 'Sessions',
-      row: 'sessions',
-      share,
-      sub:
-        'Each session by what its requests cost; a subagent is a session of its own.',
-      rows: sessions,
-      at: 1,
-      name: named,
-      more: (ns) => [String(ns[2]), tokens(ns[0])],
-      heads: ['requests', 'tokens'],
-    }),
-    h(Ranking, {
-      title: 'Tasks',
-      row: 'tasks',
-      share,
-      sub:
-        'Each session split evenly across the tasks it claimed, commented on, filed or finished, and a subagent across the tasks its brief names, else as the session that started it.',
-      rows: tasks,
-      at: 1,
-      name: named,
-      more: (ns) => [tokens(ns[0])],
-      heads: ['tokens'],
-    }),
-    h(Ranking, {
-      title: 'Entries carried most',
-      row: 'entries',
-      share,
-      sub:
-        'What one entry of a transcript cost as it was carried, request after request.',
-      rows: entries,
-      at: 1,
-      name: named,
-      more: (ns) => [tokens(ns[0])],
-      heads: ['tokens'],
-    }),
-    h(Ranking, {
-      title: 'Models',
-      row: 'models',
-      share,
-      sub:
-        'At the price the provider reported, else at the model’s list price.',
-      rows: models,
-      at: 4,
-      paid: (k, n) =>
-        s.unpriced.includes(k) ? h(Unpriced, { io, models: [k] }) : dollars(n),
-      name: named,
-      more: (ns) => [String(ns[5]), tokens(sum(ns))],
-      heads: ['requests', 'tokens'],
+    ...rankings.map((r) => {
+      let was = r.row == 'parts' ? before : undefined
+      let cells = new Map(r.rows.map((x) => [x.key, x.cells]))
+      return h(Ranking, {
+        key: r.row,
+        title: r.title,
+        sub: r.sub,
+        row: r.row,
+        share,
+        rows: r.rows.map((x): [string, number[]] => [x.key, [x.dollars]]),
+        at: 0,
+        name: r.row == 'parts' ? parts : named,
+        more: (_, k) => [
+          ...cells.get(k)!.map((n, i) => cell(r.heads[i][1], n)),
+          ...was ? [dollars(was.parts[k]?.[4] ?? 0)] : [],
+        ],
+        heads: [...r.heads.map(([n]) => n), ...was ? ['week before'] : []],
+        ...r.row == 'models'
+          ? {
+            paid: (k: string, n: number) =>
+              s.unpriced.includes(k)
+                ? h(Unpriced, { io, models: [k] })
+                : dollars(n),
+          }
+          : {},
+      })
     }),
   )
 }

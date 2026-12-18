@@ -4,7 +4,7 @@ import { compose } from '@yaks/cli/host'
 import { accountEid, listPrice } from '@yaks/model'
 import { home } from '@yaks/session/files'
 import { pass } from './service.ts'
-import { tallied } from './tools.ts'
+import { sessionReport, tallied } from './tools.ts'
 import { dayEid } from './window.ts'
 
 let box = async () => {
@@ -142,4 +142,41 @@ test("a request bills the plan its provider's row names, or its own", async () =
   equal(await billed(router.entity.eid, 'r'), [])
   equal(await billed(code.entity.eid, 'k'), [account])
   equal(await billed(claude.entity.eid, 'c'), [account])
+})
+
+test("a session's report is its tally and its requests in order, each as paid", async () => {
+  let { graph } = await box()
+  let [m] = await graph.apply([
+    {
+      entity: { eid: '$m' },
+      model: { name: 'm' },
+      price: { input: 4, output: 20 },
+    },
+  ])
+  let ask = (eid: string, seq: number, now: string, fresh: number) =>
+    graph.apply([{
+      entity: { eid },
+      entry: { session: 's', seq },
+      ask: { to: m.entity.eid },
+      usage: { input_tokens: fresh, output_tokens: 1000 },
+      context_parts: {
+        parts: { input: [0, 0, fresh, 0], output: [0, 0, 0, 1000] },
+      },
+    }], { now, trusted: true })
+  await ask('b', 2, '2026-10-21T09:30:00Z', 2000)
+  await ask('a', 1, '2026-10-20T09:00:00Z', 1000)
+  equal((await sessionReport(graph, 's')).split('\n'), [
+    '#s s: $0.05, 2 requests, 5k tokens (0 read from cache, 0 written to it, 3k fresh, 2k generated)',
+    '',
+    'What the context was made of (dollars, read, written, fresh, generated):',
+    '      $0.04      0      0      0     2k  output',
+    '      $0.01      0      0     3k      0  input',
+    '',
+    'Models (dollars, requests, tokens):',
+    '      $0.05      2     5k  m',
+    '',
+    'Requests (UTC, dollars, read, written, fresh, generated, model, account):',
+    '  10-20 09:00:00   $0.02      0      0     1k     1k  m  by the token',
+    '  10-21 09:30:00   $0.03      0      0     2k     1k  m  by the token',
+  ])
 })

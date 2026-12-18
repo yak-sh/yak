@@ -172,7 +172,7 @@
       "noun": "spend",
       "verb": "show",
       "title": "Show where the tokens went",
-      "description": "Report where the model requests of a span of days went, from the tallies the duty keeps: each plan limit against its pace, a line for each topic with a share of the week (attended.share) saying how much of it the topic's sessions used, then the parts of the context, sessions, tasks, models and large entries that cost most, by dollars. Reads tallies only; changes nothing.",
+      "description": "Report where the model requests of a span of days went, from the tallies the duty keeps: each plan limit against its pace, a line for each topic with a share of the week (attended.share) saying how much of it the topic's sessions used, then the rankings the Spend page draws, from the same function: the parts of the context (read, written, fresh, generated), sessions (requests, tokens), tasks, large entries and models that cost most, by dollars. With session, reports one session instead: its totals, parts and models, and its requests in order, each with its model, account and tokens as paid. Reads only; changes nothing.",
       "input": {
         "since": {
           "type": "string",
@@ -186,7 +186,11 @@
         },
         "top": {
           "type": "integer",
-          "description": "how many rows each ranking shows (default 10)"
+          "description": "how many rows each ranking shows (default 10); with session, how many requests (default 100, the costliest when there are more)"
+        },
+        "session": {
+          "type": "string",
+          "description": "a session, `S-2491` or its eid: report its requests and parts in place of a span of days"
         },
         "plans": {
           "type": "boolean",

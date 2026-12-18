@@ -98,7 +98,13 @@ request arriving during the tally marks the day again.
 
 - `yak spend show [since] [--until day] [--top n]` reports a span of days, by
   default the Claude plan's week. A day is written in the time grammar
-  (@yaks/vocab `timeSpan`): `2026-10-13`, `yesterday`, `3 days ago`.
+  (@yaks/vocab `timeSpan`): `2026-10-13`, `yesterday`, `3 days ago`. Its
+  rankings are the page's, from one function (`breakdown`, ./breakdown.ts): the
+  parts with their read, written, fresh and generated tokens, the sessions with
+  their requests and tokens, the tasks, entries and models.
+- `yak spend show --session S-2491` reports one session: its totals, its parts
+  and models, and its requests in order, each with its model, account and tokens
+  as paid, tallied by the same `tally` the days are.
 - `yak spend show [since] --done` reports only the cost per completed task in
   each UTC week (Monday to Sunday) from the one `since` falls in: the dollars
   every tally charged the tasks completed that week, over those of them charged
