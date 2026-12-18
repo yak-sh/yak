@@ -65,3 +65,44 @@ export class AppWorkerTimeout extends Error {
       : new Response(this.message, init)
   }
 }
+
+/** The header an app's wrapper answers with when its page's wait is nearly
+ * over and a call the app made into the platform is why it has not answered
+ * (dispatch.ts `shim`): the call and the ms it waited, as JSON. */
+export let STALLED = 'x-yak-stalled'
+
+/** A page that ran out of time waiting on the platform's own hop, not on the
+ * app: filed as the platform's failure with the call it waited on. */
+export class PlatformCallStall extends Error {
+  constructor(readonly call: string, readonly waited: number) {
+    super(
+      `A call the app worker made into the platform had not answered after ` +
+        `${Math.round(waited / 100) / 10} seconds.`,
+    )
+    this.name = 'PlatformCallStall'
+  }
+
+  response(): Response {
+    return new Response(this.message, {
+      status: 504,
+      headers: { 'cache-control': 'no-store' },
+    })
+  }
+}
+
+/// stalledBy(new Response(null, { headers: { 'x-yak-stalled': '{"call":"GET /a/x","waited":9000}' } }))?.call -> 'GET /a/x'
+/// stalledBy(new Response(null)) -> null
+/** The stall an app's wrapper answered with ({@link STALLED}), or null. */
+export let stalledBy = (res: Response): PlatformCallStall | null => {
+  let said = res.headers.get(STALLED)
+  if (!said) return null
+  try {
+    let { call, waited } = JSON.parse(said)
+    if (typeof call == 'string' && typeof waited == 'number') {
+      return new PlatformCallStall(call, waited)
+    }
+  } catch {
+    // Not the wrapper's: an app's own header is no stall of ours.
+  }
+  return null
+}

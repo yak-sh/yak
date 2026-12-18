@@ -48,7 +48,7 @@ import {
   workerBreak,
 } from './dispatch.ts'
 import { WORKER } from '@yaks/platform/files'
-import { AppWorkerTimeout } from '@yaks/platform/app-worker'
+import { AppWorkerTimeout, stalledBy } from '@yaks/platform/app-worker'
 import { CallError } from '@yaks/tools/errors'
 import { commandAt } from './app-command.ts'
 import { caught, within } from '@yaks/workerd/defects'
@@ -1356,6 +1356,90 @@ let loaded = (worker: string) => {
     data(SHIM.replaceAll(`"./${WORKER}"`, JSON.stringify(data(worker))))
   )
 }
+
+test('a wrapper whose call into the platform is still unanswered says so before the page gives up', async () => {
+  let { default: worker } = await loaded(`export default {
+    async fetch(req, env) {
+      let data = await env.FILES.fetch('data/index.json')
+      return new Response(await data.text())
+    },
+  }`)
+  let asked: Request[] = []
+  let res = await worker.fetch(
+    new Request('https://jeff.yaks.app/math/p/313', {
+      headers: { 'x-yak-time-left': '400', 'x-yak-app': 'math' },
+    }),
+    {},
+    {},
+    (out: Request | string) => {
+      asked.push(new Request(out))
+      return new Promise<Response>(() => {})
+    },
+  )
+  assertEquals(res.status, 504)
+  let stall = stalledBy(res)!
+  assertEquals(stall.call, 'GET /math/data/index.json')
+  assert(stall.waited >= 200 && stall.waited < 400, String(stall.waited))
+  assertEquals(asked.map((r) => r.url), [
+    'https://jeff.yaks.app/math/data/index.json',
+  ])
+})
+
+test("a wrapper leaves an app that is slow on its own to the page's timeout", async () => {
+  let { default: worker } = await loaded(`export default {
+    async fetch() {
+      await new Promise((ok) => setTimeout(ok, 450))
+      return new Response('late, but the app is the one that was late')
+    },
+  }`)
+  let res = await worker.fetch(
+    new Request('https://jeff.yaks.app/math/p/313', {
+      headers: { 'x-yak-time-left': '400' },
+    }),
+    {},
+    {},
+    () => Promise.resolve(new Response('')),
+  )
+  assertEquals(
+    [res.status, await res.text()],
+    [200, 'late, but the app is the one that was late'],
+  )
+})
+
+test("a page whose wrapper says the platform's hop stalled is the platform's failure", async () => {
+  wrote = []
+  let env = envOf(() => ({
+    fetch: () =>
+      Promise.resolve(
+        new Response(
+          'A call the app made into the platform did not answer in time.',
+          {
+            status: 504,
+            headers: {
+              'x-yak-stalled': JSON.stringify({
+                call: 'GET /math/data/index.json',
+                waited: 9_500,
+              }),
+            },
+          },
+        ),
+      ),
+  }))
+  let out = await within(
+    env,
+    {},
+    () => ran(env, space, app, visit('/p/313'), who),
+    clock(),
+  )
+  assertEquals(out!.status, 504)
+  assertEquals([kept().length, shared().length], [0, 1])
+  let tags = (shared()[0].error as { tags: Record<string, string> }).tags
+  assertEquals([tags.call, tags.waited_ms, tags.app], [
+    'GET /math/data/index.json',
+    '9500',
+    'recipes',
+  ])
+})
 
 test('the shim correlates an invocation and keeps the diagnostic header internal', async () => {
   let { default: worker } = await loaded(`export default {

@@ -57,6 +57,9 @@ import { looped, LOOPED_WAIT, opaque } from '@yaks/durable-object/resets'
 import {
   AppWorkerTimeout,
   type DispatchTiming,
+  PlatformCallStall,
+  STALLED,
+  stalledBy,
   uploadLimits,
   workerLimits,
   workerWaits,
@@ -221,13 +224,72 @@ let SELF = '${SELF}'
 let WARMING = '${WARMING}'
 let DISPATCH_TRACE = '${DISPATCH_TRACE}'
 let TIME_LEFT = '${TIME_LEFT}'
+let STALLED = '${STALLED}'
 let TUNNELED = ${JSON.stringify(tunneled)}
 let AI = ${JSON.stringify(ai)}
 let TYPED = ${JSON.stringify(typed)}
 let first = true
 
+// The app's calls still unanswered, across this isolate, oldest first: the
+// doors' and a plain \`fetch\`'s alike, since every one of them goes out
+// through the platform (yak-out, then the kernel's Outbound).
+let calls = new Set()
+let watching = false
+let watched = (send) => (input, init) => {
+  let call = {
+    at: Date.now(),
+    method: init?.method ?? (input instanceof Request ? input.method : 'GET'),
+    url: String(input instanceof Request ? input.url : input),
+  }
+  calls.add(call)
+  let done = () => void calls.delete(call)
+  try {
+    let answer = Promise.resolve(send(input, init))
+    answer.then(done, done)
+    return answer
+  } catch (e) {
+    done()
+    throw e
+  }
+}
+
+// A moment before the kernel stops waiting, a call this request made to its
+// own address that is still unanswered is why it has not answered: the
+// wrapper answers 504 naming that call, and the kernel files the stall as
+// the platform's (app-worker.ts \`stalledBy\`) rather than as the app's
+// timeout (bug f8a63358, a 13 s hop before the kernel's Outbound ran). The
+// call must have waited at least half the page's time: the set is the
+// isolate's, so a short call of a request beside this one names nothing, and
+// one held that long is the platform's stall whichever request made it. An
+// app that is slow on its own is left to its own timeout.
+let stalling = (origin, begun, end) => {
+  let margin = Math.min(500, Math.round((end - begun) / 8))
+  let timer
+  let said = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      let now = Date.now()
+      let call = [...calls].find((c) =>
+        c.at >= begun && now - c.at >= (end - begun) / 2 &&
+        c.url.startsWith(origin + '/')
+      )
+      if (!call) return
+      resolve(new Response('A call the app made into the platform did not answer in time.', {
+        status: 504,
+        headers: {
+          [STALLED]: JSON.stringify({
+            call: call.method + ' ' + new URL(call.url).pathname,
+            waited: now - call.at,
+          }),
+        },
+      }))
+    }, Math.max(0, end - margin - Date.now()))
+  })
+  return { said, stop: () => clearTimeout(timer) }
+}
+
 export default {
-  fetch(req, env, ctx, send = globalThis.fetch) {
+  fetch(req, env, ctx, send) {
+    let begun = Date.now()
     let firstFetch = first
     first = false
     if (req.headers.has(WARMING)) return new Response(null, { status: 204 })
@@ -243,6 +305,11 @@ export default {
     let left = Number(headers.get(TIME_LEFT) ?? NaN)
     let end = Number.isFinite(left) ? Date.now() + left : null
     headers.delete(TIME_LEFT)
+    if (end != null && !send && !watching) {
+      watching = true
+      globalThis.fetch = watched(globalThis.fetch)
+    }
+    send = !send ? globalThis.fetch : end != null ? watched(send) : send
     let sent = (out) => {
       if (end != null) {
         out.headers.set(TIME_LEFT, String(Math.max(0, end - Date.now())))
@@ -329,7 +396,7 @@ export default {
       },
     }
     let { KERNEL, ...bindings } = env
-    return app.fetch(new Request(req, { headers }), {
+    let answer = app.fetch(new Request(req, { headers }), {
       STORE: door(api, grant),
       FILES: door(mount, grant),
       APP: door(api, self),
@@ -339,6 +406,9 @@ export default {
       ...Object.fromEntries(TUNNELED.map((name) => [name, machine])),
       ...(AI ? { [AI]: models } : {}),
     }, ctx)
+    if (end == null) return answer
+    let stall = stalling(origin, begun, end)
+    return Promise.race([answer, stall.said]).finally(stall.stop)
   },
 }
 `
@@ -628,12 +698,15 @@ export let workerBreak = async (
 ) => {
   if (refused(error) || refusal(error.message)) return
   let request = `worker ${req.method} ${new URL(req.url).pathname}`
-  if (opaque(error as unknown)) {
+  if (opaque(error as unknown) || error instanceof PlatformCallStall) {
     return caught(error, {
       request,
       space: space.slug,
       app: app.slug,
       command: details.command,
+      ...error instanceof PlatformCallStall
+        ? { call: error.call, waited_ms: String(error.waited) }
+        : {},
     })
   }
   let version = app.version
@@ -876,6 +949,13 @@ let called = <T>(
       if (nowhere(e)) return null
       throw e
     }
+    // The app's wrapper said a call it made into the platform is why it
+    // had not answered: the platform's stall, never the app's break.
+    let stall = stalledBy(res)
+    if (stall) {
+      void res.body?.cancel().catch(() => {})
+      throw stall
+    }
     if (signal.aborted) {
       void res.body?.cancel().catch(() => {})
       signal.throwIfAborted()
@@ -1113,7 +1193,12 @@ export let ran = async (
       return failure(env, req, key, e.response())
     }
     await report()
-    return failure(env, req, key)
+    return failure(
+      env,
+      req,
+      key,
+      e instanceof PlatformCallStall ? e.response() : undefined,
+    )
   }
   return verdict(env, space, app, req, res)
 }
