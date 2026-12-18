@@ -72,6 +72,8 @@ import {
   type Box,
   cloudflareProvider,
   hold,
+  type Holds,
+  holds,
   type Lending,
   lending,
   named,
@@ -191,6 +193,17 @@ let lendingOf = (
   }
 }
 
+// The holds this isolate has made, per container binding (@yaks/sandbox/
+// cloudflare `hold`): a call whose person already holds a place with more
+// than half of it left reads no `lent` row, so a stalled directory read is paid
+// once in a hold rather than in every sandbox call (bug 860dea81).
+let made = new WeakMap<object, Holds>()
+let holdsOf = (ns: object) => {
+  let had = made.get(ns)
+  if (!had) made.set(ns, had = holds())
+  return had
+}
+
 /**
  * This person's sandbox in this space, counted awake — refused where other
  * members already hold as many in this space as its plan allows.
@@ -209,6 +222,7 @@ export let awake = async (
     person,
     AWAKE[space.tier ?? 'free'],
     now,
+    holdsOf(env.WORKBENCH),
   )
   if (!was.held) throw refuse('limit', sandboxBusy(space, was.awake, env))
 }

@@ -212,11 +212,27 @@ export let lending = async (
 export let awakeBeside = (lent: Lent[], to: string, now: number): number =>
   lent.filter((l) => l.to != to && l.until > now).length
 
+/** The holds a host has already made, by group and person, and the second
+ * each lasts until: what lets a hold with more than half of it left be
+ * answered without reading the store ({@link hold}). One per host process,
+ * from {@link holds}. */
+export type Holds = Map<string, number>
+
+/** An empty {@link Holds}. */
+export let holds = (): Holds => new Map()
+
+let holdKey = (within: string, to: string) => `${within} ${to}`
+
 /**
  * `to`'s sandbox in the group, held awake for {@link HELD} more seconds —
  * unless `allowed` others already are, when nothing is written and the answer
  * is how many. The row is written only once its hold is half spent: a build
  * calls faster than its store need hear about it.
+ *
+ * Given the `known` holds this host made, a hold with more than half of it
+ * left is answered from them, without reading the store: the place is already
+ * this person's, so who else is awake cannot take it back. A read of a busy
+ * store is then paid once in {@link HELD}/2 seconds rather than on every call.
  */
 export let hold = async (
   store: Lending,
@@ -224,25 +240,37 @@ export let hold = async (
   to: string,
   allowed: number,
   now: number = Date.now(),
+  known?: Holds,
 ): Promise<{ held: true } | { held: false; awake: number }> => {
   let t = Math.floor(now / 1000)
+  let key = holdKey(within, to)
+  let was = known?.get(key)
+  if (was != null && was - t > HELD / 2) return { held: true }
   let lent = await lending(store, within)
   let awake = awakeBeside(lent, to, t)
-  if (awake >= allowed) return { held: false, awake }
+  if (awake >= allowed) {
+    known?.delete(key)
+    return { held: false, awake }
+  }
   let mine = lent.find((l) => l.to == to)
+  let until = mine?.until ?? 0
   if (!mine || mine.until - t <= HELD / 2) {
     await store.apply([lentRow(within, to, t + HELD)])
+    until = t + HELD
   }
+  known?.set(key, until)
   return { held: true }
 }
 
 /** `to`'s sandbox in the group, asleep: a stopped container gives its place
- * back at once rather than when its nap would. */
+ * back at once rather than when its nap would, and the `known` hold with it. */
 export let slept = async (
   store: Lending,
   within: string,
   to: string,
+  known?: Holds,
 ): Promise<void> => {
+  known?.delete(holdKey(within, to))
   await store.apply([lentRow(within, to, null)])
 }
 

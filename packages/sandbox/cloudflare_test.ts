@@ -14,6 +14,7 @@ import {
   cloudflareProvider,
   HELD,
   hold,
+  holds,
   lending,
   POOL_BUSY,
   processStatus,
@@ -374,6 +375,37 @@ test('a hold is written again only once half of it is spent', async () => {
   equal(writes, 1)
   await hold(counted, GROUP, ADA, 1, now + HELD / 2 * 1000)
   equal(writes, 2)
+})
+
+// Bug 860dea81: every sandbox call read the group's lent rows before its
+// command, and a stalled directory read held the call for 1.5 s.
+test('a hold this host made with more than half of it left reads nothing', async () => {
+  let store = await lend(), now = Date.now(), reads = 0
+  let read = store.read
+  let counted = {
+    read: (...line: Parameters<typeof read>) => (reads++, read(...line)),
+    apply: store.apply,
+  }
+  let known = holds()
+  equal(await hold(counted, GROUP, ADA, 1, now, known), { held: true })
+  equal(reads, 1)
+  equal(await hold(counted, GROUP, ADA, 1, now + 10_000, known), { held: true })
+  equal(reads, 1)
+  // Bob is still refused: the place is Ada's, as the store says.
+  equal(await hold(counted, GROUP, BOB, 1, now, known), {
+    held: false,
+    awake: 1,
+  })
+  // Half spent, the store is read and the row written again.
+  equal(await hold(counted, GROUP, ADA, 1, now + HELD / 2 * 1000, known), {
+    held: true,
+  })
+  equal(reads, 3)
+  await slept(counted, GROUP, ADA, known)
+  equal(await hold(counted, GROUP, ADA, 1, now + HELD / 2 * 1000, known), {
+    held: true,
+  })
+  equal(reads, 4)
 })
 
 test('Cloudflare disposal without recoverable trash leaves the writable container intact', async () => {

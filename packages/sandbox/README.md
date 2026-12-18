@@ -177,11 +177,12 @@ per member of a space) names it `named(group, person)` and keeps who has one as
 `hold(store, group, person, allowed)` holds the person's sandbox awake for
 `HELD` seconds, the longest command and then the nap, unless `allowed` others
 already are; it answers how many and writes nothing then. It rewrites the row
-only once half the hold is spent. `slept` gives the place back when the host
-stops the container after preserving its files. `lending(store, group)` is every
-sandbox the group has lent, asleep ones included, so the host can preserve their
-files when a group is trashed. A row stays discoverable with its group in the
-trash.
+only once half the hold is spent; given the `holds()` the host has made, a hold
+with more than half of it left is answered without reading the store. `slept`
+gives the place back when the host stops the container after preserving its
+files. `lending(store, group)` is every sandbox the group has lent, asleep ones
+included, so the host can preserve their files when a group is trashed. A row
+stays discoverable with its group in the trash.
 
 ```ts
 import { equal } from '@yaks/testing'
