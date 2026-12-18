@@ -24,6 +24,8 @@ import { r2RawObjects } from './lib/objects.ts'
 import { metered } from './metered.ts'
 import { keyed } from './platform-keys.ts'
 import { refuse } from '@yaks/tools/arguments'
+import { spanned } from '@yaks/workerd/hops'
+import { TRANSLATED } from '@yaks/platform/operator-timing'
 import { fullAt, hashed } from './tools.ts'
 import { served } from './written.ts'
 
@@ -79,7 +81,9 @@ async (
     visitor,
   )
   try {
-    let result = await run.run(MODEL, input)
+    // The model's time, which a deploy's budget leaves out
+    // (@yaks/platform/operator-timing `TRANSLATED`).
+    let result = await spanned(TRANSLATED, () => run.run(MODEL, input))
     if (
       result == null || typeof result != 'object' ||
       !('response' in result) || typeof result.response != 'string'

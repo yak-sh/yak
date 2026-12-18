@@ -115,6 +115,15 @@ export let REMOTE = 'mcp_call'
  * yaks.app spent around the send. */
 export let CARRIER = 'carrier'
 
+/** The stage a release reports for the time the copy model took to
+ * translate an app's words into the languages it offers (workers/yak
+ * copy-files.ts `asking`): a model's time, which a deploy of changed words
+ * waits on, about 2.2 s of an 11.5 s app_deploy in December 2026 (bug
+ * ba8e874b), and a second request when a translation runs too wide for a
+ * phone. The tool's budget leaves it out and holds only what yaks.app spent
+ * around it. */
+export let TRANSLATED = 'copy_model'
+
 /** The stage a tool reports for the time the compiler's container spent on
  * the app's code once it was up (@yaks/esbuild/container `compiler`): a
  * service of its own, so the tool's budget leaves it out and the compile is
@@ -180,6 +189,7 @@ export let turnRows = (
   let compiled = stageOf(part.stages, COMPILED)
   let remote = stageOf(part.stages, REMOTE)
   let carrier = stageOf(part.stages, CARRIER)
+  let translated = stageOf(part.stages, TRANSLATED)
   let ms = Math.round(part.ms)
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
   // One step can serve several turns and is recorded in each: keyed by the
@@ -228,6 +238,7 @@ export let turnRows = (
       compiled,
       remote,
       carrier,
+      translated,
     })
       .filter((
         [, n],
@@ -245,10 +256,11 @@ export let turnRows = (
     compiled && `${compiled} ms in the compiler`,
     remote && `${remote} ms in the MCP server`,
     carrier && `${carrier} ms at the phone carrier`,
+    translated && `${translated} ms in the copy model`,
   ].filter(Boolean)
   let beside = said.length ? `, beside ${said.join(' and ')}` : ''
   let own = ms - waited - called - browsed - woke - ran - compiled - remote -
-    carrier
+    carrier - translated
   return [
     row,
     ...budget != null && own > budget

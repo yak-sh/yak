@@ -2985,13 +2985,14 @@ export let released = async (
       : target || repair || reviewing
       ? { files: next!, built: null }
       : await carried(
-        await (await import('./copy-files.ts')).releaseCopy(
-          ctx.env,
-          space,
-          standing,
-          next!,
-          copyFeedback,
-        ),
+        await c.time('copy', async () =>
+          (await import('./copy-files.ts')).releaseCopy(
+            ctx.env,
+            space,
+            standing,
+            next!,
+            copyFeedback,
+          )),
       )
     let files = kept
       ? {

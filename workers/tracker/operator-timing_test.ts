@@ -9,6 +9,7 @@ import {
   RAN,
   REMOTE,
   stagesOf,
+  TRANSLATED,
   turnRows,
   WAKE,
 } from '@yaks/platform/operator-timing'
@@ -214,6 +215,21 @@ test("a tool that texts is slow only beyond its carrier's own time", () => {
   equal(texting(5766, 5400), [])
   equal(texting(4000, 1500), [
     'Slow turn: tool approval_request took 4000 ms (budget 2000 ms, beside 1500 ms at the phone carrier)',
+  ])
+})
+
+test("a deploy that translates is slow only beyond the copy model's time", () => {
+  let deploy = (ms: number, model: number) =>
+    turnRows({ turn: turn.turn }, {
+      at,
+      phase: 'tool',
+      ms,
+      name: 'app_deploy',
+      stages: `staged;dur=107, ${TRANSLATED};dur=${model}`,
+    }).flatMap((row) => row.error ? [(row.error as Comp).message] : [])
+  equal(deploy(11532, 5200), [])
+  equal(deploy(14000, 2000), [
+    'Slow turn: tool app_deploy took 14000 ms (budget 10000 ms, beside 2000 ms in the copy model)',
   ])
 })
 
