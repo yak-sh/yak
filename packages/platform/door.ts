@@ -48,7 +48,13 @@ import type { Vocab } from '@yaks/vocab'
 import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY, routedWrite } from '@yaks/platform/route-memory'
-import { KERNEL, objectOf, placed } from '@yaks/platform/store-wake'
+import {
+  DEADLINE,
+  KERNEL,
+  objectOf,
+  placed,
+  SENT,
+} from '@yaks/platform/store-wake'
 import {
   opaque,
   retried,
@@ -68,9 +74,11 @@ import {
 } from '@yaks/durable-object/door'
 
 export {
+  DEADLINE,
   objectOf,
   placed,
   PLATFORM_OBJECT,
+  SENT,
   STORES_AT,
   WAKE,
   WHOLE,
@@ -447,6 +455,10 @@ let STORE_WAIT = 'store_wait'
  * that met it. */
 export let STORE_TIMEOUT = 'store graph timeout'
 
+/** The fault a Store that held a wake (`WAKE`) past its caller's wait on a
+ * fresh stub is filed under, with what it was waiting on then. */
+export let STORE_WAKE_TIMEOUT = 'store wake timeout'
+
 /** The fault a read answered from its kept answer is filed under, as a
  * warning: its store did not answer it in {@link KEPT_WAIT}. */
 export let STORE_KEPT = 'store answered from kept copy'
@@ -701,14 +713,6 @@ export let directoryStalled = (waits: Wait[], elapsed: number): boolean => {
     waits.every(({ name }) => name.startsWith('directory_')) &&
     most >= HELD && most * 2 >= elapsed
 }
-
-/** When the door sent a request to a store, in ms since the epoch. */
-export let SENT = 'x-yak-sent'
-
-/** When the door gives up on a read it sent a store, in ms since the epoch:
- * the read is cancelled then and answered with a timeout. A request without
- * one has no deadline, so its caller leaving is never a timeout. */
-export let DEADLINE = 'x-yak-deadline'
 
 // Slack for the caller's clock and the store's, on separate machines.
 let SKEW = 1000

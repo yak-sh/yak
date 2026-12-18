@@ -3,7 +3,13 @@ import { ram } from '@yaks/ram'
 import { clock, equal, test } from '@yaks/testing'
 import { loadVocab, pick } from '@yaks/vocab'
 import { directoryDoc, useDoc } from './directory-vocab.ts'
-import { WAKE, wakeRecentStores, wakeStore, WHOLE } from './store-wake.ts'
+import {
+  DEADLINE,
+  WAKE,
+  wakeRecentStores,
+  wakeStore,
+  WHOLE,
+} from './store-wake.ts'
 import { platformDoc } from './vocab.ts'
 
 let vocab = loadVocab([
@@ -64,14 +70,15 @@ test('deploy wakes released Stores in order of recent use', async () => {
 
 test('a wake whose Store never answers cancels that hop and tries a fresh stub', async () => {
   let time = clock(), errors: unknown[] = [], signals: AbortSignal[] = []
-  let stubs = 0
+  let stubs = 0, deadlines: (string | null)[] = []
   let ns = {
     idFromName: (name: string) => name,
     get: () => {
       let stub = ++stubs
       return {
-        fetch: ({ signal }: Request) => {
+        fetch: ({ signal, headers }: Request) => {
           signals.push(signal)
+          deadlines.push(headers.get(DEADLINE))
           return stub == 1
             ? new Promise<Response>((_, reject) => {
               signal.addEventListener('abort', () => reject(signal.reason))
@@ -95,6 +102,9 @@ test('a wake whose Store never answers cancels that hop and tries a fresh stub',
     [],
     0,
   ])
+  // Only the fresh stub's wait names its deadline, so a Store that holds it
+  // says what held it; the first wait lapses by design while a Store starts.
+  equal(deadlines, [null, String(5_000 + 20_000)])
 })
 
 test('one 504 wake is sent again and persistent 504s are reported once', async () => {

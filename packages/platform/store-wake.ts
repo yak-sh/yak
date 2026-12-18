@@ -38,6 +38,14 @@ export let WAKE: string = '/wake'
  * through the full Store (a sign-up's form tools). */
 export let WHOLE: string = 'x-yak-wake-whole'
 
+/** When the door sent a request to a store, in ms since the epoch. */
+export let SENT = 'x-yak-sent'
+
+/** When the door gives up on a request it sent a store, in ms since the
+ * epoch: the request is cancelled then and answered with a timeout. A request
+ * without one has no deadline, so its caller leaving is never a timeout. */
+export let DEADLINE = 'x-yak-deadline'
+
 let FIRST_WAKE = 5_000
 let NEXT_WAKE = 20_000
 let REST = 10_000
@@ -76,8 +84,15 @@ export let wakeStore = async (
         },
       },
     )
-    let waking = (ms: number) =>
-      answerBy(
+    // Only the wait on a fresh stub names its deadline, so a Store that holds
+    // it says what it was waiting on when this caller left (graph.ts
+    // `#leaving`). The first wait lapses by design while a Store starts.
+    let waking = (ms: number, timed = false) => {
+      let sent = clock.now()
+      let told = timed
+        ? { [SENT]: String(sent), [DEADLINE]: String(sent + ms) }
+        : {}
+      return answerBy(
         (signal) =>
           send.consume(
             WAKE,
@@ -86,16 +101,22 @@ export let wakeStore = async (
               return answer
             },
             { signal },
-            { ...KERNEL, 'x-store': store, ...whole ? { [WHOLE]: '1' } : {} },
+            {
+              ...KERNEL,
+              'x-store': store,
+              ...whole ? { [WHOLE]: '1' } : {},
+              ...told,
+            },
           ),
         ms,
         () => new Response(null, { status: 504 }),
         clock,
       )
+    }
     let answer = await waking(FIRST_WAKE)
     // This GET only asks the Store to start. A pause that holds it past its
     // first wait can clear before the next call, on a fresh stub.
-    if (answer.status == 504) answer = await waking(NEXT_WAKE)
+    if (answer.status == 504) answer = await waking(NEXT_WAKE, true)
     if (
       answer.status >= 500 && !answer.headers.has(FILED) &&
       answer.headers.get('x-yak-migration') != 'refused'

@@ -479,6 +479,7 @@ import {
   signedQuery,
   STATIC_QUERY,
   STORE_TIMEOUT,
+  STORE_WAKE_TIMEOUT,
   WAKE,
   WARM,
   WHOLE,
@@ -529,7 +530,7 @@ import {
   refusing,
   stopped,
 } from '@yaks/workerd/defects'
-import { standing, tagged } from '@yaks/workerd/waits'
+import { standing, tagged, waiting as waitingOn } from '@yaks/workerd/waits'
 import { covered, held, lateness, type Ran } from './lib/held.ts'
 import { mask } from '@yaks/query/core'
 import {
@@ -6236,10 +6237,11 @@ export class Store extends Durable {
               // Any write that withdraws one leaves a rebuild on the alarm.
               let path = new URL(request.url).pathname
               let lowering = this.#now()
-              await this.#eidsAfter(
-                request.method != 'GET' && request.method != 'HEAD',
-                path == '/query' || path == '/apply',
-              )
+              await waitingOn('eid filter', () =>
+                this.#eidsAfter(
+                  request.method != 'GET' && request.method != 'HEAD',
+                  path == '/query' || path == '/apply',
+                ))
               if (this.#name() == PLATFORM_STORE && this.#bind.SERVING_COPY) {
                 let url = new URL(request.url)
                 if (
@@ -6278,9 +6280,10 @@ export class Store extends Durable {
                   )
                 }
               } else {
-                await this.#confirming(() =>
-                  this.#turns.lowered(clockOf(this.#time))
-                )
+                await waitingOn('fence lowered', () =>
+                  this.#confirming(() =>
+                    this.#turns.lowered(clockOf(this.#time))
+                  ))
               }
               // The copy's confirmation, named to the caller: bounded by
               // LOWERED, the same 2 s as a tool's budget, so a copy stall
@@ -6348,7 +6351,12 @@ export class Store extends Durable {
       await this.#prepare(request.headers.get('x-store') ?? '')
       return new Response(null, { status: 204 })
     }
-    let relocated = await this.#relocation(request)
+    // Each wait below is named, so a request held past its deadline says
+    // which one held it (`#leaving`; bug 955a0e44).
+    let relocated = await waitingOn(
+      'relocation',
+      () => this.#relocation(request),
+    )
     if (relocated) return relocated
     // A request that arrives before this object has started waits for it,
     // and says how long beside its answer (`x-yak-wake`, timing.ts): the one
@@ -6377,7 +6385,8 @@ export class Store extends Durable {
   #leaving(request: Request): (() => void) | undefined {
     let url = new URL(request.url), path = url.pathname
     let store = request.headers.get('x-store')
-    if (!store || (path != '/query' && path != '/apply')) return
+    let wake = path == WAKE && request.headers.get('x-yak-kernel') == '1'
+    if (!store || (path != '/query' && path != '/apply' && !wake)) return
     if (store == PLATFORM_STORE && mending(request, url)) return
     let stands = standing()
     // How much of the wait to arrive was before this incarnation began: the
@@ -6396,7 +6405,9 @@ export class Store extends Durable {
         let { waits, waited } = stands()
         defect(
           Error(
-            'The Store had not answered a graph request when its caller left',
+            wake
+              ? 'The Store had not answered a wake when its caller left'
+              : 'The Store had not answered a graph request when its caller left',
           ),
           {
             request: `store ${path}`,
@@ -6407,7 +6418,7 @@ export class Store extends Durable {
             waiting: tagged(waits, 'nothing'),
             waited: tagged(waited, 'none'),
           },
-          { fault: STORE_TIMEOUT },
+          { fault: wake ? STORE_WAKE_TIMEOUT : STORE_TIMEOUT },
         )
       }),
     )
@@ -6585,9 +6596,13 @@ export class Store extends Durable {
     // borrowing store that read it, and the command they served ran past its
     // budget (bug ec102f9c, 2026-12-14 01:39 UTC).
     if (why) return this.#fell(name, why)
-    if (await rewound) return this.#fell(name, 'rewind')
-
-    if (await this.#listingExpiry) return this.#fell(name, 'expires')
+    if (await waitingOn('rewind read', () => Promise.resolve(rewound))) {
+      return this.#fell(name, 'rewind')
+    }
+    let expiry = this.#listingExpiry
+    if (await waitingOn('expiry read', () => Promise.resolve(expiry))) {
+      return this.#fell(name, 'expires')
+    }
     if (this.#started.ran || this.#dormant) return null
 
     why = wake
@@ -6766,7 +6781,10 @@ export class Store extends Durable {
     if (waking && !listing && !inspecting && name) {
       this.#prepare(name).catch(() => {})
     }
-    let awake = await this.#awake()
+    let checked = this.#awake()
+    let awake = typeof checked == 'boolean'
+      ? checked
+      : await waitingOn('dormancy', () => checked)
     if (inspecting) {
       try {
         let sql = driver(this.#ctx.storage, undefined, this.#measure)
@@ -6847,7 +6865,7 @@ export class Store extends Durable {
       this.#warmStart(request, name)
       return new Response(null, { status: 204 })
     }
-    if (!stop) await this.#ensureStarted(request)
+    if (!stop) await waitingOn('start', () => this.#ensureStarted(request))
     let across = stop ? null : await this.#across(request)
     if (across) return across
     let tally = this.#pending
