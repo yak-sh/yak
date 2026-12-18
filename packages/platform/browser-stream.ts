@@ -8,14 +8,15 @@ export type Screens = {
   shot: (name: string, image: string) => Promise<void>
 }
 
-// A result past the wire's header limit loses its long text, not the visit.
+// A result past the wire's header limit loses its long text and lists, not
+// the visit.
 // The caller reads which fields were cut on its errors, and the cut is a
 // fault, so the kernel reports it.
 let fit = (result: Result): Result => {
   let { head, cut } = fitted(result)
   if (!cut.length) return result
   let failed = `The browse result was too large for the browse wire, so ` +
-    `long text in ${cut.join(', ')} was cut.`
+    `long text and lists in ${cut.join(', ')} were cut.`
   return {
     ...head,
     ...'errors' in head ? { errors: [...head.errors, failed] } : {},

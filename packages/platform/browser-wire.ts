@@ -37,29 +37,44 @@ export let clip = (text: string, most: number) =>
     ? `${text.slice(0, most)}… ${text.length - most} characters left out`
     : text
 
-let clipped = (value: unknown, most: number): unknown =>
+// `value` with every string cut to `most` characters and every list to its
+// first `items`.
+let clipped = (value: unknown, most: number, items: number): unknown =>
   typeof value == 'string'
     ? clip(value, most)
     : Array.isArray(value)
-    ? value.map((v) => clipped(v, most))
+    ? value.slice(0, items).map((v) => clipped(v, most, items))
     : value && typeof value == 'object'
     ? Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [k, clipped(v, most)]),
+      Object.entries(value).map(([k, v]) => [k, clipped(v, most, items)]),
     )
     : value
 
 let bytes = (value: unknown) =>
   new TextEncoder().encode(JSON.stringify(value)).length
 
+// Long text goes first; a result still too large after that is made of many
+// short items (an audit's findings on a large page), so its lists go next.
+let CUTS: [number, number][] = [
+  [100_000, Infinity],
+  [10_000, Infinity],
+  [2_000, Infinity],
+  [500, 10_000],
+  [100, 1_000],
+  [100, 100],
+  [100, 10],
+  [100, 0],
+]
+
 /** `head` cut to fit a header with room to spare for a note: past the wire's
- * limit, every string is cut to the longest of a few lengths that fits.
- * `cut` names the top-level fields that were shortened. */
+ * limit, every string is cut, and then every list, to the longest of a few
+ * lengths that fits. `cut` names the top-level fields that were shortened. */
 export let fitted = <H extends object>(head: H): { head: H; cut: string[] } => {
   let room = MAX_HEAD - 64 * 1024
   if (bytes(head) <= room) return { head, cut: [] }
   let fit = head
-  for (let most of [100_000, 10_000, 2_000, 500, 100]) {
-    fit = clipped(head, most) as H
+  for (let [most, items] of CUTS) {
+    fit = clipped(head, most, items) as H
     if (bytes(fit) <= room) break
   }
   let was = head as Record<string, unknown>
