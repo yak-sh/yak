@@ -5670,18 +5670,25 @@ let binding = (s: Select, ctx: Ctx): Select =>
 
 // What a substring index finds for a `~=` test of one stored property (an
 // extension's `contains`): the owners whose text may hold the needle, and
-// whether they are few enough to drive a read.
+// whether they are few enough to drive a read. A text equal to a value holds
+// it, so an equality no index of its own seeks is found the same way:
+// `.content.body="(NO_REPLY)"` read each of an Operator store's 106,515
+// bodies through its address to answer none (bug 8a5a31e1).
 let grams = (
   ctx: Pick<Ctx, 'ext' | 'v' | 'worn'>,
   p: Pred,
 ): Found | undefined => {
+  let [comp, prop] = p.path
+  let op = opOf(p)
   if (
-    p.path.length != 2 || opOf(p) != '~' || !needs('~', p.value) ||
-    p.path[0] == 'entity' || computed(ctx.v, p.path[0])
+    p.path.length != 2 || comp == 'entity' || computed(ctx.v, comp) ||
+    !(op == '~' && needs('~', p.value) ||
+      op == '' && p.value?.kind == 'scalar' && !blank(p.value) &&
+        !ctx.v.indexes(comp).some((i) => i.props[0] == prop))
   ) return
   let needle = flat(p.value)
   for (let e of ctx.ext) {
-    let found = e.contains?.(p.path[0], p.path[1], needle, ctx.worn)
+    let found = e.contains?.(comp, prop, needle, ctx.worn)
     if (found) return found
   }
 }

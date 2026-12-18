@@ -111,6 +111,19 @@ test('what the index finds is still tested', () => {
   ])
 })
 
+test('an equality of a text reads the rows its substring index finds', () => {
+  let { eids, steps } = read('.note.text="Dragon 7 and a Wyrmling" .limit=5')
+  equal(eids, ['n7'])
+  ok(steps < 2_000, `${steps} VM instructions`)
+  equal(read('.note.text="a basilisk" .limit=5').eids, [])
+  // Many hold "Dragon 1" and its trigrams; only one equals it.
+  for (let q of ['Dragon 1', 'dragon 1', 'Dragon 10 on its hoard', 'Dr']) {
+    let all = read(`.note.text="${q}" .limit=4`, true).eids
+    equal(read(`.note.text="${q}" .limit=4`).eids, all, q)
+  }
+  equal(read('.note.text="Dragon 1"').eids, ['n1'])
+})
+
 test('a common needle, a short one, and an index still filling answer as a read of every value does', () => {
   ok(N / 10 < FEW_TEXTS)
   for (let q of ['dragon', 'Dr', 'hoard', 'wyrmling']) {
