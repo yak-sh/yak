@@ -53,7 +53,9 @@ import { named } from '@yaks/session/turn'
 import type { Frame, Line, Ring } from '@yaks/phone'
 import {
   type Backend,
+  type Eagerness,
   first,
+  type Fragment,
   heardAs,
   perSecond,
   type Provider,
@@ -413,7 +415,12 @@ export type Talk = Around & {
     signal?: AbortSignal,
   ) => Promise<ReadableStream<Uint8Array>>
   /** Each line spoken to the caller, or heard from them. */
-  note?: (text: string, said: boolean, key?: string) => Promise<void>
+  note?: (
+    text: string,
+    said: boolean,
+    key?: string,
+    parts?: Fragment[],
+  ) => Promise<void>
   hearing?: Told['hearing']
   /** what is said, one after another, when a caller's turn has had no
    * answer for `wait` milliseconds */
@@ -926,7 +933,7 @@ Delegation policy: Your backend is the Operator's own work, which can do anythin
 // mostly be listening and only responding if mentioned or it's clear he
 // should talk").
 let ROOM = (name: string) =>
-  `Several people talk here, with each other as much as with you, and you are told who starts speaking. Most of what is said is not for you: say nothing and keep listening unless you are named (${name}) or asked something directly. A question put to the room is for the people in it, and news, plans and agreement among them are theirs: hear them, and do the work they ask of you without a word. Someone thinking aloud or telling an idea at length is heard out, never answered sentence by sentence: listen until they hand you the turn. When you answer, answer the one who spoke to you.`
+  `Several people talk here, with each other as much as with you, and you are told who starts speaking. Most of what is said is not for you: say nothing and keep listening unless you are named (${name}) or asked something directly. A question put to the room is for the people in it, and news, plans and agreement among them are theirs: hear them, and do the work they ask of you without a word. Someone thinking aloud or telling an idea at length is heard out, never answered sentence by sentence: listen until they hand you the turn. When you answer, answer the one who spoke to you. When you hand work over, say who asked for it, by name where you know it.`
 
 // What any talking model is told of staying quiet when asked (Jeff,
 // T-3152: "he was incapable of not responding"): everything is still heard,
@@ -1005,7 +1012,13 @@ export let talking = (o: Talking): Call => {
   // line it said is kept once its audio has played (`due`), and the lines
   // after it wait for it, so the chat shows its words as they are heard.
   let time = o.time ?? system
-  let lines: { text: string; said: boolean; key?: string; due?: number }[] = []
+  let lines: {
+    text: string
+    said: boolean
+    key?: string
+    due?: number
+    parts?: Fragment[]
+  }[] = []
   let kept = Promise.resolve()
   let waiting: (() => void) | undefined
   // The keys of its lines kept, whose captions are over.
@@ -1017,7 +1030,7 @@ export let talking = (o: Talking): Call => {
     let at = all || c.over() ? -1 : lines.findIndex((l) => (l.due ?? 0) > now)
     for (let l of lines.splice(0, at < 0 ? lines.length : at)) {
       if (l.key) settled.add(l.key)
-      kept = o.note(l.text, l.said, l.key)
+      kept = o.note(l.text, l.said, l.key, l.parts)
     }
     if (lines.length) {
       waiting = time.after(lines[0].due! - now, () => void keep(false))
@@ -1092,8 +1105,19 @@ export let talking = (o: Talking): Call => {
       if (!asking) activity('listening')
     }
   }
-  let line = (text: string, said: boolean, key?: string) => {
-    lines.push({ text, said, key, ...said ? { due: c.ends() } : {} })
+  let line = (
+    text: string,
+    said: boolean,
+    key?: string,
+    parts?: Fragment[],
+  ) => {
+    lines.push({
+      text,
+      said,
+      key,
+      ...said ? { due: c.ends() } : {},
+      ...parts?.length ? { parts } : {},
+    })
     if (said || o.activity || o.hearing) void keep(false)
   }
   let looks = new Map((o.looks ?? []).map((l) => [l.name, l]))
@@ -1132,13 +1156,13 @@ export let talking = (o: Talking): Call => {
     },
     hearing: o.hearing &&
       ((text, key) => o.hearing!(text && who ? `${who}: ${text}` : text, key)),
-    heard: (text, key) => {
+    heard: (text, key, parts) => {
       latest = text
-      line(who ? `${who}: ${text}` : text, false, key)
+      line(who ? `${who}: ${text}` : text, false, key, parts)
     },
     saying: caption,
-    said: (text) => {
-      line(text, true, saying)
+    said: (text, parts) => {
+      line(text, true, saying, parts)
       saying = undefined
       captions = []
     },
@@ -1522,6 +1546,7 @@ export let calling = async (
       notes?: boolean
       heard?: boolean
       caption?: string
+      parts?: Fragment[]
     },
   ) => {
     let app = ticket.browser?.app
@@ -1540,13 +1565,19 @@ export let calling = async (
     keeping(text, o)
     return noted
   }
-  let transcribed = (text: string, said: boolean, key?: string) => {
+  let transcribed = (
+    text: string,
+    said: boolean,
+    key?: string,
+    parts?: Fragment[],
+  ) => {
     // A line its voice said is captioned under its own key, never none.
     let caption = said && key == undefined ? undefined : captions.get(key)?.line
     if (caption) captions.delete(key)
     return note(text, {
       said,
       ...caption ? { caption } : {},
+      ...parts?.length ? { parts } : {},
       ...!said && others?.heard() ? { heard: true } : {},
     })
   }
@@ -1604,6 +1635,7 @@ export let calling = async (
     words: string[]
     addressed: (words: string) => boolean
     listening?: boolean
+    eagerness?: Eagerness
   } = {
     instructions: [
       instructed(name, setup.duplex, roomTitle, !!ticket.browser),
@@ -1619,7 +1651,8 @@ export let calling = async (
     words: [name],
     addressed: (words) =>
       named(words, [name, 'operator']) || heardAs(words, name),
-    ...ticket.room ? { listening: true } : {},
+    // In a room it chimes in least readily, leaving pauses to the people.
+    ...ticket.room ? { listening: true, eagerness: 'low' as const } : {},
     ...own
       ? {
         backend: {

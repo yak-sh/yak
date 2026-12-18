@@ -606,6 +606,7 @@ test('each way of answering is its model, the talking ones only where their prov
   equal(models(call()), [
     'gpt-realtime-2.1-mini',
     'gpt-realtime-2.1',
+    'gpt-live-1.2',
     'gpt-live-1.1',
     'gpt-live-1',
     'claude-haiku-5-5',

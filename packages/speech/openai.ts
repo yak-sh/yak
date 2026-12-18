@@ -1,10 +1,13 @@
 // OpenAI: gpt-transcribe hears a recording and a call's turns,
 // gpt-realtime-2.1-mini speaks text on a realtime stream, gpt-realtime-2.1
 // and its mini hear and speak in one stream, answering as they go, and
-// gpt-live-1.1 hears and speaks at once, taking its own turns. Every model
+// gpt-live-1.2 hears, sees and speaks at once, taking its own turns. Every model
 // that speaks takes and speaks a telephone's μ-law itself. Prices are
-// its list, 2026-11-05. Its transcription tells no speakers apart: only
-// gpt-4o-transcribe-diarize does, deprecated and never on a stream.
+// its list, 2026-11-05, and GPT-Live's 2026-12-18. Its transcription tells
+// no speakers apart: only gpt-4o-transcribe-diarize does, deprecated and
+// never on a stream. gpt-live-1.2 tells voices apart and hears when it is
+// addressed, but says neither: its transcript deltas carry only words and
+// times, and a delegation only its id.
 // https://developers.openai.com/api/docs/pricing
 // https://developers.openai.com/api/docs/guides/speech-to-text
 // https://developers.openai.com/api/docs/guides/realtime-conversations
@@ -134,7 +137,15 @@ type Event = {
   response?: { usage?: Usage }
   usage?: { type?: string; seconds?: number }
   error?: { message?: string; code?: string }
+  start_ms?: number
+  end_ms?: number
 }
+
+// Where a GPT-Live transcript fragment falls on its session's timeline.
+let timed = (e: Event) =>
+  typeof e.start_ms == 'number'
+    ? { at: { start: e.start_ms, end: e.end_ms ?? e.start_ms } }
+    : {}
 
 let parsed = (data: unknown): Event => {
   try {
@@ -477,10 +488,20 @@ export let OPENAI: Provider = {
   }, {
     // GPT-Live: hears and speaks at once and takes its own turns, and hands
     // what needs tools to the client, whoever runs the call (`delegated`),
-    // whose answer it says in its own words. It has no speeds.
-    models: ['gpt-live-1.1', 'gpt-live-1'],
+    // whose answer it says in its own words. It has no speeds. Billed by
+    // the second: $0.05 a minute of audio on each; gpt-live-1.2 also sees
+    // a caller's camera or screen over WebRTC, $0.07 a minute while they
+    // share it, and $0.02 a minute on standby. Its transcripts name no
+    // speaker: it tells voices apart only inside the model (2026-12-18).
+    // https://developers.openai.com/api/docs/pricing
+    models: ['gpt-live-1.2', 'gpt-live-1.1', 'gpt-live-1'],
     duplex: true,
     perMinute: 0.05,
+    rates: {
+      'gpt-live-1.2': { audio: 0.05, video: 0.07, standby: 0.02 },
+      'gpt-live-1.1': { audio: 0.05 },
+      'gpt-live-1': { audio: 0.05 },
+    },
     voice: 'cedar',
     voices: VOICES,
     speeds: { min: 1, max: 1 },
@@ -490,6 +511,7 @@ export let OPENAI: Provider = {
       session: {
         model: setup.model,
         instructions: setup.instructions,
+        ...setup.eagerness ? { speech_eagerness: setup.eagerness } : {},
         // Its first words are asked for from the start, and again once the
         // session started (`opens`), as OpenAI has a greeting asked for.
         // https://developers.openai.com/api/docs/guides/live-conversations#greet-before-the-caller-speaks
@@ -554,9 +576,9 @@ export let OPENAI: Provider = {
         case 'session.started':
           return [{ ready: true }]
         case 'session.input_transcript.delta':
-          return e.delta ? [{ hearing: e.delta }] : []
+          return e.delta ? [{ hearing: e.delta, ...timed(e) }] : []
         case 'session.output_transcript.delta':
-          return e.delta ? [{ saying: e.delta }] : []
+          return e.delta ? [{ saying: e.delta, ...timed(e) }] : []
         case 'session.output_audio.delta':
           return e.delta ? [{ audio: unbase64(e.delta) }] : []
         // Work its backend does is no one's here but its tools'.

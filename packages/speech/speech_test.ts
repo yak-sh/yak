@@ -1347,6 +1347,47 @@ test('GPT-Live keeps each side’s line whole, however their words interleave', 
   equal(lines, ['said Sure. Keeping it high-level.', 'heard Mm.'])
 })
 
+test('GPT-Live keeps every piece of each side’s line with where it fell, and asks for the eagerness set', async () => {
+  let time = clock()
+  let s = socket()
+  let lines: unknown[] = []
+  let stream = talk({
+    provider: OPENAI,
+    key: 'k1',
+    model: 'gpt-live-1.2',
+    format: MULAW,
+    instructions: 'Be brief.',
+    eagerness: 'low',
+    open: s.open,
+    time,
+    told: {
+      audio: () => {},
+      heard: (text, _, parts) => void lines.push(['heard', text, parts]),
+      said: (text, parts) => void lines.push(['said', text, parts]),
+      call: () => Promise.resolve(''),
+    },
+  })
+  s.fire('open')
+  equal(s.json()[0].session.speech_eagerness, 'low')
+  equal(s.json()[0].session.model, 'gpt-live-1.2')
+  let event = (type: string, delta: string, start_ms: number, end_ms: number) =>
+    s.fire('message', JSON.stringify({ type, delta, start_ms, end_ms }))
+  s.fire('message', JSON.stringify({ type: 'session.started' }))
+  event('session.input_transcript.delta', 'I’d like', 1000, 1400)
+  event('session.output_transcript.delta', 'Sure.', 1300, 1500)
+  event('session.input_transcript.delta', ' to change my booking', 1400, 2600)
+  stream.send(new Uint8Array(6400).fill(0xff))
+  await time.advance(600)
+  equal(lines, [
+    ['said', 'Sure.', [{ text: 'Sure.', start: 1300, end: 1500 }]],
+    ['heard', 'I’d like to change my booking', [
+      { text: 'I’d like', start: 1000, end: 1400 },
+      { text: ' to change my booking', start: 1400, end: 2600 },
+    ]],
+  ])
+  stream.close()
+})
+
 test('GPT-Live keeps its final reply while the caller stays quiet', async () => {
   let time = clock()
   let s = socket()

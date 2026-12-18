@@ -77,6 +77,7 @@ import {
 import { passes } from '@yaks/session/turn'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VoiceLine } from '@yaks/platform/operator-talk'
+import type { Fragment } from '@yaks/speech'
 import { short } from '@yaks/id'
 import { CALLED, channelOf, HEARD, NOTED } from '@yaks/platform/operator-view'
 import { cameBy } from '@yaks/platform/operator-draw'
@@ -4910,6 +4911,7 @@ export let operating = (
           ...o.via ? { via: o.via } : {},
           ...o.app ? { app: o.app } : {},
           ...o.notes ? { notes: true } : {},
+          ...o.parts?.length ? { parts: o.parts } : {},
         },
         $actor: { by: o.said ? space.eid : held.person, via: session },
       },
@@ -5403,6 +5405,8 @@ export type Operator = {
       app?: string
       notes?: boolean
       heard?: boolean
+      /** the pieces its words came in, as the provider sent them */
+      parts?: Fragment[]
     },
   ) => Promise<void>
   /** Take interim text on the same conversation watch as model output. */

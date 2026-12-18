@@ -24,7 +24,7 @@ Deno.test('a phone call bridges PCM and G.711 using only its approved voice setu
   let toVoice: Uint8Array[] = []
   let stopped = 0
   let speak: typeof talk = (setup) => {
-    assertEquals(setup.model, 'gpt-live-1.1')
+    assertEquals(setup.model, 'gpt-live-1.2')
     assertEquals(setup.fallback, false)
     assertEquals(setup.instructions, 'Only the public PR information.')
     assertEquals(setup.tools, undefined)

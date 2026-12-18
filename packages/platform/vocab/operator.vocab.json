@@ -787,6 +787,19 @@
           "$id": "urn:uuid:2eb7a44a-5669-465d-a998-379e4ddf6ce7",
           "type": "boolean",
           "description": "That notes of the call were asked for here, rather than words said on it: when the call ends, the Operator writes them from its lines, kept as a doc that Updates point to (operator-calls.ts `notesOf`)."
+        },
+        "parts": {
+          "$id": "urn:uuid:bf1aae12-8c9e-4425-b008-098af920ccb6",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": { "type": "string" },
+              "start": { "type": "integer" },
+              "end": { "type": "integer" }
+            }
+          },
+          "description": "The pieces the line's words came in, each as the talking model sent it, never merged: its text and, where the model says, where it falls on the call's timeline in milliseconds from the stream's start (@yaks/speech `Fragment`). The line's speaker is `said`; a later display regroups captions from these."
         }
       }
     },

@@ -13,7 +13,7 @@ argument; nothing here reads the environment.
   gpt-realtime-2.1-mini speaks, reading a line aloud on a realtime stream (a
   file comes as a WAV of its 24 kHz PCM, a call's μ-law as it is said),
   gpt-realtime-2.1 and its mini hear and speak in one stream (`talk`), and
-  gpt-live-1 hears and speaks at once, taking its own turns.
+  gpt-live-1.2 hears, sees and speaks at once, taking its own turns.
 - `ELEVENLABS`: Multilingual v2 speaks unless Flash v2.5, v4 Turbo, v3
   Conversational or v4 is asked for, Scribe v2 hears a recording and tells its
   speakers apart, and the account keeps voices of its own, designed from a
@@ -43,7 +43,7 @@ argument; nothing here reads the environment.
 - `speed` is a multiple of the provider's own pace (1 by default), held within
   the `speeds` each provider declares for speaking and for talking
   (`paced(speeds, speed)`): Aura-2 0.7 to 1.5, the realtime models 0.25 to 1.5;
-  gpt-live-1 has only its own.
+  GPT-Live has only its own.
 - `hear({provider, key, audio, type})` answers a recording's `text`, its
   `turns`, its length in `seconds`, and `dollars`. `provider.hear.bytes` is the
   largest recording it hears: 2 GB on Nova-3, whose `audio` may be a stream sent
@@ -116,7 +116,7 @@ argument; nothing here reads the environment.
 - Asked to say given words (`opens`, `say`), a `Turned` model answers with no
   tool, and only its answer plays: gpt-realtime-2.1-mini sometimes says such
   words twice in one response, as a part before its answer and the answer.
-- A `Duplex` one (gpt-live-1, gemini-3.8-live) hears and speaks at once and
+- A `Duplex` one (gpt-live-1.2, gemini-3.8-live) hears and speaks at once and
   takes its own turns: it yields to the caller and waits through their pauses
   itself, and its audio comes as it is said, quiet and all, so nothing here
   stops it, ends a turn or asks for a response. Nothing is sent before its

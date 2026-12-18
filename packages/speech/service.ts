@@ -87,7 +87,7 @@ export let call = async (
         model = speak({
           provider: OPENAI,
           key: line.key,
-          model: line.model ?? 'gpt-live-1.1',
+          model: line.model ?? 'gpt-live-1.2',
           voice: line.voice,
           fallback: false,
           open: (url, { authorization }) =>

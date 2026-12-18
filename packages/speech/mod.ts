@@ -196,8 +196,21 @@ export type Said = {
   /** the response last asked for was refused, one being under way: ask
    * again once it is done */
   busy?: true
+  /** where the words `hearing` or `saying` brought fall on the stream's
+   * timeline, in milliseconds from its start, where the provider says */
+  at?: { start: number; end: number }
   error?: string
 }
+
+/** One piece of a line's transcript as the provider sent it, never merged:
+ * its words, and where they fall on the stream's timeline, in milliseconds
+ * from its start, where the provider says. A later display regroups a
+ * line's pieces from these. */
+export type Fragment = { text: string; start?: number; end?: number }
+
+/** How readily a duplex model starts a reply at a pause: `low` gives the
+ * caller more time, `high` answers sooner. */
+export type Eagerness = 'low' | 'medium' | 'high'
 
 /** What a talk stream is set up with. */
 export type Setup = {
@@ -218,6 +231,9 @@ export type Setup = {
    * through `told.call`; without one, the work goes to whoever runs the
    * call (`told.delegate`) */
   backend?: Backend
+  /** how readily a duplex model replies at a pause, its provider's default
+   * where none is given */
+  eagerness?: Eagerness
 }
 
 /** A larger model a duplex model hands its work to on the provider's side. */
@@ -473,6 +489,9 @@ export type Duplex = {
   duplex: true
   /** what a minute of the stream costs */
   perMinute: number
+  /** what a minute costs on each model, in dollars: of audio, of audio
+   * while the caller shares video, and on standby, where it bills them */
+  rates?: Record<string, { audio: number; video?: number; standby?: number }>
   /** the model asked to say `text` now */
   say: (text: string) => string[]
   /** the model asked for its first words, `text`, once its session started;
@@ -1068,13 +1087,13 @@ export type Talked = {
   /** the caller's words so far in one utterance, empty if discarded */
   hearing?: (text: string, key?: string) => void
   /** what the caller said, once heard */
-  heard?: (text: string, key?: string) => void
+  heard?: (text: string, key?: string, parts?: Fragment[]) => void
   /** audio to play to the caller */
   audio: (bytes: Uint8Array) => void
   /** the model's words so far in one line, as they come */
   saying?: (text: string) => void
   /** what the model said, once said */
-  said?: (text: string) => void
+  said?: (text: string, parts?: Fragment[]) => void
   /** a tool the model asked for, answered with its output */
   call: (name: string, args: string, speaking?: boolean) => Promise<Words>
   /** work a duplex model handed over: what the caller asked, in their
@@ -1296,6 +1315,8 @@ export type Talking = {
   interruptible?: boolean
   /** a duplex model's larger model on the provider's side (`Setup.backend`) */
   backend?: Backend
+  /** how readily a duplex model replies at a pause (`Setup.eagerness`) */
+  eagerness?: Eagerness
   /** words its hearing should expect, such as the names it is called by */
   words?: string[]
   /** whether words heard are said to the model, such as naming it: while it
@@ -1346,6 +1367,7 @@ let setup = (
     : [LISTEN, ...o.listening ? [] : [HUSH], ...o.tools ?? []],
   ...o.opens ? { opens: o.opens } : {},
   ...o.words?.length ? { words: o.words } : {},
+  ...t.duplex && o.eagerness ? { eagerness: o.eagerness } : {},
   ...t.duplex && o.backend
     ? {
       backend: { ...o.backend, instructions: wording(o.backend.instructions) },
@@ -1749,6 +1771,10 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   // and out of step with the audio. And the caller's since the model last
   // handed work over.
   let hearing = '', saying = '', asked = '', latest = ''
+  // The pieces each side's line came in, as the provider sent them.
+  let heardParts: Fragment[] = [], saidParts: Fragment[] = []
+  let part = (text: string, at?: Said['at']): Fragment =>
+    at ? { text, start: at.start, end: at.end } : { text }
   // Whether the caller made a sound since the model last began to, and for
   // how many seconds they have been quiet.
   let spoke = false, quiet = 0, interrupted = false
@@ -1767,8 +1793,10 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     cancelHeard?.()
     cancelHeard = undefined
     let text = hearing.trim()
-    hearing = ''
-    if (text) o.told.heard?.(text), asked += ' ' + text, latest = text
+    let parts = heardParts
+    hearing = '', heardParts = []
+    if (text) o.told.heard?.(text, undefined, parts)
+    if (text) asked += ' ' + text, latest = text
   }
   let heardPause = () => {
     if (!hearing || quiet < QUIET) return
@@ -1779,10 +1807,11 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     cancelSaid?.()
     cancelSaid = undefined
     let line = saying.trim()
-    saying = ''
+    let parts = saidParts
+    saying = '', saidParts = []
     if (!line) return
     let text = spokenProse(line)
-    if (text) o.told.said?.(text)
+    if (text) o.told.said?.(text, parts)
     o.told.done?.()
   }
   // GPT-Live has no transcript-done event. A reply can end with silence
@@ -1832,6 +1861,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       if (x.ready) held = undefined
       if (x.hearing) {
         hearing += x.hearing
+        heardParts.push(part(x.hearing, x.at))
         o.told.hearing?.(hearing)
         heardPause()
         if (spoke && !interrupted && meant(hearing) >= OVER) {
@@ -1841,6 +1871,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       }
       if (x.saying) {
         saying += x.saying
+        saidParts.push(part(x.saying, x.at))
         o.told.saying?.(saying)
         spokenPause()
       }
@@ -1919,7 +1950,8 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   let s = opened()
   let spent = () => {
     let seconds = bytes / perSecond(format)!
-    return { seconds, dollars: seconds / 60 * t.perMinute + backed }
+    let rate = t.rates?.[set.model]?.audio ?? t.perMinute
+    return { seconds, dollars: seconds / 60 * rate + backed }
   }
   if (o.opens) t.opens(o.opens).forEach(send)
   return {

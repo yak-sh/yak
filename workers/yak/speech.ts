@@ -159,6 +159,7 @@ export type Way = { model: string; about: string }
 // https://developers.openai.com/api/docs/models/all
 // https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini
 // https://developers.openai.com/api/docs/models/gpt-realtime-2.1
+// https://developers.openai.com/api/docs/models/gpt-live-1.2
 // https://developers.openai.com/api/docs/models/gpt-live-1.1
 // https://developers.openai.com/api/docs/models/gpt-live-1
 // gpt-realtime-1.5 is left out: it does not reason, and a realtime session
@@ -178,9 +179,14 @@ let WAYS: Way[] = [
       'The larger realtime model: a little slower than the mini, better with harder requests, letters and numbers, and noise. Audio $32 in, $64 out per 1M tokens. OpenAI’s voices only.',
   },
   {
+    model: 'gpt-live-1.2',
+    about:
+      'Listens while it talks, so you can cut in or stop to think; tells several speakers apart, hears when it is addressed, and can see a shared camera or screen. $0.05 a minute, $0.07 while video is shared, the backend billed apart. OpenAI’s voices only, at its own pace.',
+  },
+  {
     model: 'gpt-live-1.1',
     about:
-      'Listens while it talks, so you can cut in or stop to think. Hears more accurately than gpt-live-1. $0.05 a minute, the backend billed apart. OpenAI’s voices only, at its own pace.',
+      'The GPT-Live before 1.2, priced the same for audio: hears and speaks at once, but sees nothing and tells no speakers apart.',
   },
   {
     model: 'gpt-live-1',
