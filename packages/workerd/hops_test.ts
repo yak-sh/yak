@@ -10,6 +10,7 @@ import {
   counts,
   elapsed,
   forget,
+  heard,
   holding,
   hop,
   recall,
@@ -238,4 +239,25 @@ test('a traced request keeps each wait it made, what it asked and when', async (
     [['directory_wait', '/query'], ['vault_wait', undefined]],
   )
   assertEquals(spansOf(seen).every(([, at, ms]) => at >= 0 && ms >= 0), true)
+})
+
+test('arrival waits a store names are traced where heard, and its other waits only summed', async () => {
+  let tally: Tally = new Map()
+  traced(tally)
+  await tallying(tally, () => {
+    heard(
+      'serve_wait=4,arrive_wait=900,arrive_confirming_wait=700',
+      'yak/platform /query',
+    )
+    return Promise.resolve()
+  })
+  assertEquals(tally.get('serve_wait'), 4)
+  assertEquals(tally.get('arrive_wait'), 900)
+  assertEquals(
+    spansOf(tally).map(([name, , ms, what]) => [name, ms, what]),
+    [
+      ['arrive_wait', 900, 'yak/platform /query'],
+      ['arrive_confirming_wait', 700, 'yak/platform /query'],
+    ],
+  )
 })

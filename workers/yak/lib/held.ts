@@ -172,3 +172,33 @@ export let lateness = (sent: number, born: number, received: number) => {
   let unborn = Math.min(arrived, Math.max(0, born - (received - arrived)))
   return { arrived, unborn, late: arrived - unborn }
 }
+
+/**
+ * How much of the window from `from` to `to` the spans cover between them,
+ * each counted once where they overlap. A span with no `to` is still under
+ * way, and covers up to the window's end.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(covered([{ from: 0, to: 400 }, { from: 300, to: 700 }], 100, 1000), 600)
+ * assertEquals(covered([{ from: 900 }], 0, 1000), 100)
+ * assertEquals(covered([{ from: 0, to: 50 }], 100, 1000), 0)
+ * ```
+ */
+export let covered = (
+  spans: readonly { from: number; to?: number }[],
+  from: number,
+  to: number,
+): number => {
+  let parts = spans
+    .map((s) => [Math.max(from, s.from), Math.min(to, s.to ?? to)])
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0])
+  let total = 0, end = from
+  for (let [a, b] of parts) {
+    if (b <= end) continue
+    total += b - Math.max(a, end)
+    end = b
+  }
+  return total
+}

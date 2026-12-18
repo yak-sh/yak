@@ -530,10 +530,12 @@ import {
   stopped,
 } from '@yaks/workerd/defects'
 import { standing, tagged } from '@yaks/workerd/waits'
-import { held, lateness, type Ran } from './lib/held.ts'
+import { covered, held, lateness, type Ran } from './lib/held.ts'
 import { mask } from '@yaks/query/core'
 import {
   apart,
+  ARRIVE,
+  ARRIVE_CONFIRMING,
   elapsed,
   heavy,
   hop,
@@ -687,6 +689,8 @@ let SLOW_TOLD = 5_000
 // The wait for the storage to confirm a directory write, which `#slow`
 // leaves out of the object's hold.
 let CONFIRM_WAIT = 'apply_confirm_wait'
+// How many of those waits the object remembers, for `covered`.
+let CONFIRMED = 64
 let BUSY = 10_000
 
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
@@ -1239,6 +1243,9 @@ export class Store extends Durable {
   // storage's that its write is durable, and the serving copy's that it holds
   // the revision answered (`#confirming`).
   #confirms = new WeakMap<Ran, number>()
+  // When this object lately waited on those confirmations, so a request that
+  // arrived late says how much of its lateness overlapped one (`#door`).
+  #confirmed: { from: number; to?: number }[] = []
   // When this object last said a request was held, so the requests queued
   // behind one stall say it once.
   #slowSaid = -Infinity
@@ -6829,6 +6836,20 @@ export class Store extends Durable {
     this.#pending = new Map()
     for (let [name, value] of probe) hop(name, value, tally)
     waited(tally, waking, woke, this.#now())
+    // How late the request arrived past this object's start, and how much of
+    // that overlapped a write's confirmation, beside its answer (`x-yak-waits`):
+    // a caller's slow turn says the store stood still, and on what, with no
+    // join to Workers Logs (bug bdf40021, T-7986).
+    let { late } = lateness(
+      Number(request.headers.get(SENT) ?? NaN),
+      this.#born,
+      woke,
+    )
+    if (late > 0) {
+      hop(ARRIVE, late, tally)
+      let confirming = covered(this.#confirmed, woke - late, woke)
+      if (confirming > 0) hop(ARRIVE_CONFIRMING, confirming, tally)
+    }
     let run = () =>
       tallying(tally, async () => {
         let base = request.headers.get('x-yak-base-release')
@@ -8377,9 +8398,12 @@ export class Store extends Durable {
   // `#slow` leaves out of the object's hold: the object is free meanwhile.
   async #confirming<T>(work: () => T | Promise<T>): Promise<T> {
     let at = this.#now(), doing = this.#doing.getStore()
+    let span: { from: number; to?: number } = { from: at }
+    if (this.#confirmed.push(span) > CONFIRMED) this.#confirmed.shift()
     try {
       return await work()
     } finally {
+      span.to = this.#now()
       if (doing) {
         let before = this.#confirms.get(doing) ?? 0
         this.#confirms.set(doing, before + this.#now() - at)

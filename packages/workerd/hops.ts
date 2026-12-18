@@ -315,11 +315,28 @@ export let printable = (text: string): string =>
 /** The header a store's answer names its waits in, `name=ms,…`. */
 export let WAITS = 'x-yak-waits'
 
-/** The waits a store's answer names, onto this request's tally. */
-export let heard = (header: string | null): void => {
+/** How late a request reached the store that answered it, past any start:
+ * time it waited behind the store's other work or the runtime holding it. */
+export let ARRIVE = 'arrive_wait'
+
+/** The part of {@link ARRIVE} the store spent confirming a write's
+ * durability, which the runtime holds its other requests behind. */
+export let ARRIVE_CONFIRMING = 'arrive_confirming_wait'
+
+// The waits a store names that are traced as spans where they are heard, so a
+// turn part's stages say them (operator-timing.ts `waitedSince`): the others
+// are already inside the round trip's own span.
+let ARRIVALS = new Set([ARRIVE, ARRIVE_CONFIRMING])
+
+/** The waits a store's answer names, onto this request's tally; its
+ * arrival waits are traced too, as having ended now, with `what` it asked. */
+export let heard = (header: string | null, what?: string): void => {
+  let tally = here.getStore()
   for (let said of header?.split(',') ?? []) {
     let [name, ms] = said.split('=')
-    if (name?.endsWith('_wait') && /^\d+$/.test(ms ?? '')) hop(name, Number(ms))
+    if (!name?.endsWith('_wait') || !/^\d+$/.test(ms ?? '')) continue
+    hop(name, Number(ms), tally)
+    if (ARRIVALS.has(name)) trace(tally, name, Date.now() - Number(ms), what)
   }
 }
 
