@@ -180,7 +180,13 @@ export let routes = (
             words,
             new Date(begun).toISOString(),
           )
-        rearm()
+        // Only a recall that read the screens keeps them warm: a skipped
+        // prompt (a notice, or too few words to search) read nothing, and
+        // putting the warming off for it let the screens go cold. Three
+        // skipped prompts after a recall at 21:25:12Z pushed the warming to
+        // 21:32:53Z, and the prompt at 21:31:08Z, 5 min 56 s after the last
+        // read, recalled nothing in 700 ms (bug 672b794e).
+        if (recalled.attempted) rearm()
         let ms = Math.max(0, Math.round(clock.now() - begun))
         let text = [
           promptContext(event, host.tailText),

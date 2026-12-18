@@ -166,6 +166,21 @@ test('a web with no prompt for a while recalls once more, until it stops', async
   await time.advance(1)
   await time.advance(0)
   equal(asked, 4)
+  // A prompt that recalls nothing reads nothing: the warming keeps its time.
+  await time.advance(REWARM - 1)
+  await hook.handle(
+    new Request(`http://localhost${PATH}`, {
+      method: 'POST',
+      body: JSON.stringify({
+        hook_event_name: 'UserPromptSubmit',
+        prompt: '<task-notification>done</task-notification>',
+      }),
+    }),
+  )
+  equal(asked, 4)
+  await time.advance(1)
+  await time.advance(0)
+  equal(asked, 5)
   stopping.abort()
   equal(time.pending(), 0)
 })
