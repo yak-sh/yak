@@ -488,22 +488,49 @@ let admissionOf = (headers: Headers) => {
   return SOMEONE.some((header) => headers.has(header)) ? 'scoped' : 'anonymous'
 }
 
+// What a reader holds that only adds to what it is shown: the browser whose
+// own rows it reads (`via`), the visit it stands on, and its level
+// (@yaks/member `personal`, `privacy`). An answer drawn without them is part
+// of what such a reader may see, so the kept one may stand in for theirs. Their
+// own answer is never kept, since it can hold their browser's rows: the door
+// keeps the read drawn without them instead (`anonymously`).
+let INSTRUMENT = ['x-yak-via', 'x-yak-visit', 'x-yak-role']
+
+/** Whether a read whose answer may be kept carries a reader's instrument, so
+ * that what is kept must be drawn without it ({@link anonymously}). */
+let instrumented = (req: Request) =>
+  INSTRUMENT.some((header) => req.headers.has(header))
+
+/** The read as anybody makes it: the reader's instrument taken off. */
+let anonymously = (req: Request) => {
+  let headers = new Headers(req.headers)
+  for (let header of INSTRUMENT) headers.delete(header)
+  return new Request(req.url, { method: req.method, headers })
+}
+
 /// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-release': '7' } }))?.url -> 'https://yaks.app/_kept/public/jeff%2Frecipes?q=.recipe&release=7&across='
+/// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-release': '7', 'x-yak-via': 'v', 'x-yak-visit': '1', 'x-yak-role': 'viewer' } }))?.url -> 'https://yaks.app/_kept/public/jeff%2Frecipes?q=.recipe&release=7&across='
 /// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe', { headers: { 'x-yak-person': 'p' } })) -> undefined
 /// keptKey('jeff/recipes', new Request('http://store/query?q=.recipe&branch=1', { headers: { 'x-yak-branch': '2' } })) -> undefined
 /** Where the answer to a read of store `name` is kept (`storeOf`'s `kept`),
- * or nothing when the read is someone's: only a read whose answer is the
- * same for anybody who may make it is kept, so a kept answer standing in can
- * show nobody what another may not see, and nobody misses a write of their
- * own, since a read anybody makes carries no writer. The release is in the
- * key, as what a query means is the release's. */
+ * or nothing when the read is someone's: only the answer a read anybody may
+ * make gets is kept, so a kept answer standing in can show nobody what another
+ * may not see. A read that carries only a browser's instrument (an app's
+ * worker serving a signed-out visitor) shares the key, since what anybody sees
+ * is part of what it sees; a kept answer standing in for it can lack a write
+ * its browser made, and `live=1` asks for none. The release is in the key, as
+ * what a query means is the release's. */
 export let keptKey = (name: string, req: Request): Request | undefined => {
   let url = new URL(req.url)
   if (
     req.method != 'GET' || url.pathname != '/query' ||
     url.searchParams.get('live') == '1' || noStore(req)
   ) return
-  if ([...SOMEONE, BRANCH].some((header) => req.headers.has(header))) return
+  if (
+    [...SOMEONE, BRANCH].some((header) =>
+      !INSTRUMENT.includes(header) && req.headers.has(header)
+    )
+  ) return
   // The former keys could hold answers to a browser instrument's queries.
   let key = new URL(`https://yaks.app/_kept/public/${encodeURIComponent(name)}`)
   key.search = url.search
@@ -954,6 +981,16 @@ export let storeOf = (
           wait: KEPT_WAIT,
           clock,
           hold: background,
+          // A reader's own answer can hold its browser's rows: keep the read
+          // as anybody makes it, drawn behind the answer.
+          ...instrumented(req)
+            ? {
+              fill: () =>
+                answer(
+                  cancelled(anonymously(req), AbortSignal.timeout(GRAPH_WAIT)),
+                ),
+            }
+            : {},
           failed: (error) =>
             caught(error, { request: 'kept answers', store: name }),
           stood: (age) =>
@@ -964,7 +1001,7 @@ export let storeOf = (
               {
                 request: `store ${path}`,
                 store: name,
-                admission: 'anonymous',
+                admission: admissionOf(req.headers),
                 kept_age_ms: String(age),
               },
               { fault: STORE_KEPT, level: 'warning' },

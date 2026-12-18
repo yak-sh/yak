@@ -366,9 +366,17 @@ test("a paused store's signed-in read still waits out its deadline", async () =>
   assertEquals([status, reports], [504, [['error', 'signed-in']]])
 })
 
-test('a browser instrument cannot use the anonymous kept-answer path', async () => {
-  let { status, reports } = await pausing({
-    'x-yak-via': 'ada-browser',
-  })
-  assertEquals([status, reports], [504, [['error', 'scoped']]])
+test("a signed-out visitor's read through its browser is answered from the kept answer", async () => {
+  assertEquals(
+    await pausing({
+      'x-yak-via': 'ada-browser',
+      'x-yak-visit': '1',
+      'x-yak-role': 'viewer',
+    }),
+    {
+      status: 200,
+      body: [{ title: 'Soup' }],
+      reports: [['warning', 'scoped']],
+    },
+  )
 })

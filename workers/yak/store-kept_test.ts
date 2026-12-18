@@ -151,7 +151,8 @@ for (let route of ['Site', 'gateway', 'Query Worker'] as const) {
       let [returning] = await run(() =>
         ask(query, { headers: { cookie: cookie! } })
       )
-      equal(returning.status, 504)
+      equal(returning.status, 200)
+      equal(await returning.text(), expected)
       ok(reads.at(-1)!.headers.has('x-yak-via'), 'the returning seal is scoped')
 
       let door = appStore(env.STORE, space, app, env)
@@ -170,6 +171,8 @@ for (let route of ['Site', 'gateway', 'Query Worker'] as const) {
       paused = true
     }
 
+    // Past the gateway's memory of the app's route, which still says public.
+    await time.advance(45_000)
     await dir.stamp({
       entities: [{ entity: { eid: app.eid }, app: { access: 'private' } }],
     })

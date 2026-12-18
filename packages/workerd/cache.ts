@@ -245,6 +245,9 @@ export type Keeping = Shelving & {
   wait: number
   /** told how old, in ms, the kept answer that stood in was */
   stood?: (age: number) => void
+  /** draws the answer kept under the key, when the caller's own may not be
+   * shared: asked only when the key is due, after the caller's 200 */
+  fill?: () => Promise<Response>
 }
 
 /** The header a kept answer says when it was kept with, in ms since the
@@ -287,7 +290,7 @@ export let kept = (
   cache: Stored | (() => Promise<Stored>),
   key: Request,
   draw: (signal: AbortSignal) => Promise<Response>,
-  { hold, failed, clock, patience = GLANCE, wait, stood }: Keeping,
+  { hold, failed, clock, patience = GLANCE, wait, stood, fill }: Keeping,
 ): Promise<Response> => {
   let now = () => (clock ?? system).now()
   let shelf = () =>
@@ -311,12 +314,18 @@ export let kept = (
       if (keptLately.size > 1024) {
         keptLately.delete(keptLately.keys().next().value!)
       }
-      let copy = answer.clone()
+      let copy = fill ? undefined : answer.clone()
       hold(
         (async () => {
-          let body = await copy.arrayBuffer()
+          let keeping = copy ?? await fill!()
+          if (keeping.status != 200) {
+            await keeping.body?.cancel()
+            keptLately.delete(key.url)
+            return
+          }
+          let body = await keeping.arrayBuffer()
           if (body.byteLength > KEPT_SIZE) return
-          let headers = new Headers(copy.headers)
+          let headers = new Headers(keeping.headers)
           headers.set('cache-control', 'public, max-age=86400')
           headers.set(KEPT_AT, String(at))
           headers.delete('set-cookie')

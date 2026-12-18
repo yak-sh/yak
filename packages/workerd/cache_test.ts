@@ -399,3 +399,36 @@ test('an origin that answers in time is its own answer', async () => {
   await k.time.advance(5_000)
   assertEquals(k.ages, [])
 })
+
+test('a read whose own answer may not be shared keeps what fill draws, and is answered from it', async () => {
+  let k = keeping('https://kept.invalid/d')
+  let filled = 0
+  let read = (draw: (signal: AbortSignal) => Promise<Response>) =>
+    kept(
+      {
+        match: (req) => Promise.resolve(k.shelf.get(req.url)?.clone()),
+        put: (req, res) => Promise.resolve(void k.shelf.set(req.url, res)),
+      },
+      new Request('https://kept.invalid/d'),
+      draw,
+      {
+        clock: k.time,
+        wait: 5_000,
+        hold: (work) => k.held.push(work),
+        failed: (error) => {
+          throw error
+        },
+        fill: () => {
+          filled++
+          return Promise.resolve(new Response('anybody'))
+        },
+      },
+    )
+  let own = await read(() => Promise.resolve(new Response('mine')))
+  assertEquals(await own.text(), 'mine')
+  await Promise.all(k.held)
+  assertEquals(filled, 1)
+  let reading = read(k.paused)
+  await k.time.advance(5_000)
+  assertEquals(await (await reading).text(), 'anybody')
+})
