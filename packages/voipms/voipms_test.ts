@@ -272,8 +272,14 @@ test('buying a number already held on the sub-account made for it completes it, 
   assertEquals(asked.includes('orderDID'), false)
 })
 
-// A shop whose search hangs until aborted the first `slow` times it is asked.
-let slowShop = (slow: number) => {
+let FOUND = {
+  status: 'success',
+  dids: [{ did: '2692015487', state: 'MI', ratecenter: 'X', sms: 1 }],
+}
+
+// A shop whose search hangs until aborted the first `slow` times it is asked,
+// and after that answers `after` ms later.
+let slowShop = (slow: number, after = 0) => {
   let time = clock()
   let asked = 0
   let shop = numbers({
@@ -281,10 +287,9 @@ let slowShop = (slow: number) => {
     key: 'k',
     fetch: (_url, init) => {
       if (asked++ >= slow) {
-        return Promise.resolve(Response.json({
-          status: 'success',
-          dids: [{ did: '2692015487', state: 'MI', ratecenter: 'X', sms: 1 }],
-        }))
+        return new Promise((answer) =>
+          time.after(after, () => answer(Response.json(FOUND)))
+        )
       }
       let signal = init!.signal!
       return Promise.resolve(
@@ -297,25 +302,43 @@ let slowShop = (slow: number) => {
       )
     },
   }, time)
-  return { shop, time }
+  return { shop, time, asked: () => asked }
 }
 
-test('a search voip.ms is slow to answer is asked once more, and a second slow answer is Unsent', async () => {
-  let once = slowShop(1)
-  let found = once.shop.find({ area: '269' })
-  await once.time.advance(8_000)
+test('a search voip.ms answers late is waited for, and one it never answers is Unsent without a second asking', async () => {
+  let late = slowShop(0, 12_000)
+  let found = late.shop.find({ area: '269' })
+  await late.time.advance(12_000)
   assertEquals((await found).map((o) => o.number), ['+12692015487'])
 
-  let twice = slowShop(2)
+  let never = slowShop(1)
   let refused = assertRejects(
-    () => twice.shop.find({ area: '269' }),
+    () => never.shop.find({ area: '269' }),
     Unsent,
     'voip.ms is slow to answer searchDIDsUSA',
   )
-  await twice.time.advance(8_000)
-  await twice.time.advance(8_000)
+  await never.time.advance(16_000)
   await refused
-  assertEquals(twice.time.pending(), 0)
+  assertEquals(never.asked(), 1)
+  assertEquals(never.time.pending(), 0)
+})
+
+test('a search voip.ms fails quickly is asked once more in the time left', async () => {
+  let time = clock()
+  let asked = 0
+  let shop = numbers({
+    user: 'u',
+    key: 'k',
+    fetch: () =>
+      Promise.resolve(
+        asked++ ? Response.json(FOUND) : new Response('', { status: 503 }),
+      ),
+  }, time)
+  assertEquals(
+    (await shop.find({ area: '269' })).map((o) => o.number),
+    ['+12692015487'],
+  )
+  assertEquals(asked, 2)
 })
 
 // Time on the test's clock, a second at a time, so what each step starts

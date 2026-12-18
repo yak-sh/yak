@@ -165,11 +165,12 @@ export let REPEATABLE =
 
 /**
  * Every voip.ms call, under one policy: each asking ends by `by` and within
- * {@link CALL}; a {@link REPEATABLE} method that voip.ms is slow to answer,
- * or answers with a 5xx, is asked once more, each asking with half the
- * time. A slow answer is always `Unsent`, for the caller to ask again later:
- * a second one of a repeatable method, and the timeout of any other, which is
- * asked once ({@link TimedOut}). A caller can also ask for a single attempt.
+ * {@link CALL}, the whole of which the first asking may take: voip.ms
+ * often takes five to eight seconds to answer a read, and a slow one is no
+ * faster asked again. A {@link REPEATABLE} method it fails quickly (a 5xx,
+ * unreachable, no status) is asked once more in what is left of that time.
+ * A slow answer is always `Unsent`, for the caller to ask again later. A
+ * caller can also ask for a single attempt.
  */
 export let bounded = (
   request: ReturnType<typeof requester>,
@@ -189,15 +190,14 @@ async (method, params) => {
       cancel()
     }
   }
-  let end = () => Math.min(by, time.now() + CALL)
-  if (!retry || !REPEATABLE.test(method)) return await once(end())
+  let until = Math.min(by, time.now() + CALL)
+  if (!retry || !REPEATABLE.test(method)) return await once(until)
   let slow = (e: unknown) => e instanceof Unsent
-  let last = end()
   try {
-    return await once(Math.min(last, time.now() + CALL / 2))
+    return await once(until)
   } catch (error) {
     if (!slow(error)) throw error
-    return await once(last).catch((again) => {
+    return await once(until).catch((again) => {
       if (!slow(again)) throw again
       throw new Unsent(`voip.ms is slow to answer ${method} right now`)
     })
