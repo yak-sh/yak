@@ -1,6 +1,6 @@
 import * as fs from '@yaks/file/io'
 import { isAbsolute, posix, relative, resolve, sep } from 'node:path'
-import type { Ran, Run } from '@yaks/git/land'
+import { format, type Ran, type Run } from '@yaks/git/land'
 import type { Need } from './landing.ts'
 import {
   type Carried,
@@ -150,18 +150,33 @@ export let saveCarried = async (
   run: Run,
   writer: string,
   source: Awaited<ReturnType<typeof workingSource>>,
+  formatter: Run = format,
 ): Promise<Saved[]> => {
   let sources = await Promise.all(files.map(({ path }) => source?.path(path)))
   let gitFiles = files.flatMap((file, i) => {
     let path = sources[i]
     return path == null ? [] : [{ file, path }]
   })
+  let formatted = new Map<string, string>()
   if (source && gitFiles.length) {
-    await saveInGit(dir, source.root, to, gitFiles, run, writer)
+    formatted = await saveInGit(
+      dir,
+      source.root,
+      to,
+      gitFiles,
+      run,
+      writer,
+      formatter,
+    )
   }
   let disk = files.filter((_, i) => sources[i] == null)
   await writeCarried(dir, disk)
-  return files.map((file, i) => ({ ...file, inGit: sources[i] != null }))
+  return files.map((file, i) => {
+    let content = formatted.get(file.path)
+    return content == null
+      ? { ...file, inGit: sources[i] != null }
+      : { ...file, content, inGit: true }
+  })
 }
 
 let saveInGit = async (
@@ -171,7 +186,8 @@ let saveInGit = async (
   files: { file: Carried; path: string }[],
   run: Run,
   writer: string,
-): Promise<void> => {
+  formatter: Run,
+): Promise<Map<string, string>> => {
   let paths = files.map(({ path }) => path)
   let git = async (...args: string[]) => {
     let r = await run(['--literal-pathspecs', ...args], root)
@@ -235,12 +251,30 @@ let saveInGit = async (
     root,
     files.map(({ file, path }) => ({ ...file, path })),
   )
+  // Formatted as a landing formats, so main's format check passes on what is
+  // carried, and the platform is sent the same text git holds. A formatter
+  // error leaves the file as the platform had it: formatting is an edit.
+  let texts = files.filter(({ file }) => 'content' in file)
+  let formatted = new Map<string, string>()
+  if (texts.length) {
+    let ran = await formatter(texts.map(({ path }) => `./${path}`), root)
+    if (!ran.ok) {
+      console.warn(`${writer}: format ${paths.join(', ')}: ${ran.err.trim()}`)
+    }
+    for (let { file, path } of texts) {
+      let content = await fs.readTextFile(`${root}/${path}`)
+      if ('content' in file && content != file.content) {
+        formatted.set(file.path, content)
+      }
+    }
+  }
   await git('add', '--intent-to-add', '--', ...paths)
   await commit(
     carrying(to, files.map(({ file }) => file), writer),
     paths,
     '--allow-empty',
   )
+  return formatted
 }
 
 /** Git's NUL-delimited batch replies. Blob lengths frame the raw bytes, so

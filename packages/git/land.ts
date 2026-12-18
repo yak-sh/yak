@@ -124,7 +124,10 @@ let execute = async (
 /** Run git without a terminal prompt. */
 export let run: Run = (args, cwd) => execute('git', args, cwd)
 
-let format: Run = async (files, cwd) => {
+/** Format the given checkout-relative paths (`./a.ts`) in `cwd` as a landing
+ * does: Deno, with the checkout's own config; a checkout without one is left
+ * as it is. */
+export let format: Run = async (files, cwd) => {
   try {
     let found = await formatConfig(cwd)
     if (!found) return { ok: true, code: 0, out: '', err: '' }

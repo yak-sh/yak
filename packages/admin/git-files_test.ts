@@ -214,3 +214,41 @@ test('app history names an earlier version that is not UTF-8 by its hash', async
     { sha: await shaOf(fileOf('icon.png', png)) },
   ])
 })
+
+test('a manual push commits carried Git files formatted and returns their bytes', async () => {
+  let root = await fs.makeTempDir()
+  try {
+    let dir = root + '/app'
+    let formats: { files: string[]; cwd: string }[] = []
+    let run: Run = (args) => {
+      let out = args[0] == 'rev-parse' ? root : ''
+      let code = args[0] == 'check-ignore' ? 1 : 0
+      return Promise.resolve({ ok: code == 0, code, out, err: '' })
+    }
+    let formatter: Run = async (files, cwd) => {
+      formats.push({ files, cwd })
+      await fs.writeTextFile(cwd + '/app/seed.json', '[{ "a": 1 }]\n')
+      return { ok: true, code: 0, out: '', err: '' }
+    }
+    await fs.mkdir(dir)
+    let source = await workingSource(dir, run)
+    let saved = await saveCarried(
+      dir,
+      { app: 'demo' },
+      [{ path: 'seed.json', content: '[{"a":1}]' }],
+      run,
+      'test',
+      source,
+      formatter,
+    )
+    equal(formats, [{ files: ['./app/seed.json'], cwd: root }])
+    equal(saved, [{
+      path: 'seed.json',
+      content: '[{ "a": 1 }]\n',
+      inGit: true,
+    }])
+    equal(await fs.readTextFile(dir + '/seed.json'), '[{ "a": 1 }]\n')
+  } finally {
+    await fs.remove(root, { recursive: true })
+  }
+})
