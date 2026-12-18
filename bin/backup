@@ -216,6 +216,10 @@ verified_copy() {
 
 # shellcheck disable=SC2329 # invoked by kept
 squeeze() { zstd -q -T2 --check -c "$1" | paced; }
+# The files beside the databases, as one paced archive: written to staging
+# like every other copy.
+# shellcheck disable=SC2329 # invoked by kept
+tarred() { tar -C "$data" --zstd -cf - "$@" | paced; }
 
 compress_copy() {
   kept "$3.partial" squeeze "$2" || die "$1: compressing the copy failed"
@@ -427,7 +431,7 @@ backup() {
   set --
   for f in $files; do [ ! -e "$data/$f" ] || set -- "$@" "$f"; done
   if [ $# != 0 ]; then
-    kept "$work/night/files.tar.zst" tar -C "$data" --zstd -cf - "$@" ||
+    kept "$work/night/files.tar.zst" tarred "$@" ||
       die "files.tar.zst: tar failed"
     zstd -tq "$work/night/files.tar.zst"
     lap "tar files"
