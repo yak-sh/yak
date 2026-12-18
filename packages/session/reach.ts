@@ -112,6 +112,10 @@ export type Reach = {
    * where the transcript owes one (it is pending); elsewhere what `call`
    * reaches */
   turn?: boolean
+  /** with `turn`: read the turn's context (checkpoint, prompts, window)
+   * whatever the transcript's status, as a new thread given the conversation
+   * so far is sent it (@yaks/spawn `conversation`) */
+  owed?: boolean
   /** a tool call: what a tool reads of the turn it came from (the prompts,
    * the model selection and `sending` in force), but not the window that
    * turn sent */
@@ -1069,7 +1073,7 @@ let read = async (g: Graph, session: Eid, o: Reach): Promise<{
   // A model turn's context is read where a turn is owed: a transcript running
   // its calls, settled, stopped or failed is sent nothing, so its reading is
   // what a tool call's is.
-  if (o.turn && statusOf(await gather()) == 'pending') {
+  if (o.turn && (o.owed || statusOf(await gather()) == 'pending')) {
     let mark = checkpointOf(ordered(held))
     if (mark) {
       // A summary naming no line it replaced through, as a provider's log

@@ -211,6 +211,9 @@ for (let forked of [false, true]) {
     let got = turned(await reach(g, session, { turn: true }))
     let bodies = turned(await reach(g, session, { turn: true, bodies: true }))
     let call = called(await reach(g, session, { call: true }))
+    let owed = view(
+      await reach(g, session, { turn: true, owed: true, bodies: true }),
+    )
     let status = view(await reach(g, session))
     let using = await usingOf(g, session)
     let open = (await openOf(g, session)).map((b) => b.entity.eid).sort()
@@ -220,6 +223,7 @@ for (let forked of [false, true]) {
         assertEquals(got[k], turn[k], k)
       }
       assertEquals(bodies, turn)
+      assertEquals(owed, whole)
       assertEquals(call, called(all))
       assertEquals(
         [status.status, status.open, status.using],

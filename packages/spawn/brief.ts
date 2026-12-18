@@ -7,9 +7,9 @@ import {
   CLAIM,
   compactedContext,
   kindOf,
+  reach,
   textOf,
 } from '@yaks/session'
-import { transcript } from '@yaks/session/transcript'
 import { quotes } from '@yaks/memory'
 
 /** The current task spec, the words it comes from (each memory it cites,
@@ -56,13 +56,17 @@ export let continuing = async (
   )
 
 // A new CLI thread takes over from the graph transcript, using the same
-// checkpoint and suffix the native runner would read.
+// checkpoint and suffix the native runner would read, and reading only those:
+// a transcript of a hundred thousand lines behind a summary read all of them,
+// 800 MB from the disk, to send the few after it (bug 7e1ccec5).
 export let conversation = async (
   g: Graph,
   session: string,
   current: string,
 ): Promise<string> => {
-  let entries = compactedContext(await transcript(g, session))
+  let entries = compactedContext(
+    await reach(g, session, { turn: true, owed: true, bodies: true }),
+  )
   let turns = entries.flatMap<Record<string, unknown>>((b) => {
     if (b.entity.eid == current || b.prompt || b.task_context) return []
     if (b.notice && !b.checkpoint) return []
