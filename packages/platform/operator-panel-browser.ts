@@ -33,6 +33,8 @@ import { pageTalk } from './operator-talk-browser.ts'
 import { turnClock } from './operator-timing-browser.ts'
 import { covers, type Hearing, operatorTalkWords } from './operator-talk.ts'
 import {
+  appPath,
+  fullChatAt,
   type PageContext,
   pageContext,
   PANEL_MESSAGE,
@@ -622,6 +624,16 @@ export let mountPanel = (
     voice?.page(page)
     if (shown && !was && !problem.hidden) readAgain()
     newest()
+  }, { signal: signal.signal })
+  // The header's full chat opens beside the app's page the panel was on. The
+  // frame cannot navigate the page that holds it, so the parent does.
+  doc.addEventListener('click', (event) => {
+    let full = (event.target as Element).closest<HTMLElement>(
+      '[data-panel-full]',
+    )
+    if (!full || !app) return
+    let path = page ? appPath(page.page, app.slug) : undefined
+    post('full', { to: fullChatAt(full.dataset.chat!, path) })
   }, { signal: signal.signal })
   // A link opens in a tab of its own, apart from the space picker's, which
   // opens the chat again in this frame in the space chosen.

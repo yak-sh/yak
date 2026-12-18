@@ -214,6 +214,13 @@ export let operatorCorner = (
       case 'renew':
         launch()
         break
+      case 'full': {
+        // The frame is sandboxed without top navigation, so the page that
+        // holds the pane opens the full chat.
+        let full = new URL(event.data.to, platform)
+        if (full.origin == platform) win.location.assign(full.href)
+        break
+      }
       case 'signin': {
         let signIn = new URL('/login', platform)
         signIn.searchParams.set('return', win.location.href)

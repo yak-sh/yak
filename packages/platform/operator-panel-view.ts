@@ -5,6 +5,7 @@ import {
   Button,
   Dock,
   ErrorNotice,
+  IconButton,
   Notice,
   Sidecar,
   State,
@@ -13,6 +14,8 @@ import {
 } from '@yaks/ui/parts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
+// @ts-types="@yaks/ui/lucide"
+import maximize from 'lucide/dist/esm/icons/maximize-2.mjs'
 
 export let panelStyles: string = `
 body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
@@ -135,7 +138,15 @@ export let panelView = (
           panelLink(true).title,
         ),
       ),
-    closable && h(Sidecar.Head, { title: 'Operator chat' }),
+    closable && h(Sidecar.Head, {
+      title: 'Operator chat',
+      actions: h(IconButton, {
+        of: maximize,
+        label: 'Open full chat',
+        'data-panel-full': '',
+        'data-chat': chat,
+      }),
+    }),
     h(
       Transcript.History,
       { className: 'OperatorPanel_History', id: 'panel-history' },

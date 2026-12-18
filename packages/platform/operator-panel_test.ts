@@ -1,7 +1,13 @@
 // The panel's ticket: carried on every request, renewed once it is spent.
 import { stub } from '@std/testing/mock'
 import { equal, test } from '@yaks/testing'
-import { RENEW_EARLY, screenOf, ticketed } from './operator-panel.ts'
+import {
+  appPath,
+  fullChatAt,
+  RENEW_EARLY,
+  screenOf,
+  ticketed,
+} from './operator-panel.ts'
 
 test('a turn carries a short summary and a page address', () => {
   let id = crypto.randomUUID()
@@ -62,4 +68,16 @@ test('a panel mounted before the page reporter uses its fetch for later reads', 
   equal(asked, [url])
   equal(observed, [[url, 'omit', 'Bearer t']])
   equal(rejected === interrupted, true)
+})
+
+test('the full chat opens the app page the panel was on', () => {
+  equal(appPath('https://a.yaks.app/recipes/', 'recipes'), '')
+  equal(appPath('https://a.yaks.app/recipes/soup/?v=2', 'recipes'), 'soup/?v=2')
+  equal(appPath('https://a.yaks.app/recipes//x', 'recipes'), undefined)
+  equal(appPath('https://a.yaks.app/other/', 'recipes'), undefined)
+  equal(
+    fullChatAt('/a/operator?app=recipes', 'soup/'),
+    '/a/operator?app=recipes&page=soup%2F',
+  )
+  equal(fullChatAt('/a/operator'), '/a/operator')
 })

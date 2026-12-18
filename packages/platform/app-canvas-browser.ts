@@ -59,6 +59,8 @@ let element = (doc: Document, node: ReturnType<typeof appCanvas>) =>
 export type Held = {
   apps: Bundle[]
   making: Bundle[]
+  /** The app's page the full chat was opened at (`?page=`), beneath the app. */
+  page?: string
 }
 
 let radios = (root: Element, name: string) => [
@@ -90,6 +92,15 @@ let addresses = (root: Element) =>
       src: f.getAttribute('src'),
     }]),
   )
+
+/** The frame's address moved to the app's page at `path`: the live app's page
+ * beneath its address, or the draft's page through the preview's `path`. */
+let atPage = (frame: HTMLIFrameElement, path: string) => {
+  let at = new URL(frame.dataset.at!, frame.ownerDocument.baseURI)
+  if (frame.dataset.frame == 'draft') at.searchParams.set('path', path)
+  else at = new URL(path, at)
+  return at.href
+}
 
 /** Draw `root` again from the rows its graph holds; nothing where the app is
  * not among the side's rows. */
@@ -123,6 +134,14 @@ export let drawCanvas = (root: HTMLElement, held: Held): void => {
   if (status && nextStatus) {
     nextStatus.textContent = status.textContent
     nextStatus.hidden = status.hidden
+  }
+  // A full chat opened at a page of the app draws its previews there. The
+  // page is in the drawn frames, not the live ones, so a redraw keeps it.
+  if (held.page != null) {
+    for (let frame of framesIn(drawn)) {
+      frame.dataset.at = atPage(frame, held.page)
+      frame.setAttribute('src', frame.dataset.at)
+    }
   }
   let went = addresses(root)
   morph(root, drawn, KEPT)
@@ -211,6 +230,7 @@ let draftActions = (
 export let bindCanvas = (
   root: HTMLElement,
   graph: Pick<Client, 'watch' | 'mutate'>,
+  page?: string,
 ): () => void => {
   let view = JSON.parse(root.dataset.canvasView!) as CanvasRoot
   let watches = {
@@ -222,6 +242,7 @@ export let bindCanvas = (
     drawCanvas(root, {
       apps: watches.apps.value,
       making: watches.making.value,
+      page,
     })
   let off = all.map((w) => w.subscribe(draw))
   if (root.hasAttribute(OPENING) || all.some((w) => w.value.length)) draw()
@@ -268,6 +289,8 @@ export let canvases = (doc: Document) => {
       stop = bindCanvas(
         root,
         pageGraph([sideWords, appCanvasWords], person),
+        // The app's page the full chat was opened at (`?page=`).
+        URL.parse(doc.URL)?.searchParams.get('page') ?? undefined,
       )
     }
     afterPaint(doc.defaultView, watch)

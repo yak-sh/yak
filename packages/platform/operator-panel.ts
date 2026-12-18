@@ -227,3 +227,23 @@ export let pageContext = (
     ...minted(draft) ? { draft } : {},
   }
 }
+
+/** The path beneath an app's mount (`/<app>/`) that a page address is at:
+ * `recipes/x?y=1` for `https://space.yaks.app/app/recipes/x?y=1`, `''` at
+ * the mount, undefined beyond it. */
+export let appPath = (page: string, app: string): string | undefined => {
+  let url = URL.parse(page)
+  let mount = `/${app}/`
+  if (!url || !url.pathname.startsWith(mount)) return undefined
+  let rest = url.pathname.slice(mount.length)
+  if (rest.startsWith('/')) return undefined
+  return rest + url.search
+}
+
+/** The full Operator chat `chat` with the app's page at `path` open beside
+ * it (`page`), as the address the panel's header opens. */
+export let fullChatAt = (chat: string, path?: string): string => {
+  let url = new URL(chat, 'https://yaks.app')
+  if (path != null) url.searchParams.set('page', path)
+  return url.pathname + url.search
+}
