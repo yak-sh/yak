@@ -396,6 +396,14 @@ let order = async (
   zdr: boolean,
   style?: string,
 ) => {
+  // Drawing holds checkout (./characters.ts `illustrate`), not the
+  // conversation, so it is refused here as a state that will pass.
+  if (chat.drawing) {
+    throw new Refusal(
+      'Your character sheet is still drawing. Order once it appears.',
+      409,
+    )
+  }
   if (!chat.ready) {
     throw new Refusal('Write with Astra before ordering.')
   }
