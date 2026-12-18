@@ -521,7 +521,10 @@ let held = (socket: Socket) => tied(socket, CALL)
 // up before it was answered, whose socket never closes. A browser that gives
 // up its socket before it is answered (End pressed, the page left) leaves
 // one the same way, but it never sent a frame and opens no other: the
-// caller left, and the call ends without a loss. A restarted
+// caller left, and the call ends without a loss. So does a line that went
+// quiet after it said it was put aside (`away`): a browser whose page was
+// hidden, which may stop its microphone (as a phone's browser does), the
+// caller having left the page. A restarted
 // object's wait dies with it; a stream it cannot open again is refused at
 // the door, which reports it.
 let carry = (
@@ -586,12 +589,13 @@ let carry = (
       .finally(finished)
   }
   let again = () => finish('again')
-  let heardAt = time.now(), sent = false
+  let heardAt = time.now(), sent = false, aside = false
   let listening = (ms: number) =>
     later(ms, () => {
       let left = heardAt + (o.quiet ?? QUIET) - time.now()
       if (left > 0) return listening(left)
       if (o.browser && !sent) return finish('left')
+      if (aside) return finish('away')
       lost(new Error(`A call's line went quiet before it ended`))
       finish('quiet')
     })
@@ -605,6 +609,7 @@ let carry = (
     sent = true
     if (draining || over) return
     let frame: Frame = line!.frame(String(event.data))
+    if (frame.away !== undefined) aside = frame.away
     if (frame.audio) hear(frame.audio)
     if (frame.speaker) o.spoke?.(frame.speaker)
     if (frame.stop && o.drain) {

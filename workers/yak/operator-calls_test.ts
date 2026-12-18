@@ -367,6 +367,28 @@ test("a browser's line that never sent a frame was left before it was answered: 
   }
 })
 
+test("a browser's line quiet while its page is hidden ends the call, and nothing is lost", async () => {
+  for (let shown of [false, true]) {
+    let lost: unknown[] = []
+    let time = clock()
+    let c = talkingCall(false, {
+      time,
+      quiet: 10,
+      back: 5,
+      browser: true,
+      report: (e) => void lost.push(e),
+    }, browserLine)
+    c.frame(btoa('ab'.repeat(960)))
+    c.frame('hidden')
+    if (shown) c.frame('shown')
+    await time.advance(10)
+    await c.call.ended
+    equal(c.done[0].ended, shown ? 'quiet' : 'away')
+    await time.advance(5)
+    equal(lost.length, shown ? 1 : 0)
+  }
+})
+
 test('a line opened again for a call ends the one it replaced, which is not lost', async () => {
   let lost: unknown[] = []
   let time = clock()

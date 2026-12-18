@@ -212,6 +212,16 @@ let start = async (
     trigger.ownerDocument.addEventListener('pointerdown', gesture, {
       signal: released.signal,
     })
+    // A hidden page may stop its microphone, as a phone's browser does, and
+    // send nothing until it is shown: the call is told, so that a line quiet
+    // while hidden ends without being reported lost.
+    let doc = trigger.ownerDocument
+    doc.addEventListener('visibilitychange', () => {
+      let hidden = doc.visibilityState == 'hidden'
+      if (live && wire?.readyState == WebSocket.OPEN) {
+        wire.send(hidden ? 'hidden' : 'shown')
+      }
+    }, { signal: released.signal })
     ui.mute.onclick = () => {
       if (!mic) return
       mic.enabled = !mic.enabled

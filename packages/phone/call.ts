@@ -37,6 +37,10 @@ export type Frame = {
   /** who began speaking, as the line knows them: on a line many share, such
    * as a voice room, their account there */
   speaker?: string
+  /** the caller put the line aside (true), or took it up again (false): a
+   * browser whose page was hidden, where the browser may stop its microphone
+   * and so send nothing until the page is shown */
+  away?: boolean
 }
 
 /** How a provider's audio stream speaks: what its frames mean, and the

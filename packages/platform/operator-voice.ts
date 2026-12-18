@@ -76,6 +76,7 @@ export let browserLine: Line = {
   perMinute: 0,
   frame: (data) => {
     if (data == 'end') return { stop: true }
+    if (data == 'hidden' || data == 'shown') return { away: data == 'hidden' }
     if (
       data.length != VOICE_SAMPLES * 2 / 3 * 4 ||
       !/^[A-Za-z0-9+/]+$/.test(data)

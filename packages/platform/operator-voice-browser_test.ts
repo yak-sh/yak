@@ -113,3 +113,29 @@ test('End stops the microphone and the voice and removes the controls at once, l
     b.restore()
   }
 })
+
+test('a hidden page tells the call it is away, and a shown one that it is back', async () => {
+  let b = browser()
+  try {
+    b.trigger.click()
+    await until(() => !!b.socket())
+    b.socket()!.dispatchEvent(
+      new MessageEvent('message', { data: '{"ready":true}' }),
+    )
+    let seen = b.document.defaultView as unknown as typeof globalThis
+    let state = 'hidden'
+    Object.defineProperty(b.document, 'visibilityState', {
+      get: () => state,
+      configurable: true,
+    })
+    b.document.dispatchEvent(new seen.Event('visibilitychange'))
+    state = 'visible'
+    b.document.dispatchEvent(new seen.Event('visibilitychange'))
+    equal(b.did.filter((d) => /^sent (hidden|shown)$/.test(d)), [
+      'sent hidden',
+      'sent shown',
+    ])
+  } finally {
+    b.restore()
+  }
+})
