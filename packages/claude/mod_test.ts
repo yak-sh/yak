@@ -536,6 +536,8 @@ test('a rate limit or server error passes, deferred until a spent window resets;
   assertEquals(after > 590_000 && after <= 600_000, true)
   assertEquals((await failed('server_error')).retry, {})
   assertEquals((await failed('billing_error', spent)).retry, undefined)
+  let signedOut = await failed('authentication_failed')
+  assertEquals([signedOut.code, signedOut.retry], ['no_credential', undefined])
 })
 
 test('a step reading the web is one reply: the CLI runs its web tools, and the reply holds what the model wrote around them', async () => {

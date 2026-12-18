@@ -123,9 +123,11 @@ let said = (i: Item): Item[] =>
 /**
  * A model whose one step is a whole turn ({@link turnOf}) on the machine
  * `reach` finds for it, through its tunnel; each failure of the relay is told
- * to `report`, but a stop its caller asked for and a plan the machine's own
- * account has used up (@yaks/model `spent`): that is the person's allowance
- * met, nothing for this side to fix, and the step falls to the next leg.
+ * to `report`, but a stop its caller asked for, a plan the machine's own
+ * account has used up (@yaks/model `spent`), and a sign-in the machine's
+ * provider no longer holds (`no_credential`): those are the person's
+ * allowance met or their own login to renew, nothing for this side to fix,
+ * and the step falls to the next leg.
  *
  * ```ts
  * import { ModelError } from '@yaks/model'
@@ -135,7 +137,7 @@ let said = (i: Item): Item[] =>
  * let failing = (code: string) =>
  *   machineTurns(() => Promise.reject(new ModelError(code)), (e) => told.push(e.code))
  * let ask = { model: 'm', items: [{ kind: 'user', text: 'Hi' }], tools: [] } as never
- * for (let code of ['limit', 'usage_limit_reached', 'unreachable']) {
+ * for (let code of ['limit', 'usage_limit_reached', 'no_credential', 'unreachable']) {
  *   await failing(code)(ask).catch(() => {})
  * }
  * equal(told, ['unreachable'])
@@ -158,7 +160,10 @@ async (req) => {
     }
     return await forwarding({ fetch }, { path: TURN })(sent)
   } catch (error) {
-    if (error instanceof ModelError && !req.signal?.aborted && !spent(error)) {
+    if (
+      error instanceof ModelError && !req.signal?.aborted && !spent(error) &&
+      error.code != 'no_credential'
+    ) {
       report(error)
     }
     throw error

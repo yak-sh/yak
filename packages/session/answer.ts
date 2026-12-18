@@ -296,10 +296,16 @@ let refusing = (code: string) =>
       : undefined)
 let couldnt = (why: string) => `I couldn't finish this: ${why}.`
 
-/** What a turn ended with in plain words, what went wrong where it did, and
+/** What a turn ended with in plain words, what went wrong where it did, the
+ * provider's code where a refusal ended it (@yaks/model `ModelError`), and
  * whether the host broke it (`broke`): the work stopped before it could
  * finish, on the host's side. */
-export type Reply = { text: string; fault?: string; broke?: true }
+export type Reply = {
+  text: string
+  fault?: string
+  code?: string
+  broke?: true
+}
 
 /** Who a reply's words name: the `host` at fault where something failed,
  * and the assistant answering (`name`). */
@@ -331,6 +337,7 @@ export type Naming = { host?: string; name?: string }
  *   text: "Your request is saved. I couldn't finish the reply on yaks.app." +
  *     ' The people who run yaks.app have been told.',
  *   fault: 'request: 400 tools.26: input_schema does not support oneOf',
+ *   code: 'request',
  *   broke: true,
  * })
  * equal(replyOf([line(3, {
@@ -396,7 +403,12 @@ export let replyOf = (
     : end
     ? broke
     : 'This ended without an answer.'
-  return { text: why + told, fault, ...declined ? {} : { broke: true } }
+  return {
+    text: why + told,
+    fault,
+    ...kind == 'refusal' ? { code } : {},
+    ...declined ? {} : { broke: true },
+  }
 }
 
 /** A transcript's answer as its turn ends: the {@link Reply}, the newest

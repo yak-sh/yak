@@ -48,7 +48,8 @@ this adapter; durable submission/acknowledgement uses the same model callbacks
 as the HTTP providers. A message the CLI ends with `error: "rate_limit"` or
 `"server_error"` (a 429 or a 5xx) is `busy` and passes, as an API's is: the
 session asks again after a backoff, and where the stream said a plan window is
-spent, defers until it resets, an hour at most. Any other error is the CLI's no
+spent, defers until it resets, an hour at most. A login the CLI no longer holds
+(`"authentication_failed"`) is `no_credential`. Any other error is the CLI's no
 (`claude`).
 
 ## The web

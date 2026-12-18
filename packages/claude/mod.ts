@@ -223,11 +223,17 @@ let PASSING = ['rate_limit', 'server_error']
 // The longest a spent window defers a step: its owner may reset it early.
 let RESET_WAIT = 60 * 60 * 1000
 
+// The CLI's error for a sign-in it no longer holds (an expired or revoked
+// login): the request has no credential (@yaks/model `refused`), which only
+// whoever signs this machine in can fix.
+let SIGNED_OUT = 'authentication_failed'
+
 /**
  * What an assistant frame's `error` comes to. One that passes is `busy`, as an
  * API's 429 or 5xx is (@yaks/anthropic): asked again after a backoff, or, where
  * a window the stream reported is spent, deferred until it resets, an hour at
- * most, spending no attempt. Any other is the CLI's no, `claude`.
+ * most, spending no attempt. A login the CLI no longer holds is
+ * `no_credential`. Any other is the CLI's no, `claude`.
  */
 let refused = (
   frame: Frame,
@@ -238,7 +244,9 @@ let refused = (
   let content = frame.message?.content
   let said = (Array.isArray(content) ? content : [])
     .map((p: Frame) => p.text).filter(Boolean).join('\n') || code
-  let error = !PASSING.includes(code)
+  let error = code == SIGNED_OUT
+    ? new ModelError('no_credential', said)
+    : !PASSING.includes(code)
     ? new ModelError('claude', said)
     : new ModelError('busy', said, resets(limits, now))
   return Object.assign(error, limits.length ? { limits } : {})

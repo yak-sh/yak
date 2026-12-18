@@ -166,8 +166,10 @@ export let turns = (
         (ended?.given.some((b) => b.entity.eid == input) ? ended : undefined)
       if (answer) {
         if (exact?.failed || status == 'failed' || answer.broke) {
+          // The provider's own code goes back where it refused the turn, so
+          // the asking host can tell a sign-in this machine lacks from a fault.
           throw new ModelError(
-            answer.fault ? 'provider' : 'limit',
+            answer.code ?? (answer.fault ? 'provider' : 'limit'),
             answer.fault ?? answer.text,
           )
         }
