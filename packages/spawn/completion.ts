@@ -38,12 +38,16 @@ let str = (v: unknown): string => v == null ? '' : String(v)
 let s = (n: number) => n == 1 ? '' : 's'
 
 /** The subagents a run started that did not settle before it ended, each
- * with its title and the status its entries leave. */
+ * with its title and the status its entries leave. `since` is when the run's
+ * request was made: an operator's session starts thousands of children over
+ * weeks, and reading every one's status for one run's receipt held a worker's
+ * reads for hours (tracker bug 0171159d). */
 export let unfinished = async (
   g: Graph,
   session: string,
+  since?: string,
 ): Promise<{ row: Bundle; status: string }[]> => {
-  let kids = await children(g, session)
+  let kids = await children(g, session, since)
   let said = await Promise.all(kids.map(async (row) => ({
     row,
     status: await entryStatus(g, row.entity.eid),
@@ -134,7 +138,17 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
   let notify = to && g.vocab.comp('knock') ? to : ''
   if (!tasks.length && !notify) return
   let name = human(g.vocab)
-  let cut = await unfinished(g, session)
+  // Only this run's subagents: those started since the request it answered.
+  let through = comp(end, 'ask')?.through
+  let [asked] = through == null || !g.vocab.comp('created')
+    ? []
+    : await g.get([String(through)], ['created'])
+  let since = comp(asked, 'created')?.at
+  let cut = await unfinished(
+    g,
+    session,
+    since == null ? undefined : String(since),
+  )
   let interrupted = row.stop ||
     comp(ending, 'failed')?.reason == 'Asked to stop'
   // A run its plan's limit cut off, with no other account to go on in,

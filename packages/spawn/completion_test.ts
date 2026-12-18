@@ -376,3 +376,40 @@ test('an ended run with a long transcript reports from its newest lines, not all
     ].join('\n\n'),
   )
 })
+
+// An operator's session starts thousands of children over its life; a run's
+// receipt names only those started since the request it answered.
+let earlier = bare([
+  ...rows.map((b) =>
+    b.entity.eid == 'request'
+      ? { ...b, created: { at: '2026-12-17T10:00:00.000Z' } }
+      : b
+  ),
+  ...kid('old', 'An earlier run', { content: { body: 'long ago' } }, {
+    call: { to: 'Bash', args: {} },
+  }).map((b) =>
+    b.entity.eid == 'old'
+      ? { ...b, created: { at: '2026-12-01T10:00:00.000Z' } }
+      : b
+  ),
+  ...kid('busy', 'Build the app', { content: { body: 'build it' } }, {
+    call: { to: 'Bash', args: {} },
+  }).map((b) =>
+    b.entity.eid == 'busy'
+      ? { ...b, created: { at: '2026-12-17T10:05:00.000Z' } }
+      : b
+  ),
+])
+test("a run names only the subagents it started, not an earlier run's", async () => {
+  await complete(earlier, 'child')
+  let [report] = await earlier.read('.comment.target=work&*')
+  equal(
+    (report.doc as { body: string }).body,
+    [
+      `${await name(earlier)} — exited 0, 1 unfinished subagent`,
+      'Its subagents stopped with it, their work unfinished:\n' +
+      `- ${await name(earlier, 'busy')} Build the app (running)`,
+      'Fixed it; checks pass.',
+    ].join('\n\n'),
+  )
+})

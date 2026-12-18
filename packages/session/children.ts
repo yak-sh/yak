@@ -100,9 +100,19 @@ let taskRow = async (
  * its own sources. */
 export let childOf = (call: Eid): Eid => derivedEid(`child:${call}`)
 
-/** Direct children, including forks created by the session tools. */
-export let children = (g: Graph, session: Eid): Promise<Bundle[]> =>
-  Promise.resolve(g.read(line`.spawned.parent=${session}&*`))
+/** Direct children, including forks created by the session tools; with
+ * `since`, only those created at or after it, so a session that has started
+ * thousands over its life is asked about one run's. */
+export let children = (
+  g: Graph,
+  session: Eid,
+  since?: string,
+): Promise<Bundle[]> =>
+  Promise.resolve(g.read(
+    since == null
+      ? line`.spawned.parent=${session}&*`
+      : line`.spawned.parent=${session}&.created.at>=${since}&*`,
+  ))
 
 // How many sessions the cap counts: their number, never their rows.
 let running = async (g: Graph): Promise<number> =>
