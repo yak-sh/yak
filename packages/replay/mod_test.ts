@@ -244,6 +244,7 @@ test('a replay drops what its frame cannot load or run, and keeps the rest', () 
             href: '/ada',
             srcset: '*** **',
             onclick: 'go()',
+            rel: 'preload',
           },
         },
       }],
