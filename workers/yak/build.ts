@@ -1456,14 +1456,17 @@ export class Builder extends Durable {
       // A person's tool call waited seconds behind the alarm's works run
       // back to back (bug c02ee7b4), so the Operator yields between them.
       pause: tick,
-      // Which work held the object: the loop yields a timer tick between
-      // works, so the clock moves at each boundary and a work's span is
-      // its own (bug c02ee7b4).
+      // Which work held the object (bug c02ee7b4). The clock stands still
+      // while a work computes over the object's own SQLite and moves only
+      // when a timer or I/O event runs, so the end is read after a tick:
+      // read at once, a work that only computed measured 0 ms and was never
+      // named, as when one held a person's graph_show 1.9 s (bug e9185374).
       around: async (name, run) => {
         let start = Date.now()
         try {
           return await run()
         } finally {
+          await tick()
           let ms = Date.now() - start
           if (ms >= 500) console.info('yak operator alarm work', { name, ms })
         }
