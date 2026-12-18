@@ -2,7 +2,7 @@ import { platformSpace } from './names.ts'
 import type { Bundle, Comp, Tx } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import { after, together } from '@yaks/fp'
+import { after, each, together } from '@yaks/fp'
 import { line } from '@yaks/query'
 import { ceilings } from './plans.ts'
 import { meteredOf, type MeteredRow } from './meter.ts'
@@ -116,35 +116,40 @@ let offered = (
 // can't leave, and the refusal names it, as does another app's store it
 // still reads. A person's own connection, or another space's, stays where
 // it is.
-let carry = async (tx: Tx, o: Offer, links: Bundle[]) => {
-  let out: Bundle[] = []
-  for (let link of links) {
+let carry = (
+  tx: Tx,
+  o: Offer,
+  links: Bundle[],
+): Bundle[] | Promise<Bundle[]> =>
+  each(links, [] as Bundle[], (out, link) => {
     let eid = id(part(link, 'edge')?.to)
-    let [row, users] = await Promise.all([
-      one(tx, eid),
-      tx.read(line`.edge.to=${eid}&.uses&!trashed`),
-    ])
-    let held = part(row, 'connection')
-    if (part(row, 'app')) {
-      throw new Refused(
-        'Before moving this app, detach the other apps’ stores it uses.',
-      )
-    }
-    if (!held || id(held.owner) != o.from) continue
-    let others = users.filter((u) => id(part(u, 'edge')?.from) != o.app)
-    if (others.length) {
-      throw new Refused(
-        `Another app in this space uses its ${
-          held.integration ?? 'shared'
-        } connection${
-          held.account ? ` (${held.account})` : ''
-        }. Disconnect it from the other app, or connect a separate one, before moving this app.`,
-      )
-    }
-    out.push({ entity: { eid }, connection: { owner: o.to } })
-  }
-  return out
-}
+    return after(
+      together([
+        one(tx, eid),
+        tx.read(line`.edge.to=${eid}&.uses&!trashed`),
+      ]),
+      ([row, users]) => {
+        let held = part(row, 'connection')
+        if (part(row, 'app')) {
+          throw new Refused(
+            'Before moving this app, detach the other apps’ stores it uses.',
+          )
+        }
+        if (!held || id(held.owner) != o.from) return out
+        let others = users.filter((u) => id(part(u, 'edge')?.from) != o.app)
+        if (others.length) {
+          throw new Refused(
+            `Another app in this space uses its ${
+              held.integration ?? 'shared'
+            } connection${
+              held.account ? ` (${held.account})` : ''
+            }. Disconnect it from the other app, or connect a separate one, before moving this app.`,
+          )
+        }
+        return [...out, { entity: { eid }, connection: { owner: o.to } }]
+      },
+    )
+  })
 
 // One person moving an app of theirs to another space they own.
 let moved = (
@@ -192,7 +197,7 @@ let changed = (
       tx.read(line`.edge.from=${o.app}&.uses`),
       tx.read(line`.edge.to=${o.app}&.uses`),
     ]),
-    async (
+    (
       [
         app,
         source,
@@ -204,7 +209,7 @@ let changed = (
         connections,
         attachments,
       ],
-    ): Promise<Bundle[]> => {
+    ): Bundle[] | Promise<Bundle[]> => {
       if (
         !live(app, 'app') || id(part(app, 'app')?.space) != o.from ||
         !live(source, 'space') || !live(target, 'space') ||
@@ -242,70 +247,73 @@ let changed = (
         let use = part(row, 'uses')!
         return use.direct || !use.each && !use.lender
       })
-      let carried = own ? await carry(tx, o, shared) : []
-      if (!own && shared.length) {
-        throw new Refused(
-          'Before transferring this app, detach any stores it uses and disconnect any shared credentials. Personal connections and borrowed integrations can stay.',
+      // Synchronous wherever the storage is: this runs in the directory's
+      // transaction, which on a Durable Object commits when its body returns.
+      return after(own ? carry(tx, o, shared) : [], (carried) => {
+        if (!own && shared.length) {
+          throw new Refused(
+            'Before transferring this app, detach any stores it uses and disconnect any shared credentials. Personal connections and borrowed integrations can stay.',
+          )
+        }
+        let grant = grants[0]
+        let keep = answer == 'accept-with-editor'
+        let prefix = String(
+          part(source, 'space')?.store ?? part(source, 'space')?.slug,
         )
-      }
-      let grant = grants[0]
-      let keep = answer == 'accept-with-editor'
-      let prefix = String(
-        part(source, 'space')?.store ?? part(source, 'space')?.slug,
-      )
-      let former = part(app, 'former')
-      return [
-        {
-          entity: { eid: o.app },
-          app: {
-            space: o.to,
-            // A new owner's space pays for chat only once its owner opts in;
-            // the same owner moving it keeps what they chose.
-            ...(own ? {} : { chat: 'off' }),
-            files: data.files ?? `${prefix}/${slug}`,
-            store: data.store ?? `${part(source, 'space')?.slug}/${slug}`,
-          },
-          former: { slug, slugs: slug },
-          ...(app?.home ? { home: null } : {}),
-        },
-        ...carried,
-        ...attachments.map(({ entity: { eid } }): Bundle => ({
-          entity: { eid },
-          $delete: true,
-        })),
-        ...(grant || keep
-          ? [{
-            entity: {
-              eid: grant?.entity.eid ??
-                derivedEid(`transfer-editor|${o.app}|${o.giver}`),
+        let former = part(app, 'former')
+        return [
+          {
+            entity: { eid: o.app },
+            app: {
+              space: o.to,
+              // A new owner's space pays for chat only once its owner opts in;
+              // the same owner moving it keeps what they chose.
+              ...(own ? {} : { chat: 'off' }),
+              files: data.files ?? `${prefix}/${slug}`,
+              store: data.store ?? `${part(source, 'space')?.slug}/${slug}`,
             },
-            ...(keep
-              ? {
-                grant: {
-                  app: o.app,
-                  person: o.giver,
-                  access: 'editor',
-                  build: true,
-                },
-              }
-              : { $delete: true }),
-          }]
-          : []),
-        {
-          entity: { eid: transfer },
-          ...(own ? { app_transfer: o } : {}),
-          app_transfer_answer: {
-            at,
-            answer,
-            slugs: [
-              ...new Set([
-                slug,
-                ...String(former?.slugs ?? '').split(/\s+/).filter(Boolean),
-              ]),
-            ].join(' '),
+            former: { slug, slugs: slug },
+            ...(app?.home ? { home: null } : {}),
           },
-        },
-      ]
+          ...carried,
+          ...attachments.map(({ entity: { eid } }): Bundle => ({
+            entity: { eid },
+            $delete: true,
+          })),
+          ...(grant || keep
+            ? [{
+              entity: {
+                eid: grant?.entity.eid ??
+                  derivedEid(`transfer-editor|${o.app}|${o.giver}`),
+              },
+              ...(keep
+                ? {
+                  grant: {
+                    app: o.app,
+                    person: o.giver,
+                    access: 'editor',
+                    build: true,
+                  },
+                }
+                : { $delete: true }),
+            }]
+            : []),
+          {
+            entity: { eid: transfer },
+            ...(own ? { app_transfer: o } : {}),
+            app_transfer_answer: {
+              at,
+              answer,
+              slugs: [
+                ...new Set([
+                  slug,
+                  ...String(former?.slugs ?? '').split(/\s+/).filter(Boolean),
+                ]),
+              ].join(' '),
+            },
+          },
+        ]
+      })
     },
   )
 
