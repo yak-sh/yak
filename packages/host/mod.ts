@@ -179,8 +179,14 @@ export interface Host {
    * `graph`'s reads, `search` and `meaning` go through it, the reads once it
    * is `answering` (@yaks/graph `Lent`). */
   reader?: Lent & {
-    /** Committed SQL reads on the reader's connection, when it offers SQL. */
-    statements?: { query: (statement: Stmt) => Row[] | Promise<Row[]> }
+    /** Committed SQL reads on the reader's connection, when it offers SQL;
+     * one asked `first` goes ahead of the reads waiting that were not. */
+    statements?: {
+      query: (
+        statement: Stmt,
+        opts?: { first?: boolean },
+      ) => Row[] | Promise<Row[]>
+    }
     /** Run an admitted read-only tool on the reader's graph. */
     tool?: (name: string, call: Bundle) => Promise<Bundle[]>
     /** Draw a large reply's prose using the reader's graph. */

@@ -37,7 +37,9 @@ export type Reader = Pick<Graph, 'read' | 'rows' | 'get'> & {
   search: Search
   meaning: Meaning
   storage: Committed
-  statements: { query: (stmt: Stmt) => Promise<Row[]> }
+  statements: {
+    query: (stmt: Stmt, opts?: { first?: boolean }) => Promise<Row[]>
+  }
   tool: (name: string, call: Bundle) => Promise<Bundle[]>
   readable: (answer: Bundle[]) => Promise<Bundle[]>
 }
@@ -124,7 +126,9 @@ let shut = (said: string, call: Call, by = asker()): string =>
  * less the time it was blocked on a disk others kept busy, so a busy box makes
  * no read slow: each is told once per box incident (./starvation.ts), a CPU
  * wait only once it is at least the read's own time. One the worker cuts off past its budget (@yaks/sqlite/budget) is a
- * refusal its caller hears, not a failure. */
+ * refusal its caller hears, not a failure. A statement asked `first` (the
+ * journal feed's, which must keep up with what the store keeps) takes the
+ * next free lane, ahead of every waiting read that was not. */
 export let readThread = (
   config: string,
   {
@@ -166,6 +170,8 @@ export let readThread = (
     off: () => void
     /** its caller left; the answer goes nowhere */
     dropped?: boolean
+    /** asked ahead of every read waiting that was not */
+    first?: boolean
     /** when its worker began it (`now`): given it, once started, and what
      * the worker's thread had spent then */
     sent?: number
@@ -397,7 +403,7 @@ export let readThread = (
       })
     }
   }
-  let ask = (call: Call): Promise<unknown> => {
+  let ask = (call: Call, first = false): Promise<unknown> => {
     if (closed) {
       return Promise.reject(new Error(shut('the reader is closed', call)))
     }
@@ -421,9 +427,13 @@ export let readThread = (
         trace: context(),
         asker: asker(),
         off: () => signal?.removeEventListener('abort', cancel),
+        first,
       }
       signal?.addEventListener('abort', cancel, { once: true })
-      waiting.push(job)
+      // A read asked first waits only behind others asked first, in order.
+      let at = first ? waiting.findIndex((j) => !j.first) : -1
+      if (at < 0) waiting.push(job)
+      else waiting.splice(at, 0, job)
       drain()
     })
   }
@@ -447,8 +457,10 @@ export let readThread = (
         ask({ op: 'bindings', args }).then((value) => value as Binding[][]),
     },
     statements: {
-      query: (stmt) =>
-        ask({ op: 'statement', stmt }).then((value) => value as Row[]),
+      query: (stmt, opts) =>
+        ask({ op: 'statement', stmt }, opts?.first).then((value) =>
+          value as Row[]
+        ),
     },
     tool: (name, call) =>
       ask({ op: 'tool', name, call }).then((value) => value as Bundle[]),

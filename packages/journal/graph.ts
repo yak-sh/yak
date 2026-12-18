@@ -57,7 +57,12 @@ export type Bound = {
   vocab: Vocab
   derived?: Derived
   reader?: {
-    statements?: { query: (statement: Stmt) => Row[] | Promise<Row[]> }
+    statements?: {
+      query: (
+        statement: Stmt,
+        opts?: { first?: boolean },
+      ) => Row[] | Promise<Row[]>
+    }
     storage?: { get: Read }
     tool?: (name: string, call: Bundle) => Promise<Bundle[]>
   }
@@ -96,7 +101,11 @@ export let feedFor = (host: Bound): Feed => {
       host,
       found = feedOf({
         rows,
-        read: read && ((s) => read.query(s)),
+        // The feed's reads go ahead of every other read waiting on the
+        // reader: a follower that waits in line behind a host's slow reads
+        // falls past what the feed keeps, and missing commits sends every
+        // consumer to read everything again, which makes the line longer.
+        read: read && ((s) => read.query(s, { first: true })),
         host: logFor(host).host,
       }),
     )

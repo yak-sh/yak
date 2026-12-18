@@ -520,3 +520,32 @@ test('raw storage reads keep their arguments and connection-local revisions dist
     restore()
   }
 })
+
+// The journal feed's statements must keep up with what the feed keeps: one
+// asked first takes the next free lane ahead of reads already waiting.
+test('a statement asked first goes ahead of the reads waiting', async () => {
+  let { workers, restore } = fakes()
+  let reader = readThread('unused.json')
+  try {
+    let busy = [reader.read('.a'), reader.read('.b')]
+    let queued = [reader.read('.c'), reader.read('.d')]
+    let feed = reader.statements.query(
+      { t: 'select', cols: [] } as never,
+      { first: true },
+    )
+    workers[0].answer()
+    await busy[0]
+    assertEquals(workers[0].jobs.at(-1)?.op, 'statement')
+    workers[0].answer()
+    assertEquals(await feed, [])
+    assertEquals(workers[0].jobs.at(-1)?.query, '.c')
+    workers[1].answer()
+    workers[0].answer()
+    await Promise.all([...busy, queued[0]])
+    workers[1].answer()
+    await queued[1]
+  } finally {
+    await reader.close()
+    restore()
+  }
+})
