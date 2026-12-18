@@ -13,7 +13,7 @@
  * @module
  */
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { type Deadline, deadline } from '@yaks/fp'
+import { type Deadline, deadline, system } from '@yaks/fp'
 import { type Built, joined, line, sub } from '@yaks/query'
 import type { Meaning } from '@yaks/host'
 import { HUMAN, human, SHORT } from '@yaks/id'
@@ -324,37 +324,70 @@ export async function earlierAnswer(
   if (tokens.length < 2 && !subject) return emptyRecall()
   let source = { person, name: '', words, before, held: options.held }
   let held: Bundle[] = [], related: Bundle[] = [], grounded: Bundle[] = []
+  // When each part answered, in ms from the start, so a recall that runs out
+  // of its wait says which part it was still waiting on (T-7729): the
+  // deadline alone named none, and each cause was guessed after the fact.
+  let clock = options.clock ?? system
+  let begun = clock.now()
+  let took = new Map<string, number>()
+  let timed = <T>(part: string, p: Promise<T>): Promise<T> =>
+    p.finally(() => took.set(part, Math.round(clock.now() - begun)))
+  let parts = [
+    'name',
+    ...subject ? ['premise'] : [],
+    ...meaning ? ['earlier words ranked'] : [],
+    'earlier words',
+    'memories and decisions',
+  ]
+  let failed = options.failed && ((error: unknown) =>
+    options.failed!(
+      error instanceof Error && error.name == 'TimeoutError' && !error.cause
+        ? Object.assign(error, {
+          cause: new Error(
+            parts.map((p) =>
+              took.has(p)
+                ? `${p} answered at ${took.get(p)} ms`
+                : `${p} still pending`
+            ).join('; '),
+          ),
+        })
+        : error,
+    ))
   // Start the authored premise read before the broader ranking brings in
   // attributed quotations, memories, decisions and designs.
   let focused =
     (subject
-      ? premise(g, theirs(g, source), subject, source)
+      ? timed('premise', premise(g, theirs(g, source), subject, source))
       : Promise.resolve([])).then((rows) => grounded = rows)
   // A reader answers two reads at once (@yaks/cli read_thread.ts). The name's
   // one read is asked first, then the earlier-words search, the slowest of
   // the three, and only then memories, decisions and designs: asked after
   // those two searches, the name waited 355 ms of the 700 for a lane and the
   // earlier-words search started after both had finished (T-7729).
-  let naming = named(g, person, options.name)
+  let naming = timed('name', named(g, person, options.name))
   let relatedWords = async () => {
     let name = source.name = await naming
     let own = theirs(g, source)
     // What the session holds is ranked too and left out after, so the
     // ranking is asked for room beyond it.
     let most = options.held ? 48 : 24
+    let ranking = meaning &&
+      ((w: string, o?: Parameters<Meaning>[1]) =>
+        timed('earlier words ranked', meaning(w, o)))
     related =
-      await nearest(g, meaning, words, own, options.quoted ?? QUOTED, most) ??
+      await nearest(g, ranking, words, own, options.quoted ?? QUOTED, most) ??
         ((await focused).length
           ? []
           : await lexical(g, own, tokens, person, name))
   }
-  let relating = relatedWords()
-  let keeping = naming
-    .then(() => decided(g, words, before, meaning, options.floor))
-    .then((rows) => held = rows)
+  let relating = timed('earlier words', relatedWords())
+  let keeping = timed(
+    'memories and decisions',
+    naming.then(() => decided(g, words, before, meaning, options.floor)),
+  ).then((rows) => held = rows)
   await deadline(
     Promise.all([focused, keeping, relating]),
-    options,
+    { ...options, failed },
     undefined,
     'Earlier words recall',
   )

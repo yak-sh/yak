@@ -437,3 +437,34 @@ test('a design is ranked beside the decisions, nearest first, with its verdict o
     'Print in house → declined',
   ])
 })
+
+test('a recall that runs out of its wait names the parts still pending', async () => {
+  let time = clock(), failures: Error[] = []
+  let ranking = Promise.withResolvers<[]>()
+  let recalled = earlier({
+    ...g,
+    read: () => Promise.resolve([]),
+    get: () => Promise.resolve([]),
+  } as unknown as Graph, {
+    person: 'person',
+    name: 'Ada',
+    words: 'where should attachment files live',
+    before: '2026-02-01T00:00:00Z',
+    wait: 5,
+    clock: time,
+    meaning: (_, opts) =>
+      (opts?.within ?? '').includes('Ada')
+        ? ranking.promise
+        : Promise.resolve([]),
+    failed: (error) => failures.push(error as Error),
+  })
+  await time.advance(5)
+  equal(await recalled, '')
+  equal(failures.map((e) => e.name), ['TimeoutError'])
+  equal(
+    (failures[0].cause as Error).message,
+    'name answered at 0 ms; earlier words ranked still pending; ' +
+      'earlier words still pending; memories and decisions answered at 0 ms',
+  )
+  ranking.resolve([])
+})
