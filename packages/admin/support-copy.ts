@@ -8,7 +8,7 @@
 // himself, or nobody's (a test account, @yaks/platform/bots `testIs`).
 //
 // Each conversation is one mail thread under one subject, the person and what
-// they asked about, and each side of it is one short letter: "Ann: …" for
+// they asked about, and each side of it is one letter carrying the whole message: "Ann: …" for
 // what they said, "We answered: …" for us, the newest saying whether it is
 // settled, each ending with the one link to the conversation. An answer copies
 // whatever of the conversation the owner has not been sent yet, in order, so
@@ -78,9 +78,9 @@ let turns = (t: SupportThread, a: Answered): Turn[] => [
  * it is the newest. */
 export let letter = (t: SupportThread, turn: Turn, newest: boolean) => {
   let said = turn.from == 'person'
-    ? `${named(t).split(' ')[0]}: ${short(turn.words, 300)}`
+    ? `${named(t).split(' ')[0]}: ${turn.words.trim()}`
     : turn.words
-    ? `We answered: ${short(turn.words, 300)}`
+    ? `We answered: ${turn.words.trim()}`
     : ''
   let fixes = (turn.fixes ?? []).map((f) => `Fix: ${f.title ?? f.eid}`)
   let settled = newest && turn.from == 'platform'

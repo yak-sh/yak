@@ -609,7 +609,7 @@ test("each support conversation is copied to the owner as its own thread, both s
     [
       [
         'Ann Lee: Mailbox',
-        `Ann: Mailbox ${'word '.repeat(57)}word…`,
+        `Ann: Mailbox\n${long.trim()}`,
         'Settled.',
       ],
       [
@@ -617,7 +617,7 @@ test("each support conversation is copied to the owner as its own thread, both s
         'Ann: The board scrolls sideways. On my phone.',
         'We answered: Fixed.\n\nStill open.',
         'Ann: Still.',
-        `We answered: ${'word '.repeat(59)}word…\n\nSettled.`,
+        `We answered: ${long.trim()}\n\nSettled.`,
       ],
     ],
   )
