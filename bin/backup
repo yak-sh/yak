@@ -33,23 +33,23 @@
 # integrity_check. A backup that can be quietly incomplete is worse than one a
 # night old.
 #
-# A page copy by bin/copy-db, not VACUUM INTO. VACUUM INTO rebuilds every table
-# and index: on the 10 GB graph it had written 3 GB in 11 minutes, keeping the
-# WAL from resetting the whole time. A copy holds its read transaction for about
-# 11 minutes for the 16 GB graph, at the box's disk cap (bin/limits). After the
-# read transaction closes, SQLite checks and counts the copy while zstd
-# compresses it. Both must finish before upload. If there isn't staging room
-# for both files, SQLite checks, counts and streams pages straight to zstd
-# under the same copy I/O cap. That path holds the live read transaction for
-# longer but only stages the compressed copy. Neither path rebuilds the
-# database and risks hiding damage (T-34578).
+# A page copy, not VACUUM INTO. VACUUM INTO rebuilds every table and index:
+# on the 10 GB graph it had written 3 GB in 11 minutes, keeping the WAL from
+# resetting the whole time. A copy holds its read transaction for about 11
+# minutes for the 16 GB graph, paced by bin/paced.ts (below). After the read
+# transaction closes, SQLite checks and counts the copy while zstd compresses
+# it. Both must finish before upload. If there isn't staging room for both
+# files, SQLite checks, counts and streams pages straight to zstd at the same
+# pace. That path holds the live read transaction for longer but only stages
+# the compressed copy. Neither path rebuilds the database and risks hiding
+# damage (T-34578).
 #
-# The whole run is memory capped (bin/capped, from bin/backup-run.ts), and its disk
-# is capped with the rest of the box's bulk work (bin/limits). A whole night to
-# a local remote took 21 minutes. Its reads of the staging copy on the NVMe
-# mirror have no cap: quick_check reads pages out of order, ZFS reads a whole
-# record for each page that misses its cache, and under a 50 MB/s cap the
-# check of the 22 GB graph ran past the hour (T-5962).
+# The whole run is memory capped (bin/capped, from bin/backup-run.ts), and what
+# it reads off the live graph and writes to staging is paced (paced, below). A
+# whole night to a local remote took 21 minutes. Its reads of the staging copy
+# on the NVMe mirror have no cap: quick_check reads pages out of order, ZFS
+# reads a whole record for each page that misses its cache, and under a 50 MB/s
+# cap the check of the 22 GB graph ran past the hour (T-5962).
 #
 # Cron-safe: fallback tool paths, no interactivity, every failure exits nonzero,
 # which the supervisor reports to the tracker.
@@ -84,7 +84,7 @@ config="${here%/*}/deno.json"
 if [ -z "${YAK_BACKUP_BOUND:-}" ]; then
   exec deno run -A --config "$config" "$here/backup-run.ts" "$@"
 fi
-# Every sqlite3 here, bin/copy-db's too, is the repository's pinned shell
+# Every sqlite3 here is the repository's pinned shell
 # (bin/sqlite.ts), never the machine's: the page stream reads sqlite_dbpage,
 # which a package manager's build can leave out, as Homebrew's 3.55.0 did.
 sqlite=$(deno run -q -A --config "$config" "$here/sqlite.ts" shell) ||
@@ -112,6 +112,17 @@ lap() {
 # Plain output regardless of any ~/.sqliterc. A lock is waited out, not
 # failed on: the server holds one while it starts.
 sq() { sqlite3 -batch -init /dev/null -cmd '.timeout 60000' -noheader -list "$@"; }
+
+# The graph and the staging copies share the NVMe mirror (T-7750), and ZFS does
+# a pool's writes in its own kernel threads, so the cgroup caps bin/limits sets
+# on a block device do not reach them. Every page this run reads off a live
+# database or writes to staging passes through bin/paced.ts at the copies'
+# budget instead. Unpaced, the copy held both yak-work servers' commits 20-47 s
+# in ZFS's cv_wait_common three minutes into the night (bace8585). A pipe that
+# waits paces the reads behind it too.
+pace=${YAK_BACKUP_PACE:-$((30 << 20))}
+# shellcheck disable=SC2329 # invoked in the pipes below
+paced() { deno run -q -A --config "$config" "$here/paced.ts" "$pace"; }
 
 # R2 through rclone's S3 backend, defined here and nowhere else: no rclone.conf
 # is read. The key pair arrives in the environment (bin/backup-run.ts). A
@@ -203,8 +214,11 @@ verified_copy() {
   mv "$2.partial" "$2"
 }
 
+# shellcheck disable=SC2329 # invoked by kept
+squeeze() { zstd -q -T2 --check -c "$1" | paced; }
+
 compress_copy() {
-  kept "$3.partial" zstd -q -T2 --check -c "$2" || die "$1: compressing the copy failed"
+  kept "$3.partial" squeeze "$2" || die "$1: compressing the copy failed"
   verified_copy "$1" "$3" "$(stat -c %s "$2")"
   lap "compress $1"
 }
@@ -232,7 +246,27 @@ stream_pages() (
     '.once check' 'PRAGMA quick_check' \
     '.once count.sql' "$(counter "$1")" \
     '.once db.counts' '.read count.sql' \
-    COMMIT | zstd -q -T2 --check -c
+    COMMIT | paced | zstd -q -T2 --check -c
+)
+
+# Database $1's pages as one read transaction saw them, paced, for a staged
+# copy: the file SQLite's .backup would write, without its unpaced writes.
+# Invoked by kept.
+# shellcheck disable=SC2329
+copy_pages() (
+  path="$data/$1"
+  case "$path" in /*) ;; *) path="$PWD/$path" ;; esac
+  cd "$work" || exit 1
+  "$here/capped" --slice=app-copy.slice \
+    sqlite3 -batch -bail -init /dev/null -readonly -cmd '.timeout 60000' \
+    -noheader -list "$path" \
+    BEGIN \
+    '.once bytes' 'select page_count * page_size from pragma_page_count, pragma_page_size' \
+    '.output /dev/null' \
+    "select writefile('/dev/stdout', data) from (
+      select data from sqlite_dbpage('main') order by pgno limit -1
+    )" \
+    COMMIT | paced
 )
 
 stream_snapshot() {
@@ -260,7 +294,9 @@ snapshot() {
     stream_snapshot "$1"
     return
   fi
-  "$here/copy-db" "$copy" "$data/$1"
+  kept "$copy" copy_pages "$1" || die "$1: copying the pages failed"
+  [ "$(stat -c %s "$copy")" -eq "$(cat "$work/bytes")" ] ||
+    die "$1: the copy is not every page"
   lap "copy $1"
   # SQLite's page walk and zstd's sequential read share this job's I/O and
   # memory limits. Join both before upload or moving failed work to trash.

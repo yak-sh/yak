@@ -1,0 +1,53 @@
+// Copy stdin to stdout at no more than a given number of bytes a second:
+//
+//   bin/paced.ts <bytes per second>
+//
+// bin/backup reads and writes the NVMe mirror through it. ZFS does a pool's
+// I/O in its own kernel threads, so the cgroup caps bin/limits sets (io.max on
+// a block device) never reach it, and ZFS holds every writer on the pool once
+// one has dirtied more than the disks take. Unpaced, the nightly backup's page
+// stream held both yak-work servers' commits 20-47 s in cv_wait_common
+// (bace8585). A pipe that waits paces its producer too, so pacing a page
+// stream also paces the reads behind it.
+
+/// wait(0, 1000, 0) -> 0
+/// wait(5000, 1000, 2000) -> 3000
+/// wait(5000, 1000, 9000) -> 0
+/** The ms to wait once `sent` bytes have gone `elapsed` ms into a run paced
+ * at `rate` bytes a second. */
+export let wait = (sent: number, rate: number, elapsed: number): number =>
+  Math.max(0, sent / rate * 1000 - elapsed)
+
+/// credit(0, 0, 1000, 500) -> 0
+/// credit(0, 1000, 1000, 10_000) -> 8000
+/// credit(8000, 1000, 1000, 9000) -> 8000
+/** When the run counts as having started, `from`, moved forward so a producer
+ * that paused earns at most a second of burst when it resumes. */
+export let credit = (
+  from: number,
+  sent: number,
+  rate: number,
+  now: number,
+): number => Math.max(from, now - 1000 - sent / rate * 1000)
+
+if (import.meta.main) {
+  let rate = Number(Deno.args[0])
+  if (!(rate > 0)) {
+    console.error('usage: bin/paced.ts <bytes per second>')
+    Deno.exit(2)
+  }
+  let buffer = new Uint8Array(1 << 20)
+  let from = performance.now(), sent = 0
+  while (true) {
+    let n = await Deno.stdin.read(buffer)
+    if (n == null) break
+    for (let at = 0; at < n;) {
+      at += await Deno.stdout.write(buffer.subarray(at, n))
+    }
+    let now = performance.now()
+    from = credit(from, sent, rate, now)
+    sent += n
+    let ms = wait(sent, rate, now - from)
+    if (ms >= 10) await new Promise((done) => setTimeout(done, ms))
+  }
+}

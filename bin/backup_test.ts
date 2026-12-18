@@ -131,6 +131,41 @@ test(
 )
 
 test(
+  'a backup with room stages a paced page copy, WAL pages included',
+  async () => {
+    let f = await fixture()
+    let path = `${f.data}/yak.db`
+    let db = new DatabaseSync(path)
+    try {
+      db.exec(`
+        PRAGMA journal_mode=WAL;
+        PRAGMA wal_autocheckpoint=0;
+        CREATE TABLE entity (id INTEGER PRIMARY KEY, body BLOB);
+        INSERT INTO entity VALUES (1, zeroblob(300000));
+        PRAGMA wal_checkpoint(TRUNCATE);
+        UPDATE entity SET body='from WAL' WHERE id=1;
+      `)
+      let backup = await f.run([], 1_000_000)
+      assert(backup.success, text(backup.stderr))
+      assertMatch(text(backup.stdout), /copy yak\.db/)
+      let restored = await f.run(['restore', f.restore], 1_000_000)
+      assert(restored.success, text(restored.stderr))
+      assertEquals(
+        await sqlite(
+          `${f.restore}/yak.db`,
+          'select body from entity; pragma quick_check;',
+        ),
+        'from WAL\nok',
+      )
+    } finally {
+      db.close()
+      await f.close()
+    }
+  },
+  { skip: !supported },
+)
+
+test(
   'a compressed snapshot that reaches the reserve never publishes a night',
   async () => {
     let f = await fixture()
