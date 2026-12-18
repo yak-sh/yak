@@ -16,11 +16,15 @@ import { learn, restarting } from '@yaks/platform/running'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
 import { timedOut } from '@yaks/platform/routes'
-import { tagged, watching } from '@yaks/workerd/waits'
+import { tagged, type Wait, watching } from '@yaks/workerd/waits'
 import { timeLeft } from '@yaks/workerd/fetch'
 
-/** How long before its caller gives up a request answers that it timed out. */
+/** How long before its caller gives up a request answers that it timed out:
+ * a second, or a quarter of what the caller still waits when that is less.
+ * A write an app sent with a second to spare runs in the time it has, rather
+ * than being answered 504 before it starts (bug a90e7ad7). */
 let MARGIN = 1_000
+let margin = (left: number) => Math.min(MARGIN, Math.round(left / 4))
 
 let clock = {
   now: Date.now,
@@ -87,7 +91,55 @@ export let observed = <T>(
   // here with its waits rather than by a caller that saw none of them.
   let most = request == 'Site fetch' ? 20_000 : 50_000
   let left = timeLeft(http)
-  let limit = left == null ? most : Math.max(0, Math.min(most, left - MARGIN))
+  let limit = left == null
+    ? most
+    : Math.max(0, Math.min(most, left - margin(left)))
+  let expired = (
+    ms: number,
+    waits: Wait[],
+    waited: Wait[],
+    timing?: string,
+  ) =>
+    invoke(() => {
+      let tags = {
+        elapsed_ms: String(ms),
+        // What the caller still waited when it sent this: a request that
+        // arrived with no time left times out without running, its time
+        // spent before it came.
+        ...left == null ? {} : { left_ms: String(left) },
+        waiting: tagged(waits, 'handler'),
+        waited: tagged(waited, 'none'),
+        server_timing: timing,
+      }
+      // A request an app's store held for most of its time met that store
+      // stalled: the store's bug, filed with every other door that waited
+      // on it, so this one keeps only stalls in the request's own work.
+      let store = stalledOn(waits, ms)
+      if (store) {
+        defect(Error('The Store did not answer the request in time'), {
+          ...tags,
+          store,
+        }, { fault: STORE_TIMEOUT })
+      } else if (directoryStalled(waits, ms)) {
+        defect(
+          Error('The directory did not answer the request in time'),
+          tags,
+          {
+            fault: DIRECTORY_STALL,
+          },
+        )
+      } else {
+        defect(Error('The request reached its response deadline'), tags, {
+          fault: 'request timeout',
+        })
+      }
+      let response = timedOut(http)
+      if (timing) response.headers.set('server-timing', timing)
+      return response
+    })
+  // A request whose caller has stopped waiting is never run: whatever it did
+  // after its answer, such as reading its body, would fail with no reader.
+  if (limit == 0) return Promise.resolve(expired(0, [], [])) as T
   return watching(
     (signal) =>
       Promise.resolve(
@@ -98,44 +150,7 @@ export let observed = <T>(
         ),
       ) as Promise<Response>,
     limit,
-    (ms, waits, waited, timing) =>
-      invoke(() => {
-        let tags = {
-          elapsed_ms: String(ms),
-          // What the caller still waited when it sent this: a request that
-          // arrived with under MARGIN left times out at once, its time spent
-          // before it came.
-          ...left == null ? {} : { left_ms: String(left) },
-          waiting: tagged(waits, 'handler'),
-          waited: tagged(waited, 'none'),
-          server_timing: timing,
-        }
-        // A request an app's store held for most of its time met that store
-        // stalled: the store's bug, filed with every other door that waited
-        // on it, so this one keeps only stalls in the request's own work.
-        let store = stalledOn(waits, ms)
-        if (store) {
-          defect(Error('The Store did not answer the request in time'), {
-            ...tags,
-            store,
-          }, { fault: STORE_TIMEOUT })
-        } else if (directoryStalled(waits, ms)) {
-          defect(
-            Error('The directory did not answer the request in time'),
-            tags,
-            {
-              fault: DIRECTORY_STALL,
-            },
-          )
-        } else {
-          defect(Error('The request reached its response deadline'), tags, {
-            fault: 'request timeout',
-          })
-        }
-        let response = timedOut(http)
-        if (timing) response.headers.set('server-timing', timing)
-        return response
-      }),
+    expired,
     env.CLOCK,
   ).catch((error) => {
     if (disconnected(error)) return new Response(null, { status: 499 })

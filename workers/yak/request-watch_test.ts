@@ -204,3 +204,32 @@ test('a request standing only on a stalled directory files under the directory s
   equal((f.rows[0][0].error as { fault: string }).fault, 'directory stall')
   directory.resolve(new Response('late'))
 })
+
+test('a request sent with a second left runs in the time it has', async () => {
+  let f = fixture()
+  let result = f.run(
+    'https://checks.yaks.fyi/api/apply',
+    () => Promise.resolve(new Response('applied')),
+    { [TIME_LEFT]: '1000' },
+  )
+  let answer = await result
+  equal([answer.status, await answer.text()], [200, 'applied'])
+  equal(f.rows, [])
+})
+
+test('a request sent with no time left is answered without running', async () => {
+  let f = fixture(), ran = false
+  let answer = await f.run(
+    'https://checks.yaks.fyi/api/apply',
+    () => {
+      ran = true
+      return Promise.resolve(new Response('applied'))
+    },
+    { [TIME_LEFT]: '0' },
+  )
+  equal([answer.status, ran], [504, false])
+  equal(
+    (f.rows[0][0].error as { tags: Record<string, string> }).tags.left_ms,
+    '0',
+  )
+})
