@@ -4,10 +4,9 @@ import { type Clock, sleep, system } from '@yaks/fp'
 import { streamingFetch } from '@yaks/process/http'
 import { CallError } from '@yaks/tools/errors'
 import {
-  BROWSE_REPLY,
   type BrowseFrame,
+  browseReply,
   checkBrowseWaits,
-  waitRoom,
 } from '@yaks/platform/browser-visit'
 import {
   BROWSE_BEAT,
@@ -113,7 +112,7 @@ let screenshots = async (
 }
 
 let waitFor = (asked: Browse) =>
-  15_000 + BROWSE_REPLY + waitRoom({
+  15_000 + browseReply({
     ...asked,
     view: { width: 390, height: 844, wait: 1000, ...asked.view },
   })

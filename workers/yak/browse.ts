@@ -47,7 +47,9 @@ import { system } from '@yaks/fp'
 import { CallError, refused } from '@yaks/tools/errors'
 import { browserRequestId } from '@yaks/trace/browser'
 import {
+  allowed,
   bounded,
+  BROWSE_MOST,
   browsePermissions,
   type BrowseVisit,
   checkBrowseWaits,
@@ -409,6 +411,15 @@ let prepared = async (
     audit: false,
     ...html ? { html } : {},
     ...mockup != null ? { mockup } : {},
+  }
+  if (allowed(visit) > BROWSE_MOST) {
+    return json(
+      400,
+      'browser_steps_too_long',
+      `The visit's steps need more than its ${
+        BROWSE_MOST / 60_000
+      } minutes of browser time. Split the visit.`,
+    )
   }
   if (waiting(visit) >= MOST) {
     return json(

@@ -8,8 +8,8 @@ import { background, caught } from '@yaks/workerd/defects'
 import type { Checked } from '@yaks/platform/preview-audit'
 import {
   bounded,
-  BROWSE_REPLY,
   type BrowseFrame,
+  browseReply,
   BrowserTimeout,
   type BrowserTiming,
   type BrowseVisit,
@@ -19,7 +19,6 @@ import {
   type Reply,
   type Result,
   type Visit,
-  waitRoom,
 } from '@yaks/platform/browser-visit'
 
 import {
@@ -72,9 +71,7 @@ export let seen = async (
     let browser = env.BROWSER
     said = await bounded(
       time,
-      visit.audit === false
-        ? BROWSE_REPLY + waitRoom(visit)
-        : previewReply(visit),
+      visit.audit === false ? browseReply(visit) : previewReply(visit),
       () => 'Waiting for the browser service to answer',
       async (signal) =>
         answered(
@@ -140,7 +137,7 @@ export let browseStream = async (
   let browser = env.BROWSER
   let r = await bounded(
     time,
-    BROWSE_REPLY + waitRoom(visit.head),
+    browseReply(visit.head),
     () => 'Waiting for the browser service to open its stream',
     (signal) =>
       browser.fetch(

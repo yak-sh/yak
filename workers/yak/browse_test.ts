@@ -659,6 +659,20 @@ test('a visit whose requested waits exceed its deadline is refused without openi
   equal(visits.length, seen)
 })
 
+test('a visit whose steps need more than the browse limit is refused without opening a browser', async () => {
+  let seen = visits.length
+  let r = await browse(
+    {
+      url: manage.url,
+      steps: Array.from({ length: 80 }, () => ({ open: '/manage' })),
+    },
+    { cookie: checks.cookie },
+  )
+  equal(r.status, 400)
+  equal((await r.json()).error.code, 'browser_steps_too_long')
+  equal(visits.length, seen)
+})
+
 test('the browse door refuses nonnumeric waits before opening a browser', async () => {
   let seen = visits.length
   for (

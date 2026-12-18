@@ -756,9 +756,12 @@ export let READ = 2_500
 // frame in software, and every DevTools command a tap sends waits for one:
 // a tap on a 3D game took 2.6 to 4.4 s there.
 export let STEP = 4_000
-// The most a visit's work may take: the load and capture, and six steps (an
-// app_preview's most).
+// The most an app_preview's work may take: the load and capture, and six
+// steps (its most). The most a visit's planned waits get, too.
 export let MOST = RENDER + PREVIEW_STEPS * STEP
+// The most a browse visit's work may take, its steps and the pages they open.
+// It stays within the browser session's ten-minute keep-alive.
+export let BROWSE_MOST = 5 * 60_000
 // Allow time for the service binding and serialization outside the visit.
 export let BROWSE_REPLY = OPEN + MOST + READ + RELEASE + 2_500
 
@@ -846,13 +849,25 @@ export let waiting = (
   Math.max(0, view.wait) + steps.reduce((ms, step) => ms + stepWait(step), 0)
 
 /** How long a visit's load, steps and screenshots may take, its planned
- * waits aside. */
+ * waits aside: each step its own time, so a long walk through a page is not
+ * cut short partway. The browse door refuses a visit past
+ * {@link BROWSE_MOST}; an app_preview takes six steps at most.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { allowed, RENDER, STEP } from '@yaks/platform/browser-visit'
+ * let taps = Array.from({ length: 30 }, () => ({ tap: 'button' }))
+ * assertEquals(allowed({ steps: taps }), RENDER + 30 * STEP)
+ * ```
+ */
 export let allowed = ({ steps = [] }: Pick<Visit, 'steps'>): number =>
-  Math.min(
-    MOST,
-    RENDER + steps.length * STEP +
-      steps.filter((s) => 'open' in s).length * LOAD,
-  )
+  RENDER + steps.length * STEP +
+  steps.filter((s) => 'open' in s).length * LOAD
+
+/** How long the kernel waits for yak-browser to answer a browse visit: the
+ * browser's opening, the visit's work and waits, and the reply's way back. */
+export let browseReply = (visit: Pick<Visit, 'view' | 'steps'>): number =>
+  BROWSE_REPLY + waitRoom(visit) + Math.max(0, allowed(visit) - MOST)
 
 /** The time a visit's planned waits get of their own, after the page loads
  * and between its steps, beside the time {@link allowed} its work. */
