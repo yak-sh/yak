@@ -2144,8 +2144,10 @@ export let capture = async (
     if (e instanceof BrowserClosed) {
       return !visit.steps?.some((step) => !('wait' in step || 'shot' in step))
     }
-    return preview && (e instanceof NavigationTimeout ||
-      !opened && e instanceof BrowserTimeout)
+    // A session that never opened ran none of the visit, so any visit may
+    // try a fresh one: Cloudflare's browser is sometimes slow to allocate.
+    if (!opened && e instanceof BrowserTimeout) return true
+    return preview && e instanceof NavigationTimeout
   }
   let result: Omit<Rendered, 'duration'>
   let duration: number

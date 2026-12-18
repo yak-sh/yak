@@ -1443,8 +1443,11 @@ test('an acquisition that answers after the timeout releases its session without
   let time = clock()
   let held: Promise<void>[] = []
   let connects = 0
-  p.browsing.acquire = () =>
-    new Promise((resolve) => time.after(OPEN + 100, () => resolve('late')))
+  let next = 0
+  p.browsing.acquire = () => {
+    let id = `late ${++next}`
+    return new Promise((resolve) => time.after(OPEN + 100, () => resolve(id)))
+  }
   p.browsing.connect = () => {
     connects++
     return Promise.resolve(p.browser)
@@ -1463,11 +1466,50 @@ test('an acquisition that answers after the timeout releases its session without
     Error,
     'Acquiring a browser session timed out',
   )
+  // The first allocation times out and a fresh one is asked for; that one
+  // times out too, and both late sessions are released unconnected.
   await time.advance(OPEN)
+  await time.advance(100)
+  await time.advance(OPEN - 100)
   await failed
   await time.advance(100)
   await Promise.all(held)
-  assertEquals([connects, p.released, time.pending()], [0, ['late'], 0])
+  assertEquals([connects, p.released, time.pending()], [
+    0,
+    ['late 1', 'late 2'],
+    0,
+  ])
+})
+
+test('a browser visit whose first allocation times out opens a fresh session', async () => {
+  let p = page()
+  let time = clock()
+  let held: Promise<void>[] = []
+  let sessions = 0
+  let connections: string[] = []
+  p.browsing.acquire = () =>
+    ++sessions == 1
+      ? new Promise((done) => time.after(OPEN + 100, () => done('slow')))
+      : Promise.resolve('fresh')
+  p.browsing.connect = (id) => {
+    connections.push(id)
+    return Promise.resolve(p.browser)
+  }
+  let running = capture(
+    p.browsing,
+    { url: 'https://x.invalid/', view, audit: false },
+    undefined,
+    time,
+    { hold: (work) => held.push(work) },
+  )
+  await time.advance(OPEN)
+  await time.advance(100)
+  let result = await running
+  await Promise.all(held)
+  assertEquals(result.image, 'png-bytes')
+  assertEquals(connections, ['fresh'])
+  assertEquals(p.released, ['fresh', 'slow'])
+  assertEquals(time.pending(), 0)
 })
 
 test('a stalled connection releases by session ID even when release stalls', async () => {
@@ -1508,12 +1550,22 @@ test('a stalled connection releases by session ID even when release stalls', asy
   await time.advance(CONNECT)
   await time.advance(RELEASE)
   await time.advance(OPEN - acquiring - CONNECT - RELEASE)
+  // Neither session opened, so the visit tries once more on fresh ones.
+  await time.advance(CONNECT)
+  await time.advance(CONNECT)
   await time.advance(0)
   assertEquals(connections.map(([id, stop]) => [id, stop.aborted]), [
     ['session 1', true],
     ['session 2', true],
+    ['session 3', true],
+    ['session 4', true],
   ])
-  assertEquals(released, ['session 1', 'session 2'])
+  assertEquals(released, [
+    'session 1',
+    'session 2',
+    'session 3',
+    'session 4',
+  ])
   assertInstanceOf(failure, BrowserTimeout)
   assertStringIncludes(
     failure.message,
