@@ -39,7 +39,7 @@ import { checkout } from './checkout.ts'
 import { lookup } from 'node:dns/promises'
 import { account } from './account.ts'
 import { rpc, zone } from './api.ts'
-import { homeOf, push, sentTexts, versions } from './push.ts'
+import { fileOf, homeOf, push, sentTexts, versions } from './push.ts'
 import { making } from './make.ts'
 import { type Release, RELEASED } from './released.ts'
 import {
@@ -468,6 +468,7 @@ export let box = (
           earlier: (path) =>
             fileHistory(
               (args) => git(dir, args, stopping),
+              blobs(dir, stopping),
               path,
               source(path),
               sha,
@@ -520,12 +521,11 @@ export let box = (
               `@yaks/admin — landed ${to.space}/${to.app}'s platform ` +
                 `changes as ${landed.slice(0, 8)}`,
             )
-            return await Promise.all(carried.map(async ({ path }) => ({
-              path,
-              content: new TextDecoder('utf-8', { ignoreBOM: true }).decode(
-                await blob(`${landed}:${source(path)}`),
+            return await Promise.all(
+              carried.map(async ({ path }) =>
+                fileOf(path, await blob(`${landed}:${source(path)}`))
               ),
-            })))
+            )
           },
         },
       })

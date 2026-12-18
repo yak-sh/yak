@@ -7,18 +7,21 @@ import {
   type File,
   fileOf,
   type Saved,
+  shaOf,
   type Target,
 } from './push.ts'
+import { decodeBase64 } from './make.ts'
 import { output } from './subprocess.ts'
 
 let text = new TextDecoder()
 
 /** Save the changes a push merged from the platform. */
 export let writeCarried = async (dir: string, files: Carried[]) => {
-  for (let { path, content } of files) {
-    let at = `${dir}/${path}`
+  for (let file of files) {
+    let at = `${dir}/${file.path}`
     await fs.mkdir(posix.dirname(at), { recursive: true })
-    await fs.writeTextFile(at, content)
+    if ('content' in file) await fs.writeTextFile(at, file.content)
+    else await fs.writeFile(at, decodeBase64(file.base64))
   }
 }
 
@@ -71,10 +74,12 @@ export let releaseMessage = async (
     .join('\n\n') || undefined
 }
 
-/** Git's earlier texts and the platform hashes already merged into them. A
- * retry can find its commit even if Git formatted or combined the text. */
+/** Git's earlier texts, the hash of each earlier version that is not UTF-8,
+ * and the platform hashes already merged into them. A retry can find its
+ * commit even if Git formatted or combined the text. */
 export let fileHistory = async function* (
   run: (args: string[]) => Promise<Ran>,
+  read: Blobs,
   path: string,
   file: string,
   at?: string,
@@ -98,8 +103,10 @@ export let fileHistory = async function* (
       let [, sha, name] = /^([a-f0-9]{64}) (.+)$/.exec(source) ?? []
       if (name == JSON.stringify(path)) yield { sha }
     }
-    let shown = await run(['show', `${commit}:${file}`])
-    if (shown.ok) yield shown.out
+    let [bytes] = await read([`${commit}:${file}`])
+    if (!bytes) continue
+    let f = fileOf(path, bytes)
+    yield 'content' in f ? f.content : { sha: await shaOf(f) }
   }
 }
 

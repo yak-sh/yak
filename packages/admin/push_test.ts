@@ -145,6 +145,9 @@ let platform = (
   return { ask, held, deployed, writes, bases, made, lists: () => lists }
 }
 
+// A carried file's text, or its base64 when it is not UTF-8.
+let textOf = (f: Carried) => 'content' in f ? f.content : f.base64
+
 let examples = new Map<string, File>()
 let file = (path: string): File => {
   let saved = examples.get(path)
@@ -902,8 +905,7 @@ let copied = async (
       earlier: async function* () {
         for (let e of earlier) yield text(e)
       },
-      write: (files) =>
-        Promise.resolve(void wrote.push(...files.map((f) => f.content))),
+      write: (files) => Promise.resolve(void wrote.push(...files.map(textOf))),
     },
   })
   let live = (await p.ask('tools/call', {
@@ -995,7 +997,7 @@ let fixed = async (
           yield* git[path] ?? []
         },
         write: (files) => {
-          wrote.push(...files.map(({ path, content }) => ({ path, content })))
+          wrote.push(...files.map(({ from: _, ...f }) => f))
           return Promise.resolve(committed?.(files))
         },
       },
@@ -1044,7 +1046,9 @@ test('a release serves the committed bytes of a platform change', async () => {
     { 'app.ts': 'let version = 1\n' },
     undefined,
     (files) =>
-      files.map((f) => ({ ...f, content: f.content.replace('=', ' = ') })),
+      files.map((f) =>
+        'content' in f ? { ...f, content: f.content.replace('=', ' = ') } : f
+      ),
   )
   assertEquals(await r.read('app.ts'), 'let version = 2\n')
   assertEquals(await r.read('pitch.ts'), 'let pitch = 440\n')
@@ -1148,7 +1152,7 @@ let box = async () => {
           yield committed
         },
         write: (files) =>
-          Promise.resolve(void wrote.push(...files.map((f) => f.content))),
+          Promise.resolve(void wrote.push(...files.map(textOf))),
       },
     })
     return wrote
@@ -1200,4 +1204,46 @@ test('a platform change to bytes a push sent merges against them, key by key', a
     merged,
   ])
   equal(await app.live(), merged)
+})
+
+// An app's icon.png as git keeps it, and the platform's change to it.
+let crescent: File = { path: 'icon.png', base64: 'iVD/' }
+let moth: File = { path: 'icon.png', base64: 'iVD+AQ==' }
+
+let released = async (live: File, ours: File, git: File[]) => {
+  let p = platform({ app: new Map([['icon.png', crescent]]) })
+  if (live != crescent) {
+    await p.ask('tools/call', {
+      name: 'app_files',
+      arguments: { app: 'app', files: [live] },
+    })
+  }
+  let wrote: Carried[] = []
+  let said = await push(p.ask, [ours], { app: 'app' }, {
+    review: false,
+    checkout: {
+      earlier: async function* () {
+        for (let f of git) yield { sha: await digest(f) }
+      },
+      write: (files) => Promise.resolve(void wrote.push(...files)),
+    },
+  })
+  return { said, wrote, writes: p.writes }
+}
+
+test('a release from git carries an icon changed on the platform into git whole and keeps it live', async () => {
+  let r = await released(moth, crescent, [crescent])
+  equal(r.wrote, [{ ...moth, from: await digest(moth) }])
+  equal(r.writes, [['icon.png']])
+  assert(
+    r.said.includes(
+      'icon.png: kept the change made on the platform, in git too',
+    ),
+  )
+})
+
+test('a release over an icon git had replaces it and hands git nothing', async () => {
+  let r = await released(crescent, moth, [crescent])
+  equal(r.wrote, [])
+  equal(r.writes, [['icon.png']])
 })

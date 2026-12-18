@@ -125,7 +125,7 @@ import {
 } from './push.ts'
 import { making } from './make.ts'
 import { registered } from './released.ts'
-import { fileHistory, saveCarried, workingSource } from './git-files.ts'
+import { blobs, fileHistory, saveCarried, workingSource } from './git-files.ts'
 import { errors, tail } from './logs.ts'
 import { observe } from './observed.ts'
 import { buildRead, buildToken } from './built.ts'
@@ -1325,6 +1325,7 @@ export let runs = (
               if (file == null) return
               yield* fileHistory(
                 (args) => run(args, source.root),
+                blobs(source.root, host.stopping),
                 path,
                 file,
               )

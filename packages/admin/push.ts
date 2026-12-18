@@ -27,7 +27,9 @@
 // installed copy carries them, but git does not keep their bytes
 // (apps/.gitignore). A checkout that lacks one leaves the copy the app already
 // holds, so the next release takes it again; only a checkout that has the
-// bytes changes it. The app's own `icon.png` is kept in git like code.
+// bytes changes it. The app's own `icon.png` is kept in git like code, and a
+// change made to it on the platform is carried into git whole: bytes have no
+// lines to merge, so the platform's bytes win.
 //
 // An app that has an `on-release.ts` makes files when it is released
 // (./make.ts): its
@@ -106,8 +108,8 @@ export type PushProgress =
     path: string
   }
 
-/** A text merged into Git, with the hash of the platform text it carried. */
-export type Carried = { path: string; content: string; from?: string }
+/** A file merged into Git, with the hash of the platform file it carried. */
+export type Carried = File & { from?: string }
 
 export type Saved = Carried & { inGit?: boolean }
 
@@ -193,12 +195,13 @@ let bytesOf = (file: File) =>
     ? new TextEncoder().encode(file.content)
     : decodeBase64(file.base64)
 
-let shaOf = async (file: File) => {
-  let hash = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', bytesOf(file)),
-  )
+let sha256 = async (bytes: Uint8Array<ArrayBuffer>) => {
+  let hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('')
 }
+
+/** The sha256 of a file's bytes, as app_files names them. */
+export let shaOf = (file: File): Promise<string> => sha256(bytesOf(file))
 
 let ASSET =
   /\.(pdf|png|jpe?g|gif|webp|avif|ico|ttf|otf|woff2?|mp3|wav|ogg|m4a|mp4|webm)$/i
@@ -398,6 +401,27 @@ let carried = async (
   return merge(path, ours, live.content, base)
 }
 
+// The bytes the app holds at `path` as `sha`, when the platform changed them:
+// bytes git never had and no push from this box sent. Bytes have no lines to
+// merge, so they are carried whole.
+let carriedBytes = async (
+  ask: Ask,
+  at: Record<string, string>,
+  path: string,
+  sha: string,
+  checkout: Checkout,
+  sent?: Sent,
+) => {
+  if (await sent?.has(sha)) return
+  for await (let prior of checkout.earlier(path)) {
+    let had = typeof prior == 'string'
+      ? await shaOf({ path, content: prior })
+      : prior.sha
+    if (had == sha) return
+  }
+  return await heldBytes(ask, at, path)
+}
+
 // Each file the app holds as the platform changed it, merged over the
 // checkout's: one `local` holds with other bytes, or one it lacks that the
 // push would delete.
@@ -419,9 +443,14 @@ let changes = async (
     let mine = ours.get(path)
     if (
       mine
-        ? mine.sha == sha || !('content' in mine.f)
+        ? mine.sha == sha
         : keep.has(path) || pinned(path, keep) || asset(path)
     ) continue
+    if (mine && !('content' in mine.f)) {
+      let bytes = await carriedBytes(ask, at, path, sha, checkout, sent)
+      if (bytes) out.push({ ...fileOf(path, bytes), from: sha })
+      continue
+    }
     let text = mine && 'content' in mine.f ? mine.f.content : ''
     let merged = await carried(ask, at, path, sha, text, checkout, sent)
     if (path == LOCK && compiled && merged?.conflict) {
@@ -600,8 +629,11 @@ let pushing = async (
     : { carry: [], relock: false }
   if (carry.length) {
     let written = await checkout?.write?.(carry)
-    let saved = (written ?? carry)
-      .map(({ path, content }) => ({ path, content }))
+    let saved: File[] = (written ?? carry).map((f) =>
+      'content' in f
+        ? { path: f.path, content: f.content }
+        : { path: f.path, base64: f.base64 }
+    )
     let by = new Map(saved.map((f) => [f.path, f]))
     let had = new Set(local.map((f) => f.path))
     local = [
@@ -642,7 +674,7 @@ let pushing = async (
   // Recorded before any is written, so a push that stops part way still
   // knows the bytes it left as its own.
   await opts.sent?.keep(
-    changed.flatMap((f) => 'content' in f ? [f.content] : []),
+    changed.map((f) => 'content' in f ? f.content : bytesOf(f)),
   )
   let done = 0
   for (let batch of batches(changed)) {
@@ -781,10 +813,13 @@ export let versions = async (
   }
 }
 
-/** Texts by their sha256: one a push sent, or nothing. */
+/** What pushes sent, by its sha256: a text, or bytes that are not UTF-8. */
 export type Sent = {
+  /** The text a push sent, or nothing. */
   text: (sha: string) => Promise<string | undefined>
-  keep: (texts: string[]) => Promise<void>
+  /** Whether a push sent these bytes, text or not. */
+  has: (sha: string) => Promise<boolean>
+  keep: (sent: (string | Uint8Array<ArrayBuffer>)[]) => Promise<void>
 }
 
 /** How long a sent text is kept since a push last sent it: as long as the
@@ -808,14 +843,27 @@ export let sentTexts = (home: string): Sent => {
         if (!fs.isNotFound(e)) throw e
       }
     },
-    keep: async (texts) => {
-      if (!texts.length) return
+    has: async (sha) => {
+      if (!/^[0-9a-f]{64}$/.test(sha)) return false
+      return await fs.stat(`${dir}/${sha}`).then(() => true, (e) => {
+        if (fs.isNotFound(e)) return false
+        throw e
+      })
+    },
+    keep: async (sent) => {
+      if (!sent.length) return
       await fs.mkdir(dir, { recursive: true })
-      for (let content of texts) {
-        let path = `${dir}/${await shaOf({ path: '', content })}`
+      for (let content of sent) {
+        let path = `${dir}/${
+          typeof content == 'string'
+            ? await shaOf({ path: '', content })
+            : await sha256(content)
+        }`
         let temporary = await fs.makeTempFile({ dir, prefix: '.sending' })
         try {
-          await fs.writeTextFile(temporary, content)
+          if (typeof content == 'string') {
+            await fs.writeTextFile(temporary, content)
+          } else await fs.writeFile(temporary, content)
           await fs.rename(temporary, path)
         } catch (e) {
           await fs.remove(temporary)

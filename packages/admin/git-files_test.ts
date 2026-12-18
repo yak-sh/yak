@@ -11,7 +11,7 @@ import {
   saveCarried,
   workingSource,
 } from './git-files.ts'
-import { fileOf } from './push.ts'
+import { fileOf, shaOf } from './push.ts'
 
 let encode = (text: string) => new TextEncoder().encode(text)
 
@@ -60,12 +60,14 @@ test('app history reads the platform hash already carried for this file', async 
     line.startsWith('Platform-File: ') ? [line.slice(15)] : []
   )
   let history = fileHistory(
-    (args) => {
-      let out = args[0] == 'show'
-        ? 'merged'
-        : ['hash', ...records].join('\0') + '\x01\n'
-      return Promise.resolve({ ok: true, code: 0, out, err: '' })
-    },
+    () =>
+      Promise.resolve({
+        ok: true,
+        code: 0,
+        out: ['hash', ...records].join('\0') + '\x01\n',
+        err: '',
+      }),
+    (specs) => Promise.resolve(specs.map(() => encode('merged'))),
     path,
     `apps/sound/${path}`,
     'head',
@@ -109,15 +111,19 @@ test('app release keeps the Git source path of each served file', async () => {
   let prior = await Array.fromAsync(fileHistory(
     (args) =>
       Promise.resolve({
-        out: args[0] == 'show'
-          ? args[1] == 'old:shared/file.txt' ? 'prior linked text' : ''
-          : args.at(-1) == 'shared/file.txt'
-          ? 'old\x00\x01'
-          : '',
+        out: args.at(-1) == 'shared/file.txt' ? 'old\x00\x01' : '',
         ok: true,
         code: 0,
         err: '',
       }),
+    (specs) =>
+      Promise.resolve(
+        specs.map((spec) =>
+          spec == 'old:shared/file.txt'
+            ? encode('prior linked text')
+            : undefined
+        ),
+      ),
     'a.txt',
     source('a.txt'),
     'head',
@@ -194,4 +200,17 @@ test('a manual push saves ignored files on disk and commits Git files alone', as
   } finally {
     await fs.remove(root, { recursive: true })
   }
+})
+
+test('app history names an earlier version that is not UTF-8 by its hash', async () => {
+  let png = new Uint8Array([0x89, 0x50, 0xff])
+  let history = fileHistory(
+    () => Promise.resolve({ ok: true, code: 0, out: 'old\x00\x01', err: '' }),
+    (specs) => Promise.resolve(specs.map(() => png)),
+    'icon.png',
+    'apps/demo/icon.png',
+  )
+  equal(await Array.fromAsync(history), [
+    { sha: await shaOf(fileOf('icon.png', png)) },
+  ])
 })
