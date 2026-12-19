@@ -1,5 +1,5 @@
-// A phone provider slow to answer is reported only once it stays slow for an
-// hour, as one bug, and an answer ends its run (phone-slow.ts).
+// A phone provider slow to answer is reported only once it stays slow for
+// SLOW, as one bug, and an answer ends its run (phone-slow.ts).
 import { equal, test } from '@yaks/testing'
 import { Unsent } from '@yaks/host/senders'
 import { fresh } from './probe.ts'
@@ -20,19 +20,24 @@ let note = (via: string, error?: Unsent) =>
 let told = async (via: string) => {
   await k.flushReports()
   return k.reported.filter((r) =>
-    JSON.stringify(r).includes(`${via} slow for 1h`) && 'error' in r
+    JSON.stringify(r).includes(`${via} slow for `) && 'error' in r
   ).length
 }
 
-test('a provider slow for an hour is reported once, and not before', async () => {
+let hours = SLOW / 3_600_000
+// A slow note each hour, as the upkeep makes them, `n` times.
+let hourly = async (via: string, n: number) => {
+  for (let i = 0; i < n; i++) {
+    minutes(60)
+    await note(via, slow)
+  }
+}
+
+test('a provider slow for SLOW is reported once, and not before', async () => {
   await note('slowpoke', slow)
-  minutes(59)
-  await note('slowpoke', slow)
+  await hourly('slowpoke', hours - 1)
   equal(await told('slowpoke'), 0)
-  minutes(SLOW / 60_000 - 58)
-  await note('slowpoke', slow)
-  minutes(60)
-  await note('slowpoke', slow)
+  await hourly('slowpoke', 2)
   equal(await told('slowpoke'), 1)
 })
 
@@ -52,11 +57,13 @@ test('a pass is slow only where its provider answered none of it', async () => {
   met.slow('mixed', slow)
   met.slow('down', slow)
   await within(env, {}, () => met.settle(env, now))
-  minutes(61)
-  let again = tally()
-  again.slow('mixed', slow)
-  again.slow('down', slow)
-  await within(env, {}, () => again.settle(env, now))
+  for (let i = 0; i < hours; i++) {
+    minutes(60)
+    let again = tally()
+    again.slow('mixed', slow)
+    again.slow('down', slow)
+    await within(env, {}, () => again.settle(env, now))
+  }
   equal([await told('mixed'), await told('down')], [0, 1])
 })
 

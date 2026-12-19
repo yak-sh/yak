@@ -199,7 +199,10 @@ async (method, params) => {
     if (!slow(error)) throw error
     return await once(until).catch((again) => {
       if (!slow(again)) throw again
-      throw new Unsent(`voip.ms is slow to answer ${method} right now`)
+      // How the last asking ended, where time running out did not end it: a
+      // 403 voip.ms answers at once is a refusal, not slowness.
+      let how = again instanceof TimedOut ? '' : ` (${again.message})`
+      throw new Unsent(`voip.ms is slow to answer ${method} right now${how}`)
     })
   }
 }

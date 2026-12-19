@@ -5,7 +5,7 @@
 // per provider (`phone_slow`), noted by each number search a person makes
 // (number-search.ts) and by each hourly upkeep (number-upkeep.ts). Once slow
 // answers have gone on for SLOW with no answer between, it is reported once,
-// as one bug for the provider ("voipms slow for 1h"), and an answer ends the
+// as one bug for the provider ("voipms slow for 6h"), and an answer ends the
 // run.
 import { token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
@@ -18,12 +18,14 @@ import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { meta } from './speaks.ts'
 
-/** How long a provider answers slowly before that is reported. */
-export let SLOW = 60 * 60_000
+/** How long a provider answers slowly before that is reported: an outage, not
+ * the slow hour or two voip.ms has most days, which the next pass rides out
+ * (bug 38ed954f: five reports in four days, each over by the pass after). */
+export let SLOW = 6 * 60 * 60_000
 
 // Slow answers further apart than this are two runs, not one: the upkeep
 // notes each provider hourly, so a run it saw last is at most an hour old.
-let APART = 2 * SLOW
+let APART = 2 * 60 * 60_000
 
 type Slow = { since?: string | null; last?: string | null; told?: boolean }
 
@@ -65,7 +67,9 @@ export let noted = async (
     }
     if (stayed != null) {
       defect(
-        new Error(`${via} slow for 1h`, { cause: slow }),
+        new Error(`${via} slow for ${Math.floor(stayed / 3_600_000)}h`, {
+          cause: slow,
+        }),
         { request: 'phone provider', provider: via },
         { fault: `phone slow:${via}` },
       )
