@@ -28,7 +28,12 @@ import { discord, Icon } from '@yaks/ui/Icon'
 import { Time } from '@yaks/ui/Time'
 import { NameCard } from '@yaks/persona/ui'
 import { type Offer, VoiceCard } from '@yaks/speech/ui'
-import { byLanguage, inTheirLanguage } from '@yaks/speech/voices'
+import {
+  byLanguage,
+  byLanguageTag,
+  inLanguage,
+  inTheirLanguage,
+} from '@yaks/speech/voices'
 import { CONSENT } from './consent.ts'
 import { chatPath, enabling } from './routes.ts'
 import { labeled, said, section } from './page-parts.ts'
@@ -228,27 +233,36 @@ let about = (view: OperatorView, operator: string) =>
     ),
   )
 
-// The voice card's choices, those in the person's languages first, the ones
-// picked now being the settings', where offered: a voice the platform's
-// model cannot speak in is not, and the one it gave way to is picked. Nobody
-// having picked one, a voice in their language is, as their calls speak in.
+// The voice card's choices, the ones picked now being the settings', where
+// offered: a voice the platform's model cannot speak in is not, and the one
+// it gave way to is picked. Nobody having picked one, a voice in their
+// language is, as their calls speak in. The voices in the person's language
+// are listed; the rest fold under "Other languages", grouped by language. The
+// one picked is always listed, so a save never changes it unasked.
 let voiceOffer = (
   offer: Offer,
   s: ReadSettings,
   languages: readonly string[] = [],
 ): Offer => {
   let now = offer.voices.find((v) => v.id == offer.setup.voice)
+  let picked = offer.voices.some((v) => v.id == s.voice)
+    ? s.voice!
+    : now && !s.voice
+    ? inTheirLanguage(offer.voices, now, languages).id
+    : offer.setup.voice
+  let ours = new Set(inLanguage(offer.voices, languages).map((v) => v.id))
+  let rest = offer.voices.filter((v) => !ours.has(v.id) && v.id != picked)
   return {
     ...offer,
-    voices: byLanguage(offer.voices, languages),
-    setup: {
-      voice: offer.voices.some((v) => v.id == s.voice)
-        ? s.voice!
-        : now && !s.voice
-        ? inTheirLanguage(offer.voices, now, languages).id
-        : offer.setup.voice,
-      pace: s.voice_speed ?? offer.setup.pace,
-    },
+    voices: byLanguage(
+      offer.voices.filter((v) => !rest.includes(v)),
+      languages,
+    ),
+    others: byLanguageTag(rest).map(([language, voices]) => ({
+      language,
+      voices,
+    })),
+    setup: { voice: picked, pace: s.voice_speed ?? offer.setup.pace },
   }
 }
 

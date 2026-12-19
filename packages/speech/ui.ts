@@ -27,6 +27,9 @@ export type Backend = { id: string; about: string }
 export type Offer = {
   setup: { voice: string; pace: string }
   voices: Offered[]
+  /** the voices of other languages, folded under one line, by language tag
+   * (`''` for the multilingual) */
+  others?: { language: string; voices: Offered[] }[]
   paces: Choice[]
 }
 
@@ -79,20 +82,60 @@ let choices = (
     offers.map((o) => choice(name, o, o.id == picked)),
   )
 
-// What a voice is like: its provider's words, then how it sounds in ours,
-// marked as ours, then what someone said of it after hearing it.
+// What a voice is like: its provider's words, then how it sounds in our words,
+// then what someone said of it after hearing it.
 let described = (v: Offered) =>
   [
     v.about,
-    v.sounds && `Sounds ${v.sounds} (our description)`,
+    v.sounds && `Sounds ${v.sounds}`,
     v.heard && `${v.heard.by} heard it as ${v.heard.said}`,
   ].filter(Boolean).join('. ')
 
+// A voice's row: its choice beside a button that plays its sample.
+let voiceRow = (
+  v: Offered,
+  picked: string,
+  sample: (voice: string) => string,
+) =>
+  h(
+    Rows.Item,
+    null,
+    h(
+      Rows.Main,
+      null,
+      choice(
+        'voice',
+        { ...v, about: described(v) },
+        v.id == picked,
+        {},
+        v.like ? ` (like ${v.like})` : '',
+      ),
+    ),
+    h(
+      Rows.Actions,
+      { mod: 'compact' },
+      h(IconButton, {
+        'data-sample': sample(v.id),
+        of: Play,
+        label: `Play ${v.name}`,
+        'aria-label': `Play ${v.name}`,
+      }),
+    ),
+  )
+
+// A language's name in English, `Spanish (Argentina)`; the multilingual are
+// those naming none.
+let languageName = (tag: string) =>
+  tag
+    ? new Intl.DisplayNames(['en'], { type: 'language' }).of(tag) ?? tag
+    : 'Multilingual'
+
 /** Where the people of `name` pick its voice from those offered, each played
- * from `sample(id)`, and, folded under one line, how fast it speaks. It posts
- * `voice` and `voice_speed`. */
+ * from `sample(id)`, the voices of other languages folded under one line, and
+ * how fast it speaks folded under another. It posts `voice` and
+ * `voice_speed`. */
 export let VoiceCard = (
-  { name, offer: { setup, voices, paces }, sample }: {
+  { name, offer: { setup, voices, others = [], paces }, sample }: {
     name: string
     offer: Offer
     sample: (voice: string) => string
@@ -103,39 +146,32 @@ export let VoiceCard = (
     {
       title: 'Voice',
       subtitle:
-        `How ${name} sounds when you call. Play a few voices, pick one, and save.`,
+        `How ${name} sounds when you call. Play a few voices and pick one.`,
     },
-    h(
-      Rows,
-      null,
-      voices.map((v) =>
+    h(Rows, null, voices.map((v) => voiceRow(v, setup.voice, sample))),
+    others.length
+      ? h(
+        More,
+        null,
+        h(More.Summary, null, 'Other languages'),
         h(
-          Rows.Item,
+          More.Body,
           null,
-          h(
-            Rows.Main,
-            null,
-            choice(
-              'voice',
-              { ...v, about: described(v) },
-              v.id == setup.voice,
-              {},
-              v.like ? ` (like ${v.like})` : '',
-            ),
+          others.map(({ language, voices }) =>
+            h(
+              'div',
+              { key: language },
+              h(Form.Label, null, languageName(language)),
+              h(
+                Rows,
+                null,
+                voices.map((v) => voiceRow(v, setup.voice, sample)),
+              ),
+            )
           ),
-          h(
-            Rows.Actions,
-            { mod: 'compact' },
-            h(IconButton, {
-              'data-sample': sample(v.id),
-              of: Play,
-              label: `Play ${v.name}`,
-              'aria-label': `Play ${v.name}`,
-            }),
-          ),
-        )
-      ),
-    ),
+        ),
+      )
+      : null,
     h(
       More,
       null,

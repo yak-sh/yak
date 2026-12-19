@@ -3,6 +3,7 @@ import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
 import { subscriptionEid } from '@yaks/push'
 import type { Device } from '@yaks/push/browser'
+import { bindSave } from '@yaks/ux/save'
 import { bindSettings } from './operator-settings-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
@@ -236,4 +237,34 @@ test('until each row is in, the page stays as the server drew it', () => {
   let g = graph(ok)
   bindSettings(root, g)
   equal(root.innerHTML, before)
+})
+
+test('picking a voice saves it at once through the Save bar', async () => {
+  let { root, g } = bound()
+  let saves: Promise<unknown>[] = []
+  bindSave(root, {
+    drafts: { text: () => '', type: () => {}, follow: () => () => {} },
+    save: (form, body) => {
+      saves.push((form as SavingForm)[SAVE_THROUGH]!(body))
+      return Promise.resolve()
+    },
+  })
+  // linkedom neither sets a radio's state from its markup nor unchecks the
+  // others of its group, as a browser does
+  let radios = root.querySelectorAll<HTMLInputElement>(
+    'input[name=voice], input[name=voice_speed]',
+  )
+  for (let c of radios) c.checked = c.hasAttribute('checked')
+  radios[0].checked = false
+  radios[1].checked = true
+  radios[1].dispatchEvent(
+    new root.ownerDocument.defaultView!.Event('change', { bubbles: true }),
+  )
+  await Promise.all(saves)
+  equal(
+    wrote(g).flat().map((b) =>
+      (b as { operatorSettings?: unknown }).operatorSettings
+    ),
+    [{ space: SPACE, voice: 'marin', voice_speed: 'calm' }],
+  )
 })

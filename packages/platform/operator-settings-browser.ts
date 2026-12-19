@@ -335,7 +335,19 @@ export let bindSettings = (
       revealed(reveal)
     }
   }
+  // A voice or a speed is saved as it is picked, as the page's other choices
+  // are: its form's submit is the Save bar's save.
+  let pick = (e: Event) => {
+    let form = (e.target as Element).closest('form#voice')
+    form?.dispatchEvent(
+      new form.ownerDocument.defaultView!.Event('submit', {
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  }
   root.addEventListener('click', click)
+  root.addEventListener('change', pick)
   root.addEventListener('save-restored', restored)
   root.ownerDocument.addEventListener('visibilitychange', readPush)
   root.ownerDocument.defaultView?.addEventListener('focus', readPush)
@@ -344,6 +356,7 @@ export let bindSettings = (
   return () => {
     stopped = true
     root.removeEventListener('click', click)
+    root.removeEventListener('change', pick)
     root.removeEventListener('save-restored', restored)
     root.ownerDocument.removeEventListener('visibilitychange', readPush)
     root.ownerDocument.defaultView?.removeEventListener('focus', readPush)

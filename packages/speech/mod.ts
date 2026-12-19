@@ -23,7 +23,13 @@ export {
   wav,
 } from './audio.ts'
 export { query } from './query.ts'
-export { byLanguage, inTheirLanguage, speaksIn } from './voices.ts'
+export {
+  byLanguage,
+  byLanguageTag,
+  inLanguage,
+  inTheirLanguage,
+  speaksIn,
+} from './voices.ts'
 export { type Speech, speechFrom } from './speech-from.ts'
 import { message } from '@yaks/model'
 import { type Clock, system } from '@yaks/fp'
