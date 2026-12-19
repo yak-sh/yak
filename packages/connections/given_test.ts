@@ -25,6 +25,7 @@ import {
 } from './mod.ts'
 import { effects as connections } from './effects.ts'
 import { given } from './given.ts'
+import { refusedFor } from './answers.ts'
 
 let mark = { component: true, type: 'object', properties: {} }
 let vocab = loadVocab(
@@ -101,7 +102,7 @@ let asked = async (
   }
   let at = async (id: string) =>
     (await g.read(line`.entity.eid=${id}&*`))[0] as Record<string, Comp>
-  return { run, at, eid, handed, service, give }
+  return { run, at, eid, handed, service, give, g }
 }
 
 test('a key that works is kept where the ask says, and the ask is done', async () => {
@@ -142,6 +143,15 @@ test('the check marks what the service said, and a new key is tried afresh', asy
   await give('cfut_new')
   await run()
   equal(!!(await at(eid)).answered, true)
+  equal(!!(await at(eid)).refused, false)
+})
+
+test('a refusal written before the check runs stays, and a new key sheds it', async () => {
+  let { run, at, eid, give, g } = await asked({ status: 500 })
+  await g.apply([refusedFor({ entity: { eid } }, 'refused at once')!])
+  await assertRejects(run, Error, 'answered 500')
+  equal((await at(eid)).refused?.reason, 'refused at once')
+  await give('cfut_new')
   equal(!!(await at(eid)).refused, false)
 })
 

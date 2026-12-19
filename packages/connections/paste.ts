@@ -37,7 +37,9 @@ export let keptOf = (
 }
 
 /** The write keeping `given` as connection `b`'s credential, through the
- * integration `name` that asks for `fields`: its secret's value. */
+ * integration `name` that asks for `fields`: its secret's value, and none of
+ * the marks an earlier credential earned (./answers.ts), so a mark written
+ * after it is about this credential and stays. */
 export let pasted = (
   b: Bundle,
   name: string,
@@ -49,4 +51,6 @@ export let pasted = (
     name: String((b.secret as { name?: string } | undefined)?.name),
     value: keptOf(name, fields, given),
   },
+  answered: null,
+  refused: null,
 })

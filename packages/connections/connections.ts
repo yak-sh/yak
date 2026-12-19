@@ -100,11 +100,13 @@ import {
 } from './integrations.ts'
 import type { Place } from '@yaks/host/keepers'
 import {
+  ANSWERED,
   APPROVING,
   ASKS,
   CONNECTION,
   INTEGRATION,
   integrationEid,
+  REFUSED,
   USES,
 } from './identity.ts'
 import { through } from './graph.ts'
@@ -2144,6 +2146,9 @@ let keepGrant = async (
       },
       ...target[RECONNECTING] ? { [RECONNECTING]: null } : {},
       ...target[APPROVING] ? { [APPROVING]: null } : {},
+      // A new grant has been answered by nothing yet.
+      [ANSWERED]: null,
+      [REFUSED]: null,
     },
     ...out,
     ...transient

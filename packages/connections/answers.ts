@@ -182,10 +182,3 @@ export let refusedFor = (b: Bundle, reason: string): Bundle | undefined =>
   b[REFUSED] && comp(b, REFUSED).reason == reason && !b[ANSWERED]
     ? undefined
     : { entity: b.entity, [REFUSED]: { reason }, [ANSWERED]: null }
-
-/** The marks a connection sheds when it is given a new credential, which no
- * call has answered yet. */
-export let unheard = (b: Bundle): Bundle | undefined =>
-  b[ANSWERED] || b[REFUSED]
-    ? { entity: b.entity, [ANSWERED]: null, [REFUSED]: null }
-    : undefined

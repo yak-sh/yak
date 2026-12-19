@@ -20,7 +20,7 @@ import { line } from '@yaks/query'
 import { reveal, type Vault } from '@yaks/secrets'
 import { type Ctx, probe } from './connections.ts'
 import { keyed, known } from './integrations.ts'
-import { holds, unheard } from './answers.ts'
+import { holds } from './answers.ts'
 import { ANSWERED, ASKS, CONNECTION, REFUSED } from './identity.ts'
 
 /** What it needs of the host: its graph, its vault, and the keepers it lends. */
@@ -69,10 +69,9 @@ export let given = (host: Host): Handler => async (event, _tx, write) => {
   // A refreshed grant behind a connection that works is not checked again.
   let renewed = !!i && !keyed(i) && !!b[ANSWERED] && !b[REFUSED]
   if (renewed && !keep.length && !asks.length) return
-  if (!renewed) {
-    let shed = unheard(b)
-    if (shed) await write([shed])
-  }
+  // The write that gave the credential shed the old marks (./paste.ts,
+  // connections.ts `keepGrant`); shedding them here, later, took off a
+  // refusal the new credential had already earned (bug aa7d9ec0).
   if (!await works(host, eid)) return
   if (keep.length) {
     let name = String(comp(b, 'secret').name)
