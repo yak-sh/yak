@@ -12,14 +12,14 @@ Replenish the queue as it runs low, drawing from our services, owner-provided
 yaks app source or well-known open-source projects. Keep private source and
 customer data out of this repository.
 
-1. Jolly Wedding household RSVPs. Start with the Rails replies controller in
-   `jolly_wedding` and compare the hosted worker's invitation and reply tests.
-2. Holdco public file sharing. Use `holdco/services/public-share/server.ts` and
+1. Holdco public file sharing. Use `holdco/services/public-share/server.ts` and
    its tests for publication permissions, listings and Markdown.
-3. CrayonBloom print API. Follow the quote, approval, review and checkout
+2. CrayonBloom print API. Follow the quote, approval, review and checkout
    controllers in `coloring-book-maker/app/controllers/api/v1`.
-4. Holdco inbound mail. Use `holdco/services/inbox-worker` and its tests for
+3. Holdco inbound mail. Use `holdco/services/inbox-worker` and its tests for
    message ingestion, attachments and the inbox API.
+4. Umami event collection. Use the `/api/send` route in `umami-software/umami`
+   and its tests for sessions, bot filtering and events.
 
 ## Measure
 
@@ -42,6 +42,7 @@ customer data out of this repository.
 
 ## Results
 
-| Date       | Service                                     | Before | After | Lines removed | Reduction | Gaps closed            |
-| ---------- | ------------------------------------------- | -----: | ----: | ------------: | --------: | ---------------------- |
-| 2026-12-12 | [PrintBound waitlist](printbound/README.md) |    203 |   170 |            33 |     16.3% | T-7272, T-7273, T-7275 |
+| Date       | Service                                                  | Before | After | Lines removed | Reduction | Gaps closed            |
+| ---------- | -------------------------------------------------------- | -----: | ----: | ------------: | --------: | ---------------------- |
+| 2026-12-12 | [PrintBound waitlist](printbound/README.md)              |    203 |   170 |            33 |     16.3% | T-7272, T-7273, T-7275 |
+| 2026-12-19 | [Jolly Wedding household RSVPs](jolly-wedding/README.md) |    222 |   192 |            30 |     13.5% | T-8271, T-8272         |
