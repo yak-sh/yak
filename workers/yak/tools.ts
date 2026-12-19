@@ -6999,9 +6999,10 @@ let OURS: Row[] = [
           message,
           draft,
           rows,
-          releaseEid: ctx.beforeEffect && ctx.call
-            ? deployReceipt(ctx.call)
-            : undefined,
+          // Every run that names its call keeps a receipt, the Operator's
+          // in-process ones included: its recovery reads the receipt to know
+          // whether the release committed before a restart ended the run.
+          releaseEid: ctx.call ? deployReceipt(ctx.call) : undefined,
           tests: { skip: args.skip_gate === true },
           holder: ctx.call && deployHolder(ctx.call),
           // It outlasts its caller (outlast.ts), so it can wait its turn.
@@ -7051,10 +7052,21 @@ let OURS: Row[] = [
       let { space, app, who } = await inApp(ctx, args, true)
       let release = await ctx.dir.deployReceipt(app, deployReceipt(call))
       // No release committed: the run died, and a fence it held would keep
-      // the next release waiting until it is abandoned.
+      // the next release waiting until it is abandoned. A merge of a released
+      // draft's rows (`rows: all`) keeps no receipt, so only a release says
+      // for certain that nothing went live.
       if (!release) {
         await unheld(ctx.dir, space, app, deployHolder(call), who)
-        return
+        if (args.rows == 'all') return
+        let live = (await latest(ctx.dir, space, app)).version ?? 0
+        return {
+          text: `no version of ${space.slug}/${app.slug} was released: a ` +
+            'restart ended this deploy before its release committed. ' +
+            `v${live} is still live. Call app_deploy again with the same ` +
+            'arguments to release it.',
+          space,
+          value: { deployed: false, live, interrupted: true },
+        }
       }
       let preview = release.draft && await part(
         () => ctx.dir.draftRows(app, release.draft!),

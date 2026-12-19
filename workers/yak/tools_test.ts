@@ -637,15 +637,22 @@ test('a deploy that died holding its fence lifts it as it recovers', async () =>
   }
   void call(died, 'app_deploy', target)
   let held = await until(fence, { label: 'the dead run took its fence' })
+  let unreleased = { deployed: false, live: 0, interrupted: true }
   assertEquals(
-    await recover({ ...ctx, call: mint() }, 'app_deploy', target),
-    undefined,
+    (await recover({ ...ctx, call: mint() }, 'app_deploy', target))?.value,
+    unreleased,
   )
   assertEquals(await fence(), held)
-  assertEquals(await recover(died, 'app_deploy', target), undefined)
+  // With no release committed under its call, the recovery says so for
+  // certain, so its caller sends it again rather than guessing.
+  assertEquals((await recover(died, 'app_deploy', target))?.value, unreleased)
   assertEquals(await fence(), null)
-  let next = await call({ ...ctx, call: mint() }, 'app_deploy', target)
+  let asked = { ...ctx, call: mint() }
+  let next = await call(asked, 'app_deploy', target)
   assertEquals(next.value?.version, 1)
+  // A run in the caller's own process (the Operator's) keeps the receipt
+  // too, so its recovery finds the release that committed.
+  assertEquals((await recover(asked, 'app_deploy', target))?.value?.version, 1)
 })
 
 test('a deploy says how many round trips it took', async () => {
