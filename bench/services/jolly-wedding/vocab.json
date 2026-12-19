@@ -1,0 +1,87 @@
+{
+  "$defs": {
+    "invitation": {
+      "component": true,
+      "type": "object",
+      "kind": true,
+      "before": [
+        "doc"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "party": {
+          "type": "string"
+        }
+      }
+    },
+    "guest": {
+      "component": true,
+      "type": "object",
+      "kind": true,
+      "before": [
+        "doc"
+      ],
+      "properties": {
+        "first_name": {
+          "type": "string"
+        },
+        "last_name": {
+          "type": "string"
+        },
+        "party": {
+          "type": "string"
+        },
+        "child": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer"
+        }
+      }
+    },
+    "rsvp": {
+      "component": true,
+      "type": "object",
+      "kind": true,
+      "before": [
+        "doc"
+      ],
+      "properties": {
+        "attending": {
+          "type": "boolean"
+        },
+        "dietary": {
+          "type": "string"
+        },
+        "kids_meal": {
+          "type": "string"
+        },
+        "responded": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "legacy": {
+      "component": true,
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "data": {
+          "type": "string",
+          "description": "AES-256-GCM encrypted original Railway record; key kept in the protected local backup."
+        }
+      }
+    }
+  }
+}
