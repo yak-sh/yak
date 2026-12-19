@@ -2365,9 +2365,11 @@ export let operating = (
       converts: !!served.converts,
     }
   }
+  // The space a step's files are kept in is the one its work already read
+  // (`workFor`, once a step): asked of the directory again, it held each
+  // turn's files back behind another directory trip (bug 52444713).
   let shown = fileContext(store, env, async (session) => {
-    let space = (await workingOf(store, session))?.space
-    let at = space ? await dir().at(space) : undefined
+    let at = await (await workFor(session)).space
     if (!at) throw new Error('Operator attachment has no space')
     return at
   })
