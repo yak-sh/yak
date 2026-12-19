@@ -5,7 +5,14 @@ import { assertRejects, assertThrows } from '@std/assert'
 import { col, compile, insert, notNull, select, table } from '@yaks/sql'
 import { parse } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
-import { bounded, ceiling, type Options, Stopped } from './ceiling.ts'
+import {
+  bounded,
+  ceiling,
+  heaviest,
+  meter,
+  type Options,
+  Stopped,
+} from './ceiling.ts'
 import { driver, type DurableStorage, freely } from './sql.ts'
 import { queryMemory, QueryPage } from './query-memory.ts'
 import { durable } from './testing.ts'
@@ -572,4 +579,28 @@ test('the counted rows never turn back to zero with a window', () => {
     ran(7)
   }, { read: 0, written: 0 })
   equal(c.counted().read - before, 12)
+})
+
+test('a named meter keeps the shapes of the statements that read its rows', async () => {
+  let { c } = bound()
+  let ran = (shape: string, rowsRead: number) =>
+    c.count({ shape: () => shape, rowsRead, rowsWritten: 0, returned: 1 })
+  let outer = meter(true), plain = meter()
+  await c.metered(async () => {
+    ran('select "entry"', 400_000)
+    await c.metered(async () => {
+      await Promise.resolve()
+      ran('select "entry"', 100_000)
+      ran('select "call"', 5_000)
+      ran('select "tiny"', 10)
+    }, plain)
+  }, outer)
+  ran('select "elsewhere"', 900_000)
+  equal(heaviest(outer), [
+    { shape: 'select "entry"', calls: 2, read: 500_000 },
+    { shape: 'select "call"', calls: 1, read: 5_000 },
+  ])
+  equal(outer.read, 505_010)
+  equal(plain, { read: 105_010, written: 0 })
+  equal(heaviest(plain), [])
 })

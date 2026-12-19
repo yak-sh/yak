@@ -22,6 +22,7 @@ import {
   freely,
 } from '@yaks/durable-object/sql'
 import { type Alarms, RETRY, tick } from '@yaks/durable-object/alarm'
+import { heaviest, meter } from '@yaks/durable-object/ceiling'
 import { Durable, type Spec } from '@yaks/durable-object/object'
 import { once } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
@@ -1527,14 +1528,23 @@ export class Builder extends Durable {
     tally?: (read: number) => void,
   ): Promise<T> {
     let start = Date.now(), before = this.#read()
-    let own = { read: 0, written: 0 }
+    let own = meter(true)
     try {
       return await this.ceiling.metered(() => run(), own)
     } finally {
       tally?.(own.read)
       let ms = Date.now() - start, object = this.#read() - before
       if (ms >= 500 || own.read >= HEAVY || object >= HEAVY) {
-        console.info(said, { name, ms, read: own.read, object })
+        // What read its rows, by shape: a cold Operator's first socket
+        // frames each read about 0.5M rows and named none (bug 39d70e26).
+        let statements = own.read >= HEAVY ? heaviest(own) : []
+        console.info(said, {
+          name,
+          ms,
+          read: own.read,
+          object,
+          ...statements.length ? { statements } : {},
+        })
       }
     }
   }

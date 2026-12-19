@@ -51,6 +51,34 @@ import { type Cost, finish, type Group, group, id, tally } from './profile.ts'
 /** Rows read and written, as a meter adds them up ({@link Ceiling.metered}). */
 export type Rows = { read: number; written: number }
 
+/** What a meter adds up ({@link Ceiling.metered}): its rows, and, where it
+ * keeps `shapes`, the statements that spent them by shape, so a heavy piece
+ * of work names what it read ({@link heaviest}). */
+export type Meter = Rows & { shapes?: Group }
+
+/** An empty meter, keeping the shapes of its statements when `named`. */
+export let meter = (named = false): Meter =>
+  named ? { read: 0, written: 0, shapes: group() } : { read: 0, written: 0 }
+
+/** The `n` statements that read the most rows under a named meter, by shape:
+ * the 0.5M rows a cold Operator's first socket frame read named none (bug
+ * 39d70e26). Statements under {@link NAMED} rows are never shaped, and count
+ * only in what the meter read. */
+export let heaviest = (
+  m: Meter,
+  n = 3,
+): { shape: string; calls: number; read: number }[] =>
+  m.shapes
+    ? finish(m.shapes, n, 0).statements.map((e) => ({
+      shape: e.shape,
+      calls: e.calls,
+      read: e.rowsRead,
+    }))
+    : []
+
+// How many shapes a named meter keeps; the rest add up in its `other`.
+let METERED = 8
+
 /** A span of time and the rows an object may read and write within it. */
 export type Window = { ms: number; read: number; written: number }
 
@@ -247,7 +275,7 @@ export type Ceiling = {
    * across awaits until it settles, and to every meter it runs within: what
    * one piece of the object's work spent, apart from what the object ran
    * meanwhile. Free and taken statements count too; nothing is kept. */
-  metered: <T>(body: () => T, into: Rows) => T
+  metered: <T>(body: () => T, into: Meter) => T
   /** Run statements a stopped object must still take: `body`'s own, and
    * those of the work it awaits until it settles. What they cost is told,
    * and stops nothing. */
@@ -397,7 +425,7 @@ export let ceiling = (
   let freed = () => open > 0 && freeing.getStore()?.open == true
   let taken = () => freed() && freeing.getStore()?.taken == true
   // The meters the running work counts into, innermost last.
-  let metering = new AsyncLocalStorage<Rows[]>()
+  let metering = new AsyncLocalStorage<Meter[]>()
   // Every row this instance's statements counted (`counted`).
   let total: Rows = { read: 0, written: 0 }
   // The lane whose work is running, as `free` knows its own.
@@ -580,6 +608,16 @@ export let ceiling = (
     for (let m of metering.getStore() ?? []) {
       m.read += rowsRead
       m.written += rowsWritten
+      if (!m.shapes) continue
+      if (named) {
+        tally(m.shapes, { shape: named, rowsRead, rowsWritten }, METERED)
+      } else {
+        for (let to of [m.shapes.total, m.shapes.other]) {
+          to.calls += cost.calls
+          to.rowsRead += cost.rowsRead
+          to.rowsWritten += cost.rowsWritten
+        }
+      }
     }
     let lane = taken() ? undefined : laning.getStore()
     if (lane?.open && (rowsRead || rowsWritten)) {
