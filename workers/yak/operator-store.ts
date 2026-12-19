@@ -350,7 +350,12 @@ export let drain = async (
     await pause()
     return await measured(phase, run)
   }
-  let upkeepWait = upkeep?.()
+  // The schema's upkeep is a phase too: it runs synchronously over the
+  // object's SQLite, and a drain whose own rows were 394k named no phase
+  // that read them (bug 39d70e26).
+  let upkeepWait = upkeep
+    ? await around('upkeep', () => Promise.resolve(upkeep()))
+    : null
   let upkeepAt = upkeepWait == null
     ? null
     : Date.now() + Math.max(1000, upkeepWait)

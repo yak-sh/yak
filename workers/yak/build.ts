@@ -1464,6 +1464,11 @@ export class Builder extends Durable {
           drain: async (until) => {
             let { drain } = await import('./operator-store.ts')
             this.#draining = true
+            // The rows each phase read, summed by name over the drain: a
+            // drain whose own rows were 394k logged no phase past HEAVY (bug
+            // 39d70e26), so many light passes (a child's report each) add up
+            // somewhere this names.
+            let phases: Record<string, { n: number; read: number }> = {}
             try {
               return await drain(
                 store,
@@ -1474,10 +1479,19 @@ export class Builder extends Durable {
                     'yak operator drain phase',
                     phase,
                     () => this.timed(`drain ${phase}`, async () => await run()),
+                    (read) => {
+                      let at = phases[phase] ??= { n: 0, read: 0 }
+                      at.n++
+                      at.read += read
+                    },
                   ),
               )
             } finally {
               this.#draining = false
+              let read = Object.values(phases).reduce((n, p) => n + p.read, 0)
+              if (read >= HEAVY) {
+                console.info('yak operator drain phases', { read, phases })
+              }
             }
           },
         },
@@ -1510,12 +1524,14 @@ export class Builder extends Durable {
     said: string,
     name: string,
     run: () => T | Promise<T>,
+    tally?: (read: number) => void,
   ): Promise<T> {
     let start = Date.now(), before = this.#read()
     let own = { read: 0, written: 0 }
     try {
       return await this.ceiling.metered(() => run(), own)
     } finally {
+      tally?.(own.read)
       let ms = Date.now() - start, object = this.#read() - before
       if (ms >= 500 || own.read >= HEAVY || object >= HEAVY) {
         console.info(said, { name, ms, read: own.read, object })
@@ -1603,15 +1619,24 @@ export class Builder extends Durable {
         let { tab, warm } = said
         if (!warm) ws.serializeAttachment({ ...held, tab })
         if (tab.visible && tab.focused && (!warm || !this.#operator)) {
+          // Measured as the object's other frames are: a tab's say that
+          // computed 1.4 s of CPU just before the jeff Builder's isolate was
+          // reset logged no line (bug 39d70e26), since only the API's frames
+          // were measured.
           this.#ctx.waitUntil?.(
-            this.#work().then((operator) => operator.warm(person))
-              .catch((e) => caught(e, { request: 'operator warm' })),
+            this.#measured(
+              'yak operator socket work',
+              'warm',
+              () => this.#work().then((operator) => operator.warm(person)),
+            ).catch((e) => caught(e, { request: 'operator warm' })),
           )
         }
         if (warm) return
-        return void this.#present(person).catch((e) =>
-          caught(e, { request: 'operator whereabouts' })
-        )
+        return void this.#measured(
+          'yak operator socket work',
+          'whereabouts',
+          () => this.#present(person),
+        ).catch((e) => caught(e, { request: 'operator whereabouts' }))
       }
       return void this.#stored().then(({ door }) =>
         door.message(
