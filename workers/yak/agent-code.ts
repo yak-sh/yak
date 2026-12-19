@@ -7,7 +7,8 @@ import {
   tool as codeMode,
 } from '@yaks/code-mode'
 import { connected, reaching, searching } from './agent.ts'
-import { inReach } from './declared.ts'
+import { inReach, picked } from './declared.ts'
+import type { Reach } from './reach.ts'
 import { stripping } from './esbuild.ts'
 import { ledger } from './ledger.ts'
 import { argsOf, type Bundle } from '@yaks/graph'
@@ -64,6 +65,10 @@ export let coded = <T extends Options>(
     /** The tools a script may not call, though a direct call may. */
     unscripted?: Set<string>
     scriptRun?: ScriptRun
+    /** The caller's reach as this request already read it (an Operator's
+     * step reads it once): a script naming an app it holds is admitted from
+     * it, with no directory trip, until the request writes there. */
+    reach?: Reach[]
   },
   ctx: Ctx,
   local?: ResultHost,
@@ -117,6 +122,23 @@ export let coded = <T extends Options>(
       admit: (call: Bundle) => ownRunner()?.admit(call) ?? apps.admit(call),
     }
   }
+  // The app a script names, from the reach the request already read, while
+  // it has written nothing to the directory since (as `current` keeps its
+  // runner): a cold directory and copy read of the same space and app held a
+  // script's open for 3.7 s (bug bdf40021). Only a seat's standing is taken,
+  // as `inApp` admits neither a visitor nor a guest; anything else is asked.
+  let reached = (args: Args, now: Ctx) => {
+    if (
+      !opts.reach || read == null || ambient() != asking ||
+      routed(META_STORE) != read || typeof args.app != 'string' || ctx.need
+    ) return
+    let space = typeof args.space == 'string' ? args.space : undefined
+    let found = picked(opts.reach, space ? `${space}/${args.app}` : args.app)
+      .filter((r) => r.who.role && !r.who.guest)
+    if (found.length != 1) return
+    now.activityApp?.(found[0].app)
+    return found[0]
+  }
   let offered = async (args: Args, call: string, timed?: Timed) => {
     apart(args)
     let { app, space, draft } = args
@@ -130,7 +152,7 @@ export let coded = <T extends Options>(
     }
     let runCtx = { ...ctx }
     let at = args.script !== undefined && app != null
-      ? await inApp(runCtx, args)
+      ? reached(args, runCtx) ?? await inApp(runCtx, args)
       : null
     let caller = at
       ? { app: at.app.eid, level: at.who.role, person: ctx.person }

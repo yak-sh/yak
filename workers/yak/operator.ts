@@ -1248,6 +1248,7 @@ export let operatorRoster = async (
   let apps = listing(coded(
     {
       ...connected(ctx, reach, g),
+      reach,
       calls: ledger(g, calls),
       ...member ? { own: { tools: memories, graph: self, calls } } : {},
       report: (e) => caught(e, { request: 'operator code mode' }),

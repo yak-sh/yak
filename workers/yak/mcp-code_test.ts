@@ -193,3 +193,50 @@ test('a billed script reads its reach again only after a routing write', async (
     equal(seen, [0, 1])
   })
 })
+
+test('a script naming an app in the reach its request read asks the directory nothing to admit it', async () => {
+  let { env } = platform('mcp-code-held', {
+    CODE_MODE: evaluate,
+    ESBUILD: compiler(),
+  })
+  let person = mint(), dir = directoryOf(env.STORE)
+  let eid = await dir.mint(person, 'held', 'Held', {
+    'x-yak-person': person,
+    'x-yak-role': 'owner',
+  })
+  let space = (await dir.at(eid))!
+  let ctx = await operatorContext(env, { person }, space, () => dir)
+  let asked: string[] = []
+  let watched = (d: typeof ctx.dir) => ({
+    ...d,
+    page: (
+      ...a: Parameters<typeof d.page>
+    ) => (asked.push('page'), d.page(...a)),
+    holding: (...a: Parameters<typeof d.holding>) => (
+      asked.push('holding'), d.holding(...a)
+    ),
+  })
+  let reopen = ctx.reopen!
+  ctx.dir = watched(ctx.dir)
+  ctx.reopen = (fresh) => watched(reopen(fresh))
+  let app = { eid: mint(), slug: 'notes', space: eid, trashed: null }
+  let reach = [{
+    space,
+    app,
+    who: { person, role: 'owner' as const },
+  }] as unknown as Parameters<typeof coded>[0]['reach']
+  let store = operatorMemory()
+  await tallying(new Map(), async () => {
+    let tools = coded({ graph: store.g, core: false, reach }, ctx)
+    let [said] = await tools.registry.get('code_mode')!.run({
+      entity: { eid: mint() },
+      call: { args: { app: 'notes', script: 'return 1' } },
+    }, store.g)
+    equal(
+      (said.output as { value: { error?: string; value: unknown } }).value
+        .value,
+      1,
+    )
+  })
+  equal(asked, [])
+})
