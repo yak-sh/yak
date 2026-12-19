@@ -5,7 +5,7 @@
 
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { Durable, type Opened, type Spec } from './object.ts'
+import { Durable, type Opened, running, type Spec } from './object.ts'
 import { Stopped } from './ceiling.ts'
 import { durable } from './testing.ts'
 
@@ -250,4 +250,36 @@ test('a timer held late by compute is heard with what the object was running', a
   assertEquals(heard.length, 1)
   assertEquals(heard[0][1], ['GET /'])
   assertEquals(heard[0][0] >= 40, true)
+})
+
+test('what the isolate runs names each object’s entry until it ends', async () => {
+  let release = () => {}
+  let held = new Promise<void>((r) => release = r)
+  let storage = durable()
+  let ctx = {
+    id: { name: 'jeff' },
+    storage,
+    acceptWebSocket() {},
+    getWebSockets: () => [],
+  }
+  let made = new Durable(ctx, {
+    report: () => {},
+    open: () =>
+      Promise.resolve({
+        serve: async () => {
+          await held
+          return new Response('ok')
+        },
+      }),
+    alarm: { now: () => 1000 },
+  })
+  let answer = get(made)
+  await new Promise((r) => setTimeout(r, 0))
+  assertEquals(
+    running().filter((r) => r.object == 'jeff').map((r) => r.name),
+    ['GET /'],
+  )
+  release()
+  await answer
+  assertEquals(running().filter((r) => r.object == 'jeff'), [])
 })

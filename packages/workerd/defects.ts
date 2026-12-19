@@ -21,7 +21,7 @@ import {
   type WindowClock,
 } from '@yaks/tracker/report'
 import { Pending } from '@yaks/api/log'
-import { moved } from '@yaks/durable-object/resets'
+import { killed, moved } from '@yaks/durable-object/resets'
 import { stopped } from '@yaks/durable-object/ceiling'
 
 export type Hit = { id: string; account: 'person' | 'test' }
@@ -45,6 +45,9 @@ type Invocation = {
   // Whether the runtime has moved the object this invocation runs in off its
   // instance (@yaks/durable-object `replaced`); absent outside a Durable Object.
   replaced?: () => boolean
+  // What the isolate runs now (@yaks/durable-object `running`), told with a
+  // kill for its limits, whose own frame never says what it was.
+  running?: () => string | undefined
 }
 let context = new AsyncLocalStorage<Invocation>()
 let reporters = new WeakMap<object, Coalesced>()
@@ -74,6 +77,7 @@ export let within = <T>(
     retain?: (pending: Promise<void>) => void
     origin?: ReturnType<typeof origin>
     replaced?: () => boolean
+    running?: () => string | undefined
   } = {},
 ): T => {
   let parent = context.getStore()
@@ -86,6 +90,7 @@ export let within = <T>(
     retain: options.retain ?? parent?.retain,
     origin: options.origin ?? parent?.origin,
     replaced: options.replaced ?? parent?.replaced,
+    running: options.running ?? parent?.running,
   }
   return context.run(invocation, () => {
     let failed = (error: unknown): never => {
@@ -321,6 +326,9 @@ let captured = (
         ...invocation.origin?.tags,
         ...invocation.tags,
         ...tags,
+        ...killed(error) && invocation.running
+          ? { running: invocation.running() }
+          : {},
         ...details.hit
           ? { user_id: details.hit.id, account: details.hit.account }
           : {},

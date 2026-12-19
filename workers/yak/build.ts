@@ -1470,7 +1470,11 @@ export class Builder extends Durable {
                 this.#until = until,
                 operator.watching,
                 (phase, run) =>
-                  this.#measured('yak operator drain phase', phase, run),
+                  this.#measured(
+                    'yak operator drain phase',
+                    phase,
+                    () => this.timed(`drain ${phase}`, async () => await run()),
+                  ),
               )
             } finally {
               this.#draining = false
@@ -1606,8 +1610,14 @@ export class Builder extends Durable {
         door.message(
           ws,
           data,
+          // Timed as the object's own frames are, so a kill names it
+          // (@yaks/durable-object `running`).
           (kind, work) =>
-            this.#measured('yak operator socket work', `ws ${kind}`, work),
+            this.#measured(
+              'yak operator socket work',
+              `ws ${kind}`,
+              () => this.timed(`ws ${kind}`, async () => await work()),
+            ),
         )
       )
         .catch((e) => caught(e, { request: 'operator socket' }))

@@ -15,6 +15,7 @@ import {
 import { learn, restarting } from '@yaks/platform/running'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
+import { running } from '@yaks/durable-object/object'
 import { timedOut } from '@yaks/platform/routes'
 import { tagged, type Wait, watching } from '@yaks/workerd/waits'
 import { timeLeft } from '@yaks/workerd/fetch'
@@ -55,6 +56,13 @@ let own = (state: unknown): state is { storage: Own } =>
   typeof (state as { storage?: Own } | undefined)?.storage?.transactionSync ==
     'function'
 
+// What the isolate runs, as a kill's report tells it: each object's work by
+// how long it has run, the longest first.
+let holding = (): string | undefined =>
+  running().sort((a, b) => b.ms - a.ms).slice(0, 20)
+    .map(({ object, name, ms }) => `${object ?? '?'} ${name} ${ms}ms`)
+    .join(', ') || undefined
+
 // An object's invocation can ask whether the runtime moved it off this
 // instance (@yaks/durable-object `replaced`).
 export let observed = <T>(
@@ -81,6 +89,7 @@ export let observed = <T>(
         replaced: own(state)
           ? () => restarting(state) || replaced(state.storage)
           : undefined,
+        running: own(state) ? holding : undefined,
       },
     )
   if (!http) return invoke(run)

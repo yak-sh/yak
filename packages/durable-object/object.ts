@@ -165,6 +165,25 @@ export let PROBE = 100
 // How many entries and works that ended a hearing names.
 let ENDED = 8
 
+// What every object in this isolate runs now, each since when. The runtime
+// kills the isolate, not the object, for its memory, and the report of the
+// kill names them all (`running`).
+let isolate = new Set<Doing>()
+type Doing = { object?: string; name: string; at: number }
+
+/** What every object in this isolate runs now: its entries, alarm works and
+ * whatever a subclass names through `timed`, each by how long it has run. A
+ * frame the runtime kills never reaches its own `finally`, so the report of
+ * the kill asks this instead (bug 8274f114). */
+export let running = (
+  now: number = Date.now(),
+): { object?: string; name: string; ms: number }[] =>
+  [...isolate].map(({ object, name, at }) => ({
+    ...object ? { object } : {},
+    name,
+    ms: now - at,
+  }))
+
 // Where the deploy an object last ran is kept, in its synchronous kv.
 let VERSION = '@yaks/durable-object:version'
 
@@ -181,7 +200,7 @@ export class Durable {
   #live?: Sockets
   #restarted = false
   // What the object runs now, each since when, and the timer timing it.
-  #running = new Set<{ name: string; at: number }>()
+  #running = new Set<Doing>()
   #probe?: ReturnType<typeof setTimeout>
   // When the timer is due, and the latest the clock has read: a timer's
   // callback reads the time it was due, which may be behind both.
@@ -300,14 +319,16 @@ export class Durable {
   // `work`, named as running while it runs, with the timer set meanwhile.
   async #timed<T>(name: string, work: () => Promise<T>): Promise<T> {
     this.#late()
-    let doing = { name, at: this.#now() }
+    let doing = { object: this.ctx.id?.name, name, at: this.#now() }
     this.#running.add(doing)
+    isolate.add(doing)
     this.#time()
     try {
       return await work()
     } finally {
       this.#late()
       this.#running.delete(doing)
+      isolate.delete(doing)
       this.#ended = [...this.#ended.slice(-(ENDED - 1)), name]
       if (!this.#running.size) {
         clearTimeout(this.#probe)
