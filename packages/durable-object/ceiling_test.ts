@@ -561,3 +561,15 @@ test("a meter counts its own work's rows, not what the object ran meanwhile", as
   equal(outer, { read: 13, written: 2 })
   equal(c.spent().at(-1)?.read, 1513)
 })
+
+test('the counted rows never turn back to zero with a window', () => {
+  let { c, ran } = bound()
+  ran(10)
+  let before = c.counted().read
+  c.metered(() => {
+    ran(5)
+    c.resume()
+    ran(7)
+  }, { read: 0, written: 0 })
+  equal(c.counted().read - before, 12)
+})

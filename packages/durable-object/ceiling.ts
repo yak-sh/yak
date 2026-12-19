@@ -266,6 +266,10 @@ export type Ceiling = {
   pays: (payer: Payer) => void
   /** Current window counters, including those kept by an earlier instance. */
   spent: () => Spent[]
+  /** Every row this instance's statements read and wrote, free and taken
+   * ones too: a count no window turns back to zero, so what the object read
+   * while some work ran is the difference of two. */
+  counted: () => Rows
   /** Start fresh windows after an operator repairs a runaway, except one an
    * earlier resume opened, which stands until it ends; return the old
    * counters. */
@@ -394,6 +398,8 @@ export let ceiling = (
   let taken = () => freed() && freeing.getStore()?.taken == true
   // The meters the running work counts into, innermost last.
   let metering = new AsyncLocalStorage<Rows[]>()
+  // Every row this instance's statements counted (`counted`).
+  let total: Rows = { read: 0, written: 0 }
   // The lane whose work is running, as `free` knows its own.
   let laning = new AsyncLocalStorage<{
     name: string
@@ -569,6 +575,8 @@ export let ceiling = (
     let tell: [Scan | Runaway, Told][] = []
     let charged = !freed(), moved = false
     let list = charged ? live() : taken() ? [] : loose
+    total.read += rowsRead
+    total.written += rowsWritten
     for (let m of metering.getStore() ?? []) {
       m.read += rowsRead
       m.written += rowsWritten
@@ -726,6 +734,7 @@ export let ceiling = (
       payer = to
     },
     spent: snapshot,
+    counted: () => ({ ...total }),
     // A resume opens each window once: a window an earlier resume opened
     // keeps its count until it ends, so resuming again and again spends at
     // most two windows' rows in one, never a fresh window a call.

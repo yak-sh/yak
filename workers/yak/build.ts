@@ -1539,9 +1539,11 @@ export class Builder extends Durable {
     }
   }
 
-  // The rows the object's statements read in its longest window so far.
+  // The rows the object's statements read so far. A window's count turned
+  // back to zero when the window did, and a frame across the turn logged
+  // `object` -33,885,881 (bug 39d70e26).
   #read(): number {
-    return this.ceiling.spent().at(-1)?.read ?? 0
+    return this.ceiling.counted().read
   }
 
   // Where `person` is on this Operator, across their tabs watching a

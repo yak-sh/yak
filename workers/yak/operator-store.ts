@@ -395,10 +395,16 @@ export let drain = async (
   await around('expiry', () => expiring(g, until))
   // One that came due while the pool worked fires on the next alarm; one a
   // tick refused waits RETRY, rather than ringing the alarm at once again.
+  // The reads of when to come back are a phase too: a drain's own rows
+  // summed far past its phases' (bug 39d70e26).
   let now = Date.now()
-  let wake = (await due(g, now)).length
-    ? now + (refused.length || !moved ? RETRY : 1000)
-    : await soonest(g, now)
+  let wake = await around(
+    'next wake',
+    async () =>
+      (await due(g, now)).length
+        ? now + (refused.length || !moved ? RETRY : 1000)
+        : await soonest(g, now),
+  )
   let next = run == null ? wake : wake == null ? run : Math.min(run, wake)
   return upkeepAt == null
     ? next
