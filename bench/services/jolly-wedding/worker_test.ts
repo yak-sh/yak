@@ -7,7 +7,7 @@ import { equal, match, ok, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
 import type { Row } from './rsvp.ts'
-import { household, signin } from './session.ts'
+import { household } from './session.ts'
 import worker, { type Env } from './worker.ts'
 
 let vocab = loadVocab(doc)
@@ -118,7 +118,10 @@ test('email and original case-sensitive invite keys establish one private househ
   let set = response.headers.get('set-cookie')!
   match(set, /HttpOnly; Secure; SameSite=Lax; Max-Age=2592000/)
   equal(
-    await household(new Request(origin, { headers: { cookie: set } }), key),
+    await household.read(
+      new Request(origin, { headers: { cookie: set } }),
+      key,
+    ),
     f.first,
   )
   let guests = await response.json()
@@ -143,14 +146,15 @@ test('email and original case-sensitive invite keys establish one private househ
 
 test('missing, forged and expired sessions read no household; raw files stay private', async () => {
   let f = await fixture()
-  let forged = await signin(f.second, 'wrong-key')
-  let expired = await signin(f.first, key, 0)
+  let token = async (header: Promise<string>) => (await header).split(';')[0]
+  let forged = await token(household.issue(f.second, 'wrong-key'))
+  let expired = await token(household.issue(f.first, key, 0))
   for (
     let cookie of [
       undefined,
       'jolly_rsvp=broken',
-      'jolly_rsvp=' + forged,
-      'jolly_rsvp=' + expired,
+      forged,
+      expired,
     ]
   ) {
     let answer = await f.ask('/rsvp', 'GET', undefined, cookie)

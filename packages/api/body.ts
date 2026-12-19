@@ -130,3 +130,37 @@ export let submission = async (
   }
   return { error: 'bad_request' }
 }
+
+/** A nested object of fields. */
+export type Nested = { [name: string]: string | Nested }
+
+/** Native fields whose bracketed names (`a[b][0][c]`, as Rails, Rack and
+ * PHP forms write them) nest into objects. A name that is not well formed
+ * stays whole; a later value of a name replaces an earlier one.
+ *
+ * ```ts
+ * import { nested } from '@yaks/api/body'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(nested(new URLSearchParams('a[0][b]=1&a[0][c][d]=2&x]=3')), {
+ *   a: { 0: { b: '1', c: { d: '2' } } },
+ *   'x]': '3',
+ * })
+ * ```
+ */
+export let nested = (fields: URLSearchParams): Nested => {
+  let out: Nested = {}
+  for (let [name, value] of fields) {
+    let parts = /^([^[\]]+)((?:\[[^[\]]*\])*)$/.exec(name)
+    let path = parts
+      ? [parts[1], ...[...parts[2].matchAll(/\[([^[\]]*)\]/g)].map((m) => m[1])]
+      : [name]
+    let at = out
+    for (let key of path.slice(0, -1)) {
+      let next = at[key]
+      at = at[key] = typeof next == 'object' ? next : {}
+    }
+    at[path.at(-1)!] = value
+  }
+  return out
+}

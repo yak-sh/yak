@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
-import { readBody, submission } from '@yaks/api/body'
+import { nested, readBody, submission } from '@yaks/api/body'
 import { Refused } from '@yaks/graph/errors'
 
 let post = (body: BodyInit, headers: Record<string, string> = {}) =>
@@ -75,4 +75,30 @@ test('a body read after its request was answered is refused, not a failure', asy
     })
     await assertRejects(() => readBody(post(stream)), Refused)
   }
+})
+
+test('bracketed field names nest, and malformed ones stay whole', () => {
+  let fields = new URLSearchParams()
+  fields.append('account[people_attributes][0][first_name]', 'Alex')
+  fields.append(
+    'account[people_attributes][0][reply_attributes][attending]',
+    'true',
+  )
+  fields.append('account[people_attributes][1][id]', '7')
+  fields.append('login[email]', 'a@b.test')
+  fields.append('login[email]', 'c@d.test')
+  fields.append('_method', 'put')
+  fields.append('broken[a', '1')
+  fields.append('login', 'flat')
+  equal(nested(fields), {
+    account: {
+      people_attributes: {
+        0: { first_name: 'Alex', reply_attributes: { attending: 'true' } },
+        1: { id: '7' },
+      },
+    },
+    login: 'flat',
+    _method: 'put',
+    'broken[a': '1',
+  })
 })

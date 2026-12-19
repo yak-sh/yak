@@ -6,7 +6,7 @@ import { type Binding, store } from '@yaks/store'
 import { mounted, relative } from '@yaks/store/request'
 import { legacyGuests } from './legacy-form.ts'
 import { type Fields, replies, type Row } from './rsvp.ts'
-import { cookie, household, signin } from './session.ts'
+import { household } from './session.ts'
 
 export type Env = {
   APP: Binding
@@ -51,6 +51,7 @@ let redirect = (location: string, headers: Record<string, string> = {}) =>
     headers: { location, 'cache-control': 'no-store', ...headers },
   })
 let now = (env: Env) => (env.CLOCK ?? system).now()
+let secret = (env: Env) => env.RSVP_SESSION_KEY ?? ''
 let sameOrigin = (req: Request) =>
   req.headers.get('origin') === new URL(req.url).origin
 
@@ -95,7 +96,7 @@ let login = async (env: Env, sent: Fields, location?: string) => {
   let party = await invitation(env, sent)
   if (!party) return no()
   let headers = {
-    'set-cookie': cookie(await signin(party, env.RSVP_SESSION_KEY, now(env))),
+    'set-cookie': await household.issue(party, secret(env), now(env)),
   }
   return location
     ? redirect(location, headers)
@@ -147,7 +148,7 @@ export default {
     let req = relative(request)
     let url = new URL(req.url)
     let path = url.pathname
-    let party = () => household(req, env.RSVP_SESSION_KEY, now(env))
+    let party = () => household.read(req, secret(env), now(env))
     if (path === '/' && ['POST', 'PUT'].includes(req.method)) {
       if (!sameOrigin(req)) return no()
       let sent = await submission(req, LIMIT)
@@ -175,9 +176,7 @@ export default {
       to.searchParams.delete('invite')
       to.hash = 'rsvp'
       return redirect(to.href, {
-        'set-cookie': cookie(
-          await signin(signed, env.RSVP_SESSION_KEY, now(env)),
-        ),
+        'set-cookie': await household.issue(signed, secret(env), now(env)),
         'referrer-policy': 'no-referrer',
       })
     }
@@ -193,7 +192,7 @@ export default {
           : json({ error: 'Please send invitation details as JSON.' }, {}, 400)
       }
       if (req.method === 'DELETE') {
-        return json({ ok: true }, { 'set-cookie': cookie('') })
+        return json({ ok: true }, { 'set-cookie': household.ended })
       }
       let signed = await party()
       if (!signed) return no()

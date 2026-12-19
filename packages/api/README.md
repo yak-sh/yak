@@ -159,6 +159,10 @@ The optional limit counts bytes. A larger declared length or a stream crossing
 the limit returns `{ error: 'too_large' }`. An empty JSON body yields an empty
 object. Invalid JSON and non-object values return `{ error: 'bad_request' }`.
 
+`nested(fields)` reads bracketed names, as Rails, Rack and PHP forms write them
+(`account[people][0][name]`), as nested objects. A name that is not well formed
+stays whole, and a later value replaces an earlier one.
+
 ## Query answers
 
 A query with `.fields` returns narrowed bundles and separate bundles for
