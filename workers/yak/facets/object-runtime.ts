@@ -46,6 +46,7 @@ export let DURABLE = [
   'open',
   'accept',
   'enter',
+  'timed',
 ] as const
 
 // An entrypoint or object whose every call enters the tracker's boundary as

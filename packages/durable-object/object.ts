@@ -285,6 +285,13 @@ export class Durable {
     await this.clock.arm(this.spec.alarm?.now?.() ?? Date.now())
   }
 
+  /** `work`, timed as one of the object's entries is, named `name` (`Lag`):
+   * for a subclass whose own door or socket handler stands in for the
+   * object's, so a hold is still heard as it starts and ends. */
+  protected timed<T>(name: string, work: () => Promise<T>): Promise<T> {
+    return this.#around(name, work)
+  }
+
   #around<T>(entry: string, work: () => Promise<T>): Promise<T> {
     let around = this.spec.around
     return this.#timed(entry, () => around ? around(entry, work) : work())

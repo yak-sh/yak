@@ -232,7 +232,18 @@ export class Builder extends Durable {
    * caller's Server-Timing: the round trips and waits behind it, as a store's
    * carries them (hops.ts `reported`, door.ts `metered`).
    */
-  override async fetch(request: Request): Promise<Response> {
+  override fetch(request: Request): Promise<Response> {
+    // Timed as the object's own entries are (@yaks/durable-object `Lag`), so
+    // a hold that began before this request is heard as it starts, and one
+    // it computes is heard with it running (bug c02ee7b4).
+    let { pathname } = new URL(request.url)
+    return this.timed(
+      `${request.method} ${pathname}`,
+      () => this.#fetch(request),
+    )
+  }
+
+  async #fetch(request: Request): Promise<Response> {
     let arrived = Date.now()
     let cold = !this.#store
     let url = new URL(request.url)
@@ -1556,6 +1567,13 @@ export class Builder extends Durable {
    * browser (@yaks/extension/wire `LENDS`) is sent the Operator's browser
    * calls, and answers them. */
   override webSocketMessage(ws: Wire, data: string | ArrayBuffer): void {
+    void this.timed('socket', () => {
+      this.#message(ws, data)
+      return Promise.resolve()
+    })
+  }
+
+  #message(ws: Wire, data: string | ArrayBuffer): void {
     let held = ws.deserializeAttachment() as Paged | null
     // A page reading the Operator's store through @yaks/api.
     if (paged(held)) {

@@ -18,6 +18,7 @@ let durableMethods = [
   'open',
   'accept',
   'enter',
+  'timed',
 ] as const
 
 let websocketMethods = [
