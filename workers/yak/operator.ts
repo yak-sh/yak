@@ -316,6 +316,7 @@ import {
   personaFor,
   spaced,
 } from './operator-persona.ts'
+import type { Reads } from '@yaks/persona'
 import {
   BASE,
   type Choice,
@@ -2424,13 +2425,16 @@ export let operating = (
   // Every hosted model its space may be answered with, in that order: what
   // the space's persona names, what the directory's base persona names, each
   // where a provider here serves it, then `operatorChoice`'s.
-  let namings = async (space?: string): Promise<Choice[]> => {
+  let namings = async (
+    space?: string,
+    directory: Reads = bases(env),
+  ): Promise<Choice[]> => {
     let fallback = { provider, model: name }
     if (options.name) return [fallback]
     space ??= await spaceOf(store)
     let [own, common] = await Promise.all([
       space ? namedBy(g, personaFor(space)) : undefined,
-      namedBy(bases(env), BASE),
+      namedBy(directory, BASE),
     ])
     let all = [
       onMachine(own?.provider) ? undefined : own,
@@ -2796,8 +2800,11 @@ export let operating = (
   // to reads it so: the box's own providers read the same pictures and PDFs,
   // and the agent carrying the person's conversation is shown them beside
   // their words (@yaks/harness/turns).
+  // The hosted model is read as the base is worn (operator-persona.ts
+  // `heldBases`): asked of the directory on every step, its read held each
+  // turn's files back behind a directory trip (bug 52444713).
   let machineReads = async () => {
-    let hosted = await current()
+    let [hosted] = await namings(undefined, heldBases(env))
     let model = models[hosted.provider]
     return model ? await modelReads(model, hosted.model) : {}
   }
