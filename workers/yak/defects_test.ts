@@ -386,6 +386,53 @@ test('a storage stream failure still reaches the tracker and its reader', async 
   equal((rows[0][0].exception as { value: string }).value, 'storage failed')
 })
 
+test('a kill for the limits is one fault per script and path it killed', async () => {
+  let { rows, env } = recorded()
+  let kill = (script: string, method: string, url: string) =>
+    within(
+      env,
+      {},
+      () =>
+        defect(
+          Object.assign(Error(KILL), {
+            stack: 'Error\n    at vacated (chunk-RPXJUGDA-CzRc7Naa.js:1:1224)',
+          }),
+          {},
+        ),
+      undefined,
+      {
+        origin: origin(
+          script,
+          'deploy',
+          `${script} fetch`,
+          new Request(url, { method }),
+        ),
+      },
+    )
+  kill('yak-builder', 'POST', 'https://builder/operator/conversation')
+  kill('yak-store', 'GET', 'http://store/query?q=.session')
+  kill('yak-store', 'GET', 'http://store/query?q=.coloring_runtime')
+  kill(
+    'yak-store',
+    'POST',
+    'http://store/recover/8dc1d4c1-345c-411d-b0e7-75100d6a8236',
+  )
+  await Promise.resolve()
+  let words =
+    "reset:durable object's isolate exceeded its memory limit and was reset."
+  equal(
+    rows.flat().filter((row) => row.exception).map((row) =>
+      (row.error as { fault?: string }).fault
+    ),
+    [
+      `${words} in yak-builder POST /operator/conversation`,
+      // The second listing keys the same, so its window holds it as a repeat.
+      `${words} in yak-store GET /query`,
+      `${words} in yak-store POST /recover/#`,
+    ],
+  )
+})
+
 test('a reset out of retries is one fault per wording, whichever caller and deploy it names', async () => {
   let { rows, env } = recorded()
   let fails = (words: string, stack: string) =>

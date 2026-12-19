@@ -296,6 +296,23 @@ type Details = {
   page?: Pick<Break, 'mechanism' | 'breadcrumbs'> & { version?: number }
 }
 
+// Where a kill for the limits struck: the script and the request it killed,
+// ids in the path as `#`. The kill's own frame is the reset check that met it
+// (@yaks/durable-object `vacating`), the same for every path, so the fault
+// keys on the path instead: one bug per path, which one fix can close.
+let killing = (at: Invocation['origin']): string => {
+  let request = at?.request?.request as
+    | { method?: string; url?: string; route?: string }
+    | undefined
+  let url = URL.parse(request?.url ?? '')
+  let path = url?.pathname.split('/').map((part) =>
+    /^(?:[0-9a-f-]{6,}|\d+)$/i.test(part) ? '#' : part
+  ).join('/')
+  let where = [at?.tags?.script, request?.method, path ?? request?.route]
+    .filter(Boolean)
+  return where.length ? ` in ${where.join(' ')}` : ''
+}
+
 let captured = (
   invocation: Invocation,
   error: unknown,
@@ -317,6 +334,10 @@ let captured = (
     fault: details.fault ??
       (moved(error)
         ? `reset:${normalize((error as Error).message)}`
+        : killed(error)
+        ? `reset:${normalize((error as Error).message)}${
+          killing(invocation.origin)
+        }`
         : undefined),
     environment: invocation.env.ENVIRONMENT == 'staging'
       ? 'staging'
