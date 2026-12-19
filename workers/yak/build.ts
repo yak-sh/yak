@@ -1476,19 +1476,28 @@ export class Builder extends Durable {
       // by the rows it read. The clock moves only on I/O, so a work that only
       // computed over the object's own SQLite measures 0 ms here, and its
       // rows are what name it.
-      around: async (name, run) => {
-        let start = Date.now(), before = this.#read()
-        try {
-          return await run()
-        } finally {
-          let ms = Date.now() - start, read = this.#read() - before
-          if (ms >= 500 || read >= HEAVY) {
-            console.info('yak operator alarm work', { name, ms, read })
-          }
-        }
-      },
+      around: (name, run) =>
+        this.#measured('yak operator alarm work', name, run),
     },
   })
+
+  // `run`, logged as `said` with `name` when it held the object half a second
+  // or read HEAVY rows: the alarm's works, and each frame a page's socket
+  // sends. A frame that computed 1.4 s before the jeff Builder's isolate was
+  // reset named nothing (bug 39d70e26), so its rows name it here.
+  async #measured<T>(
+    said: string,
+    name: string,
+    run: () => T | Promise<T>,
+  ): Promise<T> {
+    let start = Date.now(), before = this.#read()
+    try {
+      return await run()
+    } finally {
+      let ms = Date.now() - start, read = this.#read() - before
+      if (ms >= 500 || read >= HEAVY) console.info(said, { name, ms, read })
+    }
+  }
 
   // The rows the object's statements read in its longest window so far.
   #read(): number {
@@ -1573,7 +1582,14 @@ export class Builder extends Durable {
           caught(e, { request: 'operator whereabouts' })
         )
       }
-      return void this.#stored().then(({ door }) => door.message(ws, data))
+      return void this.#stored().then(({ door }) =>
+        door.message(
+          ws,
+          data,
+          (kind, work) =>
+            this.#measured('yak operator socket work', `ws ${kind}`, work),
+        )
+      )
         .catch((e) => caught(e, { request: 'operator socket' }))
     }
   }
