@@ -16,7 +16,15 @@ export let VoiceControls = ({ operator }: { operator: string }) =>
         subtitle: h(
           Fragment,
           null,
-          h('span', { role: 'status', 'data-call-status': '' }, 'Connecting…'),
+          h(
+            'span',
+            {
+              role: 'status',
+              className: 'VoiceCall_Status',
+              'data-call-status': '',
+            },
+            'Connecting…',
+          ),
           h('meter', {
             className: 'VoiceCall_Level',
             'aria-label': 'Microphone level',

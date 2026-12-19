@@ -12,21 +12,39 @@
   max-width: calc(100vw - 2rem);
   border-color: var(--border2);
   box-shadow: var(--shadow);
+  overflow: hidden;
 }
+/* A slot as wide as the longest status, so the card never resizes as the
+   status changes. */
+.VoiceCall_Status {
+  display: inline-block;
+  width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A thin bar under the status, on a line of its own. */
 .VoiceCall_Level {
-  width: 3rem;
+  flex-basis: 100%;
+  width: 100%;
+  height: .25rem;
 }
 @media (max-width: 480px) {
   .VoiceCall {
     left: max(1rem, env(safe-area-inset-left));
   }
 }
-.VoiceCall_View {
-  width: 100%;
-  max-height: 30vh;
-  border-radius: var(--radius);
+/* Fills the card body edge to edge: it spans the card's padding, and
+   contain keeps its own size out of the card's width. */
+.VoiceCall > .VoiceCall_View {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--pad-inline));
+  height: 30vh;
+  margin: 0 calc(-1 * var(--pad-inline)) calc(-1 * var(--pad-block));
+  contain: inline-size;
   background: var(--floor);
-  object-fit: contain;
+  object-fit: cover;
 }
 .VoiceCall_View[hidden] {
   display: none;
