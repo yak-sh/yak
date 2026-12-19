@@ -6237,11 +6237,18 @@ export class Store extends Durable {
               // Any write that withdraws one leaves a rebuild on the alarm.
               let path = new URL(request.url).pathname
               let lowering = this.#now()
-              await waitingOn('eid filter', () =>
-                this.#eidsAfter(
-                  request.method != 'GET' && request.method != 'HEAD',
-                  path == '/query' || path == '/apply',
-                ))
+              // A wake or a warm writes nothing for the filter to follow, and
+              // the next read or write tells the directory what it would. So
+              // neither queues behind the filter's call to the directory,
+              // which after a deploy can wait on a directory still starting
+              // (bug 955a0e44).
+              if (path != WAKE && path != WARM) {
+                await waitingOn('eid filter', () =>
+                  this.#eidsAfter(
+                    request.method != 'GET' && request.method != 'HEAD',
+                    path == '/query' || path == '/apply',
+                  ))
+              }
               if (this.#name() == PLATFORM_STORE && this.#bind.SERVING_COPY) {
                 let url = new URL(request.url)
                 if (
