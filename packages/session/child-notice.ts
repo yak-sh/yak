@@ -5,7 +5,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
 import { kindOf, statusOf, textOf } from './state.ts'
-import { entryStatus } from './reach.ts'
+import { entryStatus, marksRead } from './reach.ts'
 
 /** What a report calls a row: its short id (`S-12`) where its store numbers
  * it, else its whole eid, which every tool takes. */
@@ -92,8 +92,13 @@ export let childNotice = async (
   if (status == 'settled' && due > now) return due
   if (status == 'settled' && await working()) return
   let entries = await g.read(line`.entry.session=${child}&.order=entry.seq&*`)
+  // The entries are judged with the marks their row wears, as `entryStatus`
+  // judged them: a chat stopped mid-turn reads `pending` by its entries alone,
+  // and without its `ended` mark it was never closed, so each alarm read the
+  // whole chat again and rang at once (tracker bug 39d70e26).
   if (
-    entries.at(-1)?.entity.eid != last.entity.eid || statusOf(entries) != status
+    entries.at(-1)?.entity.eid != last.entity.eid ||
+    statusOf(entries, await marksRead(g, child)) != status
   ) return now
   let inputs = entries.filter((b) =>
     kindOf(b) == 'input' && !b.prompt && !b.notice

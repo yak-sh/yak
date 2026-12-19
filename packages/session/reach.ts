@@ -78,6 +78,7 @@ import {
   attemptState,
   kinded,
   kindOf,
+  type Marks,
   marksOf,
   newestAsk,
   openCalls,
@@ -635,22 +636,25 @@ export let entryStatus = async (
   }
 }
 
-// One reading of a status ({@link entryStatus}).
-let statusRead = async (
-  g: Graph,
-  session: Eid,
-): Promise<TranscriptStatus> => {
+/** The {@link Marks} a transcript's row wears, as its status reads them: a
+ * reader that judges entries on its own (`statusOf`) reads these beside them,
+ * or a stopped transcript reads as still owing work. */
+export let marksRead = async (g: Graph, session: Eid): Promise<Marks> => {
   // The session component itself is never read whole: it wears the status.
   let run = ['process', 'exit'].filter((name) => g.vocab.comp(name))
   let [[row], [ran]] = await Promise.all([
     g.rows(line`.entity.eid=${session}&.fields=session.ended`),
     run.length ? g.get([session], run) : [],
   ])
-  return statusOf(
-    await statusEntries(g, session),
-    { ...marksOf(ran), ended: row?.['session.ended'] === true },
-  )
+  return { ...marksOf(ran), ended: row?.['session.ended'] === true }
 }
+
+// One reading of a status ({@link entryStatus}).
+let statusRead = async (
+  g: Graph,
+  session: Eid,
+): Promise<TranscriptStatus> =>
+  statusOf(await statusEntries(g, session), await marksRead(g, session))
 
 /** The model selection in force on a transcript, as the whole of it would say. */
 export let usingOf = async (
