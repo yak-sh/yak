@@ -36,6 +36,19 @@ test('a drain past its slice starts nothing and answers now; the next works on',
   assertEquals(ran, ['1', '2', '3'])
 })
 
+// The phases run over the object's own SQLite, which does no I/O: each
+// starts on a tick of its own, so a request waiting on the object runs
+// between them rather than after the whole drain (bug c02ee7b4).
+test('a drain hands the object back between its phases', async () => {
+  let seen: string[] = []
+  await drain(operatorMemory(), undefined, undefined, async (phase, run) => {
+    seen.push(phase)
+    if (seen.length == 1) setTimeout(() => seen.push('request'), 0)
+    return await run()
+  })
+  assertEquals(seen.slice(0, 3), ['phone texts', 'request', 'channels'])
+})
+
 // A hook's call pairing can outlive a day before its result is reported.
 // Working the daily cache pass must retain it alongside recent pairings.
 let retained = operatorMemory()

@@ -33,7 +33,7 @@ import { TOLD } from './instructions-move.ts'
 import { MADE_DOCS } from '@yaks/platform/operator-docs'
 import { LINES } from './line-move.ts'
 import { caught } from '@yaks/workerd/defects'
-import { RETRY, SLICE } from '@yaks/durable-object/alarm'
+import { RETRY, SLICE, tick as pause } from '@yaks/durable-object/alarm'
 import { adopt, indexed, schema as ftsSchema, search } from '@yaks/fts'
 import { installed, meta, printOf, sole } from '@yaks/sqlite'
 import {
@@ -337,11 +337,19 @@ export let drain = async (
   // Each phase run inside what measures it: a pass of the jeff Builder's
   // read 758k rows before its isolate was reset, and named no phase (bug
   // 39d70e26).
-  around: <T>(phase: string, run: () => Promise<T>) => Promise<T> = (
+  measured: <T>(phase: string, run: () => Promise<T>) => Promise<T> = (
     _,
     run,
   ) => run(),
 ): Promise<number | null> => {
+  // Each phase starts on a timer tick of its own. The phases run over the
+  // object's own SQLite, which does no I/O, so back to back they held a
+  // person's tool call on the same object seconds (bug c02ee7b4); the pause
+  // between the alarm's works only came after the whole drain.
+  let around = async <T>(phase: string, run: () => Promise<T>) => {
+    await pause()
+    return await measured(phase, run)
+  }
   let upkeepWait = upkeep?.()
   let upkeepAt = upkeepWait == null
     ? null
@@ -422,7 +430,9 @@ let working = async (
   { g, fx }: Pick<OperatorStore, 'g' | 'fx'>,
   until: number,
 ): Promise<number | null> => {
-  for (;;) {
+  for (let first = true;; first = false) {
+    // A pass after the first hands the object back first (`drain`).
+    if (!first) await pause()
     let moved = await fx.work(g, undefined, { until })
     await fx.idle()
     let now = Date.now()
