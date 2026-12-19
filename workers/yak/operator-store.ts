@@ -334,13 +334,20 @@ export let drain = async (
   // How a subscription's query is read as its person (operator.ts
   // `watching`); over this store where none is given.
   watching?: Watching,
+  // Each phase run inside what measures it: a pass of the jeff Builder's
+  // read 758k rows before its isolate was reset, and named no phase (bug
+  // 39d70e26).
+  around: <T>(phase: string, run: () => Promise<T>) => Promise<T> = (
+    _,
+    run,
+  ) => run(),
 ): Promise<number | null> => {
   let upkeepWait = upkeep?.()
   let upkeepAt = upkeepWait == null
     ? null
     : Date.now() + Math.max(1000, upkeepWait)
-  await phoneTexts(g)
-  await channeled(g, marks)
+  await around('phone texts', () => phoneTexts(g))
+  await around('channels', () => channeled(g, marks))
   // A firing is the store's own write, as every other write the Operator
   // keeps of itself is. None fires until the store's wakes are in their
   // package's words (wake-move.ts), so none fires in words nothing runs,
@@ -348,28 +355,31 @@ export let drain = async (
   // (heard-wake-move.ts), so none a stranger set runs unasked.
   let moved = wakesMoved(marks) && wakesJudged(marks)
   let { refused } = moved
-    ? await tick(
-      {
-        read: (q, o) => g.read(q, o),
-        apply: (b, o) => g.apply(b, { ...o, trusted: true }),
-      },
-      Date.now(),
-      { watching, records: watchRecords },
-    )
+    ? await around('wakes', () =>
+      tick(
+        {
+          read: (q, o) => g.read(q, o),
+          apply: (b, o) => g.apply(b, { ...o, trusted: true }),
+        },
+        Date.now(),
+        { watching, records: watchRecords },
+      ))
     : { refused: [] }
   for (let { wake, error } of refused) {
     caught(error, { request: 'operator wake', wake: wake.entity.eid })
   }
-  await deliverWatches(g, () => spaceOf({ g, marks }))
-  let run = await working({ g, fx }, until)
-  let chats = await g.read(
-    '.spawned.notice=true&!completed&.fields=entity.eid',
+  await around('watches', () => deliverWatches(g, () => spaceOf({ g, marks })))
+  let run = await around('steps', () => working({ g, fx }, until))
+  let chats = await around(
+    'children',
+    async () =>
+      await g.read('.spawned.notice=true&!completed&.fields=entity.eid'),
   )
   for (let chat of chats) {
-    let next = await deliverChild(g, chat.entity.eid)
+    let next = await around('children', () => deliverChild(g, chat.entity.eid))
     if (next != null) run = run == null ? next : Math.min(run, next)
   }
-  await expiring(g, until)
+  await around('expiry', () => expiring(g, until))
   // One that came due while the pool worked fires on the next alarm; one a
   // tick refused waits RETRY, rather than ringing the alarm at once again.
   let now = Date.now()

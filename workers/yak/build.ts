@@ -1469,6 +1469,8 @@ export class Builder extends Durable {
                 store,
                 this.#until = until,
                 operator.watching,
+                (phase, run) =>
+                  this.#measured('yak operator drain phase', phase, run),
               )
             } finally {
               this.#draining = false
