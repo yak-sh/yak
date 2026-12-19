@@ -673,6 +673,9 @@ for (
     ['drop:1006 cut:120000 back answer', 0],
     ['drop:1006 cut:120000 pass:20000 back answer', 0],
     ['drop:1006 cut:120000', 1], // it reaches the server, the socket does not
+    // The network comes back late in the outage, its hung handshake lost:
+    // a fresh attempt opens before the outage is said.
+    ['drop:1006 cut:28000 pass:3000 back answer', 0],
   ] as const
 ) {
   test(`a wire that does "${script}" is said dropped ${times} times`, async () => {
@@ -703,9 +706,9 @@ for (
     ],
     [
       'drop:1006 offline pass:60000 online',
-      'it has not reopened: 3 attempts, the last still connecting; HTTP probe returned 200; ' +
+      'it has not reopened: 4 attempts; HTTP probe returned 200; ' +
       'a9 at 0.0 s: handshake, handshake timed out; a10 at 10.3 s: handshake, handshake timed out; ' +
-      'a11 at 20.8 s: handshake, waiting',
+      'a11 at 20.8 s: handshake, given up for a fresh attempt; a12 at 30.0 s: handshake, handshake timed out',
     ],
     [
       'drop:1001 back',

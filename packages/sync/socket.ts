@@ -497,6 +497,7 @@ export let wire = (opts: WireOpts): Wire => {
   let overdue = (outage: Outage) =>
     within(most, () => down === outage && !closed, async () => {
       if (!network.online()) return
+      let asked = agreed.read()
       let http = outage.opened === undefined ? await reaches() : undefined
       if (http === false) {
         if (down !== outage || closed) return
@@ -504,25 +505,58 @@ export let wire = (opts: WireOpts): Wire => {
         return overdue(down)
       }
       if (down !== outage || closed) return
-      let ms = agreed.read() - outage.at
-      let waiting = waited(outage)
-      if (outage.unreadable) {
-        waiting = `received an unreadable WebSocket message; ${waiting}`
-      }
-      let attempts = outage.recent?.map(({ id, at, opened, ended }) =>
-        `${id} at ${secs(at - outage.at)}: ${
-          opened == null ? 'handshake' : `open after ${secs(opened - at)}`
-        }, ${ended ?? 'waiting'}`
-      )
-      opts.report(
-        new Dropped(
-          wsUrl(opts.url),
-          outage.code,
-          ms,
-          [waiting, http, ...(attempts ?? [])].filter(Boolean).join('; '),
-        ),
-      )
+      if (http !== undefined) return judged(outage, asked, http)
+      dropped(outage)
     })
+
+  // The server answers over HTTP, so the socket is judged by an attempt made
+  // on a network that reaches it. An attempt that hung on its handshake says
+  // nothing of the server: the network this machine had then may have lost
+  // it, and the backoff grown on such attempts can hold the next one off for
+  // most of `most`, so a laptop whose network comes back late in an outage
+  // would be said dropped just before its next attempt opened. So when the
+  // last attempt hung and was made before the server was asked, it is given
+  // up, the backoff starts again, and a fresh attempt is made at once; the
+  // outage has `quiet` more to resume before it is said. Attempts that were
+  // closed are the server's answer, and are said as they stand.
+  let judged = (outage: Outage, asked: number, http: string) => {
+    let last = outage.recent?.at(-1)
+    let hung = last !== undefined && last.opened === undefined &&
+      (last.ended === undefined || last.ended == 'handshake timed out')
+    if (outage.opened !== undefined || !hung || last!.at >= asked) {
+      return dropped(outage, http)
+    }
+    let s = socket
+    socket = null
+    if (s && !last!.ended) last!.ended = 'given up for a fresh attempt'
+    s?.close()
+    turn++
+    retrying = false
+    wait = first
+    open()
+    within(quiet, () => down === outage && !closed, () => dropped(outage, http))
+  }
+
+  let dropped = (outage: Outage, http?: string) => {
+    let ms = agreed.read() - outage.at
+    let waiting = waited(outage)
+    if (outage.unreadable) {
+      waiting = `received an unreadable WebSocket message; ${waiting}`
+    }
+    let attempts = outage.recent?.map(({ id, at, opened, ended }) =>
+      `${id} at ${secs(at - outage.at)}: ${
+        opened == null ? 'handshake' : `open after ${secs(opened - at)}`
+      }, ${ended ?? 'waiting'}`
+    )
+    opts.report(
+      new Dropped(
+        wsUrl(opts.url),
+        outage.code,
+        ms,
+        [waiting, http, ...(attempts ?? [])].filter(Boolean).join('; '),
+      ),
+    )
+  }
 
   // Whether the server answers this machine over HTTP within `quiet`: any
   // answer, a refusal included, says it is there. A runtime with no `fetch`
