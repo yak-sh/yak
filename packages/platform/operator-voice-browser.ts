@@ -43,15 +43,24 @@ let microphoneError = (error: unknown) => {
 // closed the browser's picker. Chrome says a refusal the computer made, as
 // macOS does until the browser may record the screen, "by system": allowed
 // there, the browser must be reopened, so asking again would only ask again.
-let videoError = (error: unknown, source: Source): string | null => {
+let videoError = (
+  error: unknown,
+  source: Source,
+  mac: boolean,
+): string | null => {
   if (!(error instanceof DOMException) || error.name != 'NotAllowedError') {
     return `The ${source} could not be shared. You can keep talking.`
   }
   if (/by system/i.test(error.message)) {
-    return `Your computer keeps the browser from sharing the ${source}. ` +
-      `Allow it in the computer’s privacy settings (${
-        source == 'screen' ? 'Screen Recording' : 'Camera'
-      } on a Mac), then quit and reopen the browser.`
+    let allow = mac
+      ? `On your Mac, open System Settings, then Privacy & Security, then ${
+        source == 'screen' ? 'Screen & System Audio Recording' : 'Camera'
+      }, and turn on your browser.`
+      : `Allow your browser to use the ${source} in your computer’s privacy settings.`
+    return `Your computer stopped the browser from sharing the ${source}. ` +
+      `${allow} Then quit and reopen the browser, and press ${
+        source == 'screen' ? 'Share screen' : 'Camera'
+      } again.`
   }
   return source == 'screen'
     ? null
@@ -78,6 +87,7 @@ let draw = (template: HTMLTemplateElement, style: string) => {
   let camera = bar.querySelector<HTMLButtonElement>('[data-call-camera]')
   let screen = bar.querySelector<HTMLButtonElement>('[data-call-screen]')
   let view = bar.querySelector<HTMLVideoElement>('[data-call-view]')
+  let note = bar.querySelector<HTMLElement>('[data-call-note]')!
   let room = doc.getElementById('operator-voice') ?? doc.body
   room.append(bar)
   return {
@@ -88,6 +98,11 @@ let draw = (template: HTMLTemplateElement, style: string) => {
     camera,
     screen,
     view,
+    // Says what the caller must do, until it is cleared with null.
+    say: (message: string | null) => {
+      note.textContent = message ?? ''
+      note.hidden = !message
+    },
     level: (value: number) => {
       let level = Math.round(value * 20) / 20
       if (meter.value != level) meter.value = level
@@ -156,7 +171,8 @@ let start = async (
     if (context) void context.close().catch(reportError)
     if (active?.bar == ui.bar) active = undefined
     if (error) {
-      status(error)
+      status('Call ended')
+      ui.say(error)
       for (let b of [ui.mute, ui.camera, ui.screen]) if (b) b.hidden = true
       if (ui.view) ui.view.hidden = true
       ui.end.disabled = false
@@ -242,6 +258,7 @@ let start = async (
     if (!rtc?.answered || asking) return
     let was = seen?.source
     busy(true)
+    ui.say(null)
     try {
       await unshare()
       if (was == source) return
@@ -266,9 +283,7 @@ let start = async (
       tell('video:' + source)
     } catch (error) {
       if (!(error instanceof DOMException)) reportError(error)
-      let message = videoError(error, source)
-      if (message) status(message)
-      else show()
+      ui.say(videoError(error, source, /Mac/.test(navigator.userAgent ?? '')))
     } finally {
       busy(false)
     }

@@ -57,6 +57,7 @@ let browser = (display?: () => Promise<unknown>) => {
       destination = {}
     },
     navigator: {
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
       mediaDevices: {
         getUserMedia: () =>
           Promise.resolve({
@@ -179,9 +180,11 @@ let answered = async (b: ReturnType<typeof browser>) => {
     '[data-call-screen]',
   )!
   await until(() => !screen.hidden)
+  let note = b.document.querySelector<HTMLElement>('[data-call-note]')!
   return {
     screen,
     status: () => b.document.querySelector('[data-call-status]')!.textContent,
+    note: () => note.hidden ? null : note.textContent,
   }
 }
 
@@ -198,7 +201,21 @@ test('a screen the computer will not let the browser share is asked for once, an
     equal(call.screen.disabled, true)
     refuse(new DOMException('Permission denied by system', 'NotAllowedError'))
     await until(() => !call.screen.disabled)
-    equal(/Screen Recording.*reopen the browser/.test(call.status()!), true)
+    // Still there, whole, once the call moves on.
+    b.socket()!.dispatchEvent(
+      new MessageEvent('message', { data: '{"state":"working"}' }),
+    )
+    equal(call.status(), 'Working…')
+    equal(
+      /System Settings.*Screen & System Audio Recording.*reopen the browser/
+        .test(call.note()!),
+      true,
+    )
+    equal(asked, 1)
+    // Only the caller's own press asks again.
+    call.screen.click()
+    await until(() => asked == 2)
+    equal(call.note(), null)
   } finally {
     b.restore()
   }
@@ -213,6 +230,7 @@ test('a screen picker the caller closed leaves the call as it was', async () => 
     call.screen.click()
     await until(() => !call.screen.disabled)
     equal(call.status(), 'Listening')
+    equal(call.note(), null)
     equal(call.screen.getAttribute('aria-pressed'), 'false')
   } finally {
     b.restore()

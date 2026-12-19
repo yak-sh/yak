@@ -65,6 +65,14 @@ export let VoiceControls = ({ operator }: { operator: string }) =>
         ],
         empty: true,
       },
+      // What the caller must do, kept until they act: the status above is
+      // a single short line that every change of state rewrites.
+      h('p', {
+        className: 'VoiceCall_Note',
+        role: 'alert',
+        'data-call-note': '',
+        hidden: true,
+      }),
       h('video', {
         className: 'VoiceCall_View',
         'data-call-view': '',

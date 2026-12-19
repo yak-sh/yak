@@ -34,6 +34,14 @@
     left: max(1rem, env(safe-area-inset-left));
   }
 }
+/* Wraps at the card's width: contain keeps its own length out of it. */
+.VoiceCall_Note {
+  contain: inline-size;
+  margin: 0;
+}
+.VoiceCall_Note[hidden] {
+  display: none;
+}
 /* Fills the card body edge to edge: it spans the card's padding, and
    contain keeps its own size out of the card's width. */
 .VoiceCall > .VoiceCall_View {
