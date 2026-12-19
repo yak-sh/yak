@@ -39,10 +39,24 @@ let microphoneError = (error: unknown) => {
   }
   return null
 }
-let videoError = (error: unknown, source: Source) =>
-  error instanceof DOMException && error.name == 'NotAllowedError'
-    ? `Allow the ${source} in your browser’s settings to share it.`
-    : `The ${source} could not be shared. You can keep talking.`
+// Why the camera or screen was not shared, or null where the person only
+// closed the browser's picker. Chrome says a refusal the computer made, as
+// macOS does until the browser may record the screen, "by system": allowed
+// there, the browser must be reopened, so asking again would only ask again.
+let videoError = (error: unknown, source: Source): string | null => {
+  if (!(error instanceof DOMException) || error.name != 'NotAllowedError') {
+    return `The ${source} could not be shared. You can keep talking.`
+  }
+  if (/by system/i.test(error.message)) {
+    return `Your computer keeps the browser from sharing the ${source}. ` +
+      `Allow it in the computer’s privacy settings (${
+        source == 'screen' ? 'Screen Recording' : 'Camera'
+      } on a Mac), then quit and reopen the browser.`
+  }
+  return source == 'screen'
+    ? null
+    : 'Allow the camera in your browser’s settings to share it.'
+}
 
 // What the caller can show the model.
 type Source = 'camera' | 'screen'
@@ -217,12 +231,20 @@ let start = async (
     await rtc?.peer.share(null)
     tell('video:')
   }
+  // One ask at a time: a press while the browser or the computer is still
+  // asking would only ask again.
+  let asking = false
+  let busy = (on: boolean) => {
+    asking = on
+    for (let b of [ui.camera, ui.screen]) if (b) b.disabled = on
+  }
   let share = async (source: Source) => {
-    if (!rtc?.answered) return
+    if (!rtc?.answered || asking) return
     let was = seen?.source
-    await unshare()
-    if (was == source) return
+    busy(true)
     try {
+      await unshare()
+      if (was == source) return
       let media = source == 'camera'
         ? await navigator.mediaDevices.getUserMedia({ video: true })
         : await navigator.mediaDevices.getDisplayMedia({
@@ -244,7 +266,11 @@ let start = async (
       tell('video:' + source)
     } catch (error) {
       if (!(error instanceof DOMException)) reportError(error)
-      status(videoError(error, source))
+      let message = videoError(error, source)
+      if (message) status(message)
+      else show()
+    } finally {
+      busy(false)
     }
   }
   if (ui.camera) ui.camera.onclick = () => void share('camera')

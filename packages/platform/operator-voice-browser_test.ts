@@ -7,7 +7,9 @@ import { VoiceControls } from './operator-voice-view.ts'
 
 // A browser for the call: a page with the controls' template, a microphone,
 // an audio context and the call's socket, each recording what it was asked.
-let browser = () => {
+// `display`, where given, is the browser's screen picker, and the browser
+// makes its own connection to the model, which carries what is shared.
+let browser = (display?: () => Promise<unknown>) => {
   let { document } = parseHTML(
     `<html><head></head><body><button data-voice hidden>Voice</button>${
       renderToStaticMarkup(h(VoiceControls, { operator: 'Elihu' }))
@@ -47,6 +49,11 @@ let browser = () => {
       resume = () => Promise.resolve()
       close = () => (did.push('audio closed'), Promise.resolve())
       createMediaStreamSource = () => ({ connect: (x: unknown) => x })
+      createAnalyser = () => ({
+        fftSize: 512,
+        connect: (x: unknown) => x,
+        getFloatTimeDomainData: () => {},
+      })
       destination = {}
     },
     navigator: {
@@ -56,8 +63,23 @@ let browser = () => {
             getTracks: () => [track],
             getAudioTracks: () => [track],
           }),
+        getDisplayMedia: display,
       },
     },
+    RTCPeerConnection: display &&
+      class extends EventTarget {
+        iceGatheringState = 'complete'
+        localDescription = { sdp: 'offer' }
+        addTrack() {}
+        addTransceiver() {
+          return { sender: { replaceTrack: () => Promise.resolve() } }
+        }
+        createDataChannel() {}
+        createOffer = () => Promise.resolve({})
+        setLocalDescription = () => Promise.resolve()
+        setRemoteDescription = () => Promise.resolve()
+        close() {}
+      },
   }
   let saved = Object.fromEntries(
     Object.keys(fakes).map((
@@ -84,6 +106,8 @@ let browser = () => {
     trigger,
     socket: () => socket,
     restore: () => {
+      // A call left running would keep the next test's Voice from starting one.
+      document.querySelector<HTMLElement>('[data-call-end]')?.click()
       off.abort()
       for (let [k, d] of Object.entries(saved)) {
         if (d) Object.defineProperty(globalThis, k, d)
@@ -135,6 +159,61 @@ test('a hidden page tells the call it is away, and a shown one that it is back',
       'sent hidden',
       'sent shown',
     ])
+  } finally {
+    b.restore()
+  }
+})
+
+// A call whose model has answered the browser's own connection, so Camera and
+// Share screen are shown.
+let answered = async (b: ReturnType<typeof browser>) => {
+  b.trigger.click()
+  await until(() => !!b.socket())
+  b.socket()!.dispatchEvent(
+    new MessageEvent('message', { data: '{"answer":"sdp"}' }),
+  )
+  b.socket()!.dispatchEvent(
+    new MessageEvent('message', { data: '{"ready":true}' }),
+  )
+  let screen = b.document.querySelector<HTMLButtonElement>(
+    '[data-call-screen]',
+  )!
+  await until(() => !screen.hidden)
+  return {
+    screen,
+    status: () => b.document.querySelector('[data-call-status]')!.textContent,
+  }
+}
+
+test('a screen the computer will not let the browser share is asked for once, and the caller told where to allow it', async () => {
+  let asked = 0
+  let refuse = (_: unknown) => {}
+  let b = browser(() => (asked++, new Promise((_, no) => refuse = no)))
+  try {
+    let call = await answered(b)
+    call.screen.click()
+    call.screen.click()
+    await until(() => asked > 0)
+    equal(asked, 1)
+    equal(call.screen.disabled, true)
+    refuse(new DOMException('Permission denied by system', 'NotAllowedError'))
+    await until(() => !call.screen.disabled)
+    equal(/Screen Recording.*reopen the browser/.test(call.status()!), true)
+  } finally {
+    b.restore()
+  }
+})
+
+test('a screen picker the caller closed leaves the call as it was', async () => {
+  let b = browser(() =>
+    Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
+  )
+  try {
+    let call = await answered(b)
+    call.screen.click()
+    await until(() => !call.screen.disabled)
+    equal(call.status(), 'Listening')
+    equal(call.screen.getAttribute('aria-pressed'), 'false')
   } finally {
     b.restore()
   }
