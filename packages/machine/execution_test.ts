@@ -87,6 +87,19 @@ test('a missing user file is a path refusal rather than a connector failure', as
   equal((error as Error).name, 'CallError')
 })
 
+// A path that can't be made (its parent is a file) is the caller's to fix,
+// through the computer's own shell.
+let blocked = await Deno.makeTempFile()
+let local = await localConnector().connect('local://')
+let writing = executionWorkspace(g, local, { ...target, root: '/' })
+test('an unwritable path is a path refusal rather than a connector failure', async () => {
+  let error = await throws(() => writing.write(`${blocked}/child`, 'x'))
+  equal((error as Error).name, 'CallError')
+  let dir = await Deno.makeTempDir()
+  await writing.write(`${dir}/a/b.txt`, 'hi')
+  equal(await Deno.readTextFile(`${dir}/a/b.txt`), 'hi')
+})
+
 test('each command starts in a scope carrying its workspace limits', async () => {
   let seen: string[] = []
   let capped = executionWorkspace(g, {

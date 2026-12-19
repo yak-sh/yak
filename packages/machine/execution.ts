@@ -130,11 +130,25 @@ else printf 'pending'; fi`,
   ) => {
     let file = fileAt(root, path),
       parent = file.slice(0, file.lastIndexOf('/')) || '/'
-    await transport.execute(
-      `set -eu; mkdir -p -- ${quote(parent)}; printf '%s' ${
+    // A path the workspace can't create or write is the caller's, answered
+    // as a refusal the way a read's is, not a broken connector (bug
+    // 0cdeff4b): the control script succeeds and says which.
+    let answer = await transport.execute(
+      `if err=$({ mkdir -p -- ${quote(parent)} && printf '%s' ${
         quote(encode(content))
-      } | base64 -d > ${quote(file)}`,
+      } | base64 -d > ${
+        quote(file)
+      }; } 2>&1); then printf 'ok\\n'; else printf 'path\\n%s' "$err"; fi`,
     )
+    if (answer.startsWith('path\n')) {
+      throw new CallError(
+        'path',
+        `Cannot write ${path}: ${answer.slice(5).trim()}`,
+      )
+    }
+    if (!answer.startsWith('ok\n')) {
+      throw new Error('Invalid workspace file response')
+    }
   }
   return {
     poll: transport.poll,
