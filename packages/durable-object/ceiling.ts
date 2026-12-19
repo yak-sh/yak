@@ -48,6 +48,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type Cost, finish, type Group, group, id, tally } from './profile.ts'
 
+/** Rows read and written, as a meter adds them up ({@link Ceiling.metered}). */
+export type Rows = { read: number; written: number }
+
 /** A span of time and the rows an object may read and write within it. */
 export type Window = { ms: number; read: number; written: number }
 
@@ -240,6 +243,11 @@ export type Ceiling = {
   /** Run `body` as a lane's work, across awaits until it settles. The lane
    * counts ordinary and free statements and keeps its spend when it ends. */
   lane: <T>(name: string, body: () => T) => T
+  /** Run `body`, adding the rows its statements read and write to `into`,
+   * across awaits until it settles, and to every meter it runs within: what
+   * one piece of the object's work spent, apart from what the object ran
+   * meanwhile. Free and taken statements count too; nothing is kept. */
+  metered: <T>(body: () => T, into: Rows) => T
   /** Run statements a stopped object must still take: `body`'s own, and
    * those of the work it awaits until it settles. What they cost is told,
    * and stops nothing. */
@@ -384,6 +392,8 @@ export let ceiling = (
   let open = 0
   let freed = () => open > 0 && freeing.getStore()?.open == true
   let taken = () => freed() && freeing.getStore()?.taken == true
+  // The meters the running work counts into, innermost last.
+  let metering = new AsyncLocalStorage<Rows[]>()
   // The lane whose work is running, as `free` knows its own.
   let laning = new AsyncLocalStorage<{
     name: string
@@ -559,6 +569,10 @@ export let ceiling = (
     let tell: [Scan | Runaway, Told][] = []
     let charged = !freed(), moved = false
     let list = charged ? live() : taken() ? [] : loose
+    for (let m of metering.getStore() ?? []) {
+      m.read += rowsRead
+      m.written += rowsWritten
+    }
     let lane = taken() ? undefined : laning.getStore()
     if (lane?.open && (rowsRead || rowsWritten)) {
       let spans = live()
@@ -703,6 +717,8 @@ export let ceiling = (
         if (work.spent) remember()
       })
     },
+    metered: (body, into) =>
+      metering.run([...metering.getStore() ?? [], into], body),
     spare: () => {
       refuse = false
     },

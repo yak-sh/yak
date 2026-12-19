@@ -1501,18 +1501,25 @@ export class Builder extends Durable {
   // `run`, logged as `said` with `name` when it held the object half a second
   // or read HEAVY rows: the alarm's works, and each frame a page's socket
   // sends. A frame that computed 1.4 s before the jeff Builder's isolate was
-  // reset named nothing (bug 39d70e26), so its rows name it here.
+  // reset named nothing (bug 39d70e26), so its rows name it here. `read` is
+  // what its own statements read; `object` is what every statement on the
+  // object read meanwhile. Before, `read` was the object's, and a drain
+  // waiting on one tool call of a turn was logged with 758k rows that other
+  // requests and frames had read.
   async #measured<T>(
     said: string,
     name: string,
     run: () => T | Promise<T>,
   ): Promise<T> {
     let start = Date.now(), before = this.#read()
+    let own = { read: 0, written: 0 }
     try {
-      return await run()
+      return await this.ceiling.metered(() => run(), own)
     } finally {
-      let ms = Date.now() - start, read = this.#read() - before
-      if (ms >= 500 || read >= HEAVY) console.info(said, { name, ms, read })
+      let ms = Date.now() - start, object = this.#read() - before
+      if (ms >= 500 || own.read >= HEAVY || object >= HEAVY) {
+        console.info(said, { name, ms, read: own.read, object })
+      }
     }
   }
 

@@ -543,3 +543,21 @@ test('free work is never bought', async () => {
   await settle()
   equal(asked, [])
 })
+
+test("a meter counts its own work's rows, not what the object ran meanwhile", async () => {
+  let { c, ran } = bound()
+  let outer = { read: 0, written: 0 }, inner = { read: 0, written: 0 }
+  let other = Promise.resolve().then(() => ran(500))
+  await c.metered(async () => {
+    ran(10)
+    await c.metered(async () => {
+      await Promise.resolve()
+      ran(3, 3, 2)
+    }, inner)
+    await other
+  }, outer)
+  ran(1000)
+  equal(inner, { read: 3, written: 2 })
+  equal(outer, { read: 13, written: 2 })
+  equal(c.spent().at(-1)?.read, 1513)
+})
