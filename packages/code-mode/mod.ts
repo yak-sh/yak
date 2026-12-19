@@ -573,14 +573,18 @@ export let tool = (
   ...definition(registry.providers(), opts),
   run: async (asked) => {
     let { script, search, offset = 0, limit = 20 } = argsOf(asked)
-    // A search lists what it finds the most fitting first.
-    let all = catalog(registry).filter((e) => e.name != 'code_mode')
-    let matches = search
-      ? registry.search(String(search)).flatMap((t) =>
-        all.filter((e) => e.name == t.name)
-      )
-      : all
+    let listed = () => {
+      // A search lists what it finds the most fitting first. A script's run
+      // builds its own catalog (`execute`), so only a listing builds this one.
+      let all = catalog(registry).filter((e) => e.name != 'code_mode')
+      return search
+        ? registry.search(String(search)).flatMap((t) =>
+          all.filter((e) => e.name == t.name)
+        )
+        : all
+    }
     let start = Number(offset), end = start + Number(limit)
+    let matches = script === undefined ? listed() : []
     let value = script === undefined
       ? {
         declarations: declarations(matches.slice(start, end)) +
