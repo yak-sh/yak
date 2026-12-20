@@ -24,6 +24,7 @@ import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
 import { nearest } from '@yaks/vocab'
 import { restoreDrafts } from '@yaks/platform/draft-choice'
+import { addressOf } from '@yaks/platform/query-line'
 import {
   appList,
   closestApps,
@@ -1044,16 +1045,8 @@ let elsewhere = async (
 // admission too. A space named twice and differently is the caller's own
 // contradiction.
 export let apart = (args: Args) => {
-  let at = typeof args.app == 'string' ? args.app.split('/') : []
-  if (at.length != 2 || !at[0] || !at[1]) return
-  if (args.space != null && args.space != at[0]) {
-    throw refuse(
-      'arguments',
-      `app ${args.app} names space ${at[0]}, and space names ${args.space}`,
-    )
-  }
-  args.space = at[0]
-  args.app = at[1]
+  let at = addressOf(args.space, args.app)
+  if (at) Object.assign(args, at)
 }
 
 let seated = async (

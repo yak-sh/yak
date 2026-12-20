@@ -7,6 +7,7 @@ import { ram } from '@yaks/ram'
 import { matcher } from '@yaks/match'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
 import {
+  addressOf,
   confirmedRefusal,
   firstQueryPage,
   readable,
@@ -157,4 +158,21 @@ for (let q of ['*', '.limit=50']) {
 
 test('a read naming archetypes includes the store archetypes', () => {
   assertEquals(keptIds('.archetype').length > 0, true)
+})
+
+test('an app named with its space reads as the two it names, and a space named differently is refused', () => {
+  assertEquals(addressOf(undefined, 'checks/card-box'), {
+    space: 'checks',
+    app: 'card-box',
+  })
+  assertEquals(addressOf('checks', 'checks/card-box'), {
+    space: 'checks',
+    app: 'card-box',
+  })
+  assertEquals(addressOf('checks', 'card-box'), undefined)
+  assertThrows(
+    () => addressOf('elsewhere', 'checks/card-box'),
+    Error,
+    'names space checks, and space names elsewhere',
+  )
 })

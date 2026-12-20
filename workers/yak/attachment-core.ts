@@ -16,7 +16,7 @@ import { refusalOf } from '@yaks/tools'
 import type { Vocab } from '@yaks/vocab'
 import { operatorDoor } from './build-door.ts'
 import { writeSpace } from './reach.ts'
-import { firstQueryPage, scope } from '@yaks/platform/query-line'
+import { addressOf, firstQueryPage, scope } from '@yaks/platform/query-line'
 import { apart, type Ctx, inSpace, SPACE } from './tool.ts'
 import { str } from '@yaks/tools/arguments'
 
@@ -73,14 +73,15 @@ type Scoped = keyof typeof APP
 let scoped = (name: string): name is Scoped => Object.hasOwn(APP, name)
 
 // The one app `app` and `space` name, as the `.in=` clause and `$app` write it.
-// An app named with its space (`checks/card-box`) names both, as a top-level
-// call's arguments do (`apart`), so the space is never joined in front of an
-// app that already carries it (bug c256c74b8b).
+// An app named with its space (`checks/card-box`) is that app, read as a
+// top-level call reads it (`addressOf`), so the space is never joined in front
+// of it again (bug c256c74b8b).
 let named = (space: unknown, app: unknown): string | undefined => {
   if (typeof app != 'string' || !app) return undefined
-  let at = { space: typeof space == 'string' && space ? space : undefined, app }
-  apart(at)
-  return at.space ? `${at.space}/${at.app}` : at.app
+  let said = typeof space == 'string' && space ? space : undefined
+  let at = addressOf(said, app)
+  if (at) return `${at.space}/${at.app}`
+  return said ? `${said}/${app}` : app
 }
 
 /** A read's app as an `.in=` clause, before the connector picks its reach:

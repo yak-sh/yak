@@ -14,6 +14,7 @@ import { projection } from '@yaks/graph/read'
 import { compile, type Extension, lit, Unsupported } from '@yaks/sql'
 import { Unknown, type Vocab } from '@yaks/vocab'
 import { CallError } from '@yaks/tools/errors'
+import { refuse } from '@yaks/tools/arguments'
 import type { Bundle } from '@yaks/graph'
 import type { Refusal } from '@yaks/api'
 import { overBudget } from '@yaks/platform/directory-pages'
@@ -29,6 +30,26 @@ export let scope = (line: string) => {
   let segs = tokens(bareLine(line))
   let said = segs.find((s) => /^\.in=/.test(s))?.slice(4)
   return { said, line: untokens(segs.filter((s) => !/^\.in=/.test(s))) }
+}
+
+// An app named with its space, `jeff/hollow-dice`, reads as the two it names:
+// the address an `app` argument may carry, from a top-level call or a nested
+// read (attachment-core's `named()` writes the `.in=` clause from it). Undefined
+// where `app` is not such an address. A space named twice and differently is
+// the caller's own contradiction, so it is refused.
+export let addressOf = (
+  space: unknown,
+  app: unknown,
+): { space: string; app: string } | undefined => {
+  let at = typeof app == 'string' ? app.split('/') : []
+  if (at.length != 2 || !at[0] || !at[1]) return undefined
+  if (space != null && space != at[0]) {
+    throw refuse(
+      'arguments',
+      `app ${app} names space ${at[0]}, and space names ${space}`,
+    )
+  }
+  return { space: at[0], app: at[1] }
 }
 
 // A store answers words from its search index (@yaks/fts) and `.near` from its
