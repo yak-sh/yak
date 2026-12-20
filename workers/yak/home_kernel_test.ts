@@ -443,6 +443,17 @@ test('the front page is served at the space root', async () => {
   )
 })
 
+// A browser asks every site for /favicon.ico, whether or not a page names an
+// icon: a space answers it with the platform's, unless its own app has a file.
+test('a space answers /favicon.ico with the platform icon', async () => {
+  let { k, at } = world
+  let icon = await k.at(`${at.bare}.yaks.app`, '/favicon.ico', {
+    redirect: 'manual',
+  })
+  assertEquals(icon.status, 302)
+  assertStringIncludes(icon.headers.get('location') ?? '', 'favicon-32')
+})
+
 // Every trip to the directory is a wait from wherever the request landed, so a
 // dashboard page asks everything it can at once: who the person is, where they
 // sit, the space with every app in it, and the rows of a page's own, by the

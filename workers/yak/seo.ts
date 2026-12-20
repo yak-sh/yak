@@ -1,6 +1,6 @@
 // What the apex says about itself to something that is not a person (T-34288):
 // `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt` and
-// `/.well-known/security.txt`. The pages'
+// `/.well-known/security.txt` and `/favicon.ico`. The pages'
 // own `<head>` carries the rest — title, description, canonical, Open Graph,
 // JSON-LD — because that half belongs with the words it describes; this file is
 // the site said as a LIST, which no single page can say.
@@ -22,6 +22,7 @@ import { INTEGRATIONS } from './integrations.ts'
 import type { Env } from './env.ts'
 import { PAGES, uriOf, whole } from './guide.ts'
 import { type Host, hosted, replyTo, spaceHost, url } from '@yaks/platform/host'
+import { asset } from '@yaks/platform/site-assets'
 import { PITCH, PLATFORM } from '@yaks/platform/names'
 import { VERSION } from '@yaks/platform/running'
 import { publicPage } from '@yaks/platform/kept'
@@ -358,6 +359,17 @@ export let answer = async (
         // model never learns is there.
         ...RENDERED.map((p) => ({ ...p, url: at(p.path, env) })),
       ], env))
+    })
+  }
+  // A browser asks every site for /favicon.ico, whether or not a page names an
+  // icon. It gets the file every page wears (sheets.ts `links`).
+  if (path == '/favicon.ico') {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        location: asset(env, 'favicon-32.png'),
+        'cache-control': 'public, max-age=3600',
+      },
     })
   }
   if (path == '/llms-full.txt') {

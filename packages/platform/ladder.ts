@@ -21,7 +21,7 @@
  *     asked exactly the way rung 2 asks an app.
  *  4. The space's index is `/`'s last word, where the space has no home app
  *     or the home app has nothing there, so a space that exists is a door and
- *     not a 404. `/robots.txt` and `/sitemap.xml` fall back the same way,
+ *     not a 404. `/robots.txt`, `/sitemap.xml` and `/favicon.ico` fall back the same way,
  *     so a space's own files can describe what is discoverable on its host.
  *  5. Every other path is a missing page: a 404 where the space has no home
  *     app, and where it has one, the home app's own answer.
@@ -142,6 +142,8 @@ export type Rung<R extends Reading> =
   /** the platform's crawler files */
   | ({ to: 'robots' } & At<R>)
   | ({ to: 'sitemap' } & At<R>)
+  /** the platform's icon, at `/favicon.ico` */
+  | ({ to: 'favicon' } & At<R>)
   /** `/<app>` sent to its slash, kept as the app's own pages are */
   | ({ to: 'slash'; href: string; app: App<R> } & At<R>)
   /** the app answers `path` from its own root, mounted for the browser at
@@ -161,12 +163,13 @@ export let BUILD = '/api/build'
 
 /** What the space says, rather than an app of it, at the addresses where it
  * has the last word (rung 4). */
-export type Last = 'index' | 'robots' | 'sitemap'
+export type Last = 'index' | 'robots' | 'sitemap' | 'favicon'
 
 /** The space's last word at `pathname`, if it has one there. */
 /// last('/') -> 'index'
 /// last('/robots.txt') -> 'robots'
 /// last('/sitemap.xml') -> 'sitemap'
+/// last('/favicon.ico') -> 'favicon'
 /// last('/about') -> null
 export let last = (pathname: string): Last | null =>
   pathname == '/'
@@ -175,6 +178,8 @@ export let last = (pathname: string): Last | null =>
     ? 'robots'
     : pathname == SITEMAP
     ? 'sitemap'
+    : pathname == '/favicon.ico'
+    ? 'favicon'
     : null
 
 /** Whether `path`, under an app's root, is the app's @yaks/web page. */

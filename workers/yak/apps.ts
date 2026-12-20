@@ -2928,6 +2928,10 @@ export let index = async (
   return { page, alone }
 }
 
+// The platform's icon, for a browser's request for `/favicon.ico` on a space
+// (ladder `last`): the file every page wears, which a page need not name.
+let platformIcon = (env: Env) => redirect(siteAsset(env, 'favicon-32.png'))
+
 let crawlerFile = async (
   req: Request,
   word: 'robots' | 'sitemap',
@@ -3923,6 +3927,7 @@ let served = async (
       }, env)
       : nothingHere(env)
   }
+  if (step.to == 'favicon') return edge ? passed() : platformIcon(env)
   if (step.to == 'robots' || step.to == 'sitemap') {
     return edge
       ? passed()
@@ -4713,6 +4718,8 @@ let served = async (
       ? passed()
       : word == 'index'
       ? (await index(req, env, space, routing.roster!, seatOf, dir)).page
+      : word == 'favicon'
+      ? platformIcon(env)
       : await crawlerFile(req, word, env, space, routing)
   }
   // Site's page is counted by the gateway that sends it (page-cache.ts). A

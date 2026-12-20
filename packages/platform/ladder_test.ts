@@ -160,6 +160,7 @@ test('rung: a socket at a renamed app’s old slug is the app’s', async () => 
 test('rung: a space with no front page is its index at `/`', async () => {
   assertEquals(await stop('/'), ['index', {}])
   assertEquals(await stop('/robots.txt'), ['robots', {}])
+  assertEquals(await stop('/favicon.ico'), ['favicon', {}])
   assertEquals(await stop('/about.html'), ['nothing', { kept: true }])
   assertEquals(await stop('/nope/', { former: '' }), [
     'nothing',
@@ -170,6 +171,10 @@ test('rung: a space with no front page is its index at `/`', async () => {
 test('rung: the home app answers every path no app claims', async () => {
   let home = { home: site }
   assertEquals(await stop('/'), ['index', {}])
+  assertEquals(await stop('/favicon.ico', home), [
+    'app',
+    { app: 'site', path: '/favicon.ico', front: true, bare: '/' },
+  ])
   assertEquals(await stop('/', home), [
     'app',
     { app: 'site', path: '/', front: true, bare: '/' },

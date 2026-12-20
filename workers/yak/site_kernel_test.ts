@@ -218,6 +218,11 @@ test('the apex answers the crawler and the model', async () => {
     assertStringIncludes(text, 'User-agent: ClaudeBot')
     assertStringIncludes(text, 'Sitemap: https://yaks.app/sitemap.xml')
 
+    // The icon a browser asks of every site, answered with the platform's.
+    let icon = await k.at('yaks.app', '/favicon.ico', { redirect: 'manual' })
+    assertEquals(icon.status, 302)
+    assertStringIncludes(icon.headers.get('location') ?? '', 'favicon-32')
+
     // Where to report a security problem (RFC 9116), at the one address a
     // researcher or a scanner looks for it.
     let sec = await k.at('yaks.app', '/.well-known/security.txt')
