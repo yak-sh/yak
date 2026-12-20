@@ -282,6 +282,7 @@ import {
   publicRead,
   recordsUse,
   uploaded,
+  versionedIcon,
   workerMaxAge,
 } from '@yaks/platform/kept'
 import { sessionCookie } from './browser-cookie.ts'
@@ -3204,7 +3205,11 @@ let routeApp = (
     time: env.CLOCK,
     memory: env.STORE,
     public: edge,
-    copyFirst: edge && (fixed(url.pathname) || upload || publicDataRead),
+    // A versioned icon is read as a release asset is: a roster draws one per
+    // app, and each read the space from the platform store, which queued
+    // every space's reads behind it (T-8340, bug 52444713).
+    copyFirst: edge &&
+      (fixed(url.pathname) || upload || publicDataRead || versionedIcon(url)),
     used: copied,
     regional: region && nearby
       ? { region, door: nearby, spaces: env.REGIONAL_ROUTE_SPACES }
@@ -4748,7 +4753,9 @@ let served = async (
   // HTML is not a page, and the platform's own pages — the space index, the
   // trash, a wrong address — never come back through here.
   page = shown(env, req, page, seen(space, app), !!who.person)
-  if (page.status < 400) scheduleBy(env, who, app.eid)
+  // An icon drawn on a roster is no use of its app: counted, every app a
+  // side lists was posted to the platform store each time it was drawn.
+  if (page.status < 400 && path != '/icon.png') scheduleBy(env, who, app.eid)
   if (page.headers.has(LANGUAGES)) {
     page = new Response(page.body, page)
     page.headers.delete(LANGUAGES)

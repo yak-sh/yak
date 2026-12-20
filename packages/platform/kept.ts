@@ -584,6 +584,16 @@ export let fixed = (path: string): boolean => {
   return CLIENT.includes(api) || NAMED_CLIENT.test(api) || releaseAsset(api)
 }
 
+/** Whether an address names an app's icon by its version (apps.ts
+ * `iconAsked`): the same bytes for everyone who may see the app, as a
+ * release asset's are. A roster draws one for each app it lists. */
+/// versionedIcon(new URL('https://a.yaks.app/menu/icon.png?display&v=3')) -> true
+/// versionedIcon(new URL('https://a.yaks.app/icon.png?v=3')) -> true
+/// versionedIcon(new URL('https://a.yaks.app/menu/icon.png')) -> false
+/// versionedIcon(new URL('https://a.yaks.app/menu/api/icon.png?v=3')) -> false
+export let versionedIcon = (url: URL): boolean =>
+  /^(?:\/[^/]+)?\/icon\.png$/.test(url.pathname) && !!url.searchParams.get('v')
+
 /** A complete upload representation, whose bytes and headers are fixed but
  * whose row must still exist. Unlike `fixed`, these are private app data,
  * even when the app's release is offered for installation. */
