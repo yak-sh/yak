@@ -1,7 +1,9 @@
 // A service hop can lose a request without answering or throwing. A read
-// unanswered after five seconds is sent once more. Its caller owns the
-// overall response deadline.
-import { type Clock, system, within } from '@yaks/fp'
+// unanswered after five seconds is sent once more, and a read the runtime
+// refuses inside itself is sent again on the retry pauses (`retrying`). Its
+// caller owns the overall response deadline.
+import { type Clock, resolvers, system, within } from '@yaks/fp'
+import { jittered, opaque, retried } from '@yaks/durable-object/resets'
 
 /** A service binding's fetch door. */
 export type Bound = {
@@ -53,7 +55,7 @@ export let answerBy = async (
   let at = time.now()
   let late = false
   let stop = new AbortController()
-  let end = Promise.withResolvers<Response>()
+  let end = resolvers<Response>()
   let leave = () => {
     late = true
     end.reject(signal?.reason)
@@ -93,7 +95,7 @@ export let before = async <T>(
 ): Promise<T> => {
   req.signal.throwIfAborted()
   let stop = new AbortController()
-  let ended = Promise.withResolvers<never>()
+  let ended = resolvers<never>()
   let leave = () => ended.reject(req.signal.reason)
   let cancel = time.after(ms, () => {
     ended.reject(timeout)
@@ -122,7 +124,7 @@ export let resending = async (
 ): Promise<Response> => {
   if (!readable(req)) return door.fetch(req)
   let late = false, stop = new AbortController()
-  let expired = Promise.withResolvers<null>()
+  let expired = resolvers<null>()
   let cancel = time.after(patience, () => {
     late = true
     expired.resolve(null)
@@ -143,6 +145,38 @@ export let resending = async (
   if (answer) return answer
   req.signal.throwIfAborted()
   return door.fetch(req)
+}
+
+/** Send a read again, pausing between sends (`retried`), while the runtime
+ * refuses it inside itself with only a reference (`opaque`), until one answers.
+ * Each refusal goes to `report` as it comes. When the next pause, and a send
+ * as long as the last one, would reach `until` (ms since the epoch), the last
+ * refusal answers instead, so the caller does not time out on a read the
+ * runtime already failed. A write keeps its one send. */
+export let retrying = (
+  send: (req: Request) => Promise<Response>,
+  req: Request,
+  time: Clock,
+  until: number,
+  report: (error: Error) => void,
+): Promise<Response> => {
+  let last: Error | undefined
+  let took = 0
+  let sendOnce = () => {
+    let at = time.now()
+    return send(req).catch((e) => {
+      took = time.now() - at
+      if (opaque(e)) {
+        last = e
+        report(e)
+      }
+      throw e
+    })
+  }
+  return retried(sendOnce, readable(req), opaque, async (next) => {
+    if (time.now() + next + took >= until) throw last
+    await jittered(time)(next)
+  })
 }
 
 type Read = (signal: AbortSignal) => Promise<Response | null>
@@ -228,9 +262,9 @@ export let hedged = async (
     return answer.then((response) => ({ stop, response }))
   }
   let first = send()
-  let elapsed = Promise.withResolvers<null>()
+  let elapsed = resolvers<null>()
   let cancel = time.after(grace, () => elapsed.resolve(null))
-  let left = Promise.withResolvers<never>()
+  let left = resolvers<never>()
   let leave = () => left.reject(req.signal.reason)
   req.signal.addEventListener('abort', leave, { once: true })
   let won: AbortController | undefined

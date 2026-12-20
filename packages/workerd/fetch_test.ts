@@ -1,10 +1,11 @@
 import { clock, test } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { assert, assertEquals, assertRejects } from '@std/assert'
 import {
   type Bound,
   budgeted,
   readWithFallback,
   resending,
+  retrying,
   TIME_LEFT,
 } from './fetch.ts'
 
@@ -147,4 +148,85 @@ test('a budgeted hop and its resend say how long the caller still waits', async 
   assertEquals(d.sent.map((r) => r.headers.get(TIME_LEFT)), ['55000', '40000'])
   assertEquals(d.sent[0].signal.aborted, true)
   lost.resolve(new Response(null))
+})
+
+// The runtime's refusal of a call made inside it, naming only a reference.
+let refusal = () => new Error('internal error; reference = jotmorsa6pc6fm1')
+
+// A clock whose pauses are recorded, and which moves on by each one, as a
+// retry's wait does.
+let paced = () => {
+  let time = clock(), paused: number[] = []
+  return {
+    time,
+    paused,
+    clock: {
+      ...time,
+      pause: (ms: number) => {
+        paused.push(ms)
+        return time.advance(ms)
+      },
+    },
+  }
+}
+
+test('a read refused twice is sent until one answers', async () => {
+  let { time, paused, clock: pacing } = paced()
+  let sent = 0, reported: Error[] = []
+  let send = () => {
+    sent++
+    return sent <= 2
+      ? Promise.reject(refusal())
+      : Promise.resolve(new Response('icon'))
+  }
+  let served = await retrying(
+    send,
+    request(),
+    pacing,
+    time.now() + 60_000,
+    (e) => reported.push(e),
+  )
+  assertEquals(await served.text(), 'icon')
+  assertEquals([sent, paused.length, reported.length], [3, 2, 2])
+  // Each pause falls between half and all of its backoff step (`jittered`).
+  assert(paused[0] >= 50 && paused[0] < 100)
+  assert(paused[1] >= 250 && paused[1] < 500)
+})
+
+test('a read with no room for another pause answers its refusal', async () => {
+  let { time, paused, clock: pacing } = paced()
+  let sent = 0, reported: Error[] = []
+  let refused = refusal()
+  let send = () => {
+    sent++
+    return Promise.reject(refused)
+  }
+  let failed = await retrying(
+    send,
+    request(),
+    pacing,
+    time.now() + 50,
+    (e) => reported.push(e),
+  ).then(() => null, (e: unknown) => e)
+  assertEquals(failed, refused)
+  assertEquals([sent, paused.length, reported.length], [1, 0, 1])
+})
+
+test('a write refused by the runtime is sent once and reported once', async () => {
+  let { time, paused, clock: pacing } = paced()
+  let sent = 0, reported: Error[] = []
+  let refused = refusal()
+  let send = () => {
+    sent++
+    return Promise.reject(refused)
+  }
+  let failed = await retrying(
+    send,
+    request('POST'),
+    pacing,
+    time.now() + 60_000,
+    (e) => reported.push(e),
+  ).then(() => null, (e: unknown) => e)
+  assertEquals(failed, refused)
+  assertEquals([sent, paused.length, reported.length], [1, 0, 1])
 })

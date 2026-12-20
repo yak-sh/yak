@@ -52,14 +52,8 @@ import { APP_ROLES } from '@yaks/platform/app-authority'
 // namespace; we do not set it, because a test must not need the account.
 import type { Caller } from '@yaks/egress'
 import { sleep, system } from '@yaks/fp'
-import { before, readable, resending, TIME_LEFT } from '@yaks/workerd/fetch'
-import {
-  jittered,
-  looped,
-  LOOPED_WAIT,
-  opaque,
-  retried,
-} from '@yaks/durable-object/resets'
+import { before, resending, retrying, TIME_LEFT } from '@yaks/workerd/fetch'
+import { looped, LOOPED_WAIT, opaque } from '@yaks/durable-object/resets'
 import {
   AppWorkerTimeout,
   type DispatchTiming,
@@ -992,38 +986,22 @@ let called = <T>(
         attempt.headers = age()
         return response
       }
-      // The runtime can fail a dispatch inside itself, naming only a reference
-      // (`opaque`): an app icon failed so after five seconds, and the same read
-      // answered in 100 ms when the browser asked again (bug 4d11ab2c). A
-      // resend at once can meet the same refusal (bug e1871a99), so a read is
-      // sent again on the retry pauses until one answers. When the next pause
-      // would pass the caller's deadline, the last refusal answers, since a
-      // timeout would blame the app. Each refusal is the platform's failure,
-      // filed as it comes. A write keeps its one send.
+      // The runtime can refuse a dispatch inside itself, naming only a
+      // reference (`opaque`): an app icon failed so after five seconds, and
+      // the same read answered in 100 ms when the browser asked again (bug
+      // 4d11ab2c). A resend at once can meet the same refusal (bug e1871a99),
+      // so a read is sent again until one answers (`retrying`). The caller's
+      // deadline ends the resends, and the last refusal answers: a timeout
+      // would blame the app. Each refusal is the platform's failure, filed as
+      // it comes. A write keeps its one send.
       let worker = {
-        fetch: (out: Request) => {
-          let last: Error | undefined
-          let took = 0
-          let sendOnce = () => {
-            let at = time.now()
-            return send(out).catch((e) => {
-              took = time.now() - at
-              if (opaque(e)) {
-                last = e
-                caught(e, {
-                  request: `worker ${req.method} ${new URL(req.url).pathname}`,
-                  space: space.slug,
-                  app: app.slug,
-                })
-              }
-              throw e
-            })
-          }
-          return retried(sendOnce, readable(out), opaque, async (next) => {
-            if (time.now() + next + took >= started + ms) throw last
-            await jittered(time)(next)
-          })
-        },
+        fetch: (out: Request) =>
+          retrying(send, out, time, started + ms, (e) =>
+            caught(e, {
+              request: `worker ${req.method} ${new URL(req.url).pathname}`,
+              space: space.slug,
+              app: app.slug,
+            })),
       }
       // A shared cache fill can lose a dispatch while the gateway serves the
       // same page. Resend an unanswered read within the page's original
