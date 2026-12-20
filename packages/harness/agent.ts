@@ -682,9 +682,14 @@ export let lend = <H extends Host>(
       const key = boundary ?? session
       const held = phase === 'call' && offered.get(key)
       if (held) return [...tools, ...held]
-      if (!name && opts.compact !== false) {
-        let current = await usingOf(h.g, session)
-        if (!current?.grade) {
+      // The model a summary asks is found beside the tools, never before
+      // them: its host may read it from afar (a catalogue in a directory),
+      // and the tools waited on that read, 2 s of a turn's context in
+      // December 2026 (bug 52444713).
+      const compacting = !name && opts.compact !== false
+        ? (async () => {
+          let current = await usingOf(h.g, session)
+          if (current?.grade) return
           let using = await (opts.defaultUsing?.() ?? defaultUsing(h.g))
           if (using.grade && current?.model) using = current
           let [row] = using.model ? await h.g.get([String(using.model)]) : []
@@ -695,8 +700,9 @@ export let lend = <H extends Host>(
               await resolveModel(using, row),
             )
           }
-        }
-      }
+        })()
+        : undefined
+      compacting?.catch(() => {})
       await (seeded ??= seedMissing(
         h.g,
         seed({ provider, model: name, tools }),
@@ -707,6 +713,7 @@ export let lend = <H extends Host>(
       const served = cached?.prior
         ? currentTools(cached.prior.current, cached.fresh)
         : await (cached?.fresh ?? remote(session))
+      await compacting
       const all = [...tools, ...served]
       const twice = [
         ...new Set(
