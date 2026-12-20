@@ -342,7 +342,9 @@ export let store = (base, {
   connect = handed ? null : (url) => new WebSocket(url),
   events = /** @type {EventTarget} */ (globalThis),
   loadUploads = () => import(new URL(UPLOAD_CLIENT, import.meta.url).href),
-  indexedDB = globalThis.indexedDB,
+  // A sandboxed page (a preview, an install) has an opaque origin, which
+  // keeps nothing in IndexedDB (@yaks/client/uploads `keeping`).
+  indexedDB = globalThis.origin == 'null' ? undefined : globalThis.indexedDB,
 } = {}) => {
   let fetch = handed ?? ((input, init) => globalThis.fetch(input, init))
   base = based(base)

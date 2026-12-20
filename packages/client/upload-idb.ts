@@ -34,12 +34,22 @@ let clearFinished = (rows: IDBObjectStore, files: IDBObjectStore) => {
 
 let PREFIX = 'yaks:uploads:'
 
+/** The IndexedDB a page may keep files in: none on a sandboxed page (a
+ * preview, an install), whose opaque origin keeps nothing there. A preview
+ * page in Chrome threw an uncaught rejection with no reason at its
+ * `databases()` call (bug 3de32811). */
+/// keeping({ origin: 'null', indexedDB: {} as IDBFactory }) -> undefined
+/// keeping({ origin: 'https://a.yaks.app' }) -> undefined
+export let keeping = (
+  at: { origin?: string; indexedDB?: IDBFactory } = globalThis,
+): IDBFactory | undefined => at.origin == 'null' ? undefined : at.indexedDB
+
 /** The scopes of every queue in this browser still holding a file to send,
  * among those `named` passes: what a page may resume though it never asked
  * for that queue. */
 export let unsent = async (
   named: (scope: string) => boolean = () => true,
-  factory: IDBFactory | undefined = globalThis.indexedDB,
+  factory: IDBFactory | undefined = keeping(),
 ): Promise<string[]> => {
   let all = await factory?.databases?.() ?? []
   let scopes = all.flatMap(({ name }) =>
@@ -67,7 +77,7 @@ export let uploadDisk = (
   let held: Promise<IDBDatabase> | undefined
   let db = () =>
     held ??= new Promise<IDBDatabase>((ok, no) => {
-      let idb = factory ?? globalThis.indexedDB
+      let idb = factory ?? keeping()
       if (!idb) throw new Error('This browser cannot keep uploads for later')
       let req = idb.open(PREFIX + scope, 1)
       req.onupgradeneeded = () => {
