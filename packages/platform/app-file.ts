@@ -60,7 +60,14 @@ export let moduleNamed = (req: Request, path: string): AppModule | null => {
 
 /** A compiled module as a browser loads it, from what Files answered for its
  * name (@yaks/platform/kept `moduleAt`): JavaScript, kept for good, privately
- * unless the app's files are `shared`. Null where Files holds none. */
+ * unless the app's files are `shared`, and readable by any origin, as Files
+ * serves it (@yaks/esbuild/file `servedAppModule`). A module script is always
+ * fetched with CORS, and a walled page (a sandboxed app, a draft's preview)
+ * has an opaque origin, so a module at its own host's address is a
+ * cross-origin load there: without the mark the browser refuses it. The name
+ * is the bytes' digest, the same at every app's address and read without the
+ * app's access, and `*` with no credentials is a read no cookie computed. Null
+ * where Files holds none. */
 export let moduleServed = async (
   req: Request,
   got: Response,
@@ -76,6 +83,7 @@ export let moduleServed = async (
       'cache-control': shared
         ? 'public, max-age=31536000, immutable'
         : 'private, max-age=31536000, immutable',
+      'access-control-allow-origin': '*',
       'x-content-type-options': 'nosniff',
     },
   })
