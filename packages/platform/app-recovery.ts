@@ -1,7 +1,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { short } from '@yaks/id'
-import type { App, Space } from './directory-types.ts'
+import type { App, Shown, Space } from './directory-types.ts'
 import { recoveryBrief } from './operator-brief.ts'
 
 type Broke = {
@@ -14,6 +14,9 @@ type Broke = {
   file?: string
   // Occurrences one tracker sample stands for; none means one.
   hits?: number | null
+  // Served by a preview link, not the live app, and the draft it showed.
+  preview?: boolean
+  draft?: string
 }
 export type Hit = {
   kind: string
@@ -26,6 +29,23 @@ export type Hit = {
   exception?: Broke
   error?: Broke
 }
+/** The tags a break records of a preview link that served it
+ * (`AppInfo.shows`): `served: preview`, and the draft it showed. A break
+ * without them came from the live app. */
+/// previewTags({ draft: 'd' }) -> { served: 'preview', draft: 'd' }
+/// previewTags({ version: 3 }) -> { served: 'preview' }
+/// previewTags(undefined) -> {}
+export let previewTags = (shown?: Shown): Record<string, string> =>
+  shown
+    ? { served: 'preview', ...'draft' in shown ? { draft: shown.draft } : {} }
+    : {}
+
+/** The release a preview link showed, by version: none for a draft. */
+/// shownVersion({ version: 3 }) -> 3
+/// shownVersion({ draft: 'd' }) -> null
+export let shownVersion = (shown?: Shown): number | null =>
+  shown && 'version' in shown ? shown.version : null
+
 // A tracker occurrence in the shape a line and an archive read.
 export let trackedHit = (row: Bundle): Hit => {
   let error = row.error as Record<string, unknown>
@@ -37,6 +57,8 @@ export let trackedHit = (row: Bundle): Hit => {
     version: error.version,
     request: tags?.request,
     file: typeof tags?.file == 'string' ? tags.file : undefined,
+    ...tags?.served == 'preview' ? { preview: true } : {},
+    ...typeof tags?.draft == 'string' ? { draft: tags.draft } : {},
     code: error.code,
     message: exception?.value || error.message ||
       (row.content as Record<string, unknown> | undefined)?.body || '',
@@ -95,14 +117,24 @@ export let where = (hit: Hit) => {
 // What a break said.
 export let said = (hit: Hit) => broke(hit).message || hit.content?.body || ''
 
+/** What served a break, as a line says it: a draft's preview, a preview of
+ * a release, or the live release by version. */
+export let served = (hit: Hit) => {
+  let { preview, draft, version } = broke(hit)
+  if (draft) return `preview of draft ${draft}`
+  if (preview) return version != null ? `preview of v${version}` : 'preview'
+  return version ? `v${version}` : ''
+}
+
 // What makes two occurrences one break: the same facet at the same place with
-// the same message. A page that threw on every load is one thing to fix.
-// A later release missing the same file needs its own recovery request.
+// the same message, served by the same draft's preview or the live app. A
+// page that threw on every load is one thing to fix. A later release missing
+// the same file needs its own recovery request.
 export let same = (hit: Hit) => {
-  let { file, version } = broke(hit)
+  let { file, version, preview, draft } = broke(hit)
   let key = `${hit.exception ? 'exception' : 'error'} ${where(hit)} ${
     said(hit)
-  }`
+  }${preview ? ` in ${draft ?? 'preview'}` : ''}`
   return file ? JSON.stringify([key, file.split(/[?#]/, 1)[0], version]) : key
 }
 
@@ -119,19 +151,24 @@ type Directory = {
   owners: (space: Space) => Promise<string[]>
 }
 
-let request = (space: Space, app: App, hit: Hit, id: string) => ({
-  say: recoveryBrief({
-    app: app.slug,
-    space: space.slug,
-    message: said(hit),
-    at: where(hit),
-    version: broke(hit).version,
-    file: broke(hit).file,
-    error: short(hit.entity.eid),
-  }),
-  request: { channel: 'error', app: app.eid, about: hit.entity.eid },
-  options: { id },
-})
+let request = (space: Space, app: App, hit: Hit, id: string) => {
+  let { version, file, preview, draft } = broke(hit)
+  return {
+    say: recoveryBrief({
+      app: app.slug,
+      space: space.slug,
+      message: said(hit),
+      at: where(hit),
+      version,
+      file,
+      error: short(hit.entity.eid),
+      preview,
+      draft,
+    }),
+    request: { channel: 'error', app: app.eid, about: hit.entity.eid },
+    options: { id },
+  }
+}
 
 // The Operator stores the request id. This cache only saves repeat trips
 // during a crash loop. Never remember a request until the Operator accepts it.

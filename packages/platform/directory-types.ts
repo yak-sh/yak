@@ -164,6 +164,9 @@ export type App = AppInfo & { policy: number; remembered?: number }
 /** A site rebuilt from its web address, and when the box was given it. */
 export type Preview = { site: string; at: string }
 
+/** What a preview link shows: an open draft, or a release by its version. */
+export type Shown = { draft: string } | { version: number | null }
+
 export type AppInfo = {
   /** A transient view may keep its graph within this store alone. */
   scope?: 'store'
@@ -172,6 +175,10 @@ export type AppInfo = {
   /** The branch of its store a draft's preview reads and writes on
    * (preview.ts), never directory state. */
   branch?: number
+  /** What a draft's preview link serves (preview.ts), never directory
+   * state: the open draft it shows, or the release it shows by version. A
+   * break there is the preview's, never the live app's. */
+  shows?: Shown
   eid: string
   slug: string
   space: string

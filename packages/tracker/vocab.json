@@ -523,7 +523,7 @@
       "input": {
         "bug": {
           "type": "string",
-          "description": "Box bug id or title; for yaks.app, the bug’s global eid or the hex it starts with (4fde03f7)."
+          "description": "Box bug id or title; for yaks.app, the global eid of the bug or of one of its occurrences, or the hex it starts with (4fde03f7)."
         },
         "limit": {
           "type": "integer",

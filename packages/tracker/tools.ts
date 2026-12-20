@@ -113,11 +113,15 @@ let counted = async (g: Store, q: Query): Promise<number> =>
     ? g.count(q)
     : (reduced('count', await g.rows!(q)) as { count: number }).count
 
-let one = (g: Store, eid: string): Bundle | Promise<Bundle> =>
-  after(survivor(g, eid), (row) => {
-    if (!row?.bug) throw new CallError('bug', `not a bug: ${eid}`)
-    return row
-  })
+// A bug, named by its eid or by one of its occurrences' (as a support
+// thread or a report names the occurrence it filed).
+let one = async (g: Store, eid: string): Promise<Bundle> => {
+  let row = await survivor(g, eid)
+  let of = !row?.bug && str(comp(row, 'error').bug)
+  if (of) row = await survivor(g, of)
+  if (!row?.bug) throw new CallError('bug', `not a bug: ${eid}`)
+  return row
+}
 
 /** Bug reads preserve caller ordering, defaulting to worst first. */
 export let bugs = (

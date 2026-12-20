@@ -115,6 +115,53 @@ test('only the person who met a failure sees its active repair', async () => {
   assertEquals((await exact(ADA)).size, 0)
 })
 
+test("a draft preview's break is told as that draft's, never as the live app's", async () => {
+  let said: string[] = []
+  await using p = platform(SECRET, {
+    BUILDER: {
+      idFromName: (name) => name,
+      get: () => ({
+        fetch: async (r: Request) => {
+          let body = await r.json() as { say?: string; ids?: string[] }
+          if (body.say) said.push(body.say)
+          return Response.json(body.ids ? [] : {})
+        },
+      }),
+    },
+  })
+  let { env } = p
+  let { dir, space, app } = await seeded(env)
+  let draft = crypto.randomUUID()
+  let shown = [
+    { app, version: 1 },
+    { app: { ...app, version: null, shows: { draft } }, version: null },
+  ]
+  for (let { app, version } of shown) {
+    await noted({
+      request: 'worker GET /cookbook/~token/voice',
+      message: 'boom',
+      version,
+    }, {
+      env,
+      space,
+      app,
+    })
+  }
+  let lines = (await call({ env, dir, person: ADA }, 'app_errors', {
+    space: 'ada',
+    app: 'cookbook',
+  })).text.split('\n').filter((l) => l.startsWith('- #'))
+  assertEquals(lines.map((l) => / exception (.+?):/.exec(l)?.[1]), [
+    `cookbook preview of draft ${draft}`,
+    'cookbook v1',
+  ])
+  assertEquals(said.length, 2)
+  let preview = said.find((s) => s.includes(draft))!
+  assertStringIncludes(preview, 'only in a private preview of draft')
+  assertEquals(preview.includes('app_rollback'), false)
+  assertStringIncludes(said.find((s) => s != preview)!, 'app_rollback')
+})
+
 test('app_errors reports a fix for the named break and its repeats, even alongside seen', async () => {
   await using p = platform(SECRET)
   let { env } = p

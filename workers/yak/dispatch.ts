@@ -92,6 +92,7 @@ import { ours } from './asking.ts'
 import { FILED } from '@yaks/api/refuse'
 import { type Bound, type Config, metadata, WRAPPER } from './wrangler_app.ts'
 import { WORKER } from '@yaks/platform/files'
+import { shownVersion } from '@yaks/platform/app-recovery'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import { Busy } from '@yaks/tools/errors'
 import { background, caught, refused, reported } from '@yaks/workerd/defects'
@@ -766,7 +767,9 @@ export let workerBreak = async (
         : {},
     })
   }
-  let version = app.version
+  // A preview link's worker ran the draft or release it shows, never the
+  // live version (`noted` records which).
+  let version = app.shows ? shownVersion(app.shows) : app.version
   let dispatch = error instanceof AppWorkerTimeout ? error.dispatch : undefined
   await noted({
     request,

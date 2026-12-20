@@ -277,6 +277,12 @@ test('platform bug show reads retained occurrences without local ids or writes',
   )
   equal(await box.read('.entity *'), before)
 })
+test('platform bug show names a bug by one of its occurrences', async () =>
+  equal(
+    rows(await ask('bug_show', { source: 'yaks.app', bug: ids[3] }))
+      .map((b) => b.entity.eid),
+    [ids[1], ids[3], ids[5]],
+  ))
 test('tracker turn reads one turn in order through the signed tracker door', async () => {
   let turn = crypto.randomUUID(), session = crypto.randomUUID()
   let part = (phase: string, at: string, request = turn) =>

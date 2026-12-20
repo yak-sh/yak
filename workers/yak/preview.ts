@@ -48,7 +48,7 @@ import {
   releaseOf,
   url as appUrl,
 } from './directory.ts'
-import type { App, Space } from '@yaks/platform/directory-types'
+import type { App, Shown, Space } from '@yaks/platform/directory-types'
 import * as directoryPart from './directory.ts'
 import { copyOf } from './directory-copy.ts'
 import {
@@ -316,7 +316,8 @@ let post = (
 // A link whose draft is closed has no branch, and reads the live app's rows,
 // as a viewer (@yaks/platform/preview `viewer`).
 // The store is told of the app as it serves (its release and access), since
-// it is the live app's.
+// it is the live app's. What it shows (`shows`) goes with it, so a break
+// there is filed as the preview's.
 let previewing = (
   space: Space,
   app: App,
@@ -324,12 +325,14 @@ let previewing = (
   source: string | null,
   mount: string,
   branch: number | null,
+  shows: Shown,
   worker = false,
 ): App => {
   let script = worker ? scriptOf(app.eid, link) : undefined
   return {
     ...app,
     ...branch != null ? { branch } : {},
+    shows,
     source,
     files: `${source}/private`,
     // Upload rows stay on the branch. Their immutable bytes use the app's
@@ -763,14 +766,14 @@ export let buildPreview = async (
     return { built: state, timing: timing.stages() }
   }
   let branch = work.branch
-  if (draft?.branch != branch) return { moved: true }
+  if (!draft || draft.branch != branch) return { moved: true }
   let { previous } = await priorOf(raw, space, app, link, d, source)
   await previewStage(ctx, 'preview_branch_setup', () =>
     standing(
       env,
       space,
       app,
-      previewing(space, app, link, source, '', branch),
+      previewing(space, app, link, source, '', branch, { draft: draft.eid }),
       link,
       d.files,
       previous,
@@ -975,7 +978,9 @@ let following = async (
       version: release.version,
     }, deadline)
     return state &&
-      previewing(space, app, link, source, mount, null, !!state.worker)
+      previewing(space, app, link, source, mount, null, {
+        version: release.version,
+      }, !!state.worker)
   }
   // A closed draft's link shows what was released, which the app already
   // serves built: its release's files and its own worker. Building that
@@ -984,7 +989,9 @@ let following = async (
   // every visit for the request's whole minute (90344f8c).
   if (!of) {
     return {
-      ...previewing(space, app, link, app.source ?? null, mount, null),
+      ...previewing(space, app, link, app.source ?? null, mount, null, {
+        version: app.version,
+      }),
       script: app.script,
       worker: app.worker ?? '',
     }
@@ -1031,7 +1038,9 @@ let following = async (
             ctx.env,
             space,
             app,
-            previewing(space, app, link, source, mount, branch),
+            previewing(space, app, link, source, mount, branch, {
+              draft: of.eid,
+            }),
             link,
             d.files,
             (await priorOf(raw, space, app, link, d, source)).previous,
@@ -1054,6 +1063,7 @@ let following = async (
     source,
     mount,
     branch,
+    { draft: of.eid },
     !!state.worker,
   )
   let after = !beside && branch != null && state.previous !== undefined &&
@@ -1918,6 +1928,7 @@ let target = async (req: Request, env: Env) => {
     held.source ?? null,
     mount,
     of?.branch ?? null,
+    of ? { draft: of.eid } : { version: release?.version ?? held.version },
   )
   // The ticket's writer is checked above on every callback. A directory
   // edit cannot revoke its scoped worker grant; current membership does.

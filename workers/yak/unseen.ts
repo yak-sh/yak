@@ -12,10 +12,13 @@
 import {
   broke,
   type Hit,
+  previewTags,
   repair,
   reportId,
   said,
   same,
+  served,
+  shownVersion,
   trackedHit,
   where,
 } from '@yaks/platform/app-recovery'
@@ -351,6 +354,7 @@ export let noted = async (
       }
       : {}),
     ...broke.command ? { command: broke.command } : {},
+    ...previewTags(at.app.shows),
     ...broke.file && missedKind(broke.message) ? { file: broke.file } : {},
     ...account ? { account } : {},
     ...viewer ? { user_id: viewer } : {},
@@ -365,7 +369,7 @@ export let noted = async (
     eid,
     commit: undefined,
     sink: () => {},
-    version: broke.version ?? undefined,
+    version: broke.version ?? shownVersion(at.app.shows) ?? undefined,
     during: {
       ...place.during,
       space: at.space.eid,
@@ -464,7 +468,7 @@ export let line = (fold: Seen[]) => {
   let first = broke(fold.at(-1)!.hit).at
   return `- ${idOf(hit)} ${e.at ?? ''} ${
     hit.exception ? 'exception' : 'error'
-  } ${app.slug}${e.version ? ` v${e.version}` : ''}: ${where(hit)} — ${
+  } ${[app.slug, served(hit)].filter(Boolean).join(' ')}: ${where(hit)} — ${
     said(hit)
   }${times > 1 ? ` (${times} times${first ? ` since ${first}` : ''})` : ''}`
 }
