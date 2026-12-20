@@ -375,7 +375,34 @@ const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
  * used, or it has turned on overage; none of those is ever chosen. Pace only
  * decides where work starts: a session `held` on the model and account an
  * earlier step was routed to stays there over pace, until that account would
- * spend money.
+ * spend money. A `paced` account keeps no session over its pace: the session
+ * moves to an account under pace, or waits as a new start does.
+ *
+ * ```ts
+ * import { subscriptionRoute } from './route.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let now = Date.parse('2026-11-14T00:00:00Z') // three days into the week
+ * let offers = [{ provider: 'claude', plan: 'claude', runner: 'claude' as const, model: 'opus', name: 'opus', grade: 'strong' }]
+ * let accounts = [
+ *   { account: 'a', name: '.claude', plan: 'claude', paced: true, last: true },
+ *   { account: 'b', name: '.claude-teams', plan: 'claude' },
+ * ]
+ * let week = (account: string, used: number) => ({
+ *   provider: 'claude', account, window: 10080, used, resets: '2026-11-18T00:00:00Z',
+ *   at: '2026-11-13T23:00:00Z', overage: false, overage_at: '2026-11-13T23:00:00Z',
+ * })
+ * let ask = (a: number, b: number, held: string) =>
+ *   subscriptionRoute({
+ *     offers, accounts, readings: [week('a', a), week('b', b)], grade: 'strong',
+ *     work: 'code', now, held: { model: 'opus', account: held },
+ *   })?.account
+ * // A session held on an account stays there over its pace,
+ * equal(ask(20, 50, 'b'), 'b')
+ * // but never on a `paced` one: it moves to an account under pace, or waits.
+ * equal(ask(60, 30, 'a'), 'b')
+ * equal(ask(60, 50, 'a'), undefined)
+ * ```
  */
 export let subscriptionRoute = ({
   offers,
@@ -468,7 +495,8 @@ export let subscriptionRoute = ({
   let room = (ranked: typeof routes) => ranked.find((r) => !r.a.paced)
   let kept = held &&
     [...routes, ...capped].find((r) =>
-      r.route.model == held.model && r.a.account == held.account
+      r.route.model == held.model && r.a.account == held.account &&
+      (!r.a.paced || r.under > 0)
     )
   let chosen = kept ?? paced(routes) ?? paced(capped) ??
     (realtime ? room(routes) ?? room(capped) : undefined)
@@ -564,7 +592,7 @@ export let freed = (
  * pace, and a `last` one goes after every other with room. Pace only decides
  * where work starts: work `continuing` on an account it already runs on
  * finishes over pace, and stops only where a window is spent, past which
- * every request spends paid credits. An account a person's session runs on (`kept`)
+ * every request spends paid credits; on a `paced` account it stops at pace. An account a person's session runs on (`kept`)
  * goes after every other account with room, however far over its pace that
  * one is, so runs leave it to the person: it is taken only where every other
  * is spent. Nothing where there are no accounts.
@@ -624,6 +652,10 @@ export let freed = (
  * equal(freest({ accounts, readings: over, now })?.full, true)
  * equal(freest({ accounts: accounts.slice(0, 1), readings: over, now, continuing: true })?.full, undefined)
  * equal(freest({ accounts: accounts.slice(0, 1), readings: [week('a', 100)], now, continuing: true })?.full, true)
+ * // A `paced` account is never continued on over its pace.
+ * let mine = [{ ...accounts[0], paced: true }]
+ * equal(freest({ accounts: mine, readings: [week('a', 60)], now, continuing: true })?.full, true)
+ * equal(freest({ accounts: mine, readings: [week('a', 40)], now, continuing: true })?.full, undefined)
  * equal(freest({ accounts, readings: over, now, realtime: true }), {
  *   account: 'b',
  *   why: '.claude-teams is 7 points over its weekly pace, .claude is 17 points over its weekly pace',
@@ -677,8 +709,8 @@ export let freest = (
       running,
       score: pace.under / 2 - used - running * RUN,
       spent: spent(week, hours),
-      over: pace.under < 0 && !asked.continuing &&
-        (!asked.realtime || !!a.paced),
+      over: pace.under < 0 &&
+        (!!a.paced || !asked.continuing && !asked.realtime),
       kept: kept.has(a.account),
     }
   })
