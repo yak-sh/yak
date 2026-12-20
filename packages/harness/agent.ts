@@ -302,6 +302,15 @@ type ContextReuse = {
   scope: NonNullable<Deps['instructionScope']>
   retain: (work: Promise<void>) => void
   seen?: (part: 'tools' | 'instructions', reused: boolean) => void
+  /** Where a session's last tools and instructions are kept beyond the
+   * isolate, as JSON: a cold isolate offers them at once when its scope is
+   * the same, and refreshes them behind. A kept tool is its declaration
+   * alone; a call to it runs the fresh list's tool of that name and binding
+   * (`currentTools`). */
+  kept?: {
+    get: (session: Eid, part: 'tools' | 'instructions') => string | undefined
+    set: (session: Eid, part: 'tools' | 'instructions', value: string) => void
+  }
 }
 
 let refreshed = <T>(
@@ -313,16 +322,50 @@ let refreshed = <T>(
   let held = new Map<Eid, {
     scope: string
     value?: { current: T; revision: number }
+    kept?: string
   }>()
   let warming = new Set<Eid>()
   let revision = 0
+  // What the host kept for the session, where it was kept for this scope.
+  let stored = (session: Eid, scope: string) => {
+    try {
+      let said = cache.kept?.get(session, part)
+      if (!said) return
+      let was = JSON.parse(said) as { scope: string; current: T }
+      if (was.scope !== scope) return
+      return { value: { current: was.current, revision: 0 }, kept: said }
+    } catch (error) {
+      report(error, { phase: `kept-${part}`, session })
+    }
+  }
+  let keep = (
+    session: Eid,
+    next: { scope: string; kept?: string },
+    current: T,
+  ) => {
+    if (!cache.kept) return
+    try {
+      let said = JSON.stringify({ scope: next.scope, current })
+      if (said === next.kept) return
+      cache.kept.set(session, part, said)
+      next.kept = said
+    } catch (error) {
+      report(error, { phase: `keep-${part}`, session })
+    }
+  }
   let open = async (session: Eid) => {
     let started = ++revision
     let fresh = read(session)
     fresh.catch(() => {})
     let scope = await cache.scope(session)
     let last = held.get(session)
-    let next = last?.scope === scope ? last : { scope, value: undefined }
+    let next: {
+      scope: string
+      value?: { current: T; revision: number }
+      kept?: string
+    } = last?.scope === scope
+      ? last
+      : { scope, value: undefined, ...stored(session, scope) }
     let prior = next.value
     held.delete(session)
     held.set(session, next)
@@ -332,6 +375,7 @@ let refreshed = <T>(
       (current) => {
         if (started > (next.value?.revision ?? 0)) {
           next.value = { current, revision: started }
+          keep(session, next, current)
         }
       },
       (error) => {
@@ -371,15 +415,18 @@ let currentTools = (tools: Tool[], reading: Promise<Tool[]>): Tool[] => {
     }
     return found
   }
+  // A kept declaration carries no handlers of its own, so each is the
+  // current tool's.
   return tools.map((tool) => ({
     ...tool,
     run: async (args, ctx) => (await current(tool)).run(args, ctx),
-    ...tool.recover && {
-      recover: async (args, ctx) => (await current(tool)).recover?.(args, ctx),
-    },
-    ...tool.defers && {
-      defers: async (call) => (await current(tool)).defers?.(call) ?? false,
-    },
+    // A tool changed since it was offered recovers nothing and defers
+    // nothing: its call is answered that it changed (`run`).
+    recover: async (args, ctx) =>
+      (await current(tool).catch(() => undefined))?.recover?.(args, ctx),
+    defers: async (call) =>
+      (await (await current(tool).catch(() => undefined))?.defers?.(call)) ??
+        false,
   }))
 }
 

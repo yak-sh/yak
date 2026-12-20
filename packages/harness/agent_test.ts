@@ -102,6 +102,76 @@ test('a request reuses context during refresh and calls only its current binding
   }
 })
 
+test('a cold runner offers the tools and instructions its host kept, and calls only the current binding', async () => {
+  let { h, release } = await host()
+  let persona = identityEid('persona', ['kept context'])
+  let session = identityEid('session', ['kept context'])
+  let kept = new Map<string, string>()
+  let value = 'first', scope = 'owner'
+  let pending = Promise.resolve()
+  let retained: Promise<void>[] = []
+  let runner = () =>
+    lend({
+      h,
+      model: echo,
+      name: 'echo',
+      resultText: () => Promise.resolve(''),
+      cachePrefix: { persona, key: 'context', retention: 300 },
+      reuseContext: {
+        scope: () => scope,
+        retain: (work) => void retained.push(work),
+        kept: {
+          get: (s, part) => kept.get(`${part} ${s}`),
+          set: (s, part, v) => void kept.set(`${part} ${s}`, v),
+        },
+      },
+      instructions: async () => (await pending, value),
+      remote: async () => {
+        let binding = value
+        await pending
+        return [{
+          name: 'lookup',
+          binding,
+          description: 'Look up the current value.',
+          parameters: { type: 'object', properties: {} },
+          run: () => binding,
+        }]
+      },
+    })
+  try {
+    await runner().warmContext(session)
+    await Promise.all(retained)
+    // A new isolate, its servers slow and changed: it offers what was kept.
+    let change = Promise.withResolvers<void>()
+    pending = change.promise
+    value = 'second'
+    let cold = runner()
+    let [tools, words] = await Promise.all([
+      cold.toolSnapshot!('ask', session, session, []),
+      cold.requestInstructions!(session),
+    ])
+    assertEquals(tools[0].binding, 'first')
+    assertEquals(words.instructions, 'first')
+    let called = cold.toolSnapshot!('call', session, session, [])
+      .then(([tool]) => tool.run({}))
+    called.catch(() => {})
+    change.resolve()
+    await assertRejects(() => called, Error, 'changed since it was offered')
+    await Promise.all(retained)
+    // Another scope never stands on what was kept for this one.
+    scope = 'reader'
+    value = 'reader'
+    pending = Promise.resolve()
+    let other = runner()
+    assertEquals(
+      (await other.toolSnapshot!('ask', session, session, []))[0].binding,
+      'reader',
+    )
+  } finally {
+    release()
+  }
+})
+
 test('the runner needs a graph and a model, nothing of a machine', async () => {
   let { h, release } = await host()
   let released = false

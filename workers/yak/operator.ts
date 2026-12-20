@@ -4078,6 +4078,19 @@ export let operating = (
       retain,
       seen: (part, reused) =>
         reached(`${part}_${reused ? 'held' : 'cold'}`, null),
+      // Kept in the store, so a cold isolate offers the last list at once
+      // rather than waiting on the person's servers (bug 52444713): its
+      // scope is still read each turn, and a call runs the fresh tool.
+      ...store.marks
+        ? {
+          kept: {
+            get: (session, part) =>
+              store.marks!.get(`operator context ${part} ${session}`),
+            set: (session, part, value) =>
+              store.marks!.set(`operator context ${part} ${session}`, value),
+          },
+        }
+        : {},
     },
     resultText: async (entry) => {
       let session = String(comp(entry, 'entry')?.session)
