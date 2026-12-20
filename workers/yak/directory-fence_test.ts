@@ -35,6 +35,7 @@ import {
   LOOK,
   LOWERED,
   MEND_PATH,
+  RAISING,
   type ServingCopyDoor,
   signedDirectory,
 } from './directory-copy.ts'
@@ -1391,7 +1392,8 @@ await proof('a failed begin RPC prevents the directory mutation', async () => {
 
 // A write is answered once the copy has lowered its fence: until then nobody
 // has heard of it, so a copy fenced past PAUSED may answer from before it
-// (serving-copy.ts). A finish that never comes holds answers LOWERED at most.
+// (serving-copy.ts). A finish that never comes holds answers RAISING at most:
+// the revision's own finish in flight proves it once it lands.
 let held = async (time?: Clock) => {
   let f = await fixture([], time)
   await seeding(f.at)
@@ -1489,7 +1491,7 @@ await proof(
     let time = clock()
     let { f, key, initial, body: before, applied, send, release, answered } =
       await held(time)
-    await time.advance(LOWERED - 1)
+    await time.advance(RAISING - 1)
     let early = answered()
     await time.advance(1)
     let response = await applied
