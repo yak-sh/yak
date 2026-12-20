@@ -695,7 +695,7 @@ test('attaching a domain files its DNS records as an owner’s setup step', asyn
       unblocks: ['site'],
       state: 'unpointed',
       go: 'Open GoDaddy',
-      href: 'https://dcc.godaddy.com/control/portfolio',
+      href: 'https://dcc.godaddy.com/manage/dns',
       records: [
         { type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' },
         { type: 'TXT', name: name.replace(`.${zone}`, ''), value },

@@ -43,18 +43,32 @@ yaks.app fills them in workers/yak `facets/domains-effects.ts`.
 
 ## Where a domain's DNS is managed (`./dns-hosts`)
 
-- `dnsHostOf(nameservers)`: the DNS provider those nameservers are (`DNS_HOSTS`:
-  GoDaddy, Cloudflare, Squarespace and Google Domains, Namecheap, Wix, Network
-  Solutions, Porkbun, Hover, Route 53, IONOS), or undefined.
-- `pointAt(records, zone, host?)`: the records a person adds, named as the
-  provider names them (`www`, `@`), an apex CNAME as the provider's ALIAS where
-  it has one, and the directions for that provider, or for any provider when it
-  is unknown, saying the ways through where the apex can't take a CNAME.
+- `dnsHostOf(nameservers)`: the DNS provider those nameservers are, or
+  undefined. `DNS_HOSTS` lists GoDaddy, Cloudflare, Squarespace, Namecheap (its
+  registrar DNS and its shared hosting), Hostinger, Bluehost, HostGator,
+  DreamHost, Homestead, Gandi (on its LiveDNS nameservers), Name.com, Wix,
+  Network Solutions, Porkbun, Hover, Amazon Route 53 and IONOS.
+- `DnsHost.bare`: how the provider points the domain name, the one with no
+  `www`, at the site. `{ type }` is the record type its form takes for the
+  domain name: `CNAME` at Cloudflare, `ALIAS` at Namecheap, Porkbun and Gandi,
+  `ANAME` at Name.com. `{ forward }` is the Markdown for the provider's own
+  forwarding setting, which sends the domain to `https://www.<domain>`.
+- `DnsHost.where(zone)` and `DnsHost.page(zone)`: how to add a record in the
+  provider's panel, and the page it is on.
+- `relative(name, zone)`: a record's name as its zone names it: `@` for the zone
+  itself, otherwise what comes before the zone.
+- `pointAt(records, zone, host?)`: the records as the provider names them, and
+  the directions. `workers/yak/domains.ts` still calls it; it goes once that
+  caller moves to `bare`.
+
+Each row of `DNS_HOSTS` says in a comment which of its facts are verified and
+which are guessed.
 
 ```ts
-import { offerLine } from '@yaks/domains'
-offerLine({ name: 'ada.com', registrable: true, cents: 1117, renews: 1117 })
-// 'ada.com — $11.17 for the first year'
+import { dnsHostOf } from '@yaks/domains/dns-hosts'
+import { equal } from '@yaks/testing'
+equal(dnsHostOf(['dns1.namecheaphosting.com'])?.title, 'Namecheap')
+equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
 ```
 
 ## A domain the person already owns (`./attach`)
