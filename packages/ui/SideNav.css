@@ -142,3 +142,14 @@
     transition-delay: 0s;
   }
 }
+
+/* A SideNav specimen's panel and page. Their fills are rules here, not inline
+   styles: a skin's texture is a url() that a rule resolves against this sheet,
+   where the file is. An inline style resolves it against the document, so the
+   file would be asked for beside the page (T-7899). */
+.SideNav_Panel {
+  background: var(--surface-fill, var(--surface));
+}
+.SideNav_Page {
+  background: var(--bg-fill, var(--bg));
+}

@@ -56,10 +56,10 @@ let page = (current: string): Specimen => [
   h(
     'div',
     {
+      className: 'Toolbar_Page',
       style: {
         width: '34rem',
         maxWidth: '100%',
-        background: 'var(--bg-fill, var(--bg))',
       },
     },
     h(

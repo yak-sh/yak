@@ -92,9 +92,9 @@ export let specimens = (): Specimen[] => [
     h(
       'div',
       {
+        className: 'SideNav_Panel',
         style: {
           display: 'flex',
-          background: 'var(--surface-fill, var(--surface))',
         },
       },
       h(
@@ -118,9 +118,9 @@ export let specimens = (): Specimen[] => [
         ),
       ),
       h('div', {
+        className: 'SideNav_Page',
         style: {
           flex: 1,
-          background: 'var(--bg-fill, var(--bg))',
           padding: 'var(--gap)',
         },
       }, 'People'),

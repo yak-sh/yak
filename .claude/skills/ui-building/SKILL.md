@@ -304,6 +304,13 @@ named. Use `--hover` for a selectable row's wash. When a treatment is missing,
 add it to the shared primitive rather than copying a pencil recipe into the
 part.
 
+A fill is painted by a rule in a sheet, never by an inline `style`. A skin's
+texture is a `url()` in a custom property (`--surface-fill: var(--texture), ...`).
+A sheet rule resolves that url against the stylesheet that names the file. An
+inline style resolves it against the document, so on `/style-guide/ui` it asks
+for `/style-guide/_ui/...` and 404s (T-7899). Give a specimen's fill a class of
+its own, as `SideNav_Panel` does in SideNav.css.
+
 A consumer imports the parts and never learns which theme or skin paints them.
 
 The terminal draws the same tree through each part's `sheet`, keyed by its class

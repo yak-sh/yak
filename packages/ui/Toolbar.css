@@ -151,3 +151,9 @@
 .Tabs-page > .Tabs_Tab-on {
   cursor: default;
 }
+
+/* The page a Toolbar specimen sits on. Its fill is a rule here, as the SideNav
+   specimens' are, so its texture resolves against this sheet (T-7899). */
+.Toolbar_Page {
+  background: var(--bg-fill, var(--bg));
+}
