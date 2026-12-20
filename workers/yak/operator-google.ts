@@ -37,9 +37,13 @@ import { addingAt, ctxOf, ownConnections, settling } from './connections.ts'
 import { vaulted } from '@yaks/platform/vault'
 import { recall } from '@yaks/workerd/hops'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { caught } from '@yaks/workerd/defects'
+import { background, caught } from '@yaks/workerd/defects'
+import { within } from '@yaks/fp'
 import { chose, keepName } from './names.ts'
 import { meta } from './speaks.ts'
+
+// How long a turn waits for a broker to say a sign-in finished.
+let SETTLE_WAIT = 300
 
 /** The integrations a person's calendar, mail and files connect through. */
 export let CALENDAR = 'google-calendar'
@@ -259,12 +263,21 @@ export let googleAccounts = (
     `operator google ${ctx.person} ${space.eid}`,
     () =>
       part(async () => {
-        // A sign-in finished at a broker is theirs from this ask on: the
-        // connections are read beside it, and again only once one settled.
+        // A sign-in finished at a broker is theirs from this ask on, when the
+        // broker says so within SETTLE_WAIT: the connections are read beside
+        // it, and again only once one settled. A sign-in begun and never
+        // finished stays needed, and asking the broker of it held every turn's
+        // context back about 900 ms (bug 52444713), so a slower answer
+        // settles behind the turn, for the next one.
         let names = [CALENDAR, GMAIL, DRIVE]
         let { read } = ctxOf(env).graph
+        let settled = settling(env, [ctx.person, space.eid], names)
+        background(settled.then(
+          () => {},
+          (e) => caught(e, { request: 'operator Google settle' }),
+        ))
         let [made, built, held] = await Promise.all([
-          settling(env, [ctx.person, space.eid], names),
+          within(settled.catch(() => 0), SETTLE_WAIT),
           knownAll(read, names),
           ownConnections(env, ctx, space),
         ])
