@@ -73,12 +73,15 @@ type Scoped = keyof typeof APP
 let scoped = (name: string): name is Scoped => Object.hasOwn(APP, name)
 
 // The one app `app` and `space` name, as the `.in=` clause and `$app` write it.
-let named = (space: unknown, app: unknown) =>
-  typeof app != 'string' || !app
-    ? undefined
-    : typeof space == 'string' && space
-    ? `${space}/${app}`
-    : app
+// An app named with its space (`checks/card-box`) names both, as a top-level
+// call's arguments do (`apart`), so the space is never joined in front of an
+// app that already carries it (bug c256c74b8b).
+let named = (space: unknown, app: unknown): string | undefined => {
+  if (typeof app != 'string' || !app) return undefined
+  let at = { space: typeof space == 'string' && space ? space : undefined, app }
+  apart(at)
+  return at.space ? `${at.space}/${at.app}` : at.app
+}
 
 /** A read's app as an `.in=` clause, before the connector picks its reach:
  * graph_query's filter, and an `in=` among graph_show's ids. */
