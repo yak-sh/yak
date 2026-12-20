@@ -62,8 +62,8 @@ export let meter = (named = false): Meter =>
 
 /** The `n` statements that read the most rows under a named meter, by shape:
  * the 0.5M rows a cold Operator's first socket frame read named none (bug
- * 39d70e26). Statements under {@link NAMED} rows are never shaped, and count
- * only in what the meter read. */
+ * 39d70e26). Every statement that spent a row is shaped, however small, so
+ * many small reads of one shape add up under it. */
 export let heaviest = (
   m: Meter,
   n = 3,
@@ -598,19 +598,28 @@ export let ceiling = (
     { shape, rowsRead, rowsWritten, returned, matched }: Counted,
   ) => {
     let at = now()
-    let named = rowsRead + rowsWritten >= NAMED ? shape() : ''
+    let meters = metering.getStore() ?? []
+    // A named meter shapes every statement that spent a row: a drain that
+    // read 455k rows in small statements named none (bug 39d70e26). The
+    // windows still name only those of NAMED rows or more.
+    let big = rowsRead + rowsWritten >= NAMED
+    let shaped = big ||
+        rowsRead + rowsWritten > 0 && meters.some((m) => m.shapes)
+      ? shape()
+      : ''
+    let named = big ? shaped : ''
     let cost: Cost = { calls: 1, rowsRead, rowsWritten }
     let tell: [Scan | Runaway, Told][] = []
     let charged = !freed(), moved = false
     let list = charged ? live() : taken() ? [] : loose
     total.read += rowsRead
     total.written += rowsWritten
-    for (let m of metering.getStore() ?? []) {
+    for (let m of meters) {
       m.read += rowsRead
       m.written += rowsWritten
       if (!m.shapes) continue
-      if (named) {
-        tally(m.shapes, { shape: named, rowsRead, rowsWritten }, METERED)
+      if (shaped) {
+        tally(m.shapes, { shape: shaped, rowsRead, rowsWritten }, METERED)
       } else {
         for (let to of [m.shapes.total, m.shapes.other]) {
           to.calls += cost.calls

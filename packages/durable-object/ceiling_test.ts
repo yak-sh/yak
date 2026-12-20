@@ -599,8 +599,37 @@ test('a named meter keeps the shapes of the statements that read its rows', asyn
   equal(heaviest(outer), [
     { shape: 'select "entry"', calls: 2, read: 500_000 },
     { shape: 'select "call"', calls: 1, read: 5_000 },
+    { shape: 'select "tiny"', calls: 1, read: 10 },
   ])
   equal(outer.read, 505_010)
   equal(plain, { read: 105_010, written: 0 })
   equal(heaviest(plain), [])
+})
+
+// A drain read 455k rows and its line named no statement: each was under
+// the 1,000 rows a window names (bug 39d70e26).
+test('a named meter names many small statements of one shape', async () => {
+  let { c } = bound()
+  let m = meter(true)
+  await c.metered(() => {
+    for (let i = 0; i < 1_000; i++) {
+      c.count({
+        shape: () => 'select "note"',
+        rowsRead: 400,
+        rowsWritten: 0,
+        returned: 1,
+      })
+    }
+    c.count({
+      shape: () => 'select "once"',
+      rowsRead: 900,
+      rowsWritten: 0,
+      returned: 1,
+    })
+  }, m)
+  equal(heaviest(m, 1), [{
+    shape: 'select "note"',
+    calls: 1_000,
+    read: 400_000,
+  }])
 })
