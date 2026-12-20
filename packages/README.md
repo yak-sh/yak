@@ -380,7 +380,8 @@ grouped approximately by function, **not** by dependency order.
   checkout, `fulfil()` registering it at a registry and attaching it with every
   DNS record written, or refunding it once where it can't be, and `renew()`
   keeping renewal beside the space's plan. A registry is a port;
-  @yaks/cloudflare/registrar is one.
+  @yaks/cloudflare/registrar is one. `./connect` builds the Domain Connect link
+  that asks a person to approve records at their DNS provider.
 - **[@yaks/draft](./draft)** — what a person has typed and not yet sent:
   `draft{by, place, text}` on an entity derived from the person and the place,
   kept by the store and seen by every interface they use until it is sent or

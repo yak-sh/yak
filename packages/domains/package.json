@@ -6,7 +6,8 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./dns-hosts": "./dns-hosts.ts",
-    "./attach": "./attach.ts"
+    "./attach": "./attach.ts",
+    "./connect": "./connect.ts"
   },
   "license": "Apache-2.0",
   "description": "Search, price, register and renew domains for a space and attach them to an app with its DNS records.",
