@@ -91,6 +91,13 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
   serves.
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
 
+## What a record is for (`./setup`)
+
+- `purposeOf(platform, name, type)`: one plain sentence saying what a record a
+  person adds is for. A TXT record lets `platform` confirm that the person
+  controls `name`; any other makes `name` show the person's site on `platform`.
+  The setup step names each record by it, in place of its type and name.
+
 ## Domain Connect (`./connect`)
 
 [Domain Connect](https://github.com/Domain-Connect/spec) lets a person approve

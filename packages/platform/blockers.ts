@@ -98,12 +98,14 @@ export type Blocker = {
   after?: string[]
 }
 
-/** A DNS record as a person adds it. `found` says it has arrived where its
- * DNS is managed, so the step ticks it off. */
+/** A DNS record as a person adds it. `purpose` says what it is for, in one
+ * plain sentence. `found` says it has arrived where its DNS is managed, so
+ * the step ticks it off. */
 export type Rec = {
   type: string
   name: string
   value: string
+  purpose?: string
   found?: boolean
 }
 

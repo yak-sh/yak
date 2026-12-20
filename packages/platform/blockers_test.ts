@@ -704,3 +704,30 @@ test('a domain’s records tick in its pane as they arrive, and say what comes n
     'We are finishing up. Nothing more to do.',
   )
 })
+
+test('each record in a domain’s pane says what it is for', () => {
+  let records = [
+    {
+      purpose: 'Makes www.grove.org show your yaks.app site.',
+      type: 'CNAME',
+      name: 'www',
+      value: 'origin.saas.yaks.app',
+    },
+    {
+      purpose: 'Lets yaks.app confirm that you control www.grove.org.',
+      type: 'TXT',
+      name: '_cf-custom-hostname.www',
+      value: 'token',
+    },
+  ]
+  let doc = html(site(new Map([['h', pointing({ records })]])), true)
+  equal(
+    [...doc.querySelectorAll('.Setup_Records .Setup_Name')].map((n) =>
+      n.textContent
+    ),
+    [
+      'Makes www.grove.org show your yaks.app site.',
+      'Lets yaks.app confirm that you control www.grove.org.',
+    ],
+  )
+})

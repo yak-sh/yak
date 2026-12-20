@@ -58,6 +58,7 @@ import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
+import { purposeOf } from '@yaks/domains/setup'
 import type { Pointing } from '@yaks/platform/blockers'
 
 export let needsHostnames = (env: Host = {}) =>
@@ -260,7 +261,11 @@ export let pointingOf = async (
     ? now.records
     : records(row.name, env, row.verification)
   let to = pointAt(
-    given.map((r) => ({ ...r, found: hasArrived(how, r) })),
+    given.map((r) => ({
+      ...r,
+      found: hasArrived(how, r),
+      purpose: purposeOf(hostApex(env), row.name, r.type),
+    })),
     zone,
     host,
   )

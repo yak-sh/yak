@@ -697,8 +697,18 @@ test('attaching a domain files its DNS records as an owner’s setup step', asyn
       go: 'Open GoDaddy',
       href: 'https://dcc.godaddy.com/manage/dns',
       records: [
-        { type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' },
-        { type: 'TXT', name: name.replace(`.${zone}`, ''), value },
+        {
+          purpose: `Makes ${host} show your yaks.app site.`,
+          type: 'CNAME',
+          name: 'www',
+          value: 'origin.saas.yaks.app',
+        },
+        {
+          purpose: `Lets yaks.app confirm that you control ${host}.`,
+          type: 'TXT',
+          name: name.replace(`.${zone}`, ''),
+          value,
+        },
       ],
     })
     assertStringIncludes(
