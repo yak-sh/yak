@@ -162,6 +162,18 @@ export let withinOwners = (owner: Expr, ids: readonly number[]): Expr =>
     among(op('+', owner, lit(0)), array(ids)),
   )
 
+// Whether one of `ids` carries the component an index reads its text from. An
+// index holds rows only for owners that carry that component, so an index none
+// of them carries holds no row of theirs, and a word beside them never reads
+// it (bug af51b685).
+export let carries = (db: Driver, ix: Index, ids: readonly number[]): boolean =>
+  ids.length > 0 && db.query(select({
+      cols: [lit(1)],
+      from: table(ix.on ?? ix.comp),
+      where: among(col('entity'), array(ids)),
+      limit: lit(1),
+    })).length > 0
+
 // The ranked hits for a search, best first, or null when the text contains no
 // word. The words are ANDed terms (./term.ts) and bm25 orders the results, so
 // a search behaves as a set of words rather than as one phrase.
@@ -466,6 +478,12 @@ let page = (
   let arms = indexes(worded(fields), db.stored?.v)
   if (!t || !arms.length) return null
   if (opts.owners?.length == 0) return []
+  // An index none of the owners carries holds no row of theirs (bug af51b685).
+  if (opts.owners) {
+    let owners = opts.owners
+    arms = arms.filter((ix) => carries(db, ix, owners))
+  }
+  if (!arms.length) return []
   let limit = opts.limit ?? 20
   let sorting = opts.plan == 'sort'
   // A compiler screen can join the postings by owner ID. Keep the FTS cursor

@@ -60,6 +60,7 @@ import {
   val,
 } from '@yaks/sql'
 import {
+  carries,
   FEW,
   permitted,
   ranked,
@@ -173,7 +174,7 @@ export let search = (
   let asked: Screen | null = null
   // The owners in relevance order, resolved once a query.
   let held: number[] | null = null
-  let scoped: number[] | undefined
+  let narrow: { screen?: Selection; owners?: number[] } | undefined
   let sources: ReturnType<typeof screens> = {}
   let membership = new Map<Screen, Raw | null>()
   let shared = new Map<Screen, Source>()
@@ -197,18 +198,30 @@ export let search = (
       absent: site.absent,
     })
   }
+  // The owners the rest of the query admits, read once a query when its screen
+  // can seek them (`candidates`). A word of the query is searched among those
+  // owners, ranked or not. Before, only a ranked page narrowed a word, so an
+  // unranked word beside a disjunction searched every row it matched (bug
+  // af51b685). Without a connection nothing is sought.
+  let narrowed = (): { screen?: Selection; owners?: number[] } => {
+    if (!db) return {}
+    if (!narrow) {
+      let screen = asked?.() ?? undefined
+      narrow = {
+        screen,
+        owners: screen && db.file ? candidates(db, screen) : undefined,
+      }
+    }
+    return narrow
+  }
   let rank = (): number[] => {
     if (held) return held
-    let screen = asked?.() ?? undefined
+    let { screen, owners } = narrowed()
     ranking = true
     try {
-      // A session's indexed entries can be read once before MATCH. Probing
-      // the full screen per posting seeks dates and transcript text for hits
-      // from unrelated sessions, long before LIMIT can take effect.
-      scoped = screen && db!.file ? candidates(db!, screen) : undefined
       held = ranked(db!, live, words.join(' '), {
         screen,
-        owners: scoped,
+        owners,
         // The query's screen already admits the owner through entity visibility.
         // Repeating it for each text source multiplies the ranking's VM program.
         screens: screen ? aspects : sources,
@@ -230,7 +243,7 @@ export let search = (
       standing.clear()
       asked = screen
       held = null
-      scoped = undefined
+      narrow = undefined
       sources = {}
       membership.clear()
       shared.clear()
@@ -281,7 +294,8 @@ export let search = (
         })
         let screen = site.screen
         let allowed: Source | undefined
-        let scope = page != null && !ranking ? scoped : undefined
+        // A word of this query itself, in its own owner scope (`site.screen`).
+        let scope = !ranking && site.screen ? narrowed().owners : undefined
         if (!scope && screen?.maximum != null && screen.maximum <= FEW) {
           if (!membership.has(screen)) membership.set(screen, screen())
           let within = membership.get(screen)
@@ -295,30 +309,36 @@ export let search = (
         // visibility says. Asking each posting the entity's too sought the
         // entity table once for every row holding the word: `task` beside a
         // project's tasks read millions of transcript rows' entities cold.
-        return or(
-          ...indexes(worded(live), db?.stored?.v ?? site.vocab).map((ix) => {
-            let { name, not } = ix, fts = tableOf(ix)
-            return among(
-              site.owner,
-              select({
-                cols: [col('rowid')],
-                from: table(fts),
-                where: and(
-                  op('match', col(fts), val(t)),
-                  permitted(name, col('rowid', fts), aspects),
-                  ...unworn(not, col('rowid', fts)),
-                  ...scope ? [withinOwners(col('rowid', fts), scope)] : [],
-                  ...allowed
-                    ? [among(
-                      col('rowid', fts),
-                      select({ cols: [col('id')], from: allowed }),
-                    )]
-                    : [],
-                ),
-              }),
-            )
-          }),
+        // An index none of the scope's owners carries holds no row of theirs.
+        let arms = indexes(worded(live), db?.stored?.v ?? site.vocab).filter(
+          (ix) => !scope || carries(db!, ix, scope),
         )
+        return arms.length
+          ? or(
+            ...arms.map((ix) => {
+              let { name, not } = ix, fts = tableOf(ix)
+              return among(
+                site.owner,
+                select({
+                  cols: [col('rowid')],
+                  from: table(fts),
+                  where: and(
+                    op('match', col(fts), val(t)),
+                    permitted(name, col('rowid', fts), aspects),
+                    ...unworn(not, col('rowid', fts)),
+                    ...scope ? [withinOwners(col('rowid', fts), scope)] : [],
+                    ...allowed
+                      ? [among(
+                        col('rowid', fts),
+                        select({ cols: [col('id')], from: allowed }),
+                      )]
+                      : [],
+                  ),
+                }),
+              )
+            }),
+          )
+          : FALSE
       },
     },
     // The texts a property's substring index finds holding all of a needle's

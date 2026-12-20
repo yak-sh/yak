@@ -4077,20 +4077,27 @@ let selectionScreen = (
   // .content.body~=de2f2356 limit` ranked every entry saying "limit" to test
   // each against the screen, 11 s (bug ed14fda7).
   let found = { ext: frozen.extend ?? [], v: vocab, worn: wornBy(rest) }
-  let few = flattened(rest).filter((c): c is Pred =>
-    c.kind == 'pred' && !c.not && !c.where && !!grams(found, c)?.few
-  )
+  // A disjunction of such tests is few too when each of its alternatives is:
+  // its owners are the union of theirs. Only a single test was sought before,
+  // so a word beside `(.doc.body~=a|.doc.body~=b)` had no owners to seek and
+  // searched every row it matched (bug af51b685).
+  let sought = (c: Clause): boolean =>
+    c.kind == 'pred'
+      ? !c.not && !c.where && !!grams(found, c)?.few
+      : c.kind == 'or' && c.clauses.length > 0 && c.clauses.every(sought)
+  let few = flattened(rest).filter(sought)
   // The components it requires by name ride along, so the seek's index for
   // the needle is the one the screen's found few through (`within`).
-  if (few.length) {
-    indexed.push(
+  let seeking: Clause[] = few.length
+    ? [
+      ...indexed,
       ...few,
       ...flattened(rest).filter((c): c is Pred =>
         c.kind == 'pred' && !c.not && !c.where && c.path.length == 1 &&
         opOf(c) == EXISTS
       ),
-    )
-  }
+    ]
+    : indexed
   let seek = few.length > 0 ||
     indexed.some((c) => opOf(c) == '' && literals(c.value)?.length)
   let quiet = (frozen.extend ?? []).map(({ begin: _begin, ...rest }) => rest)
@@ -4115,7 +4122,7 @@ let selectionScreen = (
     seek: seek && d.indexed
       ? () =>
         render({
-          ...bound({ ...query, clauses: indexed }, vocab, frozen, d, [], {
+          ...bound({ ...query, clauses: seeking }, vocab, frozen, d, [], {
             screening,
           }),
           cols: [raw(`${d.ownerKey('entity')} as "id"`)],
