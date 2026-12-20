@@ -473,7 +473,7 @@ export let releaseFiles = (
         .filter((path) => (root + path).startsWith(prefix))
         .map((path) => root + path).sort()
     },
-    uploaded: (prefix) => blobs.uploaded(prefix),
+    uploaded: (prefix, keep) => blobs.uploaded(prefix, keep),
   }
 }
 
@@ -555,7 +555,7 @@ export let viewOf = (
             .filter((key) => key.startsWith(prefix)).sort(),
         )
         : others.list(prefix),
-    uploaded: (prefix) => raw.uploaded(prefix),
+    uploaded: (prefix, keep) => raw.uploaded(prefix, keep),
   }
 }
 

@@ -535,8 +535,14 @@ export type Objects = {
   list(prefix: string): Promise<string[]>
   /** the same keys, each with the moment it landed in epoch milliseconds: a
    * sweep must not delete bytes written a minute ago for a row that has not
-   * landed yet */
-  uploaded(prefix: string): Promise<Record<string, number>>
+   * landed yet. `keep`, when given, is asked of each key as the listing reads
+   * it, and only the keys it holds are answered, so a sweep of a few keys
+   * under a large prefix never holds the rest. One that cannot skip a key
+   * answers it, so a caller checks each key it gets */
+  uploaded(
+    prefix: string,
+    keep?: (key: string, landed: number) => boolean,
+  ): Promise<Record<string, number>>
 }
 
 /**
@@ -605,8 +611,14 @@ export let readOnce = (
 
 // One walk of the prefix, every page of it, as key to when the object landed.
 // `list` is this with the times dropped, so the two answers can never disagree
-// about what is in the bucket.
-let walk = async (bucket: Bucket, prefix: string, pause: Pause) => {
+// about what is in the bucket. `keep` holds only the keys it says, a page at a
+// time, so a caller after a few keys of a large prefix never holds the rest.
+let walk = async (
+  bucket: Bucket,
+  prefix: string,
+  pause: Pause,
+  keep?: (key: string, landed: number) => boolean,
+) => {
   let at: Record<string, number> = {}
   let cursor: string | undefined
   do {
@@ -614,7 +626,10 @@ let walk = async (bucket: Bucket, prefix: string, pause: Pause) => {
       () => bucket.list({ prefix, cursor }),
       pause,
     )
-    for (let o of page.objects) at[o.key] = o.uploaded.getTime()
+    for (let o of page.objects) {
+      let landed = o.uploaded.getTime()
+      if (!keep || keep(o.key, landed)) at[o.key] = landed
+    }
     cursor = page.truncated ? page.cursor : undefined
   } while (cursor)
   return at
@@ -669,5 +684,5 @@ export let bucketObjects = (
     }
   },
   list: async (prefix) => Object.keys(await walk(bucket, prefix, pause)).sort(),
-  uploaded: (prefix) => walk(bucket, prefix, pause),
+  uploaded: (prefix, keep) => walk(bucket, prefix, pause, keep),
 })

@@ -80,9 +80,9 @@ export let counted = (objects: Objects, tally?: Tally): Objects => {
       trip('list')
       return elapsed('r2_wait', () => objects.list(prefix))
     },
-    uploaded: (prefix) => {
+    uploaded: (prefix, keep) => {
       trip('list')
-      return elapsed('r2_wait', () => objects.uploaded(prefix))
+      return elapsed('r2_wait', () => objects.uploaded(prefix, keep))
     },
   }
 }

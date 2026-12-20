@@ -170,6 +170,10 @@ test('a store keyed by name reads, deletes and lists every page', async () => {
   assertEquals(decode(await files.get('a/zz')), 'a/zz')
   assertEquals(await files.list('a/'), ['a/x', 'a/y', 'a/zz'])
   assertEquals(await files.uploaded('a/'), { 'a/x': 3, 'a/y': 3, 'a/zz': 4 })
+  assertEquals(
+    await files.uploaded('a/', (key, landed) => key != 'a/x' && landed > 3),
+    { 'a/zz': 4 },
+  )
   await files.delete('a/y')
   assertEquals(await files.list('a/'), ['a/x', 'a/zz'])
   await files.delete(['a/x', 'a/zz'])

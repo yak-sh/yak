@@ -237,11 +237,12 @@ waits (a timer by default).
 an **Objects** store whose caller chooses each key, as a host does for an app's
 files. Besides `has`, `put` and `get` (which throws on a miss) it has `read`
 (null on a miss), `load` (bytes and a validator in one read), `open` (metadata
-then a streamed span), `delete`, `list(prefix)` and `uploaded(prefix)`, which
-maps each key to when it landed. `list` and `uploaded` read every page.
-`readOnce(objects, fixed)` is the same store for one piece of work, reading the
-bytes at each key `fixed` names (one written once, a content address) once and
-sharing them among every reader, a read under way included.
+then a streamed span), `delete`, `list(prefix)` and `uploaded(prefix, keep?)`,
+which maps each key to when it landed, or only the keys `keep(key, landed)`
+holds. `list` and `uploaded` read every page. `readOnce(objects, fixed)` is the
+same store for one piece of work, reading the bytes at each key `fixed` names
+(one written once, a content address) once and sharing them among every reader,
+a read under way included.
 
 The following in-memory bucket shows both interfaces without a cloud account. An
 **Opened** object is metadata (`size`, `version`) with a `read(range?)` function

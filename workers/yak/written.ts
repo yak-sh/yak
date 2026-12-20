@@ -1486,9 +1486,11 @@ export let pruned = async (
     if (erased) continue
     // Unreferenced release indexes and asset pointers can retire after a day.
     unindexed.push(
-      ...Object.entries(await blobs.uploaded(stage)).filter(
-        ([key, landed]) => !indexes.has(key) && now - landed >= GRACE,
-      ).map(([key]) => key),
+      ...await uploadedKeys(
+        blobs,
+        stage,
+        (key, landed) => !indexes.has(key) && now - landed >= GRACE,
+      ),
     )
     let paths = new Map<string, Written[]>()
     for (let row of await dir.marks(app)) {
@@ -1520,15 +1522,34 @@ export let pruned = async (
       for (let sha of Object.values(files)) named.add(sha)
     }
   }
-  let unnamed = Object.entries(await blobs.uploaded(SHA)).filter((
-    [key, landed],
-  ) => !named.has(key.slice(SHA.length)) && now - landed >= GRACE)
-    .map(([key]) => key)
+  // Each listing holds only the keys it keeps: every key a bucket has, held
+  // at once, was more than the isolate could keep (bug 9a482a0c).
+  let unnamed = await uploadedKeys(
+    blobs,
+    SHA,
+    (key, landed) => !named.has(key.slice(SHA.length)) && now - landed >= GRACE,
+  )
   // A stream staged until its address was known (@yaks/blob `STAGING`) and
   // still there a day on is one whose process ended before letting it go.
-  let dropped = Object.entries(await blobs.uploaded(STAGING))
-    .filter(([, landed]) => now - landed >= GRACE).map(([key]) => key)
+  let dropped = await uploadedKeys(
+    blobs,
+    STAGING,
+    (_key, landed) => now - landed >= GRACE,
+  )
   let keys = [...unindexed, ...unnamed, ...dropped]
   await retire(keys)
   return keys.length
 }
+
+// The keys under `prefix` that `keep` holds, as the bucket lists them. Asking
+// for only those keeps a sweep of a few keys under a large prefix from holding
+// the rest (bug 9a482a0c). An `Objects` may answer keys it was not asked to
+// skip, so each key it gives back is checked here as well.
+let uploadedKeys = async (
+  blobs: Objects,
+  prefix: string,
+  keep: (key: string, landed: number) => boolean,
+): Promise<string[]> =>
+  Object.entries(await blobs.uploaded(prefix, keep))
+    .filter(([key, landed]) => keep(key, landed))
+    .map(([key]) => key)
