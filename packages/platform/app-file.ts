@@ -285,12 +285,15 @@ export let appFile = async (
       : path == `/${MANIFEST}` || got.status == 416
       ? cache
       : staticCaching(shared && !fromWorker)
-    return await media(
-      req,
-      got,
-      control,
-      () => read(path),
-    ) ?? missing()
+    let file = await media(req, got, control, () => read(path))
+    // Files everyone may read are readable by any origin too: a walled page
+    // (a sandboxed app, a draft's preview) has an opaque origin, so its own
+    // host's script, font or picture is a cross-origin load under CORS. A
+    // worker's answer keeps its own headers.
+    if (file && shared && !fromWorker) {
+      file.headers.set('access-control-allow-origin', '*')
+    }
+    return file ?? missing()
   }
   if (got.status == 200) openPage?.()
   // A sandboxed page is woven its person's saved keys (installed.ts
