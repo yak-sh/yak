@@ -302,7 +302,7 @@ summary:is(.Setup_Line, .Setup_Head),
 :is(.Surface_Head, .Surface_Foot)::after {
   content: '';
   position: absolute;
-  inset-inline: -1px;
+  inset-inline: 0;
   height: calc(var(--stroke, 1px) + 2 * var(--room, 0px));
   background: var(--rule, linear-gradient(var(--border2) 0 0) center / 100%
     1px no-repeat);
@@ -314,6 +314,12 @@ summary:is(.Setup_Line, .Setup_Head),
 }
 .Surface_Foot::after {
   top: calc(-1 * var(--room, 0px));
+}
+/* A head or foot that a surface holds runs 1px past its box on each side, out to the
+   surface's outline, so the two meet. A bare one spans its box: past the window's edge,
+   a 1px run-out would widen the page. */
+:where(.Surface, .Surface_Raised, .Surface_Press, .Card, .Button, .Menu, .Menu_Summary, .Empty, .Drop_Zone, a.Chip) :is(.Surface_Head, .Surface_Foot)::after {
+  inset-inline: -1px;
 }
 /* A bar (Surface.Bar, Surface.Sill) is a head or foot that what scrolls
    passes under. Its rule shows only while something is under it: the
