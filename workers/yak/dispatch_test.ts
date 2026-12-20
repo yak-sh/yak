@@ -1214,11 +1214,15 @@ test('a no the worker threw is not the app breaking', async () => {
 })
 
 // The runtime failing a dispatch inside itself names only a reference: no
-// code of the app's ran into it. A read is sent once more and its answer
-// stands; one that fails again is the platform's to fix, never the app's.
+// code of the app's ran into it. A read is sent again on the platform's retry
+// pauses until one answers. One still refused when the caller's deadline has
+// no room for another send is answered as the refusal, never as a timeout of
+// the app. A write keeps its one send.
 let internal = () => new Error('internal error; reference = jotmorsa6pc6fm1')
-let flaky = (fails: number) => {
+// `paused` records each pause a retry asks for, and the clock moves on by it.
+let flaky = (fails: number, paused: number[] = []) => {
   let sent: string[] = []
+  let time = clock()
   let get = () => ({
     fetch: (r: Request) => {
       sent.push(r.method)
@@ -1227,28 +1231,57 @@ let flaky = (fails: number) => {
         : Promise.resolve(new Response('icon'))
     },
   })
-  return { sent, env: envOf(get) }
+  let CLOCK = {
+    ...time,
+    pause: (ms: number) => {
+      paused.push(ms)
+      return time.advance(ms)
+    },
+  }
+  return { sent, time, env: { ...envOf(get), CLOCK } as Env }
 }
 
 test('a read the runtime failed is sent again, and its answer stands', async () => {
   wrote = []
-  let { sent, env } = flaky(1)
+  let paused: number[] = []
+  let { sent, env } = flaky(1, paused)
   let out = await ran(env, space, app, visit('/icon.png'), who)
   assertEquals([out!.status, await out!.text()], [200, 'icon'])
-  assertEquals([sent, wrote], [['GET', 'GET'], []])
+  assertEquals([sent, paused.length, wrote], [['GET', 'GET'], 1, []])
 })
 
-test("a runtime failure is the platform's, never the app's break", async () => {
+test('a read the runtime keeps refusing is sent until one answers', async () => {
   wrote = []
-  let { sent, env } = flaky(2)
+  let paused: number[] = []
+  let { sent, time, env } = flaky(4, paused)
   let out = await within(
     env,
     {},
     () => ran(env, space, app, visit('/icon.png'), who),
-    clock(),
+    time,
   )
-  assertEquals([out!.status, sent.length], [500, 2])
-  assertEquals([kept().length, shared().length], [0, 1])
+  assertEquals([out!.status, await out!.text()], [200, 'icon'])
+  assertEquals([sent.length, paused.length], [5, 4])
+  // Each refusal the retry absorbed is filed as the platform's, not the app's.
+  assertEquals(kept().length, 0)
+  assert(shared().length >= 1)
+})
+
+test("a runtime failure is the platform's, never the app's break", async () => {
+  wrote = []
+  let paused: number[] = []
+  let { sent, time, env } = flaky(Infinity, paused)
+  let out = await within(
+    env,
+    {},
+    () => ran(env, space, app, visit('/icon.png'), who),
+    time,
+  )
+  // Four pauses fit in the page's ten seconds, and the fifth could pass its
+  // deadline, so the last refusal answers. A timeout would be the app's.
+  assertEquals([out!.status, sent.length, paused.length], [500, 5, 4])
+  assertEquals(kept().length, 0)
+  assert(shared().length >= 1)
   let tags = (shared()[0].error as { tags: Record<string, unknown> }).tags
   assertEquals([tags.space, tags.app, tags.source], [
     'jeff',
