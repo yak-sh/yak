@@ -6,7 +6,15 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { fake, req, shopGraph } from './testing.ts'
 import { api } from './route.ts'
-import { attach, BEHIND, PATIENCE, queue, sink, WAITING } from './socket.ts'
+import {
+  attach,
+  BEHIND,
+  OPENING,
+  PATIENCE,
+  queue,
+  sink,
+  WAITING,
+} from './socket.ts'
 import { type Subs, subscriptions } from './subs.ts'
 
 let ids = (frames: { bundles?: { entity: { eid: string } }[] }[]) =>
@@ -609,4 +617,29 @@ test('a socket whose page stops acknowledging is closed and its frames let go', 
   assertEquals(behind(3, PATIENCE / 2), { sent: 1, closed: shut })
   assertEquals(behind(WAITING + 1, 0), { sent: 1, closed: shut })
   assertEquals(behind(5, PATIENCE, true), { sent: 6, closed: [] })
+})
+
+test('one socket reads OPENING subscriptions at once, the rest in the order asked', async () => {
+  let reads: { id: string; done: () => void }[] = []
+  let said: string[] = []
+  let subs = {
+    open: (_: unknown, id: string) =>
+      new Promise<void>((done) => void reads.push({ id, done })),
+    close: (_: unknown, id: string) => void said.push(`close ${id}`),
+    drop: () => {},
+  } as unknown as Subs
+  let socket = fake()
+  attach(subs, socket)
+  let ask = (msg: object) => socket.emit('message', JSON.stringify(msg))
+  for (let i = 0; i < OPENING + 2; i++) ask({ subscribe: '.book', id: `s${i}` })
+  ask({ unsubscribe: 's0' })
+  let opened = () => reads.map((r) => r.id)
+  assertEquals(opened().length, OPENING)
+  reads[0].done()
+  await Promise.resolve()
+  await Promise.resolve()
+  assertEquals(opened().at(-1), `s${OPENING}`)
+  for (let r of reads) r.done()
+  for (let i = 0; i < 6; i++) await Promise.resolve()
+  assertEquals([opened().length, said], [OPENING + 2, ['close s0']])
 })

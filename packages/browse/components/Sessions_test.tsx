@@ -133,26 +133,34 @@ test('the sidebar leads to every session, even with none of your own', () => {
   }
 })
 
-test('a session exposes its spawned children through SessionRelated', async () => {
+test('a session counts its spawned children and draws their tiles only when opened', async () => {
   let prior = config.host
   config.host = 'browser.test'
   cache.value = {}
   let parent = sessions[0].entity.eid
   let child = { ...sessions[1], spawned: { parent } }
   let read = reader([child])
-  let wire = host((ask) => ({ bundles: read(ask.subscribe) }))
+  let asked: string[] = []
+  let wire = host((ask) => {
+    asked.push(String(ask.subscribe))
+    return { bundles: read(ask.subscribe) }
+  })
   let mounted = mount(<SessionRelated eid={parent} />)
   try {
     await until(() =>
       mounted.root.querySelector('.SessionManage_Gist')?.textContent ==
         'children · 1'
     )
-    assertEquals(
-      mounted.root.textContent?.includes(
-        'Needle 1',
-      ),
-      true,
+    let tiles = () => asked.filter((q) => q.startsWith('.entry.session='))
+    assertEquals([mounted.root.textContent?.includes('Needle 1'), tiles()], [
+      false,
+      [],
+    ])
+    let view = mounted.root.ownerDocument.defaultView!
+    mounted.root.querySelector('summary')!.dispatchEvent(
+      new view.Event('click', { bubbles: true }),
     )
+    await until(() => !!mounted.root.textContent?.includes('Needle 1'))
   } finally {
     mounted.free()
     wire.free()

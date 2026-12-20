@@ -8,11 +8,11 @@ import { Composer } from '@yaks/kernel/Comments'
 import { Entity } from '../Entity.tsx'
 import { load, providers } from '../Run.tsx'
 import { useModel } from '../subscriptions.ts'
-import { block, Select } from '@yaks/ui'
+import { block, Button, Select } from '@yaks/ui'
 import { Answer } from '@yaks/ux'
 import { answeredOf, retryOf } from '../answered.ts'
-import type { QueryResult } from '../useQuery.ts'
-import { useQueryResult } from '../useQuery.ts'
+import { usePage } from '../useQuery.ts'
+import { subWindow } from '../../live.ts'
 
 let Frame = block('div', 'SessionManage', {
   Input: 'div',
@@ -88,40 +88,70 @@ export let SessionInput = ({ e }: { e: Ent }) => {
   )
 }
 
-let Links = ({ name, read }: { name: string; read: QueryResult }) => (
-  <Group>
-    <Gist>{name} · {read.ready ? read.eids.length : '…'}</Gist>
-    <List>
-      <Answer
-        answered={answeredOf(read.eids, read)}
-        empty={`No ${name.toLowerCase()}`}
-        failed={`${name} could not load.`}
-        retry={retryOf(read.subscription)}
-      >
-        {(eids) =>
-          eids.map((eid) => (
-            <Entity key={eid} eid={eid} view='Session.Related.List.Tile' />
-          ))}
-      </Answer>
-    </List>
-  </Group>
-)
+/** How many related sessions or claims a group asks for at a time. */
+export let SHOWN = 20
 
-export let SessionRelated = ({ eid }: { eid: string }) => {
-  let children = useQueryResult(
-    `.spawned.parent=${eid}&*`,
-    true,
-    true,
+// A group asks for a window of its newest rows, whose answer states how many
+// there are, and draws their tiles only while it is open: each tile asks
+// reads of its own, and a session can have thousands of children.
+let Links = ({ name, query }: { name: string; query: string }) => {
+  let [open, setOpen] = useState(false)
+  let [limit, setLimit] = useState(SHOWN)
+  let read = usePage(
+    query,
+    `${query}&.order=-created.at&.limit=${limit}&*`,
   )
-  let claims = useQueryResult(
-    `.claim.session=${eid}&*`,
-    true,
-    true,
-  )
+  let total = (read.subscription && subWindow(read.subscription.sub)?.total) ??
+    read.eids.length
+  let more = total - read.eids.length
   return (
-    <Related>
-      <Links name='children' read={children} />
-      <Links name='claims' read={claims} />
-    </Related>
+    <Group open={open}>
+      <Gist
+        onClick={(ev: Event) => {
+          ev.preventDefault()
+          setOpen(!open)
+        }}
+      >
+        {name} · {read.ready ? total : '…'}
+      </Gist>
+      {open && (
+        <List>
+          <Answer
+            answered={answeredOf(read.eids, read)}
+            empty={`No ${name.toLowerCase()}`}
+            failed={`${name} could not load.`}
+            retry={retryOf(read.subscription)}
+          >
+            {(eids) => (
+              <>
+                {eids.map((eid) => (
+                  <Entity
+                    key={eid}
+                    eid={eid}
+                    view='Session.Related.List.Tile'
+                  />
+                ))}
+                {read.ready && more > 0 && (
+                  <Button
+                    type='button'
+                    mod='quiet'
+                    onClick={() => setLimit(limit + SHOWN)}
+                  >
+                    Load more ({more} remaining)
+                  </Button>
+                )}
+              </>
+            )}
+          </Answer>
+        </List>
+      )}
+    </Group>
   )
 }
+
+export let SessionRelated = ({ eid }: { eid: string }) => (
+  <Related>
+    <Links name='children' query={`.spawned.parent=${eid}`} />
+    <Links name='claims' query={`.claim.session=${eid}`} />
+  </Related>
+)

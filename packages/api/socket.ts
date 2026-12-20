@@ -64,6 +64,11 @@ export let WAITING = 256
 /** The close code a socket that fell behind closes with: try again later. */
 export let BEHIND = 1013
 let MAX_MESSAGE = 64 * 1024
+/** How many of one socket's subscriptions are read at once. The rest wait
+ * their turn in the order they were asked, so a page asking thousands at once
+ * (on a reconnect, say) takes its turns between every other request's, rather
+ * than queuing all of them ahead of everyone. */
+export let OPENING = 8
 let utf8 = new TextEncoder()
 let gates = new WeakMap<
   Listening,
@@ -192,6 +197,8 @@ export let queue = (
   send: Sink
   flush: () => void
   close: () => void
+  /** whether the queue closed, by its owner or because its page fell behind */
+  closed: () => boolean
   enable: (frames?: boolean) => void
   ack: (token: string) => void
 } => {
@@ -313,6 +320,7 @@ export let queue = (
       resume.acked?.(owed)
     },
     close,
+    closed: () => closed,
   }
 }
 
@@ -470,6 +478,7 @@ export let attach = (
   let drop = () => {
     if (shut) return
     shut = true
+    turns = []
     q.close()
     let out = subs.drop(to)
     if (isPromise(out)) out.catch((err) => fault(err, 'socket close'))
@@ -489,17 +498,40 @@ export let attach = (
       (typeof msg.subscribe == 'string' || msg.subscribe === true)
     ) q.enable(msg.frames === true)
     let page = typeof msg?.page == 'string' ? msg.page.slice(0, 512) : ''
-    let out = asking(
-      who && (page ? { ...who, page } : who),
-      () =>
-        scope(
-          undefined,
-          () => receive(subs, to, data, now, input, opts, writer),
-        ),
-    )
-    if (out == 'close') {
+    let run = () =>
+      asking(
+        who && (page ? { ...who, page } : who),
+        () =>
+          scope(
+            undefined,
+            () => receive(subs, to, data, now, input, opts, writer),
+          ),
+      )
+    // Subscribing and unsubscribing take turns, in order; a relay or
+    // anything else is answered at once.
+    if (msg && ('subscribe' in msg || 'unsubscribe' in msg)) {
+      turns.push(run)
+      return next()
+    }
+    if (run() == 'close') {
       drop()
       socket.close?.(1008, 'relay flood')
+    }
+  }
+  let turns: (() => unknown)[] = []
+  let reading = 0
+  let next = () => {
+    // A queue that closed its socket (its page fell behind) answers nothing
+    // more, so what that page still asked is let go with it.
+    if (q.closed()) return drop()
+    while (!shut && turns.length && reading < OPENING) {
+      let out = turns.shift()!()
+      if (!isPromise(out)) continue
+      reading++
+      out.catch((err) => fault(err, 'socket message')).finally(() => {
+        reading--
+        next()
+      })
     }
   }
   let pending: Promise<void> | undefined
