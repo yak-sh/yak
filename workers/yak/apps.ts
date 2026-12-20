@@ -1915,8 +1915,7 @@ let appDoor = async (
     })
     return route.handle(req)
   }
-  let door = DOORS.get(path.split('/')[1])
-  let mine = door && await (await door())(asked)
+  let mine = await platformDoor(asked)
   if (mine) return mine
   // Taking money (sell.ts, T-34525). A read door as far as this app is
   // concerned — it reads the products the cart names and writes nothing — so it
@@ -2189,6 +2188,26 @@ let appDoor = async (
   }
   return null
 }
+
+/** The app's platform door under its /api/ prefix that `path` names (its
+ * models, speech, voice and the rest of `DOORS`), or null where none does:
+ * the released app's, and a preview link's for the doors it serves
+ * (@yaks/platform/preview `PLATFORM_DOORS`). */
+export let platformDoor = async (asked: Asked) => {
+  let door = DOORS.get(asked.path.split('/')[1])
+  return door ? await (await door())(asked) : null
+}
+
+/** A preview link's ask of one of the app's platform doors, as `who`. */
+export let previewDoor = (
+  req: Request,
+  env: Env,
+  dir: ReturnType<typeof directory>,
+  space: Space,
+  app: App,
+  path: string,
+  who: Who,
+) => platformDoor(apiAsk(req, env, dir, space, app, path, who))
 
 let apiAsk = (
   req: Request,

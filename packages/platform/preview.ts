@@ -270,12 +270,21 @@ export let DOORS: string[] = [
   '/line',
 ]
 
+/** The app's platform doors a link's pages and worker reach as the released
+ * app's do, by the first segment of their path from its `/api`: its models,
+ * speech and voice, asked as the link's writer (workers/yak apps.ts
+ * `platformDoor`). */
+export let PLATFORM_DOORS: string[] = ['ai', 'speech', 'rtc']
+
 /** Which of a link's doors a request goes to. */
 export type Door =
   /** nothing, with `status` */
   | { to: 'nothing'; status: 403 | 404 | 503; message?: string }
   /** one of the store doors, `door` from its `/api` */
   | { to: 'api'; door: string }
+  /** one of the app's platform doors (`PLATFORM_DOORS`), `door` from its
+   * `/api` */
+  | { to: 'platform'; door: string }
   /** the app's page, its worker first and its files behind, `file` the path
    * decoded */
   | { to: 'page'; file: string }
@@ -301,6 +310,9 @@ let UPLOAD = /^\/blob(?:\/[0-9a-f]{64}(?:\/\d+)?)?$/
 /// door({ path: '/api/blob/ab12', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/blob/ab12' }
 /// door({ path: '/api/blob/ab12', method: 'DELETE', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
 /// door({ path: '/api/face/matches', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/face/matches' }
+/// door({ path: '/api/speech/speak', method: 'POST', reads: false, waiting: false }) -> { to: 'platform', door: '/speech/speak' }
+/// door({ path: '/api/ai/run', method: 'POST', reads: true, waiting: false }) -> { to: 'platform', door: '/ai/run' }
+/// door({ path: '/api/speech/speak', method: 'POST', reads: false, waiting: true }) -> { to: 'nothing', status: 503 }
 /// door({ path: '/api/storage', method: 'PUT', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
 /// door({ path: '/a%20b.css', method: 'GET', reads: false, waiting: false }) -> { to: 'page', file: '/a b.css' }
 /// door({ path: '/vocab.json', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
@@ -324,6 +336,9 @@ export let door = (
     }
     if (waiting) return { to: 'nothing', status: 503 }
     let at = path.slice(4)
+    if (PLATFORM_DOORS.includes(at.split('/')[1])) {
+      return { to: 'platform', door: at }
+    }
     // The app's uploads read as on the released app: a photo, a crop.
     let file = at.startsWith('/blob/') && (method == 'GET' || method == 'HEAD')
     // And are written as there, by its pages or its worker, whole or in

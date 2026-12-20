@@ -35,6 +35,7 @@ import {
   copyFor,
   pageLinksAt,
   partialsFor,
+  previewDoor,
   storeApi,
   storing,
   unwritten,
@@ -2022,6 +2023,20 @@ let serve = async (
     return privateResponse(
       Response.json({ error: { message: to.message } }, { status: to.status }),
     )
+  }
+  // The app's models, speech and voice, as the released app serves them,
+  // asked as the link's writer: each door says whom it lets in.
+  if (to.to == 'platform') {
+    let page = await previewDoor(
+      req,
+      env,
+      dir,
+      space,
+      found.preview,
+      to.door,
+      who,
+    )
+    return page ? privateResponse(page) : no()
   }
   if (to.to == 'api') {
     let page = await storeApi(
