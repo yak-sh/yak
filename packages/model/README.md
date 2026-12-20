@@ -416,11 +416,15 @@ unread week starts with full headroom. Weekly pace credits the share a reset
 gives back (for example, Fable's share of Claude's week). An account whose five
 hours read 90% used or more, or whose week reads 100%, and have not reset, goes
 after every account with room, however near its reset or far under pace a Fable
-reset would put it. Over its weekly pace an account has no room for work nobody
-is waiting on; only `realtime` work (support, feedback, an outage) may run over
-pace, and never on an account marked `paced`. An account marked `last` goes
-after every other with room. It answers `{account, why}`, and `full` where even
-the chosen account has no room. `bin/pace.ts` prints the same weekly pace for
+reset would put it. Over its weekly pace an account has no room for anything
+automatic; only `realtime` work (a person waiting on it) may start over pace,
+and never on a `paced` account. Work `continuing` on its account may tip a few
+points over pace to finish, never on a `paced` one. A `last` account goes after
+every other with room. The caller marks the operator's account, the one a
+person's live session runs on, `paced` and `last` (@yaks/session/accounts
+`reserved`). It answers `{account, why, under}`, `under` the chosen account's
+points under weekly pace (below zero, over it), and `full` where even the chosen
+account has no room. `bin/pace.ts` prints the same weekly pace for
 `claude-budget`.
 
 In a graph the offerings are data: a **routes** edge from the row whose `using`

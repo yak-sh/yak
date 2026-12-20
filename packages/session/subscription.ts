@@ -2,7 +2,15 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { GRADES, subscriptionRoute, WORK, type Work } from '@yaks/model/route'
 import { line, sub } from '@yaks/query'
-import { offeredTo, readingsOf, type ReadUsage } from './accounts.ts'
+import {
+  nameOf,
+  offeredTo,
+  overOf,
+  readingsOf,
+  type ReadUsage,
+  reserved,
+  type Signed,
+} from './accounts.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -22,7 +30,9 @@ export const NATIVE_SUBSCRIPTIONS: readonly SubscriptionProvider[] = [
 /** Resolve a tier on the subscription transports the caller can use. A
  * request `continuing` on the model and account an earlier step routed may
  * tip a few points over pace to finish there (@yaks/model/route
- * `subscriptionRoute`); new work on the session is routed by pace. */
+ * `subscriptionRoute`), and is told how far (`over`); new work on the
+ * session is routed by pace. The operator's {@link reserved} account is
+ * taken last and never run over pace. */
 export let subscriptionUsing = async (
   g: Graph,
   using: Comp,
@@ -32,7 +42,7 @@ export let subscriptionUsing = async (
   login?: (runner: string) => string | undefined,
   accepts?: (account: string) => boolean,
   continuing = false,
-): Promise<{ using?: Comp; home?: string; spent?: string }> => {
+): Promise<Signed> => {
   let grade = GRADES.find((g) => g == using.grade)
   let work = (using.work ?? 'code') as Work
   let unavailable = { spent: 'No subscription has verified room.' }
@@ -92,6 +102,7 @@ export let subscriptionUsing = async (
       comp(b, 'model'),
     ]),
   )
+  let mine = await reserved(g, accounts)
   let choice = subscriptionRoute({
     grade,
     work,
@@ -112,9 +123,8 @@ export let subscriptionUsing = async (
     accounts: accounts.map((b) => ({
       account: b.entity.eid,
       plan: String(comp(b, 'account')?.provider),
-      name: String(comp(b, 'account')?.home).split('/').at(-1)!,
-      ...comp(b, 'account')?.last === true ? { last: true } : {},
-      ...comp(b, 'account')?.paced === true ? { paced: true } : {},
+      name: nameOf(b),
+      ...mine.includes(b.entity.eid) ? { last: true, paced: true } : {},
     })),
     realtime: using.realtime === true,
     ...using.model && using.account
@@ -124,11 +134,14 @@ export let subscriptionUsing = async (
     readings: accounts.length ? await readingsOf(g, accounts, readUsage) : [],
   })
   if (!choice) return unavailable
-  let home = comp(
-    accounts.find((b) => b.entity.eid == choice.account),
-    'account',
-  )
-    ?.home
+  let { under, ...chosen } = choice
+  let row = accounts.find((b) => b.entity.eid == chosen.account)
+  let home = comp(row, 'account')?.home
   if (!home) return unavailable
-  return { using: { ...using, ...choice }, home: String(home) }
+  let over = overOf(nameOf(row!), under)
+  return {
+    using: { ...using, ...chosen },
+    home: String(home),
+    ...over ? { over } : {},
+  }
 }

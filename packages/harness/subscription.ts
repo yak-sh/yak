@@ -1,6 +1,6 @@
 import type { Comp, Graph } from '@yaks/graph'
 import type { Model } from '@yaks/model'
-import type { ReadUsage } from '@yaks/session/accounts'
+import type { ReadUsage, Signed } from '@yaks/session/accounts'
 import { subscriptionUsing as select } from '@yaks/session/subscription'
 
 /** Route on the account-bound transports the native host lends. */
@@ -12,7 +12,7 @@ export let subscriptionUsing = (
   readUsage?: ReadUsage,
   login?: (runner: string) => string | undefined,
   continuing = false,
-): Promise<{ using?: Comp; home?: string; spent?: string }> =>
+): Promise<Signed> =>
   select(
     g,
     using,

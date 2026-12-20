@@ -428,16 +428,6 @@
           "type": "string",
           "format": "date-time",
           "description": "when its plan ends, a subscription taken for a trial: from then on no run is given it, offered or not"
-        },
-        "last": {
-          "$id": "urn:uuid:4670910c-0637-4a41-b829-3b4904a25a04",
-          "type": "boolean",
-          "description": "taken only once every other offered account of its provider is spent or over its weekly pace: the owner's own subscription, kept for him first"
-        },
-        "paced": {
-          "$id": "urn:uuid:4f8497ff-f18d-41f4-8783-a94d01ae9bd8",
-          "type": "boolean",
-          "description": "never given a run over its weekly pace, even realtime work a person is waiting on"
         }
       }
     },

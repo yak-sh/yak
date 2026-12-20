@@ -30,17 +30,20 @@ Without a provider or model override, spawn picks the newest model of the tier
 on a verified Claude or Codex subscription: the one furthest under its weekly
 pace; only realtime work (`using{realtime}`) starts on one over pace, and
 `force` (`yak session spawn T-… --force`) marks a spawn realtime, for a person
-waiting on it. Pace decides where work starts: a request already running may tip
-a few points over pace on its account to finish, never on a `paced` one. A fork
-or a resume of a session is new work, routed by pace like a new start. The
-session is native (`native{}`): the harness reaches Claude's subscription
-through `claude -p` per step (@yaks/claude) and Codex's through the ChatGPT
-backend signed in with the account's `auth.json` (@yaks/openai, provider
-`codex`). A provider is how a model is reached, one row among many. Naming
-`claude`, `codex` or any provider the harness serves runs natively on it. Naming
-an outside agent's command line runs that CLI in place of the harness: a process
-provider that names the CLI it speaks (`provider{transport: process, api}`),
-such as `claude-code`, `codex-cli`, `grok`, `gemini` or `antigravity`
+waiting on it. Nothing automatic starts over pace: heal's fixers, landers,
+helpers and wakes wait for an account under it. Pace decides where work starts:
+a request already running may tip a few points over pace on its account to
+finish, and its meter line tells it so, never on the operator's account (the one
+a person's live session runs on). A fork or a resume of a session is new work,
+routed by pace like a new start. The session is native (`native{}`): the harness
+reaches Claude's subscription through `claude -p` per step (@yaks/claude) and
+Codex's through the ChatGPT backend signed in with the account's `auth.json`
+(@yaks/openai, provider `codex`). A provider is how a model is reached, one row
+among many. Naming `claude`, `codex` or any provider the harness serves runs
+natively on it. Naming an outside agent's command line runs that CLI in place of
+the harness: a process provider that names the CLI it speaks
+(`provider{transport: process, api}`), such as `claude-code`, `codex-cli`,
+`grok`, `gemini` or `antigravity`
 (`yak session spawn T-1 --provider codex-cli`).
 
 A native run claims the task, so the harness cuts it its own worktree (@yaks/cli

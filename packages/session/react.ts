@@ -154,7 +154,7 @@ import { attemptState } from './attempt.ts'
 import { given, origins } from './answer.ts'
 import type { Attempt } from '@yaks/effects'
 import { StepHandoff } from './draining.ts'
-import { contextOf, type Figures, meterLine } from './meter.ts'
+import { contextOf, type Figures, meterLine, type Over } from './meter.ts'
 
 /** The tokens an anchor's conversation holds, as its provider counted them:
  * the anchored ask's input and its reply's output (@yaks/model
@@ -425,11 +425,12 @@ export type Deps = {
    * the request's `account`; or, where no account has room, why (`spent`),
    * which fails the step as a spent plan. `continuing` where the step
    * belongs to the request an earlier ask began; a fork or a resume is new
-   * work. */
+   * work. `over` where that account runs over its weekly pace: the turn's
+   * meter line says so. */
   account?: (
     using: Comp | undefined,
     step?: { continuing: boolean },
-  ) => Promise<{ using?: Comp; home?: string; spent?: string }>
+  ) => Promise<{ using?: Comp; home?: string; spent?: string; over?: Over }>
   /** Where a conversation goes on once the plan of the model it asked
    * (`using`) is spent (@yaks/model `spent`): the `using{provider, model,
    * why}` to ask instead, or nothing to let it wait for the plan to reset. */
@@ -905,6 +906,7 @@ let metered = async (
     provider: unknown
     point?: { share?: number; output?: number; cap: number }
     word: Deps['meter']
+    over?: Over
   },
 ): Promise<string> => {
   let [window, costs] = await Promise.all([
@@ -922,6 +924,7 @@ let metered = async (
     window,
     ...o.point ? { summary: compactPoint(window, o.point) } : {},
     ...dollars.length ? { spent: sum(dollars) } : {},
+    ...o.over ? { over: o.over } : {},
   }
   return o.word ? await o.word(session, figures) : meterLine(figures)
 }
@@ -2448,6 +2451,7 @@ export let react = async (
         provider: using?.provider,
         point,
         word: deps.meter,
+        over: signed?.over,
       }),
       deps.arriving?.(session, entries),
     ])

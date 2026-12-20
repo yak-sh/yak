@@ -101,10 +101,20 @@ test('a native step tips a little over pace on its account to finish, and no fur
     rate_limit: { ...week(account, used).rate_limit, at },
   })
   await g.apply([over(own, 45), over(teams, 45)])
+  // It is told how far over pace it runs, for its meter line.
   equal(await sign({ provider: claude, account: teams }, true), {
     using: { provider: claude, account: teams },
     home: '/u/.claude-teams',
+    over: { account: '.claude-teams', points: 2 },
   })
+  // The account a person's live session runs on is theirs: nothing tips over
+  // its pace, whichever account that is.
+  equal(
+    (await sign({ provider: claude, account: own }, true)).spent?.startsWith(
+      'No eligible',
+    ),
+    true,
+  )
   // Pace decides where new work starts, a fork or resume of the session too:
   // none over it finds room.
   equal(

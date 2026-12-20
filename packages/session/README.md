@@ -72,6 +72,14 @@ Meter: the last request held 41,203 of a 200,000-token context window (21%); the
 The context is the input the provider counted for the newest request since the
 last checkpoint, the window is the model's (`windowOf`), the summary point is
 present where a summarizer is set, and the spend sums the session's `cost` rows.
+Where the account the step runs on is over its weekly pace (`Deps.account`'s
+`over`), the line says so and asks the model to finish the work in hand rather
+than widen it:
+
+```text
+Meter: …; this session runs on .claude-teams-bob, 3.2 points over its weekly pace, so finish the work in hand rather than widen it.
+```
+
 `meterLine(figures, more)` words it; a host words it its own way through
 `Deps.meter`, as the Operator gives spend as a share of its space's budget. The
 model reads it to choose for itself to fork, script, drop or summarize before a
@@ -1069,26 +1077,31 @@ Additional entry points are `@yaks/session/vocab`, `/graph` (with
 (`transcript()` alone, for a reader that runs no session). `/accounts` is the
 account picker for a CLI that keeps several accounts on this machine
 (`account{home, provider, offered}`): `offered()` and `best()` choose by weekly
-pace, five-hour use and sessions already assigned (@yaks/model `freest`), and
-leave the account a person's live session runs on to them while another has
-room. Spawned runs (@yaks/spawn) and native sessions both ask it: a native step
-on such a CLI takes its account from `accountUsing()` (react's `Deps.account`),
-which writes it into the ask's `using{account}` so the session keeps it, and so
-does every other request a host's CLI provider is asked (@yaks/model
-`Lent.signIn`). An account withdrawn from runs (`account{offered: false}`, as
-the operator's own `~/.claude` is) is never given one: where no offered account
-has room, the step is refused as a spent plan rather than signed in with the
-CLI's own login, and the session moves on to another provider with room.
-`/views` is `views`, the portable renderers; `joined`, which entries make the
-lines of a conversation (a result joins the call it answers);
-`conversationKinds`, loaded when asked for; `conversationViews`, a session's
-`Conversation` view, which asks for its entries, draws each line by those kinds
-and hands them to @yaks/ux's `Conversation`, which follows its reader; and
-`inspectViews`, how the inspector (@yaks/inspect) draws an entry and a session:
-an entry as a turn of its conversation (`Inspect.Turn`), the turns either side
-of it (`Inspect.Conversation`, what a belief citing the entry shows), the
-entry's page inside its conversation, and a session's page with its status,
-brief and latest turns.
+pace, five-hour use and sessions already assigned (@yaks/model `freest`). The
+account a person's live session runs on (`reserved()`) is the operator's,
+whichever directory that is: it is left to them while another has room, and
+never given a run over its weekly pace. Nothing automatic starts on any account
+over its weekly pace; only realtime work (`using{realtime}`, a person waiting)
+may, never past a limit, and a step continuing its request may tip a few points
+over to finish, told so on its meter line. Spawned runs (@yaks/spawn) and native
+sessions both ask it: a native step on such a CLI takes its account from
+`accountUsing()` (react's `Deps.account`), which writes it into the ask's
+`using{account}` so the session keeps it, and so does every other request a
+host's CLI provider is asked (@yaks/model `Lent.signIn`). An account withdrawn
+from runs (`account{offered: false}`, as the operator's own `~/.claude` is) is
+never given one: where no offered account has room, the step is refused as a
+spent plan rather than signed in with the CLI's own login, and the session moves
+on to another provider with room. `/views` is `views`, the portable renderers;
+`joined`, which entries make the lines of a conversation (a result joins the
+call it answers); `conversationKinds`, loaded when asked for;
+`conversationViews`, a session's `Conversation` view, which asks for its
+entries, draws each line by those kinds and hands them to @yaks/ux's
+`Conversation`, which follows its reader; and `inspectViews`, how the inspector
+(@yaks/inspect) draws an entry and a session: an entry as a turn of its
+conversation (`Inspect.Turn`), the turns either side of it
+(`Inspect.Conversation`, what a belief citing the entry shows), the entry's page
+inside its conversation, and a session's page with its status, brief and latest
+turns.
 
 `/conversation` draws a conversation's lines with @yaks/ui: a person's words, a
 reply, a tool call as one step that opens on what it asked for and what came

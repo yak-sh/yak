@@ -12,7 +12,6 @@ import { absent, and, eq, fields, list, present } from '@yaks/query'
 import { handing } from '@yaks/session'
 import { remoteBug } from '@yaks/tracker'
 import { active, fixing, live, type Options } from './fix.ts'
-import { blocking } from './fault.ts'
 
 // Only the platform's tracker records failures in people's apps (tagged
 // `source: app`); archiving the bug there leaves the owner's record alone.
@@ -37,8 +36,8 @@ let comp = (row: Bundle | undefined, name: string) =>
 let str = (value: unknown) => value == null ? '' : String(value)
 let moment = (value: unknown) => Date.parse(str(value))
 /** Whether a person waited on any of a bug's occurrences (`bug.waited`), as
- * on an Operator's platform_bug report: it is blocking, goes first, and
- * starts past the cap. */
+ * on an Operator's platform_bug report: it goes first, and starts past the
+ * cap. */
 export let waited = (bug: Bundle): boolean =>
   Number(comp(bug, 'bug')?.waited ?? 0) > 0
 
@@ -145,7 +144,6 @@ export let follow = (
   scope?: string,
 ) => Promise<Settle> => {
   let decide = fixing(g, options)
-  let now = () => (options.now ?? Date.now)()
   // What a decision reads off a task, never its computed components.
   let parts = [
     'task',
@@ -431,7 +429,6 @@ export let follow = (
             task,
             bug: evidence,
             hits: Number(comp(bug, 'bug')?.hits ?? 0),
-            blocking: blocking(comp(bug, 'bug'), now()),
             waiting: waited(bug),
             reopen,
             opening: str(comp(bug, 'regressed')?.at),
@@ -471,7 +468,6 @@ export let follow = (
           task,
           bug: evidence,
           hits: Number(comp(bug, 'bug')?.hits ?? 0),
-          blocking: blocking(comp(bug, 'bug'), now()),
           waiting: waited(bug),
           handed: !!session,
           last: last(bug, url, scope),

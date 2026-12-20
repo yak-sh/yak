@@ -1887,19 +1887,15 @@ await put(overPace.g, [{
   entity: { eid: HARNESS },
   using: { grade: 'strong', work: 'code' },
 }])
-test('a blocking bug starts its fixer as realtime work over weekly pace', async () => {
+test('no fixer starts over weekly pace, even for a bug a person waited on', async () => {
   let f = overPace
   try {
-    await f.run()
-    equal(await count(f.g, 'fixer'), 0)
     await put(f.tracker, [{
       entity: { eid: bug },
-      bug: { hits: 9, days: { '2026-12-16': 4, '2026-12-17': 5 } },
+      bug: { hits: 9, waited: 1, days: { '2026-12-16': 4, '2026-12-17': 5 } },
     }])
     await f.run()
-    equal(await count(f.g, 'fixer'), 1)
-    let [input] = await rows(f.g, 'entry')
-    equal(comp(input, 'using').realtime, true)
+    equal(await count(f.g, 'fixer'), 0)
   } finally {
     f.close()
   }
@@ -2695,10 +2691,10 @@ test('the task a bug was raised on stays finished as the bug resolves and comes 
 })
 
 // An Operator's platform_bug report is tagged `waiting`: its person waits on
-// it, so its fixer starts as realtime work where paced work finds no room.
+// it, so its fixer starts past the cap, though never over pace.
 let waitingFixer = await fixture({
   cap: 0,
-  subscriptionAvailable: (using) => Promise.resolve(using.realtime === true),
+  subscriptionAvailable: () => Promise.resolve(true),
 })
 await put(waitingFixer.g, [{
   entity: { eid: HARNESS },
@@ -2713,19 +2709,14 @@ await put(waitingFixer.tracker, [{
     tags: { request: 'operator found a platform fault', waiting: 'operator' },
   },
 }])
-test('a bug a person waits on starts its fixer as realtime work', async () => {
+test('a bug a person waits on starts its fixer past the cap', async () => {
   let f = waitingFixer
   try {
     await f.run()
     let [fixer] = await rows(f.g, 'fixer')
     ok(fixer?.native)
     let [input] = await rows(f.g, 'entry')
-    equal(input.using, {
-      grade: 'strong',
-      work: 'code',
-      realtime: true,
-      effort: 'high',
-    })
+    equal(input.using, { grade: 'strong', work: 'code', effort: 'high' })
   } finally {
     f.close()
   }

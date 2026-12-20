@@ -348,9 +348,6 @@ export let take = async (g: G, project: Eid, o: Opts = {}): Promise<void> => {
         using: {
           ...selection,
           ...effort ? { effort } : {},
-          // A letter is a person waiting for an answer (feedback, support):
-          // realtime, so it may run over pace (@yaks/model `freest`).
-          ...knocks.some((b) => b.mail) ? { realtime: true } : {},
         },
         $actor: by,
       },

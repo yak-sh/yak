@@ -186,11 +186,11 @@ test('a knock at a helped project starts its helper, not its operator', async ()
   equal(await o.heard(), [])
 })
 
-test('a helper with a letter waiting is realtime, and may run over pace', async () => {
+test('a helper with a letter waiting is automatic work, never realtime', async () => {
   let o = await office()
   await o.letter('a@example.com', 'feedback: the menu is cut off')
   let [h] = await o.helpers()
-  equal(h.using, { provider: CLAUDE, model: SONNET, realtime: true })
+  equal(h.using, { provider: CLAUDE, model: SONNET })
 })
 
 test('a graded helper asks for subscription routing and gives back what it took on refusal', async () => {

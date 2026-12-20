@@ -105,9 +105,6 @@ export type Work = {
   task: Bundle
   bug: string
   hits: number
-  /** A person or an Operator met it, or it is ongoing: its fixer is
-   * realtime work and may start over weekly pace (`blocking`). */
-  blocking?: boolean
   /** A person waits on it (the tracker's `bug.waited`, an Operator's
    * platform_bug report): its fixer starts past the cap too. */
   waiting?: boolean
@@ -182,8 +179,10 @@ type Pass = {
   fixers: (bug: string) => Promise<Bundle[]>
   /** heal's own fixers without an exit, with their lifecycle */
   unexited: () => Promise<Bundle[]>
-  /** The default request, and whose plan can start it in this pass. */
-  offering: (realtime?: boolean) => Promise<{ using: Comp; full: boolean }>
+  /** The default request, and whether no plan can start it in this pass:
+   * a fixer is automatic work, so it never starts on an account over its
+   * weekly pace. */
+  offering: () => Promise<{ using: Comp; full: boolean }>
 }
 
 /** Decide and write through one graph, a pass of bugs at a time. Gate
@@ -389,7 +388,6 @@ export let fixing = (g: Graph, options: Options = {}) => {
     // A tier request uses the current subscription policy even for old fixers.
     let own = comp(woke, 'using')
     let { using, full } = await pass.offering()
-    if (full && work.blocking) ({ using, full } = await pass.offering(true))
     if (
       !using.grade && own && !own.grade &&
       !await accountFull(g, own, now)
@@ -462,7 +460,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let together: Promise<void> | undefined
     let running: { of: number; rows: Promise<Bundle[]> } | undefined
     let lastDeploy: Promise<string> | undefined
-    let offerings: (ReturnType<Pass['offering']> | undefined)[] = []
+    let offering: ReturnType<Pass['offering']> | undefined
     let pass: Pass = {
       deployed: () => lastDeploy ??= deployed(),
       home: () => homed ??= home(g, options),
@@ -499,9 +497,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
         }
         return running.rows
       },
-      offering: (realtime = false) =>
-        offerings[realtime ? 1 : 0] ??= defaultUsing(g).then(async (base) => {
-          let using = realtime ? { ...base, realtime: true } : base
+      offering: () =>
+        offering ??= defaultUsing(g).then(async (using) => {
           let now = (options.now ?? Date.now)()
           let full = using.grade
             ? !await options.subscriptionAvailable?.(using, now)

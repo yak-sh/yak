@@ -8,29 +8,29 @@ import { absolute } from '@yaks/file/local'
 import { accountEid, ACCOUNTS, exhausted } from '@yaks/model'
 import { freed, freest, type Reading } from '@yaks/model/route'
 import { line } from '@yaks/query'
+import type { Over } from './meter.ts'
 
 /** An account a run signs in with: its row, and its directory; `closed`
  * where a request named it and it is no longer offered to runs. */
 export type Account = { eid: string; home: string; closed?: true }
 
-type Choice = Account & { full?: true; why: string }
+type Choice = Account & { full?: true; why: string; under: number }
 export type ReadUsage = (g: Graph) => Promise<Bundle[]>
 
 export let spentPlan = (choice: Choice): string =>
   `No eligible account has plan capacity. ${choice.why}.`
 
 // What freest needs of an offered account row: its name, and whether it is
-// taken last and kept under pace (`account{last, paced}`).
-let ranked = (b: Bundle) => {
-  let a = comp(b, 'account')!
-  let home = String(a.home)
-  return {
-    account: b.entity.eid,
-    name: home.slice(home.lastIndexOf('/') + 1),
-    ...a.last === true ? { last: true } : {},
-    ...a.paced === true ? { paced: true } : {},
-  }
-}
+// reserved for the operator, so taken last and never run over pace.
+let ranked = (b: Bundle, reserved: readonly string[]) => ({
+  account: b.entity.eid,
+  name: nameOf(b),
+  ...reserved.includes(b.entity.eid) ? { last: true, paced: true } : {},
+})
+
+/** What an account is called: its directory's last name (`.claude`). */
+export let nameOf = (b: Bundle): string =>
+  String(comp(b, 'account')?.home).split('/').at(-1)!
 
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
@@ -86,8 +86,25 @@ export let offeredTo = async (
     })
 }
 
-// The accounts a person's live session runs on (`session{operator}` not
-// `ended`): the one whose directory holds its transcript's file.
+/**
+ * The accounts a person's live session runs on (`session{operator}` not
+ * `ended`): the one whose directory holds its transcript's file. These are
+ * reserved for the operator: taken last, and never given a run over their
+ * weekly pace (@yaks/model/route `Account{last, paced}`), whichever account
+ * that is today.
+ *
+ * ```ts
+ * import { reserved } from '@yaks/session/accounts'
+ *
+ * // let mine = await reserved(graph, await offeredTo(graph, 'claude'))
+ * ```
+ */
+export let reserved = (g: Graph, rows: Bundle[]): Promise<string[]> =>
+  operated(
+    g,
+    new Map(rows.map((b) => [b.entity.eid, String(comp(b, 'account')?.home)])),
+  )
+
 let operated = async (g: Graph, homes: Map<string, string>) => {
   let live = await g.read('.session.operator=true&.session.ended!=true')
   let transcripts = live.map((b) => comp(b, 'session')?.transcript)
@@ -190,8 +207,9 @@ export let roomAt = async (
 ): Promise<string | undefined> => {
   let rows = await offeredTo(g, runner, now)
   if (!rows.length) return
+  let mine = await reserved(g, rows)
   return freed({
-    accounts: rows.map(ranked),
+    accounts: rows.map((b) => ranked(b, mine)),
     readings: await readingsOf(g, rows, readUsage),
     now,
     realtime,
@@ -215,12 +233,12 @@ export let best = async (
   )
   let [readings, kept, running] = await Promise.all([
     readingsOf(g, rows, readUsage),
-    rows.length > 1 ? operated(g, homes) : [],
+    operated(g, homes),
     rows.length > 1 ? assigned(g, now) : new Map<string, number>(),
   ])
   let chosen = freest({
     accounts: rows.map((b) => ({
-      ...ranked(b),
+      ...ranked(b, kept),
       running: running.get(b.entity.eid),
     })),
     readings,
@@ -233,6 +251,7 @@ export let best = async (
     eid: chosen.account,
     home: homes.get(chosen.account)!,
     why: chosen.why,
+    under: chosen.under,
     ...chosen.full ? { full: chosen.full } : {},
   }
 }
@@ -253,6 +272,23 @@ export let offered = async (
   )
   return best(g, rows, now, readUsage, realtime)
 }
+
+/** The account a step signs in with: the `using` to ask and record, the
+ * account's directory, or why no account has room (`spent`); and, where the
+ * account runs over its weekly pace, by how many points (`over`), which the
+ * step's meter line tells the model (./meter.ts). */
+export type Signed = {
+  using?: Comp
+  home?: string
+  spent?: string
+  over?: Over
+}
+
+// The points an account a step was given runs over its weekly pace, if any.
+export let overOf = (name: string, under: number): Over | undefined =>
+  under < 0
+    ? { account: name, points: Math.round(-under * 10) / 10 }
+    : undefined
 
 export let PLAN_SPENT = 'Plan capacity unavailable'
 
@@ -343,7 +379,8 @@ export let accountFull = async (
  * one account, and its prompt cache, until it moves to another provider or
  * that account's plan is spent. Pace chose that account when the session
  * started; a request `continuing` there may tip a few points over pace to
- * finish, never on a `paced` account. A new request on the session (a fork,
+ * finish, never on the operator's {@link reserved} account, and is told so
+ * (`over`). A new request on the session (a fork,
  * a resume) keeps the account only while it is under pace.
  *
  * Where no offered account has room, the step is not asked: `spent` says why,
@@ -366,7 +403,7 @@ export let accountUsing = async (
   readUsage?: ReadUsage,
   login?: (runner: string) => string | undefined,
   continuing = false,
-): Promise<{ using?: Comp; home?: string; spent?: string }> => {
+): Promise<Signed> => {
   let runner = await localRunner(g, using?.provider)
   if (!using) return { using }
   if (!runner) {
@@ -379,12 +416,19 @@ export let accountUsing = async (
   let named = rows.find((b) => b.entity.eid == using.account)
   let kept = named &&
     await best(g, [named], now, readUsage, realtime, continuing)
-  if (named && !kept?.full) {
-    return { using, home: String(comp(named, 'account')!.home) }
+  if (kept && !kept.full) {
+    let over = overOf(nameOf(named!), kept.under)
+    return { using, home: kept.home, ...over ? { over } : {} }
   }
   let chosen = await best(g, rows, now, readUsage, realtime)
   if (chosen && !chosen.full) {
-    return { using: { ...using, account: chosen.eid }, home: chosen.home }
+    let row = rows.find((b) => b.entity.eid == chosen.eid)!
+    let over = overOf(nameOf(row), chosen.under)
+    return {
+      using: { ...using, account: chosen.eid },
+      home: chosen.home,
+      ...over ? { over } : {},
+    }
   }
   // A refused step keeps the offered account it ran on, so the session goes
   // on there once that account has room again, its prompt cache intact.

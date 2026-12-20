@@ -874,7 +874,7 @@
         "waited": {
           "$id": "urn:uuid:18c570a5-ae05-4d0f-9c0c-5b9c87743c4a",
           "type": "number",
-          "description": "Retained occurrences a person was waiting on, by their waiting tag: an Operator's platform_bug report made while its person waits. Heal starts the fixer of a bug with any as realtime work.",
+          "description": "Retained occurrences a person was waiting on, by their waiting tag: an Operator's platform_bug report made while its person waits. Heal starts the fixer of a bug with any past its cap.",
           "computed": true
         }
       },
