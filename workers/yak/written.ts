@@ -1448,6 +1448,10 @@ export let pruned = async (
 ) => {
   let named = new Set<string>()
   let unindexed: string[] = []
+  // The most one app's marking held at once, said beside the sweep's own
+  // line: what an isolate reset in the middle of it (bug 9a482a0c) is
+  // measured against.
+  let most = { app: '', deploys: 0, files: 0, marks: 0 }
   for (let { prefix, app } of apps) {
     // Each app's referrers on their own, so what the sweep reads is each
     // app's rows once. What lands after is younger than GRACE, which keeps
@@ -1493,7 +1497,24 @@ export let pruned = async (
       ),
     )
     let paths = new Map<string, Written[]>()
-    for (let row of await dir.marks(app)) {
+    let marks = await dir.marks(app)
+    let files = pins.files.reduce((n, f) => n + Object.keys(f).length, 0)
+    // Said as each new most is reached, so a run the isolate is reset in the
+    // middle of still names the app it was holding.
+    if (files + marks.length > most.files + most.marks) {
+      most = {
+        app: app.eid,
+        deploys: pins.files.length,
+        files,
+        marks: marks.length,
+      }
+      console.log(
+        `yak-trash: app ${app.eid} holds ${most.deploys} deploys naming ` +
+          `${files} files and ${marks.length} written rows; ` +
+          `${named.size} shas marked so far`,
+      )
+    }
+    for (let row of marks) {
       let held = paths.get(row.path)
       if (held) held.push(row)
       else paths.set(row.path, [row])
@@ -1537,6 +1558,11 @@ export let pruned = async (
     (_key, landed) => now - landed >= GRACE,
   )
   let keys = [...unindexed, ...unnamed, ...dropped]
+  console.log(
+    `yak-trash: marked ${named.size} shas over ${apps.length} apps; ` +
+      `the most one app held: ${most.app} with ${most.deploys} deploys ` +
+      `naming ${most.files} files and ${most.marks} written rows`,
+  )
   await retire(keys)
   return keys.length
 }
