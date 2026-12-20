@@ -70,6 +70,13 @@ let videoError = (
 // What the caller can show the model.
 type Source = 'camera' | 'screen'
 
+// A camera or screen the person, their browser or their computer would not
+// give: theirs to change, not a failure of the call's.
+let refused = (error: unknown) =>
+  error instanceof DOMException &&
+  ['NotAllowedError', 'NotFoundError', 'NotReadableError', 'AbortError']
+    .includes(error.name)
+
 let draw = (template: HTMLTemplateElement, style: string) => {
   let doc = template.ownerDocument
   if (!doc.querySelector('link[data-call-style]')) {
@@ -237,13 +244,34 @@ let start = async (
       )
     }
   }
-  let unshare = async () => {
+  // The caller's own view of what they share: shown as the browser hands it
+  // over, whatever the connection makes of it, and played here rather than
+  // left to autoplay, which a browser may hold back.
+  let preview = (media: MediaStream | null) => {
+    let view = ui.view
+    if (!view) return
+    view.srcObject = media
+    view.hidden = !media
+    if (!media) return
+    view.muted = true
+    void view.play?.()?.catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name == 'AbortError')) {
+        reportError(error)
+      }
+    })
+  }
+  // What was taken to share is let go: the camera or screen stops.
+  let drop = () => {
     let was = seen
     if (!was) return
     seen = undefined
     was.track.stop()
-    if (ui.view) ui.view.srcObject = null, ui.view.hidden = true
+    preview(null)
     pressed()
+    return was
+  }
+  let unshare = async () => {
+    if (!drop()) return
     await rtc?.peer.share(null)
     tell('video:')
   }
@@ -277,12 +305,15 @@ let start = async (
       track.addEventListener('ended', () => {
         if (seen?.track == track) void unshare()
       })
-      await rtc.peer.share(track)
-      if (ui.view) ui.view.srcObject = media, ui.view.hidden = false
+      preview(media)
       pressed()
+      await rtc.peer.share(track)
       tell('video:' + source)
     } catch (error) {
-      if (!(error instanceof DOMException)) reportError(error)
+      // Nothing stays half shared: a camera the model never got is let go,
+      // so the next press asks again rather than turning it off.
+      drop()
+      if (!refused(error)) reportError(error)
       ui.say(videoError(error, source, /Mac/.test(navigator.userAgent ?? '')))
     } finally {
       busy(false)

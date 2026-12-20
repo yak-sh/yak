@@ -9,7 +9,10 @@ import { VoiceControls } from './operator-voice-view.ts'
 // an audio context and the call's socket, each recording what it was asked.
 // `display`, where given, is the browser's screen picker, and the browser
 // makes its own connection to the model, which carries what is shared.
-let browser = (display?: () => Promise<unknown>) => {
+let browser = (
+  display?: () => Promise<unknown>,
+  replace: (track: unknown) => Promise<void> = () => Promise.resolve(),
+) => {
   let { document } = parseHTML(
     `<html><head></head><body><button data-voice hidden>Voice</button>${
       renderToStaticMarkup(h(VoiceControls, { operator: 'Elihu' }))
@@ -38,6 +41,7 @@ let browser = (display?: () => Promise<unknown>) => {
   }
   let fakes = {
     location: new URL('https://jeff.yaks.app/'),
+    reportError: (error: Error) => did.push(`reported ${error.name}`),
     WebSocket: Socket,
     AudioWorkletNode: class {
       port = {}
@@ -73,7 +77,7 @@ let browser = (display?: () => Promise<unknown>) => {
         localDescription = { sdp: 'offer' }
         addTrack() {}
         addTransceiver() {
-          return { sender: { replaceTrack: () => Promise.resolve() } }
+          return { sender: { replaceTrack: replace } }
         }
         createDataChannel() {}
         createOffer = () => Promise.resolve({})
@@ -232,6 +236,36 @@ test('a screen picker the caller closed leaves the call as it was', async () => 
     equal(call.status(), 'Listening')
     equal(call.note(), null)
     equal(call.screen.getAttribute('aria-pressed'), 'false')
+  } finally {
+    b.restore()
+  }
+})
+
+test('what the caller shares shows in their own view at once, and is let go when the model cannot be given it', async () => {
+  let stopped = 0
+  let shown = { addEventListener: () => {}, stop: () => stopped++ }
+  let media = { getVideoTracks: () => [shown], getTracks: () => [shown] }
+  let refuse = (_: unknown) => {}
+  let b = browser(
+    () => Promise.resolve(media),
+    () => new Promise((_, no) => refuse = no),
+  )
+  try {
+    let call = await answered(b)
+    let view = b.document.querySelector<HTMLVideoElement>('[data-call-view]')!
+    call.screen.click()
+    // Shown while the connection is still taking it.
+    await until(() => !view.hidden)
+    equal(view.srcObject as unknown, media)
+    equal(call.screen.getAttribute('aria-pressed'), 'true')
+    refuse(new DOMException('The sender was stopped', 'InvalidStateError'))
+    await until(() => view.hidden)
+    equal(view.srcObject, null)
+    equal(stopped, 1)
+    equal(call.screen.getAttribute('aria-pressed'), 'false')
+    equal(call.note(), 'The screen could not be shared. You can keep talking.')
+    equal(b.did.includes('reported InvalidStateError'), true)
+    equal(b.did.includes('sent video:screen'), false)
   } finally {
     b.restore()
   }
