@@ -20,6 +20,7 @@ import { contextDoc } from '@yaks/context'
 import { attemptComputed } from './attempt.ts'
 import { sessionDoc } from './comp.ts'
 import { askingOf, context, lines, recent } from './compact.ts'
+import { turnNote } from './pruning.ts'
 import { sessions } from './plugin.ts'
 import { openOf, reach, usingOf } from './reach.ts'
 import { askedFor, steered } from './answer.ts'
@@ -88,6 +89,12 @@ let script = (seed: number, size: number, forked = false): Bundle[] => {
   let marks = 0
   let turn = (owner: string) => {
     if (roll() < 0.4) line({ prompt: {}, content: { body: 'rule' } }, owner)
+    if (roll() < 0.4) {
+      line(
+        { prompt: { scope: 'turn' }, content: { body: 'note' }, notice: {} },
+        owner,
+      )
+    }
     last = line({
       content: { body: 'say ' + seq },
       using: { model: M },
@@ -183,7 +190,8 @@ let view = (entries: Bundle[]) => {
       .map((b) => b?.sending),
     asking: askingOf(entries)?.entity.eid,
     sent: eids(recent(said, sending?.window)),
-    prompts: eids(entries.filter((b) => b.prompt)),
+    // The notes a turn sends are in `sent`; these are the prompts it keeps whole.
+    prompts: eids(entries.filter((b) => b.prompt && !turnNote(b))),
     steered: steered(entries, undefined),
   }
 }
@@ -479,6 +487,214 @@ test('a tool call reads what its tool reads of a long turn, not the window it se
   assertEquals(far.call, far.whole)
   assertEquals(far.call.prompts, ['rule'])
   assertEquals(far.loaded < 120, true, `${far.loaded} entities`)
+})
+
+// An archived tool answer is data no model is sent, so a turn reads its call
+// and time, not its value (T-1570).
+let archivedAnswers = await (async () => {
+  let g = await world([
+    { entity: { eid: 's' }, session: {} },
+    {
+      entity: { eid: 'in' },
+      entry: { session: 's', seq: 1 },
+      content: { body: 'file x' },
+      using: { model: M },
+    },
+    {
+      entity: { eid: 'ask' },
+      entry: { session: 's', seq: 2 },
+      ask: { to: M, through: 'in' },
+      using: { model: M },
+      attempt: { by: null },
+    },
+    {
+      entity: { eid: 'call' },
+      entry: { session: 's', seq: 3 },
+      call: { to: T, id: 'c', source: 'ask' },
+      archived: {},
+    },
+    {
+      entity: { eid: 'res' },
+      entry: { session: 's', seq: 4 },
+      result: { call: 'call', value: { pages: 'x'.repeat(4096) } },
+      archived: {},
+    },
+  ])
+  return (await reach(g, 's', { turn: true })).filter((b) => b.result)
+})()
+test('a turn reads no value of an archived tool answer', () => {
+  assertEquals(archivedAnswers.map((b) => 'value' in (b.result as Comp)), [
+    false,
+  ])
+})
+
+// The prompts a transcript keeps whole are read by name wherever they lie: a
+// rule before a hundred inputs is in what a turn sends. A turn's notes come
+// through its pages as its window reaches them, not every note the transcript
+// has held (T-1570).
+let keptEids = await (async () => {
+  let out: Bundle[] = [
+    { entity: { eid: 's' }, session: {} },
+    {
+      entity: { eid: 'rule' },
+      entry: { session: 's', seq: 1 },
+      prompt: {},
+      content: { body: 'rule' },
+    },
+  ]
+  let seq = 1
+  for (let i = 0; i < 120; i++) {
+    out.push(
+      {
+        entity: { eid: `in${i}` },
+        entry: { session: 's', seq: ++seq },
+        content: { body: 'msg' },
+        using: { model: M },
+      },
+      {
+        entity: { eid: `note${i}` },
+        entry: { session: 's', seq: ++seq },
+        prompt: { scope: 'turn' },
+        content: { body: 'note' },
+        notice: {},
+      },
+      {
+        entity: { eid: `ask${i}` },
+        entry: { session: 's', seq: ++seq },
+        ask: { to: M, through: `in${i}` },
+        using: { model: M },
+      },
+      {
+        entity: { eid: `reply${i}` },
+        entry: { session: 's', seq: ++seq },
+        output: { source: `ask${i}` },
+        content: { body: 'ok' },
+      },
+    )
+  }
+  out.push({
+    entity: { eid: 'go' },
+    entry: { session: 's', seq: ++seq },
+    content: { body: 'go' },
+    using: { model: M },
+    sending: { window: 8 },
+  })
+  let g = await world(out)
+  return (await reach(g, 's', { turn: true })).map((b) => String(b.entity.eid))
+})()
+test(
+  'a turn reads the prompts it keeps wherever they lie, and few notes behind its window',
+  () => {
+    assertEquals(keptEids.includes('rule'), true)
+    // The newest note is the turn's own, beside its words: the window reaches it.
+    assertEquals(keptEids.includes('note119'), true)
+    let notes = keptEids.filter((eid) => eid.startsWith('note'))
+    assertEquals(notes.length < 40, true, `${notes.length} of 120 notes read`)
+  },
+)
+
+// A turn of 44 hops, each reading its turn and then writing the ask, call and
+// result a runner writes before the next reading. Over a transcript with up to
+// three turn notes beside each input, as an Operator turn writes them, a hop
+// hands back about the rows it does over the same inputs without notes: it
+// reads what its window sends, not every note the transcript has held (T-1570).
+let hopping = await (async () => {
+  let out: Bundle[] = []
+  let seqs = new Map<string, number>()
+  let add = (session: string, eid: string, parts: Record<string, Comp>) => {
+    let seq = (seqs.get(session) ?? 0) + 1
+    seqs.set(session, seq)
+    out.push({ entity: { eid }, entry: { session, seq }, ...parts })
+  }
+  let ends = new Map<string, string>()
+  for (let session of ['plain', 'noted']) {
+    out.push({ entity: { eid: session }, session: {} })
+    for (let i = 0; i < 60; i++) {
+      add(session, `${session}.in${i}`, {
+        content: { body: 'msg' },
+        using: { model: M },
+      })
+      if (session == 'noted') {
+        for (let k = 0; k < 3; k++) {
+          add(session, `${session}.note${i}.${k}`, {
+            prompt: { scope: 'turn' },
+            content: { body: 'note' },
+            notice: {},
+          })
+        }
+      }
+      add(session, `${session}.ask${i}`, {
+        ask: { to: M, through: `${session}.in${i}` },
+        using: { model: M },
+      })
+      add(session, `${session}.reply${i}`, {
+        output: { source: `${session}.ask${i}` },
+        content: { body: 'ok' },
+      })
+    }
+    add(session, `${session}.go`, {
+      content: { body: 'go' },
+      using: { model: M },
+      sending: { window: 8 },
+    })
+    ends.set(session, `${session}.go`)
+  }
+  let g = await world(out)
+  // The rows the graph hands back: reads, rows and gets alike.
+  let handed = 0
+  for (let door of ['read', 'rows', 'get'] as const) {
+    let through = g[door].bind(g) as (...a: unknown[]) => Promise<unknown[]>
+    ;(g as unknown as Record<string, unknown>)[door] = async (
+      ...a: unknown[]
+    ) => {
+      let got = await through(...a)
+      handed += got.length
+      return got
+    }
+  }
+  let hops = async (session: string): Promise<number[]> => {
+    let counts: number[] = []
+    let through = String(ends.get(session))
+    for (let n = 0; n < 44; n++) {
+      let before = handed
+      await reach(g, session, { turn: true })
+      counts.push(handed - before)
+      let ask = `${session}.hop${n}.ask`
+      let call = `${session}.hop${n}.call`
+      let result = `${session}.hop${n}.result`
+      await g.apply([{
+        entity: { eid: ask },
+        entry: { session },
+        ask: { to: M, through },
+        using: { model: M },
+      }])
+      await g.apply([{
+        entity: { eid: call },
+        entry: { session },
+        call: { to: T, id: 'hop', source: ask },
+        tool_async: {},
+      }])
+      await g.apply([{
+        entity: { eid: result },
+        entry: { session },
+        result: { call },
+        content: { body: 'ok' },
+      }])
+      through = result
+    }
+    return counts
+  }
+  return { plain: await hops('plain'), noted: await hops('noted') }
+})()
+test('a turn of 44 hops over turn notes reads the rows one without them does', () => {
+  let sum = (xs: number[]) => xs.reduce((n, x) => n + x, 0)
+  assertEquals(
+    sum(hopping.noted) < sum(hopping.plain) * 1.5,
+    true,
+    `${sum(hopping.noted)} rows over 44 hops with turn notes, ${
+      sum(hopping.plain)
+    } without`,
+  )
 })
 
 // Imported history can contain thousands of controls but no asks. Neither

@@ -117,9 +117,9 @@ export type Reach = {
    * whatever the transcript's status, as a new thread given the conversation
    * so far is sent it (@yaks/spawn `conversation`) */
   owed?: boolean
-  /** a tool call: what a tool reads of the turn it came from (the prompts,
-   * the model selection and `sending` in force), but not the window that
-   * turn sent */
+  /** a tool call: what a tool reads of the turn it came from (the prompts a
+   * transcript keeps whole, the model selection and `sending` in force), but
+   * not the window that turn sent */
   call?: boolean
   /** the components to read of each entry; every one but prose by default */
   comps?: string[]
@@ -760,8 +760,8 @@ export let saidOf = async (
 }
 
 // What a reading holds besides its newest rows, found by one lookup for all:
-// its own calls (which no result answers), the prompts for a model turn or a
-// tool call, and the checkpoints for a model turn; and for a model turn the
+// its own calls (which no result answers), the prompts a transcript keeps
+// whole, and the checkpoints for a model turn; and for a model turn the
 // asks the runner owes a retry, by a query of their own, since that mark is
 // set on an ask already written. The mark is named first: a query is driven
 // by the first component it names, and the few marked entities are read where
@@ -773,7 +773,14 @@ let named = async (r: Read, o: Reach): Promise<Bundle[]> => {
     ...turn && has('checkpoint') ? [line`.checkpoint`] : [],
     // What a summary's tasks became since (./task-context.ts `admitted`).
     ...turn && has('task_context') ? [line`.task_context`] : [],
-    ...(turn || o.call) && has('prompt') ? [line`.prompt`] : [],
+    // The prompts a transcript keeps whole (./compact.ts `retained`), but not a
+    // turn note. A turn note comes through the pages, which read only as far
+    // back as the turn's checkpoint or window needs, so a hop costs what its
+    // turn uses, not every note the transcript has held (T-1570). A tool call
+    // sends no request, so it reads no turn note.
+    ...(turn || o.call) && has('prompt')
+      ? [line`.prompt&.prompt.scope!=turn`]
+      : [],
   ]
   let own = r.segs.at(-1)
   let calls = has(CALL) && has(RESULT) ? [line`.${CALL} !${RESULT}s`] : []
@@ -959,21 +966,39 @@ let read = async (g: Graph, session: Eid, o: Reach): Promise<{
   let r = await chain(g, session, o)
   let held = await named(r, o)
   // Archive membership changes without appending a line. Read its metadata
-  // afresh, including below checkpoints, without loading the archived prose.
+  // afresh, including below checkpoints, without loading the archived prose or
+  // a tool answer's value. A checkpoint holds only while the archived lines
+  // below it are those its pruning hash names (./pruning.ts), so each model
+  // turn reads every archived line's mark: this read grows with the archive
+  // (T-1570).
   if (o.turn && g.vocab.comp('archived')) {
     let marks = await selected(
       {
         ...r,
+        // An archived answer's value is data no model is sent: its call and
+        // time are read here, not the value (T-1570).
+        valueless: true,
         names: [ENTRY, 'archived', CALL, RESULT, PROGRESS].filter((n) =>
           g.vocab.comp(n)
         ),
       },
       ...r.segs.map((s) => line`${sub(within(s))}&.archived`),
     )
+    // Each held line by eid, the first of each: a search of `held` for every
+    // mark costs its length times the marks' count (T-1570).
+    let known = new Map<string, Bundle>()
+    for (let h of held) {
+      let eid = String(h.entity.eid)
+      if (!known.has(eid)) known.set(eid, h)
+    }
     for (let b of marks) {
-      let found = held.find((h) => h.entity.eid == b.entity.eid)
+      let eid = String(b.entity.eid)
+      let found = known.get(eid)
       if (found) Object.assign(found, b)
-      else held.push(b)
+      else {
+        held.push(b)
+        known.set(eid, b)
+      }
     }
   }
   let rows: Bundle[] = []
