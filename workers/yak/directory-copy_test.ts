@@ -9,7 +9,9 @@ import {
   gathered,
   handover,
   LOOK,
+  LOWERED,
   publicDirectory,
+  RAISING,
   READS,
   readsAnswer,
   type ServingCopyDoor,
@@ -615,4 +617,38 @@ test('a directory started again confirms a revision its copy confirmed before, w
     [5, true, true],
   )
   assertEquals(repairs, 0)
+})
+
+test('a read waits past LOWERED on a fence the directory is raising, which confirms its revision', async () => {
+  let time = clock(), turns = fenceTurns(), { state, copy } = fixture()
+  let begun = Promise.withResolvers<void>()
+  let slow: ServingCopyDoor = {
+    ...copy,
+    begin: (committed) => begun.promise.then(() => state.begin(committed)),
+  }
+  let writing = turns.fenced(slow, () => 'written', () => 5, time)
+  let answer: boolean | undefined
+  let asked = Promise.resolve(turns.confirmed(5, () => Promise.resolve(), time))
+    .then((seen) => answer = seen)
+  await time.advance(LOWERED + 1)
+  await flush()
+  let during = answer
+  begun.resolve()
+  await asked
+  assertEquals([during, answer, await writing], [undefined, true, 'written'])
+})
+
+test('a read gives up at RAISING on a fence that never stands', async () => {
+  let time = clock(), turns = fenceTurns(), { copy } = fixture()
+  let stuck: ServingCopyDoor = { ...copy, begin: () => new Promise(() => {}) }
+  void turns.fenced(stuck, () => 'written', () => 5, time)
+  let answer: boolean | undefined
+  let asked = Promise.resolve(turns.confirmed(5, () => Promise.resolve(), time))
+    .then((seen) => answer = seen)
+  await time.advance(RAISING - 1)
+  await flush()
+  let during = answer
+  await time.advance(1)
+  await asked
+  assertEquals([during, answer], [undefined, false])
 })

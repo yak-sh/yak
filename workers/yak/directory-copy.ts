@@ -316,8 +316,9 @@ export class Unfenced extends Error {
 // stood past PAUSED answers from the revision before it (serving-copy.ts).
 // That is what keeps reads answering when the runtime stops running the
 // directory for minutes (T-7724). The wait is one trip to the copy beside
-// the directory. The wait is bounded by LOWERED. If the copy has not
-// confirmed, the directory cannot answer at the new revision.
+// the directory. The wait is bounded by LOWERED, or RAISING while a write of
+// the directory is raising or holding a fence. If the copy has not confirmed,
+// the directory cannot answer at the new revision.
 
 /** One directory object's fenced writes: `fenced` takes a turn and a fence
  * for a write, `released` ends one at its commit, and `mend` lowers a fence
@@ -347,6 +348,11 @@ export type FenceTurns = {
 
 /** How long an answer waits for the copy to lower a committed fence. */
 export let LOWERED = 2_000
+
+/** How long an answer waits on a fence a write of its directory is raising
+ * or holding, which proves the revision once it stands. Below PAUSED: a copy
+ * fenced that long answers from before the fence. */
+export let RAISING = 4_000
 
 /** Where a directory keeps the newest revision its copy has confirmed, so an
  * incarnation the runtime starts again knows it without asking the copy. */
@@ -409,11 +415,22 @@ export let fenceTurns = (memory?: Confirmed): FenceTurns => {
     let attempt = unlowered.get(revision)
     // Another request may lower the fence while its wake cannot reach this
     // request. Observe confirmation on this request's own clock too.
-    let heard = waitFor(
-      () => visible() >= revision || null,
-      LOWERED,
-      { clock },
-    )
+    let proven = () => visible() >= revision || null
+    // A fence a write of this object is raising or holding proves the
+    // revision once it is up (`down(floor)`), and the revision's own finish
+    // proves it once it lands, so the wait follows either to RAISING. The
+    // runtime can stall the copy's trip past LOWERED: the alarm's begin took
+    // 2.7 s with no CPU (bug 658c431d, 2026-12-20 17:01).
+    let pending = () => writing() || unlowered.has(revision)
+    let heard = waitFor(proven, LOWERED, { clock }).then(async (seen) => {
+      if (seen || !pending()) return seen
+      await waitFor(
+        () => proven() ?? (pending() ? null : true),
+        RAISING - LOWERED,
+        { clock },
+      )
+      return proven()
+    })
     // An attempted repair can end while a newer write owns the fence. Only
     // proof of the revision or the full wait ends confirmation.
     let finished = (attempt?.promise ?? repair()).then(() =>
