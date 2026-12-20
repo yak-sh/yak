@@ -106,12 +106,16 @@ let shown = (v: unknown, size = 400) => {
 }
 let short = (v: unknown, size: number) => text(v).slice(0, size)
 
-// A console line's own fields: what code logged beside its message.
+// A console line's own fields: what code logged beside its message. A field
+// holding a list or a record is shown as its JSON: a heavy frame's
+// `statements` (workers/yak/build.ts `#measured`) were dropped, so the shapes
+// that read a reset Builder's rows never reached the reader (bug 39d70e26).
 let logged = (source: unknown) =>
   Object.entries(object(source)).flatMap(([k, v]) =>
-    k == 'level' || k == 'message' || (typeof v != 'string' &&
-        typeof v != 'number' && typeof v != 'boolean')
+    k == 'level' || k == 'message' || v == null
       ? []
+      : typeof v == 'object'
+      ? [`${k}=${shown(JSON.stringify(v), 1200)}`]
       : [`${k}=${shown(String(v), 200)}`]
   )
 

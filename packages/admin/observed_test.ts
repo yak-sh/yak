@@ -65,6 +65,7 @@ let line = {
     message: 'store slow',
     store: 'ada/notebook',
     ms: 900,
+    statements: [{ shape: 'select "entry"', read: 5 }],
   },
 }
 
@@ -107,7 +108,7 @@ test('a ray answers the whole of its trace, oldest first, with nothing that name
   equal(lines, [
     '3 events, 2026-12-08T01:59:50.674Z to 2026-12-08T02:29:50.674Z',
     '2026-12-08T02:14:50.380Z  yak-front  span  error  502  293ms  yak-front fetch 502  https://api.example/v1/run?model=m1&api_key=redacted  error=502  trace=ae34d358535cf6c8a99602d267ed4435  span=724e419021e571c9  parent=1443bf6d1d87ec52',
-    '2026-12-08T02:14:50.480Z  yak  log  warn  store slow  store=ada/notebook  ms=900  trace=ae34d358535cf6c8a99602d267ed4435',
+    '2026-12-08T02:14:50.480Z  yak  log  warn  store slow  store=ada/notebook  ms=900  statements=[{"shape":"select \\"entry\\"","read":5}]  trace=ae34d358535cf6c8a99602d267ed4435',
     '2026-12-08T02:14:50.674Z  yak-front  invocation  error  fetch ok  502  297ms  cpu 1ms  POST https://ada.yaks.app/~token/notebook/api/ai/run  ray=a6684244dac669cd  request=8cbbfc641ce21b777bdba5b7132284e3  trace=ae34d358535cf6c8a99602d267ed4435  version=af3bb301',
   ])
   ok(!lines.join().includes('2a06') && !lines.join().includes('Mesa'))
