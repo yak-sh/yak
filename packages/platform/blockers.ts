@@ -98,8 +98,14 @@ export type Blocker = {
   after?: string[]
 }
 
-/** A DNS record as a person adds it. */
-export type Rec = { type: string; name: string; value: string }
+/** A DNS record as a person adds it. `found` says it has arrived where its
+ * DNS is managed, so the step ticks it off. */
+export type Rec = {
+  type: string
+  name: string
+  value: string
+  found?: boolean
+}
 
 /** A domain attachment as it stands live: its name, the app it serves (none
  * for the space), whether it serves (`live`: ownership verified and its

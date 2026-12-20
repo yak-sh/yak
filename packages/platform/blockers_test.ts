@@ -686,3 +686,21 @@ test('the read asks how the domains its needs name stand', async () => {
   equal(asked, [['h']])
   equal(all.map((b) => b.title), ['Add www.grove.org’s DNS records'])
 })
+
+test('a domain’s records tick in its pane as they arrive, and say what comes next once all have', () => {
+  let cname = { type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' }
+  let txt = { type: 'TXT', name: '_cf-custom-hostname.www', value: 'token' }
+  let drawn = (
+    records: { found: boolean; type: string; name: string; value: string }[],
+  ) =>
+    html(site(new Map([['h', pointing({ records })]])), true)
+      .getElementById(stepId('d'))!
+  let some = drawn([{ ...cname, found: true }, { ...txt, found: false }])
+  equal(some.querySelectorAll('.Setup_Check').length, 1)
+  equal(some.querySelector('.Setup_Waiting'), null)
+  let all = drawn([{ ...cname, found: true }, { ...txt, found: true }])
+  equal(
+    all.querySelector('.Setup_Waiting')!.textContent,
+    'We are finishing up. Nothing more to do.',
+  )
+})

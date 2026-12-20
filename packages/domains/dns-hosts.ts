@@ -460,12 +460,13 @@ let unknownApex = (zone: string) =>
  * or any provider's when it is unknown, then what to do at the domain name. A
  * provider that takes a record there gets its type; one that forwards takes no
  * record there, and its forwarding steps are the directions. Kept for
- * workers/yak's domains.ts, which still calls it. */
-export let pointAt = (
-  records: Rec[],
+ * workers/yak's domains.ts, which still calls it. Each record keeps what else
+ * it carries, such as `found`. */
+export let pointAt = <R extends Rec>(
+  records: R[],
   zone: string,
   host?: DnsHost,
-): { records: Rec[]; directions: string } => {
+): { records: R[]; directions: string } => {
   let named = records.map((r) => ({ ...r, name: relative(r.name, zone) }))
   let apex = (r: Rec) => r.type == 'CNAME' && r.name == '@'
   let bare = host?.bare

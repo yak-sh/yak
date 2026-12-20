@@ -719,3 +719,48 @@ test('attaching a domain files its DNS records as an owner’s setup step', asyn
     await k.stop()
   }
 })
+
+// A domain's records tick as they arrive (T-8306): the CNAME once Cloudflare
+// sees the name resolve here, the TXT once ownership is proven, and the step
+// is done once the domain serves. Read the way the page reads it, through
+// /query.
+test('a domain’s records tick as they arrive, and the step is done once live', async () => {
+  let k = await kernel()
+  let jeff13 = unique('jeff13')
+  let zone = unique('ourchurch') + '.org'
+  let host = `www.${zone}`
+  try {
+    let owner = await seed(k, [{ slug: jeff13, apps: ['site'] }])
+    let space = owner.eids[jeff13]
+    await onPlus(k, space)
+    await dnsNs(k, zone, 'ns51.domaincontrol.com.', 'ns52.domaincontrol.com.')
+    await connector(k, owner.cookie).tool('domain_attach', {
+      space: jeff13,
+      app: 'site',
+      hostname: host,
+    })
+    let steps = async () =>
+      blockersHeld(
+        await (await reach(
+          k,
+          owner,
+          `/query?q=${encodeURIComponent(blockers(space))}`,
+        )).json(),
+        space,
+      )
+    let ticks = async () =>
+      (await steps())[0].records!.map((r) => [r.type, r.found])
+    let { name, value } = (await domainState(k, host)).ownership_verification!
+    // Cloudflare has not seen the name resolve here: neither record has arrived.
+    await domainState(k, host, { status: 'pending' })
+    assertEquals(await ticks(), [['CNAME', false], ['TXT', false]])
+    // The name resolves here: the CNAME has arrived, the TXT has not.
+    await domainState(k, host, { status: 'active' })
+    assertEquals(await ticks(), [['CNAME', true], ['TXT', false]])
+    // The TXT record arrives: ownership stands and the domain serves, so done.
+    await dnsTxt(k, name, value)
+    assertObjectMatch((await steps())[0], { state: 'done' })
+  } finally {
+    await k.stop()
+  }
+})

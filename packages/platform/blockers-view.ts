@@ -54,6 +54,10 @@ export let SETUP = 'setup'
 /** The name every step's fold shares, so opening one shuts the others. */
 let STEPS = 'blocker-step'
 
+// What a domain's records say once every one has arrived: the domain
+// finishes up until Cloudflare and its certificate agree that it serves.
+let FINISHING = 'We are finishing up. Nothing more to do.'
+
 let STATES: Record<Standing, [tone: string, words: string]> = {
   needed: ['caution', 'Not connected'],
   broken: ['negative', 'Refused by the service'],
@@ -140,7 +144,9 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
         b.directions
           ? h(Setup.Directions, null, h(Markdown, { source: b.directions }))
           : null,
-        b.records?.length ? h(Records, { of: b.records }) : null,
+        b.records?.length
+          ? h(Records, { of: b.records, finishing: FINISHING })
+          : null,
         b.link ? outside(b.link) : null,
         waiting ? null : action(b),
       ),

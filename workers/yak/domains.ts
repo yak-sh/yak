@@ -214,6 +214,13 @@ let WAITING: Record<Step['step'], string> = {
     'The HTTPS certificate is being issued, which follows within minutes of the records being found.',
 }
 
+// Whether a record a person adds has arrived: a TXT once ownership stands, any
+// other (the CNAME) once Cloudflare sees the name resolve here. The setup step
+// and the Domains page both read it that way.
+let hasArrived = (how: Step[] | null | undefined, r: Rec) =>
+  how?.find((s) => s.step == (r.type == 'TXT' ? 'ownership' : 'dns'))
+    ?.state == 'done'
+
 /**
  * How the domain attachment `row` stands live, for its setup step
  * (@yaks/platform/blockers `Pointing`): live once its ownership is verified
@@ -249,10 +256,11 @@ export let pointingOf = async (
     )
   let zone = where?.zone ?? registered(row.name)
   let host = where ? dnsHostOf(where.ns) : undefined
+  let given = now?.records.length
+    ? now.records
+    : records(row.name, env, row.verification)
   let to = pointAt(
-    now?.records.length
-      ? now.records
-      : records(row.name, env, row.verification),
+    given.map((r) => ({ ...r, found: hasArrived(how, r) })),
     zone,
     host,
   )
@@ -521,15 +529,13 @@ let statusOf = async (
   let how = steps(custom, vouchedFor(host))
   let said = (step: Step['step']) =>
     sentence(how.find((s) => s.step == step)!.said)
-  let done = (step: Step['step']) =>
-    how.find((s) => s.step == step)!.state == 'done'
   let stage = stageOf(how)
   let wrong = how.find((s) => s.state == 'error')
   let web = stage == 'active'
     ? []
     : records(host.name, env, challenge(host, custom)).map((r) => ({
       ...r,
-      arrived: done(r.type == 'TXT' ? 'ownership' : 'dns'),
+      arrived: hasArrived(how, r),
     }))
   let mailed = mail && !ready(mail)
     ? mail.records.map((r) => ({ ...r, mail: true }))
