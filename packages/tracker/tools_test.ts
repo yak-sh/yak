@@ -277,6 +277,26 @@ test('platform bug show reads retained occurrences without local ids or writes',
   )
   equal(await box.read('.entity *'), before)
 })
+test('tracker turn reads a session or a phase, newest first, without a turn', async () => {
+  let session = crypto.randomUUID()
+  let part = (phase: string, at: string, turn = crypto.randomUUID()) =>
+    turnPart({ turn, phase, at, ms: 80, space, session })
+  let older = part('context', '2026-12-03T20:28:00Z')
+  let newer = part('context', '2026-12-03T20:30:00Z')
+  let model = part('model', '2026-12-03T20:31:00Z')
+  await remote.graph.apply([older, newer, model], { trusted: true })
+  let ids = (answer: Bundle[]) =>
+    (valueIn(answer)!.rows as Bundle[]).map((row) => row.entity.eid)
+  equal(ids(await ask('tracker_turn', { session })), [
+    model.entity.eid,
+    newer.entity.eid,
+    older.entity.eid,
+  ])
+  equal(ids(await ask('tracker_turn', { session, phase: 'context' })), [
+    newer.entity.eid,
+    older.entity.eid,
+  ])
+})
 test('platform bug show names a bug by one of its occurrences', async () =>
   equal(
     rows(await ask('bug_show', { source: 'yaks.app', bug: ids[3] }))

@@ -643,6 +643,10 @@ space and session alongside the timing parts when known, so this read does not
 need a browser or a query to every space. Pass `--after` with the returned
 `next` eid when there are more parts.
 
+Turns that were not slow have no occurrence to name them. Read them with
+`--session <session eid>` or `--phase context` (or both) in place of a turn: the
+newest parts of every matching turn come first.
+
 ### File spool recovery
 
 A **record** is the immutable bundle array in a complete newline-terminated

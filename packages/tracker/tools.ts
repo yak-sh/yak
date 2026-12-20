@@ -349,10 +349,14 @@ export let runs = (
     bug_reopen: mark('reopened'),
     tracker_turn: async (call) => {
       let args = argsOf(call)
-      let turn = str(args.turn), cursor = str(args.after)
+      let turn = str(args.turn), session = str(args.session)
+      let phase = str(args.phase), cursor = str(args.after)
       let n = Number(args.limit ?? 50)
-      if (!minted(turn)) {
+      if (turn && !minted(turn)) {
         throw new CallError('turn', 'Name an Operator turn eid')
+      }
+      if (session && !minted(session)) {
+        throw new CallError('session', 'Name an Operator session eid')
       }
       if (cursor && !minted(cursor)) {
         throw new CallError('after', 'Use the previous page’s next eid')
@@ -360,10 +364,13 @@ export let runs = (
       if (!Number.isSafeInteger(n) || n < 1 || n > 100) {
         throw new CallError('limit', 'limit must be 1..100')
       }
+      // One turn reads in order; anything wider reads the newest first.
       let q = stringify(and(
-        eq('turn_part.turn', turn),
+        ...turn ? [eq('turn_part.turn', turn)] : [],
+        ...session ? [eq('turn_part.session', session)] : [],
+        ...phase ? [eq('turn_part.phase', phase)] : [],
         fields('turn_part'),
-        order('turn_part.at'),
+        order(turn ? 'turn_part.at' : '-turn_part.at'),
         ...cursor ? [past(cursor)] : [],
         limit(n + 1),
       ))
