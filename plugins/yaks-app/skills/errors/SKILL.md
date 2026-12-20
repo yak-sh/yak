@@ -230,7 +230,11 @@ A page rarely needs this; the error reporter already sends everything it would.
 Each error is filed as an occurrence in the app’s independent tracker, recording
 when it happened, the request, the version the app was serving, the message and
 the stack. Page reports and worker failures go through the same intake, so a
-broken app store cannot lose its own report. Platform failures are filed in the
+broken app store cannot lose its own report. An error in a private preview link
+records that it came from the preview, and the draft it showed, instead of a
+live version: its line reads `recipes preview of draft <draft>` where a live
+error reads `recipes v3`, and its repair is made in that draft, never by
+deploying or rolling back the live app. Platform failures are filed in the
 platform tracker, not as errors in the person’s app.
 
 The yaks.app iPhone shell does not report Expo's caught connection-loss error.
