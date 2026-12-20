@@ -4610,6 +4610,9 @@ let served = async (
   })
   if (answering == 'sign-in' || answering == 'shut') {
     await own?.body?.cancel()
+    // A browser asks for /favicon.ico whether or not the app is open to it,
+    // and a sign-in page is no icon: the platform's icon answers (T-4422).
+    if (url.pathname == '/favicon.ico') return platformIcon(env)
     if (!itself && (req.method == 'GET' || req.method == 'HEAD')) {
       if (path == `/${MANIFEST}`) {
         return installOut(req, env, space, app, bare, MANIFEST)

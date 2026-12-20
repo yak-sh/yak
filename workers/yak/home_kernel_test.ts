@@ -454,6 +454,24 @@ test('a space answers /favicon.ico with the platform icon', async () => {
   assertStringIncludes(icon.headers.get('location') ?? '', 'favicon-32')
 })
 
+// A private front page is for its members, but a stranger's browser still asks
+// the host for /favicon.ico. It gets the platform's icon, not a sign-in page
+// (T-4422).
+test('a private front page answers a stranger’s /favicon.ico with the platform icon', async () => {
+  let { k } = world
+  let slug = unique('icon')
+  let them = await seed(k, [{ slug, apps: ['site'] }])
+  let agent = connector(k, them.cookie)
+  await agent.tool('app_set', { space: slug, app: 'site', home: true })
+  await agent.tool('app_deploy', { space: slug, app: 'site' })
+  await agent.tool('app_set', { space: slug, app: 'site', access: 'private' })
+  let icon = await k.at(slug + '.yaks.app', '/favicon.ico', {
+    redirect: 'manual',
+  })
+  assertEquals(icon.status, 302)
+  assertStringIncludes(icon.headers.get('location') ?? '', 'favicon-32')
+})
+
 // Every trip to the directory is a wait from wherever the request landed, so a
 // dashboard page asks everything it can at once: who the person is, where they
 // sit, the space with every app in it, and the rows of a page's own, by the
