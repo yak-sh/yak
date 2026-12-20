@@ -24,6 +24,7 @@ guide.
 | Text with a send button  | `Composer`: one row, `Composer.Attach` (a paperclip) at its left, `Composer.Field` (a textarea with `lines`, one line tall and growing) and `Composer.Send` at its right; icons in `Composer.Tools`; files held inside the field's edge in a `Composer.Well`. Its keys are `@yaks/ux/composer`'s.                |
 | Feedback                 | `Notice` for feedback next to the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                                                                                                                                                    |
 | Steps left to set up     | `Setup`: a card of steps, each completable on its own, opening to its directions and the `Button` that does it in its own pane; done steps stay checked (`Item-done`, `Item-fresh` as one ticks), waiting ones muted (`Item-waiting`); `Setup-done` when all are; `Setup-corner` pins it at the window's corner. |
+| Records to add elsewhere | `Records` (Setup.ts): a step for each record, one at a time. The first not found is open and opens to its `Pairs` of type, name and value, each a `Copy`, with any `fix` as a `Notice`; the rest are shut and numbered, and a found one is shut and checked. `finishing` words sit below once all are found.     |
 
 These are looks. What a screen does (staying at the newest line, keeping a
 draft, showing an edit at once, walking by keys) comes from

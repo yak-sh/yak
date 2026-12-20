@@ -105,8 +105,6 @@ a.Setup_Name {
 .Setup_Note > .State {
   font-size: inherit;
 }
-/* Open, a step's directions and button sit under its name, past its mark,
-   in the smaller size, so they read apart from the row. */
 /* What an open step says to do, and its button, in a well of their own
    under the step's lines, so they read apart from its name and standing. */
 .Setup_Detail {
@@ -127,12 +125,50 @@ a.Setup_Name {
 .Setup_Detail > .Button {
   justify-self: start;
 }
-/* The records to add elsewhere, one after another, in the smaller size. */
+/* The records to add elsewhere, one fold after another. The well they sit in
+   already holds the indent, so a record's row has no side padding of its own:
+   its number or check at the well's edge, its purpose beside it, the chevron
+   at the right. */
 .Setup_Records {
   display: grid;
-  gap: var(--gap);
-  font-size: var(--small);
+  gap: var(--half-gap);
   min-width: 0;
+}
+.Setup_Line-record {
+  padding-inline: 0;
+  column-gap: var(--half-gap);
+}
+/* A record's type, name and value under its purpose, lined up with the
+   purpose: each name over its value, so a long value takes the row's width,
+   and any fix a notice beneath them. The smaller size is set on the pairs,
+   not here, so the indent is measured in the purpose's own size. */
+.Setup_Fields {
+  display: grid;
+  gap: var(--half-gap);
+  min-width: 0;
+  padding: 0 0 var(--half-gap) calc(var(--setup-mark) + var(--half-gap));
+  overflow-wrap: anywhere;
+}
+.Setup_Fields > .Pairs {
+  font-size: var(--small);
+}
+/* A choice a question offers: its words over its note, in the space beside
+   its radio. */
+.Setup_Choice {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* A record not found yet is numbered, where a found one has its check. */
+.Setup_Number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* What comes next once every record is found, under the list and lined up
+   with the purposes above it. */
+.Setup_Waiting {
+  padding: 0 0 var(--half-gap) calc(var(--setup-mark) + var(--half-gap));
+  color: var(--muted);
 }
 
 /* Every step done: the head says so, in the positive tone. */
