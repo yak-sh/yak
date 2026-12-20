@@ -1837,7 +1837,11 @@ let working = async (
     reach = localReach(reach)
   }
   let platform = admin({ dir, person: o.person })
-  let space = (open?.() ?? directoryOf(env.STORE)).at(o.space).then((s) => {
+  // Through the directory the reach reads, whose serving copy answers once
+  // the platform store stalls (directory-copy.ts `signedDirectory`): read
+  // straight from the store, the space waited out every stall of the
+  // platform store (bug 52444713).
+  let space = dir.at(o.space).then((s) => {
     if (!s || s.trashed) throw refuse('missing', 'That space is gone.')
     return s
   })
