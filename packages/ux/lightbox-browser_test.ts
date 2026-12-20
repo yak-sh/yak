@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { cleanup, equal, lend, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
@@ -76,13 +76,12 @@ let page = () => {
       return hash ? '#' + hash : ''
     },
   }
-  Object.defineProperty(window, 'location', {
-    configurable: true,
-    value: location,
-  })
-  Object.defineProperty(window, 'history', {
-    configurable: true,
-    value: {
+  // Lent for this test and put back when it ends. Setting location or history
+  // on linkedom's window also sets it on the global, which every file in the
+  // run shares, so this test puts its stubs back.
+  cleanup(lend('location', location))
+  cleanup(
+    lend('history', {
       get state() {
         return states.at(-1)
       },
@@ -99,8 +98,8 @@ let page = () => {
         paths.pop()
         window.dispatchEvent(new Event('popstate'))
       },
-    },
-  })
+    }),
+  )
   lightboxes(document)
   let press = (id: string, keys: Partial<MouseEvent> = {}) => {
     let event = Object.assign(

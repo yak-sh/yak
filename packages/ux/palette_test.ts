@@ -1,5 +1,5 @@
 import { act } from '@yaks/react/testing'
-import { equal, lend, test } from '@yaks/testing'
+import { cleanup, equal, lend, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { palette } from './palette.ts'
 import type { Destination, Search } from './jump.ts'
@@ -57,13 +57,9 @@ let withPalette = async (
   let p = page()
   let { document, get } = p
   // Linkedom's window reads what it lacks from the global one, which another
-  // test may have given a history; these pages have none of their own.
-  for (let name of ['history', 'location']) {
-    Object.defineProperty(document.defaultView, name, {
-      configurable: true,
-      value: undefined,
-    })
-  }
+  // test may have given a history; these pages have none of their own. Put
+  // back when the test ends, so the files after it keep what they had.
+  for (let name of ['history', 'location']) cleanup(lend(name, undefined))
   let back = lend('document', document)
   let create = document.createElement.bind(document)
   // Linkedom leaves native dialogs and text selection to its host.
