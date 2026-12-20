@@ -423,9 +423,12 @@ export type Deps = {
    * `using` to ask and record, its `account` chosen where it names none
    * (./accounts.ts `accountUsing`), and that account's directory, sent as
    * the request's `account`; or, where no account has room, why (`spent`),
-   * which fails the step as a spent plan. */
+   * which fails the step as a spent plan. `continuing` where the step
+   * belongs to the request an earlier ask began; a fork or a resume is new
+   * work. */
   account?: (
     using: Comp | undefined,
+    step?: { continuing: boolean },
   ) => Promise<{ using?: Comp; home?: string; spent?: string }>
   /** Where a conversation goes on once the plan of the model it asked
    * (`using`) is spent (@yaks/model `spent`): the `using{provider, model,
@@ -2208,7 +2211,8 @@ export let react = async (
     using = await deps.selectUsing(using, { session, entries, input, prior })
   }
   let subscription = !!using?.grade
-  let signed = subscription ? await deps.account?.(using) : undefined
+  let step = { continuing: !!prior }
+  let signed = subscription ? await deps.account?.(using, step) : undefined
   if (subscription) {
     if (signed?.spent || !signed?.using?.model || !signed?.home) {
       let why = signed?.spent ?? 'No subscription transport is available.'
@@ -2235,7 +2239,7 @@ export let react = async (
     ])
   }
   // The account the step signs in with, kept on its ask for the steps after.
-  if (!subscription) signed = await deps.account?.(using)
+  if (!subscription) signed = await deps.account?.(using, step)
   if (signed) using = signed.using
   let resolved: Served
   try {

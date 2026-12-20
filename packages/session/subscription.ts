@@ -20,8 +20,9 @@ export const NATIVE_SUBSCRIPTIONS: readonly SubscriptionProvider[] = [
 ]
 
 /** Resolve a tier on the subscription transports the caller can use. A
- * session an earlier step routed keeps that model and account over pace,
- * until the account would spend paid credits. */
+ * request `continuing` on the model and account an earlier step routed may
+ * tip a few points over pace to finish there (@yaks/model/route
+ * `subscriptionRoute`); new work on the session is routed by pace. */
 export let subscriptionUsing = async (
   g: Graph,
   using: Comp,
@@ -30,6 +31,7 @@ export let subscriptionUsing = async (
   readUsage?: ReadUsage,
   login?: (runner: string) => string | undefined,
   accepts?: (account: string) => boolean,
+  continuing = false,
 ): Promise<{ using?: Comp; home?: string; spent?: string }> => {
   let grade = GRADES.find((g) => g == using.grade)
   let work = (using.work ?? 'code') as Work
@@ -118,6 +120,7 @@ export let subscriptionUsing = async (
     ...using.model && using.account
       ? { held: { model: String(using.model), account: String(using.account) } }
       : {},
+    continuing,
     readings: accounts.length ? await readingsOf(g, accounts, readUsage) : [],
   })
   if (!choice) return unavailable

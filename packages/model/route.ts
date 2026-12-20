@@ -338,6 +338,11 @@ const FULL = 90
 // headroom weighs twice as much as the same difference in weekly pace.
 const RUN = 20
 
+// Work already running on an account may tip this many points of the week
+// over its pace to finish, and no further; on a `paced` account, none. Only a
+// step of the same request continues: a fork or a resume is new work.
+const TIP = 5
+
 // An account's newest reading of a window, of the plan or of its limit on
 // one model.
 let newestOf = (
@@ -373,10 +378,12 @@ const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
  * the one with the most room that spends no money, never a `paced` one. An
  * account spends money once its week is used up, its five hours are nearly
  * used, or it has turned on overage; none of those is ever chosen. Pace only
- * decides where work starts: a session `held` on the model and account an
- * earlier step was routed to stays there over pace, until that account would
- * spend money. A `paced` account keeps no session over its pace: the session
- * moves to an account under pace, or waits as a new start does.
+ * decides where work starts: a request `continuing` on the model and account
+ * an earlier step was `held` on may tip a few points over pace to finish
+ * there, never on a `paced` account. New work on a held session (a fork, a
+ * resume) stays only where its account is under pace and not `last`;
+ * otherwise it is routed as a new start: to an account under pace, or it
+ * waits.
  *
  * ```ts
  * import { subscriptionRoute } from './route.ts'
@@ -392,16 +399,23 @@ const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
  *   provider: 'claude', account, window: 10080, used, resets: '2026-11-18T00:00:00Z',
  *   at: '2026-11-13T23:00:00Z', overage: false, overage_at: '2026-11-13T23:00:00Z',
  * })
- * let ask = (a: number, b: number, held: string) =>
+ * let ask = (a: number, b: number, held: string, continuing = true) =>
  *   subscriptionRoute({
  *     offers, accounts, readings: [week('a', a), week('b', b)], grade: 'strong',
- *     work: 'code', now, held: { model: 'opus', account: held },
+ *     work: 'code', now, held: { model: 'opus', account: held }, continuing,
  *   })?.account
- * // A session held on an account stays there over its pace,
- * equal(ask(20, 50, 'b'), 'b')
- * // but never on a `paced` one: it moves to an account under pace, or waits.
+ * // A request held on an account may tip over its pace to finish there,
+ * equal(ask(20, 46, 'b'), 'b')
+ * // but not run on to its limit,
+ * equal(ask(20, 50, 'b'), 'a')
+ * // and never on a `paced` one: it moves to an account under pace, or waits.
  * equal(ask(60, 30, 'a'), 'b')
  * equal(ask(60, 50, 'a'), undefined)
+ * // A fork or a resume is new work: it leaves a held account over pace,
+ * equal(ask(20, 46, 'b', false), 'a')
+ * // and a `last` one while another is under pace.
+ * equal(ask(20, 30, 'a', false), 'b')
+ * equal(ask(20, 30, 'b', false), 'b')
  * ```
  */
 export let subscriptionRoute = ({
@@ -413,6 +427,7 @@ export let subscriptionRoute = ({
   now,
   realtime,
   held,
+  continuing,
 }: {
   offers: SubscriptionOffer[]
   accounts: SubscriptionAccount[]
@@ -422,6 +437,7 @@ export let subscriptionRoute = ({
   now: number
   realtime?: boolean
   held?: { model: Eid; account: Eid }
+  continuing?: boolean
 }): (Routed & { account: Eid }) | undefined => {
   let fresh = (at: number, start: number) =>
     at >= start && at <= now && now - at < HOURS * 60_000
@@ -496,7 +512,7 @@ export let subscriptionRoute = ({
   let kept = held &&
     [...routes, ...capped].find((r) =>
       r.route.model == held.model && r.a.account == held.account &&
-      (!r.a.paced || r.under > 0)
+      (continuing ? r.under > (r.a.paced ? 0 : -TIP) : r.under > 0 && !r.a.last)
     )
   let chosen = kept ?? paced(routes) ?? paced(capped) ??
     (realtime ? room(routes) ?? room(capped) : undefined)
@@ -590,9 +606,9 @@ export let freed = (
  * `full` where none has any. Unless the work is `realtime`, an account over
  * its weekly pace has no room either; a `paced` account never does over
  * pace, and a `last` one goes after every other with room. Pace only decides
- * where work starts: work `continuing` on an account it already runs on
- * finishes over pace, and stops only where a window is spent, past which
- * every request spends paid credits; on a `paced` account it stops at pace. An account a person's session runs on (`kept`)
+ * where work starts: work `continuing` on an account it already runs on may
+ * tip a few points over pace to finish, no further, and on a `paced` account
+ * not at all. An account a person's session runs on (`kept`)
  * goes after every other account with room, however far over its pace that
  * one is, so runs leave it to the person: it is taken only where every other
  * is spent. Nothing where there are no accounts.
@@ -650,7 +666,9 @@ export let freed = (
  * // most, though never a `paced` account's.
  * let over = [week('a', 60), week('b', 50)]
  * equal(freest({ accounts, readings: over, now })?.full, true)
- * equal(freest({ accounts: accounts.slice(0, 1), readings: over, now, continuing: true })?.full, undefined)
+ * equal(freest({ accounts: accounts.slice(0, 1), readings: over, now, continuing: true })?.full, true)
+ * // Continuing work may tip a few points over pace to finish.
+ * equal(freest({ accounts: accounts.slice(0, 1), readings: [week('a', 46)], now, continuing: true })?.full, undefined)
  * equal(freest({ accounts: accounts.slice(0, 1), readings: [week('a', 100)], now, continuing: true })?.full, true)
  * // A `paced` account is never continued on over its pace.
  * let mine = [{ ...accounts[0], paced: true }]
@@ -709,8 +727,8 @@ export let freest = (
       running,
       score: pace.under / 2 - used - running * RUN,
       spent: spent(week, hours),
-      over: pace.under < 0 &&
-        (!!a.paced || !asked.continuing && !asked.realtime),
+      over: pace.under < (asked.continuing && !a.paced ? -TIP : 0) &&
+        (!asked.realtime || !!a.paced),
       kept: kept.has(a.account),
     }
   })

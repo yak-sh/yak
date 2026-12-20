@@ -11,6 +11,7 @@ export let subscriptionUsing = (
   now: number,
   readUsage?: ReadUsage,
   login?: (runner: string) => string | undefined,
+  continuing = false,
 ): Promise<{ using?: Comp; home?: string; spent?: string }> =>
   select(
     g,
@@ -21,4 +22,6 @@ export let subscriptionUsing = (
     now,
     readUsage,
     login,
+    undefined,
+    continuing,
   )

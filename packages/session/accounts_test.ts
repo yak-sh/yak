@@ -92,25 +92,34 @@ test('a native step keeps the offered account its session already has while it h
   )
 })
 
-test('a native step finishes over pace on its account, and stops where a window is spent', async () => {
-  let { g, claude, own, teams, sign } = await box()
+test('a native step tips a little over pace on its account to finish, and no further', async () => {
+  let { g, claude, own, teams } = await box()
+  let sign = (using: Record<string, unknown>, continuing = false) =>
+    accountUsing(g, using, NOW, undefined, undefined, continuing)
   let over = (account: string, used: number, at = '2026-11-13T23:00:00Z') => ({
     ...week(account, used),
     rate_limit: { ...week(account, used).rate_limit, at },
   })
-  await g.apply([over(own, 90), over(teams, 90)])
-  equal(await sign({ provider: claude, account: teams }), {
+  await g.apply([over(own, 45), over(teams, 45)])
+  equal(await sign({ provider: claude, account: teams }, true), {
     using: { provider: claude, account: teams },
     home: '/u/.claude-teams',
   })
-  // Pace decides where new work starts: none over it finds room.
+  // Pace decides where new work starts, a fork or resume of the session too:
+  // none over it finds room.
   equal(
     (await sign({ provider: claude })).spent?.startsWith('No eligible'),
     true,
   )
-  await g.apply([over(teams, 100, '2026-11-13T23:30:00Z')])
   equal(
     (await sign({ provider: claude, account: teams })).spent?.startsWith(
+      'No eligible',
+    ),
+    true,
+  )
+  await g.apply([over(teams, 90, '2026-11-13T23:30:00Z')])
+  equal(
+    (await sign({ provider: claude, account: teams }, true)).spent?.startsWith(
       'No eligible',
     ),
     true,

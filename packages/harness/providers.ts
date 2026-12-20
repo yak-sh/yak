@@ -34,10 +34,18 @@ export let accounts = (
   models: Readonly<Record<string, Model>> = {},
 ) => {
   let login = (runner: string) => accountHome(runner as Runner, env)
-  let account = (using: Comp | undefined) =>
+  let account = (using: Comp | undefined, step?: { continuing?: boolean }) =>
     using?.grade
-      ? subscriptionUsing(h.g, using, models, Date.now(), cached, login)
-      : accountUsing(h.g, using, Date.now(), cached, login)
+      ? subscriptionUsing(
+        h.g,
+        using,
+        models,
+        Date.now(),
+        cached,
+        login,
+        step?.continuing,
+      )
+      : accountUsing(h.g, using, Date.now(), cached, login, step?.continuing)
   let signIn = async (runner: string) => {
     let provider = identityEid('provider', [runner])
     let { home, spent } = await account({ provider })
