@@ -997,8 +997,14 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     }
     return test
   }
+  // The integer ids a read's reference operands name, looked up once. Under
+  // a visibility only those the scope admits resolve. Without one, a list is
+  // resolved here too: the delete cascade's reverse read (@yaks/graph
+  // `pointing`) names the same deleted eids in an arm for every reference
+  // property, and each arm looking the whole list up in the entity table
+  // again read 102,519 rows to find nothing for 500 deleted refusals (bug
+  // 1e89a330).
   let resolved = (query: And, o: Opts): BindOpts['references'] => {
-    if (!o.visibility?.entity) return undefined
     let operands = new Set<string>()
     let visit = (c: Clause): void => {
       if (c.kind == 'and' || c.kind == 'or') return c.clauses.forEach(visit)
@@ -1009,7 +1015,14 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
         !literals(c.value)?.length || c.path.length > 2 ||
         vocab.assoc(c.path[0])
       ) return
-      let hops = vocab.aim(c.path.join('.'), bare(c)), h = hops[0]
+      // A name the vocabulary lacks is the compiler's to refuse, in its words.
+      let hops: ReturnType<typeof vocab.aim>
+      try {
+        hops = vocab.aim(c.path.join('.'), bare(c))
+      } catch {
+        return
+      }
+      let h = hops[0]
       let prop = h && vocab.prop(h.comp, h.prop)
       if (
         hops.length != 1 || !prop?.ref || prop.computed ||
@@ -1020,6 +1033,14 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     visit(query)
     if (!operands.size) return undefined
     let eids = [...operands]
+    if (!o.visibility?.entity) {
+      if (eids.length < 2) return undefined
+      // Only a list whose every eid has a row: one that names none is left to
+      // the statement, which compares the eid as written.
+      let ids = spines(driver, eids)
+      if (!eids.every((eid) => ids.has(eid))) return undefined
+      return Object.fromEntries(eids.map((eid) => [eid, ids.get(eid)!.id]))
+    }
     // A deleted entity the scope sees is admitted too, so its history is
     // asked by its id (@yaks/sql `ghostly`).
     let allowed = reading(o).permit(
