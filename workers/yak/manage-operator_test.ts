@@ -42,6 +42,11 @@ test('Operator preferences open while the persona settings read waits', async ()
   } finally {
     release.resolve()
   }
+  let query = await k.at('yaks.app', path + '?name=1&unrelated=value', {
+    headers: { cookie },
+  })
+  assertEquals(query.status, 200)
+  assertStringIncludes(await query.text(), 'id="alerts"')
   let q = encodeURIComponent(operatorSettings(eids[slug]))
   let changed = await k.at('yaks.app', `${REACH}/query?q=${q}`, {
     headers: { cookie },

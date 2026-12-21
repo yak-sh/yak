@@ -445,3 +445,24 @@ test('typing while a draft clear awaits its receipt stays pending', async () => 
   equal(p.saved(), 0)
   ok(drafts.text('operator:instructions'))
 })
+
+test('a form arriving after the page binds shows Save and Enter saves its name', async () => {
+  using p = page(390, stash(), {}, '<html><body><main></main></body></html>')
+  let main = p.$('main')
+  main.insertAdjacentHTML(
+    'beforeend',
+    '<form data-save="name"><div class="Form_Field"><input name="name" value="Elihu"></div></form>',
+  )
+  await Promise.resolve()
+  p.type('name', 'Birch')
+  equal(p.binding.count, 1)
+  equal(p.$('.Save_Actions .Button-go').textContent, 'Save')
+  let form = p.$('form')
+  let event = new form.ownerDocument.defaultView!.Event('submit', {
+    bubbles: true,
+    cancelable: true,
+  })
+  equal(form.dispatchEvent(event), false)
+  await p.binding.save()
+  equal(p.sent, [{ form: 'name', body: [['name', 'Birch']] }])
+})

@@ -149,24 +149,12 @@ let bindForms = (
   forms: HTMLFormElement[],
   opts: SaveOptions,
   inline = false,
-): SaveBinding => {
+): SaveBinding & { refresh: (forms: HTMLFormElement[]) => void } => {
   let doc = surface.ownerDocument
   let busyLabel = inline && privateForm(forms[0])
     ? 'Saved · syncing…'
     : undefined
-  let groups: Group[] = forms.flatMap((form) => {
-    let fields = controls(form)
-    return [...new Set(fields.map((c) => c.name))].map((name) => {
-      let cs = fields.filter((c) => c.name == name)
-      return {
-        form,
-        name,
-        controls: cs,
-        before: read(cs),
-        place: `${form.dataset.save}:${name}`,
-      }
-    })
-  })
+  let groups: Group[] = []
   let mount = doc.createElement('div')
   mount.setAttribute('data-save-mounted', '')
   surface.append(mount)
@@ -174,15 +162,6 @@ let bindForms = (
   // for its mark are the server's markup (@yaks/ui Save.css), so binding a
   // page changes nothing on it, and a page drawn again matches it.
   let marks = new Map<HTMLElement, Group[]>()
-  for (let g of groups) {
-    for (let c of g.controls) {
-      let field = c.closest<HTMLElement>('[data-save-field],.Form_Field') ??
-        c.parentElement!
-      let marked = marks.get(field)
-      if (!marked) marks.set(field, marked = [])
-      if (!marked.includes(g)) marked.push(g)
-    }
-  }
   let message = '', done = '', closed = false
   let face = drawSurface(mount)
   // Drafts this binding keeps from the fields it reads are already what
@@ -398,12 +377,72 @@ let bindForms = (
     })
     draw()
   }
-  for (let form of forms) {
-    form.addEventListener('input', input)
-    form.addEventListener('change', input)
-    form.addEventListener('submit', submit)
-    form.addEventListener(DEFAULT, rebase)
+  let bound = new Set<HTMLFormElement>()
+  let refresh = (next: HTMLFormElement[]) => {
+    for (let form of bound) {
+      if (next.includes(form)) continue
+      form.removeEventListener('input', input)
+      form.removeEventListener('change', input)
+      form.removeEventListener('submit', submit)
+      form.removeEventListener(DEFAULT, rebase)
+      bound.delete(form)
+    }
+    for (let form of next) {
+      if (bound.has(form)) continue
+      form.addEventListener('input', input)
+      form.addEventListener('change', input)
+      form.addEventListener('submit', submit)
+      form.addEventListener(DEFAULT, rebase)
+      bound.add(form)
+    }
+    forms = next
+    let previous = groups
+    groups = forms.flatMap((form) => {
+      let fields = controls(form)
+      return [...new Set(fields.map((c) => c.name))].map((name) => {
+        let cs = fields.filter((c) => c.name == name)
+        let old = previous.find((g) =>
+          g.form == form && g.name == name &&
+          g.controls.length == cs.length && g.controls.every((c, i) =>
+            c == cs[i]
+          )
+        )
+        if (old) return old
+        let g: Group = {
+          form,
+          name,
+          controls: cs,
+          before: read(cs),
+          place: `${form.dataset.save}:${name}`,
+        }
+        if (!privateForm(form)) {
+          try {
+            let draft = draftOf(opts.drafts.text(g.place))
+            if (draft && !emptying(g, draft.value)) put(cs, draft.value)
+          } catch (error) {
+            report(error)
+          }
+        }
+        return g
+      })
+    })
+    for (let field of marks.keys()) {
+      field.classList.remove('Save_Field-changed')
+      field.removeAttribute('data-changed')
+    }
+    marks.clear()
+    for (let g of groups) {
+      for (let c of g.controls) {
+        let field = c.closest<HTMLElement>('[data-save-field],.Form_Field') ??
+          c.parentElement!
+        let marked = marks.get(field)
+        if (!marked) marks.set(field, marked = [])
+        if (!marked.includes(g)) marked.push(g)
+      }
+    }
+    draw()
   }
+  refresh(forms)
   let stop = opts.drafts.follow(() => {
     let texts = groups.map((g) =>
       privateForm(g.form) ? '' : opts.drafts.text(g.place)
@@ -430,6 +469,7 @@ let bindForms = (
     get count() {
       return count()
     },
+    refresh,
     save,
     discard,
     report: (error) => {
@@ -475,6 +515,7 @@ export let bindSave = (
   )
   let dialogs = new Map<HTMLFormElement, SaveBinding>()
   let refresh = () => {
+    page.refresh(formsIn(root).filter((form) => !form.closest('dialog')))
     for (let [form, binding] of dialogs) {
       if (root.contains(form)) continue
       binding.close()
