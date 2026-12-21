@@ -246,7 +246,26 @@ test("a member sees the outside agent's request, the Operator's actions and the 
     true,
   )
   assertEquals(drawn.html.includes('.doc&'), false)
-  assertEquals(document.querySelector('.Pairs-nested dt'), null)
+  let schema = [...document.querySelectorAll('details.More-step')].find((
+    fold,
+  ) =>
+    fold.querySelector(':scope > summary')?.textContent?.startsWith(
+      'Checked what the data looks like',
+    )
+  )
+  assertEquals(
+    [...schema!.querySelectorAll(':scope > .More_Body > .More_Label')].map(
+      (label) => label.textContent,
+    ),
+    ['What it asked for', 'What came back'],
+  )
+  assertEquals(schema!.querySelector('dt')?.textContent, 'Action')
+  assertEquals(
+    [...schema!.querySelectorAll('dt')].some((key) =>
+      key.textContent === 'Component'
+    ),
+    false,
+  )
   assertStringIncludes(drawn.html, 'notice is posted')
   assertEquals(drawn.html.includes('data-pending'), false)
   assertEquals(drawn.task, out.task)
