@@ -458,6 +458,19 @@ ready account. Existing monthly gifts keep their account and designation. An
 automatic fund starts in test mode and takes live gifts once its shared account
 is ready and the borrowing space has a paid plan.
 
+A connected account and a shared grant belong to the space, not to one app, so a
+fund in any of the space's apps takes gifts through them. To move giving to
+another app, write the fund's `doc`, `fund` and `fund_receipt` into that app on
+the fund's own eid, naming the app with `"$app"` (an eid names one entity in
+every app's store; see [Entities](/docs/entities)), and point the giving page at
+it. The fund keeps its eid and its shared account, so nothing is set up again.
+Gifts are written only by the platform and are never copied: those already
+received stay in the app that took them. A monthly gift keeps recording each
+month there, and its receipts' cancel link opens through that app. Keep that app
+out of the trash until its monthly gifts have ended or been cancelled: a renewal
+for a trashed app is not recorded, its donor gets no receipt, and the cancel
+link stops working.
+
 For a custom giving page, write the platform's `fund` and `fund_receipt`
 components:
 
