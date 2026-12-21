@@ -220,6 +220,8 @@ import {
   confirmOf,
   fromWhom,
   HEARSAY,
+  keepFile,
+  madeFiles,
   mailSend,
   PAGE,
   proofOf,
@@ -234,6 +236,8 @@ import {
   UNASKED,
   UNPROVEN,
 } from './operator-channels.ts'
+import { type Image, imagesIn } from '@yaks/tools/value'
+import { unbase64 } from './bytes.ts'
 import { HANDOFF, handoffNote } from '@yaks/platform/operator-handoff'
 import { handoffsTool } from './operator-handoff.ts'
 import { sessionSend } from './operator-send.ts'
@@ -312,7 +316,7 @@ import {
   wakeTools,
   type Watching,
 } from './operator-schedules.ts'
-import { type BrowsersLent, browserTools } from './operator-browser.ts'
+import { type BrowsersLent, browserTools, PICTURE } from './operator-browser.ts'
 import {
   based,
   bases,
@@ -997,6 +1001,57 @@ let watchedOr = (
   return said
 }
 
+// An answer's bundles without the pictures they carried, which are kept as
+// files instead (`shownImages`).
+let imageless = (b: Bundle): Bundle => {
+  let output = b.output as Comp | undefined
+  if (!output?.images) return b
+  let { images: _, ...rest } = output
+  return { ...b, output: rest }
+}
+
+// The pictures a tool answered, kept in the space's bucket and attached to
+// the call that answered them, so the conversation shows them to the model
+// beside its result (operator-inputs.ts `fileContext`). What is said of them
+// joins the tool's words.
+let shownImages = async (
+  ctx: Ctx,
+  space: string,
+  work: Store,
+  context: Pick<ToolContext, 'call'>,
+  answered: Image[],
+): Promise<string> => {
+  // Only picture types are kept: a connected server can answer any bytes.
+  let images = answered.filter((image) => PICTURE.test(image.mime_type))
+  if (!images.length) return ''
+  try {
+    let at = await ctx.dir.at(space)
+    if (!at) throw new Error('Operator tool answered images with no space')
+    let files = await Promise.all(images.map((image, i) =>
+      keepFile(
+        ctx.env,
+        at,
+        `screenshot${images.length > 1 ? `-${i + 1}` : ''}.${
+          image.mime_type.slice('image/'.length)
+        }`,
+        image.mime_type,
+        unbase64(image.data),
+      )
+    ))
+    await madeFiles(work, context, '', files)
+    return `\n${
+      images.length > 1 ? 'The screenshots are' : 'The screenshot is'
+    } shown to you beside this.`
+  } catch (error) {
+    if (!(error instanceof CallError)) {
+      caught(error, { request: 'operator tool images' })
+    }
+    return `\nThe screenshot could not be shown: ${
+      error instanceof Error ? error.message : String(error)
+    }`
+  }
+}
+
 // Discovery is refreshed before every ask: a deploy may add words and tools.
 export let operatorRoster = async (
   ctx: Ctx,
@@ -1170,15 +1225,24 @@ export let operatorRoster = async (
       )
     }
     if (fault) throw fault
+    // A picture a tool answered (app_preview's screenshot) reaches the model
+    // as a file kept beside the call, as a lent browser's screenshot does
+    // (operator-browser.ts): the transcript's words and value carry no bytes.
+    let images = refusal ? [] : imagesIn(out)
+    if (images.length) out = out.map(imageless)
     let said = from == 'own' ? await work.readable(out) : out
     // A connected server or code_mode can stamp its own answer `heard`.
     // Preserve that stamp even if the server answered with an error.
     let heard = out.some((b) => b.heard) ||
       await hears(t, out, from, args)
+    let text = worded(said, Infinity) || JSON.stringify(said)
+    if (images.length) {
+      text += await shownImages(ctx, space, work, context!, images)
+    }
     // Applied tools already wrote through their own store; generic writes
     // return patches and use the same graph application as the connector.
     return {
-      text: worded(said, Infinity) || JSON.stringify(said),
+      text,
       with: {
         ...refusal
           ? { refusal: comp(refusal, 'refusal')! }

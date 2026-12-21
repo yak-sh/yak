@@ -17,7 +17,8 @@ import type { OperatorStore } from '@yaks/platform/operator-store'
 export type { BrowsersLent }
 
 // The kinds of picture a screenshot may be.
-let PICTURE = /^image\/(png|jpeg|webp|gif)$/
+/** The picture types a screenshot is kept and shown as. */
+export let PICTURE = /^image\/(png|jpeg|webp|gif)$/
 
 let told = async (
   env: Env,
