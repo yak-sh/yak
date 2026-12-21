@@ -74,7 +74,7 @@
         },
         "force": {
           "type": "boolean",
-          "description": "start the run even when every account is over its weekly pace, as realtime work a person is waiting on (`using.realtime`); it still never runs past a weekly or five-hour limit or spends credits"
+          "description": "for a person starting a run directly: start even when every account is over its weekly pace, as realtime work the person is waiting on (`using.realtime`); it still never runs past a weekly or five-hour limit or spends credits"
         },
         "instruction": {
           "type": "string",

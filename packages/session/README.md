@@ -85,6 +85,20 @@ Meter: …; this session runs on .claude-teams-bob, 3.2 points over its weekly p
 model reads it to choose for itself to fork, script, drop or summarize before a
 summary must.
 
+The meter also shows the selected model's API rates and output limit, the latest
+recorded request cost, and the session's path and spend in the spawn tree. Child
+spend follows `spawned{parent}` and excludes copied or inherited history. The
+weekly account meter reports observed plan usage against pace. Tree points are
+estimates only where a model has a calibration; API-equivalent cost is not
+converted to plan points. The meter states the budget goal: get more done per
+token and keep background usage near zero.
+
+The session page shows the latest stored `turn_meter{text, grade}`. A
+model-issued delegation call names the ask that carried its snapshot in
+`call{source}`. To review choices by tier, query for example
+`.call.name=spawn,fork,session_spawn .call.source.turn_meter.grade=small`. This
+includes calls that failed or were declined, not just children that started.
+
 ## Storage model
 
 <a id="the-transcript"></a>

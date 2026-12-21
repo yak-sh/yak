@@ -277,6 +277,15 @@ let Latest = (
 export let SessionPage = ({ e, io }: Props): JSX.Element => {
   let notes = usePageNotes(io, e, ['Latest turns'])
   useNamed(io, [str(e, 'using', 'model')])
+  let { meter } = io.ask(
+    io.vocab.prop('turn_meter', 'text')
+      ? {
+        meter:
+          `.entry.session=${e.entity.eid} .turn_meter .order=-entry.seq .limit=1 .fields=turn_meter.text`,
+      }
+      : {},
+  )
+  let budget = str(rows(meter)[0], 'turn_meter', 'text')
   let brief = str(e, 'brief', 'text')
   return h(
     'div',
@@ -287,6 +296,14 @@ export let SessionPage = ({ e, io }: Props): JSX.Element => {
         ui.Section,
         { 'data-brief': '' },
         h(ui.Body, {}, h(Markdown, { source: brief })),
+      )
+      : null,
+    budget
+      ? h(
+        ui.Section,
+        {},
+        h('strong', {}, 'Budget at latest request'),
+        ...budget.split('\n').map((text) => h(ui.Body, { key: text }, text)),
       )
       : null,
     h(Latest, { e, io, notes }),

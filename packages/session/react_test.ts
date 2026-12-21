@@ -5,7 +5,7 @@ import { seedIdentities } from './testing.ts'
 // parent's visible history; failed provider asks stop;
 // and the same steps run themselves as `session_run`.
 
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { graph, identityEid } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
@@ -380,10 +380,65 @@ test('each turn tells its model the context its provider counted, the window and
     says('r2', 'done'),
   ])
   assertEquals(await rest(g, ids.s, { model, tools: [echo], mint }), 'settled')
-  assertEquals(asked.map(metered), [
+  assertEquals(asked.map((r) => metered(r).map((m) => m.split('\n')[0])), [
     [meterLine({ window: 200_000 })],
     [meterLine({ context: 41_203, window: 200_000, spent: 0.42 })],
   ])
+})
+
+test('delegation calls point to the budget snapshot their model saw', async () => {
+  let g = world()
+  await g.apply([
+    {
+      entity: { eid: ids.m },
+      model: { grade: 'small', context: 200_000, output: 8192 },
+      price: {
+        input: 0.1,
+        output: 0.5,
+        long: { above: 100_000, input: 0.5, output: 2.5 },
+      },
+    },
+    { entity: { eid: 'kid' }, session: {}, spawned: { parent: ids.s } },
+    {
+      entity: { eid: 'kid-ask' },
+      entry: { session: 'kid' },
+      ask: { to: ids.m },
+      cost: { dollars: 0.2 },
+    },
+  ], { trusted: true })
+  let { model, asked } = scripted([{
+    id: 'decision',
+    model: 'fake-1',
+    items: ['spawn', 'fork', 'session_spawn'].map((name) => ({
+      kind: 'call' as const,
+      id: name,
+      name,
+      args: '{}',
+    })),
+  }])
+  let step = await react(g, ids.s, { model, tools: [], mint })
+  let request = step.added.find((b) => b.ask)!
+  let text = (request.turn_meter as Comp).text as string
+  assertStringIncludes(text, '1 descendant; subtree spend $0.20')
+  assertStringIncludes(text, 'Children: #kid: $0.20')
+  assertStringIncludes(text, 'output limit 8,192 tokens')
+  assertStringIncludes(
+    text,
+    'over 100,000 input tokens: $0.50 input / $2.50 output',
+  )
+  assertStringIncludes(text, 'keep background usage near zero')
+  assertStringIncludes(metered(asked[0])[0], text)
+  let decisions = step.added.filter((b) => b.call)
+  assertEquals(
+    decisions.map((b) => (b.call as Comp).source),
+    Array(3).fill(request.entity.eid),
+  )
+  assertEquals(
+    (await g.read(
+      '.call.name=spawn,fork,session_spawn .call.source.turn_meter.grade=small',
+    )).length,
+    3,
+  )
 })
 
 test("a host words the meter line from the turn's figures, beside the transcript", async () => {
@@ -406,7 +461,7 @@ test("a host words the meter line from the turn's figures, beside the transcript
   )
   assertEquals(figures, [{ context: undefined, window: 200_000 }])
   assertEquals(
-    asked.map((r) => metered({ ...r, items: [] })),
+    asked.map((r) => metered({ ...r, items: [] }).map((m) => m.split('\n')[0])),
     [['Meter: 9% of the budget is left.']],
   )
 })
@@ -1169,12 +1224,12 @@ test('a checkpoint keeps a call whose result followed an input', async () => {
 
 test('a long native transcript writes a checkpoint before continuing', async () => {
   let g = world()
-  await windowed(g, 60)
+  await windowed(g, 260)
   await g.apply([{ entity: { eid: ids.m }, model: { efforts: 'low high' } }])
   await g.apply([{
     entity: { eid: 'later' },
     entry: { session: ids.s },
-    content: { body: 'Remember the blue bridge.' },
+    content: { body: 'Remember the blue bridge. '.repeat(24) },
   }])
   let { model, asked } = scripted([
     says('summary', 'Keep the blue bridge.'),
@@ -2194,12 +2249,12 @@ test('a summary the provider keeps failing ends the transcript, never loops', as
     ]
   ) {
     let g = world()
-    await windowed(g, 100)
+    await windowed(g, 280)
     await rest(g, ids.s, {
       model: scripted([says('r1', 'hi')]).model,
       tools: [],
     })
-    await appendEntry(g, ids.s, 'Remember the blue bridge. '.repeat(16))
+    await appendEntry(g, ids.s, 'Remember the blue bridge. '.repeat(50))
     // A summarizer that would answer on its tenth call, if it got one.
     let { model, seen } = failing(error)
     let summarizer: Model = (req) =>

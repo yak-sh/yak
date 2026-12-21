@@ -317,6 +317,8 @@ let delegation = (
           usingBefore(ctx.entries, anchor && seqOf(anchor))
         : usingBefore(ctx.entries)
       let using = { ...inherited }
+      // A child is new work. The parent's realtime request is not the child's.
+      delete using.realtime
       let models: Bundle[] = []
       if (args.model != null) {
         // A model is named by its id or by its own name. The provider in force

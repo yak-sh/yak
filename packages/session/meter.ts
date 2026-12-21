@@ -5,7 +5,8 @@
 // where its account runs over its weekly pace, finish rather than widen.
 
 import type { Bundle, Comp } from '@yaks/graph'
-import { USAGE } from '@yaks/model/vocab'
+import { type Price, tier, USAGE } from '@yaks/model/vocab'
+import type { TreeMeter } from './tree-meter.ts'
 import { kindOf, seqOf } from './state.ts'
 import { checkpointOf } from './pruning.ts'
 
@@ -75,3 +76,68 @@ export let meterLine = (f: Figures, more: string[] = []): string =>
       : [],
     ...more,
   ].join('; ') + '.'
+
+/** Model prices are dollars per million tokens, not subscription points. */
+export let ratesLine = (price: Price | undefined, output?: number): string => {
+  let rates = (p: Price) =>
+    [
+      `${money(p.input)} input / ${money(p.output)} output`,
+      ...p.cached == null ? [] : [`${money(p.cached)} cache read`],
+      ...p.cache_write == null ? [] : [`${money(p.cache_write)} cache write`],
+    ].join(', ')
+  return [
+    output && `output limit ${count(output)} tokens`,
+    price && `API price per million tokens: ${rates(price)}`,
+    price?.long &&
+    `over ${count(price.long.above)} input tokens: ${
+      rates(tier(price, price.long.above + 1))
+    } per million`,
+  ].filter(Boolean).join('; ')
+}
+
+let goal =
+  'Budget goal: get more done per token and keep background usage near zero. Delegate when the work saved justifies the extra cost.'
+
+let points = (n: number) => Number(n.toPrecision(3)).toString()
+let spend = (s: TreeMeter['own']) =>
+  s.dollars == null ? 'cost unrecorded' : money(s.dollars)
+
+let planLine = (p: NonNullable<TreeMeter['plan']>) => {
+  let use = p.used == null
+    ? 'weekly pace unavailable'
+    : `${points(p.used)} points used${
+      p.adjusted == null
+        ? ''
+        : ` (${points(p.adjusted)} after model reset credit)`
+    }; weekly pace ${points(p.paced!)} points`
+  let cost = p.points == null
+    ? 'tree plan spend unavailable'
+    : `tree used an estimated ${
+      points(p.points)
+    } points this week (Haiku 5.5 output estimate${
+      p.other ? '; other requests not estimated' : ''
+    })`
+  return `${p.account}: ${use}; ${cost}.`
+}
+
+/** The tree and goal stay beside the turn, not in the inherited transcript. */
+export let treeLine = (t: TreeMeter): string =>
+  [
+    `Spawn tree: ${t.path.join(' → ')} (${t.fork ? 'fork, ' : ''}depth ${
+      t.path.length - 1
+    }); ${t.descendants} descendant${
+      t.descendants == 1 ? '' : 's'
+    }; subtree spend ${spend(t.total)}.`,
+    t.own.latest == null ? '' : `Latest request: ${money(t.own.latest)}.`,
+    t.children.length
+      ? `Children: ${
+        t.children.map((c) =>
+          `${c.id}: ${spend(c.own)}${
+            c.spread ? ` (${spend(c.spend)} with descendants)` : ''
+          }`
+        ).join('; ')
+      }.`
+      : '',
+    t.plan ? planLine(t.plan) : '',
+    goal,
+  ].filter(Boolean).join('\n')

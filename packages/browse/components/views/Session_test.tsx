@@ -32,6 +32,7 @@ import {
   mentionSig,
   resolveMentions,
   Session,
+  SessionBudget,
   SessionContext,
   SessionDiagnostics,
   SessionEntry,
@@ -221,6 +222,32 @@ test('session context renders compactly for the sticky head', () => {
     render(null, root)
     if (prior) Object.defineProperty(globalThis, 'document', prior)
     else delete (globalThis as { document?: unknown }).document
+  }
+})
+
+test('the session budget shows the newest request snapshot without loading a transcript', async () => {
+  let m = mount(<SessionBudget eid='budget-session' />)
+  try {
+    let q =
+      '.entry.session=budget-session&.turn_meter&.order=-entry.seq&.limit=1&.fields=turn_meter.text'
+    let sub = querySubscription(resolveRefs(parseQuery(q), findEid), q)!.sub
+    assertEquals(m.root.querySelector('.Session_Budget'), null)
+    let text =
+      'Meter: last request $0.04.\nSpawn tree: S-1 → S-2.\nBudget goal: get more done per token.'
+    landSub({
+      sub,
+      replace: true,
+      changes: [{ eid: 'budget-ask', name: 'turn_meter', comp: { text } }],
+    })
+    await until(() =>
+      m.root.querySelector('.Session_BudgetText')?.textContent == text
+    )
+    assertEquals(
+      m.root.querySelector('.Session_Gist')?.textContent,
+      'Budget at latest request',
+    )
+  } finally {
+    m.free()
   }
 })
 

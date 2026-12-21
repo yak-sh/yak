@@ -42,7 +42,7 @@ let fixture = async (
       entry: { session },
       using: { model },
       content: {
-        body: phase == 'compaction' ? 'history'.repeat(60) : 'history',
+        body: phase == 'compaction' ? 'history'.repeat(180) : 'history',
       },
     },
   ], { trusted: true })
@@ -86,7 +86,7 @@ let fixture = async (
       : {}),
     ...(phase == 'compaction' || phase == 'forced'
       ? {
-        compactAt: phase == 'compaction' ? 0.1 : 0.9,
+        compactAt: phase == 'compaction' ? 0.5 : 0.9,
         compactModel: {
           name: 'report-test',
           model: () => Promise.reject(error),
@@ -97,7 +97,7 @@ let fixture = async (
   if (phase == 'compaction') {
     await apply([{
       entity: { eid: model },
-      model: { context: 100 },
+      model: { context: 500 },
     }], { trusted: true })
   }
   return { g, deps, saved, reported }

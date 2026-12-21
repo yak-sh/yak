@@ -421,6 +421,15 @@ test('a forced spawn starts over pace as realtime work, never past a limit', asy
   let spawn = (args: Record<string, unknown>) =>
     through(g, 'session_spawn', { provider: claude, ...args })
   await assertRejects(() => spawn({ task }), Error, 'plan capacity')
+  let parent = mint()
+  await g.apply([{ entity: { eid: parent }, session: {} }])
+  let [call] = asked(g, { task, provider: claude, force: true })
+  await assertRejects(
+    async () =>
+      await tools.session_spawn!({ ...call, $actor: { via: parent } }, g),
+    Error,
+    'plan capacity',
+  )
   await spawn({ task, force: true })
   let session = String(
     comp((await g.get([task], ['claim']))[0], 'claim')?.session,

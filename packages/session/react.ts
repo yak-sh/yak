@@ -73,6 +73,7 @@ import {
   type Limit,
   limitRows,
   type Listed,
+  listPrice,
   message,
   metering,
   modalitiesOf,
@@ -81,6 +82,8 @@ import {
   ModelError,
   type ModelResult,
   type Part,
+  PRICE,
+  type Price,
   PROVIDER,
   QUESTIONS,
   type Questions,
@@ -155,7 +158,15 @@ import { attemptState } from './attempt.ts'
 import { given, origins } from './answer.ts'
 import type { Attempt } from '@yaks/effects'
 import { StepHandoff } from './draining.ts'
-import { contextOf, type Figures, meterLine, type Over } from './meter.ts'
+import {
+  contextOf,
+  type Figures,
+  meterLine,
+  type Over,
+  ratesLine,
+  treeLine,
+} from './meter.ts'
+import { treeMeter } from './tree-meter.ts'
 
 /** The tokens an anchor's conversation holds, as its provider counted them:
  * the anchored ask's input and its reply's output (@yaks/model
@@ -896,11 +907,7 @@ let windowOf = async (
 
 let sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
 
-// The turn's meter line: the context the provider counted for the newest
-// request, the model's window and where a summary begins in it (where a
-// summarizer is set), and what the session's
-// requests cost, read from their rows since an anchored turn reads only the
-// lines after its anchor.
+// Read spend from owned entries, independent of how much history this ask sees.
 let metered = async (
   g: Graph,
   session: Eid,
@@ -908,29 +915,30 @@ let metered = async (
   o: {
     model?: Comp
     provider: unknown
+    account?: Eid
+    price?: Price
+    output?: number
+    now: number
     point?: { share?: number; output?: number; cap: number }
     word: Deps['meter']
     over?: Over
   },
 ): Promise<string> => {
-  let [window, costs] = await Promise.all([
+  let [window, tree] = await Promise.all([
     windowOf(g, o.model, o.provider),
-    g.vocab.prop('cost', 'dollars')
-      ? g.rows(
-        query`.entry.session=${session}&.cost&.fields=cost.dollars`,
-      )
-      : [],
+    treeMeter(g, session, o.account, o.now),
   ])
-  let dollars = costs.map((r) => Number(r['cost.dollars']))
-    .filter(Number.isFinite)
   let figures: Figures = {
     context: contextOf(entries),
     window,
     ...o.point ? { summary: compactPoint(window, o.point) } : {},
-    ...dollars.length ? { spent: sum(dollars) } : {},
+    ...tree.own.dollars == null ? {} : { spent: tree.own.dollars },
     ...o.over ? { over: o.over } : {},
   }
-  return o.word ? await o.word(session, figures) : meterLine(figures)
+  let rates = ratesLine(o.price, o.output)
+  let words = o.word ? await o.word(session, figures) : meterLine(figures)
+  return [words, rates && `Model: ${rates}.`, treeLine(tree)].filter(Boolean)
+    .join('\n')
 }
 
 /** The oldest lines a turn summarizes before it asks, and the result text
@@ -2210,8 +2218,9 @@ export let react = async (
   let through = asked &&
     entries.find((b) => b.entity.eid == comp(asked!, ASK)?.through)
   let input = entries.findLast(given)
-  let prior = asked && (open.length || !input ||
-      seqOf(input) <= seqOf(through ?? asked))
+  let prior = asked && comp(asked, ENTRY)?.session == session &&
+      (open.length || !input ||
+        seqOf(input) <= seqOf(through ?? asked))
     ? asked
     : undefined
   if (deps.selectUsing && !original) {
@@ -2420,6 +2429,7 @@ export let react = async (
   // The meter line (./meter.ts) always travels beside the transcript, never
   // in it: it changes every request, and the conversation stays cached.
   let gauge: Item
+  let sentMeter: string
   let summarizer = subscription
     ? undefined
     : deps.compactWithCurrent?.(using)
@@ -2453,6 +2463,12 @@ export let react = async (
       metered(g, session, entries, {
         model: served,
         provider: using?.provider,
+        account: using?.account as Eid | undefined,
+        price: (release[PRICE] ?? modelEntity[PRICE] ?? listPrice(modelName)) as
+          | Price
+          | undefined,
+        output: limits.output,
+        now: now(),
         point,
         word: deps.meter,
         over: signed?.over,
@@ -2472,6 +2488,7 @@ export let react = async (
     media = attachments
     dynamic = request ?? []
     moment = (own ?? []).map((item) => message(item, item.from ?? 'the system'))
+    sentMeter = meter
     gauge = message({ kind: 'instruction', text: meter }, 'the system')
   } catch (error) {
     if (error instanceof Stale) throw error
@@ -2744,7 +2761,14 @@ export let react = async (
   // exactly what the model was offered and told.
   let offer = req.tools.length ? sha256(JSON.stringify(req.tools)) : ''
   let told = req.instructions ? toldRow(req.instructions) : undefined
-  let ask = unfinished && executor ? unfinished : line({
+  let grade = served?.grade ?? using?.grade
+  let turnMeter: Record<string, Comp> = g.vocab.comp('turn_meter')
+    ? {
+      turn_meter: { text: sentMeter, ...grade ? { grade: String(grade) } : {} },
+    }
+    : {}
+  let ask = unfinished && executor ? { ...unfinished, ...turnMeter } : line({
+    ...turnMeter,
     [ASK]: {
       to: modelEid,
       through: newest.entity.eid,
@@ -2816,7 +2840,9 @@ export let react = async (
   // helpers whose refusals were already in (T-137585). An ask resumed from its
   // own boundary keeps it, and only a stop ends it.
   if (await moved(g, session, seen)) {
-    if (ask != unfinished) return react(g, session, deps)
+    if (!unfinished || ask.entity.eid != unfinished.entity.eid) {
+      return react(g, session, deps)
+    }
     if (await currentStatus(g, session) == 'stopped') return current()
   }
   let pending = entries.filter((b) => b.provisional && b.ask).map((b) => ({

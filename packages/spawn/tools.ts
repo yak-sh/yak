@@ -457,8 +457,6 @@ export let runs = (
         )
       }
       let effort = str(args.effort)
-      // Forced work is realtime: it may start over pace, never past a limit.
-      let realtime = args.force === true
       let work = (str(args.work) || 'code') as Work
       let grade = (str(args.tier) || str(args.grade) || WORK[work]) as Grade
       let routed = !provider && !model
@@ -469,6 +467,8 @@ export let runs = (
       let session = uuid()
       let parent = str(comp(call, ENTRY)?.session) || str(who(call)?.via)
       let owner = parent ? await one(graph, parent) : undefined
+      // A session starting a child cannot make it realtime with force.
+      let realtime = args.force === true && !owner?.session
       let speaker = owner?.session ? await actorOf(graph, parent) : undefined
       // Snapshot the task body into the request: the task is the brief, even
       // for a provider that has no graph tools in its own context. Every ask

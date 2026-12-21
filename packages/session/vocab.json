@@ -150,6 +150,28 @@
         }
       }
     },
+    "turn_meter": {
+      "$id": "urn:uuid:d27cfa46-b385-4e88-9d81-7c4f4253fc04",
+      "component": true,
+      "journal": false,
+      "embed": false,
+      "type": "object",
+      "description": "on an ask: the budget awareness delivered with this request. A delegation call's source links to the meter the deciding model saw, not the tree as it looks later",
+      "properties": {
+        "text": {
+          "$id": "urn:uuid:092b4da3-2d63-49c3-b155-068f5d1a941c",
+          "type": "string",
+          "stamped": true,
+          "description": "the meter and budget goal sent to the model"
+        },
+        "grade": {
+          "$id": "urn:uuid:27a38f22-7e84-417c-ac43-ec562e061600",
+          "type": "string",
+          "stamped": true,
+          "description": "tier of the model asked, where known"
+        }
+      }
+    },
     "context_parts": {
       "$id": "urn:uuid:473dea01-99f7-4202-9c46-82fd61fe4217",
       "component": true,

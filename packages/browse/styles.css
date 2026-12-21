@@ -1965,6 +1965,17 @@ a[data-ref]:hover {
 .Session_Stop:hover {
   border-color: var(--negative);
 }
+/* A session's budget snapshot wraps without taking room in its sticky bar. */
+.Session_Budget {
+  font-size: var(--small);
+  color: var(--muted);
+  padding: var(--half-gap) var(--gap);
+}
+.Session_BudgetText {
+  margin: var(--half-gap) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 /* Facts and unordered diagnostics fold behind one muted line. */
 .Session_Facts,
 .Session_Diagnostics {
@@ -1982,7 +1993,7 @@ a[data-ref]:hover {
 .Session_Gist::after {
   content: ' ▸';
 }
-:is(.Session_Facts, .Session_Diagnostics)[open] .Session_Gist::after {
+:is(.Session_Facts, .Session_Diagnostics, .Session_Budget)[open] .Session_Gist::after {
   content: ' ▾';
 }
 .Session_Kv {

@@ -10,7 +10,15 @@ import { Time } from '@yaks/ui'
 /** @jsxImportSource react */
 import { domainBundle } from '../../domain-host.tsx'
 import { useJob, useModel, useReference, useRepoUrl } from '../subscriptions.ts'
-import { awake, EID, type Ent, idOf, kilo, type LogRow } from '../../types.ts'
+import {
+  awake,
+  EID,
+  type Ent,
+  idOf,
+  kilo,
+  type LogRow,
+  vocab,
+} from '../../types.ts'
 import { ent, findEid, mutate, retrySubscription, uuid } from '../../live.ts'
 import { graphLog } from '../../entry_log.ts'
 import { doing as running } from '@yaks/tools/title'
@@ -59,6 +67,8 @@ let Frame = block('div', 'Session', {
   Head: 'div',
   Summary: 'div',
   Context: 'span',
+  Budget: 'details',
+  BudgetText: 'p',
   Stop: 'button',
   Body: 'div',
   References: 'details',
@@ -90,6 +100,8 @@ let {
   Head,
   Summary,
   Context,
+  Budget,
+  BudgetText,
   Stop,
   Body: Panel,
   References,
@@ -353,6 +365,25 @@ export let SessionSummary = ({ e, gist }: { e: Ent; gist: string }) => {
 
 export let SessionContext = ({ tokens }: { tokens?: number }) =>
   tokens ? <Context>{kilo(tokens)} context</Context> : null
+
+/** The newest budget snapshot, exactly as the turn received it. */
+export let SessionBudget = ({ eid }: { eid: string }) => {
+  let read = useQueryResult(
+    `.entry.session=${eid}&.turn_meter&.order=-entry.seq&.limit=1&.fields=turn_meter.text`,
+    !!vocab.prop('turn_meter', 'text'),
+    true,
+  )
+  let row = read.ready && read.eids.length ? ent(read.eids[0]) : undefined
+  let text = (row?.turn_meter as { text?: string } | undefined)?.text
+  return text
+    ? (
+      <Budget>
+        <Gist>Budget at latest request</Gist>
+        <BudgetText>{text}</BudgetText>
+      </Budget>
+    )
+    : null
+}
 
 export let SessionDiagnostics = ({
   stderr,
@@ -711,6 +742,7 @@ export let Session = (
           </Stop>
         )}
       </Head>
+      {web && !embedded(e) && <SessionBudget eid={e.eid} />}
       <SessionRelated eid={e.eid} />
       <Panel>
         {/* markdown, its markup kept as words by @yaks/markdown — as with a task body */}
