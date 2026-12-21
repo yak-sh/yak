@@ -27,6 +27,8 @@ export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
         'doc',
         'content',
         'entry',
+        'call',
+        'result',
         'delivery',
         'occurrence',
         'operator_watch',

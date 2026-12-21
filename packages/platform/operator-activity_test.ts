@@ -1,7 +1,7 @@
 import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { titledWatch, watchRecords } from './operator-watches.ts'
-import { operatorActivity } from './operator-activity.ts'
+import { activitySource, operatorActivity } from './operator-activity.ts'
 
 let person = mint()
 let approval = `#${mint()}&.operator_approval&?verified&?declined`
@@ -187,4 +187,23 @@ test('Activity omits a request that got only the listening marker, not a failed 
     broke.entity.eid,
     'failed',
   ]])
+})
+
+test('activity_read returns the value a tool recorded on settled work', async () => {
+  let eid = mint()
+  let seen: string[] = []
+  let tool = activitySource({
+    get: (_ids: string[], comps: string[]) => {
+      seen = comps
+      return Promise.resolve([
+        {
+          entity: { eid },
+          result: { call: mint(), value: { sources: [['Spokeo', 'blocked']] } },
+        },
+      ])
+    },
+  } as never)
+  let out = await tool.run({ id: eid }, {} as never)
+  equal(seen.includes('result'), true)
+  equal(String(out).includes('Spokeo'), true)
 })
