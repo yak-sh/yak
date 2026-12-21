@@ -1,5 +1,4 @@
-/** The frame around an Operator conversation beside a page: an app's
- * thread, or the person's whole conversation beside a tab they lend. @module */
+/** The person's Operator conversation beside an app or a tab they lend. @module */
 import { createElement as h, type ReactNode } from 'react'
 import {
   Button,

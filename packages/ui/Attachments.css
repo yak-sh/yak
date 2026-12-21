@@ -12,8 +12,10 @@
 .Attachments > * {
   flex: none;
 }
-/* A person's own, on their side: the row's right edge at their bubble's. */
+/* Sent files wrap on the person's side, where all of them can be seen. */
 .Attachments-end {
+  flex-wrap: wrap;
+  overflow-x: visible;
   width: fit-content;
   max-width: 85%;
   margin-left: auto;

@@ -1,6 +1,6 @@
 /**
  * Pictures and files side by side, in a row that scrolls sideways when they
- * run out of room, each a `Picture` (an `Image`) or a `File` (its `Kind`
+ * run out of room (or wraps when aligned at the end), each a `Picture` (an `Image`) or a `File` (its `Kind`
  * and `Name`), linking to its original when given its `href`. A `Frame`
  * shows a file of words as it is, where it is named. `Attachments-held`
  * is files held to send, not sent yet (a message box's): small, each with its
@@ -111,6 +111,20 @@ export let specimens = (): Specimen[] => [
         h(Attachments.Image, { alt: 'Attached image', src: PICTURE }),
       ),
       h(Attachments.Link, { href: '#' }, 'Download'),
+    ),
+  ],
+  [
+    'Attachments-end, three pictures',
+    h(
+      Attachments,
+      { mod: 'end' },
+      ...[1, 2, 3].map((n) =>
+        h(
+          Attachments.Picture,
+          { href: PICTURE, key: n },
+          h(Attachments.Image, { alt: `Photo ${n}`, src: PICTURE }),
+        )
+      ),
     ),
   ],
   [

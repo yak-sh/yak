@@ -625,10 +625,9 @@ export let mountTalk = (
     /** the task the page shows, once it shows one */
     task: () => held?.task,
     /** Most recent reply associated with an app, for its unread indicator. */
-    latestReply: (slug: string) =>
-      held?.lines.findLast((line) =>
-        !line.transient && line.chat?.to && line.chat.app == slug
-      )?.id,
+    latestReply: () =>
+      held?.lines.findLast((line) => !line.transient && !line.mine && !line.is)
+        ?.id,
     /** whether the conversation is at work */
     working: () => !!held?.pending,
     /** what the yak beside the box shows */
@@ -643,10 +642,11 @@ export let mountTalk = (
         now?: string
         doing?: string
         caption?: string
+        writing?: boolean
       },
     ) => {
       if (!held || o.task != held.task || !o.lines) return
-      typing = !!o.caption && typing
+      typing = !!(o.caption || o.writing) && typing
       let next = heard(held, o.lines)
       let written = typingAt(held.task)
       held = {

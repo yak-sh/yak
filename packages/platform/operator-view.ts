@@ -295,9 +295,12 @@ export let touched = (
   names: Names,
   from: number,
   seen: Seen = {},
+  finalized?: ReadonlySet<string>,
 ): Line[] => {
   let ids = new Set(
-    entries.filter((b) => Number(comp(b, 'entry')?.seq ?? 0) > from)
+    entries.filter((b) =>
+      Number(comp(b, 'entry')?.seq ?? 0) > from || finalized?.has(b.entity.eid)
+    )
       .map((b) => b.result ? String(comp(b, 'result')!.call) : b.entity.eid),
   )
   return lines(entries, names, seen).filter((l) =>
@@ -598,12 +601,20 @@ let firstSaid = (text: string) =>
  * equal(aloud([...call(1, 'write'), reply], names, 2), ['Done. Warmer now.'])
  * ```
  */
-export let aloud = (entries: Bundle[], names: Names, from: number) => {
+export let aloud = (
+  entries: Bundle[],
+  names: Names,
+  from: number,
+  finalized?: ReadonlySet<string>,
+) => {
   let calls = new Map(
     entries.filter((b) => b.call).map((b) => [b.entity.eid, comp(b, 'call')!]),
   )
   return entries.flatMap((b) => {
-    if (Number(comp(b, 'entry')?.seq ?? 0) <= from) return []
+    if (
+      Number(comp(b, 'entry')?.seq ?? 0) <= from &&
+      !finalized?.has(b.entity.eid)
+    ) return []
     let body = String(comp(b, 'content')?.body ?? '')
     if (b.reasoning || b.failed || b.exception || b.refusal) return []
     if (b.output && !b.notice && body.trim()) return [firstSaid(body)]
@@ -632,14 +643,20 @@ export let frame = (
   seen: Seen = {},
   line?: HelperLine,
   stands: Bundle[] = entries,
+  finalized?: ReadonlySet<string>,
 ) => ({
   operator: {
     task,
-    lines: wire(touched(entries, names, from, seen), entries, seen, names),
+    lines: wire(
+      touched(entries, names, from, seen, finalized),
+      entries,
+      seen,
+      names,
+    ),
     changed: changed(entries, from),
     worked: worked(entries, from),
     started: started(entries, from),
-    said: aloud(entries, names, from),
+    said: aloud(entries, names, from, finalized),
     ...doingNow(stands, names),
     ...line ? { helping: line } : {},
   },

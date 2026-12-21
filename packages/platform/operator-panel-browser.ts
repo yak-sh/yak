@@ -59,8 +59,7 @@ type Asking = {
 export type Panel = {
   at: string
   ticket: string
-  /** the app whose thread it shows; none for the person's whole
-   * conversation, beside a tab their browser lends (`lent`) */
+  /** the app the panel sits over, if any */
   app?: App
   parentOrigin: string
   /** its parent is a browser extension beside any web page, whose page it
@@ -80,7 +79,8 @@ type ReplyStep = { task: string; at?: string; refresh?: boolean; go?: Go[] }
 
 type Talk = {
   task: () => string | undefined
-  latestReply: (app?: string) => string | undefined
+  from: () => string | undefined
+  latestReply: () => string | undefined
   heard: (step: ReplyStep) => void
   hearing: (heard: Hearing[]) => void
   read: (html: string) => string[]
@@ -147,7 +147,7 @@ export type PanelParts = {
       fold: { line: string; chat?: string; before?: string },
       signal: AbortSignal,
     ) => Promise<unknown>
-    threaded?: { root: string; app: App; onlyApp: true }
+    threaded?: { root: string; app?: App }
   }) => Talk
 }
 
@@ -174,14 +174,16 @@ export let mountPanel = (
   let problem = element('[data-panel-problem]')
   let form = element<HTMLFormElement>('#ask')
   let ask = element('[data-ask]')
-  let seenKey = `yaks:operator-panel-read:${space}:${person}:${app?.slug ?? ''}`
+  let seenKey = `yaks:operator-panel-read:${space}:${person}:${root}`
   let shown = false
   let seen = ''
   try {
     seen = sessionStorage.getItem(seenKey) ?? ''
   } catch { /* storage is optional */ }
   let gotBaseline = !!seen
-  let captureKey = seenKey + ':context'
+  let captureKey = `yaks:operator-panel-read:${space}:${person}:${
+    app?.slug ?? ''
+  }:context`
   let lastCapture: Capture | undefined
   try {
     lastCapture = JSON.parse(sessionStorage.getItem(captureKey) ?? 'null') ??
@@ -282,7 +284,7 @@ export let mountPanel = (
       connect: (address) => lent.connect(address, protocols(ticket)),
     })
   let newest = () => {
-    let latest = talk.latestReply(app?.slug)
+    let latest = talk.latestReply()
     let unread = !!latest && gotBaseline && latest != seen
     if (!gotBaseline || shown) {
       gotBaseline = true
@@ -316,12 +318,17 @@ export let mountPanel = (
       `${what} could not be read: ${response.status} ${said.slice(0, 500)}`,
     )
   }
+  let range = (before?: string): Record<string, string> => {
+    if (before) return { before }
+    let from = talk.from()
+    return from == null ? {} : { from }
+  }
   let unfold = async (
     { line, chat, before }: { line: string; chat?: string; before?: string },
     opening: AbortSignal,
   ) =>
     (await talked(
-      { line, ...chat ? { chat } : {}, ...before ? { before } : {} },
+      { line, ...chat ? { chat } : {}, ...range(before) },
       'This reply',
       opening,
     )).lines
@@ -332,7 +339,7 @@ export let mountPanel = (
       do {
         again = false
         changed = []
-        let got = await talked({}, 'The Operator chat')
+        let got = await talked(range(), 'The Operator chat')
         standing = got.standing
         if (got.html) talk.read(got.html)
         problem.hidden = true
@@ -361,7 +368,7 @@ export let mountPanel = (
     older: async (before, reading) =>
       (await talked({ before }, 'Earlier lines of the Operator chat', reading))
         .html,
-    ...app ? { threaded: { root, app, onlyApp: true } } : {},
+    threaded: { root, app },
   })
   // The message being sent: its form, and the page it carries once read.
   let submission:
@@ -578,10 +585,10 @@ export let mountPanel = (
       }
       if (step?.task == root) movePage(step.go)
     }
-    talk.hearing(told.captions.filter((c) => mine(c.app)))
+    talk.hearing(told.captions)
     let mark = told.writingChat
-    if (!told.typing || !mark) return void (writing = '')
-    if (mark.root != root || !mine(mark.app) || told.typing == writing) {
+    if (!told.typing) return void (writing = '')
+    if ((mark?.root ?? told.writing) != root || told.typing == writing) {
       return
     }
     let text = writing = told.typing

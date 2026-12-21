@@ -258,9 +258,74 @@ export let personalMarks = async (
   return marks
 }
 
+// A page can add older app messages to its newest window. Only a contiguous
+// run back to an input (or a scheduled turn) establishes what an ask answers.
+let inputBoundary = (b: Bundle) =>
+  !!scheduledNotice(b) || !!b.intake && !b.system && !b.notice
+
+let entryFields = [
+  'entry',
+  'intake',
+  'content',
+  'channel',
+  'operator_channel',
+  'operator_call',
+  'system',
+  'notice',
+]
+
+let replyInputs = async (
+  g: Pick<Graph, 'get'> & Partial<Pick<Graph, 'read'>>,
+  byId: Map<string, Bundle>,
+  sources: string[],
+) => {
+  let fill = async (ids: string[], fields: string[]) => {
+    let missing = [...new Set(ids)].filter((id) => !byId.has(id))
+    if (!missing.length) return
+    for (let b of await g.get(missing, fields)) byId.set(b.entity.eid, b)
+  }
+  await fill(sources, ['ask'])
+  let ends = [
+    ...new Set(sources.flatMap((id) => {
+      let through = part(byId.get(id), 'ask')?.through
+      return typeof through == 'string' ? [through] : []
+    })),
+  ]
+  await fill(ends, entryFields)
+  let positions = new Map([...byId.values()].flatMap((b) => {
+    let e = part(b, 'entry')
+    return e?.session && typeof e.seq == 'number'
+      ? [[`${e.session}:${e.seq}`, b] as const]
+      : []
+  }))
+  let found = await Promise.all(ends.map(async (id) => {
+    let { session, seq } = part(byId.get(id), 'entry') ?? {}
+    if (typeof session != 'string' || typeof seq != 'number') return
+    for (let at = seq;; at--) {
+      let b = positions.get(`${session}:${at}`)
+      if (!b) break
+      if (inputBoundary(b)) return [id, b] as const
+      if (at <= 1) return
+    }
+    if (!g.read) return
+    let [last] = await g.read(
+      line`.entry.session=${session}&.entry.seq<=${seq}&((.intake&!system&!notice)|.channel.name=wake,subscription|.operator_channel.channel=wake,subscription)&.order=-entry.seq&.limit=1&.fields=${entryFields}`,
+    )
+    return last ? [id, last] as const : undefined
+  }))
+  let through = new Map(found.flatMap((item) => item ? [item] : []))
+  return (source: string) => {
+    let end = part(byId.get(source), 'ask')?.through
+    let input = typeof end == 'string' ? through.get(end) : undefined
+    if (!input?.intake || scheduledNotice(input)) return
+    byId.set(input.entity.eid, input)
+    return input.entity.eid
+  }
+}
+
 /** Message and reply labels for a bounded read of one conversation. */
 export let chatMarks = async (
-  g: Pick<Graph, 'get'>,
+  g: Pick<Graph, 'get'> & Partial<Pick<Graph, 'read'>>,
   entries: Bundle[],
   apps?: ChatApps,
 ): Promise<Record<string, ChatMark>> => {
@@ -287,31 +352,25 @@ export let chatMarks = async (
   // inputs had arrived when the answer started.
   // A step of the work (a call, a helper started by one) answers the same
   // inputs as the ask that made it.
-  let through = new Map<string, string>()
+  let source = (b: Bundle) =>
+    part(b, 'call')?.source ??
+      (b.output && !b.notice && !b.reasoning ? part(b, 'output')?.source : null)
+  let answers = await replyInputs(
+    g,
+    byId,
+    entries.flatMap((b) => {
+      let id = source(b)
+      return typeof id == 'string' ? [id] : []
+    }),
+  )
   let work = new Map<string, string>()
-  let last: string | undefined
-  let answers = (ask: unknown) =>
-    through.get(String(part(byId.get(String(ask)), 'ask')?.through))
   for (let b of entries) {
-    if (scheduledNotice(b)) last = undefined
-    else if (b.intake && !b.system && !b.notice) last = b.entity.eid
-    if (last) through.set(b.entity.eid, last)
-    let step = b.call && answers(part(b, 'call')?.source)
-    if (step) work.set(b.entity.eid, step)
-    if (!b.output || b.notice || b.reasoning) continue
-    let to = answers(part(b, 'output')?.source)
-    if (to) replies.set(b.entity.eid, to)
+    let id = source(b)
+    let to = typeof id == 'string' ? answers(id) : undefined
+    if (to) (b.call ? work : replies).set(b.entity.eid, to)
   }
   let outside = [...new Set(replies.values())].filter((id) => !byId.has(id))
-  let originals = await g.get(outside, [
-    'entry',
-    'intake',
-    'content',
-    'channel',
-    'operator_channel',
-    'operator_call',
-    'system',
-  ])
+  let originals = await g.get(outside, entryFields)
   for (let b of originals) byId.set(b.entity.eid, b)
   let inputs = [...byId.values()]
   let requests = await requestsOf(g, inputs, ['operator_request', 'doc'])

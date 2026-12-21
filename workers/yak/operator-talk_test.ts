@@ -355,6 +355,35 @@ test('a reply as it is written is drawn as a settled reply, until its step lands
   equal(p.rows(), rowsOf(talk(task, [asked, answer], names)))
 })
 
+test('a helper update keeps the parent reply visible until its own final frame', () => {
+  let chat = {
+    asked: { app: 'recipes' },
+    answer: { app: 'recipes', to: 'asked' },
+  }
+  using p = page(
+    [asked],
+    undefined,
+    undefined,
+    undefined,
+    'new',
+    chat,
+    'inside',
+  )
+  p.talk.typed('It is the **lentil** soup.', chat.answer)
+  p.talk.heard({
+    task: 'task-1',
+    lines: { lines: [], entries: [], helpers: [], offers: {}, tools: {} },
+    now: 'Thinking…',
+    doing: 'thinking',
+    writing: true,
+  })
+  equal(p.box.querySelector('.Transcript_Reply strong')?.textContent, 'lentil')
+  equal(p.box.querySelector('[data-now]'), null)
+  p.talk.heard(frame('task-1', [asked, answer], names, 1, { chat }).operator)
+  equal(p.box.querySelectorAll('.Transcript_Reply strong').length, 1)
+  equal(p.box.querySelector('#row-answer strong')?.textContent, 'lentil')
+})
+
 test('Stop takes effect at once, and is put back when it fails', () => {
   using p = page([asked, call])
   let undo = p.talk.stopped()

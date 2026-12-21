@@ -78,6 +78,7 @@ import {
   titleAt,
 } from '@yaks/platform/operator-root'
 import { inputOf } from '@yaks/session/intake'
+import { attemptState, seqOf } from '@yaks/session/status'
 import {
   attachmentId,
   drawnFiles,
@@ -1797,6 +1798,42 @@ export let conversationOf = async (
   }
 }
 
+// Streaming allocates an output row before its ask finishes, then edits that
+// same sequence number. Keep those rows out of incremental frames until the
+// ask releases them; fetch older deferred rows by identity if the tail moved.
+let replyRows = async (
+  store: Store,
+  entries: Bundle[],
+  deferred?: ReadonlySet<string>,
+) => {
+  let byId = new Map(entries.map((b) => [b.entity.eid, b]))
+  let missing = [...deferred ?? []].filter((eid) => !byId.has(eid))
+  let rows = missing.length
+    ? [
+      ...entries,
+      ...await filled(store, missing.map((eid) => ({ entity: { eid } }))),
+    ].sort((a, b) => seqOf(a) - seqOf(b))
+    : entries
+  let sourceOf = (b: Bundle) =>
+    b.stream_item ? comp(b, 'output')?.source : undefined
+  let sources = new Set(rows.flatMap((b) => {
+    let source = sourceOf(b)
+    return typeof source == 'string' && !byId.has(source) ? [source] : []
+  }))
+  if (sources.size) {
+    let asks = await store.g.get([...sources], ['attempt', 'interrupted'])
+    for (let b of asks) byId.set(b.entity.eid, b)
+  }
+  let pending = new Set(
+    rows.filter((b) => {
+      let source = sourceOf(b)
+      let ask = typeof source == 'string' ? byId.get(source) : undefined
+      return ask && attemptState(ask) == 'inflight'
+    }).map((b) => b.entity.eid),
+  )
+  return { rows: rows.filter((b) => !pending.has(b.entity.eid)), pending }
+}
+
 /**
  * What a session's step changed, as its conversation's frame for the page's
  * socket: the lines past `from` (by `entry.seq`, the last 30 when unknown),
@@ -1816,6 +1853,7 @@ export let frameOf = async (
   opens?: string,
   threaded = false,
   space = '',
+  deferred?: ReadonlySet<string>,
 ) => {
   let [row] = await store.g.read(
     q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet,operator_session.person,fork.request,stalled.fault`,
@@ -1824,9 +1862,10 @@ export let frameOf = async (
   // Every session is read from its own newest lines, and those past the
   // frame before.
   let entries = await linesOf(store, session, TAIL, from)
-  let seq = Math.max(
-    0,
-    ...entries.map((b) => Number(comp(b, 'entry')?.seq ?? 0)),
+  let seq = Math.max(0, ...entries.map(seqOf))
+  let { rows, pending } = await replyRows(store, entries, deferred)
+  let finalized = new Set(
+    [...deferred ?? []].filter((eid) => !pending.has(eid)),
   )
   let go = await moveApps(
     store,
@@ -1841,8 +1880,8 @@ export let frameOf = async (
   // helpers are drawn with what each was told inside.
   let own = async (line?: HelperLine) => {
     let since = from ?? seq - 30
-    let changed = entries.filter((b) =>
-      Number(comp(b, 'entry')?.seq ?? 0) > since
+    let changed = rows.filter((b) =>
+      seqOf(b) > since || finalized.has(b.entity.eid)
     )
     let calls = new Set(
       changed.flatMap((b) =>
@@ -1863,7 +1902,7 @@ export let frameOf = async (
       from,
       frame(
         await keyOf(store, session),
-        entries,
+        rows,
         names,
         since,
         {
@@ -1881,7 +1920,7 @@ export let frameOf = async (
             ? {
               chat: await chatMarks(
                 store.g,
-                entries,
+                rows,
                 appLabels(store.chatApps),
               ),
             }
@@ -1893,12 +1932,13 @@ export let frameOf = async (
         },
         line,
         stands,
+        finalized,
       ),
     )
   }
   let parent = String(comp(row, 'spawned')?.parent ?? '')
   if (!parent || comp(row, 'spawned')?.quiet != null) {
-    return { seq, go, frame: await own() }
+    return { seq, go, pending, frame: await own() }
   }
   let call = comp(row, 'spawned')?.call as string | undefined
   // What a helper was told changes only at an ask: only then is the step
@@ -1944,6 +1984,7 @@ export let frameOf = async (
   return {
     seq,
     go,
+    pending,
     frame: hushed(
       from,
       helperFrame(
@@ -2132,7 +2173,7 @@ export let operatorFrames = (
   named: Named = nameless,
   place: () => Promise<Opens> = () => Promise.resolve({}),
 ) => {
-  let told = new Map<string, number>()
+  let told = new Map<string, { seq: number; pending: ReadonlySet<string> }>()
   // The replies being written, by session: whose, in which conversation,
   // and their words so far.
   let replies = new Map<
@@ -2207,7 +2248,7 @@ export let operatorFrames = (
       )
       : []
   }
-  // A step's frame on each of `watches`, ending the reply it wrote.
+  // A step's frame on each of `watches`, ending only its finalized reply.
   let step = (
     watches: Watch[],
     frame: Record<string, unknown>,
@@ -2220,12 +2261,28 @@ export let operatorFrames = (
         w.missed = true
         continue
       }
-      let end = caption ? [] : ending(w, session)
+      let end = session ? ending(w, session) : []
+      let reply = w.typing && replies.get(w.typing.session)
+      let writing = reply &&
+        (reply.task == frame.task || reply.writingChat?.root == frame.task)
       w.n++
       let onward = go?.filter((move) => !covers(w.standing, move.at))
       send(w, {
         bundles: [row(w, {
-          step: onward?.length ? { ...frame, go: onward } : frame,
+          step: writing || onward?.length
+            ? {
+              ...frame,
+              ...writing ? { writing: true } : {},
+              ...onward?.length ? { go: onward } : {},
+            }
+            : frame,
+          ...reply
+            ? {
+              writing: reply.task,
+              writingChat: reply.writingChat,
+              turns: reply.turns,
+            }
+            : {},
         })],
         ...end.length ? { transient: end } : {},
         ...clearCaption(w, caption),
@@ -2396,22 +2453,28 @@ export let operatorFrames = (
     tell: (session: string, caption?: string) =>
       inOrder(async () => {
         if (caption) captions.delete(caption)
-        else replies.delete(session)
+        let before = told.get(session)
         let watches = await ownersOf(session)
-        if (!watches.length) return
+        if (
+          !watches.length && !replies.has(session) && !before?.pending.size
+        ) return
         let { called, opens, threaded, slug } = await place()
         let made = await frameOf(
           store,
           session,
-          told.get(session),
+          before?.seq,
           named,
           called,
           opens,
           threaded,
           slug,
+          before?.pending,
         )
         if (!made) return
-        told.set(session, made.seq)
+        let { seq, pending } = made
+        told.set(session, { seq, pending })
+        let ended = !caption && !pending.size
+        if (ended) replies.delete(session)
         // Each page keeps the frame for the conversation it shows: a helper's
         // step goes to the conversation that started it and to its own, each
         // saying where the session stands after it.
@@ -2424,7 +2487,7 @@ export let operatorFrames = (
           step(
             watches,
             once({ ...frame.operator, at, ...caption ? { caption } : {} }),
-            session,
+            ended ? session : undefined,
             made.go,
             caption,
           )
@@ -3133,14 +3196,13 @@ export let operatorRequest = async (
     let id = String(args.id ?? ''), at = Number(args.file)
     let [row] = await store.g.get([id])
     let session = comp(row, 'entry')?.session
-    if (typeof args.app == 'string' && row) {
+    if (held.contentApp && row) {
       let request = comp(
         row.operator_request ? row : await chatRequest(store.g, row),
         'operator_request',
       )
-      let belongs = held.contentApp
-        ? request?.channel == CONTENT_CHAT && request.about == held.contentApp
-        : request?.channel == 'chat' && request.app == args.app
+      let belongs = request?.channel == CONTENT_CHAT &&
+        request.about == held.contentApp
       if (!belongs) {
         return Response.json({ message: 'That attachment is missing.' }, {
           status: 404,

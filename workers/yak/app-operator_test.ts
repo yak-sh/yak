@@ -664,12 +664,24 @@ test('the app’s browser session opens its platform frame and sends into the sa
     redirect: 'manual',
   })
   let otherFrame = new URL(other.headers.get('location')!)
-  let outside = await k.at(frame.hostname, image, {
-    headers: {
-      authorization: 'Bearer ' + otherFrame.searchParams.get('ticket'),
-    },
-  })
-  assertEquals(outside.status, 404)
+  let otherHeaders = {
+    authorization: 'Bearer ' + otherFrame.searchParams.get('ticket'),
+  }
+  let otherPanel = await k.at(
+    otherFrame.hostname,
+    otherFrame.pathname + otherFrame.search,
+    { headers: embedded },
+  )
+  assertStringIncludes(await otherPanel.text(), 'Make it June.')
+  let otherTalk = await k.at(
+    otherFrame.hostname,
+    otherFrame.pathname + '?talk=1',
+    { headers: otherHeaders },
+  )
+  assertStringIncludes((await otherTalk.json()).html, 'Make it June.')
+  let outside = await k.at(frame.hostname, image, { headers: otherHeaders })
+  assertEquals(outside.status, 200)
+  assertEquals(new Uint8Array(await outside.arrayBuffer()), snapshot)
   let talk = await k.at(frame.hostname, frame.pathname + '?talk=1', { headers })
   assertEquals(talk.status, 200)
   let html = (await talk.json()).html

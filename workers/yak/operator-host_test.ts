@@ -2,7 +2,9 @@
 // (operator-host.ts `conversationOf`), read from a store in memory.
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
+import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
+import type { Lines } from '@yaks/platform/operator-draw'
 import { covers } from '@yaks/platform/operator-talk'
 import { conversationOf, operatorFrames, standingAt } from './operator-host.ts'
 import { operatorMemory, talking } from './operator-testing.ts'
@@ -154,4 +156,169 @@ test('an intake failure survives reopening without app labels, and ends the wait
   )
   equal(shown.querySelector('[data-pending]'), null)
   equal(JSON.stringify([page.lines(), page.html]).includes('Private'), false)
+})
+
+let quoted = operatorMemory()
+let conversation = crypto.randomUUID()
+let requestFor = (app: string, body: string) => {
+  let eid = crypto.randomUUID()
+  return {
+    entity: { eid },
+    operator_request: {
+      person,
+      space,
+      session: conversation,
+      channel: 'chat',
+      app,
+    },
+    doc: { body },
+  }
+}
+let oldGive = requestFor('give', 'The back-link says Edit your gift.')
+let website = requestFor('website', 'Report the event URLs as feedback.')
+let input = (request: ReturnType<typeof requestFor>) => ({
+  entity: { eid: inputOf(request.entity.eid) },
+  entry: { session: conversation },
+  intake: { item: request.entity.eid },
+  content: request.doc,
+})
+let work = (comps: object) => ({
+  entity: { eid: crypto.randomUUID() },
+  entry: { session: conversation },
+  ...comps,
+})
+let through = work({
+  reasoning: {},
+  output: {},
+  content: { body: 'The feedback was sent.' },
+})
+let asks = work({
+  ask: { through: through.entity.eid },
+  attempt: { state: 'completed' },
+})
+let response = work({
+  output: { source: asks.entity.eid },
+  content: { body: 'I sent the clean-URL feedback.' },
+})
+await quoted.g.apply([
+  {
+    entity: { eid: conversation },
+    session: {},
+    operator_session: { person, space },
+  },
+  oldGive,
+  website,
+  input(oldGive),
+  input(website),
+  ...Array.from(
+    { length: TAKE },
+    () => work({ notice: {}, content: { body: 'Internal step' } }),
+  ),
+  through,
+  asks,
+  response,
+], { trusted: true })
+
+test('a reply in a sparse app history still quotes its own turn’s message', async () => {
+  let { html, lines } = await conversationOf(
+    quoted,
+    '/operator',
+    conversation,
+    {
+      app: 'give',
+      root: conversation,
+      threaded: true,
+    },
+  )
+  equal(html.includes('The back-link says Edit your gift.'), true)
+  equal(lines()?.lines.find((line) => line.id == response.entity.eid)?.chat, {
+    app: 'website',
+    quote: website.doc.body,
+    to: input(website).entity.eid,
+    toSeq: 2,
+  })
+})
+
+let streaming = operatorMemory()
+let speaker = crypto.randomUUID(), fork = crypto.randomUUID()
+let record = (session: string, comps: object) => ({
+  entity: { eid: crypto.randomUUID() },
+  entry: { session },
+  ...comps,
+})
+let question = record(speaker, { content: { body: 'Send this as feedback.' } })
+let delegation = record(speaker, {
+  call: { to: crypto.randomUUID(), args: {} },
+})
+let delegated = record(speaker, { result: { call: delegation.entity.eid } })
+let composing = record(speaker, {
+  ask: { through: delegated.entity.eid },
+  attempt: { by: speaker },
+})
+let streamed = record(speaker, {
+  stream_item: { index: 0 },
+  output: { source: composing.entity.eid },
+  content: { body: 'I sent' },
+})
+await streaming.g.apply([
+  {
+    entity: { eid: speaker },
+    session: {},
+    operator_session: { person, space },
+  },
+  question,
+  delegation,
+  delegated,
+  composing,
+  streamed,
+  {
+    entity: { eid: fork },
+    session: {},
+    spawned: { parent: speaker, call: delegation.entity.eid },
+  },
+  record(fork, { content: { body: 'Build the fundraiser checkout.' } }),
+], { trusted: true })
+let liveFrames = operatorFrames(streaming)
+let listener = talking(liveFrames, person, space, speaker)
+await listener.ready()
+
+let latestStep = (task: string) =>
+  listener.steps().findLast((s) => s.task == task)
+let streamLine = () =>
+  (latestStep(speaker)?.lines as Lines | undefined)?.entries
+    .find((b) => b.entity.eid == streamed.entity.eid)
+let ops = (after: number) =>
+  listener.heard.slice(after).flatMap((f) =>
+    (f.transient ?? []).map((t) => t.op)
+  )
+
+test('a helper update preserves a parent’s live reply, replaced once when its existing row is finalized', async () => {
+  let message = 'I sent the feedback.'
+  await liveFrames.typing(speaker, 'I sent')
+  let before = listener.heard.length
+  await liveFrames.tell(fork)
+  equal(latestStep(speaker)?.writing, true)
+  equal(ops(before), [])
+
+  await liveFrames.tell(speaker)
+  equal(latestStep(speaker)?.writing, true)
+  equal(streamLine(), undefined)
+  equal(ops(before), [])
+  await liveFrames.typing(speaker, ' the feedback')
+  equal(ops(before), ['append'])
+  let cursor = latestStep(speaker)?.at
+
+  await streaming.g.apply([
+    { entity: composing.entity, attempt: { by: null } },
+    { entity: streamed.entity, content: { body: message } },
+  ], { trusted: true })
+  await liveFrames.tell(speaker)
+  equal(latestStep(speaker)?.at, cursor)
+  equal(latestStep(speaker)?.writing, undefined)
+  equal(streamLine()?.content, { body: message })
+  equal(ops(before), ['append', 'end'])
+
+  await liveFrames.tell(speaker)
+  equal(streamLine(), undefined)
+  equal(ops(before), ['append', 'end'])
 })

@@ -263,7 +263,8 @@ export let heard = (was: Held, sent: Lines): Held => {
   let lines = [...was.lines]
   let drawn = new Map(drawLines(sent).map((l) => [l.id, l]))
   for (let { id, uses, of, live, chat } of sent.lines) {
-    let theirs = drawn.get(id)?.is == 'theirs'
+    let is = drawn.get(id)?.is
+    let theirs = is == 'theirs'
     // The line it is, or the one it took in, whose place it keeps.
     let was = lines.find((l) => l.id == id) ??
       lines.find((l) => standsFor({ id, of })(l.id))
@@ -272,6 +273,7 @@ export let heard = (was: Held, sent: Lines): Held => {
       at: drawn.get(id)?.at,
       ...drawn.get(id)?.seq == null ? {} : { seq: drawn.get(id)!.seq },
       uses,
+      ...is ? { is } : {},
       ...chat ? { chat } : {},
       ...of ? { of } : {},
       ...was?.mine || theirs ? { mine: true } : {},

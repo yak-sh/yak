@@ -525,7 +525,6 @@ export let operatorAnswer = async (
     let file = await operatorDoor(env, space, who, 'attachment', {
       id: q.get('attachment'),
       file: Number(q.get('file')),
-      ...panel?.app ? { app: panel.app } : {},
     }).catch((e) => e?.status == 404 ? null : Promise.reject(e)) as
       | { name: string; mime: string; address: string }
       | null
@@ -965,11 +964,7 @@ export let operatorAnswer = async (
       headers: { 'cache-control': 'private, no-store' },
     })
   }
-  let appChat = panel
-    ? panel.app ?? null
-    : SLUG.test(q.get('app') ?? '')
-    ? q.get('app')
-    : null
+  let appChat = !panel && SLUG.test(q.get('app') ?? '') ? q.get('app') : null
   // One line of a conversation as data, for a fold the page opens of a line
   // it holds (operator-talk-browser.ts `mountTalk`), with the outside chat
   // the fold opens (`chat`) whole: read from where the page's reads start
@@ -2097,9 +2092,8 @@ let lentSpaces = async (
 }
 
 /** An Operator conversation drawn in a frame without the dashboard around
- * it: an app's thread, or with no app the person's whole conversation, beside
- * a tab their browser lends (`lent`, @yaks/extension), with the spaces they
- * may talk in. */
+ * it: the person's conversation, with the current app as context, or beside
+ * a tab their browser lends (`lent`, @yaks/extension). */
 export let panelPage = async (
   env: Env,
   space: Space,
@@ -2110,14 +2104,7 @@ export let panelPage = async (
   lent = false,
 ): Promise<Response> => {
   let at = managePath('operator', space.slug)
-  let talked = await conversationOf(
-    env,
-    space,
-    who,
-    at,
-    '',
-    app ? { app: app.slug } : {},
-  )
+  let talked = await conversationOf(env, space, who, at, '')
   let here = app ? aboutPath(space.slug, app.slug) : chatPath(space.slug)
   let asking = {
     ...askingAt(env, space, here),
@@ -2154,9 +2141,7 @@ export let panelPage = async (
     null,
     200,
     html(panelView({
-      empty: app
-        ? `No messages about ${app.title} yet.`
-        : `Ask ${space.operator} about the page you’re on.`,
+      empty: `Ask ${space.operator} about the page you’re on.`,
       chat: here,
       composer: asking.voice
         ? [
@@ -3781,7 +3766,7 @@ let hear = (o) => {
   talk.heard(o)
   dates(document)
   reads.heard(o.at)
-  doing(o.caption ? talk.doing() : o.doing)
+  doing(o.caption || o.writing ? talk.doing() : o.doing)
   keepChat()
 }
 // The conversation's row (@yaks/platform/operator-talk): answered whole as
