@@ -25,8 +25,8 @@
 // where no live session holds the task one is started on it with the comment
 // as its first input (./start.ts). It follows neither the session that filed
 // the task nor its project, so the operator is not asked to relay it.
-// A mailbox's `mail_route{from, session}` binds its correspondent's mail to
-// that session, ahead of reply or project routing (./mail-route.ts).
+// A mailbox's `mail_route{from, session}` addresses verified correspondence
+// directly to an operator ahead of ordinary project routing (./mail-route.ts).
 // Otherwise a reply is the old session's while it may still hear it, and the project's
 // once it cannot. The session that wrote a letter hears the answer, wherever
 // the far side sent it, until that session is over (its harness ended it, or

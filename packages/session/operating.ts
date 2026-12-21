@@ -36,6 +36,12 @@ let held = (b: Bundle | undefined, now: number) => {
   return { session, until, fresh: !!session && until > now }
 }
 
+/** The holder of an unexpired operator lock, or no session. */
+export let operatorLock = (b: Bundle | undefined, now: number): Eid => {
+  let lock = held(b, now)
+  return lock.fresh ? lock.session : ''
+}
+
 /**
  * The session holding each of these projects' operator lock, for those whose
  * lock has not lapsed.
@@ -54,8 +60,8 @@ export let holders = async (
   if (!projects.length || !g.vocab.comp(OPERATING)) return new Map()
   let out = new Map<Eid, Eid>()
   for (let b of await g.get(projects, [OPERATING])) {
-    let lock = held(b, now)
-    if (lock.fresh) out.set(b.entity.eid, lock.session)
+    let session = operatorLock(b, now)
+    if (session) out.set(b.entity.eid, session)
   }
   return out
 }

@@ -1445,12 +1445,16 @@ everything at each door.
 
 ## Replies to a session's letters
 
-A mailbox can wear `mail_route{from, session}` to send one person's letters
-directly to their conversation. A letter the receiving edge attributes to `from`
-gains `mail_session{session}` when it is recorded. That session hears it even
-between turns, whether the letter starts a thread or replies to another session.
-The envelope still keeps its mailbox and reply thread, and the project's mail
-task is filed as usual.
+A mailbox can wear `mail_route{from, session}` to deliver one verified
+correspondent's letters directly. If a reply answers a letter sent by a live,
+non-standing operator session wearing the configured session's persona, the
+sending session receives it. Otherwise the operator holding the mailbox
+project's unexpired lock receives it if live, or the configured session receives
+it if no such operator holds the lock.
+
+The letter records this recipient in `mail_session{session}`. The recipient can
+hear it between turns, and the envelope, reply thread, and project mail task are
+unchanged.
 
 A letter without a direct route that answers one a session wrote
 (`mail.reply_to` naming a letter whose `created.via` is that session) is that

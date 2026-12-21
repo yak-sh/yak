@@ -23,7 +23,7 @@ import { ram } from '@yaks/ram'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { taskDoc } from '@yaks/task/vocab'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
-import { test, until } from '@yaks/testing'
+import { clock, test, until } from '@yaks/testing'
 import {
   type Due,
   due,
@@ -36,7 +36,8 @@ import {
   scope,
 } from './bus.ts'
 import { PATH, routes } from './routes.ts'
-import { hear, pending, pendingItems } from './listen.ts'
+import { hear, listen, pending, pendingItems } from './listen.ts'
+import { LEASE, operate } from './operating.ts'
 import { statusOf } from './state.ts'
 import { sessionDoc } from './comp.ts'
 import { sessionDerived, statusComputed } from './status.ts'
@@ -943,6 +944,130 @@ test('a mailbox routes its correspondent’s letters and replies to the named co
   )
   assertEquals(await feed(g, pass), 1)
   assertEquals(await feed(g, pass), 0)
+})
+
+let operatorMail = async () => {
+  let time = clock(Date.now())
+  let fx = effects(vocab)
+  let g = graph({
+    vocab,
+    storage: memory(),
+    plugins: [sessions(), fx],
+    clock: time,
+  })
+  let from = 'owner@example.com', to = 'project@example.com'
+  await g.apply([
+    {
+      entity: { eid: 'mailbox' },
+      project: {},
+      email: { address: to },
+      helper: { grade: 'small' },
+      mail_route: { from: 'owner', session: 'old-conversation' },
+    },
+    { entity: { eid: 'owner' }, person: {}, email: { address: from } },
+    { entity: { eid: 'persona' }, persona: { home: 'mailbox' } },
+    {
+      entity: { eid: 'old-conversation' },
+      session: { persona: 'persona', operator: true, ended: true },
+    },
+    {
+      entity: { eid: 'operator' },
+      session: { persona: 'persona', operator: true },
+    },
+    { entity: { eid: 'duty' }, session: { ended: true } },
+    { entity: { eid: 'previous-operator' }, session: { operator: true } },
+    ...[
+      ['standup', 'operator'],
+      ['brief', 'duty'],
+    ].map(([eid, via]) => ({
+      entity: { eid },
+      deliver: { to: 'owner' },
+      mail: { from: to, message_id: `${eid}@example.com` },
+      $actor: { via },
+    })),
+  ], { trusted: true })
+  let receive = arrived({ graph: g, domain: 'example.com' })
+  let answer = async (thread: string, text: string) => {
+    let eid = `answer-${thread}`
+    await g.apply(
+      await receive({
+        from,
+        to,
+        headers: new Headers({
+          From: from,
+          'Message-ID': `<${eid}@example.com>`,
+          'In-Reply-To': `<${thread}@example.com>`,
+        }),
+      }, { eid, text, vouched: true }),
+    )
+    return eid
+  }
+  let readOnce = async () => {
+    let lines: string[] = []
+    await listen(g, { via: 'operator' }, 'operator', {
+      out: (line) => lines.push(line),
+      every: () =>
+        Promise.reject(new Error('the reply did not reach the listener')),
+      now: time.now,
+      once: true,
+      quiet: 0,
+    })
+    return lines.map((line) => line.split(': ').at(-1)).sort()
+  }
+  return { g, time, answer, readOnce }
+}
+
+let operatorReplies = await operatorMail()
+await operate(
+  operatorReplies.g,
+  null,
+  'operator',
+  ['mailbox'],
+  operatorReplies.time.now(),
+)
+let replies = [
+  [await operatorReplies.answer('standup', 'The standup reply'), 'standup'],
+  [await operatorReplies.answer('brief', 'The news brief reply'), 'brief'],
+]
+
+test('listen once prints replies to the current operator and the ended duty, and marks both', async () => {
+  let { g, readOnce } = operatorReplies
+  assertEquals(await readOnce(), ['The news brief reply', 'The standup reply'])
+  for (let [eid, thread] of replies) {
+    let [row] = await g.get([eid])
+    assertEquals((row.notified as Comp).via, 'operator')
+    assertEquals((row.mail as Comp).target, 'mailbox')
+    assertEquals((row.mail as Comp).reply_to, thread)
+    assertEquals(row.routine, undefined)
+  }
+  assertEquals(await hear(g, null, 'operator', () => {}), 0)
+  assertEquals(await hear(g, null, 'old-conversation', () => {}), 0)
+})
+
+let writerMail = await operatorMail()
+await operate(
+  writerMail.g,
+  null,
+  'previous-operator',
+  ['mailbox'],
+  writerMail.time.now() - LEASE,
+)
+let writerReply = await writerMail.answer('standup', 'Reply to the writer')
+let fallbackReply = await writerMail.answer(
+  'brief',
+  'Reply with no live destination',
+)
+
+test('the operator who wrote the letter hears its reply without a fresh operator lock', async () => {
+  assertEquals(await writerMail.readOnce(), ['Reply to the writer'])
+  let [row] = await writerMail.g.get([writerReply])
+  assertEquals((row.notified as Comp).via, 'operator')
+  assertEquals(
+    (await pending(writerMail.g, 'old-conversation')).map(({ item }) =>
+      item.entity.eid
+    ),
+    [fallbackReply],
+  )
 })
 
 // A decision and an assigned record are correspondence even without a claim.
