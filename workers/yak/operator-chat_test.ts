@@ -1168,7 +1168,7 @@ test('a helper’s page is zoomed in: one line in the bar, the way back out, its
   let self = aside.querySelector('[data-self]')!
   assertEquals(
     self.querySelector('[data-runs]')?.textContent,
-    'yaks.app · Sonnet 5.5',
+    'Sonnet 5.5',
   )
   assertEquals(self.querySelector('[data-fold]'), null)
   assertEquals(self.querySelector('a'), null)
@@ -1195,11 +1195,11 @@ test('a helper’s page is zoomed in: one line in the bar, the way back out, its
       }],
     },
   )
-  let fold = listed.querySelector('[data-helping] [data-fold]')!
   assert(!contentsHidden(listed.querySelector('[data-helpers]')!))
-  assertEquals(fold.hasAttribute('open'), false)
+  // Where it runs and its model share its status line, never a fold.
+  assertEquals(listed.querySelector('[data-helping] [data-fold]'), null)
   assertEquals(
-    fold.querySelector('[data-runs]')?.textContent,
+    listed.querySelector('[data-helping] [data-runs]')?.textContent,
     'Your machine · Sonnet 5.5',
   )
   // What it was asked shows open at the top, marked as the conversation's,

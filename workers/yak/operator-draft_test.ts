@@ -1628,7 +1628,7 @@ test('a helper’s page and its conversation’s aside follow its steps as they 
         text(own, `[data-self] ${at}`),
       ].map((t) => t.replace(/\d+s$/, 'Ns')),
     )
-    // The aside's row says how it stands, then where it runs.
+    // The aside's row says how it stands, and off yaks.app where it runs.
     let says = (page: typeof own, at: string) =>
       text(page, at).replace(/\d+s$/, 'Ns')
     return [
@@ -1636,7 +1636,7 @@ test('a helper’s page and its conversation’s aside follow its steps as they 
         says(theirs, `${row} .Rows_Meta`)
       }`,
       says(theirs, `${row} [data-runs]`),
-    ]
+    ].filter(Boolean)
   }
   let first = drawn()
   let link = theirs.document.querySelector(`${row} a`)?.getAttribute('href')
@@ -1679,7 +1679,6 @@ test('a helper’s page and its conversation’s aside follow its steps as they 
   theirs.leave()
   assertEquals(first, [
     'Running: Import the people CSV · Thinking · Ns',
-    'yaks.app',
   ])
   assertEquals(
     link?.endsWith(`/${helper}`),
@@ -1694,7 +1693,6 @@ test('a helper’s page and its conversation’s aside follow its steps as they 
   assertStringIncludes(running[0], 'Running: ')
   assertEquals(ended, [
     'Done: Import the people CSV · just now',
-    'yaks.app',
   ])
   assertEquals(alike, [
     Array(3).fill('Thinking · Ns'),

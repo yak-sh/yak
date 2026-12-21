@@ -35,7 +35,7 @@ export type Turn = { what: string; since: string }
  * opens, its title, how it stands (nothing yet for a conversation no one
  * has spoken in), its step under way, when it began, when it ended, the
  * line its final reply opens with, what it found or did, and for a helper,
- * where it runs (yaks.app, or a machine by its name) and its model. */
+ * its model and, when it runs off yaks.app, the machine by its name. */
 export type Work = {
   session: string
   href?: string
@@ -126,8 +126,9 @@ export let showing = (doing: Doing, helpers: HelperLine[]): Doing =>
 /** A piece of work as a row, wherever it is drawn: a pip saying how it
  * stands (its word for a screen reader) beside its title in a line, the row
  * opening its page, over what `about` says of it first and, while it works,
- * its step and how long it has taken, or once it ended, how long ago; then what it came to (its recap), where it runs and
- * its model, in lines, or with `fold` (the Helpers box) under a `More`
+ * its step and how long it has taken, or once it ended, how long ago, and
+ * its model (and machine, off yaks.app); then what it came to (its recap),
+ * or with `fold` (the Helpers box) under a `More`
  * fold, closed unless `open`. The page puts a newer drawing of a helper in
  * place of each by its session (`[data-help]`). */
 export let Work = (
@@ -142,14 +143,8 @@ export let Work = (
   let recap = x.recap && !going(x)
     ? h(Rows.Meta, { 'data-recap': '' }, h(MarkdownInline, { source: x.recap }))
     : null
-  let runs = x.runs || x.model
-    ? h(
-      Rows.Meta,
-      { mod: 'line', 'data-runs': '' },
-      [x.runs, x.model].filter(Boolean).join(' · '),
-    )
-    : null
-  let more = recap || runs ? [recap, runs] : null
+  let runs = [x.runs, x.model].filter(Boolean).join(' · ')
+  let more = recap
   let title = [x.standing && h(Mark, { standing: x.standing }), ' ', x.title]
   return h(
     Rows.Item,
@@ -174,6 +169,7 @@ export let Work = (
           x.until && !going(x)
             ? h(Popover.Time, { at: x.until, now })
             : h(Popover.Time, { at: x.since, now, lasting: true }),
+          runs && h('span', { 'data-runs': '' }, runs),
         ].filter(Boolean).flatMap((part, i) => i ? [' · ', part] : [part]),
       ),
     ),

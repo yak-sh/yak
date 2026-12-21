@@ -468,13 +468,14 @@ let helpersBy = async (store: Store, calls: Set<string>): Promise<Helper[]> =>
 // Where a helper runs and its model, from its own rows: the machine its run
 // went to (`operator_machine`) and the model asked of it there; else the
 // model that answered its newest ask, or the one its input names, by its
-// label, on yaks.app, or on its person's machine where that model's provider
-// is the machine (operator-machine.ts `MACHINE`), which answers each step.
+// label. Only a run off yaks.app names where it runs: its person's machine
+// where that model's provider is the machine (operator-machine.ts `MACHINE`),
+// which answers each step.
 let ranOn = async (
   store: Store,
   row: Bundle,
   entries: Bundle[],
-): Promise<{ runs: string; model?: string }> => {
+): Promise<{ runs?: string; model?: string }> => {
   let there = comp(row, 'operator_machine')
   if (there) {
     return {
@@ -500,7 +501,7 @@ let ranOn = async (
     )
     : ''
   return {
-    runs: machine ? 'Your machine' : 'yaks.app',
+    ...machine ? { runs: 'Your machine' } : {},
     ...model ? { model } : {},
   }
 }
