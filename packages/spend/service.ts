@@ -22,6 +22,7 @@ import { sleep } from '@yaks/fp'
 import { recompute } from './day.ts'
 import { after, dayOf, midnight } from './window.ts'
 import { meter, read } from '@yaks/session/usage'
+import { reveal, type Vault } from '@yaks/secrets'
 import { identityEid } from '@yaks/graph/identity'
 
 // The plans a tally kept by provider, before each account kept its own.
@@ -101,6 +102,8 @@ export let owed = async (g: Graph): Promise<Eid[]> => {
 export let service = async (
   host: {
     graph: Graph
+    /** where the accounts' long-lived sign-ins are kept (`account.token`) */
+    vault?: Vault
     report?: (
       error: unknown,
       context?: { tags?: Record<string, string> },
@@ -120,7 +123,20 @@ export let service = async (
         ? await pass(host.graph, Date.now(), options)
         : await owed(host.graph)
       if (whole) {
-        for (let { account, error } of await meter(host.graph)) {
+        let vault = host.vault
+        let token = async (connection: Eid) => {
+          let [row] = await host.graph.get([connection], ['secret'])
+          let name = (row?.secret as { name?: string } | undefined)?.name
+          return vault && name ? await reveal(vault, name) : undefined
+        }
+        let failed = await meter(
+          host.graph,
+          fetch,
+          Date.now(),
+          undefined,
+          token,
+        )
+        for (let { account, error } of failed) {
           ;(host.report ?? console.error)(error, {
             tags: { step: 'spend meter', account },
           })

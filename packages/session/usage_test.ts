@@ -101,6 +101,7 @@ test("each account's provider is asked for its meters without a session", async 
     `${homes.claude}/.credentials.json`,
     `{"claudeAiOauth":{"accessToken":"t","expiresAt":${now - 1}}}`,
   )
+  let kept = identityEid('connection', ['claude-personal'])
   try {
     await graph.apply([
       { entity: { eid: codex }, provider: { name: 'codex' } },
@@ -111,7 +112,7 @@ test("each account's provider is asked for its meters without a session", async 
       },
       {
         entity: { eid: accountEid(homes.claude) },
-        account: { home: homes.claude, provider: claude },
+        account: { home: homes.claude, provider: claude, token: kept },
       },
       {
         entity: { eid: accountEid(homes.gone) },
@@ -120,27 +121,51 @@ test("each account's provider is asked for its meters without a session", async 
     ], { trusted: true })
     let asked: string[] = []
     let get = ((url: string, init: RequestInit) => {
-      asked.push(
-        `${url} ${
-          (init.headers as Record<string, string>)['chatgpt-account-id']
-        }`,
+      let h = init.headers as Record<string, string>
+      asked.push(`${url} ${h['chatgpt-account-id'] ?? h.authorization}`)
+      return Promise.resolve(
+        url.endsWith('/v1/messages')
+          ? new Response('{}', {
+            status: 429,
+            headers: {
+              'anthropic-ratelimit-unified-7d-utilization': '1.0',
+              'anthropic-ratelimit-unified-7d-reset': '1798333200',
+            },
+          })
+          : Response.json({
+            rate_limit: {
+              primary_window: {
+                used_percent: 1,
+                limit_window_seconds: 604800,
+                reset_at: 1798324783,
+              },
+            },
+          }),
       )
-      return Promise.resolve(Response.json({
-        rate_limit: {
-          primary_window: {
-            used_percent: 1,
-            limit_window_seconds: 604800,
-            reset_at: 1798324783,
-          },
-        },
-      }))
     }) as typeof fetch
-    equal(await meter(graph, get, now), [])
-    // The expired Claude sign-in and the missing home ask nothing.
+    let token = (c: string) => Promise.resolve(c == kept ? 'long' : undefined)
+    equal(await meter(graph, get, now, undefined, token), [])
+    // The expired Claude sign-in asks with its long-lived token; the missing
+    // home asks nothing.
+    equal(asked.sort(), [
+      'https://api.anthropic.com/v1/messages Bearer long',
+      'https://chatgpt.com/backend-api/wham/usage a',
+    ])
+    let used = async () =>
+      Object.fromEntries(
+        (await graph.read('.rate_limit .fields=rate_limit')).map((b) => {
+          let r = b.rate_limit as Comp
+          return [String(r.account), r.used]
+        }),
+      )
+    equal(await used(), {
+      [accountEid(homes.codex)]: 1,
+      [accountEid(homes.claude)]: 100,
+    })
+    // A week used up and not yet reset sends no request past its limit.
+    asked = []
+    await meter(graph, get, now, undefined, token)
     equal(asked, ['https://chatgpt.com/backend-api/wham/usage a'])
-    let [row] = await graph.read('.rate_limit .fields=rate_limit')
-    equal((row.rate_limit as Comp).used, 1)
-    equal((row.rate_limit as Comp).account, accountEid(homes.codex))
     let failing = (() =>
       Promise.resolve(new Response('', { status: 500 }))) as typeof fetch
     equal((await meter(graph, failing, now)).map((f) => f.account), [

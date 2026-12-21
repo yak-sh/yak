@@ -26,7 +26,13 @@ import * as io from '@yaks/file/io'
  */
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
-import { accountEid, creditOverage, type Limit, limitRows } from '@yaks/model'
+import {
+  accountEid,
+  creditOverage,
+  type Limit,
+  limitEid,
+  limitRows,
+} from '@yaks/model'
 import { home } from './files.ts'
 import { accountHome } from '@yaks/model'
 import { line } from '@yaks/query'
@@ -251,6 +257,13 @@ export type Meter = {
   creds: string
   headers: (creds: Comp, now: number) => Record<string, string> | undefined
   limits: (body: Comp, fable?: Eid) => Limit[]
+  /** where the CLI's sign-in has expired, how a long-lived token
+   * (`account.token`) reads the meters instead: a request, and what its
+   * reply's headers say */
+  probe?: {
+    request: (token: string) => [string, RequestInit]
+    limits: (headers: Headers) => Limit[]
+  }
 }
 
 let obj = (v: unknown): Comp => v && typeof v == 'object' ? v as Comp : {}
@@ -337,6 +350,44 @@ export let codexMeters = (b: Comp): Limit[] => {
   })
 }
 
+/**
+ * Claude's meters as a reply's headers carry them: utilization as a fraction
+ * of each window, and whether usage past the plan is allowed.
+ *
+ * ```ts
+ * import { claudeHeaders } from './usage.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(claudeHeaders(new Headers({
+ *   'anthropic-ratelimit-unified-7d-utilization': '0.69',
+ *   'anthropic-ratelimit-unified-7d-reset': '1798088400',
+ *   'anthropic-ratelimit-unified-5h-utilization': '0.08',
+ *   'anthropic-ratelimit-unified-overage-status': 'rejected',
+ * })), [
+ *   { provider: 'claude', window: 10080, used: 69, resets: '2026-12-24T05:00:00.000Z', overage: false },
+ *   { provider: 'claude', window: 300, used: 8 },
+ * ])
+ * ```
+ */
+export let claudeHeaders = (h: Headers): Limit[] => {
+  let overage = h.get('anthropic-ratelimit-unified-overage-status')
+  let at = (key: string, window: number, about: Partial<Limit> = {}) => {
+    let used = h.get(`anthropic-ratelimit-unified-${key}-utilization`)
+    let resets = Number(h.get(`anthropic-ratelimit-unified-${key}-reset`))
+    return used == null ? [] : [{
+      provider: 'claude',
+      window,
+      used: Math.round(Number(used) * 1000) / 10,
+      ...resets ? { resets: new Date(resets * 1000).toISOString() } : {},
+      ...about,
+    }]
+  }
+  return [
+    ...at('7d', 10080, overage ? { overage: overage == 'allowed' } : {}),
+    ...at('5h', 300),
+  ]
+}
+
 /** Each provider whose meters can be read without a session, by name. */
 export let METERS: Record<string, Meter> = {
   claude: {
@@ -353,6 +404,27 @@ export let METERS: Record<string, Meter> = {
         : undefined
     },
     limits: claudeMeters,
+    // A setup-token may not read the usage endpoint (it lacks
+    // `user:profile`), but every reply carries the meters: one token of the
+    // smallest model asks for them.
+    probe: {
+      request: (token) => ['https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'anthropic-beta': 'oauth-2025-04-20',
+          'anthropic-version': '2023-06-01',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'claude-haiku-5-5',
+          max_tokens: 1,
+          system: "You are Claude Code, Anthropic's official CLI for Claude.",
+          messages: [{ role: 'user', content: '.' }],
+        }),
+      }],
+      limits: claudeHeaders,
+    },
   },
   codex: {
     url: 'https://chatgpt.com/backend-api/wham/usage',
@@ -373,16 +445,21 @@ export let METERS: Record<string, Meter> = {
 }
 
 /**
- * Ask each account's provider for its meters and keep what is newer. An
- * account whose sign-in is missing or expired, or whose provider does not
- * answer, keeps its last reading; each failure is returned, not thrown, so
- * one account never stops another's.
+ * Ask each account's provider for its meters and keep what is newer. The
+ * sign-in its CLI keeps reads them where it has not expired; else the
+ * long-lived token its row names (`account.token`, revealed by `token`)
+ * asks with a request, except while the last reading says the week is used
+ * up and has not reset, so no request is sent past a limit. An account with
+ * neither, or whose provider does not answer, keeps its last reading; each
+ * failure is returned, not thrown, so one account never stops another's.
  */
 export let meter = async (
   g: Graph,
   get: typeof fetch = fetch,
   now: number = Date.now(),
   meters: Record<string, Meter> = METERS,
+  token: (connection: Eid) => Promise<string | undefined> = () =>
+    Promise.resolve(undefined),
 ): Promise<{ account: string; error: unknown }[]> => {
   let named = new Map(
     Object.keys(meters).map((name) => [identityEid('provider', [name]), name]),
@@ -400,28 +477,53 @@ export let meter = async (
   let fable = (offer?.edge as { to: Eid } | undefined)?.to
   let failed: { account: string; error: unknown }[] = []
   let read = await Promise.all(accounts.map(async (row) => {
-    let { home: of, provider } = row.account as { home: string; provider: Eid }
+    let { home: of, provider, token: held } = row.account as {
+      home: string
+      provider: Eid
+      token?: Eid
+    }
     let m = meters[named.get(provider) ?? '']
     if (!m) return []
+    let account = accountEid(of)
+    let ask = async (url: string, init: RequestInit) => {
+      let res = await get(url, { ...init, signal: AbortSignal.timeout(10_000) })
+      if (!res.ok && res.status != 429) {
+        throw new Error(`${url} answered ${res.status}`)
+      }
+      return res
+    }
     try {
-      let headers = m.headers(
-        JSON.parse(io.readTextFileSync(`${of}/${m.creds}`)),
-        now,
-      )
-      if (!headers) return []
-      let res = await get(m.url, {
-        headers,
-        signal: AbortSignal.timeout(10_000),
-      })
-      if (!res.ok) throw new Error(`${m.url} answered ${res.status}`)
-      let account = accountEid(of)
-      return m.limits(await res.json(), fable).map((l) => ({ ...l, account }))
+      let creds: Comp | undefined
+      try {
+        creds = JSON.parse(io.readTextFileSync(`${of}/${m.creds}`))
+      } catch (error) {
+        if (!(error instanceof io.errors.NotFound)) throw error
+      }
+      let headers = creds && m.headers(creds, now)
+      if (headers) {
+        let res = await ask(m.url, { headers })
+        return m.limits(await res.json(), fable).map((l) => ({ ...l, account }))
+      }
+      let secret = m.probe && held ? await token(held) : undefined
+      if (!m.probe || !secret || await full(g, provider, account, now)) {
+        return []
+      }
+      let res = await ask(...m.probe.request(secret))
+      await res.body?.cancel()
+      return m.probe.limits(res.headers).map((l) => ({ ...l, account }))
     } catch (error) {
-      if (error instanceof io.errors.NotFound) return []
       failed.push({ account: of, error })
       return []
     }
   }))
   await keep(g, limitRows(read.flat(), new Date(now).toISOString()))
   return failed
+}
+
+// Whether an account's last weekly reading says its week is used up and has
+// not reset, so a request would meet the limit.
+let full = async (g: Graph, provider: Eid, account: Eid, now: number) => {
+  let [row] = await g.get([limitEid(provider, 10080, account)], ['rate_limit'])
+  let r = limitOf(row)
+  return Number(r.used) >= 100 && Date.parse(String(r.resets)) > now
 }

@@ -6611,6 +6611,7 @@
             "npm:@yaks/process@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/render@0.2.43",
+            "npm:@yaks/secrets@0.2.43",
             "npm:@yaks/session@0.2.43",
             "npm:@yaks/spawn@0.2.43",
             "npm:@yaks/testing@0.2.43",

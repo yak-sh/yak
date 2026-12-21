@@ -446,6 +446,13 @@
           "type": "string",
           "format": "date-time",
           "description": "when its plan ends, a subscription taken for a trial: from then on no run is given it, offered or not"
+        },
+        "token": {
+          "$id": "urn:uuid:e8161a9e-330e-4db9-8b09-015a3a14b071",
+          "type": "string",
+          "ref": "connection",
+          "death": "keep",
+          "description": "the connection keeping a long-lived sign-in for it (`claude setup-token`), which reads its plan's meters when its CLI's own sign-in has expired (@yaks/session/usage `meter`)"
         }
       }
     },
