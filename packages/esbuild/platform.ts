@@ -204,7 +204,33 @@ export let seed = (files: Record<string, string>, catalog: Catalog): Seed => {
   }
   let noted = (note: string) => out.notes.push(note)
   let roots = dependencies(files['package.json'] ?? null)
-  let npm: [string, string][] = []
+  let npm: [string, string, string | undefined][] = []
+  // The toolkit that brought each toolkit in, for saying who asked.
+  let via: Record<string, string | undefined> = {}
+  let chain = (from?: string): string[] =>
+    from ? [...chain(via[from]), from] : []
+  let asker = (from?: string) =>
+    from ? chain(from).join(' → ') : "this app's package.json"
+  // Two asks one flat install cannot meet, said with who made each, and, when
+  // one is the app's own, the version that meets the toolkit's.
+  let apart = (
+    name: string,
+    [a, aFrom]: [string, string | undefined],
+    [b, bFrom]: [string, string | undefined],
+    cause: Error,
+  ) => {
+    let toolkit = !aFrom ? b : !bFrom ? a : null
+    return new (toolkit ? Error : Unplanned)(
+      `package.json: ${name} has incompatible versions ${a} ` +
+        `(${asker(aFrom)}) and ${b} (${asker(bFrom)}), and an app installs ` +
+        `one ${name}.` +
+        (toolkit
+          ? ` Set "${name}": "${toolkit}" in package.json, the version ` +
+            `the toolkit uses.`
+          : ''),
+      { cause },
+    )
+  }
   // A wrong app declaration is actionable input; a wrong declaration from
   // the compiler's own catalog is a platform fault.
   let invalid = (message: string, from?: string) =>
@@ -220,7 +246,7 @@ export let seed = (files: Record<string, string>, catalog: Catalog): Seed => {
           from,
         )
       }
-      npm.push([name, version])
+      npm.push([name, version, from])
       return
     }
     if (version != 'platform') {
@@ -230,6 +256,7 @@ export let seed = (files: Record<string, string>, catalog: Catalog): Seed => {
       )
     }
     if (name in out.platform) return
+    via[name] = from
     let pkg = catalog[name]
     if (!pkg) {
       throw new Error(`${name}: missing from this compiler's platform catalog`)
@@ -273,12 +300,20 @@ export let seed = (files: Record<string, string>, catalog: Catalog): Seed => {
   } else if (roots.preact && !roots.react) {
     out.jsxImportSource = 'preact'
   } else if (roots.react) out.jsxImportSource = 'react'
-  for (let [name, version] of npm) {
+  let askedBy: Record<string, string | undefined> = {}
+  for (let [name, version, from] of npm) {
     if (out.aliases?.[name] && !roots[name]) continue
     let prior = out.dependencies[name]
-    out.dependencies[name] = prior
-      ? together(name, prior, version, noted)
-      : version
+    if (!prior) {
+      out.dependencies[name] = version
+      askedBy[name] = from
+      continue
+    }
+    try {
+      out.dependencies[name] = together(name, prior, version, noted)
+    } catch (e) {
+      throw apart(name, [prior, askedBy[name]], [version, from], e as Error)
+    }
   }
   return out
 }

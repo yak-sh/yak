@@ -195,11 +195,19 @@ test('seed installs the newer of a release and toolkit pin, and says so', () => 
   ])
 })
 
-test('seed refuses incompatible flat npm versions rather than choosing by order', () => {
+test('seed refuses incompatible flat npm versions, naming who asked and the fix', () => {
+  let toolkit = {
+    '@yaks/maps': pkg({ '@yaks/markdown': 'platform' }),
+    '@yaks/markdown': pkg({ marked: '18.2.0' }),
+  }
+  let input = files({ marked: '^14.1.4', '@yaks/maps': 'platform' })
   assertThrows(
-    () => seed(files({ '@yaks/client': 'platform', preact: '^11' }), catalog),
+    () => seed(input, toolkit),
     Error,
-    'preact has incompatible versions',
+    "package.json: marked has incompatible versions ^14.1.4 (this app's " +
+      'package.json) and 18.2.0 (@yaks/maps → @yaks/markdown), and an app ' +
+      'installs one marked. Set "marked": "18.2.0" in package.json, the ' +
+      'version the toolkit uses.',
   )
 })
 
