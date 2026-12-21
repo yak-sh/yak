@@ -79,26 +79,43 @@ let tooled: string[][] = []
 // Set, the next ask fails as a provider's outage does.
 let failing = false
 let answering: ((req: Request) => Promise<Item[]>) | undefined
+let titleAsked: string[] = []
+let titleFor: Record<string, string> = {
+  'I created the task about the lamps.': 'Lamp report task created',
+  'Here is the picnic plan.': 'Saturday picnic itinerary ready',
+}
 let service = operatorService(
   p.env,
   { person: ada, role: 'owner', space: eid },
-  operatorModel(async (req) => {
-    asked.push(JSON.stringify(req.items))
-    tooled.push(callable(req))
-    if (failing) {
-      failing = false
-      return Promise.reject(new Error('provider: 529 overloaded'))
-    }
-    let next = answering
-      ? await answering(req)
-      : script.shift() ?? said('Done.')
-    return {
-      id: crypto.randomUUID(),
-      model: req.model,
-      items: typeof next == 'function' ? await next() : next,
-      cost: 0.001,
-    }
-  }),
+  {
+    ...operatorModel(async (req) => {
+      asked.push(JSON.stringify(req.items))
+      tooled.push(callable(req))
+      if (failing) {
+        failing = false
+        return Promise.reject(new Error('provider: 529 overloaded'))
+      }
+      let next = answering
+        ? await answering(req)
+        : script.shift() ?? said('Done.')
+      return {
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: typeof next == 'function' ? await next() : next,
+        cost: 0.001,
+      }
+    }),
+    updateTitleModel: ({ model, items }) => {
+      let item = items[0]
+      let text = item.kind == 'user' ? item.text : ''
+      titleAsked.push(text)
+      return Promise.resolve({
+        id: crypto.randomUUID(),
+        model,
+        items: said(titleFor[text] ?? text),
+      })
+    },
+  },
 )
 p.env.BUILDER = service.binding
 let { store } = service
@@ -926,12 +943,12 @@ test('a generic answer to an approval resumes once, after its approved call', as
   assertEquals(asked.length, before + 1)
   assertEquals((await store.g.read(line`.doc.title=${title} .task`)).length, 1)
   let updates = await read(ada)
-  assertEquals(
-    updates.updates.filter((u) =>
-      u.words == 'I created the task about the lamps.'
-    ).length,
-    1,
+  let [followUp, ...extra] = updates.updates.filter((u) =>
+    u.words == 'I created the task about the lamps.'
   )
+  assertEquals(extra.length, 0)
+  assertEquals(followUp.subject, 'Lamp report task created')
+  assertEquals(followUp.quote, 'Approve')
   await service.drain()
   assertEquals(asked.length, before + 1)
 })
@@ -960,7 +977,13 @@ test('a turn the person left before it ended is in their Updates with its answer
   )
   await service.drain()
   let [left] = await said_('Here is the picnic plan.')
-  assertEquals(left.subject, 'Reply to “Plan the picnic for Saturday”')
+  assertEquals(left.subject, 'Saturday picnic itinerary ready')
+  assertEquals(left.quote, 'Plan the picnic for Saturday')
+  assertEquals(
+    titleAsked.filter((text) => text == 'Here is the picnic plan.').length,
+    1,
+  )
+  assertEquals(titleAsked.includes('The hall is booked.'), false)
   assertEquals(left.unread, true)
   assertEquals(left.from?.chat, rootOf(eid, ada))
   assertEquals(await lands(left), true)

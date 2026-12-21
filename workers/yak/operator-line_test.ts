@@ -782,7 +782,7 @@ test("a text back is answered in its writer's own conversation, with only their 
     '+12695550142 replied to the text you sent them',
     words,
   ], [
-    'Reply to “Text Dr Alvarez at 269-555-0142 and ask if Tuesday at 3 works for my checkup”',
+    'Texted Dr Alvarez about Tuesday at 3',
     'Texted Dr Alvarez about Tuesday at 3.',
   ]])
   assertEquals(

@@ -25,6 +25,21 @@ let notice = {
   words: 'It happened.',
 }
 
+test('a reply Update puts the original ask above its body, not in its title', () => {
+  let quote = 'Can the giving form take one-time and monthly gifts?'
+  let subject = 'Giving form takes one-time and monthly gifts'
+  let { document } = parseHTML(renderToStaticMarkup(card(at, {
+    ...notice,
+    subject,
+    quote,
+  }, apps)))
+  equal(document.querySelector('.Card_Title')?.textContent, subject)
+  let shown = document.querySelector('.Transcript_Quote')
+  equal(shown?.querySelector('.Transcript_Sender')?.textContent, 'You')
+  equal(shown?.querySelector('.Transcript_Excerpt')?.textContent, quote)
+  equal(shown?.nextElementSibling?.textContent, notice.words)
+})
+
 test('a draft proposal shows the file as text and can be approved or returned', () => {
   let text = '<h1>Sunday service</h1>'
   let update: Update = {

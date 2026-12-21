@@ -50,6 +50,8 @@ export type Update = {
   words: string
   /** A notice's line naming the app and what happened. */
   subject?: string
+  /** A preview of the person's original message, when this answers it. */
+  quote?: string
   /** What it tells of: an app, the space, a task of the Operator's, or a
    * doc it made (`doc`). */
   about?: string

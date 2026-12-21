@@ -470,6 +470,7 @@
     "./operator-sent": "./operator-sent.ts",
     "./operator-store": "./operator-store.ts",
     "./phone-move": "./phone-move.ts",
+    "./operator-update-title": "./operator-update-title.ts",
     "./operator-updates": "./operator-updates.ts"
   },
   "runs": {

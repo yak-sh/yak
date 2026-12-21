@@ -41,6 +41,7 @@ import { type Approval, SETTLED } from './operator-approval-card.ts'
 import { entryStatus, topOf } from '@yaks/session'
 import type { OperatorStore } from './operator-store.ts'
 import { rootAt } from './operator-root.ts'
+import { replyPreview } from './operator-replies.ts'
 
 type Store = Pick<OperatorStore, 'g' | 'vocab' | 'marks'>
 let comp = (b: Bundle | undefined, name: string) =>
@@ -120,6 +121,7 @@ let updateOf = (
   doc?: Update['doc'],
   about?: Bundle,
   rank?: number,
+  quote?: string,
 ): Update => {
   let decision = comp(row, 'decision')
   let note = comp(row, 'notification')
@@ -138,6 +140,7 @@ let updateOf = (
     unread: t.unread,
     dismissed: t.archived,
     ...wordsOf(row),
+    ...quote ? { quote } : {},
     ...note?.about ? { about: String(note.about) } : {},
     ...aboutKind ? { aboutKind } : {},
     ...doc ? { doc } : {},
@@ -400,6 +403,60 @@ let placesOf = async (
   }))
 }
 
+let uniqueIds = (values: unknown[]) => [
+  ...new Set(values.filter((id): id is string => typeof id == 'string')),
+]
+
+// Only quote the viewer's own words. The request preserves what they wrote,
+// without model context. A decision request can contain an internal report,
+// so quote the choice they actually made instead.
+let quotesOf = async (
+  store: Store,
+  rows: (Bundle | undefined)[],
+  person: string,
+  space: string,
+) => {
+  let targets = rows.map((b) => comp(b, 'reply')?.to)
+  let originals = uniqueIds(targets)
+  if (!originals.length) return []
+  let inputs = new Map(
+    (await store.g.get(originals, ['intake', 'archived'])).filter((b) =>
+      !b.archived
+    ).map((b) => [b.entity.eid, comp(b, 'intake')?.item]),
+  )
+  let requests = uniqueIds([...inputs.values()])
+  if (!requests.length) return []
+  let held = (await store.g.get(requests, ['operator_request', 'doc'])).flatMap(
+    (b) => {
+      let asked = comp(b, 'operator_request')
+      return asked?.person == person && asked.space == space
+        ? [{ b, asked }]
+        : []
+    },
+  )
+  let decisions = uniqueIds(
+    held.map(({ asked }) =>
+      asked.channel == 'decision' ? asked.about : undefined
+    ),
+  )
+  let choices = new Map(
+    (decisions.length ? await store.g.get(decisions, ['decided']) : [])
+      .flatMap((b) => {
+        let decided = comp(b, 'decided')
+        return decided?.by == person
+          ? [[b.entity.eid, decided.choice] as const]
+          : []
+      }),
+  )
+  let previews = new Map(held.map(({ b, asked }) => {
+    let text = asked.channel == 'decision'
+      ? choices.get(String(asked.about))
+      : comp(b, 'doc')?.body
+    return [b.entity.eid, typeof text == 'string' ? replyPreview(text) : '']
+  }))
+  return targets.map((id) => previews.get(String(inputs.get(String(id)))))
+}
+
 /** A person's Updates in a space, newest first with what needs them ahead,
  * at most `most` of them, and how many wait on them: what needs them, and
  * what they have not read. A history read applies its filter before
@@ -416,8 +473,9 @@ export let updatesOf = async (
     : await keptOf(store, person, space, filter)
   let shown = kept.slice(0, most)
   let held = shown.map((s) => s.row)
-  let [shows, places] = await Promise.all([
+  let [shows, quotes, places] = await Promise.all([
     shownOf(store, held),
+    quotesOf(store, held, person, space),
     rootAt(store, space, person).then((root) =>
       placesOf(store, held, abouts, root)
     ),
@@ -432,6 +490,7 @@ export let updatesOf = async (
         madeFor(row, abouts),
         abouts.get(String(comp(row, 'notification')?.about)),
         rank,
+        quotes[i],
       )
     ),
     waiting: waitingIn(kept),

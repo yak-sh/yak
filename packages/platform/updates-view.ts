@@ -24,7 +24,7 @@ import { State } from '@yaks/ui/State'
 import { Tabs } from '@yaks/ui/Tabs'
 import { READY } from '@yaks/ui/navigate'
 import { Time } from '@yaks/ui/Time'
-import { Transcript } from '@yaks/ui/Transcript'
+import { MessageQuote, Transcript } from '@yaks/ui/Transcript'
 import { markdown } from '@yaks/ui/prose'
 import { actionKinds } from '@yaks/inbox/actions'
 import type { Choice } from '@yaks/task'
@@ -533,6 +533,7 @@ let notice = (at: At, u: Update, actions: Actions) =>
   h(
     Fragment,
     null,
+    u.quote ? h(MessageQuote, { sender: 'You', text: u.quote }) : null,
     words(u.words),
     opened(u),
     h(

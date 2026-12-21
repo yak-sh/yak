@@ -239,7 +239,8 @@ test("a reply to the letter is answered in its writer's own conversation and in 
   assertStringIncludes(alert.text!, 'Tuesday at 3 works for us.')
   assert(
     letters.some((l) =>
-      l.to == 'jeff@example.com' && l.subject?.startsWith('Reply to “Ask Dr')
+      l.to == 'jeff@example.com' &&
+      l.subject == 'On it: writing to Dr Alvarez'
     ),
   )
   // The letter, its reply and answer, and Jeff's alerts for the reply and

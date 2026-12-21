@@ -1,3 +1,7 @@
+import {
+  outcomeTitle,
+  summarizeUpdate,
+} from '@yaks/platform/operator-update-title'
 import { goTo } from '@yaks/platform/operator-go-tool'
 import {
   calledFor,
@@ -352,6 +356,7 @@ export type Options = {
   model?: Model
   providers?: Record<string, Model>
   classifier?: Model
+  updateTitleModel?: Model
   name?: string
   price?: Price
   latencyTrial?: boolean
@@ -2022,6 +2027,7 @@ let leftBy = async (
   space: string,
   session: string,
   text: string,
+  title: () => Promise<string>,
 ): Promise<Bundle[]> => {
   let inputs = new Map(given.map((b) => [b.entity.eid, b]))
   // Each person's newest words the turn answers, by person.
@@ -2037,10 +2043,9 @@ let leftBy = async (
   let { seen } = await import('./whereabouts.ts')
   let told = await Promise.all([...said].map(async ([person, input]) => {
     if ((await seen(env, person, space))?.tab == 'here') return []
-    let words = String(comp(input, 'content')?.body ?? '')
     let notice = notification({
       to: person,
-      ...words.trim() ? { subject: `Reply to “${quoted(words)}”` } : {},
+      subject: await title(),
       words: text,
       from: input.entity.eid,
       replies: input.entity.eid,
@@ -2916,6 +2921,44 @@ export let operating = (
       id: 'stopped|' + r.entity.eid,
     })]
   }
+  let titleModel = options.updateTitleModel ??
+    (!options.model && !options.providers && available(DESIGN_PROVIDER)
+      ? implementations[DESIGN_PROVIDER]
+      : undefined)
+  let titleFor = async (session: string, mark: string, text: string) => {
+    let fallback = outcomeTitle(text)
+    if (!titleModel) return fallback
+    try {
+      let using = await usingIn(g, session)
+      if (using?.provider == local || using?.provider == machined) {
+        return fallback
+      }
+      let call = derivedEid(`operator update title|${session}|${mark}|${text}`)
+      let work = await workFor(session)
+      let price = listPrice(classifierName)
+      let ask = options.updateTitleModel ?? accounted(
+        env,
+        () => work.space,
+        titleModel,
+        () => Promise.resolve(price),
+        () => whoseOf(work, session),
+        DESIGN_PROVIDER,
+        evidence,
+      )
+      let saved = await classified(call)
+      return await summarizeUpdate(
+        saved ? () => Promise.resolve(saved.reply) : ask,
+        classifierName,
+        call,
+        text,
+      ) || fallback
+    } catch (error) {
+      if (!(error instanceof BudgetError)) {
+        caught(error, { request: 'operator update title', session })
+      }
+      return fallback
+    }
+  }
   // `carrying`: a reply said while newer words wait, whose turn goes on to
   // them; only the words it answers hear from it now.
   let answered = async (session: string, carrying = false, draft?: Bundle) => {
@@ -2962,6 +3005,7 @@ export let operating = (
           givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
         )
     let text = direct?.mark.stop ? '(listening)' : reply.text
+    let updateText = text
     let threaded = direct &&
       requests.some((r) => comp(r, 'operator_request')?.threaded === true)
     if (direct?.earlier && !threaded && !passes(text) && text.trim()) {
@@ -3105,6 +3149,9 @@ export let operating = (
     let handoffs = space
       ? requests.filter((r) => comp(r, 'operator_request')?.channel == HANDOFF)
       : []
+    let titled: Promise<string> | undefined
+    let title = () =>
+      titled ??= titleFor(session, (draft ?? mark).entity.eid, updateText)
     // A turn yaks.app stopped is taken up again once fixed, and its person
     // told then (`reran`), so neither it nor its rerun is told as left.
     let left = space && !continued && !reran.length && !reply.fault &&
@@ -3116,7 +3163,8 @@ export let operating = (
         words,
         space,
         session,
-        text,
+        updateText,
+        title,
       )
       : []
     let recovered = row?.stalled && !reply.broke && !reply.fault &&
@@ -3137,7 +3185,8 @@ export let operating = (
       ...continued
         ? [notification({
           to: String(comp(continued, 'operator_request')!.person),
-          subject: 'Follow-up to your answer',
+          subject: await title(),
+          replies: inputOf(continued.entity.eid),
           words: reply.text,
           by: space,
           via: session,
