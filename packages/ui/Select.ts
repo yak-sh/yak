@@ -156,7 +156,7 @@ let sorts = [
 ]
 
 let spaces = [
-  h(Select.Option, { 'aria-selected': 'true' }, space('Jeff', 'Elihu', LOGO)),
+  h(Select.Option, { 'aria-selected': 'true' }, space('Studio', 'Elihu', LOGO)),
   h(Select.Option, { mod: 'hover' }, space('Craft & Concept', 'Ember')),
 ]
 
@@ -215,9 +215,9 @@ let controls = (height?: string) =>
         {},
         h(
           Select.Button,
-          { 'aria-label': 'Change space: Jeff' },
-          h(Identity.Avatar, { mod: 'small', 'aria-hidden': 'true' }, 'J'),
-          h(Select.Value, {}, 'Jeff'),
+          { 'aria-label': 'Change space: Studio' },
+          h(Identity.Avatar, { mod: 'small', 'aria-hidden': 'true' }, 'S'),
+          h(Select.Value, {}, 'Studio'),
         ),
       ),
       h(Button, { type: 'button' }, 'Save'),
@@ -254,9 +254,9 @@ export let specimens = (): Specimen[] => [
       {},
       h(
         Select.Button,
-        { 'aria-label': 'Change space: Jeff' },
-        h(Identity.Avatar, { mod: 'small', 'aria-hidden': 'true' }, 'J'),
-        h(Select.Value, {}, 'Jeff'),
+        { 'aria-label': 'Change space: Studio' },
+        h(Identity.Avatar, { mod: 'small', 'aria-hidden': 'true' }, 'S'),
+        h(Select.Value, {}, 'Studio'),
       ),
     ),
   ],
@@ -266,7 +266,7 @@ export let specimens = (): Specimen[] => [
     'Select, open, spaces',
     open('light', [
       h(Identity.Avatar, { as: 'img', mod: 'small', src: LOGO, alt: '' }),
-      h(Select.Value, {}, 'Jeff'),
+      h(Select.Value, {}, 'Studio'),
     ], spaces),
   ],
   [
@@ -276,8 +276,8 @@ export let specimens = (): Specimen[] => [
       { style: { maxInlineSize: '18rem', paddingBottom: '11rem' } },
       h(
         Select.Button,
-        { 'aria-label': 'Change sample space' },
-        h(Select.Value, {}, 'Jeff'),
+        { 'aria-label': 'Change space: Studio' },
+        h(Select.Value, {}, 'Studio'),
       ),
       h(
         Menu,
@@ -288,11 +288,11 @@ export let specimens = (): Specimen[] => [
           'aria-label': 'Sample spaces',
           style: { '--menu-height': '10rem' },
         },
-        ['Jeff', 'Craft & Concept', 'Recipes', 'Studio', 'Workshop', 'Garden']
+        ['Home', 'Craft & Concept', 'Recipes', 'Studio', 'Workshop', 'Garden']
           .map((name) =>
             h(
               Select.Option,
-              { key: name, 'aria-selected': name == 'Jeff' },
+              { key: name, 'aria-selected': name == 'Home' },
               space(name, ''),
             )
           ),

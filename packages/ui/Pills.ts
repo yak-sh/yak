@@ -112,13 +112,13 @@ export let specimens = (): Specimen[] => [
       h(Pills.Item, { as: 'span', mod: 'on' }, 'Drawn on'),
     ),
   ],
-  ['Pills, Remove', h(Pills, {}, chosen('Erik Peterson'), chosen('notes.pdf'))],
+  ['Pills, Remove', h(Pills, {}, chosen('Sam Rivera'), chosen('notes.pdf'))],
   [
     'Pills-field',
     h(
       Pills,
       { mod: 'field' },
-      chosen('Erik Peterson'),
+      chosen('Sam Rivera'),
       chosen('ana@example.com'),
       h(Field, {
         mod: 'bare',

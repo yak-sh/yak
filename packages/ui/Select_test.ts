@@ -48,7 +48,7 @@ test("a fold's button ends in the caret, and its options say they are options", 
   let doc = drawn(h(
     'details',
     {},
-    h(Select.Button, {}, h(Select.Value, {}, 'Jeff')),
+    h(Select.Button, {}, h(Select.Value, {}, 'Studio')),
     h(Select.List, {}, h(Select.Option, { href: '/a' }, 'A')),
   ))
   let button = doc.querySelector('summary.Select_Button')!

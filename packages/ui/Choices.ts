@@ -132,7 +132,7 @@ export let specimens = (): Specimen[] => [
         List,
         {},
         choice('Dave Peterson', '@52peterson', 'on'),
-        choice('Erik Peterson', '@thecompanygardener'),
+        choice('Sam Rivera', '@samrivera'),
         choice('Jill Peterson', '@jill', 'hover'),
       ),
     ),

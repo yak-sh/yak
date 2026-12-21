@@ -53,7 +53,7 @@ export let specimens = (): Specimen[] => [
         Item,
         {},
         h(Text, {}, 'status should be an enum'),
-        h(Who, {}, 'Jeff'),
+        h(Who, {}, 'Alex'),
         h(When, {}, '5 minutes ago'),
       ),
       h(

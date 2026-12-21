@@ -127,7 +127,7 @@ export let specimens = (): Specimen[] => [
               after: 'Name what to attend to, not the book.',
             }),
           ),
-          margin('19 tokens', 'M-58, Jeff’s words'),
+          margin('19 tokens', 'M-58, the owner’s words'),
         ),
         h(Rule, {}, '---'),
         h(

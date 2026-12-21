@@ -69,7 +69,7 @@ export let specimens = (): Specimen[] => [
       h(
         By,
         {},
-        h(Who, {}, 'Jeff'),
+        h(Who, {}, 'Alex'),
         h('span', {}, '2 hours ago'),
         h('span', {}, 'in Search rows for words say who said them'),
       ),

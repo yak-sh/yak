@@ -66,7 +66,7 @@ export let specimens = (): Specimen[] => [
       h(
         By,
         {},
-        h('span', {}, 'Jeff'),
+        h('span', {}, 'Alex'),
         h(Time, { at: '2026-08-27', written: true, timeZone: 'UTC' }),
         h('a', { href: '#s' }, 'S-21436'),
       ),

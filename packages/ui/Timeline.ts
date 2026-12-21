@@ -76,7 +76,7 @@ export let specimens = (): Specimen[] => [
             timeZone: 'UTC',
           }),
         ),
-        h(Who, {}, 'Jeff'),
+        h(Who, {}, 'Alex'),
         h(What, {}, h(Chip, { mod: '0' }, 'doc'), ' ', h(Value, {}, 'created')),
       ),
     ),

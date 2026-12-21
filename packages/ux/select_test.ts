@@ -11,9 +11,9 @@ let native = `<form><label for="sort">Sort</label><span class="Select">
     <option value="new">Newest</option>
   </select><span class="Select_Caret"></span></span><button>Go</button></form>`
 
-let fold = `<details><summary class="Select_Button">Jeff</summary>
+let fold = `<details><summary class="Select_Button">Studio</summary>
   <div class="Menu Select_List" role="listbox">
-    <a class="Menu_Item Select_Option" role="option" href="/jeff" aria-current="true">Jeff</a>
+    <a class="Menu_Item Select_Option" role="option" href="/studio" aria-current="true">Studio</a>
     <a class="Menu_Item Select_Option" role="option" href="/acme">Acme</a>
     <a class="Menu_Item Select_Option" role="option" href="/zed">Zed</a>
   </div></details>`
