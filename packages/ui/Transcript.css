@@ -16,13 +16,46 @@
 .Transcript_History > * {
   flex: none;
 }
-.Transcript_History-flow {
-  flex: 1 0 auto;
-  justify-content: start;
-  overflow: visible;
+/* In a card the scroll area spans the card edge to edge, so its scrollbar sits
+   on the card's edge, and the card's inset is its inner padding. */
+.Card > .Transcript_History {
+  margin-inline: calc(-1 * var(--pad-inline));
+  padding-inline: var(--pad-inline);
 }
-.Transcript_History-flow > .Transcript {
-  margin-block-start: auto;
+/* Messages cut off at an edge fade out as they reach it: the top fade grows
+   over the first scroll distance, the bottom one shrinks over the last. A
+   history that does not scroll has no timeline, so neither fade shows. */
+@property --history-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --history-fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes history-fade-top {
+  to {
+    --history-fade-top: 2rem;
+  }
+}
+@keyframes history-fade-bottom {
+  from {
+    --history-fade-bottom: 2rem;
+  }
+}
+.Transcript_History:not(.Transcript_History-flow) {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--history-fade-top),
+    #000 calc(100% - var(--history-fade-bottom)),
+    transparent
+  );
+  animation: history-fade-top linear both, history-fade-bottom linear both;
+  animation-timeline: scroll(self block), scroll(self block);
+  animation-range: 0 2rem, calc(100% - 2rem) 100%;
 }
 .Transcript_Lines {
   display: grid;
