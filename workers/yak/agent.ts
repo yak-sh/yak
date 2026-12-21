@@ -246,6 +246,12 @@ export let answered = async (
     : [answer]
 }
 
+// The tools an Operator runs in the outlasting object rather than in its own
+// Durable Object: a preview or a test run waits on other Workers long enough
+// that a reset of the Operator's object would otherwise leave the call
+// interrupted with no answer (T-8458).
+let OPERATOR_OUTLASTS = new Set(['app_preview', 'app_test'])
+
 /**
  * One of the platform's own tools, called: the tool, then what is unseen in
  * the space it worked in, as the connector runs it ({@link sugared}).
@@ -257,7 +263,7 @@ export let running =
     let remember = session
       ? (target: Target) => rememberApp(ctx.env, ctx.person, session, target)
       : undefined
-    let operator = t.name == 'app_preview' ? ctx.operatorScope : undefined
+    let operator = OPERATOR_OUTLASTS.has(t.name) ? ctx.operatorScope : undefined
     let objects = ctx.outlast || operator ? ctx.env.OUTLAST : undefined
     let delayed = objects && t.outlasts?.(args, invocation)
     if (objects && delayed) {
