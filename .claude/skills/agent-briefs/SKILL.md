@@ -170,7 +170,7 @@ subscription has room:
 ```text
 task_new({title: "<outcome>", project: "Task Graph", body: "<brief>"})
 task_update({task: "T-123", body: "<revised brief>"})
-session_spawn({task: "T-123", tier: "small", effort: "max"})
+session_spawn({task: "T-123", tier: "small"})
 ```
 
 Ask by tier, never by a provider's model (M-37542): `frontier` designs and
