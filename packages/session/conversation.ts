@@ -145,6 +145,8 @@ export type Beside = {
   names: Names
   /** Show the action and its outcome without tool arguments or diagnostics. */
   summary?: boolean
+  /** A member-visible projection of this call and its result. */
+  stepDetails?: { call: unknown; result?: unknown }
   under?: Node[]
   came?: Node[]
   who?: string
@@ -480,15 +482,18 @@ let tool = (call: Bundle, beside: Beside): Said => {
   let { result, names, under = [], came } = beside
   let c = comp(call, 'call')!
   let said = names(String(c.to), c.args as Record<string, unknown>)
-  let ok = result ? !comp(result, 'refusal') && !result.exception : null
+  let ok = result
+    ? !result.refusal && !result.exception && !result.failed
+    : null
   let words = ok == null ? said.doing : ok ? said.done : tried(said.doing)
   let name = said.logo === undefined
     ? words
     : h(Logo, { src: said.logo ?? undefined }, words)
   let problem = `This step did not work, so ${who(beside)} went on without it.`
-  let detail = beside.summary ? [] : [
+  let shown = beside.stepDetails
+  let detail = beside.summary && !shown ? [] : [
     h(More.Label, {}, 'What it asked for'),
-    readable(c.args ?? {}),
+    readable(shown ? shown.call : c.args ?? {}),
   ]
   let outcome = ok === false
     ? [
@@ -506,7 +511,13 @@ let tool = (call: Bundle, beside: Beside): Said => {
         readable(body(result)),
       ]
       : [])
-  let inside = [...detail, ...under, ...outcome]
+  let returned = shown && result && !came
+    ? [
+      h(More.Label, {}, 'What came back'),
+      readable(shown.result),
+    ]
+    : []
+  let inside = [...detail, ...under, ...returned, ...outcome]
   return {
     node: inside.length
       ? step(

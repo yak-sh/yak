@@ -3,6 +3,8 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
+import { createElement as h, Fragment } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { Bundle } from '@yaks/graph'
 import { toolEid } from '@yaks/tools/result'
 import {
@@ -494,6 +496,43 @@ test('scheduled inputs appear in order as plain notices on first paint and live 
       undefined,
     ]],
   )
+})
+
+test('each step opens on its own call and result, including after a live redraw', () => {
+  let transcript = [
+    ...step(1, 'app_list', { app: 'notes', token: 'private-argument' }, {
+      result: { call: 'c1', ms: 42 },
+    }),
+    ...step(3, 'graph_query', { q: 'private-query' }, {
+      result: { call: 'c3', value: { count: 7, error: 'private-result' } },
+    }),
+  ]
+  let sent = JSON.parse(
+    JSON.stringify(frame('t', transcript, names, -1).operator.lines),
+  )
+  let html = rows(transcript, names).map((r) => r.html).join('')
+  for (let markup of [html, JSON.stringify(sent)]) {
+    for (let raw of ['private-argument', 'private-query', 'private-result']) {
+      assert(!markup.includes(raw), raw)
+    }
+  }
+  let check = (document: ReturnType<typeof parseHTML>['document']) => {
+    for (
+      let [id, words] of [['c1', ['notes', '42 ms']], ['c3', [
+        'Count',
+        '7',
+      ]]] as const
+    ) {
+      let fold = document.querySelector(`#row-${id} details`)
+      assert(fold && !fold.hasAttribute('open'))
+      for (let word of ['What it asked for', 'What came back', ...words]) {
+        assertStringIncludes(fold.textContent!, word)
+      }
+    }
+  }
+  check(parseHTML(`<main>${html}</main>`).document)
+  let redraw = renderToStaticMarkup(h(Fragment, null, drawLines(sent)[0].node))
+  check(parseHTML(`<main>${redraw}</main>`).document)
 })
 
 test('successful steps keep the action label without sending code, test output or error ids', () => {

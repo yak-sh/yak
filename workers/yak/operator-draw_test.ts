@@ -567,7 +567,7 @@ test('the lines sent paint natively, each step one line until pressed', async ()
   free()
 })
 
-test('a helper’s row sits under its turn’s newest reply, live while it works, then says what it came to', () => {
+test('a helper’s row sits after the call that started it, live while it works, then says what it came to', () => {
   let work = (standing: 'running' | 'done') => ({
     session: 'yak',
     href: '/manage/mill/operator/yak',
@@ -611,8 +611,8 @@ test('a helper’s row sits under its turn’s newest reply, live while it works
   assertEquals(drawn.map((l) => l.is == 'helper' ? 'row' : l.id), [
     'in',
     'c2',
-    'a4',
     'row',
+    'a4',
     'in5',
   ])
   assertEquals(row.live, true)
