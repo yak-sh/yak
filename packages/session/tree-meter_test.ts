@@ -107,3 +107,21 @@ test('a fork sees its position and owned spend, including each child and its des
     other: 0,
   })
 })
+
+test('a meter read again counts what each session appended since, and nothing twice', async () => {
+  let before = await treeMeter(g, 'root', plan, Date.parse(at))
+  await g.apply([
+    { ...ask('child', 16), entry: { session: 'child', seq: 5 } },
+    { ...ask('quiet', 32), entry: { session: 'quiet', seq: 1 } },
+  ], { trusted: true })
+  let after = await treeMeter(g, 'root', plan, Date.parse(at))
+  assertEquals(after.total.dollars, before.total.dollars! + 48)
+  assertEquals(
+    (await treeMeter(g, 'fork', plan, Date.parse(at))).children
+      .map((c) => [c.id, c.own.dollars, c.spend.dollars]),
+    [
+      ['#child', 18, 22],
+      ['#quiet', 32, 32],
+    ],
+  )
+})

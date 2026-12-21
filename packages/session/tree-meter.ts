@@ -112,6 +112,48 @@ let ancestry = (session: Eid, byId: Map<Eid, Bundle>): Eid[] => {
   return [...path].reverse()
 }
 
+// The measured rows of each tree a meter read before, and the newest seq of
+// each session's among them. Every hop of every turn metered its whole tree
+// again: on the jeff Builder that was 10k-40k rows a read while five sessions
+// stepped, and its isolate ran out of memory (bug 39d70e26). A session's
+// entries only grow, and an ask is priced before the session appends past
+// it, so a later read asks only for what each session appended since.
+type Seen = { rows: Map<Eid, Bundle>; floor: Map<Eid, number> }
+const TREES = 64
+let seen = new WeakMap<Graph, Map<Eid, Seen>>()
+
+let since = async (
+  g: Graph,
+  root: Eid,
+  owners: Eid[],
+  read: (owners: string) => Promise<Bundle[]>,
+): Promise<Bundle[]> => {
+  let trees = seen.get(g) ?? new Map<Eid, Seen>()
+  seen.set(g, trees)
+  let tree = trees.get(root) ?? { rows: new Map(), floor: new Map() }
+  trees.delete(root)
+  trees.set(root, tree)
+  if (trees.size > TREES) trees.delete(trees.keys().next().value!)
+  let fresh = owners.filter((s) => !tree.floor.has(s))
+  let arms = [
+    ...fresh.length ? [line`.entry.session=${fresh}`] : [],
+    ...owners.filter((s) => tree.floor.has(s)).map((s) =>
+      line`.entry.session=${s} .entry.seq>${tree.floor.get(s)!}`
+    ),
+  ]
+  for (let b of await read(arms.map((a) => `(${a})`).join('|'))) {
+    tree.rows.set(b.entity.eid, b)
+    let at = comp(b, 'entry')
+    let s = at?.session as Eid
+    tree.floor.set(s, Math.max(tree.floor.get(s) ?? -1, Number(at?.seq)))
+  }
+  for (let s of fresh) if (!tree.floor.has(s)) tree.floor.set(s, -1)
+  let wanted = new Set(owners)
+  return [...tree.rows.values()].filter((b) =>
+    wanted.has(comp(b, 'entry')?.session as Eid)
+  )
+}
+
 /** Read the current session and its descendants, including settled children.
  * Only usage and cost-bearing entries are read, never their transcript text. */
 export let treeMeter = async (
@@ -167,11 +209,12 @@ export let treeMeter = async (
     ? '.cost'
     : '.usage'
   let rows = hasCost || hasUsage
-    ? await g.read(
-      whole(
-        line`.entry.session=${[session, ...descendants]}` +
-          ` ${measured} .fields=${fields}`,
-      ),
+    ? await since(
+      g,
+      session,
+      [session, ...descendants],
+      async (owners) =>
+        await g.read(whole(`(${owners}) ${measured} .fields=${fields}`)),
     )
     : []
   let owner = (b: Bundle) => comp(b, 'entry')?.session as Eid
