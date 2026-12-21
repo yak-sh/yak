@@ -15,6 +15,8 @@ export type Notice = {
   about?: string
   via?: string
   from?: string
+  /** what the notice is for: the same key is the same notice */
+  key?: string
 }
 
 /** How a host keeps a notification for the person its Operator works for:
@@ -22,7 +24,7 @@ export type Notice = {
  * or that it waits on a contact's confirmation). */
 export type Notifying = (
   notice: Notice,
-) => Promise<{ notification: string; reaches: string }>
+) => Promise<{ notification: string; reaches: string; already?: true }>
 
 /** The `notification_send` tool, kept by `notify`. */
 export let notificationSend = (notify: Notifying, repair?: string): Tool => ({
@@ -54,6 +56,11 @@ export let notificationSend = (notify: Notifying, repair?: string): Tool => ({
           : 'One plain line to them in your own voice, standing on its own, with a Markdown link to the thing it tells of: "Your [recipe page](…) prints again."',
       },
       ...repair ? {} : {
+        key: {
+          type: 'string',
+          description:
+            'Name what this notice is for, such as the eid of the feedback row it tells of. A second notice with the same key is not sent again; the answer says it was already sent. Give one whenever a watch or schedule may reach the same thing twice.',
+        },
         about: {
           type: 'string',
           description: 'The eid of the app or task it is about, if one.',
@@ -66,12 +73,14 @@ export let notificationSend = (notify: Notifying, repair?: string): Tool => ({
     let words = String(args.text ?? '').trim()
     let subject = String(args.subject ?? '').trim()
     let about = repair ?? args.about
+    let key = String(args.key ?? '').trim()
     if (!words) throw new CallError('arguments', 'Say what to tell them.')
     return JSON.stringify(
       await notify({
         words,
         ...subject ? { subject } : {},
         ...about ? { about: String(about) } : {},
+        ...key ? { key } : {},
         ...context?.session ? { via: context.session } : {},
         ...context?.call ? { from: context.call.entity.eid } : {},
       }),

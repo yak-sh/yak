@@ -771,3 +771,20 @@ test('a phone app is pushed what the Operator tells them, and its loss is told',
     globalThis.fetch = was
   }
 })
+
+let keyed = async (key: string, text: string) =>
+  JSON.parse(String(await notify.run({ text, subject: 'Feedback', key }))) as {
+    notification: string
+    reaches: string
+    already?: true
+  }
+let firstKeyed = await keyed('feedback-1', 'New feedback.')
+let againKeyed = await keyed('feedback-1', 'New feedback.')
+let otherKeyed = await keyed('feedback-2', 'More feedback.')
+test('a notice with a key already sent is the same notification, not sent again', () => {
+  assertEquals(firstKeyed.already, undefined)
+  assertEquals(againKeyed.already, true)
+  assertEquals(againKeyed.notification, firstKeyed.notification)
+  assertEquals(otherKeyed.already, undefined)
+  assertEquals(otherKeyed.notification == firstKeyed.notification, false)
+})

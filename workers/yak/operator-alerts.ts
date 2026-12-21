@@ -600,7 +600,7 @@ export let notificationSend = (
   store: Store,
   repair?: string,
 ): Tool =>
-  told(async ({ words, subject, about, via, from }) => {
+  told(async ({ words, subject, about, via, from, key }) => {
     let { notification } = await import('@yaks/platform/operator-updates')
     let row = notification({
       to: ctx.person,
@@ -610,7 +610,15 @@ export let notificationSend = (
       ...via ? { via } : {},
       ...from ? { from } : {},
       ...about ? { about } : {},
+      ...key ? { id: `${ctx.person}|${key}` } : {},
     })
+    if (key && (await store.g.get([row.entity.eid]))[0]) {
+      return {
+        notification: row.entity.eid,
+        reaches: 'already sent',
+        already: true as const,
+      }
+    }
     await store.g.apply([row], { trusted: true })
     let [kept] = await store.g.get([row.entity.eid])
     let { waitingContact } = await import('./operator-contacts.ts')

@@ -315,7 +315,7 @@ export let subscriptionTools = (
       icon: 'make',
     },
     description:
-      `Watch a query or a Subscribable tool. Give title for the Watching list and say for what to do on changes, or record_only to save them in Activity without a model turn. Closely grouped changes for the same conversation reach it together. Use notification_send when the person should hear. App errors, helper answers and direct replies already reach their work. Give tool and args as you would call it now, or give query as graph_query's q. With mine, query the Operator store. It watches up to ${ROWS} rows.`,
+      `Watch a query or a Subscribable tool. Give title for the Watching list and say for what to do on changes, or record_only to save them in Activity without a model turn. Closely grouped changes for the same conversation reach it together. Use notification_send when the person should hear, giving its key as the eid of the row it tells of, so the same row is never told twice. App errors, helper answers and direct replies already reach their work. Give tool and args as you would call it now, or give query as graph_query's q. With mine, query the Operator store. It watches up to ${ROWS} rows.`,
     parameters: {
       type: 'object',
       properties: {
