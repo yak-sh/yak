@@ -4803,6 +4803,7 @@ export type Listed = {
     errors: number
     sample?: Progress
     home: boolean
+    first?: string[]
     drafts?: string[]
     usage: { requests: number; bytes: number } | null
     // Its share of what the space holds against `standing.limits.bytes` and
@@ -8490,6 +8491,9 @@ let OURS: Row[] = [
               : {},
             // The one the space's bare address opens (T-32947).
             home: app.home,
+            // The front page's `first` globs, so an owner adding a route
+            // reads what app_set(first) would replace.
+            ...app.home ? { first: app.first } : {},
             usage: its
               ? { requests: requestUnits(its), bytes: its.bytes }
               : null,

@@ -145,6 +145,9 @@ stored in the same component. So only a front page can have globs:
 and passing `home: true` in the same call makes the app the front page and sets
 its routing at once.
 
+`app_list(app: 'home')` shows the front page's current `first` globs, so read
+them before `app_set(first)`, which replaces the whole list.
+
 `app_set(app, first: [])` routes every path back to its default, and the app
 stays the front page. Empty is the default state: a front page is plain files
 like any other app until someone changes that. Use `first` only when the front
