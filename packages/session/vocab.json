@@ -837,6 +837,13 @@
           "death": "keep",
           "description": "the request that opened this transcript, when it has one"
         },
+        "task": {
+          "$id": "urn:uuid:3a004fd2-7a53-47b0-93bf-b1f6109c9bdc",
+          "type": "string",
+          "ref": "task",
+          "death": "keep",
+          "description": "the task this session was spawned to do, retained after its claim is released"
+        },
         "persona": {
           "$id": "urn:uuid:763380f9-715f-4a07-81c1-1d9f99c8258c",
           "type": "string",
@@ -880,7 +887,7 @@
         "ended": {
           "$id": "urn:uuid:a1b65b46-3673-40d8-9acd-34b68b3b13cf",
           "type": "boolean",
-          "description": "this session is over: its harness ended it, its process is gone, or it came to rest with no process to ask about. What its entries leave unfinished reads stopped; settled, failed and empty read as they are. A resume or a message clears it"
+          "description": "this session is over: its harness ended it, its process is gone, or it settled after its assigned task and children finished. What its entries leave unfinished reads stopped; settled, failed and empty read as they are. An explicit resume or input clears it"
         },
         "standing": {
           "$id": "urn:uuid:3eb3680a-fc03-416d-a338-7ce93844eb28",

@@ -546,6 +546,7 @@ export let runs = (
               entity: { eid: session },
               [SESSION]: {
                 source: call.entity.eid,
+                ...outside ? {} : { task },
                 operator: false,
                 ...(persona ? { persona } : {}),
                 // A native run is no child of its starter's, so it speaks as

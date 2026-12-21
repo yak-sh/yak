@@ -7,7 +7,13 @@ import { derivedEid } from '@yaks/graph/identity'
 // A standalone consumer without a durable pool can explicitly settle a turn.
 
 import type { Attempt, Event, Handlers } from '@yaks/effects'
-import { enqueue, held as lease, HOLD, holding } from '@yaks/effects'
+import {
+  effectInvocation,
+  enqueue,
+  held as lease,
+  HOLD,
+  holding,
+} from '@yaks/effects'
 import type { Bundle, Comp, Eid, Graph, ReadTx } from '@yaks/graph'
 import { guarded, token } from '@yaks/graph/guard'
 import { effectsIn } from '@yaks/vocab'
@@ -27,8 +33,9 @@ import {
   swap,
   tail,
 } from './admission.ts'
-import { type ChildLimits, deliverChild } from './children.ts'
+import { type ChildLimits, deliverChild, workingChildren } from './children.ts'
 import { finished } from './finished.ts'
+import { assignment, readyToEnd, tailOf } from './task-session.ts'
 import { CLAIM } from './comp.ts'
 import { takers } from './lease.ts'
 import { STOP_ENTRY } from './native.ts'
@@ -143,12 +150,28 @@ let newest = async (g: Graph, session: Eid): Promise<Seen> => {
 let holds = (g: Graph) =>
   g.vocab.comps.includes('task') && g.vocab.comps.includes(CLAIM)
 
+// Keep the final reply and every child receipt before closing. A new input
+// arriving during these reads belongs to another turn, not to this closure.
+let closeTask = async (g: Graph, session: Eid, task: Eid, tail: Eid) => {
+  if (!await readyToEnd(g, task) || await workingChildren(g, session)) return
+  await g.apply(
+    [{ entity: { eid: session }, session: { ended: true, task } }],
+    {
+      trusted: true,
+      stamp: false,
+      when: async (tx) => await tailOf(tx, session) == tail,
+    },
+  )
+}
+
 // A transcript that has ended: its parent told, its dispatch settled, and its
 // place among the children given to the next. The parent is told first, so a
 // run cut short between the two leaves the child still `active`, which the
 // queued recovery can run again, and telling is idempotent.
 let ended = async (g: Graph, session: Eid, r: Runner) => {
   await rouse(g, session)
+  let task = holds(g) ? await assignment(g, session) : undefined
+  let tail = task ? await tailOf(g, session) : undefined
   let status = await currentStatus(g, session)
   if (!ENDED.includes(status)) return
   if (status == 'settled' && await r.recoverSettled?.(session)) return
@@ -161,6 +184,7 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   }
   // A native run a spawn started tells whoever started it, as an outside
   // run's exit does (./finished.ts).
+  if (task && tail) await closeTask(g, session, task, tail)
   await finished(g, session)
   if (g.vocab.comp('provisional')) {
     let owed = await g.read(
@@ -181,10 +205,15 @@ let ended = async (g: Graph, session: Eid, r: Runner) => {
   let parent = comp(self, 'spawned')?.parent as Eid | undefined
   if (parent) await deliverChild(g, session)
   if (!d || dispatchStatus(self) == 'settled') return
-  await swap(g, session, dispatchStatus(self), { state: 'settled' })
+  let recheck = parent && g.vocab.comp('effect') && await assignment(g, parent)
+    ? [effectInvocation('session_run', parent)]
+    : []
+  await swap(g, session, dispatchStatus(self), { state: 'settled' }, recheck)
   // A parent that settled while this child worked held its own report.
-  if (parent && (await one(g, parent, ['spawned']))?.spawned) {
-    await deliverChild(g, parent)
+  if (parent) {
+    if ((await one(g, parent, ['spawned']))?.spawned) {
+      await deliverChild(g, parent)
+    }
   }
   await admitNext(g, r)
 }
@@ -713,12 +742,19 @@ let about = async (g: Graph, e: Event): Promise<Eid[]> => {
   // A helper that took the work still reports on it after its claim is gone
   // (`release`), so a change wakes it as well as whoever holds the work.
   let rows = await g.get([...tasks], [CLAIM])
-  let helpers = await g.get(await takers(g, [...tasks]), ['spawned'])
+  let helpers = await g.get(await takers(g, [...tasks]), ['spawned', 'native'])
   return [
     ...new Set([
       ...rows.map((t) => comp(t, 'claim')?.session)
         .filter((s): s is string => typeof s == 'string'),
-      ...helpers.filter((b) => b?.spawned).map((b) => b.entity.eid),
+      ...(await Promise.all(
+        helpers.map(async (b) =>
+          b.spawned ||
+            b.native && tasks.has(await assignment(g, b.entity.eid) ?? '')
+            ? b.entity.eid
+            : undefined
+        ),
+      )).filter((s): s is Eid => !!s),
     ]),
   ]
 }

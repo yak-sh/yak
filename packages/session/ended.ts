@@ -17,7 +17,8 @@
 // (./woken.ts `awaited`): a session that stays on a topic rests a day between
 // turns and is not over. So does a run's wait on budget (./plan-wait.ts),
 // until its operator is knocked. A standing native session stays open
-// between turns. Anything new said to a session clears the mark (./reopen.ts).
+// between turns. A closed task session reopens only on explicit input
+// (./reopen.ts).
 
 import { line } from '@yaks/query'
 import * as fs from '@yaks/file/io'

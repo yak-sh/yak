@@ -457,7 +457,7 @@ let delegation = (
         {
           entity: { eid },
           dispatch: { state: 'queued', args: JSON.stringify(args), order },
-          session: { id: eid },
+          session: { id: eid, ...task ? { task: task.entity.eid } : {} },
           native: {},
           spawned: {
             parent: ctx.session,
@@ -922,11 +922,17 @@ export let deliverChild = async (
       (ready ? '; task ' + taskStatus(g.vocab, task!) : '') + '\nResult:\n'
     : ''
   let parent = String(link.parent)
-  // A stop is an explicit end, not a request to wake on the next delivery.
-  if (await entryStatus(g, parent) == 'stopped') return
+  let [parentRow] = await g.rows(
+    line`.entity.eid=${parent}&.fields=session.ended,session.task`,
+  )
+  // Keep receipts for task sessions even when the task was cancelled. They
+  // are passive once stopped, and never reopen a closed session.
+  let stopped = await entryStatus(g, parent) == 'stopped'
+  if (stopped && !parentRow?.['session.task']) return
   let open = (await openOf(g, parent)).some((b) => b.entity.eid == link.call)
-  let record = link.report == 'record' && status == 'settled' &&
-    (!task || ready) && !open && !!textOf(last)
+  let record = !open && (stopped || parentRow?.['session.ended'] === true ||
+    link.report == 'record' && status == 'settled' && (!task || ready) &&
+      !!textOf(last))
   // The parent's `using` in force rides on the receipt: it is the request for
   // the turn the receipt calls for (./run.ts).
   let using = await usingOf(g, parent)
@@ -946,7 +952,7 @@ export let deliverChild = async (
         },
         ...record ? { notice: { child } } : {},
         ...open ? { result: { call: link.call } } : {},
-        ...using && !record ? { using } : {},
+        ...using && !record && !stopped ? { using } : {},
         ...await overheard(g, child) ? { heard: {} } : {},
       },
       ...link.notice ? [{ entity: { eid: child }, completed: {} }] : [],

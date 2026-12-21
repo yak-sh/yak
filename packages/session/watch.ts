@@ -10,9 +10,8 @@
 // A session whose own words named the task watches it by mention
 // (./mention.ts), and hears its state, not its traffic: the task completed,
 // cancelled, answered or reopened, and a person's own comment on it. An
-// agent's comment knocks it nowhere, since a task named in passing would
-// otherwise wake its namer on each later comment, and once it is over it is
-// told nothing, through its operator or otherwise.
+// agent's comment knocks it nowhere. Once a task session ends, its mention
+// notices reach its operator or project instead.
 //
 // A knock goes to the watcher's session while it can hear, and once that
 // session is over, to its project's operator: the session a person opened for
@@ -167,7 +166,8 @@ let projectOf = (rows: Map<Eid, Bundle>, eid: Eid): Eid => {
   let b = rows.get(eid)
   if (b?.project) return eid
   let persona = b?.[SESSION] ? str(comp(b, SESSION).persona) : eid
-  return str(comp(rows.get(persona), 'persona').home)
+  return str(comp(rows.get(str(comp(b, SESSION).task)), 'filed').project) ||
+    str(comp(rows.get(persona), 'persona').home)
 }
 
 /** Where each watcher's knock goes: its session while that can hear, else
@@ -206,6 +206,15 @@ export let targets = async (
     rows.set(b.entity.eid, b)
   }
   let sessions = [...rows.values()].filter((b) => b[SESSION])
+  let assignments = [
+    ...new Set(sessions.flatMap((b) => {
+      let task = str(comp(b, SESSION).task)
+      return task && comp(b, SESSION).ended ? [task] : []
+    })),
+  ]
+  if (assignments.length && g.vocab.comp('filed')) {
+    for (let b of await g.get(assignments, ['filed'])) rows.set(b.entity.eid, b)
+  }
   let gone = await ended(g, sessions)
   let operators = new Map<Eid, Eid | undefined>()
   let out = new Set<Eid>()
@@ -214,7 +223,11 @@ export let targets = async (
     if (muting.has(w) || (project && muting.has(project))) continue
     if (rows.get(w)?.[SESSION]) {
       if (!gone.has(w)) out.add(w)
-      if (!gone.has(w) || !relay) continue
+      if (
+        !gone.has(w) ||
+        !relay &&
+          !(comp(rows.get(w), SESSION).task && comp(rows.get(w), SESSION).ended)
+      ) continue
     }
     if (rows.get(w)?.person) {
       let heard = w == by ? undefined : await standingFor(g, w)

@@ -384,6 +384,9 @@ export let give = async (g: Graph, due: Due[]): Promise<number> => {
           attention: starter == session
             ? { worker: comp(item, 'created').via }
             : {},
+        }, {
+          entity: { eid: session },
+          $was: { session: { ended: null } },
         }],
       }))
     count += (await deliverAll(

@@ -81,7 +81,7 @@ export let sessions = (opts: SessionOpts = {}): Plugin => {
                   (weighed) =>
                     after(addressingMail(weighed, tx, err), (addressed) =>
                       after(
-                        reopening(addressed, tx, err),
+                        reopening(addressed, tx, err, ctx),
                         (reopened) => routing(reopened, tx, err, ctx),
                       )),
                 ),

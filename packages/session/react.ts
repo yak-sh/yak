@@ -1,3 +1,4 @@
+import { taskContext } from './task-session.ts'
 import { compactAsk, summarizing } from './compact_ask.ts'
 import { drop } from './dropping.ts'
 import { catalog, loading, schemas } from './deferred.ts'
@@ -2451,7 +2452,7 @@ export let react = async (
   }
   let point = summarizer ? limits : undefined
   try {
-    let [attachments, request, own, meter, notes] = await Promise.all([
+    let [attachments, request, own, meter, notes, task] = await Promise.all([
       deps.contextItems?.(window, entries, {
         session,
         model: providerModel,
@@ -2478,6 +2479,7 @@ export let react = async (
         over: signed?.over,
       }),
       deps.arriving?.(session, entries),
+      taskContext(g, session),
     ])
     // Notes that landed right after what the step read are read now too: a
     // line between them is not, and takes the step again before it asks.
@@ -2491,7 +2493,9 @@ export let react = async (
     }
     media = attachments
     dynamic = request ?? []
-    moment = (own ?? []).map((item) => message(item, item.from ?? 'the system'))
+    moment = [...own ?? [], ...task].map((item) =>
+      message(item, item.from ?? 'the system')
+    )
     sentMeter = meter
     gauge = message({ kind: 'instruction', text: meter }, 'the system')
   } catch (error) {
