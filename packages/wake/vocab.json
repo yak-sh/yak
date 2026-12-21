@@ -120,7 +120,7 @@
       "noun": "wake",
       "verb": "cancel",
       "title": "Cancel a wake",
-      "description": "Cancel a wake set for you, by its id, so it never fires again. Returns the wake cancelled.",
+      "description": "Cancel a wake in this graph by its id, so it never fires again.",
       "input": {
         "wake": {
           "type": "string",

@@ -85,9 +85,10 @@ The tool writes the row and nothing more. Who hears a firing is a rule's answer:
 on a topic.
 
 `wake_list` answers the wakes set for the caller that will fire again, soonest
-first, and `wake_cancel` deletes one of them by its id; another person's wake is
-refused as none. `held(graph, person)` and `cancel(graph, person, id)` are the
-same for a host that serves several people from one graph.
+first. `wake_cancel` deletes a wake in the graph by its id, including a standing
+duty or a wake set by a session. Hosts that need person-scoped access, such as
+the hosted Operator, use `held(graph, person)` and `cancel(graph, person, id)`
+instead.
 
 ## Firing when a query's rows change
 

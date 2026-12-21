@@ -3,17 +3,18 @@
 // `wake_new` writes one wake aimed at something: once, at an instant, after a
 // delay, or on a cadence, set for its caller. What follows a firing is the
 // graph's rules', as for any wake: @yaks/session knocks a persona's operator,
-// or the session opened on a topic. `wake_list` and `wake_cancel` are the
-// caller's own wakes (./held.ts).
+// or the session opened on a topic. The host that offers `wake_cancel`
+// authorizes cancellation in its graph; the hosted Operator uses the
+// separate person-scoped helpers in ./held.ts.
 
-import type { Bundle, Graph } from '@yaks/graph'
+import { addressed, type Bundle, type Graph } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { actorOf } from '@yaks/graph/provenance'
 import type { Runs } from '@yaks/graph/tools'
 import { WAKE } from './comp.ts'
 import { recur, when } from './every.ts'
-import { cancel, held } from './held.ts'
+import { held } from './held.ts'
 
 let said = (v: unknown): string => v == null ? '' : String(v).trim()
 
@@ -68,9 +69,8 @@ export let runs = (o: { now?: () => number } = {}): Runs => ({
   },
   wake_cancel: async (call, graph) => {
     let id = said(argsOf(call).wake)
-    let by = actorOf([call]).by
-    let gone = by && await cancel(graph, by, id)
-    if (!gone) throw new Refused(`there is no wake ${id} of yours to cancel`)
-    return [gone]
+    let [row] = id ? await graph.get(await addressed(graph, [id]), [WAKE]) : []
+    if (!row?.[WAKE]) throw new Refused(`there is no wake ${id} to cancel`)
+    return [{ entity: row.entity, $delete: true }]
   },
 })

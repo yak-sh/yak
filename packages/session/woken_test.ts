@@ -320,3 +320,44 @@ test('a run its plan limit cut off knocks its operator, not itself, when budget 
     body: note,
   }])
 })
+
+let recurring = await box(['me', {}])
+await back(recurring, 'me')
+await recurring.g.apply([{
+  entity: { eid: 'clock' },
+  doc: { title: 'Scheduler' },
+}])
+await recurring.g.apply([{
+  entity: { eid: 'back' },
+  wake: { every: '4h' },
+  $actor: { by: 'taskmaster', via: 'me' },
+}])
+
+// The background process is an instrument, not a person or persona.
+let driver = {
+  read: recurring.g.read,
+  apply: (bs: Bundle[], opts: Parameters<typeof recurring.g.apply>[1]) =>
+    recurring.g.apply(
+      bs.map((b) => ({ ...b, $actor: { via: 'clock' } })),
+      opts,
+    ),
+}
+
+test('a recurring session wake knocks at each due instant and attributes the firing to the scheduler', async () => {
+  for (let i = 0; i < 3; i++) {
+    let now = SAT + i * 4 * HOUR
+    let { refused } = await tick(driver, now)
+    equal(refused, [])
+    await recurring.fx.idle()
+    let [row] = await recurring.g.get(['back'])
+    let at = new Date(now).toISOString()
+    equal(row.fired, { at })
+    equal(wakeOf(row)?.at, new Date(now + 4 * HOUR).toISOString())
+    equal(row.updated, { at, via: 'clock' })
+    let knocks = await recurring.g.read('.knock.target=me ?doc')
+    equal(
+      knocks.filter((b) => (b.doc as { body: string }).body == BACK).length,
+      i + 1,
+    )
+  }
+})

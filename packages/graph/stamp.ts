@@ -165,10 +165,15 @@ export let stamps: Rule[] = [
     name: 'updated',
     phase: 'stamp',
     match: '.entity, .created, #Edits, #Vocab, #Actor, #Now',
-    run: (b) =>
-      b.Edits.has(b.entity.eid)
-        ? wear('updated', b.Vocab, moment(b), writer(b))
-        : undefined,
+    run: (b) => {
+      if (!b.Edits.has(b.entity.eid)) return
+      let actor = writer(b), prior = b.updated as Comp | undefined
+      // A stamp describes this write, not a mix of this and the last one.
+      return wear('updated', b.Vocab, moment(b), actor, {
+        ...prior?.by && !actor.by ? { by: null } : {},
+        ...prior?.via && !actor.via ? { via: null } : {},
+      })
+    },
   },
 ]
 
