@@ -118,6 +118,7 @@ import type { Vocab } from '@yaks/vocab'
 import { CLAIM, SESSION } from './comp.ts'
 import { MAIL_RECIPIENT, MAIL_SESSION } from './mail-route.ts'
 import { holders, operate } from './operating.ts'
+import { predecessor } from './predecessor.ts'
 
 let NOTIFIED = 'notified'
 // A helper's to take (./help.ts): no session's listener says it.
@@ -1129,6 +1130,26 @@ let operated = async (
   return (await roots(graph, [persona])).get(persona) ?? []
 }
 
+// Only a committed takeover from a session that is over supplies context.
+let takeOver = async (
+  graph: Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>,
+  actor: Actor | null,
+  session: Eid,
+  tops: Eid[],
+  now: number,
+): Promise<string[]> => {
+  let previous = new Set<Eid>()
+  await operate(graph, actor, session, tops, now, (eid) => previous.add(eid))
+  if (!previous.size) return []
+  let holders = (await graph.get([...previous], [SESSION]))
+    .filter((b) => b[SESSION])
+  let gone = await ended(graph, holders)
+  return await Promise.all(
+    holders.filter((b) => gone.has(b.entity.eid))
+      .map((b) => predecessor(graph, b)),
+  )
+}
+
 /** Say everything addressed to the session as it arrives, until `stop`
  * aborts or, when `once`, until something was said and nothing new came for
  * `quiet`. */
@@ -1152,19 +1173,22 @@ export let listen = async (
   let began: number | undefined, last = 0
   while (!ear.stop?.aborted) {
     // An operator's listening holds its projects' operator lock.
-    if (tops.length) await operate(graph, actor, session, tops)
+    let start = tops.length
+      ? await takeOver(graph, actor, session, tops, now())
+      : []
+    for (let line of start) ear.out(line)
+    let lines = start.length
     // Sample before reading: a commit during hear must be read next beat.
     // SQLite revisions include other processes' commits; watch does not.
     let revision = await graph.storage?.revision?.()
     if (first || revision === undefined || revision !== prior) {
       first = false
       prior = revision
-      let lines = 0
       await hear(graph, actor, session, (line) => (lines++, ear.out(line)))
-      if (lines) {
-        last = now()
-        began ??= last
-      }
+    }
+    if (lines) {
+      last = now()
+      began ??= last
     }
     if (
       ear.once && began !== undefined &&

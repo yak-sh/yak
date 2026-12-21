@@ -85,7 +85,8 @@ let told = (
  * Take or renew `session`'s operator lock on each of `projects`, the tops of
  * the projects it works for. A project another session holds is left to it,
  * and each of the two sessions is knocked once that day about the other.
- * Answers the projects it holds.
+ * Answers the projects it holds. `replaced` receives any previous holder
+ * displaced by a successful acquisition, not by a renewal.
  *
  * ```ts
  * import { operate } from '@yaks/session/operating'
@@ -99,6 +100,7 @@ export let operate = async (
   session: Eid,
   projects: Eid[],
   now: number = Date.now(),
+  replaced?: (previous: Eid) => void,
 ): Promise<Eid[]> => {
   if (!projects.length || !g.vocab.comp(OPERATING)) return []
   let mine: Eid[] = []
@@ -135,12 +137,20 @@ export let operate = async (
       write = [{
         entity: { eid: b.entity.eid },
         [OPERATING]: { session, until: new Date(now + LEASE).toISOString() },
-        $was: { [OPERATING]: { session: token(lock.session || null) } },
+        $was: {
+          [OPERATING]: {
+            session: token(lock.session || null),
+            until: token(comp(b, OPERATING).until ?? null),
+          },
+        },
       }]
     }
     try {
       await g.apply(signed(write, actor))
-      if (write[0].entity.eid == b.entity.eid) mine.push(b.entity.eid)
+      if (write[0].entity.eid == b.entity.eid) {
+        mine.push(b.entity.eid)
+        if (lock.session && lock.session != session) replaced?.(lock.session)
+      }
     } catch (error) {
       // Somebody else wrote it first: the next pass reads who.
       if (!(error instanceof Stale)) throw error

@@ -1496,6 +1496,13 @@ project's operator: its knocks go there ahead of every other session, standing
 or not. A second operator session that listens while the lock is held takes
 nothing, and the two are each knocked once about the other.
 
+When a listener takes over an expired lock from an ended session, the first
+output identifies that session's latest compaction summary and gives a query for
+the person's later messages in transcript order. Read those entries before
+handling the new session's knocks and mail. If no summary was recorded, the
+query starts at the beginning of the predecessor's transcript. Renewals and
+takeovers from still-live sessions do not print this context.
+
 A native operator marked `session{operator: true, standing}` hears its project's
 news between turns. It stays open while quiet and, while no listener holds the
 lock, takes precedence over other operator sessions for the project's new

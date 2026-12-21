@@ -147,8 +147,8 @@ export let wakes = (id: string): string =>
   `Keep \`yak session listen --session ${id} --once\` running as a ` +
   `background command, and start it again each time it ends, so your ` +
   `owner's mail and knocks wake you. When it ends, its output is everything ` +
-  `that was waiting, each item whole on one line: read all of the output, ` +
-  `and no item needs a second command to read.`
+  `that was waiting, each item whole on one line. If it announces an ended ` +
+  `predecessor, read the transcript entries it points to before the other items.`
 
 /** One entity as a person reads it: its id, its title where it has one, and
  * the answer where it is a decided question (@yaks/kernel `decided.choice`,

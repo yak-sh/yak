@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { line } from '@yaks/query'
+import { line, parse } from '@yaks/query'
 import { type Bundle, type Graph, graph } from '@yaks/graph'
 import { idKeywords } from '@yaks/id'
 import { kernelDoc } from '@yaks/kernel/vocab'
@@ -799,4 +799,119 @@ test('a lock nobody renewed lapses, and the next listener takes it', async () =>
     ['graph'],
   )
   equal(await operate(locked, null, 'outside', ['graph']), [])
+})
+
+// A successor starts with the last checkpoint and only the person's later
+// inputs, then hears ordinary news. An expired lease alone isn't an ending.
+let succession = async (prior: 'ended' | 'live', summary = true) => {
+  let g = office()
+  let entry = (
+    eid: string,
+    seq: number,
+    marks: object = {},
+    by = 'person',
+  ) => ({
+    entity: { eid },
+    entry: { session: 'old', seq },
+    content: { body: eid },
+    $actor: { by, via: 'old' },
+    ...marks,
+  })
+  await g.apply([
+    { entity: { eid: 'person' }, person: {} },
+    { entity: { eid: 'lead' }, persona: { home: 'project' } },
+    {
+      entity: { eid: 'project' },
+      project: {},
+      operating: { session: 'old', until: new Date(LEASE).toISOString() },
+    },
+    {
+      entity: { eid: 'old' },
+      session: { id: 'old', persona: 'lead', ended: prior === 'ended' },
+    },
+    {
+      entity: { eid: 'new' },
+      session: { id: 'new', persona: 'lead', operator: true },
+    },
+    ...summary
+      ? [
+        entry('older-checkpoint', 1, { checkpoint: {}, notice: {} }),
+        entry('latest-checkpoint', 3, { checkpoint: {}, notice: {} }),
+      ]
+      : [],
+    entry('before', 2),
+    entry('person-first', 4),
+    entry('model', 5, { output: {} }),
+    entry('automation', 6, {}, 'lead'),
+    entry('notice', 7, { notice: {} }),
+    entry('person-second', 8),
+    {
+      entity: { eid: 'new-knock' },
+      knock: { target: 'new' },
+      content: { body: 'ordinary news' },
+    },
+  ], { trusted: true })
+  return g
+}
+let hearTakeover = async (
+  g: Graph,
+  now = LEASE + 1,
+): Promise<string[]> => {
+  let lines: string[] = []
+  let stop = new AbortController()
+  await listen(g, null, 'new', {
+    now: () => now,
+    once: true,
+    out: (line) => lines.push(line),
+    every: () => Promise.resolve(stop.abort()),
+    stop: stop.signal,
+  })
+  return lines
+}
+let takeover = await succession('ended')
+test('takeover names the latest checkpoint and a read of the person’s later messages before ordinary news', async () => {
+  let [context, news] = await hearTakeover(takeover)
+  assertEquals(
+    context?.includes('yak graph show latest-checkpoint --json'),
+    true,
+  )
+  assertEquals(context.includes('older-checkpoint'), false)
+  let q = context.match(/yak graph query '([^']+)' --json/)?.[1] ?? ''
+  equal((await takeover.read(parse(q))).map((b) => b.entity.eid), [
+    'person-first',
+    'person-second',
+  ])
+  assertEquals(news?.endsWith('ordinary news'), true)
+  equal((await takeover.get(['project'], ['operating']))[0].operating, {
+    session: 'new',
+    until: new Date(2 * LEASE + 1).toISOString(),
+  })
+  equal(await hearTakeover(takeover), [])
+})
+
+let lapsed = await succession('live')
+test('taking an expired lease from a live session does not expose its transcript', async () => {
+  let lines = await hearTakeover(lapsed)
+  equal(lines.map((line) => line.endsWith('ordinary news')), [true])
+})
+
+let withoutCheckpoint = await succession('ended', false)
+await hear(withoutCheckpoint, null, 'new', () => {})
+test('an ended predecessor without a checkpoint still supplies its messages and wakes a once listener', async () => {
+  let lines: string[] = []
+  await listen(withoutCheckpoint, null, 'new', {
+    now: () => LEASE + 1,
+    once: true,
+    out: (line) => lines.push(line),
+    every: () => Promise.reject(new Error('listener waited after the handoff')),
+  })
+  let [context, ...rest] = lines
+  equal(rest, [])
+  assertEquals(context?.includes('No compaction summary was recorded'), true)
+  let q = context.match(/yak graph query '([^']+)' --json/)?.[1] ?? ''
+  equal((await withoutCheckpoint.read(parse(q))).map((b) => b.entity.eid), [
+    'before',
+    'person-first',
+    'person-second',
+  ])
 })
