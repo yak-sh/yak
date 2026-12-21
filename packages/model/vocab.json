@@ -376,6 +376,24 @@
           "$id": "urn:uuid:3fc9b764-e21e-45ff-8834-39e1c8556a70",
           "type": "number",
           "description": "dollars per second of video the model generates, with its audio, at its default resolution"
+        },
+        "long": {
+          "$id": "urn:uuid:52ec7dec-2333-42d1-8b13-d7c7ef8a0cfa",
+          "type": "object",
+          "description": "the token prices of a request whose input, cache reads and writes included, is over `above` tokens, where the provider bills a long prompt whole at other rates; a rate left out is the base one",
+          "required": ["above"],
+          "properties": {
+            "above": {
+              "type": "integer",
+              "description": "input tokens a request must exceed to be billed at these rates"
+            },
+            "input": { "type": "number" },
+            "output": { "type": "number" },
+            "cached": { "type": "number" },
+            "cache_write": { "type": "number" },
+            "cache_write_1h": { "type": "number" },
+            "cache_write_12h": { "type": "number" }
+          }
         }
       }
     },

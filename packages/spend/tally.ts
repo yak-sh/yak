@@ -12,7 +12,7 @@
  */
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import type { Paid, Price, Usage } from '@yaks/model'
-import { dollars, hourly } from '@yaks/model/vocab'
+import { dollars, hourly, tier } from '@yaks/model/vocab'
 
 /** One day's tally, as `spend{…}` holds it. */
 export type Spend = {
@@ -219,7 +219,9 @@ export let tally = (day: string, rows: Bundle[], known: Known): Spend => {
     let models = [ask.served, ask.to ?? comp(b, 'using').model]
       .filter((m) => m != null).map(String)
     let model = models.find((m) => known.prices.has(m)) ?? models[0] ?? ''
-    let price = known.prices.get(model)
+    let listed = known.prices.get(model)
+    // A long prompt is billed whole at its model's long-context rates.
+    let price = listed && tier(listed, u.input_tokens ?? 0)
     let hour = hourly(u)
     let weigh = (p: Paid) => price ? dollars(price, p, hour) : 0
     let parts = partsOf(b, known)

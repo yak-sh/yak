@@ -1,7 +1,7 @@
 // A caller supplies an upper bound on every input token the provider may bill,
 // including retained history and provider framing. Estimates are not bounds.
 import type { Request } from './mod.ts'
-import { type Price, type Usage, weigh } from './vocab.ts'
+import { type Price, tier, type Usage, weigh } from './vocab.ts'
 
 export type Affordable = { tokens: number; dollars: number }
 
@@ -101,7 +101,8 @@ export let likely = (
   let input = Math.ceil(
     (size(promptOf(req)) + size(req.tools)) / BYTES,
   )
-  let dollars = upward((input * price.input + output * price.output) / 1e6)
+  let at = tier(price, input)
+  let dollars = upward((input * at.input + output * at.output) / 1e6)
   return Math.min(most, dollars)
 }
 
@@ -135,11 +136,17 @@ export let requestBound = (
  * lifetime it offers that is not over what the request asks
  * (`Request.cacheRetention`), or its default, so only a request asking an
  * hour can write to the hour's cache at its dearer tariff. */
-export let retained = (price: Price, seconds = 0, shared = 0): Price => ({
-  ...price,
-  ...Math.max(seconds, shared) >= HOUR ? {} : { cache_write_1h: undefined },
-  ...shared >= 43_200 ? {} : { cache_write_12h: undefined },
-})
+export let retained = (price: Price, seconds = 0, shared = 0): Price => {
+  let kept = {
+    ...Math.max(seconds, shared) >= HOUR ? {} : { cache_write_1h: undefined },
+    ...shared >= 43_200 ? {} : { cache_write_12h: undefined },
+  }
+  return {
+    ...price,
+    ...kept,
+    ...price.long ? { long: { ...price.long, ...kept } } : {},
+  }
+}
 let HOUR = 3600
 
 let valid = (n: number) => Number.isFinite(n) && n >= 0
@@ -156,6 +163,9 @@ export let affordable = (
   tokens = 4096,
   searches = 0,
 ): Affordable | null => {
+  // The input is a bound, so a prompt that may pass a long-context threshold
+  // is reserved at the long rates.
+  price = tier(price, input)
   let rates = [
     price.input,
     price.cached ?? price.input,
@@ -214,6 +224,7 @@ export let measured = (
   if (n.cache_write_tokens != null) {
     return { dollars: weigh(price, n), reported: false }
   }
+  price = tier(price, n.input_tokens)
   let input = Math.max(
     price.input,
     price.cached ?? price.input,

@@ -51,7 +51,9 @@ export type Usage = {
  * `cache_write_1h` of one written to be kept an hour. `web_search` is dollars
  * per web search its provider runs for a request. `video_second` is dollars
  * per second of video a video model generates, with its audio, at its default
- * resolution. */
+ * resolution. `long` is the token prices of a request whose input, cache reads
+ * and writes included, is over `long.above` tokens, where the provider bills
+ * such a prompt at other rates; a rate it leaves out is the base one. */
 export type Price = {
   input: number
   output: number
@@ -63,6 +65,42 @@ export type Price = {
   cache_write_12h?: number
   web_search?: number
   video_second?: number
+  long?: Long
+}
+
+/** The token prices of a request whose whole input is over `above` tokens. */
+export type Long =
+  & { above: number }
+  & Partial<
+    Pick<
+      Price,
+      | 'input'
+      | 'output'
+      | 'cached'
+      | 'cache_write'
+      | 'cache_write_1h'
+      | 'cache_write_12h'
+    >
+  >
+
+/**
+ * The price a request of `input` tokens, cache reads and writes included, is
+ * billed at: its `long` rates over their threshold, else its own.
+ *
+ * ```ts
+ * import { tier } from '@yaks/model'
+ * import { equal } from '@yaks/testing'
+ *
+ * let haiku = { input: 0.1, output: 0.5, long: { above: 100_000, input: 0.5 } }
+ * equal(tier(haiku, 100_000).input, 0.1)
+ * equal(tier(haiku, 100_001), { input: 0.5, output: 0.5 })
+ * ```
+ */
+export let tier = (price: Price, input: number): Price => {
+  let { long, ...base } = price
+  if (!long || !(input > long.above)) return price
+  let { above: _, ...rates } = long
+  return { ...base, ...rates }
 }
 
 /**
@@ -93,10 +131,16 @@ export type Price = {
  *
  * let searched = { input: 2, output: 10, web_search: 0.01 }
  * assertAlmostEquals(weigh(searched, { web_searches: 3 }), 0.03)
+ *
+ * // A prompt over a long-context threshold is billed whole at its rates.
+ * let haiku = { input: 0.1, output: 0.5, long: { above: 100_000, input: 0.5, output: 2.5 } }
+ * assertAlmostEquals(weigh(haiku, { input_tokens: 100_000, output_tokens: 0 }), 0.01)
+ * assertAlmostEquals(weigh(haiku, { input_tokens: 200_000, output_tokens: 1e6 }), 0.1 + 2.5)
  * ```
  */
-export let weigh = (price: Price, n: Usage): number => {
+export let weigh = (listed: Price, n: Usage): number => {
   let input = n.input_tokens ?? 0
+  let price = tier(listed, input)
   let cached = Math.min(n.cached_tokens ?? 0, input)
   let written = Math.min(n.cache_write_tokens ?? 0, input - cached)
   return dollars(

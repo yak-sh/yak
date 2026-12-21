@@ -444,8 +444,14 @@ fetches it again. A name's bracketed context window (`[1m]`) and release date
 (`-20251001`) are dropped to find it. The price on a model's row is the one a
 graph weighs at: change it there
 (`price{input, output, cached, cache_write,
-cache_write_1h, web_search}`,
+cache_write_1h, web_search, long}`,
 dollars per million tokens and per search), and the list never writes over it.
+`long{above, input, output, cached, cache_write, cache_write_1h}` holds the
+rates of a request whose input, cache reads and writes included, is over `above`
+tokens, which a provider bills whole at other rates (Anthropic's Haiku 5.5 over
+100,000, from its pricing page; `bin/prices.ts` keeps it, as OpenRouter does not
+list it). `tier(price, inputTokens)` is the price such a request is billed at;
+`weigh`, `likely`, `affordable` and `measured` apply it.
 
 `weigh(price, usage)` calculates dollars, treating missing counts as zero and
 using the input price when the cached or cache-write price is absent.
