@@ -7758,7 +7758,9 @@ let OURS: Row[] = [
           description:
             'the path globs the front page handles before the apps that own ' +
             'them, e.g. ["/recipes/*", "/*/print"]; [] to route nothing ' +
-            'first. Only the front page routes, so pass home: true with it ' +
+            'first. The list replaces the one standing, which app_list ' +
+            'names on the front page, so pass every glob to keep. ' +
+            'Only the front page routes, so pass home: true with it ' +
             'unless this app is already the front page. The platform ' +
             "reserves /login, /connect, /mcp and every app's /api/ " +
             'endpoints, so a glob naming one is refused',
@@ -8575,6 +8577,10 @@ let OURS: Row[] = [
             `- ${a.title}: ${a.url} — ${
               [
                 a.access,
+                a.first?.length
+                  ? `answers ${a.first.join(', ')} first (app_set first ` +
+                    'replaces this whole list)'
+                  : '',
                 a.chat != 'off' || named != null
                   ? `Operator chat: ${a.chat}`
                   : '',

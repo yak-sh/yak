@@ -980,6 +980,14 @@ test('the front page says which paths it answers first', async () => {
     // And the property itself: one text property holding the JSON list, in
     // order.
     assertEquals(await stored(), ['["/recipes/*","/*/print"]'])
+    // And app_list says them back, so a caller adding a route can pass the
+    // whole list to app_set rather than replace what it cannot see.
+    let listing = await agent.answer('app_list', { space: route51 })
+    assertEquals(
+      appsIn(listing).map((a) => [a.slug, a.first]),
+      [['site', ['/recipes/*', '/*/print']], ['recipes', undefined]],
+    )
+    assertStringIncludes(listing.text, 'answers /recipes/*, /*/print first')
 
     // An empty list is an empty property now, not a component that goes away:
     // the word is what says this app is the front page, and it still is.
