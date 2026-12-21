@@ -506,7 +506,15 @@ export let wire = (opts: WireOpts): Wire => {
       }
       if (down !== outage || closed) return
       if (http !== undefined) return judged(outage, asked, http)
-      dropped(outage)
+      // A socket that reopened only just now has had no time to be answered:
+      // it gets `quiet` from its opening to resume before the outage is said.
+      let since = outage.opened === undefined ? quiet : asked - outage.opened
+      if (since >= quiet) return dropped(outage)
+      within(
+        quiet - since,
+        () => down === outage && !closed,
+        () => dropped(outage),
+      )
     })
 
   // The server answers over HTTP, so the socket is judged by an attempt made

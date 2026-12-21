@@ -400,18 +400,20 @@ whatever closed it (a restart, a proxy, a laptop waking) says nothing. An outage
 that has not resumed `most` after it began, because the server stays away or
 takes the connection and never answers, is a failure: `report` receives a
 `Dropped` error naming the close code and how long it has been down, once per
-outage, while it lasts. Its `cause` says what the wire was waiting on: a socket
-that has not reopened, and how many attempts it made, or the queries a reopened
-one has not had answered, masked as a trace keeps them, and how long ago the
-server last said anything, then the outage's last four reconnect attempts. Each
-attempt is named (`identify`, a random UUID by default) and sends its name as
-`yak_socket`, so the server's trace of that handshake can be found from the
-report. It reaches the server whenever only the socket fails; a server that is
-away is seen by its own reporting. When the server answers over HTTP but the
-last attempt is still hanging on a handshake made before it was asked, that
-handshake may belong to a network this machine has since left: it is given up,
-the backoff starts again, and a fresh attempt gets `quiet` to resume before the
-outage is said. Attempts the server closed are said as they stand.
+outage, while it lasts. A socket that reopened less than `quiet` before then
+gets `quiet` from its opening to be answered before the outage is said. Its
+`cause` says what the wire was waiting on: a socket that has not reopened, and
+how many attempts it made, or the queries a reopened one has not had answered,
+masked as a trace keeps them, and how long ago the server last said anything,
+then the outage's last four reconnect attempts. Each attempt is named
+(`identify`, a random UUID by default) and sends its name as `yak_socket`, so
+the server's trace of that handshake can be found from the report. It reaches
+the server whenever only the socket fails; a server that is away is seen by its
+own reporting. When the server answers over HTTP but the last attempt is still
+hanging on a handshake made before it was asked, that handshake may belong to a
+network this machine has since left: it is given up, the backoff starts again,
+and a fresh attempt gets `quiet` to resume before the outage is said. Attempts
+the server closed are said as they stand.
 
 A connection can die without closing: a laptop that sleeps or loses its network
 leaves a socket that reads as open and never hears another word. Every open

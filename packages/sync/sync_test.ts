@@ -676,6 +676,9 @@ for (
     // The network comes back late in the outage, its hung handshake lost:
     // a fresh attempt opens before the outage is said.
     ['drop:1006 cut:28000 pass:3000 back answer', 0],
+    // A socket that reopens just before `most` has `quiet` to be answered.
+    ['drop:1006 back pass:29500 drop:1006 back pass:1000 answer', 0],
+    ['drop:1006 back pass:29500 drop:1006 back', 1],
   ] as const
 ) {
   test(`a wire that does "${script}" is said dropped ${times} times`, async () => {
