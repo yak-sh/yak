@@ -13,9 +13,14 @@ let PLATFORM = 'https://yaks.app'
 // tells the frame, and the frame's word to it. The page's window is the
 // test's own: linkedom's is globalThis, which every file run beside this
 // one shares.
-let corner = async (origin = 'https://acme.yaks.app') => {
+let corner = async (origin = 'https://acme.yaks.app', features?: string[]) => {
   let { html } = await appSidecarLook()
   let { document, window } = parseHTML(`<html><body>${html}</body></html>`)
+  if (features) {
+    Object.defineProperty(document, 'featurePolicy', {
+      value: { features: () => features },
+    })
+  }
   let win = Object.assign(new EventTarget(), {
     location: { origin },
     MutationObserver: window.MutationObserver,
@@ -124,4 +129,11 @@ test('a page on its own domain has neither the friends tab nor the gift', async 
   let c = await corner('https://shop.example.com')
   let gift = c.side.root.querySelector<HTMLElement>('[data-item="invite"]')!
   equal([c.tab.hidden, gift.hidden, c.frame], [true, true, null])
+})
+
+test('the frame asks only for the features a browser that lists them knows', async () => {
+  let all = await corner()
+  equal(all.frame?.getAttribute('allow'), 'web-share; clipboard-write')
+  let linux = await corner('https://acme.yaks.app', ['clipboard-write'])
+  equal(linux.frame?.getAttribute('allow'), 'clipboard-write')
 })

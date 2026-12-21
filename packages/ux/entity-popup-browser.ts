@@ -48,7 +48,10 @@ export let entityPopups = (doc: Document, read: typeof fetch = fetch): void => {
     title.textContent = 'Details'
     content.textContent = 'Loading…'
     if (push) nav?.opened(to.href)
-    if (!dialog.open) dialog.showModal()
+    if (!dialog.open) {
+      dialog.showModal()
+      dialog.querySelector<HTMLElement>('.Modal_Close')?.focus()
+    }
     if (slide) slideIn(dialog.querySelector('.Modal_Body') ?? dialog)
     let url = new URL(to)
     url.searchParams.set('popup', '')

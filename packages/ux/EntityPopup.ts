@@ -42,10 +42,11 @@ export let EntityPopup = (): ReactElement =>
       h(Modal.Head, {
         title: 'Details',
         titleId: 'entity-popup-title',
-        close: {
-          'data-entity-close': '',
-          autoFocus: true,
-        },
+        // Its script focuses Close as the dialog opens: an `autofocus`
+        // here would be refused, with an error in the console, on every
+        // load of a page in a frame from another origin (the Operator's
+        // chat in an app's side-car).
+        close: { 'data-entity-close': '' },
       }),
       h(Modal.Main, { 'data-entity-content': '', 'aria-live': 'polite' }),
     ),

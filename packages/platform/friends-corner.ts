@@ -23,6 +23,18 @@ import {
   paneUrl,
 } from './friends-pane.ts'
 
+// What the frame may ask its window for, of the features the browser knows.
+// One that lists them (Chromium's `featurePolicy`) warns in the page's
+// console of any other the allow attribute names, as Chrome on Linux does of
+// web-share; one that lists none is asked for them all.
+let known = (doc: Document, features: string[]) => {
+  let listed = (doc as Document & {
+    featurePolicy?: { features(): string[] }
+  }).featurePolicy?.features()
+  return (listed ? features.filter((f) => listed.includes(f)) : features)
+    .join('; ')
+}
+
 type Corner = {
   /** The side-car's friends pane, which the frame fills, naming each tab it
    * answers. */
@@ -51,7 +63,7 @@ export let friendsCorner = ({ pane, tab, side, platform }: Corner) => {
   }
   let frame = doc.createElement('iframe')
   frame.title = 'Friends'
-  frame.setAttribute('allow', 'web-share; clipboard-write')
+  frame.setAttribute('allow', known(doc, ['web-share', 'clipboard-write']))
   frame.referrerPolicy = 'no-referrer'
   frame.setAttribute(
     'sandbox',
