@@ -16,7 +16,13 @@ import {
 } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { BASE, BASE_HELD, bases, personaFor } from './operator-persona.ts'
+import {
+  BASE,
+  BASE_HELD,
+  bases,
+  heldBases,
+  personaFor,
+} from './operator-persona.ts'
 import { spaced } from './operator-persona.ts'
 import { link } from '@yaks/edge'
 import { KERNEL } from '@yaks/platform/meta'
@@ -339,4 +345,17 @@ test("a stranger's helper opens its Reads, graph_show on one points to read_open
     told,
     'chat_send is not held in this turn: nobody addressed you in a chat room',
   )
+})
+
+test("one directory's base is never answered from another's on the same clock", async () => {
+  // Both platforms keep the test kernel's one clock, as every test does.
+  let a = platform('held-base-a').env
+  let b = platform('held-base-b').env
+  for (let [env, body] of [[a, 'From a.'], [b, 'From b.']] as const) {
+    await meta(env).apply([{ entity: { eid: BASE }, doc: { body } }], KERNEL)
+  }
+  let body = async (env: typeof a) =>
+    ((await heldBases(env).get([BASE]))[0]?.doc as { body?: string })?.body
+  assertEquals(await body(a), 'From a.')
+  assertEquals(await body(b), 'From b.')
 })

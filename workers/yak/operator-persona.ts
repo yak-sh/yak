@@ -35,7 +35,7 @@ import type { Settings as PageSettings } from '@yaks/platform/operator-settings'
 import type { Env } from './env.ts'
 import { FREE, LETTERS } from '@yaks/platform/plans'
 import { planPrice } from '@yaks/platform/price'
-import { KERNEL } from '@yaks/platform/meta'
+import { KERNEL, type Meta } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { type Host, hosted, url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
@@ -83,13 +83,14 @@ let slots = (env: Host) => ({
  * reads it again behind the next ask. */
 export let BASE_HELD = 60_000
 
+type Held = { fresh: Kept<string, Bundle[]>; last: Map<string, Bundle[]> }
+
 // The base's answers, by what was asked, for every Operator this isolate
-// runs, timed by the env's clock: fresh for BASE_HELD, and the last answer
-// after that.
-let heldBase = new WeakMap<
-  Clock,
-  { fresh: Kept<string, Bundle[]>; last: Map<string, Bundle[]> }
->()
+// runs on one directory, timed by the env's clock: fresh for BASE_HELD, and
+// the last answer after that. Held by directory and then by clock, so one
+// directory's base is never answered from another's, as when test platforms
+// share a clock (bug afba7bd0).
+let heldBase = new WeakMap<Meta, WeakMap<Clock, Held>>()
 
 /** The directory as a turn wears the base from it ({@link bases}), each
  * answer held for BASE_HELD and then answered from the last while a read
@@ -101,9 +102,12 @@ let heldBase = new WeakMap<
 export let heldBases = (env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>): Reads => {
   let dir = bases(env)
   let clock = env.CLOCK ?? system
-  let held = heldBase.get(clock)
+  let door = meta(env)
+  let clocks = heldBase.get(door)
+  if (!clocks) heldBase.set(door, clocks = new WeakMap())
+  let held = clocks.get(clock)
   if (!held) {
-    heldBase.set(
+    clocks.set(
       clock,
       held = { fresh: expiring(BASE_HELD, clock), last: new Map() },
     )
