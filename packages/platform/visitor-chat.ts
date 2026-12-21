@@ -12,7 +12,7 @@ import {
   UNFINISHED,
 } from '@yaks/session/status'
 import type { Tool, ToolContext } from '@yaks/session'
-import { passes } from '@yaks/session/turn'
+import { passes, worded } from '@yaks/session/turn'
 import type { ToolDef } from '@yaks/tools/declared'
 import type { Chat, ChatInput } from '@yaks/ux/conversation'
 import type { VocabDoc } from '@yaks/vocab'
@@ -112,7 +112,7 @@ export let chatSnapshot = (
         id,
         at,
         from: kind == 'input' ? 'user' : 'agent',
-        text: textOf(row),
+        text: kind == 'output' ? worded(textOf(row)) : textOf(row),
       })
     } else if (kind == 'refusal') error = textOf(row)
   }

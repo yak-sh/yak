@@ -77,7 +77,7 @@ import {
   yours,
 } from '@yaks/session/conversation'
 import { markdown } from '@yaks/ui/prose'
-import { passes } from '@yaks/session/turn'
+import { passes, worded } from '@yaks/session/turn'
 import { type HelperLine, Helping, Work } from './operator-aside.ts'
 import { going } from './work-standing.ts'
 import type { Called as Call } from './operator-docs.ts'
@@ -1110,7 +1110,12 @@ export type View = Registry<Kind<Heard>>
 // whose lines name no tools.
 let UNNAMED: Heard = { names: namer({}) }
 
-let said = (b: Bundle) => String(comp(b, 'content')?.body ?? '')
+// An answer's words, without a sentinel it ended them with (@yaks/session/turn
+// `worded`).
+let said = (b: Bundle) => {
+  let body = String(comp(b, 'content')?.body ?? '')
+  return b.output ? worded(body) : body
+}
 
 // A contact the person asked to add: the card that confirms it, and once it
 // is answered, what came of it.

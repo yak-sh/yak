@@ -17,7 +17,7 @@ import {
   transcript,
   transcriptWindow,
 } from '@yaks/session'
-import { passes } from '@yaks/session/turn'
+import { passes, worded } from '@yaks/session/turn'
 import { derivedEid } from '@yaks/graph/identity'
 import { readInbox } from '@yaks/inbox/read'
 import { begin } from './agent.ts'
@@ -176,7 +176,7 @@ let said = (entries: Bundle[]) =>
     id: b.entity.eid,
     seq: part(b, 'entry').seq,
     role: b.output ? 'assistant' : 'user',
-    text: textOf(b),
+    text: b.output ? worded(textOf(b)) : textOf(b),
   }))
 let whole = (entries: Bundle[], context: boolean) =>
   context ? entries : entries.map(({ sending: _, ...entry }) => entry)

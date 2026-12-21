@@ -34,6 +34,25 @@ export let passes = (text: string): boolean => QUIET.test(text.trim())
 
 let QUIET = /^[([{<]?\s*(listening|no[\s_-]*reply)\s*[)\]}>]?\.?$/i
 
+/** An answer's words without a {@link PASS} a model wrote after them on a
+ * line of its own: the words are its reply, and the sentinel says nothing
+ * more. An answer that only passes is left as it is.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { worded } from '@yaks/session/turn'
+ * equal(worded('I sent it.\n\n(listening)'), 'I sent it.')
+ * equal(worded('Done.\nNO_REPLY\n'), 'Done.')
+ * equal(worded('(listening)'), '(listening)')
+ * equal(worded('Sure, (listening) to you.'), 'Sure, (listening) to you.')
+ * ```
+ */
+export let worded = (text: string): string => {
+  let lines = text.trimEnd().split('\n')
+  if (lines.length < 2 || !passes(lines.at(-1)!)) return text
+  return lines.slice(0, -1).join('\n').trimEnd()
+}
+
 /** Whether `text` names the listener by one of `names`, as words of their
  * own, in any case: how a channel without mentions (a group text) knows the
  * words were said to it.

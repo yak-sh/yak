@@ -21,7 +21,7 @@ import {
   textOf,
 } from './state.ts'
 import { besideCall } from './joined.ts'
-import { PASS } from './turn.ts'
+import { PASS, worded } from './turn.ts'
 import { transcriptBack } from './window.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -330,6 +330,8 @@ export type Naming = { host?: string; name?: string }
  * })
  * let said = line(2, { output: { source: 'a' }, content: { body: 'Done.' } })
  * equal(replyOf([said]), { text: 'Done.' })
+ * let ended = line(2, { output: { source: 'a' }, content: { body: 'Done.\n\n(listening)' } })
+ * equal(replyOf([ended]), { text: 'Done.' })
  * equal(replyOf([said, line(3, {
  *   output: { source: 'a' }, refusal: { code: 'request' },
  *   content: { body: '400 tools.26: input_schema does not support oneOf' },
@@ -388,7 +390,7 @@ export let replyOf = (
   let kind = end && kindOf(end)
   if (kind == 'stop') return { text }
   if (kind == 'refusal' && comp(end, 'refusal')?.code == LIMIT) return { text }
-  if (kind == 'output' && !end!.notice) return { text: text || PASS }
+  if (kind == 'output' && !end!.notice) return { text: worded(text) || PASS }
   let told = ` The people who run ${host} have been told.`
   let broke = `Your request is saved. I couldn't finish the reply on ${host}.`
   let code = String(comp(end, 'refusal')?.code)
