@@ -51,6 +51,7 @@ import { WORKER } from '@yaks/platform/files'
 import { AppWorkerTimeout, stalledBy } from '@yaks/platform/app-worker'
 import { CallError } from '@yaks/tools/errors'
 import { commandAt } from './app-command.ts'
+import { letter, occurrence } from './refusals.ts'
 import { caught, within } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
 import { nobody, type Who } from './session.ts'
@@ -670,6 +671,19 @@ test("a command worker's refusal reaches its caller in the worker's own words", 
     await said('{"error":{"message":"Lulu is for members"}}'),
     'Lulu is for members',
   )
+  let whole = 'Lulu is for members. ' +
+    'Ask the app owner for an invitation. '.repeat(16) +
+    'Then try again.'
+  assertEquals(await said(JSON.stringify({ error: whole })), whole)
+  assertEquals(await said(JSON.stringify({ error: { message: whole } })), whole)
+  assertEquals(
+    await said(
+      '{"error":"That recipe has been archived"}',
+      'application/json',
+      404,
+    ),
+    'That recipe has been archived',
+  )
   assertEquals(
     await said('no', 'text/plain'),
     'app worker answered 403: no',
@@ -679,6 +693,44 @@ test("a command worker's refusal reaches its caller in the worker's own words", 
     "jeff/recipes's worker has no route at POST /inspect: it answered 404 " +
       '{"error":"Not found"}. Answer POST /inspect in the worker, or point ' +
       "the command's worker at a path it serves, and deploy again.",
+  )
+})
+
+test("command refusals group by the worker's reason, not its JSON envelope", async () => {
+  let row = async (error: string) => {
+    let env = envOf(() => ({
+      fetch: () => Promise.resolve(Response.json({ error }, { status: 403 })),
+    }))
+    let refusal = await assertRejects(
+      () => commandWorker(env, space, app, who, '/inspect', {}),
+      CallError,
+    )
+    assert(refusal instanceof CallError)
+    return occurrence(
+      { code: refusal.code, said: refusal.message, summary: refusal.summary },
+      { entity: { eid: mint() } },
+      'command',
+      {},
+      '2026-12-21T12:00:00.000Z',
+    )
+  }
+  let report = letter(
+    mint(),
+    await Promise.all([
+      row('Recipe 21 can only be read by a member of this space'),
+      row('Recipe 42 can only be read by a member of this space'),
+      row('This recipe is embargoed until the next release'),
+    ]),
+  )
+  assert(
+    report.body.includes(
+      '2 × command · access\nRecipe <n> can only be read by a member of this space',
+    ),
+  )
+  assert(
+    report.body.includes(
+      '1 × command · access\nThis recipe is embargoed until the next release',
+    ),
   )
 })
 

@@ -1133,9 +1133,8 @@ export let commandWorker = async (
     throw error
   }
   if (!res.ok) {
-    // A refusal in the worker's own words (`{error: {message}}`) reaches
-    // the caller as those words: a service's no is said to its customer.
-    // Any other 404 is a worker with no route where the command points.
+    // Pass a JSON refusal through as the worker's own words. An unadorned
+    // 404 still points the command author to the missing route.
     let told = failed(res.status) ? '' : await toldBy(res)
     let body = told ? '' : await res.text()
     let error = rejected(
@@ -1167,20 +1166,28 @@ let threw = async (
   await workerBreak(env, space, app, req, error)
 }
 
-// What a worker's JSON answer says went wrong (`{error: {message}}`), so the
-// report names it: an outside site's refusal reads as the host and status it
-// gave. Any other body stays unread for the visitor.
-let toldBy = async (res: Response) => {
-  if (!/json/.test(res.headers.get('content-type') ?? '')) return ''
+let workerError = async (res: Response) => {
+  if (!/json/.test(res.headers.get('content-type') ?? '')) return undefined
   let said = await res.clone().json().catch(() => null) as
-    | { error?: { message?: unknown } }
+    | { error?: string | { message?: unknown } }
     | null
-  let m = said?.error?.message
-  return typeof m == 'string' ? m.slice(0, 500) : ''
+  return said?.error
 }
+
+let toldBy = async (res: Response) => {
+  let error = await workerError(res)
+  // A bare "Not found" still needs the missing-route instructions.
+  if (typeof error == 'string') {
+    return res.status == 404 && error == 'Not found' ? '' : error
+  }
+  return typeof error?.message == 'string' ? error.message : ''
+}
+
+// Keep the existing diagnostic excerpt for a worker serving a page or fetch.
 let saying = async (res: Response) => {
-  let m = await toldBy(res)
-  return m ? `: ${m}` : ''
+  let error = await workerError(res)
+  let m = typeof error == 'string' ? undefined : error?.message
+  return typeof m == 'string' && m ? `: ${m.slice(0, 500)}` : ''
 }
 
 let checked = async (res: Response) => ({

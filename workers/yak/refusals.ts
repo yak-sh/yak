@@ -137,7 +137,7 @@ export let occurrence = (
   tool: string | undefined,
   where: Where,
   at: string,
-): Bundle => ({
+): Row => ({
   entity: { eid: identityEid('tool_refusal', [call.entity.eid]) },
   tool_refusal: {
     tool: tool ?? '',
