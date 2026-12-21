@@ -992,8 +992,13 @@
       "$id": "urn:uuid:7fe2b8db-47e5-4772-8ca0-2ab37ae5b4bc",
       "component": true,
       "type": "object",
-      "description": "on a wake aimed at a session a provider's plan limit cut off while no other offered account had room: the run waits on budget. The wake is due when an account has room again, and its firing knocks the session's operator, who resumes, rebriefs or stops it; nothing resumes it by itself. Until then the session stays live and session_list says when. A new run of the session, or a stop, clears the wake's `at`",
+      "description": "on a wake aimed at a session a provider's plan limit cut off while no other offered account had room: the run waits on budget. The wake is due when an account has room again, and its firing knocks the session's operator to resume, rebrief or stop it, unless `resume` asks for a knock to the waiting session itself. Until then the session stays live and session_list says when. A new run of the session, or a stop, clears the wake's `at`",
       "properties": {
+        "resume": {
+          "$id": "urn:uuid:517907b5-8348-4cd3-8311-f2f5966a5d3d",
+          "type": "boolean",
+          "description": "resume the waiting session itself at the reset, rather than notify its operator"
+        },
         "account": {
           "$id": "urn:uuid:44cf9c7d-a8f3-48c6-b5f3-b6a9ac698526",
           "type": "string",
@@ -1331,6 +1336,24 @@
           "description": "with once, seconds nothing new must come before it ends (default 5, at most 6 times that after the first line; 0 ends with the first read that prints anything)"
         }
       }
+    },
+    "session_pause": {
+      "tool": true,
+      "noun": "session",
+      "verb": "pause",
+      "title": "Wait for plan capacity",
+      "description": "Pause your own session until the plan reset. Messages wait without opening model turns. At the reset the session receives the held messages together with the resume note. Use this instead of scheduling an ordinary wake when you cannot act until the reset.",
+      "input": {
+        "until": {
+          "type": "string",
+          "description": "The reset instant, including its time zone (for example 2026-12-22T11:00Z)."
+        },
+        "note": {
+          "type": "string",
+          "description": "What to resume when capacity returns."
+        }
+      },
+      "required": ["until", "note"]
     },
     "session_handup": {
       "tool": true,

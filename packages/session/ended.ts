@@ -173,10 +173,10 @@ export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
     if (!b[SESSION] || s.ended == true) continue
     if (b.native && s.standing && s.status != 'stopped') continue
     let eid = b.entity.eid
+    if (budget.has(eid)) continue
     let owes = UNFINISHED.includes(String(s.status))
     let rests = !owes && !holding.has(eid)
     if (b.process) {
-      if (budget.has(eid)) continue
       if (
         b.exit && (rests || (owes && s.transcript)) && !await requested(g, eid)
       ) {
@@ -190,7 +190,7 @@ export let goneSessions = async (g: Graph, o: Sweep = {}): Promise<Eid[]> => {
     // what it holds does only while its turn is unfinished or it is parked
     // there.
     if (!path) {
-      let keeps = coming.has(eid) || budget.has(eid) ||
+      let keeps = coming.has(eid) ||
         holding.has(eid) && (owes || await parked(g, eid))
       if (!keeps && await quiet(g, b, now - (owes ? STALLED : QUIET))) {
         gone.push(eid)

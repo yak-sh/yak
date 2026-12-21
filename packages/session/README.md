@@ -1335,6 +1335,16 @@ A wake still to fire keeps the session it reaches from being marked over
 and is still the one its wake finds, while a run that once answered a question
 about the topic ends after its two quiet hours.
 
+### Plan capacity
+
+Use `session_pause` with `until` and `note` to pause your own session until a
+known plan reset. An ordinary wake schedules a reminder without pausing intake.
+While paused, addressed knocks, comments and mail remain unnotified. The reset
+adds the resume note and releases the wait together. The bus delivers the note
+and the waiting items in one batch. Stopping the session cancels its reset. A
+managed run cut off by its provider still notifies its operator at the reset
+instead of automatically starting another run.
+
 ## A comment starts a session
 
 A person's comment on an open task that no live session holds starts a session

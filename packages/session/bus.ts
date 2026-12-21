@@ -62,6 +62,7 @@ import {
   undeliver,
 } from './listen.ts'
 import { type Beside, recall, type Recalling } from './recall.ts'
+import { PLAN_WAIT, waitingOnPlan, waitsOnPlans } from './plan-wait.ts'
 import { sessionFor } from './who.ts'
 
 let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
@@ -97,8 +98,10 @@ let item = (b: Bundle) => ITEMS.some((c) => c in b)
 /** Add to `into` what these committed bundles give a pass to look at. */
 export let noted = (into: Scope, bundles: Bundle[]): Scope => {
   for (let b of bundles) {
-    if (ROUTES.some((c) => c in b)) into.all = true
-    else if (item(b)) into.items.add(b.entity.eid)
+    // Removing a wait can make old items owed without writing them again.
+    if (PLAN_WAIT in b || 'tombstone' in b || ROUTES.some((c) => c in b)) {
+      into.all = true
+    } else if (item(b)) into.items.add(b.entity.eid)
     let session = comp(b, 'entry').session
     if (typeof session == 'string') into.sessions.add(session)
   }
@@ -383,7 +386,14 @@ export let give = async (g: Graph, due: Due[]): Promise<number> => {
             : {},
         }],
       }))
-    count += (await deliverAll(g, null, said)).length
+    count += (await deliverAll(
+      g,
+      null,
+      said,
+      waitsOnPlans(g)
+        ? async (tx) => !(await tx.read(waitingOnPlan([session]))).length
+        : undefined,
+    )).length
   }
   return count
 }

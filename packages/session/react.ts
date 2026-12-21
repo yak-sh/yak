@@ -157,6 +157,7 @@ import {
 import { attemptState } from './attempt.ts'
 import { given, origins } from './answer.ts'
 import type { Attempt } from '@yaks/effects'
+import { planWaits } from './plan-wait.ts'
 import { StepHandoff } from './draining.ts'
 import {
   contextOf,
@@ -2211,7 +2212,10 @@ export let react = async (
       added,
     }
   }
-  if (deps.runCall || status == 'running') return nothing
+  if (
+    deps.runCall || status == 'running' ||
+    (await planWaits(g, [session])).has(session)
+  ) return nothing
 
   // Pending, or an error under the bound: ask the model. The anchor is the
   // newest ask the model can continue from; only what followed it travels.

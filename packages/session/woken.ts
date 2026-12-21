@@ -28,6 +28,9 @@
 
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import { token } from '@yaks/graph/sha256'
+import { PLAN_WAIT } from './plan-wait.ts'
+import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { calendarDate } from '@yaks/wake'
 import { SESSION } from './comp.ts'
@@ -90,7 +93,7 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
   if (!g.vocab.comp('knock') || !g.vocab.comp('wake')) return []
   let [row] = await g.get(
     [eid],
-    ['wake', 'fired', ...g.vocab.comp('watch') ? ['watch'] : []],
+    ['wake', 'fired', PLAN_WAIT, ...g.vocab.comp('watch') ? ['watch'] : []],
   )
   let wake = comp(row, 'wake')
   let target = str(wake.target)
@@ -102,13 +105,32 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
     [target],
     [SESSION, 'persona'].filter((c) => g.vocab.comp(c)),
   )
-  let to = aim?.persona || aim?.[SESSION]
+  let resume = comp(row, PLAN_WAIT).resume == true
+  if (resume && wake.at) return []
+  let to = resume
+    ? (await targets(g, [target], new Set(), false))[0]
+    : aim?.persona || aim?.[SESSION]
     ? (await targets(g, [target], new Set()))[0]
     : await attending(g, target)
-  if (!to) return []
-  return [{
+  // Release the wait in the same commit as the reset knock, so the bus
+  // cannot deliver the backlog ahead of the resume note.
+  let resumed: Bundle[] = resume
+    ? [{
+      entity: { eid },
+      [PLAN_WAIT]: { resume: null },
+      $was: {
+        [PLAN_WAIT]: { resume: token(true) },
+        wake: { at: token(null) },
+        fired: { at: token(at) },
+      },
+    }]
+    : []
+  if (!to) return resumed
+  return [...resumed, {
     entity: { eid: knock },
     knock: { target: to },
+    // A reset for an operator session belongs to that exact session, not its helper.
+    ...resume && g.vocab.comp('routine') ? { routine: null } : {},
     // A wake that watches a query fired because its rows changed: the knock
     // says what changed after the note.
     doc: {
@@ -123,5 +145,10 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
 /** The code behind `session_woken`. */
 export let knock = async (g: G, eid: Eid): Promise<void> => {
   let owed = await woken(g, eid)
-  if (owed.length) await g.apply(owed, { trusted: true })
+  if (!owed.length) return
+  try {
+    await g.apply(owed, { trusted: true })
+  } catch (error) {
+    if (!(error instanceof Stale) || error.eid != eid) throw error
+  }
 }

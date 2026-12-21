@@ -1,20 +1,21 @@
-// A run a provider's plan limit cut off waits on budget. One that can go on at
-// once in another offered account with room does so where it runs
-// (@yaks/spawn `moveOn`); one that cannot is given a wake at the moment an
-// account has room again, aimed at the session and marked `plan_wait`. Time
-// may have made its work stale by then, so nothing resumes it by itself: the
-// firing knocks the session's operator (./woken.ts; the session is over, so
-// the knock goes to its project's operator), who resumes, rebriefs or stops
-// it. Until then the session stays live (./ended.ts) and `session_list` says
-// what it waits for and when. A new run of the session, or a stop, takes the
-// wake's `at` away, so nothing is knocked for a run already dealt with.
+// A plan wait uses a one-shot wake. A managed run cut off by its plan
+// notifies its operator at reset; a session pausing itself resumes at reset.
+// Until then the session stays live and the bus leaves its items unsaid.
+// Starting a managed run again or stopping a session cancels the wait.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
-import { line } from '@yaks/query'
+import { type Built, line, sub } from '@yaks/query'
 
 type G = Pick<Graph, 'vocab' | 'read' | 'get'>
+
+/** The predicate shared by intake and its commit-time recheck. A self-wait
+ * stays active until the firing actually posts its resume knock. */
+export let waitingOnPlan = (sessions?: Eid[]): Built =>
+  line`.${PLAN_WAIT} (.wake.at|.${PLAN_WAIT}.resume=true) ${
+    sub(sessions ? line`.wake.target=${sessions}` : line`.wake.target`)
+  } .fields=wake.at,wake.target,plan_wait.resume`
 
 /** The mark on a wake that a cut-off run waits on budget. */
 export const PLAN_WAIT = 'plan_wait'
@@ -41,11 +42,11 @@ export let waitsOnPlans = (g: Pick<Graph, 'vocab'>): boolean =>
  */
 export let planWait = (
   session: Eid,
-  o: { at: string; account?: Eid; note: string },
+  o: { at: string; account?: Eid; note: string; resume?: boolean },
 ): Bundle => ({
   entity: { eid: wakeOf(session) },
   wake: { at: o.at, target: session, note: o.note },
-  [PLAN_WAIT]: o.account ? { account: o.account } : {},
+  [PLAN_WAIT]: { account: o.account ?? null, resume: o.resume ?? null },
 })
 
 /** What takes a session's wait on budget away, where it has one still to
@@ -53,8 +54,13 @@ export let planWait = (
 export let unwait = async (g: G, session: Eid): Promise<Bundle[]> => {
   if (!waitsOnPlans(g)) return []
   let [row] = await g.get([wakeOf(session)], ['wake', PLAN_WAIT])
-  return row?.[PLAN_WAIT] && comp(row, 'wake').at
-    ? [{ entity: { eid: wakeOf(session) }, wake: { at: null } }]
+  return row?.[PLAN_WAIT] &&
+      (comp(row, 'wake').at || comp(row, PLAN_WAIT).resume)
+    ? [{
+      entity: { eid: wakeOf(session) },
+      wake: { at: null },
+      [PLAN_WAIT]: { resume: null },
+    }]
     : []
 }
 
@@ -65,23 +71,30 @@ export let planWaits = async (
   sessions?: Eid[],
 ): Promise<Map<Eid, string>> => {
   if (!waitsOnPlans(g) || sessions?.length === 0) return new Map()
-  let rows = await g.read(
-    sessions
-      ? line`.${PLAN_WAIT} .wake.at .wake.target=${sessions} .fields=wake`
-      : line`.${PLAN_WAIT} .wake.at .fields=wake`,
-  )
+  let rows = await g.read(waitingOnPlan(sessions))
   let wake = (b: Bundle) => comp(b, 'wake')
-  return new Map(rows.map((b) => [String(wake(b).target), String(wake(b).at)]))
+  return new Map(
+    rows.map((b) => [String(wake(b).target), String(wake(b).at ?? '')]),
+  )
 }
 
 /** One line saying which of these sessions wait on budget, and until when;
  * empty where none does. */
 export let planWaitLine = async (g: G, page: Bundle[]): Promise<string> => {
-  let waits = await planWaits(g, page.map((b) => b.entity.eid))
+  if (!waitsOnPlans(g) || !page.length) return ''
+  let waits = new Map(
+    (await g.read(waitingOnPlan(page.map((b) => b.entity.eid))))
+      .map((b) => [String(comp(b, 'wake').target), b]),
+  )
   let name = human(g.vocab)
-  return page.filter((b) => waits.has(b.entity.eid)).map((b) =>
-    `${name(b)} waits on budget: its plan's limit cut it off, and at ` +
-    `${waits.get(b.entity.eid)} its operator is knocked to resume, rebrief ` +
-    'or stop it.'
-  ).join('\n')
+  return page.filter((b) => waits.has(b.entity.eid)).map((b) => {
+    let wait = waits.get(b.entity.eid)
+    let at = comp(wait, 'wake').at
+    let next = comp(wait, PLAN_WAIT).resume
+      ? 'the session resumes'
+      : 'its operator is knocked to resume, rebrief or stop it'
+    return `${name(b)} waits on budget${
+      at ? ` until ${at}, when ${next}` : ' (resume pending)'
+    }.`
+  }).join('\n')
 }

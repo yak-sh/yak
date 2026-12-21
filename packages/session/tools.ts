@@ -71,6 +71,7 @@ import { promptContext, promptHook } from './prompt.ts'
 import type { Options as Reading } from './service.ts'
 import { listen, QUIET } from './listen.ts'
 import { asksOn, asksSaid } from './asks.ts'
+import { planWait, waitsOnPlans } from './plan-wait.ts'
 import { recentConnected } from './connected-standing.ts'
 
 /** What a config file can set for this package: the checks' patience, and how
@@ -384,6 +385,28 @@ export let runs = (
         ...briefed('$session', args.text),
         [SESSION]: { id },
       },
+    ]
+  },
+
+  session_pause: async (call, graph): Promise<Bundle[]> => {
+    let session = str(who(call)?.via)
+    let [row] = session ? await graph.get([session], [SESSION]) : []
+    if (!row?.[SESSION] || !waitsOnPlans(graph)) {
+      throw new Refused(
+        'a session must ask to pause itself on a graph with wakes',
+      )
+    }
+    let { until, note } = argsOf(call)
+    let at = Date.parse(str(until))
+    if (!Number.isFinite(at) || at <= (host.clock ?? system).now()) {
+      throw new Refused('the plan reset must be a future instant')
+    }
+    return [
+      planWait(session, {
+        at: new Date(at).toISOString(),
+        note: str(note),
+        resume: true,
+      }),
     ]
   },
 

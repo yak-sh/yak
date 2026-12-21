@@ -1,3 +1,5 @@
+import { wakeDoc } from '@yaks/wake'
+import { planWait, unwait } from './plan-wait.ts'
 import { test, until } from '@yaks/testing'
 import { seedIdentities } from './testing.ts'
 // The runner's step over a fake model, on @yaks/ram: an input is asked, a tool
@@ -68,6 +70,7 @@ let vocab = loadVocab([
   provenanceDoc,
   { $defs: { provisional: effectDoc.$defs!.provisional } },
   sessionDoc,
+  wakeDoc,
   toolsDoc,
   modelDoc,
   fakeDoc,
@@ -153,6 +156,22 @@ let windowed = (g: Graph, context: number) =>
 
 let kinds = async (g: Graph, s: string) =>
   (await transcript(g, s)).map((b) => kindOf(b))
+
+test('no model request is made while a pending input waits on plan capacity', async () => {
+  let g = world()
+  let { model, asked } = scripted([says('r1', 'done')])
+  let r = { model, tools: [], mint }
+  await g.apply([planWait(ids.s, {
+    at: '2026-12-22T11:00:00.000Z',
+    note: 'resume',
+    resume: true,
+  })])
+  assertEquals((await react(g, ids.s, r)).did, 'nothing')
+  assertEquals(asked.length, 0)
+  await g.apply(await unwait(g, ids.s))
+  await react(g, ids.s, r)
+  assertEquals(asked.length, 1)
+})
 
 test('complete tools dispatch together during a streamed reply and finish only once', async () => {
   let g = world()

@@ -118,6 +118,7 @@ import type { Vocab } from '@yaks/vocab'
 import { CLAIM, SESSION } from './comp.ts'
 import { MAIL_RECIPIENT, MAIL_SESSION } from './mail-route.ts'
 import { holders, operate } from './operating.ts'
+import { planWaits } from './plan-wait.ts'
 import { predecessor } from './predecessor.ts'
 
 let NOTIFIED = 'notified'
@@ -896,6 +897,7 @@ export let pending = async (
   session: Eid,
   news?: News,
 ): Promise<Owed[]> => {
+  if ((await planWaits(graph, [session])).has(session)) return []
   let vocab = graph.vocab
   // A person's comment on a record the session created or holds reaches
   // native and outside sessions alike, and one a session at work takes up
@@ -1046,10 +1048,14 @@ export let deliverAll = async (
   graph: Pick<Graph, 'apply'>,
   actor: Actor | null,
   said: Said[],
+  when?: NonNullable<Parameters<Graph['apply']>[1]>['when'],
 ): Promise<Said[]> => {
   while (said.length) {
     try {
-      await graph.apply(signed(said.flatMap(marking), actor))
+      let landed = await graph.apply(signed(said.flatMap(marking), actor), {
+        when,
+      })
+      if (!landed.length) return []
       break
     } catch (error) {
       if (!(error instanceof Stale)) throw error

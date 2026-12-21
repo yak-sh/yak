@@ -13,6 +13,8 @@ import { processDoc } from '@yaks/process'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { provenanceDoc } from '@yaks/provenance'
 import { docDoc } from '@yaks/doc'
+import { tick, wakeDoc } from '@yaks/wake'
+import { knock as wakeKnock } from './woken.ts'
 import { effects } from '@yaks/effects'
 import { arrived } from '@yaks/mail'
 import { mailDoc } from '@yaks/mail/vocab'
@@ -59,6 +61,7 @@ let vocab = loadVocab([
   taskDoc,
   sessionDoc,
   toolsDoc,
+  wakeDoc,
 ])
 let memory = () => ram(vocab, { computed: statusComputed })
 let derived = sessionDerived(vocab)
@@ -155,6 +158,49 @@ test('native bus delivery appends input and marks the item once', async () => {
   )
   assertEquals(await feed(g), 0)
   assertEquals((await g.read('.entry.session=native')).length, 3)
+})
+
+test('a plan reset delivers held news and its resume note together', async () => {
+  let g = await fresh()
+  let at = '2026-12-22T11:00:00.000Z'
+  let [pause] = await runs({ vocab, clock: clock(Date.parse(at) - 60_000) })
+    .session_pause!(
+      {
+        entity: { eid: 'pause-call' },
+        call: { args: { until: at, note: 'capacity is back' } },
+        $actor: { via: 'native' },
+      },
+      g,
+    )
+  let inFlight = await due(g)
+  await g.apply([pause])
+  assertEquals(await give(g, inFlight.filter((d) => d.session == 'native')), 0)
+  assertEquals(await feed(g), 0)
+  assertEquals((await g.get(['note', 'knock'])).map((b) => !!b.notified), [
+    false,
+    false,
+  ])
+  await tick(g, Date.parse(at))
+  // A firing is not the release: the scheduler's effect has not posted the note yet.
+  assertEquals(await feed(g), 0)
+  let commits: Bundle[][] = []
+  g.use({
+    name: 'capture',
+    hooks: { effect: (bundles) => (commits.push(bundles), bundles) },
+  })
+  await wakeKnock(g, pause.entity.eid)
+  let next = noted(scope(), commits[0])
+  assertEquals(await feed(g, next), 3)
+  assertEquals(commits[1].filter((b) => !!b.intake).length, 3)
+  let [note, knock] = await g.get(['note', 'knock'])
+  assertEquals([!!note.notified, !!knock.notified], [true, true])
+  assertEquals(
+    commits[1].filter((b) => !!b.intake).some((b) =>
+      String((b.content as Comp).body).endsWith('capacity is back')
+    ),
+    true,
+  )
+  assertEquals(await feed(g), 0)
 })
 
 test('a knock written through a session the transcript started names that worker; another session\u2019s names none', async () => {
