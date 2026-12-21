@@ -258,6 +258,9 @@ let timedCopy = (copy: ServingCopyDoor): ServingCopyDoor => {
 /** A directory write refused at commit for holding a fence older than one
  * already committed. Nothing of it was written. */
 export class Unfenced extends Error {
+  // The writer's name is evidence, not a different fence failure.
+  readonly fault = 'directory write lost its serving fence'
+
   constructor(what = 'Directory write') {
     super(`${what} lost its serving fence`)
   }

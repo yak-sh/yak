@@ -33,6 +33,50 @@ let put = async (g: ReturnType<typeof fixture>, row: Bundle) => {
 }
 let bugs = (g: ReturnType<typeof fixture>) => g.read('.bug *')
 
+let explicit = async () => {
+  let g = fixture()
+  let fence = (message: string) =>
+    Object.assign(new Error(message), {
+      fault: 'directory serving fence collision',
+    })
+  let errors = [
+    fence('a mover lost its fence'),
+    new Error('app write failed', { cause: fence('a writer lost its fence') }),
+    new Error('app write failed', { cause: Error('a call timed out') }),
+    fence('another app lost its fence'),
+  ]
+  let samples = errors.map((error, i) =>
+    capture(error, {
+      sink: () => {},
+      during: { app: i == 3 ? second : app, kind: 'exception' },
+    })[0]
+  )
+  for (let sample of samples) await put(g, sample)
+  return { samples, g }
+}
+let sameCause = await explicit()
+test('explicit causes group wrapped reports but not similar symptoms or another app', async () => {
+  let { samples, g } = sameCause
+  let ids = samples.map((sample) => sample.entity.eid)
+  let occurrences = new Map(
+    (await g.get(ids)).map((row) => [row.entity.eid, row]),
+  )
+  let [mover, writer, timeout, other] = ids.map((id) => occurrences.get(id)!)
+  let eid = comp(mover, 'error').bug
+  equal(comp(writer, 'error').bug, eid)
+  ok(comp(timeout, 'error').bug != eid)
+  ok(comp(other, 'error').bug != eid)
+  equal(
+    comp((await bugs(g)).find((bug) => bug.entity.eid == eid), 'bug').hits,
+    2,
+  )
+  equal(comp(mover, 'exception').value, 'a mover lost its fence')
+  equal(comp(writer, 'exception').value, 'app write failed')
+  ok(
+    String(comp(writer, 'exception').cause).includes('a writer lost its fence'),
+  )
+})
+
 let imported = (id: string, marks: Record<string, object> = {}): Bundle => {
   let row = occurrence(id)
   return {

@@ -36,8 +36,8 @@ export type Context = {
   /** start of the observation window when a failure was measured over time */
   windowStart?: string
   level?: Level
-  /** the bug this files under; default the error's own `fault`, if it names
-   * one, else one derived from its kind, message and top frame */
+  /** The bug this files under; defaults to the error's explicit `fault`,
+   * its direct cause's `fault`, or a key from kind, message and top frame. */
   fault?: string
   commit?: string
   version?: number
@@ -364,7 +364,8 @@ let reachedOf = (tags: Context['tags']) => {
 
 export let capture = (error: unknown, context: Context): Bundle[] => {
   let shown = described(error)
-  let fault = context.fault ?? named(error)
+  let fault = context.fault ?? named(error) ??
+    (error instanceof Error ? named(error.cause) : undefined)
   let row: Bundle = {
     entity: { eid: context.eid ?? crypto.randomUUID() },
     ...context.actor ? { $actor: context.actor } : {},

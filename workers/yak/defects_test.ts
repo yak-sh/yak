@@ -2,7 +2,7 @@
 // tracker's queue interface, with invocation context kept apart.
 import { clock, equal, ok, test } from '@yaks/testing'
 import { type Bundle, Refused } from '@yaks/graph'
-import { capture, origin } from '@yaks/tracker/report'
+import { capture, faultOf, origin } from '@yaks/tracker/report'
 import { batch } from '../tracker/queue.ts'
 import { platform } from '../tracker/core.ts'
 import { CallError } from '@yaks/tools/errors'
@@ -17,6 +17,7 @@ import {
   within,
 } from '@yaks/workerd/defects'
 import { reporter } from './tool.ts'
+import { Unfenced } from './directory-copy.ts'
 import { Pending } from '@yaks/api/log'
 import type { Ctx } from './tools.ts'
 import { Unsent } from '@yaks/host/senders'
@@ -195,6 +196,22 @@ test('a connector files a broken tool and never a kept write', async () => {
     rows.map(([row]) => (row.exception as { value: string }).value),
     ['broke'],
   )
+})
+
+test('expired serving fence retries file on one fault across writers', async () => {
+  let { rows, time, env } = recorded()
+  for (let writer of ['Directory write', 'App write', 'Mover']) {
+    await within(env, {}, () => caught(new Unfenced(writer), { writer }), time)
+    await time.advance(10_000)
+  }
+  let samples = rows.map(([row]) => row)
+  equal(samples.length, 3)
+  equal(new Set(samples.map(faultOf)).size, 1)
+  equal(samples.map((row) => (row.exception as { value: string }).value), [
+    'Directory write lost its serving fence',
+    'App write lost its serving fence',
+    'Mover lost its serving fence',
+  ])
 })
 
 test('a failure one object answers another with is filed once, where it was caught, and the caller files its own', async () => {
