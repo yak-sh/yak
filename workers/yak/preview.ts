@@ -26,6 +26,8 @@ import {
   ACCEPTED,
   DIRECTORY_STALL,
   directoryStalled,
+  LOOP_HELD,
+  loopHeld,
   stalledOn,
   STORE_TIMEOUT,
 } from '@yaks/platform/door'
@@ -2228,8 +2230,15 @@ export let fetch = (req: Request, env: Env): Promise<Response> =>
           // stalled, such as one the runtime has not started again after a
           // deploy: the store's bug, filed with every other door that waited
           // on it.
+          let held = loopHeld(waits, waited, elapsed)
           let store = stalledOn(waits, elapsed)
-          if (store) {
+          if (held) {
+            defect(
+              Error('The event loop was held past the preview link deadline'),
+              { ...tags, held: JSON.stringify(held) },
+              { fault: LOOP_HELD },
+            )
+          } else if (store) {
             defect(Error('The Store did not answer the preview link in time'), {
               ...tags,
               store,

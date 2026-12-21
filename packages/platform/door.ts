@@ -698,19 +698,53 @@ export let stalledOn = (waits: Wait[], elapsed: number): string | undefined =>
  * its time, and its 0 ms directory turn was filed as the directory's stall). */
 export const HELD = 1000
 
+/** The fault a request is filed under when its event loop was held: a wait
+ * for the next turn (`*_turn_wait`, a setImmediate) that took a second or
+ * more and most of the request's time. A turn waits on nothing but the loop,
+ * so what held it was synchronous work in the isolate, never the directory or
+ * a store it went on to ask (bug a3aabb6b, 2026-12-20 04:30 UTC: a 16 s
+ * `directory_batch_turn_wait` filed as a plain request timeout). */
+export let LOOP_HELD = 'loop held'
+
+/// loopHeld([], [{ name: 'directory_batch_turn_wait', ms: 16183 }, { name: 'copy_wait', ms: 2265 }], 20000) -> { name: 'directory_batch_turn_wait', ms: 16183 }
+/// loopHeld([{ name: 'fence_turn_wait', ms: 12000 }], [], 20000) -> { name: 'fence_turn_wait', ms: 12000 }
+/// loopHeld([], [{ name: 'directory_batch_turn_wait', ms: 0 }], 20000) -> undefined
+/// loopHeld([], [{ name: 'directory_batch_turn_wait', ms: 4000 }], 20000) -> undefined
+/// loopHeld([{ name: 'directory_wait', ms: 19000 }], [], 20000) -> undefined
+/// loopHeld([], [], 0) -> undefined
+/** The turn wait, pending or finished, that held a request which ran out of
+ * time: at least {@link HELD} and most of its `elapsed` ms. */
+export let loopHeld = (
+  waits: Wait[],
+  waited: Wait[],
+  elapsed: number,
+): Wait | undefined =>
+  [...waits, ...waited]
+    .filter(({ name, ms }) =>
+      name.endsWith(TURN_WAIT) && ms >= HELD && ms * 2 >= elapsed
+    )
+    .map(({ name, ms }) => ({ name, ms }))
+    .sort((a, b) => b.ms - a.ms)[0]
+
+let TURN_WAIT = '_turn_wait'
+
 /// directoryStalled([{ name: 'directory_batch_send_wait', ms: 19991 }, { name: 'directory_wait', ms: 19741, what: 'yak/platform /query' }], 20000) -> true
 /// directoryStalled([{ name: 'directory_wait', ms: 900 }], 20000) -> false
 /// directoryStalled([{ name: 'directory_wait', ms: 19000 }, { name: 'vault_wait', ms: 19000 }], 20000) -> false
 /// directoryStalled([], 20000) -> false
+/// directoryStalled([{ name: 'directory_batch_turn_wait', ms: 19000 }], 20000) -> false
+/// directoryStalled([{ name: 'directory_batch_turn_wait', ms: 0 }, { name: 'directory_wait', ms: 19000 }], 20000) -> true
 /// directoryStalled([{ name: 'directory_batch_turn_wait', ms: 0 }], 0) -> false
 /** Whether a request that ran out of time stood only on the directory, which
  * held it most of its `elapsed` ms and at least {@link HELD}: the directory's
  * stall, filed under {@link DIRECTORY_STALL} with the directory's own reports
  * of it, never as the request's own timeout. */
 export let directoryStalled = (waits: Wait[], elapsed: number): boolean => {
-  let most = Math.max(0, ...waits.map(({ ms }) => ms))
-  return waits.length > 0 &&
-    waits.every(({ name }) => name.startsWith('directory_')) &&
+  // A turn wait waits on the loop, not the directory (`loopHeld`).
+  let asked = waits.filter(({ name }) => !name.endsWith(TURN_WAIT))
+  let most = Math.max(0, ...asked.map(({ ms }) => ms))
+  return asked.length > 0 &&
+    asked.every(({ name }) => name.startsWith('directory_')) &&
     most >= HELD && most * 2 >= elapsed
 }
 

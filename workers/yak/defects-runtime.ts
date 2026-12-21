@@ -8,6 +8,8 @@ import type { Env } from './env.ts'
 import {
   DIRECTORY_STALL,
   directoryStalled,
+  LOOP_HELD,
+  loopHeld,
   PLATFORM_OBJECT,
   stalledOn,
   STORE_TIMEOUT,
@@ -123,8 +125,17 @@ export let observed = <T>(
       // A request an app's store held for most of its time met that store
       // stalled: the store's bug, filed with every other door that waited
       // on it, so this one keeps only stalls in the request's own work.
+      // A request whose event loop was held for most of its time was held by
+      // synchronous work, not by the directory or store it then waited on.
+      let held = loopHeld(waits, waited, ms)
       let store = stalledOn(waits, ms)
-      if (store) {
+      if (held) {
+        defect(
+          Error('The event loop was held past the response deadline'),
+          { ...tags, held: JSON.stringify(held) },
+          { fault: LOOP_HELD },
+        )
+      } else if (store) {
         defect(Error('The Store did not answer the request in time'), {
           ...tags,
           store,
