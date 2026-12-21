@@ -1232,6 +1232,30 @@ test('an unavailable or mismatched compiler catalog leaves the deploy retryable'
   assert(unheard(e), String(e))
 })
 
+test('a compile that reads the toolkit of the kernel a deploy replaces reads both again', async () => {
+  await using s = await scenario(compiles)
+  await s.write({ 'index.html': PAGE, 'main.ts': 'let n: number = 1' })
+  let assets = s.env.ASSETS
+  let before = structuredClone(catalog)
+  before['@yaks/client'].version = 'client-source-sha-before'
+  // The kernel before answers toolkit.json until the one after has answered
+  // packages.json, as two kernels did 400 ms apart in bug 4116e0b6.
+  let replaced = false
+  s.env.ASSETS = {
+    fetch: (req: Request) => {
+      let path = new URL(req.url).pathname
+      if (path == '/_compiler/packages.json') replaced = true
+      if (!replaced && path == '/_compiler/toolkit.json') {
+        return Promise.resolve(Response.json(toolkits(before)))
+      }
+      return assets.fetch(req)
+    },
+  } as Env['ASSETS']
+  await s.tool('app_deploy')
+  assert(replaced)
+  assertEquals(s.asks.length, 1)
+})
+
 test('the walk reads TypeScript through the compiler, and one out of reach refuses in a sentence', async () => {
   await using s = await scenario(compiles)
   let compiler = s.env.ESBUILD!

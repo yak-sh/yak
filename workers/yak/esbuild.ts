@@ -76,9 +76,10 @@ import { type Config, sourceOf } from './wrangler_app.ts'
 import { url } from '@yaks/platform/host'
 import { compilerStages } from '@yaks/platform/operator-timing'
 import { fillable, noted, valid as sharedPath } from './shared.ts'
-import { current, maker, RECORD, used } from './toolkit.ts'
+import { current, maker, RECORD, reread, used } from './toolkit.ts'
 import { keepShared } from './shared-files.ts'
 import { sharing } from './lib/shared.ts'
+import { pause, system } from '@yaks/fp'
 
 /** Who a compile's seconds are spent from: the space, for its own deploy, or
  * yaks.app, for a release it makes again to carry a fix of its own. */
@@ -99,7 +100,24 @@ let MODULE = `${BUILT}.worker.js`
 // now, as when a deploy replaces it mid-answer (`asked`), so a job's alarm
 // tries again (wake.ts `reporting`) and a deploy is answered, not reported.
 let catalogs = new Map<string, { text: string; catalog: Catalog }>()
+// The two kernels of a deploy answer the assets side by side for a few
+// seconds: a compile read toolkit.json from the kernel before and
+// packages.json from the one after, 400 ms apart (bug 4116e0b6). Both are
+// read again, a few times, before the compile is `Unsent`.
+let AGREE = { tries: 4, wait: 5_000 }
+class Disagree extends Unsent {}
 let serving = async (env: Env) => {
+  for (let tries = 1;; tries++) {
+    try {
+      return await agreed(env)
+    } catch (e) {
+      if (!(e instanceof Disagree) || tries >= AGREE.tries) throw e
+      reread(env)
+      await pause(AGREE.wait, env.CLOCK ?? system)
+    }
+  }
+}
+let agreed = async (env: Env) => {
   let kit = await current(env)
   return sharing(catalogs, await maker(env), async () => {
     let r = await env.ASSETS.fetch(
@@ -116,7 +134,7 @@ let serving = async (env: Env) => {
       !!kit[name] && kit[name].version != version
     )
     if (other) {
-      throw new Unsent(
+      throw new Disagree(
         'yaks.app is between two versions while this compiles; try again ' +
           'in a minute',
         60_000,

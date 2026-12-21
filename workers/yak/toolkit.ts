@@ -67,6 +67,14 @@ export let current = (
   })
 }
 
+/** Forget the toolkit this invocation read, so the next {@link current}
+ * asks the kernel serving now: the one read may be the kernel a deploy is
+ * replacing (esbuild.ts `serving`). */
+export let reread = (env: Pick<Env, 'ASSETS'>): void => {
+  let scope = invocationKey()
+  if (scope) kits.get(scope)?.delete(env.ASSETS)
+}
+
 /** What every compile on this platform is made by, as one digest: each
  * toolkit package's source and the compiler's own. Nothing else of a kernel
  * changes what a compile answers, so a deploy that changes neither keeps each
