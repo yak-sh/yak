@@ -26,6 +26,7 @@ import { Time } from './Time.ts'
 import { Button } from './Button.ts'
 import { Surface, tagged } from './Surface.ts'
 import { Menu } from './Menu.ts'
+import { Card } from './Card.ts'
 // @ts-types="./lucide.d.ts"
 import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 // @ts-types="./lucide.d.ts"
@@ -310,6 +311,30 @@ export let specimens = (): Specimen[] => [
       ),
     ),
   ]),
+  [
+    'Transcript.History in a card, scrolling edge to edge and fading at the cut-off edges',
+    h(
+      Card,
+      { title: 'Operator' },
+      h(
+        Transcript.History,
+        { style: { maxBlockSize: '10rem' } },
+        h(
+          Transcript,
+          {},
+          ...Array.from(
+            { length: 8 },
+            (_, i) =>
+              h(
+                Transcript.Entry,
+                { key: i },
+                h(Transcript.Bubble, {}, `Message ${i + 1} in a long history.`),
+              ),
+          ),
+        ),
+      ),
+    ),
+  ],
   ...([
     ['Transcript, steps', STEPS, 0],
     ['Transcript, steps where one failed and the work went on', RETRIED, 0],
