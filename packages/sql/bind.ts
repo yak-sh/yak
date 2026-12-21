@@ -2437,6 +2437,24 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
     (where.t == 'op' && where.op == 'and' ? where.parts : [where])
       .some((part) => selection(ctx, part))
   )
+  // Alternatives that are each a substring test its index finds too many
+  // owners for, over the one table, are tests of the row a page walks, as one
+  // such test alone is: gathered as candidates, every owner of every arm was
+  // read and tested before the page was cut, and
+  // `(.doc.body~=yak|.doc.body~=graph)&.limit=20` read the box's every body,
+  // 1 GB in 11 s, where `.doc.body~=graph&.limit=20` stops at its page (bug
+  // af51b685).
+  let tables = (b: typeof branches[0]) => [...b.branch.tables].sort().join()
+  if (
+    !selective && !ctx.candidates && branches[0].branch.tables.size == 1 &&
+    branches.every((b) =>
+      tables(b) == tables(branches[0]) &&
+      conjunctsOf(b.where).some((p) => ctx.narrows.has(p))
+    )
+  ) {
+    for (let table of branches[0].branch.tables) ctx.tables.add(table)
+    return or(...branches.map((b) => b.where))
+  }
   if (branches.every((b) => !b.joins.length) && !selective) {
     // A pure positive presence OR is sparse even on a classified store.
     // Driving the ordered entity spine can scan its history after ANALYZE.
