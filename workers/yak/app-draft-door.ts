@@ -86,7 +86,13 @@ export let actOnDraft = async (ctx: Ctx, bundle: Bundle, request: Request) => {
     await discardOpen(ctx, found.space, found.app, found.who, found.of)
     said = 'Draft discarded.'
   } else {
-    let version = await releaseDraft(ctx, request, found, draft, message)
+    let version = await releaseDraft(
+      ctx,
+      request,
+      found,
+      draft,
+      message ?? found.of.message ?? undefined,
+    )
     said = `Released v${version}.`
   }
   return [{ entity: bundle.entity, appDraftActed: { said } }]

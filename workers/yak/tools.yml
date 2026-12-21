@@ -284,7 +284,10 @@ app_files:
     Write, read and change an app's code, configuration and interface assets.
     Every change to an app, from one line to a whole redesign, is made here
     as a draft of it: the live app keeps serving while the draft is checked
-    with app_preview, and app_deploy releases it.
+    with app_preview, and app_deploy releases it. After making a draft, use
+    app_files op: describe with message: a short title on the first line,
+    followed by what changed and why in the person's terms. The Drafts tab
+    shows those words and uses them when the person releases the draft.
     Before the first release, omit draft to use this conversation's only
     current draft or the app's only current draft. If several are open and
     this conversation does not hold exactly one, the refusal gives each draft's

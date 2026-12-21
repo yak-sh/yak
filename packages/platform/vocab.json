@@ -1469,6 +1469,11 @@
           "type": "string",
           "description": "the Git commit naming this app code snapshot"
         },
+        "message": {
+          "$id": "urn:uuid:fc995404-b042-4620-9ca6-733638e1cccf",
+          "type": "string",
+          "description": "the writer's short title and explanation of what changed and why"
+        },
         "base": {
           "$id": "urn:uuid:21a84d63-60d9-4192-93b6-1bf3ede05272",
           "type": "number",

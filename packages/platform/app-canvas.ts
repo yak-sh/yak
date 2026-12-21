@@ -35,6 +35,7 @@ import appCanvasJson from './vocab/app-canvas.vocab.json' with { type: 'json' }
 /** An open draft as the app's writers see it. */
 export type ShownDraft = {
   eid: string
+  message?: string | null
   writers: string[]
   paths: string[]
   edited: string | null
@@ -60,6 +61,7 @@ export let shownDrafts = (
     let paths = draftPaths(rows)
     return {
       eid: draft.eid,
+      message: draft.message,
       writers: draftAuthors(draft, rows).map((id) =>
         (names.get(id) ?? 'Unknown writer') +
         (draft.by && draft.via ? '’s agent' : '')

@@ -10,6 +10,7 @@ export type AppDraft = {
   eid: string
   base: number | null
   commit?: string | null
+  message?: string | null
   by: string | null
   via: string | null
   at: string | null

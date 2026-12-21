@@ -83,10 +83,16 @@ let blind = (b: Bundle) =>
 // (@yaks/platform/app-canvas `appDrafted`): its row, one of its drafts, a
 // write into one, or a row gone that could have been one of those.
 let draftMoved = (b: Bundle, app: string) => {
-  let draft = b.app_draft as { app?: string; previewed?: string } | undefined
+  let draft = b.app_draft as {
+    app?: string
+    previewed?: string
+    message?: string
+  } | undefined
   return blind(b) || b.entity.eid == app ||
     (b.written as { app?: string } | undefined)?.app == app ||
-    (draft?.app ? draft.app == app : !!draft?.previewed)
+    (draft?.app
+      ? draft.app == app
+      : !!draft?.previewed || draft?.message !== undefined)
 }
 
 let DIRECTORY_VIEWS = [

@@ -80,6 +80,7 @@ test('releasing from Drafts sends the named draft and keeps the list open when i
     drafts: [{
       eid: draft,
       writers: ['Ana'],
+      message: 'A garden update\n\nMake the homepage clearer.',
       paths: ['index.html'],
       edited: null,
       behind: true,
@@ -88,15 +89,14 @@ test('releasing from Drafts sends the named draft and keeps the list open when i
   }
   let { root, pick, making, stage, wrote } = bound(released(), current)
   pick('drafts')
-  let message = 'Release Ana’s changes to the homepage.'
-  root.querySelector<HTMLTextAreaElement>('[data-release-message]')!.value =
-    message
+  equal(root.querySelector('.Rows_Name')?.textContent, 'A garden update')
+  equal(root.querySelector('[data-release-message]'), null)
+  equal(root.textContent?.includes('Make the homepage clearer.'), true)
   root.querySelector<HTMLButtonElement>('[data-draft-act=release]')!.click()
   equal(wrote[0][0].appDraftAct, {
     app: RECIPES.eid,
     draft,
     act: 'release',
-    message,
   })
   await Promise.resolve()
   making({ ...current, drafts: [] })

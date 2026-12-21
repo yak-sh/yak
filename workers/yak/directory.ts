@@ -554,6 +554,7 @@ export type Row = MeteredRow & {
   }
   app_draft?: {
     app: Id
+    message?: string | null
     commit?: string | null
     base?: number | null
     by?: Id | null
@@ -1866,6 +1867,7 @@ export let appDraftOf = (r: Row) => ({
   eid: r.entity.eid,
   base: r.app_draft!.base ?? null,
   commit: r.app_draft!.commit ?? null,
+  message: r.app_draft!.message ?? null,
   by: r.app_draft!.by ? idOf(r.app_draft!.by) : null,
   via: r.app_draft!.via ? idOf(r.app_draft!.via) : null,
   at: r.app_draft!.at ?? null,

@@ -35,7 +35,19 @@ test('the app lists every open draft and its actions name only that draft', asyn
     'beds.css': 'p{color:green}',
   }, 'new')
   let left = await write({ 'index.html': '<h1>Draft garden</h1>' }, 'new')
+  let message = 'Improve garden\n\nMake the garden easier to use.'
+  console.log(
+    'DESCRIBE',
+    await agent.answer('app_files', {
+      ...address,
+      draft: left,
+      op: 'describe',
+      message,
+    }),
+  )
+  k.dir.reread()
   let row = (await k.dir.appAt(app))!.app
+  equal((await k.dir.drafts(row)).find((d) => d.eid == left)?.message, message)
   let edited = new Date(Date.now() - 2 * 3_600_000).toISOString()
   await k.dir.stamp({
     entities: [
@@ -86,7 +98,6 @@ test('the app lists every open draft and its actions name only that draft', asyn
           app,
           draft,
           act,
-          message: 'Release the chosen garden changes.',
         },
       }]),
     })
@@ -115,6 +126,11 @@ test('the app lists every open draft and its actions name only that draft', asyn
     ok(migrated.textContent!.includes(text), migrated.textContent!)
   }
   ok(older.textContent!.includes('Also changed in a release · index.html'))
+  ok(older.textContent!.includes('Improve garden'))
+  ok(older.textContent!.includes('Make the garden easier to use.'))
+  ok(migrated.textContent!.includes('Untitled draft'))
+  ok(migrated.textContent!.includes('No explanation provided.'))
+  equal(older.querySelector('textarea'), null)
   let link = older.querySelector('a')!.getAttribute('href')!
   ok((await get(link, ben.cookie)).status >= 400)
   ok((await act('discard', left, ben.cookie)).status >= 400)
@@ -133,6 +149,7 @@ test('the app lists every open draft and its actions name only that draft', asyn
   let answer = await released.json()
   equal(released.status, 200, JSON.stringify(answer))
   equal(answer[0].appDraftActed.said, 'Released v3.')
+  equal((await k.dir.deployAt(row, 3))?.message, message)
   equal((await act('discard', left)).status, 404)
   equal(
     (await canvas()).querySelector('[data-part=drafts]')?.textContent,

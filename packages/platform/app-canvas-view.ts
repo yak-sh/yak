@@ -22,7 +22,6 @@ import {
   Check,
   Chip,
   Empty,
-  Field,
   Icon,
   Identity,
   Preview,
@@ -140,10 +139,16 @@ let draftList = (app: string, drafts: ShownDraft[]): Node => [
         h(
           Rows.Main,
           null,
-          h(Rows.Name, null, d.writers.join(', ') || 'Unattributed draft'),
+          h(
+            Rows.Name,
+            null,
+            d.message?.split(/\r?\n/, 1)[0] || 'Untitled draft',
+          ),
           h(
             Rows.Meta,
             null,
+            d.writers.join(', ') || 'Unattributed draft',
+            ' · ',
             d.edited ? editedLabel(d.edited) : 'Edit time unknown',
           ),
         ),
@@ -162,13 +167,12 @@ let draftList = (app: string, drafts: ShownDraft[]): Node => [
               d.crossed.join(', '),
             )
             : null,
-          h(Field, {
-            'data-release-message': '',
-            lines: true,
-            rows: 2,
-            'aria-label': 'Release message',
-            placeholder: 'What changed and why?',
-          }),
+          h(
+            Rows.Meta,
+            null,
+            d.message?.split(/\r?\n/).slice(1).join('\n').trim() ||
+              'No explanation provided.',
+          ),
         ),
         h(
           Rows.Actions,

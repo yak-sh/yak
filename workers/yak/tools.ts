@@ -1,3 +1,4 @@
+import { token } from '@yaks/graph/sha256'
 import { APP_ROLES, appCodes } from '@yaks/platform/app-authority'
 import { builtIn } from '@yaks/member'
 import { appRoleTools } from '@yaks/platform/app-role-tools'
@@ -690,6 +691,7 @@ let TAKES: Record<string, string> = {
   history: 'path',
   restore: 'path with optional sha or at, or no path to undo the last write',
   discard: 'draft when several drafts are open',
+  describe: 'a short title and explanation in message',
 }
 let OPS = Object.keys(TAKES)
 let DEFAULT_OP = 'A call with app and optional space or draft lists files. ' +
@@ -733,6 +735,9 @@ let FILES_INPUT: Shape = {
         'files and a write opens a draft. Released or discarded ids are ' +
         'closed. Use an open id or write without draft if none are open. ' +
         'Use new to read or list live files, or to start a separate draft from them on a write.',
+    ),
+    message: str(
+      'For op: describe, a short title on the first line, then what changed and why.',
     ),
     path: str(
       'File path relative to the app root, such as index.html. Required ' +
@@ -932,7 +937,15 @@ let shaped = <T extends Pick<Tool, 'run'>>(tool: T): T => ({
 })
 
 // The ops that need a writer, which is every one that changes a byte.
-let WRITES = ['write', 'patch', 'fetch', 'delete', 'restore', 'discard']
+let WRITES = [
+  'write',
+  'patch',
+  'fetch',
+  'delete',
+  'restore',
+  'discard',
+  'describe',
+]
 export let writesFiles = (op: unknown) => WRITES.includes(String(op))
 // The draft a call names (written.ts `chosen`), or none for the caller's own.
 let draftArg = (args: Args) =>
@@ -5978,6 +5991,23 @@ let OURS: Row[] = [
           where,
           create,
         )
+      }
+      if (op == 'describe') {
+        let of = await mine()
+        if (!of) throw refuse('missing', 'There is no open draft to describe.')
+        let message = releaseMessage(args.message, 'message')
+        await ctx.dir.stamp({
+          entities: [{
+            entity: { eid: of.eid },
+            app_draft: { message },
+            $was: { app_draft: { app: token(app.eid) } },
+          }],
+        }, vouched(who))
+        return {
+          text: `Described draft ${of.eid}.`,
+          space,
+          value: { draft: of.eid, message },
+        }
       }
       if (op == 'discard') {
         // A released draft's preview rows its release left on the branch go
