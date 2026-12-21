@@ -45,6 +45,10 @@ export type MachineOpts = {
   budget?: number
   /** how long `stop` gives SIGTERM before SIGKILL (ms, default 2000) */
   grace?: number
+  /** how long past its timeout a `shell` or `wait` call still waits for the
+   * machine itself to answer before it ends with an error (ms, default
+   * 60000): a container that stops answering never holds a call open */
+  slack?: number
   /** how many lines of output an answer carries (default all) */
   lines?: number
   /** where every command starts, and what a relative file path is read from */
@@ -53,6 +57,34 @@ export type MachineOpts = {
 
 // How long `shell` waits for its command unless told otherwise (ms).
 let BUDGET = 5000
+
+// How long past its timeout a call waits for the machine to answer (ms).
+let SLACK = 60_000
+
+/** `work`, or past `ms` an error saying what `said` says. The work goes on
+ * unheard; the call has its answer. */
+let within = async <T>(
+  work: Promise<T>,
+  ms: number,
+  said: () => string,
+): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(said())), ms)
+  })
+  try {
+    return await Promise.race([work, late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// Worded without "timeout" so the runner reports it (@yaks/tools `actionable`):
+// a machine that stops answering is a defect, not a transient.
+let unanswered = (what: string, ms: number, slack: number) =>
+  `The machine stopped answering: ${what} was given ${ms}ms and nothing ` +
+  `came back ${slack}ms after that. It may still be running; inspect it ` +
+  'with wait or stop before repeating it.'
 
 /** Whether a path names its own root.
  *
@@ -233,6 +265,7 @@ export let machineOperations = (
   ) => Promise<EffectAnswer>
 > => {
   let lines = o.lines ?? Number.MAX_SAFE_INTEGER
+  let slack = o.slack ?? SLACK
   let here = async (ctx?: ToolContext) => await o.cwd?.(ctx)
   // A wait ends when its caller goes; the command goes on, and its receipt.
   let leaving = (ctx?: ToolContext) => ctx?.signal ?? o.signal
@@ -248,39 +281,58 @@ export let machineOperations = (
       // The timeout covers the whole call, the start included; a child that
       // outlived it is reported as running even if it exits a moment later.
       let end = Date.now() + ms
-      let id = await m.start(
-        String(args.command ?? ''),
-        await here(ctx),
-        ctx?.call.entity.eid ?? o.call,
-        ctx?.session,
+      let call = ctx?.call.entity.eid ?? o.call
+      let id: string | undefined
+      return await within(
+        (async () => {
+          id = await m.start(
+            String(args.command ?? ''),
+            await here(ctx),
+            call,
+            ctx?.session,
+          )
+          let signal = leaving(ctx)
+          let p = await settle(m, id, { ms: end - Date.now(), signal }) ?? {}
+          return {
+            body: await shellResult(
+              m,
+              id,
+              p,
+              lines,
+              signal?.aborted ? undefined : ms,
+            ),
+            value: processValue(id, p),
+          }
+        })(),
+        ms + slack,
+        () =>
+          unanswered(
+            id ? `process ${id}` : `the command${call ? ` (${call})` : ''}`,
+            ms,
+            slack,
+          ),
       )
-      let signal = leaving(ctx)
-      let p = await settle(m, id, { ms: end - Date.now(), signal }) ?? {}
-      return {
-        body: await shellResult(
-          m,
-          id,
-          p,
-          lines,
-          signal?.aborted ? undefined : ms,
-        ),
-        value: processValue(id, p),
-      }
     },
     wait: async (args, ctx) => {
       let id = String(args.process ?? '')
       let ms = Number(args.timeout ?? 60_000)
       let signal = leaving(ctx)
-      let p = await settle(m, id, { ms, signal })
-      if (!p) return { body: `no such process: ${id}` }
-      return told(
-        id,
-        p.exit
-          ? `process ${id} ${code(p.exit.code)}`
-          : `process ${id} still running${pid(p)}${
-            signal?.aborted ? '' : ` after ${ms}ms`
-          }`,
-        p,
+      return await within(
+        (async () => {
+          let p = await settle(m, id, { ms, signal })
+          if (!p) return { body: `no such process: ${id}` }
+          return told(
+            id,
+            p.exit
+              ? `process ${id} ${code(p.exit.code)}`
+              : `process ${id} still running${pid(p)}${
+                signal?.aborted ? '' : ` after ${ms}ms`
+              }`,
+            p,
+          )
+        })(),
+        ms + slack,
+        () => unanswered(`the wait on process ${id}`, ms, slack),
       )
     },
     stop: async (args) => {
