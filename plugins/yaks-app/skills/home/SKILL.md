@@ -105,7 +105,12 @@ step that answers handles the request:
 A worker passes a request on by returning 404, so it answers the routes it
 handles and leaves the pages, stylesheets and images to the platform
 (<https://yaks.app/docs/code.md>). The front page's worker is asked before its
-files, so it receives every path in step 3, including the paths its files have.
+files, so it receives every path in step 3, including the paths its files have,
+unless its `wrangler.jsonc` declares its routes with `assets.run_worker_first`
+(<https://yaks.app/docs/code.md>): then it is asked only about the paths those
+globs cover, and every other path is its files' alone, so `/checkout` beside a
+`checkout.html` serves that file without the worker seeing it. A path a `first`
+glob names (below) reaches the worker whatever `run_worker_first` says.
 
 `/login`, `/connect` and `/mcp` are the platform's at `yaks.app` itself. On a
 space's hostname no app claims them, so the front page answers them (step 3),
