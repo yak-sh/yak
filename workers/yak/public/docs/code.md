@@ -1566,6 +1566,11 @@ return the complete response. For longer jobs, save a job row, return an
 acknowledgment, and process the job in bounded steps with
 [wakes](https://yaks.app/docs/wakes).
 
+To refuse a declared command, return a JSON response with a 4xx status and put
+the message in `error` (a string) or `error.message`. The caller receives the
+full message without the JSON wrapper. A generic 404 still identifies the
+missing worker route.
+
 An expired deadline answers with HTTP 504 and records the app and route in
 `app_errors`. When your worker was still waiting on a call into the platform (a
 store read, one of its files), the platform records the stall as its own failure
