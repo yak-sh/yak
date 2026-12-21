@@ -401,7 +401,29 @@ test('each folded line keeps its row id and menu under the shared date', () => {
     ),
     [true, false],
   )
-  assert(document.querySelector('.Transcript_Entry-theirs > details.More'))
+  assert(
+    document.querySelector(
+      '.Transcript_Entry-theirs > .Transcript_Subject > details.More',
+    ),
+  )
+})
+
+test('an entry keeps its context menu on the message and its button in the gutter', () => {
+  let doc = parseHTML(
+    rows([entry('in', 1, {
+      content: { body: 'Read the recipe' },
+    })], names)[0]!.html,
+  ).document
+  let subject = doc.querySelector('.Transcript_Subject')!
+  let gutter = subject.nextElementSibling!
+  let button = gutter.querySelector('button[popovertarget]')!
+  let menu = doc.getElementById(button.getAttribute('popovertarget')!)!
+  assertEquals(subject.getAttribute('data-context-menu'), menu.id)
+  assertEquals(gutter.closest('[data-context-menu]'), null)
+  assertEquals(
+    menu.querySelector('[data-entry-link]')?.getAttribute('data-entry-link'),
+    'in',
+  )
 })
 
 test('system recovery and repair instructions stay out of the member transcript', () => {

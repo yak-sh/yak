@@ -1,0 +1,18 @@
+.Reveal_Control {
+  opacity: 0;
+  pointer-events: none;
+}
+.Reveal:focus-within:not(:has(.Reveal:focus-within)) > .Reveal_Control,
+.Reveal_Control:is(.Reveal_Control-held, :has([aria-expanded='true'], :popover-open)) {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media not (pointer: coarse) {
+  /* Only the subject can start hover. Once enabled, the control's own
+     box (including its padding) can hold it without moving its button. */
+  .Reveal_Subject:hover:not(:has(.Reveal_Subject:hover, .Reveal_Control:hover)) + .Reveal_Control,
+  .Reveal_Control:hover {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

@@ -38,7 +38,7 @@ type Hit = { id: string; text: string; at?: string; seq?: number }
 // A line's own words, as its menu copies them. These include messages that
 // have not reached the store yet.
 let present = (box: HTMLElement): Hit[] =>
-  [...box.querySelectorAll<HTMLElement>('.Transcript_Meta [data-copy]')]
+  [...box.querySelectorAll<HTMLElement>('.Transcript_Actions [data-copy]')]
     .reverse()
     .flatMap((copy) => {
       let row = copy.closest<HTMLElement>('.Transcript_Row[id]')

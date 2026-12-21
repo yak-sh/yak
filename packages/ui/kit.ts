@@ -3,6 +3,7 @@ import * as toolbar from './Toolbar.ts'
 import * as appShell from './AppShell.ts'
 import * as iconButton from './IconButton.ts'
 import * as transcript from './Transcript.ts'
+import * as reveal from './Reveal.ts'
 import * as attachments from './Attachments.ts'
 import * as annotated from './Annotated.ts'
 import * as preview from './Preview.ts'
@@ -183,6 +184,7 @@ let modules = {
     Composer: composer,
     Save: save,
     Menu: menu,
+    Reveal: reveal,
     Prop: prop,
   },
   Navigation: {

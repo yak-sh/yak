@@ -19,13 +19,14 @@ import {
   type ReactNode,
 } from 'react'
 import { block, type Part } from './el.ts'
-import { discord, Icon, type IconProps } from './Icon.ts'
+import { Icon, type IconProps } from './Icon.ts'
 import { Glyph } from './Glyph.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Time } from './Time.ts'
 import { Button } from './Button.ts'
 import { Surface, tagged } from './Surface.ts'
 import { Menu } from './Menu.ts'
+import { Reveal } from './Reveal.ts'
 import { Card } from './Card.ts'
 // @ts-types="./lucide.d.ts"
 import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
@@ -50,6 +51,8 @@ export let Transcript:
     | 'Bubble'
     | 'Via'
     | 'Entry'
+    | 'Subject'
+    | 'Actions'
     | 'Meta'
     | 'When'
     | 'Divider'
@@ -79,6 +82,8 @@ export let Transcript:
     Bubble: 'div',
     Via: 'span',
     Entry: 'div',
+    Subject: Reveal.Subject,
+    Actions: Reveal.Control,
     Meta: 'div',
     When: Time as Part,
     Divider: 'div',
@@ -228,6 +233,31 @@ let recipe = {
   text:
     'Can I save a recipe for later? I want to find it again on my phone when I get to the store.',
 }
+
+let actionRow = (id: string, kind: string, subject: ReactNode) =>
+  h(
+    Transcript.Row,
+    { key: id },
+    h(
+      Transcript.Entry,
+      { as: Reveal, mod: [kind, 'actions'] },
+      h(Transcript.Subject, {}, subject),
+      h(
+        Transcript.Actions,
+        {},
+        h(
+          Menu.More,
+          { type: 'button', popoverTarget: id, 'aria-label': 'Entry actions' },
+          h(Icon, { of: ellipsis }),
+        ),
+        h(
+          Menu.Context,
+          { id, 'aria-label': 'Entry actions' },
+          h(Menu.Item, { type: 'button', role: 'menuitem' }, 'Copy link'),
+        ),
+      ),
+    ),
+  )
 
 /** A complete example. */
 export let specimens = (): Specimen[] => [
@@ -464,46 +494,26 @@ export let specimens = (): Specimen[] => [
             now: 1794238920000,
           }),
         ),
-        h(
-          Transcript.Entry,
-          { mod: 'theirs' },
-          h(Transcript.Bubble, {}, 'Can you help?'),
+        actionRow(
+          'guide-message',
+          'theirs',
           h(
-            Transcript.Meta,
+            Transcript.Bubble,
             {},
-            h(ChannelBadge, { of: discord, label: 'By Discord · garden' }),
-            h(Transcript.When, {
-              at: '2026-11-06T15:42:00Z',
-              now: 1794238920000,
-            } as never),
+            'Can you help me find the recipe for the soup we made last week?',
           ),
         ),
-        h(
-          Transcript.Entry,
-          { mod: ['step', 'actions'] },
-          h(
-            More,
-            { mod: ['quiet', 'step'] },
+        ...['Read the recipes app', 'Check the recipe list'].map((text, i) =>
+          actionRow(
+            `guide-step-${i}`,
+            'step',
             h(
-              More.Summary,
-              {},
-              h(StepLabel, { icon: 'read' }, 'Read the recipes app'),
+              More,
+              { mod: ['quiet', 'step'] },
+              h(More.Summary, {}, h(StepLabel, { icon: 'read' }, text)),
+              h(More.Body, {}, 'Found the recipe.'),
             ),
-            h(More.Body, {}, 'Found the recipe.'),
-          ),
-          h(
-            Transcript.Meta,
-            { mod: 'actions' },
-            h(
-              Menu.Trigger,
-              {
-                type: 'button',
-                'aria-label': 'Entry actions',
-                'data-tip': 'Entry actions',
-              },
-              h(Icon, { of: ellipsis }),
-            ),
-          ),
+          )
         ),
         h(
           Transcript.Note,

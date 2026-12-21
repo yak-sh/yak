@@ -29,6 +29,7 @@ import {
   More,
   Notice,
   Quote,
+  Reveal,
   Rows,
   StepLabel,
   Transcript,
@@ -726,16 +727,20 @@ export let framed = (
     node: h(
       Transcript.Entry,
       {
+        as: Reveal,
         mod: [line.is, 'actions', archived.length > 0 && 'hidden'],
         'data-chat': line.chat ? JSON.stringify(line.chat) : undefined,
-        ...menuOf(menu),
       },
-      aside
-        ? h(Annotated, {}, h(Annotated.Content, {}, line.node), aside)
-        : line.node,
       h(
-        Transcript.Meta,
-        { mod: 'actions' },
+        Transcript.Subject,
+        { ...menuOf(menu), tabIndex: -1 },
+        aside
+          ? h(Annotated, {}, h(Annotated.Content, {}, line.node), aside)
+          : line.node,
+      ),
+      h(
+        Transcript.Actions,
+        {},
         h(MoreMenu, {
           id: menu,
           label: 'Entry actions',

@@ -54,10 +54,10 @@ To inspect an app's store, a space owner calls `store_inspect`.
   Loading, Logo, Match, Menu, MessageOrigin, MessageQuote, Meter, Metrics,
   Modal, More, Notes, Notice, Overlay, Pager, Pairs, Palette, Panes, Passage,
   Peek, Pills, Plan, Plans, Popover, Preview, Printed, Prop, Quote, Report,
-  Rows, Save, Search, Section, Select, Setup, Shares, Shell, SideNav, Sidecar,
-  Skip, Spark, Sparkline, Stack, Stamp, State, StepLabel, Surface, Surround,
-  TabSet, Table, Tabs, Tile, Time, Timeline, Tip, Toast, Toolbar, Transcript,
-  Turns, Value, Viewport, usePlaceAt.
+  Reveal, Rows, Save, Search, Section, Select, Setup, Shares, Shell, SideNav,
+  Sidecar, Skip, Spark, Sparkline, Stack, Stamp, State, StepLabel, Surface,
+  Surround, TabSet, Table, Tabs, Tile, Time, Timeline, Tip, Toast, Toolbar,
+  Transcript, Turns, Value, Viewport, usePlaceAt.
 - **@yaks/ux**, what a screen does: Answer, Conversation, Disclosure,
   DisclosureMark, Edit, Fields, Fold, Folds, Loading, Order, Refused, Save,
   Sort, Submit, Text, TimeVal, UrlVal, Ux, useAnswered, useConversation,

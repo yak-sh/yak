@@ -65,23 +65,14 @@
 .Transcript_Lines > * {
   min-width: 0;
 }
-/* Each row is laid out and painted on its own, so a change inside one moves
-   no other. Every row has its true height, never a guess: a row skipped off
-   screen (`content-visibility: auto`) takes its height only as the reader
-   scrolls to it, and moves what they read. Painting stays inside the row,
-   so its box takes in the gap under it, where its last line's ⋯ shows,
-   without moving the next row: pointing at a line, focusing it or opening
-   its menu lays out and paints no other. */
+/* Contain each row's layout and paint without skipping offscreen layout:
+   the transcript needs each row's actual height to hold its scroll position. */
 .Transcript_Lines > .Transcript_Row {
   contain: layout style paint;
 }
 .Transcript_Row[data-yak-highlight] {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-radius: var(--radius);
-}
-.Transcript_Lines > .Transcript_Row:has(.Transcript_Meta-actions) {
-  padding-block-end: 1.25rem;
-  margin-block-end: -1.25rem;
 }
 /* A row folded away, a closed fold's line: it keeps its place in the list,
    undrawn. Folded is its own mark, not `hidden`: for each rule on a page that
@@ -103,7 +94,7 @@
   overflow-wrap: anywhere;
 }
 /* A message's files under its words, a little apart from them. */
-.Transcript_Entry > * + .Attachments {
+:is(.Transcript_Entry, .Transcript_Subject) > * + .Attachments {
   margin-block-start: .5rem;
 }
 /* The channel a message came by, before its first word: a box as tall as
@@ -134,7 +125,8 @@
   color: var(--muted);
   font-size: var(--fine, var(--small));
 }
-.Transcript_Entry-theirs > .Transcript_Meta {
+.Transcript_Entry-theirs > .Transcript_Meta,
+.Transcript_Entry-theirs > .Transcript_Subject > .Transcript_Meta {
   justify-content: end;
 }
 /* Said by the other person, in a conversation between people: their bubble
@@ -146,41 +138,46 @@
 .Transcript_Entry-hidden {
   opacity: .5;
 }
+/* The menu and its hover padding stay inside the row's side gutter. The
+   gutter takes its space before hover and never overlaps another row. */
 .Transcript_Entry-actions {
+  --entry-rail: 2.25rem;
   position: relative;
+  min-block-size: var(--entry-rail);
+  padding-inline-start: var(--entry-rail);
 }
-/* A line's ⋯ takes no room: it lies in the gap under its line, at the side
-   its words keep (the person's at the right, under their bubble), and shows
-   while the line is pointed at or focused, or its menu is open. On touch a
-   long press opens the same menu (@yaks/ux/context-menu). */
-.Transcript_Meta-actions {
+.Transcript_Entry-theirs.Transcript_Entry-actions {
+  padding-inline: 0 var(--entry-rail);
+}
+.Transcript_Actions {
   position: absolute;
-  inset-block-start: calc(100% - .2rem);
+  inset-block: 0;
   inset-inline-start: 0;
-  margin: 0;
-  gap: 0;
-  opacity: 0;
-  pointer-events: none;
+  inline-size: var(--entry-rail);
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding-block-start: .25rem;
+  z-index: 1;
 }
-.Transcript_Entry-theirs > .Transcript_Meta-actions {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
+.Transcript_Entry-theirs > .Transcript_Actions {
+  inset-inline: auto 0;
 }
-.Transcript_Entry-actions:focus-within > .Transcript_Meta-actions,
-.Transcript_Meta-actions:has([aria-expanded='true']) {
-  opacity: 1;
-  pointer-events: auto;
+.Transcript_Actions > .Menu_More {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  rotate: none;
+  scale: none;
 }
-@media (hover: hover) {
-  .Transcript_Entry-actions:hover > .Transcript_Meta-actions {
-    opacity: 1;
-    pointer-events: auto;
-  }
+.Transcript_Actions > .Menu_More > .Icon {
+  transition: rotate var(--motion) var(--ease-spring),
+    scale var(--motion) var(--ease-spring);
 }
-.Transcript_Meta-actions > .Menu_More {
-  inline-size: 1.4rem;
-  block-size: 1.4rem;
-  background: var(--bg);
+.Transcript_Actions > .Menu_More:active > .Icon {
+  scale: .88;
+}
+.Transcript_Actions > .Menu_More[aria-expanded='true'] > .Icon {
+  rotate: 90deg;
 }
 .Transcript_Divider {
   display: flex;
