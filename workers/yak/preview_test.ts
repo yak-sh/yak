@@ -348,7 +348,6 @@ test('preview API cannot publish live files or use live platform connections', a
   for (
     let path of [
       'public',
-      'env',
       'fetch',
       'tunneled',
       'files',

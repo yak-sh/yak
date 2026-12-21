@@ -272,9 +272,11 @@ export let DOORS: string[] = [
 
 /** The app's platform doors a link's pages and worker reach as the released
  * app's do, by the first segment of their path from its `/api`: its models,
- * speech and voice, asked as the link's writer (workers/yak apps.ts
- * `platformDoor`). */
-export let PLATFORM_DOORS: string[] = ['ai', 'speech', 'rtc']
+ * speech and voice, and its attached stores' addresses and connections'
+ * sentinels (`env`), asked as the link's writer (workers/yak apps.ts
+ * `platformDoor`). A page's calls out through a connection (`fetch`) stay
+ * the released app's. */
+export let PLATFORM_DOORS: string[] = ['ai', 'speech', 'rtc', 'env']
 
 /** Which of a link's doors a request goes to. */
 export type Door =

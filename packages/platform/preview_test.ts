@@ -34,6 +34,13 @@ test("a preview shows the chat widget without opening the writer's conversation"
   }
 })
 
+test('a preview finds its attached stores as the released app does', () => {
+  let open = (path: string) =>
+    door({ path, method: 'GET', reads: false, waiting: false })
+  assertEquals(open('/api/env'), { to: 'platform', door: '/env' })
+  assertEquals(open('/api/fetch'), { to: 'nothing', status: 404 })
+})
+
 test('a ticket opens its link only where it was sealed, for a writer, until it expires', () => {
   let cases: [string, Partial<Ticket>, Partial<Holding>, object, boolean][] = [
     ['as sealed', {}, {}, {}, true],
