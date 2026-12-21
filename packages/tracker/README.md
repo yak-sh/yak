@@ -199,10 +199,10 @@ interval can reopen its bug if it starts at or after the fix went live
 commit is kept on the occurrence for diagnosis. A sample spanning the deploy
 still counts and keeps the resolution in place.
 
-An occurrence whose `error.level` is `warning`, a failure near its line such as
-a press or an open slower than its budget but within twice it, joins no bug: the
-digest's chart counts it on its day. Its grouping deletes the warnings older
-than the chart's fourteen days.
+An occurrence whose `error.level` is `warning` joins no bug. Examples include a
+press or open slower than its budget but within twice it, a Slow turn, a storage
+Scan, and a SlowRead. The digest counts warnings on the day they occur. Grouping
+deletes warnings older than the chart's fourteen days.
 
 ### Probes
 

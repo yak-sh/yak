@@ -6,7 +6,12 @@
 // own clock, reached by the Worker through stubs that hand its failures over
 // as a Durable Object's RPC does (`crossed`).
 import { equal, ok, test } from '@yaks/testing'
-import { bounded, type Window, WINDOWS } from '@yaks/durable-object/ceiling'
+import {
+  bounded,
+  SCAN,
+  type Window,
+  WINDOWS,
+} from '@yaks/durable-object/ceiling'
 import type { Bundle } from '@yaks/graph'
 import { capture } from '@yaks/tracker/report'
 import { type Clock, system } from '@yaks/fp'
@@ -109,6 +114,23 @@ let report = (space?: string) =>
     ...space ? { during: { space } } : {},
   })
 
+let scans = await held(undefined, Date.now())
+bounded(scans.db).count({
+  shape: () => 'scan but answer',
+  rowsRead: SCAN,
+  rowsWritten: 0,
+  returned: 1,
+})
+let [scan] = scans.queued
+await scans.deliver(scan.body)
+await scans.object.tracker!.drain()
+
+test("the tracker's own Scan is kept as a warning without opening a bug", async () => {
+  let [row] = await scans.object.tracker!.graph.get([scan.body[0].entity.eid])
+  equal((row.error as { level: string }).level, 'warning')
+  equal(await scans.object.tracker!.bugs(), [])
+})
+
 // The tracker stops, and its own runaway is the report that must wait.
 let first = await held()
 first.spend()
@@ -131,6 +153,7 @@ test('a report to a stopped tracker comes back on the queue when its window ends
     (runaway.body[0].error as { fault?: string }).fault,
     'runaway|written|' + platform,
   )
+  equal((runaway.body[0].error as { level: string }).level, 'error')
   equal(stoppedSaid, ['ack', 'ack'])
   equal(setBack, [
     { body: runaway.body, delaySeconds: 60 },

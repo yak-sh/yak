@@ -36,7 +36,7 @@ let parts = [
     ),
   }),
   // Over budget only by the app's page load and the waits it was asked for:
-  // no bug.
+  // no warning.
   turnRows(turn, {
     at,
     phase: 'tool',
@@ -83,26 +83,25 @@ await consume(
 )
 await tracker.drain()
 
-test('turn parts can be read as one trace and only over-budget parts file bugs', async () => {
+test('over-budget turn parts keep their trace and file warnings without bugs', async () => {
   let rows = await tracker.graph.read(line`.turn_part.turn=${turn.turn} *`)
   equal(rows.length, 8)
   let model = rows.find((row) => (row.turn_part as Comp).phase == 'model')!
   equal((model.turn_part as Comp).cached, 1000)
-  let bugs = await tracker.bugs()
-  equal(
-    bugs.map((row) => String((row.doc as Comp).title)).sort(),
-    [
-      'Slow turn: context took 2500 ms (budget 2000 ms)',
-      'Slow turn: tool read_open took 2500 ms (budget 2000 ms)',
-    ],
-  )
-  for (let row of bugs) equal((row.bug as Comp).hits, 1)
+  equal(await tracker.bugs(), [])
   let errors = await tracker.graph.read(
     line`.during.entity=${turn.turn} .error *`,
   )
   equal(
-    errors.map((row) => (row.error as Comp).level).sort(),
-    ['error', 'error', 'warning'],
+    errors.map((row) => [
+      (row.error as Comp).fault,
+      (row.error as Comp).level,
+    ]).sort(),
+    [
+      ['operator turn|context', 'warning'],
+      ['operator turn|first word acknowledgment', 'warning'],
+      ['operator turn|tool read_open', 'warning'],
+    ],
   )
   let tool = rows.find((row) => (row.turn_part as Comp).name == 'read_open')!
   let slow = errors.find((row) =>

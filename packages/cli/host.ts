@@ -101,6 +101,7 @@ import { EFFECT, effects, expiration, released } from '@yaks/effects'
 import { type Local, peek } from '@yaks/secrets'
 import { opKeeper } from '@yaks/secrets/op'
 import { command, reporter, revision } from './report.ts'
+import type { Overrun } from './read_thread.ts'
 import { faults } from '@yaks/api/refuse'
 import { type Backend, backend } from '@yaks/blob/backend'
 import { artifactsAt, fileBlobs } from '@yaks/file/blobs'
@@ -322,7 +323,7 @@ export type ComposeOpts = {
   reader?: NonNullable<Host['reader']> & {
     close?: () => void | Promise<void>
     /** where the reader tells of a read that runs on, and who asked it */
-    overrun?: (tell: (error: Error, asker?: Asker) => void) => void
+    overrun?: (tell: Overrun) => void
   }
   /** what the host carries as {@link Host.warm} */
   warm?: () => Promise<void>
@@ -487,7 +488,9 @@ let composed = async (
         : told(error, context),
     { close: told.close },
   )
-  opts.reader?.overrun?.((error, asker) => void report(error, asked(asker)))
+  opts.reader?.overrun?.((error, asker, level) =>
+    void report(error, { ...asked(asker), level })
+  )
   let cleanup = async (step: string, release: () => void | Promise<void>) => {
     try {
       await release()

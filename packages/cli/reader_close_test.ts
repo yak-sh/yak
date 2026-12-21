@@ -4,6 +4,7 @@ import { files } from '@yaks/tracker/file'
 import { comp } from '../tracker/model.ts'
 import { compose } from './host.ts'
 import { reporter } from './report.ts'
+import type { Overrun } from './read_thread.ts'
 
 let closing = await (async () => {
   let dir = await Deno.makeTempDir()
@@ -44,6 +45,44 @@ test('an unexpected reader teardown failure is durable before host close returns
     command: 'yak',
     roles: 'graph',
     step: 'close reader',
+  })
+})
+
+let overrun = await (async () => {
+  let dir = await Deno.makeTempDir()
+  try {
+    let spool = `${dir}/spool`, tell: Overrun | undefined
+    let host = await compose(
+      { db: ':memory:', tracker: { spool, commit: 'a'.repeat(40) } },
+      ['graph'],
+      undefined,
+      {
+        reader: {
+          read: () => [],
+          rows: () => [],
+          get: () => [],
+          overrun: (report) => void (tell = report),
+        },
+      },
+    )
+    tell!(Error('a read is still running'), { door: 'graph_query' }, 'warning')
+    await host.close()
+    let [record] = await Array.fromAsync(files(spool).source())
+    return record.rows.find((row) => row.error)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})()
+
+test('the host spools a slow-read warning with its caller', () => {
+  let error = comp(overrun, 'error')
+  equal(error.level, 'warning')
+  equal(error.tags, {
+    source: 'box',
+    command: 'yak',
+    roles: 'graph',
+    step: 'read',
+    door: 'graph_query',
   })
 })
 

@@ -4,7 +4,7 @@
 // pause or cap usage", and they arrive a day late
 // (https://developers.cloudflare.com/billing/manage/budget-alerts/). So the
 // bound is kept where statements run. The driver (./sql.ts) counts each
-// statement against the windows here, and two failures are told as they
+// statement against the windows here, and two conditions are told as they
 // happen, never an hour later:
 //
 //   Scan     one statement read `SCAN` rows or more, and `FAR` times what it
@@ -200,9 +200,13 @@ export let stopped = (error: unknown): error is Stopped =>
   typeof (error as { retry?: { after?: unknown } }).retry?.after == 'number'
 
 /** What a report is filed under: `fault` groups its occurrences on one bug
- * (a scan by its statement, a runaway by which rows), and `tags` name the
- * statement. The host adds which object. */
-export type Told = { fault: string; tags: Record<string, string> }
+ * for a runaway, and `tags` name the statement. The host adds which object.
+ * A scan is a warning: the statement ran, but read more than expected. */
+export type Told = {
+  fault: string
+  level: 'error' | 'warning'
+  tags: Record<string, string>
+}
 export type Report = (error: Scan | Runaway, told: Told) => void
 
 /** Who pays for an object's rows past its windows: asked the rows of a kind
@@ -532,7 +536,12 @@ export let ceiling = (
   }
   let broken = false
   let say = (error: Scan | Runaway, told: Told) => {
-    console.error('storage', told.fault, error.message, JSON.stringify(told))
+    console[told.level == 'warning' ? 'warn' : 'error'](
+      'storage',
+      told.fault,
+      error.message,
+      JSON.stringify(told),
+    )
     try {
       report?.(error, told)
     } catch (e) {
@@ -680,6 +689,7 @@ export let ceiling = (
           ),
           {
             fault: `runaway|${k}`,
+            level: 'error',
             tags: {
               rows: String(n),
               window: span(s.ms),
@@ -712,6 +722,7 @@ export let ceiling = (
           ),
           {
             fault: `scan|${key}`,
+            level: 'warning',
             tags: {
               statement: named.slice(0, SHOWN),
               rows: String(rowsRead),

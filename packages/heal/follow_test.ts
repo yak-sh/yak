@@ -1817,20 +1817,22 @@ let ownProvider = await settledCase()
 test('a woken fixer goes on with the provider it ran on, not the default', async () => {
   let { f, holder } = ownProvider
   let claude = identityEid('provider', ['claude'])
+  let input = (await rows(f.g, 'entry')).find((row) => row.using)!
   await put(f.g, [
     { entity: { eid: claude }, provider: { name: 'claude' } },
     {
-      entity: { eid: crypto.randomUUID() },
-      entry: { session: holder },
-      content: { body: 'Go on' },
-      using: { provider: claude, model },
-      created: { at: '2026-01-02T00:00:00Z' },
+      entity: input.entity,
+      using: { provider: claude, model, realtime: true },
     },
   ])
   await report(f)
   await f.run()
-  let last = (await rows(f.g, 'entry')).at(-1)!
+  let last = (await rows(f.g, 'entry')).find((row) =>
+    comp(row, 'entry').session == holder &&
+    String(comp(row, 'content')?.body).includes('received new reports')
+  )!
   equal(comp(last, 'using').provider, claude)
+  equal(comp(last, 'using').realtime, undefined)
   f.close()
 })
 
@@ -2028,12 +2030,13 @@ for (let completed of [false, true]) {
       ...(completed ? { completed: {} } : {}),
     },
   ])
+  await report(f)
   await f.replay()
   let first = await count(f.g, 'fixer')
   let [task] = await f.g.get([taskEid(bug)])
   await f.replay()
   let replayed = await count(f.g, 'fixer')
-  test(`exited managed history retries ${completed ? 'completed' : 'open'} work once after cooldown`, () => {
+  test(`exited managed history retries ${completed ? 'completed' : 'open'} work once for a new report after cooldown`, () => {
     equal(first, 2)
     ok(!task.completed)
     ok(comp(task, 'claim').session != holder)
@@ -2080,6 +2083,7 @@ await put(managedCooling.f.g, [
 ])
 test('exited managed continuation retains cooldown and local completion while held', async () => {
   let { f } = managedCooling
+  await report(f)
   let before = await count(f.g, 'entry')
   await f.replay()
   equal(await count(f.g, 'entry'), before)
@@ -2153,7 +2157,8 @@ for (let closed of ['resolved', 'archived']) {
   })
 }
 
-// A terminal transcript is never resumed, but its open bug still needs work.
+// A terminal transcript is never resumed. A deploy does not give a new
+// fixer new evidence, but a tracker report can.
 for (let terminal of ['ended', 'stop', 'failed']) {
   for (let recent of [false, true]) {
     let { f, holder } = await settledCase()
@@ -2176,17 +2181,23 @@ for (let terminal of ['ended', 'stop', 'failed']) {
         exception: {},
       }])
     }
-    let before = await count(f.g, 'entry')
-    let [original] = await f.g.get([holder])
-    await f.replay()
-    let after = await count(f.g, 'entry')
-    let [task] = await f.g.get([taskEid(bug)])
-    let [old] = await f.g.get([holder])
-    await f.replay()
-    let fixers = await count(f.g, 'fixer')
-    test(`${terminal} native fixer ${recent ? 'cools down' : 'gets a replacement for its open bug'}`, () => {
-      equal(after, before + (recent ? 0 : 1))
-      equal(fixers, recent ? 1 : 2)
+    test(`${terminal} native fixer ${recent ? 'cools down' : 'gets a replacement only for a fresh report'}`, async () => {
+      let before = await count(f.g, 'entry')
+      let [original] = await f.g.get([holder])
+      await put(f.g, [{
+        entity: { eid: crypto.randomUUID() },
+        deployed: { live: '2026-10-02T00:00:10Z' },
+      }])
+      await f.replay()
+      equal(await count(f.g, 'entry'), before)
+      equal(await count(f.g, 'fixer'), 1)
+      await report(f)
+      await f.replay()
+      await f.replay()
+      let [task] = await f.g.get([taskEid(bug)])
+      let [old] = await f.g.get([holder])
+      equal(await count(f.g, 'entry'), before + (recent ? 0 : 1))
+      equal(await count(f.g, 'fixer'), recent ? 1 : 2)
       equal(comp(task, 'claim').session == holder, recent)
       equal(!!task.completed, recent)
       equal(old, original)
@@ -2557,7 +2568,7 @@ let raised = async (
         entity: { eid: crypto.randomUUID() },
         entry: { session },
         content: { body: 'land the lens mover' },
-        using: ran,
+        using: { ...ran, realtime: true },
       }, { entity: { eid: crypto.randomUUID() }, entry: { session }, stop: {} }]
       : [],
     {

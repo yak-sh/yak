@@ -96,7 +96,9 @@ export let reporter = (
   let report = async (error: unknown, told: Told = {}) => {
     let context = await told
     try {
-      console.error(`${context.tags?.step ?? 'box'} failed —`, error)
+      if (context.level == 'warning') {
+        console.warn(`${context.tags?.step ?? 'box'} warning —`, error)
+      } else console.error(`${context.tags?.step ?? 'box'} failed —`, error)
     } catch { /* telemetry cannot break the caller */ }
     if (!file) return
     let at = await commit

@@ -39,14 +39,15 @@ nonempty summary immediately and subsequent summaries at most once per minute.
 Cloudflare bills every row a statement reads or writes and offers no cap on it,
 so every driver counts its statements against its object's **ceiling**
 (`./ceiling.ts`): the rows the object may read and write in a minute and in an
-hour (`WINDOWS`). Two failures are reported as they happen:
+hour (`WINDOWS`). Two conditions are reported as they happen:
 
-- `Scan`: one statement read `SCAN` (100,000) rows or more and `FAR` (100) times
-  what its answer represents or it wrote. A direct `COUNT(*)` answer represents
-  its counted inputs, including each group's count in a tally, and an `ANALYZE`
-  or a `CREATE INDEX` represents every row it reads, however few a partial index
-  keeps. It is reported once an hour for each statement shape, with the shape;
-  the ratio alone does not establish which indexes the engine used.
+- `Scan` (warning): one statement read `SCAN` (100,000) rows or more and `FAR`
+  (100) times what its answer represents or it wrote. A direct `COUNT(*)` answer
+  represents its counted inputs, including each group's count in a tally, and an
+  `ANALYZE` or a `CREATE INDEX` represents every row it reads, however few a
+  partial index keeps. It is reported once an hour for each statement shape,
+  with the shape; the ratio alone does not establish which indexes the engine
+  used.
 - `Runaway`: the object's statements together passed a window's rows. It is
   reported once for that window, with the costliest shapes.
 

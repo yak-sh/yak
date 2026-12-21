@@ -11,7 +11,7 @@ import { human, short } from '@yaks/id'
 import { absent, and, eq, fields, list, present } from '@yaks/query'
 import { handing } from '@yaks/session'
 import { remoteBug } from '@yaks/tracker'
-import { active, fixing, live, type Options } from './fix.ts'
+import { active, backgroundUsing, fixing, live, type Options } from './fix.ts'
 
 // Only the platform's tracker records failures in people's apps (tagged
 // `source: app`); archiving the bug there leaves the owner's record alone.
@@ -25,7 +25,7 @@ let workTitle = (bug: string) => `Fix tracker bug ${short(bug)}`
 
 let rollout = (bug: string, url: string) =>
   url == 'yaks.app'
-    ? `If the fix needs new code in a Durable Object, put \`Fixes-Platform-Bug: ${bug}\` in the commit trailers. Workers Builds uses it to update the objects during promotion.`
+    ? `If the fix needs new code in a Durable Object, put \`Fixes-Platform-Bug: ${bug}\` in the commit trailers. Workers Builds uses it to update the objects during promotion. Repeat the trailer for any confirmed matching bug whose affected objects need the fix.`
     : ''
 
 /** One tracker bug always names the same work item. */
@@ -165,7 +165,7 @@ export let follow = (
   // inherited remote host must not redirect a command.
   let cli = `env -u YAKS_HOST ${options.cli ?? 'yak'}`
   let command = (
-    verb: 'show' | 'resolve',
+    verb: 'show' | 'resolve' | 'archive' | 'list',
     bug: string,
     url: string,
     scope?: string,
@@ -203,9 +203,29 @@ export let follow = (
           '`yak <tool> --app <space>/<app> --as admin`. A session’s own account ' +
           'holds no seat in a person’s space, so a call without --as is refused.'
         : '',
+      'Start with a representative occurrence and the failing code. Follow ' +
+      'leads that can distinguish a cause; do not read more occurrences or ' +
+      'history just because they are available. If the evidence runs out, stop. ' +
+      'If this could still be a product failure, mark the task blocked with the ' +
+      'missing evidence and end your turn. The bug stays visible, but a deploy ' +
+      'alone will not wake you. Archive only when the evidence shows it needs ' +
+      'no product change, and say why. Neither is a resolution.',
+      `\`${command('archive', bug.entity.eid, url, scope)} --reason '…'\``,
+      'When you identify the cause, check the open tracker for matching bugs. ' +
+      'Use the failing symbol or a distinctive part of the error, for example ' +
+      `\`${
+        command('list', "'.bug.status=open .doc.title~=DistinctiveText'", url)
+      }\`. ` +
+      'Confirm the cause from their evidence; the same symptom can have different causes. ' +
+      'Handle confirmed matches in this session, not with separate fixers. ' +
+      'If another session already holds that cause, send it the matching bug ' +
+      'IDs and ask it to verify and resolve those filings with its fix. Leave ' +
+      'them open until then and end your turn. If the cause was already fixed and verified, ' +
+      'archive the stale filing with the canonical bug or live fix in its reason.',
       rollout(bug.entity.eid, url),
       'Once the fix is live, your last step is to resolve the bug with its ' +
-      'explanation, which completes this task.',
+      'explanation, which completes this task. Resolve confirmed matches with ' +
+      'the same fix, in the trackers that own them.',
       `\`${
         command('resolve', bug.entity.eid, url, scope)
       } --broke '…' --cause '…' --since <sha> --fix <sha> --recur '…'\``,
@@ -214,9 +234,8 @@ export let follow = (
       'broke and whom it reached, why it broke, and whether it can come ' +
       'back. --since is the full sha of the commit that introduced it, left ' +
       'out when unknown; --fix the one that fixed it.',
-      'Resolve it only once you have fixed its cause and seen the fix live. ' +
-      'A bug that stopped, went quiet or passed on a rerun is not fixed: ' +
-      'find why it happened and fix that.',
+      'Resolve only after verifying the fix live. Going quiet or passing on ' +
+      'a rerun is not evidence of a fix.',
     ].filter(Boolean).join('\n\n')
   return async (bugs, url, mutate, scope) => {
     bugs = bugs.filter((bug) => bug.bug)
@@ -313,6 +332,10 @@ export let follow = (
       let resumed = owner.ended
         ? (await handing(g, owner.ended, task, yours, { eid }))
           .filter((row) => row.entity.eid != task)
+          .map((row) => {
+            let using = comp(row, 'using')
+            return using ? { ...row, using: backgroundUsing(using) } : row
+          })
         : []
       let session = owner.session ?? (resumed.length ? owner.ended : undefined)
       let knocks = owner.session

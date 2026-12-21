@@ -146,11 +146,18 @@ closes starts one. A claim held by another session is reclaimed only with
 terminal evidence (`exit`, an explicit stop/end, or a terminal transcript
 status); a live or unknown holder keeps its claim. The continuation observes the
 cap and `nofix`, but not cooldown, which limits new fixer starts. Stopped,
-failed or explicitly ended native sessions are not resumed: an open bug receives
-a replacement after cooldown. A managed fixer that exited, or whose bounded
-start expired without a process, receives a fresh fixer request after cooldown
-rather than input to its old session. Managed history alone never prevents a
-retry.
+failed or explicitly ended native sessions are not resumed. An open bug gets a
+replacement after cooldown only if its report count grew since the last fixer or
+the tracker reopened it. A deploy alone does not start a replacement. The same
+applies to a managed fixer that exited or never started. An old fixer without a
+recorded report count takes the current count as its baseline without starting a
+run.
+
+A fixer handles other open bugs with the same confirmed cause in the same
+session. If the evidence runs out on a possible product failure, the fixer marks
+its task blocked with the missing evidence and ends its turn. The bug remains
+open for new reports. If the report needs no product change, the fixer archives
+it with the reason instead of marking it fixed.
 
 The follower retries held tasks each pass while the tracker bug is open, even
 when the local task was completed without a newer regression. The continuation

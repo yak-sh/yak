@@ -214,7 +214,7 @@ export let turnRows = (
       at: new Date(at + part.ms).toISOString(),
       eid: derivedEid(seed),
       during: { entity: turn.turn, kind: 'operator turn' },
-      level: part.phase == 'first word' ? 'warning' : 'error',
+      level: 'warning',
       fault: `operator turn|${what}`,
       tags: {
         trace: `/admin/operator-timings?turn=${turn.turn}`,

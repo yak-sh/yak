@@ -194,8 +194,8 @@ export class Tracker extends Durable {
     private wait?: (ms: number) => Promise<void>,
   ) {
     // A statement of this tracker's that scans, and the tracker past the rows
-    // it may read or write, told where the statement ran: a scan is one bug
-    // for its statement, a runaway one for its scope. Past a window it takes
+    // it may read or write, told where the statement ran: a scan is a warning
+    // keyed by statement, a runaway a bug keyed by scope. Past a window it takes
     // no statement until the window ends: a door answers how long to wait,
     // intake is delivered again then (./queue.ts), and the alarm comes back
     // then for the work it owes.
@@ -282,12 +282,13 @@ export class Tracker extends Durable {
     ceiling: {
       now: this.now,
       windows: this.#windows,
-      report: (error, { fault, tags }) => {
+      report: (error, { fault, level, tags }) => {
         let from = this.#origin('Tracker.sql')
         void report(error, {
           ...from,
           sink: this.sink,
           fault: fault.startsWith('scan|') ? fault : `${fault}|${this.scope}`,
+          level,
           tags: { ...from.tags, ...tags, scope: this.scope },
         })
       },

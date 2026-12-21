@@ -1837,19 +1837,19 @@ first paint. A new conversation inherits the Send clock from the page that
 opened it. Hiding the tab or conversation ends paint measurement. The trace
 keeps model and tool names, timings and token counts. The browser sends a small
 report for each observation, and timing uses the existing tracker queue and no
-model tokens. A budget breach files a `Slow turn: …` occurrence with the turn ID
-and its admin trace address. The tracker groups it by phase or tool so the same
-issue reaches the fixer as one bug. A step several turns share is recorded in
-each, and files one occurrence. A tool's `waited` stage, such as the `wait`s an
-`app_preview` was asked for, is its caller's choice rather than latency, and the
-budget does not count it. For a connected MCP tool, `mcp_call` measures the SDK
-call through receipt of the result, including protocol setup if the SDK session
-was cold. The full tool time includes platform access checks and credential
-lookup; for a cached client those happen before `mcp_call`. The server's own
-time is not yaks.app's latency, so the tool's budget leaves `mcp_call` out and
-holds only the platform's part around it. A text's send to its phone provider is
-traced as `carrier` at phones.ts, and a tool that texts, such as an
-approval_request texting its link, is held only to the time around it.
+model tokens. A budget breach files a `Slow turn: …` warning with the turn ID
+and its admin trace address. The warning counts in the tracker digest without
+opening a bug. A step several turns share is recorded in each, and files one
+occurrence. A tool's `waited` stage, such as the `wait`s an `app_preview` was
+asked for, is its caller's choice rather than latency, and the budget does not
+count it. For a connected MCP tool, `mcp_call` measures the SDK call through
+receipt of the result, including protocol setup if the SDK session was cold. The
+full tool time includes platform access checks and credential lookup; for a
+cached client those happen before `mcp_call`. The server's own time is not
+yaks.app's latency, so the tool's budget leaves `mcp_call` out and holds only
+the platform's part around it. A text's send to its phone provider is traced as
+`carrier` at phones.ts, and a tool that texts, such as an approval_request
+texting its link, is held only to the time around it.
 
 An outlasting tool reports `outlast_rpc` from the caller beside the stages
 returned by Outlast. The RPC includes the run, so these times are not additive.

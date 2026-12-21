@@ -44,6 +44,13 @@ export type Reader = Pick<Graph, 'read' | 'rows' | 'get'> & {
   readable: (answer: Bundle[]) => Promise<Bundle[]>
 }
 
+/** A read diagnostic, with the request that ran it and how it is reported. */
+export type Overrun = (
+  error: Error,
+  asker?: Asker,
+  level?: 'warning',
+) => void
+
 type Call =
   | { op: 'rawRead'; query: Query; opts?: ReadOpts; comps?: string[] }
   | { op: 'rawRows'; query: Query; opts?: ReadOpts }
@@ -117,8 +124,8 @@ let shut = (said: string, call: Call, by = asker()): string =>
  * worker began it (a runaway query) ends its worker, so it cannot hold a lane for good. A read still
  * running when its own time passes `slow` ms is told to whoever `overrun` was
  * given, once, with its masked query and who asked it (@yaks/graph/asker,
- * taken when the read was asked): one that runs on is a failure, and the
- * query and its door are what name it. A read's time begins when its worker
+ * taken when the read was asked). Exceeding the time budget alone is a
+ * warning; the query and its door are what name it. A read's time begins when its worker
  * has started: a read given to a worker still loading its modules and
  * composing its graph waits on the start, as a queued read waits on its lane,
  * and a start the disk held is not the query's. Its own time is its wall
@@ -157,7 +164,7 @@ export let readThread = (
   ready: () => Promise<void>
   close: () => Promise<void>
   /** where a read that runs past `slow` is told, with who asked it */
-  overrun: (tell: (error: Error, asker?: Asker) => void) => void
+  overrun: (tell: Overrun) => void
 } => {
   type Job = {
     id: number
@@ -195,7 +202,7 @@ export let readThread = (
     activity: ReturnType<typeof readActivity>
     key: string
   }
-  let told: (error: Error, asker?: Asker) => void = () => {}
+  let told: Overrun = () => {}
   let lanes = new Set<Lane>()
   let waiting: Job[] = []
   let next = 0
@@ -363,6 +370,7 @@ export let readThread = (
         { name: 'SlowRead' },
       ),
       job.asker,
+      'warning',
     )
     lane.unwatch?.()
   }

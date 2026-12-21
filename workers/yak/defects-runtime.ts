@@ -192,16 +192,16 @@ export let entry = <T>(
 
 // A statement that scans, and an object past the rows it may read or write,
 // told where the statement ran (@yaks/durable-object `bounded`): a scan is
-// one bug for its statement whichever object ran it, a runaway one for its
-// object.
+// a warning keyed by statement, a runaway a bug keyed by object.
 let costly = (kind: string, id?: { name?: string }): Report =>
 (
   error,
-  { fault, tags },
+  { fault, level, tags },
 ) => {
   let object = id?.name ?? String(id ?? '')
   defect(error, { ...tags, class: kind, object }, {
     fault: fault.startsWith('scan|') ? fault : `${fault}|${kind}|${object}`,
+    level,
   })
 }
 

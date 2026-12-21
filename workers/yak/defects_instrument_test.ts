@@ -1,12 +1,12 @@
 // Construction, lifecycle and RPC wrappers keep their invocation's reports.
 import { equal, test, throws } from '@yaks/testing'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { instrument } from './defects-runtime.ts'
 import { caught } from '@yaks/workerd/defects'
 import { restart, type Restartable } from '@yaks/platform/running'
 import { PLATFORM_OBJECT } from '@yaks/platform/door'
 import { storeOf } from './speaks.ts'
-import { bounded } from '@yaks/durable-object/ceiling'
+import { bounded, SCAN } from '@yaks/durable-object/ceiling'
 import { kvStorage } from './testing.ts'
 
 class Subject {
@@ -51,6 +51,46 @@ test('instrumentation reports constructor, lifecycle and escaping RPC failures',
       'Subject fetch',
     ],
   )
+})
+
+class Reading {
+  constructor(
+    private state: { storage: Parameters<typeof bounded>[0] },
+    _env: unknown,
+  ) {}
+  read() {
+    bounded(this.state.storage).count({
+      shape: () => 'statement returning one row',
+      rowsRead: SCAN,
+      rowsWritten: 0,
+      returned: 1,
+    })
+    return 1
+  }
+}
+
+test('instrumentation keeps a store Scan as a warning and returns the answer', () => {
+  let rows: Bundle[] = []
+  let env = {
+    ERRORS: {
+      send: (batch: Bundle[]) => {
+        rows.push(...batch)
+        return Promise.resolve()
+      },
+    },
+  }
+  let state = {
+    id: { name: 'ada/notes' },
+    storage: {
+      ...kvStorage(),
+      sql: { exec: () => [] },
+      transactionSync: <T>(run: () => T) => run(),
+    },
+  }
+  let tracked = new (instrument(Reading))(state, env)
+  equal(tracked.read(), 1)
+  let [error] = rows.flatMap((row) => row.error ? [row.error as Comp] : [])
+  equal([error.level, (error.tags as Comp).object], ['warning', 'ada/notes'])
 })
 
 // abort can throw before storage's replacement probe notices the shutdown.

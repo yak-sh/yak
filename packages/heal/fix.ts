@@ -52,6 +52,10 @@ let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 let str = (v: unknown) => v == null ? '' : String(v)
 
+// An earlier interactive request can carry a realtime allowance. Heal's
+// automatic request must not inherit it, even when it reuses the account.
+export let backgroundUsing = ({ realtime: _, ...using }: Comp): Comp => using
+
 let one = async (g: Graph, eid: string): Promise<Bundle | undefined> =>
   (await g.get([eid]))[0]
 
@@ -323,14 +327,26 @@ export let fixing = (g: Graph, options: Options = {}) => {
       !latest.stop &&
       !comp(latest, 'session')?.ended &&
       (status == 'settled' || retry)
-    if (!continuing && !reopen) {
-      // History is a receipt, not a permanent veto. Terminal native sessions
-      // get a fresh request after cooldown; their stopped transcript stays put.
-      if (!open && (history.length || task.claim)) return none
-    }
-    let seen = continuing ? comp(latest, 'fixer') : undefined
+    let seen = comp(latest, 'fixer')
     let previousHits = Number(seen?.hits ?? hits)
-    let previousDeploy = str(seen?.deployed)
+    let newOpening = reopen || !!opening &&
+        str(comp(latest, 'created')?.at) < opening
+    if (!continuing && !newOpening) {
+      if (!open && (history.length || task.claim)) return none
+      if (latest && seen?.hits == null) {
+        // Old fixers have no report receipt. Record the baseline without
+        // opening their transcript so a subsequent report can start work.
+        return {
+          asked: [{
+            entity: latest.entity,
+            fixer: { hits },
+            $was: { fixer: { hits: null } },
+          }],
+        }
+      }
+      if (latest && hits <= previousHits) return none
+    }
+    let previousDeploy = continuing ? str(seen?.deployed) : ''
     let live = await pass.deployed()
     let report = hits > previousHits
     // A task that says what it waits on (`blocked`) or waits on a person
@@ -342,7 +358,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let receipt = {
       fixer: {
         bug,
-        hits: Math.max(hits, previousHits),
+        hits: newOpening ? hits : Math.max(hits, previousHits),
         ...(observedDeploy ? { deployed: observedDeploy } : {}),
       },
       ...(continuing
@@ -386,7 +402,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
     }
     // Keep a legacy fixer's warm account while its legacy default has room.
     // A tier request uses the current subscription policy even for old fixers.
-    let own = comp(woke, 'using')
+    let prior = comp(woke, 'using')
+    let own = prior && backgroundUsing(prior)
     let { using, full } = await pass.offering()
     if (
       !using.grade && own && !own.grade &&
@@ -498,7 +515,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
         return running.rows
       },
       offering: () =>
-        offering ??= defaultUsing(g).then(async (using) => {
+        offering ??= defaultUsing(g).then(async (base) => {
+          let using = backgroundUsing(base)
           let now = (options.now ?? Date.now)()
           let full = using.grade
             ? !await options.subscriptionAvailable?.(using, now)

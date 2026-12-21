@@ -257,11 +257,13 @@ let watching = async (
     diskStarved = () => {},
     waitState,
     reading = false,
+    levels = [],
   }: {
     starting?: boolean
     starved?: (evidence: string) => void
     diskStarved?: (evidence: string) => void
     waitState?: string
+    levels?: (string | undefined)[]
     /** the platform says what storage read for the worker */
     reading?: boolean
   } = {},
@@ -286,12 +288,13 @@ let watching = async (
     },
   })
   let told: string[] = []
-  reader.overrun((error, asker) =>
+  reader.overrun((error, asker, level) => {
+    levels.push(level)
     told.push(
       `${error.message} (${(error.cause as Error).message})` +
         (asker ? ` asked by ${JSON.stringify(asker)}` : ''),
     )
-  )
+  })
   try {
     let long = Promise.resolve(
       asking(who, () => reader.read('.memory.scope="secret"')),
@@ -365,12 +368,14 @@ test('a read is told when its own time passes slow', async () => {
   for (let [steps, told] of cases) assertEquals(await watched(...steps), told)
 })
 
-test('a slow read reports a kernel wait sampled before its deadline', async () => {
+test('a slow read warns with the kernel wait sampled before its deadline', async () => {
+  let levels: (string | undefined)[] = []
   let [report] = await watching(undefined, [
     '1000 0.2 0',
     '10000 0.3 0',
     '11000 0.4 0',
-  ], { waitState: 'D/io_schedule' })
+  ], { waitState: 'D/io_schedule', levels })
+  assertEquals(levels, ['warning'])
   assertMatch(report, /1 observations 1\.0 s–1\.0 s: D\/io_schedule/)
 })
 
