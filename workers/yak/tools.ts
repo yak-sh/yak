@@ -7164,10 +7164,13 @@ let OURS: Row[] = [
         if (args.rows == 'all') return
         let live = (await latest(ctx.dir, space, app)).version ?? 0
         return {
+          // An update restarts every object and ends a deploy under way.
+          // Said as expected, or the Operator reports it with platform_bug.
           text: `no version of ${space.slug}/${app.slug} was released: a ` +
-            'restart ended this deploy before its release committed. ' +
-            `v${live} is still live. Call app_deploy again with the same ` +
-            'arguments to release it.',
+            'restart, as each yaks.app update makes, ended this deploy ' +
+            `before its release committed. v${live} is still live. Call ` +
+            'app_deploy again with the same arguments to release it. This ' +
+            'is the expected recovery, not a fault, and needs no report.',
           space,
           value: { deployed: false, live, interrupted: true },
         }
