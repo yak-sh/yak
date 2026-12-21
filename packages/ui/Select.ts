@@ -156,7 +156,7 @@ let sorts = [
 ]
 
 let spaces = [
-  h(Select.Option, { 'aria-selected': 'true' }, space('Studio', 'Elihu', LOGO)),
+  h(Select.Option, { 'aria-selected': 'true' }, space('Studio', 'Robin', LOGO)),
   h(Select.Option, { mod: 'hover' }, space('Craft & Concept', 'Ember')),
 ]
 

@@ -168,7 +168,7 @@ export let specimens = (): Specimen[] => [
       Composer,
       { as: 'form' },
       attach(),
-      h(Composer.Field, { lines: true, placeholder: 'Message Elihu' }),
+      h(Composer.Field, { lines: true, placeholder: 'Message Robin' }),
       h(
         Composer.Tools,
         {},
@@ -215,7 +215,7 @@ export let specimens = (): Specimen[] => [
         h(Pills.Remove, { label: 'Remove reference' }),
       ),
       attach(),
-      h(Composer.Field, { lines: true, placeholder: 'Message Elihu' }),
+      h(Composer.Field, { lines: true, placeholder: 'Message Robin' }),
       h(Composer.Send, { type: 'button' }, 'Send'),
     ),
   ],
@@ -230,7 +230,7 @@ export let specimens = (): Specimen[] => [
         {},
         h(Composer.Bare, {
           lines: true,
-          placeholder: 'Message Elihu about Hollow Dice…',
+          placeholder: 'Message Robin about Hollow Dice…',
         }),
         h(
           Attachments,

@@ -232,7 +232,7 @@ export let specimens = (): Specimen[] => [
         { id: 'guide-context-menu', 'aria-label': 'Recipe box' },
         h(Item, { type: 'button', role: 'menuitem' }, 'Open'),
         h(Item, { type: 'button', role: 'menuitem' }, 'Copy link'),
-        h(Item, { type: 'button', role: 'menuitem' }, 'Ask Elihu'),
+        h(Item, { type: 'button', role: 'menuitem' }, 'Ask Robin'),
         h(Item, { type: 'button', role: 'menuitem' }, 'Rename'),
         h(Rule, { role: 'separator' }),
         h(

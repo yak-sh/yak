@@ -130,9 +130,9 @@ test('a renderer’s menu inherits the entity even when Ask is the only action',
     let { $, menu, send } = page(render(registry, bundle, 'Tile', words))
     let press = () => send($('a'), 'contextmenu', { clientX: 10, clientY: 10 })
     equal(press(), false)
-    $('body').setAttribute('data-operator-name', 'Elihu')
+    $('body').setAttribute('data-operator-name', 'Robin')
     equal(press(), true)
-    equal($('[role=menuitem]').textContent, 'Ask Elihu')
+    equal($('[role=menuitem]').textContent, 'Ask Robin')
     equal(askTarget($('[role=menuitem]')), { eid: 'lentil', title: label })
     menu.hidePopover()
     $('body').setAttribute('data-operator-name', 'Bo')
@@ -156,7 +156,7 @@ test('a card in another space names its own Operator and keeps destructive actio
     operator: 'Bo',
     entity,
   }))
-  $('body').setAttribute('data-operator-name', 'Elihu')
+  $('body').setAttribute('data-operator-name', 'Robin')
   menu.showPopover()
   equal(
     [...menu.querySelectorAll('[role=menuitem], [role=separator]')].map((el) =>
