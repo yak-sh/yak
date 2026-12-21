@@ -5,7 +5,7 @@ import { link } from '@yaks/edge'
 import type { Bundle, Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { accountEid } from '@yaks/model'
-import { cached, read } from './usage.ts'
+import { cached, meter, read } from './usage.ts'
 
 test("each account's newest status-line reading is kept as its own", async () => {
   let { graph } = await compose({
@@ -71,6 +71,81 @@ test("each account's newest status-line reading is kept as its own", async () =>
     equal(kept.fable?.resets, new Date(1793098790 * 1000).toISOString())
     await read(graph, dir)
     equal(meters(limits(await graph.read('.rate_limit *'))), kept)
+  } finally {
+    Deno.removeSync(dir, { recursive: true })
+  }
+})
+
+test("each account's provider is asked for its meters without a session", async () => {
+  let { graph } = await compose({
+    db: ':memory:',
+    person: 'owner',
+    plugins: ['@yaks/kernel', '@yaks/id', '@yaks/session', '@yaks/model'],
+  }, ['graph'])
+  let dir = Deno.makeTempDirSync({ prefix: 'meter-' })
+  let now = Date.parse('2026-12-21T17:00:00Z')
+  let codex = identityEid('provider', ['codex'])
+  let claude = identityEid('provider', ['claude'])
+  let homes = {
+    codex: `${dir}/.codex`,
+    claude: `${dir}/.claude`,
+    gone: `${dir}/.gone`,
+  }
+  Deno.mkdirSync(homes.codex)
+  Deno.mkdirSync(homes.claude)
+  Deno.writeTextFileSync(
+    `${homes.codex}/auth.json`,
+    '{"tokens":{"access_token":"t","account_id":"a"}}',
+  )
+  Deno.writeTextFileSync(
+    `${homes.claude}/.credentials.json`,
+    `{"claudeAiOauth":{"accessToken":"t","expiresAt":${now - 1}}}`,
+  )
+  try {
+    await graph.apply([
+      { entity: { eid: codex }, provider: { name: 'codex' } },
+      { entity: { eid: claude }, provider: { name: 'claude' } },
+      {
+        entity: { eid: accountEid(homes.codex) },
+        account: { home: homes.codex, provider: codex },
+      },
+      {
+        entity: { eid: accountEid(homes.claude) },
+        account: { home: homes.claude, provider: claude },
+      },
+      {
+        entity: { eid: accountEid(homes.gone) },
+        account: { home: homes.gone, provider: codex },
+      },
+    ], { trusted: true })
+    let asked: string[] = []
+    let get = ((url: string, init: RequestInit) => {
+      asked.push(
+        `${url} ${
+          (init.headers as Record<string, string>)['chatgpt-account-id']
+        }`,
+      )
+      return Promise.resolve(Response.json({
+        rate_limit: {
+          primary_window: {
+            used_percent: 1,
+            limit_window_seconds: 604800,
+            reset_at: 1798324783,
+          },
+        },
+      }))
+    }) as typeof fetch
+    equal(await meter(graph, get, now), [])
+    // The expired Claude sign-in and the missing home ask nothing.
+    equal(asked, ['https://chatgpt.com/backend-api/wham/usage a'])
+    let [row] = await graph.read('.rate_limit .fields=rate_limit')
+    equal((row.rate_limit as Comp).used, 1)
+    equal((row.rate_limit as Comp).account, accountEid(homes.codex))
+    let failing = (() =>
+      Promise.resolve(new Response('', { status: 500 }))) as typeof fetch
+    equal((await meter(graph, failing, now)).map((f) => f.account), [
+      homes.codex,
+    ])
   } finally {
     Deno.removeSync(dir, { recursive: true })
   }

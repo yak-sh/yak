@@ -16,11 +16,17 @@ import * as io from '@yaks/file/io'
  * in its own (@yaks/session's importer). A native session's requests carry
  * theirs on each reply (@yaks/model `Reply.limits`), kept as it is recorded.
  *
+ * None of those reads anything while nothing runs, so a window that resets
+ * while an account sits full would go unseen. {@link meter} asks each
+ * account's provider for its meters directly, as its own CLI's usage page
+ * does, with the sign-in that CLI keeps: the providers are data
+ * ({@link METERS}).
+ *
  * @module
  */
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
-import { accountEid, type Limit, limitRows } from '@yaks/model'
+import { accountEid, creditOverage, type Limit, limitRows } from '@yaks/model'
 import { home } from './files.ts'
 import { accountHome } from '@yaks/model'
 import { line } from '@yaks/query'
@@ -144,7 +150,7 @@ let plans = (dir: string, accounts: Bundle[], fable?: Eid): Bundle[] => {
       let [home] = homes
       let account = accountEid(home)
       return limits(io.readTextFileSync(`${dir}/${name}`), home, fable)
-        .filter((b) => meter(b).account == account)
+        .filter((b) => limitOf(b).account == account)
     } catch (error) {
       if (error instanceof io.errors.NotFound) return []
       throw error
@@ -152,7 +158,7 @@ let plans = (dir: string, accounts: Bundle[], fable?: Eid): Bundle[] => {
   })
 }
 
-let meter = (b?: Bundle): Comp => b?.rate_limit as Comp | undefined ?? {}
+let limitOf = (b?: Bundle): Comp => b?.rate_limit as Comp | undefined ?? {}
 
 // Status lines measure usage without reading the overage setting. Keep each
 // observation on its own clock when either source publishes a newer reading.
@@ -196,11 +202,14 @@ export let cached = async (
       ...plans(dir, [...accounts, ...status.filter((b) => b.account)], fable),
     ]
   ) {
-    let before = meter(latest.get(b.entity.eid))
+    let before = limitOf(latest.get(b.entity.eid))
     latest.set(
       b.entity.eid,
       b.rate_limit
-        ? { ...b, rate_limit: { ...before, ...patch(before, meter(b), true) } }
+        ? {
+          ...b,
+          rate_limit: { ...before, ...patch(before, limitOf(b), true) },
+        }
         : b,
     )
   }
@@ -212,8 +221,11 @@ export let cached = async (
 export let read = async (
   g: Graph,
   dir: string | undefined = usageDir(),
-): Promise<void> => {
-  let rows = await cached(g, dir)
+): Promise<void> => keep(g, await cached(g, dir))
+
+// Keep the readings among `rows` that are newer than the ones kept, with the
+// rows beside them.
+let keep = async (g: Graph, rows: Bundle[]): Promise<void> => {
   let readings = rows.filter((b) => b.rate_limit)
   if (!readings.length) return
   let kept = new Map(
@@ -221,7 +233,7 @@ export let read = async (
       .filter((r) => r).map((r) => [r!.entity.eid, r!]),
   )
   let newer = readings.flatMap((b) => {
-    let rate_limit = patch(meter(kept.get(b.entity.eid)), meter(b))
+    let rate_limit = patch(limitOf(kept.get(b.entity.eid)), limitOf(b))
     return Object.keys(rate_limit).length ? [{ ...b, rate_limit }] : []
   })
   if (newer.length) {
@@ -229,4 +241,187 @@ export let read = async (
       trusted: true,
     })
   }
+}
+
+/** How one provider's plan meters are read without a session: where its CLI
+ * asks, the sign-in file it keeps in the account's home, the headers that
+ * sign-in gives (none when it has expired), and what the answer says. */
+export type Meter = {
+  url: string
+  creds: string
+  headers: (creds: Comp, now: number) => Record<string, string> | undefined
+  limits: (body: Comp, fable?: Eid) => Limit[]
+}
+
+let obj = (v: unknown): Comp => v && typeof v == 'object' ? v as Comp : {}
+let num = (v: unknown) => typeof v == 'number' ? v : undefined
+let when = (v: unknown) =>
+  typeof v == 'string' && v
+    ? new Date(v).toISOString()
+    : typeof v == 'number'
+    ? new Date(v * 1000).toISOString()
+    : undefined
+
+/**
+ * Claude's usage endpoint, behind Claude Code's /usage: the week, the five
+ * hours, and a weekly row for each model with a cap of its own (Fable).
+ *
+ * ```ts
+ * import { claudeMeters } from './usage.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(claudeMeters({
+ *   seven_day: { utilization: 69, resets_at: '2026-12-24T05:00:00Z' },
+ *   five_hour: { utilization: 5, resets_at: null },
+ *   limits: [{ kind: 'weekly_scoped', percent: 2, resets_at: '2026-12-24T05:00:00Z', scope: { model: { display_name: 'Fable' } } }],
+ *   extra_usage: { is_enabled: false },
+ * }, 'f'), [
+ *   { provider: 'claude', window: 10080, used: 69, resets: '2026-12-24T05:00:00.000Z', overage: false },
+ *   { provider: 'claude', window: 300, used: 5 },
+ *   { provider: 'claude', window: 10080, used: 2, resets: '2026-12-24T05:00:00.000Z', model: 'f' },
+ * ])
+ * ```
+ */
+export let claudeMeters = (b: Comp, fable?: Eid): Limit[] => {
+  let overage = obj(b.extra_usage).is_enabled
+  let at = (w: unknown, window: number, about: Partial<Limit> = {}) => {
+    let used = num(obj(w).utilization ?? obj(w).percent)
+    let resets = when(obj(w).resets_at)
+    return used == null ? [] : [{
+      provider: 'claude',
+      window,
+      used,
+      ...resets ? { resets } : {},
+      ...about,
+    }]
+  }
+  let capped = (Array.isArray(b.limits) ? b.limits : []).map(obj).find((l) =>
+    l.kind == 'weekly_scoped' &&
+    String(obj(obj(l.scope).model).display_name ?? '').toLowerCase() == 'fable'
+  )
+  return [
+    ...at(b.seven_day, 10080, typeof overage == 'boolean' ? { overage } : {}),
+    ...at(b.five_hour, 300),
+    ...fable && capped ? at(capped, 10080, { model: fable }) : [],
+  ]
+}
+
+/**
+ * Codex's usage endpoint, behind its /status: a primary window and perhaps a
+ * secondary one, and whether credits would pay past them.
+ *
+ * ```ts
+ * import { codexMeters } from './usage.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(codexMeters({
+ *   rate_limit: { primary_window: { used_percent: 1, limit_window_seconds: 604800, reset_at: 1798324783 }, secondary_window: null },
+ *   credits: { has_credits: true, unlimited: false },
+ * }), [{ provider: 'codex', window: 10080, used: 1, resets: '2026-12-26T22:39:43.000Z', overage: true }])
+ * ```
+ */
+export let codexMeters = (b: Comp): Limit[] => {
+  let r = obj(b.rate_limit)
+  let credits = obj(b.credits)
+  let overage = creditOverage(credits.has_credits, credits.unlimited)
+  return [r.primary_window, r.secondary_window].map(obj).flatMap((w) => {
+    let used = num(w.used_percent), seconds = num(w.limit_window_seconds)
+    let resets = when(w.reset_at)
+    return used == null || !seconds ? [] : [{
+      provider: 'codex',
+      window: seconds / 60,
+      used,
+      ...resets ? { resets } : {},
+      ...overage == null ? {} : { overage },
+    }]
+  })
+}
+
+/** Each provider whose meters can be read without a session, by name. */
+export let METERS: Record<string, Meter> = {
+  claude: {
+    url: 'https://api.anthropic.com/api/oauth/usage',
+    creds: '.credentials.json',
+    headers: (c, now) => {
+      let o = obj(c.claudeAiOauth)
+      return typeof o.accessToken == 'string' &&
+          Number(o.expiresAt ?? 0) > now
+        ? {
+          authorization: `Bearer ${o.accessToken}`,
+          'anthropic-beta': 'oauth-2025-04-20',
+        }
+        : undefined
+    },
+    limits: claudeMeters,
+  },
+  codex: {
+    url: 'https://chatgpt.com/backend-api/wham/usage',
+    creds: 'auth.json',
+    headers: (c) => {
+      let t = obj(c.tokens)
+      return typeof t.access_token == 'string'
+        ? {
+          authorization: `Bearer ${t.access_token}`,
+          ...typeof t.account_id == 'string'
+            ? { 'chatgpt-account-id': t.account_id }
+            : {},
+        }
+        : undefined
+    },
+    limits: (b) => codexMeters(b),
+  },
+}
+
+/**
+ * Ask each account's provider for its meters and keep what is newer. An
+ * account whose sign-in is missing or expired, or whose provider does not
+ * answer, keeps its last reading; each failure is returned, not thrown, so
+ * one account never stops another's.
+ */
+export let meter = async (
+  g: Graph,
+  get: typeof fetch = fetch,
+  now: number = Date.now(),
+  meters: Record<string, Meter> = METERS,
+): Promise<{ account: string; error: unknown }[]> => {
+  let named = new Map(
+    Object.keys(meters).map((name) => [identityEid('provider', [name]), name]),
+  )
+  let claude = identityEid('provider', ['claude'])
+  let [accounts, [offer]] = await Promise.all([
+    g.read('.account .fields=account'),
+    g.vocab.comp('serves') && g.vocab.comp('edge') && g.vocab.comp('created')
+      ? g.read(
+        line`.serves .edge.from=${claude} .serves.name~=claude-fable-
+        .edge.to.model.offered!=false .fields=edge.to .order=-created.at .limit=1`,
+      )
+      : [],
+  ])
+  let fable = (offer?.edge as { to: Eid } | undefined)?.to
+  let failed: { account: string; error: unknown }[] = []
+  let read = await Promise.all(accounts.map(async (row) => {
+    let { home: of, provider } = row.account as { home: string; provider: Eid }
+    let m = meters[named.get(provider) ?? '']
+    if (!m) return []
+    try {
+      let headers = m.headers(
+        JSON.parse(io.readTextFileSync(`${of}/${m.creds}`)),
+        now,
+      )
+      if (!headers) return []
+      let res = await get(m.url, {
+        headers,
+        signal: AbortSignal.timeout(10_000),
+      })
+      if (!res.ok) throw new Error(`${m.url} answered ${res.status}`)
+      let account = accountEid(of)
+      return m.limits(await res.json(), fable).map((l) => ({ ...l, account }))
+    } catch (error) {
+      if (error instanceof io.errors.NotFound) return []
+      failed.push({ account: of, error })
+      return []
+    }
+  }))
+  await keep(g, limitRows(read.flat(), new Date(now).toISOString()))
+  return failed
 }

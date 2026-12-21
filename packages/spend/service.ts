@@ -4,7 +4,9 @@
  * too for the first hours of a day, while its last requests are still being
  * read in, and every past day marked `untallied` because requests reached it
  * late, as a transcript read in after the fact does (./graph.ts); then it
- * keeps the Claude plan's newest limits (@yaks/session/usage). A
+ * keeps the plans' newest limits (@yaks/session/usage), asking each
+ * account's provider for its meters as well, so a window that resets while
+ * nothing runs is seen. A
  * page that shows where the tokens went reads these rows, never the
  * requests, so looking costs nothing.
  *
@@ -19,7 +21,7 @@ import { line } from '@yaks/query'
 import { sleep } from '@yaks/fp'
 import { recompute } from './day.ts'
 import { after, dayOf, midnight } from './window.ts'
-import { read } from '@yaks/session/usage'
+import { meter, read } from '@yaks/session/usage'
 import { identityEid } from '@yaks/graph/identity'
 
 // The plans a tally kept by provider, before each account kept its own.
@@ -117,6 +119,13 @@ export let service = async (
       let unpriced = whole
         ? await pass(host.graph, Date.now(), options)
         : await owed(host.graph)
+      if (whole) {
+        for (let { account, error } of await meter(host.graph)) {
+          ;(host.report ?? console.error)(error, {
+            tags: { step: 'spend meter', account },
+          })
+        }
+      }
       for (let m of unpriced) {
         if (told.has(m)) continue
         told.add(m)
