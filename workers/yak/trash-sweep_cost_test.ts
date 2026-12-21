@@ -116,8 +116,8 @@ test("an app's deploys are read a page at a time, each page its own rows", async
 test("what an app's history serves is read whole across its pages", async () => {
   let { dir, app } = await platform([70, 3])
   let pins = await dir.pins(app(0))
-  equal(pins.files.length, 70)
-  equal(new Set(pins.files.map((f) => f['index.html'])).size, 70)
+  equal(pins.deploys, 70)
+  equal(pins.shas.size, 70)
   equal(pins.sources.length, 140)
   equal(pins.sources.filter((s) => !s.startsWith('ada/.releases/a0/')), [])
   equal((await dir.deploys(app(0))).map((v) => v.version).slice(0, 3), [

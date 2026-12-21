@@ -35,6 +35,7 @@ import { ownerFriend } from '@yaks/platform/friends'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
 import {
   byId,
+  directoryEach,
   directoryPages,
   type Paging,
 } from '@yaks/platform/directory-pages'
@@ -4563,22 +4564,34 @@ export let directoryRows = (rows: {
     // once, a page of deploys read and sorted every deploy there is, again for
     // each page (bug 73244693).
     pins: async (app: Pick<App, 'eid'>) => {
-      let [releases, moves] = await Promise.all([
-        directoryPages(
+      // Each page of deploys gives up its file map as soon as its shas are
+      // counted: every deploy's map held at once reset the isolate (bug
+      // 9a482a0c).
+      let sources: string[] = []
+      let shas = new Set<string>()
+      let deploys = 0
+      let [, moves] = await Promise.all([
+        directoryEach(
           query,
           line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.source,deploy.files`,
           32,
           byVersion,
+          (page) => {
+            for (let r of page) {
+              deploys++
+              let source = r.deploy?.source
+              if (typeof source == 'string' && source) sources.push(source)
+              for (let sha of Object.values(deployOf(r).files)) shas.add(sha)
+            }
+          },
         ),
         inPages(line`.switched.app=${app.eid}&.fields=switched.source`),
       ])
-      return {
-        sources: [
-          ...releases.map((r) => r.deploy?.source),
-          ...moves.map((r) => r.switched?.source),
-        ].filter((s): s is string => typeof s == 'string' && !!s),
-        files: releases.map((r) => deployOf(r).files),
+      for (let r of moves) {
+        let source = r.switched?.source
+        if (typeof source == 'string' && source) sources.push(source)
       }
+      return { sources, shas, deploys }
     },
     // What was written into an app's files (drafts.ts): every row it keeps,
     // or one draft's alone. Never cached: a write reads its own draft back.

@@ -205,7 +205,8 @@ let directory = () => {
     pins: (app: App) =>
       Promise.resolve({
         sources: deploys(app).flatMap((v) => v.source ? [v.source] : []),
-        files: deploys(app).map((v) => v.files),
+        shas: new Set(deploys(app).flatMap((v) => Object.values(v.files))),
+        deploys: deploys(app).length,
       }),
     deployHead: (app: App) => {
       let all = deploys(app)

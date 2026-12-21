@@ -1498,19 +1498,19 @@ export let pruned = async (
     )
     let paths = new Map<string, Written[]>()
     let marks = await dir.marks(app)
-    let files = pins.files.reduce((n, f) => n + Object.keys(f).length, 0)
+    let files = pins.shas.size
     // Said as each new most is reached, so a run the isolate is reset in the
     // middle of still names the app it was holding.
     if (files + marks.length > most.files + most.marks) {
       most = {
         app: app.eid,
-        deploys: pins.files.length,
+        deploys: pins.deploys,
         files,
         marks: marks.length,
       }
       console.log(
         `yak-trash: app ${app.eid} holds ${most.deploys} deploys naming ` +
-          `${files} files and ${marks.length} written rows; ` +
+          `${files} distinct files and ${marks.length} written rows; ` +
           `${named.size} shas marked so far`,
       )
     }
@@ -1539,9 +1539,7 @@ export let pruned = async (
     }
     // And every version the app can be put back to — all of them, since none
     // is ever buried: the oldest rollback it offers has to have its bytes.
-    for (let files of pins.files) {
-      for (let sha of Object.values(files)) named.add(sha)
-    }
+    for (let sha of pins.shas) named.add(sha)
   }
   // Each listing holds only the keys it keeps: every key a bucket has, held
   // at once, was more than the isolate could keep (bug 9a482a0c).
