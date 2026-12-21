@@ -453,6 +453,16 @@ a row or a pair of segments twice (`/recipes/new/recipes/new`), is no route: it
 answers the root's `404.html`, or a plain 404, in every mode. A missing
 stylesheet, script or picture is a 404, never a page.
 
+**Clean addresses.** An address is something people read, share and type, so
+every page's address is made of words: `/events/buy-a-brick`, never
+`/events/5668194f-7d69-48a2-bc7c-756c46c8c9e5`. An eid never goes in a URL. Give
+each row that has its own page a slug made from its title, stored on the row,
+unique within the app, and kept when the title changes, so a link someone
+already shared keeps working. When an app that put eids in its addresses moves
+to slugs, the old addresses keep working: the page that is opened at
+`/events/<eid>` finds the row and replaces the address with its slug
+(`location.replace`), or a worker answers it with a 301.
+
 **Choosing the response for a missing page.** A `wrangler.jsonc` beside
 `index.html` sets it, with Cloudflare's own key, `assets.not_found_handling`:
 
