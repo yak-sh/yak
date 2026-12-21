@@ -646,12 +646,15 @@ address, the line its owner wrote about it, who made it, the code review's
 verdict and findings, and two links for the answer. He reviews every request,
 and nothing is listed until he approves it.
 
-An agent holding the platform admin's credential does the code review: the
-request reaches yaks.app's agents as a task, and
-**`gallery_code_review(app: 'space/app', verdict: 'approve', findings, by, via)`**
-records the review and sends the letter; `verdict: 'reject'` says the code
-should not be listed, and he still decides. `app_files` reads the app's code for
-the platform admin.
+The review covers the submitted published release, not an open draft or a newer
+deployment that has not been published. Publishing a newer release of a
+third-party app replaces its pending submission. The older submission can no
+longer receive a verdict.
+
+The platform admin reads the release with `app_files`, passing the `submission`
+from the review letter. `gallery_code_review` takes that same `submission`, the
+app as `space/app`, a `verdict` of `approve` or `reject`, and `findings`. Either
+verdict sends the request to yaks.app's owner; neither verdict lists the app.
 
 The platform admin can do two more things, and an agent does either only when
 yaks.app's owner asks it to, recording him as the one who decided (`by`, his
