@@ -115,8 +115,9 @@ let gathering = {}
 
 /** Hold every declaration of `apps` in this isolate, reading the ones it
  * lacks from the object kept for `holder` (a person's eid) and only the rest
- * one by one, then keeping that object again behind the answer. A read that
- * fails is left to the caller's own `declarationOf`, which says why. */
+ * one by one from the bucket, then keeping that object again behind the
+ * answer. A read that fails is left to the caller's own `declarationOf`,
+ * which says why. */
 export let declarationsFor = async (
   env: DeclarationStorage,
   apps: { space: Space; app: App }[],
@@ -150,8 +151,16 @@ export let declarationsFor = async (
     return false
   })
   if (!unheld.length) return
+  // What the kept object lacks is a release newer than it, which Files has
+  // seldom cached: a miss there goes both tiers and took 1.4 s of a turn whose
+  // context ran 2106 ms (bug 52444713), where the bucket alone is a third of a
+  // second (T-140960). So these are read from the bucket, and held before the
+  // vocabulary asks (`declarationOf` answers held text at once).
   await Promise.allSettled(
-    unheld.map(({ space, app }) => declarationOf(env, space, app)),
+    unheld.map(async (w) => {
+      let bytes = await objects.read(w.at)
+      if (bytes) hold(w.at, new TextDecoder().decode(bytes))
+    }),
   )
   // This caller's apps first, then those another of its reads named, as many
   // as an isolate holds.

@@ -69,7 +69,7 @@ test('an isolate holding none of them reads the kept object once', async () => {
   assertEquals([tally.get('files') ?? 0, tally.get('r2.read')], [0, 1])
 })
 
-test('an app whose release moved is read again alone', async () => {
+test('an app whose release moved is read again alone, from the bucket', async () => {
   await using scenario = platform()
   let { env, files } = scenario
   let [same, moved] = [appOf(), appOf('v2')]
@@ -95,6 +95,7 @@ test('an app whose release moved is read again alone', async () => {
         holder,
       ),
   )
-  assertEquals(tally.get('files'), 1)
+  // From the bucket, not through Files, whose cache seldom holds a new release.
+  assertEquals([tally.get('files') ?? 0, tally.get('r2.read')], [0, 2])
   assertEquals(await declarationOf(env, space, moved), declared(moved))
 })

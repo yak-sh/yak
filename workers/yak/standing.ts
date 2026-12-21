@@ -59,6 +59,7 @@ import { installWarning } from './installed-icons.ts'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Ctx } from './tools.ts'
 import { sharing } from './lib/shared.ts'
+import { declarationsFor } from './declaration.ts'
 
 /** The file, at the app's root. */
 export let NOTES = 'NOTES.md'
@@ -231,7 +232,21 @@ export let listed = async (
   let apart = all.map(({ who }) => !!who && (who.guest || !who.role))
   let names = all.map(({ space, app }, i) => apart[i] ? '' : named(space, app))
   let missed = names.some((n) => n && !heldLines.has(n))
-  let roster = missed && ctx.person ? await kept(ctx.env, ctx.person) : {}
+  // The declarations a missed line is read from come from the object kept
+  // with them (declaration.ts `declarationsFor`), the read the vocabulary
+  // makes in the same turn, rather than through Files one app at a time.
+  let [roster] = await Promise.all([
+    missed && ctx.person
+      ? kept(ctx.env, ctx.person)
+      : {} as Record<string, Line>,
+    missed && ctx.person
+      ? declarationsFor(
+        ctx.env,
+        all.filter((_, i) => !apart[i] && at(all[i]) != META_STORE),
+        ctx.person,
+      )
+      : undefined,
+  ])
   // A line kept before lines said what an app does, or the shapes of its
   // kinds, is read again, once.
   let read = new Set<number>()
