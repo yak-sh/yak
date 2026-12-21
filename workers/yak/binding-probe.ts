@@ -396,6 +396,7 @@ export let bindings = (secret: string, vars: Vars = {}) => {
   }
   let files = bucket()
   let oauth = kv()
+  let assetFiles = assets()
   let env = {
     SESSION_SECRET: secret,
     TRACKER_SECRET: secret,
@@ -434,7 +435,18 @@ export let bindings = (secret: string, vars: Vars = {}) => {
     // The grants ledger (grants.ts): what a CLI token and the build sandbox's
     // own sign-in are written down in.
     OAUTH_KV: oauth,
-    ASSETS: assets(),
+    ASSETS: {
+      fetch: async (req: Request) => {
+        if (req.method == 'POST') {
+          let { operatorRender } = await import(
+            '@yaks/platform/operator-render'
+          )
+          let drawn = operatorRender(req)
+          if (drawn) return drawn
+        }
+        return assetFiles.fetch(req)
+      },
+    },
     WIRE: {
       idFromName: (n: string) => n,
       get: (n: unknown) => ({

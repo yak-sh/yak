@@ -12,6 +12,8 @@ import {
 import type { Operator } from './operator.ts'
 import type { Lines, OpenedFold } from '@yaks/platform/operator-draw'
 import { mountTalk } from '@yaks/platform/operator-conversation-browser'
+import type { Paint } from '@yaks/platform/operator-picture'
+import { operatorRender, paintWith } from '@yaks/platform/operator-render'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
 import { threadsItem } from './operator-threads.ts'
@@ -196,6 +198,56 @@ test('a fold of a line a run of steps took in since the page drew it opens on th
     JSON.stringify(alone?.threads?.[notice]?.lines),
     'Tuesday is free.',
   )
+})
+
+let renderPaths: string[] = []
+let privatePaint = paintWith({
+  fetch: (req) => {
+    renderPaths.push(new URL(req.url).pathname.split('/').at(-1)!)
+    return operatorRender(req)!
+  },
+})
+let remote: Paint = (path, input) =>
+  privatePaint(path, input, () => {
+    throw new Error('Builder must not draw the conversation')
+  })
+let readThroughRenderer = async (args: Record<string, unknown>) => {
+  let answer = await operatorRequest(
+    { store, named } as unknown as Operator,
+    { person, space, role: 'owner' },
+    '/operator/conversation',
+    { open: root, at: '/operator', ...args },
+    () => undefined,
+    false,
+    remote,
+  )
+  return await answer!.json()
+}
+
+test('a current renderer serves the page, one opened transcript, and native Lines', async () => {
+  let page = await readThroughRenderer({})
+  assertEquals(renderPaths.splice(0), ['conversation'])
+  assertStringIncludes(page.html, 'Chatted with an outside agent for Ada')
+  assertEquals(page.html.includes('Tuesday is free.'), false)
+  assertEquals(page.lines, undefined)
+
+  let { lines } = await readThroughRenderer({ line: notice, chat })
+  assertEquals(renderPaths.splice(0), ['fold-sources', 'conversation'])
+  assertEquals(lines.lines.map((row: { id: string }) => row.id), [line])
+  assertStringIncludes(
+    JSON.stringify(lines.threads[notice].lines),
+    'Tuesday is free.',
+  )
+  assertEquals(lines.threads[secondNotice].lines, undefined)
+  assertEquals(lines.threads[foreign], undefined)
+
+  let native = await readThroughRenderer({ lines: true })
+  assertEquals(renderPaths.splice(0), ['conversation'])
+  assertStringIncludes(
+    JSON.stringify(native.lines.threads[secondNotice].lines),
+    'Room 4 is booked.',
+  )
+  assertEquals(native.lines.threads[foreign], undefined)
 })
 
 let socket = delivered.find((f) => f.operator.task == root && f.operator.lines)!

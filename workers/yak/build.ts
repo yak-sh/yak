@@ -829,6 +829,11 @@ export class Builder extends Durable {
       return Response.json({})
     }
     let { operatorRequest } = await import('./operator-host.ts')
+    let paint = path == '/operator/conversation'
+      ? (await import('@yaks/platform/operator-render')).paintWith(
+        this.#env.ASSETS,
+      )
+      : undefined
     let held = {
       person,
       role,
@@ -846,6 +851,7 @@ export class Builder extends Durable {
         args,
         () => this.#arming,
         threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
+        paint,
       )
     if (path == '/operator/conversation') {
       try {
@@ -1110,7 +1116,13 @@ export class Builder extends Durable {
             }
             : {}
         }
-        this.#frames = operatorFrames(store, named, opens)
+        let { paintWith } = await import('@yaks/platform/operator-render')
+        this.#frames = operatorFrames(
+          store,
+          named,
+          opens,
+          paintWith(this.#env.ASSETS),
+        )
         // Its pages' reads and writes through @yaks/api, whose sockets the
         // runtime kept while the object was away are watching again.
         let door = operatorApi(store, this.#ctx, {

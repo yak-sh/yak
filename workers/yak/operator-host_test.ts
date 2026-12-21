@@ -6,6 +6,8 @@ import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
 import type { Lines } from '@yaks/platform/operator-draw'
 import { covers } from '@yaks/platform/operator-talk'
+import { operatorRender, paintWith } from '@yaks/platform/operator-render'
+import type { Paint, StepPicture } from '@yaks/platform/operator-picture'
 import { conversationOf, operatorFrames, standingAt } from './operator-host.ts'
 import { operatorMemory, talking } from './operator-testing.ts'
 
@@ -275,10 +277,22 @@ await streaming.g.apply([
     entity: { eid: fork },
     session: {},
     spawned: { parent: speaker, call: delegation.entity.eid },
+    operator_machine: { machine: 'Ada’s machine', model: 'Opus' },
   },
   record(fork, { content: { body: 'Build the fundraiser checkout.' } }),
 ], { trusted: true })
-let liveFrames = operatorFrames(streaming)
+let pictures: StepPicture[][] = []
+let remote = paintWith({
+  fetch: async (req) => {
+    pictures.push(await req.clone().json())
+    return operatorRender(req)!
+  },
+})
+let paint: Paint = (path, input) =>
+  remote(path, input, () => {
+    throw new Error('Builder must not draw the live step')
+  })
+let liveFrames = operatorFrames(streaming, undefined, undefined, paint)
 let listener = talking(liveFrames, person, space, speaker)
 await listener.ready()
 
@@ -298,6 +312,15 @@ test('a helper update preserves a parent’s live reply, replaced once when its 
   let before = listener.heard.length
   await liveFrames.tell(fork)
   equal(latestStep(speaker)?.writing, true)
+  let sent = pictures.at(-1)!
+  equal(sent.map((s) => [s.task, s.helper?.machine?.model]), [
+    [speaker, 'Opus'],
+    [fork, 'Opus'],
+  ])
+  for (let step of [latestStep(speaker), latestStep(fork)]) {
+    let row = step?.helping as { runs?: string; model?: string }
+    equal([row?.runs, row?.model], ['Ada’s machine', 'Opus'])
+  }
   equal(ops(before), [])
 
   await liveFrames.tell(speaker)

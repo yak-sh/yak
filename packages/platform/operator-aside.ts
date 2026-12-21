@@ -4,11 +4,10 @@
 // and, while it works, its step and how long it has taken, or once it ended,
 // how long ago. Where the pane is not in sight (put away, or a phone), the
 // bar's button to it wears a summary (`Glance`), a dot for the turn and for
-// each helper and a "+N" past `DOTS`. The Builder object works out
-// what it holds (./operator-view.ts `turnOf`, `helping`) and sends it on the
-// page's socket as data; this draws it, in the Builder for the page's first
-// drawing and in the browser as `_talk.js` (operator-rows.ts) for each frame,
-// and says how long each has lasted, which the page keeps current. A helper
+// each helper and a "+N" past `DOTS`. The current kernel reads what the
+// Builder collected (./operator-picture.ts) and draws the first view. The
+// page draws each live update from what that same kernel computed,
+// and keeps each duration current. A helper
 // that ended leaves the list a day later (`KEPT`); its place in the
 // conversation still opens it. A helper's row (`Work`) is the one every
 // place on the page draws it with: the Helpers box, the step that started

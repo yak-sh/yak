@@ -1,5 +1,11 @@
 import { appWrites, draftOf, goSteps } from '@yaks/platform/operator-go-step'
 import { CONVERSATION } from '@yaks/platform/talk-views'
+import {
+  conversationDrawing,
+  type ConversationPicture,
+  drawConversation,
+  foldSources,
+} from '@yaks/platform/operator-conversation-picture'
 import { type Go } from '@yaks/platform/operator-go'
 import {
   chatMarks,
@@ -100,49 +106,41 @@ import { transcript } from '@yaks/session/transcript'
 import { once } from '@yaks/vocab/wire'
 import { toldOf } from '@yaks/session/told'
 import { dispatchStatus } from '@yaks/session/admission'
-import { labelOf, type Tool } from '@yaks/model'
+import type { Tool } from '@yaks/model'
 import { caught } from '@yaks/workerd/defects'
-import { onMachine } from '@yaks/platform/operator-machine'
 import {
-  frame,
-  helperFrame,
-  helping,
-  now,
+  drawHelper,
+  drawSteps,
+  type HelperPicture,
+  type Paint,
+  paintHere,
+  seePicture,
+  type StepPicture,
+  type ThreadPicture,
+} from '@yaks/platform/operator-picture'
+import {
   type Place,
   standingIn,
   talk,
   turnOf,
   type Worked,
 } from '@yaks/platform/operator-view'
-import {
-  type Aside,
-  type HelperLine,
-  ordered,
-} from '@yaks/platform/operator-aside'
 import { going, type Standing } from '@yaks/platform/work-standing'
 import { type Spending, spent } from '@yaks/platform/operator-spending'
-import { margins, metadata } from '@yaks/platform/operator-metadata'
-import { define } from '@yaks/render'
 import { TAKE } from '@yaks/ux/conversation'
 import {
   type Asked,
-  DEBUG,
   type Helper,
   type Lines,
   lines as drawnLines,
   type OpenedFold,
-  PERSON,
-  standsFor,
-  type Thread,
   transcriptWords,
-  wire,
   WORDS,
 } from '@yaks/platform/operator-draw'
 import {
   integrationNamed,
   type Named as ToolNamed,
   namer,
-  type Names,
   type Naming,
   NOT_INPUT,
 } from '@yaks/session/conversation'
@@ -262,15 +260,8 @@ let metadataOf = async (store: Store, entries: Bundle[]) => {
       return model ? [String(model)] : []
     })),
   ], ['model'])
-  return metadata(entries, checkpoints, asks, models)
+  return { checkpoints, asks, models }
 }
-
-// What a reader's view of a conversation loads: a person's, and for the
-// admin, what each entry cost and where it sits, in the margin beside it.
-let viewOf = async (store: Store, entries: Bundle[], admin: boolean) =>
-  define([
-    ...(admin ? [...DEBUG, margins(await metadataOf(store, entries))] : PERSON),
-  ])
 
 // A conversation's lines and its helpers', whose steps it names too.
 let withHelpers = (entries: Bundle[], helpers: Helper[]) => [
@@ -474,67 +465,51 @@ let helpersBy = async (store: Store, calls: Set<string>): Promise<Helper[]> =>
 // model that answered its newest ask, or the one its input names, by its
 // label. Only a run off yaks.app names where it runs: its person's machine
 // where that model's provider is the machine (operator-machine.ts `MACHINE`),
-// which answers each step.
-let ranOn = async (
-  store: Store,
-  row: Bundle,
-  entries: Bundle[],
-): Promise<{ runs?: string; model?: string }> => {
-  let there = comp(row, 'operator_machine')
-  if (there) {
-    return {
-      runs: String(there.machine || 'Your machine'),
-      ...there.model ? { model: String(there.model) } : {},
-    }
-  }
+// which answers each step. The renderer decides what to name.
+let ranOn = async (store: Store, row: Bundle, entries: Bundle[]) => {
+  let machine = comp(row, 'operator_machine')
+  if (machine) return { machine }
   let ask = comp(entries.findLast((b) => b.ask), 'ask')
   let using = comp(entries.findLast((b) => comp(b, 'using')?.model), 'using')
   let eid = String(ask?.served ?? ask?.to ?? using?.model ?? '')
   let from = String(using?.provider ?? '')
-  let rows = await store.g.get(
-    [eid, from].filter(Boolean),
-    ['model', 'provider'],
-  )
+  let rows = await store.g.get([eid, from].filter(Boolean), [
+    'model',
+    'provider',
+  ])
   let at = (e: string) => rows.find((b) => b?.entity.eid == e)
-  let machine = onMachine(comp(at(from), 'provider')?.name)
-  let model = eid
-    ? labelOf(
-      comp(at(eid), 'model'),
-      (error) => caught(error, { session: row.entity.eid }),
-      eid,
-    )
-    : ''
   return {
-    ...machine ? { runs: 'Your machine' } : {},
-    ...model ? { model } : {},
+    provider: comp(at(from), 'provider')?.name,
+    ...eid ? { model: { eid, row: comp(at(eid), 'model') } } : {},
   }
 }
 
-// A helper as the conversation's aside lists it (operator-view.ts
-// `helping`), from its own lines: what it was asked, when it began, its
-// place to run, where it runs and its model, and its run's page under
-// `opens`.
-let listedOf = async (
+let helperPicture = async (
   store: Store,
   helper: Helper,
-  names: Names,
   opens?: string,
-): Promise<HelperLine | null> => {
-  let session = helper.session
+): Promise<HelperPicture | null> => {
+  let { session, entries } = helper
   if (!session) return null
   let [row] = await store.g.get([session])
   if (!row) return null
-  return helping({
+  return {
     session,
     title: await titleAt(store, row),
     since: String(comp(row, 'created')?.at ?? ''),
-    entries: helper.entries,
+    entries,
     fork: !!comp(row, 'fork')?.request,
     place: (dispatchStatus(row) ?? null) as Place,
-    ...await ranOn(store, row, helper.entries),
+    ...await ranOn(store, row, entries),
     ...opens ? { href: `${opens}/${session}` } : {},
-  }, names)
+  }
 }
+
+let pictured = (store: Store, helpers: Helper[], opens?: string) =>
+  Promise.all(helpers.map(async (h) => {
+    let picture = await helperPicture(store, h, opens)
+    return picture ? { ...h, picture } : h
+  }))
 
 /** What a helper's own page says of it: the session that started it, where
  * it opens and, when that is a helper too, what it was asked (else it is the
@@ -560,32 +535,6 @@ let helperPage = async (
     },
   }
 }
-
-// These helpers, each with its row (`listedOf`).
-let lined = (
-  store: Store,
-  helpers: Helper[],
-  names: Names,
-  opens?: string,
-): Promise<Helper[]> =>
-  Promise.all(helpers.map(async (h) => {
-    let line = await listedOf(store, h, names, opens)
-    return line ? { ...h, line } : h
-  }))
-
-// The aside a conversation draws (operator-aside.ts): its turn under way,
-// and its helpers' rows, those at work first; on a helper's page, the
-// helper's own row (`self`, null where it has none yet) in the turn's place.
-let asideOf = (
-  entries: Bundle[],
-  helpers: Helper[],
-  names: Names,
-  self?: HelperLine | null,
-): Aside => ({
-  turn: self === undefined ? turnOf(entries, names) : null,
-  helpers: ordered(helpers.flatMap((h) => h.line ? [h.line] : [])),
-  ...self ? { self } : {},
-})
 
 // The newest lines a conversation draws: a long one is read from its end.
 let SHOWN = 300
@@ -769,7 +718,7 @@ let threadsOf = async (
   opens?: string,
   full: (notice: string) => boolean = () => true,
   person?: string,
-): Promise<Record<string, Thread>> => {
+): Promise<Record<string, ThreadPicture>> => {
   let notices = entries.filter((b) => b.notice && b.delivery)
   if (!notices.length) return {}
   let child = (n: Bundle) => String(comp(n, 'delivery')?.child ?? '')
@@ -782,8 +731,6 @@ let threadsOf = async (
     return spawned?.quiet != null &&
       spawned.parent == comp(n, 'entry')?.session
   })
-  let named_ = (who: string, whom?: string) =>
-    who[0].toUpperCase() + who.slice(1) + (whom ? ` for ${whom}` : '')
   let shallow = chats.filter((n) => !full(n.entity.eid)).map(child)
   let speakers = new Map(
     await Promise.all([...new Set(shallow)].map(async (session) => {
@@ -792,17 +739,17 @@ let threadsOf = async (
       )
       return [
         session,
-        String(comp(first, 'entry')?.from ?? 'An outside agent'),
+        comp(first, 'entry')?.from as string | undefined,
       ] as const
     })),
   )
   let read = await Promise.all(chats.map(async (notice) => {
     let session = child(notice)
     if (!full(notice.entity.eid)) {
-      let who = speakers.get(session) ?? 'An outside agent'
       return [[notice.entity.eid, {
         session,
-        who: named_(who, person),
+        who: speakers.get(session),
+        person,
         opens,
       }]]
     }
@@ -811,19 +758,24 @@ let threadsOf = async (
       .filter((b) => !b.ask && !b.prompt)
     let helped = await seenOf(store, [row], own)
     let naming = await namingOf(store, withHelpers(own, helped.helpers), named)
-    let seen = { ...helped, ...naming, called, opens }
-    seen.helpers = await lined(store, seen.helpers, namer(seen), opens)
+    let seen = seePicture({
+      ...helped,
+      ...naming,
+      called,
+      opens,
+      helpers: await pictured(store, helped.helpers, opens),
+    })
     let from = own.find((b) => comp(b, 'entry')?.from)
-    let who = String(comp(from, 'entry')?.from ?? 'An outside agent')
     return [
       [notice.entity.eid, {
         session,
-        who: named_(who, naming.person ?? undefined),
-        lines: wire(drawnLines(own, namer(seen), seen), own, seen),
+        who: comp(from, 'entry')?.from as string | undefined,
+        person: naming.person ?? undefined,
+        transcript: { entries: own, seen },
       }],
-    ] as [string, Thread][]
+    ] as [string, ThreadPicture][]
   }))
-  return Object.fromEntries(read.flat() as [string, Thread][])
+  return Object.fromEntries(read.flat())
 }
 
 // The task holding a session, by the link a task keeps to it.
@@ -1004,11 +956,11 @@ let conversationsOf = async (
 }
 
 // What the admin calls a person's conversation: whose it is.
+let sessionName = (session: Bundle, named: Named) =>
+  named(String(comp(session, 'operator_session')?.person ?? ''))
+
 let whose = async (session: Bundle, named: Named) =>
-  `Conversation with ${
-    await named(String(comp(session, 'operator_session')?.person ?? '')) ??
-      'someone'
-  }`
+  `Conversation with ${await sessionName(session, named) ?? 'someone'}`
 
 // A helper the Operator started, as its work is listed (operator-view.ts
 // `helping`), its step named while it works, and its newest lines.
@@ -1019,13 +971,17 @@ let helperOf = async (store: Store, helper: Bundle, named: Named) => {
       ? await namingOf(store, lines, named)
       : {},
   )
-  let { session, ...line } = helping({
-    session: helper.entity.eid,
-    title: await titleAt(store, helper),
-    since: String(comp(helper, 'created')?.at ?? ''),
-    entries: lines,
-    ...await ranOn(store, helper, lines),
-  }, names)
+  let { session, ...line } = drawHelper(
+    {
+      session: helper.entity.eid,
+      title: await titleAt(store, helper),
+      since: String(comp(helper, 'created')?.at ?? ''),
+      entries: lines,
+      ...await ranOn(store, helper, lines),
+    },
+    names,
+    (error) => caught(error, { session: helper.entity.eid }),
+  )
   let at = String(comp(lines.at(-1), 'created')?.at ?? line.since)
   let worked: Worked & { standing: Standing } = { ...line, open: session, at }
   return { worked, lines }
@@ -1309,23 +1265,11 @@ export let openedOf = async (
 let callsIn = (entries: Bundle[]) =>
   new Set(entries.flatMap((b) => b.call ? [b.entity.eid] : []))
 
-/**
- * One conversation in the Operator's chat app, opened by a person's
- * conversation, a piece of work it started, a task, or a request: its title
- * and its lines drawn (operator-view.ts `talk`), or the request alone while
- * no session has taken it, for the page to draw as it always has. `task` is
- * what the page keys the conversation by (a task, or the session), and
- * `begun` the request it began with, the same before and after a session
- * takes it up (the key, for one no request began). `called` is what its Operator is called, and `opens` where a
- * conversation opens by its id, at the chat app's `at` unless the admin's.
- */
 // A conversation that is not here, or not yet.
-const NONE = {
+const EMPTY_CONVERSATION = {
   task: '',
   begun: '',
   title: '',
-  html: '',
-  lines: null,
   waiting: [] as Bundle[],
   standing: '',
 }
@@ -1527,7 +1471,6 @@ export let walkthroughOf = async (
   // A walkthrough's page has no script to fetch a fold as it opens.
   let seen = { ...await namingOf(store, lines, nameless), whole: true }
   let names = namer(seen)
-  let view = await viewOf(store, lines, false)
   return {
     session,
     steps: steps.map(({ lines, version }, i) => ({
@@ -1537,50 +1480,41 @@ export let walkthroughOf = async (
         lines,
         names,
         seen,
-        { drawn: drawnLines(lines, names, seen, view) },
+        { drawn: drawnLines(lines, names, seen) },
       ),
     })),
   }
 }
 
-// The lines drawn, or `only` the one with that id.
-type Drawn = Parameters<typeof wire>[0]
-
-// Which outside chats a read draws whole: all of them for a page with no
-// script to open a fold or a reader of every line as data, else none.
+// Static pages and readers that draw all their lines need whole chats.
+// An opened fold first asks the current renderer which entries its row
+// uses; only those notices can turn into a whole chat for that fold.
 let whole = (everyone?: Named, wanted?: true | OpenedFold) => () =>
   !!everyone || wanted === true
 
-// A fold opened (`wanted`): the outside chat it opens, read whole into
-// `seen`, which its line as data carries. A run of steps can hold dozens of
-// chats, which read whole together pass a store's read budget, so only the
-// one opened is; a page drawn before folds named their chat asks for all of
-// its line's.
-let opening = async (
+let openedThreads = async (
   store: Store,
-  seen: { threads: Record<string, Thread> },
-  drawn: Drawn,
-  shown: Bundle[],
-  wanted: true | OpenedFold | undefined,
+  picture: ConversationPicture,
+  uses: string[],
   named: Named,
-  called?: string,
-  opens?: string,
 ) => {
-  if (wanted == null || wanted === true) return
-  let uses = new Set(drawn.find((l) => standsFor(l)(wanted.line))?.uses ?? [])
-  let held = shown.filter((b) =>
-    uses.has(b.entity.eid) &&
-    (!wanted.chat || comp(b, 'delivery')?.child == wanted.chat)
+  let source = new Set(uses)
+  let held = [...picture.entries, ...picture.arriving ?? []].filter((b) =>
+    source.has(b.entity.eid) &&
+    (!picture.fold?.chat || comp(b, 'delivery')?.child == picture.fold.chat)
   )
-  Object.assign(
-    seen.threads,
-    await threadsOf(store, held, named, called, opens),
-  )
+  let { called, opens, threads } = picture.seen
+  return {
+    ...picture,
+    seen: {
+      ...picture.seen,
+      threads: {
+        ...threads,
+        ...await threadsOf(store, held, named, called, opens),
+      },
+    },
+  }
 }
-// All the lines drawn, or the one that stands for the line `only` a page
-// holds, which may be in a run of steps since.
-let picked = (drawn: Drawn, only?: string) =>
-  only == null ? drawn : drawn.filter((l) => standsFor(l)(only))
 
 /** How a conversation is read (`conversationOf`): `named` names its people,
  * and `everyone` reads any person's, for the platform's admin; `called` is
@@ -1605,7 +1539,18 @@ export type Reading = {
   app?: string
 }
 
-export let conversationOf = async (
+type ConversationRead = {
+  task: string
+  begun: string
+  standing: string
+  waiting: Bundle[]
+  title?: string
+  picture?: ConversationPicture
+  helper?: HelperPage
+  record?: boolean
+}
+
+let conversationPicture = async (
   store: Store,
   at: string,
   open: string,
@@ -1623,23 +1568,7 @@ export let conversationOf = async (
     threaded = false,
     app,
   }: Reading = {},
-): Promise<{
-  task: string
-  begun: string
-  title: string
-  html: string
-  // drawn again only for a reader that asks for its lines as data: all of
-  // them, or `only` one, which a page asks for as it opens a fold of it;
-  // the outside chats in them are whole for what was `wanted`, the chat a
-  // fold opens alone
-  lines: (only?: string) => Lines | null
-  now?: string
-  waiting: Bundle[]
-  standing: string
-  aside?: Aside
-  helper?: HelperPage
-  record?: boolean
-}> => {
+): Promise<ConversationRead> => {
   let found = await openedOf(store, open, true)
   if (found.session) {
     let row = found.session
@@ -1675,13 +1604,18 @@ export let conversationOf = async (
     let arrived = helper || earlier
       ? NOTHING
       : await arriving(store, row, entries, root)
-    let seen = {
+    let shown = [...entries, ...arrived.lines]
+    // Words sent and not yet taken in are the turn under way: the newest
+    // input, which the Operator answers next.
+    let waiting = newest(arrived.waiting, entries, eid)
+    let chat = threaded && !helper
+      ? await chatMarks(store.g, shown, appLabels(store.chatApps))
+      : await personalMarks(store.g, shown)
+    let seen = seePicture({
       ...helped,
       // Words not yet taken in are drawn with the files they came with.
-      files: {
-        ...helped.files,
-        ...await drawnFiles(store, arrived.lines),
-      },
+      files: { ...helped.files, ...await drawnFiles(store, arrived.lines) },
+      helpers: await pictured(store, helped.helpers, opens),
       threads: await threadsOf(
         store,
         entries,
@@ -1694,56 +1628,45 @@ export let conversationOf = async (
       ...await roomsBy(store, entries),
       called,
       opens,
-      ...mentions ? { mentions } : {},
-      // the admin's page has no script to fetch a fold as it opens
-      ...everyone ? { whole: true } : {},
+      mentions,
+      // The admin's page has no script to fetch a fold as it opens.
+      whole: !!everyone,
       ...naming,
-    }
-    let names = namer(seen)
-    let view = await viewOf(store, entries, !!everyone)
-    seen.helpers = await lined(store, seen.helpers, names, opens)
-    let shown = [...entries, ...arrived.lines]
-    // Words sent and not yet taken in are the turn under way: the newest
-    // input, which the Operator answers next.
-    let working = [...entries, ...newest(arrived.waiting, entries, eid)]
-    let chat = threaded && !helper
-      ? await chatMarks(store.g, shown, appLabels(store.chatApps))
-      : await personalMarks(store.g, shown)
-    let drawn = drawnLines(shown, names, { ...seen, chat }, view)
-    await opening(store, seen, drawn, shown, wanted, named, called, opens)
+      chat,
+    })
     let [page, self] = helper
       ? await Promise.all([
         helperPage(store, row, opens),
-        listedOf(store, { session: eid, entries }, names, opens),
+        helperPicture(store, { session: eid, entries }, opens),
       ])
       : []
     return {
       ...page ? { helper: page } : {},
-      aside: asideOf(working, seen.helpers, names, helper ? self : undefined),
       task: eid,
       begun: record ? eid : open,
       record,
-      title: helper
-        ? await titleAt(store, row)
-        : comp(row, 'session')?.source
-        ? 'Context summary'
-        : everyone
-        ? await whose(row, everyone)
-        : CONVERSATION,
-      // A page's read again, or of earlier lines, draws every line it read,
-      // so the page holds each line from where it began.
-      html: talk({ entity: { eid } } as Bundle, working, names, seen, {
-        drawn,
-        take: from != null || earlier
-          ? Math.max(take ?? 0, drawn.length)
-          : take,
-        more,
-        ...began,
-      }),
-      lines: (only?: string) => wire(picked(drawn, only), shown, seen),
-      now: now(working, names),
+      picture: {
+        task: eid,
+        title: helper
+          ? await titleAt(store, row)
+          : comp(row, 'session')?.source
+          ? { summary: true }
+          : everyone
+          ? { person: await sessionName(row, everyone) }
+          : null,
+        entries,
+        arriving: arrived.lines,
+        waiting,
+        seen,
+        self,
+        debug: everyone ? await metadataOf(store, entries) : undefined,
+        // A subsequent read, or of earlier lines, holds every line it read.
+        page: { take, all: from != null || earlier, more, ...began },
+        at: Date.now(),
+        ...readingLines(wanted),
+      },
       waiting: [],
-      standing: await standingOf(store, [row], entries, seen.helpers),
+      standing: await standingOf(store, [row], entries, helped.helpers),
     }
   }
   if (found.waiting) {
@@ -1755,14 +1678,14 @@ export let conversationOf = async (
           String(comp(found.waiting[0], 'operator_request')?.channel),
         ),
       title: firstLine(found.waiting[0]),
-      html: '',
-      lines: () => null,
       waiting: found.waiting,
       standing: '',
     }
   }
   let held = found.task
-  if (!held) return { ...NONE, lines: () => null }
+  if (!held) {
+    return { task: '', begun: '', title: '', waiting: [], standing: '' }
+  }
   let task = held.entity.eid
   let requests = await requested(store)
   let sessions = await sessionsOf(store, task)
@@ -1783,8 +1706,9 @@ export let conversationOf = async (
     withHelpers(entries, helped.helpers),
     named,
   )
-  let seen = {
+  let seen = seePicture({
     ...helped,
+    helpers: await pictured(store, helped.helpers, opens),
     threads: await threadsOf(
       store,
       entries,
@@ -1797,27 +1721,76 @@ export let conversationOf = async (
     ...await roomsBy(store, entries),
     called,
     opens,
-    ...mentions ? { mentions } : {},
-    // the admin's page has no script to fetch a fold as it opens
-    ...everyone ? { whole: true } : {},
+    mentions,
+    whole: !!everyone,
     ...naming,
-  }
-  let names = namer(seen)
-  let view = await viewOf(store, entries, !!everyone)
-  seen.helpers = await lined(store, seen.helpers, names, opens)
-  let chat = await personalMarks(store.g, entries)
-  let drawn = drawnLines(entries, names, { ...seen, chat }, view)
-  await opening(store, seen, drawn, entries, wanted, named, called, opens)
+    chat: await personalMarks(store.g, entries),
+  })
   return {
-    aside: asideOf(entries, seen.helpers, names),
     task,
     begun: asked[0]?.entity.eid ?? task,
-    title: String(comp(held, 'doc')?.title ?? 'A request'),
-    html: talk(held, entries, names, seen, { drawn, take }),
-    lines: (only?: string) => wire(picked(drawn, only), entries, seen),
-    now: now(entries, names),
+    picture: {
+      task,
+      title: String(comp(held, 'doc')?.title ?? 'A request'),
+      entries,
+      seen,
+      debug: everyone ? await metadataOf(store, entries) : undefined,
+      page: { take },
+      at: Date.now(),
+      ...readingLines(wanted),
+    },
     waiting: [],
-    standing: await standingOf(store, sessions, entries, seen.helpers),
+    standing: await standingOf(store, sessions, entries, helped.helpers),
+  }
+}
+
+let readingLines = (wanted: Reading['wanted']) =>
+  wanted === true ? { lines: true } : wanted ? { fold: wanted } : {}
+
+let folded = async (
+  store: Store,
+  picture: ConversationPicture,
+  named = nameless,
+  paint = paintHere,
+) =>
+  picture.fold
+    ? openedThreads(
+      store,
+      picture,
+      await paint(
+        'fold-sources',
+        picture,
+        () => foldSources(picture),
+      ),
+      named,
+    )
+    : picture
+
+/** Local reader of a conversation, with its lines available on demand. */
+export let conversationOf = async (
+  store: Store,
+  at: string,
+  open: string,
+  reading: Reading = {},
+): Promise<
+  & Omit<ConversationRead, 'picture' | 'title'>
+  & Partial<Pick<ReturnType<typeof drawConversation>, 'now' | 'aside'>>
+  & {
+    title: string
+    html: string
+    lines: (only?: string) => Lines | null
+  }
+> => {
+  let { picture, ...read } = await conversationPicture(store, at, open, reading)
+  let drawn = picture &&
+    drawConversation(await folded(store, picture, reading.named))
+  return {
+    ...read,
+    ...(drawn ?? {
+      title: read.title ?? '',
+      html: '',
+      lines: () => null,
+    }),
   }
 }
 
@@ -1877,6 +1850,7 @@ export let frameOf = async (
   threaded = false,
   space = '',
   deferred?: ReadonlySet<string>,
+  paint: Paint = paintHere,
 ) => {
   let [row] = await store.g.read(
     q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet,operator_session.person,fork.request,stalled.fault`,
@@ -1901,7 +1875,7 @@ export let frameOf = async (
   )
   // The session's own conversation: the steps it changed that started
   // helpers are drawn with what each was told inside.
-  let own = async (line?: HelperLine) => {
+  let own = async (helper?: HelperPicture | null): Promise<StepPicture> => {
     let since = from ?? seq - 30
     let changed = rows.filter((b) =>
       seqOf(b) > since || finalized.has(b.entity.eid)
@@ -1916,52 +1890,41 @@ export let frameOf = async (
       ),
     )
     let helpers = await helpersBy(store, calls)
-    // What it is doing now, read off what its status reads: its newest lines
-    // can hold a call without its answer, or no turn at all.
     let stands = await standsOf(store, session)
     let naming = await namingOf(store, [...entries, ...stands], named)
-    let names = namer(naming)
-    return hushed(
-      from,
-      frame(
-        await keyOf(store, session),
-        rows,
-        names,
-        since,
-        {
-          ...row.stalled ? { stalled: true } : {},
-          helpers: await lined(store, helpers, names, opens),
-          threads: await threadsOf(store, changed, named, called, opens),
-          ...await roomsBy(store, changed),
-          ...await askedOf(store, withHelpers(entries, helpers)),
-          files: await drawnFiles(store, changed),
-          ...(threaded || comp(row, 'operator_session')?.person) &&
-              changed.some((b) =>
-                b.intake || b.operator_call || b.call ||
-                b.output && !b.reasoning
-              )
-            ? {
-              chat: await chatMarks(
-                store.g,
-                rows,
-                appLabels(store.chatApps),
-              ),
-            }
-            : {},
-          calls: await drawnCalls(store, changed),
-          called,
-          opens,
-          ...naming,
-        },
-        line,
-        stands,
-        finalized,
-      ),
-    )
+    return {
+      task: await keyOf(store, session),
+      entries: rows,
+      from: since,
+      hush: from == null,
+      seen: seePicture({
+        ...row.stalled ? { stalled: true } : {},
+        helpers: await pictured(store, helpers, opens),
+        threads: await threadsOf(store, changed, named, called, opens),
+        ...await roomsBy(store, changed),
+        ...await askedOf(store, withHelpers(entries, helpers)),
+        files: await drawnFiles(store, changed),
+        ...(threaded || comp(row, 'operator_session')?.person) &&
+            changed.some((b) =>
+              b.intake || b.operator_call || b.call || b.output && !b.reasoning
+            )
+          ? { chat: await chatMarks(store.g, rows, appLabels(store.chatApps)) }
+          : {},
+        calls: await drawnCalls(store, changed),
+        called,
+        opens,
+        ...naming,
+      }),
+      helper,
+      stands,
+      finalized: [...finalized],
+    }
   }
   let parent = String(comp(row, 'spawned')?.parent ?? '')
   if (!parent || comp(row, 'spawned')?.quiet != null) {
-    return { seq, go, pending, frame: await own() }
+    let pictures = [await own()]
+    let [frame] = await paint('steps', pictures, () => drawSteps(pictures))
+    return { seq, go, pending, frame }
   }
   let call = comp(row, 'spawned')?.call as string | undefined
   // What a helper was told changes only at an ask: only then is the step
@@ -2001,44 +1964,31 @@ export let frameOf = async (
     [...started, ...stands, ...lines.entries],
     named,
   )
-  let names = namer(naming)
-  let line = await listedOf(store, lines, names, opens) ?? undefined
-  let helper = { ...lines, line }
-  return {
-    seq,
-    go,
-    pending,
-    frame: hushed(
-      from,
-      helperFrame(
-        await keyOf(store, parent),
-        helper,
-        started,
-        names,
-        from ?? 0,
-        {
-          ...await askedOf(store, [...started, ...helper.entries]),
-          ...threaded ? { chat: await chatMarks(store.g, started) } : {},
-          called,
-          opens,
-          ...naming,
-        },
-        stands,
-      ),
-    ),
-    own: await own(line),
-  }
+  let helper = await helperPicture(store, lines, opens)
+  let pictures: StepPicture[] = [{
+    task: await keyOf(store, parent),
+    started: lines,
+    helper,
+    entries: started,
+    from: from ?? 0,
+    hush: from == null,
+    seen: seePicture({
+      ...await askedOf(store, [...started, ...lines.entries]),
+      ...threaded ? { chat: await chatMarks(store.g, started) } : {},
+      called,
+      opens,
+      ...naming,
+    }),
+    stands,
+  }, await own(helper)]
+  let [frame, self] = await paint('steps', pictures, () => drawSteps(pictures))
+  return { seq, go, pending, frame, own: self }
 }
 
 // What a session's status reads, and when each line of it came, which a
 // frame says what it is doing now from (@yaks/session `statusEntries`).
 let standsOf = async (store: Store, session: string) =>
   (await import('@yaks/session')).statusEntries(store.g, session, ['created'])
-
-let hushed = <F extends { operator: { said: string[] } }>(
-  from: number | undefined,
-  f: F,
-) => from == null ? { ...f, operator: { ...f.operator, said: [] } } : f
 
 /** Where the Operator's conversations are drawn from: its name, and where a
  * conversation opens by its id (build.ts). */
@@ -2196,6 +2146,7 @@ export let operatorFrames = (
   store: Store,
   named: Named = nameless,
   place: () => Promise<Opens> = () => Promise.resolve({}),
+  paint: Paint = paintHere,
 ) => {
   let told = new Map<string, { seq: number; pending: ReadonlySet<string> }>()
   // The replies being written, by session: whose, in which conversation,
@@ -2493,6 +2444,7 @@ export let operatorFrames = (
           threaded,
           slug,
           before?.pending,
+          paint,
         )
         if (!made) return
         let { seq, pending } = made
@@ -2859,6 +2811,7 @@ export let operatorRequest = async (
   args: Record<string, unknown>,
   armed: () => Promise<void> | undefined,
   threaded = false,
+  paint: Paint = paintHere,
 ): Promise<Response | null> => {
   let { person, space: spaceId } = held
   let { store } = operator
@@ -3424,7 +3377,9 @@ export let operatorRequest = async (
     }
     if (!everyone && !await inChat(store, open, held)) {
       return args.open ? missing() : Response.json({
-        ...NONE,
+        ...EMPTY_CONVERSATION,
+        html: '',
+        lines: null,
         root,
         ...await news(),
         activity: await activity,
@@ -3435,7 +3390,7 @@ export let operatorRequest = async (
     }
     let sequence = (n: unknown) =>
       typeof n == 'number' && Number.isFinite(n) ? n : undefined
-    let { lines, ...talked } = await conversationOf(
+    let { picture, ...read } = await conversationPicture(
       store,
       String(args.at ?? ''),
       open,
@@ -3463,16 +3418,20 @@ export let operatorRequest = async (
         app: typeof args.app == 'string' && root == open ? args.app : undefined,
       },
     )
+    let input = picture && await folded(store, picture, operator.named, paint)
+    let drawn = input &&
+      await paint('conversation', input, () => conversationDrawing(input))
     // One line as data, for a page opening a fold of it.
     if (typeof args.line == 'string') {
-      return Response.json({ lines: lines(args.line) })
+      return Response.json({ lines: drawn?.lines ?? null })
     }
-    // Its lines as data only for a reader that draws them (the iOS shell).
     return Response.json({
       root,
-      ...talked,
-      ...args.lines ? { lines: lines() } : {},
-      ...await news(talked.task || undefined),
+      html: '',
+      ...read,
+      ...drawn,
+      ...args.lines ? { lines: drawn?.lines ?? null } : {},
+      ...await news(read.task || undefined),
       activity: await activity,
     })
   }

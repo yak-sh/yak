@@ -169,7 +169,14 @@ export let classes: Record<string, Deferred> = {
     },
   },
   ObjectAssets: entered(WorkerEntrypoint, ['fetch'], (_ctx, env) => ({
-    fetch: (req: Request) => env.ASSETS.fetch(req),
+    fetch: async (req: Request) => {
+      if (req.method == 'POST') {
+        let { operatorRender } = await import('@yaks/platform/operator-render')
+        let drawn = operatorRender(req)
+        if (drawn) return drawn
+      }
+      return env.ASSETS.fetch(req)
+    },
   })),
   ReleaseAssets: entered(WorkerEntrypoint, ['fetch'], async (_ctx, env) => {
     let { archivedReleaseAsset } = await import('@yaks/web/release-assets')
