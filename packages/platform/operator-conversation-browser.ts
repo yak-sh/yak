@@ -96,6 +96,11 @@ export let parsed = (at: ParentNode): Held | null => {
         ? { live: true }
         : {},
       ...r.hasAttribute('data-transient') ? { transient: true } : {},
+      ...r.querySelector(
+          ':scope > .Transcript_Content > .Transcript_Entry-step > .More-running',
+        )
+        ? { running: true }
+        : {},
     })),
     beside: { tools: {}, helpers: [], offers: {}, called: d.called },
   }
@@ -277,7 +282,7 @@ export let mountTalk = (
   // picture shown at once stays, never swapped for the server's copy.
   let shown = ({ lines, beside }: Pick<Held, 'lines' | 'beside'>) =>
     lines.map((line) => {
-      let { id, of, live, transient, html, chat, at, seq } = line
+      let { id, of, live, transient, html, chat, at, seq, running } = line
       let props = {
         id,
         of,
@@ -285,6 +290,7 @@ export let mountTalk = (
         at,
         seq,
         transient,
+        running,
         ...live ? { live } : {},
       }
       let uses = line.uses ??

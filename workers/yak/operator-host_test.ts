@@ -322,3 +322,66 @@ test('a helper update preserves a parent’s live reply, replaced once when its 
   equal(streamLine(), undefined)
   equal(ops(before), ['append', 'end'])
 })
+
+let folding = crypto.randomUUID()
+let stepCount = TAKE + 3
+let paragraph = (body: string) => ({
+  entity: { eid: crypto.randomUUID() },
+  entry: { session: folding },
+  output: {},
+  content: { body },
+})
+let progress = paragraph('I found the calendar.')
+let steps = (n: number) =>
+  Array.from({ length: n }, () => {
+    let eid = crypto.randomUUID()
+    return [{
+      entity: { eid },
+      entry: { session: folding },
+      call: { to: call, args: {} },
+    }, {
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: folding },
+      result: { call: eid },
+    }]
+  }).flat()
+await store.g.apply([
+  {
+    entity: { eid: folding },
+    session: {},
+    operator_session: { space, person },
+  },
+  paragraph('I’ll check.'),
+  ...steps(stepCount),
+  progress,
+  ...steps(stepCount),
+], { trusted: true })
+
+test('history windows do not split tool activity into separate folds', async () => {
+  let { html } = await conversationOf(store, '/operator', folding)
+  let { document } = parseHTML(html)
+  equal(
+    document.querySelector('.Transcript_Reply')?.textContent,
+    'I found the calendar.',
+  )
+  equal(
+    document.querySelectorAll('.More:has(+ .Transcript_StepPreview)').length,
+    1,
+  )
+  equal(
+    document.querySelector('.More > summary')?.textContent,
+    `${stepCount} steps`,
+  )
+  equal(document.querySelectorAll('.Transcript_StepPreviewItem').length, 3)
+  let at = Number(
+    document.querySelector('[data-from]')?.getAttribute('data-from'),
+  )
+  let older = await conversationOf(store, '/operator', folding, {
+    before: at + 1,
+  })
+  equal(
+    parseHTML(older.html).document.querySelector('.More > summary')
+      ?.textContent,
+    `${stepCount} steps`,
+  )
+})

@@ -256,7 +256,7 @@ test('a conversation opens in the chat app: its words, each step in plain words,
   // steps are one line, opening on them.
   assertEquals(
     text(
-      '.Transcript_Lines .Transcript_StepText:not(.More_Body .More_Body *)',
+      '.Transcript_Lines .Transcript_StepText:not(.More_Body .More_Body *, .Transcript_StepPreview *)',
     ),
     [
       '4 steps',

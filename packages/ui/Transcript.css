@@ -219,6 +219,28 @@
   font-weight: normal;
   color: var(--negative);
 }
+.Transcript_StepPreview {
+  display: grid;
+  gap: .2rem;
+  margin: .25rem 0 0;
+  padding-inline-start: .65rem;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--small);
+}
+.More[open] + .Transcript_StepPreview {
+  display: none;
+}
+.Transcript_StepPreviewItem {
+  min-inline-size: 0;
+  display: grid;
+}
+.Transcript_StepPreviewItem-on {
+  color: var(--accent);
+}
+.Transcript_StepPreviewItem-no {
+  color: var(--negative);
+}
 .Transcript_Note {
   display: grid;
   gap: .25rem;

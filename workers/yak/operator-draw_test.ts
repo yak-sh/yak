@@ -194,29 +194,45 @@ test('each line sent alone draws from its own entries what the conversation draw
   assertStringIncludes(sentRows(sent)[0].html, 'Read notes for Jeff')
 })
 
-test('words said beside a call are a step of the turn, so a message gets one answer', () => {
+test('model prose beside a call ends one activity run and begins another', () => {
+  let update = 'I’ll **release** it.'
+  let call = (n: number) => [
+    entry(`c${n}`, n, { call: { to: 'deploy', source: 'k' } }),
+    entry(`r${n}`, n, { result: { call: `c${n}` } }),
+  ]
   let turn = [
     entry('in', 1, { content: { body: 'Is it live?' } }),
-    entry('i', 2, {
-      content: { body: 'I’ll release it.' },
+    ...call(2),
+    ...call(3),
+    entry('i', 4, { content: { body: update }, output: { source: 'k' } }),
+    ...call(5),
+    entry('quiet', 6, {
+      content: { body: '(listening)' },
       output: { source: 'k' },
     }),
-    entry('c', 3, { call: { to: 'deploy', source: 'k' } }),
-    entry('r', 4, { result: { call: 'c' }, content: { body: '{"ok":1}' } }),
-    entry('a', 5, {
+    ...call(7),
+    entry('running', 8, { call: { to: 'deploy', source: 'k' } }),
+    entry('a', 9, {
       content: { body: 'It’s live.' },
       output: { source: 'k2' },
     }),
   ]
-  let drawn = lines(turn, namer({}), {})
-  assertEquals(drawn.map((l) => [l.of ?? l.id, l.is]), [
-    ['in', 'theirs'],
-    [['i', 'c'], 'step'],
-    ['a', undefined],
+  let names = namer({})
+  let drawn = lines(turn, names)
+  assertEquals(drawn.map((l) => l.of ?? l.id), [
+    'in',
+    ['c2', 'c3'],
+    'i',
+    ['c5', 'c7', 'running'],
+    'a',
   ])
-  assertStringIncludes(
-    renderToString(h(Fragment, null, drawn[1].node)),
-    'I’ll release it.',
+  let whole = rows(turn, names)
+  let sent = wire([drawn[2]], turn)
+  assertEquals(sentRows(sent), [whole[2]])
+  let { document } = parseHTML(whole[2].html)
+  assertEquals(
+    document.querySelector('.Transcript_Reply strong')?.textContent,
+    'release',
   )
 })
 
@@ -559,7 +575,7 @@ test('the lines sent paint natively, each step one line until pressed', async ()
   let main = (painted as unknown as Box).children[0] as Box
   let words = main.children.map(said).map((s) => s.replace(/\|+$/, ''))
   assertEquals(words[0], 'Make me a notes app')
-  assertEquals(words[1].replace(/^\|+/, ''), '2 steps')
+  assertStringIncludes(words[1], '2 steps|Model context|Read notes for Jeff')
   assertEquals(
     words.at(-2),
     'Your message is saved. The Operator stopped before completing the reply. Review the completed steps before asking to continue.',
@@ -676,4 +692,50 @@ test('a run of steps shows a failure only when its work ended on one', () => {
   }
   assertEquals(fold(false, true), [undefined, false, undefined, 1])
   assertEquals(fold(true, false, false), ['no', false, '2 failed', 2])
+})
+
+test('a growing fold previews its latest three steps without duplicating their rows', () => {
+  let calls = Array.from(
+    { length: 5 },
+    (_, i) => entry(`call${i}`, i * 2, { call: { to: `Tool ${i}` } }),
+  )
+  let results = calls.map((b, i) =>
+    entry(`result${i}`, i * 2 + 1, { result: { call: b.entity.eid } })
+  )
+  let names = (to: string) => ({
+    doing: `Running ${to}`,
+    done: `Finished ${to}`,
+  })
+  let draw = (n: number) => {
+    let entries = calls.slice(0, n).flatMap((call, i) =>
+      i == n - 1 ? [call] : [call, results[i]]
+    )
+    let [fold] = lines(entries, names)
+    let { html } = sentRows(wire([fold], entries, {}, names))[0]
+    return { fold, document: parseHTML(html).document }
+  }
+  let before = draw(4), after = draw(5)
+  assertEquals(before.fold.id, after.fold.id)
+  let labels = (document: Document) =>
+    [...document.querySelectorAll('.Transcript_StepPreviewItem')].map((el) =>
+      el.textContent
+    )
+  assertEquals(labels(before.document), [
+    'Finished Tool 1',
+    'Finished Tool 2',
+    'Running Tool 3',
+  ])
+  assertEquals(labels(after.document), [
+    'Finished Tool 2',
+    'Finished Tool 3',
+    'Running Tool 4',
+  ])
+  assertEquals(
+    after.document.querySelectorAll('.More_Body [id^="row-"]').length,
+    5,
+  )
+  assertEquals(
+    after.document.querySelectorAll('.Transcript_StepPreview [id]').length,
+    0,
+  )
 })

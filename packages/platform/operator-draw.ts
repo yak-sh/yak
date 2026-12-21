@@ -35,6 +35,7 @@ import {
   StepLabel,
   Transcript,
 } from '@yaks/ui/parts'
+import { StepPreview } from '@yaks/ui/Transcript'
 import { define, type Registry } from '@yaks/render'
 import { menuOf, MoreMenu } from '@yaks/ux/context-menu'
 import { entryActions, entryMenuId } from './entry-actions.ts'
@@ -44,7 +45,7 @@ import {
   DatedRows,
   Disclosure,
   DisclosureMark,
-  Fold as ActivityFold,
+  isOpen,
   Loading,
   transcriptRow,
   useFold,
@@ -112,11 +113,14 @@ export type Line = {
   seq?: number
   chat?: ChatMark
   text?: string
+  preview?: Node
   of?: string[]
   uses: string[]
   is?: 'step' | 'notice' | 'theirs' | 'helper'
   /** a helper's row while the helper works */
   live?: boolean
+  /** A durable activity fold contains a call still under way. */
+  running?: true
   /** a step's tone: under way, or failed */
   tone?: Tone
   /** A separate conversation or channel, with its own fold. */
@@ -267,6 +271,7 @@ let helper = (
   return outcome == 'settled'
     ? {
       is: 'step' as const,
+      preview: h(StepLabel, { icon: 'run' }, 'Work finished'),
       node: step(
         'run',
         'Work finished',
@@ -284,6 +289,7 @@ let helper = (
         trouble(problem, summary ? undefined : said),
         steps,
       ),
+      preview: h(StepLabel, { icon: 'run' }, name),
       text: `${name}\n\n${problem}`,
       is: 'step' as const,
       tone: 'no' as const,
@@ -774,7 +780,7 @@ export let lines = (
   let { drawn, gather } = drawing(entries, names, seen, view)
   return activityRuns(
     drawn,
-    (l) => (l.is == 'step' || l.is == 'notice') && l.tone != 'on' && !l.alone,
+    (l) => (l.is == 'step' || l.is == 'notice') && !l.alone,
   ).map(gather)
 }
 
@@ -783,12 +789,34 @@ let runFrom = (first: string) => derivedEid(['Steps', first].join('|'))
 
 /** Whether `line` stands for a line a page holds by an id: that line, or a
  * run of steps that took it in, as one step or as a shorter run from one of
- * them. A step joins the run before it once it is no longer under way, so a
- * line a page holds can be in a run by the time it asks for it. */
+ * them. */
 export let standsFor = (line: { id: string; of?: string[] }) => {
   let of = line.of ?? []
   let ids = new Set([line.id, ...of, ...of.map(runFrom)])
   return (id: string) => ids.has(id)
+}
+
+// The latest steps stay visible under the closed fold; their full rows and
+// entry actions stay inside it.
+let Activity = (
+  { run, at, name, failed }: {
+    run: Line[]
+    at?: string
+    name: string
+    failed: number
+  },
+) => {
+  let fold = useFold()
+  return h(
+    Fragment,
+    null,
+    h(Disclosure, {
+      ...fold,
+      mod: ['quiet', 'step', run.some((l) => l.tone == 'on') && 'running'],
+      summary: h(StepLabel, { group: true, failed }, name),
+    }, rows(run, at)),
+    !isOpen(fold.e) && h(StepPreview, { steps: run }),
+  )
 }
 
 // The line a run of steps is drawn as: the one step alone, or one step
@@ -814,18 +842,12 @@ let gathered = (
     id: runFrom(run[0].id),
     at,
     ...seqs.length ? { seq: Math.min(...seqs) } : {},
-    node: h(
-      ActivityFold,
-      {
-        mod: ['quiet', 'step'],
-        summary: h(StepLabel, { group: true, failed }, name),
-      },
-      rows(run, at),
-    ),
+    node: h(Activity, { run, at, name, failed }),
     text: name,
     of: run.flatMap((l) => l.of ?? [l.id]),
     uses: [...new Set(run.flatMap((l) => l.uses))],
     is: 'step',
+    ...run.some((l) => l.tone == 'on') ? { running: true } : {},
     ...tone ? { tone } : {},
   }, run.flatMap(framedWith))
 }
@@ -1157,6 +1179,24 @@ let said = (b: Bundle) => {
   return b.output ? worded(body) : body
 }
 
+// A model's prose, including a progress update written beside its calls.
+// Reasoning, errors and deliveries have their own renderers.
+export let WORDS =
+  '.output&.content&!reasoning&!notice&!exception&!delivery&!refusal&!failed'
+let replyWords = (b: Bundle): string => {
+  let text = said(b)
+  return text.trim() && !passes(text) ? text : ''
+}
+
+/** A candidate from the history read that actually starts a new run. */
+export let transcriptWords = (b: Bundle): boolean =>
+  b.output ? !!replyWords(b) : theirs(b)
+
+let proseLine = (b: Bundle): Said | null => {
+  let text = replyWords(b)
+  return text ? { node: reply(text), text } : null
+}
+
 // A contact the person asked to add: the card that confirms it, and once it
 // is answered, what came of it.
 let contact = (b: Bundle): Said => ({
@@ -1418,8 +1458,8 @@ let own = (summary: boolean): Kind<Heard>[] => [
     let helper = comp(b, 'operator_stopped')?.helper
     return helper == null ? undefined : halted(helper, heard)
   }),
-  kind('.output&.content', (b) => passes(said(b)) ? null : undefined),
-  kind('.delivery&.output', (b) => said(b) ? { node: reply(said(b)) } : null),
+  kind(WORDS, proseLine),
+  kind('.delivery&.output', proseLine),
   kind('.delivery&!result', (b, heard) => delivered(b, { ...heard, summary })),
   kind(
     '.system',
@@ -1428,7 +1468,11 @@ let own = (summary: boolean): Kind<Heard>[] => [
         (recovery(said(b)) || summary && cameBy(b).name == 'error'
           ? null
           : said(b)
-          ? { node: system(b, said(b)), is: 'notice' }
+          ? {
+            node: system(b, said(b)),
+            preview: h(StepLabel, { icon: 'tool' }, 'System update'),
+            is: 'notice',
+          }
           : undefined),
   ),
   kind(
@@ -1452,7 +1496,11 @@ let own = (summary: boolean): Kind<Heard>[] => [
 // notes no ask has sent yet: a step opening on each layer.
 let given = (face: 'draw' | 'first'): Kind<Heard>['draw'] => (b, { told }) => {
   let show = told?.get(b.entity.eid)?.[face]
-  return show && { node: show(), is: 'step' }
+  return show && {
+    node: show(),
+    preview: h(StepLabel, { icon: 'read' }, 'Model context'),
+    is: 'step',
+  }
 }
 
 /** The line of the context a model was given, a conversation's and each
@@ -1560,7 +1608,12 @@ let threaded = (thread: Thread, whole?: boolean) => {
       )
       : h(Loading, null),
   )
-  return { node, text: name, is: 'step' as const }
+  return {
+    node,
+    text: name,
+    preview: h(StepLabel, { icon: 'chat' }, name),
+    is: 'step' as const,
+  }
 }
 
 /** A chat room words came from (`chat_message{room}`), drawn before the
@@ -1834,7 +1887,10 @@ export let wire = (
  * gathered again from the steps it draws. */
 export let drawLines = (
   sent: Lines,
-): (Sending & Pick<Line, 'node' | 'at' | 'seq' | 'is' | 'tone'>)[] => {
+): (
+  & Sending
+  & Pick<Line, 'node' | 'at' | 'seq' | 'is' | 'tone' | 'running'>
+)[] => {
   let seen = {
     ...sent,
     offers: new Map(Object.entries(sent.offers ?? {})),
@@ -1857,7 +1913,7 @@ export let drawLines = (
     let line = drawn.find((l) => l.id == id) ??
       (of.length ? gather(drawn.filter((l) => of.includes(l.id))) : undefined)
     if (!line || line.id != id) return []
-    let { at, seq, is, live, tone } = line
+    let { at, seq, is, live, tone, running } = line
     return [{
       id,
       uses,
@@ -1867,6 +1923,7 @@ export let drawLines = (
       ...chat ? { chat } : {},
       ...is ? { is } : {},
       ...tone ? { tone } : {},
+      ...running ? { running } : {},
       ...line.of ? { of: line.of } : {},
       ...live ? { live } : {},
     }]

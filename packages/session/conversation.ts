@@ -55,7 +55,7 @@ import { loadVocab } from '@yaks/vocab/runtime'
 import { type Step, stepOf, type Steps } from '@yaks/tools/title'
 import { markdown } from '@yaks/ui/prose'
 
-export { type Joined, joined } from './joined.ts'
+export { besideCall, type Joined, joined } from './joined.ts'
 export { NOT_INPUT, theirs } from './theirs.ts'
 
 type Comp = Record<string, unknown>
@@ -71,6 +71,8 @@ let cut = (text: string, most: number) =>
 export type Said = {
   node: Node
   text?: string
+  /** A step’s short label, without the content it opens. */
+  preview?: Node
   is?: 'step' | 'notice' | 'theirs'
   tone?: Tone
 }
@@ -518,7 +520,9 @@ let tool = (call: Bundle, beside: Beside): Said => {
     ]
     : []
   let inside = [...detail, ...under, ...returned, ...outcome]
+  let preview = h(StepLabel, { icon: said.icon }, name)
   return {
+    preview,
     node: inside.length
       ? step(
         said.icon ?? 'tool',
@@ -526,7 +530,7 @@ let tool = (call: Bundle, beside: Beside): Said => {
         ok == null ? 'on' : ok ? '' : 'no',
         ...inside,
       )
-      : h(StepLabel, { icon: said.icon }, name),
+      : preview,
     text: ok === false
       ? `${words}\n\n${problem}`
       : beside.summary
@@ -583,6 +587,7 @@ let stopped = (): Said => ({ node: h(Notice, {}, 'Stopped.') })
 export let thought = (b: Bundle): Said | undefined =>
   body(b).trim()
     ? {
+      preview: h(StepLabel, { icon: 'think' }, 'Thought it through'),
       node: step('think', 'Thought it through', '', markdown(body(b))),
       is: 'step',
     }

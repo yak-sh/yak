@@ -59,6 +59,7 @@ export type Kept = {
   /** a helper's row while the helper works (operator-draw.ts `put`) */
   live?: boolean
   transient?: boolean
+  running?: true
   /** the earlier read it came in (`prior`), which a fold of it reads again */
   before?: string
 }
@@ -91,7 +92,7 @@ export type Held = {
  * words to the person: a step, a notice, their own words or a helper's row
  * (operator-draw.ts `Line`), and whether it is a helper's row while the
  * helper works. */
-export type TalkLine = Line & Pick<Drawn, 'is' | 'live' | 'chat'>
+export type TalkLine = Line & Pick<Drawn, 'is' | 'live' | 'chat' | 'running'>
 
 // The person's replies stay in order, even where the Operator's are threaded.
 // Skip a redundant quote when the preceding message is already its source.
@@ -210,7 +211,9 @@ export let Talk = (
     news,
     earlier,
     more,
-    now: now && !(pending && lines.some((l) => l.transient && !l.live))
+    now: now && !(pending && lines.some((l) =>
+        l.running || l.transient && !l.live
+      ))
       ? h(
         State,
         pending ? { mod: 'active' } : {},
@@ -280,6 +283,7 @@ export let heard = (was: Held, sent: Lines): Held => {
       ...was?.before ? { before: was.before } : {},
       ...live ? { live } : {},
       ...drawn.get(id)?.tone == 'on' ? { transient: true } : {},
+      ...drawn.get(id)?.running ? { running: true } : {},
     }
     lines = put(lines, line, theirs)
   }

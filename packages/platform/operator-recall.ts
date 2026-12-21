@@ -1,7 +1,7 @@
 import { createElement as h } from 'react'
 import type { Bundle, Comp } from '@yaks/graph'
 import { recalledItems } from '@yaks/memory/earlier'
-import { Rows } from '@yaks/ui/parts'
+import { Rows, StepLabel } from '@yaks/ui/parts'
 import { type Said, step } from '@yaks/session/conversation'
 
 export let RECALL_SOURCE = 'operator:earlier'
@@ -20,6 +20,7 @@ export let remembered = (b: Bundle): Said | null => {
   let text = `Remembered ${n} earlier ${n == 1 ? 'item' : 'items'}`
   return {
     is: 'step',
+    preview: h(StepLabel, { icon: 'remember' }, text),
     text: [text, ...items.map((item) => item.text)].join('\n\n'),
     node: step(
       'remember',

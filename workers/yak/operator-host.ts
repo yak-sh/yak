@@ -134,7 +134,9 @@ import {
   PERSON,
   standsFor,
   type Thread,
+  transcriptWords,
   wire,
+  WORDS,
 } from '@yaks/platform/operator-draw'
 import {
   integrationNamed,
@@ -142,6 +144,7 @@ import {
   namer,
   type Names,
   type Naming,
+  NOT_INPUT,
 } from '@yaks/session/conversation'
 
 import { type Fix, summary } from '@yaks/platform/dashboard'
@@ -589,12 +592,29 @@ let SHOWN = 300
 // The newest lines that say what a session is doing, and what a step changed.
 let TAIL = 60
 
-// The browser opens one screenful of entries. One extra sequence says there
-// is older history without counting it or hydrating any of its content.
-// A page's read again reads every entry past `from`, where its newest
-// entries began; one of earlier lines reads the newest `most` before the
-// sequence `before`, so a read costs the same however far back its page has
-// gone. `from` is the sequence its entries start after.
+// An entry window starts at a prose boundary, not partway through an
+// activity fold. Seek using only possible prose, not tool results or asks.
+let boundaries = `(${WORDS}|.delivery&.output&.content|.content&${
+  NOT_INPUT.map((name) => `!${name}`).join('&')
+})` as Built
+let beforeSteps = async (store: Store, session: string, at: number) => {
+  while (at > 0) {
+    let rows = await store.g.read(
+      q`.entry.session=${session}&.entry.seq<=${at}&${
+        sub(boundaries)
+      }&.order=-entry.seq&.limit=16&.fields=entry.seq,content.body,output,delivery`,
+    )
+    let words = rows.find(transcriptWords)
+    if (words) return Number(comp(words, 'entry')?.seq) - 1
+    if (rows.length < 16) break
+    at = Number(comp(rows.at(-1), 'entry')?.seq) - 1
+  }
+  return 0
+}
+
+// The newest `most` entries, extended to include the whole first fold.
+// `from` is the sequence the page already started after; `before` excludes
+// the next window's first entry when the page goes back for earlier lines.
 let historyOf = async (
   store: Store,
   session: string,
@@ -605,24 +625,26 @@ let historyOf = async (
   let slim = await store.g.read(
     newestOf(session, most + 1, [...SLIM, 'entry.seq'], before),
   )
-  let earlier = slim[most]
-  let older = earlier && from != null && before == null &&
-    Number(comp(earlier, 'entry')?.seq) > from
-  let entries = older
-    ? await drawnOf(
-      store,
-      q`.entry.session=${session}&.entry.seq>${from!}&.order=entry.seq`,
-    )
-    : (await filled(store, slim.slice(0, most))).reverse()
+  let at = Number(comp(slim.slice(0, most).at(-1), 'entry')?.seq)
+  let earlier = slim.length > most
+  let start = earlier ? await beforeSteps(store, session, at) : at - 1
+  if (from != null && before == null) start = Math.min(start, from)
+  let entries = [
+    ...start < at - 1
+      ? await drawnOf(
+        store,
+        q`.entry.session=${session}&.entry.seq>${start}&.entry.seq<${at}&.order=entry.seq`,
+      )
+      : [],
+    ...(await filled(store, slim.slice(0, most))).reverse(),
+  ]
   let first = Number(comp(entries[0], 'entry')?.seq)
   return {
     entries,
     ...entries.length ? { from: first - 1 } : {},
-    more: older
-      ? !!(await store.g.read(
-        q`.entry.session=${session}&.entry.seq<${first}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
-      )).length
-      : !!earlier,
+    more: earlier && (start == at - 1 || !!(await store.g.read(
+      q`.entry.session=${session}&.entry.seq<${first}&.limit=1&.fields=entity.eid`,
+    )).length),
   }
 }
 
@@ -1862,7 +1884,7 @@ export let frameOf = async (
   if (!row) return null
   // Every session is read from its own newest lines, and those past the
   // frame before.
-  let entries = await linesOf(store, session, TAIL, from)
+  let { entries } = await historyOf(store, session, TAIL, from)
   let seq = Math.max(0, ...entries.map(seqOf))
   let { rows, pending } = await replyRows(store, entries, deferred)
   let finalized = new Set(
@@ -1957,7 +1979,7 @@ export let frameOf = async (
   // The step that started it, though older than the newest lines, with what
   // answered it: alone, it reads as a helper still starting, and the
   // conversation as still at work.
-  let started = await linesOf(store, parent, TAIL)
+  let { entries: started } = await historyOf(store, parent, TAIL)
   if (call && !started.some((b) => b.entity.eid == call)) {
     let [step] = await store.g.get([call])
     if (comp(step, 'entry')?.session == parent) {

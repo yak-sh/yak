@@ -2,6 +2,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { progress, type Run } from '@yaks/effects/progress'
 import { appendEntry, textOf } from '@yaks/session'
+import { besideCall } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
 import type { MessageApp } from '@yaks/ui/parts'
 import type { ReplyReference } from './entry-actions.ts'
@@ -354,6 +355,7 @@ export let chatMarks = async (
   // inputs had arrived when the answer started.
   // A step of the work (a call, a helper started by one) answers the same
   // inputs as the ask that made it.
+  let working = besideCall(entries)
   let source = (b: Bundle) =>
     part(b, 'call')?.source ??
       (b.output && !b.notice && !b.reasoning ? part(b, 'output')?.source : null)
@@ -369,7 +371,7 @@ export let chatMarks = async (
   for (let b of entries) {
     let id = source(b)
     let to = typeof id == 'string' ? answers(id) : undefined
-    if (to) (b.call ? work : replies).set(b.entity.eid, to)
+    if (to) (b.call || working(b) ? work : replies).set(b.entity.eid, to)
   }
   let outside = [...new Set(replies.values())].filter((id) => !byId.has(id))
   let originals = await g.get(outside, entryFields)

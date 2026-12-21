@@ -756,7 +756,9 @@ export let talk = (
       h(Talk, {
         task: eid,
         called: seen.called,
-        lines: drawn.map(({ id, node, of, at, seq, live, tone, is, chat }) => ({
+        lines: drawn.map((
+          { id, node, of, at, seq, live, tone, is, chat, running },
+        ) => ({
           id,
           node,
           chat,
@@ -764,6 +766,7 @@ export let talk = (
           at,
           seq,
           transient: tone == 'on',
+          running,
           ...live ? { live } : {},
           ...is ? { is } : {},
         })),

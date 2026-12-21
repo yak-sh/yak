@@ -294,7 +294,7 @@ test('recognized voice text updates one caller bubble and the final line takes i
   equal(p.box.querySelector('#row-voice-input') === provisional, true)
 })
 
-test('a tool in flight stays in the activity slot until its result joins the earlier step', () => {
+test('the activity fold shows a tool in flight and stays open when the result arrives', () => {
   using p = page([asked, call, result])
   let again = entry('again', 4, {
     call: { to: 'read', args: { path: 'stew' } },
@@ -303,7 +303,21 @@ test('a tool in flight stays in the activity slot until its result joins the ear
   p.talk.heard(frame('task-1', all, names, 3).operator)
   equal(p.rows(), rowsOf(talk(task, all, names)))
   equal(p.rows().length, 2)
-  equal(p.box.querySelector('.Transcript_Activity #row-again') != null, true)
+  let fold = () =>
+    p.box.querySelector('.More:has(+ .Transcript_StepPreview), .More-running')
+  equal(
+    p.box.querySelector('.Transcript_StepPreviewItem-on')?.textContent,
+    names('read', { path: 'stew' }).doing,
+  )
+  p.box.querySelector('.More-running > summary')?.dispatchEvent(
+    new p.box.ownerDocument.defaultView!.Event('click', {
+      bubbles: true,
+      cancelable: true,
+    }),
+  )
+  let opened = fold()!
+  equal(opened.hasAttribute('open'), true)
+  equal(p.box.querySelector('.Transcript_StepPreview'), null)
   // The step under way says what it is doing; no line says it again.
   equal(p.box.querySelector('[data-now]'), null)
   equal(talk(task, all, names).includes('data-now'), false)
@@ -312,8 +326,11 @@ test('a tool in flight stays in the activity slot until its result joins the ear
     entry('again-result', 5, { result: { call: 'again' } }),
   ]
   p.talk.heard(frame('task-1', finished, names, 4).operator)
-  equal(p.rows(), rowsOf(talk(task, finished, names)))
-  equal(p.box.querySelector('.Transcript_Activity #row-again'), null)
+  equal(p.box.querySelector('.More[open]'), opened)
+  equal(
+    opened.querySelector('#row-again .Transcript_StepText')?.textContent,
+    names('read', { path: 'stew' }).done,
+  )
   // Between calls it says what it last did and that it is thinking.
   equal(
     p.box.querySelector('[data-now]')?.textContent,
