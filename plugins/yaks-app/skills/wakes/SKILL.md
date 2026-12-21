@@ -333,8 +333,9 @@ own store is heard there. About two seconds later the query is read again as the
 person who set it, so writes close together make one look; when its rows differ
 (a row arrives, changes or leaves the answer), the change is a turn in their
 conversation with what changed after the words, paid from the space's budget,
-and the Operator tells them what they should hear with `notification_send`. A
-look that finds nothing new costs no turn. It watches at most 200 rows.
+and the Operator tells them what they should hear with `notification_send`,
+giving `key` as the eid of the row it tells of so the same row is never told
+twice. A look that finds nothing new costs no turn. It watches at most 200 rows.
 
 ## An app telling the Operator
 
