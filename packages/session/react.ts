@@ -2197,8 +2197,11 @@ export let react = async (
         added.push(
           ...await run.interruptCall(
             pending.entity.eid,
-            'Tool execution was interrupted. Its effects may have completed. ' +
-              'Inspect the state before repeating it.',
+            'Tool execution was interrupted: the session restarted, as an ' +
+              'update or an eviction restarts it, before the call answered. ' +
+              'Its effects may have completed. A call that only read can ' +
+              'be run again as it was; for one that wrote, inspect the ' +
+              'state before repeating it.',
             answer,
           ),
         )
