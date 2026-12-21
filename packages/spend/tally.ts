@@ -21,6 +21,8 @@ export type Spend = {
   /** [read, write, fresh, generated] */
   tokens: number[]
   dollars: number
+  /** by account and UTC hour: [dollars, requests missing a price] */
+  hours?: Record<Eid, Record<string, number[]>>
   /** by part: [read, write, fresh, generated, dollars] */
   parts: Record<string, number[]>
   /** by session: [tokens, dollars, requests] */
@@ -81,6 +83,7 @@ export let empty = (day: string): Spend => ({
   requests: 0,
   tokens: [0, 0, 0, 0],
   dollars: 0,
+  hours: {},
   parts: {},
   sessions: {},
   tasks: {},
@@ -246,7 +249,8 @@ export let tally = (day: string, rows: Bundle[], known: Known): Spend => {
       bill(plan, 'parts', k, share(p))
       p.forEach((n, i) => all[i] += n)
     }
-    if (!price && !reported && sum(all)) {
+    let unpriced = !price && !reported && !!sum(all)
+    if (unpriced) {
       out.unpriced = name(out.unpriced, model)
       if (plan) plan.unpriced = name(plan.unpriced, model)
     }
@@ -268,6 +272,13 @@ export let tally = (day: string, rows: Bundle[], known: Known): Spend => {
     bill(plan, 'models', model, spent)
     meter(plan, model, session, spent)
     if (plan) plan.dollars += spent
+    let utc = typeof comp(b, 'created').at == 'string'
+      ? Date.parse(String(comp(b, 'created').at))
+      : NaN
+    if (at && Number.isFinite(utc)) {
+      let hour = new Date(utc).toISOString().slice(11, 13)
+      add(out.hours![at] ??= {}, hour, [spent, Number(unpriced)])
+    }
     out.tokens = out.tokens.map((n, i) => n + all[i])
     out.dollars += spent
     out.requests++
@@ -318,6 +329,15 @@ export let settled = (s: Spend): Spend => {
     tasks: each(s.tasks, [1]),
     models: each(s.models, [4]),
     entries,
+    ...s.hours
+      ? {
+        hours: Object.fromEntries(
+          Object.entries(s.hours).map((
+            [account, by],
+          ) => [account, each(by, [0])]),
+        ),
+      }
+      : {},
     plans: Object.fromEntries(
       Object.entries(s.plans ?? {}).map(([k, p]) => [k, plan(p)]),
     ),
@@ -338,7 +358,8 @@ export let settled = (s: Spend): Spend => {
  * ```
  */
 export let merged = (days: Spend[]): Spend => {
-  let out = empty(days[0]?.day ?? '')
+  let { hours: _, ...out } = empty(days[0]?.day ?? '')
+  // Hour keys are within a day and cannot be merged across days.
   for (let d of days) {
     out.requests += d.requests
     for (let m of d.unpriced ?? []) out.unpriced = name(out.unpriced, m)
@@ -372,7 +393,7 @@ export let ranked = (
 /** The spend a row holds, as a tally. */
 export let spendOf = (b: Bundle | undefined): Spend | undefined => {
   let s = b?.spend as Partial<Spend> | undefined
-  return s?.day ? { ...empty(s.day), ...s } as Spend : undefined
+  return s?.day ? { ...empty(s.day), ...s, hours: s.hours } as Spend : undefined
 }
 
 /** A week's completed tasks and what was charged to them. */

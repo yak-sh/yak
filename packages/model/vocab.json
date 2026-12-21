@@ -461,37 +461,33 @@
       "component": true,
       "journal": false,
       "type": "object",
-      "description": "how much of a plan limit is used: one row per provider, window, account and, for a limit on one model, model, holding its latest reading",
+      "description": "how much of a plan limit is used: the latest reading per account (or provider if the account is unknown), window and optional model",
       "properties": {
         "provider": {
           "$id": "urn:uuid:9e36a3d3-6250-4ff8-96c2-d3d8c6c95b5c",
           "type": "string",
           "ref": "provider",
-          "death": "cascade",
-          "description": "the provider whose plan it is",
-          "identity": true
+          "death": "keep",
+          "description": "the provider that reported this limit"
         },
         "window": {
           "$id": "urn:uuid:c0595996-d133-4e45-bf7e-eaae8fd66698",
           "type": "integer",
-          "description": "the limit's window in minutes: 10080 for a week, 300 for five hours",
-          "identity": true
+          "description": "the limit's window in minutes: 10080 for a week, 300 for five hours"
         },
         "account": {
           "$id": "urn:uuid:a9069211-0ade-4e85-8803-a42e786b8c08",
           "type": "string",
           "ref": "account",
           "death": "cascade",
-          "description": "the account whose plan it is, where the reading came from one: a transcript or a run of that account, its status line, or a native session's request it answered",
-          "identity": true
+          "description": "the account whose plan it is, where the reading came from one: a transcript or a run of that account, its status line, or a native session's request it answered"
         },
         "model": {
           "$id": "urn:uuid:278a60ad-34d6-418c-8db5-7ea64ebb34d5",
           "type": "string",
           "ref": "model",
           "death": "cascade",
-          "description": "the model whose requests it meters, where it is a limit on one model and not on the whole plan: Claude's weekly cap on Fable",
-          "identity": true
+          "description": "the model whose requests it meters, where it is a limit on one model and not on the whole plan: Claude's weekly cap on Fable"
         },
         "used": {
           "$id": "urn:uuid:6244b5cd-5291-4458-babe-6ed0c984f18e",
@@ -520,6 +516,40 @@
           "type": "string",
           "format": "date-time",
           "description": "when the provider reported it"
+        }
+      }
+    },
+    "rate_reading": {
+      "$id": "urn:uuid:87771cc2-e304-4505-bf26-6a9baa57b33e",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "one timestamped observation of a plan limit, kept apart from its latest reading",
+      "properties": {
+        "limit": {
+          "$id": "urn:uuid:4809b65f-c076-4b44-80b9-cbb67f993757",
+          "type": "string",
+          "ref": "rate_limit",
+          "death": "cascade",
+          "description": "the provider, account, window and optional model this observation measures"
+        },
+        "at": {
+          "$id": "urn:uuid:71cefe8c-98c6-46fa-8020-eac051d6ac2f",
+          "type": "string",
+          "format": "date-time",
+          "index": true,
+          "description": "when the usage was observed"
+        },
+        "used": {
+          "$id": "urn:uuid:29404fb2-3c4b-4c2b-abeb-2ff7467a361c",
+          "type": "number",
+          "description": "percent of the window used in this observation"
+        },
+        "resets": {
+          "$id": "urn:uuid:fb25b4c4-473e-4f8e-8453-708c1edd1964",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the observed window resets"
         }
       }
     },

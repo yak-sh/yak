@@ -163,6 +163,7 @@ export {
   limitEid,
   limitRows,
   metering,
+  rateReadings,
   resetSaid,
   signingIn,
   spent,

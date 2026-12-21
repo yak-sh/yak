@@ -35,6 +35,21 @@
           "stamped": true,
           "description": "its tokens as [read, write, fresh, generated]"
         },
+        "hours": {
+          "$id": "urn:uuid:328dd342-d529-40e3-8ef3-d52506fc0b09",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": { "type": "number" },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "stamped": true,
+          "description": "by plan account eid, then UTC hour (00 to 23): [measured or list-price dollars, requests missing a price]"
+        },
         "dollars": {
           "$id": "urn:uuid:3fd54392-c870-4f31-8749-eda368bb1f4e",
           "type": "number",
@@ -195,6 +210,10 @@
         "plans": {
           "type": "boolean",
           "description": "true reports only each plan limit against its pace, one line each, as the Spend page shows first"
+        },
+        "history": {
+          "type": "boolean",
+          "description": "true reports weekly plan-meter readings beside account spend by UTC hour, for up to seven days ending at until (default: the current hour)"
         },
         "done": {
           "type": "boolean",

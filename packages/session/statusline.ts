@@ -8,7 +8,7 @@
 // that account's rows, as a `claude -p` run's are (./readers.ts).
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { accountEid, type Limit, limitRows } from '@yaks/model'
+import { accountEid, type Limit, limitRows, rateReadings } from '@yaks/model'
 import { identityEid } from '@yaks/graph/identity'
 import { and, every, present } from '@yaks/query'
 
@@ -228,5 +228,6 @@ let keep = async (
       ? [{ entity: { eid: account }, account: { home, provider } }]
       : [],
     ...moved,
+    ...rateReadings(moved),
   ], { trusted: true })
 }

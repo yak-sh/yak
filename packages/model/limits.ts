@@ -1,9 +1,9 @@
 // A provider's plan limits: how much of a subscription's window is used. Who
 // hears a provider say so (a model's reply, a CLI's log, a status line) says
 // it as a `Limit`, and whoever records it keeps the latest as a `rate_limit`
-// row.
+// row and timestamped observations as `rate_reading` rows.
 
-import type { Bundle, Eid } from '@yaks/graph'
+import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 
 /** A provider's plan limit, as the provider reported it (`rate_limit`). */
@@ -39,10 +39,9 @@ export let creditOverage = (
     ? false
     : undefined
 
-/** The row holding the latest reading of one plan-limit window
- * (`rate_limit`), named by its provider entity, the window in minutes and,
- * where the reading came from one, the account whose plan it is; a limit on
- * one model's requests, by the model too. */
+/** The latest row of an account's window, independent of the provider that
+ * read it. If no account is known, the window is named by the provider.
+ * A limit on one model's requests also names the model. */
 export let limitEid = (
   provider: Eid,
   window: number,
@@ -50,9 +49,8 @@ export let limitEid = (
   model?: Eid,
 ): Eid =>
   identityEid('rate_limit', [
-    provider,
+    account ?? provider,
     String(window),
-    ...account ? [account] : [],
     ...model ? [model] : [],
   ])
 
@@ -265,6 +263,32 @@ export let limitRows = (read: Limit[], at?: string): Bundle[] => {
     })),
   ]
 }
+
+/** The timestamped observations in a batch of `rate_limit` readings. The
+ * same observation can be imported again without adding another point.
+ * Different values at the same instant are distinct observations. */
+export let rateReadings = (rows: Bundle[]): Bundle[] =>
+  rows.flatMap((b) => {
+    let r = b.rate_limit as Comp | undefined
+    if (!r || typeof r.used != 'number' || !Number.isFinite(r.used)) return []
+    let time = typeof r.at == 'string' ? Date.parse(r.at) : NaN
+    if (!Number.isFinite(time)) return []
+    let limit = b.entity.eid
+    let at = new Date(time).toISOString()
+    let used = r.used
+    let resets = typeof r.resets == 'string' ? r.resets : undefined
+    return [{
+      entity: {
+        eid: identityEid('rate_reading', [
+          limit,
+          at,
+          String(used),
+          resets ?? '',
+        ]),
+      },
+      rate_reading: { limit, at, used, ...resets ? { resets } : {} },
+    }]
+  })
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
 

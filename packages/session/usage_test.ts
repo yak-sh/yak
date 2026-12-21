@@ -71,6 +71,25 @@ test("each account's newest status-line reading is kept as its own", async () =>
     equal(kept.fable?.resets, new Date(1793098790 * 1000).toISOString())
     await read(graph, dir)
     equal(meters(limits(await graph.read('.rate_limit *'))), kept)
+    let history = async () =>
+      (await graph.read(
+        '.rate_reading.limit.rate_limit.window=10080 !rate_reading.limit.rate_limit.model .fields=rate_reading',
+      )).map((b) => b.rate_reading as Comp)
+    let of = (await graph.read('.rate_limit .fields=rate_limit')).find((b) =>
+      (b.rate_limit as Comp).account == account &&
+      (b.rate_limit as Comp).window == 10080 &&
+      !(b.rate_limit as Comp).model
+    )!.entity.eid
+    let points = async () =>
+      (await history()).filter((r) =>
+        r.limit == of
+      )
+        .map((r) => r.used).sort((a, b) => Number(a) - Number(b))
+    equal(await points(), [5, 100])
+    file('b.claude-teams', 28, 1792531240, '/u/.claude-teams')
+    await read(graph, dir)
+    equal(await points(), [5, 28, 100])
+    equal(meters(limits(await graph.read('.rate_limit *'))).week?.used, 28)
   } finally {
     Deno.removeSync(dir, { recursive: true })
   }

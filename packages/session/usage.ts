@@ -32,6 +32,7 @@ import {
   type Limit,
   limitEid,
   limitRows,
+  rateReadings,
 } from '@yaks/model'
 import { home } from './files.ts'
 import { accountHome } from '@yaks/model'
@@ -182,9 +183,9 @@ let patch = (before: Comp, next: Comp, ties = false): Comp => {
   }
 }
 
-/** Read the newest local Claude meters, including both windows in each plan
- * cache. A plan cache wins a tie with a status line. */
-export let cached = async (
+// Read cache sources separately so each observation can be kept before the
+// newest readings are combined for the router.
+let sources = async (
   g: Graph,
   dir: string | undefined = usageDir(),
 ): Promise<Bundle[]> => {
@@ -200,14 +201,17 @@ export let cached = async (
       : [],
   ])
   let fable = (offer?.edge as { to: Eid } | undefined)?.to
-  let latest = new Map<string, Bundle>()
   let status = statusLines(dir).flatMap((text) => limits(text, home('claude')))
-  for (
-    let b of [
-      ...status,
-      ...plans(dir, [...accounts, ...status.filter((b) => b.account)], fable),
-    ]
-  ) {
+  return [
+    ...status,
+    ...plans(dir, [...accounts, ...status.filter((b) => b.account)], fable),
+  ]
+}
+
+// A plan cache wins a tie with a status line.
+let latestOf = (rows: Bundle[]): Bundle[] => {
+  let latest = new Map<string, Bundle>()
+  for (let b of rows) {
     let before = limitOf(latest.get(b.entity.eid))
     latest.set(
       b.entity.eid,
@@ -222,28 +226,43 @@ export let cached = async (
   return [...latest.values()]
 }
 
-/** Keep each account's newest reading as rows, where it is newer than the
- * one kept. */
+/** The newest local Claude meters, including both windows in each plan cache. */
+export let cached = async (
+  g: Graph,
+  dir: string | undefined = usageDir(),
+): Promise<Bundle[]> => latestOf(await sources(g, dir))
+
+/** Keep each observed reading and update the account's latest reading. */
 export let read = async (
   g: Graph,
   dir: string | undefined = usageDir(),
-): Promise<void> => keep(g, await cached(g, dir))
+): Promise<void> => {
+  let rows = await sources(g, dir)
+  await keep(g, latestOf(rows), rateReadings(rows))
+}
 
-// Keep the readings among `rows` that are newer than the ones kept, with the
-// rows beside them.
-let keep = async (g: Graph, rows: Bundle[]): Promise<void> => {
+// Advance the latest rows without losing an older observation. Cached files
+// keep their original timestamp and are often read again before they change.
+let keep = async (
+  g: Graph,
+  rows: Bundle[],
+  history = rateReadings(rows),
+): Promise<void> => {
   let readings = rows.filter((b) => b.rate_limit)
   if (!readings.length) return
   let kept = new Map(
-    (await g.get(readings.map((b) => b.entity.eid), ['rate_limit']))
+    (await g.get([
+      ...new Set([...readings, ...history].map((b) => b.entity.eid)),
+    ], ['rate_limit', 'rate_reading']))
       .filter((r) => r).map((r) => [r!.entity.eid, r!]),
   )
   let newer = readings.flatMap((b) => {
     let rate_limit = patch(limitOf(kept.get(b.entity.eid)), limitOf(b))
     return Object.keys(rate_limit).length ? [{ ...b, rate_limit }] : []
   })
-  if (newer.length) {
-    await g.apply([...rows.filter((b) => !b.rate_limit), ...newer], {
+  let unseen = history.filter((b) => !kept.get(b.entity.eid)?.rate_reading)
+  if (newer.length || unseen.length) {
+    await g.apply([...rows.filter((b) => !b.rate_limit), ...newer, ...unseen], {
       trusted: true,
     })
   }

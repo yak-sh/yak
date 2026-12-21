@@ -8,7 +8,7 @@
  * @module
  */
 import type { Bundle, Eid, Graph } from '@yaks/graph'
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 import { argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
@@ -33,6 +33,16 @@ import {
   weekOf,
 } from './window.ts'
 import { dollars, label, percent, tokens } from './words.ts'
+import {
+  histories,
+  historyNote,
+  historyQuery,
+  historySpan,
+  observed,
+  pointOf,
+  spendIn,
+  stamp,
+} from './history.ts'
 
 export type { Billed, Use } from './use.ts'
 
@@ -182,6 +192,55 @@ export let perTask = async (
   ].join('\n')
 }
 
+// The history reads the same daily tallies as the page, never the requests.
+let historyReport = async (
+  g: Graph,
+  now: number,
+  since?: string,
+  until?: string,
+): Promise<string> => {
+  let span = historySpan(now, since, until)
+  if (span.start > span.end) return 'No hours in the requested span.'
+  let q = historyQuery(span.start, span.end)
+  let readings: Bundle[] = []
+  let last: Eid | undefined
+  for (;;) {
+    let page = await g.read(
+      line`${sub(q)} .order=entity.eid .limit=2000${
+        sub(last ? line` .after=${last}` : line``)
+      }`,
+    )
+    readings.push(...page)
+    if (page.length < 2000) break
+    last = page.at(-1)!.entity.eid
+  }
+  let [limits, days, providers] = await Promise.all([
+    g.read('.rate_limit .fields=rate_limit'),
+    tallies(g, dayOf(span.start), dayOf(span.end)),
+    names(g, 'provider'),
+  ])
+  let accounts = accountNames(
+    await g.read('.account .fields=account'),
+    providers,
+  )
+  let history = histories(readings, limits, days, accounts, span)
+  if (!history.length) {
+    return 'No weekly plan-meter readings in the requested span.'
+  }
+  return [
+    `Weekly plan history · ${stamp(span.start)} to ${stamp(span.end)} UTC`,
+    historyNote,
+    ...history.flatMap(({ name, hours }) => [
+      '',
+      name,
+      'UTC hour          Meter used  Tallied spend',
+      ...observed(hours).map((h) =>
+        `${stamp(h.at)}  ${pointOf(h).padStart(10)}  ${spendIn(h)}`
+      ),
+    ]),
+  ].join('\n')
+}
+
 /** A span's report, as text. */
 export let report = async (
   g: Graph,
@@ -192,12 +251,16 @@ export let report = async (
     now?: number
     plans?: boolean
     done?: boolean
+    history?: boolean
   } = {},
 ): Promise<string> => {
   if (o.done) {
     let { limits } = await plans(g)
     let [from, to] = span(limits, o.now ?? Date.now(), o.since, o.until)
     return perTask(g, from, to)
+  }
+  if (o.history && !o.plans) {
+    return historyReport(g, o.now ?? Date.now(), o.since, o.until)
   }
   let { spend: s, limits, rate, accounts, from, to } = await read(
     g,
@@ -408,6 +471,7 @@ export let runs = (host?: { config?: { person?: string } }): Runs => ({
         until: dayArg(a.until),
         top,
         plans: a.plans === true,
+        history: a.history === true,
         done: a.done === true,
       }),
     )

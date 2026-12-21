@@ -374,16 +374,20 @@ cache-write tokens, and dollars per web search (`web_search`). **Cost** (`cost`)
 is the dollars spent by one model request or tool call, with `reported` saying
 whether the provider supplied that amount. A **rate limit**
 (`rate_limit{provider, window, account, model, used, resets, at}`) is the latest
-reading of how much of a provider's plan a window has used; with a `model`, of a
-limit the plan sets on that model's requests alone, such as Claude's weekly cap
-on Fable. Whoever hears a provider say so reports it as a
+reading of how much of a provider's plan a window has used, keyed by account (or
+by provider when the account is unknown), window and optional model. With a
+`model` it measures a limit the plan sets on that model's requests alone, such
+as Claude's weekly cap on Fable. Whoever hears a provider say so reports it as a
 `Limit{provider, account, per, model, window, used, resets}` (a model on its
 `Reply.limits`, or on the `ModelError.limits` of a refusal). A reader that hears
 a limit on one model says `per: 'model'`, `metering(limits, model)` names the
 model the request asked, and `limitRows(limits, at)` gives the rows that keep
-them. `accountHome(runner, env)` is the directory of the account a CLI signs in
-with, `signingIn(runner, home, env)` the environment that signs it in with
-another, and `accountEid` its row.
+them. A **rate reading** (`rate_reading{limit, at, used, resets}`) is a
+timestamped observation of that rate limit. `rateReadings(rows)` derives the
+observation rows without changing the latest reading. Re-reading the same
+observation does not add another point. `accountHome(runner, env)` is the
+directory of the account a CLI signs in with, `signingIn(runner, home, env)` the
+environment that signs it in with another, and `accountEid` its row.
 
 ## Routing a default
 

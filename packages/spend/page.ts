@@ -30,6 +30,8 @@ import {
   unpricedRates,
 } from './window.ts'
 import { dollars, percent, tokens } from './words.ts'
+import { histories, historyQuery, historySpan } from './history.ts'
+import { MeterHistory } from './history-view.ts'
 
 let { Body, Cell, Heading, Row } = Table
 let sum = (ns: number[]) => ns.slice(0, 4).reduce((a, b) => a + b, 0)
@@ -394,6 +396,17 @@ export let Page = ({ io, got }: Props): JSX.Element => {
     ),
     waiting(got.limits, 'the plan limits') ??
       h(Limits, { io, limits, now, worth, unpriced }),
+    waiting(got.history, 'the plan history') ??
+      waiting(got.days, 'the tallies') ??
+      h(MeterHistory, {
+        history: histories(
+          got.history?.rows ?? [],
+          got.limits?.rows ?? [],
+          days,
+          names,
+          historySpan(now),
+        ),
+      }),
     waiting(got.days, 'the tallies') ??
       (Object.keys(week.plans).length
         ? h(Accounts, { io, s: week, before, rate, unpriced, names })
@@ -434,6 +447,10 @@ export let inspectViews: View[] = [
     asks: () => ({
       days: '.spend * .order=-spend.day .limit=21',
       limits: '.rate_limit *',
+      history: historyQuery(
+        historySpan(Date.now()).start,
+        Date.now() + 86_400_000,
+      ),
       providers: '.provider *',
       accounts: '.account *',
       models: '.model *',

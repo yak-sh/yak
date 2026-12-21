@@ -295,7 +295,9 @@ export let log = async (
   let open = held.part
   if (open) said.push([{ entries: [open.entry] }, open.line])
   let rows = said.flatMap(([one, line]) =>
-    imported(one, { session, line, stream }).filter((b) => !b.rate_limit)
+    imported(one, { session, line, stream }).filter((b) =>
+      !b.rate_limit && !b.rate_reading
+    )
   )
   if (got.pid != null) {
     rows.push({ entity: { eid: session }, [PROCESS]: { pid: got.pid } })

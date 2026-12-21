@@ -93,6 +93,7 @@ import {
   accountHome,
   exhausted,
   limitRows,
+  rateReadings,
   resetSaid,
   signingIn,
 } from '@yaks/model'
@@ -711,7 +712,10 @@ let rolloutLimits = async (
     let said = read(e)
     if (!said.limits?.length) continue
     let rows = limitRows(said.limits, said.at).filter((b) => b.rate_limit)
-    await g.apply(rows, { trusted: true, stamp: false })
+    await g.apply([...rows, ...rateReadings(rows)], {
+      trusted: true,
+      stamp: false,
+    })
     return
   }
 }

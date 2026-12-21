@@ -225,7 +225,7 @@ let settled = async (
         }
         return Object.keys(patch).length ? [{ ...b, rate_limit: patch }] : []
       }
-      if (b.entry ? b.ask : b.tool || b.provider || b.model) {
+      if (b.entry ? b.ask : b.tool || b.provider || b.model || b.rate_reading) {
         return there.has(eid) ? [] : [b]
       }
       return b.entry || !b.execution || there.has(eid) ? [b] : []
@@ -824,7 +824,9 @@ export let recount = async (
       // A line with nothing of its own to write is not written.
       (bundles, i) =>
         !!gone[i].length ||
-        bundles.some((b) => b.entry || b.rate_limit || b.fixed),
+        bundles.some((b) =>
+          b.entry || b.rate_limit || b.rate_reading || b.fixed
+        ),
     )
     let all = joined(
       lines.map((l, i) => ({ ...l, bundles: [...kept[i], ...gone[i]] })),
@@ -861,7 +863,7 @@ export let recount = async (
     let asked = made.filter((b) =>
       b.entry
         ? (b.ask && b.usage) || b.prompt_recall
-        : b.provider || b.model || b.rate_limit
+        : b.provider || b.model || b.rate_limit || b.rate_reading
     )
     run.push({ bundles: fold(asked, owed), at: said.at, line, said, made })
     size += raw.length

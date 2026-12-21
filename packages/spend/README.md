@@ -102,6 +102,13 @@ request arriving during the tally marks the day again.
   rankings are the page's, from one function (`breakdown`, ./breakdown.ts): the
   parts with their read, written, fresh and generated tokens, the sessions with
   their requests and tokens, the tasks, entries and models.
+- `yak spend show --history [since] [--until day]` reports up to 168 UTC hours
+  of weekly plan-meter readings, ending in the current hour by default. For each
+  account it shows the last observed percentage in each hour alongside dollars
+  tallied for its requests in that hour. The Spend page charts the same points
+  and has an expandable hourly table. Missing meter readings are not
+  interpolated. Dollars are model usage, not subscription charges, and are
+  marked when requests had no price.
 - `yak spend show --session S-2491` reports one session: its totals, its parts
   and models, and its requests in order, each with its model, account and tokens
   as paid, tallied by the same `tally` the days are.

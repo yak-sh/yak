@@ -84,6 +84,7 @@ import {
   PROVIDER,
   QUESTIONS,
   type Questions,
+  rateReadings,
   type Reply,
   type Request,
   RESPONSE,
@@ -842,7 +843,10 @@ let readings = async (
       ['provider'],
     )).filter((b) => b?.provider).map((b) => b!.entity.eid),
   )
-  return rows.filter((b) => b.rate_limit || !there.has(b.entity.eid))
+  return [
+    ...rows.filter((b) => b.rate_limit || !there.has(b.entity.eid)),
+    ...rateReadings(rows),
+  ]
 }
 
 // Exhausted transport/stall failures are operational incidents even when their

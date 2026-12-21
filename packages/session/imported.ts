@@ -6,7 +6,7 @@
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { toolEid } from '@yaks/tools/result'
-import { limitRows } from '@yaks/model'
+import { limitRows, rateReadings } from '@yaks/model'
 import type { Comps, Said } from './readers.ts'
 
 /** The entity a harness's call becomes, named by the harness's own id for it,
@@ -159,7 +159,8 @@ export let imported = (
     if (answers && execution) put({ entity: { eid: answers }, execution })
   })
   if (said.about) put({ entity: { eid: session }, ...said.about })
-  for (let b of limitRows(said.limits ?? [], said.at)) put(b)
+  let limits = limitRows(said.limits ?? [], said.at)
+  for (let b of [...limits, ...rateReadings(limits)]) put(b)
   return [...out.values()]
 }
 

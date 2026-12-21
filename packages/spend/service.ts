@@ -73,12 +73,20 @@ export let pass = async (
   // them by provider before each account had its own, is tallied again, so
   // its week reads in each account's shares too.
   let kept = await g.read(
-    line`.spend .spend.day>=${after(today, -8)} .fields=spend.day,spend.plans`,
+    line`.spend .spend.day>=${
+      after(today, -8)
+    } .fields=spend.day,spend.plans,spend.hours`,
   )
   for (let b of kept) {
-    let s = b.spend as { day: string; plans?: Record<Eid, unknown> }
+    let s = b.spend as {
+      day: string
+      plans?: Record<Eid, unknown>
+      hours?: unknown
+    }
     let byProvider = Object.keys(s.plans ?? {}).some((k) => PROVIDERS.has(k))
-    if ((!s.plans || byProvider) && s.day != today) await tally(s.day)
+    if ((!s.plans || byProvider || !s.hours) && s.day != today) {
+      await tally(s.day)
+    }
   }
   await read(g, o.usage)
   return [...unpriced]

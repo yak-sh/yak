@@ -251,6 +251,13 @@ test('Codex account readings keep the newest explicit paid overage flag', async 
     assertEquals(unknown.overage, false)
     assertEquals(unknown.overage_at, '2026-10-19T15:02:00.000Z')
     assertEquals(unknown.resets ?? null, null)
+    assertEquals(
+      (await graph.read(
+        '.rate_reading .fields=rate_reading.used .order=rate_reading.at',
+      ))
+        .map((b) => (b.rate_reading as Comp).used),
+      [1, 2, 4],
+    )
   } finally {
     Deno.removeSync(dir, { recursive: true })
   }
