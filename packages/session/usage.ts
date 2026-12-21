@@ -449,7 +449,7 @@ export let METERS: Record<string, Meter> = {
  * sign-in its CLI keeps reads them where it has not expired; else the
  * long-lived token its row names (`account.token`, revealed by `token`)
  * asks with a request, except while the last reading says the week is used
- * up and has not reset, so no request is sent past a limit. An account with
+ * up, has not reset and may be paid past, so no request can be paid for. An account with
  * neither, or whose provider does not answer, keeps its last reading; each
  * failure is returned, not thrown, so one account never stops another's.
  */
@@ -521,9 +521,11 @@ export let meter = async (
 }
 
 // Whether an account's last weekly reading says its week is used up and has
-// not reset, so a request would meet the limit.
+// not reset, and does not say usage past it is refused, so a request might
+// be paid for.
 let full = async (g: Graph, provider: Eid, account: Eid, now: number) => {
   let [row] = await g.get([limitEid(provider, 10080, account)], ['rate_limit'])
   let r = limitOf(row)
-  return Number(r.used) >= 100 && Date.parse(String(r.resets)) > now
+  return Number(r.used) >= 100 && Date.parse(String(r.resets)) > now &&
+    r.overage !== false
 }

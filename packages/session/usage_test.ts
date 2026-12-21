@@ -4,7 +4,7 @@ import { compose } from '@yaks/cli/host'
 import { link } from '@yaks/edge'
 import type { Bundle, Comp } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
-import { accountEid } from '@yaks/model'
+import { accountEid, limitEid } from '@yaks/model'
 import { cached, meter, read } from './usage.ts'
 
 test("each account's newest status-line reading is kept as its own", async () => {
@@ -130,6 +130,7 @@ test("each account's provider is asked for its meters without a session", async 
             headers: {
               'anthropic-ratelimit-unified-7d-utilization': '1.0',
               'anthropic-ratelimit-unified-7d-reset': '1798333200',
+              'anthropic-ratelimit-unified-overage-status': overage,
             },
           })
           : Response.json({
@@ -143,6 +144,7 @@ test("each account's provider is asked for its meters without a session", async 
           }),
       )
     }) as typeof fetch
+    let overage = 'allowed'
     let token = (c: string) => Promise.resolve(c == kept ? 'long' : undefined)
     equal(await meter(graph, get, now, undefined, token), [])
     // The expired Claude sign-in asks with its long-lived token; the missing
@@ -162,10 +164,19 @@ test("each account's provider is asked for its meters without a session", async 
       [accountEid(homes.codex)]: 1,
       [accountEid(homes.claude)]: 100,
     })
-    // A week used up and not yet reset sends no request past its limit.
+    // A week used up, not yet reset and payable past sends no request.
     asked = []
     await meter(graph, get, now, undefined, token)
     equal(asked, ['https://chatgpt.com/backend-api/wham/usage a'])
+    // Where usage past the limit is refused, a request costs nothing.
+    overage = 'rejected'
+    await graph.apply([{
+      entity: { eid: limitEid(claude, 10080, accountEid(homes.claude)) },
+      rate_limit: { overage: false },
+    }], { trusted: true })
+    asked = []
+    await meter(graph, get, now, undefined, token)
+    equal(asked.length, 2)
     let failing = (() =>
       Promise.resolve(new Response('', { status: 500 }))) as typeof fetch
     equal((await meter(graph, failing, now)).map((f) => f.account), [
