@@ -1214,6 +1214,17 @@ export let syncOf = (v: Vocab, comp: string): Sync =>
 // The scalars declared `"type": "string"`.
 let STRINGS: (Scalar | undefined)[] = ['text', 'time', 'url', 'query', 'json']
 
+// An ISO 8601 timestamp, with a zone or offset, as the one form a time column
+// holds (`2026-12-21T23:00:00.000Z`), so a stored stamp orders and compares
+// lexically against what a query's time phrase resolves to.
+let STAMP =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i
+let instant = (s: string): string => {
+  if (!STAMP.test(s)) return s
+  let ms = Date.parse(s)
+  return Number.isNaN(ms) ? s : new Date(ms).toISOString()
+}
+
 /**
  * A patch with each string property's value cast to a string: a number or a
  * boolean becomes its text, an object or an array its JSON text, and a null
@@ -1231,7 +1242,11 @@ export let cast = (
   let out: Record<string, unknown> = {}
   for (let k of Object.keys(patch)) {
     let val = patch[k]
-    let c = val == null || typeof val == 'string' ? undefined : v.prop(comp, k)
+    if (typeof val == 'string') {
+      out[k] = v.prop(comp, k)?.scalar == 'time' ? instant(val) : val
+      continue
+    }
+    let c = val == null ? undefined : v.prop(comp, k)
     let text = c &&
       (c.category == 'enum' ||
         (c.category == 'scalar' && STRINGS.includes(c.scalar)))

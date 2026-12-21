@@ -544,6 +544,31 @@ test('a string property casts what it is sent to a string', () => {
   assertEquals(cast(w, 'note', { text: null }), { text: null })
 })
 
+test('a time property holds a timestamp as its UTC instant', () => {
+  let w = loadVocab({
+    $defs: {
+      meeting: {
+        component: true,
+        properties: {
+          starts: { type: 'string', format: 'date-time' },
+          place: { type: 'string' },
+        },
+      },
+    },
+  })
+  assertEquals(
+    cast(w, 'meeting', {
+      starts: '2026-12-21T18:00:00-05:00',
+      place: '2026-12-21T18:00:00-05:00',
+    }),
+    {
+      starts: '2026-12-21T23:00:00.000Z',
+      place: '2026-12-21T18:00:00-05:00',
+    },
+  )
+  assertEquals(cast(w, 'meeting', { starts: 'soon' }), { starts: 'soon' })
+})
+
 test('number and priority properties refuse non-finite values', () => {
   for (let format of [undefined, 'priority']) {
     let w = loadVocab({

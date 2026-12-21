@@ -15,7 +15,7 @@ import { effects as pool } from '@yaks/effects'
 import { heard, pinnacle } from './mod.ts'
 
 let FROM = '+12695550100', TO = '+12695550142'
-let at = '2026-11-05T12:00:00Z'
+let at = '2026-11-05T12:00:00.000Z'
 let input = { to: TO, text: 'Tuesday works.' }
 let posted: Request[] = []
 let response = () => Response.json({ messageId: 'msg_1' })

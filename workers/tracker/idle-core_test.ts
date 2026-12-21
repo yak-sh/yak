@@ -98,7 +98,7 @@ test('tracker idle drain preserves a recorded retry until its backoff is due', a
   equal(waiting.notified(), 0)
   let [row] = waiting.storage.get(['retry'])
   equal((row.effect as Comp)?.attempts, 1)
-  equal((row.effect as Comp)?.next, '9999-01-01T00:00:00Z')
+  equal((row.effect as Comp)?.next, '9999-01-01T00:00:00.000Z')
 })
 
 test('tracker restart finishes a due recorded retry without distributed claims', () => {

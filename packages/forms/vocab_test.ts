@@ -10,7 +10,7 @@ import { formsDoc } from './vocab.ts'
 
 let vocab = loadVocab([kernelDoc, formsDoc])
 let g = graph({ vocab, storage: ram(vocab) })
-let at = '2026-11-08T12:00:00Z'
+let at = '2026-11-08T12:00:00.000Z'
 await g.apply([
   { entity: { eid: 'form' }, form: { capacity: 3 } },
   {

@@ -133,7 +133,7 @@ test('a referenced hero owner completes once, in either hook order', async () =>
     await f.apply(person, mark())
     let done = (await f.read()).completed
     assertEquals(done, {
-      at: '2026-10-02T00:00:00Z',
+      at: '2026-10-02T00:00:00.000Z',
       by: person.by,
       via: person.via,
     })
@@ -155,7 +155,7 @@ test('only an unbylined hero belongs to its browser', async () => {
   let f = await fixture()
   await f.apply(guest, mark('guest-request'))
   assertEquals((await f.read('guest-request')).completed, {
-    at: '2026-10-02T00:00:00Z',
+    at: '2026-10-02T00:00:00.000Z',
     via: guest.via,
   })
   for (
@@ -278,7 +278,7 @@ test('a completion does not accept client stamps, and the server stamps it', asy
   assertEquals((await f.read()).completed, undefined)
   await f.apply(person, mark())
   assertEquals((await f.read()).completed, {
-    at: '2026-10-02T00:00:00Z',
+    at: '2026-10-02T00:00:00.000Z',
     by: person.by,
     via: person.via,
   })
@@ -304,7 +304,7 @@ let current = await passed()
 test('companion permission follows the target current ownership', async () => {
   await current.apply(next, mark())
   assertEquals((await current.read()).completed, {
-    at: '2026-10-02T00:00:00Z',
+    at: '2026-10-02T00:00:00.000Z',
     ...next,
   })
 })
