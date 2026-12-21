@@ -65,6 +65,9 @@ export let operatorCorner = (
   frame.className = 'Frame'
   frame.title = 'Chat with the Operator'
   frame.referrerPolicy = 'no-referrer'
+  // The chat's voice call hears the person and may see their camera or
+  // screen (./operator-voice-browser.ts).
+  frame.allow = 'microphone; camera; display-capture'
   frame.setAttribute(
     'sandbox',
     'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox',

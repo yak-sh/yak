@@ -52,29 +52,44 @@ test('the browser call uses the Operator socket with only the kernel’s vouch',
   equal(request.headers.has('x-yak-call'), false)
 })
 
-test('beside a tab in the extension, the panel calls by voice; an app’s panel does not', async () => {
+test('a panel calls by voice, an app’s about its app, and only for a writer', async () => {
+  let received: Request[] = []
   let env = {
     BUILDER: {
       idFromName: (id: string) => id,
       get: () => ({
-        fetch: () => Promise.resolve(new Response(null, { status: 204 })),
+        fetch: (req: Request) => {
+          received.push(req)
+          return Promise.resolve(new Response(null, { status: 204 }))
+        },
       }),
     },
   } as unknown as Env
-  let ask = async (panel: Parameters<typeof operatorAnswer>[4]) =>
+  let ask = async (
+    panel: Parameters<typeof operatorAnswer>[4],
+    query = '?voice=1&rtc=',
+    role: 'owner' | 'viewer' = 'owner',
+  ) =>
     (await operatorAnswer(
-      new Request('https://yaks.app/_operator-panel?voice=1', {
+      new Request('https://yaks.app/_operator-panel' + query, {
         headers: { origin: 'https://yaks.app', upgrade: 'websocket' },
       }),
       env,
       space,
-      { person, role: 'owner' },
+      { person, role },
       panel,
     ))?.status
-  let origin = 'chrome-extension://' + 'a'.repeat(32)
-  equal(await ask({ origin, lent: true }), 204)
+  let lent = {
+    origin: 'chrome-extension://' + 'a'.repeat(32),
+    lent: true as const,
+  }
+  let music = { origin: 'https://choir.yaks.app', app: 'music' }
+  equal(await ask(lent), 204)
+  equal(await ask(music), 204)
+  equal(await ask(music, '?voice=1', 'viewer'), 403)
+  equal(await ask(music, '?voice=1&app=other'), undefined)
   equal(
-    await ask({ origin: 'https://choir.yaks.app', app: 'music' }),
-    undefined,
+    received.map((r) => new URL(r.url).searchParams.get('app')),
+    [null, 'music'],
   )
 })

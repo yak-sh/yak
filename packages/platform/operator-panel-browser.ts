@@ -97,7 +97,7 @@ type Talk = {
 
 export type PanelParts = {
   words: VocabDoc[]
-  /** voice beside a tab in the yaks.app extension
+  /** the voice call, where the panel offers one
    * (./operator-voice-browser.ts) */
   voice?: {
     mount: typeof mountVoice
@@ -688,8 +688,8 @@ export let mountPanel = (
     link.lastChild!.textContent = title
   })
   if (unlink) signal.signal.addEventListener('abort', unlink, { once: true })
-  // Voice beside a tab in the extension: the call bears the ticket, and the
-  // page goes with what the person says. Chrome asks for the microphone only
+  // The voice call bears the ticket, and the page goes with what the person
+  // says. Beside a tab in the extension, Chrome asks for the microphone only
   // in a tab, so a refusal asks the extension to open one that asks.
   voice?.mount(ask.querySelector('[data-voice]'), {
     at: `${at}?voice=1`,
@@ -697,7 +697,7 @@ export let mountPanel = (
     style: voice.style,
     protocols: protocols(ticket),
     page: () => page,
-    denied: () => post('microphone'),
+    ...panel.lent ? { denied: () => post('microphone') } : {},
   }, signal.signal)
   showImages()
   box.hidden = false

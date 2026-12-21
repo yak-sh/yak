@@ -19,6 +19,7 @@ export let ALLOWED = [
   'camera',
   'clipboard-read',
   'clipboard-write',
+  'display-capture',
   'fullscreen',
   'geolocation',
   'microphone',

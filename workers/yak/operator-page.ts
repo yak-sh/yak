@@ -449,6 +449,11 @@ let aboutOf = (said: string | null) => {
  * is a browser extension (`lent`). */
 export type Panelled = { app?: string; origin: string; lent?: true }
 
+/** Whether `who` may call the Operator by voice: a signed-in writer of the
+ * space, not a guest's or a visit's. */
+let calls = (who: Who) =>
+  !!who.person && writes(who.role) && !who.guest && !who.visit
+
 export let operatorAnswer = async (
   req: globalThis.Request,
   env: Env,
@@ -479,8 +484,8 @@ export let operatorAnswer = async (
     if (part) await operatorDoor(env, space, who, 'turn-timing', part)
     return empty
   }
-  // A panel reads its conversation and attachments and sends; beside a tab
-  // in the extension, it also calls by voice.
+  // A panel reads its conversation and attachments, sends, and calls by
+  // voice.
   if (
     panel && !(req.method == 'GET' &&
         (q.has('talk') &&
@@ -491,8 +496,8 @@ export let operatorAnswer = async (
             [...q.keys()].every((key) =>
               ['attachment', 'file'].includes(key)
             ) ||
-          panel.lent && [...q.keys()].every((key) => key == 'voice') &&
-            q.has('voice')) ||
+          q.has('voice') &&
+            [...q.keys()].every((key) => ['voice', 'rtc'].includes(key))) ||
       req.method == 'POST' && (!q.size || q.size == 1 && q.has('retry')))
   ) return undefined
   // A conversation's address from before the chat app (`?open=`), sent on
@@ -724,13 +729,12 @@ export let operatorAnswer = async (
         status: 426,
       })
     }
-    if (
-      req.headers.get('origin') != url.origin ||
-      !who.person || !writes(who.role) || who.guest || who.visit
-    ) {
+    if (req.headers.get('origin') != url.origin || !calls(who)) {
       return new Response(null, { status: 403 })
     }
-    return socketTo(env, space, req, who, '/operator/voice' + url.search)
+    // An app's panel calls about its app, which its ticket names.
+    if (panel?.app) q.set('app', panel.app)
+    return socketTo(env, space, req, who, '/operator/voice?' + q)
   }
   // A page loaded before its store's door (operator-api.ts) reads and writes
   // its drafts and archive marks here, until T-165931.
@@ -2119,8 +2123,7 @@ export let panelPage = async (
     ...askingAt(env, space, here),
     at: PANEL,
     inline: true,
-    // The panel calls only where it is lent (`mountVoice` below).
-    voice: lent,
+    voice: calls(who),
     ...app
       ? {
         app: { slug: app.slug, title: app.title },
@@ -2155,7 +2158,7 @@ export let panelPage = async (
         ? `No messages about ${app.title} yet.`
         : `Ask ${space.operator} about the page you’re on.`,
       chat: here,
-      composer: lent
+      composer: asking.voice
         ? [
           h(Ask, { asking, place }),
           h(VoiceControls, { operator: space.operator }),
@@ -2175,7 +2178,7 @@ import { browserDrafts, dates, mountAsk, mountTalk } from ${
     }
 import words from ${script(asset(env, '_words.js'))}
 ${
-      lent
+      asking.voice
         ? `import { mountVoice, voicePage } from ${
           script(asset(env, 'voice.js'))
         }`
@@ -2185,7 +2188,7 @@ history.replaceState(null, '', ${script(PANEL)})
 mountPanel(${
       script(given)
     }, { browserDrafts, dates, mountAsk, mountTalk, words, ${
-      lent
+      asking.voice
         ? `voice: { mount: mountVoice, page: voicePage, worklet: ${
           script(asset(env, '_operator-mic.js'))
         }, style: ${script(asset(env, '_operator-voice.css'))} }`
