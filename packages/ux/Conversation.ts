@@ -740,8 +740,8 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
         (reserveActivity || now != null || activity.length > 0) && h(
           Transcript.Activity,
           {},
-          now == null ? null : h(Transcript.Status, { role: 'status' }, now),
           activityRows(lines, visible),
+          now == null ? null : h(Transcript.Status, { role: 'status' }, now),
         ),
         away
           ? h(

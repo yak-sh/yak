@@ -1003,3 +1003,16 @@ test('words typed in the middle of a draft keep their place and caret as its syn
   await s.land()
   equal(shows(), ['Hi. Find me now the recipe, please', 15])
 })
+
+test('a running helper stays in the conversation above new messages and the working status', () => {
+  using p = page()
+  let helper = { id: 'helper', node: 'Working helper' }
+  let step = { id: 'step', node: 'Reading', transient: true }
+  p.draw([lines(1)[0], helper, step], 'Thinking…')
+  p.draw([lines(1)[0], helper, lines(1, 1)[0], step], 'Thinking…')
+  let conversation = p.root.querySelector('.Transcript')!
+  let text = conversation.textContent!
+  equal(text.indexOf('Working helper') < text.indexOf('line 1'), true)
+  equal(text.indexOf('line 1') < text.indexOf('Reading'), true)
+  equal(text.indexOf('Reading') < text.indexOf('Thinking…'), true)
+})

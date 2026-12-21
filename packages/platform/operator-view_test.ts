@@ -17,7 +17,7 @@ import {
 } from './operator-view.ts'
 import { channelMove } from './channel-move.ts'
 import { chatMarks } from './operator-replies.ts'
-import { drawLines } from './operator-draw.ts'
+import { drawLines, lines as conversationLines, put } from './operator-draw.ts'
 
 let error =
   '400 {"type":"error","error":{"type":"invalid_request_error","message":"tools.26.custom.input_schema: input_schema does not support oneOf"}}'
@@ -542,4 +542,43 @@ test('a deferred reply tells the person what the Operator is waiting on until th
   assertStringIncludes(waiting('machine'), 'machine reconnects')
   assertStringIncludes(waiting('funds'), 'space has funds')
   assert(!waiting('funds', true).includes('funds'))
+})
+
+test('a helper card stays where its call started it as replies arrive', () => {
+  let call = entry('call-helper', 2, { call: { to: 'tool', args: {} } })
+  let reply = entry('reply-after', 3, { content: { body: 'Next' }, output: {} })
+  let helper = {
+    call: 'call-helper',
+    entries: [],
+    line: {
+      session: 'child',
+      title: 'Work',
+      standing: 'running' as const,
+      step: 'Thinking',
+      since: '2026-12-21T00:00:00Z',
+    },
+  }
+  let drawn = conversationLines([call, reply], names, { helpers: [helper] })
+  let card = drawn.findIndex((l) => l.is == 'helper')
+  let after = drawn.findIndex((l) => l.id == 'reply-after')
+  assert(card >= 0 && after > card)
+  let held = [{ id: 'call' }, { id: 'helper', live: true }]
+  assertEquals(put(held, { id: 'reply' }).map((l) => l.id), [
+    'call',
+    'helper',
+    'reply',
+  ])
+})
+
+test('a late helper update enters at its call rather than after newer replies', () => {
+  let held: { id: string; seq: number; is?: string; live?: boolean }[] = [
+    { id: 'call', seq: 2 },
+    { id: 'reply', seq: 3 },
+  ]
+  let helper = { id: 'helper', seq: 2, is: 'helper', live: true }
+  assertEquals(put(held, helper).map((l) => l.id), ['call', 'helper', 'reply'])
+  assertEquals(
+    put(put(held, helper), { ...helper, live: false }).map((l) => l.id),
+    ['call', 'helper', 'reply'],
+  )
 })

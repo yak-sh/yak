@@ -113,8 +113,7 @@ export type Line = {
   of?: string[]
   uses: string[]
   is?: 'step' | 'notice' | 'theirs' | 'helper'
-  /** a helper's row while the helper works: it stays under the newest line
-   * of its turn as more of the turn comes (`put`) */
+  /** a helper's row while the helper works */
   live?: boolean
   /** a step's tone: under way, or failed */
   tone?: Tone
@@ -248,9 +247,6 @@ export let input = (b: Bundle, body: string, kept?: Kept, room?: string) => {
 let LEGACY = /^child [0-9a-f-]{36} (settled|failed|stopped)\n/
 export let told = (b: Bundle, body: string) =>
   !b.result && (b.delivery || LEGACY.test(body))
-// Where a helper's end is told: its report, or its stop.
-let ended = (b: Bundle) =>
-  told(b, String(comp(b, 'content')?.body ?? '')) || !!b.operator_stopped
 // A helper's report, opening on what it said, and where its page opens
 // (`Heard.opens`), on every step it took to get there.
 let helper = (
@@ -971,14 +967,7 @@ let drawing = (
   }
   let gather = (run: Line[]) =>
     gathered(run, frame, (l) => framing.get(l.id) ?? [])
-  // Each helper a step here started, as its row at the end of the turn that
-  // started it: before the next words the turn did not write (the person's,
-  // a call's caller's, a helper's end).
-  let turns = (l: Line | Fold) => {
-    if ('nodes' in l) return true
-    let b = byId.get(l.id)
-    return !!b && (theirs(b) || ended(b))
-  }
+  // Each helper stays immediately after the step that started it.
   for (let one of helpers) {
     let call = byId.get(one.call ?? '')
     let line = call && helperRow(one, call, view, beside)
@@ -987,8 +976,12 @@ let drawing = (
       'nodes' in l ? l.of.includes(one.call!) : l.id == one.call
     )
     if (at < 0) continue
-    let end = drawn.findIndex((l, i) => i > at && turns(l))
-    drawn.splice(end < 0 ? drawn.length : end, 0, line)
+    // Keep helpers started by the same call in their original order.
+    while (
+      drawn[at + 1] && !('nodes' in drawn[at + 1]) &&
+      (drawn[at + 1] as Line).is == 'helper'
+    ) at++
+    drawn.splice(at + 1, 0, line)
   }
   return {
     gather,
@@ -1578,9 +1571,8 @@ export type Sending = {
 /**
  * The lines a page holds once `line` came, by id: in its own place, or in
  * the place of the first line it now draws (a step a run of steps took in),
- * else after the others; but a line of the turn (anything but the person's
- * own words, `theirs`) goes above the live lines that end them, so a
- * helper's row stays under its turn's newest reply while it works. The web
+ * else after the others. A helper stays where it was first put, even while
+ * it works. The web
  * page (operator-talk.ts `heard`) and the iOS app put lines alike.
  *
  * ```ts
@@ -1589,16 +1581,24 @@ export type Sending = {
  * type Held = { id: string; of?: string[]; live?: boolean }
  * let held: Held[] = [{ id: 'ask' }, { id: 'row', live: true }]
  * let ids = (ls: { id: string }[]) => ls.map((l) => l.id)
- * equal(ids(put(held, { id: 'reply' })), ['ask', 'reply', 'row'])
+ * equal(ids(put(held, { id: 'reply' })), ['ask', 'row', 'reply'])
  * equal(ids(put(held, { id: 'you' }, true)), ['ask', 'row', 'you'])
  * equal(ids(put(held, { id: 'run', of: ['ask'] })), ['run', 'row'])
  * equal(ids(put<Held>([{ id: 'row' }], { id: 'reply' })), ['row', 'reply'])
  * ```
  */
-export let put = <T extends { id: string; of?: string[]; live?: boolean }>(
+export let put = <
+  T extends {
+    id: string
+    of?: string[]
+    live?: boolean
+    seq?: number
+    is?: string
+  },
+>(
   held: T[],
   line: T,
-  theirs = false,
+  _theirs = false,
 ): T[] => {
   let stands = standsFor(line)
   let taken = (l: T) => l.id != line.id && stands(l.id)
@@ -1606,8 +1606,10 @@ export let put = <T extends { id: string; of?: string[]; live?: boolean }>(
   let next = [...held]
   if (at >= 0) next[at] = line
   else {
-    at = next.length
-    while (!theirs && !line.live && at > 0 && next[at - 1].live) at--
+    at = line.is == 'helper' && line.seq != null
+      ? next.findIndex((l) => l.seq != null && l.seq > line.seq!)
+      : -1
+    if (at < 0) at = next.length
     next.splice(at, 0, line)
   }
   return next.filter((l, i) => i == at || !taken(l))

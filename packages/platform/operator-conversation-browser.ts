@@ -91,7 +91,7 @@ export let parsed = (at: ParentNode): Held | null => {
       html: r.querySelector(':scope > .Transcript_Content')?.innerHTML ??
         r.innerHTML,
       ...r.querySelector('.Transcript_Bubble') ? { mine: true } : {},
-      // a helper's row while the helper works (operator-draw.ts `put`)
+      // a helper's row while the helper works
       ...r.querySelector('.Transcript_Entry-helper [data-going]')
         ? { live: true }
         : {},
@@ -284,7 +284,7 @@ export let mountTalk = (
         chat,
         at,
         seq,
-        transient: live || transient,
+        transient,
         ...live ? { live } : {},
       }
       let uses = line.uses ??

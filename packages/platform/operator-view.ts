@@ -760,7 +760,7 @@ export let talk = (
           of,
           at,
           seq,
-          transient: live || tone == 'on',
+          transient: tone == 'on',
           ...live ? { live } : {},
           ...is ? { is } : {},
         })),
