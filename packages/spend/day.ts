@@ -51,7 +51,8 @@ export let plansOf = (providers: Bundle[], key = false): Map<Eid, Runner> => {
  * The account whose plan a request billed against: the account its
  * transcript is in, which `paths` says where each file of this computer is
  * and `homes` where each account keeps its own; else, for one the native
- * harness sent, the account the CLI of its `using` provider signs in with
+ * harness sent, the account its `using` names, which the step signed in
+ * with, else the account the CLI of its `using` provider signs in with
  * here. A managed run's transcript is its command's output, kept in no
  * account's home, so its requests bill the account of the provider its
  * session asked for: of the session's requests in `asked`, each the entry
@@ -78,6 +79,7 @@ export let plansOf = (providers: Bundle[], key = false): Map<Eid, Runner> => {
  * equal(plan({ ...r, using: { provider: p('openai') } }), accountEid(home('codex')!))
  * equal(planOf(plans(true))({ ...r, using: { provider: p('openai') } }), undefined)
  * equal(plan({ ...r, using: { provider: p('openrouter') } }), undefined)
+ * equal(plan({ ...r, using: { provider: p('claude'), account: 'j' } }), 'j')
  *
  * let asked = new Map([['s', [[1, p('claude')], [9, p('openrouter')]] as [number, string][]]])
  * let run = planOf(plans(), new Map([['o', '/u/.tasks/processes/s.out']]), homes, asked)
@@ -98,8 +100,9 @@ export let planOf = (
       : undefined
     return dir && accountEid(dir)
   }
-  let served = str(comp(b, 'using').provider)
-  if (served) return signed(served)
+  let { account, provider } = comp(b, 'using')
+  if (account) return str(account)
+  if (provider) return signed(str(provider))
   let source = paths.get(str(comp(b, 'lines').file)) ?? ''
   let kept = [...homes].find(([dir]) => source.startsWith(`${dir}/`))?.[1]
   if (kept) return kept
