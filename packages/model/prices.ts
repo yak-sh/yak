@@ -39,6 +39,30 @@ let listed = <T>(list: Record<string, T>, name: string): T | undefined => {
  */
 export let listPrice = (name: string): Price | undefined => listed(PRICES, name)
 
+// A family selector (`astra`) is a model row too, one that follows the
+// family's newest release, so it is called by the family's name.
+let SELECTORS: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    astra: 'Astra',
+    sol: 'Sol',
+    terra: 'Terra',
+    luna: 'Luna',
+    'claude-opus': 'Opus',
+    'claude-sonnet': 'Sonnet',
+    'claude-haiku': 'Haiku',
+    'claude-fable': 'Fable',
+    gemini: 'Gemini',
+    'gemini-carbon': 'Gemini Carbon',
+    'gemini-neon': 'Gemini Neon',
+    'gemini-hydrogen': 'Gemini Hydrogen',
+    'nano-banana': 'Nano Banana',
+    veo: 'Veo',
+    'veo-fast': 'Veo Fast',
+    'veo-lite': 'Veo Lite',
+    'gpt-image': 'GPT Image',
+  }),
+)
+
 /**
  * What the table calls the model a request names, its window said after it,
  * if the table holds it.
@@ -50,11 +74,12 @@ export let listPrice = (name: string): Price | undefined => listed(PRICES, name)
  * assertEquals(listLabel('claude-sonnet-5-5'), 'Sonnet 5.5')
  * assertEquals(listLabel('claude-opus-4-8[1m]'), 'Opus 4.8 1M')
  * assertEquals(listLabel('gpt-6.2-sol'), 'GPT-6.2 Sol')
+ * assertEquals(listLabel('astra'), 'Astra')
  * assertEquals(listLabel('no-such-model'), undefined)
  * ```
  */
 export let listLabel = (name: string): string | undefined => {
-  let label = listed(LABELS, name)
+  let label = listed(LABELS, name) ?? SELECTORS[name]
   let window = name.match(/\[([^\]]*)\]$/)?.[1]
   return label && (window ? `${label} ${window.toUpperCase()}` : label)
 }
