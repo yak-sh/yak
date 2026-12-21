@@ -3,11 +3,10 @@ import { mint } from '@yaks/graph'
 import { act, actNow } from '@yaks/react/testing'
 import { cleanup, clock, equal, lend, ok, test } from '@yaks/testing'
 import { bindFeedback } from './browser.ts'
-import type { Recipient } from './routing.ts'
 
 let screenshot = 'data:image/jpeg;base64,/9j/2Q=='
 let trail = ['page: /menu', 'click: Save']
-let setup = async (api = '', to?: Recipient) => {
+let setup = async (api = '') => {
   let { document, Event } = parseHTML(
     '<html><body><section></section></body></html>',
   )
@@ -26,7 +25,6 @@ let setup = async (api = '', to?: Recipient) => {
   let responses: Response[] = [Response.json({ ...answer, receipt })]
   let support = bindFeedback({
     api,
-    to,
     pane,
     capture: () => Promise.resolve({ trail, screenshot }),
     clock: time,
@@ -52,14 +50,8 @@ let setup = async (api = '', to?: Recipient) => {
   return { pane, calls, receipt, support, time, field, send, answer, responses }
 }
 
-test('feedback previews the page, sends it to the app and follows replies in the same private thread', async () => {
-  let p = await setup('/menu/', {
-    app: 'Menu',
-    space: 'Locust Grove',
-    operator: 'Nova',
-  })
-  ok(p.pane.textContent!.includes('Feedback about Menu'))
-  ok(p.pane.textContent!.includes('goes to Nova, Locust Grove’s Operator.'))
+test('feedback previews the page, sends it and follows replies in the same private thread', async () => {
+  let p = await setup('/menu/')
   equal(p.pane.querySelector('img')?.getAttribute('src'), screenshot)
   ok(p.pane.textContent!.includes('click: Save'))
   await p.send('Save is stuck')
@@ -69,7 +61,7 @@ test('feedback previews the page, sends it to the app and follows replies in the
     screenshot,
   }]])
   ok(p.pane.textContent!.includes('Received'))
-  ok(p.pane.textContent!.includes('Nova'))
+  ok(p.pane.textContent!.includes('yaks.app'))
   equal(p.field().value, '')
   p.answer.messages.push({
     message: mint(),

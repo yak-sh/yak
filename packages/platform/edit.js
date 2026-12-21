@@ -1,4 +1,4 @@
-// yaks.app's side-car. Signed-in readers can give feedback. A member who may
+// yaks.app's side-car. A member who may
 // write the app also gets the yak, the pencil that turns edit
 // mode on, the person's friends, the gift that adds one and the Operator's
 // chat (app-sidecar.ts, at the app's
@@ -10,8 +10,7 @@
 // whether the pencil sends changes for review (`data-yak-propose`),
 // where a save's time is sent (`data-yak-interaction`), where the app's
 // own `api/` is when it is not under the mount (`data-yak-api`): the home
-// app's at yaks.app, whose `/api/` is the platform's, and the names its
-// feedback goes to (`data-yak-app`, `data-yak-space`, `data-operator-name`).
+// app's at yaks.app, whose `/api/` is the platform's.
 ;(() => {
   // One side-car to a document, however many copies of this script run (a
   // page naming it from two releases).
@@ -69,11 +68,6 @@
           version,
           editable,
           propose,
-          to: {
-            app: script?.dataset.yakApp,
-            space: script?.dataset.yakSpace,
-            operator: script?.dataset.operatorName,
-          },
         })
       },
     ).catch((error) => {

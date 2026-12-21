@@ -14,7 +14,6 @@
  *
  * @module
  */
-import { feedbackCorner } from './feedback-corner.ts'
 import { type Bound, type Change, sidecar } from '@yaks/ux/sidecar'
 export { prepareSidecarFold } from '@yaks/ux/sidecar-fold'
 import { tips } from '@yaks/ui/parts'
@@ -26,14 +25,13 @@ import { redacted } from '@yaks/tracker/report'
 import { friendsCorner } from './friends-corner.ts'
 import { FRIENDS_TAB } from './friends-pane.ts'
 import type { PageContext } from './operator-panel.ts'
-import type { Recipient } from '@yaks/feedback/routing'
 
 /** The tab that turns edit mode on and off. */
 export let EDIT = 'edit'
 
 /** Where the side-car stands and what its tag said: the app's mount, its
  * own `api/`, the Operator's chat for it, where a save's time is sent, the
- * release the page is, and the names its feedback goes to. */
+ * release the page is. */
 export type Opening = {
   root: ShadowRoot
   host: HTMLElement
@@ -44,7 +42,6 @@ export type Opening = {
   propose?: boolean
   report?: string
   version: () => string | undefined
-  to?: Recipient
 }
 
 /** Keep the side-car drawn in `root` moving: its chat, its friends, edit
@@ -62,7 +59,6 @@ export let appSidecar = (o: Opening) => {
   let side = sidecar(car)
   // On a draft's frame page the draft draws itself (./draft-frame-browser.ts).
   let framed = draftFrameOf(doc)
-  feedbackCorner(car, api == at ? api : '', undefined, o.to)
   let chat = car.querySelector<HTMLElement>(`[data-item="${CHAT}"]`)!
   let pane = car.querySelector<HTMLElement>(`[data-pane="${CHAT}"]`)!
   let yak = car.querySelector<HTMLImageElement>('.Sidecar_Mark')

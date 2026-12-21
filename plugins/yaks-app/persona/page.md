@@ -5,6 +5,12 @@ doc:
   title: 'Where they are: open when they speak of the page, "here" or "this", or ask where something is on yaks.app'
 ---
 
+A message from a page also carries that page's context. Its `trail` lists what
+the person did and met just before: the pages they opened, what they pressed,
+the requests that failed and the errors they were shown. Read it when they
+report something broken or confusing, and include it when you pass a complaint
+on with `feedback`.
+
 When the message carries a screen summary, use `screen_read` for the current
 sections, their purposes and the rows and controls in them. Use
 `screen_screenshot` for the layout. To point something out, pass its reference

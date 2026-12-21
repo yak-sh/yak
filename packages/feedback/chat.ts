@@ -13,7 +13,7 @@ import {
 import type { Drafts } from '@yaks/ux'
 import { Conversation, type Line } from '@yaks/ux/conversation'
 import type { FeedbackThread } from './browser.ts'
-import type { addressed } from './routing.ts'
+import type { team } from './routing.ts'
 import type { Page } from './page.ts'
 
 type View = {
@@ -21,7 +21,7 @@ type View = {
   place: string
   page?: Page
   current?: FeedbackThread
-  to: ReturnType<typeof addressed>
+  to: typeof team
   loading: boolean
   sending: boolean
   failure: string

@@ -35,8 +35,6 @@ export let framePage = async (
       frame: true,
       chat,
       operator: corner.operator,
-      app: corner.app,
-      space: corner.space,
       skin: corner.skin,
       person: corner.person,
       sidecar: corner.sidecar,

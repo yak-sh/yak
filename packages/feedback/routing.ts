@@ -1,6 +1,5 @@
 /** Routing an app visitor's feedback and the replies to it. @module */
 
-import { possessive } from '@yaks/text'
 import type { Page } from './page.ts'
 
 type Origin = {
@@ -82,65 +81,19 @@ export let pageLines = (
   ...page.screenshot ? [`Screenshot: ${address(page.screenshot)}`] : [],
 ]
 
-/** Whose feedback a hosted app's page takes: the app, its space and the
- * space's Operator, by the names its people know them by. */
-export type Recipient = {
-  app?: string
-  space?: string
-  operator?: string
-  /** The title of the page the person is looking at. */
-  page?: string
-}
-
-let IDLIKE =
-  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{7,40})$/i
-
-/** A title a person can read: a page title that is an id says nothing. */
-let named = (title?: string) => {
-  let t = title?.trim()
-  return t && !IDLIKE.test(t) ? t : undefined
-}
-
-/** The feedback pane's title, its one line and who replies, named from where
- * it opened. yaks.app's own pages (no `api`) reach the yaks.app team; an
- * app's page reaches its space's Operator alone (`notice`).
+/** The feedback pane's title, its one line and who replies. Every pane
+ * reaches the yaks.app team; an app's visitor talks to the space's Operator in
+ * its chat, which forwards what the app's people need to hear (`notice`).
  *
  * ```ts
  * import { equal } from '@yaks/testing'
- * import { addressed } from '@yaks/feedback/routing'
- * equal(addressed('').title, 'Feedback about yaks.app')
- * let to = { app: 'Recipes', space: 'Locust Grove', operator: 'Nova' }
- * equal(addressed('/recipes/', { ...to, page: 'Pad Thai' }).title,
- *   'Feedback about Pad Thai')
- * let id = 'c2aa8c8d-2424-4935-822b-b450713490d8'
- * equal(addressed('/recipes/', { ...to, page: id }).title,
- *   'Feedback about Recipes')
- * equal(addressed('/recipes/', to), {
- *   title: 'Feedback about Recipes',
- *   line: 'Your message goes to Nova, Locust Grove’s Operator. ' +
- *     'Replies and updates appear here.',
- *   from: 'Nova',
- * })
+ * import { team } from '@yaks/feedback/routing'
+ * equal(team.title, 'Feedback about yaks.app')
  * ```
  */
-export let addressed = (
-  api: string,
-  { app, space, operator, page }: Recipient = {},
-): { title: string; line: string; from: string } => {
-  let then = 'Replies and updates appear here.'
-  if (!api) {
-    return {
-      title: 'Feedback about yaks.app',
-      line: `Your message goes to the yaks.app team. ${then}`,
-      from: 'yaks.app',
-    }
-  }
-  let role = `${space ? possessive(space) : 'the space’s'} Operator`
-  return {
-    title: `Feedback about ${named(page) || named(app) || 'this app'}`,
-    line: `Your message goes to ${
-      operator ? `${operator}, ${role}` : role
-    }. ${then}`,
-    from: operator || 'Operator',
-  }
+export let team: { title: string; line: string; from: string } = {
+  title: 'Feedback about yaks.app',
+  line:
+    'Your message goes to the yaks.app team. Replies and updates appear here.',
+  from: 'yaks.app',
 }

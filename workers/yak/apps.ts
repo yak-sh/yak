@@ -944,8 +944,6 @@ export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
     ? hostUrl(env, '/')
     : null,
   operator: space.operator,
-  app: app.title || app.slug,
-  space: space.title,
   repair: !!who.role && !who.guest && !sandboxed(app),
   ...who.skin ? { skin: who.skin } : {},
   ...sidecarOf(who),
@@ -970,8 +968,6 @@ export let cornerAt = async (
     propose: false,
     chat: null,
     operator: undefined,
-    app: undefined,
-    space: undefined,
     skin: undefined,
     person: null,
     sidecar: undefined,

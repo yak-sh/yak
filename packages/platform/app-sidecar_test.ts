@@ -7,7 +7,7 @@ import { sidecarView } from './sidecar-view.ts'
 import { editCorner } from './app-sidecar.ts'
 import { appSidecarLook } from './app-sidecar-view.ts'
 
-test("an app's side-car holds the edit tab, friends, the gift, the Operator's chat, feedback and their panes, shut", async () => {
+test("an app's side-car holds the edit tab, friends, the gift, the Operator's chat and their panes, shut", async () => {
   let { html, css } = await appSidecarLook()
   let { document } = parseHTML(`<html><body>${html}</body></html>`)
   let tabs = [...document.querySelectorAll<HTMLElement>('.Sidecar_Item')]
@@ -16,14 +16,12 @@ test("an app's side-car holds the edit tab, friends, the gift, the Operator's ch
     'friends',
     'invite',
     'chat',
-    'feedback',
   ])
   equal(tabs.map((t) => t.dataset.tip), [
     "Edit this page's words",
     'Friends',
     'Invite a friend',
     'Chat with the Operator',
-    'Send feedback',
   ])
   for (
     let [name, panes] of [
@@ -31,7 +29,6 @@ test("an app's side-car holds the edit tab, friends, the gift, the Operator's ch
       ['friends', 'friends invite'],
       ['invite', 'friends invite'],
       ['chat', 'chat'],
-      ['feedback', 'feedback'],
     ]
   ) {
     let tab = tabs.find((t) => t.dataset.item == name)!

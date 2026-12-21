@@ -63,9 +63,6 @@ export type Scripts = {
   chat?: string | null
   /** The Operator's name in entity menus, available before the chat loads. */
   operator?: string
-  /** The app's and its space's titles, which its feedback pane names. */
-  app?: string
-  space?: string
   /** Signed-in members follow a failure they encountered in this page. */
   repair?: boolean
   repairKey?: string
@@ -165,8 +162,6 @@ export let pageScript = async (
     propose,
     chat,
     operator,
-    app,
-    space,
     repair,
     repairKey,
     skin,
@@ -220,8 +215,6 @@ export let pageScript = async (
         ...edit ? { 'data-yak-edit': edit } : { 'data-yak-chat': chat! },
         ...edit && propose ? { 'data-yak-propose': '' } : {},
         ...operator && { 'data-operator-name': operator },
-        ...app && { 'data-yak-app': app },
-        ...space && { 'data-yak-space': space },
         'data-yak-sidecar': sidecarScript(skin),
         'data-yak-interaction': timings,
         ...fold,

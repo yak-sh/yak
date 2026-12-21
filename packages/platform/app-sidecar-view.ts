@@ -67,7 +67,6 @@ export let appSidecarView = () =>
         'data-pane': CHAT,
         'data-first-field': 'iframe[data-pane-ready]',
       }),
-      feedbackPane(),
     ),
     h(
       'template',
@@ -107,7 +106,6 @@ export let appSidecarView = () =>
           face: h(Icon, { of: message }),
           waits: h(Sidecar.Unread, { hidden: true }),
         }),
-        feedbackTab(),
       ),
       yak(),
     ),
