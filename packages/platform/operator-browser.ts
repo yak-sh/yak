@@ -36,6 +36,11 @@ export type Said = Answer['answer']
  * enough for a step's page to load. */
 export let WAIT = 30_000
 
+/** How long a screen call waits for the page that sent the turn to lend its
+ * screen, in milliseconds. A chat page opens its socket as it sends its
+ * first message, so the turn can ask before the socket said what it lends. */
+export let ARRIVE = 10_000
+
 /** What the model reads when nobody's browser is there to ask. */
 export let NONE =
   "The person's browser isn't open to you now. Ask them to open the yaks.app extension's side panel beside the page."
@@ -66,6 +71,7 @@ export let browsers = <S extends Socket>(
   stands: Stands,
   clock: Clock = system,
   wait = WAIT,
+  arrive = ARRIVE,
 ) => {
   type Asked = {
     person: string
@@ -74,6 +80,20 @@ export let browsers = <S extends Socket>(
     fail: (e: Error) => void
   }
   let pending = new Map<string, Asked & { done: (a: Said) => void }>()
+  // Screen calls waiting for their page's socket to say it lends the screen.
+  let arriving = new Set<
+    { person: string; screen: string; found: (ws?: S) => void }
+  >()
+  let arrival = (person: string, screen: string) =>
+    new Promise<S | undefined>((ok) => {
+      let waiter = {
+        person,
+        screen,
+        found: (ws?: S) => (cancel(), arriving.delete(waiter), ok(ws)),
+      }
+      let cancel = clock.after(arrive, () => waiter.found())
+      arriving.add(waiter)
+    })
   let lentBy = (person: string, screen?: string) =>
     sockets().findLast((ws) => {
       let held = lentOf(ws)
@@ -101,7 +121,8 @@ export let browsers = <S extends Socket>(
     screen?: string,
   ): Promise<Said> => {
     let unavailable = screen ? CLOSED : NONE
-    let newest = lentBy(person, screen)
+    let newest = lentBy(person, screen) ??
+      (screen ? await arrival(person, screen) : undefined)
     if (!newest || !await seated(lentOf(newest)!)) throw refuse(unavailable)
     return await new Promise<Said>((ok, no) => {
       let ws = lentBy(person, screen)
@@ -144,10 +165,20 @@ export let browsers = <S extends Socket>(
       if (p.ws == ws) p.fail(refuse(p.screen ? CLOSED : GONE))
     }
   }
+  /** A socket that now says what it lends: the screen calls waiting for it
+   * go down it. */
+  let lent = (ws: S) => {
+    let held = lentOf(ws)
+    if (!held?.screen) return
+    for (let w of [...arriving]) {
+      if (w.person == held.person && w.screen == held.screen) w.found(ws)
+    }
+  }
   return {
     lends: (person: string) => !!lentBy(person),
     ask,
     heard,
+    lent,
     gone,
   }
 }

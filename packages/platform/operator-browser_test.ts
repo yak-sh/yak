@@ -6,6 +6,7 @@ import { clock, test, until } from '@yaks/testing'
 import { answer, callOf } from '@yaks/extension/wire'
 import { CallError } from '@yaks/tools/errors'
 import {
+  ARRIVE,
   browsers,
   browserTools,
   GONE,
@@ -78,7 +79,9 @@ test('a screen call stays with the sending page even when the person opens anoth
   tab.heard(page, answer({ id: call.id, text: 'a watch' }))
   assertEquals(await asked, 'a watch')
   open.shift()
-  await assertRejects(async () => await read.run({}), CallError)
+  let closed = assertRejects(async () => await read.run({}), CallError)
+  await time.advance(ARRIVE)
+  await closed
   await assertRejects(() => tab.ask(ADA, 'browser_text', {}), CallError)
   assertEquals([next.sent, other.sent], [[], []])
 })
@@ -129,4 +132,23 @@ test('a browser whose person no longer writes in the space answers nothing more,
   } finally {
     seats.add(ADA)
   }
+})
+
+test('a screen call waits for its page to say it lends the screen', async () => {
+  let screen = crypto.randomUUID()
+  let page = socket(null)
+  open.splice(0, open.length, page)
+  let asked = tab.ask(ADA, 'screen_read', {}, screen)
+  // The page's socket says what it lends just after the turn began.
+  page.lends = { ...lent, screen }
+  tab.lent(page)
+  await until(() => page.sent.length > 0)
+  let { id } = callOf(page.sent[0])!
+  tab.heard(page, answer({ id, text: 'the chat' }))
+  assertEquals((await asked).text, 'the chat')
+  // A page that never says so is a refusal once ARRIVE has passed.
+  let late = tab.ask(ADA, 'screen_read', {}, crypto.randomUUID())
+  await time.advance(ARRIVE)
+  let refused = await assertRejects(() => late)
+  assertEquals(refused instanceof CallError, true)
 })

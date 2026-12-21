@@ -1613,6 +1613,7 @@ export class Builder extends Durable {
         ...administrative ? { administrative } : {},
       },
     })
+    this.#lent.lent(ws)
   }
 
   /** A frame from a page reading the Operator's store. A page saying where
