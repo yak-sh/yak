@@ -372,9 +372,16 @@ const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
   design: ['claude'],
 }
 
+// The subscription a grade goes to first while it is under pace, where one
+// serves that grade far cheaper: Luna on Codex for small work, Haiku after.
+const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
+  small: 'codex',
+}
+
 /**
  * Route automatic work on current, measured subscription capacity: the
- * account furthest under its weekly pace, a `last` one only after the rest.
+ * account furthest under its weekly pace, a `last` one only after the rest;
+ * small work goes to Codex first while it is under pace.
  * Work nobody is waiting on waits while every account is over pace; only
  * `realtime` work (a person waiting: support, feedback, an outage) then takes
  * the one with the most room that spends no money, never a `paced` one. An
@@ -423,6 +430,20 @@ const SUBSCRIPTIONS: Record<Work, readonly SubscriptionOffer['runner'][]> = {
  * // and a `last` one while another is under pace.
  * equal(ask(20, 30, 'a', false), 'b')
  * equal(ask(20, 30, 'b', false), 'b')
+ * // Small work goes to Codex while it is under pace, however much further
+ * // under a Claude account is, and to Claude once Codex is over.
+ * let small = [
+ *   { provider: 'claude', plan: 'claude', runner: 'claude' as const, model: 'haiku', name: 'haiku', grade: 'small' },
+ *   { provider: 'codex', plan: 'codex', runner: 'codex' as const, model: 'luna', name: 'luna', grade: 'small' },
+ * ]
+ * let both = [...accounts, { account: 'c', name: 'codex', plan: 'codex' }]
+ * let cheap = (codex: number) =>
+ *   subscriptionRoute({
+ *     offers: small, accounts: both, grade: 'small', work: 'code', now,
+ *     readings: [week('a', 0), week('b', 0), { ...week('c', codex), provider: 'codex' }],
+ *   })?.model
+ * equal(cheap(30), 'luna')
+ * equal(cheap(60), 'haiku')
  * ```
  */
 export let subscriptionRoute = ({
@@ -505,8 +526,10 @@ export let subscriptionRoute = ({
         let under = elapsed(week.window, Date.parse(week.resets!), now) - used
         return [{ route, a, under }]
       })
-    ).sort((a, b) => b.under - a.under)
+    ).sort((a, b) => cheap(b) - cheap(a) || b.under - a.under)
   }
+  let cheap = (r: { route: SubscriptionOffer }) =>
+    r.route.runner == CHEAPEST[grade] ? 1 : 0
   let routes = pick(grade)
   let capped = work == 'design' && grade == 'frontier'
     ? pick('strong', true)
