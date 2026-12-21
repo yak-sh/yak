@@ -84,7 +84,22 @@ export let pageLines = (
 
 /** Whose feedback a hosted app's page takes: the app, its space and the
  * space's Operator, by the names its people know them by. */
-export type Recipient = { app?: string; space?: string; operator?: string }
+export type Recipient = {
+  app?: string
+  space?: string
+  operator?: string
+  /** The title of the page the person is looking at. */
+  page?: string
+}
+
+let IDLIKE =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{7,40})$/i
+
+/** A title a person can read: a page title that is an id says nothing. */
+let named = (title?: string) => {
+  let t = title?.trim()
+  return t && !IDLIKE.test(t) ? t : undefined
+}
 
 /** The feedback pane's title, its one line and who replies, named from where
  * it opened. yaks.app's own pages (no `api`) reach the yaks.app team; an
@@ -95,6 +110,11 @@ export type Recipient = { app?: string; space?: string; operator?: string }
  * import { addressed } from '@yaks/feedback/routing'
  * equal(addressed('').title, 'Feedback about yaks.app')
  * let to = { app: 'Recipes', space: 'Locust Grove', operator: 'Nova' }
+ * equal(addressed('/recipes/', { ...to, page: 'Pad Thai' }).title,
+ *   'Feedback about Pad Thai')
+ * let id = 'c2aa8c8d-2424-4935-822b-b450713490d8'
+ * equal(addressed('/recipes/', { ...to, page: id }).title,
+ *   'Feedback about Recipes')
  * equal(addressed('/recipes/', to), {
  *   title: 'Feedback about Recipes',
  *   line: 'Your message goes to Nova, Locust Grove’s Operator. ' +
@@ -105,7 +125,7 @@ export type Recipient = { app?: string; space?: string; operator?: string }
  */
 export let addressed = (
   api: string,
-  { app, space, operator }: Recipient = {},
+  { app, space, operator, page }: Recipient = {},
 ): { title: string; line: string; from: string } => {
   let then = 'Replies and updates appear here.'
   if (!api) {
@@ -117,7 +137,7 @@ export let addressed = (
   }
   let role = `${space ? possessive(space) : 'the space’s'} Operator`
   return {
-    title: `Feedback about ${app || 'this app'}`,
+    title: `Feedback about ${named(page) || named(app) || 'this app'}`,
     line: `Your message goes to ${
       operator ? `${operator}, ${role}` : role
     }. ${then}`,

@@ -117,7 +117,7 @@ export let reported = async (
   at: string,
   page: Response,
   version: number,
-  scripts: Scripts & { app?: string },
+  scripts: Scripts & { eid?: string },
   preview: Preview = APP,
   address = hostUrl(env, at),
   links?: PageHref,
@@ -126,8 +126,8 @@ export let reported = async (
   let policy = page.headers.get('content-security-policy')
   let origin = hostUrl(env)
   let here = new URL(address, origin)
-  let referral = scripts.app && !scripts.draft && here.origin != origin
-    ? { app: scripts.app, origin }
+  let referral = scripts.eid && !scripts.draft && here.origin != origin
+    ? { app: scripts.eid, origin }
     : undefined
   let guide = referral && agentLinks(new URL(at, here).href)
   let repairKey = page.headers.get('x-yak-repair') ?? undefined
@@ -370,7 +370,7 @@ export let weavePage = async (
       at,
       page,
       app.version ?? 0,
-      { ...scripts, app: app.eid },
+      { ...scripts, eid: app.eid },
       appPreview(app, bare),
       address,
       links,

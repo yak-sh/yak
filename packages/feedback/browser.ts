@@ -117,7 +117,7 @@ export let bindFeedback = ({
     ++generation
     stop()
   }
-  let to = addressed(api, names)
+  let to = () => addressed(api, { ...names, page: doc.title })
   let place = () => current?.thread ?? 'new'
   let draw = () => {
     if (!opened) return
@@ -130,7 +130,7 @@ export let bindFeedback = ({
         sending,
         failure,
         status,
-        to,
+        to: to(),
         loading: !!thread && !current,
         e: state ?? { entity: { eid: conversationAt('feedback', place()) } },
         change: (e) => {
