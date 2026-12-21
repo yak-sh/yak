@@ -1,7 +1,7 @@
 // Runtime retention for tracker delivery and its bounded repeat windows.
 import { waitUntil } from 'cloudflare:workers'
 import { faults } from '@yaks/api'
-import { caught, defect, within } from '@yaks/workerd/defects'
+import { caught, defect, entered, within } from '@yaks/workerd/defects'
 import { instrument as tracked } from '@yaks/tracker/instrument'
 import { disconnected, origin } from '@yaks/tracker/report'
 import type { Env } from './env.ts'
@@ -102,6 +102,7 @@ export let observed = <T>(
   // here with its waits rather than by a caller that saw none of them.
   let most = request == 'Site fetch' ? 20_000 : 50_000
   let left = timeLeft(http)
+  let isolate = entered(Date.now())
   let limit = left == null
     ? most
     : Math.max(0, Math.min(most, left - margin(left)))
@@ -121,6 +122,7 @@ export let observed = <T>(
         waiting: tagged(waits, 'handler'),
         waited: tagged(waited, 'none'),
         server_timing: timing,
+        ...isolate,
       }
       // A request an app's store held for most of its time met that store
       // stalled: the store's bug, filed with every other door that waited

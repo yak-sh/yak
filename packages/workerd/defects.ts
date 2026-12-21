@@ -52,6 +52,22 @@ type Invocation = {
 let context = new AsyncLocalStorage<Invocation>()
 let reporters = new WeakMap<object, Coalesced>()
 
+// When this isolate took its first entry, and how many it has taken since.
+let isolate = { at: undefined as number | undefined, entries: 0 }
+
+/** Count a request entering this isolate at `now`, answering the isolate's
+ * age then and how many requests it has taken, this one included, as tags: a
+ * loop held in a young isolate was likely its start, in an old one its own
+ * work or garbage collection (bug a3aabb6b). */
+export let entered = (now: number): Record<string, string> => {
+  isolate.at ??= now
+  isolate.entries++
+  return {
+    isolate_age_ms: String(now - isolate.at),
+    isolate_requests: String(isolate.entries),
+  }
+}
+
 /** An opaque key for work that belongs to the current invocation. */
 export let invocationKey = (): object | undefined => context.getStore()
 
