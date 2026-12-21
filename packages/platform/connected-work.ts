@@ -31,6 +31,25 @@ export let connectedWork = (
 
 let AWAY = new Set(['no_tunnel', 'no_gateway', 'unreached'])
 
+// What a machine's refusal says: the tunnel's `{error: {code, message}}`, or a
+// host door's `{error, message}` (@yaks/api `refusal`, or a route's own words).
+type Answer = {
+  error?: string | { code?: string; message?: string }
+  message?: string
+}
+
+let codeOf = (answer: Answer | null) =>
+  typeof answer?.error == 'object' ? answer.error?.code : undefined
+
+let wordsOf = (answer: Answer | null): string => {
+  let error = answer?.error
+  let words = typeof error == 'object'
+    ? [error?.code, error?.message]
+    : [error, answer?.message]
+  return words.filter((w) => typeof w == 'string' && w).join(': ')
+    .slice(0, 200)
+}
+
 /** Hand the observation to the owner's graph through an authorized transport. */
 export let relayWork = async (
   machine: typeof fetch,
@@ -46,12 +65,14 @@ export let relayWork = async (
     await response.body?.cancel()
     return
   }
-  let answer = await response.json().catch(() => null) as
-    | { error?: { code?: string } }
-    | null
-  if (!AWAY.has(answer?.error?.code ?? '')) {
+  let answer = await response.json().catch(() => null) as Answer | null
+  if (!AWAY.has(codeOf(answer) ?? '')) {
+    // The machine's own words name which of its doors refused, and why.
+    let said = wordsOf(answer)
     throw new Error(
-      `The machine did not keep connector activity (${response.status})`,
+      `The machine did not keep connector activity (${response.status})${
+        said ? `: ${said}` : ''
+      }`,
     )
   }
 }
