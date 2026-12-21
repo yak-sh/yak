@@ -622,6 +622,7 @@ let OUTSIDE =
   'it holds reads, telling ' +
   'the person, and for a break app_files, app_preview, app_deploy, app_rollback and ' +
   "app_errors, plus subscription_cancel for the person's subscriptions, or for a subscription's firing that subscription alone, and task_update on the task this turn carries on, where it has one. " +
+  'A subscription fires once per change, and notification_send with a key never tells the same thing twice, so its turn needs no marker of what it told. ' +
   'Tell the person what you would change instead (notification_send); ' +
   'their own next message gives back every tool.'
 
