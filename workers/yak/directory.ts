@@ -619,6 +619,7 @@ export type Row = MeteredRow & {
   }
   gallery?: {
     asked_at?: string | null
+    asked_version?: number | null
     listed_at?: string | null
     reviewed_at?: string
     decision?: 'approved' | 'declined'
@@ -1625,6 +1626,9 @@ let galleryOf = (r: Row): Gallery | null =>
   r.gallery
     ? {
       askedAt: r.gallery.asked_at ?? '',
+      ...(r.gallery.asked_version != null
+        ? { askedVersion: r.gallery.asked_version }
+        : {}),
       listedAt: r.gallery.listed_at ?? '',
       ...(r.gallery.reviewed_at ? { reviewedAt: r.gallery.reviewed_at } : {}),
       ...(r.code_review?.version != null

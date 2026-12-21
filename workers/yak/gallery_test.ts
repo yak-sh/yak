@@ -312,6 +312,11 @@ test('a code review asks the agents, and its verdict rides to the owner', () => 
     app: 'ann/recipes',
     name: 'recipe-box',
     version: 3,
+    submission: {
+      eid: 'app-eid',
+      asked: '2026-12-01T00:00:00.000Z',
+      version: 3,
+    },
   })
   assertEquals(asked.to, CODE_REVIEW)
   assertStringIncludes(asked.body, 'published as recipe-box v3')

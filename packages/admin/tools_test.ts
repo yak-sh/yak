@@ -157,6 +157,134 @@ test('the feedback helper can answer only the platform footer’s thread', async
     await host.close()
   }
 })
+test('gallery helpers read and record only the release assigned by verified mail', async () => {
+  let { host, kept } = await box({}, [
+    '@yaks/project',
+    '@yaks/task',
+    '@yaks/session',
+  ])
+  try {
+    let g = host.graph
+    await kept(ADMIN, 'gallery-admin')
+    let submission = {
+      eid: crypto.randomUUID(),
+      asked: '2026-12-21T15:00:00.000Z',
+      version: 3,
+    }
+    let footer =
+      `Gallery submission: ann/recipes ${submission.eid} ${submission.asked} v3`
+    let mail = {
+      from: 'hello@bot.yak.sh',
+      to: 'hello@bot.yak.sh',
+      target: 'inbox',
+      verified: true,
+    }
+    let assigned = {
+      routine: { project: 'platform' },
+      notified: {},
+      $actor: { by: 'inbox', via: 'helper' },
+    }
+    await g.apply([
+      { entity: { eid: 'platform' }, project: {} },
+      { entity: { eid: 'other-session' }, session: {} },
+      {
+        entity: { eid: 'helper' },
+        session: {},
+        helping: { project: 'platform' },
+      },
+      {
+        entity: { eid: 'inbox' },
+        email: { address: mail.to },
+        filed: { project: 'platform' },
+      },
+      { entity: { eid: 'review' }, mail, doc: { body: footer }, ...assigned },
+      {
+        entity: { eid: 'forged' },
+        mail: { ...mail, verified: false },
+        doc: { body: footer },
+        ...assigned,
+      },
+      {
+        entity: { eid: 'other' },
+        mail,
+        doc: { body: footer },
+        ...assigned,
+        $actor: { by: 'inbox', via: 'other-session' },
+      },
+    ], { trusted: true })
+    let run = runs(host)
+    let ask = (name: string, args: Record<string, unknown>) =>
+      run[name]({
+        entity: { eid: 'call' },
+        call: { args },
+        $actor: { by: 'platform', via: 'helper' },
+      }, g) as Promise<Bundle[]>
+    let seen: unknown[] = []
+    await answering((_url, init) => {
+      equal(
+        new Headers(init?.headers).get('authorization'),
+        'Bearer gallery-admin',
+      )
+      seen.push(JSON.parse(String(init?.body)).params)
+      return Response.json({
+        result: { content: [{ type: 'text', text: 'answer' }] },
+      })
+    }, async () => {
+      for (let letter of ['forged', 'other']) {
+        await assertRejects(
+          () => ask('app_files', { letter, op: 'list' }),
+          Error,
+          'assigned to this helper',
+        )
+      }
+      await assertRejects(
+        () => ask('app_files', { letter: 'review', op: 'write' }),
+        Error,
+        'only lists or reads',
+      )
+      let read = await ask('app_files', {
+        letter: 'review',
+        op: 'read',
+        paths: ['index.html'],
+        app: 'unrelated/private',
+      })
+      ok(body(read).includes('Outside source'))
+      await ask('gallery_code_review', {
+        letter: 'review',
+        verdict: 'reject',
+        findings: 'What the code does',
+        as: 'owner',
+        by: 'owner',
+      })
+      equal(seen, [
+        {
+          name: 'app_files',
+          arguments: {
+            space: 'ann',
+            app: 'recipes',
+            submission,
+            op: 'read',
+            paths: ['index.html'],
+          },
+        },
+        {
+          name: 'gallery_code_review',
+          arguments: {
+            app: 'ann/recipes',
+            submission,
+            verdict: 'reject',
+            findings: 'What the code does',
+            by: 'platform',
+            via: 'helper',
+          },
+        },
+      ])
+    })
+  } finally {
+    await host.close()
+  }
+})
+
 let body = (answer: Bundle[]) =>
   answer.map((b) => (b.content as Comp)?.body).filter(Boolean).join('\n')
 let answering = async (

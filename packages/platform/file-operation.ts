@@ -1,4 +1,11 @@
-let TARGET = new Set(['space', 'app', 'draft', 'op', 'allow_missing'])
+let TARGET = new Set([
+  'space',
+  'app',
+  'draft',
+  'op',
+  'allow_missing',
+  'submission',
+])
 
 let FIELDS = {
   list: [] as string[],

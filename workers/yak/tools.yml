@@ -299,6 +299,8 @@ app_files:
     Use its slug, id, former slug or exact title. With op omitted, app_files lists
     files, reads a path or paths, writes supplied file data, or applies supplied
     edits or find and replace.
+    The platform admin can pass submission from a gallery letter to list or
+    read that exact published release, without reading drafts.
     Before editing an existing app, read the recent commit messages returned
     by either operation. Use app_versions when you need older messages.
     op is one of:

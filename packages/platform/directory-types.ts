@@ -349,6 +349,7 @@ export type Pin = {
 // yet listed is the waiting state. A decline clears both and keeps its review.
 export type Gallery = {
   askedAt: string
+  askedVersion?: number
   listedAt: string
   reviewedAt?: string
   /** the published version an agent's code review read (`code_review`) */

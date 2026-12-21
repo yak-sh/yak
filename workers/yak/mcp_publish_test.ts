@@ -552,6 +552,56 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
     assertEquals(letters(k, 'hello@bot.yak.sh').filter(submitted).length, 1)
     assertEquals(owed().length, 0)
     let reviewer = connector(k, k.owner.cookie)
+    let subject = { space: mine, app: 'recipes' }
+    let submissionFrom = (body: string) => {
+      let [, eid, asked, version] = /Gallery submission: \S+ (\S+) (\S+) v(\d+)/
+        .exec(body)!
+      return { eid, asked, version: Number(version) }
+    }
+    let old = submissionFrom(asked.body)
+    await agent.tool('app_files', {
+      ...subject,
+      path: 'index.html',
+      content:
+        '<meta property="og:image" content="card.png"><h1>Second release</h1>',
+    })
+    await agent.tool('app_deploy', subject)
+    // Deploying does not change what the existing submission asks to review.
+    let files = { ...subject, op: 'read', paths: ['index.html'] }
+    let original = await reviewer.tool('app_files', {
+      ...files,
+      submission: old,
+    })
+    assertStringIncludes(original, '<h1>Recipe box</h1>')
+    assert(!original.includes('Second release'))
+    await agent.tool('app_publish', subject)
+    await k.settled()
+    let candidates = letters(k, 'hello@bot.yak.sh').filter(submitted)
+    assertEquals(candidates.length, 2)
+    let current = submissionFrom(
+      candidates.find((l) => l.body.includes(' v2'))!.body,
+    )
+    assertEquals(current.version, 2)
+    assert(current.asked != old.asked)
+    await assertRejects(
+      () => reviewer.tool('app_files', { ...files, submission: old }),
+      Error,
+      'replaced by a newer one',
+    )
+    await assertRejects(
+      () =>
+        reviewer.tool('app_files', {
+          ...files,
+          submission: current,
+          op: 'write',
+        }),
+      Error,
+      'list or text read only',
+    )
+    assertStringIncludes(
+      await reviewer.tool('app_files', { ...files, submission: current }),
+      '<h1>Second release</h1>',
+    )
     let code = {
       app: `${mine}/recipes`,
       verdict: 'approve',
@@ -571,9 +621,25 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
       }),
       'index.html',
     )
+    await assertRejects(
+      () => reviewer.tool('gallery_code_review', { ...code, submission: old }),
+      Error,
+      'replaced by a newer one',
+    )
     assertStringIncludes(
-      await reviewer.tool('gallery_code_review', code),
+      await reviewer.tool('gallery_code_review', {
+        ...code,
+        submission: current,
+      }),
       'code review recorded',
+    )
+
+    assertStringIncludes(
+      await reviewer.tool('gallery_code_review', {
+        ...code,
+        submission: current,
+      }),
+      'already recorded',
     )
 
     // The letter, at the platform's own mailbox, carrying the code review and

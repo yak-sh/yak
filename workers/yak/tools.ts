@@ -314,6 +314,7 @@ import {
   review as reviewCode,
   saying,
   searched,
+  submission as gallerySubmission,
   submit as submitGallery,
   ticket as ticketFor,
   type Verdict,
@@ -695,11 +696,22 @@ let DEFAULT_OP = 'A call with app and optional space or draft lists files. ' +
   'Omit op to read by path or paths, write with content or files, or patch with find and replace or edits.'
 
 // app_files' arguments.
+let GALLERY_SUBMISSION = {
+  type: 'object',
+  properties: {
+    eid: str('the submitted app eid'),
+    asked: str('the gallery submission timestamp'),
+    version: { type: 'integer', description: 'the submitted release version' },
+  },
+  required: ['eid', 'asked', 'version'],
+}
+
 let FILES_INPUT: Shape = {
   type: 'object',
   properties: {
     space: SPACE,
     app: str(APP.description + ' A former slug or exact title also works.'),
+    submission: GALLERY_SUBMISSION,
     allow_missing: {
       type: 'boolean',
       description:
@@ -1253,6 +1265,7 @@ let toGallery = async (
   space: Space,
   app: App,
   skip: Actor | null = null,
+  previouslyPublished?: number,
 ) => {
   if (!app.published) {
     throw refuse(
@@ -1266,7 +1279,12 @@ let toGallery = async (
     await demonstrate(ctx, space, app, call)
     return saying('listed', ctx.env)
   }
-  if (!skip && app.gallery?.askedAt) {
+  let ownedHere = await ours(ctx.dir, space)
+  let askedVersion = app.gallery?.askedVersion ?? previouslyPublished
+  if (
+    !skip && app.gallery?.askedAt &&
+    (ownedHere || askedVersion == null || askedVersion >= app.published.version)
+  ) {
     return waitingForGallery(app.gallery.askedAt)
   }
   if (!await pictureOf(ctx.env, space, app)) {
@@ -1283,8 +1301,10 @@ let toGallery = async (
     return saying('listed', ctx.env)
   }
   let owner = await ctx.dir.nameAt(ctx.person) ?? space.slug
-  let now = new Date()
-  let asking = await ours(ctx.dir, space)
+  let now = new Date(
+    Math.max(Date.now(), Date.parse(app.gallery?.askedAt || '') + 1 || 0),
+  )
+  let asking = ownedHere
     ? await reviewLetter(ctx, space, pending(app, now), owner)
     : codeReviewLetter({
       title: app.title,
@@ -1294,6 +1314,7 @@ let toGallery = async (
       app: `${space.slug}/${app.slug}`,
       name: app.published.name,
       version: app.published.version,
+      submission: gallerySubmission(pending(app, now))!,
     })
   try {
     await submitGallery(ctx.env, app, asking, now)
@@ -3358,6 +3379,57 @@ let releaseFiles = async (ctx: Ctx, version: Version): Promise<Files> => {
     version.source ? filesAt(r2RawObjects(ctx.env.BLOBS), version.source) : {},
   ])
   return withBuild(source, built)
+}
+
+// Review the immutable release on offer, never the current draft or the
+// live files (which can be deployed without publishing).
+let galleryFiles = async (ctx: Ctx, args: Args, op: string): Promise<Out> => {
+  if (!await admin(ctx)) {
+    throw refuse(
+      'access',
+      'gallery submission files require the platform admin',
+    )
+  }
+  if (
+    !['list', 'read'].includes(op) || args.draft != null ||
+    args.encoding != null
+  ) {
+    throw refuse(
+      'arguments',
+      'gallery submission files take list or text read only',
+    )
+  }
+  let { space, app } =
+    (await ctx.dir.offers()).find(({ space, app }) =>
+      space.slug === args.space && app.slug === args.app
+    ) ?? {}
+  if (!space || !app?.published) {
+    throw refuse('conflict', 'No published app to review')
+  }
+  expecting(app, args.submission)
+  let version = app.published.version
+  let release = await ctx.dir.deployAt(app, version)
+  if (!release) throw refuse('missing', `No retained release v${version}`)
+  let files = await releaseFiles(ctx, release)
+  let paths = own(Object.keys(files)).sort()
+  let heading = `Gallery submission: ${space.slug}/${app.slug} v${version}.`
+  if (op == 'list') {
+    return {
+      text: [heading, ...paths].join('\n'),
+      value: { version, paths },
+      heard: true,
+    }
+  }
+  let named = [...list(args.path, 'path'), ...list(args.paths, 'paths')]
+  let view = viewOf(r2RawObjects(ctx.env.BLOBS), 'review', files)
+  let read = await peruse(
+    named.length ? named : paths,
+    (path) =>
+      Object.hasOwn(files, path)
+        ? view.open(`review/${path}`)
+        : Promise.resolve(null),
+  )
+  return { text: heading + '\n' + perusal(read), heard: true }
 }
 
 let copyMessage = async (
@@ -5751,6 +5823,7 @@ let OURS: Row[] = [
       let fan = entries(args.drafts)
       let op = opOf(args)
       if (!OPS.includes(op)) throw refuse('arguments', opless(args))
+      if (args.submission != null) return await galleryFiles(ctx, args, op)
       let allowMissing = args.allow_missing === true
       if (allowMissing && op != 'list') {
         throw refuse('arguments', 'allow_missing requires a file list')
@@ -8775,12 +8848,18 @@ let OURS: Row[] = [
       // letter names the offer as it now stands, and on a first publish the
       // app in hand has no offer on it at all.
       let shown = withdraw ? saying('no', ctx.env) : ''
-      if (show || (show == null && onGallery(app) == 'listed')) {
+      if (show || (show == null && onGallery(app) != 'no')) {
         let gallery = await part(async () => {
           let current = ctx.reopen
             ? await reacquire(ctx, space, app, true, !!skip)
             : { space, app: await ctx.dir.app(space, app.slug) }
-          return await toGallery(ctx, current.space, current.app!, skip)
+          return await toGallery(
+            ctx,
+            current.space,
+            current.app!,
+            skip,
+            app.published?.version,
+          )
         }, (e) => {
           if (e instanceof CallError) {
             shown = e.summary
@@ -9696,6 +9775,7 @@ let OURS: Row[] = [
       properties: {
         app: str('the published app whose code was reviewed, as space/app'),
         skill: shared.SKILL_ARG,
+        submission: GALLERY_SUBMISSION,
         verdict: { type: 'string', enum: ['approve', 'reject'] },
         findings: str('what the review found, as a few lines of text'),
         by: str('who reviewed it: your project eid; never a session'),
@@ -9725,6 +9805,15 @@ let OURS: Row[] = [
             'with no code review',
         )
       }
+      expecting(at.app, args.submission)
+      if (
+        at.app.gallery?.version === at.app.published?.version &&
+        at.app.gallery?.version != null
+      ) {
+        return {
+          text: `${name}: code review already recorded for this release`,
+        }
+      }
       let verdict = args.verdict
       if (verdict !== 'approve' && verdict !== 'reject') {
         throw refuse('arguments', 'verdict is approve or reject')
@@ -9734,11 +9823,6 @@ let OURS: Row[] = [
         findings: text(args.findings, 'findings'),
       }
       let owner = at.space.title || at.space.slug
-      // The letter first, as an ask sends it: a review recorded with no
-      // letter would leave its owner never asked.
-      await mail(ctx.env)(
-        await reviewLetter(ctx, at.space, at.app, owner, code),
-      )
       let release = await ctx.dir.deployAt(at.app, at.app.published!.version)
       await reviewCode(
         ctx.env,
@@ -9746,6 +9830,7 @@ let OURS: Row[] = [
         code,
         await decider(ctx, args),
         release?.eid ?? null,
+        await reviewLetter(ctx, at.space, at.app, owner, code),
       )
       return {
         text: `${name}: code review recorded (${code.verdict}); its review ` +

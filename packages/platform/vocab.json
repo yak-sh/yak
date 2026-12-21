@@ -864,6 +864,12 @@
           "stamped": true,
           "description": "when its publisher asked for it to be listed"
         },
+        "asked_version": {
+          "$id": "urn:uuid:448da646-e23a-4d41-a371-01ae9e44510d",
+          "type": "integer",
+          "stamped": true,
+          "description": "the published version named in the pending gallery submission"
+        },
         "listed_at": {
           "$id": "urn:uuid:c7bc6264-e3d7-45f7-b716-901525ff818d",
           "type": "string",
