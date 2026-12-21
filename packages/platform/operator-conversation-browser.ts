@@ -624,10 +624,11 @@ export let mountTalk = (
     },
     /** the task the page shows, once it shows one */
     task: () => held?.task,
-    /** Most recent reply associated with an app, for its unread indicator. */
+    /** Most recent reply or completed fork card, for the unread indicator. */
     latestReply: () =>
-      held?.lines.findLast((line) => !line.transient && !line.mine && !line.is)
-        ?.id,
+      held?.lines.findLast((line) =>
+        !line.transient && !line.mine && (!line.is || line.chat?.report)
+      )?.id,
     /** whether the conversation is at work */
     working: () => !!held?.pending,
     /** what the yak beside the box shows */

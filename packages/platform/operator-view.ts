@@ -17,6 +17,7 @@ import {
 import type { Bundle, Comp } from '@yaks/graph'
 import { progress } from '@yaks/effects/progress'
 import { statusOf } from '@yaks/session/status'
+import { passes, worded } from '@yaks/session/turn'
 import { blocks, parse } from '@yaks/markdown/structural'
 import { clip } from '@yaks/markdown/clip'
 import type { H } from '@yaks/render'
@@ -445,6 +446,7 @@ export let helping = (
     title: string
     since: string
     entries: Bundle[]
+    fork?: boolean
     place?: Place
     href?: string
     runs?: string
@@ -452,7 +454,7 @@ export let helping = (
   },
   names: Names,
 ): HelperLine => {
-  let { entries, place, ...of } = helper
+  let { entries, fork, place, ...of } = helper
   let stands = standingIn(entries)
   let [standing, step]: [Standing, string] = stands == 'waiting'
     ? ['waiting', 'Waiting to start']
@@ -468,33 +470,33 @@ export let helping = (
     : place == 'waiting'
     ? ['waiting', 'Waiting on its helpers']
     : ['running', now(entries, names)]
-  let recap = standing == 'done' ? recapOf(entries) : ''
+  let report = standing == 'done' ? reportOf(entries) : ''
+  let recap = recapOf(report)
   return {
     ...of,
     standing,
     step,
     ...going({ standing }) ? {} : { until: at(entries.at(-1)) },
     ...recap ? { recap } : {},
+    ...fork && report ? { report } : {},
   }
 }
 
-// The first line of a helper's final reply in its Markdown, its block marks
-// (a heading's, a quote's, a list's) taken off, and past `RECAP` characters
-// as it reads cut at a word, its links and emphasis kept whole.
-let recapOf = (entries: Bundle[]) =>
+// The final reply alone, not a checkpoint or the signal to say nothing.
+let reportOf = (entries: Bundle[]) => {
+  let last = entries.findLast((b) =>
+    b.output && b.content && !b.notice && !b.reasoning
+  )
+  let report = worded(String(comp(last, 'content')?.body ?? '')).trim()
+  return passes(report) ? '' : report
+}
+
+// A compact recap for lists. The conversation's fork card has the report.
+let recapOf = (report: string) =>
   clip(
-    String(
-      comp(
-        entries.findLast((b) =>
-          b.output && b.content && !b.notice && !b.reasoning
-        ),
-        'content',
-      )
-        ?.body ?? '',
-    ).split('\n').map((l) =>
+    report.split('\n').map((l) =>
       l.replace(/^(?:\s*(?:#+|>|[*-](?=\s)))*\s*/, '').trimEnd()
-    )
-      .find(Boolean) ?? '',
+    ).find(Boolean) ?? '',
     RECAP,
   )
 
@@ -686,7 +688,8 @@ export let helperFrame = (
   let call = entries.find((b) => b.entity.eid == helper.call)
   let shown = { ...seen, helpers: [helper] }
   // Its row in the conversation, live while it works, sent with each frame.
-  let row = call && helperRow(helper, call)
+  let row = call &&
+    helperRow(helper, call, undefined, undefined, seen.chat?.[call.entity.eid])
   return {
     operator: {
       task,

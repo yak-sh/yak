@@ -5,7 +5,9 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import type { Item, Request } from '@yaks/model'
 import type { Message } from '@yaks/mail'
-import { kindOf, textOf } from '@yaks/session'
+import { type Bundle } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
+import { deliverChild, forkAnswer, kindOf, textOf } from '@yaks/session'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
@@ -17,7 +19,7 @@ import {
   type Request as Intake,
 } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
-import { conversationOf, workOf } from './operator-host.ts'
+import { conversationOf, frameOf, workOf } from './operator-host.ts'
 
 // A person's messages reach their one conversation with the Operator, which
 // forks for the work: a word back at once, and the outcome when the fork
@@ -49,7 +51,7 @@ let check = 'Tell my helper that the word is basil.'
 let photo = 'Move the recipe photo.'
 let plan = 'I’ll check the recipe layout.'
 let progress = 'I found the photo.'
-let report = 'I moved it above the ingredients.'
+let report = 'I moved it above the ingredients.\n\n[See the photo](/photo).'
 let note = 'The photo affects the ingredients layout.'
 let photoSteps = 0
 let follow = 'Add lemon to the helper’s work.'
@@ -429,13 +431,90 @@ let held = await appRecap(
 
 test('threaded replies retain each message and give the root only the plan, parent note and report', () => {
   assertEquals(photoReplies.map(textOf), [plan, progress, report])
-  let context = JSON.stringify(asked[next].items)
+  let context = asked[next].items.flatMap((item) =>
+    'text' in item ? [item.text] : []
+  ).join('\n')
   for (let text of [plan, note, report]) assertStringIncludes(context, text)
   assertEquals(context.includes(progress), false)
   assertEquals(
     photoPage.lines()?.lines.filter((l) => l.chat?.to == photoInput.entity.eid)
       .map((l) => l.chat?.app),
-    ['recipes', 'recipes', 'recipes'],
+    ['recipes', 'recipes'],
+  )
+})
+
+let finished = photoReplies.at(-1)!
+let delivered = finished.delivery as { child: string; through: string }
+let checkpoint = {
+  entity: { eid: crypto.randomUUID() },
+  entry: { session: delivered.child },
+  checkpoint: { through: delivered.through },
+  notice: {},
+  content: { body: 'Private context summary' },
+}
+let receipts = () =>
+  store.g.read(
+    line`.entry.session=${root}&.delivery.child=${delivered.child}&.order=entry.seq&*`,
+  )
+
+test('a context checkpoint after an answer does not produce another fork receipt', async () => {
+  await store.g.apply([checkpoint], { trusted: true })
+  let [fork] = await store.g.get([delivered.child])
+  assertEquals(
+    (await forkAnswer(store.g, fork))?.mark.entity.eid,
+    delivered.through,
+  )
+  await deliverChild(store.g, delivered.child)
+  assertEquals(
+    (await receipts()).map((b) => b.entity.eid),
+    photoReplies.map((b) => b.entity.eid),
+  )
+})
+
+test('the full fork report is in its card, not a parent reply, on read and on the socket', async () => {
+  let echo = {
+    ...finished,
+    entity: {
+      eid: derivedEid(`delivery:${delivered.child}:${checkpoint.entity.eid}`),
+    },
+    entry: { session: root },
+    delivery: { ...delivered, through: checkpoint.entity.eid },
+  } as Bundle
+  await store.g.apply([echo], { trusted: true })
+  let page = await conversationOf(store, '/at', root, { root, threaded: true })
+  let shown = parseHTML(page.html).document
+  let card = shown.querySelector(
+    `[data-help="${delivered.child}"] [data-report]`,
+  )
+  assertEquals(card?.querySelector('a')?.textContent, 'See the photo')
+  assertEquals(
+    shown.querySelectorAll(`[data-help="${delivered.child}"] [data-report]`)
+      .length,
+    1,
+  )
+  assertEquals(shown.querySelector(`#row-${finished.entity.eid}`), null)
+  assertEquals(shown.querySelector(`#row-${echo.entity.eid}`), null)
+  assertEquals(
+    page.lines()?.lines.find((l) => l.chat?.report)?.chat?.app,
+    'recipes',
+  )
+  let frame = await frameOf(
+    store,
+    delivered.child,
+    undefined,
+    undefined,
+    undefined,
+    '/at',
+    true,
+  )
+  assertEquals(
+    frame?.frame.operator.lines.lines.find((l) => l.chat?.report)?.chat?.app,
+    'recipes',
+  )
+  assert(
+    frame?.own?.operator.lines.entries.some((b) =>
+      b.entity.eid == delivered.through
+    ),
   )
 })
 

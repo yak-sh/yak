@@ -526,6 +526,7 @@ let listedOf = async (
     title: await titleAt(store, row),
     since: String(comp(row, 'created')?.at ?? ''),
     entries: helper.entries,
+    fork: !!comp(row, 'fork')?.request,
     place: (dispatchStatus(row) ?? null) as Place,
     ...await ranOn(store, row, helper.entries),
     ...opens ? { href: `${opens}/${session}` } : {},
@@ -1995,6 +1996,7 @@ export let frameOf = async (
         from ?? 0,
         {
           ...await askedOf(store, [...started, ...helper.entries]),
+          ...threaded ? { chat: await chatMarks(store.g, started) } : {},
           called,
           opens,
           ...naming,

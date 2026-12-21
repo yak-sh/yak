@@ -172,6 +172,8 @@ export type ChatMark = {
   /** a step of the work that answers words written in `app`, which is no
    * message itself: an app's panel shows it with that app's messages */
   work?: true
+  /** A completed fork card is new to the reader like a reply. */
+  report?: true
 }
 
 export let chatApp = (

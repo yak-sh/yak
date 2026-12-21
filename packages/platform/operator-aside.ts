@@ -14,6 +14,7 @@
 // place on the page draws it with: the Helpers box, the step that started
 // it, the aside on its own page, and the admin's list of the Operator's work.
 import { createElement as h, type ReactNode as Node } from 'react'
+import { markdown } from '@yaks/ui/prose'
 import { onScreen } from '@yaks/render/screen'
 import { MarkdownInline } from '@yaks/markdown'
 import {
@@ -51,7 +52,7 @@ export type Work = {
 
 /** A helper as the aside lists it: a piece of work, which always stands
  * some way. */
-export type HelperLine = Work & { standing: Standing }
+export type HelperLine = Work & { standing: Standing; report?: string }
 
 /** What the aside holds: the turn under way, and the helpers. On a helper's
  * own page it holds the helper itself (`self`) in the turn's place, which
@@ -132,15 +133,17 @@ export let showing = (doing: Doing, helpers: HelperLine[]): Doing =>
  * fold, closed unless `open`. The page puts a newer drawing of a helper in
  * place of each by its session (`[data-help]`). */
 export let Work = (
-  { work: x, about = [], now = Date.now(), fold = false, open = false }: {
-    work: Work
-    about?: Node[]
-    now?: number
-    fold?: boolean
-    open?: boolean
-  },
+  { work: x, about = [], now = Date.now(), fold = false, open = false, report }:
+    {
+      work: Work
+      about?: Node[]
+      report?: string
+      now?: number
+      fold?: boolean
+      open?: boolean
+    },
 ) => {
-  let recap = x.recap && !going(x)
+  let recap = !report && x.recap && !going(x)
     ? h(Rows.Meta, { 'data-recap': '' }, h(MarkdownInline, { source: x.recap }))
     : null
   let runs = [x.runs, x.model].filter(Boolean).join(' · ')
@@ -181,6 +184,7 @@ export let Work = (
         h(More.Body, null, more),
       )
       : more,
+    report ? h(Rows.Detail, { 'data-report': '' }, markdown(report)) : null,
   )
 }
 
@@ -190,7 +194,7 @@ export let Work = (
  * what it came to. The same drawing is the web page's and the iOS app's
  * (operator-draw.ts `helperRow`). */
 export let Helping = ({ work, now }: { work: HelperLine; now?: number }) =>
-  h(Card, null, h(Rows, null, h(Work, { work, now })))
+  h(Card, null, h(Rows, null, h(Work, { work, now, report: work.report })))
 
 /** How many dots the summary draws before it says how many more. */
 export let DOTS = 4

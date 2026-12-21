@@ -4,6 +4,7 @@ import { compares, line, parse } from '@yaks/query'
 import { type Occurrence, type Wake, type Watch, watchOf } from '@yaks/wake'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Tool } from '@yaks/session'
+import { passes, worded as spoken } from '@yaks/session/turn'
 import { summary } from './dashboard.ts'
 import type { Standing } from './work-standing.ts'
 import { WATCHED } from './operator-watches.ts'
@@ -226,6 +227,7 @@ let occurrence = (row: Bundle, source?: Bundle, outcome?: Bundle) => {
     ? undefined
     : text(comp(row, 'doc').body) ??
       (outcome && text(comp(outcome, 'content').body))
+  if (detail && passes(detail)) return
   let label = row.operator_watch
     ? 'A watch fired'
     : (source && named(source)) ??
@@ -253,6 +255,61 @@ let replied = async (g: Pick<Graph, 'read'>, session: string) => {
     line`.entry.session=${session}&.output&.content&!notice&!reasoning&.order=-entry.seq&.limit=1&.fields=content.body`,
   )
   return last && text(comp(last, 'content').body)
+}
+
+// A helper's closing notice wraps its last reply. A fork's receipt already
+// carries its report: substituting the latest reply rewrites earlier work.
+let delivered = (
+  row: Bundle,
+  helper?: Bundle,
+  reply?: string,
+): ActivityItem | undefined => {
+  let delivery = comp(row, 'delivery')
+  let standing: Standing = delivery.outcome == 'failed'
+    ? 'failed'
+    : delivery.outcome == 'stopped'
+    ? 'stopped'
+    : 'done'
+  let body = text(comp(row, 'content').body)
+  let words = helper?.fork ? body : reply ?? body
+  let quiet = words != undefined && passes(words)
+  let detail = standing != 'failed' && words && !quiet
+    ? spoken(words).trim() || undefined
+    : undefined
+  if (standing == 'done' && (quiet || helper?.fork && !detail)) return
+  let label = text(helper && comp(helper, 'doc').title)
+  let none = standing == 'failed'
+    ? 'A helper could not finish'
+    : standing == 'stopped'
+    ? 'A helper stopped'
+    : 'A helper finished'
+  return item(row, {
+    ...told(label, none, detail),
+    at: text(comp(row, 'created').at),
+    standing,
+    detail,
+    open: text(delivery.child),
+  })
+}
+
+let reports = (
+  rows: Bundle[],
+  helpers: Map<string, Bundle>,
+  replies: Map<string, string | undefined>,
+): ActivityItem[] => {
+  let seen = new Set<string>()
+  return rows.flatMap((row) => {
+    let child = text(comp(row, 'delivery').child)
+    let helper = child ? helpers.get(child) : undefined
+    let report = delivered(row, helper, child ? replies.get(child) : undefined)
+    if (!report) return []
+    if (helper?.fork && report.standing == 'done') {
+      let key = JSON.stringify([child, report.detail])
+      if (seen.has(key)) return []
+      seen.add(key)
+    }
+    return [report]
+  })
 }
 
 /** The Operator's work as the person who owns it reads it. Each item opens
@@ -290,7 +347,7 @@ export let operatorActivity = async (
   let woke = [
     ...new Set(runs.map((b) => (b.occurrence as Occurrence).wake)),
   ].filter(Boolean)
-  let [answers, outputs, helpers, replies, wakes] = await Promise.all([
+  let [answers, outputs, helpers, wakes] = await Promise.all([
     ids.length
       ? g.read(
         line`.operator_answer.request=${ids}&.fields=operator_answer,failed`,
@@ -302,8 +359,7 @@ export let operatorActivity = async (
         'content',
       ])
       : [],
-    children.length ? g.get(children, ['doc']) : [],
-    Promise.all(children.map((child) => replied(g, child))),
+    children.length ? g.get(children, ['doc', 'fork']) : [],
     woke.length
       ? g.read(line`.entity.eid=${woke}&.fields=doc.title,wake,watch.query`)
       : [],
@@ -312,10 +368,14 @@ export let operatorActivity = async (
     answers.map((b) => [comp(b, 'operator_answer').request, b]),
   )
   let outcome = new Map(outputs.map((b) => [comp(b, 'entry').session, b]))
-  let helper = new Map(
-    helpers.map((b) => [b.entity.eid, text(comp(b, 'doc').title)]),
+  let helper = new Map(helpers.map((b) => [b.entity.eid, b]))
+  let reply = new Map(
+    await Promise.all(
+      children.filter((child) => !helper.get(child)?.fork).map(async (child) =>
+        [child, await replied(g, child)] as const
+      ),
+    ),
   )
-  let reply = new Map(children.map((child, i) => [child, replies[i]]))
   let wakeOf = new Map(wakes.map((b) => [b.entity.eid, b]))
   let activity = [
     ...runs.map((row) =>
@@ -324,48 +384,28 @@ export let operatorActivity = async (
         wakeOf.get((row.occurrence as Occurrence).wake),
         outcome.get(row.entity.eid),
       )
-    ),
-    // A helper's or a chat's notice is written to the Operator; what it
-    // did or found is its own last reply.
-    ...deliveries.map((row) => {
-      let failed = comp(row, 'delivery').outcome == 'failed'
-      let child = text(comp(row, 'delivery').child)
-      let detail = failed ? undefined : (child && reply.get(child)) ??
-        text(comp(row, 'content').body)
-      return item(row, {
-        ...told(
-          child && helper.get(child),
-          failed ? 'A helper could not finish' : 'A helper finished',
-          detail,
-        ),
-        at: text(comp(row, 'created').at),
-        standing: failed ? 'failed' : 'done',
-        detail,
-        open: text(comp(row, 'delivery').child),
-      })
-    }),
-    ...requests.map((row) => {
+    ).filter((row) => row != undefined),
+    ...reports(deliveries, helper, reply),
+    ...requests.flatMap((row) => {
       let answer = answered.get(row.entity.eid)
-      let detail = row.failed || answer?.failed
-        ? undefined
-        : answer && text(comp(answer, 'operator_answer').text)
+      let failed = row.failed || answer?.failed
+      let detail = !failed && answer
+        ? text(comp(answer, 'operator_answer').text)
+        : undefined
+      if (detail && passes(detail)) return []
       let title = scheduledText(comp(row, 'operator_request').channel) ??
         text(comp(row, 'doc').title)
-      return item(row, {
+      return [item(row, {
         ...told(
           title == WATCHED ? undefined : title,
           'A request',
           detail,
         ),
         at: text(comp(row, 'created').at),
-        standing: row.failed || answer?.failed
-          ? 'failed'
-          : answer
-          ? 'done'
-          : 'running',
+        standing: failed ? 'failed' : answer ? 'done' : 'running',
         detail,
         open: text(comp(row, 'operator_request').session),
-      })
+      })]
     }),
   ].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')).slice(0, 16)
   // A line names what it tells of by its title, never its eid (T-7994).

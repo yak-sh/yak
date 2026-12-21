@@ -29,7 +29,7 @@ import { type Clock, system } from '@yaks/fp'
 import { changes } from './wait.ts'
 import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
-import { coldFork, forkRequest } from './fork.ts'
+import { coldFork, forkMark, forkRequest } from './fork.ts'
 import { contextTools } from './context-management.ts'
 
 export type ChildLimits = {
@@ -866,7 +866,8 @@ export let deliverChild = async (
   child: Eid,
   now: number = Date.now(),
 ): Promise<number | undefined> => {
-  let link = comp(await row(g, child), 'spawned')
+  let self = await row(g, child)
+  let link = comp(self, 'spawned')
   if (!link?.parent || !await row(g, String(link.parent))) return
   if (link.notice && link.report == null) {
     return childNotice(g, child, link, now, () => workingChildren(g, child))
@@ -883,7 +884,9 @@ export let deliverChild = async (
   let task = tasks.find((b) => b?.task)
   let ready = task &&
     await done(g, task.entity.eid)
-  let last = tail ?? await newestOf(g, child)
+  let reported = (last: Bundle | undefined) =>
+    last?.checkpoint && comp(self, 'fork')?.request ? forkMark(g, child) : last
+  let last = await reported(tail ?? await newestOf(g, child))
   if (!last) return
   // A parent's own completion is already known to it: the completion came
   // through it (`via`; `by` is the actor it works for). Fall back to the
@@ -910,7 +913,8 @@ export let deliverChild = async (
   if (status == 'settled' && await workingChildren(g, child)) return
   // The model may have finished while the fast-path reads were awaiting.
   // Use the same terminal snapshot for the receipt identity and its text.
-  last = (await newestOf(g, child))!
+  last = await reported(await newestOf(g, child))
+  if (!last) return
   eid = receipt(last)
   if (await row(g, eid)) return
   let message = announceTask

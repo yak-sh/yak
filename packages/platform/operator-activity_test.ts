@@ -76,3 +76,115 @@ test('Watching addresses the reader and keeps helper instructions private', () =
   equal(watching[6].title, 'Updates to your next meeting')
   equal(watching[6].detail, 'Watches for meeting updates and follows up.')
 })
+
+let say = (body: string) => ({ entity: { eid: mint() }, content: { body } })
+let give = mint(), brick = mint(), parent = mint()
+let receipt = (
+  child: string,
+  seq: number,
+  body: string,
+  outcome?: string,
+) => ({
+  ...say(body),
+  delivery: { child, through: mint(), outcome },
+  entry: { session: parent },
+  created: { at: `2026-12-21T19:00:${String(seq).padStart(2, '0')}Z` },
+})
+let finished = 'The Give page is live. Checkout works.'
+let progress = receipt(give, 1, 'I’m moving checkout to the website.')
+let final = receipt(give, 2, finished, 'settled')
+let echo = receipt(give, 3, finished, 'settled')
+let quiet = receipt(give, 4, '', 'settled')
+let quietMarker = receipt(give, 5, ' [NO_REPLY]\n', 'settled')
+let failed = receipt(give, 6, '(listening)', 'failed')
+let another = receipt(brick, 7, finished, 'settled')
+let corrected = receipt(give, 8, 'The Give page is live. Checks are pending.')
+let helper = mint()
+let helperReceipt = receipt(helper, 9, 'Helper closed (quiet).', 'settled')
+let forkReports = [
+  corrected,
+  another,
+  failed,
+  quietMarker,
+  quiet,
+  echo,
+  final,
+  progress,
+]
+let reportFixture = {
+  read: (q: unknown) =>
+    String(q).startsWith('.delivery')
+      ? [helperReceipt, ...forkReports]
+      : String(q).startsWith(`.entry.session=${helper}`)
+      ? [say('I found the ledger.')]
+      : String(q).startsWith(`.entry.session=${give}`)
+      ? [say(finished)]
+      : [],
+  get: () =>
+    [give, brick].map((eid) => ({
+      entity: { eid },
+      fork: { request: mint() },
+      doc: { title: 'Site work' },
+    })),
+}
+
+test('Activity keeps each distinct fork report and only one copy of its echo', async () => {
+  let { activity } = await operatorActivity(reportFixture, person)
+  equal(
+    activity.filter((row) => row.detail && row.open != helper).map((row) => [
+      row.id,
+      row.detail,
+    ]),
+    [
+      [corrected.entity.eid, corrected.content.body],
+      [another.entity.eid, finished],
+      [echo.entity.eid, finished],
+      [progress.entity.eid, progress.content.body],
+    ],
+  )
+  equal(
+    activity.find((row) => row.id == helperReceipt.entity.eid)?.detail,
+    'I found the ledger.',
+  )
+})
+
+test('Activity omits quiet receipts, not a failure from the same child', async () => {
+  let { activity } = await operatorActivity(reportFixture, person)
+  equal(
+    activity.filter((row) => row.open == give).map((row) => [
+      row.id,
+      row.standing,
+    ]),
+    [
+      [corrected.entity.eid, 'done'],
+      [failed.entity.eid, 'failed'],
+      [echo.entity.eid, 'done'],
+      [progress.entity.eid, 'done'],
+    ],
+  )
+})
+
+test('Activity omits a request that got only the listening marker, not a failed request', async () => {
+  let request = () => ({ entity: { eid: mint() }, doc: { title: 'Check it' } })
+  let passed = request(), broke = request()
+  let answer = (request: string) => ({
+    entity: { eid: mint() },
+    operator_answer: { request, text: '(listening)' },
+  })
+  let { activity } = await operatorActivity({
+    read: (q) =>
+      String(q).startsWith('.operator_request')
+        ? [passed, broke]
+        : String(q).startsWith('.operator_answer')
+        ? [
+          answer(passed.entity.eid),
+          { ...answer(broke.entity.eid), failed: {} },
+        ]
+        : [],
+    get: () => [],
+  }, person)
+  equal(activity.map((row) => [row.id, row.standing]), [[
+    broke.entity.eid,
+    'failed',
+  ]])
+})

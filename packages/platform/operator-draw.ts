@@ -646,6 +646,9 @@ export type Seen = {
 export let helped = (h: Helper, sent?: Asked, page?: Drawn) =>
   briefed(h.entries, 'the helper', sent, page)
 
+let helperId = (helper: Helper) =>
+  derivedEid(['Helper row', helper.line?.session].join('|'))
+
 /** A helper's row in its conversation (operator-aside.ts `Helping`), in the
  * frame of the call that started it, under an id made from its session: live
  * while it works, then what it came to. None for a helper with no row yet. */
@@ -654,14 +657,18 @@ export let helperRow = (
   call: Bundle,
   view: View = person,
   beside: Heard = UNNAMED,
+  chat?: ChatMark,
 ): Line | undefined => {
   let work = helper.line
   if (!work) return
   let line: Line = {
-    id: derivedEid(['Helper row', work.session].join('|')),
+    id: helperId(helper),
+    ...chat
+      ? { chat: { ...chat, ...work.report ? { report: true } : {} } }
+      : {},
     uses: [call.entity.eid],
     node: h(Helping, { work }),
-    text: [work.title, work.recap].filter(Boolean).join('\n\n'),
+    text: [work.title, work.report ?? work.recap].filter(Boolean).join('\n\n'),
     is: 'helper',
     ...going(work) ? { live: true } : {},
   }
@@ -823,6 +830,29 @@ let gathered = (
   }, run.flatMap(framedWith))
 }
 
+// Related receipts can repeat the same progress or final words, even with
+// different `delivery.through` entries. Keep unrelated work and failures.
+let echoOf = (
+  b: Bundle,
+  reports: Map<string, string>,
+  echoes: Map<string, Set<string>>,
+) => {
+  let delivery = comp(b, 'delivery')
+  let child = delivery?.child
+  if (
+    !b.output || b.result || typeof child != 'string' || b.archived ||
+    (delivery?.outcome && delivery.outcome != 'settled')
+  ) return false
+  let words = said(b).trim()
+  if (reports.get(child) == words) return true
+  if (!b.operator_reply) return false
+  let seen = echoes.get(child) ?? new Set<string>()
+  let echo = seen.has(words)
+  seen.add(words)
+  echoes.set(child, seen)
+  return echo
+}
+
 // A conversation's lines before a run of steps is gathered, and how a run
 // of them is: what `lines` draws, and `drawLines` draws one line of.
 let drawing = (
@@ -902,12 +932,22 @@ let drawing = (
   let folds = new Map<string, Fold>()
   let drawn: (Line | Fold)[] = []
   let byId = new Map(entries.map((b) => [b.entity.eid, b]))
+  // The card carries the full report. Its receipts stay in the model's
+  // history, but do not become replies where the card already shows them.
+  let reports = new Map(
+    helpers.flatMap(({ call, line }) =>
+      call && byId.get(call)?.call && line?.report
+        ? [[line.session, line.report]]
+        : []
+    ),
+  )
+  let echoes = new Map<string, Set<string>>()
   for (let { entry: b, result, working } of joined(entries)) {
     let id = b.entity.eid
     let body = String(comp(b, 'content')?.body ?? '')
     let helping = b.call && helpers.some((one) => one.call == id)
     let thread = threads[id]
-    let saying = thread ? null : draw(view, b, {
+    let saying = thread || echoOf(b, reports, echoes) ? null : draw(view, b, {
       ...beside,
       names: steps?.[id] ? () => steps[id] : names,
       result,
@@ -976,7 +1016,8 @@ let drawing = (
   // Each helper stays immediately after the step that started it.
   for (let one of helpers) {
     let call = byId.get(one.call ?? '')
-    let line = call && helperRow(one, call, view, beside)
+    let line = call &&
+      helperRow(one, call, view, beside, chat?.[call.entity.eid])
     if (!line) continue
     let at = drawn.findIndex((l) =>
       'nodes' in l ? l.of.includes(one.call!) : l.id == one.call

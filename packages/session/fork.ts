@@ -109,6 +109,12 @@ export type ForkAnswer = {
   earlier: boolean
 }
 
+/** The entry that ended the work, not a context checkpoint kept after it. */
+export let forkMark = async (g: Graph, session: Eid) =>
+  (await g.read(
+    line`.entry.session=${session}&!checkpoint&.order=-entry.seq&.limit=1&*`,
+  ))[0]
+
 /** A fork's answer is a passive receipt in the same conversation as its request. */
 export let forkAnswer = async (
   g: Graph,
@@ -118,11 +124,9 @@ export let forkAnswer = async (
   let request = part(child, 'fork')?.request
   if (typeof request != 'string') return
   let session = child.entity.eid
-  let [[input], [mark]] = await Promise.all([
+  let [[input], mark] = await Promise.all([
     g.get([request], ['content', 'entry', 'intake', 'channel']),
-    output ? [output] : g.read(
-      line`.entry.session=${session} .order=-entry.seq .limit=1 .fields=entity.eid,stop`,
-    ),
+    output ?? forkMark(g, session),
   ])
   let parent = part(input, 'entry')?.session
   if (!input || typeof parent != 'string' || !mark) return
