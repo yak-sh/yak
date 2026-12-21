@@ -314,7 +314,11 @@ test('a tool in flight stays in the activity slot until its result joins the ear
   p.talk.heard(frame('task-1', finished, names, 4).operator)
   equal(p.rows(), rowsOf(talk(task, finished, names)))
   equal(p.box.querySelector('.Transcript_Activity #row-again'), null)
-  equal(p.box.querySelector('[data-now]')?.textContent, 'Thinking…')
+  // Between calls it says what it last did and that it is thinking.
+  equal(
+    p.box.querySelector('[data-now]')?.textContent,
+    `${names('read', { path: 'stew' }).done}; thinking…`,
+  )
 })
 
 test('a step under way says what the Operator is doing, until one says it is done', () => {

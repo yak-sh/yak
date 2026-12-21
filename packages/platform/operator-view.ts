@@ -334,12 +334,18 @@ export let now = (entries: Bundle[], names: Names) => {
     }).message
   }
   let open = unanswered(entries)
-  return open.length
-    ? open.map((b) => {
+  if (open.length) {
+    return open.map((b) => {
       let c = comp(b, 'call')!
       return names(String(c.to), c.args as Record<string, unknown>).doing
     }).join(' ')
-    : 'Thinking…'
+  }
+  // Between calls the model is thinking; say what it last did, so a turn of
+  // silent tool calls reads as work moving, not a stalled "Thinking…".
+  let last = comp(entries.findLast((b) => b.call), 'call')
+  let done = last &&
+    names(String(last.to), last.args as Record<string, unknown>).done
+  return done ? `${done}; thinking…` : 'Thinking…'
 }
 
 let at = (b: Bundle | undefined) => String(comp(b, 'created')?.at ?? '')
@@ -367,6 +373,10 @@ let at = (b: Bundle | undefined) => String(comp(b, 'created')?.at ?? '')
  * equal(turnOf([...asked, line(3, { call: { to: 'shell' } })], names), {
  *   what: 'Running shell…', since: '2026-11-08T15:00:03.000Z',
  * })
+ * let ran = (to: string) => ({ doing: '', done: `Ran ${to}` })
+ * let answered = [...asked, line(3, { call: { to: 'shell' } }),
+ *   line(4, { result: { call: 'e3' } }), line(5, { ask: {}, using: {} })]
+ * equal(turnOf(answered, ran)?.what, 'Ran shell; thinking…')
  * equal(turnOf([...asked, line(3, { output: {}, content: { body: 'Done.' } })], names), null)
  * ```
  */
