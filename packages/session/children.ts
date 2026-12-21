@@ -282,6 +282,12 @@ let delegation = (
     let request = at &&
       forkRequest(ctx.session, at, ctx.entries, args.ask as string | undefined)
     let started = at ? forkStarted(eid, request ?? at, args.title) : eid
+    // The words a fresh helper was started for, whose files it can copy
+    // (yaks.app's operator_attachment): the parent's latest request.
+    let from = !fork && !minted && !submitted
+      ? calledFrom(ctx).anchor
+      : undefined
+    let asked = from && forkRequest(ctx.session, from, ctx.entries)
     if (await row(g, eid)) return started
     // An older request or a model guessing the tool name can still call it.
     if (fork && !minted && (await row(g, ctx.session))?.fork) {
@@ -468,6 +474,7 @@ let delegation = (
               ? { notice: true }
               : {},
             ...minted || submitted ? {} : { call: ctx.call.entity.eid },
+            ...asked ? { request: asked.entity.eid } : {},
           },
           ...fork && anchor
             ? {

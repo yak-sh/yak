@@ -3268,7 +3268,7 @@ export let operating = (
       workFor(session),
       taskOf(store, session),
       g.read(
-        q`.entity.eid=${session}&.fields=spawned.parent,fork.from,fork.request,session.topic`,
+        q`.entity.eid=${session}&.fields=spawned.parent,spawned.request,fork.from,fork.request,session.topic`,
       ),
     ])
     let { space: at, here, ctx: context, apps, files, held: work } = working
@@ -3311,7 +3311,8 @@ export let operating = (
       })
     }
     let fork = comp(row, 'fork')
-    let request = (fork?.request ?? fork?.from) as string | undefined
+    let request = (fork?.request ?? fork?.from ??
+      comp(row, 'spawned')?.request) as string | undefined
     let filesAt = files.length
       ? async (call: ToolContext) =>
         (await filesForCall(store, call, request)).map((f) => keptOf(space, f))

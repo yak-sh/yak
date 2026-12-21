@@ -1010,6 +1010,56 @@ test("an email fork copies the file at its request's index", async () => {
   )
 })
 
+test("a helper started for an email copies the email's file", async () => {
+  let { env, dir, store, space, person, ctx } = await fixture()
+  let brief = 'Post the attached agenda on the notices app.'
+  let started = false
+  let operator = operatorOf(store, env, (req) => {
+    let helper = req.items.some((i) =>
+      i.kind == 'user' && i.text.includes(brief)
+    )
+    let items: Item[] = [{ kind: 'assistant', text: 'Done.' }]
+    if (helper && !req.items.some((i) => i.kind == 'result')) {
+      items = call('operator_attachment', { index: 0, app: 'notices' })
+    } else if (!helper && !started) {
+      started = true
+      items = call('spawn', { title: 'Post the agenda', prompt: brief })
+    }
+    return Promise.resolve({
+      id: crypto.randomUUID(),
+      model: req.model,
+      items,
+      cost: 0,
+    })
+  }, dir)
+  handleChannels(operator, env, {})
+  let agenda = await keepFile(
+    env,
+    space,
+    'agenda.txt',
+    'text/plain',
+    new TextEncoder().encode('agenda'),
+  )
+  await hear(
+    operator,
+    env,
+    space,
+    {
+      space: space.eid,
+      person,
+      channel: 'email',
+      address: 'clerk@example.com',
+      files: [agenda],
+    },
+    "Here's tonight's agenda.",
+    { entity: { eid: crypto.randomUUID() } },
+  )
+  await drain(store)
+  let app = await reaching(ctx, await inReach(ctx))
+  let saved = await app.read('.attachment .fields=attachment.name')
+  assertEquals(saved.map((row) => row.attachment), [{ name: agenda.name }])
+})
+
 let media = operatorMemory()
 let mediaAsks: Request[] = [], ocrInputs: unknown[] = []
 let beforeMedia = (await f.dir.at(f.space.eid))!.meter!.models

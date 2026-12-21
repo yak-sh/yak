@@ -966,6 +966,13 @@
           "type": "string",
           "ref": "entry",
           "death": "keep"
+        },
+        "request": {
+          "$id": "urn:uuid:41fa80cc-4909-4268-80ae-559462d21b80",
+          "type": "string",
+          "ref": "entry",
+          "death": "keep",
+          "description": "the parent's request a fresh helper was started for, whose files it can use"
         }
       }
     },
