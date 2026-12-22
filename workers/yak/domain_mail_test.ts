@@ -1,6 +1,6 @@
 // A space's own domain takes mail (D-415): domain_attach puts the mail domain
 // at the domain, or at mail.<domain> beside mail it already takes or below its
-// apex, and answers its records in the list with the web's; domain_status
+// apex (none at a www name), and answers its records in the list with the web's; domain_status
 // reads each record's arrival from the provider; domain_detach retains it in the trash,
 // and the person's release removes it, or finds nothing to remove where the
 // provider has no key.
@@ -31,12 +31,15 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     let agent = connector(k, cookie)
     let bare = unique('township') + '.org'
     let taken = unique('church') + '.org'
+    let below = `shop.${unique('town')}.com`
     let www = `www.${unique('shop')}.com`
     let legacy = unique('legacy') + '.com'
     // The mail domains the stand-in holds for this test's hostnames.
     let held = () =>
       [...api.held.values()].map((d) => d.name).filter((n) =>
-        [bare, taken, www, legacy].some((h) => n == h || n == `mail.${h}`)
+        [bare, taken, below, www, legacy].some((h) =>
+          n == h || n == `mail.${h}`
+        )
       ).sort()
     let attach = (hostname: string, app?: string) =>
       agent.tool('domain_attach', { space: ada, hostname, app })
@@ -75,7 +78,11 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     assertStringIncludes(beside, `Every address at mail.${taken} reaches`)
 
     // Below an apex the CNAME leaves no room for an MX.
-    assertStringIncludes(await attach(www), `Mail is at mail.${www}`)
+    assertStringIncludes(await attach(below), `Mail is at mail.${below}`)
+
+    // A www name takes none.
+    assertStringIncludes(await attach(www), `No mail is set up at ${www}`)
+    assertStringIncludes(await status(www), `No mail is set up at ${www}`)
 
     // A domain attached before it took mail gets it when attached again.
     await meta(k).apply([{
@@ -83,7 +90,10 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     }])
     assertStringIncludes(await status(legacy), '… mail: none yet')
     assertStringIncludes(await attach(legacy), `Mail is at ${legacy}`)
-    assertEquals(held(), [bare, `mail.${taken}`, `mail.${www}`, legacy].sort())
+    assertEquals(
+      held(),
+      [bare, `mail.${taken}`, `mail.${below}`, legacy].sort(),
+    )
 
     // A lost provider attachment is repaired without releasing its shared name.
     let space = (await k.dir.space(ada))!
