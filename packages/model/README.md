@@ -451,10 +451,11 @@ what Claude Code and Codex spent weighs in dollars without anyone writing a
 price. The list is `prices.json`: Anthropic's and OpenAI's models, under the
 names their transcripts use, from OpenRouter's public listing on the day it
 names;
-`deno run --allow-net=openrouter.ai --allow-write=packages/model bin/prices.ts`
-fetches it again. A name's bracketed context window (`[1m]`) and release date
-(`-20251001`) are dropped to find it. The price on a model's row is the one a
-graph weighs at: change it there
+`deno run --allow-net=openrouter.ai --allow-read=packages/model --allow-write=packages/model bin/prices.ts`
+fetches it again and merges it over the table: a model or a rate OpenRouter no
+longer lists keeps the last one it had. A name's bracketed context window
+(`[1m]`) and release date (`-20251001`) are dropped to find it. The price on a
+model's row is the one a graph weighs at: change it there
 (`price{input, output, cached, cache_write,
 cache_write_1h, web_search, long}`,
 dollars per million tokens and per search), and the list never writes over it.

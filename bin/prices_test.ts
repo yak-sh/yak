@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { labels, prices } from './prices.ts'
+import { labels, merge, prices } from './prices.ts'
 
 test('a listing becomes prices under the names transcripts use', () => {
   let price = { input: 2, output: 10, cached: 0.2 }
@@ -40,4 +40,31 @@ test('a listing labels its models without their vendor, and Claude without "Clau
       'grok-4.7': 'Grok 4.7',
     },
   )
+})
+
+test('a listing merges over the table, keeping what it no longer lists', () => {
+  let old = { input: 30, output: 60 }
+  let held = {
+    source: 'listing',
+    day: '2026-11-19',
+    prices: {
+      'gpt-4': old,
+      'gpt-5': { input: 2, output: 10, web_search: 0.01 },
+    },
+    labels: { 'gpt-4': 'GPT-4', 'gpt-5': 'GPT-5' },
+  }
+  let listed = [{
+    name: 'openai/gpt-5',
+    label: 'OpenAI: GPT-5 New',
+    price: { input: 1, output: 8 },
+  }]
+  assertEquals(merge(held, listed, '2026-12-22'), {
+    source: 'listing',
+    day: '2026-12-22',
+    prices: {
+      'gpt-4': old,
+      'gpt-5': { input: 1, output: 8, web_search: 0.01 },
+    },
+    labels: { 'gpt-4': 'GPT-4', 'gpt-5': 'GPT-5 New' },
+  })
 })

@@ -8,8 +8,10 @@
 // Where OpenRouter lists no hour-long cache write for a Claude model,
 // Anthropic's pricing page sets it at twice the input price
 // (https://platform.claude.com/docs/en/about-claude/pricing).
+// A run merges the listing over the table, so a model or a rate OpenRouter has
+// stopped listing keeps the last one it had.
 //
-//   deno run --allow-net=openrouter.ai --allow-write=packages/model bin/prices.ts
+//   deno run --allow-net=openrouter.ai --allow-read=packages/model --allow-write=packages/model bin/prices.ts
 
 import { listing } from '@yaks/openrouter'
 import type { Listed, Price } from '@yaks/model'
@@ -69,15 +71,37 @@ export let labels = (listed: Listed[]): Record<string, string> =>
     ),
   )
 
+type Table = {
+  source: string
+  day: string
+  prices: Record<string, Price>
+  labels: Record<string, string>
+}
+
+let sorted = <T>(list: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(Object.entries(list).sort(([a], [b]) => a < b ? -1 : 1))
+
+/** `held` with a day's listing merged over it: a rate or label the listing
+ * names replaces the one held, and the rest stay. */
+export let merge = (held: Table, listed: Listed[], day: string): Table => ({
+  source: held.source,
+  day,
+  prices: sorted({
+    ...held.prices,
+    ...Object.fromEntries(
+      Object.entries(prices(listed)).map((
+        [name, price],
+      ) => [name, { ...held.prices[name], ...price }]),
+    ),
+  }),
+  labels: sorted({ ...held.labels, ...labels(listed) }),
+})
+
 if (import.meta.main) {
   let out = new URL('../packages/model/prices.json', import.meta.url)
-  let listed = await listing()
-  let table = {
-    source: 'https://openrouter.ai/api/v1/models',
-    day: new Date().toISOString().slice(0, 10),
-    prices: prices(listed),
-    labels: labels(listed),
-  }
+  let held: Table = JSON.parse(await Deno.readTextFile(out))
+  let day = new Date().toISOString().slice(0, 10)
+  let table = merge(held, await listing(), day)
   await Deno.writeTextFile(out, JSON.stringify(table, null, 2) + '\n')
   console.log(`${Object.keys(table.prices).length} prices → ${out.pathname}`)
 }
