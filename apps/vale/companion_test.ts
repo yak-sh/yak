@@ -1,5 +1,7 @@
 // The companion acts only for its owner's objective and credits one harvest
 // per node life, including when two pages finish together.
+import { fits } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { graph } from '@yaks/graph'
@@ -17,7 +19,6 @@ import type { Natural } from './nature.ts'
 import { comp } from './bundle.ts'
 import type { Bundle } from './net.ts'
 import { flat, type Prop, withoutSpent } from './terrain.ts'
-import { fits } from './sim.ts'
 import { type WorkFrame, working } from './work.ts'
 import words from './vocab.json' with { type: 'json' }
 import { seedDesigns } from './designs_fixture.ts'
@@ -109,23 +110,23 @@ test('companion work gathers by the hero’s ordinary rules', () => {
   assertEquals(comp(rows[0], 'gathered').life, 0)
   let blocked = flat(5, [{ x: 5, z: 5, r: 0.8, top: 9, prop }], [prop])
   let walking = withoutSpent(blocked, (p) => toil.spent(p, f.now))
-  assertEquals(fits(blocked, 5, 5, 5), false)
+  assertEquals(fits(footing(blocked), 5, 5, 5), false)
   let spent = () =>
     toil.tick(v, f, false, false, natural).nodes.find((n) =>
       n.eid == as.target
     )!.spent
   assertEquals(spent(), true)
-  assertEquals(fits(walking, 5, 5, 5), true)
+  assertEquals(fits(footing(walking), 5, 5, 5), true)
   let at = Number(comp(rows[0], 'gathered').at)
   let back = at + respawnOf(as.target, 'wood', at) * 1000
   f.now = back - 1
   assertEquals(spent(), true)
   assertEquals(treesOf(3, 5, natural, rows, f.now), [])
-  assertEquals(fits(walking, 5, 5, 5), true)
+  assertEquals(fits(footing(walking), 5, 5, 5), true)
   f.now = back
   assertEquals(spent(), false)
   assertEquals(treesOf(3, 5, natural, rows, f.now).length, 1)
-  assertEquals(fits(walking, 5, 5, 5), false)
+  assertEquals(fits(footing(walking), 5, 5, 5), false)
 })
 
 test('two gathers cannot credit the same node life', async () => {

@@ -1,10 +1,11 @@
 # @yaks/voxel
 
 Voxel geometry over plain values. Mesh a voxel grid or a set of boxes into
-packed quads, select chunks by distance and detail, and cache heightfield charts
-for a map. The root and geometry subpaths have no runtime dependencies,
-renderer, graph or game world and run in a page or a worker. The `/three`
-subpath draws these values with Three.js; nothing in the root imports it.
+packed quads, select chunks by distance and detail, cache heightfield charts for
+a map, and walk a body over the ground. The root and geometry subpaths have no
+runtime dependencies, renderer, graph or game world and run in a page or a
+worker. The `/three` subpath draws these values with Three.js; nothing in the
+root imports it.
 
 The page reads its game's graph and passes values here. A renderer consumes the
 packed arrays; a game supplies chunk and sheet sizes. There are no stored words
@@ -37,6 +38,31 @@ Stage knows no voxels: for its instancing cache, adapt a packed-quad template
 with `(...args) => template(...args).then(geometry)`. No voxel adapter or
 material is imported by stage. The rendering exports require the browser facet;
 worker meshers continue to import `@yaks/voxel/mesh` or the root.
+
+## Walking
+
+`@yaks/voxel/walker` steps a body over ground the game describes: `walk` moves
+it as pushed, sliding along what is in the way, stepping up half a metre,
+jumping and falling; `stride` is a player's step from `[right, ahead]` in a
+camera's view; `fits`, `floorAt` and `turn` answer the pieces. Metres, `y` up.
+
+A `Ground` is the game's answer to what is there: the water's level, the land's
+`surface`, the `space` (floor and roof) open at a height, the round `walls` near
+a point and, for what is built, `hits`, `shut`, `floor` and `ceiling`. A body is
+a value the game keeps.
+
+```ts
+import { walk } from '@yaks/voxel/walker'
+
+let ground = {
+  water: 0,
+  surface: () => 5,
+  space: (): [number, number] => [5, Infinity],
+  walls: () => [],
+}
+let body = { x: 0, y: 5, z: 0, vy: 0, yaw: 0, speed: 0, gait: 'idle' }
+console.log(walk(ground, body, { x: 1, z: 0, jump: false }, 0.1, 5).x) // 0.5
+```
 
 ## Chunk detail
 

@@ -1,11 +1,12 @@
 // Villagers find the furnishings of placed buildings and walk through their
 // doors and stairs under the same collision rules as the hero.
+import { fits } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { test } from '@yaks/testing'
 import { seedBuildings } from './buildings_fixture.ts'
 import { assert, assertEquals } from '@std/assert'
 import { lifeOf } from './lives.ts'
 import { GIVERS } from './quests.ts'
-import { fits } from './sim.ts'
 import { stationsNear, vale } from './terrain.ts'
 import { STATIONS } from './craft.ts'
 import { walk } from './walk.ts'
@@ -26,7 +27,7 @@ test('the tailor works beside the loom and can walk there from home', () => {
   assert(path.length > 2)
   assertEquals(path[0], life.home)
   assertEquals(path.at(-1), loom)
-  for (let [x, y, z] of path) assert(fits(v, x, z, y))
+  for (let [x, y, z] of path) assert(fits(footing(v), x, z, y))
 })
 
 test('smith and tailor work to the side while the station stays open', () => {
@@ -42,7 +43,7 @@ test('smith and tailor work to the side while the station stays open', () => {
         u.for == 'work' &&
         Math.hypot(u.at[0] - station.x, u.at[2] - station.z) < 2
       )!
-    assert(fits(v, work[0], work[2], work[1]))
+    assert(fits(footing(v), work[0], work[2], work[1]))
     assert(Math.hypot(work[0] - use.at[0], work[2] - use.at[2]) > 1)
     assert(
       Math.hypot(work[0] - station.x, work[2] - station.z) <
@@ -67,7 +68,7 @@ test('villagers sharing a village have separate places to rest and meet', () => 
     })
     for (let i = 0; i < stands.length; i++) {
       let a = stands[i]
-      assert(fits(v, a.p[0], a.p[2], a.p[1]))
+      assert(fits(footing(v), a.p[0], a.p[2], a.p[1]))
       for (let b of stands.slice(i + 1)) {
         if (a.g.level != b.g.level) continue
         assert(Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) >= 1.1)

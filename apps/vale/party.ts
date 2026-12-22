@@ -5,6 +5,7 @@
 // offers them (`friends`): inviting one invites each of their heroes and sends
 // them a link, `?party=<hero>`, which opens the game with that hero's
 // invitation waiting for whichever hero they play.
+import type { Body } from '@yaks/voxel/walker'
 import type { Friends, FriendsAt } from '@yaks/platform/friends-at'
 import { comp, num, str } from './bundle.ts'
 import { writer } from './chat.ts'
@@ -13,7 +14,6 @@ import type { Bundle, Me, Net } from './net.ts'
 import { groupOf, invitations, memberOf } from './party-state.ts'
 import type { Invite, Member } from './party-state.ts'
 import type { Frame, Vec3 } from './play.ts'
-import type { Body } from './sim.ts'
 
 /** The query parameter a friend's invitation link names the inviter in. */
 export let LINK = 'party'

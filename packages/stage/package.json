@@ -17,7 +17,8 @@
     "./samples": "./samples.ts",
     "./fx": "./fx.ts",
     "./air": "./air.ts",
-    "./scene": "./scene.ts"
+    "./scene": "./scene.ts",
+    "./sky": "./sky.ts"
   },
   "runs": {
     ".": [
@@ -64,10 +65,13 @@
     ],
     "./scene": [
       "browser"
+    ],
+    "./sky": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
-  "description": "Three.js scenes, effects, instancing, orbit cameras, picking and positional sound over caller-supplied values.",
+  "description": "Three.js scenes, skies, effects, instancing, orbit cameras, picking and positional sound over caller-supplied values.",
   "dependencies": {
     "@types/three": "^0.186.0",
     "three": "^0.186.1"

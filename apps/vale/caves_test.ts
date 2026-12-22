@@ -1,4 +1,6 @@
 // A cave uses the same terrain for movement, camera clearance and meshes.
+import { type Body, walk } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { test } from '@yaks/testing'
 import { seedBuildings } from './buildings_fixture.ts'
 import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
@@ -7,7 +9,6 @@ import { aim } from '@yaks/stage/cam'
 import { chunk } from './chunks.ts'
 import { fights } from '@yaks/voxel/mesh'
 import { spotOf } from './regions.ts'
-import { type Body, walk } from './sim.ts'
 import {
   adopt,
   chunkOf,
@@ -37,7 +38,7 @@ test('the ridge cave is walkable from its mouth and back', () => {
   }
   let step = (way: number) => {
     for (let i = 0; i < 240; i++) {
-      b = walk(v, b, { x: 0, z: way, jump: false }, 1 / 30, 4)
+      b = walk(footing(v), b, { x: 0, z: way, jump: false }, 1 / 30, 4)
     }
   }
   step(1)

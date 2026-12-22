@@ -1,5 +1,7 @@
 // A bridge uses the terrain layers for both the walkable deck and the river
 // below it; its meshed sides stay open to the water.
+import { fits } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { test } from '@yaks/testing'
 import { seedBuildings } from './buildings_fixture.ts'
 import { assert, assertEquals } from '@std/assert'
@@ -8,7 +10,6 @@ import { chunk } from './chunks.ts'
 import { groundChunk } from './ground.ts'
 import { fights, out } from '@yaks/voxel/mesh'
 import { boundaryAt } from './regions.ts'
-import { fits } from './sim.ts'
 import {
   adopt,
   chunkOf,
@@ -51,7 +52,7 @@ test('a bridge has a dry deck over the river in cold and grown ground', () => {
   assertEquals(before[0], before[1])
   assert(before[2] < WATER)
   assert(before[3] > WATER && before[3] < before[0])
-  assert(fits(v, x, z, before[0]))
+  assert(fits(footing(v), x, z, before[0]))
   let dx = road.c.xs[i + 1] - road.c.xs[i - 1]
   let dz = road.c.zs[i + 1] - road.c.zs[i - 1]
   let len = Math.hypot(dx, dz)

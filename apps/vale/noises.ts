@@ -4,12 +4,12 @@
 // and a call now and then while they wander. And where each thing that makes
 // a sound stands: the heroes and creatures by their eids, the nearest hearth,
 // and the water nearest the ears. sound.ts makes the sounds.
+import type { Body } from '@yaks/voxel/walker'
 import { BEASTS } from './beasts.ts'
 import { FIGURES, sizeOf } from './figure.ts'
 import { isA } from './features.ts'
 import type { Spot } from './levels.ts'
 import type { Mob, Other, Vec3 } from './play.ts'
-import type { Body } from './sim.ts'
 import { placesOf, regionOf } from './regions.ts'
 import { groundAt, hearthNear, type Vale, WATER } from './terrain.ts'
 

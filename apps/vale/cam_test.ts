@@ -1,10 +1,11 @@
 // The camera holds its orbit and fits its depth to the current fog.
+import { stride } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { test } from '@yaks/testing'
 import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
 import * as THREE from 'three'
 import { depth, moveLook, NEAR, steer } from '@yaks/stage/cam'
 import type { Intent } from './input.ts'
-import { stride } from './stride.ts'
 import { flat } from './terrain.ts'
 
 let cameraState = () => ({
@@ -87,11 +88,25 @@ test('free orbit keeps keys and dodges on the hero heading', () => {
   )
   let body = { x: 20, y: 5, z: 20, vy: 0, yaw, speed: 0, gait: 'idle' as const }
   let v = flat(5)
-  let forward = stride(v, body, [0, 1], moveLook(cam, still, yaw, 0.1), 0.1, 5)
+  let forward = stride(
+    footing(v),
+    body,
+    [0, 1],
+    moveLook(cam, still, yaw, 0.1),
+    0.1,
+    5,
+  )
   assertAlmostEquals(forward.x, body.x)
   assert(forward.z < body.z)
   assertAlmostEquals(forward.yaw, yaw)
-  let left = stride(v, body, [-1, 0], moveLook(cam, still, yaw, 0.1), 0.1, 5)
+  let left = stride(
+    footing(v),
+    body,
+    [-1, 0],
+    moveLook(cam, still, yaw, 0.1),
+    0.1,
+    5,
+  )
   assert(left.x < body.x)
   assertAlmostEquals(left.z, body.z)
   assertAlmostEquals(left.yaw, yaw)

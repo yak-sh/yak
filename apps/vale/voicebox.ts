@@ -12,11 +12,11 @@
 // vale's sound is off.
 //
 // How loud each voice is heard is voice.ts's.
+import type { Body } from '@yaks/voxel/walker'
 import type { Call, Heard, Loop } from '@yaks/rtc'
 import { comp, str } from './bundle.ts'
 import type { Net } from './net.ts'
 import type { Frame } from './play.ts'
-import type { Body } from './sim.ts'
 import { sound } from './sound.ts'
 import { loud, near, TALK } from './voice.ts'
 import { voiceMeter } from './voice-meter.ts'

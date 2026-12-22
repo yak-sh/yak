@@ -2,11 +2,12 @@
 // point, adjusted onto safe ground; coordinates must themselves be walkable.
 // The worker validates the request before keeping it, and the page checks it
 // again before moving a hero.
+import { type Body, fits, floorAt } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { levelOf, SIZE } from './levels.ts'
 import { comp, num, str } from './bundle.ts'
 import type { Bundle } from './net.ts'
 import { regionOf } from './regions.ts'
-import { type Body, fits, floorAt } from './sim.ts'
 import { groundAt, type Vale } from './terrain.ts'
 import { arriveOf } from './ways.ts'
 
@@ -20,8 +21,8 @@ export let resumed = (
   v: Vale,
   s: { x: number; y?: number; z: number; yaw: number },
 ): Body | null => {
-  let y = floorAt(v, s.x, s.z, (s.y ?? groundAt(v, s.x, s.z)) + CLIMB)
-  return fits(v, s.x, s.z, y)
+  let y = floorAt(footing(v), s.x, s.z, (s.y ?? groundAt(v, s.x, s.z)) + CLIMB)
+  return fits(footing(v), s.x, s.z, y)
     ? { x: s.x, y, z: s.z, vy: 0, yaw: s.yaw, speed: 0, gait: 'idle' }
     : null
 }

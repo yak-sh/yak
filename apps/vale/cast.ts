@@ -12,6 +12,8 @@
 // A figure is made when someone arrives and dropped when they go; each frame
 // moves it to where the frame says it is, smoothing what arrives in steps (a
 // peer's position comes when their page sends it, not on this page's beat).
+import { floorAt } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { puppet } from '@yaks/voxel/three'
 import { labels } from '@yaks/game'
 // @ts-types="npm:@types/three@^0.186.0"
@@ -41,7 +43,6 @@ import { pack } from '@yaks/voxel/mesh'
 import type { Drop, Frame } from './play.ts'
 import { GRADES, type Rarity } from './rarity.ts'
 import { follow, type Remote } from '@yaks/game'
-import { floorAt } from './sim.ts'
 import { geometry, soft } from '@yaks/voxel/three'
 import { groundAt, type Vale } from './terrain.ts'
 import { signsNear } from './ways.ts'
@@ -721,7 +722,7 @@ export let cast = (
         glide(
           a,
           g.x,
-          floorAt(v, g.x, g.z, g.y),
+          floorAt(footing(v), g.x, g.z, g.y),
           g.z,
           yaw,
           dt,

@@ -1,3 +1,4 @@
+import { turn } from '@yaks/voxel/walker'
 // Where a villager looks. Their body faces the way they walk. Standing, with
 // a hero near, they turn their head to look at them, as far as a neck turns,
 // and turn their body only once the hero has stood behind them a while, and
@@ -5,7 +6,6 @@
 // never snaps, and looks ahead again as the hero goes or the villager sets
 // off. Whom they heed and the way they walk come in the frame (play.ts), the
 // same on every page; this is the step each page takes from them.
-import { turn } from './sim.ts'
 
 // How near a villager notices a hero, in metres.
 let LOOK = 8

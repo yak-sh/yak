@@ -28,6 +28,7 @@
 //     in this life (rules.ts `hpOf`), and one that a fight says is held
 //     neither moves nor bites (`heldOf`). A fall is a `slain` row, one per
 //     player who helped, and the loot it leaves is each player's own.
+import { type Body, stepPush, stride, turn, walk } from '@yaks/voxel/walker'
 import { nearby } from './interact.ts'
 import { landing as castLanding, type Point } from '@yaks/stage/aim'
 import { abilitiesOf, again, BLEEDS, WARD, type Went } from './abilities.ts'
@@ -93,19 +94,10 @@ import {
 import { itemLevel, type Rarity, rarityOf } from './rarity.ts'
 import { destination } from './fires.ts'
 import type { Place } from './place.ts'
-import {
-  type Body,
-  inVillage,
-  prowl,
-  rest,
-  sheltered,
-  turn,
-  walk,
-} from './sim.ts'
+import { footing, inVillage, prowl, rest, sheltered } from './sim.ts'
 import { canLearn, formOf, learnedOf, pointsOf, skilled } from './skills.ts'
 import { arrivals, ownerOf, shotFlight } from '@yaks/game'
 import { aimFor, aimOf, aims, LAND, landOf, takenBy } from './strike.ts'
-import { stepPush, stride } from './stride.ts'
 import { regionOf, spotOf } from './regions.ts'
 import { destinationOf, nextTeleport, resumed } from './teleport.ts'
 import { placeOf } from './area.ts'
@@ -925,7 +917,13 @@ export let game = (
           events.push({ type: 'roll', at: at(body, 0.2) })
         }
         if (now - rollAt < ROLL) {
-          let n = walk(v, body, { ...rollTo, jump: false }, dt, ROLL_SPEED)
+          let n = walk(
+            footing(v),
+            body,
+            { ...rollTo, jump: false },
+            dt,
+            ROLL_SPEED,
+          )
           body = {
             ...n,
             yaw: body.yaw,
@@ -936,7 +934,7 @@ export let game = (
           // gets there or something is in the way; its blow lands then.
           let step = Math.min(dash.left, DASH * dt)
           let n = walk(
-            v,
+            footing(v),
             body,
             { x: dash.x, z: dash.z, jump: false },
             dt,
@@ -949,7 +947,7 @@ export let game = (
           body = { ...n, yaw: body.yaw }
         } else {
           body = stride(
-            v,
+            footing(v),
             body,
             intent.move,
             look,
@@ -1173,7 +1171,7 @@ export let game = (
               let dx = mb.x - from.x, dz = mb.z - from.z
               let d = Math.hypot(dx, dz) || 1
               mb = walk(
-                v,
+                footing(v),
                 mb,
                 { x: dx / d, z: dz / d, jump: false },
                 dt,

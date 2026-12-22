@@ -1,12 +1,13 @@
 // The companion's shared choices and walk, plus the page's view of its
 // persisted state. The scheduled app worker owns every world-changing tick.
+import { fits, floorAt } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { advance as advancePath } from '@yaks/game'
 import { writer } from './chat.ts'
 import { GATHER, LODES, naturalEid, nodeLife } from './gather.ts'
 import { type Natural, NATURE } from './nature.ts'
 import { comp, num, str } from './bundle.ts'
 import type { Bundle, Net } from './net.ts'
-import { fits, floorAt } from './sim.ts'
 import type { Vale } from './terrain.ts'
 import { walk } from './walk.ts'
 import type { Work } from './work.ts'
@@ -79,8 +80,8 @@ export let routeTo = (
     let a = angle + i * Math.PI / 2
     let x = tree.x + radius * Math.cos(a)
     let z = tree.z + radius * Math.sin(a)
-    let y = floorAt(v, x, z, from[1])
-    if (!fits(v, x, z, y)) continue
+    let y = floorAt(footing(v), x, z, from[1])
+    if (!fits(footing(v), x, z, y)) continue
     let to: [number, number, number] = [x, y, z]
     let path = walk(v, from, to)
     if (path.at(-1) == to) return { ...tree, path }

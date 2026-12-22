@@ -1,9 +1,10 @@
 // A route cannot end above every supporting floor near its destination.
+import { fits } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import type { Vec } from '@yaks/voxel/mesh'
 import { adopt, flat, type Vale } from './terrain.ts'
-import { fits } from './sim.ts'
 import { walk } from './walk.ts'
 
 let prepared = (v: Vale) => {
@@ -52,7 +53,7 @@ test('a route can climb a step and end below a cave roof', () => {
     let to: Vec = [11, height, 10]
     let path = walk(v, [10, 5, 10], to)
     assertEquals(path.at(-1), to)
-    assert(path.every(([x, y, z]) => fits(v, x, z, y)))
+    assert(path.every(([x, y, z]) => fits(footing(v), x, z, y)))
   }
 })
 

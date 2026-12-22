@@ -43,6 +43,17 @@ and the renderer.
 owns terrain, walls and indoor policy. `/aim` intersects a ray with a supplied
 heightfield or a collection of bounding spheres.
 
+## A sky
+
+`/sky` puts an open sky over a scene: `skyOf(scene, {looks, ground, haze})` adds
+a dome with the sun and, at night, stars, the sun that casts the shadows, the
+light the sky and ground give back, and the haze the distance fades into. Each
+frame `tick(time, focus, tint)` moves it all to a time of day from 0, midnight,
+through 0.5, noon, and answers the sun's direction, colour and strength and how
+dark it is. `haze(density)` draws the haze in and `dispose()` takes the sky out
+of the scene. The colours through the day are data (`Daylight`, `DAYLIGHT` by
+default); `lightAt` and `darkness` read them without a scene.
+
 ## Geometry and animation
 
 - `/instances`: batches of repeated ordinary `THREE.BufferGeometry`, keyed by a
@@ -70,5 +81,5 @@ compiler serves the exports declared for the browser in `package.json`. An app
 opts in with `"@yaks/stage": "platform"` in its `package.json` dependencies.
 
 Mossvale (`apps/vale`) is a consumer. Its vocabulary, saved heroes, world,
-procedural voices and design subscriptions remain in the app. The larger
-world/sky/chunk-streaming shell is a separate extraction (T-125028).
+procedural voices and design subscriptions remain in the app, as do its water
+and chunk streaming.

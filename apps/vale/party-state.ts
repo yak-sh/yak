@@ -1,10 +1,10 @@
 // Party rows interpreted by their authors, not by claimed hero ids. A signed-in
 // writer can write an app row naming anyone, so created.by must match the hero
 // owner before an invitation, reply, or membership can count.
+import type { Body } from '@yaks/voxel/walker'
 import { comp, num, str } from './bundle.ts'
 import { writer } from './chat.ts'
 import type { Bundle } from './net.ts'
-import type { Body } from './sim.ts'
 import type { Vitals } from './play.ts'
 import { type Slot, SLOTS } from './arms.ts'
 

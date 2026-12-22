@@ -1,9 +1,10 @@
 // A walk through the same ground, stairs, furniture and doors as the hero.
 // The world grows from coordinates, so a route can be found once per pair of
 // places and shared for as long as that page keeps its world.
+import { fits, floorAt } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { aStar } from '@yaks/game'
 import type { Vec } from '@yaks/voxel/mesh'
-import { fits, floorAt } from './sim.ts'
 import type { Vale } from './terrain.ts'
 
 type Step = {
@@ -55,7 +56,10 @@ export let walk = (v: Vale, from: Vec, to: Vec): Vec[] => {
     let k1 = Math.ceil((to[2] - from[2] + 0.3) / unit)
     for (let k = k0; k <= k1; k++) {
       for (let i = i0; i <= i1; i++) {
-        if (close(i, k) && floorAt(v, x(i), z(k), to[1] + 0.5) > to[1] - 0.5) {
+        if (
+          close(i, k) &&
+          floorAt(footing(v), x(i), z(k), to[1] + 0.5) > to[1] - 0.5
+        ) {
           return true
         }
       }
@@ -68,9 +72,9 @@ export let walk = (v: Vale, from: Vec, to: Vec): Vec[] => {
     let name = `${i}:${k}:${y}`
     let known = ground.get(name)
     if (known !== undefined) return known
-    let px = x(i), pz = z(k), next = floorAt(v, px, pz, y)
+    let px = x(i), pz = z(k), next = floorAt(footing(v), px, pz, y)
     let fit = next <= y + 0.5 && next >= y - 0.75 &&
-      fits(v, px, pz, next)
+      fits(footing(v), px, pz, next)
     ground.set(name, fit ? next : null)
     return fit ? next : null
   }

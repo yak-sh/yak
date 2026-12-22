@@ -8,13 +8,14 @@
 // same at every voxel size. The same list on every page, and each creature's
 // eid is named by its den and its generated slot, so no page has to be told
 // what another grew.
+import { RADIUS } from '@yaks/voxel/walker'
 import { type Beast, BEASTS, type Den } from './beasts.ts'
 import { PLANS } from './buildings.ts'
 import { isA } from './features.ts'
 import { hopsOf, type Level, levelOf, type Place } from './levels.ts'
 import { hashOf, rand, uuidOf } from '@yaks/game'
 import { nearby, originOf, regionOf } from './regions.ts'
-import { RADIUS, sheltered } from './sim.ts'
+import { sheltered } from './sim.ts'
 import { onFoot } from './solid.ts'
 import { rise, SHORE, type Spot, steep, vale, wallsNear } from './terrain.ts'
 

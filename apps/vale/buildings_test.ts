@@ -4,6 +4,7 @@
 // building, in every land's dress and turned every way, can be walked into
 // from outside its door, up every flight, to everywhere something in it is
 // used.
+import { type Body, fits, floorAt, RADIUS, walk } from '@yaks/voxel/walker'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { BUILDINGS } from './buildings.ts'
@@ -15,7 +16,7 @@ import { LEVELS } from './levels.ts'
 import type { Vec } from '@yaks/voxel/mesh'
 import { KINDS, model } from './props.ts'
 import { placesOf } from './regions.ts'
-import { type Body, fits, floorAt, RADIUS, rest, walk } from './sim.ts'
+import { footing, rest } from './sim.ts'
 import { type Building, within } from './solid.ts'
 import {
   builtOf,
@@ -54,7 +55,7 @@ let go = (v: Vale, from: Vec, [x, z]: [number, number], opens = true) => {
     let dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz)
     if (d < 0.05) break
     b = walk(
-      v,
+      footing(v),
       b,
       { x: dx / d, z: dz / d, jump: false },
       1 / 60,
@@ -124,8 +125,8 @@ test('stairs carry a walker to the floor above', () => {
 test('a walker stands on the floor above the room below', () => {
   let v = town(), b = v.buildings(64, 64, 0)[0], down = use(b, 'down')
   let [x, , z] = down.at
-  assertEquals(floorAt(v, x, z, b.floors[1]), b.floors[1])
-  assertEquals(floorAt(v, x, z, b.floors[0]), b.floors[0])
+  assertEquals(floorAt(footing(v), x, z, b.floors[1]), b.floors[1])
+  assertEquals(floorAt(footing(v), x, z, b.floors[0]), b.floors[0])
   let [ax, az] = ahead(down, -1.5)
   assertEquals(go(v, down.at, [ax, az]).y, b.floors[1])
 })
@@ -143,7 +144,10 @@ let unreached = (v: Vale, from: Vec, uses: Use[]) => {
   let step = (x: number, y: number, z: number) => {
     let k = key(x, y, z), got = steps.get(k)
     if (got === undefined) {
-      steps.set(k, got = fits(v, x, z, y) ? floorAt(v, x, z, y) : null)
+      steps.set(
+        k,
+        got = fits(footing(v), x, z, y) ? floorAt(footing(v), x, z, y) : null,
+      )
     }
     return got
   }

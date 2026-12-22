@@ -266,8 +266,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
   the context, session, task, model and large entry, at the price paid, beside
   each plan limit's pace, and a page that reads the tallies so looking costs
   nothing.
-- **@yaks/stage**: Three.js scenes, effects, instancing, orbit cameras, picking
-  and positional sound over caller-supplied values.
+- **@yaks/stage**: Three.js scenes, skies, effects, instancing, orbit cameras,
+  picking and positional sound over caller-supplied values.
 - **@yaks/store**: What a yaks app's Worker uses to reach yaks.app: its Store's
   reads, writes and guarded writes through its binding, the caller the platform
   vouched for, and its path below the mount.
@@ -300,8 +300,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
   submissions.
 - **@yaks/visualize**: A value-free atlas of a composed platform and its
   subscriber-owned live causal activity, on /visualize and through agent doors.
-- **@yaks/voxel**: Worker-safe voxel geometry, baked lamp light, chunk detail
-  and heightfield charts, with Three.js materials and box rigs at /three.
+- **@yaks/voxel**: Worker-safe voxel geometry, baked lamp light, chunk detail,
+  heightfield charts and a walker over the ground, with Three.js materials and
+  box rigs at /three.
 - **@yaks/wake**: Stores one-shot and recurring schedules as graph components,
   marking due wakes as fired and advancing their next scheduled times.
 - **@yaks/workerd**: Makes a Cloudflare Worker from a plugin config, and serves

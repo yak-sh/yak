@@ -1,4 +1,6 @@
 // Vale's controls adapter and its screen-space stride integration.
+import { type Body, stride } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { assertAlmostEquals } from '@std/assert'
 import {
@@ -8,8 +10,6 @@ import {
 } from '../../packages/game/controls_test_support.ts'
 import { cursor } from '@yaks/stage/aim'
 import { keysOf, listen, movement } from './input.ts'
-import type { Body } from './sim.ts'
-import { stride } from './stride.ts'
 import { flat } from './terrain.ts'
 
 let probeTest = (
@@ -47,7 +47,17 @@ test('a stride faces a screen-right walk while the view orbits', () => {
     speed: 0,
     gait: 'idle',
   }
-  let stepped = stride(ground, body, [1, 0], -0.36, 0.1, 5, false, true, true)
+  let stepped = stride(
+    footing(ground),
+    body,
+    [1, 0],
+    -0.36,
+    0.1,
+    5,
+    false,
+    true,
+    true,
+  )
   ok(stepped.x > body.x)
   assertAlmostEquals(stepped.yaw, Math.PI / 2 - 0.36)
 })

@@ -1,5 +1,7 @@
 // Where a villager lives and works. Each standing point comes from furniture
 // in a building the land placed, so moving a plot moves its people with it.
+import { fits, floorAt } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { PLANS } from './buildings.ts'
 import { STATIONS } from './craft.ts'
 import type { Vec } from '@yaks/voxel/mesh'
@@ -7,7 +9,6 @@ import { type Giver, GIVERS } from './quests.ts'
 import { spotOf } from './regions.ts'
 import type { Building } from './solid.ts'
 import { buildingOf, builtOf, groundAt, type Vale } from './terrain.ts'
-import { fits, floorAt } from './sim.ts'
 
 export type Life = { home: Vec; work?: Vec; inn?: Vec }
 
@@ -20,7 +21,7 @@ let apart = (p: Vec, used: Vec[]) =>
 
 // Try furnished places first, then a few nearby spots on the same floor.
 let room = (v: Vale, places: Vec[], used: Vec[]): Vec | undefined => {
-  let accepts = (p: Vec) => apart(p, used) && fits(v, p[0], p[2], p[1])
+  let accepts = (p: Vec) => apart(p, used) && fits(footing(v), p[0], p[2], p[1])
   let furnished = places.find(accepts)
   if (furnished) return furnished
   for (let [x, y, z] of places) {
@@ -28,7 +29,7 @@ let room = (v: Vale, places: Vec[], used: Vec[]): Vec | undefined => {
       for (let n = 0; n < 16; n++) {
         let a = n * Math.PI / 8
         let px = x + r * Math.cos(a), pz = z + r * Math.sin(a)
-        let p: Vec = [px, floorAt(v, px, pz, y), pz]
+        let p: Vec = [px, floorAt(footing(v), px, pz, y), pz]
         if (accepts(p)) return p
       }
     }
@@ -73,7 +74,7 @@ export let lifeOf = (g: Giver, v: Vale): Life => {
           let x = work[0] + side * dz / span * 1.4
           let z = work[2] - side * dx / span * 1.4
           if (
-            fits(v, x, z, work[1]) &&
+            fits(footing(v), x, z, work[1]) &&
             Math.hypot(x - station.x, z - station.z) <
               STATIONS[station.craft].reach
           ) {

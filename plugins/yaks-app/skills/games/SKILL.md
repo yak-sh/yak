@@ -584,7 +584,8 @@ and resolves the kits' React imports through `preact/compat`.
 
 `@yaks/stage` supplies Three.js presentation: `/render` for a renderer and frame
 scheduling, `/cam` for camera intent, `/aim` for picking, and `/ears`, `/sound`,
-`/samples` and `/bus` for positional sound and volume. It knows no voxels or
+`/samples` and `/bus` for positional sound and volume, and `/sky` for a sky with
+a sun, stars, daylight and haze that follow a time of day. It knows no voxels or
 graph. You supply geometry, collision callbacks, clip URLs and camera values.
 
 `@yaks/voxel` turns grids and boxes into packed quads. Its root and geometry
@@ -592,6 +593,10 @@ subpaths are safe in a worker. **`@yaks/voxel/three`** renders voxels with
 Three.js: `geometry` adapts packed quads to Three.js, `soft` supplies voxel
 material, box-part helpers assemble rigs, and `puppet` animates a supplied rig.
 Those rendering imports belong in the page, not a worker mesher.
+
+`@yaks/voxel/walker` walks a body over voxel ground: give `walk` or `stride` a
+`Ground` that answers your game's floors, walls and water, and keep the body it
+returns in the page graph.
 
 Holdfast's **look**, `look.ts`, is the module that draws and picks the
 battlefield. It imports `renderer` from `@yaks/stage/render`, `geometry`, `soft`

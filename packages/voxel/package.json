@@ -8,6 +8,7 @@
     "./boxes": "./boxes.ts",
     "./light": "./light.ts",
     "./stream": "./stream.ts",
+    "./walker": "./walker.ts",
     "./chartbook": "./chartbook.ts",
     "./chartsheet": "./chartsheet.ts",
     "./three": "./three/mod.ts"
@@ -28,6 +29,9 @@
     "./stream": [
       "browser"
     ],
+    "./walker": [
+      "browser"
+    ],
     "./chartbook": [
       "browser"
     ],
@@ -39,7 +43,7 @@
     ]
   },
   "license": "Apache-2.0",
-  "description": "Worker-safe voxel geometry, baked lamp light, chunk detail and heightfield charts, with Three.js materials and box rigs at /three.",
+  "description": "Worker-safe voxel geometry, baked lamp light, chunk detail, heightfield charts and a walker over the ground, with Three.js materials and box rigs at /three.",
   "dependencies": {
     "@types/three": "^0.186.0",
     "three": "^0.186.1"

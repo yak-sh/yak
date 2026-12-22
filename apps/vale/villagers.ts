@@ -15,6 +15,8 @@
 // what they say and shows when a hero talks to them, and where the land's
 // people went is news its people talk about. A decision Jev could not make
 // leaves them on their routine: at home. Their daily rhythm is derived in the page; only human dialogue asks a model.
+import { fits, floorAt } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { along } from '@yaks/game'
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
@@ -33,7 +35,6 @@ import { hashOf, stream } from '@yaks/game'
 import { eidOf } from './villager-id.ts'
 export { eidOf }
 import { originOf, spotOf } from './regions.ts'
-import { fits, floorAt } from './sim.ts'
 import { groundAt, type Vale } from './terrain.ts'
 import { walk } from './walk.ts'
 import {
@@ -760,9 +761,9 @@ let spot = (
   let angle = (slot + 0.5) / peers.length * Math.PI * 2 +
     (hashOf(`${g.id}/${at}`) / 4294967296 - 0.5) * 0.24
   let can = (x: number, z: number): Vec | undefined => {
-    let y = away ? floorAt(v, x, z, away[1]) : groundAt(v, x, z)
+    let y = away ? floorAt(footing(v), x, z, away[1]) : groundAt(v, x, z)
     let p: Vec = [x, y, z]
-    return fits(v, x, z, y) &&
+    return fits(footing(v), x, z, y) &&
         (!away ||
           (Math.hypot(x - away[0], z - away[2]) >= 1.5 &&
             walk(v, away, p).at(-1) == p))

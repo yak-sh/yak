@@ -15,6 +15,7 @@
 import * as THREE from 'three'
 import { AIRS } from './air.ts'
 import { airOf } from '@yaks/stage/air'
+import { skyOf } from '@yaks/stage/sky'
 import { modelKey } from './props.ts'
 import type { Glow } from './buildings/kit.ts'
 import type { Chunk } from './chunks.ts'
@@ -27,7 +28,7 @@ import { levelOf, LEVELS, SIZE, type Spot } from './levels.ts'
 import type { ChunkProps } from './nature_mesh.ts'
 import type { Packed, Vec } from '@yaks/voxel/mesh'
 import { KINDS } from './props.ts'
-import { lerp, smooth } from '@yaks/game'
+import { lerp } from '@yaks/game'
 import { blend } from './regions.ts'
 import { type Building, cutaway } from './solid.ts'
 import { cut, CUTS, geometry, night, sight, soft } from '@yaks/voxel/three'
@@ -126,77 +127,6 @@ let uploaded = (p: Packed) => {
   return g
 }
 
-// The light through the day: sky overhead, the horizon and fog, the sun's
-// colour and strength, and the fill from the sky.
-type Look = { top: number; low: number; sun: number; lux: number; fill: number }
-let light = (
-  top: number,
-  low: number,
-  sun: number,
-  lux: number,
-  fill: number,
-): Look => ({ top, low, sun, lux, fill })
-let LOOKS: [number, Look][] = [
-  [0.0, light(0x0d1936, 0x243660, 0x9fb4ff, 0.45, 0.5)],
-  [0.22, light(0x18295a, 0x384e80, 0xa8baff, 0.6, 0.65)],
-  [0.27, light(0x5a7ec2, 0xf2b27a, 0xffb27a, 1.2, 0.7)],
-  [0.34, light(0x5fa8e6, 0xcfe6f2, 0xfff1d6, 2.4, 1.0)],
-  [0.5, light(0x4f9fe8, 0xd8eef6, 0xfff6e2, 2.7, 1.05)],
-  [0.66, light(0x5fa0de, 0xd6e6ea, 0xffe7c2, 2.4, 1.0)],
-  [0.73, light(0x4c6bb0, 0xf6a26a, 0xff9a5c, 1.3, 0.7)],
-  [0.78, light(0x18295a, 0x4a4274, 0xa8baff, 0.6, 0.65)],
-  [1.0, light(0x0d1936, 0x243660, 0x9fb4ff, 0.45, 0.5)],
-]
-
-// What the sky's light bounces off: grass by day, nothing much by night.
-let GRASS = new THREE.Color(0x6b7f4a)
-let DARK = new THREE.Color(0x151b2e)
-
-let mixHex = (a: number, b: number, t: number) =>
-  new THREE.Color(a).lerp(new THREE.Color(b), t)
-
-let look = (d: number) => {
-  let i = LOOKS.findIndex(([at]) => at > d)
-  let [a, la] = LOOKS[Math.max(0, i - 1)], [b, lb] = LOOKS[i]
-  let t = smooth(0, 1, (d - a) / (b - a))
-  return {
-    top: mixHex(la.top, lb.top, t),
-    low: mixHex(la.low, lb.low, t),
-    sun: mixHex(la.sun, lb.sun, t),
-    lux: lerp(la.lux, lb.lux, t),
-    fill: lerp(la.fill, lb.fill, t),
-  }
-}
-
-let SKY_VERTEX = /* glsl */ `
-varying vec3 vDir;
-void main() {
-  vDir = normalize(position);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-  gl_Position.z = gl_Position.w;
-}`
-
-let SKY_FRAGMENT = /* glsl */ `
-uniform vec3 top;
-uniform vec3 low;
-uniform vec3 sunDir;
-uniform vec3 sunColor;
-uniform float night;
-varying vec3 vDir;
-float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-void main() {
-  float h = clamp(vDir.y, -1., 1.);
-  vec3 c = mix(low, top, smoothstep(-.02, .55, h));
-  float s = max(dot(vDir, sunDir), 0.);
-  c += sunColor * (pow(s, 900.) * 3. + pow(s, 12.) * .25);
-  vec3 cell = floor(vDir * 160.);
-  float star = step(.9975, hash(cell)) * smoothstep(.05, .3, h) * night;
-  c += vec3(star);
-  gl_FragColor = vec4(c, 1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`
-
 let WATER_FRAGMENT = /* glsl */ `
 #include <fog_pars_fragment>
 uniform float time;
@@ -241,8 +171,8 @@ export let world = (v: Vale, mesh: Mesher): World => {
   // The look of the region the focus is in, blended with the next near a
   // border (`looks`): its haze, its water, the colour its sky leans to, and
   // what drifts in its air.
-  let fog = new THREE.Fog(0xcfe6f2, 40, 110)
-  scene.fog = fog
+  let sky = skyOf(scene)
+  let fog = sky.fog
 
   // Each chunk drawn is two meshes: the ground and what stands on it, which
   // cast shadows, and the flowers and grass, which are drawn only at the
@@ -549,39 +479,6 @@ export let world = (v: Vale, mesh: Mesher): World => {
   water.rotation.x = -Math.PI / 2
   scene.add(water)
 
-  // The sky: a dome that follows the camera, with the sun and, at night, stars.
-  let skyMat = new THREE.ShaderMaterial({
-    vertexShader: SKY_VERTEX,
-    fragmentShader: SKY_FRAGMENT,
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: {
-      top: { value: new THREE.Color() },
-      low: { value: new THREE.Color() },
-      sunDir: { value: new THREE.Vector3() },
-      sunColor: { value: new THREE.Color() },
-      night: { value: 0 },
-    },
-  })
-  let sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), skyMat)
-  sky.frustumCulled = false
-  sky.renderOrder = -1
-  scene.add(sky)
-
-  let hemi = new THREE.HemisphereLight(0xcfe6ff, 0x6b7f4a, 1)
-  scene.add(hemi)
-  let sun = new THREE.DirectionalLight(0xffffff, 2.5)
-  sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.bias = -0.0004
-  sun.shadow.normalBias = 0.04
-  let cam = sun.shadow.camera
-  cam.left = cam.bottom = -30
-  cam.right = cam.top = 30
-  cam.near = 1
-  cam.far = 160
-  scene.add(sun, sun.target)
-
   // The nearest village's fire and the forges in drawn chunks share one
   // flame mesh. The village fire alone has its own point light.
   let fire = new THREE.PointLight(0xffa04a, 0, 18, 1.6)
@@ -616,8 +513,7 @@ export let world = (v: Vale, mesh: Mesher): World => {
     let b = blend(focus.x, focus.z)
     let la = levelOf(b.a)?.look ?? {}, lb = levelOf(b.b)?.look ?? la
     let haze = lerp(lb.haze ?? 1, la.haze ?? 1, b.t)
-    fog.near = 40 / haze
-    fog.far = 110 / haze
+    sky.haze(haze)
     leans.set(lb.sky ?? 0xffffff).lerp(new THREE.Color(la.sky ?? 0xffffff), b.t)
     lean = lerp(lb.tint ?? 0, la.tint ?? 0, b.t)
     let wa = paletteOf(levelOf(b.a) ?? LEVELS.mossvale).water
@@ -632,7 +528,7 @@ export let world = (v: Vale, mesh: Mesher): World => {
   let w: World = {
     scene,
     fog,
-    sun,
+    sun: sky.sun,
     focus,
     fire,
     day: 0.4,
@@ -707,6 +603,7 @@ export let world = (v: Vale, mesh: Mesher): World => {
       if (gone) return
       gone = true
       for (let k of drawn.keys()) drop(k)
+      sky.dispose()
       render.hanging.dispose()
       render.buildings.dispose()
       let geometries = new Set<THREE.BufferGeometry>()
@@ -730,29 +627,11 @@ export let world = (v: Vale, mesh: Mesher): World => {
       kindle()
       let d = day(t)
       w.day = d
-      let l = look(d)
-      l.top.lerp(leans, lean)
-      l.low.lerp(leans, lean)
-      l.sun.lerp(leans, lean / 2)
       drift.tick(focus, dt, air)
-      // The sun climbs in the east and sets in the west; at night the moon
-      // takes its place, lower and bluer.
-      let up = d > 0.25 && d < 0.75
-      let a = up ? (d - 0.25) / 0.5 * Math.PI : ((d + 0.25) % 1) / 0.5 * Math.PI
-      let dir = new THREE.Vector3(
-        Math.cos(a),
-        Math.sin(a) * (up ? 1 : 0.7),
-        0.35,
-      )
-        .normalize()
-      sun.position.copy(focus).addScaledVector(dir, 80)
-      sun.target.position.copy(focus)
-      sun.color.copy(l.sun)
-      sun.intensity = l.lux * Math.min(1, Math.sin(a) * 3 + 0.15)
-      hemi.intensity = l.fill
-      hemi.color.copy(l.top).lerp(new THREE.Color(0xffffff), 0.5)
-      let dark = smooth(0.24, 0.18, d) + smooth(0.76, 0.82, d)
-      hemi.groundColor.copy(GRASS).lerp(DARK, dark)
+      let { dir, color, lux, dark } = sky.tick(d, focus, {
+        color: leans,
+        k: lean,
+      })
       night(ground, dark)
       night(caveRoof, dark)
       // Lamps unlit by day are left undrawn.
@@ -778,12 +657,6 @@ export let world = (v: Vale, mesh: Mesher): World => {
         nearby.color.setHex(lit.color ?? 0xffc860)
         nearby.distance = 2 + lit.size * 2
       }
-      skyMat.uniforms.top.value.copy(l.top)
-      skyMat.uniforms.low.value.copy(l.low)
-      skyMat.uniforms.sunDir.value.copy(dir)
-      skyMat.uniforms.sunColor.value.copy(l.sun).multiplyScalar(up ? 1 : 0.4)
-      skyMat.uniforms.night.value = dark
-      fog.color.copy(l.low)
       water.position.set(
         Math.round(focus.x / CHUNK) * CHUNK,
         WATER,
@@ -791,9 +664,9 @@ export let world = (v: Vale, mesh: Mesher): World => {
       )
       waterMat.uniforms.time.value = t
       waterMat.uniforms.sunDir.value.copy(dir)
-      waterMat.uniforms.sunColor.value.copy(l.sun).multiplyScalar(l.lux / 2.7)
+      waterMat.uniforms.sunColor.value.copy(color).multiplyScalar(lux / 2.7)
       fire.intensity = hearth
-        ? 14 + 26 * skyMat.uniforms.night.value +
+        ? 14 + 26 * dark +
           Math.sin(t * 9) * 2 + Math.sin(t * 23) * 1.2
         : 0
       let fires: Fire[] = []
@@ -809,7 +682,6 @@ export let world = (v: Vale, mesh: Mesher): World => {
         }
       }
       burn(t, focus, fires)
-      sky.position.copy(focus)
       for (let d of drawn.values()) {
         if (d.small) {
           d.small.visible = Math.hypot(d.x - focus.x, d.z - focus.z) < NEAR

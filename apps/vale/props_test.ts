@@ -1,12 +1,13 @@
 // No prop draws two faces the depth buffer cannot tell apart (mesh.ts
 // `fights`): every kind that stands on the ground, the village's buildings
 // among them, in its first shape.
+import { walk } from '@yaks/voxel/walker'
+import { footing } from './sim.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStrictEquals } from '@std/assert'
 import { seedBuildings } from './buildings_fixture.ts'
 import { fights, key, pack, profileOf, unkey } from '@yaks/voxel/mesh'
 import { KINDS, model, modelKey } from './props.ts'
-import { walk } from './sim.ts'
 import { groundAt, hearthNear, propsNear, vale } from './terrain.ts'
 import { seedThemes } from './themes_fixture.ts'
 
@@ -86,7 +87,13 @@ test('a hero jumps across the village fire but cannot run through it', () => {
       gait: 'idle',
     }
     for (let i = 0; i < 60; i++) {
-      body = walk(v, body, { x: 1, z: 0, jump: jump && i == 0 }, 1 / 60, 5)
+      body = walk(
+        footing(v),
+        body,
+        { x: 1, z: 0, jump: jump && i == 0 },
+        1 / 60,
+        5,
+      )
     }
     return body.x
   }

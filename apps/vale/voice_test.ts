@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
+import type { Body } from '@yaks/voxel/walker'
 import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
 import { loud, near, TALK } from './voice.ts'
-import type { Body } from './sim.ts'
 
 const at = (x: number, z: number, yaw = 0) =>
   ({ x, y: 0, z, vy: 0, yaw, speed: 0, gait: 'idle' }) as Body
