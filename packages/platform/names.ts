@@ -220,6 +220,7 @@ export let ROOT: Set<string> = new Set([
   'start',
   'style-guide',
   'technical',
+  'text',
   'townships',
   'tv',
   'unsubscribe',

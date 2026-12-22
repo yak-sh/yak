@@ -115,6 +115,9 @@ export type Text = {
   /** everyone else in the group text it answers, who get it too, as one
    * group message: given only to a texter whose provider hears group texts */
   group?: string[]
+  /** what follows the words where a texter cuts them to fit, such as a link
+   * to the whole; a text that goes whole goes without it */
+  more?: string
 }
 
 /** What a texter reports about a text it accepted. */
@@ -133,6 +136,9 @@ export type TextReceipt = {
  * as a {@link Sender} does for a letter. */
 export type Texter = {
   send: (text: Text) => Promise<TextReceipt>
+  /** Whether it would cut this text's words to fit. Absent, it sends every
+   * text whole. */
+  cuts?: (text: Text) => boolean
   /** Whether a text handed over at `since` (an ISO time) that ended
    * {@link Unsure} went, as the provider lists what it sent: its receipt,
    * or null while it lists none. Rejects when the provider cannot say yet.

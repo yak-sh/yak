@@ -39,7 +39,7 @@ import {
   unread,
 } from '@yaks/platform/operator-sent'
 import { caught, defect } from '@yaks/workerd/defects'
-import { mint } from './signin.ts'
+import { drawn, mint } from './signin.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { derivedEid } from '@yaks/graph/identity'
@@ -49,6 +49,7 @@ import { APPROVE } from '@yaks/platform/routes'
 import { referredBy } from '@yaks/platform/referral-link'
 import { countedTexts } from './meter.ts'
 import { charged, costOf, unpaid } from './text-spend.ts'
+import { wholeLine } from './text-whole.ts'
 
 export { CONSENT } from '@yaks/platform/consent'
 import { CONSENT } from '@yaks/platform/consent'
@@ -135,17 +136,12 @@ export let stopping = consentRemoved
 
 import { phoneAt, phoneNamed, phoneOf, platformAt } from './phones.ts'
 
-/**
- * The Operator's words to the person wearing `number`, each link to our zone
- * in them said as a one-click sign-in landing where it pointed (link.ts
- * `Once`), so someone who has only ever texted opens their Operator page, or
- * an app it built, already signed in. The links share one code, minted for
- * the number as a code the sign-in card texts would be (signin.ts `mint`):
- * single use, ten minutes long, and signing in no one but whoever wears the
- * number. Past the number's codes for the hour the words go as written, and
- * the page asks for a code as it would anyway.
- */
-export let signingIn = (env: Env, number: string, text: string) => {
+let signed = (
+  env: Env,
+  number: string,
+  text: string,
+  coded: (secret: string, at: string) => Promise<string | null>,
+) => {
   let at = mobile(number), secret = env.SESSION_SECRET
   if (!at || !secret) return Promise.resolve(text)
   let code: Promise<string | null> | undefined
@@ -156,10 +152,28 @@ export let signingIn = (env: Env, number: string, text: string) => {
     if (
       url.pathname == APPROVE || url.hostname == apex(env) && referredBy(url)
     ) return null
-    let once = await (code ??= mint(meta(env), secret, at))
+    let once = await (code ??= coded(secret, at))
     return once && onceLink(secret, { email: at, code: once, back }, apex(env))
   })
 }
+
+/**
+ * The Operator's words to the person wearing `number`, each link to our zone
+ * in them said as a one-click sign-in landing where it pointed (link.ts
+ * `Once`), so someone who has only ever texted opens their Operator page, or
+ * an app it built, already signed in. The links share one code, minted for
+ * the number as a code the sign-in card texts would be (signin.ts `mint`):
+ * single use, ten minutes long, and signing in no one but whoever wears the
+ * number. Past the number's codes for the hour the words go as written, and
+ * the page asks for a code as it would anyway.
+ */
+export let signingIn = (env: Env, number: string, text: string) =>
+  signed(env, number, text, (secret, at) => mint(meta(env), secret, at))
+
+/** `text` as long as `signingIn` will send it, asking for no code: each link
+ * sealed over one that is never kept. */
+export let unminted = (env: Env, number: string, text: string) =>
+  signed(env, number, text, () => Promise.resolve(drawn().code))
 
 /** Send a platform text that nothing waits on: a carrier's block is
  * expected until the campaign is approved, a phone still waiting for its
@@ -494,7 +508,7 @@ export let textDoor = async (
  * reply comes back to the Operator of the space they agreed on.
  */
 export let textSend = (
-  _env: Env,
+  env: Env,
   ctx: Ctx,
   space: Space,
   store: OperatorStore,
@@ -540,12 +554,19 @@ export let textSend = (
     )
     if (held) return held
     let { textSigned } = await import('./operator-channels.ts')
+    let body = ended(
+      text,
+      !await introduced(store.g, texting.number) && textSigned(space),
+    )
+    let phone = await phoneAt(env, space.sender)
     return await outbox.queue(
-      ended(
-        text,
-        !await introduced(store.g, texting.number) && textSigned(space),
-      ),
+      body,
       texting.number,
+      undefined,
+      phone?.cuts?.({
+        to: texting.number,
+        text: await unminted(env, texting.number, body),
+      }),
     )
   },
 })
@@ -582,13 +603,17 @@ export let operatorTexts =
       }
       return await waitForSender(write, row, waiting, attempt)
     }
+    let more = wholeLine(env, space, event.entity.eid)
     if (own) {
       let { from, to } = row.text as { from: string; to: string }
       let { textStopped } = await import('./operator-signup.ts')
       return await sending({
         agreed: async () =>
           await textStopped(store.g, { from: to, to: from }) ? undefined : to,
-        sender: provider,
+        sender: {
+          ...provider,
+          send: (message) => provider.send({ ...message, more }),
+        },
       })(event, tx, write, attempt)
     }
     let phone = charged(env, space, provider, String(ask.to))
@@ -605,7 +630,7 @@ export let operatorTexts =
               throw new Unsent('Waiting for sign-in links')
             },
           )
-          return phone.send({ ...message, text }).catch((error) => {
+          return phone.send({ ...message, text, more }).catch((error) => {
             throw unpaid(error) ? new Undeliverable(error.message) : error
           })
         },
@@ -627,8 +652,10 @@ export let textPerson = async (
 ) => {
   let { textSigned } = await import('./operator-channels.ts')
   let phone = charged(env, space, await phoneOf(env, space.sender), person)
+  let eid = crypto.randomUUID()
   let receipt = await phone.send({
     to: number,
+    more: wholeLine(env, space, eid),
     text: ended(
       await signingIn(env, number, text),
       !await introduced(store.g, number) && textSigned(space),
@@ -636,7 +663,7 @@ export let textPerson = async (
   })
   let at = new Date().toISOString()
   await store.g.apply([{
-    entity: { eid: crypto.randomUUID() },
+    entity: { eid },
     doc: { body: text },
     delivered: { at },
     text: {
@@ -645,6 +672,7 @@ export let textPerson = async (
       ...receipt.from ? { from: receipt.from } : {},
       ...receipt.via ? { via: receipt.via } : {},
       ...receipt.id ? { message_id: receipt.id } : {},
+      ...receipt.sent != null ? { cut: true } : {},
     },
   }], { trusted: true })
   return receipt

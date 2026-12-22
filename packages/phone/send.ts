@@ -114,6 +114,7 @@ async (event, tx, write, attempt) => {
         ...(receipt.via ? { via: receipt.via } : {}),
         ...(receipt.from ? { from: receipt.from } : {}),
         ...(receipt.id ? { message_id: receipt.id } : {}),
+        ...(receipt.sent != null ? { cut: true } : {}),
       },
       delivered: { at: now() },
     })

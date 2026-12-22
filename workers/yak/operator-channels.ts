@@ -1,4 +1,5 @@
 import { intakeProgress } from '@yaks/platform/operator-replies'
+import { answerTextEid } from './text-whole.ts'
 import type { ReplyReference } from '@yaks/platform/entry-actions'
 import {
   replyContext,
@@ -266,7 +267,7 @@ export type Channel = (
   answer: Answer,
   subject: string,
   about?: Bundle,
-) => Promise<{ id?: string }>
+) => Promise<{ id?: string; sent?: string; via?: string }>
 let part = <T>(b: Bundle | undefined, name: string) => b?.[name] as T
 
 /** What a tool says of the files it made: its words, with each file's
@@ -1470,6 +1471,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     if (!space) throw new Error('Operator reply has no space')
     let { DISCLOSURE, signingIn } = await import('./operator-texts.ts')
     let { lineFor } = await import('./operator-line.ts')
+    let { wholeLine } = await import('./text-whole.ts')
     let { charged, sentCost, unpaid } = await import('./text-spend.ts')
     let { phone, paid } = await lineFor(
       env,
@@ -1486,6 +1488,9 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
     let text = (words: string) => ({
       to: request.address!,
       text: ended(words, signed, disclosed),
+      ...(answer.id
+        ? { more: wholeLine(env, space, answerTextEid(answer.id)) }
+        : {}),
       ...(back.from ? { from: back.from } : {}),
       ...(back.agent ? { agent: back.agent } : {}),
       ...(group.length ? { group } : {}),
@@ -1554,6 +1559,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
       let { answerText } = await import('./operator-line.ts')
       return answerText(env, space, request, answer.text, {
         sent,
+        whole: answer.id,
         introduced: await introduced(g, request.address!),
       })
     },
@@ -1564,6 +1570,7 @@ export let channels = (env: Env, g: Source): Record<string, Channel> => {
       if (!space) throw new Error('Operator sign-up has no space')
       let { answerText } = await import('./operator-line.ts')
       return answerText(env, space, request, answer.text, {
+        whole: answer.id,
         introduced: await introduced(g, request.address!),
       })
     },
@@ -2519,12 +2526,14 @@ export let handleChannels = (
             : {}),
         },
         // A text answer is kept as the text the person was sent, so it is in
-        // what the next writer reads first (@yaks/mail/sent).
-        ...TEXTED.has(request.channel) && request.address
+        // what the next writer reads first (@yaks/mail/sent), and read whole
+        // where it went cut. A call's answer is one only where it went by
+        // text, which names the phone it went through.
+        ...request.address &&
+            (TEXTED.has(request.channel) ||
+              request.channel == 'voice' && receipt.via)
           ? [{
-            entity: {
-              eid: derivedEid(`operator-answer-text|${row.entity.eid}`),
-            },
+            entity: { eid: answerTextEid(row.entity.eid) },
             doc: { body: answer.text },
             delivered: { at },
             text: {
@@ -2533,6 +2542,7 @@ export let handleChannels = (
               at,
               ...request.via ? { via: request.via } : {},
               ...receipt.id ? { message_id: receipt.id } : {},
+              ...receipt.sent != null ? { cut: true } : {},
             },
           }]
           : [],

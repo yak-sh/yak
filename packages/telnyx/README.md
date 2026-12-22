@@ -3,9 +3,10 @@
 `telnyx({ key, profile, tollFree?, api?, fetch? })` sends SMS or RCS with an SMS
 fallback. Without `from`, it discovers a number on the named messaging profile.
 `tollFree` chooses the profile's toll-free number. An SMS longer than the ten
-segments carriers join into one text is cut to fit, keeping a short closing
-paragraph. `heard(event)` translates verified Telnyx events to `Arrival` and
-`Outcome`. `provider.scheme` selects @yaks/hook's Ed25519 verification.
+segments carriers join into one text is cut to fit, ending with the text's
+`more` and keeping a short closing paragraph. `heard(event)` translates verified
+Telnyx events to `Arrival` and `Outcome`. `provider.scheme` selects @yaks/hook's
+Ed25519 verification.
 
 A group text arrives with its participants in `cc`, which `heard` reads as the
 arrival's `group`; a `Text` with `group` is sent as one group MMS

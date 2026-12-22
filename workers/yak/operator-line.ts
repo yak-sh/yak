@@ -33,6 +33,7 @@
 // voip.ms's API answers only addresses its allowlist names, and a Worker
 // calls from Cloudflare's, which change: the person enters 0.0.0.0 there,
 // which lets any address call with the API password.
+import { answerTextEid, wholeLine } from './text-whole.ts'
 import { line as q } from '@yaks/query'
 import { type Bundle, type Comp, identityEid } from '@yaks/graph'
 import { writes } from '@yaks/member'
@@ -555,15 +556,23 @@ export let phoneSend = (
     let body = await introduced(store.g, to)
       ? text
       : `${text}\n\n${textedFor(space, me?.name || 'the sender')}`
-    return await outbox.queue(body, to, {
-      from,
-      via: held?.via ?? space.sender!.via,
-      recipient: lineSender(
-        line?.entity.eid ?? space.eid,
+    let phone = held
+      ? await accountFor(env, from, space)
+      : await phoneAt(env, space.sender)
+    return await outbox.queue(
+      body,
+      to,
+      {
         from,
-        to,
-      ),
-    })
+        via: held?.via ?? space.sender!.via,
+        recipient: lineSender(
+          line?.entity.eid ?? space.eid,
+          from,
+          to,
+        ),
+      },
+      phone?.cuts?.({ to, text: body, from }),
+    )
   },
 })
 
@@ -703,7 +712,12 @@ export let answerText = async (
     channel?: string
   },
   text: string,
-  { sent, introduced }: { sent?: Bundle; introduced?: boolean } = {},
+  { sent, introduced, whole }: {
+    sent?: Bundle
+    introduced?: boolean
+    /** the answer `text` is, read whole at a link where it goes cut */
+    whole?: string
+  } = {},
 ) => {
   let to = request.address!, from = request.reply_to ?? ''
   if (!from) throw new Error(`No number to answer ${to} from`)
@@ -719,7 +733,12 @@ export let answerText = async (
     let receipt = await (paid && !control
       ? charged(env, space, phone, person || undefined)
       : phone)
-      .send({ to, text: body, from })
+      .send({
+        to,
+        text: body,
+        from,
+        ...whole ? { more: wholeLine(env, space, answerTextEid(whole)) } : {},
+      })
     if (paid && control) {
       let { countedTexts } = await import('./meter.ts')
       let { costOf } = await import('./text-spend.ts')

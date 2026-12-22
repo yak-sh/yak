@@ -191,6 +191,35 @@ let WINDOW = 'app'
  */
 export let windowPath = (space: string, path: string): string | null =>
   rooted(space) ? `${home(space)}/${WINDOW}/${path}` : null
+/** Under which the whole of a text that went cut to fit is read. */
+export let WHOLE = '/text/'
+/** Where the whole of the text `eid` of a space's Operator is read, its id
+ * said in 22 characters to keep the link short.
+ *
+ * ```ts
+ * import { wholed, wholePath } from '@yaks/platform/routes'
+ * import { assertEquals } from '@std/assert'
+ * let eid = '0b5e6a52-3c1d-4f2e-9a8b-7c6d5e4f3a2b'
+ * assertEquals(wholePath('ada', eid), '/text/ada/C15qUjwdTy6ai3xtXk86Kw')
+ * assertEquals(wholed(wholePath('ada', eid)), { space: 'ada', eid })
+ * assertEquals(wholed('/text/operator/' + eid), null)
+ * ```
+ */
+export let wholePath = (space: string, eid: string): string => {
+  let bytes = eid.replaceAll('-', '').match(/../g)!.map((h) => parseInt(h, 16))
+  let id = btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+  return `${WHOLE}${space}/${id}`
+}
+/** The text a `wholePath` names, or null for any other path. */
+export let wholed = (path: string): { space: string; eid: string } | null => {
+  let [, space, id] = path.match(/^\/text\/([a-z0-9-]+)\/([\w-]{22})$/) ?? []
+  if (!id) return null
+  let hex = [...atob(id.replaceAll('-', '+').replaceAll('_', '/'))]
+    .map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('')
+  let eid = hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-')
+  return { space, eid }
+}
 /** A page of a space's Operator: its Dashboard, Updates or Matches. Without
  * a space, Updates from every space the person talks to.
  *

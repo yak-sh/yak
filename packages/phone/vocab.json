@@ -153,6 +153,11 @@
       "description": "one SMS or RCS text message, sent or received; its words are `doc{body}`. One with @yaks/mail's `deliver{to}` asks to be sent to the `phone{number}` of `deliver.to`, and its outcome is `delivered` or `bounced`; in an app, read only by its owners and editors, whatever the app's access",
       "readers": "editor",
       "properties": {
+        "cut": {
+          "$id": "urn:uuid:994baf17-f637-4d86-94d1-240a8867748a",
+          "type": "boolean",
+          "description": "true where its words were too many to go whole and it went cut to fit; `doc{body}` keeps them all"
+        },
         "from": {
           "$id": "urn:uuid:6446f986-f863-4296-bbd9-c1c87dda45e6",
           "type": "string",

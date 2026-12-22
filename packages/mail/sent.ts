@@ -231,6 +231,7 @@ export let told = (
       fromThem(b, reach) ? 'from them' : 'to them',
       `${c.noun} ${id(b)}`,
       from && `from ${from}`,
+      comp(b, c.message)?.cut && 'went cut to fit',
       str(doc?.title),
     ].filter(Boolean).join(' · ')
     return `${head}\n${str(doc?.body).trim()}`

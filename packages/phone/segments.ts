@@ -40,14 +40,15 @@ export let segments = (text: string): number => {
   return count
 }
 
-// A closing paragraph this short, such as a sign-off, a STOP notice or a link
-// to the whole, outlasts the cut.
+// A closing paragraph this short, such as a sign-off or a STOP notice, outlasts
+// the cut.
 let KEPT = 200
 
 /**
  * `text` as at most `most` segments: whole when it fits, else its words cut at
  * a word and ended with `...` (an ellipsis character would halve the room),
- * before its short closing paragraph.
+ * before its short closing paragraph. `more`, such as a link to the whole,
+ * follows the cut words in a paragraph of its own; a whole text goes without.
  *
  * ```ts
  * import { equal, ok } from '@yaks/testing'
@@ -56,22 +57,26 @@ let KEPT = 200
  * let cut = fitted('word '.repeat(400) + '\n\nReply STOP to opt out.')
  * equal(segments(cut), 10)
  * ok(cut.endsWith('word...\n\nReply STOP to opt out.'))
+ * equal(fitted('Hi', 10, 'All of it: https://x.test/1'), 'Hi')
+ * let linked = fitted('word '.repeat(400), 10, 'All of it: https://x.test/1')
+ * equal(segments(linked), 10)
+ * ok(linked.endsWith('word...\n\nAll of it: https://x.test/1'))
  * ```
  */
-export let fitted = (text: string, most = MOST): string => {
+export let fitted = (text: string, most = MOST, more = ''): string => {
   if (segments(text) <= most) return text
   let at = text.lastIndexOf('\n\n')
   let kept = at >= 0 && text.length - at <= KEPT ? text.slice(at) : ''
   let chars = [...text.slice(0, text.length - kept.length)]
   let cut = (n: number) => chars.slice(0, n).join('')
+  let end = `...${more && `\n\n${more}`}${kept}`
   let low = 0, high = chars.length
   while (low < high) {
     let mid = Math.ceil((low + high) / 2)
-    if (segments(`${cut(mid)}...${kept}`) <= most) low = mid
+    if (segments(cut(mid) + end) <= most) low = mid
     else high = mid - 1
   }
   let words = cut(low), space = words.search(/\s\S*$/)
-  return `${
-    (space > words.length / 2 ? words.slice(0, space) : words).trimEnd()
-  }...${kept}`
+  return (space > words.length / 2 ? words.slice(0, space) : words).trimEnd() +
+    end
 }

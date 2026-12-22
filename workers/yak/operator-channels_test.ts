@@ -1,4 +1,6 @@
 import { line as ql } from '@yaks/query'
+import { answer as atApex } from './apex.ts'
+import { wholeOf } from './text-whole.ts'
 import { markOf } from '@yaks/mail/sent'
 import { base64 } from './bytes.ts'
 import { test } from '@yaks/testing'
@@ -43,6 +45,8 @@ import { type OperatorStore } from '@yaks/platform/operator-store'
 import { inputOf } from '@yaks/session/intake'
 
 // One Operator per store, as the Builder object keeps, answered by `model`.
+// What the Operator's model answers, which a case may change.
+let answer = 'Which date and time?'
 let operatorOf = (
   store: OperatorStore,
   env: Parameters<typeof operating>[1],
@@ -137,7 +141,7 @@ let fixture = async () => {
         Promise.resolve({
           id: crypto.randomUUID(),
           model: req.model,
-          items: [{ kind: 'assistant', text: 'Which date and time?' }],
+          items: [{ kind: 'assistant', text: answer }],
           cost: 0.001,
         })
       ),
@@ -583,6 +587,49 @@ test('every text to and from the person is kept, and shown before the Operator t
   assertStringIncludes(unsentYet, 'Post the agenda')
   assertStringIncludes(unsentYet, 'Your agenda is up.')
   assertStringIncludes(unsentYet, 'One more thing.')
+})
+
+// A text too long to go whole is cut, ends with a link to the whole, and the
+// Operator is told: in the send's result, and before it writes again.
+let LONG = `The agenda. ${'Item of business. '.repeat(120)}That is all.`
+let wholeAt = async (sent: string) => {
+  let path = new URL(sent.match(/All of it: (\S+)$/)![1]).pathname
+  let res = await atApex(
+    new Request(`https://yaks.app${path}`),
+    f.env,
+    path,
+  )
+  return { status: res.status, html: await res.text() }
+}
+let longSend = JSON.parse(String(await sendText(LONG)))
+await f.drain()
+let [longText] = texted.splice(0)
+let longPage = await wholeAt(longText.text)
+let [longRow] = await f.served.g.get([longSend.id])
+let longHistory = String(await textOnce({ text: 'Again.' }))
+let [heardRow] = keptTexts.filter((b) => !b.delivered)
+let heardPage = await wholeOf(f.served.g, heardRow.entity.eid)
+texted.splice(0)
+test('a text_send cut to fit ends with a link to the whole, and says so', () => {
+  assertStringIncludes(longSend.cut, 'cut to fit')
+  assertStringIncludes(longText.text, '...\n\nAll of it: ')
+  assertEquals(longText.text.includes('That is all.'), false)
+  assertEquals(longPage.status, 200)
+  assertStringIncludes(longPage.html, 'That is all.')
+  assertEquals((longRow.text as { cut?: boolean }).cut, true)
+  assertStringIncludes(longHistory, 'went cut to fit')
+})
+test('the link to a whole text reads no text that arrived', () => {
+  assertEquals(heardPage, null)
+})
+
+answer = LONG
+await texting('t-long', 'Read me the agenda')
+answer = 'Which date and time?'
+let [longAnswer] = texted.splice(0)
+let answerPage = await wholeAt(longAnswer.text)
+test('an answer by text cut to fit links to the whole of it', () => {
+  assertStringIncludes(answerPage.html, 'That is all.')
 })
 
 // A carrier refusing the answer bounces it in plain words.

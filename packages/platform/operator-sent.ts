@@ -108,12 +108,17 @@ let stored = async (g: Graph, person: string, eid: string) => {
   return author == person ? row : undefined
 }
 
+// What a send's result says of a text too long to go whole (`text.cut`).
+let CUT = 'Too long for one text: it goes cut to fit, and ends with a link ' +
+  'where they read the whole of it.'
+
 let receipt = (row: Bundle) => {
   let { to, from } = row.text as Comp
   let id = row.entity.eid
   return JSON.stringify({
     id,
     to,
+    ...(row.text as Comp).cut ? { cut: CUT } : {},
     ...row.operator_text ? { text: id, from } : {},
     delivery: deliveryProgress(row, 'the texting service'),
     ...(row.deliver as Comp).withdrawn ? { draft: row.doc } : {},
@@ -139,6 +144,7 @@ export let textOutbox = (
       body: string,
       to: string,
       line?: { from: string; via: string; recipient: string },
+      cut?: boolean,
     ) => {
       let row: Bundle = {
         entity: { eid },
@@ -147,6 +153,7 @@ export let textOutbox = (
           to,
           at: new Date().toISOString(),
           ...line ? { from: line.from, via: line.via } : {},
+          ...cut ? { cut } : {},
         },
         ...line
           ? {

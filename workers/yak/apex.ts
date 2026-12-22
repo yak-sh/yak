@@ -49,6 +49,7 @@ import {
   PAGE,
   PUBLISHER,
   spaced,
+  wholed,
 } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
 import { INVITE, INVITED } from '@yaks/platform/names'
@@ -168,6 +169,9 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (path == APPROVE) {
     return (await import('./operator-approvals.ts')).approvalDoor(req, env)
   }
+  // The whole of a text that went cut to fit (text-whole.ts).
+  let whole = wholed(path)
+  if (whole) return (await import('./text-whole.ts')).wholeDoor(req, env, whole)
   // A TV paired by a code (screen.ts): its page, and the phone's.
   if (path == '/tv' || path.startsWith('/tv/')) {
     return (await import('./screen.ts')).fetch(req, env)

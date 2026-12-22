@@ -226,6 +226,10 @@ export let operatorService = (
       return new Response(null, { status: gone ? 410 : 204 })
     }
     assertEquals(req.headers.get('x-space-eid'), held.space)
+    if (path == '/operator/whole') {
+      let { wholeAsked } = await import('./text-whole.ts')
+      return wholeAsked(store.g, req)
+    }
     // A reply to the Operator's letter, which the kernel brings for its
     // writer.
     if (req.headers.get('x-yak-kernel') == '1') {

@@ -40,18 +40,28 @@ that keeps texts in memory.
 ## Sending
 
 ```ts
-type Text = { to: string; text: string; from?: string; agent?: string }
-type Receipt = { id?: string; from?: string }
+type Text = {
+  to: string
+  text: string
+  from?: string
+  agent?: string
+  more?: string
+}
+type Receipt = { id?: string; from?: string; sent?: string }
 type Sender = {
   send: (text: Text) => Promise<Receipt>
+  cuts?: (text: Text) => boolean
   from?: () => Promise<string>
 }
 ```
 
 `segments(text)` counts the segments a carrier sends a text as, and
 `fitted(text)` cuts one to the ten (`MOST`) carriers join, for a provider's
-sender to use. A sender that cuts a text says the words that went as `sent` on
-its receipt, so a host charges for those.
+sender to use. A cut text ends with its `more`, such as a link to the whole,
+which a text that fits goes without. A sender that cuts says the words that went
+as `sent` on its receipt, so a host charges for those, and the text's row is
+marked `text.cut`. `cuts(text)` says beforehand whether it would, so whoever
+writes a long text can be told.
 
 These are @yaks/host's portable `Texter`, so a host can lend one. `from`, where
 the provider can say it, answers the number texts go from when a text names

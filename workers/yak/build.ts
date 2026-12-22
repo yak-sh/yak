@@ -483,6 +483,7 @@ export class Builder extends Durable {
           url.pathname == '/operator/press' ||
           url.pathname == '/operator/handoff' ||
           url.pathname == '/operator/approval' ||
+          url.pathname == '/operator/whole' ||
           url.pathname == WALKTHROUGH
         ) {
           let space = request.headers.get(SPACE)
@@ -608,6 +609,12 @@ export class Builder extends Durable {
             })
             await this.#arming
             return Response.json(standing)
+          }
+          // The whole of a text that went cut to fit (text-whole.ts).
+          if (url.pathname == '/operator/whole') {
+            let { wholeAsked } = await import('./text-whole.ts')
+            let { store } = await this.#stored()
+            return await wholeAsked(store.g, request)
           }
           // A conversation a fixed yaks.app bug stopped, taken up again
           // (operator-rerun.ts).

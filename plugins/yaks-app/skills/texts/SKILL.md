@@ -174,6 +174,10 @@ For the Operator's own `text_send` and `phone_send`, the Operator can check
 `text_status(id, unsend: true)`. The returned status says whether the text
 remains a draft or delivery already started.
 
+An Operator's text too long to go whole is cut to fit and ends with a link to
+the whole message, which opens without signing in. The send's result tells the
+Operator it was cut.
+
 ## What a text costs
 
 Each text is paid from the space's one budget, the same dollars its models and

@@ -13,10 +13,12 @@ import {
   fitted,
   type Heard,
   type Line,
+  MOST,
   type Numbers,
   type Offer,
   othersIn,
   type Receipt,
+  segments,
   type Sender,
   type Text,
   type TollFree,
@@ -119,7 +121,8 @@ let profileOf = async (call: ReturnType<typeof requester>, profile: string) => {
  * A {@link Sender} over Telnyx's messaging API. A text with an `agent` goes
  * as RCS, falling back to SMS from `from` on a phone without it. An SMS,
  * the fallback too, is cut to the segments carriers join into one text
- * (@yaks/phone `fitted`); a group's MMS is not. Refusals reject as
+ * (@yaks/phone `fitted`), ending with the text's `more`; a group's MMS is
+ * not. Refusals reject as
  * {@link requester} says.
  */
 export let telnyx = (
@@ -139,9 +142,13 @@ export let telnyx = (
   })
   return {
     from: async () => (await ours()).number,
-    send: async ({ to, text, from, agent, group }: Text): Promise<Receipt> => {
+    cuts: ({ text, agent, group }) =>
+      !agent && !group?.length && segments(text) > MOST,
+    send: async (
+      { to, text, from, agent, group, more }: Text,
+    ): Promise<Receipt> => {
       let sender = from ?? (await ours()).number
-      let short = fitted(text)
+      let short = fitted(text, MOST, more)
       // A group text goes to everyone in it as one MMS, from a long code
       // only: Telnyx carries none on a toll-free number.
       let said = group?.length

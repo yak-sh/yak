@@ -122,6 +122,7 @@ export let sender = (options: Transport, transport: Provider): Sender => {
   return {
     ...(own ? { from: own } : {}),
     ...(built.media ? { media: built.media } : {}),
+    ...(built.cuts ? { cuts: (text: Text) => built.cuts!(as(text)) } : {}),
     send: async (text) => stamped(await built.send(as(text)), text),
     ...went
       ? {
