@@ -4,8 +4,8 @@ description: >
   Use for proposals or designs beyond a bug fix or small feature, D- entity
   drafting/revision/decision/task trees, design_decide, and changes adding or
   moving packages, vocabulary or workers. Component shapes are vocabulary;
-  package wiring is packages-and-plugins. Small features and fixes are done
-  directly.
+  package wiring is packages-and-plugins. Also before proposing sync,
+  replication or another server. Small features and fixes are done directly.
 ---
 
 # Writing a design
@@ -34,6 +34,10 @@ It's the document around parts other skills shape: each component is shaped
 in `vocabulary`, each package and its boundary in `packages-and-plugins`, and
 moving stored rows is `data-migration`. Once the shape is settled, its task
 tree becomes work agents are briefed on (`agent-briefs`).
+
+A design that syncs, replicates, merges or adds a server starts from
+[distribution.md](distribution.md): what the old harness project paid for its
+sync, and what we have instead.
 
 ## What a design carries
 
