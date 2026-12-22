@@ -22,6 +22,7 @@ import {
   commandFor,
   globals,
   helpTool,
+  nounUsage,
   type Opts,
   parentVia,
   unique,
@@ -605,14 +606,58 @@ test('a usage page gathers a noun’s verbs under it', () => {
   )
 })
 
+let graphPage = 'graph\n  apply  Apply\n  query  Query\n\n' +
+  "`yak graph <verb> --help` shows a verb's options"
+
+test('a noun’s page is two aligned columns that fit the terminal', () => {
+  let verbs: Command[] = Array.from({ length: 23 }, (_, i) => ({
+    noun: 'session',
+    verb: `verb${i}`,
+    description: `Does thing ${i} ` + 'with many words '.repeat(i % 7) + 'ok.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string' },
+        prompt: { type: 'string' },
+        model: { type: 'string' },
+        all: { type: 'boolean' },
+      },
+      required: i % 2 ? ['task'] : [],
+    },
+    positional: i % 3 ? ['task'] : i % 2 ? ['task', 'prompt'] : [],
+    run: () => 0,
+  }))
+  let page = nounUsage(verbs, 'session', { columns: 80 })!.split('\n')
+  let rows = page.slice(1, -2)
+  assertEquals(page.filter((l) => l.length > 80), [])
+  assert(rows.length > 23, 'some descriptions wrapped')
+  let heads = rows.filter((l) => l[2] != ' ')
+  assertEquals(heads.length, 23)
+  let at = heads[0].indexOf('Does')
+  assertEquals(heads.map((l) => l.indexOf('Does')), heads.map(() => at))
+  assertEquals(rows.filter((l) => l.slice(0, at).includes('--')), [])
+  assertEquals(
+    rows.filter((l) => l[2] == ' ').filter((l) =>
+      l.slice(0, at).trim() || l[at] == ' '
+    ),
+    [],
+  )
+  assert(heads.some((l) => l.startsWith('  verb3 <task> [prompt]  ')))
+  assert(page.at(-1)!.includes('yak session <verb> --help'))
+  assert(
+    nounUsage(verbs, 'session', { columns: 50 })!.split('\n')
+      .every((l) => l.length <= 50),
+  )
+})
+
 test('a noun alone is a page of its verbs, by either door', async () => {
   assertEquals(await ran(tiered, ['graph']), 0)
-  assertEquals(printed, ['graph\n  apply  Apply\n  query  Query'])
+  assertEquals(printed, [graphPage])
   assertEquals(await ran([helpTool(), ...tiered], ['help', 'graph']), 0)
-  assertEquals(printed, ['graph\n  apply  Apply\n  query  Query'])
+  assertEquals(printed, [graphPage])
   // `yak graph --help` is the same line with the flag lifted off it.
   assertEquals(await ran(tiered, ['graph', '--help']), 0)
-  assertEquals(printed, ['graph\n  apply  Apply\n  query  Query'])
+  assertEquals(printed, [graphPage])
   // And a word nobody holds is still a usage error.
   assertEquals(await ran(tiered, ['nonsense']), 2)
 })

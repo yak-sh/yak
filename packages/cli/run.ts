@@ -30,7 +30,7 @@ import * as files from '@yaks/file/io'
 
 import type { Tool, ToolId } from '@yaks/graph'
 import { argsFor, commandFor, type Grammar, type Reads, Usage } from './args.ts'
-import { lineOf, safe, sketch, toolHelp } from './show.ts'
+import { lineOf, safe, sketch, toolHelp, wrap } from './show.ts'
 import { commandOf, titleOf } from './tool.ts'
 import { timed } from '@yaks/api/timing'
 import { doorUrl, type Rpc, rpc, Unauthorized } from './rpc.ts'
@@ -313,19 +313,37 @@ export let usage = (
   ].join('\n')
 }
 
-/** One noun's own page: its verbs, one line each, under the word itself —
- * what `yak graph` and `yak graph --help` print. Nothing where no tool here is
- * typed under that word. */
+/**
+ * One noun's own page, what `yak graph` and `yak graph --help` print: the
+ * word, then a row per verb in two columns. The left is the verb and its
+ * positional arguments, padded to the widest; the right is the verb's title,
+ * wrapped to `columns` and continued under its own start. Options are left to
+ * each verb's `--help`, which the last line says. Nothing where no tool here
+ * is typed under that word.
+ */
 export let nounUsage = (
   tools: readonly Listed[],
   word: string,
-  reserved: readonly string[] = [],
+  opts: { columns?: number; name?: string } = {},
 ): string | undefined => {
   let said = nouns(tools).find(([noun]) => noun && noun == word)
   if (!said) return undefined
-  let group: [string, Line[]] = [said[0], lines(said[0], said[1], reserved)]
-  return block(group[0], group[1], column([group])).slice(1)
-    .join('\n')
+  let rows = said[1].map((t) => ({
+    text: `${t.verb} ${sketch(t, [], [], true)}`.trimEnd(),
+    title: titleOf(t),
+  }))
+  let wide = Math.max(0, ...rows.map((r) => r.text.length))
+  let lead = ' '.repeat(wide + 4)
+  return [
+    word,
+    ...rows.map(({ text, title }) =>
+      `  ${text.padEnd(wide)}  ${
+        wrap(title, opts.columns ?? 80, lead).slice(lead.length)
+      }`.trimEnd()
+    ),
+    '',
+    `\`${opts.name ?? 'yak'} ${word} <verb> --help\` shows a verb's options`,
+  ].join('\n')
 }
 
 /** The flags a program keeps for itself, lifted off the command line before a
@@ -607,7 +625,10 @@ export let cli = async (
     let again: (() => Promise<typeof found>) | undefined
     if (!found) ({ found, again } = await lookup(fetched))
     let page = !found
-      ? nounUsage(await c.all(), rest[0], opts.globalFlags)
+      ? nounUsage(await c.all(), rest[0], {
+        columns: c.tty?.columns,
+        name: opts.name,
+      })
       : undefined
     if (!found && !page) {
       // A host whose list never came is the answer: past this point a line
@@ -639,7 +660,10 @@ export let cli = async (
         }
         ;({ found, again } = theirs)
         page = !found
-          ? nounUsage([...tools, ...theirs.list], rest[0], opts.globalFlags)
+          ? nounUsage([...tools, ...theirs.list], rest[0], {
+            columns: c.tty?.columns,
+            name: opts.name,
+          })
           : undefined
         if (!found && !page) {
           let stray = await opts.stray?.(rest[0], rest.slice(1), far)
@@ -733,7 +757,10 @@ export let helpTool = (opts: Opts = {}): Command => ({
     }
     // `yak help graph` is the same question `yak graph` asks: the verbs that
     // word holds.
-    let page = nounUsage(await c.all(), words[0], opts.globalFlags)
+    let page = nounUsage(await c.all(), words[0], {
+      columns: c.tty?.columns,
+      name: opts.name,
+    })
     if (!page) throw new Usage(`nothing here is called ${words[0]}`)
     c.out(page)
     return 0

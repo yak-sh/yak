@@ -48,12 +48,14 @@ let slot = (
  * The argument part of the command line to type: the positional arguments in
  * order, then every other property as an option, in brackets where it is
  * optional. The tool's own schema is the whole grammar, so this is the only
- * place that decides how a tool is written on a command line.
+ * place that decides how a tool is written on a command line. `bare` leaves the
+ * options out: the positional arguments alone, as a listing shows them.
  */
 export let sketch = (
   t: Grammar,
   omit: readonly string[] = [],
   reserved: readonly string[] = [],
+  bare = false,
 ): string => {
   let schema = (t.inputSchema ?? {}) as Schema
   let props = schema.properties ?? {}
@@ -61,14 +63,14 @@ export let sketch = (
   let positional = t.positional ?? []
   let names = positional.map((n) => n.replace(/\.\.\.$/, ''))
   let forward = t.forward
-  let named = Object.keys(props).filter(
+  let named = bare ? [] : Object.keys(props).filter(
     (n) => !names.includes(n) && n != forward && !omit.includes(n),
   )
   return [
     ...positional.map((n, i) => need.has(names[i]) ? `<${n}>` : `[${n}]`),
     ...(forward ? ['[arguments ...]'] : []),
     ...named.map((n) => slot(n, props[n], need.has(n), reserved.includes(n))),
-    ...(clearable(t).length ? ['[--clear <field>]'] : []),
+    ...(!bare && clearable(t).length ? ['[--clear <field>]'] : []),
   ].join(' ')
 }
 
