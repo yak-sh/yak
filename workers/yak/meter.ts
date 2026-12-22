@@ -374,7 +374,12 @@ export let accounted = (
     return reply
   }
   let result = (results: ModelResults): NonNullable<Model['result']> => {
-    let saved = resultOf(bind, results)
+    // A response its provider still holds is fetched by its acknowledgement.
+    let saved = resultOf(
+      bind,
+      results,
+      source ? { [source]: model } : undefined,
+    )
     return async (call, signal) => {
       let complete = await saved(call, signal)
       if (complete || !model.recover) return complete

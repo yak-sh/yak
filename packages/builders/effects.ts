@@ -39,10 +39,6 @@ export let CUTS = 30
 export let AGAIN: number[] = [1, 2, 4, 8, 16, 32, 60].map((minutes) =>
   minutes * 60_000
 )
-/** Why a build fails when a restart cuts off a request already sent. */
-export let SENT = 'A restart cut this request off after it was sent, so it ' +
-  'may have been made and paid for. It was not asked again; asking again ' +
-  'starts a new one.'
 
 let settle = async (
   eid: string,
@@ -151,17 +147,16 @@ async (
   }
   // A session never asks a cut-off request again. A build asks for the same
   // work, so it asks again in a new call under the same key, after a wait
-  // (AGAIN). A restart or deploy is no fault of the request: one it cut before
-  // anything was sent bought nothing and counts only toward CUTS. One it cut
-  // after the send may have been bought, and the session found no saved
-  // answer to it, so the build fails rather than buy it twice. Any other
-  // interruption is asked again up to ASKS calls.
+  // (AGAIN). The session has already looked for a saved or provider-held
+  // answer and found none. A request a restart cut before anything was sent
+  // bought nothing and counts only toward CUTS. One cut after the send may
+  // have been bought; a second generation costs less than a failed build, so
+  // it is asked again too, as one of the ASKS calls any interruption uses.
   if (said.ask && said.interrupted && said.failed) {
     let held = await waiting()
     if (!held) return
     let { build, asked } = held
     let restarted = (a: Bundle) => comp(a, 'interrupted')?.code == 'restart'
-    if (restarted(said) && said.submitted) return await ending(SENT)
     let key = (comp(asked, 'call')?.args as { key?: string } | undefined)?.key
     let tries = (await tx.read(line`.call.source=${build.entity.eid}&*`))
       .filter((c) =>

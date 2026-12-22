@@ -154,11 +154,10 @@ minute and doubles to an hour (`AGAIN`):
 - A restart or deploy that cut the request before it was sent (the ask has no
   `submitted{at}`) bought nothing, so it uses up none of the build's tries. The
   build fails after `CUTS` (30) of those, about a day of waits.
-- A restart that cut it after the send may have been bought. It is not asked
-  again: the build writes `failed{reason}` (`SENT`), and asking again is a new
-  request.
-- Any other interruption is asked again, and the build fails on the `ASKS`th
-  (5th) call under the key.
+- Any other interruption, including a restart after the send, uses up one try:
+  the build fails when the `ASKS`th (5th) such call is cut off. The provider may
+  have been paid for the lost answer; a second generation costs less than a
+  failed build.
 
 A late answer cannot fail a newer call.
 

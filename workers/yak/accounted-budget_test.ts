@@ -6,6 +6,7 @@ import {
 } from '@std/assert'
 import { mint } from '@yaks/graph'
 import {
+  type Mark,
   type Model,
   ModelError,
   type ModelResult,
@@ -631,6 +632,55 @@ test('an interrupted image delivery resumes from its private receipt without ano
   assertAlmostEquals(await savedMedia.used(), 0.0015)
   assertEquals(purchases, 1)
   assertEquals(deliveries, 1)
+})
+
+test('a call cut off after its provider acknowledged it collects the held response without another generation', async () => {
+  let { space, used } = await fixture()
+  let results = storage()
+  let pending = new Map<
+    string,
+    Parameters<NonNullable<ModelResults['acknowledge']>>[1]
+  >()
+  let durable: ModelResults = {
+    ...results,
+    pending: (call) => Promise.resolve(pending.get(call)),
+    acknowledge: (call, evidence) => {
+      pending.set(call, evidence)
+      return Promise.resolve()
+    },
+  }
+  let call = mint()
+  let purchases = 0
+  let sent = Promise.withResolvers<void>()
+  let reply = { id: 'held', model: 'bounded', items: [], cost: 0.0015 }
+  let raw: Model = Object.assign(async (ask: Parameters<Model>[0]) => {
+    purchases++
+    await ask.onSubmit!()
+    await ask.onAck!({ test: { response_id: 'held' } })
+    sent.resolve()
+    return await new Promise<never>(() => {})
+  }, {
+    info,
+    retrieve: (mark: Mark) =>
+      Promise.resolve(mark.test.response_id == 'held' ? reply : undefined),
+  })
+  let paid = () =>
+    accounted(
+      p.env,
+      () => Promise.resolve(space),
+      raw,
+      undefined,
+      undefined,
+      'test',
+      durable,
+    )
+  void paid()({ ...req, call })
+  await sent.promise
+  // The replacement host holds only what was saved.
+  assertEquals((await paid().result!(call))?.reply.id, 'held')
+  assertEquals((await paid().result!(call))?.reply.id, 'held')
+  assertAlmostEquals(await used(), 0.0015)
+  assertEquals(purchases, 1)
 })
 
 test('an uncertain provider outcome has no completed result and is charged its likely cost', async () => {

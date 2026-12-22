@@ -25,7 +25,7 @@ import { build, runs } from './tools.ts'
 import { builderDoc } from './vocab.ts'
 import { code as coded } from './code.ts'
 import { loadTools } from '@yaks/graph/tools'
-import { AGAIN, ASKS, CUTS, SENT } from './effects.ts'
+import { AGAIN, ASKS, CUTS } from './effects.ts'
 
 let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
   b?.[name] as Comp | undefined
@@ -1214,11 +1214,17 @@ test('a restart that cuts a request off unsent uses up none of its tries', async
   assertEquals(comp(await one(g, build), 'failed')?.reason, reason)
 })
 
-test('a restart that cuts off a sent request fails the build without asking again', async () => {
-  let { g, build, cut } = await cutting()
+test('a restart that cuts off a sent request asks again as one of its tries', async () => {
+  let { g, build, cut, waits, reason } = await cutting()
+  await cut('restart')
+  for (let n = 1; n < ASKS; n++) {
+    await cut('restart', true)
+    assertEquals(comp(await one(g, build), 'failed'), undefined)
+    assertEquals(await waits(), AGAIN[n - 1])
+  }
   await cut('restart', true)
-  assertEquals(comp(await one(g, build), 'failed')?.reason, SENT)
-  assertEquals((await calls(g, build)).length, 1)
+  assertEquals(comp(await one(g, build), 'failed')?.reason, reason)
+  assertEquals((await calls(g, build)).length, ASKS + 1)
 })
 
 test('model tool opens a session using content.body, then adapts its reply', async () => {
