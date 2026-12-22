@@ -127,7 +127,7 @@ test('hourly account alert is mailed once and kept on the wake row', async () =>
     entity: { eid: 'yak-meter' },
     account_alert: { month: '2026-09', rows_read: 'over' },
   }], KERNEL)
-  let sent: { to: string[]; text: string }[] = []
+  let sent: { to: string[]; text: string; reply_to: string }[] = []
   let windows: [string, string][] = []
   let total = 20e9
   let was = globalThis.fetch
@@ -173,6 +173,7 @@ test('hourly account alert is mailed once and kept on the wake row', async () =>
     assertEquals(sent.length, 1)
     assertEquals(sent[0].to, ['hello@bot.yak.sh'])
     assertStringIncludes(sent[0].text, 'DO rows read')
+    assertEquals(sent[0].reply_to, 'noreply@bot.yak.sh')
     total = 25e9
     await swept(11)
     assertEquals(sent.length, 2)

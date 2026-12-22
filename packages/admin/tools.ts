@@ -112,6 +112,7 @@ import { copyThread } from './copy_thread.ts'
 import { copying } from './support-copy.ts'
 import { galleryScope } from './gallery-scope.ts'
 import { supportScope } from './support-scope.ts'
+import { closing } from './support-task.ts'
 import type { Options } from './service.ts'
 import { gateway } from './gateway.ts'
 import { sleep } from '@yaks/fp'
@@ -1103,7 +1104,11 @@ export let runs = (
         said: !!(text || fix),
         complete,
       })
-      return [said(call, conversation(t)), ...copies]
+      return [
+        said(call, conversation(t)),
+        ...copies,
+        ...await closing(graph, t),
+      ]
     }),
 
     // A trial of every Operator's email between visits

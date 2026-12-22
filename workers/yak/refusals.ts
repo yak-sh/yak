@@ -45,7 +45,7 @@ import { SHOW_MISSING } from '@yaks/graph/errors'
 import type { Refused } from '@yaks/tools'
 import { background, caught } from '@yaks/workerd/defects'
 import type { Env } from './env.ts'
-import { INTERNAL, toPlatform } from './mail-config.ts'
+import { INTERNAL, NOREPLY, toPlatform } from './mail-config.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 import { running, VERSION } from '@yaks/platform/running'
@@ -288,6 +288,7 @@ export let reported = async (
   let [address, mailed] = toPlatform(INTERNAL, report, {
     subject: title,
     body,
+    reply: NOREPLY,
   })
   await g.apply([
     address,

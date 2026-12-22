@@ -10,7 +10,7 @@ import { docDoc } from '@yaks/doc'
 import { mailDoc } from '@yaks/mail'
 import { platformDoc } from '@yaks/platform/vocab'
 import { identityEid } from '@yaks/graph/identity'
-import { FROM, INTERNAL } from './mail-config.ts'
+import { FROM, INTERNAL, NOREPLY } from './mail-config.ts'
 import {
   cause,
   countedIn,
@@ -291,6 +291,7 @@ test('a report is its own letter to Shep at the internal address, for the pool t
   let to = (row.deliver as { to: string }).to
   equal((await grouped.get([to]))[0].email, { address: INTERNAL })
   equal((row.mail as { from: string }).from, FROM)
+  equal((row.mail as { reply_address: string }).reply_address, NOREPLY)
   equal(
     (row.doc as { title: string }).title,
     'yaks.app tool refusals: 4 in 3 groups',

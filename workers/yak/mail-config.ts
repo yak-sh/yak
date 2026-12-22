@@ -23,6 +23,10 @@ export let REPLY_TO = replyTo()
 // `mail_task`). Internal mail never goes to REPLY_TO.
 export let INTERNAL = 'hello@bot.yak.sh'
 
+// NOREPLY is the reply address of a letter that only tells: a report, an
+// alert, the platform's answer relayed. The box hears it and files no task.
+export let NOREPLY = 'noreply@bot.yak.sh'
+
 // FEEDBACK is the address the platform uses to send its helper a person's
 // support message, including messages from the owner and test accounts.
 // The box pulls it as routine mail (@yaks/session). Alerts go to INTERNAL.

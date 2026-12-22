@@ -499,7 +499,10 @@ the project hears the letter once on its bus (@yaks/session) and marks it
   about that entity, the letter joins it: an `about` link and a comment there,
   and no second task. @yaks/heal reuses a task linked to its bug, so a report
   that arrives both as a letter and as a bug is worked once, whichever comes
-  first.
+  first. A letter from a machine's address (`automated` in @yaks/mail/answers: a
+  no-reply, a bounce, a notifier) files none, since nobody can answer it. The
+  project still hears it, so a report you send yourself with such a reply
+  address is read once and leaves nothing open.
 - `mail_answered`: once a letter answering it is `delivered`, the task is
   completed. A letter we sent answers one when its `mail.reply_to` names it (a
   reply) or its `mail.target` does (one sent `about` it); `answering` in

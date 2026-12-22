@@ -12,7 +12,9 @@
 //                  the letter by an `about` edge. A letter that says what
 //                  else it is about ({@link subjects}) links its task to that
 //                  too, or joins the open task already about it, with a
-//                  comment there, so one matter is worked once
+//                  comment there, so one matter is worked once. A letter from
+//                  a machine's address (./answers.ts `automated`) files none:
+//                  nobody can answer it, so its task would never close
 //   mail_answered  a letter this graph delivered about it (./answers.ts
 //                  `answering`: its reply, or one sent about it) completes
 //                  the task the letter filed
@@ -38,7 +40,7 @@ import type { Vocab } from '@yaks/vocab'
 import { identityEid } from '@yaks/graph/identity'
 import { link } from '@yaks/edge'
 import { DELIVER, DELIVERED, EMAIL, MAIL } from './comp.ts'
-import { answering } from './answers.ts'
+import { answering, automated, sender } from './answers.ts'
 
 /** The task a letter filed: derived from the letter, so it is found again. */
 export let taskEid = (letter: Eid): Eid => identityEid('mail_task', [letter])
@@ -133,7 +135,7 @@ export let work = (vocab?: Vocab): Handlers => ({
   mail_task: async (event, tx, write) => {
     if (!vocab?.comp('task') || !vocab.prop('filed', 'project')) return
     let letter = await one(tx, event.entity.eid)
-    if (!letter?.[MAIL] || letter[DELIVER]) return
+    if (!letter?.[MAIL] || letter[DELIVER] || automated(sender(letter))) return
     let project = await projectOf(tx, str(comp(letter, MAIL).target))
     if (!project || await one(tx, taskEid(letter.entity.eid))) return
     let eid = letter.entity.eid

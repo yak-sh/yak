@@ -65,6 +65,7 @@ import { holders, holding, outside } from './held.ts'
 import { atStored, capLine, level, unpaidFiles } from '@yaks/platform/standing'
 import { ceilings, FILES, filesCeiling, WARN } from '@yaks/platform/plans'
 import { INTERNAL, letterRows } from './mail.ts'
+import { NOREPLY } from './mail-config.ts'
 import type { Host } from '@yaks/platform/host'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
@@ -309,7 +310,7 @@ let accountAlert = async (env: Env, usage: Usage, hour: Hour | null) => {
   let letter = body
     ? letterRows({
       to: INTERNAL,
-      replyTo: INTERNAL,
+      replyTo: NOREPLY,
       subject: 'Cloudflare usage alert',
       body,
     }, env)

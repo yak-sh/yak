@@ -89,6 +89,14 @@ await g.apply([
   arrive('d1', 'hello'),
   arrive('e1', 'hello'),
   arrive('f1', 'hello'),
+  {
+    ...arrive('i1', 'hello'),
+    mail: {
+      from: 'ana@else.example',
+      reply_address: 'noreply@else.example',
+      target: 'hello',
+    },
+  },
 ], { trusted: true })
 await g.apply([{
   entity: { eid: 'd2' },
@@ -124,6 +132,10 @@ test('a letter to a project wearing its own address files a task there', async (
 test('a letter reaching no project, or one going out, files nothing', async () => {
   equal(await get(taskEid('c1')), undefined)
   equal(await get(taskEid('c2')), undefined)
+})
+
+test('a letter nobody can answer files no task', async () => {
+  equal(await get(taskEid('i1')), undefined)
 })
 
 test('a delivered reply, or a letter sent about it, completes its task', async () => {

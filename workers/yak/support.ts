@@ -35,7 +35,7 @@ import { type Bundle, mint, minted } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link as linked } from '@yaks/edge'
 import { KERNEL, type Meta } from '@yaks/platform/meta'
-import { FEEDBACK, OWNER, toPlatform } from './mail-config.ts'
+import { FEEDBACK, NOREPLY, OWNER, toPlatform } from './mail-config.ts'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { isFleetAddress } from '@yaks/platform/bots'
 import { REPO } from '@yaks/platform/names'
@@ -638,6 +638,7 @@ export let relayed = (
     body: `${told(t, m, env)}\n\n—\nthread \`${t.eid}\`\n` +
       `read: \`yak admin support ${t.eid}\``,
     about: eid,
+    reply: NOREPLY,
   })
 
 /** Who asks to read a thread, as a door that holds the directory asks it:

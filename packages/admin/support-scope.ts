@@ -4,8 +4,8 @@ import { SHORT, short } from '@yaks/id'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 
-let INBOX = 'feedback@bot.yak.sh'
-let SENDER = 'hello@bot.yak.sh'
+export let INBOX: string = 'feedback@bot.yak.sh'
+export let SENDER: string = 'hello@bot.yak.sh'
 
 /** The platform appends its own thread reference after the visitor's words. */
 export let footerThread = (body: string): string | undefined => {
