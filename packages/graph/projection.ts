@@ -263,7 +263,8 @@ export let named = (
   nested = false,
 ): Set<string> | null => {
   let ast = typeof query == 'string' ? parse(query) : query
-  let { clauses } = ast
+  // What a batch joins a bundle to is another bundle's answer.
+  let clauses = ast.clauses.filter((c) => c.kind != 'join')
   let fields = clauses.find((c): c is Fields => c.kind == 'fields')
   if (fields) {
     return new Set(fields.fields.flatMap((f) => {
@@ -279,7 +280,7 @@ export let named = (
   let want = new Set<string>()
   let candidates: Clause[] = []
   if (nested) {
-    map(ast, (c) => (candidates.push(c), c))
+    map({ ...ast, clauses }, (c) => (candidates.push(c), c))
   } else {
     let visit = (clauses: Clause[]) => {
       for (let c of clauses) {

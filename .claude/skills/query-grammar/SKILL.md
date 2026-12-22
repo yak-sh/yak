@@ -208,6 +208,22 @@ reverses an unwindowed list (62b1243c5 did that to every app's list and was
 reverted). A trailing `~` in `.fields` mutes that property from a subscription's
 change signal.
 
+## Batches
+
+`;` puts several queries in one line, and a shared `$name` joins them:
+
+- `$t .task .task.status=open; .comment.target=$t`: the open tasks with
+  comments, then the comments on them. `$t` alone is the row, sugar for
+  `.entity.eid=$t`; as a value it is that property.
+- `.task .count; .doc .count`: two unrelated reads in one call.
+
+The answer is one set per bundle, in order; `graph_query` says them as one
+`output.value`. A name used once constrains nothing. Each bundle's directives
+shape its own answer after the join. `filters`, `limit` and `fields` apply to
+every bundle. `/query` and `graph_query` take a batch; subscriptions and saved
+queries take one bundle. Code reads one with @yaks/graph
+`answers(graph, batch(line))` (packages/query/batch.ts).
+
 ## Rules and matches
 
 A rule's or effect's `match` is the same grammar, parsed strict

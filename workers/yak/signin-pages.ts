@@ -241,7 +241,9 @@ export let askEmail = (at: {
         // A press of "Make your own copy" makes the copy as they come back
         // (install.ts); otherwise the install form asks for one press.
         at.copy?.pressed
-          ? ' The code is the last step to your copy.'
+          ? at.copy.free
+            ? ' The code is the last step to your copy.'
+            : ' Next you pay for your copy, and then it installs.'
           : copy
           ? " Once you're in, your copy is one press away."
           : '',

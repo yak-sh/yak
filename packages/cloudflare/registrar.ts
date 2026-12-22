@@ -1,7 +1,7 @@
 // Cloudflare Registrar, as its API (beta since 2026-04) offers it: names
 // searched and checked with their price, a name registered in the account and
 // its workflow read until it ends, renewal turned on or off, and the zone that
-// serves a registered name's DNS. Cloudflare charges the account's default
+// serves a registered name's DNS (zones.ts). Cloudflare charges the account's default
 // payment method at cost, a registration that succeeded is never refunded,
 // and a domain it registers uses its nameservers, so its DNS is a zone in the
 // same account. Renewal has no call of its own yet: `auto_renew` is it,
@@ -12,6 +12,7 @@
 // developers.cloudflare.com/api/resources/registrar
 import type { Offer, Registration, Registry, State } from '@yaks/domains'
 import { type Account, accountUrl, answered, resent } from './api.ts'
+import { zone } from './zones.ts'
 
 /** The account a registrar call reaches, and a token that may register there,
  * create zones and edit their DNS. */
@@ -86,9 +87,6 @@ let workflow = (w: Workflow): Registration => ({
     : {},
   ...w.error ? { error: w.error.message ?? w.error.code ?? 'failed' } : {},
 })
-
-let root = (r: Registrar, path: string) =>
-  `${r.WORKERS_API ?? 'https://api.cloudflare.com/client/v4'}${path}`
 
 let call = async (
   r: Registrar,
@@ -200,37 +198,6 @@ export let renewing = async (
   }, true)
 }
 
-/** The id of the account's zone for a name, made where there is none yet. A
- * name Cloudflare registered answers on its nameservers, and this zone is
- * what they serve. */
-export let zone = async (r: Registrar, name: string): Promise<string> => {
-  let held = async () =>
-    (await call(
-      r,
-      root(
-        r,
-        `/zones?name=${encodeURIComponent(name)}&account.id=${r.CF_ACCOUNT}`,
-      ),
-    ) as { id: string; name: string }[]).find((z) => z.name == name)?.id
-  let id = await held()
-  if (id) return id
-  try {
-    return (await call(r, root(r, '/zones'), {
-      method: 'POST',
-      body: JSON.stringify({
-        name,
-        account: { id: r.CF_ACCOUNT },
-        type: 'full',
-      }),
-    }) as { id: string }).id
-  } catch (e) {
-    // One made between the look and the make is the zone that was asked for.
-    let made = await held()
-    if (made) return made
-    throw e
-  }
-}
-
 /** The account's registrar as @yaks/domains asks for a registry. */
 export let registry = (r: Registrar): Registry => ({
   search: (q, limit) => search(r, q, limit),
@@ -238,7 +205,8 @@ export let registry = (r: Registrar): Registry => ({
   register: (name, renew) => register(r, name, renew),
   registration: (name) => registration(r, name),
   renewing: (name, on) => renewing(r, name, on),
-  zone: (name) => zone(r, name),
+  zone: (name) =>
+    zone({ account: r.CF_ACCOUNT!, token: r.token, api: r.WORKERS_API }, name),
 })
 
 /** The live standard renewal rate for an extension. The registration API

@@ -110,6 +110,7 @@ import {
 import { type Item, type Per, type Quote, unpacked } from '@yaks/host/payments'
 import { fee, rate } from '@yaks/platform/fee'
 import { priced, type Product, syncTerm } from '@yaks/platform/sales'
+import { boughtCopy, renew } from '@yaks/platform/purchases'
 import { heard as told } from './owner-news.ts'
 import * as news from '@yaks/platform/owner-news'
 import { Stale } from '@yaks/graph/errors'
@@ -961,7 +962,19 @@ export let apply = async (env: Env, heard: Shopped): Promise<string> => {
     await disconnect(env, space)
     return `${space.slug} disconnected`
   }
+  if (heard.about == 'sale' && heard.sale.tags.purchase) {
+    return await soldCopy(env, dir, space, on, heard.sale)
+  }
   if (heard.about == 'sale') return await sold(env, space, on, heard.sale)
+  if (heard.about == 'term' && heard.tags.purchase) {
+    let bill = heard.invoice
+    if (bill && bill.total > 0) {
+      toldCopy(env, dir, space, `invoice|${bill.id}`, bill)
+    }
+    return heard.subscription
+      ? await renew(dir, heard.subscription, heard.term)
+      : 'not a subscription'
+  }
   if (heard.about == 'term') {
     if (heard.invoice?.tags.fund) {
       return await giftInvoice(env, space, on, heard.invoice)
@@ -1023,6 +1036,48 @@ export let apply = async (env: Env, heard: Shopped): Promise<string> => {
   }
   return 'nothing to do'
 }
+
+// A copy of a priced app paid for (@yaks/platform/purchases, D-464).
+let soldCopy = async (
+  env: Env,
+  dir: Directory,
+  space: Space,
+  account: string,
+  sale: Paid,
+) => {
+  let did = await boughtCopy(
+    dir,
+    await shops(env),
+    space,
+    account,
+    sale,
+    env.CLOCK?.now() ?? Date.now(),
+  )
+  // The buyer's return may have recorded it first, and tells nobody. A
+  // subscription's payments are told as its invoices.
+  if (
+    (did == 'purchased' || did == 'unchanged') && !sale.subscription &&
+    sale.total > 0
+  ) toldCopy(env, dir, space, `sale|${sale.checkout}`, sale)
+  return did
+}
+
+let toldCopy = (
+  env: Env,
+  dir: Directory,
+  space: Space,
+  id: string,
+  o: Pick<Paid, 'tags' | 'name' | 'email' | 'total'>,
+) =>
+  told(env, [], async () => {
+    let app = (await dir.appAt(o.tags.purchase))?.app
+    return news.paid(
+      id,
+      { name: o.name, who: o.email || 'Someone' },
+      o.total,
+      `for a copy of ${app?.title || 'an app'} from ${space.slug}`,
+    )
+  }, o.email)
 
 let giftInvoice = (
   env: Env,

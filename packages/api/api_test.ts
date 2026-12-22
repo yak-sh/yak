@@ -285,6 +285,17 @@ let postedQuery = await (async () => {
   return { handler }
 })()
 
+test('/query answers a batch with one answer per bundle', async () => {
+  let line = '$b .book.price=10; $b .book .count; .book.price=20'
+  let answer = await body(await handler(ask(line)))
+  assertEquals(
+    answer.map((one: Bundle[] | { count: number }) =>
+      Array.isArray(one) ? eids(one) : one
+    ),
+    [[anchor], { count: 1 }, [later]],
+  )
+})
+
 test('POST /query reads the same line', async () => {
   let { handler } = postedQuery
   let found: Bundle[] = await body(

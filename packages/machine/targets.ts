@@ -2,6 +2,7 @@
 // process recovery always follows its original workspace.
 import { line, sub } from '@yaks/query'
 import { type Bundle, type Comp, type Graph, Refused } from '@yaks/graph'
+import { referenced } from '@yaks/graph/call'
 import { token } from '@yaks/graph/guard'
 import type { Workspace } from './workspace.ts'
 
@@ -66,20 +67,27 @@ export let targetFor = async (
   return { workspace, cwd }
 }
 
-/** A guarded default change. Omitting cwd explicitly clears the previous one. */
+/** A guarded default change. Omitting cwd explicitly clears the previous one.
+ * Each id is taken as a caller says it (`S-12`, a harness's own id, an eid),
+ * and one naming nothing is refused. */
 export let sessionHome = async (
   g: Graph,
   session: string,
   workspace: string,
   cwd?: string,
 ): Promise<Bundle[]> => {
-  let row = (await g.get([session]))[0]
-  if (!row?.session) throw new Error('Not a session: ' + session)
+  let [eid] = await referenced(g, [session], 'session')
+  let [at] = await referenced(g, [workspace], 'workspace')
+  let row = (await g.get([eid]))[0]
+  if (!row?.session) throw new Refused('Not a session: ' + session)
   let old = component(row.home)
-  await targetFor(g, undefined, { workspace, ...cwd != null ? { cwd } : {} })
+  await targetFor(g, undefined, {
+    workspace: at,
+    ...cwd != null ? { cwd } : {},
+  })
   return await g.apply([{
-    entity: { eid: session },
-    home: { workspace, cwd: cwd ?? null },
+    entity: { eid },
+    home: { workspace: at, cwd: cwd ?? null },
     $was: {
       home: {
         workspace: token(old?.workspace ?? null),

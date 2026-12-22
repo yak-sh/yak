@@ -2,7 +2,8 @@
 // before their parent; unchanged subtrees keep their identity.
 import type { Clause } from './ast.ts'
 
-/** Map every clause, including boolean groups and reverse-association tests. */
+/** Map every clause, including boolean groups, reverse-association tests and
+ * the queries a batch joins. */
 export let map = <C extends Clause>(clause: C, f: (c: Clause) => Clause): C => {
   let next: Clause = clause
   if (clause.kind == 'and' || clause.kind == 'or') {
@@ -17,6 +18,14 @@ export let map = <C extends Clause>(clause: C, f: (c: Clause) => Clause): C => {
   } else if (clause.kind == 'pred' && clause.where) {
     let where = map(clause.where, f)
     if (where !== clause.where) next = { ...clause, where }
+  } else if (clause.kind == 'join') {
+    let others = clause.with.map((w) => {
+      let query = map(w.query, f)
+      return query === w.query ? w : { ...w, query }
+    })
+    if (others.some((w, i) => w !== clause.with[i])) {
+      next = { ...clause, with: others }
+    }
   }
   return f(next) as C
 }

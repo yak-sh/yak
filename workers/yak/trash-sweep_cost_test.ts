@@ -4,7 +4,8 @@
 // 965,421 rows and 50 s of the directory's alarm at 04:29Z, 15,874 switched
 // rows in one statement (bug 73244693).
 import { equal, ok, test } from '@yaks/testing'
-import { graph } from '@yaks/graph'
+import { answers, graph } from '@yaks/graph'
+import { batch } from '@yaks/query'
 import { storage } from '@yaks/sqlite'
 import { archetypes } from '@yaks/archetype'
 import { stepping } from '../../packages/sqlite/testing.ts'
@@ -64,6 +65,14 @@ let platform = async (deploys: number[]) => {
   driver.query({ t: 'analyze' })
   let reads: number[] = []
   let dir = directoryRows({
+    batch: async (q) => {
+      let before = steps()
+      let all = await answers(g, batch(q)) as Row[][]
+      reads.push(steps() - before)
+      return all.map((rows) =>
+        rows.map((row) => ({ ...row, policy: { revision: 0 } }))
+      )
+    },
     query: async (q) => {
       let before = steps()
       let out = (await g.read(q) as Row[]).map((row) => ({
@@ -96,7 +105,11 @@ let swept = async (deploys: number[]) => {
     Date.now(),
     () => Promise.resolve(),
   )
-  return { all: reads.reduce((a, b) => a + b, 0), most: Math.max(...reads) }
+  return {
+    all: reads.reduce((a, b) => a + b, 0),
+    most: Math.max(...reads),
+    hops: reads.length,
+  }
 }
 
 let apps = (n: number, each = 4) => Array.from({ length: n }, () => each)
@@ -105,6 +118,8 @@ test("the sweep reads each app's rows once, however many apps there are", async 
   let few = await swept(apps(40)), many = await swept(apps(160))
   ok(many.all < few.all * 5, `${few.all} -> ${many.all} steps`)
   ok(many.most < few.most * 1.5, `${few.most} -> ${many.most} in one read`)
+  // an app's deploys, moves and drafts in one request, and what it wrote
+  equal([few.hops, many.hops], [80, 320])
 })
 
 test("an app's deploys are read a page at a time, each page its own rows", async () => {

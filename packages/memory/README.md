@@ -1,17 +1,22 @@
 # @yaks/memory
 
 Marks what a person said, in their own words, where the graph already holds it,
-reads it back at the start of the next conversation, and reads around it. It
-also declares what is built from those words: `belief`, a conclusion a builder
-drew from memories about a subject, often a topic
-([@yaks/topic](../topic/README.md)). This package supplies the components, the
-write and read helpers, and seven tools; storage and optional semantic ranking
-come from elsewhere.
+reads it back at the start of the next conversation, and reads around it. This
+package supplies the components, the write and read helpers, and seven tools;
+storage and optional ranking by meaning come from elsewhere.
 
-An entity is a record identified by `entity.eid`. A bundle is a JSON object
-containing that identifier and the entity's named components, such as `doc` and
-`memory`. The graph and its storage adapter persist these objects; this package
-constructs writes, queries and display text.
+[Entity, eid, component, bundle, plugin](../graph/README.md#data-model) and
+[tool](../graph/README.md) are @yaks/graph's terms. This package adds:
+
+- A **memory** is an entity carrying `memory`: a mark on words a person said, on
+  the entity that already holds them.
+- The **words** of a memory are that entity's own text: `doc.body`, else a
+  transcript entry's `content.body`, else `doc.title`.
+- **Feedback** is a memory that records a correction, carrying `feedback` too.
+- A **belief** is a conclusion a builder drew from memories, carrying `belief`.
+- A **recall** is a read of memories.
+- A **passage** is the text of recent memories an agent is given at the start of
+  a conversation.
 
 ## Install
 
@@ -25,29 +30,34 @@ deno add jsr:@yaks/memory
 ```ts
 import { loadVocab } from '@yaks/vocab'
 import { docDoc } from '@yaks/doc'
-import { memoryDoc, saved } from '@yaks/memory'
+import { provenanceDoc } from '@yaks/provenance/vocab'
+import { line, memoryDoc, saved, words } from '@yaks/memory'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
 
-const vocab = loadVocab([docDoc, memoryDoc])
-const g = graph({ vocab, storage: ram(vocab) })
+// `created`, which a recall orders by, is @yaks/provenance's.
+let vocab = loadVocab([docDoc, memoryDoc, provenanceDoc])
+let g = graph({ vocab, storage: ram(vocab) })
 
 await g.apply(saved({
-  eid: crypto.randomUUID(),
+  eid: '$memory',
   said: 'use grams, never cups',
   about: 'recipes',
   context: 'looking at the recipe app',
 }))
 
-console.log(await g.read('.memory ?doc'))
-// For persistent storage, replace ram with a database adapter. For full-text
-// queries, configure @yaks/fts on a compatible SQL adapter.
+let [found] = await g.read(line({ limit: 8, said: 'grams' }))
+equal(words(found), 'use grams, never cups')
 ```
+
+For persistent storage, replace `ram` with a database adapter. Search words in a
+query need [@yaks/fts](../fts/README.md) on a SQL adapter.
 
 ## The component
 
 A memory is a mark on the entity holding the words: a session entry, a comment,
-a doc. The words are that entity's own text, and nothing here edits them:
+a doc. Nothing here edits them:
 
 ```json
 {
@@ -59,11 +69,9 @@ a doc. The words are that entity's own text, and nothing here edits them:
 ```
 
 Words the graph holds nowhere yet (said in a chat, say) get a doc of their own,
-whose `doc.body` is the sentence verbatim; on yaks.app that is most of them.
-`words(bundle)` reads the words from whichever component holds them, a doc's
-body, else a transcript entry's content, else a doc's title (a task filed as one
-line), so a memory renders and is found the same way whatever it marks. `memory`
-holds the rest:
+whose `doc.body` is the sentence verbatim. `words(bundle)` reads the words from
+whichever component holds them, so a memory renders and is found the same way
+whatever it marks. `memory` holds the rest:
 
 - `space` — the space the statement belongs to. Deleting the space deletes its
   memories. Space membership and read access require application access
@@ -83,7 +91,7 @@ holds the rest:
   it), and which known error it was (`kind`: `reserve`, keeping back budget the
   person said to spend; `offer`, ending on "Want me to…?"; `directive`, posting
   their remark as a directive; absent when it was none of them). A miss is a
-  case [@yaks/trial](../trial) scores context on.
+  case [@yaks/trial](../trial/README.md) scores context on.
 - `about` — the app it was about, by slug, when it was about one.
 - `context` — the line or two needed to understand the words. Never a
   restatement of them.
@@ -96,9 +104,9 @@ still a comment, and only a doc that is nothing but a memory is shown as one
 ## Beliefs
 
 A memory is what happened; a belief is what was built from it. A belief is a
-builder's output ([@yaks/builders](../builders)): `doc{title, body}` says it,
-`built` names the build that made it, `cites` edges name the memories or beliefs
-it was built from, and `belief` says where it stands:
+builder's output ([@yaks/builders](../builders/README.md)): `doc{title, body}`
+says it, `built` names the build that made it, `cites` edges name the memories
+or beliefs it was built from, and `belief` says where it stands:
 
 - `about` — its subject: a topic, a project, a package, a component (`_comp`) or
   a design.
@@ -111,43 +119,146 @@ builder makes it again.
 A topic, the subject most beliefs are about, is
 [@yaks/topic](../topic/README.md)'s, with the tools that find and make one.
 
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { memoryDoc } from '@yaks/memory'
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([docDoc, memoryDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+await g.apply([
+  { entity: { eid: 'baking' }, doc: { title: 'Baking' } },
+  {
+    entity: { eid: 'b1' },
+    doc: { title: 'Weigh ingredients', body: 'Recipes are written in grams.' },
+    belief: { about: 'baking' },
+  },
+])
+
+let [belief] = await g.read('.belief.about=baking ?doc')
+equal(belief.entity.eid, 'b1')
+```
+
 ## Writing
 
-`marked()` returns the bundle that marks an entity already holding the words:
+`marked()` returns the bundles that mark an entity already holding the words:
 `memory` and, for a correction, `feedback`, nothing about the words. `saved()`
-returns the bundle for words the graph holds nowhere: a doc whose body is `said`
-trimmed, marked the same way; it rejects an empty `said`. Both keep context as
-at most `LINES` (two) trimmed, non-blank lines. The caller passes the list to
-`g.apply()`.
+returns the bundles for words the graph holds nowhere: a doc whose body is
+`said` trimmed, marked the same way. Both keep `context` as at most `LINES`
+(two) trimmed, non-blank lines. Pass the result to `g.apply()`.
+
+```ts
+import { marked, saved } from '@yaks/memory'
+import { equal, throws } from '@yaks/testing'
+
+equal(marked({ eid: 'c1', feedback: true, context: ' one\n\n two\nthree' }), [{
+  entity: { eid: 'c1' },
+  memory: { context: 'one\ntwo' },
+  feedback: {},
+}])
+equal(saved({ eid: 'm1', said: '  use grams  ' })[0].doc, { body: 'use grams' })
+await throws(() => saved({ eid: 'm2', said: ' ' }), 'said')
+```
 
 ## Reading
 
-`line()` builds the query string that finds memories, in the filter grammar
-understood by yaks storage adapters. With `said`, it adds search terms as a
-filter; without `near` or explicit ids, the newest words come first (descending
-`created.at`). Every component comes back, since the words may be a doc's body
-or an entry's content. Search terms do not request BM25 ranking. A `.near` query
-requires a configured embedding index. A memory carrying a `quarantined` stamp
-(@yaks/kernel) is never in the line, so no recall, passage or ranking returns
-one.
+`line()` builds the [query](../query/README.md#query-model) that finds memories.
+With `said`, it adds search terms as a filter; without `near` or `eids`, the
+newest words come first (descending `created.at`). Every component comes back,
+since the words may be a doc's body or an entry's content. Search terms do not
+request BM25 ranking. A `near` query requires a configured embedding index. A
+memory carrying [@yaks/kernel](../kernel/README.md)'s `quarantined` is never in
+the line, so no recall, passage or ranking returns one.
 
-Ranking by meaning is the host's: `host.meaning` ([@yaks/host](../host)) takes
-words and a filter line and answers the entities nearest them in meaning among
-what the line admits, closest first. `ordered(ids, bundles)` puts what a store
-returned into that order. Nothing here knows how the ranking is done: on the box
-it is [@yaks/embedding](https://jsr.io/@yaks/embedding)'s graph facet, and on
-yaks.app it is the store's own vectors, embedded by Workers AI.
+Ranking by meaning is the host's: `host.meaning`
+([@yaks/host](../host/README.md)) takes words and a filter line and answers the
+entities nearest them in meaning among what the line admits, closest first.
+`ordered(ids, bundles)` puts what a store returned into that order.
+
+```ts
+import { heard, ordered, terms } from '@yaks/memory'
+import { equal } from '@yaks/testing'
+
+equal(terms('grams, never "cups"!'), 'grams never cups')
+
+let held = [
+  { entity: { eid: 'm1' }, doc: { body: 'use grams' } },
+  { entity: { eid: 'm2' }, content: { body: 'commit often' } },
+]
+equal(ordered(['m2', 'm1', 'gone'], held).map((b) => heard(b).said), [
+  'commit often',
+  'use grams',
+])
+```
 
 ## The passage
 
-`passage({ name, space }, memories)` builds the text an agent is given at the
-start of a conversation. Pass `Memory` records in the desired order; use
-`heard(bundle)` to convert graph results. Each statement is quoted in full with
-its context below. The helper includes at most `LAST` (8) records and targets
-`BYTES` (2048) UTF-8 bytes of record text. The first record is always included
-even if oversized, and the heading and omitted-results notice are additional
-bytes. This is not a strict total-output bound. If records are omitted, a notice
-names `memory_recall`, so the application should expose that tool.
+`passage({ name, space }, memories)` builds the passage. Pass `Memory` records
+in the order wanted; `heard(bundle)` makes one from a read. Each statement is
+quoted in full with its context below. It includes at most `LAST` (8) records
+and aims for `BYTES` (2048) UTF-8 bytes of record text. The first record is
+always included even if oversized, and the heading and the notice of omitted
+records are additional bytes, so this is not a strict bound on output. The
+notice names `memory_recall`, so the application should expose that tool.
+
+```ts
+import { passage } from '@yaks/memory'
+import { match } from '@yaks/testing'
+
+let text = passage({ name: 'Ada', space: 'the recipe box' }, [{
+  eid: 'm1',
+  said: 'use grams, never cups',
+  context: 'looking at a recipe',
+  about: 'recipes',
+  by: 'Ada',
+  at: '2026-01-02T00:00:00Z',
+}])
+match(text, /## What Ada has said/)
+match(text, /"use grams, never cups"\n  about the recipes app/)
+```
+
+## Quoting what an entity cites
+
+Work that comes from a memory points at it with a `cites`
+[edge](../edge/README.md). `quotes(g, eids)` returns, for each of those entities
+that cites one, the words whole with who said them, when and where, the context,
+and what they answered. A person's transcript entry counts without a `memory`
+mark. `quoted(g, ids)` renders the memories named; `citedBy(g, eids)` and
+`answersOf(g, eids)` return the bundles.
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { memoryDoc, quoted, quotes, saved } from '@yaks/memory'
+import { ram } from '@yaks/ram'
+import { equal, match } from '@yaks/testing'
+
+let ref = { type: 'string', ref: 'entity', death: 'cascade' } as const
+let vocab = loadVocab([docDoc, memoryDoc, {
+  $defs: {
+    edge: {
+      component: true,
+      type: 'object',
+      properties: { from: ref, to: ref },
+    },
+    cites: { component: true, type: 'object', properties: {} },
+  },
+}])
+let g = graph({ vocab, storage: ram(vocab) })
+await g.apply([
+  ...saved({ eid: 'm1', said: 'drop the goals page' }),
+  { entity: { eid: 't1' }, doc: { title: 'Remove the Goals page' } },
+  { entity: { eid: 'l1' }, edge: { from: 't1', to: 'm1' }, cites: {} },
+])
+
+let handed = await quotes(g, ['t1'])
+match(handed.get('t1'), /> drop the goals page/)
+equal(await quoted(g, ['m1']), handed.get('t1'))
+```
 
 ## The tools
 
@@ -207,36 +318,72 @@ bundles, each whole:
 They know other packages' components (`entry`, `comment`, `worked`, `claim`)
 only by the names their queries speak and the rows those answer.
 
+```ts
+import { loadVocab, type PropSchema } from '@yaks/vocab'
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { heard, memoryDoc } from '@yaks/memory'
+import { runs } from '@yaks/memory/tools'
+import { provenanceDoc } from '@yaks/provenance/vocab'
+import { ram } from '@yaks/ram'
+import { equal, match } from '@yaks/testing'
+
+let comp = (properties: Record<string, PropSchema> = {}): PropSchema => ({
+  component: true,
+  type: 'object',
+  properties,
+})
+let vocab = loadVocab([docDoc, memoryDoc, provenanceDoc, {
+  $defs: {
+    entry: comp({
+      session: { type: 'string', ref: 'entity', death: 'cascade' },
+      seq: { type: 'number' },
+    }),
+    content: comp({ body: { type: 'string' } }),
+    ask: comp(),
+  },
+}])
+let g = graph({ vocab, storage: ram(vocab) })
+await g.apply([
+  { entity: { eid: 's1' }, doc: { title: 'A session' } },
+  {
+    entity: { eid: 'e1' },
+    entry: { session: 's1', seq: 1 },
+    content: { body: 'use grams, never cups' },
+  },
+])
+
+let tools = runs()
+let call = (args: Record<string, unknown>) => ({
+  entity: { eid: 'c1' },
+  call: { args },
+})
+
+await g.apply(await tools.memory_save!(call({ on: 'e1' }), g))
+let [back] = await tools.memory_recall!(call({ said: 'grams' }), g)
+equal(heard(back).said, 'use grams, never cups')
+
+let [around] = await tools.memory_around!(call({ id: 'e1' }), g)
+match(around, { content: { body: /use grams, never cups/ } })
+```
+
 ## Exports
 
-The root exports `memoryDoc`, `marked`, `saved`, `clamped`, `words`, `terms`,
-`line`, `heard`, `ordered`, `passage`, the `Marking`, `Saving`, `Asked`,
-`Memory`, and `Ranker` types, and constants `MEMORY`, `FEEDBACK`, `LINES`,
-`EMPTY`, `LAST` and `BYTES`. `clamped` performs context-line trimming; `terms`
-turns words into search terms the query grammar cannot misread; `EMPTY` is the
-empty-statement error message. `@yaks/memory/vocab` exports `memoryDoc` and its
-`docs` array for schema loaders; `@yaks/memory/tools` supplies the tool
-implementations described above. `@yaks/memory/views` exports the asynchronous
-`inspectViews()` accessor, how the inspector (@yaks/inspect) draws a belief: it
-says what it says, what it is about and where it holds, then each memory it
-cites, the words verbatim with who said them, when and where, the context line,
-and the conversation around them (as @yaks/session draws it). In a topic's lists
-(`Topic.List.Tile`, [@yaks/topic](../topic/README.md)'s page) a belief reads as
-what it states and where it holds. `@yaks/memory/inspect` exports the inspector
-components directly.
+| import                 | has                                                                                                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/memory`         | `memoryDoc`, `marked`, `saved`, `clamped`, `words`, `terms`, `line`, `heard`, `ordered`, `passage`, `quotes`, `quoted`, `quoting`, `citedBy`, `answersOf` and their types and constants |
+| `@yaks/memory/vocab`   | `memoryDoc` and its `docs` array for schema loaders                                                                                                                                     |
+| `@yaks/memory/tools`   | `runs(host, options)`, the tool implementations                                                                                                                                         |
+| `@yaks/memory/earlier` | `earlier`, `bearing`, `ownWords` (below)                                                                                                                                                |
+| `@yaks/memory/graph`   | `reply(host)` and `preload(host)` (below)                                                                                                                                               |
+| `@yaks/memory/views`   | `inspectViews()`, how [@yaks/inspect](../inspect/README.md) draws a belief                                                                                                              |
+| `@yaks/memory/inspect` | the inspector components themselves                                                                                                                                                     |
 
-## Compatibility
-
-Pure TypeScript. It imports no platform API — no `Deno`, no Node built-in, no
-DOM global beyond `TextEncoder` — and type-checks under
-`lib: ["dom", "es2023"]`, so it runs unchanged in a **browser**, on **Deno**,
-and on **Node** (via JSR / npm). The library depends on sibling schema and graph
-libraries. The optional `./tools` implementations additionally require the
-configured graph and, for search queries, the appropriate search extensions.
-
-## License
-
-Apache-2.0
+A belief's page says what it says, what it is about and where it holds, then
+each memory it cites: the words verbatim with who said them, when and where, the
+context line, and the conversation around them. In a topic's list
+([@yaks/topic](../topic/README.md)) a belief reads as what it states and where
+it holds.
 
 ## Earlier words beside a prompt
 
@@ -313,5 +460,18 @@ holds the write. A host with no configured person or no meaning index answers
 nothing.
 
 Both floors belong to the embedder's space and were measured on the box's model
-(the constants say how). `yak trial score --arrive said` replays this door over
-the cases a graph holds (@yaks/trial).
+(the constants say how). `yak trial score --arrive said` replays this over the
+cases a graph holds ([@yaks/trial](../trial/README.md)).
+
+## Compatibility
+
+Pure TypeScript. It imports no platform API — no `Deno`, no Node built-in, no
+DOM global beyond `TextEncoder` — and type-checks under
+`lib: ["dom", "es2023"]`, so it runs unchanged in a **browser**, on **Deno**,
+and on **Node** (via JSR / npm). The library depends on sibling schema and graph
+libraries. The optional `./tools` implementations additionally require the
+configured graph and, for search queries, the appropriate search extensions.
+
+## License
+
+Apache-2.0

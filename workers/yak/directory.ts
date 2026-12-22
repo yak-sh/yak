@@ -33,7 +33,9 @@ import type {
 import { MODES } from '@yaks/member'
 import { ownerFriend } from '@yaks/platform/friends'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
+import { offerBlock } from '@yaks/platform/offer'
 import {
+  batching,
   byId,
   directoryEach,
   directoryPages,
@@ -1819,10 +1821,10 @@ let appOf = (r: ReadRow): App => ({
 /** A published app with the space it stands in. */
 export type OnOffer = { space: Space; app: App }
 
-// The offers among published apps and their spaces, newest first. A trashed
-// app, or any app in a trashed space, offers nothing: the trash writes nothing
-// on the row (erase.ts), so the offer is screened here and a restore puts it
-// back as it was.
+// The offers among published apps and their spaces, newest first, by the rule
+// `offerBlock` states (@yaks/platform/offer): a trashed app, or any app in a
+// trashed space, offers nothing. The trash writes nothing on the row (erase.ts),
+// so the offer is screened here and a restore puts it back as it was.
 let offering = (rows: ReadRow[]): OnOffer[] => {
   let spaces = new Map(
     rows.filter((row) => row.space).map((
@@ -1830,11 +1832,11 @@ let offering = (rows: ReadRow[]): OnOffer[] => {
     ) => [row.entity.eid, spaceOf(row)]),
   )
   return rows.filter((row) => row.app).map(appOf)
-    .filter((app) => app.published && !app.trashed && app.access != 'friends')
+    .filter((app) => app.published)
     .sort((a, b) => b.published!.at.localeCompare(a.published!.at))
     .flatMap((app) => {
       let space = spaces.get(app.space)
-      return space && !space.trashed ? [{ space, app }] : []
+      return space && offerBlock(space, app) == null ? [{ space, app }] : []
     })
 }
 
@@ -2842,6 +2844,17 @@ export let directory = (
   }
   let rows = directoryRows({
     query,
+    batch: (q) =>
+      recall(
+        META_STORE,
+        `${EPOCH} ${q}`,
+        () => revised(serving, q),
+        true,
+        ({ text, revision }) =>
+          (JSON.parse(text) as Row[][]).map((rows) =>
+            rows.map((row) => ({ ...row, policy: { revision } }))
+          ),
+      ),
     held: (q) =>
       holding<Revised>(META_STORE, `${EPOCH} ${q}`, true)?.then(decoded),
     count: (q) =>
@@ -3209,6 +3222,8 @@ export let directoryRows = (rows: {
   purgeTrashEntities?: (eids: string[]) => Promise<void>
   whereabouts?: (people: string[]) => Promise<WhereaboutsRow[]>
   query: (q: Line) => Promise<ReadRow[]>
+  /** each bundle's rows of a line of several, read in one request */
+  batch?: (q: Line) => Promise<ReadRow[][]>
   /** what `query` answered at `q` earlier in this request, if it did and
    * would answer the same again; nothing for a reader that keeps nothing */
   held?: (q: Line) => Promise<ReadRow[]> | undefined
@@ -4621,17 +4636,19 @@ export let directoryRows = (rows: {
     // Only those properties, a page at a time, each page seeking past the
     // last: the sweep reads each app's own rows once. Asked of every app at
     // once, a page of deploys read and sorted every deploy there is, again for
-    // each page (bug 73244693).
+    // each page (bug 73244693). Its open drafts come with them, and the reads
+    // share their requests (@yaks/platform/directory-pages `batching`).
     pins: async (app: Pick<App, 'eid'>) => {
+      let ask = rows.batch ? batching(query, rows.batch) : query
       // Each page of deploys gives up its file map as soon as its shas are
       // counted: every deploy's map held at once reset the isolate (bug
       // 9a482a0c).
       let sources: string[] = []
       let shas = new Set<string>()
       let deploys = 0
-      let [, moves] = await Promise.all([
+      let [, moves, open] = await Promise.all([
         directoryEach(
-          query,
+          ask,
           line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.source,deploy.files`,
           32,
           byVersion,
@@ -4644,13 +4661,20 @@ export let directoryRows = (rows: {
             }
           },
         ),
-        inPages(line`.switched.app=${app.eid}&.fields=switched.source`),
+        directoryPages(
+          ask,
+          line`.switched.app=${app.eid}&.fields=switched.source`,
+          PAGED,
+          byId,
+        ),
+        ask(line`.app_draft.app=${app.eid}`),
       ])
       for (let r of moves) {
         let source = r.switched?.source
         if (typeof source == 'string' && source) sources.push(source)
       }
-      return { sources, shas, deploys }
+      let drafts = draftRowsByApp(open).get(app.eid) ?? []
+      return { sources, shas, deploys, drafts }
     },
     // What was written into an app's files (drafts.ts): every row it keeps,
     // or one draft's alone. Never cached: a write reads its own draft back.

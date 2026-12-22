@@ -5,7 +5,7 @@
 // to the names a vocabulary holds its words under.
 
 import type { Vocab } from '@yaks/vocab'
-import type { Clause, Value } from './ast.ts'
+import type { And, Clause, Slot, Value } from './ast.ts'
 
 // A path turned name by name, from the component whose property may come
 // first (a reverse test's child, past its association): the names, and the
@@ -79,6 +79,26 @@ export let turned = (c: Clause, turn: Turn, from?: string): Clause => {
     case 'gone': {
       let comp = one([c.comp])[0]
       return comp == c.comp ? c : { ...c, comp }
+    }
+    case 'join': {
+      let slots = (was: Slot[]) => {
+        let now = was.map((s) => {
+          let path = one(s.path)
+          return path === s.path ? s : { ...s, path }
+        })
+        return now.every((s, i) => s === was[i]) ? was : now
+      }
+      let mine = slots(c.slots)
+      let others = c.with.map((w) => {
+        let query = turned(w.query, turn) as And
+        let theirs = slots(w.slots)
+        return query === w.query && theirs === w.slots
+          ? w
+          : { query, slots: theirs }
+      })
+      return mine === c.slots && others.every((w, i) => w === c.with[i])
+        ? c
+        : { ...c, slots: mine, with: others }
     }
     default:
       return c

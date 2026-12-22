@@ -11,10 +11,11 @@
 // whole in memory.
 
 import type { Actor, ApplyOpts, Bundle, Graph, ReadOpts } from '@yaks/graph'
+import { answers } from '@yaks/graph'
 import { aggregate, reduced } from '@yaks/graph/read'
 import type { Driver } from '@yaks/sql'
 import { knownOptions, Refused } from '@yaks/graph/errors'
-import { parse } from '@yaks/query'
+import { batch, bundles } from '@yaks/query'
 import { during, parent, peek, scope } from '@yaks/trace'
 import { type Authenticate, signed } from './actor.ts'
 import { poured, readBody } from './body.ts'
@@ -462,6 +463,9 @@ export type ListQuery = (
  * members, and the store answers each with one SQL statement (`rows()` rather
  * than `read()`); the response body is then `{"count":n}`, `{"distinct":[…]}`
  * or `{"tally":{…}}`.
+ *
+ * A line of several bundles (`$t .task; .comment.target=$t`) is answered by an
+ * array holding each bundle's answer, in order.
  */
 export let ask = async (
   graph: Graph,
@@ -474,10 +478,12 @@ export let ask = async (
     ? new URL(request.url).searchParams.get('q')
     : lineOf(JSON.parse(await readBody(request)))
   if (q == null) throw new Refused('/query needs a query: ?q=… or a body {q}')
+  let said = bundles(q)
+  let asked = batch(said)
   // Parsed once, here: both `rows()` and `read()` accept the parsed query, so
   // the string is parsed to decide which of them answers, and not parsed
   // again to answer.
-  let ast = parse(q)
+  let [ast] = asked
   let cause = peek(activity) ? parent(activity, request) : undefined
   let options = {
     ...opts,
@@ -486,6 +492,22 @@ export let ask = async (
   }
   let op = aggregate(ast)
   try {
+    if (asked.length > 1) {
+      // A listing hook reads the line off its request: each bundle's own.
+      let lists = (i: number, rows: Bundle[]) => {
+        let url = new URL(request.url)
+        url.searchParams.set('q', said[i])
+        return list!(rows, new Request(url, { headers: request.headers }))
+      }
+      let all = await answers(graph, asked, options)
+      return listed(
+        await Promise.all(all.map((one, i) => {
+          if (!Array.isArray(one)) return one
+          let rows = published(graph.vocab, one)
+          return list ? lists(i, rows) : rows
+        })),
+      )
+    }
     if (op) return json(reduced(op, await graph.rows(ast, options)))
     let rows = published(graph.vocab, await graph.read(ast, options))
     return listed(list ? await list(rows, request) : rows)

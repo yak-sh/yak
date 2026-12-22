@@ -614,3 +614,34 @@ test('a gallery card opens the app or installs a copy', () => {
   assertEquals(press.textContent, 'Get a copy')
   assertEquals(press.getAttribute('type'), 'submit')
 })
+
+// A priced app (D-464) says its price beside its name, its quieter press buys
+// a copy at the same install door, and the gallery's JSON-LD offers it at
+// that price; a free one is offered at 0.
+test('a priced card says its price and buys its copy; the JSON-LD offers it', async () => {
+  let priced = (cents: number, interval: 'month' | null) =>
+    shown({
+      app: app({
+        published: { ...app().published!, price: { cents, interval } },
+      }),
+    })
+  let { document } = parseHTML(markup(card(priced(500, 'month'))))
+  let it = document.getElementById('recipes')!
+  assertEquals(it.querySelector('.State')!.textContent, '$5 per month')
+  let copy = it.querySelector('form')!
+  assertEquals(copy.getAttribute('action'), '/install?name=recipes')
+  assertEquals(
+    copy.querySelector('button')!.textContent,
+    'Subscribe for $5 per month',
+  )
+  let ld = async (all: Shown[]) =>
+    JSON.parse(
+      parseHTML(await page(all).text()).document.querySelector(
+        'script[type="application/ld+json"]',
+      )!.textContent!,
+    ).mainEntity.itemListElement.map(
+      (i: { item: { offers: { price: string } } }) => i.item.offers.price,
+    )
+  assertEquals(await ld([priced(4000, null), shown()]), ['40.00', '0'])
+  assert(!markup(card(shown())).includes('class="State'))
+})

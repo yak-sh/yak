@@ -1,12 +1,16 @@
 # @yaks/text
 
-Serializes element trees as Markdown or plain text. It implements the same
-rendering interface as `@yaks/preact`, but imports no DOM or UI framework and
-stores no data. The exported `h` function creates element objects; `markdown`
-and `plain` serialize them:
+Serializes element trees as Markdown or plain text, for mail, documents, a CLI
+or a terminal. It is a rendering host for [@yaks/render](../render/README.md),
+but imports no DOM or UI framework and stores no data.
+
+An **element tree** is the objects this package's `h` returns: a tag, its props
+and its children (`Node`). A **mode** is the format a tree is serialized as,
+`'markdown'` or `'plain'` (`Mode`). `markdown` and `plain` serialize a tree:
 
 ```ts
 import { h, markdown, plain } from '@yaks/text'
+import { equal } from '@yaks/testing'
 
 let node = h(
   'p',
@@ -14,22 +18,43 @@ let node = h(
   'Open ',
   h('a', { href: 'https://yaks.app' }, 'yaks.app'),
 )
-markdown(node) // 'Open [yaks\\.app](https://yaks.app)'
-plain(node) // 'Open yaks.app (https://yaks.app)'
+equal(markdown(node), 'Open [yaks\\.app](https://yaks.app)')
+equal(plain(node), 'Open yaks.app (https://yaks.app)')
 ```
 
-To render a graph record, call
-`render(registry, bundle, view, vocab, ctx?, mode?)`. A bundle is one entity's
-components as a JSON object; the vocabulary describes those components. Use a
-registry (named view functions with matching predicates) from `@yaks/render`.
-The first five arguments are the same as the Preact renderer's. Mode defaults to
-`'markdown'`; pass `'plain'` for undecorated text. Context includes
-`{comp, prop}` for property selection and `ctx.render(view, overrides?)` for
-composing nested views through the same registry. This renderer always passes
-`readOnly: true`, including to nested views, so that portable editors display
-their values. An unmatched view produces an empty string. `tree` takes the same
-first five arguments and returns the element tree unserialized, for a view that
-holds other entities' views as its children.
+## Rendering a bundle
+
+`render(registry, bundle, view, vocab, ctx?, mode?)` draws a
+[bundle](../graph/README.md#data-model) with a [registry](../render/README.md)
+and serializes the result. The first five arguments are those of the other
+rendering hosts, and `mode` defaults to `'markdown'`.
+`ctx.render(view, overrides?)` composes nested views through the same registry.
+Every view is drawn with `readOnly: true`, nested ones included, so a portable
+editor displays its value. A view nothing matches produces an empty string.
+
+`tree` takes the same first five arguments and returns the element tree
+unserialized, for a view that holds other entities' views as its children.
+
+```ts
+import { define } from '@yaks/render'
+import { markdown, render, tree } from '@yaks/text'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let registry = define([{
+  view: 'Tile',
+  match: true,
+  render: (b, h) => h('h2', null, b.entity.eid),
+}])
+let bundle = { entity: { eid: 'a' } }
+let vocab = loadVocab([])
+equal(render(registry, bundle, 'Tile', vocab), '## a')
+equal(render(registry, bundle, 'Tile', vocab, {}, 'plain'), 'a')
+equal(markdown(tree(registry, bundle, 'Tile', vocab)), '## a')
+equal(render(registry, bundle, 'Missing', vocab), '')
+```
+
+## Elements
 
 | Elements                                                              | Markdown                                 | Plain text            |
 | --------------------------------------------------------------------- | ---------------------------------------- | --------------------- |
@@ -44,40 +69,72 @@ holds other entities' views as its children.
 | `br`                                                                  | Hard line break                          | Line break            |
 | `span` and unknown tags                                               | Children                                 | Children              |
 
-Arrays flatten, numbers become words, and null/undefined/booleans are empty.
-Inline siblings preserve the spaces their renderer supplies. Output has no added
-trailing newline. Literal Markdown punctuation is escaped; code chooses a
-delimiter longer than any backtick run in its content. Ordered lists honor an
-integer `start` value. Plain links omit a duplicate destination when the label
-already equals the URL. Event handlers and other props meant for a live DOM are
+Arrays flatten, numbers become words, and null, undefined and booleans are
+empty. Inline siblings keep the spaces their renderer supplies, and the output
+has no added trailing newline. Literal Markdown punctuation is escaped; code
+chooses a delimiter longer than any backtick run in its content. An ordered list
+honors an integer `start`. A plain link omits the destination when the label
+already equals it. Event handlers and other props meant for a live DOM are
 ignored.
 
-Markdown uses empty HTML comments between adjacent emphasis/code elements or
-independent lists so their delimiters do not merge. Nested emphasis uses inline
-HTML to retain its precise nesting. Both are standard Markdown syntax; consumers
-that remove HTML may lose those distinctions.
+```ts
+import { h, markdown, plain } from '@yaks/text'
+import { equal } from '@yaks/testing'
 
-The root also exports `Node` and `Mode` types, plus `safe` and `safeHref` for
-the same control-character removal and destination escaping used internally.
+let list = h('ol', { start: 3 }, h('li', null, 'Sift'), h('li', null, 'Fold'))
+equal(markdown(list), '3. Sift\n4. Fold')
+
+let facts = h('dl', null, h('dt', null, 'Pages'), h('dd', null, 412))
+equal(plain(facts), 'Pages: 412')
+
+equal(markdown(h('code', null, 'a ` b')), '``a ` b``')
+equal(markdown([h('em', null, 'a'), h('em', null, 'b')]), '*a*<!-- -->*b*')
+```
+
+Markdown uses an empty HTML comment between adjacent emphasis or code elements,
+and between independent lists, so their delimiters do not merge. Nested emphasis
+is written as inline HTML to keep its nesting. A consumer that removes HTML
+loses those two distinctions.
 
 ## Content boundary
 
-Every text node and href loses the entire C0/DEL/C1 class before formatting.
-Tabs, literal newlines and control-based search-highlight markers are removed.
-Use `br` or block/list elements to express line breaks, including inside `pre`.
-Only this renderer emits formatting newlines. Code and unknown wrapper elements
-cross the same boundary. Links also encode characters that would break
-Markdown's destination syntax; this package does not impose a URL scheme policy.
+Every text node and `href` loses the whole C0, DEL and C1 control class before
+formatting: tabs, literal newlines and control-character search highlights
+included. Use `br` or block and list elements for line breaks, inside `pre` too;
+only this package writes formatting newlines. Code and unknown wrapper elements
+cross the same boundary. A link destination also has the characters that would
+break Markdown's syntax encoded. No URL scheme policy is applied.
 
-## Compatibility
+`safe(text)` and `safeHref(href)` are that boundary, exported:
+
+```ts
+import { h, plain, safe, safeHref } from '@yaks/text'
+import { equal } from '@yaks/testing'
+
+equal(safe('one\ttwo\nthree'), 'onetwothree')
+equal(safeHref('https://yaks.app/\u001b'), 'https://yaks.app/')
+equal(plain(h('pre', null, 'one', h('br', null), 'two\u0007')), 'one\ntwo')
+```
+
+## Possessives
+
+`possessive(name)`, also at `@yaks/text/possessive`, makes a name possessive: a
+name ending in `s` takes the apostrophe alone.
+
+```ts
+import { possessive } from '@yaks/text/possessive'
+import { equal } from '@yaks/testing'
+
+equal(possessive('Ada'), 'Ada’s')
+equal(possessive('James'), 'James’')
+```
+
+## Runtime
 
 Deno, Node, browsers and workers. Runtime dependencies are `@yaks/render` and
-its portable matcher/vocabulary dependencies. Preact, LinkeDOM and the Markdown
-parser are used only in tests.
+its portable matcher and vocabulary dependencies. Preact, LinkeDOM and the
+Markdown parser are used only in tests.
 
-## Verification
-
-`deno task test packages/text` runs an example for every element kind, and
-covers the control ranges and formatting edges, plus one fixture renderer
-mounted through Preact and emitted as Markdown, comparing the resulting document
-structure and words.
+`deno task test packages/text` runs an example for every element kind, covers
+the control ranges and formatting edges, and compares one fixture renderer
+mounted through Preact with the same renderer emitted as Markdown.

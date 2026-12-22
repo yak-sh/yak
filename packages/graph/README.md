@@ -653,6 +653,45 @@ equal(reduced('distinct', await g.rows('.book&.distinct=book.pages')), {
 })
 ```
 
+### Batches
+
+`answers(graph, batch(line))` reads a [batch](../query/README.md#batches): one
+answer per bundle, in order, each the bundles it selects or its reduction. Every
+bundle is an ordinary read, under the caller's scopes and hooks, so a row hidden
+from the caller joins nothing.
+
+A storage that passes queries on to several stores marks itself `apart`. For it,
+and for a caller answered through a plugin's `view`, the join is made in memory
+over the values each bundle's variables take. Such a join reads the entity's own
+properties; a variable on a path through a reference is refused.
+
+```ts
+import { answers, graph } from '@yaks/graph'
+import { batch } from '@yaks/query'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+const vocab = loadVocab({
+  $defs: {
+    book: { component: true, properties: { pages: { type: 'number' } } },
+    loan: {
+      component: true,
+      properties: { book: { type: 'string', ref: 'entity' } },
+    },
+  },
+})
+const g = graph({ storage: ram(vocab), vocab })
+await g.apply([
+  { entity: { eid: 'b1' }, book: { pages: 412 } },
+  { entity: { eid: 'l1' }, loan: { book: 'b1' } },
+])
+equal(await answers(g, batch('$b .book .count; .loan.book=$b .count')), [
+  { count: 1 },
+  { count: 1 },
+])
+```
+
 ## IDs and names
 
 Use an explicit eid when the application already has an identity for the thing.

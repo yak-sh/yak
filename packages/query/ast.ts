@@ -150,6 +150,14 @@ export type Gone = { kind: 'gone'; comp: string }
 // set of bindings, which is what the arguments to a template invocation are.
 export type Var = { kind: 'var'; name: string; value?: Value }
 
+// The other bundles of a batch, as a filter on this one (./batch.ts): some
+// entity matches each query of `with` so that every slot of one name, here and
+// there, holds the same value. A slot is a variable and the path that fills it;
+// `entity.eid` is the entity itself.
+export type Slot = { name: string; path: string[] }
+export type Joined = { query: And; slots: Slot[] }
+export type Join = { kind: 'join'; slots: Slot[]; with: Joined[] }
+
 // Boolean composition. `parse` always returns an `and` at the root; a `|` in
 // the query becomes an `or` among its clauses, and `or` is a builder as well.
 export type And = { kind: 'and'; clauses: Clause[] }
@@ -177,6 +185,7 @@ export type Clause =
   | Resource
   | Gone
   | Var
+  | Join
   | And
   | Or
 

@@ -25,7 +25,7 @@ import {
   type Vocab,
   type VocabDoc,
 } from '@yaks/vocab'
-import { parse } from '@yaks/query'
+import { and, batch, bundles as bundlesOf, count, parse } from '@yaks/query'
 import { matcher, rows } from './match.ts'
 import { bundles, corpus, DEAD, NOW, QUERIES, shop } from './testing.ts'
 
@@ -769,4 +769,46 @@ test('an order naming a whole component declines, naming its properties', () => 
     ]
   ) assertStringIncludes(mine.message, hint)
   assertEquals(theirs.message, mine.message.replace('match', 'sql'))
+})
+
+let BATCHES = [
+  '$b .book; .review.book=$b',
+  '$b .book.price<20 .limit=1; .review.book=$b .review.stars>=4',
+  '.book.author=$who; $who .doc',
+  '$b .book.author=$who; .review.book=$b; $who .doc',
+  // two references to one entity, neither being it
+  '.review.book=$b .review.stars=5; .review.book=$b .review.stars=3',
+  // a plain value, and an eid read as one
+  '.book.price=$p; .book.price=$p .book.status=shelved',
+  '.review.book.entity.eid=$b; $b .book',
+  '.review.book.doc.title=$t; .doc.title=$t .book',
+  // a name read through the text and the kind, and an alternative
+  '$b .kind=book; .review.book=$b (.review.stars=5|.review.stars=1)',
+  '$b dune; .review.book=$b',
+  // no match on one side leaves the other empty; one use constrains nothing
+  '$b .book.price>9999; .review.book=$b',
+  '$b .book; .review.book=$c',
+  '$b .review.book=$b',
+  '$b .book .order=-book.price .limit=2; .review.book=$b .order=review.stars',
+]
+
+test('every bundle of a batch selects the same entities', () => {
+  let s = sql()
+  let found = 0
+  for (let q of BATCHES) {
+    batch(q).forEach((one, i) => {
+      let mine = eids(matcher(one, shop, { now: NOW })(bundles))
+      let theirs = eids(s.read(one))
+      let label = `bundle ${i + 1} of ${q}`
+      found += mine.length
+      if (/\.order|\.limit/.test(bundlesOf(q)[i])) {
+        assertEquals(mine, theirs, label)
+      } else assertEquals(mine.sort(), theirs.sort(), label)
+      let n = rows(and(...one.clauses, count()), shop, { now: NOW })(bundles)
+      if (!/\.limit/.test(q)) {
+        assertEquals(s.rows(and(...one.clauses, count()))[0].n, n[0].n, label)
+      }
+    })
+  }
+  assertEquals(found > 30, true, `${found} entities compared`)
 })

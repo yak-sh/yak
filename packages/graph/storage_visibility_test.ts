@@ -1,5 +1,6 @@
 import { assertEquals } from '@std/assert'
 import { graph, type Row, type Storage } from '@yaks/graph'
+import { batch } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import { graphTests } from './testing.ts'
 
@@ -74,6 +75,28 @@ let reads = [
   ['private child association', '.name .notes>=1', ['alice']],
   ['hidden target walk', '.link.to<-private-link', []],
 ] as const
+// Each bundle's answer: a join holds only through what the reader sees.
+let batches = [
+  ['a hidden target', '$n .note; .link.to=$n', [[], []]],
+  ['a visible author', '$p .name; .note.by=$p', [['alice'], ['a']]],
+  ['two references to it', '.link.to=$x; .link.to=$x', [
+    ['public'],
+    ['public'],
+  ]],
+  ['a private value', '.pref.value=$v; .pref.value=$v', [
+    ['alice'],
+    ['alice'],
+  ]],
+  [
+    'a third, hidden bundle',
+    '$p .name; .note.by=$p .note.text=$t; .note.text=$t',
+    [
+      ['alice'],
+      ['a'],
+      ['a'],
+    ],
+  ],
+] as const
 let aggregates = [
   ['entity count', '.note .count', [{ value: '', n: 1 }]],
   ['private value distinct', '.pref .distinct=pref.value', [{ value: 'blue' }]],
@@ -85,6 +108,17 @@ await graphTests(async ({ store, test }) => {
   for (let [name, query, expected] of reads) {
     test(`visibility scopes ${name}`, async () =>
       assertEquals(await ids(g.rows(query)), [...expected]))
+  }
+  for (let [name, line, expected] of batches) {
+    test(`visibility scopes a batch joined through ${name}`, async () => {
+      for (let [i, query] of batch(line).entries()) {
+        assertEquals(await ids(g.rows(query)), [...expected[i]], line)
+        assertEquals(
+          (await g.read(query)).map((b) => b.entity.eid).sort(),
+          [...expected[i]],
+        )
+      }
+    })
   }
   for (let [name, query, expected] of aggregates) {
     test(`visibility scopes ${name}`, async () =>

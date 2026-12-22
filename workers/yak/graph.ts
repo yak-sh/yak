@@ -396,6 +396,7 @@ import { door as formDoor, FORM } from '@yaks/forms/routes'
 import { formsOptions } from './forms-host.ts'
 import {
   Denied,
+  type Level,
   type Mode,
   mode,
   type Personal,
@@ -622,7 +623,7 @@ import { tell as tellEids } from './eid-filter.ts'
 import { keeper } from '@yaks/platform/eid-keeper'
 import { added } from '@yaks/sqlite/meta'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
-import { commandReply, runsAs } from '@yaks/platform/app-command'
+import { admits, commandReply, runsAs } from '@yaks/platform/app-command'
 import { vaulted, vaultOf } from '@yaks/platform/vault'
 import { connectionAccess } from './connection-access.ts'
 import {
@@ -4244,7 +4245,7 @@ export class Store extends Durable {
     let person = this.#authority(actor)?.person ?? actor?.by ?? null
     let level = person == eid
       ? 'editor'
-      : (await this.#standing(dir, space, app, person)).role
+      : (await this.#standing(dir, space, app, person, mayWrite)).role
     if (level != 'editor' && level != 'owner') {
       throw new CallError('access', 'An app editor can work with faces')
     }
@@ -4359,15 +4360,21 @@ export class Store extends Durable {
     let actor = instrumentActor(who(input ?? call))
     let person = runsAs(appId, actor, this.#authority(actor)?.person, !!input)
     let local = policy(g.storage, { ignore: this.#staleGrant })
+    let access = held ? mode(held.app.access) : await local.modeOf(appId)
     let standing = person == appId
       ? { role: 'editor' as const }
       : person
       ? held && dir
-        ? await this.#standing(dir, held.space, held.app, person)
+        ? await this.#standing(
+          dir,
+          held.space,
+          held.app,
+          person,
+          (role) => reads(access, role) && admits(def, { person, role }),
+        )
         : { role: await local.levelOf(person, appId) }
       : { role: null }
     let { role, roles } = standing
-    let access = held ? mode(held.app.access) : await local.modeOf(appId)
     if (held) {
       let req = new Request('http://store', {
         headers: {
@@ -7620,17 +7627,25 @@ export class Store extends Durable {
       rows.some((row) => passOpen(row[PASS] as Comp | undefined, now))
   }
 
+  // A person's standing in this app. Where the seat and grants fall short of
+  // `enough` for the act, the platform's admin stands as an owner, as at every
+  // tool door (tool.ts `admin`), so what it set going keeps running in a space
+  // where it holds no seat. Only then is the directory asked who the admin is.
   async #standing(
     dir: ReturnType<typeof directory>,
     space: Parameters<typeof dir.role>[0],
     app: Parameters<typeof dir.appGrants>[0],
     person: string | null,
+    enough: (role: Level | null) => boolean,
   ) {
     if (!person) return appStanding(null, null)
     let seat = await dir.role(space, person)
     if (seat == 'owner') return appStanding(seat, null)
     let names = (await dir.appGrants(app, person)).map((g) => g.access)
-    return appStanding(seat, names, this.#roleDefinitions(names))
+    let standing = appStanding(seat, names, this.#roleDefinitions(names))
+    if (enough(standing.role)) return standing
+    let { admin } = await import('./tool.ts')
+    return await admin({ dir, person }) ? appStanding('owner', null) : standing
   }
 
   #vouchOf(request: Request): Vouch {

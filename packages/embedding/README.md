@@ -1,14 +1,22 @@
 # @yaks/embedding
 
 Maintains text vectors for graph entities and ranks entities by vector
-similarity. An embedder converts text into a `Float32Array`; a background
-reconciliation pass stores the vectors in SQLite. The SQL extension answers
-`.near=<entity>` queries from those stored vectors without making network
-requests during compilation.
+similarity, in SQLite. It embeds text in the background, answers
+`.near=<entity>` queries from the stored vectors without making network requests
+during compilation, searches by the meaning of words, and tells whoever just
+wrote an entity what the graph already holds that is like it.
 
-A **bundle** is one entity's components as a JSON object. The **host** is the
-process that opened the graph and loaded the plugin, such as `yak serve` or a
-CLI command.
+- An **embedder** turns a text into a `Float32Array` under a model name
+  (`Embedder`). That array is the text's **vector**.
+- A **sweep** brings the stored vectors up to date with the text entities hold
+  (`sweep()`).
+- The **neighbours** of an entity are the entities whose vectors are closest to
+  its vector. `.near=<entity>` selects them.
+- A **meaning search** ranks the stored vectors against the vector of some words
+  (`meaning()`).
+
+The graph's terms ([bundle](../graph/README.md#data-model), plugin) and the
+[host](../host/README.md) that loads plugins are defined in their packages.
 
 ## Install
 
@@ -35,6 +43,7 @@ import {
   semantic,
   sweep,
 } from '@yaks/embedding'
+import { equal } from '@yaks/testing'
 
 let title = { type: 'string', search: true }
 let book = { component: true, properties: { title, price: { type: 'number' } } }
@@ -56,14 +65,12 @@ await sweep(db, text, embedder)
 let near = semantic(db, embedder)
 let store = storage(driver, vocab, { extend: [near] })
 let rows = store.read('.near=book-1&.order=similar .book.price<20')
-let ranked = near.rank(rows) // adds rank: { score } to matching bundles
-let hits = await meaning(
-  db,
-  text,
-  embedder,
-  'a story about an unexpected journey',
-)
-// each hit has { entity, similarity, excerpt }
+equal(rows.map((b) => b.entity.eid), ['book-2'])
+let [ranked] = near.rank(rows) // adds rank: { score } to matching bundles
+equal(typeof (ranked.rank as { score: number }).score, 'number')
+
+let [hit] = await meaning(db, text, embedder, 'hobbit')
+equal([hit.entity, hit.excerpt], ['book-1', 'The Hobbit'])
 ```
 
 `hashEmbedder()` is deterministic and needs no network. It measures hashed word
@@ -155,8 +162,7 @@ held by one process per graph: it sweeps the queue, takes the next batch at once
 while work is left, and looks again after `after` once the queue is empty. The
 graph write does not await embedding. The service stops when its signal aborts,
 and a pass the host ended leaves its work queued. A pass that fails reports to
-the host's `report` (the box's tracker) as a yaks.app store's drain does
-(`drained`, `failed`, below), tagged
+the host's `report`, when `drained` and `failed` (below) say to, tagged
 `{ package: '@yaks/embedding', step: 'embedding pass' }`.
 
 Options:
@@ -191,6 +197,27 @@ in ordinary graph snapshots or client sync.
 
 ## Which text is embedded
 
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { fields, searched } from '@yaks/embedding'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([{
+  $defs: {
+    book: {
+      component: true,
+      properties: {
+        title: { type: 'string', search: true },
+        blurb: { type: 'string' },
+        price: { type: 'number' },
+      },
+    },
+  },
+}])
+equal(fields(vocab).map((f) => f.prop), ['title', 'blurb'])
+equal(fields(vocab, searched).map((f) => f.prop), ['title'])
+```
+
 `fields(vocab)` selects stored scalar text properties in vocabulary order,
 excluding computed properties and references. A `pick(prop)` argument replaces
 that default predicate; combine it with `textual(prop)` to narrow the default
@@ -220,6 +247,36 @@ type Embedder = {
   model: string
   embed: (text: string) => Float32Array | Promise<Float32Array>
 }
+```
+
+`hashEmbedder()` and `remote()` make one. `remote` takes the `fetch` to call
+through, so this example needs no server:
+
+```ts
+import { type Fetch, remote } from '@yaks/embedding'
+import { equal } from '@yaks/testing'
+
+let requests = 0
+let fetch: Fetch = async (_url, init) => {
+  requests++
+  let { input } = JSON.parse(init!.body!) as { input: string[] }
+  let data = input.map((_, index) => ({ index, embedding: [3, 4] }))
+  let body = JSON.stringify({ data })
+  return { ok: true, status: 200, text: async () => body }
+}
+let embedder = remote({
+  api: 'openai',
+  model: 'small',
+  base: 'https://models.example',
+  fetch,
+})
+let [one, two] = await Promise.all(['one', 'two'].map(embedder.embed))
+equal([embedder.model, requests, [...one], [...two]], [
+  'small',
+  1,
+  [3, 4],
+  [3, 4],
+])
 ```
 
 The model name is stored beside each vector and included in the source hash.
@@ -270,6 +327,51 @@ batching such a provider shares with `remote`, for any that answers many texts
 at once.
 
 ## The sweep
+
+A host that stays up runs the plugin's service. `drain()` sweeps until nothing
+is owed, and an entity whose text did not change asks the model for nothing:
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { drain, fields, hashEmbedder, schema, sleeper } from '@yaks/embedding'
+import { equal } from '@yaks/testing'
+
+let title = { type: 'string', search: true }
+let vocab = loadVocab([{
+  $defs: { book: { component: true, properties: { title } } },
+}])
+let driver = open(':memory:')
+let db = statements(driver)
+let store = storage(driver, vocab)
+store.install()
+for (let statement of schema()) db.query(statement)
+let g = graph({ storage: store, vocab })
+let text = fields(vocab)
+let embedder = hashEmbedder()
+g.apply([{ entity: { eid: 'b1' }, book: { title: 'Dune' } }])
+
+equal(await drain(db, text, embedder), { fresh: 1, refused: [] })
+equal(await drain(db, text, embedder), { fresh: 0, refused: [] })
+
+// A host that sleeps between requests drains once a write commits.
+let drains = sleeper({
+  texts: () => ({ statements: db, fields: text }),
+  model: () => embedder,
+  arm: async () => {},
+  outage: { get: () => null, set: () => {} },
+  report: (error) => {
+    throw error
+  },
+})
+drains.wrote(
+  g.apply([{ entity: { eid: 'b2' }, book: { title: 'Emma' } }]) as [],
+)
+await drains.work()
+equal(drains.owes(), false)
+```
 
 Triggers on each component a field lives on queue the entity a write touched in
 `embedding_owed`, in the same statement as the write, whichever process made it.
@@ -333,6 +435,10 @@ equal(down(outage, OVERDUE - 1).report, undefined)
 equal(down(outage, OVERDUE).report instanceof Overdue, true)
 ```
 
+A sweeping host that sleeps between requests is a `sleeper`: `wrote(bundles)`
+starts a drain where a committed write queued a text, `arm` sets the host's
+alarm for the rest of a long one or for its retry, and `run()` takes it up.
+
 `sources()`, `put()`, `watch()`, `moves()`, `owe()`, `due()` and `paid()` expose
 the individual operations. Embedding can run asynchronously; source reads,
 vector writes and query ranking use the synchronous database driver. A sweep is
@@ -351,6 +457,45 @@ created, up to five, it answers the three existing entities of the same kind
 nearest to it, so whoever wrote a task, a memory or a comment sees at once
 whether the graph already holds it. A read, a rehearsal and a refusal created
 nothing and get nothing.
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { type Comp, graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { hashEmbedder, schema, semantic } from '@yaks/embedding'
+import { reply } from '@yaks/embedding/graph'
+import { equal } from '@yaks/testing'
+
+let title = { type: 'string', search: true }
+let vocab = loadVocab([{
+  $defs: {
+    book: { component: true, kind: true, properties: { title } },
+  },
+}])
+let driver = open(':memory:')
+let db = statements(driver)
+storage(driver, vocab).install()
+for (let statement of schema()) db.query(statement)
+let store = storage(driver, vocab, { extend: [semantic(db, hashEmbedder())] })
+let g = graph({ storage: store, vocab })
+let beside = reply(
+  { storage: { statements: db }, vocab, graph: g },
+  { embedder: { provider: 'hash' } },
+)
+let call = { entity: { eid: 'call-1' } }
+let add = async (eid: string, title: string) => {
+  let applied = await g.apply([{ entity: { eid }, book: { title } }])
+  // What a tool call wrote, each new entity stamped `created` as a host's
+  // @yaks/provenance stamps it.
+  let wrote = applied.map((b) => ({ ...b, created: {} }))
+  return (await beside(call, wrote, wrote)).map((b) => b.hit as Comp)
+}
+
+await add('b1', 'The Hobbit')
+let [near] = await add('b2', 'The Hobbit, annotated')
+equal([near.title, near.near, near.source], ['The Hobbit', 'b2', 'meaning'])
+```
 
 The new entity's vector is made then, waiting at most a second for the model,
 and stored as the sweep stores it, so the sweep finds it made and calls no
@@ -384,13 +529,13 @@ The extension declares `.near` one of its `few` clauses (@yaks/sql
 rest of the query on each, rather than selecting every owner the other filters
 admit to find them among.
 
-The default limit is eight neighbors and the target itself is excluded. A target
-without a vector selects nothing. A custom `rank` implementation receives the
-same candidate filter and must honor it before limiting results.
+The default limit is eight neighbours and the target itself is excluded. A
+target without a vector selects nothing. A custom `rank` implementation receives
+the same candidate filter and must honor it before limiting results.
 
 `.near=book-1&.order=similar&.limit=5` returns the first five results. An
 ordinary `.after=<num>` cursor continues after that entity's position in the
-ranking; a cursor outside the selected neighbors returns an empty page.
+ranking; a cursor outside the selected neighbours returns an empty page.
 `.order=similar` without `.near` throws `Unsupported`.
 
 `near.rank(bundles)` adds a query-only `rank: { score }` component and sorts
@@ -401,14 +546,77 @@ results before reusing the same extension for another query.
 
 ## The ranking
 
-`nearest()` ranks by cosine similarity over current stored vectors, among the
-entities a screen admits, excluding tombstones immediately. A copy of the
-vectors held in memory answers where the process holds one (below). Where it
-holds none, a screen admitting at most 5000 entities, or an eighth of the
-corpus, reads only its admitted int8 codes on shared storage, and broader local
-SQLite searches scan the corpus with sqlite-vector. Candidates are rescored from
-their current float vectors before the final cut. Missing codes or mixed models
-use the ordinary float reader for a selective screen.
+A caller holding a vector of its own ranks with `nearest()`. Vectors of another
+kind, such as pictures, go in an `imageIndex`, a separate table the text sweep
+never touches:
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { imageIndex, schema } from '@yaks/embedding'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([{
+  $defs: { book: { component: true, properties: {} } },
+}])
+let driver = open(':memory:')
+let db = statements(driver)
+let store = storage(driver, vocab)
+store.install()
+for (let statement of schema()) db.query(statement)
+graph({ storage: store, vocab }).apply([
+  { entity: { eid: 'b1' }, book: {} },
+  { entity: { eid: 'b2' }, book: {} },
+])
+
+let covers = imageIndex(db, 'covers')
+await covers.put('b1', Float32Array.of(1, 0))
+await covers.put('b2', Float32Array.of(0, 1))
+equal(covers.nearest(Float32Array.of(1, 0.1), 1).map((n) => n.entity), ['b1'])
+```
+
+`nearest()` takes the model whose vectors to search, a `limit` (8), a `floor`
+and `without`, an entity to leave out:
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { fields, hashEmbedder, nearest, schema, sweep } from '@yaks/embedding'
+import { equal } from '@yaks/testing'
+
+let title = { type: 'string', search: true }
+let vocab = loadVocab([{
+  $defs: { book: { component: true, properties: { title } } },
+}])
+let driver = open(':memory:')
+let db = statements(driver)
+let store = storage(driver, vocab)
+store.install()
+for (let statement of schema()) db.query(statement)
+graph({ storage: store, vocab }).apply([
+  { entity: { eid: 'b1' }, book: { title: 'The Hobbit' } },
+  { entity: { eid: 'b2' }, book: { title: 'Emma' } },
+])
+let embedder = hashEmbedder()
+await sweep(db, fields(vocab), embedder)
+
+let words = await embedder.embed('hobbit')
+let found = nearest(db, words, { model: embedder.model, limit: 1 })
+equal(found.map((n) => n.entity), ['b1'])
+```
+
+It ranks by cosine similarity over current stored vectors, among the entities a
+screen admits, excluding tombstones immediately. A copy of the vectors held in
+memory answers where the process holds one (below). Where it holds none, a
+screen admitting at most 5000 entities, or an eighth of the corpus, reads only
+its admitted int8 codes on shared storage, and broader local SQLite searches
+scan the corpus with sqlite-vector. Candidates are rescored from their current
+float vectors before the final cut. Missing codes or mixed models use the
+ordinary float reader for a selective screen.
 
 A screen whose store holds its ids (@yaks/sql `Selection.held`, a read-only
 @yaks/sqlite store's) is ranked among those, without reading the screen.
@@ -430,20 +638,15 @@ index or rebuild on the write path.
 The codes live in `embedding_code`, one row per vector: each coordinate over the
 vector's largest in 127 steps, whose cosine is the vector's within a step. A row
 takes 384 bytes at 384 dimensions where the floats take 1,536 and only two fit a
-4 KB page, so a scan whose pages the box's cache has let go reads a fifth as
-much from disk: 577 MB of floats for 282k vectors, against about 115 MB of
-codes. The sweep codes each vector it stores, triggers delete a vector's codes
-when it changes or goes, and `drain` codes whatever has none (`heal`: vectors
-another writer stored, or stored before the table existed). A search uses the
-codes once there are as many as vectors.
+4 KB page, so a scan of uncached pages reads about a fifth as much from disk.
+The sweep codes each vector it stores, triggers delete a vector's codes when it
+changes or goes, and `drain` codes whatever has none (`heal`: vectors another
+writer stored, or stored before the table existed). A search uses the codes once
+there are as many as vectors.
 
-A read-only probe of 202,852 stored 384-dimensional vectors took 513–585 ms for
-a warm broad top-eight search over the floats and 592 ms with a task filter.
-Cold calls under concurrent migration and database load took up to 13.4 s, and a
-search by meaning on the box once took 11 s waiting on disk. A full index
-rebuild held the live worker for 27.9 s. Exact scans trade broad-search latency
-for predictable writes. Narrow screens rank their admitted codes directly, then
-read only the best candidates' float vectors.
+Exact scans trade broad-search latency for predictable writes. Narrow screens
+rank their admitted codes directly, then read only the best candidates' float
+vectors.
 
 `installNative(db)` loads the storage adapter's vector facility once on a
 writable database. `prepare(db)` registers its vector shape before read-only
@@ -483,25 +686,23 @@ that process's copy, clears it and numbers a new build; a copy that sees a build
 it did not make loads again. The answer is the one a copy loaded afresh gives,
 to the last bit.
 
-Shared storage, the file on a box other processes write too, loads its copy from
+Shared storage, a database file other processes write too, loads its copy from
 `embedding_code` once every vector has codes under one model, scaling each
 vector's codes by their own length. Triggers append every vector written,
 changed or deleted to `embedding_change`, whoever writes it, and a search first
 folds in the changes past the last one its copy read, coding those vectors from
 their floats. A copy more than `FOLLOW` (4096) changes behind, or behind what
-the sweep trimmed (`absorb` keeps the newest `FOLLOW`), loads again. On the box,
-551k vectors at 384 dimensions load in 5 to 6 s and hold 263 MB, an eighth of it
-spare, so a vector written after the load is held without copying the rest. At
-314k a search over them took 150–180 ms and read only the rows it rescored,
-where the native scan read every code, 7 s of them from disk once the page cache
-had let them go.
+the sweep trimmed (`absorb` keeps the newest `FOLLOW`), loads again. At 551k
+vectors of 384 dimensions a load takes 5 to 6 s and holds 263 MB, an eighth of
+it spare, so a vector written after the load is held without copying the rest.
+At 314k a search over them takes 150–180 ms and reads only the rows it rescores.
 
 A vector costs its width in bytes and 40 beside it: 1,064 bytes at 1024
 dimensions, so 24,000 vectors hold 24 MB. Every copy in the process shares
 `HELD` (48 MB of a Worker isolate's 128 MB, which every object in it shares),
-and copies of shared storage share `SHARED` (512 MB of a box's process): the
-least recently searched copy is dropped to make room, and a database whose
-vectors alone would pass it is not held, and every search reads its vectors.
+and copies of shared storage share `SHARED` (512 MB of a process): the least
+recently searched copy is dropped to make room, and a database whose vectors
+alone would pass it is not held, and every search reads its vectors.
 
 ## Storage
 
@@ -542,8 +743,9 @@ The root exports field selection, `Embedder`, `hashEmbedder`, `remote`,
 `batched`, `retrying`, `halving`, `answered`, vector math/packing helpers, the
 schema, sweep operations, native scans (`installNative`, `prepare`, `state`),
 the vectors held in memory (`absorb`, `HELD`, `SHARED`, `FOLLOW`, `RESCORE`),
-`vectorOf`, `nearest`, `meaning`, `semantic` and supporting types such as
-`Rank`. The `Statements` capability it runs on is `@yaks/sql`'s.
+`vectorOf`, `nearest`, `meaning`, `semantic`, `sleeper`, `imageIndex` and
+supporting types such as `Rank`. The `Statements` capability it runs on is
+`@yaks/sql`'s.
 
 | Sub-module export         | Purpose                                                                                                                                                                                        |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

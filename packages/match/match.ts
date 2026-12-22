@@ -42,26 +42,18 @@ import {
   type Query as Ast,
   type Tally,
 } from '@yaks/query/core'
-import { type Tag, tallied, Unsupported, whole } from '@yaks/sql/operands'
-import { jsonValued, type Vocab } from '@yaks/vocab'
-import {
-  BY,
-  chained,
-  compile,
-  type Ctx,
-  type Need,
-  type Test,
-} from './clause.ts'
+import { tallied, Unsupported } from '@yaks/sql/operands'
+import type { Vocab } from '@yaks/vocab'
+import { BY, compile, type Ctx, type Need, type Test } from './clause.ts'
 import {
   type Bundle,
   type Computed,
   type Eid,
-  follow,
   type Index,
   index,
   live,
-  reader,
 } from './read.ts'
+import { candidates, type Field, field } from './path.ts'
 
 /** A query, as text (parsed by @yaks/query) or an already-built AST. */
 export type Query = string | Ast
@@ -237,55 +229,6 @@ let compiled = (
   }
 }
 
-// A directive's path (order, fields, distinct, tally) resolved to the one
-// property it names: on this entity, or on the one a chain of references from
-// it reaches (`.fields=review.book.doc.title`), found among the rest the way a
-// path predicate finds it.
-type Field = { read: (b: Bundle, among: Index) => unknown; tag: Tag }
-let field = (ctx: Ctx, path: string, projection = false): Field => {
-  let hops = ctx.v.aim(path)
-  let leaf = hops[hops.length - 1]
-  if (!leaf.prop) {
-    if (
-      !projection || ctx.v.props(leaf.comp).length ||
-      ctx.v.comp(leaf.comp)?.computed
-    ) {
-      throw whole(ctx.v, leaf.comp, BY, path)
-    }
-    if (hops.length == 1) {
-      return { read: (b) => b[leaf.comp] ? 1 : 0, tag: 'number' }
-    }
-    // A marker an entity reached through references wears
-    // (`.fields=member.space.featured`).
-    chained(ctx.v, hops)
-    let reach = follow(hops)
-    return {
-      read: (b, among) => reach(b, among)?.[leaf.comp] ? 1 : 0,
-      tag: 'number',
-    }
-  }
-  chained(ctx.v, hops)
-  let read = reader(ctx.v, leaf.comp, leaf.prop, ctx.computed)
-  if (!read) throw new Unsupported('a computed property here', path, BY)
-  if (read.tag == 'jsonb' && !projection) {
-    let at = `${leaf.comp}.${leaf.prop}`
-    throw new Unsupported(
-      'ordering by it',
-      jsonValued(at),
-      BY,
-    )
-  }
-  if (hops.length == 1) return { read: read.read, tag: read.tag }
-  let reach = follow(hops)
-  return {
-    read: (b, among) => {
-      let t = reach(b, among)
-      return t ? read.read(t, among) : null
-    },
-    tag: read.tag,
-  }
-}
-
 // A projected value as storage's `rows()` answers it: a boolean, which reads
 // as 0/1 to compare, as `true`/`false` (@yaks/sqlite `projected`).
 let said = (f: Field) => (b: Bundle, among: Index): unknown => {
@@ -330,42 +273,6 @@ let sorter = (
     })
     return by ? (a, b) => by(a, b) || newest(a, b) : windowed ? newest : null
   }
-}
-
-// The bundles a run tests: the smallest of the sets the query's matches lie
-// inside that the source can hand over, or all of them. An array hands over
-// only what it holds, so it is scanned; an id list is looked up one by one.
-let candidates = (needs: Need[], among: Index): Iterable<Bundle> => {
-  let best: Iterable<Bundle> | undefined
-  let size = Infinity
-  // Several groups read as one, when together they are the smallest yet.
-  let groups = (sets: ReadonlyMap<Eid, Bundle>[]) => {
-    let total = sets.reduce((sum, s) => sum + s.size, 0)
-    if (total >= size) return
-    size = total
-    best = sets.length == 1 ? sets[0].values() : sets.flatMap((s) => [
-      ...s.values(),
-    ])
-  }
-  for (let n of needs) {
-    if ('eids' in n) {
-      if (n.eids.length >= size) continue
-      size = n.eids.length
-      best = n.eids.flatMap((eid) => among.of(eid) ?? [])
-    } else if ('keys' in n) {
-      if (among.keyed) {
-        groups(n.keys.map((k) => among.keyed!(n.comp, n.prop, k)))
-      }
-    } else if ('range' in n) {
-      if (among.ranged) groups(among.ranged(n.comp, n.prop, ...n.range))
-    } else if (among.wearing) {
-      let set = among.wearing(n.comp)
-      if (set.size >= size) continue
-      size = set.size
-      best = set.values()
-    }
-  }
-  return best ?? among.list
 }
 
 /**

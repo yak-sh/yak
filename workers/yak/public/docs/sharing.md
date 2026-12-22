@@ -483,14 +483,15 @@ their own space.
   Each name belongs to one app across the whole platform.
 - `about` is the one-line description someone browsing reads. Leave it out on a
   republish and the previous one stays.
-- `price` records what a copy costs, in dollars to the cent (`40`, `4.99`), paid
-  once, or each month or year with `interval: 'month'` or `'year'`. **Installing
-  does not charge it**: `app_install` copies a priced app without payment
+- `price` is what a copy costs, in dollars to the cent (`40`, `4.99`), paid
+  once, or each month or year with `interval: 'month'` or `'year'`. Each space
+  pays it before its copy is installed
   (<https://yaks.app/docs/selling.md#selling-copies-of-an-app>). Only a space on
   a paid plan (the Plus plan or the Pro plan) whose payment account is ready may
   set one, which `space_sell` connects (see the selling guide); otherwise the
   refusal names what is missing. A republish keeps the price unless it names
-  another. `free: true` takes the price off.
+  another, and a new price reaches new buyers only. `free: true` takes the price
+  off.
 - Every published app has a page of its own at `https://yaks.app/apps/<name>`,
   which the answer names: its title, its `about`, the space it was made in, a
   link to open it, and a button to make your own copy. It is the address to send
@@ -525,6 +526,9 @@ publisher's own by default; `visit` is under "A stranger at a private published
 app" below.
 
 - `name` is the published name from `app_published`.
+- A priced app is paid for first. Where the space has no current purchase of it,
+  nothing is installed and the answer is a link for the person to buy it. The
+  copy is installed when they come back from paying.
 - The copy is of the published release. An app of yaks.app's demo space, whose
   releases are the steps of a demo on the home page, can be copied as an earlier
   release with `version`; stepping into a demo's step there does this.

@@ -41,7 +41,7 @@ import {
   registryOf,
 } from '../domains.ts'
 import { placed, setUp } from '../domain-mail.ts'
-import { written } from '../zone.ts'
+import { written } from '@yaks/cloudflare/zones'
 import { caught, defect } from '@yaks/workerd/defects'
 import { plans } from '../payments.ts'
 
@@ -125,9 +125,9 @@ export let ports = (env: Env, graph: Graph, dir: Directory): Ports => ({
   attach: attach(env, graph),
   write: (zone, recs) =>
     written({
-      CF_ZONE: zone,
-      CF_DNS_TOKEN: env.CF_REGISTRAR_TOKEN,
-      HOSTNAMES_API: env.HOSTNAMES_API,
+      zone,
+      token: env.CF_REGISTRAR_TOKEN!,
+      api: env.HOSTNAMES_API,
     }, recs),
   refund: async (order) =>
     (await (await plans(env)).refunded({

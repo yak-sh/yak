@@ -207,6 +207,7 @@ let directory = () => {
         sources: deploys(app).flatMap((v) => v.source ? [v.source] : []),
         shas: new Set(deploys(app).flatMap((v) => Object.values(v.files))),
         deploys: deploys(app).length,
+        drafts: [],
       }),
     deployHead: (app: App) => {
       let all = deploys(app)

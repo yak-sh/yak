@@ -34,6 +34,19 @@
   aspect-ratio: auto;
   padding: 0.3rem 0.25rem 0.4rem;
 }
+/* The one picked, where no skin says how: a ring and a wash. Weightless, so a
+   skin's own look of a pick wins. */
+:where(.Grid_Cell[aria-current='true']) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--accent) 16%, transparent),
+    color-mix(in srgb, var(--accent) 16%, transparent)
+  );
+}
+:where(.Grid_Cell[aria-current='true']:focus-visible) {
+  outline-offset: 2px;
+}
 .Grid_Cell-empty {
   background-color: color-mix(in srgb, var(--surface) 50%, transparent);
 }

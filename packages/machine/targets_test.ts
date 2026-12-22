@@ -225,3 +225,21 @@ test('a workspace process nobody waited out has its ending recorded by the next 
   })
   equal(failures, [broken])
 })
+
+test('a home is set by the ids a caller says, and a wrong one is refused', async () => {
+  let { g, session, b } = await fixture()
+  let called = graph({
+    storage: g.storage,
+    vocab,
+    plugins: [{
+      name: 'said',
+      address: (_, ids) =>
+        new Map(ids.flatMap((id) => id == 'S-1' ? [[id, session]] : [])),
+    }],
+  })
+  await sessionHome(called, 'S-1', b)
+  equal((await g.get([session]))[0].home, { workspace: b })
+  ok(
+    await throws(() => sessionHome(called, 'S-2', b), 'S-2') instanceof Refused,
+  )
+})

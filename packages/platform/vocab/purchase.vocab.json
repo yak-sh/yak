@@ -1,0 +1,70 @@
+{
+  "$id": "urn:uuid:80f2c27e-fe26-4e62-aecf-5c5cb2523734",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/fence": true
+  },
+  "title": "directory-purchase",
+  "reserved": false,
+  "$defs": {
+    "purchase": {
+      "$id": "urn:uuid:21487521-0515-47cf-a2ab-c5c025983c8b",
+      "component": true,
+      "type": "object",
+      "fence": "keep",
+      "description": "A space's purchase of a priced app: one row for each app and buying space, written when the payment provider says the checkout was paid. It is current while `until` is empty or still ahead, and a later purchase rewrites it. Only the platform writes it.",
+      "identity": [
+        "of",
+        "space"
+      ],
+      "properties": {
+        "of": {
+          "$id": "urn:uuid:0e41660b-929a-4264-bba9-a620314c0411",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "index": true,
+          "description": "the published app that was bought"
+        },
+        "space": {
+          "$id": "urn:uuid:11612507-0d6e-45d6-b433-c4d4355ed076",
+          "type": "string",
+          "ref": "space",
+          "death": "cascade",
+          "stamped": true,
+          "description": "the space its copies go to"
+        },
+        "buyer": {
+          "$id": "urn:uuid:05336db9-8fed-4963-b3ac-53c8290d84d3",
+          "type": "string",
+          "ref": "person",
+          "death": "detach",
+          "stamped": true,
+          "description": "the person who paid"
+        },
+        "checkout": {
+          "$id": "urn:uuid:d7305bc2-bc33-4f70-b6fa-a88cb9cb1d0c",
+          "type": "string",
+          "stamped": true,
+          "description": "the paid checkout, by its id on the maker's account at the payment provider"
+        },
+        "subscription": {
+          "$id": "urn:uuid:d2e6af2c-fd5c-4360-a8af-953ddb4ef2a2",
+          "type": "string",
+          "stamped": true,
+          "index": true,
+          "description": "the subscription it started on the maker's account; empty for a price paid once"
+        },
+        "until": {
+          "$id": "urn:uuid:6b8278fa-8580-4194-837d-ba98f6d15727",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when what was paid for ends; empty for a price paid once"
+        }
+      },
+      "$comment": "@yaks/platform/purchases, D-464"
+    }
+  }
+}

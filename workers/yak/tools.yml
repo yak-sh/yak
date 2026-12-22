@@ -1612,10 +1612,10 @@ app_publish:
     under the name it already has; a name is claimed once, and only an
     explicit new name moves it, which leaves the old name resolving to
     nothing. Nobody who installed it moves to the new version until they
-    call app_update. Only an owner may publish. price records what
-    a copy costs in dollars, paid once or, with interval, each month or year,
-    but app_install does not charge it: anyone still installs a copy without
-    paying, so say that to a maker who wants to sell. Setting one needs a
+    call app_update. Only an owner may publish. price is what
+    a copy costs in dollars, paid once or, with interval, each month or year.
+    A buyer pays it on the maker's own payment account before their copy is
+    installed. Setting one needs a
     space on a paid plan whose payment account is ready, which space_sell
     connects. Publishing again keeps the price unless it names another, and
     free: true takes it off.
@@ -1716,7 +1716,10 @@ app_install:
     access to everything in the space. Any other copy is installed
     sandboxed, in a browser origin of its own reaching only its own data,
     and the answer says so; an owner's app_set(sandboxed: false)
-    lets it out, and app_set(sandboxed: true) walls any copy off. Returns the installed version, file count, new URL
+    lets it out, and app_set(sandboxed: true) walls any copy off. A priced app is
+    paid for first: where the space has no current purchase of it, nothing is
+    installed and the answer is a link for the person to buy it. Their copy is
+    installed when they come back from paying. Returns the installed version, file count, new URL
     and deployment details. Documentation:
     https://yaks.app/docs/sharing.
 app_update:

@@ -4,6 +4,7 @@ import type { Bundle, Taken } from '@yaks/graph'
 import {
   after,
   type And,
+  bundles,
   type Clause,
   limit,
   map,
@@ -133,6 +134,8 @@ export let queryPage = async (
   let refused = await budgetRefusal(first)
   if (!refused) return first
   let line = url.searchParams.get('q') ?? ''
+  // A batch is refused whole: no one of its bundles' windows is the line's.
+  if (bundles(line).length > 1) return first
   let window = windowed(parse(line))
   if (!window) return first
   if (

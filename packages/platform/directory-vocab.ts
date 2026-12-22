@@ -10,6 +10,7 @@ import proposalJson from './vocab/app-proposal.vocab.json' with { type: 'json' }
 import useJson from './vocab/use.vocab.json' with { type: 'json' }
 import servingJson from './vocab/serving.vocab.json' with { type: 'json' }
 import referralJson from './vocab/referral.vocab.json' with { type: 'json' }
+import purchaseJson from './vocab/purchase.vocab.json' with { type: 'json' }
 import previewJson from './vocab/preview.vocab.json' with { type: 'json' }
 import presenceJson from './vocab/presence.vocab.json' with { type: 'json' }
 import gmailMailboxJson from './vocab/gmail-mailbox.vocab.json' with {
@@ -27,6 +28,9 @@ export let servingDoc: VocabDoc = servingJson as VocabDoc
 // A person's own invite to yaks.app (referral.ts, D-136811): words only the
 // directory keeps, about people, so no app's manifest needs them kept from it.
 export let referralDoc: VocabDoc = referralJson as VocabDoc
+// A space's purchase of a priced app (./purchases.ts, D-464). An app may name
+// a command `purchase` of its own, so the word is not kept from manifests.
+export let purchaseDoc: VocabDoc = purchaseJson as VocabDoc
 // A draft's preview link (@yaks/platform/preview, workers/yak preview.ts):
 // the short random code its address carries, `/<app>/~<code>/`, and what the
 // link opens, as whom and until when. The code is the credential; deleting
@@ -46,6 +50,7 @@ export let docs: VocabDoc[] = [
   // asker's directions (./blockers.ts).
   needsJson as VocabDoc,
   previewDoc,
+  purchaseDoc,
   referralDoc,
   sweepDoc,
   mcpRetirementDoc,

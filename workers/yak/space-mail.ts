@@ -26,13 +26,8 @@ import type { App, Space } from '@yaks/platform/directory-types'
 import { paid } from '@yaks/platform/plans'
 import type { Env } from './env.ts'
 import { MAIL_VIA, mailDomains } from './mail-domains.ts'
-import {
-  unwritten,
-  written,
-  type Zone,
-  type ZoneRecord,
-  zoneWaiting,
-} from './zone.ts'
+import type { ZoneRecord } from '@yaks/cloudflare/zones'
+import { unwritten, written, type Zone, zoneWaiting } from './zone.ts'
 
 type Bound = Partial<Env> & Zone
 

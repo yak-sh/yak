@@ -3,7 +3,7 @@
  * dx/dy, and rest puts both back in the CSS resting position. */
 import { block, type Specimen } from '@yaks/ui'
 import type { Sheet } from '@yaks/ui/sheet'
-import { createElement as h, Fragment, type FunctionComponent } from 'react'
+import { createElement as h, type FunctionComponent } from 'react'
 
 /** Display values only; input handling belongs to the controls consumer. */
 export type StickProps = {
@@ -14,7 +14,7 @@ export type StickProps = {
   rest?: boolean
 }
 
-let Face = block('div', 'Stick', { Knob: 'span' })
+let Face = block('div', 'Stick', { Knob: 'span', Stage: 'div' })
 let pixel = (n: number) => Number.isFinite(n) ? n : 0
 let translate = (x = 0, y = 0) => `translate(${pixel(x)}px, ${pixel(y)}px)`
 
@@ -59,10 +59,11 @@ export let Stick: FunctionComponent<StickProps> = (
 export let description = 'A touch stick face positioned by its controls.'
 /** Touch-only decoration has no terminal input affordance. */
 export let sheet = (): Sheet => ({ Stick: { hidden: true } })
+let staged = (props: StickProps) => h(Face.Stage, {}, h(Stick, props))
 export let specimens = (): Specimen[] => [
-  ['Resting touch stick', h(Fragment, {}, h(Stick, {}))],
+  ['Resting touch stick', staged({})],
   [
     'Held touch stick',
-    h(Fragment, {}, h(Stick, { rest: false, x: 80, y: 80, dx: 20, dy: -10 })),
+    staged({ rest: false, x: 80, y: 80, dx: 20, dy: -10 }),
   ],
 ]

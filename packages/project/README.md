@@ -2,110 +2,30 @@
 
 Organize graph entities into projects, assign priorities and people, save query
 filters as boards, and record a business's phase and repository policy. Tasks
-belong to [@yaks/task](../task); this package declares their optional project
-metadata. Data lives in the graph you provide, with no separate database.
+belong to [@yaks/task](../task/README.md); this package declares their optional
+project metadata. Data lives in the graph you provide, with no separate
+database.
 
 ```sh
 deno add jsr:@yaks/project
 ```
 
-## Stored components
+[Entity, component, bundle, plugin and hook](../graph/README.md#data-model) are
+@yaks/graph's terms, and a [query](../query/README.md#query-model) is
+@yaks/query's. This package adds:
 
-- `project` — something work is grouped under. It is addressed by name as well
-  as by id.
-- `filed{project, priority, domain, assignee}` — the filing itself, kept
-  separate from being a task so that a task can have none. `priority` orders a
-  queue (lower is more urgent) and `domain` names the area of work. `rank` is a
-  hand-set place in a queue (lower first), for work someone has placed on
-  purpose; see `.order=queue` below. `filed.project` is a reference declared
-  `death: detach`, so deleting a project removes that reference instead of
-  deleting the tasks. A project filed under another project is its sub-project
-  (below).
-- `board{query, view, columns}` — a saved filter over the portfolio, with
-  optional display preferences. `view` chooses the opening view and `columns`
-  chooses which components the Table shows. Only `query` determines membership:
-  a task appears as soon as it matches, with nothing to reconcile. The empty
-  query selects nothing.
-- `venture{phase, tagline, site}` — a business being built. It has a phase —
-  `building`, `launching` or `live` — separate from a task's completion status.
-  A venture put away for good wears [@yaks/kernel](../kernel)'s `archived`.
-- `paused{at}` — work on it is suspended. It is a separate component rather than
-  a phase, so the phase underneath is untouched and resuming means removing the
-  component; there is no `paused_from` property remembering where to put the
-  phase back.
-- `repo{repository, base_branch, push}` — a project's policy for landing its
-  source: which repository the work is in, which branch it branches from and
-  lands into, and whether landing also pushes. The repository, its checkouts and
-  its remote are [@yaks/git](../git)'s. A sub-project without a `repo` lands
-  through the nearest project above it that has one.
+- A **project** is an entity carrying `project`: something work is grouped
+  under. It is addressed by name as well as by eid.
+- A **filing** is the `filed{project, priority, domain, assignee, rank}`
+  component: where an entity is filed. It is separate from being a task, so a
+  task can have none.
+- A **sub-project** is a project filed under another project.
+- A **board** is an entity carrying `board{query, view, columns}`: a saved query
+  over the portfolio. Membership is never stored.
+- A **venture** is a business being built, carrying
+  `venture{phase, tagline, site}`.
 
-## Sub-projects
-
-A project filed under another project is its sub-project: its parent is its own
-`filed.project`, the property that files a task under it. A property holds one
-value, so a project has at most one parent. Everything under a project, at any
-depth, is one walk in the query grammar:
-
-- `.filed.project->P-1` — what is filed under P-1, its sub-projects, what is
-  filed under those, and so on down;
-- `.task .filed.project->P-1` — the tasks among them, which is what a board
-  rolling up a project's work says;
-- `.filed.project=P-1` — only what is filed directly under it.
-
-`lineage(g, eid)` reads the other way: the projects an entity is under, nearest
-first — the entity itself when it is a project, then each `filed.project` above
-it. It is how a sub-project finds the `repo` it lands through and the common
-personas its agents are owed ([@yaks/persona](../persona)). The plugin refuses a
-project filed under itself or under a project already under it, so the projects
-form a tree.
-
-## Checking a board's query
-
-`projects(vocab)` returns a graph plugin registering a `precondition` hook. It
-runs inside the write transaction, before any row has changed, and rejects a
-board query with an unknown property or task status. It does not reject a valid
-query merely because no current records match. Because a board is its query, an
-empty board and a board with a typo in its filter look exactly alike — no error,
-no empty state saying why, just a board that is always blank. Two ways a query
-is wrong are caught:
-
-- it names a property the vocabulary does not have (`.task.staus=open`), or a
-  property without its component (`.status=open`);
-- it names a status outside the closed set (`.task.status=complete`, where
-  @yaks/task declares `done`, `cancelled` and `open`).
-
-The set of statuses a board may name is the ladder the loaded vocabulary
-declares (@yaks/vocab's `status` keyword), so a graph that also loads
-[@yaks/session](../session) gets `wip` in the check by composing it, and one
-without leases knows only the three @yaks/task declares.
-
-The empty query is still allowed, and `task.status` needs no check here: it is
-declared `computed: true`, and @yaks/graph drops a computed property before this
-hook sees the write.
-
-## Two checks
-
-`@yaks/project/tools` implements the two tools this package declares, both
-read-only, both declared with the verb `check` so @yaks/tools can discover them:
-
-- `board_check` reads every saved board query and reports the ones that refer to
-  unknown properties or task statuses. The hook above refuses a bad query while
-  the person who typed it is still there, but loaded schemas can change: a
-  property can be renamed, a status removed, or a component no longer loaded.
-  The check detects invalid saved queries even when no one is writing the board.
-- `project_check` reports governed entities that no project can reach. A
-  component declaring the `governed` keyword ([@yaks/kernel](../kernel)) is one
-  a project answers for: a task, a memory, a design. The check walks out from
-  the projects and from everything filed under one, following containment edges
-  (`contains` by default; set `through` in config for other relation tags), and
-  reports governed entities it does not reach. This detects missing project
-  associations; it does not imply that those entities are invisible to every
-  possible board query.
-
-## Use and exports
-
-A bundle is a JSON object containing one entity's components. This example
-stores a project and a saved board in RAM and enables query validation:
+## Projects and boards
 
 ```ts
 import { docDoc } from '@yaks/doc'
@@ -113,43 +33,250 @@ import { graph } from '@yaks/graph'
 import { projectDoc, projects } from '@yaks/project'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
 
 let vocab = loadVocab([docDoc, projectDoc])
 let g = graph({ storage: ram(vocab), vocab, plugins: [projects(vocab)] })
 await g.apply([
   { entity: { eid: 'website' }, project: {}, doc: { title: 'Website' } },
   {
+    entity: { eid: 'copy' },
+    doc: { title: 'Write the copy' },
+    filed: { project: 'website', priority: 1 },
+  },
+  {
     entity: { eid: 'website-board' },
     board: { query: '.filed.project=website' },
     doc: { title: 'Website work' },
   },
 ])
+
+let [board] = await g.get(['website-board'])
+let found = await g.read(String((board.board as { query: string }).query))
+equal(found.map((b) => b.entity.eid), ['copy'])
 ```
 
-- `@yaks/project`: `projectDoc`, `PROJECT`, `FILED`, `BOARD`, `VENTURE`,
-  `projects(vocab)`, `guarding(vocab)`, `unroutable(query, vocab)` (a diagnostic
-  string or `null`), `lineage(g, eid)`, and `nesting` (the hook keeping projects
-  a tree).
-- `@yaks/project/vocab`: schema documents in `docs`.
-- `@yaks/project/graph`: `plugins(host)` supplies the validation plugin, and
-  `extend()` the `.order=queue` ranking: work with a `filed.rank` first, in rank
-  order, then the rest by priority (none after every priority), then work an
-  open task `requires` before work nothing waits on, then oldest first. A board
-  that says `.order=queue` is a default order with hand placement on top: set
-  `filed.rank` to move an item up, clear it to return it to the default. It also
-  ranks `.order=quiet`, what matters that was left alone: the longest since it
-  was written to, commented on, or anything it `requires` was written to, where
-  each priority step and serving a goal (a `satisfies` edge leaves it) count as
-  30 more days.
-- `@yaks/project/tools`: `runs(host, options)` supplies the two checks above;
-  `options.through` chooses containment relation tags.
-- `@yaks/project/views`: `destinations`, the Projects and Saved searches pages a
-  browsing app lists in its sidebar.
+## Components
 
-Here `host` is the process that opened the graph; these factories need its
-loaded vocabulary. A schema keyword is metadata on a declaration: `governed`
-identifies components the project check should examine, and must be loaded
-through @yaks/kernel's `kernelKeywords` (imported from `@yaks/kernel`).
+- `project{color}`: a project. `color` is how it is drawn.
+- `filed{project, priority, domain, assignee, rank}`: the filing. `priority`
+  orders a queue (lower is more urgent), `domain` names the area of work,
+  `assignee` whose work it is, and `rank` is a hand-set place in a queue (see
+  [Queue order](#queue-order)). `project` is a
+  [reference](../vocab/README.md#routing-and-references) declared
+  `death: detach`, so deleting a project removes the reference instead of
+  deleting the work.
+- `board{query, view, columns}`: `view` chooses the opening view and `columns`
+  which components the Table shows. Only `query` determines membership: a task
+  appears as soon as it matches, with nothing to reconcile. The empty query
+  selects nothing.
+- `venture{phase, tagline, site}`: `phase` is `building`, `launching` or `live`,
+  separate from a task's status. A venture put away for good carries
+  [@yaks/kernel](../kernel/README.md)'s `archived`.
+- `paused{at}`: work on it is suspended. It is a component rather than a phase,
+  so the phase is untouched and resuming means removing the component.
+- `repo{repository, base_branch, push}`: a project's policy for landing its
+  source: which repository the work is in, which branch it branches from and
+  lands into, and whether landing also pushes. The repository, its checkouts and
+  its remote are [@yaks/git](../git/README.md)'s. A sub-project without a `repo`
+  lands through the nearest project above it that has one.
+
+## Sub-projects
+
+A sub-project's parent is its own `filed.project`, the property that files a
+task under it. A property holds one value, so a project has at most one parent.
+Everything under a project, at any depth, is one walk:
+
+- `.filed.project->P-1`: what is filed under P-1, its sub-projects, what is
+  filed under those, and so on down.
+- `.task .filed.project->P-1`: the tasks among them, for a board that rolls up a
+  project's work.
+- `.filed.project=P-1`: only what is filed directly under it.
+
+`lineage(g, eid)` reads the other way: the projects an entity is under, nearest
+first, starting with the entity itself when it is a project. It is how a
+sub-project finds the `repo` it lands through and the common personas its agents
+get ([@yaks/persona](../persona/README.md)). The plugin refuses a project filed
+under itself or under a project already under it, so the projects form a tree.
+
+```ts
+import { graph } from '@yaks/graph'
+import { lineage, projectDoc, projects } from '@yaks/project'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { equal, throws } from '@yaks/testing'
+
+let vocab = loadVocab([projectDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [projects(vocab)] })
+await g.apply([
+  { entity: { eid: 'company' }, project: {} },
+  { entity: { eid: 'site' }, project: {}, filed: { project: 'company' } },
+  { entity: { eid: 'copy' }, filed: { project: 'site' } },
+])
+
+let under = await g.read('.filed.project->company')
+equal(under.map((b) => b.entity.eid).sort(), ['copy', 'site'])
+let above = await lineage(g, 'copy')
+equal(above.map((b) => b.entity.eid), ['site', 'company'])
+await throws(
+  () => g.apply([{ entity: { eid: 'company' }, filed: { project: 'site' } }]),
+  'form a tree',
+)
+```
+
+## Checking a board's query
+
+`projects(vocab)` returns a plugin with a `precondition` hook. It runs inside
+the write transaction, before any row has changed, and refuses a board whose
+query cannot work. A board is its query, so an empty board and a board with a
+typo in its filter would look the same. Two mistakes are caught:
+
+- a property the vocabulary does not have (`.task.staus=open`), or a property
+  without its component (`.status=open`);
+- a status outside the set the loaded vocabulary declares
+  (`.task.status=complete`, where [@yaks/task](../task/README.md) declares
+  `done` and `cancelled`). Composing [@yaks/session](../session/README.md) adds
+  `wip`.
+
+A valid query that matches nothing is accepted, and so is the empty query.
+`unroutable(query, vocab)` returns the same diagnosis as a string, or `null`.
+
+```ts
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { projectDoc, projects, unroutable } from '@yaks/project'
+import { ram } from '@yaks/ram'
+import { taskDoc } from '@yaks/task'
+import { loadVocab, pick } from '@yaks/vocab'
+import { equal, match, throws } from '@yaks/testing'
+
+let vocab = loadVocab([
+  pick(kernelDoc, ['completed', 'cancelled']),
+  taskDoc,
+  projectDoc,
+])
+let g = graph({ storage: ram(vocab), vocab, plugins: [projects(vocab)] })
+
+equal(unroutable('.task.status=open', vocab), null)
+match(unroutable('.task.status=complete', vocab), /no such status: complete/)
+await throws(
+  () =>
+    g.apply([{
+      entity: { eid: 'typo' },
+      board: { query: '.task.staus=open' },
+    }]),
+  'refused',
+)
+```
+
+## Queue order
+
+`@yaks/project/graph` exports `extend()`, which adds two rankings to
+[@yaks/sqlite](../sqlite/README.md) storage:
+
+- `.order=queue`: work with a `filed.rank` first, lowest first, then the rest by
+  `priority` (none comes after every priority), then work an open task
+  `requires` before work nothing waits on, then oldest first. Set `filed.rank`
+  to move an item up, and clear it to return it to the default.
+- `.order=quiet`: what matters that was left alone. The longest since it was
+  written to, commented on, or anything it `requires` was written to comes
+  first, and each priority step and serving a goal (a `satisfies` edge leaves
+  it) count as 30 more days.
+
+Work back from a snooze ([@yaks/wake](../wake/README.md)) comes before both.
+
+```ts
+import { extend } from '@yaks/project/graph'
+import { projectDoc } from '@yaks/project'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let db = open(':memory:')
+let store = storage(db, loadVocab([projectDoc]), { extend: extend() })
+store.install()
+store.tx((tx) =>
+  tx.patch([
+    { entity: { eid: 'later' }, filed: { priority: 2 } },
+    { entity: { eid: 'urgent' }, filed: { priority: 0 } },
+    { entity: { eid: 'pinned' }, filed: { priority: 3, rank: 1 } },
+  ])
+)
+equal(store.read('.filed .order=queue').map((b) => b.entity.eid), [
+  'pinned',
+  'urgent',
+  'later',
+])
+db.close()
+```
+
+## Two checks
+
+`@yaks/project/tools` implements the two read-only tools this package declares,
+both with the verb `check` so [@yaks/tools](../tools/README.md) finds them:
+
+- `board_check` reports saved board queries that name unknown properties or task
+  statuses. The hook refuses a bad query when it is written, but a vocabulary
+  can change later: a property renamed, a status removed, a component no longer
+  loaded.
+- `project_check` reports governed entities that no project can reach. A
+  component declaring the `governed` keyword
+  ([@yaks/kernel](../kernel/README.md)) is one a project answers for, such as a
+  task, a memory or a design. The check walks out from the projects and from
+  everything filed under one, along `contains` edges (set `through` in config
+  for other relations).
+
+`runs(host, options)` returns both, where `host` is the process that opened the
+graph, giving its vocabulary.
+
+```ts
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { graph } from '@yaks/graph'
+import { kernelKeywords } from '@yaks/kernel'
+import { projectDoc } from '@yaks/project'
+import { runs } from '@yaks/project/tools'
+import { ram } from '@yaks/ram'
+import { taskDoc } from '@yaks/task'
+import { loadVocab } from '@yaks/vocab'
+import { match } from '@yaks/testing'
+
+let vocab = loadVocab([edgeDoc, taskDoc, projectDoc], [
+  edgeKeywords,
+  kernelKeywords,
+])
+let g = graph({ storage: ram(vocab), vocab, plugins: [edges(vocab)] })
+await g.apply([
+  { entity: { eid: 'site' }, project: {} },
+  { entity: { eid: 'lost' }, task: {} },
+])
+
+let [said] = await runs({ vocab }).project_check(
+  { entity: { eid: 'call' }, call: { args: {} } },
+  g,
+) as { content: { body: string }; finding: { level: string } }[]
+match(said, {
+  finding: { level: 'fail' },
+  content: { body: /is under no project/ },
+})
+```
+
+## Exports
+
+| import                | has                                                                                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/project`       | `projects`, `projectDoc`, `PROJECT`, `FILED`, `BOARD`, `VENTURE`, `guarding`, `unroutable`, `lineage` and `nesting`, the hook that keeps projects a tree |
+| `@yaks/project/vocab` | the vocabulary documents, `docs`                                                                                                                         |
+| `@yaks/project/graph` | `plugins(host)`, `extend`, `QUEUE` and `QUIET`                                                                                                           |
+| `@yaks/project/tools` | `runs(host, options)`                                                                                                                                    |
+| `@yaks/project/views` | `destinations`, the Projects and Saved searches pages a browsing app lists in its sidebar                                                                |
+
+```ts
+import { destinations } from '@yaks/project/views'
+import { equal } from '@yaks/testing'
+
+equal(destinations.map((d) => d.name), ['Projects', 'Saved searches'])
+```
 
 ## Compatibility
 

@@ -528,6 +528,8 @@ let called = (
     }
     return `\u0000${k}`
   }
+  // A batch's join holds whole statements, each planned as it is lowered.
+  if (ast.clauses.some((c) => c.kind == 'join')) return
   let shape = renamed(ast, vocab, name)
   let visibility = scoped(o.visibility, vocab, name)
   let tags = Object.keys(opts.backed ?? {}).flatMap((c) =>

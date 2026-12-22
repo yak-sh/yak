@@ -2,7 +2,8 @@
 // or each year. It is stored on the offer as `published{price_cents,
 // interval}`, with no `interval` for a one-time price and neither for a free
 // app. The app's page, its gallery card and the checkout that sells it all
-// say it through `priceTag`, so a buyer reads one price in all three.
+// say it through `priceTag`, so a buyer reads one price in all three; the
+// button that buys it says `buyWords`, and the gallery's JSON-LD `offerLd`.
 import { count } from './standing.ts'
 import { PRICE, type Tier, YEARLY } from './plans.ts'
 
@@ -96,3 +97,83 @@ export let planPrice = (
     cents: planAmount(tier, interval),
     interval,
   })
+
+/** What the button that buys a copy says: a price paid once is bought, a
+ * recurring one subscribed to.
+ *
+ * ```ts
+ * import { buyWords } from '@yaks/platform/price'
+ * import { equal } from '@yaks/testing'
+ * equal(buyWords({ cents: 4000, interval: null }), 'Buy for $40')
+ * equal(buyWords({ cents: 500, interval: 'month' }), 'Subscribe for $5 per month')
+ * ```
+ */
+export let buyWords = (price: Price): string =>
+  price.interval
+    ? `Subscribe for ${priceTag(price)}`
+    : `Buy for ${amount(price.cents)}`
+
+/** What a buyer's money brings them, in a sentence (D-464): a price paid
+ * once brings every update; a subscription brings updates and support while
+ * it is paid, and a lapsed one keeps its copy and its data.
+ *
+ * ```ts
+ * import { bought } from '@yaks/platform/price'
+ * import { equal } from '@yaks/testing'
+ * equal(bought({ cents: 4000, interval: null }), 'Paid once, it brings every update its maker publishes.')
+ * equal(
+ *   bought({ cents: 500, interval: 'month' }),
+ *   "$5 per month brings its maker's updates and support. Stop paying and your copy keeps running with all its data; only the updates stop.",
+ * )
+ * ```
+ */
+export let bought = (price: Price): string =>
+  price.interval
+    ? `${priceTag(price)} brings its maker's updates and support. ` +
+      'Stop paying and your copy keeps running with all its data; only the updates stop.'
+    : 'Paid once, it brings every update its maker publishes.'
+
+let UNIT: Record<Interval, string> = { month: 'MON', year: 'ANN' }
+
+/** A price as schema.org says an offer: a free app is offered at 0, and a
+ * recurring price names its billing period.
+ *
+ * ```ts
+ * import { offerLd } from '@yaks/platform/price'
+ * import { equal } from '@yaks/testing'
+ * equal(offerLd(null), { '@type': 'Offer', price: '0', priceCurrency: 'USD' })
+ * equal(offerLd({ cents: 4050, interval: null }), { '@type': 'Offer', price: '40.50', priceCurrency: 'USD' })
+ * equal(offerLd({ cents: 500, interval: 'month' }), {
+ *   '@type': 'Offer',
+ *   price: '5.00',
+ *   priceCurrency: 'USD',
+ *   priceSpecification: {
+ *     '@type': 'UnitPriceSpecification',
+ *     price: '5.00',
+ *     priceCurrency: 'USD',
+ *     billingDuration: 1,
+ *     unitCode: 'MON',
+ *   },
+ * })
+ * ```
+ */
+export let offerLd = (price: Price | null): Record<string, unknown> => {
+  let said = {
+    price: price ? (price.cents / 100).toFixed(2) : '0',
+    priceCurrency: 'USD',
+  }
+  return {
+    '@type': 'Offer',
+    ...said,
+    ...price?.interval
+      ? {
+        priceSpecification: {
+          '@type': 'UnitPriceSpecification',
+          ...said,
+          billingDuration: 1,
+          unitCode: UNIT[price.interval],
+        },
+      }
+      : {},
+  }
+}

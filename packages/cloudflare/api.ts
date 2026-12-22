@@ -156,6 +156,57 @@ export let resent = async (
   }
 }
 
+/** How a list Cloudflare pages says where a page stands in it. */
+export type ResultInfo = {
+  count?: number
+  page?: number
+  per_page?: number
+  total_count?: number
+  total_pages?: number
+}
+
+/** An answer from Cloudflare's API as {@link answered} reads it, with the
+ * `result_info` a paged list carries beside its `result`.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let reply = Response.json({
+ *   success: true,
+ *   result: [],
+ *   result_info: { total_count: 7 },
+ * })
+ * assertEquals((await replied(reply)).result_info?.total_count, 7)
+ * ```
+ */
+export let replied = async (
+  r: Response,
+): Promise<{ result: unknown; result_info?: ResultInfo }> => {
+  let body = await r.text()
+  let said = (() => {
+    try {
+      return JSON.parse(body) as {
+        success?: boolean
+        errors?: { message?: string }[]
+        result?: unknown
+        result_info?: ResultInfo
+      }
+    } catch {
+      return null
+    }
+  })()
+  if (r.ok && said?.success) {
+    return {
+      result: said.result,
+      ...said.result_info ? { result_info: said.result_info } : {},
+    }
+  }
+  let why = said?.errors?.map((e) => e.message).filter(Boolean).join('; ')
+  throw Object.assign(
+    failure(r.status, `cloudflare: ${why || body.slice(0, 400) || r.status}`),
+    { status: r.status },
+  )
+}
+
 /** The `result` of an answer from Cloudflare's API, or the sentence it
  * refused with. Cloudflare wraps every reply in `{success, errors, result}`,
  * so a failure is read out of the body and not only off the status. One that
@@ -176,23 +227,5 @@ export let resent = async (
  * ])
  * ```
  */
-export let answered = async (r: Response): Promise<unknown> => {
-  let body = await r.text()
-  let said = (() => {
-    try {
-      return JSON.parse(body) as {
-        success?: boolean
-        errors?: { message?: string }[]
-        result?: unknown
-      }
-    } catch {
-      return null
-    }
-  })()
-  if (r.ok && said?.success) return said.result
-  let why = said?.errors?.map((e) => e.message).filter(Boolean).join('; ')
-  throw Object.assign(
-    failure(r.status, `cloudflare: ${why || body.slice(0, 400) || r.status}`),
-    { status: r.status },
-  )
-}
+export let answered = async (r: Response): Promise<unknown> =>
+  (await replied(r)).result

@@ -1,7 +1,7 @@
 // A page's query of its app's store: asked across the homes of the words the
 // app borrows, which the store composes itself (graph.ts `#across`), and
 // answered by the platform's listing rule, as every door answers a page.
-import { whole } from '@yaks/query'
+import { bundles, whole } from '@yaks/query'
 import { listed, type Row } from '@yaks/platform/listing'
 import { type Bundle, type Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -40,7 +40,13 @@ export let queried = async (
     ...headers,
     [ACROSS]: '1',
   }).query(whole(line), { live, listing: true, names: true, signal })
-  return Array.isArray(rows) ? listed(rows as Row[], line) : rows
+  if (!Array.isArray(rows)) return rows
+  let parts = bundles(line)
+  return parts.length == 1
+    ? listed(rows as Row[], line)
+    : (rows as unknown[]).map((one, i) =>
+      Array.isArray(one) ? listed(one as Row[], parts[i]) : one
+    )
 }
 
 let friendsAllowed = async (dir: Directory, app: App, person: string | null) =>

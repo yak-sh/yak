@@ -34,6 +34,8 @@ import {
   adopt,
   after,
   and,
+  batch,
+  bundles as bundlesIn,
   conjoin,
   directive,
   eq,
@@ -52,6 +54,7 @@ import {
 import { toolsIn, toolsSaid } from '@yaks/vocab/tools'
 import type { Keywords, VocabDoc } from '@yaks/vocab'
 import { aggregate, reduced } from './aggregate.ts'
+import { answers as answered } from './batch.ts'
 import { hit } from './hit.ts'
 import { named } from './projection.ts'
 import { alive, type Bundle, comps, TOMBSTONE } from './bundle.ts'
@@ -606,35 +609,53 @@ export let runs = (seams: Seams = {}): Runs => {
     // A search that names no component answers its rows whole, each wearing
     // the `hit` the `search` tool answers, so a reader of the text reads a
     // line a row instead of every body, and graph_show reads one whole.
+    // A batch answers one value: each bundle's answer, in order.
     graph_query: async (call, graph) => {
       let args = argsOf(call)
       let n = num(args.limit)
       let fields = str(args.fields)
-      let q = conjoin(
-        queryHead(args.q),
-        ...strings(args.filters),
-        n == null ? '' : `.limit=${n}`,
-        fields ? `.fields=${fields}` : '',
+      // What narrows q narrows each bundle of a batch.
+      let lines = bundlesIn(queryHead(args.q)).map((part) =>
+        conjoin(
+          part,
+          ...strings(args.filters),
+          n == null ? '' : `.limit=${n}`,
+          fields ? `.fields=${fields}` : '',
+        )
       )
-      if (!q) throw new Refused('graph_query needs a query line')
-      let ast = parse(q, { requireContainsValue: true })
-      let ask = unfiltered(ast)
-      if (ask) throw new Refused(asksOnly(ast, ask))
-      let op = aggregate(ast)
-      if (!op) {
+      if (!lines[0]) throw new Refused('graph_query needs a query line')
+      let opts = { requireContainsValue: true }
+      let asts = batch(lines, opts)
+      let asked = asts.map((ast, i) => {
+        let ask = unfiltered(ast)
+        if (ask) throw new Refused(asksOnly(ast, ask))
+        if (aggregate(ast)) return ast
         let wide = past(ast, args)
         if (wide) throw wide
+        let best = words(ast).length &&
+          !ast.clauses.some((c) => c.kind == 'limit')
+        if (asts.length == 1 && ast === parse(lines[i], opts)) {
+          return whole(best ? conjoin(lines[i], `.limit=${BEST}`) : lines[i])
+        }
+        return best ? and(...ast.clauses, limit(BEST)) : ast
+      })
+      let lit = (ast: Query, rows: Bundle[]) => {
         let said = words(ast)
-        let windowed = ast.clauses.some((c) => c.kind == 'limit')
-        let rows = await graph.read(
-          whole(said.length && !windowed ? conjoin(q, `.limit=${BEST}`) : q),
-          on(args),
-        )
         if (!said.length || named(graph.vocab, ast)) return rows
         let line = hit(graph.vocab, said)
         return rows.map((b) => ({ ...b, hit: line(b) }))
       }
-      let value = reduced(op, await graph.rows(whole(q), on(args)))
+      let value: unknown
+      if (asts.length > 1) {
+        let all = await answered(graph, asked as Query[], on(args))
+        value = all.map((one, i) =>
+          Array.isArray(one) ? lit(asts[i], one) : one
+        )
+      } else {
+        let op = aggregate(asts[0])
+        if (!op) return lit(asts[0], await graph.read(asked[0], on(args)))
+        value = reduced(op, await graph.rows(asked[0], on(args)))
+      }
       return [{
         entity: { eid: '$said' },
         output: { source: call.entity.eid, value },

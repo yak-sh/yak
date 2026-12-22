@@ -1,4 +1,9 @@
 // The gallery's browser door uses the same installation as the connector.
+//
+// A priced app is bought on the way (D-464): an install refused for want of a
+// purchase opens a checkout on the maker's payment account, which hands the
+// buyer back here with the checkout's id. The payment is read then, recorded
+// (@yaks/platform/purchases) and the copy installed.
 import { writes } from '@yaks/member'
 import type { Directory } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
@@ -12,6 +17,12 @@ import { installAt, isBack, signInAt } from '@yaks/platform/routes'
 import { whoIs } from './session.ts'
 import { drawn, head } from './shell.ts'
 import { call } from './tools.ts'
+import { copyOf } from './gallery-demo.ts'
+import { url as appUrl } from './directory.ts'
+import { shops } from './payments.ts'
+import { platformFee } from './sell.ts'
+import { boughtCopy, buyCopy, owing, Unbought } from '@yaks/platform/purchases'
+import { bought, buyWords, type Price } from '@yaks/platform/price'
 import { type Step, step } from './funnel.ts'
 import { installableVisit } from '@yaks/platform/visits'
 import { ledgerOf } from './visit.ts'
@@ -34,8 +45,16 @@ let page = (
   status = 200,
   selected = '',
   kept = false,
+  price: Price | null = null,
+  owed: Space[] = [],
 ) => {
-  let install = h(Button, { mod: 'go', type: 'submit' }, 'Install app')
+  // Someone with no space yet is given one, which has bought nothing.
+  let costs = price && (owed.length || !spaces.length) ? price : null
+  let install = h(
+    Button,
+    { mod: 'go', type: 'submit' },
+    costs ? buyWords(costs) : 'Install app',
+  )
   return drawn(
     head(
       env,
@@ -59,7 +78,8 @@ let page = (
             title: 'Get your own copy',
             subtitle: kept
               ? 'What you made in this browser comes with it, and only you can see it.'
-              : 'Your copy has its own data. You can make it your own.',
+              : 'Your copy has its own data. You can make it your own.' +
+                (costs ? ` ${bought(costs)}` : ''),
           },
           spaces.length
             ? h(
@@ -80,7 +100,8 @@ let page = (
                     h(
                       'option',
                       { value: s.slug, selected: s.slug == selected },
-                      `${s.title} (${s.slug})`,
+                      `${s.title} (${s.slug})` +
+                        (costs && !owed.includes(s) ? ', nothing to pay' : ''),
                     )
                   ),
                 ),
@@ -137,7 +158,11 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   if (!['GET', 'POST'].includes(req.method)) {
     return new Response(null, { status: 405, headers: { allow: 'GET, POST' } })
   }
-  let name = new URL(req.url).searchParams.get('name') ?? ''
+  let asked = new URL(req.url).searchParams
+  let name = asked.get('name') ?? ''
+  // The space a buy link names, and the checkout a buyer comes back from.
+  let wanted = asked.get('space') ?? ''
+  let checkout = asked.get('checkout') ?? ''
   let offer = name ? await dir.offered(name) : null
   if (!offer?.app.published || offer.app.trashed || offer.space.trashed) {
     return page(
@@ -158,7 +183,10 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   if (!who.person) {
     let press = req.method == 'POST'
     if (press) step(env, 'install_sign_in', req)
-    let signIn = signInAt(url(env, installAt(name, press)), env)
+    let back = installAt(name, press) +
+      (wanted ? `&space=${encodeURIComponent(wanted)}` : '') +
+      (checkout ? `&checkout=${encodeURIComponent(checkout)}` : '')
+    let signIn = signInAt(url(env, back), env)
     return redirect(
       referred(req) ? signIn : appReferralLink(signIn, offer.app.eid, url(env)),
       press && fromOurs(req, env) ? await pressing(env, name) : undefined,
@@ -182,13 +210,49 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
     : null
   let kept = !!visit && !visit.adopted
   // Asked again once it became one, the install answers that app.
-  let shown = (why = '', status = 200, selected = '') =>
-    page(env, title, name, spaces, why, status, selected, kept)
+  let now = env.CLOCK?.now() ?? Date.now()
+  let shown = async (why = '', status = 200, selected = wanted) =>
+    page(
+      env,
+      title,
+      name,
+      spaces,
+      why,
+      status,
+      selected,
+      kept,
+      offer.app.published!.price ?? null,
+      await owing(dir, offer, spaces, person, now),
+    )
   // Somebody signed in shown the form, by opening the page or by pressing a
   // listing's button with more than one space to choose from.
   let offered = () => {
     counted('install_form')
     return shown()
+  }
+  let refusedAs = async (error: unknown, space: string, cookie?: string) => {
+    let status = refusing(error, { request: `${req.method} /install` })
+    let refused = await shown(
+      error instanceof Error ? error.message : String(error),
+      status,
+      space,
+    )
+    if (cookie) refused.headers.append('set-cookie', cookie)
+    return refused
+  }
+  // Send them to pay for the copy `space` is to have.
+  let buy = async (space: Space, cookie?: string) => {
+    try {
+      let to = await buyCopy(await shops(env), offer, {
+        space,
+        buyer: person,
+        bps: await platformFee(env, offer.space),
+        email: address,
+      }, env)
+      return redirect(to, cookie)
+    } catch (error) {
+      return refusedAs(error, space.slug, cookie)
+    }
   }
   // Make the copy in `space`, or in the one app_install finds them with none
   // named, and send them into it.
@@ -216,14 +280,42 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
       counted('install_done')
       return redirect(destination, cookie)
     } catch (error) {
-      let status = refusing(error, { request: `${req.method} /install` })
-      let refused = shown(
-        error instanceof Error ? error.message : String(error),
-        status,
-        space,
-      )
-      if (cookie) refused.headers.append('set-cookie', cookie)
-      return refused
+      return error instanceof Unbought
+        ? buy(error.space, cookie)
+        : refusedAs(error, space, cookie)
+    }
+  }
+  // Back from paying. The address can be opened again, so a space that holds
+  // a copy is sent to it rather than given another.
+  let paid = async () => {
+    try {
+      let lent = await shops(env)
+      let account = offer.space.seller?.account ?? ''
+      let sale = await lent.paid(account, checkout)
+      if (!sale || sale.tags.purchase != offer.app.eid) {
+        return shown('We could not find that payment.', 404)
+      }
+      let did = await boughtCopy(dir, lent, offer.space, account, sale, now)
+      if (did == 'not paid') {
+        return shown(
+          sale.processing
+            ? 'Your payment is still going through. Come back to this page once it has, and your copy installs without paying again.'
+            : 'That payment was not completed, so nothing was installed.',
+        )
+      }
+      let space = spaces.find((s) => s.eid == sale.tags.purchase_space)
+      if (!space) {
+        return shown(
+          'That copy was bought for a space this account cannot install in.',
+          403,
+        )
+      }
+      let copy = copyOf(await dir.apps(space), offer.app)
+      return copy?.version
+        ? redirect(appUrl(space, copy, env))
+        : install(space.slug)
+    } catch (error) {
+      return refusedAs(error, wanted)
     }
   }
   // The space a copy goes to when nobody chose: their one, or with none the
@@ -231,11 +323,12 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   let only = spaces.length == 1 ? spaces[0].slug : ''
   let asks = spaces.length > 1
   if (req.method == 'GET') {
+    if (checkout) return paid()
     if (!isBack(new URL(req.url))) return offered()
     counted('install_back')
     // Back from signing in, the press is spent whatever happens next.
     if (!asks && await pressed(req, env, name)) return install(only, spent)
-    let form = offered()
+    let form = await offered()
     form.headers.append('set-cookie', spent)
     return form
   }
