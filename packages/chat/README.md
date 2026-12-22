@@ -297,6 +297,50 @@ equal([held.url(), heard, sent], [
 equal(held.ended(4004), 'the credential was refused')
 ```
 
+`listener` runs that loop. A host gives it the platform, the credential and how
+to open a socket, and calls `alarm()` on a timer:
+
+```ts
+import type { Platform, Said } from '@yaks/chat'
+import { listener } from '@yaks/chat/listen'
+import { equal } from '@yaks/testing'
+
+let platform: Platform = {
+  name: 'echo',
+  title: 'Echo',
+  limit: 2000,
+  send: async () => ({}),
+  socket: () => ({
+    start: null,
+    url: () => 'wss://chat.example',
+    step: (state, frame) => ({ state, heard: [frame as Said] }),
+    beat: (state) => ({ state }),
+  }),
+}
+let receive: (event: { data?: unknown }) => unknown = () => {}
+let heard: string[] = []
+let bot = listener({
+  platform,
+  credential: async () => 'token',
+  open: async () => ({
+    send: () => {},
+    close: () => {},
+    addEventListener: (type, listen) => {
+      if (type == 'message') receive = listen
+    },
+  }),
+  heard: async (said) => void heard.push(...said.map((s) => s.text)),
+  report: (error) => {
+    throw error
+  },
+})
+equal(await bot.alarm(), { open: true })
+await receive({ data: JSON.stringify({ text: 'hi' }) })
+equal(heard, ['hi'])
+bot.close()
+equal(bot.status(), { open: false })
+```
+
 ## Voice rooms
 
 A platform whose bot talks in voice rooms gives `voice`: `join(server, room)`,

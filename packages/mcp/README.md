@@ -559,11 +559,17 @@ may take, so the server declares `completions` and answers
 `completion/complete`), capabilities (`server.capable`) and methods of the
 host's own (`server.handle`).
 
-It needs an application's own graph and login, so it does not run here:
+```ts
+import { graph } from '@yaks/graph'
+import { mcp } from '@yaks/mcp'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
 
-```ts ignore
-mcp({
-  graph,
+let vocab = loadVocab([toolsDoc])
+let handler = mcp({
+  graph: graph({ vocab, storage: ram(vocab) }),
   extend: (server) => {
     server.resource('guide', 'shop://guide', {
       mimeType: 'text/markdown',
@@ -575,6 +581,19 @@ mcp({
     }))
   },
 })
+let response = await handler(
+  new Request('http://shop.test/mcp', {
+    method: 'POST',
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'resources/read',
+      params: { uri: 'shop://guide' },
+    }),
+  }),
+)
+let { result } = await response.json()
+equal(result.contents[0].text, 'Use graph_schema to inspect books.')
 ```
 
 When calling the lower-level `server(opts)` directly, invoke `opts.extend`
@@ -604,18 +623,46 @@ The `/mcp` route offers the checkout's skills without copying them into another
 store. Discovery exposes descriptions; prompts load instructions explicitly. The
 same snapshot supplies prompts, resources and the MCP Skills extension.
 
-It needs an application's own graph and login, so it does not run here:
-
-```ts ignore
+```ts
+import { graph } from '@yaks/graph'
+import { mcp } from '@yaks/mcp'
 import { attachSkills } from '@yaks/mcp/skills'
+import { ram } from '@yaks/ram'
+import { toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
 
-let agents = mcp({
-  graph,
-  authenticate,
-  skills: (built, exchange) =>
-    attachSkills(built, { graph, cwd: checkout }, exchange),
+let document = [
+  '---',
+  'name: baking',
+  'description: Use when baking.',
+  '---',
+  'Weigh the flour.',
+].join('\n')
+let files = () => ({
+  scope: 'shop',
+  files: new Map([
+    ['.claude/skills/baking/SKILL.md', new TextEncoder().encode(document)],
+  ]),
 })
+let vocab = loadVocab([toolsDoc])
+let handler = mcp({
+  graph: graph({ vocab, storage: ram(vocab) }),
+  skills: (built, exchange) => attachSkills(built, files, exchange),
+})
+let response = await handler(
+  new Request('http://shop.test/mcp', {
+    method: 'POST',
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'skills/list' }),
+  }),
+)
+let { result } = await response.json()
+equal(result.skills.map((s: { uri: string }) => s.uri), [
+  'skill://skills/shop/baking/SKILL.md',
+])
 ```
+
+A host that offers its checkout passes `{ graph, cwd }` in place of `files`.
 
 Supply an explicit repository id for graph-backed skills, or a `cwd` for a
 read-only checkout view. No scope means no skills: it never exposes every

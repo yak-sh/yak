@@ -226,6 +226,40 @@ them. Unspecified actors are recorded as null. A batch whose bundles name more
 than one writer is recorded as one transaction per writer, each holding what its
 entities' bundles wrote (@yaks/graph `writers`).
 
+```ts
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { loadVocab } from '@yaks/vocab'
+import { ddl, journal } from '@yaks/journal'
+import { logFor } from '@yaks/journal/graph'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([{
+  $defs: {
+    page: { component: true, properties: { title: { type: 'string' } } },
+  },
+}])
+let driver = open(':memory:')
+let store = storage(driver, vocab)
+store.install()
+for (let s of ddl(vocab)) driver.query(s)
+let j = logFor({ storage: { statements: statements(driver) }, vocab })
+let g = graph({ storage: store, vocab, plugins: [journal(j, vocab)] })
+
+g.apply([
+  { entity: { eid: 'ada' }, page: { title: 'Ada' } },
+  { entity: { eid: 's1' }, page: { title: 'A session' } },
+])
+g.apply([{
+  entity: { eid: 'p1' },
+  page: { title: 'Kickoff' },
+  $actor: { by: 'ada', via: 's1' },
+}])
+let [write] = j.history('p1')
+equal([write.by, write.via], ['ada', 's1'])
+```
+
 Authentication and actor selection belong to the API, CLI or tool caller; the
 journal records what the graph passes to it.
 
