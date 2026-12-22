@@ -308,7 +308,8 @@ let around = (source: string, holds: RegExp): Token[] => {
     }
     for (let [from, to] of spans) {
       plain(from)
-      tokens.push(...lex.inlineTokens(src.slice(from, to)))
+      // One push each: spread, a long span's tokens overflow the call stack.
+      for (let t of lex.inlineTokens(src.slice(from, to))) tokens.push(t)
       at = to
     }
     plain(src.length)

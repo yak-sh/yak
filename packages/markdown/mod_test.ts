@@ -324,6 +324,13 @@ test('ids far apart in one paragraph are swapped, and code near one is kept', ()
   )
 })
 
+test('a paragraph of more tokens than a call takes arguments is read', () => {
+  // Ids this close make one span of the whole paragraph.
+  let eid = '0e513227-de00-4000-8000-000000000001'
+  let source = `${'\\\\*'.repeat(2000)}${eid} `.repeat(70)
+  assertEquals(held(source), [eid])
+})
+
 test('a link by reference to an id keeps the text around it', () => {
   // Its own text holds no id, and the swap was written over what stood beside.
   assertEquals(
