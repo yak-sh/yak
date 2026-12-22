@@ -1,38 +1,131 @@
 # @yaks/topic
 
-A knowledge graph of topics. A topic is a subject, such as "data model" or
-"testing", and a project is its own topic. A topic belongs to whatever contains
-it: one about a project sits under the project, and one about the world under
-none. Together they form a tree you can open, browse and read, everything known
-about a subject is held under it, and every claim in it leads back to who said
-it.
+A knowledge graph of topics: subjects, each with a short cover and what is
+understood about it, holding one another and everything known about them. The
+package declares the vocabulary and provides the tools that find and make
+topics, the plugin that links a topic named in prose, the markdown a session
+opened on a topic starts from, a topic's share of a plan's week, and the views
+that browse them.
 
-A topic is an entity (a record identified by `entity.eid`) carrying:
+## Terms
 
-- `topic{name}`: `name` is its title in lowercase with single spaces, and no two
-  topics share one, so a name said twice is one topic. It is a name, not an
-  identity: the eid is the entity's own, so any entity may wear `topic`, and a
-  project does, to be its own topic.
-- `doc{title, body}` ([@yaks/doc](../doc)), the **cover**: its title and a line
-  or two saying what belongs under it, what a reader sees in a list and decides
-  by.
-- `content{body}` ([@yaks/tools](../tools)), the **contents**: what is
+An [entity](../graph/README.md#data-model), a component and a bundle are
+@yaks/graph's; an [edge](../edge/README.md) is @yaks/edge's.
+
+- A **topic** is a subject, such as "data model" or "testing": an entity
+  carrying `topic{name}`. Any entity may carry it, so a project is its own
+  topic. A topic belongs to whatever contains it: one about a project sits under
+  the project, and one about the world under none. Together they form a tree,
+  and every claim in it leads back to who said it.
+- A topic's **name** is its title in lowercase with single spaces. No two topics
+  share one, so a name said twice is one topic. It is not the topic's identity:
+  the eid is the entity's own.
+- The **cover** is its `doc{title, body}` ([@yaks/doc](../doc)): the title and a
+  line or two saying what belongs under it, which is what a reader sees in a
+  list and decides by.
+- The **contents** are its `content{body}` ([@yaks/tools](../tools)): what is
   understood about the subject, written as one document.
+- A topic **holds** what it has a `contains` edge to: a subtopic, or any other
+  entity, such as a memory or a package.
 
 Its edges are these relations:
 
-| Relation              | Package                   | Means                                                                |
-| --------------------- | ------------------------- | -------------------------------------------------------------------- |
-| `contains`            | [@yaks/task](../task)     | what it holds: a subtopic, or any other entity (a memory, a package) |
-| `requires`            | [@yaks/task](../task)     | a topic to understand first                                          |
-| `reads`, `references` | [@yaks/kernel](../kernel) | related things, listed but not held                                  |
-| `cites{hash}`         | [@yaks/kernel](../kernel) | its sources: verbatim words, sessions, entries, memories             |
-| `is_a`                | this package              | what it is: Locust Grove `is_a` Organization                         |
+| Relation              | Package                   | Means                                                    |
+| --------------------- | ------------------------- | -------------------------------------------------------- |
+| `contains`            | [@yaks/task](../task)     | what it holds                                            |
+| `requires`            | [@yaks/task](../task)     | a topic to understand first                              |
+| `reads`, `references` | [@yaks/kernel](../kernel) | related things, listed but not held                      |
+| `cites{hash}`         | [@yaks/kernel](../kernel) | its sources: verbatim words, sessions, entries, memories |
+| `is_a`                | this package              | what it is: Locust Grove `is_a` Organization             |
 
 `is_a` runs from a topic to a category, and a category is a topic like any other
 (Organization, Church, Customer). It is only a link to follow and query,
 `.is_a->Q-12` or `.is_a.edge.to=…`: nothing is inherited, and neither end must
 carry anything.
+
+## Install
+
+```sh
+deno add jsr:@yaks/topic
+```
+
+## A complete example
+
+This makes two topics, puts one under the other, finds one, and reads the
+markdown a session opened on it starts from. `runs()` of `@yaks/topic/tools` is
+the implementation behind each [tool](#the-tools); a server calls it for you.
+
+```ts
+import { type Bundle, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { docDoc } from '@yaks/doc/vocab'
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { taskDoc } from '@yaks/task/vocab'
+import { sessionDoc } from '@yaks/session/vocab'
+import { topicDoc } from '@yaks/topic/vocab'
+import { runs } from '@yaks/topic/tools'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab(
+  [edgeDoc, docDoc, taskDoc, sessionDoc, topicDoc],
+  [edgeKeywords],
+)
+let g = graph({ storage: ram(vocab), vocab, plugins: [edges(vocab)] })
+let tools = runs()
+let call = async (name: string, args: Record<string, unknown>) =>
+  await tools[name]!(
+    { entity: { eid: 'c1' }, call: { args } },
+    g,
+  ) as Bundle[]
+let make = async (name: string, body: string) =>
+  (await g.apply(await call('topic_new', { name, body })))[0].entity.eid
+
+let data = await make('Data model', 'How data is shaped.')
+let ids = await make('Naming', 'What names a thing.')
+await g.apply(await call('topic_add', { topic: data, ids: [ids] }))
+
+let [found] = await call('topic_find', { said: 'data models' })
+equal(found.topic, { name: 'data model' })
+
+let [read] = await call('topic_read', { topic: data })
+let said = (read.content as { body: string }).body
+equal(said.includes('How data is shaped.'), true)
+equal(said.includes('Naming'), true)
+
+// A second topic on one subject is refused.
+let refused = await make('data', 'Records.').catch((e) => e.message)
+equal(refused.startsWith('data names the subject of'), true)
+```
+
+## Names and words
+
+`named` folds a title to a name. `overlaps` says whether two names name one
+subject by their words, which `topic_new` refuses. A topic is **found** by what
+somebody says (`fits`): each word said starts one of the topic's words (its
+name's, title's and cover's, which `about` joins), as it is typed, or shares its
+stem with one, so "data modeling" finds data model and "tests" finds testing.
+`found({ near })` is the query that reads every topic, ranked by meaning to
+`near` or else in order of name.
+
+```ts
+import { about, fits, found, named, overlaps } from '@yaks/topic'
+import { equal } from '@yaks/testing'
+
+equal(named('  Data   Model '), 'data model')
+equal(overlaps('economic market design', 'market design'), true)
+equal(overlaps('ui design', 'cover design'), false)
+equal(fits('Data Modeling', 'data model'), true)
+equal(
+  about({
+    entity: { eid: 'q' },
+    topic: { name: 'ids' },
+    doc: { title: 'Ids' },
+  }),
+  'ids Ids',
+)
+equal(`${found({ near: 'T-9' })}`.startsWith('.near=T-9&.topic'), true)
+```
 
 ## Naming a topic in prose
 
@@ -47,6 +140,45 @@ as written. Code keeps its brackets literal. The grammar is @yaks/markdown's
 (`topicNames`, `linked`), and a reader sees the link drawn with the topic's id,
 `[Locust Grove](Q-12)`.
 
+`plugins({ vocab })` of `@yaks/topic/graph` is that plugin. It also folds every
+`topic.name` a write carries, so a name typed in any case or spacing, through
+any door, is the one topic's:
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { docDoc } from '@yaks/doc/vocab'
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
+import { sessionDoc } from '@yaks/session/vocab'
+import { topicDoc } from '@yaks/topic/vocab'
+import { plugins } from '@yaks/topic/graph'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab(
+  [edgeDoc, kernelDoc, docDoc, sessionDoc, topicDoc],
+  [edgeKeywords, kernelKeywords],
+)
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [edges(vocab), ...plugins({ vocab })],
+})
+
+await g.apply([
+  { entity: { eid: 'n1' }, doc: { body: 'Visit [[Locust  Grove]].' } },
+])
+let [grove] = await g.read('.topic')
+equal(grove.topic, { name: 'locust grove' })
+let [note] = await g.get(['n1'])
+equal(
+  note.doc,
+  { body: `Visit [Locust  Grove](${grove.entity.eid}).` },
+)
+equal((await g.read('.references&?edge')).length, 1)
+```
+
 Beliefs ([@yaks/memory](../memory)) are about topics (`belief{scope, about}`): a
 memory marks what was said, a belief concludes something from memories and cites
 them, and a topic's contents are written from its beliefs and cite them. So a
@@ -54,16 +186,17 @@ reader goes cover, contents, sources, and down the tree.
 
 ## A topic as a session's context
 
-A session can be **opened on a topic**: this package adds `topic` to
-[@yaks/session](../session)'s `session`, the topic it was opened on, beside the
-persona it wears. Such a session wears one persona, the **oracle** (`ORACLE`, a
-persona at an eid every graph derives alike), unless whoever opened it named
-another, and each of its asks is told the topic's tree as it reads then,
-compiled into one markdown document after the persona's text (@yaks/harness
-`wear`). No persona is made or kept per topic: the topic tree is the one tree to
-maintain, and the oracle is what every topic session hears.
+A [session](../session) can be **opened on a topic**: this package adds `topic`
+to the session's `session` component, the topic it was opened on, beside the
+[persona](../persona) it wears. Such a session wears one persona, the **oracle**
+(`ORACLE`, a persona at an eid every graph derives alike), unless whoever opened
+it named another, and each of its asks is told the topic's tree as it reads
+then, compiled into one markdown document after the persona's text
+(@yaks/harness `wear`). No persona is made or kept per topic: the topic tree is
+the one tree to maintain, and the oracle is what every topic session hears.
 
-The tree a topic compiles to (`gather` reads it, `compile` writes it):
+The **topic tree** is what that markdown holds (`gather` reads it, `compile`
+writes it):
 
 - where it sits: each topic containing it, up to the roots, by its cover;
 - the topic: its cover, its contents, and the `$was` token of its contents, so a
@@ -113,34 +246,10 @@ Doors that open one: `yak session new --topic Q-9 "…"` and `session_new` with
 `topic` ([@yaks/harness](../harness)); in a browser, the Ask part of a topic's
 page; and `yak topic read Q-9` prints what such a session is given.
 
-## Install
-
-```sh
-deno add jsr:@yaks/topic
-```
-
-## Use
-
-```ts
-import { fits, named, overlaps } from '@yaks/topic'
-import { equal } from '@yaks/testing'
-
-equal(named('  Data   Model '), 'data model')
-equal(overlaps('economic market design', 'market design'), true)
-equal(overlaps('ui design', 'cover design'), false)
-equal(fits('Data Modeling', 'data model'), true)
-```
-
-A topic is **found** by what somebody says (`fits`): each word said starts one
-of the topic's words (its name's, title's and cover's), as it is typed, or
-shares its stem with one, so "data modeling" finds data model and "tests" finds
-testing.
-
 ## The tools
 
-`@yaks/topic/tools` exports `runs()`, the implementations behind the four tools
-`vocab.json` declares (`yak topic find`, `yak topic new`, `yak topic add`,
-`yak topic read`, and each over `/mcp`):
+`vocab.json` declares four tools, which `runs()` of `@yaks/topic/tools`
+implements. Each is a `yak` command and an MCP tool at `/mcp`:
 
 ```sh
 yak topic find model
@@ -181,11 +290,27 @@ things under it.
 library's catalogue: the shelves on one side, the topic opened on the other.
 
 The **shelves** are every topic as a tree: the topics no topic contains at the
-top, each over the topics it contains, each level by title (`shelves`, pure).
-Over them a field finds a topic by what is typed, narrowing the shelves to the
-topics it finds under the topics holding them; Enter opens the first, and Escape
-clears it. What is typed there is the person's draft, through the UX host's
-`drafts` (@yaks/ux).
+top, each over the topics it contains, each level by title. Over them a field
+finds a topic by what is typed, narrowing the shelves to the topics it finds
+under the topics holding them; Enter opens the first, and Escape clears it. What
+is typed there is the person's draft, through the UX host's `drafts` (@yaks/ux).
+
+`shelves(topics, edges)` builds that tree from the topics and the `contains`
+edges among them, and `within(shelves, said)` narrows it to what was said. Both
+are pure:
+
+```ts
+import { shelves, within } from '@yaks/topic'
+import { equal } from '@yaks/testing'
+
+let topic = (eid: string) => ({ entity: { eid }, doc: { title: eid } })
+let all = shelves([topic('git'), topic('data'), topic('ids')], [
+  { entity: { eid: 'e1' }, edge: { from: 'data', to: 'ids' }, contains: {} },
+])
+equal(all.map((s) => s.topic.entity.eid), ['data', 'git'])
+equal(all[0].under.map((s) => s.topic.entity.eid), ['ids'])
+equal(within(all, 'git').map((s) => s.topic.entity.eid), ['git'])
+```
 
 The sidebar offers them as **Topics** (`destinations`), at `/?page=topics`:
 every topic with its cover (`Topics.Page`). A topic opens on its page, the
@@ -217,7 +342,7 @@ its own path without walking it, and links to the rest past `DEPTH` levels.
 
 ## A topic's share of the week
 
-A topic can be given a share: `attended{share}`, the part, 0 to 1, of each
+A topic can be given a **share**: `attended{share}`, the part, 0 to 1, of each
 plan's week (@yaks/model's `rate_limit`) that work for it may use. Work for a
 topic is the session opened on it and every session that one started. Any topic
 can have one, a project as much as a subject.
@@ -231,6 +356,9 @@ line for each topic with a share ([@yaks/spend](../spend)).
 
 A share refuses nothing. A session reads it beside how much of the week is gone
 and paces itself.
+
+`kept`, `holder` (the topic a topic's work is charged to) and `above` are pure;
+`shares(g)` reads a graph's shares and how its topics nest.
 
 ```ts
 import { above, holder, kept } from '@yaks/topic/share'
@@ -246,30 +374,23 @@ equal([holder(shares, 'site'), above(shares, 'grove')], ['grove', 'pilots'])
 
 ## Exports
 
-The root exports `topicDoc`, `named` (a title folded to a topic's name), `HOLDS`
-(the relation a topic holds things by, `contains`), `overlaps` (whether two
-names share a subject by their words), `fits` (whether what was said finds a
-topic's words), `about` (a topic's words: name, title and cover), `found` (the
-query that reads every topic), `shelves` and `within` (the topics as a tree, and
-that tree narrowed to what was said), `gather` and `compile` (a topic's tree as
-read, and as the markdown a session opened on it starts from), `cut` (a body cut
-at a paragraph), `ORACLE` (the persona a topic session wears), and the constants
-`TOPIC`, `FIND`, `TOPICS`, `CUT`, `BUDGET`, `LEVELS`, `LINES` and `GIST`.
-`@yaks/topic/vocab` exports `topicDoc` and `docs: [topicDoc]` for schema
-loaders. `@yaks/topic/graph` exports `plugins()`, whose `normalize` hook folds
-every `topic.name` a write carries with `named`, so a name typed in any case or
-spacing, through any door, is the one topic's. `@yaks/topic/share` exports
-`SHARE` (the component's name), `shares` (a graph's shares and how its topics
-nest), `above`, `holder` and `kept`. `@yaks/topic/views` exports
-`inspectViews()`, which loads the shelves, the page, the tree and the tile;
-`tabs`, the two tabs a topic wears; `destinations`, the Topics page the sidebar
-offers; and `icons`, the glyph it wears.
+| Import              | What it exports                                                                                                                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/topic`       | `named`, `overlaps`, `fits`, `about`, `found`, `shelves`, `within`, `gather`, `compile`, `cut`, `ORACLE`, `topicDoc`, and `TOPIC`, `HOLDS`, `FIND`, `TOPICS`, `CUT`, `BUDGET`, `LEVELS`, `LINES`, `GIST` |
+| `@yaks/topic/vocab` | `topicDoc`, `docs` and `description`, for schema loaders                                                                                                                                                 |
+| `@yaks/topic/graph` | `plugins()`, the [`[[Name]]` and name-folding plugin](#naming-a-topic-in-prose)                                                                                                                          |
+| `@yaks/topic/tools` | `runs()`, [the tools](#the-tools)                                                                                                                                                                        |
+| `@yaks/topic/share` | `shares`, `above`, `holder`, `kept`, and `SHARE`, the component's name                                                                                                                                   |
+| `@yaks/topic/views` | `inspectViews()`, `tabs`, `destinations` and `icons`, [the views](#the-views)                                                                                                                            |
 
-## Compatibility
+## Limits
 
-Pure TypeScript with no platform API, so it runs in a browser, on Deno and on
-Node. The tools need a configured graph, and `near` a vector index. The views
-are Preact components a host mounts through @yaks/inspect's contract.
+The vocabulary and the pure functions use no platform API, so they run in a
+browser, on Deno and on Node. The tools need a configured graph, and `near` a
+vector index ([@yaks/embedding](../embedding)). The views are Preact components
+a host mounts through [@yaks/inspect](../inspect). Beliefs about a topic are
+[@yaks/memory](../memory)'s, and how much of a share is used is
+[@yaks/spend](../spend)'s.
 
 ## License
 
