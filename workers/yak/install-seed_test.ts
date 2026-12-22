@@ -16,6 +16,8 @@ let k = await kernel()
 let publisher = connector(k, (await signIn(k)).cookie)
 let name = unique('seeded-notes')
 let fixed = crypto.randomUUID()
+let sample = { title: 'Sample notebook' }
+let fixedSample = { title: 'Fixed sample' }
 await publisher.tool('app_new', { slug: 'notes', title: 'Notes' })
 await publisher.tool('app_files', {
   app: 'notes',
@@ -29,24 +31,36 @@ await publisher.tool('app_files', {
       path: 'seed.json',
       content: JSON.stringify([{
         entity: { eid: '$sample' },
-        notebook: { title: 'Sample notebook' },
+        doc: sample,
+        notebook: sample,
       }, {
         entity: { eid: fixed },
-        notebook: { title: 'Fixed sample' },
+        doc: fixedSample,
+        notebook: fixedSample,
       }]),
     },
   ],
 })
 await publisher.tool('app_deploy', { app: 'notes' })
 await publisher.tool('app_publish', { app: 'notes', name })
+let notebooks = (as: typeof publisher, app: string) =>
+  as.tool('graph_query', { app, q: '.notebook ?doc' }).then(JSON.parse)
+let source = await notebooks(publisher, 'notes')
+let beside = await publisher.tool('app_install', { name, as: 'beside' })
+let sourceAfter = await notebooks(publisher, 'notes')
+// A doc-only query does not follow uses: it checks for halves in the copy.
+let halves = await publisher.tool('graph_query', {
+  app: 'beside',
+  q: '.doc.title="Sample notebook","Fixed sample"',
+}).then(JSON.parse)
 await reviewed(k, name)
 let person = await signIn(k)
 let installer = connector(k, person.cookie)
 await installer.tool('app_install', { name })
-let rows = (app = 'notes') =>
-  installer.tool('graph_query', { app, q: '.notebook' }).then(JSON.parse)
+let rows = (app = 'notes') => notebooks(installer, app)
+let crossSpace = await rows()
 let first =
-  (await rows()).find((r: { entity: { eid: string } }) => r.entity.eid != fixed)
+  crossSpace.find((r: { entity: { eid: string } }) => r.entity.eid != fixed)
     .entity.eid
 await installer.tool('graph_apply', {
   app: 'notes',
@@ -129,6 +143,24 @@ await k.stop()
 
 let titles = (rows: { notebook: { title: string } }[]) =>
   rows.map((r) => r.notebook.title).sort()
+
+test('installing beside the source leaves mixed seed rows whole in the source', () => {
+  assertStringIncludes(beside, 'uses: notebook from notes')
+  assertEquals(sourceAfter, source)
+  assertEquals(halves, [])
+})
+
+test('an install in another space seeds both components of each row', () => {
+  assertEquals(
+    crossSpace.map((
+      { doc, notebook }: { doc: unknown; notebook: unknown },
+    ) => ({
+      doc,
+      notebook,
+    })),
+    [sample, fixedSample].map((row) => ({ doc: row, notebook: row })),
+  )
+})
 
 test('a second install seeds nothing into the app whose words it uses', () => {
   assertStringIncludes(second, 'seed left 2 entities to notes')
