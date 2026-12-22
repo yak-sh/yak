@@ -141,8 +141,8 @@ line comes first.
 The parser emits plain scalars; the compiler reads them by the property's type.
 
 - **Times:** `YYYY-MM-DD`, `today`, `yesterday`, `'1 hour ago'`, `'in 5m'`, or
-  an ISO instant. A bare ISO day spans that local day. `.task .created.at=today`
-  is today's tasks; `>` and `<` compare against the span
+  an ISO instant, which is UTC when it names no zone. A bare ISO day spans that
+  local day. `.task .created.at=today` is today's tasks; `>` and `<` compare against the span
   (packages/query/time.ts).
 - **References:** a human id or eid, `.filed.project=P-1`.
 - **Computed properties** filter like stored ones: `.task.status=wip`, from the

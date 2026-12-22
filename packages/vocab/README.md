@@ -808,8 +808,9 @@ written: a query's time literal and a tool's `date` or `date-time` argument.
 `timeSpan(text, now?)` gives the span a phrase names, or null for text that is
 no time: `today`, `last week`, `1 hour ago` (or `1-hour-ago`), `in 5m`, `9am`,
 `9am tomorrow`, or an ISO date or timestamp. `timeInstant()` takes the moment a
-phrase names, or its start. Day boundaries use the runtime's local time zone.
-What a comparison against a phrase asks of a stamp is @yaks/query's
+phrase names, or its start. Day boundaries and clock times use the runtime's
+local time zone. A timestamp with no zone (`2026-07-25T09:00`) is UTC. What a
+comparison against a phrase asks of a stamp is @yaks/query's
 ([Time literals](../query/README.md#time-literals)), which re-exports these.
 
 ## Tools

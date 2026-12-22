@@ -260,7 +260,8 @@ The phrases:
     in 2 days                 after 8h
     9am   9:30pm   14:00   noon   midnight   9am tomorrow
     2026-07-04                a whole day
-    2026-07-25T09:00          a minute; with seconds, a second
+    2026-07-25T09:00          a minute, UTC unless it names a zone; with
+                              seconds, a second
 
 Whitespace separates predicates, so join a phrase with `-` or `_`, or quote it:
 

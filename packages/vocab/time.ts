@@ -10,7 +10,8 @@
 //
 // Day boundaries belong to the evaluator: a browser and a server each read the
 // clock in their own local zone, so the phrase stays authored (`today` must
-// advance tomorrow) and `now` rides in as a parameter tests can fix.
+// advance tomorrow) and `now` rides in as a parameter tests can fix. An ISO
+// date-time with no zone is the exception: it is UTC everywhere.
 
 // `at` is the moment a phrase names when it names one rather than a stretch
 // (`now`, `1 hour ago`, `in 5m`); its span then runs between now and that
@@ -80,18 +81,24 @@ export let timeSpan = (s: string, now: number = Date.now()): Span | null => {
     /^(\d{4})-(\d{2})-(\d{2})(?:[t ](\d{2}):(\d{2})(?::(\d{2}))?(\.\d+)?(z|[+-]\d{2}:?\d{2})?)?$/,
   )
   if (iso) {
-    let [, y, mo, dd, hh, mi, ss, , zone] = iso
+    let [, y, mo, dd, hh, mi, ss, frac, zone] = iso
     if (!hh) {
       return {
         start: +new Date(+y, +mo - 1, +dd),
         end: +new Date(+y, +mo - 1, +dd + 1),
       }
     }
-    // A named zone belongs to the timestamp; a moment with no zone is local,
-    // like every other day boundary in this format.
-    let start = zone
-      ? Date.parse(s.trim())
-      : +new Date(+y, +mo - 1, +dd, +hh, +mi, +(ss ?? 0))
+    // A named zone belongs to the timestamp. A stamp with no zone is UTC, as
+    // stored stamps are, so it names one instant on every machine.
+    let start = zone ? Date.parse(s.trim()) : Date.UTC(
+      +y,
+      +mo - 1,
+      +dd,
+      +hh,
+      +mi,
+      +(ss ?? 0),
+      +`${frac ?? '.'}000`.slice(1, 4),
+    )
     return { start, end: start + (ss ? 1000 : 60_000) }
   }
   let t = raw.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ')

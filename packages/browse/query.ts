@@ -38,7 +38,7 @@
 // minute|hour|day|week|month|year, "5 minutes ago", "in 2 days" (short
 // units too: in 60m, after 8h), a clock time on today or a named day
 // (9am, 9:30pm, 14:00, noon, "9am tomorrow"), a date, or a full stamp
-// (2026-07-25T09:00) — with '-'/'_' glue where quoting is awkward:
+// (2026-07-25T09:00, UTC unless it names a zone) — with '-'/'_' glue where quoting is awkward:
 // 1-hour-ago. A phrase names a
 // RANGE and the op picks its edge: = within, >= from its start, <= until
 // its end, > strictly after, < strictly before. So .updated.at=today is

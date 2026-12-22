@@ -573,8 +573,9 @@ A **time literal** is text recognized by `timeSpan()` (@yaks/vocab's
 tool's `date` and `date-time` arguments are read in too), such as `today`,
 `1 hour ago`, `in 5m`, `9am`, or an ISO date or timestamp. A **span** has
 `start` and `end` in epoch milliseconds and an optional `at` for the moment
-named by a relative time literal. Day boundaries use the runtime's local time
-zone; a timestamp with a zone uses that zone. Pass `now` to fix the clock.
+named by a relative time literal. Day boundaries and clock times use the
+runtime's local time zone. A timestamp with a zone uses that zone, and one with
+no zone (`2026-07-25T09:00`) is UTC. Pass `now` to fix the clock.
 
 The parser emits scalars even for `today`; only a vocabulary-aware compiler can
 decide that a property holds time. `time()` builds an explicit time value.

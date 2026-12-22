@@ -116,7 +116,11 @@ let spans: [string, number, number, number?][] = [
   ['tomorrow 9am', at(2026, 6, 16, 9), at(2026, 6, 16, 10)],
   ['9am yesterday', at(2026, 6, 14, 9), at(2026, 6, 14, 10)],
   // an ISO stamp is that moment, its precision wide
-  ['2026-07-25T09:00', at(2026, 6, 25, 9), at(2026, 6, 25, 9, 1)],
+  [
+    '2026-07-25T09:00',
+    Date.parse('2026-07-25T09:00Z'),
+    Date.parse('2026-07-25T09:01Z'),
+  ],
 ]
 for (let [phrase, start, end, moment] of spans) {
   // Only a phrase naming a moment carries it.
@@ -131,6 +135,11 @@ test('span: a zoned stamp keeps its own zone', () =>
     start: Date.parse('2026-07-25T09:00:00.000Z'),
     end: Date.parse('2026-07-25T09:00:00.000Z') + 1000,
   }))
+test('span: a stamp with no zone is the same stamp in UTC', () => {
+  for (let s of ['2026-07-25T09:00', '2026-07-25 09:00:30.5']) {
+    assertEquals(timeSpan(s, THEN), timeSpan(`${s}Z`, THEN))
+  }
+})
 test('span: not phrases', () => {
   for (let s of ['Ops', 'open', '1..3', 'a,b', '', 'todayish', '25:00']) {
     assertEquals(timeSpan(s, THEN), null)
@@ -147,7 +156,7 @@ let moments: [string, number][] = [
   ['8pm', at(2026, 6, 15, 20)],
   ['9am tomorrow', at(2026, 6, 16, 9)],
   ['tomorrow', at(2026, 6, 16)],
-  ['2026-07-25T09:00', at(2026, 6, 25, 9)],
+  ['2026-07-25 09:00:30', Date.parse('2026-07-25T09:00:30Z')],
   ['5 minutes ago', THEN - 300_000], // a past ask is past, not rolled
   ['now', THEN],
 ]

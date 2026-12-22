@@ -96,7 +96,8 @@ Operators — ${OPERATORS.map(row).join('; ')}.
 A time-typed property takes time phrases: today, yesterday, tomorrow, now,
 this|last|next minute|hour|day|week|month|year, '5 minutes ago', 'in 2 days'
 (or 'in 60m', 'after 8h'), clock times (9am, 9:30pm, 14:00, noon, '9am
-tomorrow'), a date, and a full stamp ('2026-07-25T09:00'). A phrase is a
+tomorrow'), a date, and a full stamp ('2026-07-25T09:00', UTC unless it names a
+zone). A phrase is a
 RANGE: = within it, >= from its start, <= to its end
 ('.updated.at>="1 hour ago"'; glue with - where quoting is hard: 1-hour-ago).
 A component name alone tests presence: '.comp' wears it, '!comp' does not,

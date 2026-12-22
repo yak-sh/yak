@@ -788,7 +788,7 @@ export let commands: Record<string, Command> = {
       let at = timeInstant(when)
       if (at == null) {
         throw new Error(
-          `wake: when is "${when}"? (in 60m, 9am tomorrow, 2026-07-25T09:00)`,
+          `wake: when is "${when}"? (in 60m, 9am tomorrow, 2026-07-25T09:00Z)`,
         )
       }
       let about = last ?? (ctx.eid ? g.find(ctx.eid) : undefined)
