@@ -3,9 +3,9 @@ name: yaks-app
 description: >
   Use for yaks.app platform code (its packages and workers/yak), kernel Workers,
   stores, app vocab/rows, platform words, connector tools/prompts/guides, space
-  spending, or building and fixing yaks apps. For changes to a hosted app, start its space's Operator on the box.
-  Shapes are vocabulary; migrations are data-migration; pricing is
-  yaks-app-business.
+  spending, or building and fixing yaks apps. For changes to a hosted app, start
+  its space's Operator on the box. Shapes are vocabulary; migrations are
+  data-migration; pricing is yaks-app-business.
 ---
 
 # The yaks.app platform
@@ -668,6 +668,7 @@ from that:
 - **Access fails closed.** A missing or unknown mode reads as private
   (packages/member/words.ts `mode()`), and the directory reports an app row with
   none. A default that opens something is a leak waiting for a stale row.
+- **Finding a screenshot's source.** A screenshot names a person's conversation, and the search for it stays inside that person's own spaces: list the spaces they are a member of (`member` rows with `member.person` set to them), search those, and stop at the first match. Never read another person's conversation or store to find it, even when a wider search would be quicker.
 - **An agent is an actor of its own** (M-31958). A connector's token or the
   CLI's grant is held by an agent writing for the person (mcp.ts sets `agent`,
   the client's name), so the apps it makes and the deploys it puts live are
