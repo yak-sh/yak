@@ -814,7 +814,9 @@ test('every public page hands a stranger sign-in, never /connect', () => {
   }
   let doors = [...parsed('index.html').querySelectorAll('main a.Button-go')]
     .map((a) => a.getAttribute('href'))
+  // The feature tabs end with a way back to the hero's box, on this page.
   assertEquals(doors, [
+    '#say',
     '/login',
     GET_PLAN,
     GET_PLAN,

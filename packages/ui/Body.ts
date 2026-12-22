@@ -84,6 +84,10 @@ export let sheet = (c: Colors): Sheet => ({
   Body_Ref: { fg: c.link, underline: false },
 })
 
+// A small picture, drawn here, so the guide loads nothing.
+let PICTURE =
+  'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%2250%22/%3E'
+
 /** A body of two paragraphs and a quote, and a short one. */
 export let specimens = (): Specimen[] => [
   [
@@ -125,6 +129,7 @@ export let specimens = (): Specimen[] => [
       { mod: 'flow' },
       h(Body.Heading, { as: 'h4', mod: '4' }, 'Packing list'),
       h(Body.Paragraph, {}, 'Bring these supplies.'),
+      h(Body.Image, { src: PICTURE, alt: 'A water bottle' }),
       h(Body.Unordered, {}, h(Body.Item, {}, 'Water')),
       h(Body.Ordered, {}, h(Body.Item, {}, 'Check the weather.')),
       h(
