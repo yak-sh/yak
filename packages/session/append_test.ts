@@ -5,6 +5,8 @@ import { sessionTools } from './children.ts'
 import { locked, pages, seed, store } from './testing.ts'
 import { transcript } from './react.ts'
 import { project } from './project.ts'
+import { human } from '@yaks/id'
+import { ids } from '@yaks/id/graph'
 import { type Bundle, type Comp, graph, Refused, status } from '@yaks/graph'
 
 let positions = (rows: Bundle[]) => rows.map((b) => (b.entry as Comp).seq)
@@ -159,6 +161,45 @@ test('notice tool admits passive context without callers supplying sequence', as
   let rows = await transcript(g, 's')
   assertEquals(positions(rows), [1])
   assertEquals(rows[0].notice, {})
+})
+
+test('notice takes a session by its S- number, as every door does', async () => {
+  let g = graph({
+    storage: store(),
+    vocab: pages,
+    plugins: [
+      ids(pages),
+      { name: 'entry allocation', hooks: { precondition: sequencing } },
+    ],
+  })
+  await g.apply([
+    { entity: { eid: 's' }, session: {} },
+    { entity: { eid: 'peer' }, session: {} },
+    { entity: { eid: 'h' }, session: { id: 'harness-run' } },
+  ])
+  let [target] = await g.get(['s'], ['entity'])
+  let name = human(pages)(target)
+  assertEquals(/^S-\d+$/.test(name), true)
+  let tool = sessionTools(g).find((t) => t.name == 'notice')!
+  let context = {
+    session: 'peer',
+    call: { entity: { eid: 'tool-call' } },
+    entries: [],
+  }
+  await tool.run({ session: name, body: 'by number' }, context)
+  await tool.run({ session: 'harness-run', body: 'by harness id' }, context)
+  let rows = await transcript(g, 's')
+  assertEquals(project(rows, rows, new Map()), [
+    { kind: 'user', text: 'From session peer:\nby number' },
+  ])
+  assertEquals((await transcript(g, 'h')).length, 1)
+  await assertRejects(
+    async () => {
+      await tool.run({ session: 'S-999999', body: 'lost' }, context)
+    },
+    Refused,
+    'S-999999 names nothing',
+  )
 })
 
 for (let sender of ['parent', 'helper', 'peer', 'recipient']) {

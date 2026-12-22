@@ -31,6 +31,7 @@ import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
 import { coldFork, forkMark, forkRequest } from './fork.ts'
 import { contextTools } from './context-management.ts'
+import { sessionFor } from './who.ts'
 
 export type ChildLimits = {
   /** Defaults for user-created tasks, resolved before durable queue admission. */
@@ -612,7 +613,11 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
     parameters: {
       type: 'object',
       properties: {
-        session: { type: 'string' },
+        session: {
+          type: 'string',
+          description:
+            'the session it goes to: its S- number, eid or harness id',
+        },
         body: { type: 'string' },
         eid: {
           type: 'string',
@@ -623,11 +628,13 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
     },
     run: async (args, context) => {
       let ctx = caller(context)
-      let session = String(args.session)
-      if (!(await row(g, session))?.session) {
-        throw new ToolError('session', 'not a session: ' + session)
+      // Resolve the session as every door does: its S- number, its eid or its
+      // harness id (./who.ts `sessionFor`).
+      let found = await sessionFor(g, String(args.session), ['session.id'])
+      if (!found) {
+        throw new ToolError('session', 'not a session: ' + args.session)
       }
-      let added = await appendEntry(g, session, String(args.body), {
+      let added = await appendEntry(g, found.entity.eid, String(args.body), {
         notice: true,
         from: `session ${ctx.session}`,
         eid: args.eid == null ? undefined : String(args.eid),
