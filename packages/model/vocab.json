@@ -481,6 +481,13 @@
           "format": "date-time",
           "description": "when it can no longer be used"
         },
+        "notify": {
+          "$id": "urn:uuid:9d56eb46-21d9-47b8-a3b9-6a6a28b23efa",
+          "type": "string",
+          "ref": "project",
+          "death": "detach",
+          "description": "the project whose operator should ask for the reset when the account nears its limit"
+        },
         "used_at": {
           "$id": "urn:uuid:bdda67be-e357-46e3-a8bf-162af160daa7",
           "type": "string",

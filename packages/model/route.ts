@@ -337,6 +337,9 @@ export let pace = (
 // reset it holds counts as room.
 const RESERVE = 5
 
+let heldUntil = (resets: string[] | undefined, now: number) =>
+  (resets ?? []).map(Date.parse).filter((expiry) => expiry > now)
+
 /**
  * The points of room the resets an account holds add to its week: 100 for
  * each not expired, until the week is used up, or on a `paced` account until
@@ -362,8 +365,11 @@ export let weeks = (
   now: number,
 ): number =>
   used < 100 - (account.paced ? RESERVE : 0)
-    ? 100 * (account.resets ?? []).filter((r) => Date.parse(r) > now).length
+    ? 100 * heldUntil(account.resets, now).length
     : 0
+
+let inReserve = (a: Account, used: number, now: number) =>
+  !!a.paced && used >= 100 - RESERVE && heldUntil(a.resets, now).length > 0
 
 // The points of the week a plan's limit on one model holds: Claude's cap on
 // Fable is half the week, and a Fable reset gives its share back.
@@ -537,7 +543,9 @@ export let subscriptionRoute = ({
         let own = readings.filter((r) => r.provider == a.plan)
         let week = newestOf(own, a.account, WEEK)
         let hours = newestOf(own, a.account, HOURS)
-        if (!current(week) || spends(week, now)) return []
+        if (
+          !current(week) || spends(week, now) || inReserve(a, week.used, now)
+        ) return []
         let overage = own.filter((r) =>
           r.account == a.account && r.window == WEEK && !r.model &&
           fresh(Date.parse(r.overage_at ?? ''), starts(week))
@@ -663,6 +671,10 @@ export let freed = (
       .filter((r): r is Reading => !!r && spends(r, now))
     if (spent.some((r) => !r.resets)) return undefined
     let week = newestOf(readings, a.account, WEEK)
+    let reserve = week && inReserve(a, week.used, now) && week.resets &&
+        Date.parse(week.resets) > now
+      ? Math.min(Date.parse(week.resets), Math.max(...heldUntil(a.resets, now)))
+      : now
     let paced = (!asked.realtime || a.paced) && week?.resets &&
       !spends(week, now) && Date.parse(week.resets) > now &&
       !weeks(a, week.used, now)
@@ -670,7 +682,12 @@ export let freed = (
     let under = paced
       ? Date.parse(week.resets!) - week.window * 60_000 * (1 - week.used / 100)
       : now
-    return Math.max(now, under, ...spent.map((r) => Date.parse(r.resets!)))
+    return Math.max(
+      now,
+      under,
+      reserve,
+      ...spent.map((r) => Date.parse(r.resets!)),
+    )
   }).filter((t): t is number => t != null)
   if (!times.length) return undefined
   let first = Math.min(...times)
@@ -784,6 +801,9 @@ export let freed = (
  *   under: 83,
  * })
  * equal(freest({ accounts: holding, readings: [week('a', 95), week('b', 50)], now, kept: ['a'] })?.full, true)
+ * // The operator keeps the reserve even if the ordinary pace would permit it.
+ * let nearEnd = Date.parse('2026-11-14T23:55:00Z')
+ * equal(freest({ accounts: holding.slice(0, 1), readings: [week('a', 95, '2026-11-15T00:00:00Z')], now: nearEnd })?.full, true)
  * ```
  */
 export let freest = (
@@ -834,13 +854,15 @@ export let freest = (
       running,
       score: pace.under / 2 - used - running * RUN,
       spent: spent(week, hours),
+      weekUsed: week?.used,
+      reserve: !!week && current(week) && inReserve(a, week.used, now),
       over: pace.under < (asked.continuing && !a.paced ? -TIP : 0) &&
         (!asked.realtime || !!a.paced),
       last: a.last && !pace.more,
       kept: kept.has(a.account) && !pace.more,
     }
   })
-  let open = (w: typeof weighed[0]) => !w.spent && !w.over
+  let open = (w: typeof weighed[0]) => !w.spent && !w.over && !w.reserve
   let spare = weighed.some((w) => !w.kept && open(w))
   let tier = (w: typeof weighed[0]) =>
     !open(w) ? 3 : w.kept && spare ? 2 : w.last ? 1 : 0
@@ -850,6 +872,8 @@ export let freest = (
     `${w.name} ${
       w.spent
         ? `has used ${w.spent.used}% of its ${span(w.spent.window)}`
+        : w.reserve
+        ? `has used ${w.weekUsed}% of its week, leaving the operator’s reserve`
         : w.fresh ??
           `is ${Math.abs(w.under)} points ${w.under < 0 ? 'over' : 'under'} ` +
             `its weekly pace${w.more ? ', counting a held reset' : ''}`
