@@ -747,12 +747,13 @@ the vectors held in memory (`absorb`, `HELD`, `SHARED`, `FOLLOW`, `RESCORE`),
 supporting types such as `Rank`. The `Statements` capability it runs on is
 `@yaks/sql`'s.
 
-| Sub-module export         | Purpose                                                                                                                                                                                        |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/embedding/vocab`   | `embeddingDoc` and `docs`, declaring `vector_check`                                                                                                                                            |
-| `@yaks/embedding/graph`   | `plugins(host)` creates SQL objects; `extend(host, options)` creates the compiler extension; `meaning(host, options)` searches words; `reply(host, options)` answers a new entity's neighbours |
-| `@yaks/embedding/service` | `service(host, options, signal)` sweeps the queue until the signal aborts                                                                                                                      |
-| `@yaks/embedding/tools`   | `runs(host, options)` implements `vector_check`; exports the options type                                                                                                                      |
+| Sub-module export            | Purpose                                                                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/embedding/vocab`      | `embeddingDoc` and `docs`, declaring `vector_check`                                                                                                                                            |
+| `@yaks/embedding/graph`      | `plugins(host)` creates SQL objects; `extend(host, options)` creates the compiler extension; `meaning(host, options)` searches words; `reply(host, options)` answers a new entity's neighbours |
+| `@yaks/embedding/service`    | `service(host, options, signal)` sweeps the queue until the signal aborts                                                                                                                      |
+| `@yaks/embedding/neighbours` | `neighbours(host, options)`, the reply without the SQL factories                                                                                                                               |
+| `@yaks/embedding/tools`      | `runs(host, options)` implements `vector_check`; exports the options type                                                                                                                      |
 
 ## Compatibility
 

@@ -214,6 +214,7 @@ equal(asked, 1)
 | `@yaks/mcp`        | `listing`, `roster`, `rosterVersion`, `rosterLine`: tool definitions, names, and change notices                                          |
 | `@yaks/mcp`        | `inputSchemaOf`, `annotated`, `COMMAND`, `Security`: argument schemas, MCP annotations, command metadata key, and security metadata type |
 | `@yaks/mcp/tools`  | `core`, `inputSchemaOf`, `translated`: the generic tier, argument schemas and former argument names without the protocol                 |
+| `@yaks/mcp/roster` | `rosterVersion`, `rosterLine`, without the server                                                                                        |
 | `@yaks/mcp/skills` | `attachSkills`: scoped prompts, resources and complete Skills manifests                                                                  |
 
 The schema helpers are owned by `@yaks/tools/schema`; MCP re-exports them for

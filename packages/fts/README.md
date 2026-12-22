@@ -470,13 +470,40 @@ differs. For vector similarity ranking, see
 
 ## Exports
 
-The root module is the only export path. It exports field selection (`fields`,
-`grams`, `indexed`, `worded`, `searched`, `indexes`, `indexName`, `gramName`,
-`textName`), DDL and maintenance (`schema`, `heal`, `adopt`), query integration
-(`search`), ranked search (`find`, `hits`), text conversion (`term`, `match`,
-`OPEN`, `CLOSE`), snapshot search (`snapshotSearch`), the substring tail index
-(`pieces`), and their supporting types, including `Field`, `Hit` and
-`SearchOpts`. The `Driver` it runs on is `@yaks/sql`'s.
+The root module exports field selection (`fields`, `grams`, `indexed`, `worded`,
+`searched`, `indexes`, `indexName`, `gramName`, `textName`), DDL and maintenance
+(`schema`, `heal`, `adopt`), query integration (`search`), ranked search
+(`find`, `hits`), text conversion (`term`, `match`, `OPEN`, `CLOSE`), snapshot
+search (`snapshotSearch`), the substring tail index (`pieces`), and their
+supporting types, including `Field`, `Hit` and `SearchOpts`. The `Driver` it
+runs on is `@yaks/sql`'s.
+
+`fields`, `lexicon`, `terms` and `term` are also subpaths (`@yaks/fts/lexicon`),
+which load no SQL.
+
+## Matching without an index
+
+A **lexicon** is the first four letters of each word a store's text holds,
+enough to say that a store cannot match some words without asking it.
+`prepare(query)` from `@yaks/fts/terms` ranks text already in memory: 0 for the
+phrase, 1 for every word, 2 for some and 3 for none.
+
+```ts
+import { admits, joined, lexemes } from '@yaks/fts/lexicon'
+import { prepare } from '@yaks/fts/terms'
+import { equal } from '@yaks/testing'
+
+let lexicon = joined(lexemes('Tomato soup'), [])
+equal([admits(lexicon, 'tom'), admits(lexicon, 'soup bread')], [true, false])
+
+let search = prepare('tomato soup')
+equal(
+  ['Tomato soup', 'Soup of tomato', 'Onion soup', 'Bread'].map((t) =>
+    search.rank(t)
+  ),
+  [0, 1, 2, 3],
+)
+```
 
 ## Compatibility
 
