@@ -799,6 +799,44 @@ test('checking the order during an edit keeps the draft and saves it', () =>
     equal(f.$('[role=status]').textContent, 'Saved.')
   }))
 
+let deleting = await studio(),
+  stuck = await studio(undefined, { delete: 'This book has an open order.' })
+let confirm = '[aria-label="Delete this book"]'
+test('deleting a book asks first, saves what was typed, then shows the shelf', () =>
+  deleting.amid(async () => {
+    let f = deleting
+    await f.opened('a')
+    await f.press('[data-act=discard]')
+    await f.press('[data-act=keep]')
+    equal(f.$(confirm), null)
+    let title = f.$('[name=title]')
+    title.value = 'Typed just before'
+    await f.input(title)
+    await f.press('[data-act=discard]')
+    equal(f.posts, [])
+    await f.press('[data-act=delete]')
+    await tick()
+    equal(f.posts.map((p) => p.name), ['save', 'delete'])
+    equal(f.posts[1].value, { id: 'a' })
+    equal(new URL(f.location.href).pathname, '/studio')
+    equal(f.$('[role=status]').textContent, 'Deleted “Title of a”.')
+    await f.time.advance(500)
+    equal(f.posts.length, 2)
+  }))
+
+test('a book that cannot be deleted stays open and says why', () =>
+  stuck.amid(async () => {
+    let f = stuck
+    await f.opened('a')
+    await f.press('[data-act=discard]')
+    await f.press('[data-act=delete]')
+    equal(
+      f.$(confirm + ' [role=alert]').textContent,
+      'This book has an open order.',
+    )
+    equal(f.$('[name=title]').value, 'Title of a')
+  }))
+
 test('saving photos waits for the upload, attaches to the saved book and only then clears the picker', async () => {
   let sent = {
     draft: crypto.randomUUID(),

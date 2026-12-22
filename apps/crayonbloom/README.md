@@ -72,6 +72,10 @@ edition, or asks for a price after approving in Updates. Expired references must
 be supplied again to redraw. Finished pages remain printable and stay out of the
 public gallery, including gathered copies.
 
+A parent can [delete a book](discard.ts) in the studio. The book, its pages and
+its print approval go to the store's trash, and its photos are deleted. A book
+with an open print order stays until the order has shipped or ended.
+
 A single coloring page skips the sheet and swatch unless it has photos. Puzzles
 use seeded geometry. The [worker](generation.ts) keeps what the workflow hands
 it. Superseded drawings remain in the build history. Older requests already

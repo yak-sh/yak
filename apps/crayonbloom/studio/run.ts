@@ -77,6 +77,7 @@ export let run = async (world: World): Promise<void> => {
     pages,
     idea: '',
     gather: null,
+    discarding: null,
     notice: { text: '' },
   }
   let show = (next: Partial<Studio>) => {
@@ -235,6 +236,7 @@ export let run = async (world: World): Promise<void> => {
   }
   let open = async (idea = '') => {
     let turn = ++opening
+    state = { ...state, discarding: null }
     if (printing) {
       printing()
       printing = undefined
@@ -370,7 +372,7 @@ export let run = async (world: World): Promise<void> => {
   let pollStory = async (id: string) => {
     let result = await request('story', { id })
     if (result.pending) {
-      after(1000, () => pollStory(id).catch(fail))
+      after(1000, () => pollStory(id).catch((e) => pageId === id && fail(e)))
       return
     }
     if (pageId === id) {
@@ -450,12 +452,51 @@ export let run = async (world: World): Promise<void> => {
       show({ book })
     }
   }
+  /** Delete the open book, then show the shelf without it. */
+  let discard = async () => {
+    let id = pageId!, title = book!.doc.title
+    // What was just typed is saved first, so no save outlives the book.
+    if (saving) {
+      unsaved()
+      carry()
+      await save()
+    } else await queued.catch(() => {})
+    await request('delete', { id })
+    // Another book may have been opened while this one was being deleted.
+    if (pageId && pageId !== id) return
+    // Nothing typed or polled for this book outlives it.
+    unsaved()
+    watching?.()
+    watching = undefined
+    printing?.()
+    printing = undefined
+    pageId = book = null
+    show({ preparing: false, notice: { text: `Deleted “${title}”.` } })
+    routes.go('studio', { replace: true })
+  }
   /** Do what a pressed button names in `data-act`. */
   let act = async (button: HTMLButtonElement) => {
     let { act, page, kind } = button.dataset,
       id = pageId!,
       hadPages = pages.length > 0
     let picker = photos?.picker
+    if (act === 'discard' || act === 'keep') {
+      show({ discarding: act === 'discard' ? {} : null })
+      // The pressed button is gone; keyboard focus goes to the safe one.
+      $(act === 'discard' ? '[data-act=keep]' : '[data-act=discard]')
+        ?.focus?.()
+      return
+    }
+    if (act === 'delete') {
+      try {
+        return await discard()
+      } catch (e) {
+        // Said beside the press, not at the top of a long page.
+        return pageId === id
+          ? show({ discarding: { error: said(e) } })
+          : fail(e)
+      }
+    }
     if (
       ['outline', 'draw', 'story', 'prepare', 'photos', 'remove_photos']
         .includes(act!)
@@ -606,7 +647,9 @@ export let run = async (world: World): Promise<void> => {
     if (!button) return
     if (button.dataset.act === 'review') return awaitDecision(opening, 0)
     button.disabled = true
-    if (!['progress', 'cancel'].includes(button.dataset.act!)) unsaved()
+    // These leave the fields as they are, so a pending save still runs.
+    let keeps = ['progress', 'cancel', 'discard', 'keep', 'delete']
+    if (!keeps.includes(button.dataset.act!)) unsaved()
     try {
       await act(button)
     } catch (e) {

@@ -47,3 +47,18 @@ export let settled = (status: string): boolean =>
     'payment_in_progress',
   ]
     .includes(status)
+
+/** Whether nothing more is left to follow: the book has left the printer, or
+ * the order ended without printing it. */
+export let over = (status: string): boolean =>
+  [
+    'shipped',
+    'delivered',
+    'cancelled',
+    'canceled',
+    'refunded',
+    'expired',
+    'payment_lost',
+    'payment_refunded',
+  ]
+    .includes(status)

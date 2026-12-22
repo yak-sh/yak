@@ -55,6 +55,8 @@ export type Studio = {
   gather: Offered[] | null
   chat?: Chat
   preparing?: boolean
+  /** asked to confirm deleting the book, with why it was refused */
+  discarding?: { error?: string } | null
   notice: { text: string; negative?: boolean }
 }
 
@@ -401,6 +403,35 @@ let Consent = ({ book }: { book: Book }) =>
     ),
   )
 
+/** Deleting asks once more, and says any refusal beside the press. */
+let Delete = (
+  { book, discarding }: { book: Book } & Pick<Studio, 'discarding'>,
+) =>
+  discarding
+    ? h(
+      Card,
+      { 'aria-label': 'Delete this book' },
+      h(Card.Title, {}, `Delete “${book.doc.title}”?`),
+      h(
+        Card.Sub,
+        {},
+        'The book, its pages and its photos leave your shelf. You can’t undo this from the studio.',
+      ),
+      discarding.error &&
+        h(Notice, { mod: 'negative', role: 'alert' }, discarding.error),
+      h(
+        Desk.Row,
+        {},
+        press('delete', 'Delete book', { mod: 'danger' }),
+        press('keep', 'Keep it'),
+      ),
+    )
+    : h(
+      Desk.Row,
+      {},
+      press('discard', 'Delete this book', { mod: ['quiet', 'danger'] }),
+    )
+
 /** One book: its idea beside its story, then its pages, its print and
  * whether its artwork may be shared. */
 export let Editor = (s: Studio) =>
@@ -439,6 +470,7 @@ export let Editor = (s: Studio) =>
         h(Leaves, { place: s.place, book: s.book, pages: s.pages }),
       h(Print, { place: s.place, book: s.book, signed: s.signed }),
       s.book && !s.book.photos && h(Consent, { book: s.book }),
+      s.book && h(Delete, { book: s.book, discarding: s.discarding }),
     ),
   )
 

@@ -41,7 +41,8 @@ let sources = ({ book_photos: set }: Book): Record<string, string> =>
   set?.sources ??
     Object.fromEntries((set?.photos ?? []).map((id) => [id, set!.group!]))
 
-let groups = (book: Book) => new Set(Object.values(sources(book)))
+/** The private upload groups a book's photos are kept in. */
+export let photoGroups = (book: Book) => new Set(Object.values(sources(book)))
 
 export let original = async (app: Binding, book: Book, id: string) => {
   let group = sources(book)[id]
@@ -117,7 +118,7 @@ export let changePhotos = async (
       $was: before ? was(book, ['book_photos']) : { book_photos: { '': null } },
     },
   ])
-  for (let group of groups(book)) {
+  for (let group of photoGroups(book)) {
     if (group !== next?.group) await clearPhotos(app, group)
   }
 }
@@ -125,7 +126,7 @@ export let changePhotos = async (
 // Keep the edition's input fingerprint so approval and checkout still match.
 export let finishPhotos = async (db: Store, app: Binding, book: Book) => {
   if (!book.book_photos?.photos?.length) return
-  for (let group of groups(book)) await clearPhotos(app, group)
+  for (let group of photoGroups(book)) await clearPhotos(app, group)
   await db.guarded([...await stopDrawings(db, book), {
     entity: book.entity,
     drawing: null,

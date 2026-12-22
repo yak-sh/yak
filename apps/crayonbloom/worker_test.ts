@@ -1,4 +1,6 @@
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
+import { discard } from './discard.ts'
+import type { Book } from './model.ts'
 import { memory } from '../printbound/storefront_fixture.ts'
 import manifest from './vocab.json' with { type: 'json' }
 import { fetchApp } from './worker.ts'
@@ -51,11 +53,15 @@ let fixture = async () => {
     },
   ])
   let env = { APP: binding, STORE: binding, FILES: binding }
-  let post = (action: string, body: Record<string, unknown> = {}) =>
+  let post = (
+    action: string,
+    body: Record<string, unknown> = {},
+    person = owner,
+  ) =>
     fetchApp(
       new Request('https://crayonbloom.test/studio/' + action, {
         method: 'POST',
-        headers: { 'x-yak-person': owner, 'x-yak-mount': '/' },
+        headers: { 'x-yak-person': person, 'x-yak-mount': '/' },
         body: JSON.stringify({ id: book, ...body }),
       }),
       env,
@@ -84,7 +90,19 @@ let fixture = async () => {
     )
     equal(await response.json(), { asked: true })
   }
-  return { post, answer, drawing, briefed, style, book, page, storybook, glass }
+  return {
+    db,
+    app: binding,
+    post,
+    answer,
+    drawing,
+    briefed,
+    style,
+    book,
+    page,
+    storybook,
+    glass,
+  }
 }
 
 test('only a workflow step may brief the illustrator', async () => {
@@ -192,4 +210,35 @@ test("a refusal reaches an assistant in the worker's own words", async () => {
   let f = await fixture()
   let refused = await f.answer('status', { id: crypto.randomUUID() })
   equal(refused, { error: { message: 'That saved book is not available.' } })
+})
+
+test('a deleted book leaves the shelf with its pages and approval', async () => {
+  let f = await fixture()
+  await f.db.apply([{
+    entity: { eid: crypto.randomUUID() },
+    print_approval: { book: f.book, revision: 'first' },
+  }])
+  equal((await f.post('delete')).status, 200)
+  equal(await f.answer('books'), [])
+  equal(await f.db.query('.coloring_page'), [])
+  equal(await f.db.query('.print_approval'), [])
+  equal((await f.post('status')).status, 403)
+})
+
+test("only the book's owner can delete it", async () => {
+  let f = await fixture()
+  equal((await f.post('delete', {}, crypto.randomUUID())).status, 403)
+  equal((await f.db.query('.coloring_book')).length, 1)
+})
+
+test('a book stays until its print order is over', async () => {
+  let f = await fixture()
+  let [book] = await f.db.query<Book>(`.entity.eid=${f.book}&?coloring_book`)
+  let remove = (status: string) =>
+    discard(f.db, f.app, book, () => Promise.resolve({ status }))
+  await throws(() => remove('in_production'), 'open print order')
+  await throws(() => remove('payment_pending'), 'open print order')
+  equal((await f.db.query('.coloring_book')).length, 1)
+  await remove('Delivered')
+  equal(await f.db.query('.coloring_book'), [])
 })

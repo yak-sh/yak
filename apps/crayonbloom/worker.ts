@@ -14,6 +14,7 @@ import {
   original,
 } from './photos.ts'
 import { APPROVE } from './approve.ts'
+import { discard } from './discard.ts'
 import { drawings } from './drawings.ts'
 import { type Binding, identifier, Refusal, store, was } from '@yaks/store'
 import { who } from '@yaks/store/caller'
@@ -371,19 +372,16 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       let [parent] = await db.query(
         `.entity.eid=${saved.book}&?coloring_book`,
       ) as Book[]
-      if (!parent?.coloring_book) {
-        throw new Refusal('This saved book is not available.', 403)
+      // A deleted book has no page left to print: the job is over.
+      let page = parent?.coloring_book &&
+        (await engine.pages(parent)).find((p) => p.entity.eid === saved.page)
+      if (!page?.artwork || page.artwork.hash !== saved.input) {
+        await db.apply([{ entity: job.entity, call: null, wake: null }])
+        return reply({ superseded: true })
       }
       let owner = {
         person: parent.coloring_book.owner,
         via: parent.coloring_book.via,
-      }
-      let page = (await engine.pages(parent)).find((p) =>
-        p.entity.eid === saved.page
-      )
-      if (!page?.artwork || page.artwork.hash !== saved.input) {
-        await db.apply([{ entity: job.entity, call: null, wake: null }])
-        return reply({ superseded: true })
       }
       let output = await printable(env.APP, runtime, parent, page)
       let bytes = new Uint8Array(await output.arrayBuffer())
@@ -482,6 +480,10 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
       let result = await answer(db, book, value.choice, value.decision)
       if (result.choice === APPROVE) await finishPhotos(db, env.APP, book)
       return reply(result)
+    }
+    if (action === 'delete') {
+      await discard(db, env.APP, book, () => press.progress(book))
+      return reply(null)
     }
     if (action === 'quoting') return reply(await press.quoting(book))
     if (action === 'progress') return reply(await press.progress(book))

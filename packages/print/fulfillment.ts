@@ -4,7 +4,7 @@ import { type Bundle } from '@yaks/graph'
 import { InputError } from './refusal.ts'
 import { type Files, type Print, type Printer, type Receipt } from './lulu.ts'
 
-export { said, settled } from './status.ts'
+export { over, said, settled } from './status.ts'
 
 export type Manifest = {
   revision: string
