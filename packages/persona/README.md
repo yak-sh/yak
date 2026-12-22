@@ -1,123 +1,196 @@
 # @yaks/persona
 
-Define human identities and agent instructions in a graph, and assemble an
-agent's instructions into Markdown. The graph stores `person`, `persona` and
-`skill` components alongside document text and relationships. This package
-supplies their schemas and read/render functions, and writes each project's
-personas and skills into its checkout; it opens no database and starts no agent.
+Who is acting and with what instructions: the people a graph knows, the personas
+an agent runs with, the skills it loads on demand, and a persona rendered as one
+Markdown document. The package writes each project's personas and skills into
+its checkout; it opens no database and starts no agent.
 
 ```sh
 deno add jsr:@yaks/persona
 ```
 
-- `person` — a human being the graph knows, addressable by name.
-- `persona{home, base}` — a set of instructions an agent runs with. The `doc`
-  body on the same entity is the instruction text, `home` is the project it
-  works for, and `base` is the persona it is worn on, which may be kept in
-  another store. The component declares `governed`, meaning it should be
-  associated with a project, so [@yaks/project](../project)'s check reports a
-  persona no project can reach.
-- `skill{invoke, arguments, paths, fork, options}` — instructions an agent loads
-  on demand ([Repository skills](#repository-skills)).
+## Terms
 
-A person identifies a human and a persona contains agent instructions. Keeping
-them apart lets provenance fields such as `created.by` identify the actual
-author. A persona is that author for what its agents write, so its `doc.title`
-is its name as an actor: short, and read after "by" ("by Shep", "by Task Graph
-agent"), never a description. What a session wearing a persona is about is the
-session's, not the persona's: a session opened on a topic
-([@yaks/topic](../topic)) names it as `session.topic` and wears one persona, the
+[Entity, component, bundle](../graph/README.md#data-model) are @yaks/graph's, an
+[edge](../edge) is @yaks/edge's and a [host](../host) is @yaks/host's.
+
+- A **person** is a human being the graph knows (`person{}`), addressable by
+  name.
+- A **persona** is a set of instructions an agent runs with
+  (`persona{home, base}`). The `doc` body on the same entity is the instruction
+  text, **home** is the project it works for, and **base** is the persona it is
+  worn on. The component declares `governed`, so [@yaks/project](../project)'s
+  check reports a persona no project can reach.
+- A **skill** is a set of instructions an agent loads on demand
+  (`skill{invoke, arguments, paths, fork, options}`,
+  [Repository skills](#repository-skills)).
+- To **wear** a persona is to read it and every document it is built from; what
+  comes back is **worn** (`wear`, `Worn`).
+- Its **voice** is the Markdown a worn persona renders as (`voice`).
+- A project's **common persona** is the one the project contains, which every
+  agent there hears; its other personas are **specialists**.
+
+A person is not a persona: keeping them apart lets provenance fields such as
+`created.by` name the actual author. A persona is that author for what its
+agents write, so its `doc.title` is its name as an actor: short, and read after
+"by" ("by Shep", "by Task Graph agent"), never a description. What a session
+wearing a persona is about is the session's, not the persona's: a session opened
+on a [topic](../topic) names it as `session.topic` and wears one persona, the
 oracle, whatever the topic.
 
 ## Rendering a persona
 
-A persona links to the documents it is built from — a `contains` edge for each
-document included in full, a `reads` edge for each one mentioned by id only —
-and those documents, plus the persona's own body, render as a single markdown
-document: what an agent is given at the top of its context.
+A persona links to the documents it is built from: a `contains` edge
+([@yaks/task](../task)'s) for each included in full, a `reads` edge
+([@yaks/kernel](../kernel)'s) for each named only by id and title. Those
+documents and the persona's own body render as one Markdown document, which is
+what an agent is given at the top of its context.
 
-The example creates an in-memory graph and renders one persona. An entity is a
-record with an id; a bundle is a JSON object containing that entity's
-components. Use a persistent storage adapter instead of `ram` to retain these
-records.
+```ts
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { offer, personaDoc, voice, wear } from '@yaks/persona'
+import { ram } from '@yaks/ram'
+import { taskDoc } from '@yaks/task'
+import { equal, ok } from '@yaks/testing'
+import { toolEid } from '@yaks/tools'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab(
+  [docDoc, edgeDoc, kernelDoc, taskDoc, toolsDoc, personaDoc],
+  [edgeKeywords],
+)
+let storage = ram(vocab)
+let g = graph({ storage, vocab })
+await g.apply([
+  {
+    entity: { eid: 'reviewer' },
+    persona: {},
+    doc: { title: 'Code reviewer', body: 'Check changes against the tests.' },
+  },
+  { entity: { eid: 'tone' }, doc: { title: 'Tone', body: 'Be brief.' } },
+  { entity: { eid: 'log' }, doc: { title: 'Release log', body: 'Long.' } },
+  { entity: { eid: toolEid('grep') }, tool: { name: 'grep' } },
+  link('reviewer', 'contains', 'tone'),
+  link('reviewer', 'contains', toolEid('grep')),
+  link('reviewer', 'reads', 'log'),
+])
+
+let worn = ok(await wear(storage, vocab)('reviewer'))
+let text = voice(vocab)(worn)
+equal(text.includes('Check changes against the tests.'), true)
+equal(text.includes('Be brief.'), true)
+// A document it reads is named, not said; a tool it contains is offered.
+equal([text.includes('Release log'), text.includes('Long.')], [true, false])
+equal(offer(worn), ['grep'])
+```
+
+`wear(storage, vocab)(eid)` needs only a storage's `read` and `get` (`Reads`),
+so a page can hand it one answered from what the page holds. It returns
+`undefined` if the entity is missing or is not a persona. A relation the
+composed vocabulary does not declare contributes nothing rather than throwing.
+
+### What the voice holds
+
+- **It is text.** Where it goes (`AGENTS.md` in a repository, the system prompt
+  of a spawned agent, a card in a browser) is the caller's decision.
+- **A proposal is not said.** A document carrying [@yaks/kernel](../kernel)'s
+  `proposed` is left out, by either edge, until a `decided` approves it; a
+  declined one stays out.
+- **A linked entity's words stay where they are.** Its title is `doc.title` and
+  its text is `doc.body`, or `content.body` when that is empty or absent, so a
+  [memory](../memory) marked on a comment or transcript entry renders those
+  words in full. A linked entity needs `doc` or `content`; its kind does not
+  decide whether it is included.
+- **An included persona's documents are included too.** A base persona reaches
+  every persona built on it and nobody copies its text. A persona linked by
+  `reads` is only listed.
+- **A contained tool is offered, not said.** A registered tool
+  ([@yaks/tools](../tools)' `tool{name}`) that a persona contains, or that a
+  persona it includes contains, is in `worn.tools` and never in the text.
+  `offer(worn)` names them, and a native session wearing the persona is offered
+  those tools and no others ([@yaks/harness](../harness)). A persona containing
+  none leaves a session its runner's own tools.
+- **A persona running a project carries its goals.** A persona whose home is a
+  project, other than the project's common persona, carries the open goals
+  ([@yaks/goal](../goal)) of its home, of every project filed under it, and
+  those with no scope, in `worn.goals`. They print as a `## Goals` section
+  before the Reads, one line each: the goal's id and title, then its
+  `goal.measure` if it has one. A goal archived, deleted, or proposed and not
+  approved is not open. A `runs` edge from the persona to another project says
+  it runs that project too.
+
+At each level, documents are ordered by their edge's `ord`, then by entity id;
+those without `ord` come last. Nested personas are read breadth-first for up to
+eight levels, and cycles and repeats are removed. Full inclusion, and a goal's
+line, take precedence over a `reads` mention. The order depends only on the
+graph, so the text changes only when the graph does.
+
+### A base
+
+A persona with `persona.base` says the base first: the base's text and
+documents, then its own, as `fold` says several worn personas as one. An edge
+stays within one graph, so the base is named by its eid, and
+`wear(storage, vocab, bases)` reads it from `bases` (by default the same
+storage). One platform persona can sit under every space's own, read again each
+time it is worn.
 
 ```ts
 import { docDoc } from '@yaks/doc'
 import { graph } from '@yaks/graph'
 import { personaDoc, voice, wear } from '@yaks/persona'
 import { ram } from '@yaks/ram'
+import { equal, ok } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 
 let vocab = loadVocab([docDoc, personaDoc])
-let storage = ram(vocab)
-let g = graph({ storage, vocab })
+let platform = ram(vocab)
+let own = ram(vocab)
+await graph({ storage: platform, vocab }).apply([{
+  entity: { eid: 'operator' },
+  persona: {},
+  doc: { title: 'Operator', body: 'Answer the person.' },
+}])
+await graph({ storage: own, vocab }).apply([{
+  entity: { eid: 'shop' },
+  persona: { base: 'operator' },
+  doc: { title: 'Shop', body: 'Sell bread.' },
+}])
+
+let text = voice(vocab)(ok(await wear(own, vocab, platform)('shop')))
+equal(text.indexOf('Answer the person.') < text.indexOf('Sell bread.'), true)
+```
+
+## The tools
+
+`persona_read` returns a persona's voice by id or name. `persona_sync` writes
+[the persona files](#the-persona-files), and with `check` reports what would
+change instead. `@yaks/persona/tools`' `runs(host)` implements both; a call
+names its persona in `call.args`.
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { personaDoc } from '@yaks/persona'
+import { runs } from '@yaks/persona/tools'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([docDoc, personaDoc])
+let g = graph({ storage: ram(vocab), vocab })
 await g.apply([{
   entity: { eid: 'reviewer' },
   persona: {},
-  doc: { title: 'Code reviewer', body: 'Check changes against the tests.' },
+  doc: { title: 'Reviewer', body: 'Read the diff.' },
 }])
-let worn = await wear(storage, vocab)('reviewer')
-if (worn) console.log(voice(vocab)(worn))
+let call = { entity: { eid: 'c1' }, call: { args: { persona: 'reviewer' } } }
+let [said] = await runs({}).persona_read!(call, g) as { content?: unknown }[]
+equal(String(JSON.stringify(said.content)).includes('Read the diff.'), true)
 ```
-
-`wear(storage, vocab)(eid)` reads a persona by its stored entity id and follows
-its document relationships. It needs only a storage's `read` and `get`
-(`Reads`), so a page can hand it one answered from what the page holds. It
-returns `undefined` if that entity is missing or is not a persona.
-`voice(vocab)(worn)` returns Markdown containing the persona's instructions,
-each included document in full, and a `Reads` list of referenced documents. Load
-@yaks/edge plus the schemas declaring `contains` and `reads` to use those
-relationships. The minimal example has no linked documents.
-
-Rendering behavior:
-
-Seven things this shape decides:
-
-- **It returns text.** Where the document goes — `AGENTS.md` in a repo, the
-  system prompt of a spawned agent, a card in a browser — is the caller's
-  decision. The persona files below are one caller.
-- **A proposal is not said.** A document carrying [@yaks/kernel](../kernel)'s
-  `proposed` is left out, by either edge, until a `decided` approves it; a
-  declined one stays out. Linking a proposal to a persona files it where it
-  belongs without making the persona say it.
-- **A linked entity's words stay where they are.** Its title is `doc.title` and
-  its text is `doc.body`, falling back to `content.body` when the doc body is
-  empty or absent. A [memory](../memory) marked on a comment or transcript entry
-  renders those words in full, just as a memory on a doc does. A linked entity
-  needs `doc` or `content`; its kind does not decide whether it is included.
-- **An included persona's documents are included recursively.** Its instruction
-  text is included like any other document, and the documents it links to are
-  added to the ones this persona links to, so a base persona reaches every
-  persona built on top of it and nobody copies its text. A persona linked by
-  `reads` is only listed by id.
-- **A contained tool is offered, not said.** A registered tool
-  ([@yaks/tools](../tools)' `tool{name}`) that a persona contains, or that a
-  persona it includes contains, is in `worn.tools` and never in its text.
-  `offer(worn)` names them, and a native session wearing the persona is offered
-  those tools and no others ([@yaks/harness](../harness)). A persona containing
-  none leaves a session its runner's own tools. `wearing(g, path, as)` is the
-  persona an agent wears, chosen or common, whatever its files already say.
-- **A base is worn beneath, wherever it is kept.** A persona with `persona.base`
-  is said base first: the base's text and documents, then its own, as `fold`
-  says several personas. An edge stays within one store, so the base is named by
-  its eid, and `wear(storage, vocab, bases)` reads it from `bases` (by default
-  the same storage). That is how one platform persona sits under every space's
-  own, read again each time it is worn, with nothing copied into the spaces.
-- **A persona running a project carries its goals.** A persona whose `home` is a
-  project, other than the persona that project `contains` (which every agent
-  there hears), carries the open goals ([@yaks/goal](../goal)) of its home, of
-  every project filed under it, and those with no scope, in `worn.goals`. They
-  print as a `## Goals` section before the Reads, one line each: the goal's id
-  and title, then its `goal.measure` where it has one. A goal archived, deleted,
-  or proposed and not approved is not open, and leaves the text the next time
-  the persona is worn; the persona files are written again when one moves.
-
-At each nesting level, documents are ordered by their edge's `ord` property,
-then by the target entity id. Missing `ord` values sort last. Nested personas
-are read breadth-first for up to eight levels; cycles and repeated inclusions
-are removed. Full inclusion, and a goal's line, take precedence over a `reads`
-reference. This stable ordering replaces the legacy materializer's time-decaying
-score, which could change output even without a graph write.
 
 ## The persona files
 
@@ -184,18 +257,48 @@ contains: [tone]
 Help.
 ```
 
-`shipped(files, eid)` reads the texts, by file name, into the persona's rows:
-the persona, each document, and a `contains` edge to each in order, or a `reads`
-edge to each it lists under `reads`, named by id and title for an agent to open
-(@yaks/harness `readOpen`). `eid` gives the row a name stands for, so the files
-name no entity. A set without exactly one persona, a document the persona does
-not contain, or a name no file holds is refused. `kept(storage, rows)` is what a
-store still needs written to keep them: each row it does not already hold as the
-files say it, and the removal of each `contains` or `reads` edge the persona has
-there that the files no longer say. It writes nothing where the store already
-agrees. Both take texts rather than a directory, so a host without a filesystem
-is handed them when it is built. yaks.app's Operator is worn on one:
+A **shipped persona** is a persona kept as such files. `shipped(files, eid)`
+reads the texts, by file name, into the persona's rows: the persona, each
+document, and a `contains` edge to each in order, or a `reads` edge to each it
+lists under `reads`, named by id and title for an agent to open (@yaks/harness
+`readOpen`). `eid` gives the row a name stands for, so the files name no entity.
+A set without exactly one persona, a document the persona does not contain, or a
+name no file holds is refused. `kept(storage, rows)` is what a store still needs
+written to keep them: each row it does not already hold as the files say it, and
+the removal of each `contains` or `reads` edge the persona has there that the
+files no longer say. It writes nothing where the store already agrees. Both take
+texts rather than a directory, so a host without a filesystem is handed them
+when it is built. yaks.app's Operator is worn on one:
 `plugins/yaks-app/persona/`, kept in its directory.
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { graph } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
+import { kernelDoc } from '@yaks/kernel'
+import { kept, personaDoc, shipped } from '@yaks/persona'
+import { ram } from '@yaks/ram'
+import { taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab(
+  [docDoc, edgeDoc, kernelDoc, taskDoc, personaDoc],
+  [edgeKeywords],
+)
+let storage = ram(vocab)
+let g = graph({ storage, vocab })
+let rows = shipped({
+  'helper.md':
+    '---\npersona: {}\ndoc:\n  title: Helper\ncontains: [tone]\n---\n\nHelp.\n',
+  'tone.md': '---\ndoc:\n  title: Tone\n---\n\nBe brief.\n',
+}, (name) => derivedEid('helper|' + name))
+
+await g.apply(await kept(storage, rows))
+// Once the graph holds what the files say, there is nothing left to write.
+equal(await kept(storage, rows), [])
+```
 
 A host that does not wear such a persona can still keep it, to map, ablate and
 show it like its own: `shipped` in the config names each one by its directory in
@@ -226,6 +329,22 @@ Skills are reusable instructions, not tools. A skill has a stable minted id and
 description, and the content body is the instructions. Unknown Claude YAML
 fields survive in `options`; parsing does not run or expand them.
 
+`parseSkill` reads a SKILL.md into those components and `renderSkill` writes
+them back.
+
+```ts
+import { parseSkill, renderSkill } from '@yaks/persona/skill-text'
+import { equal } from '@yaks/testing'
+
+let skill = parseSkill(
+  '---\ndescription: Use when testing.\n---\n# Testing\n',
+  'testing',
+)
+equal(skill.doc, { title: 'testing', body: 'Use when testing.' })
+equal([skill.skill.invoke, skill.content.body], ['both', '# Testing\n'])
+equal(renderSkill(skill).endsWith('---\n# Testing\n'), true)
+```
+
 A `references` edge from the skill to a separate `file{path, root}`
 ([@yaks/file](../file)), rooted in the repository, locates its
 `.claude/skills/<title>/SKILL.md`. The locator uses the existing file identity
@@ -233,6 +352,9 @@ and has no content. Companion files use `file` plus `content`. Renaming a title
 keeps the skill id, moves its companions, and changes the locator only after the
 repository change lands. An unlinked skill remains readable in the graph but
 cannot be exported into a repository.
+
+The checkout readers and the mirror need a repository on disk, so this is not
+run:
 
 ```ts ignore
 import { loadSkill, skillsAt } from '@yaks/persona/skill-checkout'
@@ -299,11 +421,44 @@ worktree of the same repository has the repository's `AGENTS.md` link but not
 the ignored `.tasks` directory it points into. So a harness starting an agent
 asks what it is owed:
 
-```ts ignore
-import { owed } from '@yaks/persona'
+```ts
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
+import { gitDoc } from '@yaks/git'
+import { graph, mint } from '@yaks/graph'
+import { machineDoc } from '@yaks/machine/vocab'
+import { carried, owed, personaDoc } from '@yaks/persona'
+import { projectDoc } from '@yaks/project'
+import { ram } from '@yaks/ram'
+import { taskDoc } from '@yaks/task'
+import { equal, ok } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
 
-let owes = await owed(graph, checkout, [agentsMdText])
-// owes: { source: 'N-1', text: '# N-1 …' } | undefined
+let vocab = loadVocab(
+  [docDoc, edgeDoc, machineDoc, gitDoc, projectDoc, taskDoc, personaDoc],
+  [edgeKeywords],
+)
+let g = graph({ storage: ram(vocab), vocab })
+let [project, repository, common] = [mint(), mint(), mint()]
+await g.apply([
+  { entity: { eid: project }, project: {}, repo: { repository } },
+  { entity: { eid: repository }, repository: { common: '/src/app/.git' } },
+  {
+    entity: { eid: mint() },
+    worktree: { repository, gitdir: '/src/app/.git' },
+    workspace: { root: '/src/app' },
+  },
+  {
+    entity: { eid: common },
+    persona: { home: project },
+    doc: { title: 'App agent', body: 'Ship small changes.' },
+  },
+  link(project, 'contains', common),
+])
+
+let owes = ok(await owed(g, '/src/app/lib', ['# The repository README']))
+equal(owes.text.includes('Ship small changes.'), true)
+equal((await carried(g, '/src/app'))?.persona.entity.eid, common)
 ```
 
 `owed(graph, path, files)` finds the project whose repository has a checkout
@@ -354,6 +509,17 @@ its spaces closed up, refused when it is empty or longer than `LONGEST` (40)
 characters. `named(said, others)` is a name given as a persona is made: what
 `given` takes, refused when one of `others` already goes by it.
 
+```ts
+import { christened, given, named, pick } from '@yaks/persona'
+import { equal, throws } from '@yaks/testing'
+
+let name = pick('a1')
+equal(pick('a1', new Set([name])) == name, false)
+equal(christened('a1', [{ eid: 'b2', name }]) == name, false)
+equal(given('  Old   Oak '), 'Old Oak')
+throws(() => named('fern', [{ eid: 'b2', name: 'Fern' }]))
+```
+
 `@yaks/persona/ui`'s `NameCard` is where its people change it: a card of the
 kit's parts holding one field, `name`. The host's form holds the card, so where
 the name is sent is the host's (yaks.app's Operator page posts it to `?name`).
@@ -388,7 +554,7 @@ page's own type:
 - where it came from: its id, a link to the original, whose correction it
   records (`feedback{by}`) and the context it was saved in (`memory{context}`);
 - what it holds up: the corrections that needed it (`miss{needed}`), and a place
-  for the behaviors and trial results the context workshop measures (T-6460);
+  for the behaviors and trial results the context workshop measures;
 - **Edit** and **Remove**. A change is a proposal, never a write to what agents
   wear: the words typed are the person's draft until **Save proposal** writes a
   document carrying `proposed` with a `supersedes` edge to the part
@@ -430,6 +596,16 @@ the page holds (@yaks/inspect's `useReading`) and composed again whenever a
 write moves anything it read. A skill's is its SKILL.md (`renderSkill`). Either
 is drawn as its source, as written.
 
+`inspectViews()` loads these views for a host:
+
+```ts
+import { inspectViews } from '@yaks/persona/views'
+import { equal } from '@yaks/testing'
+
+let views = await inspectViews()
+equal(views.some((v) => v.view == 'Context.Page'), true)
+```
+
 ## Exports
 
 | subpath          | what it provides                                                                                                                                          |
@@ -445,15 +621,15 @@ is drawn as its source, as written.
 | `./views`        | `inspectViews()`, `tabs`, `destinations`, `icons` — the desk, as the browsing app draws it                                                                |
 | `./ui`           | `NameCard` — where a persona's people change its name                                                                                                     |
 
-The two edge relations are borrowed rather than invented here: `contains` is
-[@yaks/task](../task)'s and `reads` is [@yaks/kernel](../kernel)'s. A relation
-the composed vocabulary does not declare contributes nothing rather than
-throwing — a graph with no `contains` in it has a persona that includes no
-documents, which is a fair reading of that graph.
-
 `host` in `runs(host)` is the process that opened the graph; its config names
 the database the persona files' memory is kept beside. Tool calls supply the
 graph separately.
+
+## Limits
+
+This package opens no database and starts no agent: [@yaks/session](../session)
+and [@yaks/harness](../harness) do. It declares neither `contains` nor `reads`,
+which are [@yaks/task](../task)'s and [@yaks/kernel](../kernel)'s.
 
 ## Compatibility
 
