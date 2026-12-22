@@ -58,6 +58,11 @@
         root.append(document.createRange().createContextualFragment(look.html))
         prepareSidecarFold?.(root, script)
         if (!inCorner(host)) return
+        // An open pane is in use: the corner stays while it is (corner.js).
+        root.querySelector('.Sidecar').addEventListener(
+          'sidecar',
+          (e) => host.toggleAttribute('data-open', !!e.detail.state.open),
+        )
         appSidecar({
           root,
           host,

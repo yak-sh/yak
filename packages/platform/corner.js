@@ -1,6 +1,7 @@
 // Where a page's controls stand, and what holds each still on its screen (a
 // fixed bar, a stuck header, a page that does not scroll): a control that
-// stays put is one the corner must not cover. The corner reads its own page;
+// stays put is one the corner stands clear of. Its buttons it never covers,
+// still or not (`buttons`). The corner reads its own page;
 // a walled draft reads its own for the frame page around it
 // (./framed-draft.ts). Self-contained: the corner's scripts carry its source.
 export let pinned = (page) => {
@@ -8,6 +9,8 @@ export let pinned = (page) => {
   let pressed = 'a[href],button,input,select,textarea,label,summary,' +
     '[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],' +
     '[role=switch],[contenteditable],[tabindex]'
+  let button = 'button,input[type=submit],input[type=button],' +
+    'input[type=image],[role=button]'
 
   let scrollport = (el) => {
     for (let up = el.parentElement; up && up != page; up = up.parentElement) {
@@ -73,12 +76,15 @@ export let pinned = (page) => {
   }
   let controls = (pins) =>
     Array.from(doc.querySelectorAll(pressed)).flatMap((el) => {
-      let pin = pinOf(el, pins)
+      // On a page with nothing to scroll, a button in the flow stays put too.
+      let pin = pinOf(el, pins) ??
+        (el.matches(button) && still(el) ? el : null)
       return pin
         ? Array.from(el.getClientRects(), (rect) => ({ el, pin, rect }))
         : []
     })
-  return { pinOf, controls }
+  let buttons = () => Array.from(doc.querySelectorAll(button))
+  return { pinOf, controls, buttons }
 }
 
 // Shared by the classic badge and side-car scripts. Each can run by itself,
@@ -166,13 +172,14 @@ export let cornerTools = () => {
   --yaks-corner-panel: calc(100% + .75rem) auto auto 0 !important;
 }
 :host([at=hidden]) { display: none !important }
+:host([aside]) { visibility: hidden !important }
 @media print {
   :host { display: none !important }
 }
 `,
     )
     let spots = ['br', 'bl', 'tr', 'tl']
-    let { pinOf, controls } = pinned(page)
+    let { pinOf, controls, buttons } = pinned(page)
     let overlaps = (a, b) =>
       a.left < b.right && a.right > b.left &&
       a.top < b.bottom && a.bottom > b.top
@@ -229,8 +236,33 @@ export let cornerTools = () => {
         rect,
         pin: { getBoundingClientRect: () => pin },
       }))
+    // A button in the page's flow (an app's Send under its message box)
+    // scrolls under any corner. While one is there the corner is unseen and
+    // takes no press, so it never jumps about as the page scrolls. A piece
+    // marked `data-open` is in use, and stays.
+    let aside = () => {
+      let box = host.getBoundingClientRect()
+      host.toggleAttribute(
+        'aside',
+        !root.querySelector('[data-open]') &&
+          buttons().some((el) =>
+            Array.from(el.getClientRects()).some((rect) =>
+              overlaps(box, rect)
+            ) &&
+            getComputedStyle(el).visibility == 'visible'
+          ),
+      )
+    }
+    let looking
+    let look = () => {
+      looking ??= requestAnimationFrame(() => {
+        looking = null
+        aside()
+      })
+    }
+
     let gone = false
-    let place = () => {
+    let stand = () => {
       gone = away()
       if (gone) return host.setAttribute('at', 'hidden')
       let pins = new Map()
@@ -241,6 +273,10 @@ export let cornerTools = () => {
         if (!hit || at == 'br' && above(hit, targets, pins)) return
       }
       host.setAttribute('at', 'hidden')
+    }
+    let place = () => {
+      stand()
+      aside()
     }
 
     let soon
@@ -255,6 +291,18 @@ export let cornerTools = () => {
       addEventListener('resize', again)
       addEventListener('load', again)
       addEventListener(BENEATH_CHANGED, again)
+      addEventListener('scroll', look, { capture: true, passive: true })
+      // What grows the page (a message box, a picture) moves its buttons,
+      // and a folded pill opening again reaches further over them.
+      if (globalThis.ResizeObserver) {
+        let sized = new ResizeObserver(look)
+        sized.observe(document.body)
+        sized.observe(host)
+      }
+      new MutationObserver(aside).observe(root, {
+        subtree: true,
+        attributeFilter: ['data-open'],
+      })
       // Whether the page wears its own side-car is answered in the same turn
       // that changed it, so the two never share the screen. Where the corner
       // stands otherwise waits for the page to settle.

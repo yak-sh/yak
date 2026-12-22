@@ -100,7 +100,7 @@ let drawn = (
   {
     position = 'static',
     barBottom = 800,
-    pageHeight = 800,
+    pageHeight = 1200,
     home = '',
     framed = '',
     beneath = undefined as unknown[] | undefined,
@@ -126,10 +126,13 @@ let drawn = (
   let bar = doc.querySelector('footer')!
   bar.getBoundingClientRect = () => box(0, 750, 390, barBottom)
   let control = doc.querySelector('button')!
-  control.getClientRects = () => [box(300, 755, 390, 800)] as never
+  let at = box(300, 755, 390, 800)
+  control.getClientRects = () => [at] as never
+  control.getBoundingClientRect = () => at
   doc.elementsFromPoint = () => [doc.querySelector('yaks-corner')!]
   let stored = new Map<string, string>()
   let observed: ((changes: unknown[]) => void)[] = []
+  let heard: Record<string, () => void> = {}
   let roots = new Map<Element, ShadowRoot>()
   let attach = win.HTMLElement.prototype.attachShadow
   let shadow = function (this: HTMLElement) {
@@ -156,7 +159,8 @@ let drawn = (
       setItem: (k: string, v: string) => stored.set(k, v),
       removeItem: (k: string) => stored.delete(k),
     },
-    addEventListener: () => {},
+    addEventListener: (type: string, run: () => void) => heard[type] = run,
+    requestAnimationFrame: (run: () => void) => run(),
     MutationObserver: class {
       constructor(heard: (changes: unknown[]) => void) {
         observed.push(heard)
@@ -193,7 +197,12 @@ let drawn = (
   // or, with none, its children.
   let changed = (target: Element, attributeName?: string) =>
     observed.forEach((heard) => heard([{ target, attributeName }]))
-  return { doc, host, root: roots.get(host)!, roots, changed, run }
+  // The page scrolled until its button stands at `to`.
+  let scroll = (to: DOMRect) => {
+    at = to
+    heard.scroll()
+  }
+  return { doc, host, root: roots.get(host)!, roots, changed, run, scroll }
 }
 
 test('it draws beside the body, where a page redrawing its body leaves it', () => {
@@ -244,6 +253,27 @@ test('a corner holds one of each piece, however many releases run its script', (
   run()
   equal(doc.querySelectorAll('yaks-corner').length, 1)
   equal(root.querySelectorAll('yaks-badge').length, 1)
+})
+
+test('the corner is unseen while a button of the page is under it, unless its pane is open', () => {
+  let { host, root, scroll } = drawn()
+  let aside = () => host.hasAttribute('aside')
+  let seen = [aside()]
+  scroll(box(300, 300, 390, 345))
+  seen.push(aside())
+  scroll(box(300, 700, 390, 745))
+  seen.push(aside())
+  root.firstElementChild!.setAttribute('data-open', '')
+  scroll(box(300, 700, 390, 745))
+  seen.push(aside())
+  equal(seen, [true, false, true, false])
+  equal(host.getAttribute('at'), 'br')
+})
+
+test('on a page with nothing to scroll, the corner stands clear of a button in its place', () => {
+  let { host } = drawn({ pageHeight: 800 })
+  equal(host.getAttribute('at'), 'raised')
+  ok(!host.hasAttribute('aside'))
 })
 
 test('the corner stands above a pinned bottom bar', () => {
