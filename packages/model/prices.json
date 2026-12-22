@@ -1,6 +1,6 @@
 {
   "source": "https://openrouter.ai/api/v1/models",
-  "day": "2026-11-19",
+  "day": "2026-12-22",
   "prices": {
     "claude-fable-5": {
       "input": 10,
@@ -49,6 +49,30 @@
         "cache_write": 0.625,
         "cache_write_1h": 1
       }
+    },
+    "claude-mythos-5": {
+      "cache_write_1h": 20,
+      "input": 10,
+      "output": 50,
+      "cached": 1,
+      "cache_write": 12.5,
+      "web_search": 0.01
+    },
+    "claude-mythos-5-1": {
+      "cache_write_1h": 20,
+      "input": 10,
+      "output": 50,
+      "cached": 0.25,
+      "cache_write": 12.5,
+      "web_search": 0.01
+    },
+    "claude-mythos-5-2": {
+      "cache_write_1h": 16,
+      "input": 8,
+      "output": 40,
+      "cached": 0.2,
+      "cache_write": 10,
+      "web_search": 0.01
     },
     "claude-opus-4-1": {
       "input": 15,
@@ -234,13 +258,13 @@
     "gpt-5-mini": {
       "input": 0.25,
       "output": 2,
-      "cached": 0.025,
+      "cached": 0.03,
       "web_search": 0.01
     },
     "gpt-5-nano": {
       "input": 0.05,
       "output": 0.4,
-      "cached": 0.005,
+      "cached": 0.01,
       "web_search": 0.01
     },
     "gpt-5-pro": {
@@ -341,6 +365,13 @@
       "output": 180,
       "web_search": 0.01
     },
+    "gpt-5.6-cyber": {
+      "input": 12.5,
+      "output": 75,
+      "cached": 1.25,
+      "cache_write": 15.625,
+      "web_search": 0.01
+    },
     "gpt-5.6-luna": {
       "input": 0.2,
       "output": 1.2,
@@ -358,18 +389,18 @@
       "web_search": 0.01
     },
     "gpt-5.6-sol": {
-      "input": 4,
-      "output": 20,
-      "cached": 0.4,
-      "cache_write": 5,
+      "input": 5,
+      "output": 30,
+      "cached": 0.5,
+      "cache_write": 6.25,
       "cache_write_12h": 10,
       "web_search": 0.01
     },
     "gpt-5.6-sol-pro": {
-      "input": 4,
-      "output": 20,
-      "cached": 0.4,
-      "cache_write": 5,
+      "input": 5,
+      "output": 30,
+      "cached": 0.5,
+      "cache_write": 6.25,
       "cache_write_12h": 10,
       "web_search": 0.01
     },
@@ -485,6 +516,12 @@
       "cache_write_12h": 20,
       "web_search": 0.01
     },
+    "gpt-6.2-cyber": {
+      "input": 40,
+      "output": 200,
+      "cached": 2,
+      "cache_write": 50
+    },
     "gpt-6.2-sol": {
       "input": 2,
       "output": 10,
@@ -523,19 +560,19 @@
       "web_search": 0.01
     },
     "gpt-oss-120b": {
-      "input": 0.15,
-      "output": 0.6,
+      "input": 0.09,
+      "output": 0.36,
       "cached": 0.075
     },
     "gpt-oss-20b": {
-      "input": 0.018,
-      "output": 0.09,
-      "cached": 0.009
+      "input": 0.03,
+      "output": 0.13,
+      "cached": 0.03
     },
     "gpt-oss-safeguard-20b": {
-      "input": 0.075,
-      "output": 0.3,
-      "cached": 0.0375
+      "input": 0.17,
+      "output": 0.36,
+      "cached": 0.09
     },
     "grok-4.20": {
       "input": 1.25,
@@ -591,6 +628,9 @@
     "claude-fable-5-2": "Fable 5.2",
     "claude-haiku-4-5": "Haiku 4.5",
     "claude-haiku-5-5": "Haiku 5.5",
+    "claude-mythos-5": "Mythos 5",
+    "claude-mythos-5-1": "Mythos 5.1",
+    "claude-mythos-5-2": "Mythos 5.2",
     "claude-opus-4-1": "Opus 4.1",
     "claude-opus-4-5": "Opus 4.5",
     "claude-opus-4-6": "Opus 4.6",
@@ -638,6 +678,7 @@
     "gpt-5.4-pro": "GPT-5.4 Pro",
     "gpt-5.5": "GPT-5.5",
     "gpt-5.5-pro": "GPT-5.5 Pro",
+    "gpt-5.6-cyber": "GPT-5.6 Cyber",
     "gpt-5.6-luna": "GPT-5.6 Luna",
     "gpt-5.6-luna-pro": "GPT-5.6 Luna Pro",
     "gpt-5.6-sol": "GPT-5.6 Sol",
@@ -656,6 +697,7 @@
     "gpt-6.1-terra-pro": "GPT-6.1 Terra Pro",
     "gpt-6.2-astra": "GPT-6.2 Astra",
     "gpt-6.2-astra-pro": "GPT-6.2 Astra Pro",
+    "gpt-6.2-cyber": "GPT-6.2 Cyber",
     "gpt-6.2-sol": "GPT-6.2 Sol",
     "gpt-6.2-sol-pro": "GPT-6.2 Sol Pro",
     "gpt-6.3-astra": "GPT-6.3 Astra",
