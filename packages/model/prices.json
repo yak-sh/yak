@@ -106,6 +106,14 @@
       "web_search": 0.01,
       "cache_write_1h": 8
     },
+    "claude-opus-5-6": {
+      "cache_write_1h": 8,
+      "input": 4,
+      "output": 20,
+      "cached": 0.2,
+      "cache_write": 5,
+      "web_search": 0.01
+    },
     "claude-sonnet-4-5": {
       "input": 3,
       "output": 15,
@@ -137,6 +145,14 @@
       "cache_write": 2.5,
       "web_search": 0.01,
       "cache_write_1h": 4
+    },
+    "claude-sonnet-5-6": {
+      "cache_write_1h": 4,
+      "input": 2,
+      "output": 10,
+      "cached": 0.1,
+      "cache_write": 2.5,
+      "web_search": 0.01
     },
     "gpt-3.5-turbo-0613": {
       "input": 1,
@@ -582,10 +598,12 @@
     "claude-opus-4-8": "Opus 4.8",
     "claude-opus-5": "Opus 5",
     "claude-opus-5-5": "Opus 5.5",
+    "claude-opus-5-6": "Opus 5.6",
     "claude-sonnet-4-5": "Sonnet 4.5",
     "claude-sonnet-4-6": "Sonnet 4.6",
     "claude-sonnet-5": "Sonnet 5",
     "claude-sonnet-5-5": "Sonnet 5.5",
+    "claude-sonnet-5-6": "Sonnet 5.6",
     "gpt-3.5-turbo-0613": "GPT-3.5 Turbo (older v0613)",
     "gpt-3.5-turbo-16k": "GPT-3.5 Turbo 16k",
     "gpt-4": "GPT-4",

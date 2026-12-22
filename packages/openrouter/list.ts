@@ -13,6 +13,7 @@ type Row = {
     completion?: string
     input_cache_read?: string
     input_cache_write?: string
+    input_cache_write_1h?: string
     web_search?: string
   }
 }
@@ -45,6 +46,9 @@ export let listed = (r: Row): Listed => ({
           : {},
         ...r.pricing.input_cache_write != null
           ? { cache_write: perMillion(r.pricing.input_cache_write) }
+          : {},
+        ...r.pricing.input_cache_write_1h != null
+          ? { cache_write_1h: perMillion(r.pricing.input_cache_write_1h) }
           : {},
         ...Number(r.pricing.web_search)
           ? { web_search: Number(r.pricing.web_search) }

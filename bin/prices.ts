@@ -5,8 +5,8 @@
 // the names Claude Code, Codex and Grok write in their transcripts:
 // Anthropic's with dashes for dots (`claude-opus-4-6`), the others as listed
 // (`gpt-5.1-codex`, `grok-4.7`).
-// OpenRouter lists no hour-long cache write; Anthropic's pricing page sets it
-// at twice the input price
+// Where OpenRouter lists no hour-long cache write for a Claude model,
+// Anthropic's pricing page sets it at twice the input price
 // (https://platform.claude.com/docs/en/about-claude/pricing).
 //
 //   deno run --allow-net=openrouter.ai --allow-write=packages/model bin/prices.ts
@@ -49,8 +49,8 @@ export let prices = (listed: Listed[]): Record<string, Price> =>
     named(listed).flatMap(([vendor, name, l]): [string, Price][] =>
       !l.price ? [] : vendor == 'anthropic'
         ? [[name, {
-          ...l.price,
           cache_write_1h: l.price.input * 2,
+          ...l.price,
           ...LONG[name] ? { long: LONG[name] } : {},
         }]]
         : [[name, l.price]]

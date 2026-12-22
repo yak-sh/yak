@@ -80,3 +80,19 @@ test('the catalogue keeps each provider output limit independently of context', 
     { name: 'unknown' },
   ])
 })
+
+test('a listed price keeps the rate of an hour-long cache write', async () => {
+  let [model] = await listing(() =>
+    Promise.resolve(Response.json({
+      data: [{
+        id: 'm',
+        pricing: {
+          prompt: '0.000004',
+          completion: '0.00002',
+          input_cache_write_1h: '0.000008',
+        },
+      }],
+    }))
+  )
+  equal(model.price, { input: 4, output: 20, cache_write_1h: 8 })
+})
