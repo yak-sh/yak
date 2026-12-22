@@ -8,7 +8,8 @@
     "./dns-hosts": "./dns-hosts.ts",
     "./attach": "./attach.ts",
     "./setup": "./setup.ts",
-    "./doh": "./doh.ts"
+    "./doh": "./doh.ts",
+    "./zone": "./zone.ts"
   },
   "license": "Apache-2.0",
   "description": "Search, price, register and renew domains for a space and attach them to an app with its DNS records.",

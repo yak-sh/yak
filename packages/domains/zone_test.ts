@@ -1,0 +1,304 @@
+import { equal, test } from '@yaks/testing'
+import type { Bundle } from '@yaks/graph'
+import { CallError } from '@yaks/tools/errors'
+import type { Answer, Resolve } from './doh.ts'
+import type { Rec } from './mod.ts'
+import {
+  connected,
+  lacking,
+  room,
+  said,
+  type Standing,
+  stands,
+  surveyed,
+  type ZonePorts,
+} from './zone.ts'
+
+let NUMBER: Record<string, number> = {
+  A: 1,
+  NS: 2,
+  CNAME: 5,
+  MX: 15,
+  TXT: 16,
+  AAAA: 28,
+  DS: 43,
+  CAA: 257,
+}
+
+// DNS holding `answers`, each at its name and of its type.
+let dns = (...answers: Answer[]): Resolve => (name, type) =>
+  Promise.resolve({
+    Status: 0,
+    Answer: answers.filter((a) => a.name == name && a.type == NUMBER[type]),
+  })
+
+// ada.com: a site at one host, mail at another, with SPF, DKIM and DMARC.
+let ada: Answer[] = [
+  { name: 'ada.com', type: 2, data: 'dns1.registrar-servers.com.' },
+  { name: 'ada.com', type: 15, data: '10 in1-smtp.messagingengine.com.' },
+  {
+    name: 'ada.com',
+    type: 16,
+    data: '"v=spf1 include:spf.messagingengine.com ~all"',
+  },
+  { name: 'ada.com', type: 1, data: '203.0.113.7' },
+  { name: 'www.ada.com', type: 5, data: 'sites.example.net.' },
+  { name: '_dmarc.ada.com', type: 16, data: '"v=DMARC1; p=none"' },
+  {
+    name: 'google._domainkey.ada.com',
+    type: 16,
+    data: '"v=DKIM1; k=rsa; " "p=abc"',
+  },
+  { name: 's1._domainkey.ada.com', type: 5, data: 's1.domainkey.example.net.' },
+]
+let signed: Answer = { name: 'ada.com', type: 43, data: '2371 13 2 abcd' }
+
+let mx: Rec = {
+  type: 'MX',
+  name: 'ada.com',
+  content: 'in1-smtp.messagingengine.com',
+  priority: 10,
+}
+let spf: Rec = {
+  type: 'TXT',
+  name: 'ada.com',
+  content: '"v=spf1 include:spf.messagingengine.com ~all"',
+}
+let mail: Rec[] = [
+  mx,
+  spf,
+  { type: 'TXT', name: '_dmarc.ada.com', content: '"v=DMARC1; p=none"' },
+  {
+    type: 'TXT',
+    name: 'google._domainkey.ada.com',
+    content: '"v=DKIM1; k=rsa; " "p=abc"',
+  },
+  {
+    type: 'CNAME',
+    name: 's1._domainkey.ada.com',
+    content: 's1.domainkey.example.net',
+  },
+]
+
+let survey = await surveyed(dns(...ada), 'Ada.com.')
+
+test('a survey reads the mail, site and key records a domain answers', () => {
+  equal(survey.email, true)
+  equal(survey.dnssec, false)
+  equal(lacking(survey.records, [], 'ada.com'), mail)
+  equal(survey.records.some((r) => r.type == 'A' && r.name == 'ada.com'), true)
+  equal(survey.records.some((r) => r.name == 'www.ada.com'), true)
+})
+
+test('a DS record at the registry says DNSSEC is on', async () => {
+  equal((await surveyed(dns(...ada, signed), 'ada.com')).dnssec, true)
+})
+
+test('a domain with no mail servers has no email', async () => {
+  equal(await surveyed(dns(), 'ada.com'), {
+    records: [],
+    email: false,
+    dnssec: false,
+  })
+})
+
+test('the zone lacks what it does not hold, compared as DNS compares', () => {
+  let held: Rec[] = [
+    { ...mx, content: 'IN1-smtp.messagingengine.com.', priority: 20 },
+    { ...spf, content: 'v=spf1 include:spf.messagingengine.com ~all' },
+    {
+      type: 'TXT',
+      name: 'google._domainkey.ada.com',
+      content: '"v=DKIM1; k=rsa; p=abc"',
+    },
+  ]
+  equal(
+    lacking(survey.records, held, 'ada.com').map((r) => r.name),
+    ['_dmarc.ada.com', 's1._domainkey.ada.com'],
+  )
+})
+
+let DAY = 86_400_000
+let now = Date.parse('2026-12-22T00:00:00Z')
+let zoneOf = (id: string, days: number) => ({
+  id,
+  name: `${id}.com`,
+  made: new Date(now - days * DAY).toISOString(),
+})
+
+test('pending zones past 25 days make room', () => {
+  equal(
+    room({ active: 3, pending: 3 }, [
+      zoneOf('new', 1),
+      zoneOf('old', 26),
+      zoneOf('mid', 24),
+    ], now).map((z) => z.id),
+    ['old'],
+  )
+})
+
+test('past 50 zones the oldest pending go until fewer pend than are active', () => {
+  let pending = [zoneOf('a', 3), zoneOf('c', 20), zoneOf('b', 10)]
+  equal(room({ active: 48, pending: 3 }, pending, now), [])
+  equal(
+    room({ active: 2, pending: 3 }, pending, now).map((z) => z.id),
+    [],
+  )
+  let many = Array.from({ length: 30 }, (_, i) => zoneOf(`z${i}`, i % 20))
+  let gone = room({ active: 25, pending: 30 }, many, now)
+  equal(gone.length, 6)
+  equal(gone[0].id, 'z19')
+})
+
+let zone: Standing = {
+  id: 'z',
+  active: false,
+  nameservers: ['ada.ns.cloudflare.com', 'bob.ns.cloudflare.com'],
+}
+let read = {
+  zone,
+  live: ['dns1.registrar-servers.com'],
+  lacking: [],
+  dnssec: false,
+  host: false,
+}
+
+test('where a connection stands follows what was read', () => {
+  equal(stands({ ...read, zone: undefined }), 'prepare')
+  equal(stands({ ...read, lacking: [mx] }), 'prepare')
+  equal(stands({ ...read, zone: { held: true } }), 'held')
+  equal(stands({ ...read, dnssec: true }), 'dnssec')
+  equal(stands(read), 'switch')
+  equal(stands({ ...read, live: ['Bob.ns.cloudflare.com.'] }), 'finishing')
+  equal(stands({ ...read, zone: { ...zone, active: true } }), 'finishing')
+  equal(
+    stands({ ...read, zone: { ...zone, active: true }, host: true }),
+    'live',
+  )
+})
+
+test('a person reads where it stands in one plain sentence', () => {
+  let about = { domain: 'ada.com', registrar: 'Namecheap' }
+  equal(
+    said('switch', about),
+    'Waiting for the nameservers to change at Namecheap',
+  )
+  equal(
+    said('switch', { domain: 'ada.com' }),
+    'Waiting for the nameservers to change',
+  )
+  equal(said('live', about), 'Live')
+})
+
+// A provider's account in memory, saying each thing it was asked to do, and a
+// graph of plain bundles read by `domain_zone.name`.
+let world = (
+  resolve: Resolve,
+  { scanned = [], held = false }: { scanned?: Rec[]; held?: boolean } = {},
+) => {
+  let zones = new Map<string, Standing & { records: Rec[] }>()
+  let rows: Bundle[] = []
+  let did: string[] = []
+  let p: ZonePorts = {
+    resolve,
+    zones: {
+      standing: (name) => Promise.resolve(zones.get(name)),
+      make: (name) => {
+        did.push(`make ${name}`)
+        if (held) return Promise.resolve({ held: true })
+        let made = { ...zone, id: name, registrar: 'Namecheap', records: [] }
+        zones.set(name, made)
+        return Promise.resolve(made)
+      },
+      counts: () => Promise.resolve({ active: 3, pending: 1 }),
+      pending: () => Promise.resolve([zoneOf('stale', 27)]),
+      remove: (id) => Promise.resolve(void did.push(`remove ${id}`)),
+      scan: (id) => {
+        did.push(`scan ${id}`)
+        zones.get(id)!.records.push(...scanned)
+        return Promise.resolve()
+      },
+      list: (id) => Promise.resolve([...zones.get(id)!.records]),
+      write: (id, records) => {
+        did.push(`write ${records.map((r) => r.name).join(' ')}`)
+        zones.get(id)!.records.push(...records)
+        return Promise.resolve()
+      },
+      dnssec: () => Promise.resolve(false),
+    },
+    graph: {
+      read: (q) => {
+        let name = /^\.domain_zone\.name="?(.*?)"?$/.exec(String(q))![1]
+        return Promise.resolve(
+          rows.filter((b) => (b.domain_zone as { name: string }).name == name),
+        )
+      },
+      apply: (bundles) => Promise.resolve(void rows.push(...bundles)),
+    },
+  }
+  return { p, zones, rows, did }
+}
+
+let w = world(dns(...ada), { scanned: [mx] })
+let first = await connected(w.p, { name: 'ada.com', space: 'space-a' }, now)
+let after = [...w.did]
+let again = await connected(w.p, { name: 'ada.com', space: 'space-a' }, now)
+
+test('a domain with mail at another host keeps its MX, SPF and DKIM', () => {
+  equal(lacking(mail, w.zones.get('ada.com')!.records, 'ada.com'), [])
+  equal(
+    w.zones.get('ada.com')!.records.some((r) =>
+      r.type == 'A' || r.name == 'www.ada.com'
+    ),
+    false,
+  )
+})
+
+test('preparing makes room, makes the zone, scans and writes what it lacks', () => {
+  equal(after, [
+    'remove stale',
+    'make ada.com',
+    'scan ada.com',
+    'write ada.com _dmarc.ada.com google._domainkey.ada.com s1._domainkey.ada.com',
+  ])
+  equal(first, {
+    stands: 'switch',
+    nameservers: zone.nameservers,
+    registrar: 'Namecheap',
+    email: true,
+    lacking: [],
+    removed: ['stale.com'],
+  })
+  equal(w.rows.map((b) => b.domain_zone), [{
+    name: 'ada.com',
+    space: 'space-a',
+  }])
+})
+
+test('a rerun makes and writes nothing', () => {
+  equal(w.did, after)
+  equal(w.rows.length, 1)
+  equal(again, { ...first, removed: [] })
+})
+
+test('DNSSEC on is answered before the switch', async () => {
+  let { p } = world(dns(...ada, signed))
+  equal(
+    (await connected(p, { name: 'ada.com', space: 'space-a' }, now)).stands,
+    'dnssec',
+  )
+})
+
+test('a domain another account holds is held, and gets no row', async () => {
+  let { p, rows } = world(dns(...ada), { held: true })
+  let got = await connected(p, { name: 'ada.com', space: 'space-a' }, now)
+  equal(got.stands, 'held')
+  equal(rows, [])
+})
+
+test('a domain another space connected is refused', async () => {
+  let refused = await connected(w.p, { name: 'ada.com', space: 'space-b' }, now)
+    .catch((e) => e)
+  equal(refused instanceof CallError, true)
+  equal(w.did, after)
+})

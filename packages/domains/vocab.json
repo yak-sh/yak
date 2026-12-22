@@ -120,6 +120,28 @@
         }
       }
     },
+    "domain_zone": {
+      "$id": "urn:uuid:1d841705-5d77-4d79-a1cb-c909e4c4a210",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "yaks.app answers this domain's DNS: a zone made for a domain its owner connects by switching its nameservers. Whether the zone is pending or live, and its nameservers, are read from the DNS provider by name, never stored",
+      "properties": {
+        "name": {
+          "$id": "urn:uuid:5298f958-5fec-4962-980a-f689b890654c",
+          "type": "string",
+          "unique": true,
+          "description": "the domain, lowercase and without a trailing dot"
+        },
+        "space": {
+          "$id": "urn:uuid:98ba7669-92f9-43d0-8ae2-2ddff7421d17",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "the space that connected the domain"
+        }
+      }
+    },
     "register_domain": {
       "effect": true,
       "created": [

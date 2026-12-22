@@ -21,6 +21,8 @@ yaks.app fills them in workers/yak `facets/domains-effects.ts`.
   name another checkout bought first, or the registry's refusal); the payment is
   owed back.
 - `domain_refunded{at, refund}`: the payment was returned whole.
+- `domain_zone{name, space}`: yaks.app answers this domain's DNS, for the space
+  that connected it (`./zone`). Nothing about pending or live is stored.
 - `register_domain`: the effect that works an order through `fulfil`.
 - `renew_domains`: the effect that runs `renew` when a space's `plan` changes.
 
@@ -204,3 +206,63 @@ equal(
 
 - `purposeOf` is the sentence each record carries; `lined` (above) replaces it
   with a change line where the name already holds another value.
+
+## Connecting a domain by its nameservers (`./zone`)
+
+A domain someone already owns is connected the way a bought one is: yaks.app
+makes a zone for it, copies in the records the domain answers today, and the
+person's one action is to switch the nameservers at their registrar. `./zone` is
+the pure core of that. DNS lookups come in as the `Resolve` of `./doh`, and the
+DNS provider holding the zones as the `Zones` port, which @yaks/cloudflare/zones
+fills.
+
+- `Zones`: `standing(name)` (the zone's id, whether it is `active`, its
+  `nameservers` and the domain's `registrar`), `make(name)` (a `Standing`, or
+  `{ held: true }` for a domain another account will not release), `counts()`,
+  `pending()`, `remove(id)`, `scan(id)`, `list(id)`, `write(id, records)` and
+  `dnssec(id)`.
+- `surveyed(resolve, domain)`: the live records worth keeping, as
+  `{ records, email, dnssec }`: at the bare name MX, TXT, A, AAAA and CAA;
+  `www`, `mail`, `autodiscover` and `autoconfig`; `_dmarc`; and the DKIM names
+  `default`, `google`, `selector1`, `selector2`, `k1`, `s1`, `s2` and `resend`
+  under `_domainkey`. `dnssec` is whether the registry holds a DS record.
+- `lacking(live, zone, domain)`: the live records the zone does not hold,
+  compared as DNS compares them (names by `plain`, TXT without its quotes). The
+  addresses and alias at the bare name and `www` are left out, because the site
+  moves to yaks.app.
+- `room(counts, pending, now)`: the pending zones to remove before making one:
+  each older than 25 days, and then, once the account is past 50 zones, the
+  oldest until fewer are pending than active.
+- `stands({ zone, live, lacking, dnssec, host })`: `prepare`, `dnssec`,
+  `switch`, `finishing`, `live` or `held`. `live` is the nameservers DNS answers
+  now, and `host` whether the site answers at the domain.
+- `said(stands, { domain, registrar })`: that as one sentence for a person.
+- `connected(ports, { name, space, eid? }, now)`: the whole prepare step: `room`
+  and remove, find or make the zone, write `domain_zone` (on `eid`, the domain's
+  own row, where there is one), scan, survey, and write what is lacking. It
+  answers `{ stands, nameservers, registrar, email, lacking, removed }`:
+  `lacking` is what the zone could not be given, and `removed` the domains whose
+  stale zones went. A second run makes and writes nothing. A domain another
+  space connected is refused.
+
+```ts
+import { lacking, room, said, stands } from '@yaks/domains/zone'
+import { equal } from '@yaks/testing'
+
+let zone = { id: 'z1', active: false, nameservers: ['ada.ns.cloudflare.com'] }
+let mx = { type: 'MX', name: 'ada.com', content: 'mx.ada.com', priority: 10 }
+let site = { type: 'A', name: 'ada.com', content: '203.0.113.7' }
+equal(lacking([mx, site], [], 'ada.com'), [mx])
+
+let read = { zone, live: ['ns1.old.example'], lacking: [], host: false }
+equal(stands({ ...read, dnssec: true }), 'dnssec')
+equal(stands({ ...read, dnssec: false }), 'switch')
+equal(
+  said('switch', { domain: 'ada.com', registrar: 'Namecheap' }),
+  'Waiting for the nameservers to change at Namecheap',
+)
+
+let now = Date.parse('2026-12-22T00:00:00Z')
+let old = { id: 'z0', name: 'old.com', made: '2026-11-20T00:00:00Z' }
+equal(room({ active: 4, pending: 1 }, [old], now), [old])
+```
