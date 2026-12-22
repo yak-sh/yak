@@ -3667,10 +3667,38 @@ let conjuncts = (ctx: Ctx, clauses: Clause[]): Cond[] => {
     : undefined
   let hits = needles && clause(ctx, needles)
   let keyed = hits && ctx.candidates ? { ...ctx, row: true } : ctx
+  // A disjunction of presences selects its owners from their own tables. A
+  // disjunction beside it with a substring test few owners cannot answer is
+  // tested on those owners: gathered as candidates of its own, it read every
+  // text in the store that may hold the needle, and `(.memory|.persona|.skill)
+  // &(.doc.body~=a|.content.body~=a)` read 599 MB in 11 s for a page of the
+  // box's 5,414 owners (bug 93b4a42b). Where the presences hold most of the
+  // texts, testing their owners costs about a quarter more than gathering, so
+  // a component of more than MANY keeps the gathered road.
+  let broad = keyed == ctx && !ctx.candidates && !claims(ctx, 'pred')
+    ? rest.filter((c) =>
+      c.kind == 'or' && !shapes.has(c) && c.clauses.some((p) => spread(ctx, p))
+    )
+    : []
+  let worn = broad.length
+    ? rest.find((c) =>
+      c.kind == 'or' && !shapes.has(c) &&
+      c.clauses.every((p) => {
+        let f = facetOf(ctx, p)
+        return !!f?.present && ctx.crowded?.(f.comp, MANY) !== true
+      })
+    )
+    : undefined
+  let owning = worn && clause(ctx, worn)
+  let tested = owning && selection(ctx, owning) ? { ...ctx, row: true } : keyed
   // A disjunction can provide candidates even when no component is required.
   let conditions = new Map(rest.map((c) => [
     c,
-    c == needles && hits ? hits : shapes.get(c) ?? clause(keyed, c),
+    c == needles && hits
+      ? hits
+      : c == worn && owning
+      ? owning
+      : shapes.get(c) ?? clause(broad.includes(c) ? tested : keyed, c),
   ]))
   // These reference tests read only a candidate's own key. Filter it before
   // the scoped spine checks visibility, retaining that outer intersection.
@@ -5737,6 +5765,13 @@ let gram = (ctx: Ctx, p: Pred): Query | undefined => {
   let found = grams(ctx, p)
   return found?.few ? found.owners : undefined
 }
+
+// A substring test of a component's text that no index finds few owners for:
+// answered on its own, it reads text across the whole store.
+let spread = (ctx: Ctx, c: Clause): boolean =>
+  c.kind == 'pred' && !c.not && !c.where && c.path.length == 2 &&
+  c.path[0] != 'entity' && opOf(c) == '~' && needs('~', c.value) &&
+  !gram(ctx, c)
 
 // Whether an index can seek a test: an equality or a comparison of an indexed
 // property, or of an entity's own id.
