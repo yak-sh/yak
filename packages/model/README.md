@@ -801,6 +801,11 @@ concern. `forwarded(graph, reach)` builds one for every provider row a machine
 serves, keyed by `provider.name`, from the `fetch` that `reach(machine)` gives;
 a row naming no machine, or one `reach` gives nothing for, is left out.
 
+`options.again` is for a serving host that knows a request by its `call` and
+answers one asked again with the same reply, as `TURN` does. It says how many
+times a request whose answer was cut before its reply, as by that host's
+restart, is asked again. Without it a cut request fails as `unreachable`.
+
 ```ts
 import { type Model, ModelError } from '@yaks/model'
 import { answering, forwarding } from '@yaks/model/step'

@@ -69,6 +69,8 @@ let answer = answering(serve, (e) => {
 // Whole turns, where the machine carries on its person's conversation itself
 // (`turning`): what each was sent, and whether its allowance is spent.
 let turning = false, turnSpent = false
+// How many of a turn's answers the machine cuts, as its restart does.
+let cuts = 0
 let turned: Request[] = []
 let turnAnswer = answering((req) => {
   turned.push(req)
@@ -98,6 +100,7 @@ let DISPATCH = {
           prompt: promptOf(await r.clone().json()),
         })
         if (new URL(r.url).pathname != TURN) return answer(r)
+        if (cuts && cuts--) return new Response(':\n\n')
         return turning ? turnAnswer(r) : new Response(null, { status: 403 })
       },
     }
@@ -248,6 +251,21 @@ test('an admin’s own conversation on a machine that carries it is a whole turn
     assertEquals(sent.conversation, t.session)
   } finally {
     turning = false
+  }
+})
+
+test('a turn cut by its machine’s restart is asked for again and answered there', async () => {
+  turning = true
+  turned.length = 0
+  cuts = 1
+  try {
+    let t = await turn(jeff)
+    assertEquals([t.box, t.hosted, t.cost], [[], 0, 0])
+    assertEquals(t.said, { body: 'Shep on the machine' })
+    assertEquals(turned.length, 1)
+  } finally {
+    turning = false
+    cuts = 0
   }
 })
 

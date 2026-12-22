@@ -299,6 +299,60 @@ test('a machine that does not answer is unreachable, and may pass', async () => 
   assertEquals((await fails(dropped(ask()))).code, 'unreachable')
 })
 
+// A host that answers each ask of a step with the next of `answers`.
+let answers = (...bodies: (string | number)[]) => {
+  let calls: unknown[] = []
+  let fetch = async (at: string | URL | Request, init?: RequestInit) => {
+    calls.push((await new Request(at, init).json()).call)
+    let next = bodies.shift()!
+    return typeof next == 'number'
+      ? new Response('', { status: next })
+      : new Response(next)
+  }
+  return { calls, fetch: fetch as typeof globalThis.fetch }
+}
+let CUT = ':\n\n'
+let REPLY = `data: ${JSON.stringify({ reply: hello })}\n\n`
+
+test('a step whose answer is cut is asked again by its call, where the host knows it', async () => {
+  let time = clock()
+  let host = answers(CUT, 502, CUT, REPLY)
+  let submits = 0
+  let run = forwarding(host, { clock: time, again: 3 })(ask({
+    call: 'ask-1',
+    onSubmit: () => Promise.resolve(void submits++),
+  }))
+  await time.advance(1000)
+  await time.advance(2000)
+  assertEquals((await run).id, 'r1')
+  assertEquals(host.calls, ['ask-1', 'ask-1', 'ask-1', 'ask-1'])
+  assertEquals(submits, 1)
+})
+
+test('a step is asked again only after a cut, before any text, and so many times', async () => {
+  let asks = async (
+    again: number | undefined,
+    ...bodies: (string | number)[]
+  ) => {
+    let host = answers(...bodies)
+    let model = forwarding(host, { again })
+    return [
+      (await fails(model(ask({ call: 'ask-1' })))).code,
+      host.calls.length,
+    ]
+  }
+  let text = `data: ${JSON.stringify({ text: { index: 0, text: 'Hi' } })}\n\n`
+  let failed = `data: ${
+    JSON.stringify({ error: { code: 'unreachable', message: 'no', retry: {} } })
+  }\n\n`
+  assertEquals(await asks(undefined, CUT, REPLY), ['unreachable', 1])
+  assertEquals(await asks(1, CUT, CUT, REPLY), ['unreachable', 2])
+  assertEquals(await asks(1, 502, REPLY), ['unreachable', 1])
+  assertEquals(await asks(1, text, REPLY), ['unreachable', 1])
+  assertEquals(await asks(1, failed, REPLY), ['unreachable', 1])
+  assertEquals(await asks(2, CUT, 403, REPLY), ['unreachable', 2])
+})
+
 test('a step asking for media is refused before it is sent, and a body that is no step is refused', async () => {
   let sent = 0
   let model = forwarding({

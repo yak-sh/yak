@@ -34,7 +34,7 @@
  * @module
  */
 
-import { type Clock, system } from '@yaks/fp'
+import { backoff, type Clock, sleep, system } from '@yaks/fp'
 import type { Comp, Eid, Graph } from '@yaks/graph'
 import {
   type FrozenModelRequest,
@@ -223,10 +223,17 @@ let fault = (kind: string, message: string) =>
  * media would stay in the serving host's store. A host that does not answer
  * fails as `unreachable` and one that goes quiet as `stalled`, both of which
  * may pass.
+ *
+ * An answer can be cut before its reply, as when the serving host restarts.
+ * Where that host knows a step by its `call`, so that one asked again waits
+ * for the same reply ({@link TURN}), `again` says how many times a cut step is
+ * asked again: at once, since a restarted host is often already back, then
+ * after a growing wait. A step that has sent text, or that the host itself
+ * failed, is not asked again.
  */
 export let forwarding = (
   lent: Pick<Lent, 'fetch'>,
-  options: { base?: string; path?: string; clock?: Clock } = {},
+  options: { base?: string; path?: string; clock?: Clock; again?: number } = {},
 ): Model =>
 async (req) => {
   if (req.modalities?.some((m) => m != 'text')) {
@@ -240,7 +247,9 @@ async (req) => {
   let sent: Asked = { ...frozenRequest(req), cacheRetention, stallTimeout }
   let ask = watched(lent.fetch, stallMs(req), options.clock)
   await submitted(req)
-  try {
+  // Whether an answer was cut, and whether this step may still be asked again.
+  let cut = false, open = !!req.call
+  let exchange = async (): Promise<Reply> => {
     let at = (options.base ?? 'http://machine') + (options.path ?? PATH)
     let response = await ask(at, {
       method: 'POST',
@@ -264,27 +273,43 @@ async (req) => {
         { body },
       )
     }
+    cut = true
     for await (let told of jsonFrames(response.body, fault)) {
       let event = told as Told
       // A failure is no output: a step that failed before any is one its
       // caller may still ask of another provider.
       if ('error' in event) {
         let { code, message, retry, response } = event.error
+        open = false
         throw new ModelError(code, message, retry, response)
       }
       began(req)
-      if ('text' in event) req.onText?.(event.text)
+      if ('text' in event) {
+        open = false
+        req.onText?.(event.text)
+      }
       if ('reply' in event) {
         let { cost: _cost, costReported: _reported, ...reply } = event.reply
         return reply
       }
     }
     throw fault('transport', 'the step ended before its reply')
-  } catch (error) {
-    // A stop the caller asked for is thrown on as it came, however the
-    // stopped exchange happened to end.
-    req.signal?.throwIfAborted()
-    throw error
+  }
+  for (let tries = 0;; tries++) {
+    try {
+      return await exchange()
+    } catch (error) {
+      // A stop the caller asked for is thrown on as it came, however the
+      // stopped exchange happened to end.
+      req.signal?.throwIfAborted()
+      let passing = error instanceof ModelError &&
+        error.code == 'unreachable' && error.retry
+      if (!cut || !open || !passing || tries >= (options.again ?? 0)) {
+        throw error
+      }
+      if (tries) await sleep(backoff(tries), req.signal, options.clock)
+      req.signal?.throwIfAborted()
+    }
   }
 }
 

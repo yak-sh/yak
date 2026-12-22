@@ -19,7 +19,9 @@
 // agent's reply is the step's, so the Operator writes it as its message and
 // the turn ends there. A machine
 // that can't answer the turn passes it to the legs above, as any leg does, and
-// each such failure is reported.
+// each such failure is reported. A machine that restarts cuts the turn's answer
+// but not the turn, which its agent carries on, so the turn is asked for again
+// and answered with the same reply.
 import {
   type Item,
   message,
@@ -33,6 +35,9 @@ import { forwarding, TURN, turnWords } from '@yaks/model/step'
 /** The provider an Operator's machine-served steps are asked of
  * (`provider{name, transport: 'machine'}`). */
 export const MACHINE = 'machine'
+
+// How many times a turn whose answer was cut is asked for again.
+const AGAIN = 5
 
 /** Explicitly use the caller's machine for every model step. */
 export const MACHINE_ONLY = 'machine-only'
@@ -158,7 +163,7 @@ async (req) => {
         'No machine serves the person this conversation is with',
       )
     }
-    return await forwarding({ fetch }, { path: TURN })(sent)
+    return await forwarding({ fetch }, { path: TURN, again: AGAIN })(sent)
   } catch (error) {
     if (
       error instanceof ModelError && !req.signal?.aborted && !spent(error) &&
