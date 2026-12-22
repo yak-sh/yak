@@ -112,12 +112,14 @@ deno task bench:check harness-steps
 A native session receives skill titles and descriptions before each model ask,
 only when its exact tool offer includes `skill_read`. A session working in a
 repository is offered that repository's skills; one with none, as every session
-on yaks.app, is offered every skill its store keeps. `@yaks/harness/skills`
-reads only the graph, so a space's Operator takes the same `skillItems` and
-`skillRead` as the box, which adapts the loader through `skillTools`. The single
-read-only loader accepts `{skill: '<title>'}` and returns the exact instructions
-plus the supporting-file base path through the attributed graph runner. It does
-not execute scripts or start a fork from metadata.
+on yaks.app, is offered every skill its store keeps. The checkout its home names
+says which repository that is, whatever project its task is filed under; without
+a checkout, its work or persona says. `@yaks/harness/skills` reads only the
+graph, so a space's Operator takes the same `skillItems` and `skillRead` as the
+box, which adapts the loader through `skillTools`. The single read-only loader
+accepts `{skill: '<title>'}` and returns the exact instructions plus the
+supporting-file base path through the attributed graph runner. It does not
+execute scripts or start a fork from metadata.
 
 Catalogue and instructions come from graph skills through @yaks/persona. Reading
 skills never provisions a machine or scans a checkout. Graph edits appear on the
