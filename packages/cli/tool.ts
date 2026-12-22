@@ -159,3 +159,23 @@ export let commandOf = (
   t: { name?: string; noun?: string; verb?: string },
 ): string =>
   t.noun && t.verb ? `${t.noun} ${t.verb}` : t.noun ?? t.verb ?? t.name ?? ''
+
+/**
+ * The two words a tool is listed under: the noun and verb it declared, or a
+ * flat name read at its first underscore, so `app_list` is `app` and `list`.
+ * Nothing for a single word.
+ *
+ * ```ts
+ * pairOf({ name: 'app_secret_set' }) // { noun: 'app', verb: 'secret_set' }
+ * ```
+ */
+export let pairOf = (
+  t: { name?: string; noun?: string; verb?: string },
+): { noun: string; verb: string } | undefined => {
+  if (t.noun && t.verb) return { noun: t.noun, verb: t.verb }
+  if (t.noun || t.verb) return undefined
+  let at = t.name?.indexOf('_') ?? -1
+  return at > 0 && at < t.name!.length - 1
+    ? { noun: t.name!.slice(0, at), verb: t.name!.slice(at + 1) }
+    : undefined
+}

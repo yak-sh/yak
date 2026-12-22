@@ -908,8 +908,11 @@ equal(await run('greet'), 2)
 
 Commands earlier in the array take precedence. A graph's tools become commands
 unless their `surfaces` leaves out `cli`. Tools with a noun and verb can be
-written in either order, such as `yak task list` or `yak list task`. The usage
-page groups verbs under their noun. `yak graph`, `yak graph --help`, and
+written in either order, such as `yak task list` or `yak list task`. `yak` alone
+prints a table for each place commands run: the config's graph, then the host
+from the tool list already kept on disk, so it makes no request. A noun is one
+row listing its verbs, cut with `… (N)` at the terminal's width; a single-word
+command is a row with its title. `yak graph`, `yak graph --help`, and
 `yak help graph` print the commands in the `graph` group.
 
 `yak help --global` prints the options every command takes, drawn from the

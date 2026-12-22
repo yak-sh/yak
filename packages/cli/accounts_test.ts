@@ -5,8 +5,9 @@ import {
   accountCredential,
   connectionsDoc,
   integrationEid,
+  pick,
 } from '@yaks/connections'
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { reader } from '@yaks/graph/read'
 import { ram } from '@yaks/ram'
 import { ramVault, secretEid, secretsDoc } from '@yaks/secrets'
@@ -188,7 +189,10 @@ let memoryAccounts = () => {
       return Promise.resolve({ config, graph: g, vault, close: () => {} })
     },
     credential: accountCredential,
+    pick: (graph, owner, ...rest) => pick(graph.read, owner as Eid, ...rest),
   })
+  let name = (host = 'yaks.app', opts: AccountOptions = {}) =>
+    lookup.name(host, '/memory', { env: () => undefined, ...opts })
   let token = (host = 'yaks.app', opts: AccountOptions = {}) =>
     lookup.token(host, '/memory', { env: () => undefined, ...opts })
   let nameOf = (account: string) => `connection:${account}`
@@ -223,6 +227,7 @@ let memoryAccounts = () => {
     patch,
     vault,
     token,
+    name,
     connected,
     rotate,
     files,
@@ -259,6 +264,17 @@ test('a prefixed owner resolves with its configured kind vocabulary', async () =
   // persona declares the U prefix; a connections-only reader cannot infer it.
   a.config.person = `U-${num}`
   equal(await a.token('https://public.example.test'), null)
+  equal(a.opened(), 0)
+  await a.close()
+})
+
+test('the account a host is called as is read without opening a writer', async () => {
+  let a = memoryAccounts()
+  equal(await a.name(), undefined)
+  a.connected('grant', 'probe@example.test')
+  a.connected('other', 'second@example.test', '2026-02-01T00:00:00Z')
+  equal(await a.name(), 'probe@example.test')
+  equal(await a.name('yaks.app', { as: 'second' }), 'second@example.test')
   equal(a.opened(), 0)
   await a.close()
 })

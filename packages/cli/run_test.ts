@@ -104,6 +104,9 @@ let saying = (name: string): Command[] => [
   },
 ]
 
+let TAIL = "\n\nyak <command> --help  a command's arguments and options" +
+  '\nyak help --global     the options every command takes'
+
 let one = saying('one')
 let two = saying('two')
 
@@ -138,7 +141,7 @@ test('a flag a command declares is its own once its name is typed', async () => 
   assertEquals(await ran(install, ['app_install', '--help']), 0)
   assert(printed[0].includes('[--as <string>]'))
   assert(!printed[0].includes('as='))
-  assert(!usage(install).includes('as='))
+  assert(!usage([{ tools: install }]).includes('as='))
 })
 
 test('auth takes its own --as, and its help lists the name as an argument', async () => {
@@ -245,14 +248,12 @@ test('one usage draws every tool, one column throughout', async () => {
   await ran([...one, ...appTools], [], { about: 'the head' })
   let page = printed.join('\n')
   assert(page.startsWith('the head'), page)
-  assert(page.endsWith('Global options: yak help --global'), page)
+  assert(page.endsWith(TAIL), page)
   // `both` is named once and drawn once, under the tool that answers for it.
   assertEquals(page.match(/^ {2}both\b/gm)?.length, 1)
   assert(page.includes('one’s both'), page)
-  assert(
-    page.includes('  command <name> [arguments ...] [--app <string>]  '),
-    page,
-  )
+  // A row is a command and its title: arguments are on its own help page.
+  assert(!page.includes('--app'), page)
 })
 
 test('a table that cannot be had is a reason on the page, not no page', async () => {
@@ -674,23 +675,92 @@ test('declaration is JSON Schema validated without component association', () =>
   )
 })
 
-test('a usage page with no head or tail is only the tools', () => {
-  assertEquals(usage(one), '  one   the one word\n  both  one’s both')
+test('a usage page with no head is the tools and where help is', () => {
+  assertEquals(
+    usage([{ tools: one }]),
+    '  one   the one word\n  both  one’s both' + TAIL,
+  )
 })
 
-// The verbs of a noun read as one block under it, and a tool that said one
-// word alone stands above them — `search` is not a kind of `graph`.
+// A noun is one row holding its verbs, and a tool that said one word alone
+// is a row of its own: `search` is not a kind of `graph`.
 let tiered: Command[] = [
   { name: 'search', verb: 'search', description: 'Search', run: () => 0 },
   { noun: 'graph', verb: 'apply', description: 'Apply', run: () => 0 },
   { noun: 'graph', verb: 'query', description: 'Query', run: () => 0 },
 ]
 
-test('a usage page gathers a noun’s verbs under it', () => {
+test('a usage page is one row per noun and per single command', () => {
   assertEquals(
-    usage(tiered),
-    '  search  Search\n\ngraph\n  apply   Apply\n  query   Query',
+    usage([{ tools: tiered }]),
+    '  search  Search\n  graph   apply, query' + TAIL,
   )
+})
+
+// 200 tools as yaks.app lists them: flat names under 25 nouns, some declared
+// as two words, and a few single words with long titles.
+let many: Command[] = Array.from({ length: 200 }, (_, i) => {
+  let noun = `noun${i % 25}`
+  let verb = `verb_number_${i}`
+  let description = `Does thing ${i} ` + 'with many words '.repeat(8) + 'ok.'
+  let run = () => 0
+  return i % 40 == 39
+    ? { name: `single${i}`, description, run }
+    : i % 2
+    ? { noun, verb, description, run }
+    : { name: `${noun}_${verb}`, description, run }
+})
+
+test('200 tools list in under 70 lines, none over the width', () => {
+  for (let columns of [80, 100, 60]) {
+    let page = usage([
+      { heading: 'This box (~/.yak/yak.json)', tools: tiered },
+      { heading: 'yaks.app (signed in as a@b.test)', tools: many },
+    ], { columns }).split('\n')
+    assert(page.length < 70, `${page.length} lines`)
+    assertEquals(page.filter((l) => l.length > columns), [])
+    // Every noun is one row, cut with how many verbs it has.
+    assertEquals(page.filter((l) => /^ {2}noun\d+ /.test(l)).length, 25)
+    assert(
+      page.some((l) => /^ {2}noun0 +verb_number_0, .* … \(8\)$/.test(l)),
+      page.join('\n'),
+    )
+    assert(page.includes('yaks.app (signed in as a@b.test)'))
+  }
+})
+
+test('yak lists the host from the list on disk, and never asks for it', async () => {
+  let asks = 0
+  let more = () => (asks++, [])
+  let env = (name: string) =>
+    name == 'YAK_CONFIG'
+      ? '/home/a/yak.json'
+      : name == 'HOME'
+      ? '/home/a'
+      : undefined
+  await ran(one, [], {
+    more,
+    env,
+    elsewhere: () => Promise.resolve(many),
+    account: () => Promise.resolve('a@b.test'),
+  })
+  let page = printed.join('\n')
+  assert(page.startsWith('This box (~/yak.json)\n  one '), page)
+  assert(page.includes('\n\nyaks.test (signed in as a@b.test)\n  noun0 '), page)
+  assertEquals(asked, [])
+  // A line aimed at the host asks nothing either: its rows are the kept ones.
+  asks = 0
+  await ran(one, ['--host', 'yaks.test'], {
+    more,
+    elsewhere: () => Promise.resolve(undefined),
+  })
+  assertEquals(asks, 0)
+  page = printed.join('\n')
+  assert(
+    page.includes('\n\nyaks.test (not signed in: yak auth yaks.test)\n\n'),
+    page,
+  )
+  assert(page.endsWith(TAIL), page)
 })
 
 let graphPage = 'graph\n  apply  Apply\n  query  Query\n\n' +

@@ -33,7 +33,14 @@ import type { Tool, ToolId } from '@yaks/graph'
 import { argsFor, commandFor, type Grammar, type Reads, Usage } from './args.ts'
 import { lineOf, optionLines, safe, sketch, toolHelp, wrap } from './show.ts'
 import { hidden } from './hidden.ts'
-import { commandOf, type Prop, type Schema, titleOf, typeOf } from './tool.ts'
+import {
+  commandOf,
+  pairOf,
+  type Prop,
+  type Schema,
+  titleOf,
+  typeOf,
+} from './tool.ts'
 import { nearest } from './nearest.ts'
 import { timed } from '@yaks/api/timing'
 import { doorUrl, type Rpc, rpc, Unauthorized } from './rpc.ts'
@@ -81,7 +88,8 @@ export type Ctx = {
    * composition or a round trip. Gathered once; a list that cannot be fetched
    * is left out. */
   all: () => Promise<Command[]>
-  /** The usage page — every tool one line each, and why a list is missing. */
+  /** The usage page: a table of commands per place they run, and why a list
+   * is missing. */
   page: () => Promise<string>
 }
 
@@ -146,7 +154,7 @@ export type Opts = {
   argv?: string[]
   /** What the program calls itself, in its usage and its help pages. */
   name?: string
-  /** The line the usage page opens with. */
+  /** The line the usage page opens with, where a program has one. */
   about?: string
   /** The release this program is, which `--version` prints. */
   version?: string
@@ -156,6 +164,12 @@ export type Opts = {
   /** More commands, where gathering them costs a composition or a round
    * trip. `fresh` asks past any cache the list is kept in. */
   more?: (c: Ctx, o?: { fresh?: boolean }) => Command[] | Promise<Command[]>
+  /** The commands of the host a line would call, where they are already in
+   * hand: the usage page lists them under the host's own heading and never
+   * makes a request for them. Nothing where there is no list yet. */
+  elsewhere?: (c: Ctx) => Promise<Command[] | undefined>
+  /** The account the host's calls are made as, for that heading. */
+  account?: (c: Ctx) => Promise<string | undefined>
   /** What to say where a line named no place and this machine keeps no graph,
    * and the host it fell to would not answer it (`aimed`'s `unplaced`). */
   nowhere?: string
@@ -217,9 +231,9 @@ export let unique = <T extends ToolId>(tools: readonly T[]): readonly T[] => {
  */
 export { commandFor } from './args.ts'
 
-// One column across the page, so it reads as one page. Capped: a long
-// argument sketch pushes its own line out rather than every other line.
-let WIDE = 30
+// The widest a listing's first column grows: a longer name pushes its own
+// row out rather than every other row.
+let WIDE = 20
 
 /** One tool per listed name, in the order they were given: where two answer
  * to one command line, the first one wins. */
@@ -259,47 +273,94 @@ type Listed = Grammar & {
   globals?: Command['globals']
 }
 
-// The line to type, with the heading's own word left out: under `graph`, a
-// tool is its verb and its arguments.
-let lineIn = (noun: string, t: Listed): string =>
-  noun ? `${t.verb} ${sketch(t, t.globals)}`.trimEnd() : lineOf(t, t.globals)
-
 let helpFor = (t: Command, opts: Opts): string => toolHelp(t, opts.name)
 
-type Line = { text: string; title: string }
-let lines = (noun: string, said: Listed[]): Line[] =>
-  said.map((t) => ({ text: lineIn(noun, t), title: titleOf(t) }))
+/** One place commands run, and the commands it has there. A place with no
+ * heading is the only one a program has. */
+export type Place = { heading?: string; tools: readonly Listed[] }
 
-let block = (noun: string, said: Line[], wide: number): string[] => [
-  ...(noun ? ['', noun] : []),
-  ...said.map(({ text, title }) =>
-    `  ${text.padEnd(wide)}  ${title}`.trimEnd()
-  ),
-]
+// A row of the listing: a noun and its verbs, or one command and its title.
+type Row = { name: string; verbs?: string[]; title?: string }
 
-// Measure the same lines that are printed, without sketching their arguments
-// again: a help page renders every tool's schema only once.
-let column = (groups: [string, Line[]][]): number =>
-  Math.min(
-    WIDE,
-    Math.max(
-      0,
-      ...groups.flatMap(([, said]) => said.map((l) => l.text.length)),
-    ),
-  )
+// A place's rows, in the order its tools first named them.
+let rowsOf = (tools: readonly Listed[]): Row[] => {
+  let rows = new Map<string, Row>()
+  for (let t of once(tools)) {
+    let pair = pairOf(t)
+    if (!pair) {
+      rows.set(`1 ${commandOf(t)}`, { name: commandOf(t), title: titleOf(t) })
+      continue
+    }
+    let row = rows.get(`2 ${pair.noun}`) ?? { name: pair.noun, verbs: [] }
+    rows.set(`2 ${pair.noun}`, row)
+    if (!row.verbs!.includes(pair.verb)) row.verbs!.push(pair.verb)
+  }
+  return [...rows.values()]
+}
 
-/** Every tool, one line each, its verbs grouped under their noun. */
+// A noun's verbs in `room` columns: all of them, or as many as fit before
+// ` … (N)`, where N is how many there are.
+let verbsIn = (verbs: string[], room: number): string => {
+  let all = verbs.join(', ')
+  if (all.length <= room) return all
+  let tail = ` … (${verbs.length})`
+  let kept: string[] = []
+  for (let v of verbs) {
+    if ([...kept, v].join(', ').length + tail.length > room) break
+    kept.push(v)
+  }
+  return (kept.join(', ') + tail).trimStart()
+}
+
+let cut = (text: string, room: number): string =>
+  text.length <= room
+    ? text
+    : text.slice(0, Math.max(0, room - 1)).trimEnd() + '…'
+
+/**
+ * Every command as a table that fits `columns`, a block per place: one row
+ * per noun, its verbs joined by `, ` and cut with ` … (N)` where they would
+ * pass the width, and one row per single-word command, with its title. It
+ * closes with where a command's own arguments and the global options are
+ * shown.
+ *
+ * ```ts
+ * usage([{ tools: [{ noun: 'task', verb: 'new' }, { noun: 'task', verb: 'list' }] }])
+ *   .split('\n')[0] // '  task  new, list'
+ * ```
+ */
 export let usage = (
-  tools: readonly Listed[],
-  opts: Opts = {},
+  places: readonly Place[],
+  opts: { about?: string; name?: string; columns?: number } = {},
 ): string => {
-  let groups: [string, Line[]][] = nouns(tools).map((
-    [noun, said],
-  ) => [noun, lines(noun, said)])
-  let wide = column(groups)
+  let width = opts.columns ?? 80
+  let program = opts.name ?? 'yak'
+  let tables = places.map((p) => ({ ...p, rows: rowsOf(p.tools) }))
+  let wide = Math.min(
+    WIDE,
+    Math.max(0, ...tables.flatMap((t) => t.rows.map((r) => r.name.length))),
+  )
+  let closing = [
+    [`${program} <command> --help`, "a command's arguments and options"],
+    [`${program} help --global`, 'the options every command takes'],
+  ]
+  let drawn = (r: Row): string => {
+    let lead = `  ${r.name.padEnd(wide)}  `
+    let room = width - lead.length
+    return (lead + (r.verbs ? verbsIn(r.verbs, room) : cut(r.title!, room)))
+      .trimEnd()
+  }
   return [
     ...(opts.about ? [opts.about, ''] : []),
-    ...groups.flatMap(([noun, said]) => block(noun, said, wide)),
+    ...tables.flatMap((t, i) => [
+      ...(i ? [''] : []),
+      ...(t.heading ? [t.heading] : []),
+      ...t.rows.map(drawn),
+    ]),
+    '',
+    ...closing.map(([line, what]) =>
+      cut(`${line.padEnd(closing[0][0].length)}  ${what}`, width)
+    ),
   ].join('\n')
 }
 
@@ -727,10 +788,42 @@ export let cli = async (
       out,
       note,
       all: async () => [...tools, ...await fetched()],
-      page: async () =>
-        usage((await c.all()).filter((t) => t.offered?.(c) ?? true), opts) +
-        `\n\nGlobal options: ${opts.name ?? 'yak'} help --global` +
-        (why ? `\n\n  (${lost(why)})` : ''),
+      page: async () => {
+        let program = opts.name ?? 'yak'
+        // A list that costs a round trip is never asked for the page: the
+        // host's rows are the ones `elsewhere` already holds.
+        let near = config || !opts.elsewhere ? await c.all() : [...tools]
+        let here = near.filter((t) => t.offered?.(c) ?? true)
+        let far = await opts.elsewhere?.(c)
+        let who = far && await opts.account?.(c).catch(() => undefined)
+        let home = env('HOME')
+        let path = config && home && config.startsWith(home + '/')
+          ? '~' + config.slice(home.length)
+          : config
+        let places: Place[] = opts.elsewhere
+          ? [
+            { heading: path ? `This box (${path})` : 'This box', tools: here },
+            {
+              heading: `${host} (${
+                far
+                  ? `signed in${who ? ` as ${who}` : ''}`
+                  : `not signed in: ${program} auth ${host}`
+              })`,
+              tools: far ?? [],
+            },
+          ]
+          : [{ tools: here }]
+        let reason = why
+          ? lost(why)
+          : unplaced && opts.elsewhere && !far
+          ? opts.nowhere
+          : undefined
+        return usage(places, {
+          about: opts.about,
+          name: opts.name,
+          columns: c.tty?.columns,
+        }) + (reason ? `\n\n  (${reason})` : '')
+      },
     }
     // The one thing that must work with no network and nobody signed in.
     if (!rest.length) {
@@ -893,7 +986,7 @@ export let cli = async (
  * one subcommand's own. */
 export let helpTool = (opts: Opts = {}): Command => ({
   name: 'help',
-  description: 'every command, one line each — or one command’s own page',
+  description: 'every command, as a table — or one command’s own page',
   inputSchema: {
     type: 'object',
     additionalProperties: false,

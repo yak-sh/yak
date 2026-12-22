@@ -16,7 +16,7 @@ import {
 } from './config.ts'
 import type { Reader } from './reader.ts'
 import { type Env, stateDir } from './store.ts'
-import { adminForward, boxAccount } from './account-forward.ts'
+import { ADMIN_ACCOUNT, adminForward, boxAccount } from './account-forward.ts'
 
 export let personalPath = (state: string): string => `${state}/accounts.json`
 /** Make the personal graph only on explicit auth. Domain plugins are secrets
@@ -74,6 +74,15 @@ type Credential = (
   as?: string,
 ) => Promise<{ bearer: string } | undefined>
 
+// @yaks/connections' pick over a graph that only reads, loaded by name like
+// the credential.
+type Chosen = (
+  graph: Reader['graph'],
+  owner: string,
+  integration: string,
+  as?: string,
+) => Promise<Record<string, unknown> | undefined>
+
 /** The doors account selection needs: configuration, a read-only graph,
  * and a writable host opened only for a matching connection. */
 export type AccountDoors<H extends AccountHost = AccountHost> = {
@@ -81,6 +90,8 @@ export type AccountDoors<H extends AccountHost = AccountHost> = {
   reader: (config: Config, plugins: string[]) => Promise<Reader>
   host: (path: string) => Promise<H>
   credential: Credential
+  /** @yaks/connections' pick: the connection a call would be made with. */
+  pick?: Chosen
 }
 
 /** One command's account handles. Only handles are kept; each lookup reads
@@ -94,6 +105,13 @@ export type Accounts<H> = {
     state?: string,
     opts?: AccountOptions,
   ) => Promise<string | null>
+  /** The account a host's calls are made as, read without opening a writer
+   * or asking the host. Nothing where nobody is signed in. */
+  name: (
+    hostName: string,
+    state?: string,
+    opts?: AccountOptions,
+  ) => Promise<string | undefined>
 }
 
 export let accounts = <H extends AccountHost>(
@@ -186,7 +204,34 @@ export let accounts = <H extends AccountHost>(
       as,
     ))?.bearer ?? null
   }
-  return { host, close, token }
+  let name = async (
+    hostName: string,
+    state: string = stateDir(),
+    opts: AccountOptions = {},
+  ): Promise<string | undefined> => {
+    let env = opts.env ?? ((name: string) => system.env.get(name))
+    let path = opts.config ?? configPath(undefined, env) ?? personalPath(state)
+    let config = await doors.config(path)
+    if (!config) return undefined
+    let url = new URL((await import('./rpc.ts')).doorUrl(hostName))
+    let as = url.origin == 'https://yaks.app'
+      ? boxAccount(config, opts.as, opts.agent)
+      : opts.as
+    if (as?.includes('@')) return as
+    if (adminForward(config, as)) return ADMIN_ACCOUNT
+    let plugins = (config.plugins ?? []).map(used)
+    if (
+      !config.person || !doors.pick || !plugins.includes('@yaks/connections')
+    ) return undefined
+    let r = await accountReader(config, plugins)
+    let owner = await person({ config, graph: r.graph })
+    if (!owner) return undefined
+    let integration = url.hostname == 'yaks.app' ? 'yaks.app' : url.href
+    let found = await doors.pick(r.graph, owner, integration, as)
+    let said = (found?.connection as { account?: unknown } | undefined)?.account
+    return typeof said == 'string' && said ? said : undefined
+  }
+  return { host, close, token, name }
 }
 
 let command: Accounts<Served> = accounts({
@@ -211,6 +256,12 @@ let command: Accounts<Served> = accounts({
     )
     return accountCredential(...args)
   },
+  pick: async (graph, ...args) => {
+    let { pick } = await importing(
+      import.meta.resolve(located('@yaks/connections')),
+    )
+    return pick(graph.read, ...args)
+  },
 })
 
 /** Account graphs are opened once per command and closed by the CLI's final
@@ -226,3 +277,5 @@ export type AccountOptions = {
 }
 /** The selected yaks.app connection, or YAKS_TOKEN for a graphless sandbox. */
 export let accountToken = command.token
+/** The account that connection is, for a heading: no token is read. */
+export let accountName = command.name

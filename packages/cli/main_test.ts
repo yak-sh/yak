@@ -284,3 +284,44 @@ test('a description names only flags its command or the program takes', () => {
     }
   }
 })
+
+test('yak lists the host from the list kept on disk, and asks it nothing', async () => {
+  let home = Deno.makeTempDirSync()
+  let asked: string[] = []
+  let said: string[] = []
+  let page = async () => {
+    said = []
+    await cli(own, {
+      ...YAK,
+      argv: [],
+      env: (name) => name == 'YAKS_HOME' ? home : undefined,
+      host: 'yaks.test',
+      out: (l) => said.push(l),
+      note: (l) => said.push(l),
+      ask: (method) => (asked.push(method), Promise.resolve({ tools: [] })),
+    })
+    return said.join('\n')
+  }
+  try {
+    // No list kept: the host's heading says how to sign in.
+    let none = await page()
+    assert(
+      none.includes('\nyaks.test (not signed in: yak auth yaks.test)\n'),
+      none,
+    )
+    await remember('yaks.test', {
+      tools: Array.from({ length: 200 }, (_, i) => ({
+        name: `noun${i % 20}_verb_${i}`,
+        description: 'Does a thing. '.repeat(20),
+      })),
+    }, home)
+    let lines = (await page()).split('\n')
+    assert(lines.includes('yaks.test (signed in)'), lines.join('\n'))
+    assertEquals(lines.filter((l) => /^ {2}noun\d+ /.test(l)).length, 20)
+    assert(lines.length < 70, `${lines.length} lines`)
+    assertEquals(lines.filter((l) => l.length > 80), [])
+    assertEquals(asked, [])
+  } finally {
+    Deno.removeSync(home, { recursive: true })
+  }
+})

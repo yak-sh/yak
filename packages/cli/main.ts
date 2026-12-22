@@ -42,8 +42,9 @@ import { Usage } from './args.ts'
 import { bundlesIn, chunks } from './apply.ts'
 import { appStray, appTools } from './commands.ts'
 import { cli, type Command, type Ctx, helpTool, type Opts } from './run.ts'
-import { listed } from './platform.ts'
-import { closeAccounts, personal } from './accounts.ts'
+import { commands, listed } from './platform.ts'
+import { cached } from './store.ts'
+import { accountName, closeAccounts, personal } from './accounts.ts'
 import { configFormat, configPath, names, ownConfig, read } from './config.ts'
 import { naming, personOf, refreshed, starter } from './init.ts'
 import { command as launchCommand } from '@yaks/process/command'
@@ -57,8 +58,6 @@ import { gitCredentialCommand } from './git-credential.ts'
 
 /** The platform this command talks to when it opens no graph of its own. */
 export let HOST = 'yaks.app'
-
-let HEAD = 'yak — the tools of the graph this command runs against'
 
 // `apply` is `graph_apply` fed from a stream. One batch is applied in one
 // transaction, and a file of fifty thousand bundles is a bulk load rather than
@@ -135,12 +134,21 @@ let table = async (
 /** What `yak` itself is, besides the tools it lists. */
 export let YAK: Opts = {
   name: 'yak',
-  about: HEAD,
   version: pinned['@yaks/cli'],
   host: HOST,
   nowhere: 'not signed in to yaks.app, and no graph on this machine: ' +
     '`yak auth yaks.app` signs you in, or `yak init` starts a graph here',
   more: table,
+  elsewhere: async (c) => {
+    let kept = await cached(c.host, c.state)
+    return kept ? commands(kept) : undefined
+  },
+  account: (c) =>
+    accountName(c.host, c.state, {
+      config: c.config,
+      as: c.as,
+      agent: !!c.via,
+    }),
   stray: appStray,
 }
 
