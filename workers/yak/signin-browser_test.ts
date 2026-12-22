@@ -1,9 +1,25 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { test } from '@yaks/testing'
-import { kernel, letter, letters, mailed, meta, unique } from './probe.ts'
+import {
+  kernel,
+  letter,
+  letters,
+  mailed,
+  meta,
+  signIn,
+  unique,
+} from './probe.ts'
 import { browserOf } from './session.ts'
-import { mac, mint, NETWORK_MISSES, SENDS, spend, TRIES } from './signin.ts'
+import {
+  mac,
+  mint,
+  NETWORK_MISSES,
+  personLine,
+  SENDS,
+  spend,
+  TRIES,
+} from './signin.ts'
 import { held } from './signin-fixture.ts'
 
 let a = crypto.randomUUID(), b = crypto.randomUUID()
@@ -231,4 +247,35 @@ test('a return on yaks.app or an unknown host keeps the platform’s words', asy
     let sent = await coded(back)
     assertEquals(sent.subject.slice(7), 'is your yaks.app code')
   }
+})
+
+test('an app sign-in mints no space; the same address signing in at yaks.app later gets one', async () => {
+  // The first person ever to sign in owns the platform (identity.ts `founding`),
+  // so a founder signs in first and the buyer is somebody else.
+  await signIn(k, `${unique('founder')}@${k.host}`)
+  let back = `https://${own}/checkout?book=1`
+  let buyer = `${unique('reader')}@example.net`
+  // A typed code is held to the browser that asked for it, so the code is
+  // typed from that same browser.
+  let asked = await post('/login', { address: buyer, return: back })
+  let browser =
+    asked.headers.getSetCookie().find((c) => c.startsWith('yak_session='))
+      ?.split(';')[0] ?? ''
+  await asked.body?.cancel()
+  let code = await mailed(k, buyer)
+  let inn = await post(
+    '/login/code',
+    { address: buyer, code, return: back },
+    browser,
+  )
+  await inn.body?.cancel()
+  await k.deliveries()
+  let [found] = await meta(k).query(personLine(buyer)) as {
+    entity: { eid: string }
+  }[]
+  assert(found)
+  assertEquals((await k.dir.seats(found.entity.eid, 'owner')).length, 0)
+  let later = await signIn(k, buyer)
+  assertEquals(later.person, found.entity.eid)
+  assertEquals((await k.dir.seats(later.person, 'owner')).length, 1)
 })

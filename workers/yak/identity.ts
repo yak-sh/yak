@@ -1196,7 +1196,10 @@ let landed = async (
   // minted in one write (directory.ts `own`), once, here, after the handover:
   // somebody owning spaces none marked theirs, or handed a newcomer's.
   let to = back && onZone(back, env)
-  let own = home ? null : dir.own(person)
+  // An app's sign-in mints no space (T-9173): a person who has one lands on
+  // it, and anybody else goes to their profile, never an Operator's chat.
+  let app = !!await appNamed(env, q, back)
+  let own = home || app ? null : dir.own(person)
   background(
     apart(() =>
       (own ? settle(env, person, own) : founding(env, person))
@@ -1264,10 +1267,19 @@ let landed = async (
   let land = (space: Pick<Space, 'slug'>) => hostUrl(env, chatPath(space.slug))
   return redirect(
     to ||
-      (home ? land(home) : await c.time(
-        'own',
-        () => own!.then(land, () => hostUrl(env, MANAGE)),
-      )),
+      (home ? land(home) : app
+        ? await c.time(
+          'own',
+          () =>
+            dir.seats(person, 'owner').then((mine) => {
+              let o = mine.find((s) => s.own)
+              return o ? land(o.space) : hostUrl(env, managePath('profile'))
+            }),
+        )
+        : await c.time(
+          'own',
+          () => own!.then(land, () => hostUrl(env, MANAGE)),
+        )),
     set,
     303,
   )
@@ -1427,6 +1439,7 @@ export let codeCheck = async (
   browser?: string,
   from?: string,
   arrived?: Arrival['arrived'],
+  app?: boolean,
 ): Promise<Arrived | Response> =>
   await guess(store, address, digest, {
     newcomer,
@@ -1434,6 +1447,7 @@ export let codeCheck = async (
     browser,
     from,
     arrived,
+    app,
   }) ??
     askCode({
       address,
@@ -1654,6 +1668,7 @@ let spent = async (env: Env, req: Request, once: Once) => {
     session: await sessionStart(req, env),
     newcomer,
     via: 'link',
+    app: !!await appNamed(env, once.q, once.back),
   })
   return arrived && proving(arrived, once.email, newcomer)
 }
@@ -2157,6 +2172,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
           instrumentEid(session.via),
           await visitor(secret(env), source(req)),
           origin,
+          !!await appNamed(env, q, back),
         ))
       if (arrived instanceof Response) return timed(arrived, c)
       return timed(
@@ -2214,6 +2230,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
           newcomer,
           session,
           browser: instrumentEid(session.via),
+          app: !!await appNamed(env, said.q, said.back),
         })
         return landed(
           req,

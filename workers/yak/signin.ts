@@ -574,6 +574,8 @@ export type Arrival = {
   /** The visitor typing it (`visitor`), whose wrong guesses are counted
    * across every address (`barred`). */
   from?: string
+  /** An app's sign-in: it mints no space (T-9173). */
+  app?: boolean
 }
 
 export type Via = 'code' | 'link' | 'passkey' | Named
@@ -611,6 +613,7 @@ export let guess = async (
     browser,
     from,
     arrived,
+    app,
   }: Arrival = {},
 ): Promise<Arrived | null> => {
   for (;;) {
@@ -627,6 +630,7 @@ export let guess = async (
           ...(browser ? { browser } : {}),
           ...(from ? { from } : {}),
           ...(arrived ? { arrived } : {}),
+          ...(app ? { app } : {}),
         },
       }])
       return arrivedIn(applied, session, person)
@@ -645,7 +649,7 @@ export let arrive = async (
   store: Meta,
   address: string,
   via: Via,
-  { newcomer, session, browser, name }: Arrival & { name?: string } = {},
+  { newcomer, session, browser, name, app }: Arrival & { name?: string } = {},
 ): Promise<Arrived> => {
   let applied = await apply(store, [{
     entity: { eid: '$who' },
@@ -656,6 +660,7 @@ export let arrive = async (
       ...(newcomer ? { newcomer } : {}),
       ...(session ? { session } : {}),
       ...(browser ? { browser } : {}),
+      ...(app ? { app } : {}),
     },
   }])
   let arrived = arrivedIn(applied, session)

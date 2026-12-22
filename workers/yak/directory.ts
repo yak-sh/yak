@@ -3148,12 +3148,20 @@ export let decisions = (
       ),
     // A sign-in can say where an existing seat lands, or mint a new person's
     // space in the same transaction. Both use the seats already read here.
-    landing: (person: string, as?: Row): Bundle[] | Promise<Bundle[]> =>
+    // `mint` false is an app's sign-in (T-9173): an existing space still
+    // lands, and nothing is minted.
+    landing: (
+      person: string,
+      as?: Row,
+      mint = true,
+    ): Bundle[] | Promise<Bundle[]> =>
       after(self.seats(person), (seats) => {
         let own = seats.find((s) => s.role == 'owner' && s.own)?.space
         return own
           ? [{ entity: { eid: own.eid }, space: { slug: own.slug } }]
-          : claimOwn(person, seats, as)
+          : mint
+          ? claimOwn(person, seats, as)
+          : []
       }),
   }
   return self

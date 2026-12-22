@@ -68,13 +68,16 @@ type Guess = {
   source?: string
   from?: string
   arrived?: Arrival['arrived']
+  app?: boolean
 }
 
 // How somebody arrives, by a guess that opened or by an `$arrive`.
-type Arriving = Pick<Guess, 'newcomer' | 'via' | 'session' | 'arrived'> & {
-  name?: string
-  letter?: string
-}
+type Arriving =
+  & Pick<Guess, 'newcomer' | 'via' | 'session' | 'arrived' | 'app'>
+  & {
+    name?: string
+    letter?: string
+  }
 
 // Every wrong guess a line reads: an address's, or a network's (signin.ts
 // `barred`).
@@ -117,7 +120,7 @@ let arrival = (
   address: string,
   eid: string,
   at: string,
-  { newcomer, via = 'code', session, name, arrived, letter }: Arriving,
+  { newcomer, via = 'code', session, name, arrived, letter, app }: Arriving,
 ): Bundle[] | Promise<Bundle[]> =>
   after(tx.read(personLine(address, !!arrived || !!letter)), ([found]) =>
     after(
@@ -158,6 +161,7 @@ let arrival = (
                     handed
                       ? undefined
                       : { ...who, ...person } as unknown as Row,
+                    !app,
                   ),
                   (home) =>
                     after(
