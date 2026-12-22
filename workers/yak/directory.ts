@@ -3177,6 +3177,7 @@ let SPACE_METER = joined(
     'starter',
     'visitor_share',
     'files_extra',
+    'limits_told',
     'meter',
     'operator',
     'trashed',

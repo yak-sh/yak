@@ -104,6 +104,8 @@ export type Metered = {
   // The GB of photos and files its owner lets it hold past its plan's
   // allowance (plans.ts `filesCeiling`), where they chose any.
   extraFiles?: number | null
+  // The limits it is at whose owners were told (./limit-notices.ts).
+  limitsTold?: MeteredLimits | null
   // An override in dollars for the space's model and voice budget. It renews
   // monthly for an admin override and is one-time for a newcomer's build.
   budget: number | null
@@ -128,6 +130,8 @@ export type Metered = {
 
 /** The components of a space's directory row that say how it is
  * {@link Metered}, each optional, since a row is whichever of them it wears. */
+type MeteredLimits = import('./limit-notices.ts').Told
+
 export type MeteredRow = {
   space?: { slug: string; store?: string | null }
   plan?: {
@@ -158,6 +162,7 @@ export type MeteredRow = {
   starter?: { dollars?: number | null }
   visitor_share?: { percent?: number | null; calls?: number | null }
   files_extra?: { gb?: number | null }
+  limits_told?: MeteredLimits
   meter?: Partial<Meter>
 }
 
@@ -248,6 +253,7 @@ let metered = (r: MeteredRow) => ({
   visitors: r.visitor_share?.percent ?? null,
   visitorCalls: r.visitor_share?.calls ?? null,
   extraFiles: r.files_extra?.gb ?? null,
+  limitsTold: r.limits_told ?? null,
   meter: meterOf(r),
 })
 

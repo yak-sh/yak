@@ -946,7 +946,7 @@ The complete list of reserved names:
     hook hostname identified image inference install installed integration
     integration_install interrupted invite invite_link invite_used inviting
     invoice_attempt issue_plan_invoice key keyword_replies knock last_deploy
-    lease lent lines located made mail mail_answered mail_copy
+    lease lent limits_told lines located made mail mail_answered mail_copy
     mail_dismissed mail_domain mail_post mail_task mcp_list mcp_server
     member member_letter member_letter_proof member_letter_prove
     member_letter_send member_letter_sent memory mentions metadata

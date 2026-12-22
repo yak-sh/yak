@@ -726,6 +726,57 @@ test('an upload under the files warning line never waits on a busy bucket', asyn
   }
 })
 
+test('an owner hears a reached limit once, from the reading or a refused write', async () => {
+  let { env, dir } = platform('limit-told')
+  let heard: string[] = []
+  env.BUILDER = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: async (req: Request) => {
+        let { words } = await req.json()
+        heard.push(words)
+        return Response.json({ ok: true })
+      },
+    }),
+  } as unknown as typeof env.BUILDER
+  let space = crypto.randomUUID()
+  let person = crypto.randomUUID()
+  await dir.stamp({
+    entities: [
+      { entity: { eid: person }, person: {} },
+      {
+        entity: { eid: space },
+        space: { slug: 'jeff', store: 'jeff' },
+        meter: { month: monthOf(NOW), emails: LETTERS.free },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        app: { space, slug: 'a', store: 'jeff/a' },
+        meter: { bytes: FREE.bytes - 10 },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        member: { person, space, role: 'owner' },
+      },
+    ],
+  })
+  await sweep(env, NOW)
+  await sweep(env, new Date(NOW.getTime() + 3_600_000))
+  assertEquals(heard.length, 1)
+  assertStringIncludes(heard[0], '100 emails per month')
+  let [row] = await meta(env).query('.space.slug=jeff ?limits_told') as {
+    limits_told?: { emails?: string }
+  }[]
+  assertEquals(row.limits_told?.emails, NOW.toISOString())
+
+  // App data never passes its limit: the write that would is refused.
+  for (let i = 0; i < 2; i++) {
+    assert(await full(env, (await dir.space('jeff'))!, 100, NOW))
+  }
+  assertEquals(heard.length, 2)
+  assertStringIncludes(heard[1], '1 GB of app data')
+})
+
 test('R2 accounting sweeps without analytics, follows deletion and survives the month', async () => {
   let { env, files, settled } = platform('files-sweep')
   let dir = directory({ fetch: (r) => dirPart.fetch(r, env) })

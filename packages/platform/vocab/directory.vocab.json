@@ -2189,6 +2189,53 @@
       },
       "$comment": "plans.ts `filesCeiling`, `FILE_PRICE`; meter.ts `storedDollars`."
     },
+    "limits_told": {
+      "$id": "urn:uuid:06d60295-3d5a-4e24-a2a8-56b3e1aa8177",
+      "component": true,
+      "journal": false,
+      "fence": "keep",
+      "type": "object",
+      "description": "The limits of its plan a space is at whose owners have been told so, so each is told once. A limit the space has come back under loses its property.",
+      "properties": {
+        "apps": {
+          "$id": "urn:uuid:34411bb2-c49a-45aa-a018-c448f91b7715",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "requests": {
+          "$id": "urn:uuid:81219581-fb84-4c96-b993-a42fd3d73ec4",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "bytes": {
+          "$id": "urn:uuid:de99b564-69f1-489e-afa7-264e2e890eff",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "files": {
+          "$id": "urn:uuid:76bcf3fe-e990-4087-9f9d-a96890e3c18a",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "emails": {
+          "$id": "urn:uuid:52aa63ff-2d1c-4a1a-8ad0-75153d74c184",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "seconds": {
+          "$id": "urn:uuid:e1a1bbaf-a84c-4942-bca8-4c6ab3adacb4",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        }
+      },
+      "$comment": "limit-notices.ts `tellLimits`, from the hourly reading."
+    },
     "started": {
       "$id": "urn:uuid:fdb4da55-8711-4743-8555-fb34020e4ff1",
       "component": true,

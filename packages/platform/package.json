@@ -331,6 +331,7 @@
     "./embedded-payment": "./embedded-payment.ts",
     "./giving-view": "./giving-view.ts",
     "./giving-pages": "./giving-pages.ts",
+    "./limit-notices": "./limit-notices.ts",
     "./meter": "./meter.ts",
     "./newcomer-builds": "./newcomer-builds.ts",
     "./numbers": "./numbers.ts",

@@ -59,6 +59,7 @@ import {
   storedDollars,
   thisMonth,
 } from '@yaks/platform/meter'
+import { type Read, tellLimits } from '@yaks/platform/limit-notices'
 import { bound, type Env } from './env.ts'
 import { holders, holding, outside } from './held.ts'
 import { atStored, capLine, level, unpaidFiles } from '@yaks/platform/standing'
@@ -364,6 +365,7 @@ export let measured = async (
   let turned: Bundle[] = []
   let charged: Bundle[] = []
   let refused: unknown[] = []
+  let read: Read<MeteredSpace>[] = []
   for (let { space, apps } of spaces) {
     let alive = apps.filter((a) => !a.trashed).length
     // What the space holds, app by app (held.ts). A space whose files cannot
@@ -389,14 +391,20 @@ export let measured = async (
     // `ceiling` writes it back). A level that has not moved keeps its mark,
     // which is what makes the line ride one reply.
     let was = level(space, alive, now)
-    let moved = (meter: Partial<Meter>) => {
-      let after = { ...space, meter: { ...spent(space, now), ...meter } }
-      return level(after, alive, now) != was
+    let after = (meter: Partial<Meter>) => ({
+      ...space,
+      meter: { ...spent(space, now), ...meter },
+    })
+    let moved = (meter: Partial<Meter>) =>
+      level(after(meter), alive, now) != was
+    let found = (meter: Partial<Meter>) => {
+      if (!space.trashed) read.push({ space: after(meter), apps: alive })
     }
     // R2 accounting does not depend on the analytics credential. Leave the
     // analytics timestamp/month untouched when only storage was measured.
     if (!counts) {
       let meter = { bytes: held.bytes, files: held.files }
+      found(meter)
       if (!unmoved(space.meter, meter)) {
         entities.push({
           entity: { eid: space.eid },
@@ -443,6 +451,7 @@ export let measured = async (
     // A space whose reading has not moved, and that is on a plan, is left
     // as its apps are.
     let reading = { month, ...total }
+    found(reading)
     if (space.tier && unmoved(space.meter, reading, at)) continue
     let meter = { ...reading, at }
     if (!thisMonth(space.meter, month)) {
@@ -458,7 +467,7 @@ export let measured = async (
       ...(space.tier ? {} : { plan: { tier: 'free' } }),
     })
   }
-  return { entities, turned, charged, refused }
+  return { entities, turned, charged, refused, read }
 }
 
 type Dir = ReturnType<typeof directory>
@@ -500,6 +509,45 @@ let capsTold = async (
     }
   }
 }
+
+// Each limit a space has reached, told to its owners in their Updates, and
+// marked on the space once it has been (@yaks/platform/limit-notices).
+let limitsTold = async (
+  env: Env,
+  dir: Dir,
+  read: Read<Space | MeteredSpace>[],
+  now: Date,
+) => {
+  let { recordUpdate } = await import('./build-door.ts')
+  let marks = await tellLimits(read, {
+    now,
+    env,
+    owners: (space) => dir.owners(space),
+    tell: (space, telling) => recordUpdate(env, space.eid, telling),
+    failed: (e, space) =>
+      caught(e, { request: 'tell limits', space: space.slug }),
+  })
+  await stampInPages(env, marks, { stamp: false })
+}
+
+// The limit a door just refused a space at (`full`, `fullFiles`).
+let refusedAt = (
+  env: Env,
+  dir: Dir,
+  space: Space,
+  apps: { trashed?: unknown }[],
+  held: Read<Space>['held'],
+  refused: 'bytes' | 'files',
+  now: Date,
+) =>
+  limitsTold(env, dir, [{
+    space,
+    apps: apps.filter((a) => !a.trashed).length,
+    held,
+    refused,
+  }], now).catch((e) =>
+    caught(e, { request: 'tell limits', space: space.slug })
+  )
 
 // The hourly reading. Returns how many rows it wrote, so a caller (and the
 // log) can say whether it found anything at all. A space whose files cannot be
@@ -549,29 +597,32 @@ export let sweep = async (env: Env, now = new Date()) => {
         return null
       })
     : null
-  let { entities, turned, charged, refused } = await measured(spaces, {
-    sizesOf: (space, apps) =>
-      fileSizes(
-        env,
-        space,
-        apps,
-        SWEEP.tries,
-        SWEEP.wait,
-        elsewhere.get(space.store)?.filter((app) => app.space != space.eid),
-      ),
-    counts: counts &&
-      ((space, app) => ({
-        ...counts.get(String(env.STORE.idFromName(storeName(space, app)))) ??
-          none(),
-        ...views ? { visits: views.get(app.eid) ?? 0 } : {},
-      })),
-    daysOf: days
-      ? (space, app) =>
-        days.get(String(env.STORE.idFromName(storeName(space, app)))) ?? {}
-      : undefined,
-    month,
-    now,
-  })
+  let { entities, turned, charged, refused, read: found } = await measured(
+    spaces,
+    {
+      sizesOf: (space, apps) =>
+        fileSizes(
+          env,
+          space,
+          apps,
+          SWEEP.tries,
+          SWEEP.wait,
+          elsewhere.get(space.store)?.filter((app) => app.space != space.eid),
+        ),
+      counts: counts &&
+        ((space, app) => ({
+          ...counts.get(String(env.STORE.idFromName(storeName(space, app)))) ??
+            none(),
+          ...views ? { visits: views.get(app.eid) ?? 0 } : {},
+        })),
+      daysOf: days
+        ? (space, app) =>
+          days.get(String(env.STORE.idFromName(storeName(space, app)))) ?? {}
+        : undefined,
+      month,
+      now,
+    },
+  )
   // A reading is maintenance, not use. Keep the existing last-write stamps;
   // spends and app byte reports still refresh them at their own doors. Each
   // reading stands alone, so they are written a page at a time, and the
@@ -583,6 +634,7 @@ export let sweep = async (env: Env, now = new Date()) => {
   // `spend`), after the month has turned.
   await stampInPages(env, charged)
   await capsTold(env, dir, spaces.map((s) => s.space), now)
+  await limitsTold(env, dir, found, now)
   // What each space drew past its plan, told to the provider to bill on its
   // next invoice (billing.ts `bill`), as the month read before this hour's
   // spends: those are told the next hour.
@@ -618,10 +670,11 @@ export let full = async (
   if (!free) return ''
   if (spent(space, now).bytes + extra < free.bytes * WARN) return ''
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  let held = holding(space, await dir.apps(space))
-  return held.bytes + extra > free.bytes
-    ? atStored(space, 'bytes', held, env)
-    : ''
+  let apps = await dir.apps(space)
+  let held = holding(space, apps)
+  if (held.bytes + extra <= free.bytes) return ''
+  await refusedAt(env, dir, space, apps, held, 'bytes', now)
+  return atStored(space, 'bytes', held, env)
 }
 
 // Space-owned R2 objects, each key with its size: live files, uploaded blobs,
@@ -701,13 +754,14 @@ export let fullFiles = async (
   for (let [key, bytes] of incoming) {
     delta += bytes - (sizes.get(key) ?? 0)
   }
-  return delta <= 0
-    ? ''
-    : held.files + delta > ceiling
-    ? atStored(space, 'files', held, env)
-    // Past the plan's allowance, what is held is paid from the budget, so
-    // nothing more is taken once the month's budget is spent.
-    : held.files + delta > allowed && !left(space, now)
+  if (delta <= 0) return ''
+  if (held.files + delta > ceiling) {
+    await refusedAt(env, dir, space, apps, held, 'files', now)
+    return atStored(space, 'files', held, env)
+  }
+  // Past the plan's allowance, what is held is paid from the budget, so
+  // nothing more is taken once the month's budget is spent.
+  return held.files + delta > allowed && !left(space, now)
     ? unpaidFiles(space, env)
     : ''
 }

@@ -56,6 +56,7 @@ export let SPACE_PARTS: string[] = [
   'starter',
   'visitor_share',
   'files_extra',
+  'limits_told',
   'former',
   'tunnel',
   'tunnel_trashed',

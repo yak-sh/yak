@@ -304,6 +304,8 @@ equal(hostable('All rights reserved'), false)
   beyond the Plus plan (`beyond`), its gauges (`gauges`, `level`, `gauged`,
   `standingOf`) and every refusal there (`atCeiling`, `unaffordable`,
   `refusedSpend`, `atStored`, `tooManySpaces`)
+- `limit-notices`: telling a space's owners once that it reached a limit of its
+  plan, from the hourly reading or a refused write (`owed`, `tellLimits`)
 - `budget`: `SpaceBudget`, a space's monthly model and voice budget, and
   `budgetLines`, the lines a person reads it in
 - `numbers`: what a space pays over a phone provider's charges (`MARKUP`): for a
