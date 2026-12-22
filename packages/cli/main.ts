@@ -60,32 +60,6 @@ export let HOST = 'yaks.app'
 
 let HEAD = 'yak — the tools of the graph this command runs against'
 
-let TAIL =
-  `  --config <path> the config file naming the graph to open: its db and
-                  its plugins, imported in this process (default $YAK_CONFIG)
-  --host <host>   an MCP server to call over /mcp instead, for a graph this
-                  machine cannot open as a file (default $YAKS_HOST, else
-                  ${HOST})
-  --as <account>  select a saved yaks.app account by its whole address
-                  or the part before @; list them with
-                  \`yak connection list <owner>\` (owner id or name), and use
-                  a yaks.app entry’s account.
-                  On the shared box, a session defaults to checks.
-                  Select --as admin for platform operations. Outside a
-                  session use your own email, else the oldest connection.
-  --json          print the structured result instead of the text
-  --tui           hold the answer in the terminal, scrollable, until Ctrl-C
-  --timing        one line on stderr per response, with its Server-Timing
-                  (or YAKS_TIMING=1)
-  --no-duties     run no inline effects or services; serve still monitors
-                  and restores independent workers for uncovered duty roles
-  --help         this page, or one subcommand's own
-  --version       the @yaks/cli release this is
-
-An argument value written @path is read from that file, and - is read from
-stdin. $YAKS_TOKEN is the bearer token when set; otherwise the selected
-yaks.app connection supplies it. Sign in with \`yak auth yaks.app\`.`
-
 // `apply` is `graph_apply` fed from a stream. One batch is applied in one
 // transaction, and a file of fifty thousand bundles is a bulk load rather than
 // one transaction, so it is sent in chunks. It calls the same `graph_apply`
@@ -163,7 +137,6 @@ export let YAK: Opts = {
   name: 'yak',
   about: HEAD,
   version: pinned['@yaks/cli'],
-  notes: TAIL,
   host: HOST,
   nowhere: 'not signed in to yaks.app, and no graph on this machine: ' +
     '`yak auth yaks.app` signs you in, or `yak init` starts a graph here',

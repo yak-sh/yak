@@ -89,13 +89,56 @@ export let lineOf = (
   omit: readonly string[] = [],
 ): string => `${commandOf(t)} ${sketch(t, omit)}`.trimEnd()
 
-// Rows of a label and what it means, the labels padded to one column.
-let table = (rows: [string, string][]): string[] => {
+// Rows of a label, a mark and what it means: the labels padded to one column,
+// the marks to another where any row has one, and the meaning wrapped to the
+// page and continued under its own start.
+let table = (rows: [string, string, string][]): string[] => {
   let wide = Math.max(0, ...rows.map(([label]) => label.length))
-  return rows.map(([label, about]) =>
-    `  ${pad(label, wide)}  ${about}`.trimEnd()
+  let marks = Math.max(0, ...rows.map(([, mark]) => mark.length))
+  let lead = ' '.repeat(wide + 4 + (marks ? marks + 2 : 0))
+  return rows.map(([label, mark, about]) =>
+    `  ${pad(label, wide)}  ${marks ? pad(mark, marks + 2) : ''}${
+      wrap(about, 80, lead).slice(lead.length)
+    }`.trimEnd()
   )
 }
+
+// What a schema says of one property.
+let about = (p: Prop = {}): string =>
+  [
+    p.description ?? '',
+    p.secret ? 'read from a hidden prompt, or stdin' : '',
+    p.enum ? `one of ${p.enum.join(', ')}` : '',
+    p.default !== undefined ? `default ${JSON.stringify(p.default)}` : '',
+  ].filter(Boolean).join(' — ')
+
+// A row per option, as it is typed, marked where it is required.
+let optionRows = (t: Grammar): [string, string, string][] => {
+  let { props, need, named, asked } = parts(t)
+  let clears = clearable(t)
+  return [
+    ...named.map((n): [string, string, string] => [
+      (props[n]?.short ? `-${props[n].short}, ` : '') + option(n, props[n]),
+      need.has(n) ? 'required' : '',
+      about(props[n]),
+    ]),
+    ...asked.map((n): [string, string, string] => [n, '', about(props[n])]),
+    ...(clears.length
+      ? [[
+        '--clear <field>',
+        '',
+        `Clear ${clears.join(', ')}; repeat for more.`,
+      ] as [string, string, string]]
+      : []),
+  ]
+}
+
+/**
+ * A schema's options as the rows a help page prints: `--name <type>`, whether
+ * it is required, and what the schema says of it. A program's own flags are a
+ * schema too, so they are drawn here like any command's.
+ */
+export let optionLines = (t: Grammar): string[] => table(optionRows(t))
 
 /**
  * One tool's help page, each argument and option written as it is typed: the
@@ -107,40 +150,17 @@ export let toolHelp = (
   t: Grammar & { description?: string },
   program = 'yak',
 ): string => {
-  let { props, need, words, named, asked } = parts(t)
-  let about = (n: string): string => {
-    let p = props[n] ?? {}
-    return [
-      p.description ?? '',
-      p.secret ? 'read from a hidden prompt, or stdin' : '',
-      p.enum ? `one of ${p.enum.join(', ')}` : '',
-      p.default !== undefined ? `default ${JSON.stringify(p.default)}` : '',
-    ].filter(Boolean).join(' — ')
-  }
-  let must = named.some((n) => need.has(n))
-  let clears = clearable(t)
-  let options: [string, string][] = [
-    ...named.map((n): [string, string] => [
-      option(n, props[n]),
-      (must ? pad(need.has(n) ? 'required' : '', 10) : '') + about(n),
-    ]),
-    ...asked.map((n): [string, string] => [
-      n,
-      (must ? pad('', 10) : '') + about(n),
-    ]),
-    ...(clears.length
-      ? [[
-        '--clear <field>',
-        (must ? pad('', 10) : '') +
-        `Clear ${clears.join(', ')}; repeat for more.`,
-      ] as [string, string]]
-      : []),
-  ]
+  let { props, words } = parts(t)
+  let options = optionRows(t)
   return [
     `Usage: ${program} ${lineOf(t)}`.trimEnd(),
     ...(t.description ? ['', wrap(t.description, 76, '  ')] : []),
     ...(words.length
-      ? ['', 'Arguments:', ...table(words.map((w) => [w.label, about(w.name)]))]
+      ? [
+        '',
+        'Arguments:',
+        ...table(words.map((w) => [w.label, '', about(props[w.name])])),
+      ]
       : []),
     ...(options.length ? ['', 'Options:', ...table(options)] : []),
     ...(words.length || options.length ? [] : ['', '  (no arguments)']),

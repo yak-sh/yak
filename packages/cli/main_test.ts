@@ -9,9 +9,10 @@ import { human } from '@yaks/id'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Reads } from './args.ts'
-import { cli } from './run.ts'
+import { cli, GLOBALS } from './run.ts'
 import { cached, remember, tokenFor } from './store.ts'
-import { own, YAK } from './main.ts'
+import { own, TOOLS, YAK } from './main.ts'
+import type { Schema } from './tool.ts'
 import { close, opened } from './local.ts'
 
 type Call = { name: string; arguments: Record<string, unknown> }
@@ -254,5 +255,32 @@ test('an about that does not confirm the cached list lists again, stamped', asyn
       version: 'v2',
       asks: true,
     })
+  }
+})
+
+test('help --global prints every global option from its schema', async () => {
+  let { said } = await ran(['help', '--global'])
+  let page = said.join('\n')
+  for (let [name, p] of Object.entries(GLOBALS.properties)) {
+    let row = page.split('\n').find((l) => l.includes(`--${name}`))
+    assert(row, `${name} is missing from:\n${page}`)
+    assert(row.includes(p.description!.split(' ')[0]), row)
+  }
+})
+
+test('a description names only flags its command or the program takes', () => {
+  for (let t of TOOLS) {
+    let props = ((t.inputSchema ?? {}) as Schema).properties ?? {}
+    let prose = [
+      t.description,
+      ...Object.values(props).map((p) => p.description),
+    ]
+      .join(' ')
+    for (let [, flag] of prose.matchAll(/(?<![\w-])--([a-z][\w-]*)/g)) {
+      assert(
+        Object.hasOwn(props, flag) || Object.hasOwn(GLOBALS.properties, flag),
+        `${t.name} names --${flag}, which it does not take`,
+      )
+    }
   }
 })

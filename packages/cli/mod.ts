@@ -77,6 +77,7 @@ export {
   type Command,
   commandFor,
   type Ctx,
+  GLOBALS,
   globals,
   helpTool,
   type Opts,

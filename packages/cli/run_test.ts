@@ -242,13 +242,10 @@ test('a tool that said one word answers to that word, and eats one', () => {
 })
 
 test('one usage draws every tool, one column throughout', async () => {
-  await ran([...one, ...appTools], [], {
-    about: 'the head',
-    notes: 'the tail',
-  })
+  await ran([...one, ...appTools], [], { about: 'the head' })
   let page = printed.join('\n')
   assert(page.startsWith('the head'), page)
-  assert(page.endsWith('the tail'), page)
+  assert(page.endsWith('Global options: yak help --global'), page)
   // `both` is named once and drawn once, under the tool that answers for it.
   assertEquals(page.match(/^ {2}both\b/gm)?.length, 1)
   assert(page.includes('one’s both'), page)

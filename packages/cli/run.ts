@@ -31,9 +31,9 @@ import * as files from '@yaks/file/io'
 
 import type { Tool, ToolId } from '@yaks/graph'
 import { argsFor, commandFor, type Grammar, type Reads, Usage } from './args.ts'
-import { lineOf, safe, sketch, toolHelp, wrap } from './show.ts'
+import { lineOf, optionLines, safe, sketch, toolHelp, wrap } from './show.ts'
 import { hidden } from './hidden.ts'
-import { commandOf, type Schema, titleOf } from './tool.ts'
+import { commandOf, type Prop, type Schema, titleOf, typeOf } from './tool.ts'
 import { nearest } from './nearest.ts'
 import { timed } from '@yaks/api/timing'
 import { doorUrl, type Rpc, rpc, Unauthorized } from './rpc.ts'
@@ -150,8 +150,6 @@ export type Opts = {
   about?: string
   /** The release this program is, which `--version` prints. */
   version?: string
-  /** The notes it closes with. */
-  notes?: string
   /** The MCP server a command talks to where it names neither a config nor a
    * host. */
   host?: string
@@ -302,7 +300,6 @@ export let usage = (
   return [
     ...(opts.about ? [opts.about, ''] : []),
     ...groups.flatMap(([noun, said]) => block(noun, said, wide)),
-    ...(opts.notes ? ['', opts.notes] : []),
   ].join('\n')
 }
 
@@ -385,10 +382,73 @@ let refusal = (message: string, t: Command, opts: Opts): string => {
   ].join('\n')
 }
 
+/**
+ * The options every command takes, as a schema: what {@link globals} lifts
+ * off a command line, and what `help --global` prints. A flag is added here,
+ * with what it means, and nowhere else.
+ */
+export let GLOBALS: { type: 'object'; properties: Record<string, Prop> } = {
+  type: 'object',
+  properties: {
+    as: {
+      type: 'string',
+      description:
+        'the saved yaks.app account to act as, by its whole address or the ' +
+        'part before @. `yak connection list <owner>` lists them (owner id ' +
+        'or name); use a yaks.app entry’s account. On the shared box a ' +
+        'session defaults to checks, and admin is the one for platform ' +
+        'operations. Outside a session it is your own email, else the ' +
+        'oldest connection. $YAK_AS sets it for a whole process tree, and ' +
+        '$YAKS_TOKEN, when set, is the bearer token instead.',
+    },
+    host: {
+      type: 'string',
+      description:
+        'an MCP server to call over /mcp, for a graph this machine cannot ' +
+        'open as a file (default $YAKS_HOST, else the platform this ' +
+        'program came with)',
+    },
+    config: {
+      type: 'string',
+      description: 'the config file naming the graph to open: its db and its ' +
+        'plugins, imported in this process (default $YAK_CONFIG)',
+    },
+    json: {
+      type: 'boolean',
+      description: 'print the structured result instead of the text',
+    },
+    tui: {
+      type: 'boolean',
+      description: 'hold the answer in the terminal, scrollable, until Ctrl-C',
+    },
+    timing: {
+      type: 'boolean',
+      description:
+        'one line on stderr per response, with its Server-Timing (or ' +
+        'YAKS_TIMING=1)',
+    },
+    'no-duties': {
+      type: 'boolean',
+      description:
+        'run no inline effects or services; serve still monitors and ' +
+        'restores independent workers for uncovered duty roles',
+    },
+    help: {
+      type: 'boolean',
+      short: 'h',
+      description: 'every command, or the page of the one named',
+    },
+    version: {
+      type: 'boolean',
+      description: 'the release this program is, when typed before any command',
+    },
+  },
+}
+
 /** The flags a program keeps for itself, lifted off the command line before a
- * command ever sees it. `host` and `config` are what the command line gave and
- * nothing else — where a command runs when it gives neither is
- * {@link aimed}'s answer.
+ * command ever sees it: the properties of {@link GLOBALS}. `host` and `config`
+ * are what the command line gave and nothing else — where a command runs when
+ * it gives neither is {@link aimed}'s answer.
  *
  * A flag a command declares for itself is that command's once its name has
  * been typed: `keep` names those flags, and `after` is how many words the
@@ -417,41 +477,47 @@ export let globals = (
   timing: boolean
   rest: string[]
 } => {
-  let host: string | undefined
-  let json = false
-  let tui = false
-  let duties = true
-  let help = false
-  let version = false
-  let config: string | undefined
-  // A whole process tree runs as one account with YAK_AS (`yak admin
-  // throwaway`); one command asks with the flag.
-  let as = env('YAK_AS') || undefined
-  // A whole shell asks for the timing line with YAKS_TIMING=1; one command
-  // asks with the flag.
-  let timing = env('YAKS_TIMING') == '1'
+  let props = GLOBALS.properties
+  let said: Record<string, string | boolean | undefined> = {
+    // A whole process tree runs as one account with YAK_AS (`yak admin
+    // throwaway`); one command asks with the flag.
+    as: env('YAK_AS') || undefined,
+    // A whole shell asks for the timing line with YAKS_TIMING=1; one command
+    // asks with the flag.
+    timing: env('YAKS_TIMING') == '1',
+  }
   let rest: string[] = []
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i]
-    let flag = a.startsWith('--') ? a.slice(2).split('=')[0] : ''
-    if (flag && rest.length >= after && keep.includes(flag)) rest.push(a)
-    else if (a == '--json') json = true
-    else if (a == '--tui') tui = true
-    else if (a == '--no-duties') duties = false
-    else if (a == '--help' || a == '-h') help = true
+    let [flag, ...value] = a.startsWith('--') ? a.slice(2).split('=') : [
+      Object.keys(props).find((n) =>
+        props[n].short && a == `-${props[n].short}`
+      ) ?? '',
+    ]
+    let p = Object.hasOwn(props, flag) ? props[flag] : undefined
+    if (!p || (rest.length >= after && keep.includes(flag))) rest.push(a)
     // After a command's name, --version is one of its arguments
     // (`app_rollback --version 3`), not a question about this program.
-    else if (a == '--version' && !rest.length) version = true
-    else if (a == '--timing') timing = true
-    else if (a == '--as') as = argv[++i] ?? as
-    else if (a.startsWith('--as=')) as = a.slice(5)
-    else if (a == '--host') host = argv[++i] ?? host
-    else if (a.startsWith('--host=')) host = a.slice(7)
-    else if (a == '--config') config = argv[++i] ?? config
-    else if (a.startsWith('--config=')) config = a.slice(9)
-    else rest.push(a)
+    else if (flag == 'version' && rest.length) rest.push(a)
+    else if (typeOf(p) != 'boolean') {
+      said[flag] = value.length ? value.join('=') : argv[++i] ?? said[flag]
+    } else if (value.length) rest.push(a)
+    else said[flag] = true
   }
-  return { host, config, as, duties, json, tui, help, version, timing, rest }
+  let on = (name: string) => said[name] === true
+  let text = (name: string) => said[name] as string | undefined
+  return {
+    host: text('host'),
+    config: text('config'),
+    as: text('as'),
+    duties: !on('no-duties'),
+    json: on('json'),
+    tui: on('tui'),
+    help: on('help'),
+    version: on('version'),
+    timing: on('timing'),
+    rest,
+  }
 }
 
 /**
@@ -663,6 +729,7 @@ export let cli = async (
       all: async () => [...tools, ...await fetched()],
       page: async () =>
         usage((await c.all()).filter((t) => t.offered?.(c) ?? true), opts) +
+        `\n\nGlobal options: ${opts.name ?? 'yak'} help --global` +
         (why ? `\n\n  (${lost(why)})` : ''),
     }
     // The one thing that must work with no network and nobody signed in.
@@ -831,7 +898,13 @@ export let helpTool = (opts: Opts = {}): Command => ({
     type: 'object',
     additionalProperties: false,
     properties: {
-      words: { type: 'array', items: { type: 'string' } },
+      words: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'the command whose page to print, as it is typed, or a noun for ' +
+          'its verbs',
+      },
       global: {
         type: 'boolean',
         description: 'the options every command takes',
@@ -843,7 +916,11 @@ export let helpTool = (opts: Opts = {}): Command => ({
   run: async (args, c) => {
     let words = (args.words ?? []) as string[]
     if (args.global) {
-      c.out(opts.notes ?? '')
+      c.out(
+        ['Global options:', ...optionLines({ inputSchema: GLOBALS })].join(
+          '\n',
+        ),
+      )
       return 0
     }
     if (!words.length) {

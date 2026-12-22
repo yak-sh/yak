@@ -100,26 +100,27 @@ let called = async (
   return printed(c, null, 'command', answer)
 }
 
-let ABOUT = `Run a connector tool or one of an app's own commands. ` +
-  `--as selects a saved yaks.app account by its whole address or the part before @; ` +
-  `\`yak connection list <owner>\` lists connections (owner id or name); use a yaks.app entry’s account. ` +
-  `On the shared box, a session defaults to checks. Select --as admin for platform operations. ` +
-  `Outside a session, it is your own email, else the oldest connection. ` +
-  `Connector tools come first; \`yak commands\` lists app commands and their schemas. ` +
-  `Use positionals and --flags; --app chooses an app when two share a command. ` +
-  `Values follow the schema's types; @path reads a file and - reads stdin.`
+let ABOUT = `Run a connector tool, or one of an app's own commands, by name.`
 
 let schema: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
   required: ['name'],
   properties: {
-    name: { type: 'string', description: 'the tool or app command to run' },
-    app: { type: 'string', description: 'which app' },
+    name: {
+      type: 'string',
+      description:
+        'the tool or app command to run; a connector tool comes before an ' +
+        'app command of the same name, and `yak commands` lists app ' +
+        'commands and their schemas',
+    },
+    app: { type: 'string', description: 'which app, when two share a command' },
     args: {
       type: 'array',
       items: { type: 'string' },
-      description: 'the command’s arguments',
+      description:
+        'the command’s arguments, as its schema declares them: bare words ' +
+        'and options, each value of the schema’s type',
     },
   },
 }
