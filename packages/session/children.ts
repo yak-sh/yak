@@ -628,8 +628,8 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
     },
     run: async (args, context) => {
       let ctx = caller(context)
-      // Resolve the session as every door does: its S- number, its eid or its
-      // harness id (./who.ts `sessionFor`).
+      // Resolve the session the way the session tools in tools.ts do
+      // (./who.ts `sessionFor`): its S- number, its eid or its harness id.
       let found = await sessionFor(g, String(args.session), ['session.id'])
       if (!found) {
         throw new ToolError('session', 'not a session: ' + args.session)

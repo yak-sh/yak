@@ -163,7 +163,7 @@ test('notice tool admits passive context without callers supplying sequence', as
   assertEquals(rows[0].notice, {})
 })
 
-test('notice takes a session by its S- number, as every door does', async () => {
+test('notice takes a session by its S- number or harness id', async () => {
   let g = graph({
     storage: store(),
     vocab: pages,
