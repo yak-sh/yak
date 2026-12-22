@@ -1048,8 +1048,8 @@ export let running = (
             running: (s) => runningAt(g, s),
             ...attempt?.defer
               ? {
-                later: () =>
-                  attempt.defer!(500, 'A session is finishing its step'),
+                later: (ms: number) =>
+                  attempt.defer!(ms, 'A session is finishing its step'),
               }
               : {},
           }),

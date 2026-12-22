@@ -96,22 +96,23 @@ export let spendSaid = async (g: Graph, session: Eid): Promise<string> => {
     g.get([session], []),
     g.read(line`.spend_alert.session=${session} *`),
   ])
-  let inPoints = set.some((b) => (b.spend_alert as Comp).points != null)
+  // Only Haiku's points are estimated, so none of them is not a figure.
+  let points = spent.points > 0 ||
+    set.some((b) => (b.spend_alert as Comp).points != null)
+  let many = spent.sessions.length == 1 ? '' : 's'
   return [
     `${
       human(g.vocab)(row ?? { entity: { eid: session } })
-    }'s tree (${spent.sessions.length} session${
-      spent.sessions.length == 1 ? '' : 's'
-    }) has spent ${money(spent.dollars)}, ${
-      Number(spent.points.toPrecision(3))
-    } plan points.`,
+    }'s tree (${spent.sessions.length} session${many}) has spent ${
+      money(spent.dollars)
+    }${points ? `, ${Number(spent.points.toPrecision(3))} plan points` : ''}.`,
     ...set.map((b) => {
       let a = b.spend_alert as Comp
       return `${a.stop ? 'Hard limit' : 'Alert'} ${amountText(a)}${
         b.spend_reached ? ' (reached)' : ''
       }`
     }),
-    ...inPoints
+    ...points
       ? [
         'Plan points count Claude Haiku 5.5 requests only; use dollars for others.',
       ]

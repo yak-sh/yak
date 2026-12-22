@@ -28,6 +28,7 @@ import { sessionDerived } from './status.ts'
 import { answers } from './providers.ts'
 import { sessionTools } from './children.ts'
 import { running } from './run.ts'
+import { checkSpend } from './spend-check.ts'
 import { transcript } from './react.ts'
 
 let stand: VocabDoc = {
@@ -214,6 +215,28 @@ test('session alert through the runner reads back what a tree has spent', async 
   assertStringIncludes(said, 'has spent $0.25')
   assertStringIncludes(said, 'Alert $1.00')
   assertStringIncludes(said, 'Hard limit 2 plan points')
+})
+
+test('a hard limit says nothing until a call still running has answered', async () => {
+  let w = await world(quiet)
+  await alerting(w)({ limit: '$2' })
+  await w.g.apply([{
+    entity: { eid: 'bg' },
+    entry: { session: 'root' },
+    call: { id: 'bg' },
+    execution: {},
+  }, cost('a', 'root', 3)], { trusted: true })
+  let asked: number[] = []
+  let later = (ms: number) => Promise.resolve(void asked.push(ms))
+  await checkSpend(w.g, 'a', { later })
+  assertEquals([asked.length, await knocks(w)], [1, []])
+  await w.g.apply([{
+    entity: { eid: 'bg-done' },
+    entry: { session: 'root' },
+    result: { call: 'bg' },
+  }], { trusted: true })
+  await checkSpend(w.g, 'a', { later })
+  assertEquals([asked.length, (await knocks(w)).length], [1, 1])
 })
 
 test('spawn takes the same settings as session alert', async () => {

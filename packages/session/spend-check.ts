@@ -22,10 +22,18 @@ import { speaking } from './who.ts'
 export type Checking = {
   /** whether a process is still running a step of this session */
   running?: (session: Eid) => Promise<boolean>
-  /** ask again later; absent, the knock is said at once */
-  later?: () => Promise<unknown> | undefined
+  /** ask again in `ms`; absent, the knock is said at once */
+  later?: (ms: number) => Promise<unknown> | undefined
   now?: number
 }
+
+// A tool call taken up and not yet answered. A background one runs outside
+// the pass that made it, so no lease says it is still going.
+let calling = async (g: Graph, session: Eid): Promise<boolean> =>
+  !!g.vocab.comp('execution') &&
+  (await g.read(
+      line`.entry.session=${session}&.call&.execution&!results&.limit=1&.fields=entity.eid`,
+    )).length > 0
 
 /** How long a step may finish before the knock stops waiting for it (ms). */
 let LONG = 10 * 60_000
@@ -44,13 +52,15 @@ export let checkSpend = async (
   if (typeof session != 'string') return
   let { path } = await lineageOf(g, session)
   let alerts = await g.read(line`.spend_alert.session=${path} *`)
-  let waiting = false
-  for (let alert of alerts) waiting = await weigh(g, alert, o) || waiting
-  if (waiting) await o.later?.()
+  let waits: number[] = []
+  for (let alert of alerts) waits.push(await weigh(g, alert, o))
+  let soonest = Math.min(...waits.filter((ms) => ms > 0))
+  if (Number.isFinite(soonest)) await o.later?.(soonest)
 }
 
-// Answers whether a step is still to finish before this one can be said.
-let weigh = async (g: Graph, alert: Bundle, o: Checking): Promise<boolean> => {
+// Answers 0 once there is nothing more to say of this alert for now, else how
+// long to give a step still finishing before asking again (ms).
+let weigh = async (g: Graph, alert: Bundle, o: Checking): Promise<number> => {
   let set = comp(alert, 'spend_alert')!
   let root = String(set.session)
   let unit: 'points' | 'dollars' = set.points != null ? 'points' : 'dollars'
@@ -58,10 +68,10 @@ let weigh = async (g: Graph, alert: Bundle, o: Checking): Promise<boolean> => {
   let at = comp(alert, 'spend_reached')?.at as string | undefined
   let knock = (at: string) =>
     derivedEid(`spend knock ${alert.entity.eid} ${at}`)
-  if (at && (await g.get([knock(at)], ['knock']))[0]?.knock) return false
+  if (at && (await g.get([knock(at)], ['knock']))[0]?.knock) return 0
   let spent = await spentOf(g, root)
   if (!at) {
-    if (spent[unit] < Number(set[unit])) return false
+    if (spent[unit] < Number(set[unit])) return 0
     at = new Date(now).toISOString()
     let marked = await guarded(g, [{
       entity: alert.entity,
@@ -71,7 +81,7 @@ let weigh = async (g: Graph, alert: Bundle, o: Checking): Promise<boolean> => {
         spend_reached: { at: null },
       },
     }], { trusted: true })
-    if (!marked) return false
+    if (!marked) return 0
   }
   let [held] = await g.get([alert.entity.eid], ['created'])
   let by = comp(held, 'created')
@@ -86,11 +96,16 @@ let weigh = async (g: Graph, alert: Bundle, o: Checking): Promise<boolean> => {
     stopped = spent.sessions.filter((s) =>
       found.has(marker(s)) || !!found.get(s)?.stop
     )
-    for (let s of stopped) if (await o.running?.(s)) finishing.push(s)
+    for (let s of stopped) {
+      if (await calling(g, s) || await o.running?.(s)) finishing.push(s)
+    }
     // A step that ended between those reads may have started a session.
     let more = !!finishing.length ||
       (await belowOf(g, root)).size + 1 > spent.sessions.length
-    if (more && o.later && now - Date.parse(at) < LONG) return true
+    let waited = now - Date.parse(at)
+    if (more && o.later && waited < LONG) {
+      return Math.min(10_000, Math.max(500, waited / 4))
+    }
   }
   let [top] = await g.get([root], [])
   let name = (b: Bundle | undefined, eid: Eid) =>
@@ -137,7 +152,7 @@ let weigh = async (g: Graph, alert: Bundle, o: Checking): Promise<boolean> => {
     knock: { target: to, about: root },
     doc: { body },
   }], { trusted: true })
-  return false
+  return 0
 }
 
 // A stop on every session of the tree that may still take a step: one working
