@@ -1419,8 +1419,8 @@ export let addingAt = (env: Env, space: string, i: Integration) =>
     i.testing ? [i.name] : [],
   )
 
-// The connections of `owners` among `held`, in their order, and for each
-// owner the one `preferred` says first, then one its service has not refused
+// The connections of `owners` among `held`: any `preferred` says first, then
+// in the owners' order, and for each owner one its service has not refused
 // before one it has.
 let ranked = (
   held: Bundle[],
@@ -1430,17 +1430,17 @@ let ranked = (
   held
     .filter((b) => owners.includes(String(comp(b, CONNECTION).owner)))
     .sort((a, b) =>
+      Number(preferred(b)) - Number(preferred(a)) ||
       owners.indexOf(String(comp(a, CONNECTION).owner)) -
         owners.indexOf(String(comp(b, CONNECTION).owner)) ||
-      Number(preferred(b)) - Number(preferred(a)) ||
       Number(!!a[REFUSED]) - Number(!!b[REFUSED])
     )
 
 /** A person's own connected connection through each integration, held for
  * them by an agent working in `space` (the Operator), by the integration's
  * name: theirs, or else that space's when they own it, one its service has
- * not refused first. Of a space's Gmail accounts, the one it chose as its
- * mailbox comes first once connected as that address. */
+ * not refused first. The Gmail a space chose as its mailbox, once connected
+ * as that address, comes before them all for its owners. */
 export let ownConnections = async (
   env: Env,
   ctx: Pick<Asking, 'person' | 'dir'>,

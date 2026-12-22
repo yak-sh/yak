@@ -127,8 +127,7 @@ send through Gmail. The primary account is the default sender. A space owner can
 choose another sender address verified under **Send mail as** in Gmail.
 
 When an owner asks the Operator to read, draft or label mail, it uses this
-account over the space's other Gmail accounts. A Gmail the owner connected for
-themselves still comes first.
+account, ahead of the space's other Gmail accounts and the owner's own.
 
 The receiving app's `mail_list` shows incoming email, including replies to
 Operator letters. A reply from the original recipient also reaches the member

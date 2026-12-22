@@ -413,7 +413,7 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
   )
 })
 
-test('an owner’s Operator takes the space’s mailbox over its other Gmail accounts, and their own first', async () => {
+test('an owner’s Operator takes the space’s mailbox over every other Gmail account', async () => {
   await using m = await connected()
   let { env, dir, space, person } = m
   let gmail = async () =>
@@ -439,7 +439,7 @@ test('an owner’s Operator takes the space’s mailbox over its other Gmail acc
   }], KERNEL)
   assertEquals(await gmail(), later)
   await meta(env).apply([like(own, person)], KERNEL)
-  assertEquals(await gmail(), own)
+  assertEquals(await gmail(), later)
 })
 
 test('every member’s Operator sends through the active Gmail mailbox', async () => {
