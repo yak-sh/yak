@@ -97,7 +97,7 @@ let tools = (p: Opened<Named, Named, { id: string }>, app?: Named) =>
     ) => [t.name, (args: Record<string, unknown>) => t.run(null, args)]),
   )
 
-test('attaching writes the hostname row and its setup step, and says the records', async () => {
+test('attaching writes the hostname row, and says the records', async () => {
   let wrote: Bundle[][] = []
   let rows: Attached[] = []
   let { p, app } = opened(rows, wrote)
@@ -106,11 +106,8 @@ test('attaching writes the hostname row and its setup step, and says the records
     app: 'menu',
   })
   assertEquals(rows[0].serves, 'app')
-  assertEquals(wrote[0][1].need, {
-    space: 'space',
-    of: 'domain',
-    hostname: rows[0].eid,
-  })
+  // Its setup step is read off the row, so nothing is filed beside it.
+  assertEquals(wrote.flat().filter((b) => b.need), [])
   assert(text.includes('menu.example.com is attached to ada/menu'), text)
   assert(text.includes('CNAME  menu.example.com  →  origin'), text)
 })

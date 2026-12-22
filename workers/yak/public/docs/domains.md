@@ -179,12 +179,16 @@ TXT record at `_dmarc.<mail-domain>` with `v=DMARC1; p=none`.
 
 ## The owners' setup step
 
-Attaching a domain that is not serving yet also gives the space's owners a step
-in **Finish setting up**, the card on their space's pages: adding its records,
+A domain that is not serving yet is also a step for the space's owners in
+**Finish setting up**, the card on their space's pages: adding its records,
 written for the provider the domain's nameservers belong to (where to click, a
 button to its DNS page, and each record's name and value to copy). It says what
 is still pending and checks itself off once the domain is live, so a person who
-attaches a domain for someone else can leave the DNS change to them.
+attaches a domain for someone else can leave the DNS change to them. A domain
+bought on yaks.app has no step, since its records are written for the buyer, and
+neither does a name under one, whose DNS yaks.app holds. Nor does a bare domain
+(`example.com`), unless its DNS provider is one yaks.app knows to take a record
+there: attach `www.example.com` for the step, and forward the bare name to it.
 
 ## Adding the records at each registrar
 

@@ -87,8 +87,6 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
   its shape.
 - `apex(host)` says whether a name is a domain's apex, where DNS allows no
   CNAME, and `APEX_WAYS` what to do there.
-- `domainNeed(space, hostname)`: the setup step an attachment files until it
-  serves.
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
 
 ## What a record is for (`./setup`)

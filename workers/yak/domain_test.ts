@@ -660,10 +660,10 @@ test('plan settings preserves its destination through sign-in', async () => {
   }
 })
 
-// Attaching files adding the records as a step for the space's owners,
-// written for the DNS provider the domain's nameservers name, and the step
-// checks itself off once the domain is live.
-test('attaching a domain files its DNS records as an owner’s setup step', async () => {
+// An attached domain's records are a step for the space's owners, written for
+// the DNS provider the domain's nameservers name, and the step checks itself
+// off once the domain is live.
+test('an attached domain is an owner’s setup step until it is live', async () => {
   let k = await kernel()
   let jeff13 = unique('jeff13')
   let zone = unique('ourchurch') + '.org'

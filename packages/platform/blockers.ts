@@ -11,12 +11,15 @@
  *   (the space's seller can take payments, `seller.ready`, or it is the
  *   house), `bank_debit` (its account can take bank debits,
  *   `seller.bankDebit`), `donation_loan` (it granted the `borrower` space
- *   donation access, a `donation_loan` row), `domain` (the DNS records of
- *   the domain attachment `hostname` are added where its DNS is managed, and
- *   it serves: ownership verified and its certificate active, read live,
- *   `Pointing`), and `marked`, a step done outside yaks.app that nothing can
- *   tell is done, done once a person in the space marks it so (`done`), that
- *   mark being the record.
+ *   donation access, a `donation_loan` row), and `marked`, a step done outside
+ *   yaks.app that nothing can tell is done, done once a person in the space
+ *   marks it so (`done`), that mark being the record;
+ * - a `hostname` serving the space or one of its apps whose stage is not
+ *   `active`, one step each: add its DNS records where its DNS is managed,
+ *   read live (`Pointing`). A name bought here, or under one, is no step,
+ *   since the platform holds its DNS, nor is a name on the platform's own
+ *   zone, nor a bare
+ *   domain unless its DNS provider is known to take a record at it.
  *
  * A step is one thing that can be completed in isolation. Anything with a
  * completion of its own is a step of its own, and one that can only be done
@@ -50,7 +53,12 @@ import { type Built, line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import blockersJson from './vocab/blockers.vocab.json' with { type: 'json' }
-import { dashboardPath, integrationLogo, managePath } from './routes.ts'
+import {
+  dashboardPath,
+  foreign,
+  integrationLogo,
+  managePath,
+} from './routes.ts'
 import type { Host } from './host.ts'
 
 let LINE = '.blocker.space='
@@ -74,14 +82,14 @@ export type Of =
   | 'domain'
   | 'marked'
 
-/** One step: the request it is (`request`, the eid of the connection or the
- * need), what it is of, what to do, the service's logo, the titles of the
- * apps it holds up, how it stands, what its button says (`go`) and the page
- * it opens (`href`; none for a step the button does itself, `needRequest`),
- * for a step done outside yaks.app the page it is done on (`link`), the
- * step's own address (`address`, `blockersPath`), what the asker wrote for
- * the person, the DNS records to add for a domain, and the titles of the
- * steps it waits on while it waits. */
+/** One step: the request it is (`request`, the eid of the connection, the
+ * need or the domain's hostname), what it is of, what to do, the service's
+ * logo, the titles of the apps it holds up, how it stands, what its button
+ * says (`go`) and the page it opens (`href`; none for a step the button does
+ * itself, `needRequest`), for a step done outside yaks.app the page it is done
+ * on (`link`), the step's own address (`address`, `blockersPath`), what the
+ * asker wrote for the person, the DNS records to add for a domain, and the
+ * titles of the steps it waits on while it waits. */
 export type Blocker = {
   request: string
   of: Of
@@ -147,7 +155,6 @@ export type Need = {
   directions?: string
   requires?: string
   borrower?: string
-  hostname?: string
   title?: string
   link?: string
   done?: boolean
@@ -183,8 +190,8 @@ export type Asked = {
   /** each integration's title and the address of its logo, by name */
   integrations: Map<string, { title: string; logo?: string }>
   provider: Provider
-  /** each domain attachment a need names, as it stands, by eid; one not
-   * here (in the trash, or gone) holds nothing up */
+  /** each domain still to be pointed, as it stands, by its hostname's eid:
+   * a step for each with a record to ask for */
   domains?: Map<string, Pointing>
 }
 
@@ -220,13 +227,23 @@ let ORDER: Of[] = [
 // Where a step stands in the list: done, can be done now, or waiting.
 let place = (b: Blocker) => b.state == 'done' ? 0 : b.state == 'waiting' ? 2 : 1
 
+// Whether a domain has a record to ask for that points it here, or serves
+// already. At a zone's own name (`@`) DNS allows no CNAME beside the A and MX
+// records the name has, and adding one deletes them: a step there is only for
+// a known provider that takes a record at it (@yaks/domains/dns-hosts `bare`,
+// which the records already reflect). Any other waits for a redirect.
+let askable = (d: Pointing) =>
+  d.live ||
+  d.records.some((r) => r.type != 'TXT' && (r.name != '@' || !!d.dns))
+
 /**
  * The space's steps in the order a person reads them: done ones, then the
  * ones that can be done now, then the ones waiting on another, each part in
- * the provider's order (payments, bank debits, grants, marked steps) and
- * connections last by title. Needs of one setup (payments, bank debits, a
- * grant to one space) asked by several apps are one step naming each app;
- * a marked need is always a step of its own. A connection only some apps'
+ * the provider's order (payments, bank debits, grants, domains by name,
+ * marked steps) and connections last by title. Needs of one setup (payments,
+ * bank debits, a grant to one space) asked by several apps are one step naming
+ * each app; a marked need is always a step of its own, and so is each domain
+ * still to be pointed (`domains`). A connection only some apps'
  * people connect for themselves, or that nothing uses, holds nothing up and
  * is left out, as is every request whose app is in the trash.
  *
@@ -274,14 +291,12 @@ export let blockersOf = (asked: Asked): Blocker[] => {
   let groups = new Map<string, Need[]>()
   for (let n of asked.needs) {
     if (n.app && !live.has(n.app)) continue
-    if (!ORDER.includes(n.of as Of)) continue
-    if (n.of == 'domain' && !asked.domains?.has(n.hostname ?? '')) continue
+    // A domain's step is its hostname's (`domains`), never a need's.
+    if (n.of == 'domain' || !ORDER.includes(n.of as Of)) continue
     let key = n.of == 'marked'
       ? n.eid
       : n.of == 'donation_loan'
       ? `${n.of}|${n.borrower}`
-      : n.of == 'domain'
-      ? `${n.of}|${n.hostname}`
       : n.of
     groups.set(key, [...groups.get(key) ?? [], n])
   }
@@ -329,23 +344,6 @@ export let blockersOf = (asked: Asked): Blocker[] => {
         go: 'Share account',
       }
     }
-    if (of == 'domain') {
-      let d = asked.domains!.get(first.hostname!)!
-      let still = !d.live && d.pending.length
-        ? `Still waiting:\n\n${d.pending.map((p) => `- ${p}`).join('\n')}`
-        : undefined
-      return {
-        ...base,
-        unblocks: d.app && live.has(d.app) ? holdsUp([live.get(d.app)!]) : [],
-        title: `Add ${d.name}’s DNS records`,
-        state: d.live ? 'done' : 'unpointed',
-        directions: [still, d.directions, base.directions].filter(Boolean)
-          .join('\n\n'),
-        records: d.records,
-        go: d.dns ? `Open ${d.dns.title}` : 'Open Domains',
-        href: d.dns?.page ?? managePath('domains', slug),
-      }
-    }
     return {
       ...base,
       title: first.title?.trim() || 'Finish this step',
@@ -357,6 +355,24 @@ export let blockersOf = (asked: Asked): Blocker[] => {
   let needing = [...groups.values()].map((needs) =>
     step(needs[0].of as Of, needs)
   )
+  let pointed = [...asked.domains ?? []].filter(([, d]) => askable(d))
+  let pointing = pointed.map(([eid, d]): Blocker => {
+    let still = !d.live && d.pending.length
+      ? `Still waiting:\n\n${d.pending.map((p) => `- ${p}`).join('\n')}`
+      : undefined
+    return {
+      request: eid,
+      of: 'domain',
+      address: blockersPath(slug, eid),
+      unblocks: d.app && live.has(d.app) ? holdsUp([live.get(d.app)!]) : [],
+      title: `Add ${d.name}’s DNS records`,
+      state: d.live ? 'done' : 'unpointed',
+      directions: [still, d.directions].filter(Boolean).join('\n\n'),
+      records: d.records,
+      go: d.dns ? `Open ${d.dns.title}` : 'Open Domains',
+      href: d.dns?.page ?? managePath('domains', slug),
+    }
+  }).sort((a, b) => a.title.localeCompare(b.title))
   let connecting = asked.connections
     .filter((c) => !c.held || c.refused)
     .flatMap((c): Blocker[] => {
@@ -401,7 +417,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
   })
   let rank = (b: Blocker) =>
     b.of == 'connection' ? ORDER.length : ORDER.indexOf(b.of)
-  return [...waited, ...connecting]
+  return [...waited, ...pointing, ...connecting]
     .map((b, i) => [b, i] as const)
     .sort(([a, i], [b, j]) => place(a) - place(b) || rank(a) - rank(b) || i - j)
     .map(([b]) => b)
@@ -443,10 +459,11 @@ export type Pointings = (
 
 /** The blockers of `space`, whose apps are `apps` (asked beside the rest),
  * read through `read`: its connections, the links from its apps to them,
- * its needs, and the donation access it granted, each asked at once, and the
- * integrations its connections go through, the spaces its needs name and
- * how the domains they name stand (`pointings`) after, the logos at
- * addresses on `host`. */
+ * its needs, the donation access it granted, the hostnames serving it and its
+ * apps and the names it bought, each asked at once, and the integrations its
+ * connections go through, the spaces its needs name and how the domains still
+ * to be pointed stand (`pointings`) after. `host` says which zone is the
+ * platform's own and where the logos are. */
 export let blockersRead = async (
   read: Read,
   space: Space,
@@ -455,12 +472,18 @@ export let blockersRead = async (
   host: Host = {},
   pointings: Pointings = () => Promise.resolve(new Map()),
 ): Promise<Blocker[]> => {
-  let [roster, held, links, asks, loans] = await Promise.all([
-    apps,
+  let known = Promise.resolve(apps)
+  let [roster, held, links, asks, loans, serving, orders] = await Promise.all([
+    known,
     read(line`.connection.owner=${space.eid}&?directions&?secret&?refused`),
     read(line`.edge.from.app.space=${space.eid}&.uses`),
     read(line`.need.space=${space.eid}&?directions&?done`),
     read(line`.donation_loan.lender=${space.eid}`),
+    known.then((all) => {
+      let live = all.flatMap((a) => a.trashed ? [] : [a.eid])
+      return read(line`.hostname.serves=${[space.eid, ...live]}&!trashed`)
+    }),
+    read(line`.domain_order.space=${space.eid}&!domain_refused`),
   ])
   let connections = held.map((b): Held => ({
     eid: b.entity.eid,
@@ -477,7 +500,6 @@ export let blockersRead = async (
       app: need.app,
       requires: need.requires,
       borrower: need.borrower,
-      hostname: need.hostname,
       title: need.title,
       link: need.link,
       directions: body(b),
@@ -487,11 +509,18 @@ export let blockersRead = async (
   let open = connections.filter((c) => !c.held || c.refused)
   let names = [...new Set(open.map((c) => c.integration))]
   let named = [...new Set(needs.flatMap((n) => n.borrower ?? []))]
-  let hostnames = [
-    ...new Set(
-      needs.flatMap((n) => n.of == 'domain' && n.hostname ? [n.hostname] : []),
-    ),
-  ]
+  // No person can add records where the platform holds the DNS: a name bought
+  // here or one under it, or a name on the platform's own zone.
+  let bought = orders.map((b) =>
+    String(comp<{ name: string }>(b, 'domain_order').name)
+  )
+  let ours = (name: string) =>
+    !foreign(name, host) ||
+    bought.some((b) => name == b || name.endsWith(`.${b}`))
+  let hostnames = serving.flatMap((b) => {
+    let h = comp<{ name: string; stage: string }>(b, 'hostname')
+    return h.stage == 'active' || ours(String(h.name)) ? [] : [b.entity.eid]
+  })
   let [faces, spaces, domains] = await Promise.all([
     names.length ? read(line`.integration.name=${names}`) : [],
     named.length ? read(line`.entity.eid=${named}&.space&?doc`) : [],

@@ -9,7 +9,6 @@
 // A tool's words (its title and description) are the host's; a row here is
 // the rest of it.
 import type { Bundle } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
 import { type Offer, offerLine } from './mod.ts'
 
@@ -67,14 +66,6 @@ export let hostname = (v: unknown): string => {
   }
   return s
 }
-
-/** The need an attachment `hostname` of `space` files, a step for the
- * space's owners until it serves: one per attachment, found again by every
- * later attach. */
-export let domainNeed = (space: string, hostname: string): Bundle => ({
-  entity: { eid: derivedEid(`need|domain|${hostname}`) },
-  need: { space, of: 'domain', hostname },
-})
 
 /** A DNS record a person adds, and whether it has been seen yet. */
 export type Line = {
@@ -272,9 +263,14 @@ let mailboxes = (
     `such as clerk@${mail}, reaches the space's home app inbox and its Operator.`
 }
 
-// What an attach that is not serving yet files for the space's owners.
+// What an attach that is not serving yet says of the owners' step, which a bare
+// domain has only where its DNS provider takes a record at it
+// (@yaks/platform/blockers).
 let STEPPED = (host: string) =>
-  `The space's owners also have adding ${host}'s records as a step in ` +
+  (apex(host)
+    ? 'Where its DNS provider is known to take a record at the domain name, the'
+    : 'The') +
+  ` space's owners also have adding ${host}'s records as a step in ` +
   'Finish setting up on yaks.app, written for its DNS provider, which ' +
   'checks itself off once the domain is live.'
 
@@ -402,7 +398,7 @@ export let domainTools = <
             },
             ...mine.trashed ? { trashed: null } : {},
             ...mine.mail ? {} : { mail_domain: mail },
-          }, ...stepped ? [domainNeed(space.eid, mine.eid)] : []])
+          }])
           let m = await p.mail.setUp(mail)
           let recs = [
             ...custom ? p.records(name, verification) : [],
@@ -453,7 +449,7 @@ export let domainTools = <
             to,
           },
           mail_domain: mail,
-        }, domainNeed(space.eid, eid)])
+        }])
         let custom
         try {
           custom = await p.provision(name)

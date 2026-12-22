@@ -13,6 +13,7 @@ import {
   blockersSpace,
   needDo,
   needWrite,
+  opened as openedAt,
   type Pointing,
 } from './blockers.ts'
 import {
@@ -26,7 +27,17 @@ import { createElement as h } from 'react'
 import { sidecar } from '@yaks/ux/sidecar'
 import { SIDECAR, sidecarView } from './sidecar-view.ts'
 import { bindBlockers } from './blockers-browser.ts'
-import type { Bundle } from '@yaks/graph'
+import { connectionsDoc } from '@yaks/connections/vocab'
+import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
+import { domainsDoc } from '@yaks/domains/vocab'
+import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { type Bundle, graph, mint } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { secretsDoc } from '@yaks/secrets/vocab'
+import { loadVocab, pick, type VocabDoc } from '@yaks/vocab'
+import { directoryDoc } from './directory-vocab.ts'
+import { platformDoc } from './vocab.ts'
+import needsJson from './vocab/needs.vocab.json' with { type: 'json' }
 
 let asked = (over: Partial<Asked> = {}): Asked => ({
   space: { slug: 'grove' },
@@ -233,7 +244,7 @@ test('rows round-trip in order, per person and space', () => {
   equal(blockersSpace(blockers('S')), 'S')
 })
 
-test('the read asks the space’s connections, links, needs and grants, then logos and spaces', async () => {
+test('the read asks the space’s connections, links, needs, grants and domains, then logos and spaces', async () => {
   let rows: Record<string, Bundle[]> = {
     connection: [{
       entity: { eid: 'c' },
@@ -291,7 +302,7 @@ test('the read asks the space’s connections, links, needs and grants, then log
       'Sign in as the church.',
     ],
   ])
-  equal(asks.length, 6)
+  equal(asks.length, 8)
 })
 
 test('a press marks a marked step done or grants a loan, and nothing else', async () => {
@@ -611,16 +622,15 @@ let pointing = (over: Partial<Pointing> = {}): Pointing => ({
 })
 let site = (domains: Map<string, Pointing>) =>
   blockersOf(asked({
-    needs: [{ eid: 'd', of: 'domain', hostname: 'h' }],
     domains,
   }))
 
 test('a domain is a step until it is live, written for its DNS provider', () => {
   let [step] = site(new Map([['h', pointing()]]))
   equal(step, {
-    request: 'd',
+    request: 'h',
     of: 'domain',
-    address: '/grove?blocker=d',
+    address: '/grove?blocker=h',
     title: 'Add www.grove.org’s DNS records',
     unblocks: ['Give'],
     state: 'unpointed',
@@ -645,7 +655,7 @@ test('a domain is a step until it is live, written for its DNS provider', () => 
 
 test('a domain’s records sit in its pane, each name and value to copy', () => {
   let doc = html(site(new Map([['h', pointing()]])), true)
-  let pane = doc.getElementById(stepId('d'))!
+  let pane = doc.getElementById(stepId('h'))!
   equal(
     [...pane.querySelectorAll('.Setup_Records .Copy_Text')].map((c) =>
       c.textContent
@@ -662,29 +672,121 @@ test('a domain’s records sit in its pane, each name and value to copy', () => 
   )
 })
 
-test('the read asks how the domains its needs name stand', async () => {
-  let asked: string[][] = []
+test('a domain step’s own address opens it', () => {
+  let all = site(new Map([['h', pointing()]]))
+  let doc = html(all, openedAt(all[0].address))
+  equal(
+    doc.querySelector('details[data-blocker][open]')?.id,
+    stepId('h'),
+  )
+})
+
+test('a bare domain is a step only where its provider takes a record there', () => {
+  let steps = (ns: string) => {
+    let host = dnsHostOf([ns])
+    let { records } = pointAt(
+      [
+        { type: 'CNAME', name: 'grove.org', value: 'origin.saas.yaks.app' },
+        { type: 'TXT', name: '_check.grove.org', value: 'token' },
+      ],
+      'grove.org',
+      host,
+    )
+    let dns = host && { title: host.title, page: host.page('grove.org') }
+    return site(new Map([['h', pointing({ records, dns })]])).length
+  }
+  // One that takes it, one that forwards instead, and one nobody knows.
+  equal(
+    ['ada.ns.cloudflare.com', 'ns51.domaincontrol.com', 'ns1.example.net']
+      .map(steps),
+    [1, 0, 0],
+  )
+})
+
+// The directory's words the read asks for, and a space with a domain of every
+// standing, in a graph in memory.
+let words = loadVocab([
+  edgeDoc,
+  secretsDoc,
+  pick(connectionsDoc, ['connection', 'uses', 'refused']),
+  pick(platformDoc, ['app', 'space', 'hostname']),
+  pick(directoryDoc, ['trashed', 'donation_loan']),
+  needsJson as VocabDoc,
+  pick(domainsDoc, ['domain_order', 'domain_refused']),
+], [edgeKeywords])
+let [home, oak, give, old] = [mint(), mint(), mint(), mint()]
+let attached = (
+  name: string,
+  serves: string,
+  stage = 'pending',
+  more: Record<string, unknown> = {},
+) => ({
+  entity: { eid: mint() },
+  hostname: { name, serves, stage },
+  ...more,
+})
+let domains = {
+  again: attached('again.org', give),
+  lost: attached('lost.org', home, 'error'),
+  www: attached('www.grove.org', give),
+  live: attached('live.org', home, 'active'),
+  binned: attached('binned.org', home, 'pending', { trashed: {} }),
+  left: attached('left.org', old),
+  bought: attached('bought.org', give),
+  under: attached('shop.bought.org', give),
+  ours: attached('grove.yaks.app', home),
+  theirs: attached('oak.org', oak),
+}
+let order = (name: string, more: Record<string, unknown> = {}) => ({
+  entity: { eid: mint() },
+  domain_order: { name, space: home },
+  ...more,
+})
+let directory = graph({ vocab: words, storage: ram(words) })
+await directory.apply([
+  { entity: { eid: home }, space: { slug: 'grove' } },
+  { entity: { eid: oak }, space: { slug: 'oak' } },
+  { entity: { eid: give }, app: { space: home, slug: 'give' } },
+  { entity: { eid: old }, app: { space: home, slug: 'old' }, trashed: {} },
+  ...Object.values(domains),
+  order('bought.org'),
+  // An order that fell through leaves the name the person's own.
+  order('again.org', { domain_refused: { why: 'taken' } }),
+  // The rows attaching once filed neither make a step nor add one.
+  ...[domains.live, domains.www].map((h) => ({
+    entity: { eid: mint() },
+    need: { space: home, of: 'domain', hostname: h.entity.eid },
+  })),
+], { trusted: true })
+
+test('a step for each domain serving the space that is not live yet', async () => {
+  let names = new Map(
+    Object.values(domains).map((d) => [d.entity.eid, d.hostname.name]),
+  )
   let all = await blockersRead(
-    (q) =>
-      Promise.resolve(
-        q.toString().includes('.need.space')
-          ? [{
-            entity: { eid: 'd' },
-            need: { space: 'S', of: 'domain', hostname: 'h' },
-          }]
-          : [],
-      ),
-    { eid: 'S', slug: 'grove', seller: null },
-    [],
+    async (q) => await directory.read(q),
+    { eid: home, slug: 'grove', seller: null },
+    [
+      { eid: give, title: 'Give' },
+      { eid: old, title: 'Old', trashed: { at: 'x' } },
+    ],
     { title: 'Stripe' },
     {},
-    (
-      eids,
-    ) => (asked.push(eids),
-      Promise.resolve(new Map([['h', pointing({ app: undefined })]]))),
+    (eids) =>
+      Promise.resolve(
+        new Map(eids.map((eid) => [
+          eid,
+          pointing({ name: names.get(eid), app: undefined }),
+        ])),
+      ),
   )
-  equal(asked, [['h']])
-  equal(all.map((b) => b.title), ['Add www.grove.org’s DNS records'])
+  equal(
+    all.map((b) => [b.title, b.request]),
+    [domains.again, domains.lost, domains.www].map((d) => [
+      `Add ${d.hostname.name}’s DNS records`,
+      d.entity.eid,
+    ]),
+  )
 })
 
 test('a domain’s records tick in its pane as they arrive, and say what comes next once all have', () => {
@@ -694,7 +796,7 @@ test('a domain’s records tick in its pane as they arrive, and say what comes n
     records: { found: boolean; type: string; name: string; value: string }[],
   ) =>
     html(site(new Map([['h', pointing({ records })]])), true)
-      .getElementById(stepId('d'))!
+      .getElementById(stepId('h'))!
   let some = drawn([{ ...cname, found: true }, { ...txt, found: false }])
   equal(some.querySelectorAll('.Setup_Check').length, 1)
   equal(some.querySelector('.Setup_Waiting'), null)
