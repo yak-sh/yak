@@ -31,6 +31,12 @@ export let ELSEWHERE: Record<string, string> = {
     'response carries: call guide with page speed',
   app_error: appErrors,
   app_errors: appErrors,
+  release:
+    "an app's releases are no component: app_versions(app: '<space>/<app>') " +
+    'lists them and says which one is live',
+  file:
+    "an app's source files are no component: app_files(app: '<space>/<app>', " +
+    "op: 'list') lists them, and op: 'read' reads one",
 }
 
 /** An app store's refusal of a word, said in the words the app speaks: a
@@ -52,6 +58,16 @@ export let ELSEWHERE: Record<string, string> = {
  * )
  * assertEquals(
  *   inAppWords('unknown prop: ._tx', ['recipe'], props).startsWith('unknown prop: ._tx — an app'),
+ *   true,
+ * )
+ * assertEquals(
+ *   inAppWords('unknown prop: .release (closest declared: .lease)', ['lease'], props)
+ *     .includes('app_versions('),
+ *   true,
+ * )
+ * assertEquals(
+ *   inAppWords('unknown prop: .file (closest declared: .filed)', ['filed'], props)
+ *     .includes('app_files('),
  *   true,
  * )
  * assertEquals(
