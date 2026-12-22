@@ -577,6 +577,10 @@ type Ctx = {
   owner?: string
   /** An owner probe needs a predicate, not global candidate selections. */
   correlated?: boolean
+  /** A correlated statement one read asks of many rows, as a ranking's probe
+   * is of every row holding its words: a list read once for all of them
+   * spares each a look at its text. */
+  sifting?: boolean
   /** A bounded alternative's seek finds its rows: a disjunction left in it
    * tests each of them (`limited`). */
   row?: boolean
@@ -1353,9 +1357,15 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
   // owner's component is probed by its key, never read whole beside them.
   // Another stored filter can still admit the whole history (a date bound
   // among them). Only known owners skip the substring index's candidates.
-  let found = keyed ? undefined : grams(ctx, p)
+  // A ranking's probe is asked of every row holding its words, so it asks the
+  // index before it reads a text: `.content.body~=effort max` took 12 s on the
+  // box, where 19,811 entries say "max" (bug e0e58d70). Beside a stored value
+  // test (one session's entries) that test turns most rows away first, and
+  // listing the index would cost more than the texts it spares.
+  let sifts = ctx.sifting && !ctx.narrowed
+  let found = keyed && !sifts ? undefined : grams(ctx, p)
   let owners = found?.owners
-  if (owners && found?.few) {
+  if (owners && found?.few && !keyed) {
     return and(
       among(raw(ctx.d.ownerKey('entity')), owners),
       probed(ctx, hop.comp),
@@ -4153,6 +4163,7 @@ let selectionScreen = (
     ...bound(query, vocab, { ...frozen, extend: quiet }, d, [], {
       screening,
       correlated: true,
+      sifting: true,
     }),
     cols: [raw(`${d.ownerKey('entity')} as "id"`)],
     order: [],
@@ -5421,6 +5432,8 @@ type Scope = {
    * its own, so it never names a relation only this statement defines */
   derived?: Derived
   correlated?: boolean
+  /** a correlated statement asked of many rows in one read (`Ctx.sifting`) */
+  sifting?: boolean
   screening?: boolean
 }
 
@@ -5660,6 +5673,7 @@ export let prepared = (
       (census && ((comps) => rarest(census, comps))),
     spine,
     correlated: scope?.correlated,
+    sifting: scope?.sifting,
     exactIds: opts.exactIds,
     eids: opts.eids,
     references: opts.references,

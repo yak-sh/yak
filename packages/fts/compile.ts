@@ -71,7 +71,7 @@ import {
 import { type Field, indexes, tableOf, tailOf, trim, worded } from './fields.ts'
 import { grammed, named, phrased, term } from './term.ts'
 import { DONE, type Filler, PAST, PIECES, SPAN } from './ddl.ts'
-import { type And, type Clause, map, words as wordsIn } from '@yaks/query/core'
+import { type And, map, words as wordsIn } from '@yaks/query/core'
 
 // The ranking `.order=` names.
 export let SEARCH = 'search'
@@ -80,21 +80,19 @@ export let SEARCH = 'search'
 // follow, newest first.
 export let RANKED = 1000
 
-let mandatory = (c: Clause): number =>
-  c.kind == 'and'
-    ? c.clauses.reduce((n, child) => n + mandatory(child), 0)
-    : Number(c.kind == 'text')
-
 // How many of a query's best rows its answer reaches, when those are all it
 // reaches: the first page (no `.after`) of a window of at most `RANKED` rows
-// ordered by search, whose words are all mandatory clauses of its own. A word
-// under OR or a child filter selects rows an all-word ranking never sees.
+// ordered by search, whose words are all clauses of its own, under AND or OR.
+// The ranking finds rows holding every word among those the query admits with
+// its words taken as true, so each answers the query whichever arm its words
+// stand in, and each comes before a row holding only some of them. A word in a
+// child filter is another row's, which this ranking never sees.
 ///
 /// let { parse } = await import('@yaks/query')
 /// reach(parse('dragon .limit=5 .order=search')) -> 5
 /// reach(parse('dragon .limit=5 .order=-search')) -> null
 /// reach(parse('dragon .limit=5 .order=search .after=7')) -> null
-/// reach(parse('(dragon|scale) .limit=5 .order=search')) -> null
+/// reach(parse('(dragon|scale) .limit=5 .order=search')) -> 5
 /// reach(parse('dragon (scale) .limit=5 .order=search')) -> 5
 /// reach(parse('dragon .limit=5000 .order=search')) -> null
 export let reach = (q: And): number | null => {
@@ -110,8 +108,7 @@ export let reach = (q: And): number | null => {
     if (c.kind == 'text') all++
     return c
   })
-  let own = mandatory(q)
-  return all == own ? limit.n : null
+  return all == wordsIn(q).length ? limit.n : null
 }
 
 // How many rows a substring index may find for a `~=` needle for a read to

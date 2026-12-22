@@ -41,3 +41,22 @@ test('a window of words with no order answers best match first', () => {
 })
 test('grouping conjunctive words preserves the ranked page', () =>
   assertEquals(ids(grouped), all))
+// Rows holding every word come first whichever arm the words stand in, so a
+// page the ranking fills is the start of the whole order, and one it leaves
+// short goes on to rows holding only some of them.
+for (
+  let line of [
+    '(dragon|world)',
+    '(dragon world|hobbit)',
+    '(.book.price<15 dragon|.book.price>15 dragon)',
+    'dragon (world|home)',
+  ]
+) {
+  test(`a page of ${line} is the start of its ranked order`, () => {
+    let whole = ask(`${line} .order=search`)
+    assertNotEquals(whole, [])
+    for (let n = 1; n <= whole.length + 1; n++) {
+      assertEquals(ask(`${line} .limit=${n}`), whole.slice(0, n), `${n}`)
+    }
+  })
+}

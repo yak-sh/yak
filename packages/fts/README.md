@@ -172,8 +172,9 @@ The pieces can be used independently:
   best `RANKED` (1000) are put in order and any past them follow. A window
   (`.limit`, `.after`) of a query with words that states no order is ranked the
   same way: a page of a search is its best rows, never its newest. A first page
-  (no `.after`) whose words are all its own clauses ranks only as many rows as
-  it shows and reads only those, unless the ranking comes up short.
+  (no `.after`) whose words are all its own clauses, under AND or OR, ranks only
+  as many rows as it shows and reads only those, unless the ranking comes up
+  short.
 - `snapshotSearch(fields, statements, derived?)` compiles the same word clauses
   against the component relations of a snapshot (such as a draft), not the live
   index. It scans searchable text, including resolved blob-backed text, and
@@ -222,10 +223,11 @@ JavaScript.
 Under the sort plan, an index is not opened when none of the screen's owners
 carries its component; SQLite asks that from the smaller side. A screen made
 from a disjunction's candidates (@yaks/sql `Selection.whole`) can only be read
-whole, so it is asked about no more than `PROVE` (1,024) owners, and one wider
-opens the index, whose every match is then tested by key. A ranked first page is
-one of the extension's `few` clauses (@yaks/sql `Extension.few`): the statement
-reads the page's owners by key, never the disjunction beside them.
+whole, so it is read once for the whole ranking and no further than `PROVE`
+(1,024) owners: that few take the screen's place, and a wider one opens every
+index, whose every match is then tested by key. A ranked first page is one of
+the extension's `few` clauses (@yaks/sql `Extension.few`): the statement reads
+the page's owners by key, never the disjunction beside them.
 
 A ranking reads a page, not every match: each index hands back only its own best
 `limit` admitted rows through FTS5's `order by rank`, which sorts inside the

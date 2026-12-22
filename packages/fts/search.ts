@@ -103,16 +103,38 @@ export type SearchOpts = {
 type RankOpts = SearchOpts & {
   // Candidate owner ids when the compiler could seek a subset of the filters.
   owners?: readonly number[]
+  // The screen holds more than PROVE owners (`proven`), so every index is
+  // opened without asking whether any of them carries its component.
+  wide?: boolean
 }
 
 // The most owners a screen read whole (@yaks/sql `Selection.whole`) holds for
 // a CPU sort to ask whether any of them carries an index's component before
-// opening it (`best`). Such a screen is read in full to be joined, whichever
+// opening it (`proven`). Such a screen is read in full to be joined, whichever
 // side drives: `(!entry&!knock&!notification|.created.by.person)` took 3.7 s
 // to say none of the box's 1.9M transcript entries was among its owners,
 // where opening the index and probing each match by key took 0.2 s. A screen
 // past this is read no further, and the index is opened.
 export let PROVE = 1024
+
+// A CPU sort's options once a screen read whole has been, once for every
+// index and both of a ranking's passes: its owners in place of the screen when
+// they are at most PROVE, else that it is `wide`. Asked by each index's
+// statement, `(.content.body~=effort max|.doc.body~=effort max)` tested about
+// a thousand texts over again for every word index: a query of that shape had
+// read 1 GB in 11 s on the box and was still ranking (bug e0e58d70).
+let proven = (db: Driver, opts: RankOpts): RankOpts => {
+  let { screen, owners, wide, plan } = opts
+  if (plan != 'sort' || owners || wide || !screen?.whole) return opts
+  let ids = db.query(select({
+    cols: [col('id')],
+    from: from(screen, '__fts_screen'),
+    limit: lit(PROVE + 1),
+  })).map((r) => Number(r.id))
+  return ids.length > PROVE
+    ? { ...opts, wide: true }
+    : { ...opts, owners: ids, screen: undefined }
+}
 
 // Each index has one text source and may be gated by another component.
 // Restrict both before matching, so a public owner cannot reveal private text.
@@ -423,10 +445,12 @@ let best = (
   db: Driver,
   fields: Field[],
   t: string,
-  opts: RankOpts,
+  asked: RankOpts,
 ): Candidate[] | null => {
+  if (!t) return null
+  let opts = proven(db, asked)
   let phrase = opts.name?.includes(' ') && term(opts.name)
-  if (!phrase || !t || t == phrase) return page(db, fields, t, opts)
+  if (!phrase || t == phrase) return page(db, fields, t, opts)
   let first = page(db, fields, `(${t}) AND ${phrase}`, opts)
   let limit = opts.limit ?? 20
   if (!first || first.length >= limit) return first
@@ -553,23 +577,9 @@ let page = (
           on: eq(col('entity', '__source'), col('id', '__fts_screen')),
         }],
       })
-  // A screen read whole is asked no further than PROVE owners: one past them
-  // opens the index.
-  let wide = (n: number): [Expr, Expr][] =>
-    !opts.owners && opts.screen?.whole
-      ? [[
-        exists(select({
-          cols: [lit(1)],
-          from: table('__fts_screen'),
-          limit: lit(1),
-          offset: lit(PROVE),
-        })),
-        lit(n),
-      ]]
-      : []
   let take = (arm: Index, n: number): Expr =>
-    opts.owners || sorting && opts.screen
-      ? when([...wide(n), [exists(owned(arm)), lit(n)]], lit(0))
+    opts.owners || sorting && opts.screen && !opts.wide
+      ? when([[exists(owned(arm)), lit(n)]], lit(0))
       : lit(n)
   // An index's rows matching `expr`, among the live owners the caller admits.
   let admitted: Admitted = (ix, expr) => {
