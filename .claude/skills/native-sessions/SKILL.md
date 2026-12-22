@@ -128,7 +128,7 @@ Codex, Grok or Antigravity transcript the graph imported, even while that
 harness's process is still open. Taking over another harness's conversation
 writes a note first naming what it ran on and the files it touched. A native
 session whose plan runs out moves on to the next offering the default routes
-by itself (packages/harness/README.md, "Moved on").
+by itself (packages/harness/README.md, "Tiers and the default model").
 
 ## What its brief adds
 
@@ -144,8 +144,8 @@ bodies or name their files. What it can't find anywhere is two things:
   tells it that a bug it meets is its to fix, and that a check it was given is
   a check, not a gate the owner must waive.
 - **How its children land**, when it may delegate. The harness gives it
-  `spawn`, `fork` and `wait` tools (packages/harness/README.md, "Forks and
-  subagents"). `spawn({task})` requests a separate sandbox intention.
+  `spawn`, `fork` and `wait` tools (packages/harness/README.md, "Child
+  sessions"). `spawn({task})` requests a separate sandbox intention.
   Prompt children and forks share the parent's workspace unless given `workspace`
   or `sandbox: {provider?, from?, image?}`. Children writing side by side usually
   want separate sandboxes (M-3715); the brief carries how their commits reach the

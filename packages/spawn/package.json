@@ -14,7 +14,7 @@
     "./runner": "./runner.ts"
   },
   "license": "Apache-2.0",
-  "description": "Runs an agent CLI as a detached child process and reads its JSON-lines stdout back into the graph as a session transcript.",
+  "description": "Starts an agent on a task, in the native harness or as an outside agent CLI whose JSON-lines stdout is read back into the graph as a session transcript.",
   "dependencies": {
     "@yaks/api": "0.2.43",
     "@yaks/context": "0.2.43",
