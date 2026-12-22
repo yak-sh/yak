@@ -51,9 +51,21 @@ let MORNING = '0 7 * * * America/Detroit'
 let NOTE = 'Morning: plan the day, then write the standup (M-124435).'
 let WEIGH = 'Weigh what was filed under the funnel.'
 let HOUR = 3_600_000
+let BACK = 'The window has reset: start T-4036.'
 // 07:00 in Detroit on Nov 7 and 8, 2026 (EST).
 let SAT = Date.parse('2026-11-07T12:00:00Z')
 let SUN = Date.parse('2026-11-08T12:00:00Z')
+
+// The duty of the goal that is its own topic.
+let FUNNEL: Bundle = {
+  entity: { eid: 'funnel-wake' },
+  wake: {
+    every: MORNING,
+    at: new Date(SAT).toISOString(),
+    target: 'funnel',
+    note: WEIGH,
+  },
+}
 
 // A project, its persona with a morning duty, and the sessions given.
 let box = async (...sessions: [string, object][]) => {
@@ -85,20 +97,11 @@ let box = async (...sessions: [string, object][]) => {
       entity: { eid: 'p-wake' },
       wake: { every: MORNING, at: new Date(SAT).toISOString(), target: 'p' },
     },
-    // A goal that is its own topic, with a duty of its own.
+    // A goal that is its own topic.
     {
       entity: { eid: 'funnel' },
       goal: { scope: 'p' },
       topic: { name: 'funnel' },
-    },
-    {
-      entity: { eid: 'funnel-wake' },
-      wake: {
-        every: MORNING,
-        at: new Date(SAT).toISOString(),
-        target: 'funnel',
-        note: WEIGH,
-      },
     },
     ...sessions.map(([eid, more], i) => ({
       entity: { eid },
@@ -184,12 +187,11 @@ let attended: [string, [string, object][], string[], Bundle[]?][] = [
     [['answered', { ...on, ended: true }], ['head', on]],
     ['head'],
   ],
-  ['nobody while no session is opened on it', [['worker', {}]], []],
 ]
 for (let [who, sessions, heard, lines = []] of attended) {
   test(`a goal's wake knocks ${who}`, async () => {
     let b = await box(...sessions)
-    await b.g.apply(lines, { trusted: true })
+    await b.g.apply([FUNNEL, ...lines], { trusted: true })
     let body = `Fired on Saturday, November 7, 2026. ${WEIGH}`
     equal(
       (await fire(b, SAT)).filter((k) => k.body == body),
@@ -198,8 +200,91 @@ for (let [who, sessions, heard, lines = []] of attended) {
   })
 }
 
+// A wake at something no session attends goes to whoever answers for it.
+let nobody: [string, Bundle, [string, object][], string][] = [
+  [
+    "a task's to its project's operator",
+    { entity: { eid: 'it' }, task: {}, filed: { project: 'p' } },
+    [['operator', { operator: true }]],
+    'operator',
+  ],
+  [
+    "a task's to its project while no operator can hear",
+    { entity: { eid: 'it' }, task: {}, filed: { project: 'p' } },
+    [['worker', {}]],
+    'p',
+  ],
+  [
+    "a task's to the session holding it",
+    {
+      entity: { eid: 'it' },
+      task: {},
+      filed: { project: 'p' },
+      claim: { session: 'worker' },
+    },
+    [['operator', { operator: true }], ['worker', {}]],
+    'worker',
+  ],
+  [
+    "a goal's to its project",
+    { entity: { eid: 'it' }, goal: { scope: 'p' } },
+    [['operator', { operator: true }]],
+    'operator',
+  ],
+  [
+    'an unfiled one to whoever set it',
+    { entity: { eid: 'it' }, task: {} },
+    [['setter', {}]],
+    'setter',
+  ],
+  [
+    'an unfiled one nobody set, which keeps it',
+    { entity: { eid: 'it' }, task: {} },
+    [],
+    'it',
+  ],
+  [
+    'one at a session that is over, which stays over',
+    { entity: { eid: 'it' }, session: { id: 'it', ended: true } },
+    [],
+    'back',
+  ],
+]
+for (let [whose, row, sessions, target] of nobody) {
+  test(`a wake nobody attends goes: ${whose}`, async () => {
+    let b = await box(...sessions)
+    await b.g.apply([row], { trusted: true })
+    let set = sessions.some(([eid]) => eid == 'setter')
+    await b.g.apply([{
+      entity: { eid: 'back' },
+      wake: { at: new Date(SAT).toISOString(), target: 'it', note: BACK },
+      ...set ? { $actor: { via: 'setter' } } : {},
+    }], { trusted: true })
+    let heard = (await fire(b, SAT)).filter((k) => k.body.endsWith(BACK))
+    equal(heard.map((k) => k.target), [target])
+    let [it] = await b.g.get(['it'], ['session'])
+    equal(it.session ? (it.session as { ended?: boolean }).ended : true, true)
+    // The knock says why it came here, and whether anyone heard it.
+    equal(
+      heard[0].body.startsWith('Nobody heard'),
+      ['it', 'back'].includes(target),
+    )
+  })
+}
+
+test('a timer with nothing to say owes nobody a knock', async () => {
+  let b = await box(['operator', { operator: true }])
+  await b.g.apply([
+    { entity: { eid: 'it' }, task: {}, filed: { project: 'p' } },
+    {
+      entity: { eid: 'timer' },
+      wake: { at: new Date(SAT).toISOString(), target: 'it' },
+    },
+  ], { trusted: true })
+  equal((await fire(b, SAT)).filter((k) => k.body.includes('attends')), [])
+})
+
 // A session's own wake to come back to something later.
-let BACK = 'The window has reset: start T-4036.'
 let back = (b: Awaited<ReturnType<typeof box>>, target: string) =>
   b.g.apply([{
     entity: { eid: 'back' },
@@ -244,6 +329,7 @@ test('a wake that fires while its session listens is a line the listener says', 
 
 test('a wake still to fire names the session it reaches as awaited', async () => {
   let { g } = await box(['head', on], ['asked', on], ['worker', {}])
+  await g.apply([FUNNEL], { trusted: true })
   equal([...await awaited(g)], ['head'])
   await g.apply(refused('head'), { trusted: true })
   equal([...await awaited(g)], ['head'])

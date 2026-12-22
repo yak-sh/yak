@@ -1347,8 +1347,15 @@ the weekday and date of the firing in the schedule's time zone.
   failed still attends: a failed transcript hears what is said to it by name, a
   knock at it or a letter delivered to it, and that opens its next turn. A goal
   or a project that is its own topic is aimed at directly. Such a session is
-  opened by an agent, so it is no operator, and with no session opened on the
-  topic nobody is knocked.
+  opened by an agent, so it is no operator.
+
+A wake with a note never fails silently. Where none of those finds anyone, such
+as a task or a topic no session was opened on, the knock goes to the session
+holding what the wake is aimed at, else its project's operator (else its
+project), else whoever set the wake, and says why. With none of those it is left
+on the target (on the wake, where the target is a session, so it stays over),
+saying nobody heard it. A timer with no note knocks nobody, and a wake set for a
+person (`wake.for`) is delivered by the scheduler that runs as them.
 
 A wake still to fire keeps the session it reaches from being marked over
 (`awaited`, below), so a session that stays on a topic rests between daily turns

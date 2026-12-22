@@ -25,6 +25,14 @@
 // provider refused, its retries ran out) still attends: the knock is said to
 // it by name and opens its next turn (./bus.ts). Only a stop, which a person
 // asked for, takes it off its topic.
+//
+// A wake with something to say never fails silently. Where nobody is found as
+// above (a task no session was opened on, a session over with no project),
+// the knock goes to the session holding what it is aimed at, else its
+// project's operator, else its project, else whoever set the wake. With none
+// of those it is left on what the wake is aimed at, saying nobody heard it; on
+// the wake itself where that is a session, which a knock would reopen. A wake
+// set for a person (`wake.for`) is the platform's scheduler's to deliver.
 
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
@@ -32,8 +40,9 @@ import { token } from '@yaks/graph/sha256'
 import { PLAN_WAIT } from './plan-wait.ts'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
+import { human } from '@yaks/id'
 import { calendarDate } from '@yaks/wake'
-import { SESSION } from './comp.ts'
+import { CLAIM, SESSION } from './comp.ts'
 import { ends } from './listen.ts'
 import { targets } from './watch.ts'
 
@@ -85,15 +94,41 @@ export let awaited = async (g: G): Promise<Set<Eid>> => {
   return new Set(reached.filter((s): s is Eid => !!s))
 }
 
+// Whom a wake tells when nobody attends what it is aimed at, and the line that
+// says so: the session holding it, else its project, else whoever set the wake
+// ({@link targets}), else nobody: the knock is the record, on the target, or
+// on the wake where a knock at the target would reopen a session.
+let instead = async (g: G, wake: Eid, target: Eid, made: Comp) => {
+  let [aim] = await g.get([target])
+  let heard = async (eid: string) =>
+    eid ? (await targets(g, [eid], new Set()))[0] : undefined
+  let holder = str(comp(aim, CLAIM).session)
+  let project = aim?.project
+    ? target
+    : str(comp(aim, 'filed').project) || str(comp(aim, 'goal').scope)
+  let to = (await heard(holder) == holder ? holder : '') ||
+    await heard(project) || await heard(str(made.via)) ||
+    await heard(str(made.by))
+  let name = aim ? human(g.vocab)(aim) : target
+  return {
+    to: to || (aim?.[SESSION] ? wake : target),
+    lost: to
+      ? `No session attends ${name}, so its wake comes to you.`
+      : `Nobody heard this wake: no session attends ${name}.`,
+  }
+}
+
 /** The knock a wake owes for its latest firing: to the session it is aimed
- * at, to its persona's operator, or to the session opened on its topic. None
- * where `eid` is no wake aimed at any of them, it has not fired, or that
- * firing was knocked for already. */
+ * at, to its persona's operator, or to the session opened on its topic, and
+ * where that finds nobody, to whoever answers for what it is aimed at. None
+ * where `eid` is no wake aimed at anything, it has not fired, that firing was
+ * knocked for already, or it finds nobody and has nothing to say. */
 export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
   if (!g.vocab.comp('knock') || !g.vocab.comp('wake')) return []
   let [row] = await g.get(
     [eid],
-    ['wake', 'fired', PLAN_WAIT, ...g.vocab.comp('watch') ? ['watch'] : []],
+    ['wake', 'fired', PLAN_WAIT, 'watch', 'created']
+      .filter((c) => g.vocab.comp(c)),
   )
   let wake = comp(row, 'wake')
   let target = str(wake.target)
@@ -125,19 +160,25 @@ export let woken = async (g: G, eid: Eid): Promise<Bundle[]> => {
       },
     }]
     : []
-  if (!to) return resumed
+  // A wake that watches a query fired because its rows changed: the knock
+  // says what changed after the note.
+  let changes = str(comp(row, 'watch').changes)
+  // A timer with no words, or one an entity keeps on itself to be run again,
+  // owes nobody who is not there.
+  let owes = !resume && !wake.for && target != eid &&
+    (str(wake.note) || changes)
+  let lost = !to && owes
+    ? await instead(g, eid, target, comp(row, 'created'))
+    : undefined
+  if (!to && !lost) return resumed
   return [...resumed, {
     entity: { eid: knock },
-    knock: { target: to },
+    knock: { target: lost?.to ?? to },
     // A reset for an operator session belongs to that exact session, not its helper.
     ...resume && g.vocab.comp('routine') ? { routine: null } : {},
-    // A wake that watches a query fired because its rows changed: the knock
-    // says what changed after the note.
     doc: {
-      body: [
-        message(wake, at),
-        str(comp(row, 'watch').changes),
-      ].filter(Boolean).join('\n\n'),
+      body: [lost?.lost, message(wake, at), changes].filter(Boolean)
+        .join('\n\n'),
     },
   }]
 }
