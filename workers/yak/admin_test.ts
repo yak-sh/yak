@@ -430,7 +430,9 @@ test('a look ahead at an admin page reads nothing and holds nothing', async () =
 
 test("the admin's funnel shows each step's count", async () => {
   let sql = analytics((q) =>
-    q.includes('GROUP BY step') ? [{ step: 'home', n: 12 }] : []
+    q.includes('GROUP BY step')
+      ? [{ step: 'home', n: 40 }, { step: 'home_loaded', n: 12 }]
+      : []
   )
   try {
     let on = { ...env, CF_ANALYTICS_TOKEN: 't', CF_ACCOUNT: 'a' } as Env
@@ -438,7 +440,12 @@ test("the admin's funnel shows each step's count", async () => {
     let page = (await answer(req, on, path, dir))!
     assertEquals(page.status, 200)
     let { document } = parseHTML(await page.text())
-    assertEquals(figures(document)['Home page visits'], '12')
+    let shown = figures(document)
+    assertEquals(shown['Home page requests naming a browser'], '40')
+    assertEquals(
+      shown['Home page visits'],
+      '12 · 30% of home page requests naming a browser',
+    )
     // A day back, in the seconds the SQL API's toDateTime takes: the
     // window's start, not the miscounted steps' own seconds (funnel.ts).
     let at = Number(/>= ?toDateTime\((\d+)\)/.exec(sql.asked[0])![1]) * 1000
