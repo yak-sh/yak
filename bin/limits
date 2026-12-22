@@ -150,6 +150,10 @@
 # write sysctls. This also clears the strict_limit an earlier version set on
 # the volume. To undo it, delete /etc/sysctl.d/61-yak-dirty.conf on the host and
 # set vm.dirty_ratio=20 and vm.dirty_background_ratio=10.
+#
+# A ZFS root (the homelab repo's box-zfs) has no block device behind `/`: systemd
+# ignores the `/` I/O caps below, cgroup caps do not reach ZFS, and the volume
+# and lazytime steps are for an LVM root only.
 set -eu
 all="IOWriteBandwidthMax=/ 80M
 IOReadBandwidthMax=/ 80M"
@@ -212,13 +216,17 @@ ssh "$host" sh -s "$volume" "$dirty" "$floor" "$backup_kib" <<'EOF'
 set -eu
 rm -f /etc/udev/rules.d/61-yak-dirty.rules
 udevadm control --reload
-bdi=/sys/block/$(basename "$(readlink -f "/dev/mapper/$1")")/bdi
-echo 0 >"$bdi/strict_limit"
-echo 100 >"$bdi/max_ratio"
+case $1 in
+pve-vm--*)
+  bdi=/sys/block/$(basename "$(readlink -f "/dev/mapper/$1")")/bdi
+  echo 0 >"$bdi/strict_limit"
+  echo 100 >"$bdi/max_ratio"
+  ;;
+esac
 printf 'vm.dirty_bytes = %s\nvm.dirty_background_bytes = %s\n' "$2" $(($2 / 4)) \
   >/etc/sysctl.d/61-yak-dirty.conf
 sysctl -q -p /etc/sysctl.d/61-yak-dirty.conf
-id=$(echo "$1" | sed -n 's/^pve-vm--\([0-9]*\)--disk.*/\1/p')
+id=$(echo "$1" | sed -n 's/^pve-vm--\([0-9]*\)--disk.*/\1/p;s/^subvol-\([0-9]*\)-disk.*/\1/p')
 limits=/usr/local/bin/yak-limits
 tmp=$(mktemp "${limits}.XXXXXX")
 cat >"$tmp" <<LIMITS
@@ -255,17 +263,21 @@ printf '[Service]\nExecStartPost=%s\n' "$limits" >"$drop/yak-limits.conf"
 systemctl daemon-reload
 "$limits"
 
-rootfs=$(pct config "$id" | sed -n 's/^rootfs: //p')
-case "$rootfs" in
-*lazytime*) ;;
-*mountoptions=*) pct set "$id" -rootfs "$(echo "$rootfs" | sed 's/mountoptions=/mountoptions=lazytime;/')" ;;
-*) pct set "$id" -rootfs "$rootfs,mountoptions=lazytime" ;;
+case $1 in
+pve-vm--*)
+  rootfs=$(pct config "$id" | sed -n 's/^rootfs: //p')
+  case "$rootfs" in
+  *lazytime*) ;;
+  *mountoptions=*) pct set "$id" -rootfs "$(echo "$rootfs" | sed 's/mountoptions=/mountoptions=lazytime;/')" ;;
+  *) pct set "$id" -rootfs "$rootfs,mountoptions=lazytime" ;;
+  esac
+  root=$(mktemp -d /run/yak-root.XXXXXX)
+  mount -t ext4 "/dev/mapper/$1" "$root"
+  mount -o remount,lazytime "$root"
+  umount "$root"
+  rmdir "$root"
+  ;;
 esac
-root=$(mktemp -d /run/yak-root.XXXXXX)
-mount -t ext4 "/dev/mapper/$1" "$root"
-mount -o remount,lazytime "$root"
-umount "$root"
-rmdir "$root"
 
 config=/etc/vzdump.conf
 tmp=$(mktemp "$config.XXXXXX")
