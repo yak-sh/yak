@@ -2,6 +2,7 @@ import { h } from 'preact'
 import { useState } from 'preact/hooks'
 import type { Bundle } from '@yaks/graph'
 import { Attachments, Card, Form, Transcript } from '@yaks/ui/parts'
+import { markdown } from '@yaks/ui/prose'
 import { Conversation, conversationAt, type Drafts } from '@yaks/ux'
 import { Desk } from '../look/parts/Desk.ts'
 import { Picture } from '../picture.ts'
@@ -31,7 +32,9 @@ let entry = ({ id, role, body, photos }: Line) => {
         { mod: mine && 'mine' },
         mine ? 'You' : 'Astra · CrayonBloom AI',
       ),
-      h(mine ? Transcript.Bubble : Transcript.Reply, {}, body),
+      mine
+        ? h(Transcript.Bubble, {}, body)
+        : h(Transcript.Reply, {}, markdown(body)),
       photos.length > 0 && h(
         Attachments,
         { mod: 'end' },

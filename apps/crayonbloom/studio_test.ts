@@ -884,7 +884,7 @@ test('a photo starts the chat, a reply brings the character sheet and a later vi
   let reply = {
     id: 'next',
     role: 'assistant' as const,
-    body: 'Which markings should we change?',
+    body: 'Which **markings** should we change?',
     photos: [],
   }
   let answered = {
@@ -921,7 +921,12 @@ test('a photo starts the chat, a reply brings the character sheet and a later vi
     await write('Keep the white socks.')
     f.replace(ONE, answered)
     await f.time.advance(1600)
-    ok(f.$('[role=log]').textContent!.includes(reply.body))
+    ok(
+      f.$('[role=log]').textContent!.includes(
+        'Which markings should we change?',
+      ),
+    )
+    equal(f.$('[role=log] strong').textContent, 'markings')
     equal(
       f.$('.Desk_Sheet img').getAttribute('src'),
       '/studio/file?id=' + ONE + '&blob=drawing&width=640',
