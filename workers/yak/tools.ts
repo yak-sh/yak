@@ -378,7 +378,8 @@ import {
 import { donationsOf } from '@yaks/platform/donation-loans'
 import { billedTo } from './billing.ts'
 import { PRICE, pricing, refusedPrice } from './pricing.ts'
-import { INTERVALS, perUnit, priceTag } from '@yaks/platform/price'
+import { owing, Unbought } from '@yaks/platform/purchases'
+import { amount, INTERVALS, perUnit, priceTag } from '@yaks/platform/price'
 import { pair } from './screen.ts'
 import { appStarter } from '@yaks/platform/app-starter'
 import { withoutKit } from '@yaks/platform/toolkit'
@@ -8835,8 +8836,8 @@ let OURS: Row[] = [
           description:
             'what a copy costs, in dollars to the cent (40, or 4.99), from ' +
             'a space on a paid plan whose payment account is ready ' +
-            '(space_sell). app_install does not charge it. Kept when publishing ' +
-            'again without one',
+            '(space_sell). A buyer pays it before their copy is installed. ' +
+            'Kept when publishing again without one',
         },
         interval: {
           type: 'string',
@@ -8898,8 +8899,16 @@ let OURS: Row[] = [
       let had = app.published?.price ?? null
       let price = pricing(args, had)
       if (price) {
-        let no = refusedPrice(space, (await payments(ctx.env)).name, ctx.env)
+        let { name, shops } = await payments(ctx.env)
+        let no = refusedPrice(space, name, ctx.env)
         if (no) throw no
+        let least = shops.minimum('usd')
+        if (price.cents < least) {
+          throw refuse(
+            'arguments',
+            `price: ${name} takes no payment under ${amount(least)}`,
+          )
+        }
       }
       let published = {
         name,
@@ -8934,8 +8943,7 @@ let OURS: Row[] = [
       let costs = price
         ? `\na copy costs ${priceTag(price)}` +
           (had && moved ? ', for new buyers' : '') +
-          '\napp_install does not charge it: anyone installs a copy without ' +
-          'paying'
+          '\neach space pays it before its copy is installed'
         : had
         ? '\nit is free again'
         : ''
@@ -9214,6 +9222,12 @@ let OURS: Row[] = [
       // waits for an install that fits.
       let full = appsFull(space, await ctx.dir.apps(space), ctx.env)
       if (full) throw refuse('limit', full)
+      // A priced app is paid for before its copy is made (D-464), and only by
+      // a space that could take the copy, so nobody pays to be refused above.
+      let now = ctx.env.CLOCK?.now() ?? Date.now()
+      if ((await owing(ctx.dir, offer, [space], ctx.person!, now)).length) {
+        throw new Unbought(name, offer.app.published.price!, space, ctx.env)
+      }
       // The address the copy takes: the source app's own slug, not the
       // published name. An app is written at its own address — a page that
       // names `/chores/api/client.js`, an app that reaches a sibling by name

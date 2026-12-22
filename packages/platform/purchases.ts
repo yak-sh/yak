@@ -1,0 +1,282 @@
+// A space's purchase of a priced app (D-464): the checkout that sells a copy
+// on the maker's own payment account, and the one `purchase{of, space, buyer,
+// checkout, subscription, until}` row a paid one leaves. The buyer coming back
+// and the provider's webhook both end at `record`, so whichever hears of the
+// payment first writes the row and the other finds it there.
+//
+// The maker owns the payment account, so what a checkout on it carries is
+// believed only about an app of the maker's own space.
+import type { Bundle } from '@yaks/graph'
+import { Stale, token } from '@yaks/graph/guard'
+import { type Line, line } from '@yaks/query'
+import type { Paid, Sale, Shops, Term } from '@yaks/host/payments'
+import { CallError } from '@yaks/tools/errors'
+import type { App, Space } from './directory-types.ts'
+import { type Host, url } from './host.ts'
+import { paid } from './plans.ts'
+import { type Price, priceTag } from './price.ts'
+import { installAt } from './routes.ts'
+
+/** A purchase as its row holds it. `until` is empty for a price paid once. */
+export type Purchase = {
+  of: string
+  space: string
+  buyer?: string | null
+  checkout: string
+  subscription?: string | null
+  until?: string | null
+}
+
+/** The directory, as a purchase reads and writes it. */
+export type Purchases = {
+  read: (query: Line) => Promise<Bundle[]>
+  stamp: (patch: { entities: Bundle[] }) => Promise<Bundle[]>
+}
+
+let purchaseOf = (row?: Bundle) => row?.purchase as Purchase | undefined
+
+/** Whether what was paid for still holds.
+ *
+ * ```ts
+ * import { current } from '@yaks/platform/purchases'
+ * import { equal } from '@yaks/testing'
+ * let now = Date.parse('2026-12-22')
+ * let paid = { of: 'app', space: 'ann', checkout: 'cs_1' }
+ * equal(current(paid, now), true)
+ * equal(current({ ...paid, until: '2027-01-22T00:00:00Z' }, now), true)
+ * equal(current({ ...paid, until: '2026-11-22T00:00:00Z' }, now), false)
+ * equal(current(undefined, now), false)
+ * ```
+ */
+export let current = (
+  held: Pick<Purchase, 'checkout' | 'until'> | undefined,
+  now: number,
+): boolean => !!held && (!held.until || Date.parse(held.until) > now)
+
+/** What `space` bought of the app `of`, lapsed or not. */
+export let purchased = async (
+  dir: Pick<Purchases, 'read'>,
+  of: string,
+  space: string,
+): Promise<Purchase | undefined> =>
+  purchaseOf(
+    (await dir.read(line`.purchase.of=${of}&.purchase.space=${space}`))[0],
+  )
+
+/** The checkout that sells one copy: `maker` is the selling space, `space`
+ * the one the copy goes to. */
+export let copySale = (at: {
+  app: string
+  title: string
+  price: Price
+  maker: string
+  space: string
+  buyer: string
+  bps: number
+  email?: string
+  done: string
+  cancel: string
+}): Sale => ({
+  lines: [{ name: at.title, cents: at.price.cents, qty: 1 }],
+  currency: 'usd',
+  ...at.price.interval ? { per: at.price.interval, cardOnly: true } : {},
+  bps: at.bps,
+  ...at.email ? { email: at.email } : {},
+  done: at.done,
+  cancel: at.cancel,
+  tags: {
+    space: at.maker,
+    purchase: at.app,
+    purchase_space: at.space,
+    buyer: at.buyer,
+    fee: String(at.bps),
+  },
+})
+
+// Whether a paid checkout leaves the row as it stands: one paid once is
+// written once, so hearing of it again never reopens what has since ended,
+// and an older checkout never shortens what a newer one bought.
+let settled = (held: Purchase | undefined, next: Purchase, now: number) =>
+  !!held &&
+  (held.checkout == next.checkout
+    ? !next.subscription || held.until == next.until
+    : current(held, now) &&
+      (!held.until || !!next.until && held.until >= next.until))
+
+/** Write what a paid checkout bought. `term` reads the subscription it
+ * started. Answers whether the row moved. */
+export let record = async (
+  dir: Purchases,
+  sale: Pick<Paid, 'checkout' | 'subscription' | 'tags'>,
+  term: (subscription: string) => Promise<Term | null>,
+  now: number,
+): Promise<boolean> => {
+  let { purchase: of, purchase_space: space, buyer } = sale.tags
+  let { checkout, subscription } = sale
+  let until = subscription ? (await term(subscription))?.until : null
+  // An empty `until` means bought for good, so an unread term is no purchase.
+  if (subscription && !until) {
+    throw new CallError(
+      'unavailable',
+      'The payment went through, and its subscription is not ready yet. Try again in a minute.',
+    )
+  }
+  let next = {
+    of,
+    space,
+    buyer: buyer || null,
+    checkout,
+    subscription: subscription ?? null,
+    until: until ?? null,
+  }
+  if (settled(await purchased(dir, of, space), next, now)) return false
+  await dir.stamp({
+    entities: [{ entity: { eid: '$purchase' }, purchase: next }],
+  })
+  return true
+}
+
+/** Move a purchase to what its subscription is now paid through. A purchase
+ * since made through another checkout is not this subscription's to move. */
+export let renew = async (
+  dir: Purchases,
+  subscription: string,
+  term: () => Promise<Term | null>,
+): Promise<string> => {
+  for (let attempt = 0;; attempt++) {
+    let [row] = await dir.read(line`.purchase.subscription=${subscription}`)
+    let held = purchaseOf(row)
+    // Its checkout, heard later, reads the term as it then stands.
+    if (!held) return 'no purchase for that subscription'
+    let until = (await term())?.until
+    if (!until || until == held.until) return 'unchanged'
+    try {
+      await dir.stamp({
+        entities: [{
+          entity: { eid: row.entity.eid },
+          purchase: { until },
+          $was: {
+            purchase: {
+              subscription: token(subscription),
+              until: token(held.until ?? null),
+            },
+          },
+        }],
+      })
+      return 'purchase updated'
+    } catch (e) {
+      if (!(e instanceof Stale) || attempt == 2) throw e
+    }
+  }
+}
+
+/** A published app with the space that sells it. */
+export type Offered = { space: Space; app: App }
+
+/** The page where a person buys `name` for the space `slug`. */
+export let buyAt = (name: string, slug: string, env: Host = {}): string =>
+  url(env, `${installAt(name)}&space=${encodeURIComponent(slug)}`)
+
+/** An install refused because its space holds no current purchase. It names
+ * where to buy one, and carries the space the copy would have gone to. */
+export class Unbought extends CallError {
+  space: Space
+  constructor(name: string, price: Price, space: Space, env: Host = {}) {
+    super(
+      'conflict',
+      `${name} costs ${priceTag(price)}, and ${space.slug} has no current ` +
+        'purchase of it.',
+      `Nothing was installed or charged. Give the person this link to buy it: ${
+        buyAt(name, space.slug, env)
+      } They pay there, and the copy is installed when they come back.`,
+    )
+    this.space = space
+  }
+}
+
+/** Those of `spaces` that have to buy this app before they install a copy.
+ * The space that sells it and that space's owners hold its code already. */
+export let owing = async (
+  dir: Pick<Purchases, 'read'> & {
+    owners: (space: Space) => Promise<string[]>
+  },
+  { space: maker, app }: Offered,
+  spaces: Space[],
+  person: string,
+  now: number,
+): Promise<Space[]> => {
+  let others = spaces.filter((s) => s.eid != maker.eid)
+  if (!app.published?.price || !others.length) return []
+  let [rows, owners] = await Promise.all([
+    dir.read(
+      line`.purchase.of=${app.eid}&.purchase.space=${others.map((s) => s.eid)}`,
+    ),
+    dir.owners(maker),
+  ])
+  if (owners.includes(person)) return []
+  let held = new Set(
+    rows.flatMap((row) => {
+      let bought = purchaseOf(row)
+      return bought && current(bought, now) ? [bought.space] : []
+    }),
+  )
+  return others.filter((s) => !held.has(s.eid))
+}
+
+/** Open the checkout that sells `space` a copy, and answer its address. */
+export let buyCopy = async (
+  shops: Pick<Shops, 'on' | 'checkout' | 'minimum'>,
+  { space: maker, app }: Offered,
+  at: { space: Space; buyer: string; bps: number; email?: string | null },
+  env: Host = {},
+): Promise<string> => {
+  let { name, price } = app.published!
+  let { seller } = maker
+  // The house's own account takes no subscriptions (@yaks/stripe/shops).
+  if (
+    !shops.on() || !seller?.ready || !paid(maker.tier) ||
+    price!.interval && !seller.account ||
+    price!.cents < shops.minimum('usd')
+  ) {
+    throw new CallError(
+      'conflict',
+      `${app.title} can't be bought right now: its maker is not taking payments. Nothing was charged.`,
+    )
+  }
+  let back = buyAt(name, at.space.slug, env)
+  return await shops.checkout(seller.account ?? '', {
+    ...copySale({
+      app: app.eid,
+      title: app.title,
+      price: price!,
+      maker: maker.eid,
+      space: at.space.eid,
+      buyer: at.buyer,
+      bps: seller.house ? 0 : at.bps,
+      ...at.email?.includes('@') ? { email: at.email } : {},
+      done: `${back}&checkout={CHECKOUT_SESSION_ID}`,
+      cancel: back,
+    }),
+    descriptor: maker.title || maker.slug,
+  })
+}
+
+/** Record a checkout heard on `maker`'s account, from the buyer's return or
+ * the webhook. Answers what became of it, in a word the webhook's log keeps. */
+export let boughtCopy = async (
+  dir: Purchases & { appAt: (eid: string) => Promise<Offered | null> },
+  shops: Pick<Shops, 'term'>,
+  maker: Space,
+  account: string,
+  sale: Paid,
+  now: number,
+): Promise<'purchased' | 'unchanged' | 'not paid' | 'not their app'> => {
+  if (!sale.paid) return 'not paid'
+  let { purchase: of, purchase_space: space } = sale.tags
+  if (!of || !space || (await dir.appAt(of))?.space.eid != maker.eid) {
+    return 'not their app'
+  }
+  return await record(dir, sale, (id) => shops.term(account, id), now)
+    ? 'purchased'
+    : 'unchanged'
+}
