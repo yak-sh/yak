@@ -4,14 +4,19 @@
 import * as disk from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 
-let SLOTS = 1024, BYTES = 288, HEAD = 8, TEXT = 256
+let SLOTS = 1024, BYTES = 312, HEAD = 8, TEXT = 256
 let epoch = () => performance.timeOrigin + performance.now()
 
+/** What decides whether ZFS holds a write until its next sync: it does once
+ * `dirty`, the bytes not yet on disk, passes half of `target`, the size its
+ * cache aims for. `held` counts the writes held that way since boot. */
+export type Zfs = { target: number; dirty: number; held: number }
 export type WaitSample = {
   at: number
   state: string
   cpu?: number
   wait?: number
+  zfs?: Zfs
 }
 export type WaitLog = {
   buffer: SharedArrayBuffer
@@ -29,7 +34,7 @@ export let waitLog = (
   let encode = new TextEncoder(), decode = new TextDecoder()
   return {
     buffer,
-    add: ({ at, state, cpu, wait }) => {
+    add: ({ at, state, cpu, wait, zfs }) => {
       let seq = Atomics.load(words, 0) + 1
       let pos = HEAD + (seq % SLOTS) * BYTES
       Atomics.store(words, pos / 4, -seq)
@@ -38,7 +43,10 @@ export let waitLog = (
       data.setFloat64(pos + 8, at)
       data.setFloat64(pos + 16, cpu ?? NaN)
       data.setFloat64(pos + 24, wait ?? NaN)
-      new Uint8Array(buffer, pos + 32, text.length).set(text)
+      data.setFloat64(pos + 32, zfs?.target ?? NaN)
+      data.setFloat64(pos + 40, zfs?.dirty ?? NaN)
+      data.setFloat64(pos + 48, zfs?.held ?? NaN)
+      new Uint8Array(buffer, pos + 56, text.length).set(text)
       Atomics.store(words, pos / 4, seq)
       Atomics.store(words, 0, seq)
     },
@@ -51,13 +59,16 @@ export let waitLog = (
         if (size < 0 || size > TEXT) continue
         let at = data.getFloat64(pos + 8)
         let cpu = data.getFloat64(pos + 16), wait = data.getFloat64(pos + 24)
-        let text = new Uint8Array(buffer, pos + 32, size).slice()
+        let target = data.getFloat64(pos + 32)
+        let dirty = data.getFloat64(pos + 40), held = data.getFloat64(pos + 48)
+        let text = new Uint8Array(buffer, pos + 56, size).slice()
         if (Atomics.load(words, pos / 4) != seq) continue
         samples.push({
           at,
           state: decode.decode(text),
           ...(Number.isFinite(cpu) ? { cpu } : {}),
           ...(Number.isFinite(wait) ? { wait } : {}),
+          ...(Number.isFinite(target) ? { zfs: { target, dirty, held } } : {}),
         })
       }
       return samples
@@ -107,6 +118,25 @@ let CALLS: Record<string, Record<string, string>> = {
 let blockedCall = (call: string, arch: string): string | undefined =>
   CALLS[arch]?.[call.trim().split(/\s+/, 1)[0]]
 
+let kstat = (text: string, name: string): number =>
+  Number(text.match(new RegExp(`^${name}\\s+\\d+\\s+(\\d+)`, 'm'))?.[1])
+
+let zfsNow = async (
+  read: (path: string) => Promise<string>,
+): Promise<Zfs | undefined> => {
+  try {
+    let [arc, tx] = await Promise.all(
+      ['arcstats', 'dmu_tx'].map((name) => read(`/proc/spl/kstat/zfs/${name}`)),
+    )
+    let zfs = {
+      target: kstat(arc, 'c'),
+      dirty: kstat(arc, 'anon_size'),
+      held: kstat(tx, 'dmu_tx_dirty_throttle'),
+    }
+    return Object.values(zfs).every(Number.isFinite) ? zfs : undefined
+  } catch { /* no ZFS here, or not readable: the wait is still evidence */ }
+}
+
 /** One kernel observation. stat's command may contain spaces or parentheses;
  * its final closing parenthesis ends it. Linux reports scheduler times in ns. */
 export let kernelWait = async (
@@ -136,10 +166,14 @@ export let kernelWait = async (
         detail = sleeping ? sleepClock(call, arch) : blockedCall(call, arch)
       } catch { /* the wait channel is still evidence */ }
     }
+    let zfs = state == 'D' && channel.includes('cv_')
+      ? await zfsNow(read)
+      : undefined
     return {
       state: `${state}/${channel}${detail ? ` (${detail})` : ''}`,
       cpu: cpu / 1e6,
       wait: wait / 1e6,
+      ...zfs && { zfs },
     }
   } catch (error) {
     return { state: `sampling failed: ${String(error).slice(0, 180)}` }
@@ -186,6 +220,10 @@ export let watchWait = (
 }
 
 let seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
+
+let range = (bytes: number[]) =>
+  [Math.min(...bytes), Math.max(...bytes)]
+    .map((n) => (n / 1e9).toFixed(2)).join('–') + ' GB'
 
 /** Coverage and the six most frequent waits, including where in the gap they
  * occurred. A sampling worker starved too leaves a visible coverage gap. */
@@ -236,6 +274,15 @@ export let waits = (
       `${group.count} observations ${seconds(group.first - start)}–${
         seconds(group.last - start)
       }: ${state}`,
+    )
+  }
+  let zfs = kept.flatMap((s) => s.zfs ?? [])
+  if (zfs.length) {
+    lines.push(
+      `ZFS while blocked: cache target ${
+        range(zfs.map((z) => z.target))
+      }, unwritten ${range(zfs.map((z) => z.dirty))} (writes are held past ` +
+        `half the target), ${zfs.at(-1)!.held} writes held since boot`,
     )
   }
   if (groups.size > 6) {

@@ -90,6 +90,33 @@ test('a blocked thread names the call it is in, without its arguments', async ()
   equal(await observe('x64'), 'D/cv_wait_common')
 })
 
+test('a thread blocked in ZFS carries what its write throttle reads', async () => {
+  let files: Record<string, string> = {
+    '/proc/12/task/13/stat': '13 (a command) D 12 0 0',
+    '/proc/12/task/13/wchan': 'cv_wait_common\n',
+    '/proc/12/task/13/schedstat': '150000000 25000000 3\n',
+    '/proc/12/task/13/syscall': '18 0xd 0x5678 0x1000\n',
+    '/proc/spl/kstat/zfs/arcstats':
+      'name type data\nc_min 4 1\nc   4 3400000000\nanon_size 4 2200000000\n',
+    '/proc/spl/kstat/zfs/dmu_tx':
+      'name type data\ndmu_tx_dirty_throttle 4 148\n',
+  }
+  let seen = await kernelWait(
+    '12/task/13',
+    (path) => Promise.resolve(ok(files[path])),
+    'x64',
+  )
+  equal(seen.zfs, { target: 3.4e9, dirty: 2.2e9, held: 148 })
+  let log = waitLog()
+  log.add({ at: 1000, ...seen })
+  equal(log.read(), [{ at: 1000, ...seen }])
+  ok(
+    waits(log.read(), 0, 2000).includes(
+      'cache target 3.40–3.40 GB, unwritten 2.20–2.20 GB',
+    ),
+  )
+})
+
 test('the shared wait history retains the newest observations within its bound', () => {
   let writer = waitLog(), reader = waitLog(writer.buffer)
   for (let at = 0; at < 1100; at++) writer.add(sample(at))
