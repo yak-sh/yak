@@ -542,7 +542,7 @@ On the command line:
 yak decision new 'Which route?' --choices '[{"label":"Train","description":"Arrive earlier"},{"label":"Bus","description":"Spend less"}]' --recommended Train --assignee <person>
 yak decision answer T-42 Bus
 yak decision answer T-42 'Walk together'
-yak decision answer T-42 Bus --by Jeff
+yak decision answer T-42 Bus --by Ada
 ```
 
 Pass `by` to record a person's own answer. The caller remains the writer for
