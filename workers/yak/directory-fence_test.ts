@@ -1398,6 +1398,24 @@ await proof('a write waits out a copy that moves under it', async () => {
   }
 })
 
+// An alarm's write makes its calls at the depth of a request in flight beside
+// it, so the runtime can refuse them until that request ends (resets.ts
+// `looped`).
+await proof('a write waits out calls refused as too deep', async () => {
+  let { f, settled } = await paused()
+  let deep = 'Subrequest depth limit exceeded. This request looped back into ' +
+    'the Workers runtime too many times.'
+  f.onBegin(moving(1, deep))
+  f.onFinish(moving(1, deep))
+  let error = await settled(refusal(() => f.at.apply(patch, KERNEL)))
+  return () => {
+    equal(error, '')
+    equal(f.committed().access, 'private')
+    equal(f.finishes, [f.begins.at(-1)])
+    equal(f.fence().blocked, false)
+  }
+})
+
 await proof(
   'a copy still moving after the pauses fails the write, which commits nothing',
   async () => {

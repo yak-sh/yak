@@ -14,7 +14,13 @@ import { background, defect, invocationKey } from '@yaks/workerd/defects'
 import { inFlight } from './lib/shared.ts'
 import { apart, elapsed, spanned } from '@yaks/workerd/hops'
 import { waiting } from '@yaks/workerd/waits'
-import { evicted, jittered, opaque, retried } from '@yaks/durable-object/resets'
+import {
+  evicted,
+  jittered,
+  looped,
+  opaque,
+  retried,
+} from '@yaks/durable-object/resets'
 import {
   type Clock,
   once,
@@ -595,8 +601,10 @@ let lower = async (
 // `begin` is sent again too: one whose answer was lost leaves a fence the
 // next one supersedes, and the write commits under the newer revision. A
 // copy still moving after `backoff`'s pauses fails the write, which commits
-// nothing without its fence.
-let moving = (e: unknown) => evicted(e) || opaque(e)
+// nothing without its fence. A call refused as too deep (`looped`) never
+// reached the copy: it took the depth of a request in flight beside the
+// write, and is sent again the same way, once that request may have ended.
+let moving = (e: unknown) => evicted(e) || opaque(e) || looped(e)
 
 export let EPOCH = 'x-yak-directory-revision'
 /** Legacy header for a fill that needs the directory to mend a fence. */
