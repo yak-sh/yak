@@ -37,7 +37,7 @@
 // and the stream opened again charges only its own.
 import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
-import { SLUG } from '@yaks/platform/names'
+import { PLATFORM, SLUG } from '@yaks/platform/names'
 import { browserLanguages } from '@yaks/copy'
 import type { VoiceLine } from '@yaks/platform/operator-talk'
 import { refusedSpend } from '@yaks/platform/standing'
@@ -46,6 +46,7 @@ import {
   browserApp,
   browserLine,
   browserPage,
+  callWords,
   pageWords,
   type VoiceState,
 } from '@yaks/platform/operator-voice'
@@ -78,8 +79,10 @@ import {
   type Told,
   type Turns,
   turns,
+  written,
 } from '@yaks/speech'
-import { directoryOf } from './directory.ts'
+import { type Directory, directoryOf } from './directory.ts'
+import { seatsAs } from './people.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { defect } from '@yaks/workerd/defects'
@@ -1493,9 +1496,23 @@ export let calling = async (
       }).catch((error) => defect(error, CALL))
     }
     : undefined
+  // The space's own names, for a proven caller: read while the rest of the
+  // call is made ready, and a call goes on without names it cannot read.
+  let naming = proven
+    ? namesOf(directoryOf(env.STORE), space, ticket.person).catch((e) => {
+      defect(e, { ...CALL, request: 'call vocabulary' })
+      return []
+    })
+    : []
+  // What the call hears and writes: the platform's words and those names.
+  let words: string[] = []
+  // A line heard or said, as it is shown, kept and asked: `yaks.app`, however
+  // it sounded.
+  let spelled = (text: string) => written(text, words)
   // The caller's words, or a talking model's request made of them (`call`),
   // to their conversation, answered by `model`.
-  let asking = (model: string, call?: string) => async (text: string) => {
+  let asking = (model: string, call?: string) => async (said: string) => {
+    let text = spelled(said)
     let id = requestId(space.eid, opens.turn(++turn))
     let asker = speaker
     let app = ticket.browser?.app
@@ -1603,7 +1620,7 @@ export let calling = async (
       captions.set(key, line)
     }
     let current = line
-    noted = noted.then(() => notify(current, text)).catch((e) =>
+    noted = noted.then(() => notify(current, spelled(text))).catch((e) =>
       defect(e, CALL)
     )
   }
@@ -1620,7 +1637,7 @@ export let calling = async (
   ) => {
     let app = ticket.browser?.app
     let kept = noted.then(() =>
-      operator.note({ person: ticket.person }, space, text, {
+      operator.note({ person: ticket.person }, space, spelled(text), {
         call: ticket.call,
         ...o,
         ...o.began || o.said || ticket.browser ? { via: ticket.via } : {},
@@ -1707,6 +1724,7 @@ export let calling = async (
     : setup.talks
     ? await recentText(glance)
     : undefined
+  words = callWords([space.operator ?? '', ...await naming])
   let how: {
     instructions: string
     tools: Tool[]
@@ -1724,12 +1742,12 @@ export let calling = async (
       known,
     ].filter(Boolean).join('\n\n'),
     tools,
-    // Its name, which its hearing expects. Words that name it are said to
+    // The names its hearing expects. Words that name it are said to
     // it, as in a group text (@yaks/session/turn), and so are words its name
     // was misheard as ("Amber" for "Ember", @yaks/speech `heardAs`). In a
     // voice room it always only listens, and speaks when named or when it
     // chooses to answer (@yaks/speech `talk`).
-    words: [name],
+    words,
     ...ticket.languages?.[0] ? { language: ticket.languages[0] } : {},
     addressed: (words) =>
       named(words, [name, 'operator']) || heardAs(words, name),
@@ -1798,6 +1816,28 @@ export let calling = async (
       })
     },
   }
+}
+
+// The names a space's caller may say besides its Operator's: its address, the
+// apps and the people they can see there.
+let namesOf = async (
+  dir: Pick<Directory, 'reachable' | 'role' | 'persons' | 'read'>,
+  space: Space,
+  person: string,
+): Promise<string[]> => {
+  let [apps, role] = await Promise.all([
+    dir.reachable(person),
+    dir.role(space, person),
+  ])
+  let seats = await seatsAs(dir, space, person, role)
+  return [
+    `${space.slug}.${PLATFORM}`,
+    space.title,
+    ...apps.filter((a) => a.space.eid == space.eid).map((a) =>
+      a.app.title || a.app.slug
+    ),
+    ...seats.map((s) => (s.member as { person: { name: string } }).person.name),
+  ]
 }
 
 let part = (b: Bundle, name: string) => b[name] as Comp | undefined
@@ -2103,6 +2143,7 @@ let openCall = async (
             listen: (told) =>
               turns({
                 ...hears,
+                words: c.how.words,
                 format: line.format,
                 told,
                 open: upgraded,

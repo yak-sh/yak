@@ -43,17 +43,25 @@ import {
   type Talking,
   talking,
   type Ticket,
+  transcriptOf,
   voiced,
 } from './operator-calls.ts'
 import { opened, seal } from '@yaks/platform/token'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
+import { line as q } from '@yaks/query'
 import { operating } from './operator.ts'
 import { handleChannels, receive, requestId } from './operator-channels.ts'
 import { rootOf } from '@yaks/platform/operator-root'
 import { answering, conversationOf, workOf } from './operator-host.ts'
-import { ANSWERED, ASKED, HELLO, SMALL_TALK } from './operator-calls_fixture.ts'
+import {
+  ANSWERED,
+  ASKED,
+  DOTTED,
+  HELLO,
+  SMALL_TALK,
+} from './operator-calls_fixture.ts'
 import { parseHTML } from 'linkedom'
 import { operators } from './operator-service-probe.ts'
 import { personaFor } from './operator-persona.ts'
@@ -477,8 +485,76 @@ let held = async (attested: boolean) => {
   c.begin(call)
   cleanup(() => c.around.done({ seconds: 0, heard: 0, turns: [], ended: 'us' }))
   let request = { space: own, person: ana, via: 'telnyx', call: ticket.call }
-  return { p, ana, own, c, said, request }
+  return { p, ana, own, c, said, request, operator }
 }
+
+test('a call tells its transcriber the names it may hear, the private ones only when it proved who it is', async () => {
+  for (let attested of [true, false]) {
+    let { c } = await held(attested)
+    let sent: string[] = []
+    let on: Record<string, (e: object) => void> = {}
+    talk({
+      provider: OPENAI,
+      key: 'k1',
+      format: line.format,
+      ...c.how,
+      told: { audio: () => {}, call: () => Promise.resolve('') },
+      open: () => ({
+        send: (data) => void sent.push(String(data)),
+        close: () => {},
+        addEventListener: (type, f) => void (on[type] = f),
+      }),
+    })
+    on.open({})
+    let { keywords } = JSON.parse(sent[0]).session.audio.input.transcription
+    equal(keywords.includes('yaks.app'), true)
+    equal(keywords.includes('ana.yaks.app'), attested)
+  }
+})
+
+test("a call's lines say yaks.app however they sounded, heard or said", async () => {
+  let { c, operator, request } = await held(true)
+  let socket = () => {
+    let on: Record<string, ((e: { data?: unknown }) => void)[]> = {}
+    return {
+      wire: {
+        send: () => {},
+        close: () => {},
+        addEventListener: (
+          type: string,
+          f: (e: { data?: unknown }) => void,
+        ) => void (on[type] ??= []).push(f),
+      } as Socket,
+      fire: (type: string, data?: object) =>
+        on[type]?.forEach((f) => f({ data: JSON.stringify(data) })),
+    }
+  }
+  let phone = socket(), model = socket()
+  let call = c.talks(
+    { stream: { wire: phone.wire, line } },
+    (told, opens) =>
+      talk({
+        provider: OPENAI,
+        key: 'k1',
+        format: line.format,
+        ...c.how,
+        told,
+        opens,
+        open: () => model.wire,
+      }),
+  )
+  model.fire('open')
+  DOTTED.forEach((e) => model.fire('message', e))
+  phone.fire('message', { event: 'stop' })
+  await call.ended
+  let rows = await operator.store.g.read(
+    q`.operator_call.call=${request.call}&*`,
+  )
+  equal(transcriptOf(rows, 'Ember'), [
+    'Did you tell yaks.app, or ana.yaks.app?',
+    'Ember: I’ve reported it to yaks.app.',
+  ])
+})
 
 test('only a call the carriers vouched for has its voice told of the person', async () => {
   for (let attested of [true, false]) {

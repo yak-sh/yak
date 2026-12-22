@@ -409,11 +409,14 @@ let google = (project: string): Provider => {
       // Audio sent before the session is set up can be dropped.
       held: true,
       path: () => live,
-      opening: (_, name) => [JSON.stringify({
+      opening: (_, name, words) => [JSON.stringify({
         setup: {
           model: model(name),
           generationConfig: { responseModalities: ['TEXT'] },
-          inputAudioTranscription: { languageCodes: ['en-US'] },
+          inputAudioTranscription: {
+            languageCodes: ['en-US'],
+            ...words?.length ? { customVocabulary: words } : {},
+          },
           // A turn ends after this much quiet: its default is near a second.
           realtimeInputConfig: {
             automaticActivityDetection: { silenceDurationMs: SILENCE },

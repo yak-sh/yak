@@ -47,3 +47,12 @@ export let ASKED = [
   done,
 ]
 export let ANSWERED = [...said('You have one open error in Mossvale.'), done]
+
+// The same messages with a site's name written as it sounds, as a call's
+// transcript wrote it: what the voice said here is the line on Jeff's
+// screenshot (2026-12-22), and the caller's is made like it.
+export let DOTTED = [
+  ...turn('Did you tell yaks dot app, or ana dot yaks dot app?'),
+  ...said('I’ve reported it to yaks dot app.'),
+  done,
+]

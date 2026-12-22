@@ -208,7 +208,12 @@ says to it waits for their words, and is not said when they stopped where a
 sentence goes on (`open`: "the", "is", "um", a comma), when the model calls the
 stream's own `listen` tool, or when they talk again before it plays; a turn left
 unanswered is answered once they have been quiet 5 s. `words` are what its
-hearing should expect, such as the names it is called by. `told.heard` and
+hearing should expect, such as the names it is called by and the apps and people
+a caller may say. OpenAI's transcription takes them as `keywords`, Gemini's as
+`customVocabulary`, and GPT-Live, which takes no list, in its instructions;
+`turns` takes them too. Deepgram's `keyterm` is billed by the minute, so none is
+sent. `written(line, words)` writes each dotted word as given however it sounded
+(`yaks dot app` as `yaks.app`), for what either side said. `told.heard` and
 `told.said` are each side's words, and `told.call(name, args)` answers a tool
 the model asked for with its output, before it goes on, and `told.done()` ends
 each of its responses. `say(text)` asks it to say something, and `tell(text)`

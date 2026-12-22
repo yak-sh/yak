@@ -552,6 +552,14 @@ let TURN = {
   silence_duration_ms: 300,
 }
 
+// The literal terms a transcription model is told to expect. OpenAI refuses a
+// session whose keyword holds `<`, `>` or a line break.
+// https://developers.openai.com/api/docs/guides/realtime-transcription
+let keywords = (words?: readonly string[]) =>
+  words?.length
+    ? { keywords: words.map((w) => w.replace(/[<>\r\n]+/g, ' ')) }
+    : {}
+
 export let OPENAI: Provider = {
   name: 'openai',
   title: 'OpenAI',
@@ -584,14 +592,14 @@ export let OPENAI: Provider = {
     perMinute: 0.0045,
     speakers: false,
     path: () => '/v1/realtime?intent=transcription',
-    opening: (format, model) => [JSON.stringify({
+    opening: (format, model, words) => [JSON.stringify({
       type: 'session.update',
       session: {
         type: 'transcription',
         audio: {
           input: {
             format: wire(format),
-            transcription: { model, language: 'en' },
+            transcription: { model, language: 'en', ...keywords(words) },
             turn_detection: TURN,
           },
         },
@@ -969,7 +977,13 @@ export let OPENAI: Provider = {
 // connection.
 let live = (setup: Setup) => ({
   model: setup.model,
-  instructions: setup.instructions,
+  // GPT-Live takes no list for what it hears: its instructions say the names.
+  instructions: [
+    setup.instructions,
+    setup.words?.length
+      ? `Names that may be said, spelled as written: ${setup.words.join(', ')}.`
+      : '',
+  ].filter(Boolean).join('\n\n'),
   ...setup.eagerness ? { speech_eagerness: setup.eagerness } : {},
   // Its first words are asked for from the start, and again once the
   // session started (`opens`), as OpenAI has a greeting asked for.
@@ -1039,12 +1053,12 @@ let session = (setup: Setup) => ({
   audio: {
     input: {
       ...setup.format ? { format: wire(setup.format) } : {},
-      // The names it is called by, which a transcript would mishear.
+      // The names said on it, which a transcript would mishear.
       transcription: {
         model: 'gpt-live-transcribe',
         // ISO 639-1, as the transcription takes it: `es` of `es-AR`.
         language: (setup.language ?? 'en').split('-')[0].toLowerCase(),
-        ...setup.words?.length && { prompt: setup.words.join(', ') },
+        ...keywords(setup.words),
       },
       // A phone held to the ear. The model says when the caller is done, in
       // about a second when it is sure; unsure, it waits up to 4 s at medium

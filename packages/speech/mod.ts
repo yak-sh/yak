@@ -110,6 +110,35 @@ export let spokenProse = (text: string): string =>
     .replace(/[ \t]+\.(?:[ \t]+|$|(?=\p{Lu}(?!\p{Lu})))/gu, '. ')
     .replace(/((?:[\p{L}\p{N}]{2}\.|[!?])["”’]?)(?=\p{Lu})/gu, '$1 ').trim()
 
+/** A spoken line with its addresses written as addresses. A transcript says
+ * how a name sounded ("yaks dot app"), so each of `words` with a dot in it is
+ * written as given, and any name said before it with a dot joins it. Apply to
+ * a whole line, as `spokenProse` is.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { written } from '@yaks/speech'
+ * equal(written('Ask Yaks dot app.', ['yaks.app']), 'Ask yaks.app.')
+ * equal(written('At jeff dot yaks dot app', ['yaks.app']), 'At jeff.yaks.app')
+ * equal(written('A dot appears', ['yaks.app']), 'A dot appears')
+ * ```
+ */
+export let written = (text: string, words: readonly string[]): string =>
+  words.filter((w) => /^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+$/u.test(w))
+    .toSorted((a, b) => b.length - a.length)
+    .reduce((line, word) => {
+      let said = word.split('.').join(' dot ')
+      return line.replace(
+        new RegExp(
+          `(?<![\\p{L}\\p{N}-])(?:[\\p{L}\\p{N}-]+ dot )*${said}(?![\\p{L}\\p{N}-])`,
+          'giu',
+        ),
+        (heard) =>
+          heard.slice(0, -said.length).replace(/ dot /gi, '.').toLowerCase() +
+          word,
+      )
+    }, text)
+
 /** A request as a provider words it: the path under its API, and the rest. */
 export type Asked = { path: string; init: RequestInit }
 
@@ -445,8 +474,13 @@ export type Stream = {
   /** whether it tells one speaker from another */
   speakers: boolean
   path: (format: Raw, model: string) => string
-  /** what is sent once the stream opens, before any audio */
-  opening: (format: Raw, model: string) => string[]
+  /** what is sent once the stream opens, before any audio; `words` are
+   * those its hearing should expect, where the model takes them */
+  opening: (
+    format: Raw,
+    model: string,
+    words?: readonly string[],
+  ) => string[]
   /** raw samples as the stream carries them */
   audio: (bytes: Uint8Array) => string | Uint8Array
   /** the raw audio it hears, where it hears no other: what is sent is
@@ -1078,7 +1112,7 @@ export type Told = {
  * many seconds were heard and what they cost, and `end` answers the same
  * once the provider has told the turns it was still hearing. `open` makes
  * the socket, the platform's WebSocket by default, offering the key as
- * subprotocols.
+ * subprotocols. `words` are names its hearing should expect.
  */
 export let turns = (
   o: {
@@ -1087,6 +1121,7 @@ export let turns = (
     format: Raw
     told: Told
     model?: string
+    words?: readonly string[]
     open?: Open
   },
 ): Turns => {
@@ -1100,7 +1135,7 @@ export let turns = (
   let s = stream(
     o,
     o.provider.live + t.path(wired, t.model),
-    t.opening(wired, t.model),
+    t.opening(wired, t.model, o.words),
     (data) => {
       let cue = read(data)
       if (cue.ready && waiting) {
