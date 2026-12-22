@@ -721,6 +721,25 @@ vocabulary of its own.
 for form questions, including conditional fields, required answers, repeat
 groups, upload URLs, native posts and thanks.
 
+## A form from a JSON Schema
+
+`SchemaFields` (`@yaks/ux/schema-fields`) draws one field per property of a JSON
+Schema, controlled by the object the schema describes. A tool's input schema is
+the usual one. Text, a choice, yes or no, a number, a list of strings and an
+object of named properties each get a control; any other type is written as
+JSON. A field left empty takes its property out of the value, and words that
+don't read as their type yet stay in the value as typed, with a line saying so.
+
+```ts
+import { readAs, shapeOf } from '@yaks/ux/schema-fields'
+import { equal } from '@yaks/testing'
+
+equal(shapeOf({ enum: ['open', 'done'] }), 'choice')
+equal(shapeOf({ type: ['array', 'string'] }), 'loose')
+equal(readAs('lines', 'a\n\nb'), ['a', 'b'])
+equal(readAs('loose', '["a"]'), ['a'])
+```
+
 ## Dragging an entity
 
 A drag between two lists on one page says which entity the dragged row stands
@@ -1082,6 +1101,7 @@ syntax and query completion belong to [@yaks/query](../query/README.md).
 | `refresh.ts`          | `refreshing`, a refresh that reports a failed read and tries again until it reads          |
 | `rows.ts`             | `useRows`: a query's rows in the page's graph, read live                                   |
 | `Fields.ts`           | controlled inputs and repeat groups                                                        |
+| `schema-fields.ts`    | a form's fields from a JSON Schema                                                         |
 | `Submit.ts`           | `Submit`, loading, durable drafts and submission callbacks                                 |
 | `hits.ts`             | a picker's line and its debounced search                                                   |
 | `read.ts`             | what a property is, off the vocabulary                                                     |

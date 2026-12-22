@@ -46,7 +46,8 @@
     "./upload": "./upload-browser.ts",
     "./attaching": "./attaching.ts",
     "./token-picker": "./TokenPicker.ts",
-    "./face-tagger": "./face/FaceTagger.ts"
+    "./face-tagger": "./face/FaceTagger.ts",
+    "./schema-fields": "./schema-fields.ts"
   },
   "runs": {
     "./conversation": [
@@ -170,6 +171,9 @@
       "browser"
     ],
     "./face-tagger": [
+      "browser"
+    ],
+    "./schema-fields": [
       "browser"
     ]
   },

@@ -214,6 +214,7 @@ export let ROOT: Set<string> = new Set([
   'invite',
   'operator',
   'organizations',
+  'repl',
   'skills',
   'space',
   'spaces',

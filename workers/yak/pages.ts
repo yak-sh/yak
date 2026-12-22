@@ -292,6 +292,10 @@ ${
       ? `<script type="module" src="${module('_agents.js')}"></script>`
       : ''
   }${
+    main.includes('data-mcp-repl=')
+      ? `<script type="module" src="${module('_mcp-repl.js')}"></script>`
+      : ''
+  }${
     main.includes('data-people-view=')
       ? `<script type="module" src="${module('_people.js')}"></script>`
       : ''

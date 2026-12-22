@@ -15,6 +15,8 @@ Entry points:
 - `@yaks/mcp-client/oauth`: where a server signs in, as data.
 - `@yaks/mcp-client/servers`: optional graph-backed server configuration.
 - `@yaks/mcp-client/vocab`: the graph vocabulary document alone.
+- `@yaks/mcp-client/rpc`: MCP as the JSON-RPC on the wire, for a page.
+- `@yaks/mcp-client/repl`: a React view that calls a server by hand.
 
 A **server** (`Server`) is a remote MCP server: its name and URL. A
 **connection** (`Connection`) is what `connect` returns for one server, which
@@ -65,6 +67,34 @@ loopback hosts and are never forwarded across origins. Redirects are refused.
 
 A failed call is never replayed, because a lost response does not prove that a
 remote mutation failed. Recreate the connection after a connection failure.
+
+## Calling a server by hand
+
+`rpc` posts one JSON-RPC request at a time and keeps both the request and the
+reply, so a page can show what it sends. `repl` draws a server's tools,
+resources and prompts over it: a form from each tool's input schema beside the
+same arguments as JSON, the request before it is sent, the reply's text,
+`structuredContent` and `isError`, and the session's calls to run again or edit.
+yaks.app serves it at `/repl`.
+
+A call is confirmed first when `destroys` says so, from the call alone: the tool
+declares itself destructive, or says nothing of it, or the arguments ask to
+remove something. A read never asks.
+
+```ts
+import { destroys } from '@yaks/mcp-client/rpc'
+import { equal } from '@yaks/testing'
+
+equal(destroys({ name: 'space_delete' }, {}), true)
+equal(
+  destroys({ name: 'find', annotations: { readOnlyHint: true } }, {}),
+  false,
+)
+```
+
+The view's host gives it the client, a desk that keeps what is typed
+(`@yaks/draft`), storage for the session's calls, the address within the page
+and where to sign in.
 
 ## Graph and CLI use
 

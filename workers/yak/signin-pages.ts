@@ -24,6 +24,7 @@ import {
 import { destination, type Preview } from './link-preview.ts'
 import type { Copy } from './preview-route.ts'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
+import { MCP_REPL } from '@yaks/platform/mcp-repl'
 import { INVITE, PITCH } from '@yaks/platform/names'
 import { STARTER } from '@yaks/platform/plans'
 
@@ -112,7 +113,7 @@ let carried = (q: string | null, back?: string | null) =>
     held('q', q),
     held('return', back),
     back &&
-      ['/connect', '/manage/connect', managePath('agents')].includes(
+      ['/connect', '/manage/connect', managePath('agents'), MCP_REPL].includes(
         pathOf(back),
       )
       ? run(

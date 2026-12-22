@@ -161,7 +161,14 @@ export let CRAWLERS = [
 // a list anybody may read, and the door under it answers one signed link out of
 // one letter (gallery.ts). It is nobody's secret — a crawler holding no ticket
 // is told the link expired — it is simply not a page.
-export let CLOSED = ['/login', '/connect', '/mcp', '/api/', '/gallery/review']
+export let CLOSED = [
+  '/login',
+  '/connect',
+  '/mcp',
+  '/repl',
+  '/api/',
+  '/gallery/review',
+]
 
 export let robots = (env: Host = {}) =>
   [

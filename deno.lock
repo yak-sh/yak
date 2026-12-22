@@ -5157,8 +5157,14 @@
             "npm:@modelcontextprotocol/sdk@^1.29.0",
             "npm:@yaks/cli@0.2.43",
             "npm:@yaks/graph@0.2.43",
+            "npm:@yaks/react@0.2.43",
             "npm:@yaks/testing@0.2.43",
-            "npm:@yaks/vocab@0.2.43"
+            "npm:@yaks/ui@0.2.43",
+            "npm:@yaks/ux@0.2.43",
+            "npm:@yaks/vocab@0.2.43",
+            "npm:linkedom@~0.18.12",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0"
           ]
         }
       },
@@ -5542,6 +5548,7 @@
             "npm:@yaks/mail@0.2.43",
             "npm:@yaks/markdown@0.2.43",
             "npm:@yaks/match@0.2.43",
+            "npm:@yaks/mcp-client@0.2.43",
             "npm:@yaks/mcp@0.2.43",
             "npm:@yaks/member@0.2.43",
             "npm:@yaks/memory@0.2.43",

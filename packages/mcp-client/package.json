@@ -6,13 +6,21 @@
     ".": "./mod.ts",
     "./oauth": "./oauth.ts",
     "./servers": "./servers.ts",
-    "./vocab": "./vocab.ts"
+    "./vocab": "./vocab.ts",
+    "./rpc": "./rpc.ts",
+    "./repl": "./repl.ts"
   },
   "runs": {
     ".": [
       "browser"
     ],
     "./vocab": [
+      "browser"
+    ],
+    "./rpc": [
+      "browser"
+    ],
+    "./repl": [
       "browser"
     ]
   },
@@ -21,11 +29,20 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@yaks/graph": "0.2.43",
-    "@yaks/vocab": "0.2.43"
+    "@yaks/vocab": "0.2.43",
+    "@yaks/ui": "0.2.43",
+    "@yaks/ux": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@yaks/cli": "0.2.43",
-    "@yaks/testing": "0.2.43"
+    "@yaks/testing": "0.2.43",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "@yaks/react": "0.2.43",
+    "linkedom": "^0.18.12"
+  },
+  "peerDependencies": {
+    "react": "^18.3.0 || ^19.0.0"
   }
 }

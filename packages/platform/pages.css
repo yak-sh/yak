@@ -537,6 +537,99 @@
     object-fit: cover;
     object-position: top;
   }
+  /* The MCP tools called by hand (@yaks/mcp-client/repl at /repl): what the
+     server offers beside what is picked, one at a time on a phone. */
+  .McpPage {
+    align-content: start;
+  }
+  .McpPage_Main {
+    max-width: 76rem;
+    text-align: start;
+  }
+  .Repl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--gap);
+  }
+  .Repl_Side,
+  .Repl_Detail,
+  .Repl_Reply,
+  .Repl_Fields,
+  .Repl_Wire,
+  .Repl_Confirm {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--half-gap);
+    min-width: 0;
+  }
+  .Repl :is(form, input, textarea) {
+    margin: 0;
+    text-align: start;
+  }
+  .Repl h3 {
+    margin: var(--half-gap) 0 0;
+    font-size: var(--small);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .Repl_Back {
+    justify-self: start;
+    color: var(--accent);
+  }
+  .Repl_Views {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    align-items: start;
+    gap: var(--gap);
+  }
+  .Repl_Json,
+  .Repl .Body_Source {
+    font-family: var(--mono);
+    font-size: var(--small);
+  }
+  .Repl .Body_Source,
+  .Repl_Copy .Copy_Text {
+    max-height: 24rem;
+    overflow: auto;
+    white-space: pre-wrap;
+  }
+  .Repl_Copy {
+    align-items: start;
+  }
+  .Repl .Rows_Item:has([aria-current]) {
+    background: var(--soft);
+  }
+  .Repl :is(.Rows_Name, .Rows_Meta) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (min-width: 801px) {
+    .Repl {
+      grid-template-columns: 23rem minmax(0, 1fr);
+    }
+    .Repl_Side {
+      position: sticky;
+      top: var(--gap);
+      max-height: calc(100dvh - 2 * var(--gap));
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+    .Repl_List {
+      min-height: 0;
+      overflow: auto;
+    }
+    .Repl_Back {
+      display: none;
+    }
+  }
+  @media (max-width: 800px) {
+    .Repl-picked .Repl_Side,
+    .Repl:not(.Repl-picked) .Repl_Detail {
+      display: none;
+    }
+  }
   .Data_Main {
     max-width: 44rem;
     text-align: left;

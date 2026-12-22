@@ -282,6 +282,13 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
+  // The MCP tools called by hand (@yaks/platform/mcp-repl-browser).
+  {
+    name: '_mcp-repl.js',
+    bundle: of('@yaks/platform/mcp-repl-browser'),
+    ...paged,
+    named: true,
+  },
   // Agents and New app kept current (@yaks/platform/agents-browser).
   {
     name: '_agents.js',

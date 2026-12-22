@@ -728,7 +728,8 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/mcp-client](./mcp-client)** — the client side of MCP: a remote MCP
   server's tools reached over Streamable HTTP and presented as the same `Tool`
   definitions a graph hands to its own model, with credentials resolved by the
-  calling program.
+  calling program. Its `./repl` view calls a server by hand from a page, over
+  the JSON-RPC client in `./rpc`.
 - **[@yaks/cli](./cli)** — The `yak` command and reusable CLI APIs. Local graph
   commands load configured plugins and open storage in the same process;
   `--host` selects remote MCP and discovers its tools at runtime. Built-ins are

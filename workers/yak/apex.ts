@@ -53,6 +53,7 @@ import {
   wholed,
 } from '@yaks/platform/routes'
 import { apex } from '@yaks/platform/host'
+import { MCP_REPL, mcpReplView } from '@yaks/platform/mcp-repl'
 import { INVITE, INVITED } from '@yaks/platform/names'
 import { START } from './newcomer.ts'
 import * as pageReport from './page-report.ts'
@@ -462,6 +463,30 @@ export let answer = async (req: Request, env: Env, path: string) => {
     let { call } = await import('./tools.ts')
     let shown = await gallery.answer(req, env, path, dir, call)
     if (shown) return shown
+  }
+  // The MCP tools called by hand (@yaks/platform/mcp-repl): a signed-in page
+  // of the apex's own, the one origin `/mcp` takes a cookie from.
+  if (path == MCP_REPL && (req.method == 'GET' || req.method == 'HEAD')) {
+    let claims = await sessionReading(req, env, dir)
+    if (!claims) {
+      return new Response(null, {
+        status: 303,
+        headers: {
+          location: `/login?return=${encodeURIComponent(MCP_REPL)}`,
+          'cache-control': 'no-store',
+        },
+      })
+    }
+    return page(env, {
+      title: 'MCP tools',
+      lead: 'Call every tool, resource and prompt an agent gets, signed in ' +
+        'as yourself.',
+      layout: 'McpPage',
+      headers: {
+        'cache-control': 'no-store',
+        'content-security-policy': "frame-ancestors 'none'",
+      },
+    }, mcpReplView(claims.person))
   }
   // @yaks/ui's own guide, public like the site's style guide beside it.
   if (path == UI_GUIDE && (req.method == 'GET' || req.method == 'HEAD')) {

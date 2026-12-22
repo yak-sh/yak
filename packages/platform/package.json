@@ -483,7 +483,9 @@
     "./operator-store": "./operator-store.ts",
     "./phone-move": "./phone-move.ts",
     "./operator-update-title": "./operator-update-title.ts",
-    "./operator-updates": "./operator-updates.ts"
+    "./operator-updates": "./operator-updates.ts",
+    "./mcp-repl": "./mcp-repl.ts",
+    "./mcp-repl-browser": "./mcp-repl-browser.ts"
   },
   "runs": {
     "./operator-chat": [
@@ -506,10 +508,16 @@
     ],
     "./framed-draft": [
       "browser"
+    ],
+    "./mcp-repl": [
+      "browser"
+    ],
+    "./mcp-repl-browser": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
-  "description": "What a hosting platform keeps about the apps it serves \u2014 spaces, apps, deploys, hostnames, plans and meters.",
+  "description": "What a hosting platform keeps about the apps it serves — spaces, apps, deploys, hostnames, plans and meters.",
   "dependencies": {
     "fast-png": "8.0.0",
     "entities": "6.0.1",
@@ -598,7 +606,8 @@
     "@yaks/wake": "0.2.43",
     "@yaks/d1": "0.2.43",
     "@yaks/domains": "0.2.43",
-    "@yaks/tunnel": "0.2.43"
+    "@yaks/tunnel": "0.2.43",
+    "@yaks/mcp-client": "0.2.43"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
