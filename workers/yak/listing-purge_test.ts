@@ -43,7 +43,7 @@ test("a published app's release purges its card and not the listings, and a new 
   assertEquals(await purges('app_set', { title: 'Garden two' }), ['site'])
 })
 
-test('a release answers once its purge has reached every colo, not before', async () => {
+test('a release over an earlier one answers once its purge has reached every colo, and a first release sooner', async () => {
   let agent = connector(k, (await signIn(k)).cookie)
   let made = await agent.tool('app_new', {
     slug: 'trip',
@@ -60,12 +60,14 @@ test('a release answers once its purge has reached every colo, not before', asyn
     })
     return agent.tool('app_deploy', { app: 'trip' })
   }
-  await deploy()
   let spread = Promise.withResolvers<void>()
   held.spreading = spread.promise
   let answered = false
-  let deploying = deploy().then(() => answered = true)
+  let deploying: Promise<boolean> | undefined
   try {
+    // No page came before the first release, so it waits for no spread.
+    await deploy()
+    deploying = deploy().then(() => answered = true)
     // The release is live while its purge is still spreading.
     await until(async () => (await k.dir.app(space, 'trip'))?.version == 2, {
       label: 'the second release live',

@@ -2975,7 +2975,9 @@ export let released = async (
   // behind the answer, which says so. An editor save
   // confirms the committed release and leaves its purge to run in the
   // background. The release commit itself owes no app purge (pages-graph.ts).
-  // A first release also purges the space's cached 404s. Site may keep an
+  // A first release has no page before it to outlive: it purges the space's
+  // cached 404s, and waits only for that to be acknowledged, not to spread,
+  // which held an install's answer about 0.9 s (T-8452). Site may keep an
   // app's files whatever its worker, at the paths its release leaves the
   // files (@yaks/platform/kept `keepable`), so its worker decides nothing.
   let tags = reviewing ? [] : [
@@ -2989,7 +2991,7 @@ export let released = async (
     return { whole: whole.catch(heard), landed: landed.catch(() => true) }
   }
   let purgePages = (spread: boolean) => purging(spread).whole
-  let purged = purgeInBackground ? null : purging(true)
+  let purged = purgeInBackground ? null : purging(!!standing.version)
   // A committed release clears the fence in its own record (versions.ts
   // `record`), so only a release that stopped short has one left to lift.
   let released = false
