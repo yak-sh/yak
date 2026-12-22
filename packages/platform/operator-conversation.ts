@@ -311,6 +311,8 @@ export let heard = (was: Held, sent: Lines): Held => {
     lines,
     beside: {
       tools: { ...b.tools, ...sent.tools },
+      steps: { ...b.steps, ...sent.steps },
+      details: { ...b.details, ...sent.details },
       offers: { ...b.offers, ...sent.offers },
       instructions: { ...b.instructions, ...sent.instructions },
       threads: threadsHeld(b.threads, sent.threads),

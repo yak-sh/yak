@@ -18,7 +18,6 @@ import { BROWSER_VOICE, transcribed, turns } from './operator-voice.ts'
 import type { Bundle, Comp } from '@yaks/graph/bundle'
 import type { Progress } from '@yaks/effects/progress'
 import type { ChatMark } from './operator-replies.ts'
-import { toolEid } from '@yaks/tools/result'
 import { HUMAN } from '@yaks/id'
 import { createElement as h, Fragment, type ReactNode as Node } from 'react'
 import {
@@ -94,6 +93,7 @@ import {
   unframe,
 } from './operator-source.ts'
 export { cameBy } from './operator-source.ts'
+import { type Details, detailsOf, drawDetails } from './operator-step.ts'
 import { contactCard } from './operator-contact-card.ts'
 import { approvalCard } from './operator-approval-card.ts'
 import { RECALL_SOURCE, remembered } from './operator-recall.ts'
@@ -627,6 +627,7 @@ export type Helper = {
 export type Seen = {
   helpers?: Helper[]
   steps?: Record<string, ReturnType<Names>>
+  details?: Record<string, Details>
   threads?: Record<string, Thread>
   rooms?: Record<string, Room>
   roomNames?: Record<string, string>
@@ -886,6 +887,7 @@ let drawing = (
   {
     helpers = [],
     steps,
+    details,
     threads = {},
     rooms = {},
     roomNames,
@@ -981,6 +983,7 @@ let drawing = (
     let saying = thread || echoOf(b, reports, echoes) ? null : draw(view, b, {
       ...beside,
       names: steps?.[id] ? () => steps[id] : names,
+      details: details?.[id],
       result,
       came: b.call ? came(id) : undefined,
       told,
@@ -1172,6 +1175,7 @@ type Heard = Beside & {
   files?: Record<string, Kept>
   calls?: Record<string, Call>
   roomNames?: Record<string, string>
+  details?: Details
 }
 
 /** A view of a conversation: the renderers it loads, defined from a list
@@ -1392,56 +1396,14 @@ let outsideAgent = (b: Bundle, heard: Heard) => {
   }
 }
 
-let failedStep = (result: Bundle) =>
-  !!(result.refusal || result.exception || result.failed)
-
-// Only public arguments belong in a member's fold. A tool's arbitrary
-// input and output can contain code, credentials, or repair diagnostics.
-let LIST_APPS = toolEid('app_list')
-let QUERY = toolEid('graph_query')
-let safeSlug = (value: unknown) =>
-  typeof value == 'string' &&
-  /^[a-z0-9-]{1,63}(\/[a-z0-9-]{1,63})?$/.test(value)
-
-let shownArgs = (call: Comp): Comp => {
-  let args = (call.args ?? {}) as Comp
-  return call.to == LIST_APPS
-    ? Object.fromEntries(
-      ['space', 'app'].flatMap((key) =>
-        safeSlug(args[key]) ? [[key, args[key]]] : []
-      ),
-    )
-    : {}
-}
-
-let shownCount = (call: unknown, result: Bundle): number | undefined => {
-  if (call != QUERY || failedStep(result)) return
-  let count = (comp(result, 'result')?.value as Comp | undefined)?.count
-  if (typeof count == 'number' && Number.isSafeInteger(count) && count >= 0) {
-    return count
-  }
-}
-
-let toolDetails = (b: Bundle, { names, result }: Heard) => {
+// What a call's step opens on, as the server worked it out (`Lines.details`)
+// or from the call and result themselves.
+let accountOf = (
+  b: Bundle,
+  { names, result }: Pick<Heard, 'names' | 'result'>,
+) => {
   let call = comp(b, 'call')!
-  let to = String(call.to)
-  let ms = comp(result, 'result')?.ms
-  let count = result && shownCount(to, result)
-  return {
-    call: {
-      action: names(to, call.args as Comp).doing.replace(/…$/, ''),
-      ...shownArgs(call),
-    },
-    ...result
-      ? {
-        result: {
-          outcome: failedStep(result) ? 'Did not complete' : 'Completed',
-          ...typeof ms == 'number' ? { time: `${ms} ms` } : {},
-          ...count == null ? {} : { count },
-        },
-      }
-      : {},
-  }
+  return detailsOf(b, result, names(String(call.to), call.args as Comp).done)
 }
 
 /** The kinds of line only the Operator's rows have, ahead of every
@@ -1456,7 +1418,9 @@ let own = (summary: boolean): Kind<Heard>[] => [
     let step = draw(conversation, b, {
       ...heard,
       summary,
-      ...summary ? { stepDetails: toolDetails(b, heard) } : {},
+      ...summary
+        ? { stepDetails: drawDetails(heard.details ?? accountOf(b, heard)) }
+        : {},
     })!
     let kept = heard.result && heard.files?.[heard.result.entity.eid]
     return kept
@@ -1712,7 +1676,9 @@ export type Lines = {
   lines: Sending[]
   entries: Bundle[]
   tools: Record<string, Named>
+  /** how each call reads, and what its step opens on, by the call's eid */
   steps?: Record<string, ReturnType<Names>>
+  details?: Record<string, Details>
   person?: string | null
   helpers: Helper[]
   offers: Record<string, Tool[]>
@@ -1804,10 +1770,15 @@ export let wire = (
   names: Names = namer(seen),
 ): Lines => {
   let used = new Set(drawn.flatMap((l) => l.uses))
-  // A page redraws the label the server drew. Keep scripts, tool results
-  // and failed calls' diagnostics in the Operator's transcript.
+  // A page redraws the label and the account the server made of each call. The
+  // raw arguments, results and diagnostics stay in the Operator's transcript.
   let steps: Record<string, ReturnType<Names>> = {}
-  let byId = new Map(entries.map((b) => [b.entity.eid, b]))
+  let details: Record<string, Details> = {}
+  let results = new Map(
+    entries.flatMap((b) =>
+      b.result ? [[String(comp(b, 'result')!.call), b] as const] : []
+    ),
+  )
   let read = entries.filter((b) => used.has(b.entity.eid)).map((b) => {
     let schedule = scheduledNotice(b)
     if (schedule) {
@@ -1823,8 +1794,10 @@ export let wire = (
     }
     let call = comp(b, 'call')
     if (call) {
-      steps[b.entity.eid] = names(String(call.to), call.args as Comp)
-      return { ...b, call: { to: call.to, args: shownArgs(call) } }
+      let id = b.entity.eid
+      steps[id] = names(String(call.to), call.args as Comp)
+      details[id] = accountOf(b, { names, result: results.get(id) })
+      return { ...b, call: { to: call.to, args: {} } }
     }
     let receipt = String(comp(b, 'content')?.body ?? '').match(LEGACY)
     let outcome = comp(b, 'delivery')?.outcome ?? receipt?.[1]
@@ -1834,19 +1807,9 @@ export let wire = (
     if (!b.result && !b.exception && !b.refusal && !b.failed) return b
     let { content, response: _, result: _result, ...row } = b
     let result = comp(b, 'result')
-    let callTo = comp(byId.get(String(result?.call)), 'call')?.to
-    let count = shownCount(callTo, b)
     return {
       ...row,
-      ...result
-        ? {
-          result: {
-            call: result.call,
-            ms: result.ms,
-            ...count == null ? {} : { value: { count } },
-          },
-        }
-        : {},
+      ...result ? { result: { call: result.call } } : {},
       ...b.exception ? { exception: {} } : {},
       ...b.failed ? { failed: {} } : {},
       ...b.refusal ? { refusal: { code: comp(b, 'refusal')?.code } } : {},
@@ -1874,7 +1837,7 @@ export let wire = (
       ...live ? { live } : {},
     })),
     entries: read,
-    ...Object.keys(steps).length ? { steps } : {},
+    ...Object.keys(steps).length ? { steps, details } : {},
     tools: Object.fromEntries(
       Object.entries(seen.tools ?? {}).filter(([eid]) => tools.has(eid)),
     ),

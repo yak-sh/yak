@@ -223,7 +223,7 @@ test('the Operator page lists its work by how each stands, each opening on a pag
     [out.task, 'done'],
   ])
 })
-test("a member sees the outside agent's request, the Operator's actions and the reply without tool arguments", () => {
+test("a member sees the outside agent's request, what each of the Operator's steps did and the reply", () => {
   let { document } = parseHTML(drawn.html)
   let summaries = [...document.querySelectorAll('.Transcript_StepText')]
     .map((summary) => summary.textContent ?? '')
@@ -245,7 +245,6 @@ test("a member sees the outside agent's request, the Operator's actions and the 
     summaries.some((text) => text.startsWith('Listed the files of notices')),
     true,
   )
-  assertEquals(drawn.html.includes('.doc&'), false)
   let schema = [...document.querySelectorAll('details.More-step')].find((
     fold,
   ) =>
@@ -259,13 +258,8 @@ test("a member sees the outside agent's request, the Operator's actions and the 
     ),
     ['What it asked for', 'What came back'],
   )
-  assertEquals(schema!.querySelector('dt')?.textContent, 'Action')
-  assertEquals(
-    [...schema!.querySelectorAll('dt')].some((key) =>
-      key.textContent === 'Component'
-    ),
-    false,
-  )
+  assertEquals(schema!.querySelector('dt')?.textContent, 'Component')
+  assertEquals(schema!.querySelector('dd')?.textContent, 'doc')
   assertStringIncludes(drawn.html, 'notice is posted')
   assertEquals(drawn.html.includes('data-pending'), false)
   assertEquals(drawn.task, out.task)

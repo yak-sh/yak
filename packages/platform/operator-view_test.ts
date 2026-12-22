@@ -1,5 +1,5 @@
-// A member sees the Operator's actions and plain outcomes. Diagnostics stay
-// in its transcript. An app beside the chat learns what the Operator changed.
+// A member sees what each of the Operator's steps did. Diagnostics stay in
+// its transcript. An app beside the chat learns what the Operator changed.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -19,6 +19,7 @@ import {
 } from './operator-view.ts'
 import { channelMove } from './channel-move.ts'
 import { chatMarks } from './operator-replies.ts'
+import { heard } from './operator-conversation.ts'
 import { drawLines, lines as conversationLines, put } from './operator-draw.ts'
 
 let error =
@@ -498,57 +499,83 @@ test('scheduled inputs appear in order as plain notices on first paint and live 
   )
 })
 
-test('each step opens on its own call and result, including after a live redraw', () => {
+test('a step opens on what it did, the same on first paint and once the page redraws it', () => {
+  let sha = 'a'.repeat(64)
   let transcript = [
-    ...step(1, 'app_list', { app: 'notes', token: 'private-argument' }, {
-      result: { call: 'c1', ms: 42 },
+    ...step(1, 'domain_status', { space: 'mill' }, {
+      content: { body: 'mill.example → notes. It is live.' },
     }),
-    ...step(3, 'graph_query', { q: 'private-query' }, {
-      result: { call: 'c3', value: { count: 7, error: 'private-result' } },
+    ...step(3, 'app_files', {
+      op: 'patch',
+      app: 'notes',
+      edits: [{ path: 'main.tsx', find: 'Old title', replace: 'New title' }],
+    }, { content: { body: `patched main.tsx, sha256 ${sha}` } }),
+    ...step(5, 'app_files', { op: 'list', app: 'notes' }, {
+      content: { body: `index.html — sha256 ${sha}\nmain.tsx — sha256 ${sha}` },
     }),
+    ...step(7, 'graph_query', { q: '.note' }, {
+      content: { body: JSON.stringify([{ note: { title: 'Milk' } }]) },
+    }),
+    ...step(9, 'wake_list', {}),
   ]
   let sent = JSON.parse(
     JSON.stringify(frame('t', transcript, names, -1).operator.lines),
   )
-  let html = rows(transcript, names).map((r) => r.html).join('')
-  for (let markup of [html, JSON.stringify(sent)]) {
-    for (let raw of ['private-argument', 'private-query', 'private-result']) {
-      assert(!markup.includes(raw), raw)
-    }
-  }
-  let check = (document: ReturnType<typeof parseHTML>['document']) => {
+  let held = heard({
+    task: 't',
+    now: '',
+    pending: false,
+    earlier: 0,
+    lines: [],
+    beside: { tools: {}, helpers: [], offers: {} },
+  }, sent)
+  let redrawn = drawLines({
+    ...held.beside,
+    lines: sent.lines,
+    entries: sent.entries,
+  }).map((l) => renderToStaticMarkup(h(Fragment, null, l.node))).join('')
+  let first = rows(transcript, names).map((r) => r.html).join('')
+  for (let html of [first, redrawn]) {
+    let { document } = parseHTML(`<main>${html}</main>`)
+    let says = (id: string) =>
+      document.querySelector(`#row-${id} details`)?.textContent ?? ''
     for (
-      let [id, words] of [['c1', ['notes', '42 ms']], ['c3', [
-        'Count',
-        '7',
-      ]]] as const
+      let [id, ...words] of [
+        ['c1', 'mill', 'mill.example → notes. It is live.'],
+        ['c3', 'main.tsx', '- Old title', '+ New title'],
+        ['c5', 'index.html\nmain.tsx'],
+        ['c7', '.note', 'Title', 'Milk'],
+      ]
     ) {
-      let fold = document.querySelector(`#row-${id} details`)
-      assert(fold && !fold.hasAttribute('open'))
-      for (let word of ['What it asked for', 'What came back', ...words]) {
-        assertStringIncludes(fold.textContent!, word)
-      }
+      for (let word of words) assertStringIncludes(says(id), word)
     }
+    assert(!html.includes(sha))
+    // Nothing kept beyond its title: a line that does not open.
+    assert(document.querySelector('#row-c9'))
+    assertEquals(document.querySelector('#row-c9 details'), null)
+    assertStringIncludes(html, `Did ${toolEid('domain_status')}`)
   }
-  check(parseHTML(`<main>${html}</main>`).document)
-  let redraw = renderToStaticMarkup(h(Fragment, null, drawLines(sent)[0].node))
-  check(parseHTML(`<main>${redraw}</main>`).document)
 })
 
-test('successful steps keep the action label without sending code, test output or error ids', () => {
-  let calls = ['app_test', 'app_deploy', 'app_errors', 'code_mode'].flatMap((
-    tool,
-    i,
-  ) =>
-    step(2 * i, tool, { script: 'throw new Error(42)' }, {
-      content: { body: 'Failed test #937314 at page.js:7' },
-    })
-  )
-  let html = rows(calls, () => ({ doing: 'Checking', done: 'Checked the app' }))
-    .map((r) => r.html).join('')
+test('a step keeps credentials and app diagnostics out of the page', () => {
+  let report = { content: { body: 'Failed test #937314 at page.js:7' } }
+  let calls = [
+    ...step(1, 'app_test', { paths: ['page_test.ts'] }, report),
+    ...step(3, 'app_deploy', { app: 'notes' }, report),
+    ...step(5, 'app_errors', { app: 'notes' }, report),
+    ...step(7, 'secret_set', { name: 'MAIL', value: 'hunter2' }),
+    ...step(9, 'approval_request', {
+      tool: 'secret_set',
+      args: { name: 'MAIL', value: 'hunter2' },
+    }),
+    ...step(11, 'grant', { hours: 1 }, { content: { body: 'yak in hunter2' } }),
+    ...step(13, 'code_mode', { script: 'let token = "hunter2"' }, {
+      content: { body: '{"password":"hunter2","ok":true}' },
+    }),
+  ]
+  let html = rows(calls, names).map((r) => r.html).join('')
   let sent = JSON.stringify(frame('t', calls, names, -1).operator)
-  assertStringIncludes(html, 'Checked the app')
-  for (let raw of ['new Error(42)', '#937314', 'page.js:7']) {
+  for (let raw of ['hunter2', '#937314', 'page.js:7']) {
     assert(!html.includes(raw), raw)
     assert(!sent.includes(raw), raw)
   }

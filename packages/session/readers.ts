@@ -37,6 +37,8 @@ import { claudeStops } from './claude-control.ts'
 import { hookRecall } from './hook-recall.ts'
 export type { Limit }
 import { type Fixed, instructionParts, toolPart } from './parts.ts'
+import { scrub } from './scrub.ts'
+export { scrub }
 
 /** One parsed line of a harness's log. */
 export type Event = Record<string, unknown>
@@ -108,39 +110,6 @@ let text = (v: unknown): string =>
     ? v
     : list(v).filter((b) => b.type == 'text').map((b) => str(b.text))
       .join('\n')
-
-/**
- * A credential's shape, redacted: a bearer or basic header, a vendor key, a
- * JWT, an AWS key id, or a `key: value` assignment naming a secret. Ordinary
- * output, code and prose pass through.
- *
- * ```ts
- * import { scrub } from '@yaks/session'
- * import { assertEquals } from '@std/assert'
- *
- * assertEquals(scrub('curl -H "Authorization: Bearer abc.def"'), 'curl -H "Authorization: [redacted]"')
- * assertEquals(scrub('token=ghp_0123456789abcdef'), 'token=[redacted]')
- * assertEquals(scrub('ls -la'), 'ls -la')
- * assertEquals(scrub('value: yak_secret_example'), 'value: [set]')
- * ```
- */
-export let scrub = (s: string): string =>
-  s
-    .replace(/\byak_secret_[A-Za-z0-9_-]+/g, '[set]')
-    .replace(/\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]+/gi, '[redacted]')
-    .replace(
-      /\b(?:sk|sk-ant|sess|pk|rk|ghp|gho|ghs|ghu|ghr|xox[baprs])[-_][A-Za-z0-9_-]{8,}/gi,
-      '[redacted]',
-    )
-    .replace(
-      /\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\b/g,
-      '[redacted]',
-    )
-    .replace(/\bAKIA[0-9A-Z]{16}\b/g, '[redacted]')
-    .replace(
-      /((?:api[_-]?key|secret|password|passwd|token|authorization)["']?\s*[:=]\s*)(?!\[redacted\])(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
-      '$1[redacted]',
-    )
 
 // Every string inside a value, scrubbed: arguments are an object, and a
 // pattern run over its JSON would eat the quotes around what it redacts.

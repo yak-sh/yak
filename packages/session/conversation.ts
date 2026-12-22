@@ -147,8 +147,9 @@ export type Beside = {
   names: Names
   /** Show the action and its outcome without tool arguments or diagnostics. */
   summary?: boolean
-  /** A member-visible projection of this call and its result. */
-  stepDetails?: { call: unknown; result?: unknown }
+  /** What a `summary` step opens on: what it asked for and what came back, as
+   * the host draws them. With neither, the step doesn't open. */
+  stepDetails?: { asked: Node[]; came: Node[] }
   under?: Node[]
   came?: Node[]
   who?: string
@@ -497,11 +498,13 @@ let tool = (call: Bundle, beside: Beside): Said => {
     ? words
     : h(Logo, { src: said.logo ?? undefined }, words)
   let problem = `This step did not work, so ${who(beside)} went on without it.`
+  let part = (label: string, nodes: Node[] = []) =>
+    nodes.length ? [h(More.Label, {}, label), ...nodes] : []
   let shown = beside.stepDetails
-  let detail = beside.summary && !shown ? [] : [
-    h(More.Label, {}, 'What it asked for'),
-    readable(shown ? shown.call : c.args ?? {}),
-  ]
+  let detail = part(
+    'What it asked for',
+    beside.summary ? shown?.asked : [readable(c.args ?? {})],
+  )
   let outcome = ok === false
     ? [
       trouble(
@@ -512,18 +515,11 @@ let tool = (call: Bundle, beside: Beside): Said => {
             comp(result, 'refusal'),
       ),
     ]
-    : came ?? (ok && !beside.summary
-      ? [
-        h(More.Label, {}, 'What came back'),
-        readable(body(result)),
-      ]
-      : [])
-  let returned = shown && result && !came
-    ? [
-      h(More.Label, {}, 'What came back'),
-      readable(shown.result),
-    ]
-    : []
+    : came ??
+      (ok && !beside.summary
+        ? part('What came back', [readable(body(result))])
+        : [])
+  let returned = came ? [] : part('What came back', shown?.came)
   let inside = [...detail, ...under, ...returned, ...outcome]
   let preview = h(StepLabel, { icon: said.icon }, name)
   return {
