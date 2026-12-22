@@ -1005,6 +1005,9 @@ type Word =
   // The Worker version, words and stamp of the last schema pass that left
   // nothing undone (`#schema`).
   | 'fitted'
+  // The same three, where a listing found the schema unmoved under them
+  // (`#unmoved`); the pass itself is still the next full start's.
+  | 'unmoved'
   // The vocabulary the platform's own stores last described in rows.
   | 'descriptions'
   // That a deployment pass (`#deployed`) has run here.
@@ -1947,6 +1950,21 @@ export class Store extends Durable {
 
   #stood(shape: Shape): boolean {
     return stands(this.#get('fitted'), this.#fit(shape))
+  }
+
+  // Whether the tables stand as this version's schema has them, though no full
+  // start has fitted them under it (store-schema.ts `unmoved`). Asking renders
+  // the whole schema, about 170 ms of CPU for printbound's in a new isolate, so
+  // a yes is kept for the wakes after it, written once the answer has left.
+  #unmoved(shape: Shape): boolean {
+    let fit = this.#fit(shape)
+    if (stands(this.#get('unmoved'), fit)) return true
+    if (!unmoved(this.#sql, shape, (key) => this.#get(key as Word))) {
+      return false
+    }
+    this.#slots.hold('unmoved', fit)
+    this.#unwritten.add('unmoved')
+    return true
   }
 
   #build(teachUnknown?: string) {
@@ -6593,7 +6611,7 @@ export class Store extends Durable {
     this.#versioned = held.includes(versions.use)
     let shape = this.#shape()
     // A deploy moves the fit's version. Where the schema did not move with
-    // it, the listing reads the tables as they stand (`unmoved`), once this
+    // it, the listing reads the tables as they stand (`#unmoved`), once this
     // code composes every plugin the data requires: `#build` asks the same
     // where the fit moved, and a rollback can find one it lacks. The fit is
     // the one `#build` records: main's words widened by every word a draft
@@ -6603,7 +6621,7 @@ export class Store extends Durable {
     let fitted = this.#fitted(shape)
     let why = this.#stood(fitted)
       ? null
-      : !unmoved(this.#sql, fitted, (key) => this.#get(key as Word))
+      : !this.#unmoved(fitted)
       ? 'schema moved'
       : !composes(configOf(planKind(name, this.#versioned)), held)
       ? 'plugins'

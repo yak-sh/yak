@@ -7,6 +7,7 @@ import {
   watch as watchEmbedding,
 } from '@yaks/embedding'
 import { adopt, type Field, indexed, schema as ftsSchema } from '@yaks/fts'
+import { once } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'
 import { ddl as journalDdl } from '@yaks/journal'
 import { history as historyOf } from '@yaks/journal/graph'
@@ -21,6 +22,7 @@ import {
   type Derived,
   type Driver,
   eq,
+  fn,
   ge,
   type History,
   type Insert,
@@ -75,11 +77,11 @@ let storeKind = (name: string) =>
  * store whose schema this code already stood up never does (`#schema`).
  * `key` names the shape in every isolate: which store and which words. */
 export type Shape = {
-  words: ReturnType<typeof storeWords>
-  vocab: Vocab
+  readonly words: ReturnType<typeof storeWords>
+  readonly vocab: Vocab
   own: boolean
-  derived: Derived
-  searchable: Field[]
+  readonly derived: Derived
+  readonly searchable: Field[]
   /** how the store keeps versions, where it does: an app store whose data
    * requires @yaks/journal (config.ts `versions`) */
   history?: History
@@ -132,28 +134,35 @@ export let shapeOf = (
     }
     return held
   }
-  let words = own ? storeWords(storeKind(name)) : appWords(declared ?? {})
-  let { vocab } = words
-  let read = blobRead(vocab)
-  // The directory says who is a test and when each was last active, which
-  // no row stores (@yaks/platform/directory-derived).
-  let derived = {
-    ...words.derived,
-    ...read,
-    ...(name == PLATFORM_STORE
-      ? directoryDerived
-      : own
-      ? {}
-      : appDerived(vocab, read)),
-  }
-  let searchable = indexed(vocab)
+  // Composed when first asked for: a wake whose store stands at its fitted
+  // shape asks that shape's key alone (graph.ts `#stood`).
+  let composed = once(() => {
+    let words = own ? storeWords(storeKind(name)) : appWords(declared ?? {})
+    let { vocab } = words
+    let read = blobRead(vocab)
+    // The directory says who is a test and when each was last active, which
+    // no row stores (@yaks/platform/directory-derived).
+    let derived = {
+      ...words.derived,
+      ...read,
+      ...(name == PLATFORM_STORE
+        ? directoryDerived
+        : own
+        ? {}
+        : appDerived(vocab, read)),
+    }
+    return { words, vocab, read, derived, searchable: indexed(vocab) }
+  })
   // The blob table first: the `doc_value` view and the search triggers read a
   // body's text out of it, so it has to be standing before they are.
-  let after = () => [
-    ...ftsSchema(searchable, read, vocab),
-    ...vectorSchema(),
-    ...(kept || vocab.comp('_tx') ? journalDdl(vocab) : []),
-  ]
+  let after = () => {
+    let { vocab, read, searchable } = composed()
+    return [
+      ...ftsSchema(searchable, read, vocab),
+      ...vectorSchema(),
+      ...(kept || vocab.comp('_tx') ? journalDdl(vocab) : []),
+    ]
+  }
   let history = kept ? historyOf(versions.with) : undefined
   // The print is the box's (packages/cli/host.ts): the storage's own print,
   // which carries the revision of the fitting that brings standing tables to
@@ -166,6 +175,7 @@ export let shapeOf = (
   let overFor = (layout: Vocab) => {
     let held = over.get(layout)
     if (!held) {
+      let { vocab, read, searchable } = composed()
       over.set(
         layout,
         held = [
@@ -177,26 +187,40 @@ export let shapeOf = (
     return held
   }
   let shape: Shape = {
-    words,
-    vocab,
+    get words() {
+      return composed().words
+    },
+    get vocab() {
+      return composed().vocab
+    },
     own,
-    derived,
-    searchable,
+    get derived() {
+      return composed().derived
+    },
+    get searchable() {
+      return composed().searchable
+    },
     ...history ? { history } : {},
     get beside() {
       return beside ??= [...blobSchema(), ...after()]
     },
     get print() {
       return print ??= printOf(
-        `${INSTALL}:${printFor(vocab, derived)}${history ? ';history' : ''}`,
+        `${INSTALL}:${printFor(shape.vocab, shape.derived)}${
+          history ? ';history' : ''
+        }`,
         shape.beside,
       )
     },
     get ddl() {
-      return ddl ??= [...blobSchema(), ...schema(vocab, derived), ...after()]
+      return ddl ??= [
+        ...blobSchema(),
+        ...schema(shape.vocab, shape.derived),
+        ...after(),
+      ]
     },
     get over() {
-      return overFor(vocab)
+      return overFor(shape.vocab)
     },
     overFor,
     get stamp() {
@@ -259,11 +283,17 @@ export let slotsOf = <K extends string = string>(
   driver: () => Driver,
   cache = new Map<K, string | null>(),
 ) => ({
+  /** Each declaration the branches hold, once, in the order of the first slot
+   * holding it. Every draft leaves its branch's words behind, most the same
+   * as the last one's: printbound held 490 slots of 6 declarations, and
+   * parsing them all cost each wake about 450 ms (T-8597). */
   branches: (): string[] =>
     driver().query(select({
       cols: [col('v')],
       from: table(KV.name),
       where: and(ge(col('k'), val('branch:')), lt(col('k'), val('branch;'))),
+      group: [col('v')],
+      order: [fn('min', col('k'))],
     })).map((row) => String(row.v)),
   read: (key: K): string | null => {
     if (cache.has(key)) return cache.get(key)!

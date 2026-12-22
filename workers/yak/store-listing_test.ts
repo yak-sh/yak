@@ -199,6 +199,40 @@ test('a store whose draft said words of its own lists without the full Store aft
   await ctx.settled()
 })
 
+let kept = state(name)
+let slots = slotsOf(() => driver(kept.storage))
+for (
+  let [id, words] of [[1, 'b'], [2, 'a'], [3, 'b'], [10, 'c'], [11, 'a']]
+) slots.write(`branch:${id}`, String(words))
+
+test('branches holding the same words say them once, in the order of their slots', () => {
+  equal(slots.branches(), ['b', 'c', 'a'])
+})
+
+test('a listing after a deploy keeps that the schema stood, until it moves', async () => {
+  let { ctx, open, request, expected } = await cookbook()
+  using _db = ctx.storage
+  let slots = () => slotsOf(() => driver(ctx.storage))
+  let next = testVersion('next')
+  equal(await read(await open(next).fetch(request(listing))), [
+    200,
+    false,
+    expected,
+  ])
+  await ctx.settled()
+  ok(slots().read('unmoved')?.startsWith('next '))
+  equal(await read(await open(next).fetch(request(listing))), [
+    200,
+    false,
+    expected,
+  ])
+  await ctx.settled()
+  slots().write('schema', 'an older stamp')
+  let [status, started] = await read(await open(next).fetch(request(listing)))
+  equal([status, started], [200, true])
+  await ctx.settled()
+})
+
 test('a listing under a newer policy writes its floor once the answer has left', async () => {
   let { ctx, open, request, expected } = await cookbook()
   using _db = ctx.storage
