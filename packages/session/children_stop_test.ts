@@ -1,10 +1,12 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { graph } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import { storage } from '@yaks/sqlite'
 import { mem } from '../sqlite/testing.ts'
 import { loadVocab } from '@yaks/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { modelDoc } from '@yaks/model/vocab'
 import { processDoc } from '@yaks/process/vocab'
 import { kernelDoc } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
@@ -18,6 +20,7 @@ let vocab = loadVocab([
   sessionDoc,
   toolsDoc,
   processDoc,
+  modelDoc,
 ])
 // A conversation whose helper started a helper of its own, each at work.
 let tree = async () => {
@@ -99,4 +102,16 @@ await stopping(run, 'mid')
 test('a helper held by a process is asked to stop on its session', async () => {
   assertEquals(await stops(run), ['mid'])
   assertEquals(!!(await run.get(['low'], ['stop']))[0].stop, true)
+})
+
+let unstarted = await tree()
+let cli = identityEid('provider', ['cli'])
+await unstarted.apply([
+  { entity: { eid: cli }, provider: { name: 'cli', transport: 'process' } },
+  { entity: { eid: 'low:in' }, using: { provider: cli } },
+], { trusted: true })
+await stopping(unstarted, 'mid')
+test('a helper whose process has not started is stopped on its session, so it never starts', async () => {
+  assertEquals(await stops(unstarted), ['mid'])
+  assertEquals(!!(await unstarted.get(['low'], ['stop']))[0].stop, true)
 })

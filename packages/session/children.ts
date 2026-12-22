@@ -33,6 +33,7 @@ import { coldFork, forkMark, forkRequest } from './fork.ts'
 import { contextTools } from './context-management.ts'
 import { sessionFor, speaking } from './who.ts'
 import { planWaits, unwait } from './plan-wait.ts'
+import { outside } from './providers.ts'
 
 export type ChildLimits = {
   /** Defaults for user-created tasks, resolved before durable queue admission. */
@@ -820,15 +821,21 @@ export let stopAll = async (
   // Each one's status as the store computes it (`session.status`): a tree of
   // hundreds read transcript by transcript costs more than a request has.
   let busy: Eid[] = [], idle: Eid[] = []
-  let managed = new Set<Eid>()
+  let managed = new Set<Eid>(), unowned: Eid[] = []
   let comps = ['session', 'native', 'process'].filter((c) => g.vocab.comp(c))
   for (let b of await g.get([session, ...helpers], comps)) {
     if (b.process && !b.native) managed.add(b.entity.eid)
     let status = comp(b, 'session')?.status
     if (status == 'pending' || status == 'running' || status == 'queued') {
       busy.push(b.entity.eid)
+      if (!b.process && !b.native) unowned.push(b.entity.eid)
     } else if (status != 'stopped') idle.push(b.entity.eid)
   }
+  // A command line's run asked for but not started yet has no process to say
+  // whose it is. Its model does, and a stop on its session keeps it unstarted.
+  await Promise.all(unowned.map(async (s) => {
+    if (await outside(g, s, await usingOf(g, s))) managed.add(s)
+  }))
   let link = await spawnedOf(g, session)
   let waits = [...(await planWaits(g, [session, ...helpers])).keys()]
   if (!busy.length && !waits.length && !link?.notice) return false
