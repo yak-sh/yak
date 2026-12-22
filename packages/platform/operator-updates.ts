@@ -240,10 +240,14 @@ let REPORTED = ['error', 'wake', 'subscription', 'escalated', 'fixed']
 // How long before its report a run's request can have been made (ms).
 let RAN = 24 * 60 * 60_000
 
+// Whether each notice looked at was a run's report. Its request was made
+// before it, so what was found holds, and each is looked for once.
+let judged = new WeakMap<object, Map<string, boolean>>()
+
 // Of `rows`, the notices that were a run's report (`REPORTED`), or a
 // scheduled run's outcome (`abouts`, what each tells of). Only a notice with
 // no subject and no conversation can be one, and the requests are read only
-// when there is such a notice, over the days those notices were written.
+// for such notices not yet judged, over the days those were written.
 let reportsOf = async (
   store: Store,
   rows: (Bundle | undefined)[],
@@ -252,19 +256,24 @@ let reportsOf = async (
   let unsure = rows.filter((b): b is Bundle =>
     !!b?.notification && !comp(b, 'doc')?.title && !comp(b, 'created')?.via
   )
-  if (!unsure.length) return new Set<string>()
-  let ats = unsure.map((b) => String(comp(b, 'created')?.at ?? '')).sort()
-  let since = new Date(Date.parse(ats[0]) - RAN).toISOString()
-  let until = ats.at(-1)!
-  let requests = await store.g.read(
-    line`.operator_request.channel=${REPORTED} .created.at>=${since} .created.at<=${until}&.fields=entity.eid`,
-  )
-  let told = new Set(
-    requests.map((r) => derivedEid('operator-told|' + r.entity.eid)),
-  )
+  let known = judged.get(store.g) ?? new Map<string, boolean>()
+  judged.set(store.g, known)
+  let unknown = unsure.filter((b) => !known.has(b.entity.eid))
+  if (unknown.length) {
+    let ats = unknown.map((b) => String(comp(b, 'created')?.at ?? '')).sort()
+    let since = new Date(Date.parse(ats[0]) - RAN).toISOString()
+    let until = ats.at(-1)!
+    let requests = await store.g.read(
+      line`.operator_request.channel=${REPORTED} .created.at>=${since} .created.at<=${until}&.fields=entity.eid`,
+    )
+    let told = new Set(
+      requests.map((r) => derivedEid('operator-told|' + r.entity.eid)),
+    )
+    for (let { entity: { eid } } of unknown) known.set(eid, told.has(eid))
+  }
   return new Set(
     unsure.filter((b) =>
-      told.has(b.entity.eid) ||
+      known.get(b.entity.eid) ||
       !!abouts.get(String(comp(b, 'notification')?.about))?.occurrence
     ).map((b) => b.entity.eid),
   )

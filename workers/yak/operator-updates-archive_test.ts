@@ -113,6 +113,23 @@ test('Archived ranks eligible updates and reads only thread roots near its page'
       'Card 124',
     ])
   } finally {
-    driver.close()
+    g.get = get
   }
+})
+
+test('an old run report stays out of Updates, its request looked for once', async () => {
+  let g = graph({ vocab, storage: db })
+  let read = g.read.bind(g), asked = 0
+  g.read = ((q, opts) => {
+    if (JSON.stringify(q).includes('operator_request')) asked++
+    return read(q, opts)
+  }) as typeof g.read
+  let words = async () =>
+    (await updatesOf({ g, vocab }, person, space, Infinity, {
+      q: 'Internal report',
+    })).updates.map((u) => u.words)
+  equal((await words()).includes('Internal report'), false)
+  equal(asked, 1)
+  equal((await words()).includes('Internal report'), false)
+  equal(asked, 1)
 })
