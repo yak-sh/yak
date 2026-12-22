@@ -9,6 +9,7 @@ import { machineDoc } from './vocab.ts'
 import { executionWorkspace } from './execution.ts'
 import { localConnector } from './connectors.ts'
 import { recordedWorkspace } from './recorded.ts'
+import { workspaceEffects } from './effects.ts'
 
 let vocab = loadVocab([kernelDoc, machineDoc, processDoc])
 let g = graph({ storage: ram(vocab), vocab })
@@ -147,6 +148,28 @@ await recordedWorkspace(g, workspace, {
 }).start('true', undefined, undefined, 'S1')
 test('a recorded workspace names the session to the one it records', () => {
   equal(passed, ['S1'])
+})
+
+let asked: unknown[] = []
+let operations = workspaceEffects(g, (_id, _actor, run) =>
+  run({
+    ...speaking,
+    start: (_command, _cwd, _call, session) => {
+      asked.push(session)
+      return Promise.resolve('handle')
+    },
+    look: () => Promise.resolve({ exit: { code: 0 } }),
+    tail: () => Promise.resolve([]),
+  }))
+let caller = mint()
+await operations.shell({ command: 'true', workspace, cwd: '/repo' }, {
+  id: mint(),
+  source: mint(),
+  actor: { via: caller },
+  progress: () => Promise.resolve(),
+})
+test('a shell effect runs its command as the session that asked for it', () => {
+  equal(asked, [caller])
 })
 
 // What a command printed reads back from any byte on, bytes as they were,

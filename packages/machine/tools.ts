@@ -35,6 +35,8 @@ import { CallError } from '@yaks/tools/errors'
 
 /** How the machine tools behave, all optional. */
 export type MachineOpts = {
+  /** The session a command speaks for when a host calls outside its runner. */
+  session?: string
   /** The durable invocation when a host calls outside a session runner. */
   call?: string
   /** aborts when whoever is waiting goes away, as a call's own signal does: a
@@ -289,7 +291,7 @@ export let machineOperations = (
             String(args.command ?? ''),
             await here(ctx),
             call,
-            ctx?.session,
+            ctx?.session ?? o.session,
           )
           let signal = leaving(ctx)
           let p = await settle(m, id, { ms: end - Date.now(), signal }) ?? {}
