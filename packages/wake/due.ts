@@ -27,6 +27,8 @@ import type { Bundle, Comp, Entity, ReadOpts } from '@yaks/graph'
 import { after } from '@yaks/fp'
 import { type Built, line, sub } from '@yaks/query'
 import { FIRED, WAKE, type Wake, WATCH } from './comp.ts'
+import { RESURFACED, SNOOZED } from './snooze.ts'
+import { token } from '@yaks/graph/sha256'
 import { recur } from './every.ts'
 
 /** How a schedule is read: the time zone a cron line is interpreted in. */
@@ -160,8 +162,8 @@ export let ring = (
 })
 
 /**
- * The instant the scheduler should next run — the earliest `at` still in the
- * future, or `null` when nothing is pending. This is what a Durable Object
+ * The instant the scheduler should next run — the earliest wake `at` or snooze
+ * `until` still in the future, or `null` when nothing is pending. This is what a Durable Object
  * passes to `setAlarm()`, and what a server passes to `setTimeout`.
  *
  * An application may equally ignore this and poll on a fixed cadence; it is
@@ -173,8 +175,39 @@ export let soonest = (
 ): number | null | Promise<number | null> =>
   after(
     storage.read(line`.${WAKE}.at>now&.order=${WAKE}.at&.limit=1`, { now }),
-    ([b]) => {
-      let at = wakeOf(b ?? { entity: {} as Entity })?.at
-      return at ? Date.parse(at) : null
-    },
+    ([b]) =>
+      after(
+        storage.read(
+          line`.${SNOOZED}.until>now&.order=${SNOOZED}.until&.limit=1`,
+          { now },
+        ),
+        ([s]) => {
+          let ahead = [
+            wakeOf(b ?? { entity: {} as Entity })?.at,
+            (s?.[SNOOZED] as Comp | undefined)?.until as string | undefined,
+          ].flatMap((at) => at ? [Date.parse(at)] : [])
+          return ahead.length ? Math.min(...ahead) : null
+        },
+      ),
+  )
+
+/** The snoozes whose time has passed, each as the patch that brings it back,
+ * guarded by the time it was read with so a later snooze stands. */
+export let lapsed = (
+  storage: Reads,
+  now: number = Date.now(),
+): Bundle[] | Promise<Bundle[]> =>
+  after(
+    storage.read(line`.${SNOOZED}.until<=now`, { now }),
+    (rows) =>
+      rows.map((b): Bundle => ({
+        entity: b.entity,
+        [SNOOZED]: null,
+        [RESURFACED]: {},
+        $was: {
+          [SNOOZED]: {
+            until: token((b[SNOOZED] as Comp).until as string),
+          },
+        },
+      })),
   )

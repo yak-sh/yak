@@ -139,6 +139,8 @@ let updateOf = (
     at: t.at,
     unread: t.unread,
     dismissed: t.archived,
+    ...t.snoozed ? { snoozed: t.snoozed } : {},
+    ...t.resurfaced ? { resurfaced: true } : {},
     ...wordsOf(row),
     ...quote ? { quote } : {},
     ...note?.about ? { about: String(note.about) } : {},
@@ -550,11 +552,32 @@ let keptOf = async (
   store: Store,
   person: string,
   space: string,
-  { archived = false, q }: UpdateFilter,
+  { archived = false, snoozed = false, q }: UpdateFilter,
 ) => {
-  let threads = (await threadsOf(store, person, space, archived || !!q))
-    .filter((t) => q || t.archived == archived)
+  // What is snoozed is found by its marks, not by reading every thread.
+  let targets = snoozed && !q ? await snoozedOf(store, person) : undefined
+  if (targets && !targets.length) return await keptThreads(store, [])
+  let all = archived || snoozed || !!q
+  let threads = (await threadsOf(store, person, space, all, targets))
+    .filter((t) =>
+      q || (snoozed ? !!t.snoozed : t.archived == archived && !t.snoozed)
+    )
   return await keptThreads(store, threads, q)
+}
+
+let snoozedOf = async (store: Store, person: string) => {
+  let [mine, roots] = await Promise.all([
+    store.g.read(
+      line`.subscription.actor=${person}&.snoozed&.fields=subscription.target`,
+    ),
+    store.g.read(line`(.notification|.decision)&.snoozed&.fields=entity.eid`),
+  ])
+  return [
+    ...new Set([
+      ...mine.map((b) => String(comp(b, 'subscription')!.target)),
+      ...roots.map((b) => b.entity.eid),
+    ]),
+  ]
 }
 
 let keptThreads = async (store: Store, threads: Thread[], q?: string) => {
@@ -608,7 +631,7 @@ let archiveOf = async (
     })
     if (!targets.length) return
     let threads = (await threadsOf(store, person, space, true, targets))
-      .filter((t) => t.archived)
+      .filter((t) => t.archived && !t.snoozed)
     let next = await keptThreads(store, threads)
     kept = [...kept, ...next.kept].sort(updateOrder).slice(0, most)
     let prior = abouts
@@ -674,8 +697,9 @@ let archiveOf = async (
 // How many wait on the person: what needs them, and what they have not read.
 // The one count every badge of their Updates says.
 let waitingIn = (kept: { t: Thread }[]) =>
-  kept.filter(({ t }) => !t.archived && (t.unread || t.lane == 'Needs you'))
-    .length
+  kept.filter(({ t }) =>
+    !t.archived && !t.snoozed && (t.unread || t.lane == 'Needs you')
+  ).length
 
 /** The updates counted by the installed icon, and the newest unread alert
  * that a Safari dismissal can re-show. */

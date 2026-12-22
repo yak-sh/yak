@@ -35,12 +35,13 @@ export let ancestry = async (
   return found
 }
 
-/** Refresh one person's attention on their existing subscription row. */
-export let markAttention = async (
+/** A patch on one person's subscription to `target`, made where they have
+ * none. `patch` is given the row's eid. */
+export let onSubscription = async (
   graph: Pick<Graph, 'read'>,
   actor: string,
   target: string,
-  mark: 'opened' | 'archived',
+  patch: (eid: string) => Bundle[],
 ): Promise<Bundle[]> => {
   let [had] = await graph.read(
     line`.subscription.actor=${actor}&.subscription.target=${target}&.fields=entity.eid`,
@@ -48,6 +49,15 @@ export let markAttention = async (
   let eid = had?.entity.eid ?? mint()
   return [
     ...(had ? [] : [{ entity: { eid }, subscription: { actor, target } }]),
-    ...attention(eid, mark),
+    ...patch(eid),
   ]
 }
+
+/** Refresh one person's attention on their existing subscription row. */
+export let markAttention = (
+  graph: Pick<Graph, 'read'>,
+  actor: string,
+  target: string,
+  mark: 'opened' | 'archived',
+): Promise<Bundle[]> =>
+  onSubscription(graph, actor, target, (eid) => attention(eid, mark))

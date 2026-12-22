@@ -1,7 +1,8 @@
 // `.order=queue`, from `@yaks/project/graph`: work in the order it should be
 // taken up, as one @yaks/sql ORDER BY expression every read path consults.
 //
-// Two layers make the order. A person or agent places some work by hand with
+// Work back from a snooze (`resurfaced`, @yaks/wake) comes before all of it,
+// so what was set aside is seen again. Below that, two layers. A person or agent places some work by hand with
 // `filed.rank` (lower first), and that work comes first, in rank order. The
 // default order places everything else after it:
 //
@@ -42,6 +43,8 @@ export let QUEUE = 'queue'
 
 // Where a hand-set rank sits: below every default score.
 let RANKED = -1e13
+// Where work back from a snooze sits: below every rank.
+let RETURNED = -1e14
 // A priority step of 1, and the band blocking work is lifted by.
 let PRIORITY = 1e9
 let BLOCKING = 1e7
@@ -73,8 +76,14 @@ let queue = (site: Site): Expr => {
     iff(blocking, lit(0), lit(BLOCKING)),
     day,
   )
+  let returned = read('resurfaced', '__r')('entity')
+  let placed = iff(notNull(rank), op('+', lit(RANKED), rank), score)
   return sub(select({
-    cols: [iff(notNull(rank), op('+', lit(RANKED), rank), score)],
+    cols: [
+      v.comp('resurfaced')
+        ? iff(notNull(returned), op('+', lit(RETURNED), day), placed)
+        : placed,
+    ],
     from: site.from('entity', '__e'),
     joins,
     where: eq(col('id', '__e'), site.owner),

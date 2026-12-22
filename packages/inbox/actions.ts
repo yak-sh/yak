@@ -1,6 +1,8 @@
 export let actionKinds = [
   'choose',
   'dismiss',
+  'snooze',
+  'unsnooze',
   'friend',
   'transfer',
   'seen',
@@ -40,6 +42,10 @@ export let actionLabel = ({ kind, answer }: InboxAction): string => {
       return 'Answer sent'
     case 'dismiss':
       return 'Dismissed'
+    case 'snooze':
+      return 'Snoozed'
+    case 'unsnooze':
+      return 'Back in Updates'
     case 'transfer':
       return answer == 'decline' ? 'Declining…' : 'Accepting…'
     case 'approveProposal':
@@ -56,4 +62,10 @@ export let actionLabel = ({ kind, answer }: InboxAction): string => {
 
 /** The answer control a card's form submits. */
 export let answerField = (kind: ActionKind): string =>
-  kind == 'choose' ? 'choice' : sayKinds.includes(kind) ? 'say' : 'answer'
+  kind == 'choose'
+    ? 'choice'
+    : kind == 'snooze'
+    ? 'until'
+    : sayKinds.includes(kind)
+    ? 'say'
+    : 'answer'

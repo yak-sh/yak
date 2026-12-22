@@ -1,4 +1,6 @@
 import { answerTransfer, transferUpdates } from './app-transfer.ts'
+import { type Snooze, snoozeUntil } from '@yaks/wake/snooze'
+import { timeZone } from '@yaks/platform/local-time'
 import { answerProposal, proposalUpdates } from './app-proposal-updates.ts'
 import {
   answerFriend,
@@ -139,9 +141,9 @@ export let updatesAcross = async (
     marked: Promise<void>
   }
 > => {
-  let { q, archived } = filter
-  let args = q || archived ? filter : {}
-  let index = archived
+  let { q, archived, snoozed } = filter
+  let args = q || archived || snoozed ? filter : {}
+  let index = archived || snoozed
     ? undefined
     : dir ?? directory(bound(env.DIRECTORY, fetch, env))
   let missed: Missed[] = []
@@ -172,7 +174,7 @@ export let updatesAcross = async (
     }
   }))
   let updates = read.flatMap((r) => r.updates).sort(newsOrder)
-  let marked = seen && !q && !archived
+  let marked = seen && !q && !archived && !snoozed
     ? markSeen(env, seats, read, updates)
     : Promise.resolve()
   return {
@@ -547,6 +549,15 @@ let commitAction = async (
     case 'dismiss':
       await operatorDoor(env, space, who, 'updates', { dismiss: target })
       return { label: 'Dismissed' }
+    case 'snooze':
+      await operatorDoor(env, space, who, 'updates', {
+        snooze: target,
+        until: answer,
+      })
+      return { label: 'Snoozed' }
+    case 'unsnooze':
+      await operatorDoor(env, space, who, 'updates', { unsnooze: target })
+      return { label: 'Back in Updates' }
     case 'choose':
       await operatorDoor(env, space, who, 'updates', {
         choose: target,
@@ -677,7 +688,16 @@ export let updatesAnswer = async (
       kind,
       space: space.eid,
       target: field(kind),
-      answer: field(answerField(kind)),
+      // A page without script says which time was pressed; the clock is
+      // the one Cloudflare places the request in.
+      answer: kind == 'snooze'
+        ? snoozeUntil(
+          field('until') as Snooze,
+          Date.now(),
+          timeZone((req as { cf?: { timezone?: unknown } }).cf?.timezone),
+          field('date'),
+        ) ?? ''
+        : field(answerField(kind)),
     },
     false,
     field('id'),

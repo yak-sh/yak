@@ -1067,7 +1067,8 @@ export { settled, statuses, statusOf, uuid } from './types.ts'
 import { kindOf, uuid } from './types.ts'
 let priority = (e: Ent) => e.filed?.priority ?? -Infinity
 export let byPriority = (a: Ent, b: Ent) =>
-  (priority(a) - priority(b)) || (b.num - a.num)
+  (+!!b.resurfaced - +!!a.resurfaced) || (priority(a) - priority(b)) ||
+  (b.num - a.num)
 
 // An Ent's warmth — the cache-side face of query.ts warm(), for boards
 // that say .order=hot. The Ent flattens the spine, so re-nest what the

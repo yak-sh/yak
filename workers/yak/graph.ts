@@ -2813,6 +2813,11 @@ export class Store extends Durable {
       created: (e) => this.#armAt(e.comp?.at),
       changed: { at: (e) => this.#armAt(e.comp?.at) },
     })
+    fx.on('snoozed', {
+      doc: 'arm this object for the time a snooze ends',
+      created: (e) => this.#armAt(e.comp?.until),
+      changed: { until: (e) => this.#armAt(e.comp?.until) },
+    })
     if (this.#get('name') == PLATFORM_STORE) {
       fx.on('chat_dm', {
         created: (e) => this.#armAt(e.comp?.until),

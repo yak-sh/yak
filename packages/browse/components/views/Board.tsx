@@ -64,6 +64,8 @@ export let columnLine = (q: string, status: string, limit: number): string => {
     'completed.at',
     'cancelled.at',
     'blocked.on',
+    'snoozed.until',
+    'resurfaced.at',
     'created.at',
     'created.by',
     'updated.at',
@@ -352,6 +354,10 @@ export let Board = ({ e }: { e: Ent }) => {
       >
         {(cols) =>
           cols.map((s, i) => {
+            // Nothing snoozed is no column.
+            if (s == 'snoozed' && !counts?.[s] && !pages[i].eids.length) {
+              return null
+            }
             let list = tasks.filter((k) => k.task && statusOf(k) == s).sort(
               order,
             )

@@ -26,7 +26,7 @@ import { spaceOf } from '@yaks/platform/operator-root'
 import { ORACLES, PROJECTS } from '@yaks/platform/oracle-move'
 import { OWNERS } from '@yaks/platform/operator-owner'
 import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
-import { due, soonest, tick } from '@yaks/wake'
+import { due, lapsed, soonest, tick } from '@yaks/wake'
 import type { Watching } from './operator-schedules.ts'
 import { HEARD_WAKES, WAKES, wakesJudged, wakesMoved } from './wake-move.ts'
 import { TOLD } from './instructions-move.ts'
@@ -401,7 +401,7 @@ export let drain = async (
   let wake = await around(
     'next wake',
     async () =>
-      (await due(g, now)).length
+      (await due(g, now)).length || (await lapsed(g, now)).length
         ? now + (refused.length || !moved ? RETRY : 1000)
         : await soonest(g, now),
   )

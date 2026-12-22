@@ -26,6 +26,11 @@ export type Thread<R extends Row = Row> = {
   /** Its reader put it away, and nothing has happened on it since; only a
    * read of every thread (`Search.all`) holds it. */
   archived: boolean
+  /** Set aside until a time (@yaks/wake), on it or by this reader; only a
+   * read of every thread holds it. */
+  snoozed?: string
+  /** Back from a snooze, by the root's mark or this reader's. */
+  resurfaced?: boolean
 }
 
 let str = (v: unknown): string => String(v ?? '')
@@ -199,8 +204,17 @@ export let threads = <R extends Row>(
     let activity = need
       ? group
       : [root, ...own, ...reply, ...(started || watched ? changes : [])]
-    let at = newest(...activity.map(activityAt))
     let personal = who.attention?.get(eid)?.comps ?? {}
+    let snoozed = str(
+      personal.snoozed?.until ?? root.comps.snoozed?.until,
+    ) || undefined
+    if (!search.all && snoozed) continue
+    // Coming back from a snooze is news of its own: it rises and reads unread.
+    let at = newest(
+      ...activity.map(activityAt),
+      root.comps.resurfaced?.at,
+      personal.resurfaced?.at,
+    )
     let away = str(personal.archived?.at)
     let archived = !!(root.comps.notification && root.comps.archived) ||
       !!personal.archived && (!away || at <= away)
@@ -265,6 +279,9 @@ export let threads = <R extends Row>(
       at,
       unread: at > attention,
       archived,
+      snoozed,
+      resurfaced: !!(root.comps.resurfaced || personal.resurfaced) ||
+        undefined,
     })
   }
   return out.sort((a, b) =>

@@ -8,6 +8,7 @@ import {
   sayKinds,
 } from './actions.ts'
 import front from './front.json' with { type: 'json' }
+import { type Snooze, snoozeUntil } from '@yaks/wake/snooze'
 import type { VocabDoc } from '@yaks/vocab'
 
 /** The words a page graph speaks to take an inbox's card actions. */
@@ -37,7 +38,9 @@ let paint = (card: HTMLElement, page: Client, eid: string) => {
   }
   status.textContent = label
   status.hidden = !label
-  card.hidden = action?.kind == 'dismiss' && !note?.message
+  card.hidden =
+    ['dismiss', 'snooze', 'unsnooze'].includes(action?.kind ?? '') &&
+    !note?.message
   if (taken && focused && !card.hidden) status.focus()
   return receipt
 }
@@ -142,6 +145,18 @@ export let bindActions = (
       space: form.dataset.inboxSpace!,
       target: String(data.get(kind) ?? ''),
       answer: String(data.get(answerField(kind)) ?? ''),
+    }
+    // A time on this person's clock, which only their browser knows.
+    if (kind == 'snooze') {
+      let until = snoozeUntil(
+        inboxAction.answer as Snooze,
+        Date.now(),
+        Intl.DateTimeFormat().resolvedOptions().timeZone,
+        String(data.get('date') ?? ''),
+      )
+      if (!until) return
+      inboxAction.answer = until
+      form.querySelector('details')?.removeAttribute('open')
     }
     let send = async () => {
       try {

@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { Snooze } from '@yaks/wake/SnoozeControl'
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
@@ -449,6 +450,15 @@ let replying = (at: At, u: Update) =>
     ),
   )
 
+// Set aside until a time, or brought back from it.
+let snoozing = (at: At, u: Update) =>
+  u.message || u.transfer || u.friend ? null : form(
+    at,
+    [[u.snoozed ? 'unsnooze' : 'snooze', u.eid]],
+    undefined,
+    h(Snooze, { snoozed: !!u.snoozed }),
+  )
+
 // The action beside the menu. The menu's Dismiss submits this same form.
 let action = (at: At, u: Update, { dismiss }: Actions) => {
   if (dismiss) {
@@ -645,11 +655,27 @@ export let card = (
           'data-inbox-pending': '',
         }, 'Needs you')
         : u.subject,
-      subtitle: h(Fragment, null, where, h(Time, { at: u.at })),
+      subtitle: h(
+        Fragment,
+        null,
+        where,
+        h(Time, { at: u.at }),
+        u.snoozed
+          ? h(
+            Fragment,
+            null,
+            h(State, null, 'Snoozed until'),
+            h(Time, { at: u.snoozed }),
+          )
+          : u.resurfaced
+          ? h(State, null, 'Back from snooze')
+          : null,
+      ),
       actions: h(
         Fragment,
         null,
         action(at, u, actions),
+        snoozing(at, u),
         h(MoreMenu, {
           as: Card.Action,
           id: menu,
@@ -712,12 +738,19 @@ export type UpdatesView = {
 }
 
 /** The address of a list, keeping the space its frame is open in. */
-export let updatesAt = (base: string, { q, archived }: UpdateFilter = {}) =>
-  q
-    ? `${base}${base.includes('?') ? '&' : '?'}${new URLSearchParams({ q })}`
+export let updatesAt = (
+  base: string,
+  { q, archived, snoozed }: UpdateFilter = {},
+) => {
+  let add = q
+    ? `${new URLSearchParams({ q })}`
     : archived
-    ? `${base}${base.includes('?') ? '&' : '?'}dismissed`
-    : base
+    ? 'dismissed'
+    : snoozed
+    ? 'snoozed'
+    : ''
+  return add ? `${base}${base.includes('?') ? '&' : '?'}${add}` : base
+}
 
 /** A matching card may be archived or older than the live inbox. Open the
  * same search that found it, at the card in that view. */
@@ -732,7 +765,7 @@ export let updateResultAt = (q: string, u: Placed): string => {
  * press to wait on. */
 export let updatesControls = (
   base: string,
-  { q, archived }: UpdateFilter = {},
+  { q, archived, snoozed }: UpdateFilter = {},
 ) => {
   let [action, params] = base.split('?')
   let tab = (href: string, label: string, on: boolean) =>
@@ -747,7 +780,8 @@ export let updatesControls = (
     tabs: h(
       Tabs,
       { as: 'nav', mod: 'page', 'aria-label': 'Updates views' },
-      tab(base, 'Inbox', !q && !archived),
+      tab(base, 'Inbox', !q && !archived && !snoozed),
+      tab(updatesAt(base, { snoozed: true }), 'Snoozed', !!snoozed),
       tab(updatesAt(base, { archived: true }), 'Archived', !!archived),
     ),
     search: h(
@@ -830,7 +864,11 @@ export let cardsView = (
     ? h(
       Empty.Title,
       null,
-      view.filter.q ? 'No matching updates' : 'Nothing archived',
+      view.filter.q
+        ? 'No matching updates'
+        : view.filter.snoozed
+        ? 'Nothing snoozed'
+        : 'Nothing archived',
     )
     : h(
       'div',

@@ -61,6 +61,8 @@ let dependencies = [
   'created',
   'opened',
   'archived',
+  'snoozed',
+  'resurfaced',
   'completed',
   'cancelled',
   'failed',

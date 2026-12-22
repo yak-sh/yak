@@ -65,6 +65,10 @@ export type Update = {
   from?: Place
   /** They dismissed it, and nothing has happened on it since. */
   dismissed: boolean
+  /** Until when they set it aside. */
+  snoozed?: string
+  /** Its snooze ran out. */
+  resurfaced?: boolean
   transfer?: { editor: boolean; kind?: 'domain' }
   /** A proposed app change and the file text the reviewer can release. */
   proposal?: {
@@ -91,11 +95,21 @@ export type Update = {
 }
 
 /** Search spans the inbox and archive. Without a query, show one of them. */
-export type UpdateFilter = { q?: string; archived?: boolean }
+export type UpdateFilter = {
+  q?: string
+  archived?: boolean
+  snoozed?: boolean
+}
 
 export let updateFilter = (params: URLSearchParams): UpdateFilter => {
   let q = params.get('q')?.trim()
-  return q ? { q } : params.has('dismissed') ? { archived: true } : {}
+  return q
+    ? { q }
+    : params.has('dismissed')
+    ? { archived: true }
+    : params.has('snoozed')
+    ? { snoozed: true }
+    : {}
 }
 
 type UpdateText = Pick<Update, 'subject' | 'words' | 'doc'>

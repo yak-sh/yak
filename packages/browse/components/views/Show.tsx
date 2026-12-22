@@ -22,6 +22,8 @@ import {
   useHold,
 } from '../../live.ts'
 import { actionsAt } from '../nav.tsx'
+import { Snoozing } from '../Snoozing.tsx'
+import { pretty } from '../../time.ts'
 import { useBoardsOver, useQueryEids } from '../useQuery.ts'
 import { block, Composer, Drop, ErrorNotice, Loading } from '@yaks/ui'
 import { Stamp } from '../Stamp.tsx'
@@ -661,7 +663,7 @@ export let Meta = (
     !id && !before && !children && !e.task && !e.proposed && !talk &&
     !e.claim &&
     !e.created?.at &&
-    !hasEdges && !replacedBy.length
+    !hasEdges && !replacedBy.length && !e.snoozed && !e.resurfaced
   ) {
     return null
   }
@@ -704,6 +706,12 @@ export let Meta = (
           />
         </Blocked>
       )}
+      {e.snoozed && (
+        <Deps>
+          snoozed until {pretty(String(e.snoozed.until))}
+        </Deps>
+      )}
+      {e.resurfaced && !e.snoozed && <Deps mod='back'>back from snooze</Deps>}
       {replacedBy.map((d) => (
         <Superseded
           key={d.parent}
@@ -778,6 +786,7 @@ export let Show = (
         </Title>
       </Heading>
       <Entity eid={e.eid} view='Meta' id />
+      <Snoozing e={e} />
       <Entity eid={e.eid} view='Mail' />
       <Decision e={e} />
       <Keys e={e} />
@@ -795,6 +804,7 @@ export let Show = (
 export let CardFull = ({ e }: { e: Ent }) => (
   <>
     <Entity eid={e.eid} view='Meta' />
+    <Snoozing e={e} />
     <Entity eid={e.eid} view='Mail' />
     <Decision e={e} />
     <Keys e={e} />

@@ -70,6 +70,8 @@ let fields = [
   'created',
   'opened',
   'archived',
+  'snoozed',
+  'resurfaced',
   'completed',
   'cancelled',
   'failed',

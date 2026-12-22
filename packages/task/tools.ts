@@ -261,6 +261,8 @@ let updates = async (args: Args, graph: Graph): Promise<Bundle[]> => {
           : Object.entries(value).map(([prop, v]) => [`${comp}.${prop}`, v])
       ),
     )
+    // Moving a task takes it out of a snooze, where the graph has one.
+    if (task.status && graph.vocab.comp('snoozed')) set.snoozed = null
     return {
       id: String(task.task),
       set,

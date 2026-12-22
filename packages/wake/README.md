@@ -24,6 +24,7 @@ Entry points:
   [@yaks/tools](../tools).
 - `@yaks/wake/tools`: the code behind the `wake_new`, `wake_list` and
   `wake_cancel` tools.
+- `@yaks/wake/snooze` and `@yaks/wake/SnoozeControl`: snoozing, below.
 - `@yaks/wake/vocab`: the vocabulary document without scheduler behavior.
 
 ## The rows
@@ -65,6 +66,20 @@ import { wakes } from '@yaks/wake'
 
 const g = graph({ storage, vocab, plugins: [wakes()] })
 ```
+
+## Snoozing
+
+`snoozed{until, at, by, via}` sets anything aside until a time. A task wearing
+it reads `snoozed` rather than open or wip (@yaks/task), and the inbox leaves
+its thread out. At `until`, `tick` removes the mark and writes
+`resurfaced{at, by, via}`: back from snooze, which `.order=queue` puts first.
+`soonest` counts `until`, so a host that sleeps until the next wake comes back
+for a snooze too.
+
+`@yaks/wake/snooze` has the times offered and the patches (`snoozeUntil`,
+`snooze`, `unsnooze`), and `@yaks/wake/SnoozeControl` the menu that offers them.
+To snooze for one person alone, write the mark on their subscription to the
+thing, as yaks.app's Updates does.
 
 ## Scheduling one by hand
 

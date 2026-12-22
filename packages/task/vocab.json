@@ -122,6 +122,7 @@
       "status": {
         "cancelled": "cancelled",
         "completed": "done",
+        "snoozed": "snoozed",
         "started": "wip",
         "default": "open"
       },

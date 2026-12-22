@@ -71,6 +71,78 @@
         }
       }
     },
+    "snoozed": {
+      "$id": "urn:uuid:d6613c7d-d8ec-41f1-968d-f95af3d7d00d",
+      "component": true,
+      "type": "object",
+      "required": [
+        "until"
+      ],
+      "description": "Set aside until a time: ordinary lists leave it out, and at `until` it comes back on its own, wearing `resurfaced`. Removing the mark brings it back at once.",
+      "properties": {
+        "until": {
+          "$id": "urn:uuid:0b3e2e11-15f4-4dec-a4f1-212e36a0346f",
+          "type": "string",
+          "format": "date-time",
+          "index": true,
+          "description": "when it comes back"
+        },
+        "at": {
+          "$id": "urn:uuid:10622e60-65c7-4c6f-8bc8-1216ae361c5f",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when it was snoozed"
+        },
+        "by": {
+          "$id": "urn:uuid:87068915-201d-4eab-bd22-90ab2507b811",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "who snoozed it"
+        },
+        "via": {
+          "$id": "urn:uuid:bea65839-2b9f-47f7-8012-d6e82c3ce450",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "what the write came in through"
+        }
+      }
+    },
+    "resurfaced": {
+      "$id": "urn:uuid:66cc54ac-2f0c-47bf-981c-e1c1db920e04",
+      "component": true,
+      "type": "object",
+      "description": "Back from a snooze: its time passed. Lists put it at the top until it is snoozed again or the mark is removed.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:13a87a53-31a1-4600-91d3-3b6ccde6ff67",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when it came back"
+        },
+        "by": {
+          "$id": "urn:uuid:6f02240a-3ee3-4972-8d62-8a00c3e470ad",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "who brought it back"
+        },
+        "via": {
+          "$id": "urn:uuid:443d15d2-d34d-43d3-b560-24665c7c4069",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "what the write came in through"
+        }
+      }
+    },
     "wake_new": {
       "tool": true,
       "destructive": false,

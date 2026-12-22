@@ -9,6 +9,7 @@ import * as ui from '@yaks/ui'
 let looks: Record<string, string[]> = {
   open: ['ring', 'info'],
   wip: ['half', 'active'],
+  snoozed: ['dashed'],
   done: ['check', 'positive'],
   cancelled: ['cross'], // settled, but not a success: stays dim
   idle: ['half', 'active'],

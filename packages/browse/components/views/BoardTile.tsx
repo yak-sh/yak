@@ -36,7 +36,9 @@ export let BoardMeta = (
   let counts = useDerived(() => boardTally(e), [e])
   let stats = counts && (
     <>
-      {statuses.map((status) => (
+      {statuses.filter((s) => s != 'snoozed' || counts.snoozed).map((
+        status,
+      ) => (
         <Stat key={status}>
           <Dot status={status} />
           {counts[status] ?? 0}

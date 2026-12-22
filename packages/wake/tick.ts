@@ -12,7 +12,7 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { statusOf } from '@yaks/tools/errors'
 import { WAKE } from './comp.ts'
-import { due, next, owed, ring, wakeOf } from './due.ts'
+import { due, lapsed, next, owed, ring, wakeOf } from './due.ts'
 import { cadence, matches } from './while.ts'
 import { look, type Watching, watchOf } from './watch.ts'
 
@@ -66,8 +66,9 @@ export type TickOpts = {
 }
 
 /**
- * Fire the due wakes, one transaction per wake, each with a precondition on
- * what it read. A wake that watches a query (`watch`) is read again first and
+ * Bring back the snoozes whose time has passed (`snoozed` off, `resurfaced`
+ * on), then fire the due wakes, one transaction per wake, each with a
+ * precondition on what it read. A wake that watches a query (`watch`) is read again first and
  * fires only when its rows changed, with `watch.changes` saying how; a look
  * that finds nothing new moves `at` on without firing. A look the reader
  * refuses for the query's own sake fires once, `watch.changes` saying why,
@@ -97,6 +98,17 @@ export let tick = async (
     | { wake: Bundle; every: string | null | undefined }
     | { wake: Bundle; error: unknown }
   )[] = []
+  // A snooze that ran out comes back, each in its own write. One snoozed
+  // again meanwhile keeps its new time.
+  for (let back of await lapsed(graph, now)) {
+    try {
+      await graph.apply([back], { now: at })
+    } catch (error) {
+      if (!(error instanceof Stale)) {
+        result.refused.push({ wake: back, error })
+      }
+    }
+  }
   for (let wake of await due(graph, now)) {
     try {
       let w = wakeOf(wake) ?? {}

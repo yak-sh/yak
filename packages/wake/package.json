@@ -10,13 +10,21 @@
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
     "./service": "./service.ts",
-    "./run": "./run.ts"
+    "./run": "./run.ts",
+    "./snooze": "./snooze.ts",
+    "./SnoozeControl": "./SnoozeControl.ts"
   },
   "runs": {
     ".": [
       "browser"
     ],
     "./vocab": [
+      "browser"
+    ],
+    "./snooze": [
+      "browser"
+    ],
+    "./SnoozeControl": [
       "browser"
     ]
   },
@@ -27,6 +35,8 @@
     "@yaks/graph": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/tools": "0.2.43",
+    "@yaks/ui": "0.2.43",
+    "react": "19.3.0",
     "@yaks/vocab": "0.2.43",
     "croner": "10.0.1"
   },

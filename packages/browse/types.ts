@@ -29,7 +29,13 @@ import { kernelKeywords } from '@yaks/kernel/vocab'
 import { keyKeywords } from '@yaks/key/vocab'
 import { settled, statusOf as taskStatus } from '@yaks/task'
 
-export let statuses = ['open', 'wip', 'done', 'cancelled'] as const
+export let statuses = [
+  'open',
+  'wip',
+  'snoozed',
+  'done',
+  'cancelled',
+] as const
 export let turnStates = ['idle', 'busy'] as const
 export let messageRoles = ['user', 'agent'] as const
 export let httpMethods = [
@@ -1290,6 +1296,8 @@ export type EntCore = {
   notified?: Stamp
   opened?: Stamp
   archived?: Stamp
+  snoozed?: Stamp & { until?: string }
+  resurfaced?: Stamp
   quarantined?: Stamp
   decided?: Decided
   proposed?: Stamp

@@ -56,6 +56,8 @@ let components = [
   'created',
   'opened',
   'archived',
+  'snoozed',
+  'resurfaced',
   'completed',
   'cancelled',
   'failed',
@@ -100,6 +102,8 @@ let scalars = [
   'opened.by',
   'opened.at',
   'archived.at',
+  'snoozed.until',
+  'resurfaced.at',
   'completed.at',
   'cancelled.at',
   'failed.at',
@@ -283,6 +287,8 @@ let reader = async (
     'subscription.mode',
     'opened.at',
     'archived.at',
+    'snoozed.until',
+    'resurfaced.at',
   ].filter(has)
   let person = rows(
     await tx.read(
@@ -317,7 +323,9 @@ let reader = async (
   // their presence too: an empty archive still means this person put it away.
   if (subs.length) {
     let targets = new Map(subs.map((r) => [r.eid, r]))
-    for (let name of ['opened', 'archived'].filter(has)) {
+    for (
+      let name of ['opened', 'archived', 'snoozed', 'resurfaced'].filter(has)
+    ) {
       for (
         let r of rows(
           await tx.read(

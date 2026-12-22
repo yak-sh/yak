@@ -3,7 +3,8 @@
 // @yaks/platform/operator-updates'; a press, which answers an approval or
 // takes words into the conversation, reaches this Worker's approvals and
 // channels.
-import { markAttention } from '@yaks/notify/attention'
+import { markAttention, onSubscription } from '@yaks/notify/attention'
+import { snooze, unsnooze } from '@yaks/wake/snooze'
 import { refuse } from '@yaks/tools/arguments'
 import type { Role } from '@yaks/platform/directory-types'
 import type { OperatorStore as Store } from '@yaks/platform/operator-store'
@@ -60,6 +61,24 @@ export let updating = async (
         .map((b) => ({ ...b, $actor: { by: person } })),
     )
     return { dismissed: found.eid }
+  }
+  // Set aside until a time, for this person alone, or brought back.
+  let aside = str('snooze') || str('unsnooze')
+  if (aside) {
+    let found = await theirs(store, person, space, aside)
+    let until = str('until')
+    if (str('snooze') && !(Date.parse(until) > Date.now())) {
+      throw refuse('arguments', 'Pick a time that has not passed.')
+    }
+    await store.g.apply(
+      (await onSubscription(store.g, person, found.eid, (eid) => [
+        str('snooze') ? snooze(eid, until) : unsnooze(eid),
+      ])).map((b) => ({ ...b, $actor: { by: person } })),
+    )
+    return str('snooze') ? { snoozed: found.eid } : { unsnoozed: found.eid }
+  }
+  if (args.snoozed === true) {
+    return await updatesOf(store, person, space, SHOWN, { snoozed: true })
   }
   if (args.dismissed === true) {
     return await updatesOf(store, person, space, 50, { archived: true })

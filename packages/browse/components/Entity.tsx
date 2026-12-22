@@ -17,6 +17,9 @@ import { Fault } from './Fault.tsx'
 import { ent, mutate, myActor, myMode, reveal, rows, shown } from '../live.ts'
 import { type Ent, idOf, statusOf, vocab } from '../types.ts'
 import { navigate } from './nav.tsx'
+import { bringBack, setAside } from './Snoozing.tsx'
+import { SNOOZES } from '@yaks/wake/snooze'
+import { settled } from '@yaks/task'
 import { type Action, define, defineActions, renderView } from './registry.ts'
 import { useDerived } from './read.ts'
 import {
@@ -453,6 +456,25 @@ defineActions([
           : []),
       ]
     },
+  },
+  {
+    match: parse('.task'),
+    acts: (e) =>
+      !vocab.comp('snoozed') || settled(statusOf(e))
+        ? []
+        : e.snoozed
+        ? [{ label: 'unsnooze', run: () => bringBack(e.eid) }]
+        : (['later', 'tomorrow', 'week', 'date'] as const).map((choice) => ({
+          label: `snooze: ${SNOOZES[choice].toLowerCase()}`,
+          run: () =>
+            setAside(
+              e.eid,
+              choice,
+              choice == 'date'
+                ? globalThis.prompt?.('Snooze until (YYYY-MM-DD)')?.trim()
+                : undefined,
+            ),
+        })),
   },
   {
     // The external-block facet (D-17094): unblock is trivial everywhere;

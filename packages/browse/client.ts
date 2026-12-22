@@ -51,8 +51,10 @@ export let statusChanges = (
   eid: string,
   status: string,
   session?: string,
-): Change[] =>
-  status == 'done'
+): Change[] => [
+  // Any move takes it out of a snooze.
+  { eid, name: 'snoozed', comp: null },
+  ...status == 'done'
     ? [
       { eid, name: 'cancelled', comp: null },
       { eid, name: 'completed', comp: {} },
@@ -75,7 +77,8 @@ export let statusChanges = (
       { eid, name: 'cancelled', comp: null },
       { eid, name: 'started', comp: null },
       { eid, name: 'claim', comp: null },
-    ]
+    ],
+]
 
 export let rowOf = (r: Record<string, unknown>): Row => {
   let { kind, ...comps } = r
