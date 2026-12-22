@@ -15,7 +15,7 @@
  */
 
 import type { Sheet } from './sheet.ts'
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode } from 'react'
 import { block, type Part, type Props } from './el.ts'
 import { Body } from './Body.ts'
 import { Button } from './Button.ts'
@@ -73,7 +73,7 @@ let place = {
   maxWidth: '100%',
 }
 let close = () => h(Panel.Close, { type: 'button' }, 'Close')
-let body = (words: string) =>
+let body = (words: ReactNode) =>
   h(Panel.Content, null, h(Panel.Native, null, words))
 
 /** A titled panel, and one with tabs. */
