@@ -28,6 +28,8 @@
 
 import {
   col,
+  eq,
+  insert,
   lit,
   not,
   op,
@@ -36,12 +38,16 @@ import {
   select,
   type Stmt,
   table,
+  val,
 } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { type Limits, shop, type Snapshot, textual } from '../sqlite/testing.ts'
 import type { Kv } from './ceiling.ts'
 import { type DurableStorage, prohibited, type SqlValue } from './sql.ts'
 import { storage, type Store } from './store.ts'
+
+// Where the runtime keeps an object's key-value storage.
+let KV = '_cf_KV'
 
 export { shop }
 
@@ -278,11 +284,15 @@ let restored = (
     // what it put, as the runtime's does.
     kv: {
       delete: (key) => {
-        run('delete from _cf_KV where key = ?', [key])
+        said({ t: 'delete', from: KV, where: eq(col('key'), val(key)) })
       },
       get: (key) => {
         try {
-          let [row] = run('select value from _cf_KV where key = ?', [key])
+          let [row] = said(select({
+            cols: [col('value')],
+            from: table(KV),
+            where: eq(col('key'), val(key)),
+          }))
           return row ? JSON.parse(String(row.value)) : undefined
         } catch (e) {
           // Nothing was ever put: the runtime makes the table on the first.
@@ -291,14 +301,19 @@ let restored = (
         }
       },
       put: (key, value) => {
-        run(
-          'create table if not exists _cf_KV (key text primary key, value text)',
-          [],
-        )
-        run('insert or replace into _cf_KV (key, value) values (?, ?)', [
-          key,
-          JSON.stringify(value),
-        ])
+        said({
+          t: 'create table',
+          name: KV,
+          ifNot: true,
+          cols: [{ name: 'key', type: 'text', pk: true }, {
+            name: 'value',
+            type: 'text',
+          }],
+        })
+        said({
+          ...insert(KV, { key, value: JSON.stringify(value) }),
+          or: 'replace',
+        })
       },
     },
     getAlarm: () => Promise.resolve(alarm),

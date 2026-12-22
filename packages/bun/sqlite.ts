@@ -3,6 +3,7 @@
 
 import * as bun from 'bun:sqlite'
 import type { Engine, Handle, Statement } from '@yaks/sql/engine'
+import { as, fn, render, select } from '@yaks/sql/core'
 
 type Value = string | number | bigint | boolean | null | Uint8Array
 type Row = Record<string, unknown>
@@ -42,6 +43,9 @@ let narrow = (value: unknown) => {
   return Number.isSafeInteger(n) ? n : value
 }
 
+let CHANGES = render(select({ cols: [as(fn('changes'), 'n')] })).sql
+let pragma = (name: string) => render({ t: 'pragma', name, value: 'on' }).sql
+
 // SQLITE_FCNTL_CHUNK_SIZE
 let CHUNK = 6
 
@@ -53,8 +57,8 @@ let handle = (db: Database, readOnly: boolean): Handle => {
     if (!open || at != db) throw new Error('the database is closed')
   }
   let settle = () => {
-    db.exec('pragma foreign_keys = on')
-    if (readOnly) db.exec('pragma query_only = on')
+    db.exec(pragma('foreign_keys'))
+    if (readOnly) db.exec(pragma('query_only'))
   }
   let compile = (sql: string): Compiled => {
     let statement = db.prepare(sql)
@@ -108,7 +112,7 @@ let handle = (db: Database, readOnly: boolean): Handle => {
     },
     changes: () =>
       Number(
-        (counted ??= db.prepare('select changes() as n')).get()!.n,
+        (counted ??= db.prepare(CHANGES)).get()!.n,
       ),
     serialize: () => new Uint8Array(db.serialize()),
     restore: (image) => {

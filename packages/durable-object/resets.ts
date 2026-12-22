@@ -12,6 +12,7 @@
 // storage operation over its timeout, or a kill for the CPU or memory limit.
 
 import { type Clock, pause, system } from '@yaks/fp'
+import { lit, render, select } from '@yaks/sql/core'
 
 let MOVED = [
   'Durable Object instance is no longer active',
@@ -97,11 +98,14 @@ export type Own = {
  */
 export let replaced = (storage: Own): boolean => vacated(storage) != null
 
+// The cheapest statement there is: what it reads does not matter.
+let PROBE = select({ cols: [lit(1)] })
+
 // The runtime's words for the move, as this instance's storage refuses in
 // them, or null while the instance is the live one.
 let vacated = (storage: Own): Error | null => {
   try {
-    storage.transactionSync(() => storage.sql.exec('SELECT 1'))
+    storage.transactionSync(() => storage.sql.exec(render(PROBE).sql))
     return null
   } catch (e) {
     return moved(e) || killed(e) ? e as Error : null

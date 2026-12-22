@@ -4,6 +4,7 @@
 import { DatabaseSync, type StatementSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
 import type { Engine, Handle, Statement } from '@yaks/sql/engine'
+import { as, fn, render, select } from '@yaks/sql/core'
 
 type Value = string | number | bigint | boolean | null | Uint8Array
 type Row = Record<string, unknown>
@@ -51,6 +52,8 @@ let kept = (statement: StatementSync, sql: string): Statement => {
   }
 }
 
+let CHANGES = render(select({ cols: [as(fn('changes'), 'n')] })).sql
+
 let handle = (db: DatabaseSync): Handle => {
   let counted: StatementSync | undefined
   return {
@@ -58,8 +61,7 @@ let handle = (db: DatabaseSync): Handle => {
     inTransaction: () => db.isTransaction,
     prepare: (sql) => kept(db.prepare(sql), sql),
     exec: (sql) => db.exec(sql),
-    changes: () =>
-      Number((counted ??= db.prepare('select changes() as n')).get()!.n),
+    changes: () => Number((counted ??= db.prepare(CHANGES)).get()!.n),
     serialize: () => db.serialize(),
     restore: (image) => {
       counted = undefined

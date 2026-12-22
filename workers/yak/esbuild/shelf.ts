@@ -7,6 +7,22 @@
 // (`npm/`) or a compiler release's builds (`builds/`). What is on it is checked
 // by the compiler before it is used.
 
+import {
+  as,
+  col,
+  type CreateTable,
+  eq,
+  fn,
+  insert,
+  lit,
+  lt,
+  render,
+  select,
+  type Stmt,
+  table,
+  val,
+} from '@yaks/sql/core'
+
 /** What keeps the shelf's bytes. */
 export type Keeper = {
   take(key: string): Promise<ArrayBuffer | null>
@@ -42,6 +58,9 @@ export let shelving = (keeper: Keeper) => async (req: Request) => {
   return new Response('GET or PUT a key', { status: 405 })
 }
 
+// The object's own SQLite, as this takes it: the Worker that holds it has no
+// Node APIs, so the statements are rendered here rather than through
+// @yaks/durable-object's driver.
 type Sql = {
   exec(
     query: string,
@@ -57,41 +76,81 @@ let DAY = 86_400_000
 let KEPT = 30 * DAY
 let ROOM = 2 * 2 ** 30
 
+let SHELF = 'shelf'
+let TABLE: CreateTable = {
+  t: 'create table',
+  name: SHELF,
+  ifNot: true,
+  cols: [
+    { name: 'key', type: 'text', notNull: true },
+    { name: 'part', type: 'integer', notNull: true },
+    { name: 'bytes', type: 'blob', notNull: true },
+    { name: 'size', type: 'integer', notNull: true },
+    { name: 'at', type: 'integer', notNull: true },
+  ],
+  keys: [{ pk: ['key', 'part'] }],
+}
+let keyed = (key: string) => eq(col('key'), val(key))
+let summed = () => fn('sum', col('size'))
+
 /** The shelf in a Durable Object's SQLite. A take refreshes an entry at most
  * once a day, and a keep sweeps out what has gone stale, and the stalest
  * beyond `room` bytes. */
-export let shelf = (sql: Sql, now = Date.now, room = ROOM): Keeper => {
-  sql.exec(
-    'CREATE TABLE IF NOT EXISTS shelf (key TEXT NOT NULL, part INTEGER NOT ' +
-      'NULL, bytes BLOB NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL, ' +
-      'PRIMARY KEY (key, part))',
-  )
+export let shelf = (
+  sql: Sql,
+  now = Date.now,
+  room = ROOM,
+): Keeper => {
+  let query = (s: Stmt) => {
+    let r = render(s)
+    let params = r.params.map((p) =>
+      p instanceof Uint8Array ? p.slice().buffer : p as string | number
+    )
+    return sql.exec(r.sql, ...params).toArray()
+  }
+  query(TABLE)
+  let drop = (key: string) =>
+    query({ t: 'delete', from: SHELF, where: keyed(key) })
   let sweep = () => {
-    sql.exec('DELETE FROM shelf WHERE at < ?', now() - KEPT)
-    let [{ held }] = sql.exec(
-      'SELECT coalesce(sum(size), 0) AS held FROM shelf',
-    ).toArray() as { held: number }[]
-    let over = held - room
+    query({
+      t: 'delete',
+      from: SHELF,
+      where: lt(col('at'), val(now() - KEPT)),
+    })
+    let [{ held }] = query(select({
+      cols: [as(fn('coalesce', summed(), lit(0)), 'held')],
+      from: table(SHELF),
+    }))
+    let over = Number(held) - room
     if (over <= 0) return
-    let keys = sql.exec(
-      'SELECT key, sum(size) AS size, min(at) AS at FROM shelf ' +
-        'GROUP BY key ORDER BY at',
-    ).toArray() as { key: string; size: number }[]
-    for (let { key, size } of keys) {
+    let entries = query(select({
+      cols: [col('key'), as(summed(), 'size'), as(fn('min', col('at')), 'at')],
+      from: table(SHELF),
+      group: [col('key')],
+      order: [col('at')],
+    }))
+    for (let { key, size } of entries) {
       if (over <= 0) break
-      sql.exec('DELETE FROM shelf WHERE key = ?', key)
-      over -= size
+      drop(String(key))
+      over -= Number(size)
     }
   }
   return {
     take: (key) => {
-      let rows = sql.exec(
-        'SELECT bytes, at FROM shelf WHERE key = ? ORDER BY part',
-        key,
-      ).toArray() as { bytes: ArrayBuffer; at: number }[]
+      let rows = query(select({
+        cols: [col('bytes'), col('at')],
+        from: table(SHELF),
+        where: keyed(key),
+        order: [col('part')],
+      })) as { bytes: ArrayBuffer; at: number }[]
       if (!rows.length) return Promise.resolve(null)
       if (rows[0].at < now() - DAY) {
-        sql.exec('UPDATE shelf SET at = ? WHERE key = ?', now(), key)
+        query({
+          t: 'update',
+          table: SHELF,
+          set: { at: val(now()) },
+          where: keyed(key),
+        })
       }
       let out = new Uint8Array(
         rows.reduce((n, row) => n + row.bytes.byteLength, 0),
@@ -103,17 +162,16 @@ export let shelf = (sql: Sql, now = Date.now, room = ROOM): Keeper => {
       return Promise.resolve(out.buffer)
     },
     keep: (key, bytes) => {
-      sql.exec('DELETE FROM shelf WHERE key = ?', key)
+      drop(key)
       for (let at = 0, part = 0; at < bytes.byteLength || !part; part++) {
-        let piece = bytes.slice(at, at += PART)
-        sql.exec(
-          'INSERT INTO shelf (key, part, bytes, size, at) VALUES (?, ?, ?, ?, ?)',
+        let piece = new Uint8Array(bytes.slice(at, at += PART))
+        query(insert(SHELF, {
           key,
           part,
-          piece,
-          piece.byteLength,
-          now(),
-        )
+          bytes: piece,
+          size: piece.byteLength,
+          at: now(),
+        }))
       }
       sweep()
       return Promise.resolve()
