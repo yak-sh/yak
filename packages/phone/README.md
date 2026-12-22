@@ -549,6 +549,24 @@ calls too.
   caller holds. The host trusts it only as far as it trusts who sent the
   headers. `addressed(header)` is the URI a SIP address header names.
 
+```ts
+import { addressed } from '@yaks/phone'
+import { attests } from '@yaks/telnyx'
+import { equal } from '@yaks/testing'
+
+equal(
+  addressed('"Ana" <sip:+12695550142@x;a=b>;tag=1'),
+  'sip:+12695550142@x;a=b',
+)
+equal(
+  attests({
+    'p-asserted-identity':
+      '<sip:+12695550142@sip.telnyx.com;verstat=TN-Validation-Passed>',
+  }),
+  '+12695550142',
+)
+```
+
 What a call says and hears is the host's. A `Line` belongs to its provider, such
 as @yaks/telnyx's:
 
