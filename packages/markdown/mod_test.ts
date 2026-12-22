@@ -343,6 +343,16 @@ test('a long unbroken run has the eid beside it found', () => {
   )
 })
 
+// Each unit starts something at every step that the rest of the run never
+// finishes, and the rest was searched again at each: these took over 15 s.
+for (let [unit, n] of [['a@b', 22000], ['a@_', 60000]] as const) {
+  let eid = '0e513227-de00-4000-8000-000000000001'
+  let source = `${unit.repeat(n)} ${eid}`
+  test(`a long run of ${unit} has the eid beside it found`, () => {
+    assertEquals(mentions(parse(source)), [{ kind: 'entity', id: eid }])
+  })
+}
+
 test('a long text with no id in it is read as marked reads it', () => {
   let plain = new Marked({ gfm: true })
   for (
@@ -350,6 +360,7 @@ test('a long text with no id in it is read as marked reads it', () => {
       '{\\"key\\":\\"value\\",\\"n\\":[1,2]},',
       'x@y.zz/a_b*c*~d~`e`(f);<g>[h]!i',
       'see https://x.test/a,www.x.test;',
+      'a@b@c:mailto:d@_e&#35;f.*g&amp;http://h@www.i',
       'one  \ntwo\\\nthree, ',
       'Title\n===\n\nA *b*\nc\n---\nd\n- e\n---\n> f\n===\n\n',
     ]

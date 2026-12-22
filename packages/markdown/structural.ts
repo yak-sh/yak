@@ -59,17 +59,29 @@ export let shown = (id: string, ids?: Ids): string =>
 // text, and at a boundary its text either stops anyway (`\`, `<`, `!`, `[`,
 // `` ` ``, `*`, `~`, `_`) or nothing else can begin: no address and no email.
 // A boundary that follows a space is passed over, so the spaces of a line
-// break (`  \n`) are never split.
+// break (`  \n`) are never split. A run with no such boundary (`a@a@a@…`,
+// `mailto:mailto:…`) is cut after an `@` or a `:`, or before an `http`: marked
+// stops there too, so searching on to the end of the run would be repeated at
+// each. No cut falls inside an email's name, whose `@` marked must see.
 let AHEAD = 512
 let REACH = 128
 let BOUND = /[\s"(),;>\]\\<![`*~_]/
+let NAME = 256
+let EMAIL = new RegExp(`^[\\w.+-]{1,${NAME}}@`)
+let cuts = (src: string, at: number): boolean =>
+  (BOUND.test(src[at])
+    ? !/\s/.test(src[at - 1])
+    : /[@:]/.test(src[at - 1])
+    ? !src.startsWith('www.', at)
+    : /^http/i.test(src.slice(at, at + 4))) &&
+  !(/[\w.+-]/.test(src[at - 1]) && EMAIL.test(src.slice(at, at + NAME + 1)))
 let next = (src: string): number | undefined => {
   if (src.length <= AHEAD) return src.match(START)?.index
   let head = src.slice(0, AHEAD)
   let i = head.match(START)?.index
   if (i != null) return i
   for (let at = AHEAD - REACH; at > 0; at--) {
-    if (BOUND.test(head[at]) && !/\s/.test(head[at - 1])) return at
+    if (cuts(src, at)) return at
   }
   return src.match(START)?.index
 }
@@ -92,33 +104,50 @@ let SETEXT = new RegExp(
 // the closing `*`, `_` or `~` through the rest of the paragraph, once for every
 // one that opens, so a paragraph of megabytes with a few hundred that never
 // close took a minute. It is asked about the span ahead instead (and the run
-// just behind, which says whether the opener is one), and a closer found where
-// the span cuts its view short is asked about the whole text again.
+// just behind, which says whether the opener is one). The span also ends after
+// RUNS runs of the character: marked weighs each one, at every opener, so
+// 64 KB of `a@_` took 8 seconds. A run of REACH or more of it opens nothing.
 let SPAN = 4096
 let BEHIND = 256
-// What a closer needs just before it: a character that is neither a space nor
-// its own. Marked scans the span a character at a time for one, at every
-// opener, so a span with none is passed over here first.
+let RUNS = 128
+// Where the span from `at` ends. A run it would end on is taken whole with the
+// character after it, which says whether the run closes.
+let reach = (masked: string, at: number, mark: string): number => {
+  let head = masked.slice(at, at + SPAN + REACH)
+  let end = 0
+  for (let n = 0; n < RUNS && end < SPAN; n++) {
+    let i = head.indexOf(mark, end)
+    if (i < 0 || i >= SPAN) return at + Math.min(SPAN, head.length)
+    for (end = i; head[end] == mark;) end++
+  }
+  return at + end + ((head.codePointAt(end) ?? 0) > 0xffff ? 2 : 1)
+}
+// What can close: a run after a character that is neither a space nor its own,
+// and, where that character is punctuation (always, for `_`), before a space,
+// punctuation or the end. In `a@_a@_` every `_` opens and none closes. Marked
+// scans the span a character at a time for a closer, at every opener, so a
+// span with none is passed over here first.
 let CLOSER: Record<string, RegExp> = {
-  '*': /[^ \t\n\r\f*]\*/,
-  _: /[^ \t\n\r\f_]_/,
-  '~': /[^ \t\n\r\f~]~/,
+  '*': /[^\s\p{P}\p{S}]\*|~\*|(?!\*)[\p{P}\p{S}]\*+(?!\*)(?=[\s\p{P}\p{S}]|$)/u,
+  _: /[^\s_]_+(?!_)(?=[\s\p{P}\p{S}]|$)/u,
+  '~': /[^\s\p{P}\p{S}]~|(?!~)[\p{P}\p{S}]~+(?!~)(?=[\s\p{P}\p{S}]|$)/u,
 }
 let spanned = <T extends { raw: string }>(
   close: (src: string, masked: string, before?: string) => T | undefined,
 ) =>
   function (this: Tokenizer, src: string, masked: string, before?: string) {
+    let mark = src[0]
+    if (!CLOSER[mark] || src.startsWith(mark.repeat(REACH))) return undefined
     let at = masked.length - src.length
-    if (!CLOSER[src[0]]?.test(masked.slice(at, at + SPAN))) return undefined
-    let found = close.call(
-      this,
-      src.slice(0, SPAN),
-      masked.slice(Math.max(0, at - BEHIND), at + SPAN),
-      before,
-    )
-    return found && src.length > SPAN && found.raw.length > SPAN - REACH
-      ? close.call(this, src, masked, before)
-      : found
+    let end = reach(masked, at, mark)
+    return CLOSER[mark].test(masked.slice(at, end))
+      ? close.call(
+        this,
+        src.slice(0, end - at),
+        masked.slice(Math.max(0, at - BEHIND), end),
+        before,
+      )
+      : undefined
   }
 
 // How a bare address starts: a scheme, `www.`, or an email's name and its `@`.
@@ -126,7 +155,16 @@ let spanned = <T extends { raw: string }>(
 // for the `@`, again at every `_` in the run, so an unbroken run of a quarter
 // megabyte took from 15 seconds to over a minute. A name longer than this, four
 // times what email allows, is no address.
-let ADDRESS = /^(?:https?:\/\/|ftp:\/\/|www\.|mailto:|xmpp:|[\w.+-]{1,256}@)/i
+let ADDRESS = new RegExp(
+  `^(?:https?://|ftp://|www\\.|mailto:|xmpp:|[\\w.+-]{1,${NAME}}@)`,
+  'i',
+)
+// Marked's plain text stops where an email's name starts, and looks for its `@`
+// the same way, so it is held to the same length.
+let within = (rule: RegExp): RegExp =>
+  new RegExp(rule.source.replaceAll(']+@)', `]{1,${NAME}}@)`), rule.flags)
+let TEXT = within(Lexer.rules.inline.gfm.text)
+let BREAKS = within(Lexer.rules.inline.breaks.text)
 
 // A topic named in prose, `[[Locust Grove]]`: its name between doubled
 // brackets, on one line, with no bracket or bar inside. A store that composes
@@ -145,6 +183,14 @@ let lexer = new Marked({
     del: spanned(Tokenizer.prototype.del),
     // `false` leaves the address to marked's own rule.
     url: (src) => ADDRESS.test(src) ? false : undefined,
+    inlineText(src) {
+      let text = this.options.breaks ? BREAKS : TEXT
+      let rules = { ...this.rules, inline: { ...this.rules.inline, text } }
+      return Tokenizer.prototype.inlineText.call(
+        Object.assign(Object.create(this), { rules }),
+        src,
+      )
+    },
     lheading(src) {
       let m = SETEXT.exec(src)
       if (!m) return undefined
