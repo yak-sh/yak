@@ -1,11 +1,25 @@
 # @yaks/visualize
 
-A system MRI at **`/visualize`**: the serving platform's parts and their
-relationships, with the real causal work passing through that process. This is a
-standalone package, not an inspector extension. It does not read stored entity
-contents to draw the picture.
+A page at **`/visualize`** and two agent tools that show what the serving
+platform is composed of, the relationships between its parts, and the activity
+running through that process. It is a standalone package, not an inspector
+extension, and it reads no stored entity contents to do so.
 
-## Compose it
+## Terms
+
+- The **anatomy** is what a host was composed from, as
+  [@yaks/code](../code/README.md)'s `Anatomy` describes it: **parts** (a
+  package, a tool, a route…), each in one of 17 **groups**, and the
+  relationships between them.
+- A **snapshot** (`Snapshot`) is one reading of the anatomy, with what was and
+  wasn't observed.
+- **Activity** is what [@yaks/trace](../trace/README.md) records while the host
+  works: the start, end and instant events of spans.
+- A **lease** (`observe(graph)`) is one reader's subscription to that activity.
+- A **capture** (`Capture`) is a bounded reading of activity, taken and
+  returned.
+
+## Composing it into a host
 
 Add `@yaks/visualize` to the serving config's plugins. In a checkout use
 `packages/visualize`. Its facets are deliberately separate:
@@ -30,6 +44,22 @@ be synchronous or asynchronous; returning `null` intentionally allows anonymous
 access when the supplied policy permits that. Missing policy fails closed.
 Authentication errors are sanitized, not a channel for arbitrary exception
 fields or messages. Assets are built lazily after authorization.
+
+```ts
+import { http } from '@yaks/visualize'
+import { equal } from '@yaks/testing'
+
+let ask = new Request('http://localhost/visualize/anatomy')
+let routes = http({ graph: {}, who: () => null }) // anonymous access allowed
+equal(routes.map((r) => r.path), [
+  '/visualize/anatomy',
+  '/visualize/activity',
+  '/visualize/events',
+])
+equal((await routes[0].handle(ask)).status, 200)
+// Without an authenticator every request is refused.
+equal((await http({ graph: {} })[0].handle(ask)).status, 401)
+```
 
 ## Anatomy contract
 
@@ -67,6 +97,28 @@ The spine includes normalize, admit, mint, prepare, precondition, rules, mutate,
 cascade, stamp, journal, commit, effect and audit. **Audit is rollback
 notification, not a successful apply's continuation.**
 
+```ts
+import { select, snapshot } from '@yaks/visualize'
+import { equal } from '@yaks/testing'
+
+let tool = (name: string) => ({
+  id: `tool:${name}`,
+  name,
+  declared: true,
+  loaded: true,
+  bound: true,
+  inputSchema: {},
+})
+let base = snapshot({}) // a host that supplies no anatomy
+equal(base.anatomy.host, 'unobserved')
+equal(base.coverage.observed.tools, false)
+
+let anatomy = { ...base.anatomy, tools: [tool('task_new'), tool('mail_send')] }
+let found = select({ ...base, anatomy }, { group: 'tools', search: 'task' })
+equal(found.anatomy.tools.map((t) => t.name), ['task_new'])
+equal(found.selection, { total: 2, matched: 1, shown: 1, truncated: false })
+```
+
 ## Activity contract and lifecycle
 
 `@yaks/trace` owns measurement. Producers record names, stages, causal span IDs,
@@ -75,6 +127,22 @@ query text, entity values, payloads, credentials or secret values cross this
 stream. [`record(graph, run)`](../trace/README.md) captures one call’s span tree
 for timing an apply. Performance observation does not repurpose persisted
 effects/trace components.
+
+```ts
+import { capture, observe } from '@yaks/visualize'
+import { peek } from '@yaks/trace'
+import { equal, ok } from '@yaks/testing'
+
+let graph = {} // the object a producer records on
+let lease = observe(graph)
+ok(peek(graph)).begin({ kind: 'apply', name: 'apply' })?.end()
+equal(lease.history().map((e) => [e.seq, e.stage]), [[1, 'start'], [2, 'end']])
+
+let taken = await capture(graph, { limit: 1 })
+equal([taken.events.length, taken.gap], [1, 1]) // the limit left one out
+lease.close()
+equal(peek(graph), undefined) // no lease left, so nothing records
+```
 
 `observe(graph)` leases that exact graph's shared stream. It adds one local
 `epoch` and increasing `seq` to each shared record and retains at most 256.
@@ -113,10 +181,9 @@ records stay available; metadata refresh while paused is allowed. Resume uses
 The page's `gap` indicator counts **episodes**, not omitted records. A
 disconnect alone does not prove that any records were lost. Other remaining
 subscribers may still observe the host, but they do not backfill this page's
-pause. Subscribers such as D-344 consume this same measured stream; they do not
-introduce a competing timing system or persist these records by default.
+pause. No subscriber persists these records by default.
 
-## Humans and agents
+## The page and the agent tools
 
 The page has an anatomy map/list, explicit relationship and schema detail,
 pipeline spine, timeline and bounded causal drill-down. The map draws at most
@@ -150,32 +217,18 @@ human mode summarizes it. The selected origin determines the saved token;
 redirects are refused; an unrelated default host's credential is not forwarded.
 `x-via` names provenance, not authentication.
 
-## Verification
+## Limits
 
-The package's fresh Deno tests cover snapshots, selection, leases, finite
-captures, authentication, SSE replay/backpressure and the graph-owned model:
+- Activity is process-local. Work done by another process on the same database
+  isn't observed.
+- A channel nobody subscribes to records nothing, but checking for a subscriber
+  still costs a little on every query.
+- A running process serves `/visualize` only when its config includes the
+  plugin, and receives source changes on its next start.
+
+## Tests
 
 ```sh
-deno task test --tag=deno packages/visualize
+deno task test packages/visualize
 deno task check:types packages/visualize/main.ts
 ```
-
-The standalone page and both CLI examples were also exercised on an isolated
-native host, not the live graph. A successful mutation produced a retained
-request → apply → phase/rule/fan-out cause path without exposing its private
-contents. Pause closed observation while a second mutation succeeded; resume
-reported one gap episode. Restarting only the scratch host reconnected the page
-and reset the observation epoch. A burst remained bounded to 256 records, 160
-map nodes, 320 edges and 48 pulses. Themes, keyboard search/list navigation,
-pointer pan/reset/zoom and a 390-pixel reduced-motion layout were checked.
-
-Native and Worker suppliers have separate tests against their actual composition
-seams. Worker runtime deployment and a live-box restart are not implied by those
-checks. A host must include the plugin before serving the route; a running
-process receives source changes on its next start.
-
-Inactive observation is not zero-cost: repeated runtime benchmarks measured
-roughly 128–214 ns/query (5.5–9.2%) for the inactive channel branch. Idle-path
-interface tests observed no telemetry begin/instant calls, clock reads or UUID
-creation during apply/read/get. This is not a heap-allocation profiling claim.
-D-344 consumes the same stream, not another measurement system.

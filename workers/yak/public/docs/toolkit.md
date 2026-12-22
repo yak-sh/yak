@@ -217,8 +217,8 @@ To inspect an app's store, a space owner calls `store_inspect`.
   and a persona rendered as one markdown document.
 - **@yaks/photo-filter**: Photo filters as data: color matrices read from CSS
   filter functions, drawn with WebGL on a live camera preview and on any stored
-  photo, and kept as a setting on the photo's row so the original upload stays
-  untouched.
+  photo, and kept as a setting on the photo's entity so the original upload
+  stays untouched.
 - **@yaks/platform**: What a hosting platform keeps about the apps it serves —
   spaces, apps, deploys, hostnames, plans and meters.
 - **@yaks/preact**: Renders registry-selected views with Preact and binds them
@@ -298,8 +298,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
   guide.
 - **@yaks/ux**: Controlled components for editing, navigation, fields and
   submissions.
-- **@yaks/visualize**: A value-free atlas of a composed platform and its
-  subscriber-owned live causal activity, on /visualize and through agent doors.
+- **@yaks/visualize**: Shows what a serving platform is composed of and the
+  activity running through it, on /visualize and through agent tools, without
+  reading stored values.
 - **@yaks/voxel**: Worker-safe voxel geometry, baked lamp light, chunk detail,
   heightfield charts and a walker over the ground, with Three.js materials and
   box rigs at /three.

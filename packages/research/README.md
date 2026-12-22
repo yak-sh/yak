@@ -1,9 +1,69 @@
-# Research
+# @yaks/research
 
-Ancestry and History each have their own store. Ancestry keeps family genealogy
-and its evidence. History keeps its own topics, people, places, sources,
-uploads, notes and work queue. Both releases use the declarations from
-`@yaks/research/manifest`.
+The vocabulary for historical and genealogical research: people and kinship,
+documents and photos, places, events, topics and the citations behind each
+claim. Two apps use it, Ancestry (family genealogy and its evidence) and History
+(topics, people, places, sources, uploads, notes and a work queue), each with
+its own store.
+
+## Terms
+
+- An **assertion** is a claim the research makes, such as a kinship, a fact or a
+  person's residence. It is its own entity, so it can be cited and disputed.
+- A **citation** is `research_citation{subject, record, locator, stance, note}`:
+  what one source says for or against an assertion.
+- A **place** is
+  `research_place{longitude, latitude, precision, recorded_as,
+  parent}`, its
+  name and context in [@yaks/doc](../doc/README.md)'s `doc{title, body}`.
+
+## Using the vocabulary
+
+`@yaks/research/vocab` exports `researchDoc` and `docs`.
+`@yaks/research/manifest` exports `manifest(tools?)`, the same declarations as
+an app's own `vocab.json`; `manifest(false)` marks it `tools: false` and
+`local: true`.
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { manifest } from '@yaks/research/manifest'
+import { docs } from '@yaks/research/vocab'
+import { equal, ok } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([docDoc, ...docs])
+let g = graph({ vocab, storage: ram(vocab) })
+await g.apply([
+  {
+    entity: { eid: 'town' },
+    doc: { title: 'Ely' },
+    research_place: { precision: 'Town', recorded_as: ['Elie'] },
+  },
+  {
+    entity: { eid: 'fair' },
+    doc: { title: 'Autumn fair' },
+    history_event: { place: 'town', from: '1850', to: '1852' },
+  },
+  { entity: { eid: 'register' }, doc: { title: 'Parish register' } },
+  {
+    entity: { eid: 'cite' },
+    research_citation: {
+      subject: 'fair',
+      record: 'register',
+      locator: 'p. 4',
+      stance: 'supports',
+    },
+  },
+])
+equal((await g.read('.research_citation.subject=fair')).length, 1)
+
+ok(!JSON.stringify(manifest()).includes('"$id"'))
+equal(manifest(false).tools, false)
+```
+
+## The apps
 
 Install the private `history-research` publication with `app_install`. Each copy
 includes the interface, vocabulary and research tools and starts with an empty

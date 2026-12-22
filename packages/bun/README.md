@@ -12,14 +12,30 @@ modules.
 | ---------- | ------------------------------------------------------------------ |
 | `./sqlite` | `engine`: `bun:sqlite` as @yaks/sqlite's engine (@yaks/sql/engine) |
 
+`bun:sqlite` loads only under Bun, so this example does not run with the tests:
+
 ```ts ignore
 import { engine } from '@yaks/bun/sqlite'
+import { equal } from '@yaks/testing'
 
 let db = engine.open(':memory:')
-db.exec('create table t (x)')
-db.prepare('select count(*) as n from t').all([]) // [{ n: 0 }]
+db.exec('create table t (x integer)')
+db.prepare('insert into t values (?)').all([7])
+equal(db.changes(), 1)
+
+let image = db.serialize() // the database as the bytes of a file
+db.exec('delete from t')
+db.restore(image)
+equal(db.prepare('select x from t').all([]), [{ x: 7 }])
+
 db.close()
+equal(db.isOpen(), false)
 ```
+
+The `Engine`, `Handle` and `Statement` types, and what each method promises, are
+in [@yaks/sql/engine](../sql/engine.ts). `open(path, { readOnly, create })`
+takes a file, a `file:` URI or `:memory:`. `chunk(bytes)` sets how far the file
+grows at a time, and `extension(file)` loads a native extension.
 
 Applications open a database through `@yaks/sqlite/db`, never through this.
 

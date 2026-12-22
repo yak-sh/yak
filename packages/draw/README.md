@@ -1,45 +1,72 @@
 # @yaks/draw
 
-An agent's own pictures through one door. `image_draw` (`yak image draw`) is the
-way an agent on the box calls a paid image model for its own work: a sample
-book, a style trial, a redraw it is checking. It is a box plugin only;
-yaks.app's stores draw through their builders.
+The `image_draw` tool (`yak image draw`): an agent draws a picture for its own
+work with a paid image model, such as a sample page or a style trial. It is
+small unless it is a proof, held to its session's budget, and recorded with its
+cost. yaks.app's stores don't load it; they draw through
+[builders](../builders/README.md).
 
-Jeff, verbatim: "Use tiny images if you want the whole book. Use few images if
-you want to proof the quality". So a drawing is:
+A **drawing** is one picture the tool drew, kept as a
+`drawing{prompt, model,
+quality, size, file, mock}` component beside
+`cost{dollars, reported}` ([@yaks/model](../model/README.md)) and written by the
+[session](../session/README.md) that drew it (`created.via`). A **proof** is a
+drawing at full quality and the requested size. A session's **budget** is the
+most dollars its drawings may cost. A drawing is:
 
-- **small** by default: low quality, at most 1024 pixels on its longer side
-  (`tiny`), whatever `size` the picture is meant for, grown to the model's
-  minimum of 655,360 pixels when it falls below it (keeping its shape);
+- **small** by default: low quality, at most 1024 pixels on its longer side,
+  whatever `size` the picture is meant for, and grown to the model's minimum of
+  655,360 pixels when it falls below it, keeping its shape;
 - **full quality** only with `proof`, at most three a session on the default
   budget;
-- **free** with `mock`: a grey placeholder at the size, from @yaks/mock, to
-  check a flow end to end;
-- **held to its session's budget**: $5 unless the call names `budget`, as a
-  customer's whole book does. A session past its budget is refused before it
-  pays.
+- **free** with `mock`: a grey placeholder at the size, from
+  [@yaks/mock](../mock/README.md), to check a flow end to end;
+- **within the budget**: $5 unless the call names `budget`. A session past its
+  budget is refused before it pays.
 
-Each drawing is kept as a row,
-`drawing{prompt, model, quality, size, file,
-mock}` beside
-`cost{dollars, reported}` (@yaks/model), written by the session that drew it
-(`created.via`). Each answer says what the drawing cost and what the session has
-spent; `.drawing .cost` in the graph is every agent's drawing spend.
+```ts
+import { look, spentBy, tiny, unproofed } from '@yaks/draw'
+import { equal, ok } from '@yaks/testing'
 
-It draws with GPT Image 2.6 Sunburst on the box's own key, `OPENAI_DRAW_KEY` in
-the box's vault: a service account of OpenAI's "yak image pilot" project, which
-allows image models only, so its spend shows as one key in
-`yak admin
-openai-spend`. No agent mints a key or reads OpenAI's Admin key to
-draw.
+equal(look('2400x3040', false), { quality: 'low', size: '816x1024' })
+equal(look('2400x3040', true), { quality: 'max', size: '2400x3040' })
+equal(tiny('512x512'), '816x816')
+
+// What a session has spent, read from its drawings.
+equal(
+  spentBy([
+    { 'cost.dollars': 1.5, 'drawing.quality': 'max' },
+    { 'cost.dollars': 0.25, 'drawing.quality': 'low' },
+  ]),
+  { dollars: 1.75, proofs: 1 },
+)
+ok(unproofed(3, false)) // why a fourth proof is refused
+equal(unproofed(3, true), undefined) // a named budget allows it
+```
+
+## The tool
+
+List `@yaks/draw` in a host's plugins beside @yaks/model. Each answer says what
+the drawing cost and what the session has spent. `out` is an absolute path that
+doesn't exist yet, and `references` are pictures the model draws from.
 
 ```sh
 yak image draw --prompt 'a lighthouse keeper at dawn' \
-  --out /home/yaks/.printbound/42/tiny/10.png --size 2400x3040
-yak image draw --prompt '…' --out /home/yaks/.printbound/42/10.png \
-  --size 2400x3040 --proof --references /home/yaks/.printbound/42/swatch.png
-yak image draw --prompt '…' --out "$PWD/.scratch/10.png" --mock
+  --out /tmp/book/tiny/10.png --size 2400x3040
+yak image draw --prompt 'a lighthouse keeper at dawn' \
+  --out /tmp/book/10.png --size 2400x3040 --proof \
+  --references /tmp/book/swatch.png
+yak image draw --prompt 'a lighthouse' --out /tmp/10.png --mock
 ```
 
-`bin/printbound-make.ts` draws a book's pages on the same key, with `tiny` and
-`PROOF` from here and a budget of its own per run.
+It draws with GPT Image 2.6 Sunburst on the key named `OPENAI_DRAW_KEY` in the
+host's [vault](../secrets/README.md). The query `.drawing .cost` reads every
+drawing's spend.
+
+## Exports
+
+| export    | what it has                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `.`       | the sizes and budget rules: `look`, `tiny`, `atLeast`, `spentBy`, `unproofed`, `MODEL`, `KEY`, `BUDGET`, `PROOF`, `MIN_PIXELS` |
+| `./vocab` | the `drawing` component and the `image_draw` declaration                                                                       |
+| `./tools` | `runs`, which a host with a vault gives the tool, and `draw`                                                                   |

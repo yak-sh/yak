@@ -293,6 +293,9 @@ signal to give it a row instead.
   kept here; only a sign-in goes through Nango. A service is written as a
   built integration the first time someone connects it, and the page never
   names the broker (packages/connections/README.md, "The catalog").
+- **The yaks.app Slack app's** client and signing secrets are the item `Slack
+  yaks.app application` in the `Yak Shaving LLC` vault; registering them is in
+  packages/slack/README.md (`--as admin@bot.yak.sh`).
 - **On the box**, the harness's sign-ins (OpenAI, OpenRouter, MCP servers) are
   connections in the box's vault; `yak auth` lists them and signs in. Nothing on
   the box swaps a sentinel for an agent's own fetch yet (T-39537).

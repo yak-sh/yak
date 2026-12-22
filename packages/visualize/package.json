@@ -37,7 +37,7 @@
     ]
   },
   "license": "Apache-2.0",
-  "description": "A value-free atlas of a composed platform and its subscriber-owned live causal activity, on /visualize and through agent doors.",
+  "description": "Shows what a serving platform is composed of and the activity running through it, on /visualize and through agent tools, without reading stored values.",
   "dependencies": {
     "@yaks/api": "0.2.43",
     "@yaks/cli": "0.2.43",

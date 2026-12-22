@@ -8,7 +8,7 @@
     "./tools": "./tools.ts"
   },
   "license": "Apache-2.0",
-  "description": "An agent's own pictures through one door: drawn small unless proofing, held to the session's drawing budget, each kept as a drawing row with its cost, on the box's own key or on the free mock.",
+  "description": "The image_draw tool: an agent draws a picture for its own work, small unless it is a proof, held to its session's budget, and recorded with its cost.",
   "dependencies": {
     "@yaks/blob": "0.2.43",
     "@yaks/file": "0.2.43",

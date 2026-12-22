@@ -1,13 +1,13 @@
 # @yaks/model2vec
 
 Embeds text in-process with a
-[Model2Vec](https://github.com/MinishLab/model2vec) static model. A static model
-is a table with one vector per token; a text's vector is the mean of its tokens'
-rows, at length 1. That is a tokenizer pass and a sum: about a millisecond for a
-500-token text on one core, with no native code, no thread pool, and no network
-once the model is loaded. The same code runs on a server, in a Worker and in a
-browser tab, and answers the same vector in each; it matches Model2Vec's own
-`encode` exactly.
+[Model2Vec](https://github.com/MinishLab/model2vec) static model. A **static
+model** is a table with one vector per token; a text's vector is the mean of its
+tokens' rows, at length 1. That is a tokenizer pass and a sum: about a
+millisecond for a 500-token text on one core, with no native code, no thread
+pool, and no network once the model is loaded. The same code runs on a server,
+in a Worker and in a browser tab, and answers the same vector in each; it
+matches Model2Vec's own `encode` exactly.
 
 What a static model gives up against a transformer is context: a token means the
 same thing wherever it stands, and a long text's mean says less than a short
@@ -15,23 +15,48 @@ one's.
 
 ## Use
 
+`model2vec()` names a model on the Hugging Face hub. Its `model` is the name of
+the space the vectors live in: the pinned repo, then `#` and the width when
+`dim` cuts it.
+
 ```ts
 import { model2vec } from '@yaks/model2vec'
+import { equal } from '@yaks/testing'
 
-let embedder = model2vec({
+let potion = model2vec({
   model: 'minishlab/potion-retrieval-32M@6fc8051',
   dim: 256,
 })
-// let v = await embedder.embed('a dragon asleep on its gold')
+equal(potion.model, 'minishlab/potion-retrieval-32M@6fc8051#256')
+// `await potion.embed(text)` fetches the model the first time it is called.
 ```
 
-`model2vec()` answers an embedder in the shape [@yaks/embedding](../embedding)
-takes, `{ model, embed }`. Nothing is fetched until the first embed, which waits
-for the model; every embed after it is synchronous. The model's `tokenizer.json`
-and `model.safetensors` come from the Hugging Face hub and are kept in the
-platform's `caches`, so a later process reads them from disk. The same model
-named twice in one process is loaded once. A load that fails rejects the embeds
-waiting on it and is tried again on the next.
+The arithmetic runs without a download over a **token table** already in hand
+(`Table`: the rows, their width `dim` and their `count`) and any function that
+turns text into token ids:
+
+```ts
+import { embedder } from '@yaks/model2vec'
+import { equal } from '@yaks/testing'
+
+let words = ['red', 'dragon', 'whale']
+let tiny = embedder(
+  'tiny',
+  (text) => text.split(' ').map((w) => words.indexOf(w)),
+  { rows: new Float32Array([1, 0, 1, 0, 0, 1]), dim: 2, count: 3 },
+)
+equal([...tiny.embed('red dragon') as Float32Array], [1, 0])
+equal([...tiny.embed('whale') as Float32Array], [0, 1])
+```
+
+`model2vec()` answers an
+[embedder](../embedding/README.md#the-embedder-is-yours) in the shape
+@yaks/embedding takes, `{ model, embed }`. Nothing is fetched until the first
+embed, which waits for the model; every embed after it is synchronous. The
+model's `tokenizer.json` and `model.safetensors` come from the Hugging Face hub
+and are kept in the platform's `caches`, so a later process reads them from
+disk. The same model named twice in one process is loaded once. A load that
+fails rejects the embeds waiting on it and is tried again on the next.
 
 | Option  | Meaning                                                                |
 | ------- | ---------------------------------------------------------------------- |
@@ -52,8 +77,9 @@ own `dimensionality` loads one. The narrower table is what is kept in memory.
 
 ## As @yaks/embedding's embedder
 
-`@yaks/model2vec/graph` lends its host the embedder `model2vec` (@yaks/host
-`embedders`). Compose the plugin beside @yaks/embedding and name it there:
+`@yaks/model2vec/graph` lends its host the embedder `model2vec`
+([@yaks/host](../host/README.md#embedders) `embedders`). Compose the plugin
+beside @yaks/embedding and name it there:
 
 ```json
 [
@@ -71,7 +97,14 @@ own `dimensionality` loads one. The narrower table is what is kept in memory.
 ]
 ```
 
-## Pieces
+```ts
+import { embedders } from '@yaks/model2vec/graph'
+import { equal } from '@yaks/testing'
+
+equal(Object.keys(embedders()), ['model2vec'])
+```
+
+## Lower-level functions
 
 - `load(model, files, { dim?, max? })` builds the embedder from the two files
   already in hand.
@@ -85,3 +118,10 @@ own `dimensionality` loads one. The narrower table is what is kept in memory.
 Tokenizing is
 [@huggingface/tokenizers](https://www.npmjs.com/package/@huggingface/tokenizers),
 loaded with the first model.
+
+## Exports
+
+| export    | what it has                                        |
+| --------- | -------------------------------------------------- |
+| `.`       | `model2vec`, `load`, `embedder`, `table`, `space`  |
+| `./graph` | `embedders`, the embedder this plugin lends a host |

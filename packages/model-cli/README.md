@@ -1,14 +1,58 @@
 # @yaks/model-cli
 
-The native harness can use Grok Build (`grok`) and Google Antigravity CLI
-(`agy`) on the machine that runs the harness effects. Sign in to each CLI
-interactively as the operating-system user that runs those effects. Each CLI
-finds its own sign-in. The harness passes the transcript and tool definitions
-through the CLI and keeps credentials in the CLI's own account store.
+Models run through a local command-line program, so a subscription signed in on
+the machine answers a turn. A **vendor CLI** is that program, and a **turn** is
+one request to the model and its reply: text and tool calls.
+
+The [native harness](../harness/README.md) can use Grok Build (`grok`) and
+Google Antigravity CLI (`agy`) on the machine that runs the harness effects.
+Sign in to each CLI interactively as the operating-system user that runs those
+effects. Each CLI finds its own sign-in. The harness passes the transcript and
+tool definitions through the CLI and keeps credentials in the CLI's own account
+store.
 [Grok Build authentication](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/02-authentication.md)
 and
 [Antigravity authentication](https://antigravity.google/docs/install?tab=cli)
 describe those sign-ins.
+
+`cliModel(vendor, options, env, run?)` is a
+[model](../model/README.md#model-interface) over one vendor CLI. This example
+gives it a `run` that answers as `grok` would, in place of starting the program:
+
+```ts
+import { cliModel } from '@yaks/model-cli'
+import { equal } from '@yaks/testing'
+
+let answer = {
+  requestId: 'ask',
+  stopReason: 'end_turn',
+  structuredOutput: {
+    text: '',
+    calls: [{ name: 'task_read', args: '{"id":1}' }],
+  },
+}
+let model = cliModel(
+  'grok',
+  { models: ['grok-4.6'] },
+  () => undefined,
+  () =>
+    Promise.resolve({ code: 0, stderr: '', stdout: JSON.stringify(answer) }),
+)
+equal(await model.list!(), [{ name: 'grok-4.6', modalities: ['text'] }])
+
+let reply = await model({
+  model: 'grok-4.6',
+  instructions: 'Use the graph.',
+  items: [{ kind: 'user', text: 'Read my task.' }],
+  tools: [],
+})
+equal(reply.items, [
+  { kind: 'call', id: 'ask:0', name: 'task_read', args: '{"id":1}' },
+])
+```
+
+`@yaks/model-cli/provider` exports `providers(lent, options)`, which makes one
+model for each vendor its options name.
 
 Add the plugin entry to the host's `plugins` list alongside `@yaks/harness`.
 
@@ -38,10 +82,13 @@ yak session send S-123 'Continue the work' --provider antigravity --model gemini
 ## Routes for subscription failover
 
 After both providers are configured on the effects host, add their offerings to
-the graph's default with `routes` edges. This example uses the models above. Its
-edge order puts these offerings after the existing default routes when none of
-their plans has a quota reading. Each provider has its own plan unless its
-`provider.plan` names another.
+the graph's default with
+[`routes` edges](../model/README.md#providers-and-models-in-a-graph). The
+default is the [@yaks/harness](../harness/README.md) package's own entity, whose
+eid starts `8b429c76`. This example uses the models above. Its edge order puts
+these offerings after the existing default routes when none of their plans has a
+quota reading. Each provider has its own plan unless its `provider.plan` names
+another.
 
 ```sh
 yak graph apply --bundles '[

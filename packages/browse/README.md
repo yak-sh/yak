@@ -9,95 +9,18 @@ that transaction (@yaks/inspect `Past`); each moment of its History opens one.
 The id of a deleted entity opens what it held last, when and by whom it was
 deleted, and its history; an id nothing ever carried is the not-found page.
 
-## Full
+## Terms
 
-Every entity has the same **Full** page: its title, who made it and its meta
-line, its body, its relationships, then its comments, each part drawn by the
-entity's own renderer. A document's title and body are typed over where they
-stand (a double-click); a kind says them its own way by registering its `Title`,
-`Body` or `Full.Body` (a tool by its name and description, a persona by its text
-and every document it carries, a component by its properties), and an entity
-with no text of its own says the facts its components state. Each relationship
-is a row of two lines: the relation and the entity's name, then smaller, what it
-is (its `Gist`). Under them, `+ link` adds a link of any relation the vocabulary
-declares, read either way where the relation says how ('required by'): pick the
-relation, then find the far end, or type a new task's title. An entity opens on
-the first view offered for it (a persona on its Context desk, a board on its
-board) and on Full otherwise; the inspector's page is a tab.
-
-## Search
-
-The sidebar's **Search /** button and the `/` key open the same palette over any
-page. Type words or query filters, use arrow keys to select a result, and Enter
-to open it. Escape closes it; Ctrl/⌘+Enter opens the selected result in a new
-tab. Word searches rank by relevance unless the query names its own order.
-Loading, a refused query, and no matches have distinct feedback.
-
-Each result is the entity's shared tile, so a mail has its subject, a comment
-its words, and a session its work—not a search-specific untitled placeholder.
-The arrow beside the query opens the search's own page at `/?.task`; that
-address is also a draggable link for keeping or sharing a query.
-
-A search's page shows its results as a **Table** (the default), a **List** or a
-**Grid** of cards, picked from the tabs in its bar; the address keeps the choice
-(`/?.goal&v=Grid`). The table's columns are the components the rows carry, every
-row's by default; its Columns menu turns each on or off (`&cols=doc,goal`). A
-query that counts or tallies shows only as its table.
-
-**Saving a search** makes it a board, `board{query, view, columns}
-doc{title}`,
-listed under Saved searches. The bookmark in the palette or in the search page's
-bar, or Save on the right-click menu of the palette's link, opens a line to name
-it in place; Enter saves it, named the query where nothing is typed, and the
-line says which board it became. Dropping the link on Saved searches in the
-sidebar saves it too, and on Favorites saves it as a favorite. A board opens on
-the view it was saved with, and remembers a results view (Board, List, Table,
-Grid or Split) and the table's columns chosen on it later (boards.ts).
-
-## New
-
-The sidebar's **New** line, the `n` key and `/?page=new` open a form to make an
-entity: Debug on an empty one. Search the vocabulary to add a component (each
-answer reads `comp{prop, …}` and what it is); each property gets a field for its
-type, a closed set its choices, and a reference a search of the graph. Below
-them, an **outline** makes more entities like it, one a line: indenting a line
-puts it in the one above (`contains`), Enter keeps the indent and Tab and
-Shift+Tab move a line in and out. When the form names an entity (a title, or
-what identifies it) the outline goes inside it.
-
-Any entity's menu offers **new like this** (`/?page=new&like=T-9`: the same
-components, blank) and **add child** (`/?page=new&in=T-9`: made inside it, like
-it); the command line says them as `:like` and `:child`, which is how a terminal
-reaches them.
-
-What it will write shows as it is typed, and Create (Enter in a field,
-Ctrl+Enter or Alt+Enter anywhere) writes it as one batch, held until the server
-takes it: nothing half-made shows, and a refusal appears beside the field it
-names (@yaks/graph's refusals carry `eid`, `comp` and `prop`). What is typed is
-the person's draft, one per address, so it is kept until it is created or
-discarded.
-
-## An app store on yaks.app
-
-Open `https://<space>.yaks.app/<app>/_web` while signed in to that space. The
-app's members and owners can browse it; a visitor gets the app's JSON refusal
-even when the app itself is public or open. Editing still follows the app's own
-write permission. The owner a home page draws is the signed-in person, not the
-box's configured owner.
-
-The host declares a page mount and API prefix (`hosting.ts`); assets and copied
-entity addresses stay under that mount, while reads, writes and subscriptions
-use the app's existing `/api` doors. The vocabulary comes from `/api/vocab` in
-@yaks/api's `{docs, keywords}` envelope. A host without tasks or transcripts
-gets generic browsing instead of task/session queries and verbs; transcript
-chrome only asks for runtime columns the vocabulary actually declares. The
-Inspect link opens the inspector over the same store at `/<app>/_web/inspect`.
-The legacy freeze door is not an app operation.
-
-@yaks/web’s `assets.ts` builds the same browser module, page and stylesheet the
-routes facet serves into a static host's directory. workers/yak builds them
-during its normal deployment preparation; the Worker owns only access and
-mounting.
+- An **entity** and its **components** are
+  [@yaks/graph's](../graph/README.md#data-model), and a **view** is a
+  [@yaks/render](../render/README.md) view.
+- **Full** is the view that shows one entity whole.
+- A **peek** is an entity shown over the page that linked to it.
+- A **home page** is what `/` shows, a **destination** a page listed in the
+  sidebar, and a **tab** a view offered first on the entities it draws. A
+  package offers all three ([What a package offers](#what-a-package-offers)).
+- The app is drawn in a browser, through [@yaks/web](../web/README.md), or in a
+  terminal, through [@yaks/tui](../tui/README.md).
 
 ## Use
 
@@ -177,7 +100,96 @@ nothing. @yaks/api answers a path from the route naming it most closely, so
 `/query`, `/ws`, `/apply` and every other plugin's routes still reach their own
 handlers.
 
-## How it works
+## The Full page
+
+Every entity has the same **Full** page: its title, who made it and its meta
+line, its body, its relationships, then its comments, each part drawn by the
+entity's own renderer. A document's title and body are typed over where they
+stand (a double-click); a kind says them its own way by registering its `Title`,
+`Body` or `Full.Body` (a tool by its name and description, a persona by its text
+and every document it carries, a component by its properties), and an entity
+with no text of its own lists what its components hold. Each relationship is a
+row of two lines: the relation and the entity's name, then smaller, what it is
+(its `Gist`). Under them, `+ link` adds a link of any relation the vocabulary
+declares, read either way where the relation says how ('required by'): pick the
+relation, then find the far end, or type a new task's title. An entity opens on
+the first view offered for it (a persona on its Context desk, a board on its
+board) and on Full otherwise; the inspector's page is a tab.
+
+## Search
+
+The sidebar's **Search /** button and the `/` key open the same palette over any
+page. Type words or query filters, use arrow keys to select a result, and Enter
+to open it. Escape closes it; Ctrl/⌘+Enter opens the selected result in a new
+tab. Word searches rank by relevance unless the query names its own order.
+Loading, a refused query, and no matches have distinct feedback.
+
+Each result is the entity's shared tile, so a mail has its subject, a comment
+its words, and a session its work—not a search-specific untitled placeholder.
+The arrow beside the query opens the search's own page at `/?.task`; that
+address is also a draggable link for keeping or sharing a query.
+
+A search's page shows its results as a **Table** (the default), a **List** or a
+**Grid** of cards, picked from the tabs in its bar; the address keeps the choice
+(`/?.goal&v=Grid`). The table's columns are the components the rows carry, every
+row's by default; its Columns menu turns each on or off (`&cols=doc,goal`). A
+query that counts or tallies shows only as its table.
+
+**Saving a search** makes it a board, `board{query, view, columns}
+doc{title}`,
+listed under Saved searches. The bookmark in the palette or in the search page's
+bar, or Save on the right-click menu of the palette's link, opens a line to name
+it in place; Enter saves it, named the query where nothing is typed, and the
+line says which board it became. Dropping the link on Saved searches in the
+sidebar saves it too, and on Favorites saves it as a favorite. A board opens on
+the view it was saved with, and remembers a results view (Board, List, Table,
+Grid or Split) and the table's columns chosen on it later (boards.ts).
+
+## Creating entities
+
+The sidebar's **New** line, the `n` key and `/?page=new` open a form to make an
+entity: Debug on an empty one. Search the vocabulary to add a component (each
+answer reads `comp{prop, …}` and what it is); each property gets a field for its
+type, a closed set its choices, and a reference a search of the graph. Below
+them, an **outline** makes more entities like it, one a line: indenting a line
+puts it in the one above (`contains`), Enter keeps the indent and Tab and
+Shift+Tab move a line in and out. When the form names an entity (a title, or
+what identifies it) the outline goes inside it.
+
+Any entity's menu offers **new like this** (`/?page=new&like=T-9`: the same
+components, blank) and **add child** (`/?page=new&in=T-9`: made inside it, like
+it); the command line says them as `:like` and `:child`, which is how a terminal
+reaches them.
+
+What it will write shows as it is typed, and Create (Enter in a field,
+Ctrl+Enter or Alt+Enter anywhere) writes it as one batch, held until the server
+takes it: nothing half-made shows, and a refusal appears beside the field it
+names (@yaks/graph's refusals carry `eid`, `comp` and `prop`). What is typed is
+the person's draft, one per address, so it is kept until it is created or
+discarded.
+
+## Browsing a yaks app's store
+
+Open `https://<space>.yaks.app/<app>/_web` while signed in to that space. The
+app's members and owners can browse it; a visitor gets the app's JSON refusal
+even when the app itself is public or open. Editing still follows the app's own
+write permission. The owner a home page draws is the signed-in person, not the
+box's configured owner.
+
+The host declares a page mount and API prefix (`hosting.ts`); assets and copied
+entity addresses stay under that mount, while reads, writes and subscriptions
+use the app's existing `/api` doors. The vocabulary comes from `/api/vocab` in
+@yaks/api's `{docs, keywords}` envelope. A host without tasks or transcripts
+gets generic browsing instead of task/session queries and verbs; transcript
+chrome only asks for runtime columns the vocabulary actually declares. The
+Inspect link opens the inspector over the same store at `/<app>/_web/inspect`.
+
+@yaks/web’s `assets.ts` builds the same browser module, page and stylesheet the
+routes facet serves into a static host's directory. workers/yak builds them
+during its normal deployment preparation; the Worker owns only access and
+mounting.
+
+## Vocabulary, reads, writes and rendering
 
 - **Vocabulary.** The page learns the host's documents from @yaks/api's `/vocab`
   before any module reads them (types.ts ends with the fetch), so the browser
@@ -214,40 +226,13 @@ handlers.
   that same App and registry through @yaks/tui's fake DOM, native interaction
   adapter and kit sheets.
 
-## Limits
-
-- `/web/app.js` is built with `deno bundle`, which Deno marks experimental. From
-  a checkout it bundles the files under the workspace's config; installed from
-  JSR it bundles the published main.tsx under `@yaks/cli/release`'s config, so
-  the day a release publishes it finds the rest of that release.
-
-## Exports
-
-| export           | provides                                                       |
-| ---------------- | -------------------------------------------------------------- |
-| `.`              | vocabulary learning and graph address normalization            |
-| `./hosting`      | the app's page mount, transport and storage declarations       |
-| `./app`, `./web` | source assets contributed to a browser door                    |
-| `./cli`          | `yak browse`, `yak inspect` and `yak open`, the terminal doors |
-| `./main`         | browser entry served by the browser door                       |
-
-The source URLs let a door bundle the app without importing its page state into
-the server process:
-
-```ts
-import { entry, styles } from '@yaks/browse/app'
-import { equal } from '@yaks/testing'
-equal(entry.pathname.endsWith('/main.tsx'), true)
-equal(styles.pathname.endsWith('/styles.css'), true)
-```
-
 ## Pages and the sidebar
 
 The main area shows one page at a time, each at its own address; the browser's
 back is the way back, and a page gone back to starts scrolled where it was left.
 Changing a page's view replaces its address rather than adding one.
 
-A **peek** is a pressed link's entity shown over the page, which stays where it
+A **peek** shows a pressed link's entity over the page, which stays where it
 was: whole, in the Full view its own page draws, its title and body typed into
 right there, and its comments under them with the page's comment box at its
 foot, so a comment is posted from the peek and shows in it. There is one at a
@@ -340,4 +325,46 @@ equal([home.view, tabs[0].view, inspectViews[0].view], [
   'Desk',
 ])
 equal(Object.keys(icons), ['lamp'])
+```
+
+## Limits
+
+- `/web/app.js` is built with `deno bundle`, which Deno marks experimental. From
+  a checkout it bundles the files under the workspace's config; installed from
+  JSR it bundles the published main.tsx under `@yaks/cli/release`'s config, so
+  the day a release publishes it finds the rest of that release.
+
+## Exports
+
+| export           | provides                                                       |
+| ---------------- | -------------------------------------------------------------- |
+| `.`              | vocabulary learning and graph address normalization            |
+| `./hosting`      | the app's page mount, transport and storage declarations       |
+| `./app`, `./web` | source assets contributed to a browser door                    |
+| `./cli`          | `yak browse`, `yak inspect` and `yak open`, the terminal doors |
+| `./main`         | browser entry served by the browser door                       |
+
+`@yaks/browse` normalizes an address to the id it names (`addressId`) and learns
+a host's vocabulary (`learn(docs, keywords)`, which the page calls with what
+`/vocab` serves). `./hosting` answers where the page is mounted:
+
+```ts
+import { addressId } from '@yaks/browse'
+import { box, hosting, pagePath } from '@yaks/browse/hosting'
+import { equal } from '@yaks/testing'
+
+equal(addressId('3b5bc70420'), '#3b5bc70420') // a short handle
+equal(addressId('T-9'), 'T-9')
+equal(hosting(), box) // nothing declared a mount
+equal(pagePath('/T-9'), '/T-9')
+```
+
+The source URLs let a door bundle the app without importing its page state into
+the server process:
+
+```ts
+import { entry, styles } from '@yaks/browse/app'
+import { equal } from '@yaks/testing'
+equal(entry.pathname.endsWith('/main.tsx'), true)
+equal(styles.pathname.endsWith('/styles.css'), true)
 ```

@@ -6,7 +6,26 @@ Connect API). A person signs in through @yaks/connections' built `canva`
 integration, which signs in as yaks.app's own Canva client (the `canva` OAuth
 client in its vault). `tools(send)` gives the tools that connection offers, each
 sending its request through `send`, which adds the person's credential on the
-way (@yaks/connections `call`), so this package never holds a token.
+way ([@yaks/connections](../connections/README.md) `call`), so this package
+never holds a token.
+
+```ts
+import { tools } from '@yaks/canva'
+import { equal } from '@yaks/testing'
+
+let asked: string[] = []
+let send = (req: Request) => {
+  asked.push(`${req.method} ${new URL(req.url).pathname}`)
+  return Promise.resolve(
+    Response.json({ items: [{ id: 'D1', title: 'Pitch' }] }),
+  )
+}
+let find = tools(send).find((t) => t.name == 'canva_designs')!
+equal(JSON.parse(String(await find.run({ words: 'pitch' }))), {
+  designs: [{ id: 'D1', title: 'Pitch' }],
+})
+equal(asked, ['GET /rest/v1/designs'])
+```
 
 | tool              | what it does                                                      |
 | ----------------- | ----------------------------------------------------------------- |
@@ -19,10 +38,46 @@ way (@yaks/connections `call`), so this package never holds a token.
 | `canva_fill`      | fills a template's or design's autofill fields, new or in place   |
 | `canva_export`    | exports PDF, PNG, JPG, PPTX, GIF or MP4, answering download links |
 
-Resizing, copying, filling and exporting are jobs Canva runs on its own time. A
-tool waits on one up to 40 seconds; one still running answers its `job`, and
-calling the tool again with that `job` asks after it rather than starting
-another.
+Resizing, copying, filling and exporting are **Canva jobs**, which Canva runs on
+its own time. A tool waits on one up to 40 seconds (the `patience` argument of
+`tools`); one still running answers its `job`, and calling the tool again with
+that `job` asks after it rather than starting another.
+
+```ts
+import { tools } from '@yaks/canva'
+import { equal } from '@yaks/testing'
+
+let send = () =>
+  Promise.resolve(Response.json({ job: { id: 'J1', status: 'in_progress' } }))
+let patience = { wait: () => Promise.resolve(), most: 3000 }
+let exporting = tools(send, patience).find((t) => t.name == 'canva_export')!
+let args = { design: 'D1', format: 'pdf' }
+equal(JSON.parse(String(await exporting.run(args))), {
+  status: 'in_progress',
+  job: 'J1',
+  next: 'Canva is still working on it; call again with this job.',
+})
+```
+
+The other exports are what the tools send and read: `typeOf` (the design type a
+call asks for), `dataOf` (what a fill gives each field), `fieldsOf` (the fields
+a design marks for autofill), `designOf` and `PRESETS`.
+
+```ts
+import { dataOf, fieldsOf, typeOf } from '@yaks/canva'
+import { equal, throws } from '@yaks/testing'
+
+equal(typeOf({ width: 1080, height: 1350 }), {
+  type: 'custom',
+  width: 1080,
+  height: 1350,
+})
+equal(dataOf({ headline: 'Sale' }), {
+  headline: { type: 'text', text: 'Sale' },
+})
+equal(fieldsOf({ headline: { type: 'text' } }), { headline: 'text' })
+await throws(() => typeOf({ width: 1080 }), 'both width and height')
+```
 
 ## What Canva's API cannot do
 
