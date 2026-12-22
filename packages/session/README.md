@@ -1052,17 +1052,22 @@ decision answered through a tunnel is `decided.by` the caller's persona, whoever
 the answer named.
 
 The `@yaks/session/graph` entry point exports `authenticate()`, for every door
-over the graph: an HTTP request and a `yak` command alike. It reads the session
-from the `x-via` header, else from a harness's tool call the hook door was told
-about. Claude Code runs one MCP connection for a session and all its subagents,
-so before each MCP tool call its `PreToolUse` hook posts the call's id with the
-session and subagent making it, and the call itself carries that id in its
-`_meta` (`claudecode/toolUseId`). A subagent the graph has not met is written
-then, spawned by its session, and so is one the harness's `SubagentStart` hook
+over the graph. It looks up the session for an announced tool call or a known
+Codex thread before falling back to the request's `x-via` header. Claude Code
+runs one MCP connection for a session and all its subagents, so before each MCP
+tool call its `PreToolUse` hook posts the call's id with the session and
+subagent making it, and the call itself carries that id in its `_meta`
+(`claudecode/toolUseId`). A subagent the graph has not met is written then,
+spawned by its session, and so is one the harness's `SubagentStart` hook
 reports. The hook stores `announced{call, session}` in the graph, so the MCP
 request keeps its caller across serving processes and restarts. The result's
-hook removes the pairing; abandoned pairings stay until removed. Applications
-enforce access separately.
+hook removes the pairing; abandoned pairings stay until removed.
+
+Codex sends the calling thread's id in each MCP tool call's `_meta.threadId`.
+The graph matches it to `session.id` and stamps writes with the session's
+persona in `by` and the session's entity ID in `via`. `_meta.sessionId` can name
+another thread and is not used for attribution. Applications enforce access
+separately.
 
 <a id="appending-entries"></a>
 

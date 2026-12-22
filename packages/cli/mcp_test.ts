@@ -1,7 +1,11 @@
 import { equal, test } from '@yaks/testing'
-import { argsOf, type Tool } from '@yaks/graph'
+import { argsOf, type Comp, graph, type Tool } from '@yaks/graph'
 import { mcp } from '@yaks/mcp'
-import { shopGraph } from '../mcp/testing.ts'
+import { ram } from '@yaks/ram'
+import { authenticate } from '@yaks/session/graph'
+import { sessionDoc } from '@yaks/session'
+import { loadVocab } from '@yaks/vocab'
+import { shop, shopGraph } from '../mcp/testing.ts'
 import { argsFor } from './args.ts'
 import { bridge, stdio } from './mcp.ts'
 import { rpc } from './rpc.ts'
@@ -181,4 +185,59 @@ test('stdio keeps request ids, skips notifications and answers malformed JSON', 
     },
     { jsonrpc: '2.0', id: 'hello', result: {} },
   ])
+})
+
+// Calls from two threads use one `yak mcp` bridge and one HTTP connection
+// with no x-via. Each carries the id Codex wrote in its rollout, not the eid
+// of the corresponding graph session.
+let codexVocab = loadVocab([...shop.docs, sessionDoc, {
+  $defs: {
+    created: {
+      component: true,
+      extends: true,
+      type: 'object',
+      properties: { via: { type: 'string', ref: 'entity', stamped: true } },
+    },
+  },
+}])
+let codexGraph = graph({ vocab: codexVocab, storage: ram(codexVocab) })
+let persona = crypto.randomUUID(), other = crypto.randomUUID()
+let root = crypto.randomUUID(), child = crypto.randomUUID()
+let rootThread = crypto.randomUUID(), childThread = crypto.randomUUID()
+await codexGraph.apply([
+  { entity: { eid: persona }, doc: { title: 'Root persona' } },
+  { entity: { eid: other }, doc: { title: 'Child persona' } },
+  { entity: { eid: root }, session: { id: rootThread, persona } },
+  { entity: { eid: child }, session: { id: childThread, persona: other } },
+], { trusted: true })
+let codexDoor = mcp({
+  graph: codexGraph,
+  sessions: codexGraph,
+  authenticate: authenticate({ graph: codexGraph }),
+})
+let codexBridge = bridge(
+  rpc({ url: 'http://tasks/mcp', fetch: codexDoor }),
+  read,
+)
+await codexBridge({ id: 1, method: 'tools/list' })
+let writeAs = (id: number, eid: string, threadId: string) =>
+  codexBridge({
+    id,
+    method: 'tools/call',
+    params: {
+      name: 'graph_apply',
+      arguments: { bundles: [{ entity: { eid }, book: { price: 12 } }] },
+      _meta: { threadId, sessionId: rootThread },
+    },
+  })
+
+test('two Codex threads on one MCP connection write as their own personas', async () => {
+  let one = crypto.randomUUID(), two = crypto.randomUUID()
+  await Promise.all([writeAs(2, one, rootThread), writeAs(3, two, childThread)])
+  let stamp = async (eid: string) => {
+    let { by, via } = (await codexGraph.get([eid]))[0].created as Comp
+    return { by, via }
+  }
+  equal(await stamp(one), { by: persona, via: root })
+  equal(await stamp(two), { by: other, via: child })
 })

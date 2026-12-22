@@ -85,3 +85,20 @@ test('a harness the helper cannot read says nothing, and is left to the host', a
   assertEquals(helped(), {})
   assertEquals(await unheard(helped()), null)
 })
+
+let codex = (threadId: unknown, via?: string, method = 'tools/call') =>
+  authenticate(host())(
+    new Request('http://h/mcp', { headers: via ? { [VIA]: via } : {} }),
+    { method, params: { _meta: { threadId, sessionId: 'abc' } } },
+  )
+
+test('unknown Codex threads leave attribution to the header or host', async () => {
+  assertEquals(await codex('unseen', 'abc'), { by: 'p1', via: 's1' })
+  assertEquals(await codex('unseen'), null)
+})
+
+test('only tool calls naming an actual thread id can use Codex attribution', async () => {
+  assertEquals(await codex('abc', undefined, 'tools/list'), null)
+  assertEquals(await codex('S-1'), null)
+  assertEquals(await codex({ id: 'abc' }), null)
+})

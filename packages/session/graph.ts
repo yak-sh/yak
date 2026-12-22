@@ -19,7 +19,9 @@
 // hook paired with that id is the one speaking (./announce.ts). That says more
 // than `x-via` can, since one harness connection carries a session and every
 // subagent, so it wins where it was said; a call whose hook is late or never
-// comes is still its connection's session (./hooks.ts `connection`).
+// comes is still its connection's session (./hooks.ts `connection`). Codex
+// sends the calling thread's own id in `_meta.threadId`, independently of its
+// connection and of `_meta.sessionId`, which may name a different thread.
 //
 // A request that names nothing, or names a run this graph has never heard of,
 // is left to the host's own fallback — the composer attributes those to the
@@ -46,16 +48,30 @@ export { VIA }
 /** What `authenticate` is given: the graph, once it is open. */
 export type Host = { graph: Graph }
 
-/** Who a request is from: the run the hook door said makes the harness call
- * its message names, else the run its `x-via` header names, as the actor
- * behind what it writes. */
+// Codex sends its rollout's id, not a graph address. Do not use `sessionId`:
+// a subagent shares that id with its root thread.
+let threadIn = (message: unknown): string | undefined => {
+  let call = message as {
+    method?: unknown
+    params?: { _meta?: { threadId?: unknown } }
+  } | null
+  if (call?.method != 'tools/call') return
+  let id = call.params?._meta?.threadId
+  return typeof id == 'string' && id ? id : undefined
+}
+
+/** Attribute a request to its announced call or known Codex thread, else
+ * to the run named in `x-via`. The host handles access separately. */
 export let authenticate =
   (host: Host): Authenticate =>
   async (request: Request, message?: unknown): Promise<Actor | null> => {
     let call = callIn(message)
-    let said = (call ? await announced(host.graph, call) : undefined) ||
-      request.headers.get(VIA)
-    if (!said) return null
-    let s = await sessionFor(host.graph, said, ['session.id'])
+    let heard = call ? await announced(host.graph, call) : undefined
+    let thread = heard ? undefined : threadIn(message)
+    let s = thread
+      ? await sessionFor(host.graph, { id: thread }, ['session.id'])
+      : undefined
+    let via = heard ?? request.headers.get(VIA)
+    if (!s && via) s = await sessionFor(host.graph, via, ['session.id'])
     return s ? await speaking(host.graph, s) : null
   }
