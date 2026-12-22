@@ -3,33 +3,30 @@ doc:
   title: Custom Domains
 guide:
   slug: domains
-  brief: serving a space or an app at a custom domain, with mail (DNS, CNAME, MX)
+  brief: serving a space or an app at a custom domain, with mail (nameservers, DNS)
   description: >-
     Serving a space or one of its apps at a domain the person already owns, and
-    mail at it: domain_attach, domain_status and domain_detach, the CNAME and
-    ownership TXT DNS records, the mail records and where mail goes when the
-    domain already takes mail, and where to add them at GoDaddy,
-    Namecheap, Squarespace and the other registrars, apex domains and the three
-    ways to handle one, what each provisioning status means, the HTTPS
-    certificate, and why a domain stays pending.
+    mail at it. Connecting the domain by switching its nameservers:
+    domain_connect, the one change the person makes at their registrar, DNSSEC,
+    keeping their email working, checking with domain_status, following up with
+    a wake, and a domain held on another Cloudflare account. Keeping their own
+    DNS instead: domain_attach, the CNAME, ownership TXT and mail records, the
+    bare domain, provisioning status and why a domain stays pending. Buying a
+    domain, and domain_detach.
 ---
 
 # Custom Domains
 
 A space is served at `<space>.yaks.app` and each of its apps at
 `<space>.yaks.app/<app>/`. Either can also be served at a domain the person
-already owns, such as `example.com` or `www.example.com`, and the `.yaks.app`
-address keeps working.
+already owns, such as `example.com`, and the `.yaks.app` address keeps working.
 
-A domain can be attached in two ways, depending on what you name:
+A domain serves one of two things, depending on what you name:
 
 - **The space.** `ourbookclub.com` serves the space exactly as
   `yourname.yaks.app` does: the front page at `/`, every app at `/<app>/`. Each
   app is a path under the domain.
 - **One app.** `example.com` serves that app at its root, and nothing else.
-
-Either way the domain also takes mail, unless it is a `www` name (see "Mail at
-the domain" below).
 
 A space can have both at once, and an app in it can still have a domain of its
 own: at the app's domain the app is served at the root, and at the space's
@@ -41,34 +38,199 @@ moves the `.yaks.app` address, the domain keeps serving exactly what it served
 before, with nothing to re-attach and no DNS to change
 (<https://yaks.app/docs/home.md>).
 
-This page is written for you, the assistant. The person you are helping owns a
-domain and probably bought it years ago from GoDaddy, Namecheap or Squarespace.
-They do not know what a CNAME is, and they should not need to. You already know
-what those registrars' control panels look like. Connect the domain with
-`domain_connect` (see "Connecting a domain" below): the person changes one
-setting, the domain's nameservers, and yaks.app writes every record. Use
-`domain_attach` and the records below it only when they want to keep managing
-their own DNS, or for one name below a domain.
+There are two ways to put a domain the person owns on yaks.app:
+
+- **Connect it** with `domain_connect`. yaks.app answers the domain's DNS and
+  writes every record. The person makes one change at their registrar: the
+  domain's nameservers. This is the default, and the first half of this page.
+- **Keep their own DNS** with `domain_attach`. The person adds each record
+  themselves. Use it when they ask to keep managing their own DNS, or for one
+  name below a domain (`shop.example.com`).
 
 Back to the map: <https://yaks.app/docs.md>
 
 ## Plan requirement
 
 Custom domains require a paid plan, the Plus plan or the Pro plan (or a space
-that is explicitly exempt). If the space is not eligible, `domain_attach`
-returns a message carrying the space's plan-settings link, and provisions no
-hostname. Give the person that link to compare paid plans; never link directly
-to checkout. The link is their space's `https://yaks.app/manage/<space>/billing`
-page. If they need to sign in, the normal sign-in flow returns them to that
-page. The sign-in email already offers a single-use link; do not create or
-expose a login token in the conversation.
+that is explicitly exempt). If the space is not eligible, `domain_connect` and
+`domain_attach` each return a message carrying the space's plan-settings link,
+and set nothing up. Give the person that link to compare paid plans; never link
+directly to checkout. The link is their space's
+`https://yaks.app/manage/<space>/billing` page. If they need to sign in, the
+normal sign-in flow returns them to that page. The sign-in email already offers
+a single-use link; do not create or expose a login token in the conversation.
 
 Both paid plans allow any number of domains, each serving the space or one of
 its apps. If a plan ever limits how many, `domain_attach` says the limit and how
 many are attached. A domain that only forwards to another does not count.
 
-Wait for the plan change before continuing with DNS setup. Keep using the
-existing `.yaks.app` address in the meantime.
+Wait for the plan change before continuing. Keep using the existing `.yaks.app`
+address in the meantime.
+
+## Connecting a domain the person owns
+
+### Who you are helping
+
+The person owns a domain and probably bought it years ago from GoDaddy,
+Namecheap or Squarespace. Many of the people you help this way do not know what
+a URL is, and DNS, records and redirects are not words they use. They want their
+site at their name. Your work is to reduce what they do to one change and to see
+them succeed at it.
+
+Good help here looks like this:
+
+- You do the looking up, the checking and the waiting. Ask the person a question
+  only when no tool answers it.
+- They get one step at a time, with what they will see on their screen when it
+  has worked.
+- You say "nameservers", because that is the word on their registrar's screen
+  and they have to find it there. One sentence says what it is: the setting that
+  says which company answers for the domain. Nothing else about DNS needs
+  teaching.
+- You already know each registrar's screens. Describe where the setting is in
+  your own words, for their registrar, and adjust when what they see differs.
+- You tell them what stays the same: their domain is still theirs, still
+  registered where it is and renewed there, and their email keeps working.
+
+### The steps
+
+1. `domain_connect(app?, hostname)` prepares the domain. With `app`, the domain
+   will serve that app; without it, the space.
+2. If DNSSEC is on, the person turns it off at their registrar, and you wait
+   until `domain_status` sees it off.
+3. If any record could not be copied, settle it before the switch.
+4. The person replaces the domain's nameservers at their registrar with the two
+   `domain_connect` gave.
+5. `domain_status(hostname)` until it says the domain is live.
+6. A wake, so you come back if they stop partway.
+
+### Preparing the domain: `domain_connect`
+
+`domain_connect` changes nothing the domain does today, so call it as soon as
+the person names their domain. It takes the whole domain (`example.com`, or
+`www.example.com`, which it reads as `example.com`). It makes the domain's DNS
+zone on yaks.app, copies the domain's live mail, site and verification records
+into the zone, and answers:
+
+- **The registrar** the domain is at. Name it to the person ("your domain is at
+  Namecheap"). Ask only when the answer says the registrar is not known, and
+  then in their words: where they bought the domain, or who bills them for it
+  each year.
+- **The two nameservers** to set there.
+- **Whether DNSSEC is on.**
+- **Whether the domain has email.**
+- **Any live record it could not copy.**
+
+Calling it again is safe. It makes nothing twice and answers where the domain
+stands.
+
+Once the nameservers have switched, `www.<domain>` serves the space or app and
+the bare domain sends its visitors there.
+
+### DNSSEC is turned off first
+
+When `domain_connect` says DNSSEC is on, it has to be turned off at the
+registrar before the nameservers change. Left on, the domain stops answering for
+everybody once they change, site and email both.
+
+Tell the person where the DNSSEC setting is at their registrar and have them
+turn it off. Then call `domain_status` until it no longer says "Waiting for
+DNSSEC to be turned off", which can take an hour after they change it. Give them
+the nameservers only after that.
+
+### Their email keeps working
+
+When the domain has email, its mail records are copied into the zone, so the
+mailboxes they have keep working through the switch with nothing to do. Say so
+before they ask; it is what people worry about most. Mail the site sends goes at
+`mail.<domain>` when the domain already has email, and at the domain itself when
+it has none (see "Mail at the domain" below).
+
+When `domain_connect` lists live records it could not copy, each one stops
+answering once the nameservers change. Settle every one before the person
+switches:
+
+- Call `domain_connect` again. It tries the copy again.
+- For one still listed, find out what it is for. Its name and value usually say
+  (a mail provider, a site verification, another service), and the person may
+  know which services they use with the domain.
+- One that nothing uses any more can be left behind, with the person's
+  agreement.
+- One that is in use holds the switch. Tell the person the switch is waiting and
+  why, and send the record and the domain to the yaks.app team with `feedback`.
+
+### The one change at their registrar
+
+The person signs in at their registrar, opens the domain, finds its nameservers
+and replaces every nameserver listed with the two `domain_connect` gave. Most
+registrars have a choice between their own nameservers and custom ones; the
+person chooses custom and enters the two. Give the two nameservers as text they
+can copy, each on its own line.
+
+They add no records, and nothing about the domain's registration or renewal
+changes.
+
+Some people cannot sign in at their registrar, or someone else bought the domain
+for them. Help them find who can: the account that gets the renewal email is the
+one that can make the change.
+
+### Checking that it is live: `domain_status`
+
+`domain_status(hostname)` answers, for a connected domain:
+
+- where the switch stands in one sentence: "Waiting for DNSSEC to be turned off
+  at …", "Waiting for the nameservers to change at …", "The nameservers have
+  changed. We are finishing up", or "Live";
+- the nameservers to set and the ones seen now;
+- whether `https://<domain>/` and `https://www.<domain>/` answer;
+- whether each mail record the domain had still answers as before.
+
+Call it after the person says they made the change, and tell them what it found
+in plain words. If the nameservers seen now are still the old ones, the change
+may not have been saved, or a nameserver was mistyped; have them read back what
+their registrar shows.
+
+Once the switch is seen, yaks.app attaches both names and writes the site and
+mail records itself. `domain_status` does this when called, and it also happens
+hourly with nobody looking. The domain is done when the sentence is "Live", both
+addresses answer and every mail record answers as before. If a mail record no
+longer answers, say so to the person and send it to the yaks.app team with
+`feedback`.
+
+### Following up with a wake
+
+A registrar usually switches within minutes and can take a day. When the person
+leaves before the domain is live, whether they have made the change or not, set
+a wake with `wake_set` to call `domain_status` again, the next day for example,
+and tell them then what you found: that it is live, or what is still to do. Keep
+following up until it is live or they say to stop.
+
+A setup that has waited 25 days for its nameservers is removed, and the space's
+owners are told by email. Nothing about the domain has changed when that
+happens. `domain_connect` again remakes the setup.
+
+### Moving the domain's registration to yaks.app
+
+Connecting a domain leaves it registered where it is, and the person keeps
+paying their registrar for it. Once the domain is live, offer to move its
+registration to yaks.app too, so that the domain and the site are renewed in one
+place at the registry's price with no markup. It is optional, and the site works
+the same either way.
+
+A transfer needs the domain to be at least 60 days old, unlocked at its current
+registrar, and an authorization code from that registrar, and it takes about
+five days. The yaks.app team makes the transfer by hand. If the person wants it,
+send their request with `feedback`.
+
+### A domain held on another Cloudflare account
+
+`domain_connect` can answer that the domain cannot be connected yet because it
+is on another Cloudflare account with a zone hold. That account is usually a
+company that ran the person's site before, or an employer, on Cloudflare's
+Enterprise plan. Only whoever manages that account can release the hold. Tell
+the person this, help them work out who that is and what to ask for (releasing
+the zone hold on their domain), and call `domain_connect` again once it is
+released.
 
 ## Buying a domain
 
@@ -100,37 +262,12 @@ then follows the receiving space's plan.
 
 A paid order that cannot be registered is refunded in full.
 
-## Connecting a domain
+## Keeping their own DNS: `domain_attach`
 
-`domain_connect(app?, hostname)` gets a whole domain ready to have its
-nameservers switched to ours. It changes nothing the domain does today. It makes
-the domain's DNS zone on yaks.app and copies the domain's live mail, site and
-verification records into it, then answers:
-
-- the registrar the domain is at;
-- the two nameservers to set there;
-- whether DNSSEC is on, which must be turned off at the registrar first, or the
-  domain stops answering when its nameservers change;
-- whether the domain has email, which is copied and keeps working as it is;
-- any live record it could not copy, to add by hand.
-
-The person then does one thing: at their registrar, they replace the domain's
-nameservers with the two given. Tell them where that is on their registrar's
-screens. They add no records.
-
-`domain_status(hostname)` says where the switch stands in one sentence, the
-nameservers seen now, whether `https://<domain>/` and `https://www.<domain>/`
-answer, and whether each mail record still answers as before. Once the switch is
-seen, yaks.app attaches `www.<domain>` to the place, sends the bare domain to
-it, and writes the site and mail records itself. That also happens hourly with
-nobody looking. Mail the site sends goes at `mail.<domain>` when the domain
-already has email, and at the domain when it has none.
-
-A registrar usually switches within minutes and can take a day. Set a wake to
-look again if the person stops partway. A setup left waiting 25 days is put away
-and the space's owners are told; `domain_connect` again remakes it.
-
-## Tools: `domain_attach`, `domain_status`, `domain_detach`
+This section and the ones after it, through "Troubleshooting a domain that stays
+pending", are for a person who asks to keep managing their own DNS, and for one
+name below a domain. The person adds each record where their DNS is managed.
+Offer `domain_connect` first to anybody else.
 
 - `domain_attach(app?, hostname, to?)` provisions the hostname and, for any name
   but a `www` one, queues mail setup. It lists the CNAME and ownership TXT
@@ -239,92 +376,39 @@ yaks.app holds. Nor does a bare domain (`example.com`), unless its DNS provider
 is one yaks.app knows to take a record there: attach `www.example.com` for the
 step.
 
-## Adding the records at each registrar
+## Adding the records at their DNS provider
 
-The mistake people make at half of these registrars: **the Name/Host field is a
-prefix, and the panel appends the domain itself.** Typing `www.example.com`
-there produces `www.example.com.example.com`. When in doubt, type `www`, and
-check the record's full name after saving.
+You know where each registrar and DNS provider keeps its records; say where in
+your own words. Three things go wrong often enough to say:
 
-**GoDaddy** — Domain Portfolio → the domain → **DNS** → **Add New Record**.
-Fields are Type, Name, Value, TTL. Name is the prefix (`www`), not the whole
-hostname. GoDaddy has no apex option at all: see "Apex domains" below.
+- **The Name or Host field is a prefix at most providers, and the panel appends
+  the domain itself.** Typing `www.example.com` there produces
+  `www.example.com.example.com`. The person types `www`, and checks the record's
+  full name after saving. For the bare domain some panels take `@` and some take
+  an empty field.
+- **At Cloudflare, the CNAME's Proxy status is DNS only.** When the record is
+  proxied, Cloudflare answers with its own addresses in the person's zone and
+  the request never reaches yaks.app.
+- **A registrar manages records only while the domain uses that registrar's
+  nameservers.** If the domain's nameservers point elsewhere, the records are
+  added there.
 
-**Namecheap** — Domain List → **Manage** → **Advanced DNS** → Host Records →
-**Add New Record**. Fields are Type, Host, Value, TTL. Host is a prefix and
-Namecheap appends the domain, so `www`, never `www.example.com`. Namecheap
-refuses a CNAME at `@`: see "Apex domains" below.
-
-**Squarespace** (Google Domains was migrated to Squarespace; the migration is
-complete, and the panel is Squarespace's) — account.squarespace.com/domains →
-the domain → **DNS** → **Custom Records** → **Add Record**. Fields are Type,
-Name, Priority, TTL, Data; the target goes in **Data**. Name is a prefix and
-Squarespace appends the domain. Squarespace has no apex record at all.
-
-**Wix** — Domains → the domain's **Domain Actions** → **Manage DNS records**.
-Wix's own instruction: where another vendor tells you to put `@` in Host Name,
-**leave Host Name blank instead**.
-
-**Hover** — the domain's **Overview** → **DNS** → **Add a record**. Fields are
-Type, Hostname, Target Name. Hover states that it cannot hold a CNAME on the
-root domain. It also only manages DNS while the domain still uses Hover's
-nameservers.
-
-**Shopify** — admin → **Settings → Domains** → the domain → DNS settings →
-**Manage** → **Add custom record**. Host is `www`. No apex option for an outside
-target.
-
-**Porkbun** — Domain Management → **DNS** → **Add Record**. Fields are Type,
-Host, Answer, TTL. Porkbun is the only consumer registrar in this list with a
-working apex option: pick the record type **ALIAS – CNAME flattening**, leave
-Host blank, and put `origin.saas.yaks.app` in Answer.
-
-**Cloudflare** — the zone → **DNS** → **Add record**. Type CNAME, Name `www` or
-`@`, Target `origin.saas.yaks.app`. Set **Proxy status** to **DNS only** (the
-grey cloud). When the record is proxied, Cloudflare answers with its own
-addresses in the person's zone and the request never reaches yaks.app.
-
-## Apex domains
+## The bare domain when they keep their own DNS
 
 DNS does not allow a CNAME at a domain's apex: the bare `example.com`, with no
-subdomain in front of it. Non-technical people often give up at this step, so
-have the answer ready before they reach it. There are three ways through:
+subdomain in front of it. Three ways through, best first:
 
-**Move their DNS to Cloudflare.** This is the best option; recommend it first.
-Cloudflare's DNS flattens a CNAME at the apex (it resolves the target and serves
-its addresses), so `example.com` works. It is free, it does not transfer the
-domain's registration, and it takes about ten minutes:
+**Connect the domain instead.** `domain_connect` makes the bare domain work at
+every registrar, and the person adds no records. Offer it again at this point.
 
-1. dash.cloudflare.com → **Add a domain** → type `example.com`.
-2. Choose the **Free** plan. Cloudflare scans the existing records; check that
-   their mail records were copied before continuing, because a missing MX record
-   is the usual way this step goes wrong.
-3. Cloudflare gives two nameservers. Copy both.
-4. At the registrar, replace the current nameservers with those two. Every panel
-   above has this under a "Nameservers" or "DNS" heading.
-5. Wait. Usually an hour or two, sometimes a day.
-6. Then add the CNAME in Cloudflare's own DNS tab, as above.
+**Use the provider's ALIAS or ANAME record.** It takes the same value as the
+CNAME, in a record type that is allowed at the apex. Porkbun has one ("ALIAS –
+CNAME flattening"), and Cloudflare's DNS takes a CNAME at the apex and flattens
+it. GoDaddy, Namecheap, Squarespace, Hover and Shopify have neither.
 
-If the domain has DNSSEC turned on at the old registrar, turn it off there first
-and wait a day before changing nameservers; otherwise resolvers see a broken
-DNSSEC chain and the domain stops resolving. Cloudflare can turn DNSSEC back on
-afterwards.
-
-**Use the registrar's ALIAS or ANAME record.** It takes the same value as the
-CNAME, in a record type that is allowed at the apex. Porkbun has one. GoDaddy,
-Namecheap, Squarespace, Hover and Shopify do not.
-
-**Attach `www` instead.** `domain_attach(app, hostname: 'www.example.com')` and
-a CNAME at `www`. The site answers at `www.example.com`, and the address people
-share is often the bare domain, so offer Cloudflare first.
-
-While they are moving DNS, tell them that Cloudflare's registrar charges what
-the registry charges, with no markup, so transferring the domain there at its
-next renewal usually costs less than they pay now. A transfer requires the
-domain to be at least 60 days old, unlocked at the current registrar, and an
-authorization code from that registrar, and it takes about five days. None of
-that is required to point the domain at yaks.app; people usually ask about it
-once their DNS is on Cloudflare.
+**Serve at `www`.** `domain_attach(app, hostname: 'www.example.com')` and a
+CNAME at `www`. Then attach `example.com` with `to: 'www.example.com'` for the
+bare domain, as described under "Keeping their own DNS" above.
 
 ## Provisioning status
 
@@ -371,7 +455,7 @@ than changing anything.
   registration keeps taking precedence. They have to remove it at the old
   platform.
 - **The record was saved with the domain doubled**:
-  `www.example.com.example.com`. See "Adding the records at each registrar"
+  `www.example.com.example.com`. See "Adding the records at their DNS provider"
   above. This is by far the most common cause.
 
 ## Detaching a domain

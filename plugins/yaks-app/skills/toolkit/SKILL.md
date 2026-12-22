@@ -322,7 +322,7 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - [design](https://yaks.app/docs/design.md): layout, type, color, motion,
   wording and the look of a page that was made by default
 - [domains](https://yaks.app/docs/domains.md): serving a space or an app at a
-  custom domain, with mail (DNS, CNAME, MX)
+  custom domain, with mail (nameservers, DNS)
 - [entities](https://yaks.app/docs/entities.md): one entity shared by several
   apps, and reading across apps
 - [errors](https://yaks.app/docs/errors.md): error codes, error reports,

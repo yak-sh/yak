@@ -1390,10 +1390,14 @@ domain_connect:
     nameservers to set there, whether DNSSEC must be turned off first, whether
     the domain has email (which is kept as it is), and any live record that
     could not be copied. Then walk the person through the one thing they do:
-    at their registrar, replace the domain's nameservers with the two given,
-    after turning DNSSEC off there if the answer says so. Say where that is on
-    their registrar's screens in your own words. They add no records. Check
-    with domain_status, and set a wake to look again if they stop partway.
+    at their registrar, replace the domain's nameservers with the two given.
+    If the answer says DNSSEC is on, they turn it off there first, and the
+    nameservers wait until domain_status sees it off. Settle any record that
+    could not be copied before they switch. Say where each setting is on
+    their registrar's screens in your own words, and ask which registrar only
+    when the answer does not name it. They add no records, and their email
+    keeps working. Check with domain_status until it is live, and set a wake
+    to look again if they stop partway.
     Once the switch is seen, yaks.app writes the site and mail records itself:
     www.<domain> serves the place and the bare domain sends visitors to it.
     Calling it again is safe and answers where things stand. A setup left
@@ -1409,6 +1413,9 @@ domain_attach:
     done: 'Attached %{hostname} to %{app}'
     icon: edit
   description: >-
+    For a person who asks to keep managing their own DNS, or for one name
+    below a domain: they add each record themselves. For anybody else, use
+    domain_connect, where they change only the domain's nameservers.
     Attach a hostname the space owner controls. Set app to serve that app at
     the hostname root, or omit app to serve the whole space. Use the to argument
     to redirect visitors to another hostname that serves the same space or app. The
