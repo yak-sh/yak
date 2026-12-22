@@ -1,71 +1,95 @@
 # @yaks/wake
 
-`@yaks/wake` stores one-shot and recurring schedules in a graph, calculates
-their next occurrence, and marks due schedules as fired. Application rules react
-to the `fired` write and decide what work to perform.
+`@yaks/wake` stores one-shot and recurring schedules as graph components,
+marking due wakes as fired and advancing their next scheduled times. What a
+firing does is the application's rules.
 
-A **host** is the process that opened the graph, such as a Deno server,
-Cloudflare Worker, Durable Object, or browser tab. The host supplies the clock
-and decides when to run the scheduler.
+## Terms
+
+[Entity, component, bundle, batch, transaction, plugin,
+rule](../graph/README.md#data-model) are @yaks/graph's.
+
+- A **wake** is a scheduled time to come back to something (`wake{at, ...}`).
+- A **firing** is one occasion a due wake is marked `fired{at}`.
+- A **cadence** is how a wake recurs: a duration or a cron expression.
+- A **watch** is a query a wake carries, which makes it fire only when the
+  query's rows change.
+- To **snooze** an entity is to set it aside until a time.
+- A **host** is the process that opened the graph, such as a Deno server,
+  Cloudflare Worker, Durable Object or browser tab. It supplies the clock and
+  decides when to run the scheduler, `tick`.
+
+## Example
+
+`tick(graph, now)` finds the due wakes and writes each one's firing; a rule
+matching `*fired` reacts to it.
+
+```ts
+import { graph, type Rule } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { tick, wakeDoc, wakes } from '@yaks/wake'
+
+const vocab = loadVocab([wakeDoc, { $defs: { sweep: { component: true } } }])
+const swept: string[] = []
+const cleanup: Rule = {
+  phase: 'effect',
+  match: '.wake, *fired, .sweep',
+  run: () => void swept.push('trash'),
+}
+const g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [wakes(), { name: 'cleanup', rules: [cleanup] }],
+})
+
+await g.apply([{
+  entity: { eid: 'cleanup' },
+  wake: { at: '2026-01-01T04:00:00Z', every: '1d', note: 'collect trash' },
+  sweep: {},
+}])
+const { fired } = await tick(g, Date.parse('2026-01-01T09:00:00Z'))
+
+equal(fired.length, 1)
+equal(swept, ['trash'])
+equal((await g.get(['cleanup']))[0].wake?.at, '2026-01-02T04:00:00.000Z')
+```
+
+## Install
 
 ```sh
 deno add jsr:@yaks/wake
 ```
 
-Entry points:
+| entry point                | provides                                                               |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `@yaks/wake`               | components, recurrence functions, due-wake queries, the plugin, `tick` |
+| `@yaks/wake/deno`          | [`loop`](#drivers-per-runtime), the long-running driver                |
+| `@yaks/wake/cloudflare`    | Cron Trigger and Durable Object alarm helpers                          |
+| `@yaks/wake/service`       | the loop as a Deno background service                                  |
+| `@yaks/wake/graph`         | `plugins()`, for loaders                                               |
+| `@yaks/wake/vocab`         | the vocabulary document without scheduler behavior                     |
+| `@yaks/wake/run`           | [running a wake's tool call](#running-a-tool-call-at-each-firing)      |
+| `@yaks/wake/tools`         | the `wake_new`, `wake_list` and `wake_cancel` tools                    |
+| `@yaks/wake/snooze`        | [snooze](#snoozing) times and patches                                  |
+| `@yaks/wake/SnoozeControl` | the menu that offers them                                              |
 
-- `@yaks/wake`: components, recurrence functions, due-wake queries, the graph
-  plugin, and `tick`.
-- `@yaks/wake/deno`: the long-running `loop` driver.
-- `@yaks/wake/cloudflare`: Cron Trigger and Durable Object alarm helpers.
-- `@yaks/wake/graph`: the `plugins()` plugin list.
-- `@yaks/wake/service`: a Deno background service wrapper.
-- `@yaks/wake/run`: running a wake's tool call at a firing, with
-  [@yaks/tools](../tools).
-- `@yaks/wake/tools`: the code behind the `wake_new`, `wake_list` and
-  `wake_cancel` tools.
-- `@yaks/wake/snooze` and `@yaks/wake/SnoozeControl`: snoozing, below.
-- `@yaks/wake/vocab`: the vocabulary document without scheduler behavior.
+## Components
 
-## The rows
+`wake{at, every, while, target, note, for, brief}` holds the next ISO instant,
+an optional cadence,
+[the conditions it recurs under](#repeating-while-something-holds), what it is
+about, why it was set, the person it was set for, and words for a fresh session
+at each firing. `fired{at}` holds the most recent firing. A one-shot clears
+`wake.at` after firing; a recurring wake moves `wake.at` to its next occurrence.
 
-`wake{at, every, while, target, note, for, brief}` stores the next ISO instant,
-optional recurrence, the conditions it recurs under, related entity, a reason,
-the person it was set for, and words for a fresh session each firing.
-`fired{at}` stores the most recent firing. A one-shot clears `wake.at` after
-firing. A recurring wake advances `wake.at` to its next occurrence.
+`target` names what the wake concerns, and the package stores no patch or
+callback: application rules match the components on the wake's entity.
 
-A **bundle** is one entity's components represented as a JSON object:
-
-```ts
-import { graph } from '@yaks/graph'
-import { ram } from '@yaks/ram'
-import { loadVocab } from '@yaks/vocab'
-import { next, wakeDoc, wakes } from '@yaks/wake'
-
-const vocab = loadVocab([wakeDoc, { $defs: { sweep: { component: true } } }])
-const g = graph({ storage: ram(vocab), vocab, plugins: [wakes()] })
-
-const every = '20 4 * * * America/Detroit'
-await g.apply([{
-  entity: { eid: 'cleanup' },
-  wake: { every, at: next(every, Date.now()), note: 'collect expired trash' },
-  sweep: {},
-}])
-```
-
-`target` identifies what the wake concerns. The package stores no patch or
-callback. Application rules match the components on the wake entity.
-
-Use `wakes()` when constructing a graph. It loads `wakeDoc`, initializes a wake
-that has `every` but no `at`, and refuses a `while` condition the graph cannot
-read. An explicit `at: null` remains paused.
-
-```ts ignore
-import { wakes } from '@yaks/wake'
-
-const g = graph({ storage, vocab, plugins: [wakes()] })
-```
+`wakes()` is the plugin. It loads `wakeDoc`, gives a wake that has `every` but
+no `at` its first instant, and refuses a `while` condition the graph cannot
+read. An explicit `at: null` stays paused.
 
 ## Snoozing
 
@@ -76,10 +100,40 @@ its thread out. At `until`, `tick` removes the mark and writes
 `soonest` counts `until`, so a host that sleeps until the next wake comes back
 for a snooze too.
 
-`@yaks/wake/snooze` has the times offered and the patches (`snoozeUntil`,
-`snooze`, `unsnooze`), and `@yaks/wake/SnoozeControl` the menu that offers them.
-To snooze for one person alone, write the mark on their subscription to the
-thing, as yaks.app's Updates does.
+`@yaks/wake/snooze` has the times offered (`SNOOZES`, `snoozeUntil`) and the
+patches (`snooze`, `unsnooze`). To snooze for one person alone, write the mark
+on their subscription to the thing ([@yaks/notify](../notify)).
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { tick, wakeDoc } from '@yaks/wake'
+import { snooze, snoozeUntil } from '@yaks/wake/snooze'
+
+const vocab = loadVocab([wakeDoc, { $defs: { bill: { component: true } } }])
+const g = graph({ storage: ram(vocab), vocab })
+const now = Date.parse('2026-01-01T09:00:00Z')
+const until = snoozeUntil('later', now)!
+equal(until, '2026-01-01T12:00:00.000Z')
+
+await g.apply([{ entity: { eid: 'rent' }, bill: {} }])
+await g.apply([snooze('rent', until)])
+await tick(g, Date.parse(until))
+
+const [rent] = await g.get(['rent'])
+equal([!!rent.snoozed, !!rent.resurfaced], [false, true])
+```
+
+`@yaks/wake/SnoozeControl` is that menu as a React component. It needs a page to
+render it:
+
+```ts ignore
+import { Snooze } from '@yaks/wake/SnoozeControl'
+
+h(Snooze, { onSnooze: (choice, date) => save(choice, date), onUnsnooze })
+```
 
 ## Scheduling one by hand
 
@@ -107,11 +161,11 @@ instead.
 
 ## Firing when a query's rows change
 
-A wake carrying `watch{query, local, seen, changes}` fires only when the query
-answers rows that differ from `seen`, the rows its last look saw (by eid, with a
-digest of each, up to `ROWS`, 200). Each time it comes due, `tick` reads the
-query again. A change writes `fired`, the new `seen`, and `changes`, what
-changed in words; a look that finds nothing new moves `at` on and writes no
+A wake carrying `watch{query, local, seen, changes}` (a watch) fires only when
+the query answers rows that differ from `seen`, the rows its last look saw (by
+eid, with a digest of each, up to `ROWS`, 200). Each time it comes due, `tick`
+reads the query again. A change writes `fired`, the new `seen`, and `changes`,
+what changed in words; a look that finds nothing new moves `at` on and writes no
 `fired`, so a rule matching `*fired` runs only for a change. `look(seen, rows)`
 is the comparison. The query is read over the graph unless the host says
 otherwise: `tick(graph, now, { watching })` reads a wake's query the host's way,
@@ -130,6 +184,31 @@ calls `stir(graph, now, { which })`: each watching wake `which` picks comes due
 look. A look that finds nothing new leaves a wake with no `every` resting, with
 no `at`, until the next stir.
 
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { tick, wakeDoc, wakes } from '@yaks/wake'
+
+const vocab = loadVocab([wakeDoc, { $defs: { plant: { component: true } } }])
+const g = graph({ storage: ram(vocab), vocab, plugins: [wakes()] })
+const now = Date.parse('2026-01-01T09:00:00Z')
+await g.apply([{
+  entity: { eid: 'new-plants' },
+  wake: { at: '2026-01-01T09:00:00Z', every: '1h' },
+  watch: { query: '.plant' },
+}])
+
+// No plants yet: the wake looks, moves on and fires nothing.
+equal((await tick(g, now)).fired.length, 0)
+
+await g.apply([{ entity: { eid: 'fern' }, plant: {} }])
+equal((await tick(g, now + 3_600_000)).fired.length, 1)
+const [w] = await g.get(['new-plants'])
+equal(String(w.watch?.changes).split('\n')[0], 'What changed (1 new):')
+```
+
 ## Running a tool call at each firing
 
 A wake that carries a `call{to, args}` ([@yaks/tools](../tools)) is a schedule
@@ -145,26 +224,51 @@ finds the occurrence and recalls the call's answer, so nothing runs twice. The
 host marks how it ended (`completed`, `failed`), since a session given the
 wake's `brief` may still be checking its outcome.
 
-## Firing is a write
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { runner, toolEid, toolsDoc } from '@yaks/tools'
+import { loadVocab } from '@yaks/vocab'
+import { wakeDoc } from '@yaks/wake'
+import { run } from '@yaks/wake/run'
 
-```ts ignore
-import { tick } from '@yaks/wake'
-import type { Rule } from '@yaks/graph'
-
-const cleanup: Rule = {
-  phase: 'effect',
-  match: '.wake, *fired, .sweep, #Now',
-  run: async ({ Now }) => await collectExpiredTrash(Now.at),
+const vocab = loadVocab([toolsDoc, wakeDoc])
+const g = graph({ storage: ram(vocab), vocab })
+let counted = 0
+const tools = runner(g, {
+  tools: [{
+    name: 'count',
+    description: 'Count once.',
+    run: (call) => [{
+      entity: { eid: '$said' },
+      content: { body: `${++counted}` },
+      output: { source: call.entity.eid },
+    }],
+  }],
+})
+await tools.ensure()
+const daily = {
+  entity: { eid: 'daily' },
+  wake: { every: '1d' },
+  call: { to: toolEid('count'), args: {} },
 }
+await g.apply([daily])
 
-// Register cleanup in the application graph before ticking it.
-const result = await tick(g, Date.now())
+const at = '2030-01-01T00:00:00.000Z'
+const host = { runner: () => tools }
+equal((await run(g, daily, at, host))?.text, '1')
+// The same firing replayed runs nothing again.
+equal((await run(g, daily, at, host))?.text, '1')
+equal(counted, 1)
 ```
 
-`tick(graph, now)` finds all due wakes. For each wake it submits one **batch**,
-a list of bundles applied in one transaction. The batch writes `fired{at}` and
-updates or clears `wake.at`; `#Now` contains the same instant. A rule using
-`*fired` runs only when that component was written in the current transaction.
+## Firing is a write
+
+For each due wake, `tick` applies one batch, which writes `fired{at}` and
+updates or clears `wake.at`; a rule's `#Now` holds the same instant. A rule
+using `*fired` runs only when that component was written in the current
+transaction.
 
 Each wake has its own transaction. A precondition checks the `wake.at`,
 `wake.every` and `wake.while` values read by the scheduler, preventing
@@ -201,6 +305,17 @@ An optional trailing IANA time zone is stored in `every`:
 5-50/15 9-17 * * 1-5
 20 4 * * * America/Detroit
 @daily Asia/Kathmandu
+```
+
+```ts
+import { equal } from '@yaks/testing'
+import { next, when } from '@yaks/wake'
+
+const now = Date.parse('2026-01-01T09:17:00Z') // a Thursday
+equal(next('2h', now), '2026-01-01T11:17:00.000Z')
+equal(next('0 9 * * 1-5', now), '2026-01-02T09:00:00.000Z')
+equal(next('20 4 * * * America/Detroit', now), '2026-01-01T09:20:00.000Z')
+equal(when('10m', now), now + 600_000)
 ```
 
 UTC is the default. `next(expr, from, tz?)` returns the next ISO instant
@@ -276,14 +391,20 @@ declare let graph: Driver
 export default { scheduled: (event: Scheduled) => scheduled(graph, event) }
 ```
 
-A Durable Object can set an earlier alarm:
+A Durable Object can set an earlier alarm. In its `alarm()` it calls
+`tick(graph)`, then arms the next pending wake.
 
-```ts ignore
+```ts
+import { equal } from '@yaks/testing'
 import { arm } from '@yaks/wake/cloudflare'
-import { tick } from '@yaks/wake'
 
-await arm(ctx.storage, wake, nextHeartbeat)
-// In alarm(): await tick(graph, Date.now())
+let set: number | null = null
+const storage = {
+  getAlarm: () => Promise.resolve(set),
+  setAlarm: (at: number) => Promise.resolve(void (set = at)),
+}
+equal(await arm(storage, { at: '2030-01-01T00:00:00Z' }), true)
+equal(set, Date.parse('2030-01-01T00:00:00Z'))
 ```
 
 `arm(storage, wake, before)` preserves an alarm that is already earlier and
@@ -299,17 +420,19 @@ sets it again for now, since the run it stood for is still owed.
 
 A Deno process can run the scheduler until shutdown:
 
-```ts ignore
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { wakeDoc } from '@yaks/wake'
 import { loop } from '@yaks/wake/deno'
 
+const vocab = loadVocab([wakeDoc])
+const g = graph({ storage: ram(vocab), vocab })
 const stop = new AbortController()
-const running = loop(graph, {
-  signal: stop.signal,
-  cap: 60_000,
-  onTick: ({ refused }) => report(refused),
-})
+// Already aborted, it makes one pass and returns: what a one-off command wants.
 stop.abort()
-await running
+await loop(g, { signal: stop.signal, onTick: ({ refused }) => refused })
 ```
 
 The loop rouses and ticks immediately, then sleeps until the next pending
@@ -332,6 +455,31 @@ loop as a host service and logs refused wakes.
   `wakes()`. It supplies the first instant when a cadence is first added, but
   preserves an existing instant or a paused recurrence when `at` is omitted.
 - `wakeDoc`, also available from `@yaks/wake/vocab`, declares the components.
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { due, ring, soonest, wakeDoc } from '@yaks/wake'
+
+const vocab = loadVocab([wakeDoc])
+const g = graph({ storage: ram(vocab), vocab })
+const now = Date.parse('2026-01-01T09:17:00Z')
+await g.apply([{
+  entity: { eid: 'water' },
+  wake: { at: '2026-01-01T09:00:00Z', every: '1h' },
+}])
+const [owed] = await due(g, now)
+equal(ring(owed, now).wake, { at: '2026-01-01T10:00:00.000Z' })
+equal(await soonest(g, now), null)
+```
+
+## Limits
+
+This package starts no timer on its own and performs no work at a firing: rules
+do. An effect interrupted by a crash after the firing commits is not retried;
+durable retries are [@yaks/effects](../effects)'.
 
 ## Compatibility
 
