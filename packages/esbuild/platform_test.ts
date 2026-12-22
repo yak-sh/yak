@@ -203,12 +203,23 @@ test('seed refuses incompatible flat npm versions, naming who asked and the fix'
   let input = files({ marked: '^14.1.4', '@yaks/maps': 'platform' })
   assertThrows(
     () => seed(input, toolkit),
-    Error,
+    Unplanned,
     "package.json: marked has incompatible versions ^14.1.4 (this app's " +
       'package.json) and 18.2.0 (@yaks/maps → @yaks/markdown), and an app ' +
       'installs one marked. Set "marked": "18.2.0" in package.json, the ' +
       'version the toolkit uses.',
   )
+  // Two toolkits apart are the catalog's fault, which no app can fix.
+  let faulty = assertThrows(
+    () =>
+      seed(files({ '@yaks/a': 'platform', '@yaks/b': 'platform' }), {
+        '@yaks/a': pkg({ marked: '14.1.4' }),
+        '@yaks/b': pkg({ marked: '18.2.0' }),
+      }),
+    Error,
+    'marked has incompatible versions 14.1.4 (@yaks/a) and 18.2.0 (@yaks/b)',
+  )
+  assertEquals(faulty instanceof Unplanned, false)
 })
 
 test('toolkit locks retain current source provenance and external package pins', () => {

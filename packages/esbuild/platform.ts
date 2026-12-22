@@ -212,7 +212,8 @@ export let seed = (files: Record<string, string>, catalog: Catalog): Seed => {
   let asker = (from?: string) =>
     from ? chain(from).join(' → ') : "this app's package.json"
   // Two asks one flat install cannot meet, said with who made each, and, when
-  // one is the app's own, the version that meets the toolkit's.
+  // one is the app's own, the version that meets the toolkit's. The app's is
+  // input its author can change; two toolkits apart are a platform fault.
   let apart = (
     name: string,
     [a, aFrom]: [string, string | undefined],
@@ -220,7 +221,7 @@ export let seed = (files: Record<string, string>, catalog: Catalog): Seed => {
     cause: Error,
   ) => {
     let toolkit = !aFrom ? b : !bFrom ? a : null
-    return new (toolkit ? Error : Unplanned)(
+    return new (toolkit ? Unplanned : Error)(
       `package.json: ${name} has incompatible versions ${a} ` +
         `(${asker(aFrom)}) and ${b} (${asker(bFrom)}), and an app installs ` +
         `one ${name}.` +
