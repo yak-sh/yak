@@ -118,6 +118,7 @@ import {
 } from '@yaks/platform/credential-draft-move'
 import type { Context as Reported } from '@yaks/tracker/report'
 import { installedProviders } from '@yaks/model/graph'
+import { Unnamed } from '@yaks/session'
 import { planting, providerRows } from './provider-names.ts'
 import { APP_REWIND, bookmarks, RESTORING } from './bookmarks.ts'
 import { handoff } from '@yaks/durable-object/rewind'
@@ -8944,6 +8945,27 @@ export class Store extends Durable {
     if (rows.length) this.#asIs(rows)
   }
 
+  // Read the candidate's providers before its transaction rolls back, so the
+  // refusal includes the same names the seed could have used.
+  #seedRefusal(error: unknown): unknown {
+    if (!(error instanceof Refused || error instanceof Unnamed)) return error
+    if (error.comp != 'using' || error.prop != 'provider') return error
+    let rows = this.#graph.read('.provider .fields=provider.name')
+    if (rows instanceof Promise) return error
+    let providers = rows.map(({ entity, provider }) => {
+      let name = (provider as Comp | undefined)?.name
+      return typeof name == 'string'
+        ? `${JSON.stringify(name)} (${entity.eid})`
+        : entity.eid
+    }).sort()
+    error.message += providers.length
+      ? `\nProviders available to this seed: ${providers.join(', ')}.`
+      : '\nNo providers are available to this seed.'
+    error.message += ' To use a provider this space has not connected, first ' +
+      'find it with integration_list and add it with connection_need.'
+    return error
+  }
+
   // Check a draft seed with its candidate vocabulary and hold it for the
   // release switch. The trial's schema and rows roll back together.
   async #seedDoor(request: Request): Promise<Response> {
@@ -8977,9 +8999,14 @@ export class Store extends Durable {
               bundles,
               priorSeed((key) => this.#get(key as Word), from).previous,
             )
-            let result = this.#graph.apply(signed(sown.bundles, actor), {
-              check: true,
-            })
+            let result
+            try {
+              result = this.#graph.apply(signed(sown.bundles, actor), {
+                check: true,
+              })
+            } catch (error) {
+              throw this.#seedRefusal(error)
+            }
             if (result instanceof Promise) {
               throw new Error('a staged seed must check synchronously')
             }

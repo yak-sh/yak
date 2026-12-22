@@ -82,6 +82,42 @@ test('a first deploy names the draft vocabulary when a seed word is unknown', as
   )
 })
 
+let providerOwner = await signIn(k)
+let providerAgent = connector(k, providerOwner.cookie)
+let missingProvider = { app: 'missing-provider' }
+await providerAgent.tool('app_new', {
+  slug: missingProvider.app,
+  title: 'Missing Provider',
+})
+await providerAgent.tool('app_files', {
+  ...missingProvider,
+  files: [
+    page,
+    seed({ doc: { title: 'First row' } }, {
+      using: { provider: 'not-a-provider' },
+    }),
+  ],
+})
+
+test('a seed refusal lists the providers it can name and how to add one', async () => {
+  let refusal = await assertRejects(
+    () => providerAgent.tool('app_deploy', missingProvider),
+    Error,
+  )
+  assertStringIncludes(
+    refusal.message,
+    'seed.json[1] was refused: using.provider',
+  )
+  for (let name of ['openai', 'workers-ai']) {
+    assertStringIncludes(
+      refusal.message,
+      `"${name}" (${identityEid('provider', [name])})`,
+    )
+  }
+  assertStringIncludes(refusal.message, 'integration_list')
+  assertStringIncludes(refusal.message, 'connection_need')
+})
+
 // A later release whose seed moved brings the rows it seeded up to date,
 // except where a person changed them since (T-6780).
 let shelf = { app: 'shelf' }
