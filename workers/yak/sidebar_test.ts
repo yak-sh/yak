@@ -4,7 +4,8 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { type Item, Sidebar } from './sidebar.ts'
+import type { Item } from '@yaks/dashboard/places'
+import { Sidebar } from './sidebar.ts'
 import { icons } from '@yaks/platform/icons'
 
 let items: Item[] = [

@@ -6,7 +6,8 @@ import { connections, shown } from './connections_fixture_test.ts'
 import { chosen, holds } from './connections-view.ts'
 import { connectionLinks, directoryDestinations } from './directory-jump.ts'
 import { pageLinks } from './jump-browser.ts'
-import { aboutPath, link } from './side-parts.ts'
+import { link } from '@yaks/dashboard/places'
+import { aboutPath } from './side-parts.ts'
 import {
   DIARY,
   holder,

@@ -12,7 +12,8 @@ import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { pair } from '../sync/testing.ts'
 import { bindSide, drawSide } from './side-browser.ts'
-import { acrossBadge, section, sideParts, type SideView } from './side-parts.ts'
+import { acrossBadge, section } from '@yaks/dashboard/places'
+import { sideParts, type SideView } from './side-parts.ts'
 import {
   appRows,
   type Picked,

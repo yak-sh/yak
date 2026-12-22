@@ -4192,6 +4192,18 @@
           ]
         }
       },
+      "packages/dashboard": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/ui@0.2.43",
+            "npm:@yaks/ux@0.2.43",
+            "npm:lucide@1.31.0",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0"
+          ]
+        }
+      },
       "packages/data-editor": {
         "packageJson": {
           "dependencies": [
@@ -5522,6 +5534,7 @@
             "npm:@yaks/connections@0.2.43",
             "npm:@yaks/copy@0.2.43",
             "npm:@yaks/d1@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/data-editor@0.2.43",
             "npm:@yaks/doc@0.2.43",
             "npm:@yaks/domains@0.2.43",
@@ -6751,6 +6764,7 @@
             "npm:@yaks/context@0.2.43",
             "npm:@yaks/copy@0.2.43",
             "npm:@yaks/d1@0.2.43",
+            "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/data-editor@0.2.43",
             "npm:@yaks/design@0.2.43",
             "npm:@yaks/discord@0.2.0",

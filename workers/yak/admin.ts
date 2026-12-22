@@ -184,7 +184,8 @@ import { keepingOf } from './replays.ts'
 import { admin } from './tool.ts'
 import { adminWho } from './asking.ts'
 import { browsingAdmin } from './browse.ts'
-import { type Item, Sidebar } from './sidebar.ts'
+import type { Item } from '@yaks/dashboard/places'
+import { Sidebar } from './sidebar.ts'
 import {
   type Asked,
   type Counted,

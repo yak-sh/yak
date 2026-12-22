@@ -8,16 +8,8 @@ import { fitScript } from '@yaks/ux/fit-list'
 import { type IconName, icons } from '@yaks/platform/icons'
 import { Idle } from '@yaks/platform/mascot'
 import { managePath } from '@yaks/platform/routes'
-import {
-  acrossBadge,
-  type Item,
-  link,
-  type Section,
-  section,
-  type SideView,
-} from '@yaks/platform/side-parts'
-
-export { acrossBadge, type Item, link, type Section }
+import { type Section, section } from '@yaks/dashboard/places'
+import type { SideView } from '@yaks/platform/side-parts'
 
 export type Sidebar = {
   base: string

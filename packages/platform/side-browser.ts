@@ -24,14 +24,8 @@ import { present, type Sidebar } from '@yaks/ux/sidebar'
 import type { Bundle } from '@yaks/graph'
 import type { Client, Watch } from '@yaks/client'
 import { afterPaint, morph, PAGE, SHOWN, type Swapped } from '@yaks/ui/navigate'
-import {
-  countOf,
-  type Counts,
-  section,
-  sideMenu,
-  sideParts,
-  type SideView,
-} from './side-parts.ts'
+import { countOf, type Counts, section } from '@yaks/dashboard/places'
+import { sideMenu, sideParts, type SideView } from './side-parts.ts'
 import { ActionMenu, WANTED } from '@yaks/ux/context-menu'
 import type { MarkedApp } from './routes.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
@@ -71,7 +65,7 @@ let place = (
   }
 }
 
-/** Count each Updates badge in `doc` again from `counts` (./side-parts.ts
+/** Count each Updates badge in `doc` again from `counts` (@yaks/dashboard/places
  * `acrossBadge`): its space's, or every space's where it names none, and the
  * lists' rows the page added to it. */
 export let countAcross = (doc: ParentNode, counts: Counts): void => {

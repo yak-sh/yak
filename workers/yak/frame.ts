@@ -53,8 +53,7 @@ import type { DockView } from '@yaks/platform/friends-dock-view'
 import { sidecarView } from '@yaks/platform/sidecar-view'
 import type { SidecarFold } from '@yaks/ux/sidecar-fold'
 import { blockersSlot, type BlockersView } from '@yaks/platform/blockers-view'
-import { acrossBadge } from './sidebar.ts'
-import type { Across } from '@yaks/platform/side-parts'
+import { type Across, acrossBadge } from '@yaks/dashboard/places'
 
 /** The bar's page-specific controls, cleared with the title in a kept shell. */
 export let pageParts = (kids: Kids, defaults: Record<string, unknown> = {}) =>

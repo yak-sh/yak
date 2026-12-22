@@ -12,7 +12,8 @@ import {
   waitingWords,
 } from '@yaks/platform/update-waiting'
 import { bindSide } from '@yaks/platform/side-browser'
-import { section, sideParts, type SideView } from '@yaks/platform/side-parts'
+import { section } from '@yaks/dashboard/places'
+import { sideParts, type SideView } from '@yaks/platform/side-parts'
 import {
   pickedOf,
   SIDE_SPACES,

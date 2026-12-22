@@ -23,9 +23,8 @@ import {
   type Counts,
   type Item,
   type Section,
-  sideParts,
-  type SideView,
-} from './side-parts.ts'
+} from '@yaks/dashboard/places'
+import { sideParts, type SideView } from './side-parts.ts'
 import type { MarkedApp } from './routes.ts'
 import type { Picked } from './side-rows.ts'
 

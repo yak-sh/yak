@@ -63,7 +63,8 @@ import { PROTOCOL, protocolled, upgrading } from './protocol.ts'
 import { esc, type Picked, run, script, shell } from './pages.ts'
 import { asset, chatPreloads, preloads } from './sheets.ts'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
-import { choice, countOf, type Counts } from '@yaks/platform/side-parts'
+import { countOf, type Counts } from '@yaks/dashboard/places'
+import { choice } from '@yaks/platform/side-parts'
 import { type Ways, Ways as Reaching } from './operator-ways.ts'
 import {
   accountFrame,
@@ -1556,7 +1557,7 @@ let talkPage = (
   let at = managePath('operator', space.slug)
   let { listed } = page
   // The rows of the person's servers' lists that wait on them, which the
-  // side's Updates badge adds to their Updates (side-parts.ts `Across`).
+  // side's Updates badge adds to their Updates (@yaks/dashboard/places `Across`).
   let plus = listed ? waitsOf(listed) : 0
   let views = [page, ...others]
   let held = (here: string) => views.some((v) => v.here == here)
@@ -1752,7 +1753,7 @@ let UNREAD = html(
 )
 
 // Add `lists`, the rows of the person's servers' lists that wait on them, to
-// the side's Updates badges (@yaks/platform/side-parts `Across`), and `app`
+// the side's Updates badges (@yaks/dashboard/places `Across`), and `app`
 // to the installed page's icon.
 let addWaiting = (lists: string | null, app = lists) => `
 ${
