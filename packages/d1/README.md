@@ -5,11 +5,16 @@ graph data in the D1 database supplied by the application, using the schema and
 write statements from [@yaks/sqlite](../sqlite/README.md). Reads and
 transactions are asynchronous.
 
-A **bundle** is one entity's components represented as a JSON object. A
-**batch** is a list of bundles applied in one transaction. D1's `batch()` API
-executes the SQL statements implementing those changes atomically. Application
-reads made before that call are outside the database transaction; see
-[The transaction](#the-transaction).
+## Terms
+
+This package stores [bundles](../graph/README.md#data-model), and applies a
+[batch](../graph/README.md#data-model) of them in one write.
+
+A **binding** is the D1 database object a Worker is handed. D1's `batch()` runs
+a list of SQL statements atomically, in one call to the binding. The **overlay**
+is the in-memory state of a transaction's pending writes, which its own reads
+see. Application reads made before the `batch()` call are outside the database
+transaction; see [The transaction](#the-transaction).
 
 For graph write phases and adapter responsibilities, see the
 [graph architecture](../graph/ARCHITECTURE.md).
@@ -26,11 +31,64 @@ deno add jsr:@yaks/d1 jsr:@yaks/graph jsr:@yaks/vocab
 D1 binding. It compiles queries, reads matching entities as bundles, and applies
 patches. The graph handles validation, plugins, and deletion policy.
 
-This Worker example assumes an existing D1 binding named `DB`. Its type is
-expressed using the package's structural interface; a Cloudflare `D1Database`
-satisfies that interface.
+This example writes and reads through a graph:
+
+```ts
+import { equal, throws } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { type D1Like, type D1Value, type Row, storage } from '@yaks/d1'
+import { textual } from '@yaks/sqlite/testing'
+
+// A local stand-in for a D1 binding, over SQLite in memory. Its `batch`
+// is not atomic; D1's is.
+let db = textual()
+type Stmt = {
+  bind: (...values: D1Value[]) => Stmt
+  all: <T>() => Promise<{ results: T[] }>
+}
+let stmt = (sql: string, params: D1Value[] = []): Stmt => ({
+  bind: (...values) => stmt(sql, values),
+  all: async <T>() => ({
+    results: db.run(sql, params as (string | number | null)[]) as T[],
+  }),
+})
+let binding: D1Like<Stmt> = {
+  prepare: (sql) => stmt(sql),
+  batch: (list) => Promise.all(list.map((s) => s.all<Row>())),
+}
+
+let vocab = loadVocab({
+  $defs: {
+    doc: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+  },
+})
+let store = storage(binding, vocab)
+await store.install()
+let g = graph({ storage: store, vocab })
+await g.apply([{ entity: { eid: 'b1' }, doc: { title: 'Dune' } }])
+equal((await g.read('.doc'))[0].doc, { title: 'Dune' })
+
+// Inside a transaction, reads see its pending writes. A throw discards them.
+await throws(() =>
+  store.tx(async (tx) => {
+    await tx.patch([{ entity: { eid: 'b1' }, doc: { title: 'Emma' } }])
+    equal((await tx.read('.doc'))[0].doc, { title: 'Emma' })
+    throw new Error('stop')
+  }), 'stop')
+equal((await g.read('.doc'))[0].doc, { title: 'Dune' })
+```
+
+In a Worker the binding is the D1 database. This example assumes an existing D1
+binding named `DB`. Its type is expressed using the package's structural
+interface; a Cloudflare `D1Database` satisfies that interface.
 
 ```ts ignore
+// Needs a Worker with a D1 database.
 import { graph } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { type D1Like, type Stmt, storage } from '@yaks/d1'
@@ -120,11 +178,46 @@ that make a read, a change and its write back one step across isolates. It meets
 [@yaks/secrets](../secrets)' vault by shape without importing it:
 
 ```ts
-import { d1Vault } from '@yaks/d1'
+import { equal } from '@yaks/testing'
+import { type D1Like, type D1Value, d1Vault, type Row } from '@yaks/d1'
+import { textual } from '@yaks/sqlite/testing'
 
-// let vault = d1Vault(env.DB, key) // a CryptoKey for AES-GCM
-// graph({ storage, vocab, plugins: [secrets(vault, write, vocab)] }) // @yaks/secrets
+// A local stand-in for a D1 binding, over SQLite in memory. Its `batch`
+// is not atomic; D1's is.
+let db = textual()
+type Stmt = {
+  bind: (...values: D1Value[]) => Stmt
+  all: <T>() => Promise<{ results: T[] }>
+}
+let stmt = (sql: string, params: D1Value[] = []): Stmt => ({
+  bind: (...values) => stmt(sql, values),
+  all: async <T>() => ({
+    results: db.run(sql, params as (string | number | null)[]) as T[],
+  }),
+})
+let binding: D1Like<Stmt> = {
+  prepare: (sql) => stmt(sql),
+  batch: (list) => Promise.all(list.map((s) => s.all<Row>())),
+}
+
+let key = await crypto.subtle.generateKey(
+  { name: 'AES-GCM', length: 256 },
+  false,
+  ['encrypt', 'decrypt'],
+)
+let vault = d1Vault(binding, key)
+
+await vault.seal('e1', { handle: 'h1', value: 'swordfish' })
+equal((await vault.read('e1'))?.value, 'swordfish')
+let [held] = db.run('select v from yak_vault where k = ?', ['e1'])
+equal(String(held.v).includes('swordfish'), false)
+
+await vault.drop('e1')
+equal(await vault.read('e1'), undefined)
 ```
+
+A graph uses the vault through the `secrets` plugin of
+[@yaks/secrets](../secrets/README.md).
 
 The database, its Time Travel history and its exports hold only ciphertext; the
 key is the caller's to keep. A lease stands for 30 seconds if its holder dies
