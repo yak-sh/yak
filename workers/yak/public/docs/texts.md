@@ -80,7 +80,8 @@ A text takes three things, written in one `apply` call:
   store derives its eid from `person`, so a person has one consent.
 - **The text: `text{}` + `doc{body}` + `deliver{to}`**, naming the person. The
   `deliver` component is what sends it. Leave `text` empty: the platform writes
-  the numbers it left from and went to once it is sent.
+  the numbers it left from and went to once it is sent. A text too long to go
+  whole is marked `text{cut}`.
 
 From the app's worker:
 
