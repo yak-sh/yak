@@ -161,7 +161,11 @@ test('the apex pages name one brand icon each for the tab and home screen', asyn
   )
   assertEquals(manifest.status, 200)
   let icons = JSON.parse(manifest.text).icons as { src: string }[]
-  assertEquals(icons.map((i) => i.src), ['/icon-512.png', '/icon-192.png'])
+  assertEquals(icons.map((i) => i.src), [
+    '/icon-512.png',
+    '/icon-192.png',
+    '/install-icons/icon-maskable.png',
+  ])
   assert(manifest.tags.includes('app:'), manifest.tags)
 })
 

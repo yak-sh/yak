@@ -16,6 +16,10 @@
   ChatGPT's upload is PNG-only and under 10 KB. Keep its download derived from
   this same drawing:
     rsvg-convert -w 256 -h 256 -f png connector.svg | magick png:- -strip -colors 48 PNG8:yaks-app.png
+
+  Android crops a maskable icon to its own shape and keeps only the middle
+  80%, so that one is the same yak drawn smaller on the same ground:
+    sed 's/x="46" y="46" width="420" height="420"/x="88" y="88" width="336" height="336"/' connector.svg | rsvg-convert -w 512 -h 512 -f png | magick png:- -strip -colors 128 PNG8:install-icons/icon-maskable.png
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"
   viewBox="0 0 512 512">
