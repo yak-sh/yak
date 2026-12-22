@@ -2,6 +2,7 @@ import { trashDoor } from './graph-trash.ts'
 // Directory decisions over rows in memory. App Stores stay behind their own
 // namespace, so a test of a route need not install the platform's Store.
 import {
+  answers,
   type Bundle,
   type Graph,
   graph,
@@ -9,7 +10,7 @@ import {
   type Storage,
 } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
-import { type Line, line, whole } from '@yaks/query'
+import { batch, bundles, type Line, line, whole } from '@yaks/query'
 import { secrets } from '@yaks/secrets'
 import { effects, type Handlers } from '@yaks/effects'
 import { sending } from '@yaks/mail'
@@ -215,11 +216,15 @@ export let rows = (
         )
       }
       if (url.pathname == '/query') {
+        // A line of several bundles is answered a set each, as the Store's
+        // own door answers it (@yaks/api `ask`).
+        let q = url.searchParams.get('q') ?? ''
+        let said = bundles(q)
         return Response.json(
-          await g.read(whole(url.searchParams.get('q') ?? '')),
-          {
-            headers,
-          },
+          said.length > 1
+            ? await answers(g, batch(said))
+            : await g.read(whole(q)),
+          { headers },
         )
       }
       if (url.pathname == '/apply' && req.method == 'POST') {
