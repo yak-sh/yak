@@ -78,6 +78,10 @@
 .Menu_Fold {
   position: relative;
 }
+/* A fold in a column is as wide as its trigger, not the column. */
+.Menu_Fold-fit {
+  width: fit-content;
+}
 .Menu_Fold[open] {
   z-index: var(--float, 100);
 }

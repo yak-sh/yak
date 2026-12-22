@@ -45,11 +45,11 @@ export let Snooze = (
     }, label)
   return h(
     Menu.Fold,
-    { className: 'Snooze' },
+    { mod: 'fit', className: 'Snooze' },
     h(Menu.Summary, null, 'Snooze'),
     h(
       Menu,
-      { mod: ['below', 'end'] },
+      { mod: 'below' },
       pick('later', SNOOZES.later),
       pick('tomorrow', SNOOZES.tomorrow),
       pick('week', SNOOZES.week),

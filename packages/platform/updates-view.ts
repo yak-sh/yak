@@ -675,7 +675,6 @@ export let card = (
         Fragment,
         null,
         action(at, u, actions),
-        snoozing(at, u),
         h(MoreMenu, {
           as: Card.Action,
           id: menu,
@@ -706,6 +705,7 @@ export let card = (
       : u.needs
       ? question(at, u, actions)
       : notice(at, u, actions),
+    snoozing(at, u),
     h('output', {
       className: 'Update_Status',
       'data-inbox-status': '',
