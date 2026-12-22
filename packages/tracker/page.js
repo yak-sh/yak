@@ -280,12 +280,29 @@
   // The page's own fetch, from before the wrapper below.
   let plain = globalThis.fetch
 
-  // Whether the file is there, asked of the server and not the cache. Only the
-  // answer's status is waited for; its body is let go.
-  let answers = (url) =>
+  // What refused a file asked for again: its status, and the headers that say
+  // who answered. Cloudflare's edge, a proxy or an extension can refuse a file
+  // before any Worker sees the request, and then only the page saw the answer.
+  let SAYS = ['server', 'cf-ray', 'cf-mitigated', 'content-type', 'via']
+  let refusal = (r) => ({
+    status: r.status,
+    ...r.redirected ? { redirected: r.url } : {},
+    ...Object.fromEntries(
+      SAYS.flatMap((name) => {
+        let value = r.headers.get(name)
+        return value == null ? [] : [[name, value.slice(0, 200)]]
+      }),
+    ),
+    userAgent: navigator.userAgent,
+  })
+
+  // The refusal of a file that is not there, or null where it is, asked of the
+  // server and not the cache. Only the answer's head is waited for; its body is
+  // let go.
+  let gone = (url) =>
     plain(url, { cache: 'no-store' }).then((r) => {
       r.body?.cancel()
-      return r.ok || r.headers.has('x-yak-filed')
+      return r.ok || r.headers.has('x-yak-filed') ? null : refusal(r)
     })
 
   // A load can fail with the file in place: Safari stops every load of a page
@@ -301,10 +318,11 @@
   // A module's miss says only that its graph did not load: the entry, or any
   // file it imports. So the graph is asked for again, the entry and then each
   // file of this origin it imports by address, and the answer is the first
-  // file the server refuses, or null when every one answers. A bare name
-  // resolves through the page's import map, which only the browser reads. An
-  // address on a scheme no browser loads a module from, as `node:fs` is, is
-  // refused without asking: a bundle that kept one is dead in every browser.
+  // file the server refuses, with its answer, or null when every one is there.
+  // A bare name resolves through the page's import map, which only the browser
+  // reads. An address on a scheme no browser loads a module from, as `node:fs`
+  // is, is refused without asking: a bundle that kept one is dead in every
+  // browser.
   let IMPORTS =
     /(?:^|[;\s}])(?:import|export)\s*(?:[\w$*{}\s,]+from\s*)?['"]([^'"\n]+)['"]/g
   let GRAPH = 32
@@ -323,11 +341,11 @@
     let r = await plain(url.href, { cache: 'no-store' })
     if (!r.ok) {
       r.body?.cancel()
-      return url
+      return { url, answer: refusal(r) }
     }
     for (let [, name] of (await r.text()).matchAll(IMPORTS)) {
       let dead = unloadable(name)
-      if (dead) return dead
+      if (dead) return { url: dead }
       if (!/^\.{0,2}\//.test(name)) continue
       let next
       try {
@@ -452,24 +470,29 @@
       if (load?.passing) return
       // A module names its entry, and `url` the file that was refused: the
       // entry loads it, and whoever fixes the break needs both.
-      let miss = (url = src) =>
-        broke({
+      let miss = (url = src, answer) => {
+        let cause = [
+          load && 'Resource load: ' + JSON.stringify(load),
+          answer && 'Asked again: ' + JSON.stringify(answer),
+        ].filter(Boolean).join('\n')
+        return broke({
           message: `failed to load ${el.tagName.toLowerCase()}${
             src ? ` ${src}` : ''
           }`,
           url: url || location.href,
-          cause: load ? 'Resource load: ' + JSON.stringify(load) : undefined,
+          cause: cause || undefined,
           mechanism: 'onerror',
         })
+      }
       if (!where || unasked()) return miss()
       if (module(el)) {
         return refused(where).then(
-          (url) => url ? miss(url.href) : sorry(),
+          (no) => no ? miss(no.url.href, no.answer) : sorry(),
           sorry,
         )
       }
-      return answers(where.href).then(
-        (there) => there ? sorry() : miss(),
+      return gone(where.href).then(
+        (answer) => answer ? miss(src, answer) : sorry(),
         sorry,
       )
     }

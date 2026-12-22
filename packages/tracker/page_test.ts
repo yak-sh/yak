@@ -417,6 +417,32 @@ test('a module whose entry is refused is reported', async () =>
     said: [`failed to load script ${entry}`],
   }))
 
+test('a refused file is reported with the answer that refused it', async () => {
+  let refused = () =>
+    Promise.resolve(
+      new Response('blocked', {
+        status: 403,
+        headers: {
+          server: 'cloudflare',
+          'cf-ray': 'a6e29997cd2c10de-MIA',
+          'content-type': 'text/html',
+        },
+      }),
+    )
+  let asked = 'Asked again: ' + JSON.stringify({
+    status: 403,
+    server: 'cloudflare',
+    'cf-ray': 'a6e29997cd2c10de-MIA',
+    'content-type': 'text/html',
+    userAgent: 'Test Browser/1.0',
+  })
+  let p = page({ [entry]: refused(), [file]: refused() })
+  let script = { tagName: 'SCRIPT', type: 'module', src: entry }
+  await p.heard.get('error')!({ target: script })
+  await p.heard.get('error')!({ target: link })
+  equal((await p.bodies()).map((b) => b.cause), [asked, asked])
+})
+
 test('a module that cannot be asked about is not reported', async () =>
   equal(await module({}), { asked: [entry], said: [] }))
 
