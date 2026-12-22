@@ -22,6 +22,24 @@
   padding: .5rem .75rem;
   overflow-wrap: anywhere;
 }
+.Toast_Item-big {
+  color: var(--accent);
+  font-size: 1.15em;
+}
+.Toast_Item-gain {
+  color: var(--rarity, var(--number));
+}
+.Toast_Item-special {
+  color: var(--special);
+  font-size: 1.2em;
+  box-shadow: 0 0 0 2px var(--special),
+    0 0 24px color-mix(in srgb, var(--special) 70%, transparent);
+}
+.Toast_Item-harm {
+  color: var(--negative);
+  font-size: 1.15em;
+  box-shadow: 0 0 0 2px var(--negative);
+}
 @media print {
   .Toast {
     display: none;

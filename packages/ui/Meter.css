@@ -27,6 +27,30 @@
   inline-size: calc(var(--value) * 100%);
   border-radius: inherit;
   background: var(--meter-fill);
+  transition: inline-size var(--motion) var(--ease-out);
+}
+/* Worded: a taller track, as wide as its place, with its words over the fill
+   in a row in the middle. */
+.Meter-worded {
+  --meter-tall: 1.15rem;
+  display: block;
+  overflow: hidden;
+  inline-size: auto;
+  block-size: var(--meter-tall);
+}
+.Meter > .Meter_Label {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: .45rem;
+  padding-inline: .6rem;
+  font-size: calc(var(--meter-tall) * .7);
+  line-height: var(--meter-tall);
+  text-align: center;
+  color: var(--meter-label, var(--text));
+  text-shadow: var(--meter-lift, 0 0 .2em var(--card));
+  white-space: nowrap;
 }
 /* Past the mark: the fill keeps its colour to the mark, then turns. */
 .Meter-over::before {

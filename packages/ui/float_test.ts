@@ -222,7 +222,9 @@ let hovered = async (html?: string) => {
   let time = clock()
   let shown = () => document.querySelector('[role=tooltip]')
   let fire = (node: Element, type: string, props = {}) =>
-    node.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), props))
+    node.dispatchEvent(
+      Object.assign(new Event(type, { bubbles: true }), props),
+    )
   let mouse = (
     type: string,
     node: Element = button,
@@ -310,7 +312,9 @@ test('an opened popover dismisses the trigger tooltip until the mouse returns', 
 })
 
 test("an icon button's label opens a kit tooltip in its shadow root", async () => {
-  let { document, Event } = documentOf('<button></button><div id="side"></div>')
+  let { document, Event } = documentOf(
+    '<button></button><div id="side"></div>',
+  )
   let side = document.querySelector('#side')!.attachShadow({ mode: 'open' })
   side.innerHTML = `<section style="overflow:auto">${
     renderToStaticMarkup(h(IconButton, { of: ellipsis, label: 'More' }))
@@ -348,4 +352,71 @@ test('focus a press gave shows no tip; focus the keyboard moves does', async () 
   }
   assertEquals(await tipped('pointerdown', 'focusin'), false)
   assertEquals(await tipped('keydown', 'focusin'), true)
+})
+
+// Things pressed to act, as a game's tiles are: `--tip-press` set on each.
+let pressable = () => {
+  let { document, button, Event } = documentOf(
+    '<button data-tip="Sweep" data-tip-key="2" data-tip-says="Hits all."></button>',
+  )
+  button.style.setProperty('--tip-press', 'act')
+  Object.defineProperty(document, 'defaultView', {
+    value: Object.assign(new EventTarget(), {
+      getComputedStyle: () => button.style,
+    }),
+  })
+  let time = clock()
+  tips(document, time)
+  // Whether the event was let through.
+  let fire = (type: string, pointerType: string) =>
+    button.dispatchEvent(
+      Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+        pointerType,
+        clientX: 20,
+        clientY: 30,
+      }),
+    )
+  let shown = () => document.querySelector('[role=tooltip]')
+  return { button, time, fire, shown }
+}
+
+test('a held thing shows its tip and that press is no tap', async () => {
+  let { time, fire, shown } = pressable()
+  fire('pointerdown', 'touch')
+  await time.advance(450)
+  await time.advance(0)
+  assertEquals(shown()?.querySelector('.Tip_Name')?.textContent, 'Sweep')
+  assertEquals(shown()?.querySelector('.Keycap')?.textContent, '2')
+  assertEquals(shown()?.querySelector('.Tip_Says')?.textContent, 'Hits all.')
+  fire('pointerup', 'touch')
+  assertEquals(fire('click', 'touch'), false)
+  await time.advance(1200)
+  assertEquals(shown(), null)
+  fire('pointerdown', 'touch')
+  fire('pointerup', 'touch')
+  assertEquals(fire('click', 'touch'), true)
+})
+
+test('a mouse press puts the tip of a thing pressed to act away', async () => {
+  let { time, fire, shown } = pressable()
+  fire('pointerover', 'mouse')
+  await time.advance(300)
+  assertEquals(!!shown(), true)
+  fire('pointerdown', 'mouse')
+  assertEquals(shown(), null)
+})
+
+test('a tip shows the card its thing asks for in place of its words', async () => {
+  let { document, button, Event } = documentOf()
+  let card = document.createElement('div')
+  card.textContent = 'Worn: a dull blade'
+  document.body.addEventListener('tipcard', (e) => {
+    ;(e as CustomEvent<{ card?: Node }>).detail.card = card
+  })
+  tips(document)
+  button.dispatchEvent(new Event('focusin', { bubbles: true }))
+  await settled()
+  let tip = document.querySelector('[role=tooltip]')!
+  assertEquals(tip.textContent, 'Worn: a dull blade')
+  assertEquals(tip.classList.contains('Tip-card'), true)
 })

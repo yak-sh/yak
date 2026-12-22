@@ -1,46 +1,15 @@
-/* A panel (panel.ts): a sheet over the glass, the world dimmed behind it, its
-   title and close button over a body its owner draws, which scrolls when it
-   is long. On a phone held upright it rises from the bottom, where the thumbs
-   are; otherwise it stands in the middle. It keeps inside the safe areas.
+/* The vale's paint on the kit's panel (@yaks/ui Panel, drawn by panel.ts), and
+   what only the game lays out: the body each owner draws into, which scrolls,
+   and the hero's vitals kept beside their sheet. */
+.Panel_Mount {
+  display: contents;
+}
 
-   A sheet keeps its place and size while it is open, whatever is picked or
-   shown in it: it is as wide as its body says (a body sizes itself against
-   the panel's room with container units, cqw and cqh, never by what is in
-   it), and `--tall` tall, or as tall as there is room for. A panel whose
-   body is one size whatever happens in it sets `--tall` to `auto` (hud.ts
-   `SHEETS`), and is as tall as its body.
-
-   A panel with tabs (panel.ts `book`) wears them in its head in place of a
-   title. The selected tab joins the sheet body; a dot marks unseen things.
-   It keeps one width whichever shows. Narrow sheets show only the glyph on
-   tabs other than the one showing. */
 .Panel {
-  --tall: 40rem;
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center;
-  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
   background: var(--scrim);
-  pointer-events: auto;
-  container: panel / size;
-
-  &[hidden] {
-    display: none;
-  }
 }
 
 .Panel_Sheet {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  width: fit-content;
-  min-width: min(18rem, 100%);
-  max-width: 100%;
-  height: var(--tall);
-  max-height: 100%;
-  overflow: hidden;
   border: 3px solid var(--deep);
   border-radius: var(--radius-big);
   background: var(--paper);
@@ -57,26 +26,8 @@
 }
 
 .Panel_Head {
-  display: flex;
-  align-items: center;
-  gap: var(--gap);
-  min-height: 3.25rem;
-  padding: 0.35rem 0.6rem 0.35rem 1rem;
   border-bottom: 2px solid var(--rim);
   background: var(--well);
-}
-
-.Panel_Title {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--gap);
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: 1.15rem;
-  color: var(--deep);
-  white-space: nowrap;
 }
 
 /* A word beside the title, in small: the xp to the next level. */
@@ -86,11 +37,6 @@
   font-weight: 400;
   color: var(--faint);
   text-overflow: ellipsis;
-}
-
-/* A sheet with tabs keeps one size whichever tab shows. */
-.Panel-tabs .Panel_Sheet {
-  width: min(64rem, 100%);
 }
 
 /* Keep the hero's vitals beside their sheet on a wide glass, and above it
@@ -106,47 +52,15 @@
   }
 }
 
-/* A sheet with tabs wears them along the foot of its head (Tabs, in the
-   skin), the head's own rule running on under the close button; the tab
-   showing opens into the sheet. A narrow sheet shows only the glyph of a tab
-   that is not showing, a phone's only glyphs, so every tab fits beside the
-   close button, and a touched one no keys. */
+/* The head's own rule runs on under the close button, the tab showing opening
+   into the sheet (Tabs, in the skin). */
 .Panel-tabs .Panel_Head {
-  align-items: end;
-  gap: 0.35rem;
-  padding: 0.4rem 0.6rem 0;
   border-bottom: 0;
   box-shadow: inset 0 -2px 0 var(--rim);
 }
 
 .Panel-tabs .Panel_Body > * {
   width: auto;
-}
-
-.Panel_Tabs {
-  flex: 1;
-}
-
-.Panel-tabs .Panel_Close {
-  align-self: center;
-}
-
-@container panel (width < 42rem) {
-  .Panel_Tabs .Tabs_Tab:not(.Tabs_Tab-on) > :is(.Panel_TabLabel, .ValeKeycap) {
-    display: none;
-  }
-}
-
-@container panel (width < 30rem) {
-  .Panel_Tabs .Tabs_Tab > :is(.Panel_TabLabel, .ValeKeycap) {
-    display: none;
-  }
-}
-
-@media (pointer: coarse) {
-  .Panel_Tabs .ValeKeycap {
-    display: none;
-  }
 }
 
 /* Where a scrollbar takes room, its room is kept whether or not the body is
@@ -165,44 +79,10 @@
 
   /* A meter on a sheet reads in ink, with no shadow to lift it off the
      world. */
-  & .ValeMeter {
-    --label: var(--ink);
-    --lift: none;
+  & .Meter {
+    --meter-label: var(--ink);
+    --meter-lift: none;
   }
-}
-
-@media (orientation: portrait) and (pointer: coarse) {
-  .Panel {
-    place-items: end stretch;
-  }
-
-  .Panel_Sheet {
-    width: 100%;
-    max-height: 90%;
-  }
-}
-
-.Panel_Subtitle {
-  flex: none;
-  flex-wrap: wrap;
-  padding: 0.5rem 1rem;
-  white-space: normal;
-}
-
-.Panel_Content {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-.Panel_Native {
-  flex: 1;
-  min-height: 0;
 }
 
 .Panel_Native > .Panel_Body {

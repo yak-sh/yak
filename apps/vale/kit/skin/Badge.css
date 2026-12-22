@@ -1,0 +1,18 @@
+/* A moss pill of small words beside a name; calling, gold. */
+.Badge-label {
+  flex: none;
+  box-sizing: content-box;
+  min-width: 0;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--round);
+  background: var(--deep);
+  color: var(--paper);
+  font-size: 0.8rem;
+  font-weight: inherit;
+  line-height: 1.35;
+}
+
+.Badge-call {
+  background: var(--gold);
+  color: var(--ink);
+}

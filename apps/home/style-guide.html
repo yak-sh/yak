@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <base href="https://yaks.app/">
-    <meta name="yak-drawing" content="b39684a199">
+    <meta name="yak-drawing" content="7b726e8dc0">
     <meta charSet="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" as="image"
@@ -575,6 +575,16 @@ Check changes against the tests, and say which test catches each one.
                   <div
                     class="Gallery_Stage"><button type="button" class="Badge">2 errors</button></div>
                 </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption class="Gallery_Caption">Badge-label</figcaption>
+                  <div
+                    class="Gallery_Stage"><span class="Badge Badge-label">Level 5</span></div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption class="Gallery_Caption">Badge-call</figcaption>
+                  <div
+                    class="Gallery_Stage"><span class="Badge Badge-label Badge-call">Level 5 · 2 points</span></div>
+                </figure>
               </div>
             </section>
             <section id="Stamp" data-skin="kit" class="Catalog_Entry">
@@ -906,6 +916,17 @@ Check changes against the tests, and say which test catches each one.
                   <div
                     class="Gallery_Stage"><span role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.25" aria-valuetext="25%" style="--value:0.25;--mark:0;--width:10;--meter-fill:var(--positive)" class="Meter"><span class="Meter_Fill">██▌</span><span class="Meter_Rest">·······</span></span></div>
                 </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption class="Gallery_Caption">Meter-worded</figcaption>
+                  <div
+                    class="Gallery_Stage"><span role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72" style="--value:0.72;--mark:0;--width:16" class="Meter Meter-worded"><span class="Meter_Fill">███████████▌</span><span class="Meter_Rest">····</span> <span class="Meter_Label">Health 72/100</span></span></div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">Meter-worded, words of its own</figcaption>
+                  <div
+                    class="Gallery_Stage"><span role="meter" aria-label="Garden toad" aria-valuemin="0" aria-valuemax="48" aria-valuenow="31" style="--value:0.6458333333333334;--mark:0;--width:16" class="Meter Meter-worded"><span class="Meter_Fill">██████████▍</span><span class="Meter_Rest">·····</span> <span class="Meter_Label">Garden toad, 7</span></span></div>
+                </figure>
               </div>
             </section>
             <section id="Chart" data-skin="kit" class="Catalog_Entry">
@@ -968,6 +989,14 @@ Check changes against the tests, and say which test catches each one.
                   <div class="Gallery_Stage">
                     <div
                       class="Surface_Raised Tip">Sep 29th, 2026, 7:12 PM</div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">Tip with a key, a note and what it does</figcaption>
+                  <div class="Gallery_Stage">
+                    <div
+                      class="Surface_Raised Tip"><div class="Tip_Head"><b class="Tip_Name">Sweeping blow</b><kbd class="Keycap">2</kbd></div><small class="Tip_Note">Ready in 6s</small><p class="Tip_Says">Hits every foe within reach.</p></div>
                   </div>
                 </figure>
                 <figure class="Gallery_Figure">
@@ -1775,6 +1804,48 @@ Check changes against the tests, and say which test catches each one.
                       aria-relevant="additions" class="Toast Toast-inline">
                       <div
                         class="Surface_Raised Toast_Item">Changes saved.</div>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption class="Gallery_Caption">A moment</figcaption>
+                  <div class="Gallery_Stage">
+                    <div role="status" aria-atomic="false"
+                      aria-relevant="additions" class="Toast Toast-inline">
+                      <div
+                        class="Surface_Raised Toast_Item Toast_Item-big">Level 5 reached.</div>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">Something gained</figcaption>
+                  <div class="Gallery_Stage">
+                    <div role="status" aria-atomic="false"
+                      aria-relevant="additions" class="Toast Toast-inline">
+                      <div
+                        class="Surface_Raised Toast_Item Toast_Item-gain">Boar tusk ×2</div>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">Something rare</figcaption>
+                  <div class="Gallery_Stage">
+                    <div role="status" aria-atomic="false"
+                      aria-relevant="additions" class="Toast Toast-inline">
+                      <div
+                        class="Surface_Raised Toast_Item Toast_Item-special">Legendary: Ember blade</div>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption class="Gallery_Caption">Harm</figcaption>
+                  <div class="Gallery_Stage">
+                    <div role="status" aria-atomic="false"
+                      aria-relevant="additions" class="Toast Toast-inline">
+                      <div
+                        class="Surface_Raised Toast_Item Toast_Item-harm">You fainted.</div>
                     </div>
                   </div>
                 </figure>

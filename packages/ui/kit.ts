@@ -59,6 +59,9 @@ import * as id from './Id.ts'
 import * as index from './Index.ts'
 import * as menu from './Menu.ts'
 import * as meter from './Meter.ts'
+import * as keycap from './Keycap.ts'
+import * as panel from './Panel.ts'
+import * as recording from './Recording.ts'
 import * as metrics from './Metrics.ts'
 import * as more from './More.ts'
 import * as loading from './Loading.ts'
@@ -158,6 +161,8 @@ let modules = {
     Match: match,
     Value: value,
     Meter: meter,
+    Keycap: keycap,
+    Recording: recording,
     Shares: shares,
     Spark: spark,
     Chart: chart,
@@ -242,6 +247,8 @@ let modules = {
     Catalog: catalog,
     Gallery: gallery,
     Cards: cards,
+    // After what it is drawn with (Head, Body, Button, Tabs), over their rules.
+    Panel: panel,
   },
 }
 

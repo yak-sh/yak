@@ -5,11 +5,10 @@
 // or a slider. The tray's last button opens it, and so does Escape when
 // nothing else is open.
 import { type ComponentChildren, h } from 'preact'
-import { Button, Pairs, Rows, Section, Tile } from '@yaks/ui'
+import { Button, Keycap, Pairs, Rows, Section, Tile } from '@yaks/ui'
 import { type Glyph, glyph } from './glyphs.ts'
 import { SHEETS } from './hud.ts'
 import { type Action, keysOf } from './input.ts'
-import { ValeKeycap } from './kit/ValeKeycap.ts'
 import { cap, type Page } from './panel.ts'
 import { VOXEL, VOXELS } from './terrain.ts'
 import { mark, picture } from './tile.ts'
@@ -86,7 +85,7 @@ let pairs = (rows: [Keys, string][]) =>
         { key: `${k}` },
         typeof k == 'string'
           ? k
-          : k.map((keycap) => h(ValeKeycap, { key: keycap, keycap })),
+          : k.map((keycap) => h(Keycap, { key: keycap }, keycap)),
       ),
       h(Pairs.Value, { key: `${k}:does` }, what),
     ]),

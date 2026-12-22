@@ -22,6 +22,7 @@
     "./lightbox": "./lightbox.ts",
     "./lightbox-browser": "./lightbox-browser.ts",
     "./keys": "./keys.ts",
+    "./panel": "./panel.ts",
     "./edit-keys": "./edit-keys.ts",
     "./save": "./save-browser.ts",
     "./sort": "./sort-browser.ts",
@@ -108,6 +109,9 @@
       "browser"
     ],
     "./keys": [
+      "browser"
+    ],
+    "./panel": [
       "browser"
     ],
     "./edit-keys": [

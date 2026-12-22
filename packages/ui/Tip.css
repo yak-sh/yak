@@ -6,7 +6,8 @@
   inline-size: fit-content;
   max-inline-size: min(
     36rem,
-    var(--float-space-right, calc(var(--float-viewport-width, 100vw) - 12px))
+    var(--float-space-right,
+    var(--float-space-left, calc(var(--float-viewport-width, 100vw) - 12px)))
   );
   white-space: normal;
   overflow-wrap: anywhere;
@@ -23,4 +24,25 @@
   inset: auto;
   margin: 0;
   max-block-size: none;
+}
+/* More than a name: the name and its key, a note, and what it does. */
+.Tip_Head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+}
+.Tip_Note {
+  display: block;
+  color: var(--caution);
+}
+.Tip_Says {
+  margin: 0;
+  color: var(--muted);
+}
+/* No keyboard to press the key on. */
+@media (pointer: coarse) {
+  .Tip_Head > .Keycap {
+    display: none;
+  }
 }

@@ -2,7 +2,7 @@
 // selection lives in the page graph; the guide omits every work action.
 import { type ComponentChildren, h, render } from 'preact'
 import { computed, type ReadonlySignal, signal } from '@preact/signals'
-import { Button, Rows, Section, Tabs, Tile } from '@yaks/ui'
+import { Button, Rows, Section, Tabs, Tile, tipProps } from '@yaks/ui'
 import {
   able,
   have,
@@ -45,7 +45,7 @@ import type { Held } from './rules.ts'
 import { icon } from './sprites.ts'
 import type { Sheet } from './play.ts'
 import { hint, mark, part, picture as plate } from './tile.ts'
-import { cards, tipProps } from './tip.ts'
+import { cards } from './tip.ts'
 import { type Craft, least, tradeNeed, TRADES, type Trades } from './trades.ts'
 import { madeBy, MOST, upgradeOf } from './upgrade.ts'
 import type { Job } from './work.ts'

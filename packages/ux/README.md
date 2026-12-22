@@ -51,6 +51,8 @@ never into the one screen that needs it first.
 | one choice among several, walked by key and found by typing           | `selecting` (`@yaks/ux/select`) over @yaks/ui `Select`                      |
 | keys walking the page, and Escape closing the front layer             | `walk` and `keymap` (`@yaks/ux/keys`)                                       |
 | Escape closing a layer no kit part draws (a server's, a frame's)      | `layer` (`@yaks/ux/keys`); a kit part's own `onCancel`                      |
+| a sheet over the page, its tabs, close button, backdrop and Escape    | `PanelSheet` (`@yaks/ux/panel`) over @yaks/ui `Panel`                       |
+| keys that open and fold panels, and a key written on a cap            | `panelKeys` and `cap` (`@yaks/ux/panel`)                                    |
 | files dropped, picked or pasted, uploaded with resume                 | `bindUploads` (`@yaks/ux/upload`)                                           |
 | files a box takes, each kept by the host and linked in its words      | `useAttaching`, `useTaking` (`@yaks/ux/attaching`)                          |
 | a form's button showing the send it is waiting on                     | `@yaks/ux/sending`                                                          |

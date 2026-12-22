@@ -79,7 +79,7 @@
 
   /* A panel takes the glass: while one is open the scene's controls hide,
      except the hero's vitals beside their own sheet. */
-  &:has(> .Panel:not([hidden])) > :not(.Panel, .Hud_Layer, .Tip) {
+  &:has(> .Panel:not([hidden])) > :not(.Panel, .Hud_Layer) {
     visibility: hidden;
   }
 
@@ -133,7 +133,7 @@
 
 /* A key's cap at the corner of the button it presses, only where there is a
    keyboard to press it on. */
-:is(.ValeOrb, .Pad, .Hud_Rose, .Vitals) > .ValeKeycap {
+:is(.ValeOrb, .Pad, .Hud_Rose, .Vitals) > .Keycap {
   position: absolute;
   right: -0.25rem;
   bottom: -0.25rem;
@@ -141,7 +141,7 @@
 }
 
 @media (pointer: coarse) {
-  :is(.ValeOrb, .Pad, .Hud_Rose, .Vitals) > .ValeKeycap {
+  :is(.ValeOrb, .Pad, .Hud_Rose, .Vitals) > .Keycap {
     display: none;
   }
 }
@@ -157,7 +157,7 @@
   }
 }
 
-/* The toasts, newest last (kit/ValeToast.ts): each comes up into its place,
+/* The toasts, newest last (@yaks/ui Toast): each comes up into its place,
    and rises as it fades away. */
 .Hud_Toasts {
   display: flex;

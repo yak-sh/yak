@@ -1,0 +1,28 @@
+/* A rounded fill with its words over it, lifted off the fill by a shadow. Its
+   caller may set how tall it is (`--meter-tall`), its fill for a meaning of its
+   own (`--meter-fill`), and its words' colour and lift for what lies behind it
+   (`--meter-label`, `--meter-lift`). */
+.Meter-worded {
+  --meter-fill: var(--hp);
+  --meter-label: var(--book-cream);
+  --meter-lift: var(--text-shadow);
+  border: 0;
+  border-radius: var(--round);
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+.Meter-worded::before {
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--ink) 12%, transparent),
+    inset 0 2px 0 color-mix(in srgb, var(--paper) 35%, transparent);
+}
+
+.Meter-experience {
+  --meter-fill: var(--xp);
+  --meter-tall: 1.1rem;
+  --meter-label: var(--ink);
+  --meter-lift: 0 1px 0 color-mix(in srgb, var(--paper) 50%, transparent);
+}
+
+.Meter-danger {
+  --meter-fill: var(--ember);
+}

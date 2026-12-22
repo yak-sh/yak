@@ -1,13 +1,10 @@
 // Character stats and a live portrait stay beside the appearance editor.
 // Mount once so frames and panel navigation preserve the canvas and draft.
 import { h, render } from 'preact'
-import { Button, Section } from '@yaks/ui'
+import { Badge, Button, Keycap, Meter, Section } from '@yaks/ui'
 import { ABILITIES } from './abilities.ts'
 import { LINES, numbers, sheetStats, stat, stats } from './compare.ts'
 import type { Dress } from './figures.ts'
-import { ValeBadge } from './kit/ValeBadge.ts'
-import { ValeKeycap } from './kit/ValeKeycap.ts'
-import { ValeMeter } from './kit/ValeMeter.ts'
 import { fields, type Look, lookOf, picks } from './make.ts'
 import type { Page } from './panel.ts'
 import type { Sheet } from './play.ts'
@@ -31,15 +28,15 @@ export let experience = (s: { lvl: number; xp: number }) => {
   let from = need(s.lvl), to = need(s.lvl + 1)
   return s.lvl == TOP
     ? h(
-      ValeMeter,
-      { label: 'XP', value: 1, max: 1, tone: 'experience' },
+      Meter,
+      { label: 'XP', value: 1, max: 1, mod: 'experience' },
       'Max level',
     )
-    : h(ValeMeter, {
+    : h(Meter, {
       label: 'XP',
       value: s.xp - from,
       max: to - from,
-      tone: 'experience',
+      mod: 'experience',
     })
 }
 
@@ -67,7 +64,7 @@ let fights = (s: Sheet) => {
           ? [
             stat(
               ABILITIES[id].icon,
-              h(ValeKeycap, { keycap: String(i + 1) }),
+              h(Keycap, {}, String(i + 1)),
               ' ',
               ABILITIES[id].name,
             ),
@@ -99,7 +96,7 @@ let page = (s?: Sheet) =>
             class: 'Character_Face',
             'aria-label': 'Your portrait',
           }),
-          s && h(ValeBadge, {}, `Level ${s.lvl}`),
+          s && h(Badge, { mod: 'label' }, `Level ${s.lvl}`),
         ),
         s && who(s),
       ),

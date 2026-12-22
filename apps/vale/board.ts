@@ -6,10 +6,9 @@
 // be forgotten, free, to spend the points again. K or the tray's sparkles
 // opens it. It is written again only when what it shows changed.
 import { h } from 'preact'
-import { Body, Button, Rows, Section, Tile } from '@yaks/ui'
+import { Badge, Body, Button, Rows, Section, Tile } from '@yaks/ui'
 import { ABILITIES, OFF } from './abilities.ts'
 import { glyph } from './glyphs.ts'
-import { ValeBadge } from './kit/ValeBadge.ts'
 import type { Page } from './panel.ts'
 import type { Frame, Sheet } from './play.ts'
 import { canLearn, DISCIPLINES, SKILLS } from './skills.ts'
@@ -138,8 +137,8 @@ export let board = (panel: Page, acts: Learning) => {
         'div',
         { class: 'Pack Board' },
         h(
-          ValeBadge,
-          { class: 'Board_Points', calling: s.points > 0 },
+          Badge,
+          { class: 'Board_Points', mod: ['label', s.points > 0 && 'call'] },
           `✦ ${s.points} to spend`,
         ),
         COLS.map((c) =>

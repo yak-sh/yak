@@ -3,19 +3,11 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { print } from '@yaks/tui/print'
-import { Cards, Grid, Guide, parts, sheet, stylesheet } from '@yaks/ui'
+import { Cards, Grid, Guide, parts, sheet, stylesheet, Toast } from '@yaks/ui'
 import { Grid as BareGrid } from '@yaks/ui/parts'
 import { h } from 'preact'
 import { render } from 'preact-render-to-string'
-import {
-  composition,
-  kit,
-  ValeCompass,
-  ValeKeycap,
-  ValeMeter,
-  ValeOrb,
-  ValeToast,
-} from './ui-kit.ts'
+import { composition, kit, ValeCompass, ValeOrb } from './ui-kit.ts'
 
 // deno-lint-ignore no-control-regex -- read the terminal painter's words
 let plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')
@@ -41,7 +33,7 @@ test('Vale composition puts the theme before kit and skin fallback assets', asyn
   for (let text of originals) {
     assert(css.includes(text.slice(text.lastIndexOf('}') - 20)))
   }
-  assert(css.indexOf('--bg:') < css.indexOf('.ValeMeter {'))
+  assert(css.indexOf('--bg:') < css.indexOf('.ValeOrb {'))
   assert(css.includes('var(--book-round)'))
   assert(css.includes('.Dot {')) // a base part that the skin does not replace
   assert(css.includes('.ValeCompass_Mark'))
@@ -79,10 +71,6 @@ test('Vale semantic colours in the terminal resolve the current browser tokens',
 test('Vale specimens carry browser content and paint in the terminal', () => {
   let dress = sheet(composition)
   let expected = {
-    ValeMeter: ['Health', 'Experience'],
-    ValeKeycap: ['M', 'Shift + Enter'],
-    ValeToast: ['trail', 'Level 5', 'Boar tusk', 'Legendary!', 'fainted'],
-    ValeBadge: ['Level 5'],
     ValeOrb: ['⌖', 'J', 'P', '♧'],
     ValeCompass: ['N', 'E'],
   }
@@ -96,19 +84,8 @@ test('Vale specimens carry browser content and paint in the terminal', () => {
       assert(terminal.includes(word), `${name}: terminal ${word}`)
     }
   }
-  let toast = print(h(ValeToast, { tone: 'special' }, 'Found'), 40, dress)
+  let toast = print(h(Toast.Item, { mod: 'special' }, 'Found'), 40, dress)
   assert(toast.includes(fg(composition.theme.colors.special)))
-  assert(render(h(ValeKeycap, { keycap: '<Esc>' })).includes('&lt;Esc>'))
-})
-
-test('a meter clamps supplied values without dropping its accessible numbers', () => {
-  let html = render(h(ValeMeter, { label: 'Health', value: 200, max: 100 }))
-  assert(html.includes('aria-valuenow="100"'))
-  assert(html.includes('--k:1'))
-  assert(html.includes('Health 100/100'))
-  let empty = render(h(ValeMeter, { label: 'Health', value: NaN, max: 0 }))
-  assert(empty.includes('--k:0'))
-  assert(empty.includes('Health 0/0'))
 })
 
 test('orb and compass display supplied meaning without game or input state', () => {

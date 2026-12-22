@@ -1,4 +1,4 @@
-/* The creature being fought: one slim meter of its health (kit/ValeMeter.ts),
+/* The creature being fought: one slim meter of its health (meter.ts),
    its name and level at its start and its health at its end. A boss's fill
    is char, and one far above the hero fills red, its skull on paper. */
 .Foe {
@@ -12,8 +12,8 @@
     display: none;
   }
 
-  & .ValeMeter {
-    --tall: 1.4rem;
+  & .Meter {
+    --meter-tall: 1.4rem;
   }
 
   & .Foe_Name {
@@ -37,13 +37,13 @@
   }
 }
 
-.Foe-boss .ValeMeter {
-  --fill: var(--char);
+.Foe-boss .Meter {
+  --meter-fill: var(--char);
 }
 
 .Foe-danger {
-  & .ValeMeter {
-    --fill: var(--hp);
+  & .Meter {
+    --meter-fill: var(--hp);
   }
 
   & .Foe_Level {

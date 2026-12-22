@@ -1,8 +1,7 @@
 // The song-take editor is controlled by graph rows and emits the output id to
 // choose. No player or choice state belongs in this rendering.
 import { h } from 'preact'
-import { Button, Head, Panes, Rows, Tile } from '@yaks/ui'
-import { ValeRecording } from './ui-kit.ts'
+import { Button, Head, Panes, Recording, Rows, Tile } from '@yaks/ui'
 import type { Song } from './music_takes.ts'
 
 let dates = new Intl.DateTimeFormat(undefined, {
@@ -75,7 +74,7 @@ export let Takes = ({ songs, editor, busy, message, choose }: {
                       take.at ? dates.format(new Date(take.at)) : '',
                     ),
                   ),
-                  h(ValeRecording, {
+                  h(Recording, {
                     controls: true,
                     preload: 'none',
                     src: `api/blob/${take.sha}`,

@@ -13,7 +13,7 @@
 // change in the other hand. B or the tray's bag opens it. It is written
 // again only when what it shows changed.
 import { type ComponentChildren, h as el } from 'preact'
-import { Button, Rows, Tile } from '@yaks/ui'
+import { Button, heard, type Hint as Tip, Rows, Tile, tipProps } from '@yaks/ui'
 import { type Doer, does, GIVES, OFF } from './abilities.ts'
 import { HANDLES, type Slot, SLOT_NAMES, SLOTS, tierName } from './arms.ts'
 import {
@@ -40,7 +40,7 @@ import type { Page } from './panel.ts'
 import type { Frame, Sheet } from './play.ts'
 import type { Held } from './rules.ts'
 import { formOf } from './skills.ts'
-import { cards, heard, type Tip, tipProps } from './tip.ts'
+import { cards } from './tip.ts'
 import { hint, mark, part, picture } from './tile.ts'
 import { split } from './ui/split.ts'
 

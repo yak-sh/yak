@@ -239,11 +239,11 @@ test('a frame draws only what changed, and the bearing and health move without d
     equal(read('.ValeCompass', 'aria-label')?.startsWith('Bearing 90°'), true)
     equal(await diffs(() => show(90, { x: 30 })), 0)
     equal(await diffs(() => show(90, { hp: 41 })), 0)
-    equal(read('.Vitals .ValeMeter', 'aria-valuenow'), '41')
+    equal(read('.Vitals .Meter', 'aria-valuenow'), '41')
     ok(await diffs(() => show(90, { hp: 41, foe: 100 })) > 0)
     equal(await diffs(() => show(90, { hp: 41, foe: 99.5 })), 0)
     equal(await diffs(() => show(90, { hp: 41, foe: 64 })), 0)
-    equal(read('.Foe .ValeMeter', 'aria-valuenow'), '64')
+    equal(read('.Foe .Meter', 'aria-valuenow'), '64')
   }))
 
 // The sheets main.ts tells every frame, each opened over the glass, and

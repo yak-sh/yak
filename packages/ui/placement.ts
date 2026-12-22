@@ -29,21 +29,32 @@ let fits = (frame: DOMRect, top: number, height: number) =>
 export type Align = 'center' | 'start'
 
 /** Place a fixed element on the anchor rect's chosen edge, centered on it or
- * from its start, clamped into the viewport and flipped when only the other
- * side has room: a `Float`, and the tooltip. The overlay can cap its height
- * using the room available below the anchor (`--float-space-below`) and size
- * itself to the anchor (`--float-anchor-width`) or the visible viewport
- * (`--float-viewport-width`). A right-hand hint wraps in the space beside
- * its anchor (`--float-space-right`) so it never covers the rail. */
+ * from its start, clamped into the viewport and, above and below, flipped
+ * when only the other side has room: a `Float`, and the tooltip. `auto` is
+ * beside an anchor near the viewport's left or right edge, on the side with
+ * room, and above it otherwise. The overlay can cap its height using the room
+ * available below the anchor (`--float-space-below`) and size itself to the
+ * anchor (`--float-anchor-width`) or the visible viewport
+ * (`--float-viewport-width`). One at a side wraps in the space beside its
+ * anchor (`--float-space-left`, `--float-space-right`) so it never covers
+ * it. */
 export let place = (
   el: HTMLElement,
   rect: DOMRect,
-  side: 'above' | 'below' | 'right',
+  to: 'above' | 'below' | 'left' | 'right' | 'auto',
   align: Align = 'center',
   gap = GAP,
 ): void => {
   let frame = viewport(el)
   if (!frame) return
+  let at = (rect.left + rect.width / 2 - frame.left) / frame.width
+  let side = to != 'auto'
+    ? to
+    : at > 0.8
+    ? 'left'
+    : at < 0.2
+    ? 'right'
+    : 'above'
   let below = rect.bottom + gap
   el.style.setProperty(
     '--float-space-below',
@@ -51,11 +62,19 @@ export let place = (
   )
   el.style.setProperty('--float-anchor-width', `${Math.round(rect.width)}px`)
   el.style.setProperty('--float-viewport-width', `${frame.width}px`)
-  if (side == 'right') {
-    let left = Math.max(frame.left + MARGIN, rect.right + gap)
+  el.style.removeProperty('--float-space-left')
+  el.style.removeProperty('--float-space-right')
+  if (side == 'left' || side == 'right') {
+    let space = side == 'right'
+      ? frame.right - rect.right
+      : rect.left - frame.left
     el.style.setProperty(
-      '--float-space-right',
-      `${Math.max(0, Math.floor(frame.right - left - MARGIN))}px`,
+      `--float-space-${side}`,
+      `${Math.max(0, Math.floor(space - gap - MARGIN))}px`,
+    )
+    let left = Math.max(
+      frame.left + MARGIN,
+      side == 'right' ? rect.right + gap : rect.left - gap - el.offsetWidth,
     )
     let h = el.offsetHeight
     let y = align == 'start' ? rect.top : rect.top + (rect.height - h) / 2
@@ -63,7 +82,6 @@ export let place = (
     el.style.top = `${Math.round(clamp(y, frame.top, frame.bottom, h))}px`
     return
   }
-  el.style.removeProperty('--float-space-right')
   let w = el.offsetWidth
   let h = el.offsetHeight
   let left = clamp(

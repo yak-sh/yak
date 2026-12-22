@@ -16,7 +16,6 @@
 @import 'Track.css';
 @import 'Foe.css';
 @import 'Who.css';
-@import 'Tip.css';
 @import 'Compare.css';
 @import 'Talk.css';
 @import 'Chat.css';
@@ -36,5 +35,3 @@
 @import 'Settings.css';
 
 @import './Split.css';
-
-@import '../kit/panel-host.css';

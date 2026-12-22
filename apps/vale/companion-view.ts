@@ -1,12 +1,12 @@
 // The companion on stage and the short report beside the game controls,
-// a kit notice (kit/ValeToast.ts).
+// a kit notice (@yaks/ui Toast).
 // Its state comes from companion.ts; the figure and words have no store access.
 // @ts-types="npm:@types/three@^0.186.0"
+import { Toast } from '@yaks/ui'
 import * as THREE from 'three'
 import { h, render } from 'preact'
 import { BUILD, hero } from './figures.ts'
 import type { Companion } from './companion.ts'
-import { ValeToast } from './kit/ValeToast.ts'
 
 export let companionView = (scene: THREE.Scene, hud: HTMLElement) => {
   let figure = hero(BUILD, {
@@ -28,7 +28,7 @@ export let companionView = (scene: THREE.Scene, hud: HTMLElement) => {
       note.hidden = !s.status
       if (said != s.status) {
         said = s.status
-        render(said ? h(ValeToast, {}, said) : null, note)
+        render(said ? h(Toast.Item, {}, said) : null, note)
       }
       if (!s.at) {
         was = null

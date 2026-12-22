@@ -42,7 +42,22 @@ import {
   signal,
   useComputed,
 } from '@preact/signals'
-import { Body, Button, Dot, Rows, Tile } from '@yaks/ui'
+import {
+  Badge,
+  Body,
+  Button,
+  Dot,
+  heard,
+  type Hint as Tip,
+  Keycap,
+  Meter,
+  Rows,
+  Tile,
+  tipOn,
+  tipProps,
+  tips,
+  Toast,
+} from '@yaks/ui'
 import { layer as front } from '@yaks/ux/keys'
 import { about } from './about.ts'
 import { experience } from './character.ts'
@@ -55,12 +70,8 @@ import { BEASTS } from './beasts.ts'
 import { skull } from './danger.ts'
 import { STATIONS } from './craft.ts'
 import { type Glyph, glyph } from './glyphs.ts'
-import { ValeBadge } from './kit/ValeBadge.ts'
 import { ValeCompass } from './kit/ValeCompass.ts'
-import { ValeKeycap } from './kit/ValeKeycap.ts'
-import { ValeMeter } from './kit/ValeMeter.ts'
 import { type Marks, ValeOrb } from './kit/ValeOrb.ts'
-import { type Tone, ValeToast } from './kit/ValeToast.ts'
 import { fullscreen } from '@yaks/game/screen'
 import { ITEMS } from './items.ts'
 import { next, type Task, told, toward } from './journal.ts'
@@ -73,7 +84,6 @@ import { icon } from './sprites.ts'
 import { labels } from '@yaks/game'
 import { said } from './stock.ts'
 import { mark, part } from './tile.ts'
-import { heard, type Tip, tip, tipProps, tips } from './tip.ts'
 import { TRADES } from './trades.ts'
 import type { Mic } from './voicebox.ts'
 
@@ -190,7 +200,7 @@ export let talkView = (
     )
   }
   return [
-    h(ValeBadge, { class: 'Talk_Who' }, t.name),
+    h(Badge, { mod: 'label', class: 'Talk_Who' }, t.name),
     h('div', { class: 'Talk_Body' }, words),
     h(
       'div',
@@ -273,9 +283,9 @@ let vitalsView = (
     { class: 'Vitals_Top' },
     h('b', { class: 'Vitals_Name' }, s.name),
     h(
-      ValeBadge,
+      Badge,
       {
-        calling: s.points > 0,
+        mod: ['label', s.points > 0 && 'call'],
         ...(s.points
           ? tipProps({
             name: 'Skill points to spend',
@@ -286,10 +296,10 @@ let vitalsView = (
       `Level ${s.lvl}${s.points ? ` · ✦ ${s.points}` : ''}`,
     ),
   ),
-  h(ValeMeter, { label: 'Health', value: hp, max: s.max }),
+  h(Meter, { label: 'Health', value: hp, max: s.max }),
   h(Ails, { ails }),
   experience(s),
-  h(ValeKeycap, { keycap: cap(TABS.character.keys[0]) }),
+  h(Keycap, {}, cap(TABS.character.keys[0])),
 ]
 
 // The quests followed (journal.ts `tracked`), each its title over its next
@@ -330,8 +340,8 @@ let foeView = (
 ) => {
   let name = BEASTS[m.beast].name, danger = skull(m.lvl, lvl)
   return h(
-    ValeMeter,
-    { label: name, value: hp, max: m.most, tone: 'danger' },
+    Meter,
+    { label: name, value: hp, max: m.most, mod: 'danger' },
     h('b', { class: 'Foe_Name' }, name),
     h(
       'em',
@@ -387,7 +397,7 @@ let OrbView = ({ name, o }: { name: string; o: Orb }) => {
       onClick: o.press,
     },
     mark(o.glyph.value, 'ValeOrb_Glyph'),
-    t.key && h(ValeKeycap, { keycap: t.key }),
+    t.key && h(Keycap, {}, t.key),
   )
 }
 
@@ -414,7 +424,7 @@ export let hud = (
   // The compass, which opens the map. Up is the way the camera looks, and
   // each letter stands where its way lies (kit/ValeCompass.ts).
   let rose = el('Hud_Rose', 'button')
-  tip(rose, {
+  tipOn(rose, {
     name: 'Map',
     key: cap(TABS.map.keys[0]),
     says: 'Where you are, where your quest goes next, and who is where.',
@@ -427,8 +437,8 @@ export let hud = (
   let faint = el('Faint')
   render(
     h(
-      ValeToast,
-      { tone: 'harm' },
+      Toast.Item,
+      { mod: 'harm' },
       'You fainted.',
       h('br', {}),
       h('small', {}, 'You will wake by the fire, patched up.'),
@@ -437,7 +447,7 @@ export let hud = (
   )
   faint.hidden = true
   root.append(layer, vitals, quest, foe, nav, toasts, pads, talk, faint)
-  tips(root)
+  tips(root.ownerDocument)
 
   // What the glass shows, as `show` last found it. A signal set to what it
   // holds changes nothing, so a frame where nothing changed draws nothing.
@@ -481,7 +491,7 @@ export let hud = (
     [who, () => whoView(seen.here.value, seen.clock.value)],
     [rose, () => [
       h(ValeCompass, { bearing: seen.facing, destination: seen.way }),
-      h(ValeKeycap, { keycap: cap(TABS.map.keys[0]) }),
+      h(Keycap, {}, cap(TABS.map.keys[0])),
     ]],
   ]
   let mounted = false
@@ -514,13 +524,13 @@ export let hud = (
   rose.addEventListener('click', panel.map.toggle)
   // The hero's frame opens their panel on themselves.
   vitals.addEventListener('click', panel.character.toggle)
-  tip(vitals, {
+  tipOn(vitals, {
     name: 'You',
     key: cap(TABS.character.keys[0]),
     says: 'How you look, and how you fight.',
   })
   quest.addEventListener('click', panel.journal.toggle)
-  tip(quest, {
+  tipOn(quest, {
     name: 'Your journal',
     key: cap(TABS.journal.keys[0]),
     says: 'Every quest and deal you have, and how far each has come.',
@@ -529,6 +539,7 @@ export let hud = (
   // What just happened, after a picture of what it was about, if one: a
   // thing's sprite (sprites.ts) or a glyph in the text (glyphs.ts). Three
   // show at most, each a moment, then fading as it goes.
+  type Tone = 'big' | 'gain' | 'special' | 'harm'
   type Note = {
     id: number
     text: string
@@ -542,10 +553,10 @@ export let hud = (
     render(
       notes.map((n) =>
         h(
-          ValeToast,
+          Toast.Item,
           {
             key: n.id,
-            tone: n.tone,
+            mod: n.tone,
             class: ['Hud_Toast', n.out && 'Hud_Toast-out', tint(n.rarity)]
               .filter(Boolean).join(' '),
           },
@@ -719,8 +730,8 @@ export let hud = (
   let pad = (a: Action, face: ComponentChildren, t: Tip) => {
     let key = keysOf(a).map(cap)[0]
     let b = el(`Pad Pad-${a}`, 'button')
-    render(h(Fragment, {}, face, key && h(ValeKeycap, { keycap: key })), b)
-    tip(b, { ...t, key })
+    render(h(Fragment, {}, face, key && h(Keycap, {}, key)), b)
+    tipOn(b, { ...t, key })
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault()
       e.stopPropagation()
@@ -835,7 +846,7 @@ export let hud = (
       gatherPad.classList.toggle('Pad-none', !trade && !board)
       if (!trade && !board) return
       put('gather', gatherIcon, glyph(trade ? TRADES[trade].icon : 'notices'))
-      tip(
+      tipOn(
         gatherPad,
         trade
           ? {
@@ -942,7 +953,7 @@ export let hud = (
       )
       drinkPad.classList.toggle('Pad-off', !tonics)
       let first = ITEMS[mends[0]?.kind ?? '']
-      tip(drinkPad, {
+      tipOn(drinkPad, {
         name: 'Drink a tonic',
         key: drinkKey,
         says: first

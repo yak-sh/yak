@@ -2,7 +2,7 @@
 import { glyph } from './glyphs.ts'
 import type { Page } from './panel.ts'
 import { type ComponentChildren, h, render } from 'preact'
-import { Button, Rows, Tile } from '@yaks/ui'
+import { Button, Meter, Rows, Tile } from '@yaks/ui'
 import { isStation } from './craft.ts'
 import { type PageState, pageState } from './page-state.ts'
 import type { Sheet } from './play.ts'
@@ -10,7 +10,6 @@ import type { Job } from './work.ts'
 import { menu } from './station.ts'
 import { focused, selected, selection } from './ux-kit.ts'
 import { hint, part, picture } from './tile.ts'
-import { ValeMeter } from './kit/ValeMeter.ts'
 import { ITEMS } from './items.ts'
 
 import {
@@ -38,11 +37,11 @@ export let ledger = (
     return h(
       Tile.Sub,
       {},
-      h(ValeMeter, {
+      h(Meter, {
         label: 'XP',
         value: xp - from,
         max: to - from,
-        tone: 'experience',
+        mod: 'experience',
       }),
     )
   }

@@ -8,7 +8,7 @@
 // next (journal.ts). Its controls stand on top of it. M or the compass opens
 // its panel.
 import { h, render } from 'preact'
-import { Button, Section } from '@yaks/ui'
+import { Button, Section, tipped } from '@yaks/ui'
 import { chartVersion, fogged } from './grown.ts'
 import { groundImages } from './mapground.ts'
 import { glyph } from './glyphs.ts'
@@ -31,7 +31,6 @@ import { clamp } from '@yaks/game'
 import { tint } from './rarity.ts'
 import { originOf, regionOf } from './regions.ts'
 import { hint } from './tile.ts'
-import { tipped } from './tip.ts'
 import { arriveOf, roadsOf } from './ways.ts'
 import type { Seen } from './work.ts'
 import { fireNear } from './fires.ts'

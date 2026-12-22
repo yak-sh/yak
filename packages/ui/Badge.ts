@@ -6,7 +6,9 @@
  * a button or a link, it opens what waits. `Badge-corner` wears it on the
  * top right corner of the control or card that holds it, over its border.
  * `Badge-quiet` is a plain count, how many there are: the number alone,
- * muted, with no pill. Whether to draw one at all (none for nothing)
+ * muted, with no pill. `Badge-label` is a pill of a few words beside a name,
+ * a level or a role, and `Badge-label Badge-call` one with something waiting
+ * on the person. Whether to draw one at all (none for nothing)
  * is the caller's.
  *
  * @module
@@ -30,10 +32,12 @@ export let description =
 export let sheet = (c: Colors): Sheet => ({
   Badge: { fg: c.negative, bold: true },
   'Badge-quiet': { fg: c.muted, bold: false },
+  'Badge-label': { fg: c.bg, bg: c.accent, bold: false },
+  'Badge-call': { fg: c.text, bg: c.caution, bold: true },
 })
 
-/** One, a count past a hundred, one on a button's corner, and a plain
- * count. */
+/** One, a count past a hundred, one on a button's corner, a plain count, one
+ * that opens what waits, and pills of words. */
 export let specimens = (): Specimen[] => [
   ['Badge', h(Badge, {}, '3')],
   ['Badge, many', h(Badge, {}, '128')],
@@ -43,4 +47,6 @@ export let specimens = (): Specimen[] => [
   ],
   ['Badge-quiet', h(Badge, { mod: 'quiet' }, '24')],
   ['Badge as a button', h(Badge, { as: 'button', type: 'button' }, '2 errors')],
+  ['Badge-label', h(Badge, { mod: 'label' }, 'Level 5')],
+  ['Badge-call', h(Badge, { mod: ['label', 'call'] }, 'Level 5 · 2 points')],
 ]

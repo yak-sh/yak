@@ -55,9 +55,12 @@ export let skin: Skin = Object.fromEntries(
     'Edit',
     'Field',
     'Panes',
-    'Tip',
     'Turns',
   ].map((name) => [name, {
     css: here(`./kit/skin/${name}.css`),
   }]),
 )
+// What only repaints a part is laid over the part's own rules.
+for (let name of ['Badge', 'Keycap', 'Meter', 'Tip', 'Toast']) {
+  skin[name] = { over: here(`./kit/skin/${name}.css`) }
+}

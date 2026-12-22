@@ -5,7 +5,7 @@
 // and what they wear. The player's yaks.app friends are listed to invite,
 // read again each time the sheet opens.
 import { type ComponentChildren, h } from 'preact'
-import { Body, Button, Pairs, Rows, Tile } from '@yaks/ui'
+import { Body, Button, Meter, Pairs, Rows, Tile } from '@yaks/ui'
 import { glyph } from './glyphs.ts'
 import type { Panel } from './panel.ts'
 import type { parties } from './party.ts'
@@ -15,14 +15,13 @@ import { ITEMS } from './items.ts'
 import { SLOT_NAMES, SLOTS } from './arms.ts'
 import type { Member } from './party-state.ts'
 import type { Friend } from '@yaks/platform/friends-at'
-import { ValeMeter } from './kit/ValeMeter.ts'
 import { head, hint, part, picture } from './tile.ts'
 
 // How a member fares, and what they wear, as far as is known.
 let details = (m: Member) => [
   h(Body, {}, h(Body.Paragraph, {}, m.status)),
   m.vitals
-    ? h(ValeMeter, { label: 'Health', value: m.vitals.hp, max: m.vitals.max })
+    ? h(Meter, { label: 'Health', value: m.vitals.hp, max: m.vitals.max })
     : hint('Live stats unavailable.'),
   part(
     'Equipment',

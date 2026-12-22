@@ -34,6 +34,7 @@ import {
 import { createPortal } from 'react-dom'
 import { type Clock, system } from '@yaks/fp'
 import { openOverlay } from './overlays.ts'
+import { tipAttrs, writeTip } from './Tip.ts'
 
 import { type Align, place, placeAt } from './placement.ts'
 import { resizes } from './resizes.ts'
@@ -150,13 +151,29 @@ export let Float: FunctionComponent<FloatProps> = (
     : h(Fragment, null, children)
 }
 
+// How long a thumb holds a thing for its tip, how far it may wander and
+// still be holding, and how long the tip stays once it lifts.
+let HOLD = 450
+let WANDER = 10
+let LINGER = 1200
+
 // A page runs several independently bundled scripts, each of which may ask
 // for the tooltip: the root says it has one.
 let tipped = Symbol.for('@yaks/ui/tips')
 
 /** One delegated kit tooltip per document or shadow root, shown on hover or
- * keyboard focus outside clipping ancestors. The anchor may set
- * `--tip-side: right` beside a rail or `none` where its label is visible. */
+ * keyboard focus outside clipping ancestors, saying what the anchor's
+ * attributes say (Tip.ts). The anchor, or what holds it, may set in CSS:
+ *
+ * - `--tip-side`: `left` or `right` beside a rail, `auto` for whichever side
+ *   has room by where it is, `none` where its label is visible.
+ * - `--tip-gap`: how far from the anchor, in `px`.
+ * - `--tip-press: act` for things pressed to do something (a game's tiles): a
+ *   mouse press puts the tip away, a thumb held a moment on one shows it (and
+ *   that press is then no tap), and the next tip shows at once.
+ *
+ * As a tip is written, a `tipcard` event bubbles from its anchor; a listener
+ * with more to show than words sets `detail.card` to the node to show. */
 export let tips = (
   root: Document | ShadowRoot = globalThis.document,
   clock: Clock = system,
@@ -178,14 +195,22 @@ export let tips = (
   let drop: (() => void) | undefined
   let visible = (node: Element) =>
     node.isConnected && node.checkVisibility?.() !== false
-  let sideOf = (node: Element) =>
-    doc.defaultView?.getComputedStyle?.(node).getPropertyValue('--tip-side')
-      ?.trim()
+  let styled = (node: Element, name: string) =>
+    doc.defaultView?.getComputedStyle?.(node).getPropertyValue(name)?.trim()
+  let sideOf = (node: Element) => styled(node, '--tip-side')
+  let acts = (node: Element) => styled(node, '--tip-press') == 'act'
   let follow = () => {
     if (!host) return
     let side = sideOf(host)
     if (!visible(host) || side == 'none') return hide()
-    place(tip, host.getBoundingClientRect(), side == 'right' ? side : 'above')
+    let gap = parseFloat(styled(host, '--tip-gap') ?? '')
+    place(
+      tip,
+      host.getBoundingClientRect(),
+      side == 'left' || side == 'right' || side == 'auto' ? side : 'above',
+      'center',
+      Number.isFinite(gap) ? gap : undefined,
+    )
   }
   let describe = (node: Element, on: boolean) => {
     let before = node.getAttribute('aria-describedby')
@@ -204,9 +229,22 @@ export let tips = (
     if (host) describe(host, false)
     host = null
   }
+  let written = ''
   let paint = (node: Element) => {
-    let label = node.getAttribute('data-tip') ?? ''
-    if (tip.textContent != label) tip.textContent = label
+    let detail: { card?: Node } = {}
+    // Made by the node's own document, which is the one that can dispatch it.
+    let asked = doc.createEvent('CustomEvent')
+    asked.initCustomEvent('tipcard', true, false, detail)
+    node.dispatchEvent(asked)
+    tip.classList.toggle('Tip-card', !!detail.card)
+    let words = JSON.stringify(tipAttrs.map((a) => node.getAttribute(a)))
+    if (detail.card) {
+      if (tip.firstChild != detail.card) tip.replaceChildren(detail.card)
+      written = ''
+    } else if (words != written || !tip.firstChild) {
+      writeTip(tip, node)
+      written = words
+    }
     describe(node, true)
     follow()
   }
@@ -221,14 +259,17 @@ export let tips = (
       // the top layer.
       let layer = host.closest('dialog[open], [popover]') ?? main
       layer.appendChild(tip)
-      let close = openOverlay(tip, hide, { opener: null })
+      // A thing pressed to act leaves Escape to the page.
+      let close = acts(host) ? undefined : openOverlay(tip, hide, {
+        opener: null,
+      })
       tip.showPopover?.()
       paint(host)
       let unfollow = followViewport(doc, follow)
       // Scroll events inside a shadow tree stay in that tree.
       if (root != doc) root.addEventListener('scroll', follow, true)
       drop = () => {
-        close()
+        close?.()
         unfollow()
         if (root != doc) root.removeEventListener('scroll', follow, true)
       }
@@ -265,7 +306,12 @@ export let tips = (
     ) return
     if (host == hover.node && tip.isConnected) paint(host)
   })
-  let point = (node: Element | null, x: number, y: number) => {
+  let point = (
+    node: Element | null,
+    x: number,
+    y: number,
+    soon?: number,
+  ) => {
     let previous = hover?.node
     if (previous == node) return
     if (dismissed == previous || dismissed == node) dismissed = null
@@ -275,9 +321,9 @@ export let tips = (
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['class', 'data-tip', 'aria-describedby'],
+        attributeFilter: ['class', 'aria-describedby', ...tipAttrs],
       })
-      show(node, 300)
+      show(node, soon ?? (tip.isConnected && acts(node) ? 0 : 300))
     } else {
       hover = null
       observer?.disconnect()
@@ -354,15 +400,70 @@ export let tips = (
       host != target(e.relatedTarget)
     ) hide()
   })
+  // A thumb holding a thing pressed to act: its tip once it has held a moment
+  // without wandering off, until a little after it lifts.
+  let held: { node: Element; x: number; y: number; shown: boolean } | null =
+    null
+  let timer: (() => void) | undefined
   root.addEventListener('pointerdown', (event: Event) => {
     let e = event as PointerEvent
+    let node = target(e.target)
+    let { clientX: x, clientY: y } = e
     pressed = true
-    if (hover && hover.node == target(e.target)) {
+    if (e.pointerType == 'touch') {
+      timer?.()
+      held = null
+      if (host && acts(host)) point(null, x, y)
+      if (!node || !acts(node)) return
+      held = { node, x, y, shown: false }
+      timer = clock.after(HOLD, () => {
+        if (!held) return
+        // What is under the thumb now, if the thing was drawn again.
+        let now = held.node.isConnected
+          ? held.node
+          : target(root.elementFromPoint?.(x, y) ?? null)
+        if (!now) return
+        held = { ...held, node: now, shown: true }
+        dismissed = null
+        point(now, x, y, 0)
+      })
+    } else if (node && acts(node)) dismiss(node)
+    else if (hover && hover.node == node) {
       hover.steady = true
-      hover.x = e.clientX
-      hover.y = e.clientY
+      hover.x = x
+      hover.y = y
     }
   }, true)
+  root.addEventListener('pointermove', (event: Event) => {
+    let e = event as PointerEvent
+    if (!held || held.shown || e.pointerType != 'touch') return
+    if (Math.hypot(e.clientX - held.x, e.clientY - held.y) <= WANDER) return
+    held = null
+    timer?.()
+  }, true)
+  let lift = () => {
+    if (!held) return
+    let { node, x, y, shown } = held
+    held = null
+    timer?.()
+    if (!shown) return
+    // The tap it would have been is let go.
+    let swallow = (click: Event) => {
+      if (!node.contains(click.target as Node)) return
+      click.stopPropagation()
+      click.preventDefault()
+    }
+    root.addEventListener('click', swallow, { capture: true, once: true })
+    clock.after(400, () => root.removeEventListener('click', swallow, true))
+    timer = clock.after(LINGER, () => point(null, x, y))
+  }
+  root.addEventListener('pointerup', lift, true)
+  root.addEventListener('pointercancel', lift, true)
+  // A long press asks the browser for its own menu; the tip answers instead.
+  root.addEventListener('contextmenu', (event: Event) => {
+    let node = target(event.target)
+    if (node && acts(node)) event.preventDefault()
+  })
   root.addEventListener('keydown', (e: Event) => {
     pressed = false
     if ((e as KeyboardEvent).key == 'Tab' && dismissed != hover?.node) {

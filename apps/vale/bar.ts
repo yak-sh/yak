@@ -7,6 +7,7 @@
 // (tip.ts) says what it does with the numbers the hero's gear and skills
 // make: an ability's name, cooldown and what it does, and the strike's blow.
 // Each slot is written only when what it shows changed.
+import { type Hint as Tip, tipOn } from '@yaks/ui'
 import { does, secs } from './abilities.ts'
 import { HANDLES } from './arms.ts'
 import { type Glyph, glyph } from './glyphs.ts'
@@ -16,7 +17,6 @@ import type { Frame } from './play.ts'
 import { blowOf } from './rules.ts'
 import { formOf, SKILLS } from './skills.ts'
 import { icon } from './sprites.ts'
-import { type Tip, tip } from './tip.ts'
 
 // Each slot's action, and the key it shows.
 let ACTS: Action[] = ['strike', 'ability1', 'ability2', 'ability3']
@@ -61,7 +61,9 @@ let slotOf = (f: Frame, i: number): Slot => {
   }
   let id = f.sheet.abilities[i - 1] ?? ''
   let a = formOf(id, learned)
-  if (!a) return { id, icon: '', tip: { name: '' }, cd: 0, s: 0, strong: false }
+  if (!a) {
+    return { id, icon: '', tip: { name: '' }, cd: 0, s: 0, strong: false }
+  }
   let left = f.cool[id] ?? 0
   let by = learned.filter((k) => SKILLS[k].ability == id)
     .map((k) => SKILLS[k].name)
@@ -107,7 +109,7 @@ export let bar = (pads: HTMLElement[]) => {
             ? s.icon ? glyph(s.icon) : ''
             : icon(s.weapon ?? '') || glyph('handFist')
         }
-        tip(sl.b, s.tip)
+        tipOn(sl.b, s.tip)
         sl.b.style.setProperty('--cd', String(s.cd))
         if (sl.left) sl.left.textContent = s.s ? String(s.s) : ''
         sl.b.classList.toggle('Pad-none', !!i && !s.icon)

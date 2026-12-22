@@ -1,37 +1,49 @@
 /* A paper notice: a moment a little bigger, in moss; a thing gained in its
    rarity's colour, amber when it is common; a legendary one bigger still,
-   ringed and glowing a while; harm as big as a moment, in char, ringed in
-   it. Its lifetime and its place on the screen stay with its consumer. */
-.ValeToast {
-  --tint: var(--ink);
+   ringed and glowing a while; harm as big as a moment, in char, ringed in it.
+   Its lifetime and its place on the screen are its consumer's. */
+.Toast_Item {
+  max-inline-size: none;
   padding: 0.4rem 0.9rem;
+  border: 0;
   border-radius: var(--radius);
   background: var(--glass);
   box-shadow: var(--flat);
   font-size: 0.95rem;
   text-align: center;
-  color: var(--tint);
+  color: var(--ink);
   overflow-wrap: anywhere;
+  animation: none;
 }
-.ValeToast-big {
-  --tint: var(--deep);
+
+.Toast_Item::before,
+.Toast_Item::after {
+  content: none;
+}
+
+.Toast_Item-big {
+  color: var(--deep);
   font-size: 1.15rem;
 }
-.ValeToast-gain {
-  --tint: var(--rarity, var(--amber));
+
+.Toast_Item-gain {
+  color: var(--rarity, var(--amber));
 }
-.ValeToast-special {
-  --tint: var(--legendary);
+
+.Toast_Item-special {
+  color: var(--legendary);
   font-size: 1.2rem;
   box-shadow: var(--flat), 0 0 0 2px var(--legendary),
     0 0 24px color-mix(in srgb, var(--legendary) 70%, transparent);
   animation: ValeToastGlow 0.9s ease-in-out 3 alternate;
 }
-.ValeToast-harm {
-  --tint: var(--char);
+
+.Toast_Item-harm {
+  color: var(--char);
   font-size: 1.15rem;
   box-shadow: var(--flat), 0 0 0 2px var(--char);
 }
+
 @keyframes ValeToastGlow {
   to {
     box-shadow: var(--flat), 0 0 0 3px var(--legendary),

@@ -55,6 +55,12 @@
   --radius-big: 18px;
   --round: 999px;
   --gap: 0.5rem;
+  /* How the kit's tips behave on the glass (@yaks/ui `tips`): beside what is
+     near an edge and over the rest, and shown by a thumb holding a thing,
+     which a press puts away. */
+  --tip-side: auto;
+  --tip-gap: 8px;
+  --tip-press: act;
 
   /* The glass keeps this far from each edge, or from what the phone keeps
      for itself there (the notch, the home bar), whichever is further. */

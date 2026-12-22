@@ -1,18 +1,52 @@
-/* Vale tips wrap prose in the page's face, including long item names. */
+/* A tip on the glass: a card of paper lying flat beside what it tells of, its
+   name and key, a note in small (an ability's cooldown) and what it does, in
+   the page's face. One drawing a card (a piece beside what is worn,
+   Compare.css) is wider. */
 .Tip {
   display: grid;
   gap: 0.15rem;
   width: max-content;
-  max-width: min(17rem, 100vw - 2 * var(--edge));
-  white-space: normal;
-  overflow-wrap: anywhere;
-  font: inherit;
+  max-width: min(17rem, var(--float-space-right,
+    var(--float-space-left, calc(100vw - 2 * var(--edge)))));
+  padding: 0.45rem 0.7rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  box-shadow: var(--flat);
+  font-family: var(--font);
   font-size: 0.85rem;
   line-height: 1.3;
   color: var(--ink);
-  background: var(--paper);
-  border: 0;
-  border-radius: var(--radius-small);
-  padding: 0.45rem 0.7rem 0.5rem;
-  pointer-events: none;
+  animation: tip-in 0.12s ease-out;
+}
+
+.Tip::before,
+.Tip::after {
+  content: none;
+}
+
+.Tip-card {
+  max-width: min(30rem, var(--float-space-right,
+    var(--float-space-left, calc(100vw - 2 * var(--edge)))));
+  padding: 0.55rem 0.7rem 0.6rem;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.Tip_Cards {
+  display: contents;
+}
+
+.Tip_Name {
+  font-size: 0.95rem;
+  color: var(--deep);
+}
+
+.Tip_Note {
+  font-size: 0.75rem;
+  color: var(--amber);
 }

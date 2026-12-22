@@ -1,11 +1,9 @@
 // The panels: the sheets that open over the glass, the map, the hero's and
 // every one after them (hud.ts lists them). One is open at a time, and opening
 // another folds it away. Its keys, Escape, a tap beside it or its close button
-// fold it away too: open, it is a layer (@yaks/ux/keys), and Escape closes the
-// front layer, unless the pointer is locked and Escape is the browser's to
-// free it. Escape with nothing open opens the panel that lists Escape among
-// its keys. Each is a head, its title and whatever its owner
-// puts beside it, over a body its owner draws into while it is open.
+// fold it away too (@yaks/ux/panel). Escape with nothing open opens the panel
+// that lists Escape among its keys. Each is a head, its title and whatever its
+// owner puts beside it, over a body its owner draws into while it is open.
 //
 // A panel with tabs (`book`) is one sheet whose head is a row of tabs, each
 // with a body and keys of its own, one shown at a time: its key or its tab
@@ -13,19 +11,12 @@
 // Each tab's owner holds it as it would a panel of its own.
 import type { Glyph } from './glyphs.ts'
 import { h, render } from 'preact'
-import {
-  batch,
-  computed,
-  effect,
-  type ReadonlySignal,
-  type Signal,
-  signal,
-} from '@preact/signals'
-import { Body, Button, Head, Tabs } from '@yaks/ui'
-import { layer } from '@yaks/ux/keys'
-import { ValeKeycap } from './kit/ValeKeycap.ts'
+import { batch, computed, effect, type Signal, signal } from '@preact/signals'
+import { cap, panelKeys, PanelSheet } from '@yaks/ux/panel'
 import { type PageState, pageState } from './page-state.ts'
 import { mark } from './tile.ts'
+
+export { cap }
 
 /** Where an owner draws, and whether it shows: a panel, or one tab of one. */
 export type Page = {
@@ -55,8 +46,8 @@ export type Spec = {
   /** the keys that open it and fold it away, as `KeyboardEvent.code`s */
   keys?: string[]
   /** how tall its sheet stands, whatever is picked or shown in it, as CSS
-   * (ui/Panel.css `--tall`): `auto` for one whose body is one size whatever
-   * happens in it, which is then as tall as its body */
+   * (`--tall`): `auto` for one whose body is one size whatever happens in it,
+   * which is then as tall as its body */
   tall?: string
 }
 
@@ -94,8 +85,8 @@ export let panels = (
   let clean: (() => void)[] = []
   // What the sheets show, as signals the state's rows set: which panel is
   // open, on which tab, and each panel's and tab's heading and mark. A sheet
-  // is drawn once; each of its parts draws again only as what it shows
-  // changes, and showing or hiding one changes only its `hidden`.
+  // is drawn again as what it shows changes, at once, so it takes Escape the
+  // moment it opens; its owner's body is never drawn by it.
   let opened = signal(state.opened), pane = signal(state.pane)
   let watch = state.watch()
   clean.push(watch.subscribe(() =>
@@ -130,120 +121,46 @@ export let panels = (
     return seen
   }
 
-  // A tab of a sheet, drawn again only as it is picked or marked.
-  let TabView = (
-    { leaf, on, marked }: {
-      leaf: Leaf
-      on: ReadonlySignal<boolean>
-      marked: ReadonlySignal<boolean>
-    },
-  ) => {
-    let keycap = leaf.spec!.keys[0] && cap(leaf.spec!.keys[0])
-    return h(
-      Tabs.Tab,
-      {
-        type: 'button',
-        mod: on.value && 'on',
-        role: 'tab',
-        'aria-selected': String(on.value),
-        'aria-label': leaf.spec!.title,
-        'data-tip': leaf.spec!.title,
-        'data-tip-key': keycap || undefined,
-        onClick: leaf.page.show,
-      },
-      mark(leaf.spec!.icon),
-      h('span', { class: 'Panel_TabLabel' }, leaf.spec!.title),
-      keycap && h(ValeKeycap, { keycap }),
-      marked.value && h(Tabs.Badge, {}),
-    )
-  }
-  // A heading its owner writes as HTML, drawn again as it changes.
-  let Title = (
-    { head, sub }: { head: ReadonlySignal<string>; sub?: boolean },
-  ) =>
-    !sub || head.value
-      ? h('h2', {
-        class: sub ? 'Panel_Title Panel_Subtitle' : 'Panel_Title',
-        dangerouslySetInnerHTML: { __html: head.value },
-      })
-      : null
-
   let sheet = (id: string, spec: Spec, leaves: Leaf[]) => {
     let host = doc.createElement('div')
     host.className = 'Panel_Mount'
     glass.append(host)
     let tabs = leaves.some((leaf) => leaf.name !== undefined)
-    let key = tabs ? 'Esc' : cap(spec.keys?.[0] ?? 'Escape')
-    let shut = computed(() => opened.value != id)
+    let closeKey = tabs ? 'Esc' : cap(spec.keys?.[0] ?? 'Escape')
     let shown = leaves.map((leaf) => {
-      let on = computed(() => pane.value == leaf.name)
-      let hidden = computed(() => tabs && !on.value)
       // The owner's native body hides with its tab.
+      let hidden = computed(() => tabs && pane.value != leaf.name)
       clean.push(effect(() => {
         leaf.page.body.hidden = hidden.value
       }))
-      return { leaf, on, hidden, ...(tabs && row(`${id}/${leaf.name}`)) }
+      return { leaf, ...(tabs && row(`${id}/${leaf.name}`)) }
     })
     let title = row(id).head
-    render(
-      h(
-        'section',
-        {
-          class: `Panel Panel-${id}${tabs ? ' Panel-tabs' : ''}`,
-          hidden: shut,
-          'aria-label': spec.title,
-          style: spec.tall ? { '--tall': spec.tall } : undefined,
-          onpointerdown: (event: PointerEvent) => {
-            event.stopPropagation()
-            if (event.target == event.currentTarget) state.close(id)
-          },
-        },
-        h(
-          'div',
-          { class: 'Panel_Sheet' },
-          h(
-            Head,
-            { class: 'Panel_Head' },
-            tabs
-              ? h(
-                Tabs,
-                { class: 'Panel_Tabs', role: 'tablist' },
-                shown.map(({ leaf, on, marked }) =>
-                  h(TabView, { key: leaf.name, leaf, on, marked: marked! })
-                ),
-              )
-              : h(Title, { head: title }),
-            h(
-              Button,
-              {
-                type: 'button',
-                mod: 'quiet',
-                class: 'Panel_Close',
-                'aria-label': 'Close',
-                'data-tip': 'Close',
-                'data-tip-key': key,
-                onClick: () => state.close(id),
-              },
-              mark('x'),
-            ),
-          ),
-          shown.map(({ leaf, hidden, head }) =>
-            h(
-              Body,
-              { key: leaf.name ?? id, class: 'Panel_Content', hidden },
-              head && h(Title, { head, sub: true }),
-              h('div', { class: 'Panel_Native', ref: leaf.mount }),
-            )
-          ),
-        ),
-      ),
-      host,
-    )
-    // Open, the sheet is a layer: Escape folds it away.
-    clean.push(layer(host, () => {
-      if (doc.pointerLockElement) return false
-      state.close(id)
-    }, { opener: null, shown: () => state.opened == id }))
+    let draw = () =>
+      h(PanelSheet, {
+        mod: id,
+        open: opened.value == id,
+        label: spec.title,
+        heading: tabs ? undefined : { __html: title.value },
+        pages: shown.map(({ leaf, head, marked }) => ({
+          name: leaf.name,
+          title: leaf.spec?.title,
+          face: leaf.spec && mark(leaf.spec.icon),
+          keycap: leaf.spec?.keys[0] && cap(leaf.spec.keys[0]),
+          marked: marked?.value,
+          heading: head && { __html: head.value },
+          mount: leaf.mount,
+        })),
+        pane: pane.value,
+        onPick: (name: string) =>
+          shown.find(({ leaf }) => leaf.name == name)?.leaf.page.show(),
+        onClose: () => state.close(id),
+        close: mark('x'),
+        closeKey,
+        shown: () => state.opened == id,
+        style: spec.tall ? { '--tall': spec.tall } : undefined,
+      })
+    clean.push(effect(() => render(draw(), host)))
     clean.push(() => {
       render(null, host)
       host.remove()
@@ -318,24 +235,11 @@ export let panels = (
     ) as Record<T, Tab>
   }
 
-  let keys = (event: KeyboardEvent) => {
-    if (event.code == 'Escape' && doc.pointerLockElement) return
-    if (
-      glass.hidden || event.metaKey || event.ctrlKey || event.altKey ||
-      event.repeat
-    ) return
-    let target = event.target
-    if (
-      target instanceof doc.defaultView!.HTMLElement &&
-      (target.matches('input, textarea') || target.isContentEditable)
-    ) return
-    if (busy()) return
-    let hit = all.find((row) => row.keys?.includes(event.code))?.page
-    if (!hit) return
-    event.preventDefault()
-    hit.toggle()
-  }
-  doc.defaultView?.addEventListener('keydown', keys)
+  clean.push(panelKeys(
+    doc,
+    () => all.map(({ keys, page }) => ({ keys, toggle: page.toggle })),
+    () => !!glass.hidden || busy(),
+  ))
   return {
     add,
     book,
@@ -343,27 +247,7 @@ export let panels = (
       return all.find((row) => row.page.open)?.page ?? null
     },
     dispose: () => {
-      doc.defaultView?.removeEventListener('keydown', keys)
       clean.splice(0).forEach((off) => off())
     },
   }
 }
-
-/** How a key is written on a cap: `KeyB` is B, `Digit1` is 1.
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * assertEquals(
- *   ['KeyB', 'Digit1', 'ShiftLeft', 'Escape', 'Space', 'Enter'].map(cap),
- *   ['B', '1', 'Shift', 'Esc', 'Space', 'Enter'],
- * )
- * ```
- */
-export let cap = (code: string): string =>
-  code.startsWith('Key')
-    ? code.slice(3)
-    : code.startsWith('Digit')
-    ? code.slice(5)
-    : code == 'Escape'
-    ? 'Esc'
-    : code.replace(/(Left|Right)$/, '')

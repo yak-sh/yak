@@ -1,0 +1,127 @@
+/* A sheet over what holds it, dimmed behind it. It keeps its place and size
+   while it is open, whatever is picked or shown in it: it is as wide as its
+   body says (a body sizes itself against the panel's room with container
+   units, never by what is in it), and --tall tall, or as tall as there is
+   room for; a body that is one size whatever happens sets --tall to auto. */
+.Panel {
+  --tall: 40rem;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: var(--safe-t, env(safe-area-inset-top))
+    var(--safe-r, env(safe-area-inset-right))
+    var(--safe-b, env(safe-area-inset-bottom))
+    var(--safe-l, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  pointer-events: auto;
+  container: panel / size;
+}
+.Panel[hidden] {
+  display: none;
+}
+.Panel_Sheet {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: fit-content;
+  min-width: min(18rem, 100%);
+  max-width: 100%;
+  height: var(--tall);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  animation: Pop var(--motion) var(--ease-out);
+}
+.Panel_Head {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  min-height: 3.25rem;
+  padding: .35rem .6rem .35rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.Panel_Title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--gap);
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.15rem;
+  color: var(--heading);
+  white-space: nowrap;
+}
+/* A heading gap is not space between the head and its pane. */
+.Head.Panel_Head + .Panel_Content {
+  margin-top: 0;
+}
+.Panel_Content {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  min-height: 0;
+  overflow: hidden;
+}
+.Panel_Content[hidden] {
+  display: none;
+}
+.Panel_Native {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.Panel_Title.Panel_Subtitle {
+  flex: none;
+  flex-wrap: wrap;
+  padding: .5rem 1rem;
+  white-space: normal;
+}
+
+/* A sheet with tabs keeps one width whichever tab shows, the tabs along the
+   foot of its head. */
+.Panel-tabs .Panel_Sheet {
+  width: min(64rem, 100%);
+}
+.Panel-tabs .Panel_Head {
+  align-items: end;
+  gap: .35rem;
+  padding: .4rem .6rem 0;
+}
+.Panel_Tabs {
+  flex: 1;
+}
+.Panel-tabs .Panel_Close {
+  align-self: center;
+}
+@container panel (width < 42rem) {
+  .Panel_Tabs .Tabs_Tab:not(.Tabs_Tab-on) > :is(.Panel_TabLabel, .Keycap) {
+    display: none;
+  }
+}
+@container panel (width < 30rem) {
+  .Panel_Tabs .Tabs_Tab > :is(.Panel_TabLabel, .Keycap) {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .Panel_Tabs .Keycap {
+    display: none;
+  }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .Panel {
+    place-items: end stretch;
+  }
+  .Panel_Sheet {
+    width: 100%;
+    max-height: 90%;
+  }
+}
