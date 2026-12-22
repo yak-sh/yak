@@ -381,6 +381,10 @@ export let ESCALATING: Record<
     a.detach === true
       ? undefined
       : `Let the app ${a.app} use the store of ${a.store}`,
+  store_merge: (a) =>
+    a.check === true
+      ? undefined
+      : `Merge the rows and uploads of ${a.from} into ${a.into}`,
   connection_lend: (a) =>
     a.cap == null ? undefined : `Lend ${a.app}'s ${a.integration} connection`,
   mcp_connect: (a) =>

@@ -6833,8 +6833,13 @@ export class Store extends Durable {
         let seq = at.has('seq') ? Number(at.get('seq')) : undefined
         return Response.json(writes(sql, seq, at.get('recent') == '1'))
       }
+      // A store in the trash still answers the kernel's trusted read: a
+      // store merge reads a retired app's rows without restoring it.
+      let reading = kernel && request.method == 'GET' && path == '/query' &&
+        url.searchParams.get('trusted') == '1'
       if (
-        clearing || kernel && path == '/move' && request.method == 'POST'
+        clearing || reading ||
+        kernel && path == '/move' && request.method == 'POST'
       ) {
         await this.#ensureStarted(request)
         if (this.#refused) return this.#stalled()

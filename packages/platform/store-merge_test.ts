@@ -241,3 +241,32 @@ test('an upload whose bytes the source lost is named, and its row still moves', 
   })
   equal(out.uploads, { copied: 0, bytes: 0, missing: [SHA] })
 })
+
+import { survey } from './store-merge.ts'
+
+test('a survey names what the target lacks, and nothing once it is carried', async () => {
+  let from = store(), into = store()
+  let objects = bucketObjects(memoryBucket().bucket)
+  let prefix = { from: 'a/', into: 'b/' }
+  await objects.put(prefix.from + SHA, new Uint8Array([1, 2, 3, 4]))
+  await from.apply([
+    { entity: { eid: U(2) }, note: { text: 'one' }, created: made },
+    { entity: { eid: U(3) }, note: { text: 'two' }, created: made },
+    { entity: { eid: SHA }, blob: { bytes: 4 }, created: made },
+  ], { trusted: true, stamp: false })
+  await into.apply([{ entity: { eid: U(2) }, note: { text: 'theirs' } }])
+
+  let before = await survey({ from, into, objects, prefix }, { mail: 'a@b' })
+  equal(before.moves, { note: 1, created: 2, blob: 1 })
+  equal(before.uploads, { absent: [SHA], bytes: 4 })
+  equal(before.stays.mail, 'a@b')
+  equal((await into.read('.blob&*')).length, 0)
+
+  await carry({ from, into, objects, prefix })
+  let after = await survey({ from, into, objects, prefix })
+  equal(after.missing, [])
+  equal(after.uploads, { absent: [], bytes: 0 })
+  equal(after.refused.map((r) => r.eid), [U(2)])
+  equal(after.counts.note, { from: 2, into: 1 })
+  equal(after.counts.blob, { from: 1, into: 1 })
+})

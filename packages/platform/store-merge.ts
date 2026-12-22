@@ -14,6 +14,10 @@
 // a word the target does not declare is refused whole too, because part of a
 // row is a different row.
 //
+// The platform's own rows in a store (./listing.ts `STORAGE`, `PLATFORM`) and
+// the components a store's plugins keep for themselves never move: the target
+// has and makes its own.
+//
 // `wake` never moves. A wake copied while the source still stands would fire
 // in both stores, so each one still due is named in `stays` for its owner to
 // set again in the target.
@@ -22,6 +26,7 @@ import { type Bundle, type Comp, comps, dead, type Graph } from '@yaks/graph'
 import { copied, type Objects } from '@yaks/blob'
 import { line } from '@yaks/query'
 import { byEid, directoryEach } from './directory-pages.ts'
+import { PLATFORM, STORAGE } from './listing.ts'
 import { cut, PART } from './parts.ts'
 import type { Vocab } from '@yaks/vocab'
 
@@ -67,13 +72,30 @@ export type Plan = {
 }
 
 let STAYS = 'wake'
+let STAMPS = new Set(['created', 'updated'])
+
+// What the platform keeps in every app's store and nobody saved: how the
+// store holds its rows, and the rows it plants (people, access, models,
+// tools, the vocabulary's own pages). The target has its own.
+let PLANTED = new Set([...STORAGE, ...PLATFORM])
 
 // The components of a row that could move, each without what nobody writes:
-// a property read back as null, or one the target computes.
-let carried = (vocab: Vocab, row: Bundle): [string, Comp][] =>
-  comps(row).flatMap(([name, comp]) =>
-    comp && name != STAYS ? [[name, said(vocab, name, comp)]] : []
+// a property read back as null, or one the target computes. A row the
+// platform planted has none, and neither has a component the target's own
+// plugins keep (`wire: false`: authorship, privacy), which the write there
+// makes again.
+let carried = (vocab: Vocab, row: Bundle): [string, Comp][] => {
+  let worn = comps(row).filter(([, comp]) => comp) as [string, Comp][]
+  if (worn.some(([name]) => PLANTED.has(name))) return []
+  let sent = worn.flatMap(([name, comp]): [string, Comp][] =>
+    name != STAYS && vocab.comp(name)?.wire !== false
+      ? [[name, said(vocab, name, comp)]]
+      : []
   )
+  // A row left with only its stamps was a plugin's own row (an upload's
+  // `representation`): nothing of it moves.
+  return sent.some(([name]) => !STAMPS.has(name)) ? sent : []
+}
 
 let said = (vocab: Vocab, name: string, comp: Comp): Comp =>
   Object.fromEntries(
@@ -246,5 +268,88 @@ export let carry = async (ends: Ends): Promise<Carried> => {
     byEid,
     page,
   )
+  return out
+}
+
+/** Both stores read side by side, writing nothing: what a merge would move
+ * (`moves`, `refused`, `skipped`, as {@link Plan} counts them), what the
+ * target lacks of the source (`missing` rows, `uploads.absent` bytes), and
+ * per component how many source rows carry it (`from`) and how many of those
+ * the target holds equal (`into`). Before a merge it is the dry run; after
+ * one, an empty `missing`, `refused` and `uploads.absent` say the source has
+ * nothing the target lacks. */
+export type Survey = {
+  moves: Record<string, number>
+  refused: Refusal[]
+  skipped: number
+  counts: Record<string, { from: number; into: number }>
+  missing: { eid: string; words: string[] }[]
+  uploads: { absent: string[]; bytes: number }
+  stays: Stays
+}
+
+/** Read the source a page at a time against the target, as {@link carry}
+ * does, and answer the {@link Survey}. `source` says what the directory holds
+ * for the source app outside its store. */
+export let survey = async (
+  ends: Omit<Ends, 'into' | 'objects'> & {
+    into: Pick<Graph, 'vocab' | 'get'>
+    objects: Pick<Objects, 'has'>
+  },
+  source: Pick<Source, 'mail' | 'connections'> = {},
+): Promise<Survey> => {
+  let { from, into, objects, prefix } = ends
+  let gifts = new Set<string>()
+  let out: Survey = {
+    moves: {},
+    refused: [],
+    skipped: 0,
+    counts: {},
+    missing: [],
+    uploads: { absent: [], bytes: 0 },
+    stays: stays({ rows: [], ...source }, []),
+  }
+  let page = async (rows: Bundle[]) => {
+    let held = await into.get(rows.map((r) => r.entity.eid))
+    let made = plan(into.vocab, held)({ rows })
+    let refused = new Set(made.refused.map((r) => r.eid))
+    let lacks = new Map(
+      made.write.map((b) => [b.entity.eid, comps(b).map(([name]) => name)]),
+    )
+    for (let row of rows) {
+      let eid = row.entity.eid
+      for (let [name] of carried(into.vocab, row)) {
+        let n = out.counts[name] ??= { from: 0, into: 0 }
+        n.from++
+        if (!refused.has(eid) && !lacks.get(eid)?.includes(name)) n.into++
+      }
+    }
+    for (let [eid, words] of lacks) out.missing.push({ eid, words })
+    for (let [name, n] of Object.entries(made.moves)) {
+      out.moves[name] = (out.moves[name] ?? 0) + n
+    }
+    out.refused.push(...made.refused)
+    out.skipped += made.skipped
+    for (let sub of made.stays.gifts) gifts.add(sub)
+    out.stays.wakes.push(...made.stays.wakes)
+    let files = rows.filter((r) => r.blob)
+    for (let at = 0; at < files.length; at += ABREAST) {
+      await Promise.all(
+        files.slice(at, at + ABREAST).map(async (file) => {
+          if (await objects.has(prefix.into + file.entity.eid)) return
+          out.uploads.absent.push(file.entity.eid)
+          out.uploads.bytes += bytes(file)
+        }),
+      )
+    }
+  }
+  await directoryEach(
+    async (query) => await from.read(query),
+    line`.entity&*`,
+    PART,
+    byEid,
+    page,
+  )
+  out.stays.gifts = [...gifts]
   return out
 }

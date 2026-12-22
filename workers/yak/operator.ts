@@ -752,6 +752,7 @@ let OWN_WORDS = new Set([
   'library_remove',
   'connection_attach',
   'store_attach',
+  'store_merge',
   'connection_lend',
   'connection_need',
   'connection_list',
