@@ -1,42 +1,31 @@
 # @yaks/context
 
-Explicit instruction snapshots for graph transcripts. This package constructs
-prompt entries and hashes source text; the caller decides which sources are
-trusted enough to include in a model request and persists those entries. The
-separate `outputView` helper stores snapshots of large tool results.
+Instruction text and large tool results, kept as they were for graph
+transcripts. This package constructs prompt entries and hashes source text; the
+caller decides which sources are trusted enough to include in a model request,
+and persists those entries. It also gives a model a short view of a tool result
+too large to send.
 
-## Storage and limitations
+- A **snapshot** (`Snapshot`) is one text as it was read:
+  `{ body, source,
+  revision }`, where `revision` is the SHA-256 of `body`.
+- A **prompt entry** is the [bundle](../graph/README.md#data-model) that puts a
+  snapshot's text into a session's transcript, as `entry`, `prompt` and
+  `content` components.
+- An **output view** is the text a model is sent for one tool result: the result
+  itself while it is within the limit, a summary of it beyond that.
 
-`promptEntry` returns a bundle: one entity's components as a JSON object,
-including its `entity.eid` identifier. It does not persist the entry. Compose
-the session vocabulary for `entry` and `content`, and optionally `@yaks/blob`
-for content-addressed storage of text. The calling program decides when to load
-files and when to admit their snapshots.
+## Snapshot and prompt entry
 
-The file loader records disk provenance. It does not resolve graph references
-from generated file headers. `revision` hashes one text snapshot, not an entire
-provider request, and does not imply provider cache validity.
-
-`instructionFiles(cwd, home?)` from `@yaks/context/host` reads
-`~/.agents/AGENTS.md` first, followed by `AGENTS.md` files from the filesystem
-root down to `cwd`. It resolves symlinks, deduplicates real paths, skips missing
-files, and propagates other read errors. It uses Deno filesystem APIs and is
-POSIX-oriented. The core has no filesystem dependency. Snapshot immutability is
-an admission convention, not a graph write guard: callers with graph write
-access can still edit historical entries.
-
-The root module exports `contextDoc`, `snapshot`, `promptEntry`, `outputView`,
-`outputValue`, `OUTPUT_LIMIT`, and the `Snapshot` and `SourceResolver` types.
-`./vocab` exports the component document and its `docs` list without filesystem
-code.
-
-## Construct an entry
+`snapshot(body, source)` hashes one text. `promptEntry` returns a prompt entry
+and does not persist it:
 
 ```ts
 import { promptEntry, snapshot } from '@yaks/context'
+import { equal } from '@yaks/testing'
 
-const source = await snapshot('Answer in English.', 'application:instructions')
-const entry = promptEntry(
+let source = await snapshot('Answer in English.', 'application:instructions')
+let entry = promptEntry(
   'session-1',
   1,
   source.body,
@@ -44,30 +33,98 @@ const entry = promptEntry(
   'shared',
   source.revision,
 )
-// Persist entry using your graph. The session must exist, and seq must be allocated
-// by the caller to preserve transcript order.
+equal(entry.entry, { session: 'session-1', seq: 1 })
+equal(entry.content, { body: 'Answer in English.' })
+equal(entry.prompt, {
+  scope: 'shared',
+  source: 'application:instructions',
+  revision: source.revision,
+})
 ```
+
+To persist one, compose the [session](../session/README.md) vocabulary, which
+declares `entry` and `content`, and optionally [@yaks/blob](../blob/README.md)
+for content-addressed storage of the text. The session must exist, and the
+caller allocates `seq` to preserve transcript order. The calling program decides
+when to load sources and when to admit their snapshots. `revision` hashes one
+text, not an entire provider request, and does not imply provider cache
+validity.
+
+Keeping a prompt entry unchanged is a convention, not a graph write guard: a
+caller with graph write access can still edit historical entries.
+
+## Instruction files
+
+`instructionFiles(cwd, home?)` from `@yaks/context/host` reads
+`~/.agents/AGENTS.md` first, followed by `AGENTS.md` files from the filesystem
+root down to `cwd`, and returns a snapshot of each. It resolves symlinks,
+deduplicates real paths, skips missing files, and propagates other read errors.
+Each `source` is the file's real path; a generated file's header is not resolved
+back into the graph.
+
+```ts
+import { instructionFiles } from '@yaks/context/host'
+import { equal } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+await Deno.writeTextFile(dir + '/AGENTS.md', 'Use tabs.')
+let found = await instructionFiles(dir, dir)
+equal(
+  found.filter((s) => s.body == 'Use tabs.').map((s) => s.source),
+  [await Deno.realPath(dir + '/AGENTS.md')],
+)
+await Deno.remove(dir, { recursive: true })
+```
+
+This module uses Deno filesystem APIs and is POSIX-oriented. The rest of the
+package has no filesystem dependency.
 
 ## Large tool results
 
-`outputView(graph, resultEntry, limit = 16384)` produces a model-facing view of
-a stored tool result. Results within the limit are unchanged. Larger results get
-a JSON summary with its id, byte size, shape, preview, revision and inspection
-instructions. The limit counts UTF-8 bytes. User messages and admitted
-instructions are not shortened.
+`outputView(graph, resultEntry, limit = OUTPUT_LIMIT)` produces the output view
+of a stored tool result. Results within the limit (16,384 by default) are
+unchanged. Larger results get a JSON summary with its id, byte size, shape,
+preview, revision and inspection instructions. The limit counts UTF-8 bytes.
+User messages and admitted instructions are not shortened.
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { contextDoc, outputView } from '@yaks/context'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([contextDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+let result = (body: string) => ({
+  entity: { eid: crypto.randomUUID() },
+  content: { body },
+})
+equal(await outputView(g, result('3 rows'), 512), '3 rows')
+
+let large = JSON.stringify({ rows: Array(100).fill({ title: 'Dune' }) })
+let view = JSON.parse(await outputView(g, result(large), 512))
+equal([view.bytes, view.shape.rows], [large.length, 100])
+let [kept] = await g.read('.context_output')
+equal(kept.entity.eid, view.id)
+equal(kept.context_output, {
+  source: (kept.context_output as { source: string }).source,
+  revision: view.revision,
+  body: large,
+})
+```
 
 The full original entry remains available to the UI. A `context_output` row
 stores a revisioned copy, using the existing blob-backed body property.
 Structured answers retain their full data and accompanying content; JSON text is
 parsed for shape inspection, while ordinary prose stays text. A multi-user host
 supplies `outputView`'s optional `keep` callback to scope snapshots to the
-reader. `@yaks/context/result` supplies the shared summary format. Identical
-text is deduplicated by `@yaks/blob`; editing the original entry does not alter
-the copy. Its source is the original entry EID. These rows are data, not
-instructions or transcript entries, and do not wake sessions. A fork uses the
-same snapshot address for inherited results. The session package accepts an
-optional `resultText` projection callback; it does not depend on the context
-package.
+reader. Identical text is deduplicated by `@yaks/blob`; editing the original
+entry does not alter the copy. Its source is the original entry EID. These rows
+are data, not instructions or transcript entries, and do not wake sessions. A
+fork uses the same snapshot address for inherited results. The session package
+accepts an optional `resultText` projection callback; it does not depend on the
+context package.
 
 The harness applies this projection to every tool, including third-party MCP
 servers, and supplies `result_query` and value-inspection tools even for custom
@@ -84,3 +141,29 @@ They are not a security boundary against callers with graph write access.
 Passing the advertised revision to an inspection tool detects a modified value
 rather than silently reading its replacement. Automatic snapshot garbage
 collection is not implemented.
+
+## Summaries and jq
+
+`@yaks/context/result` is the summary format and the jq reader behind
+`result_query`, usable without a graph. `resultSummary(id, value)` describes a
+value too large to send; `jqOver(filter, value)` runs a jq filter over it and
+returns the outputs. A failed filter throws with a correction to retry.
+
+```ts
+import { jqOver, resultSummary } from '@yaks/context/result'
+import { equal } from '@yaks/testing'
+
+let value = { rows: [{ title: 'Dune' }, { title: 'Emma' }] }
+let summary = resultSummary('r1', value)
+equal([summary.shape.rows, summary.shape.path], [2, '.rows'])
+equal(jqOver('.rows[].title', value), ['Dune', 'Emma'])
+```
+
+## Exports
+
+| Import                 | What it offers                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/context`        | `contextDoc`, `snapshot`, `promptEntry`, `outputView`, `outputValue`, `OUTPUT_LIMIT`, the `Snapshot` and `SourceResolver` types |
+| `@yaks/context/host`   | `instructionFiles`                                                                                                              |
+| `@yaks/context/result` | `resultSummary`, `resultBytes`, `jqOver`, `jqRegex`, `RESULT_LIMIT`, `RESULT_MAX`, `RESULT_SCHEMA`                              |
+| `@yaks/context/vocab`  | the component document and its `docs` list, without filesystem code                                                             |
