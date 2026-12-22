@@ -1,6 +1,6 @@
 // Linking a person's Discord account (T-2345): adding yaks.app's bot to a
 // server links whoever added it in the same sign-in, and any member links
-// their own from Profile (connections.ts `linkOwn`). Discord is faked at the
+// their own from Profile (manage.ts `linkFrom`). Discord is faked at the
 // fetch it is called through: its token door answers the server the bot was
 // added to, and `/users/@me` the person who signed in.
 
@@ -13,13 +13,8 @@ import { d1 } from '../../packages/d1/testing.ts'
 import { platform, signedInAs } from './testing.ts'
 import { holds } from '@yaks/connections'
 import { directoryOf } from './directory.ts'
-import {
-  CALLBACK,
-  callback,
-  connecting,
-  ctxOf,
-  linkOwn,
-} from './connections.ts'
+import { CALLBACK, callback, connecting, ctxOf } from './connections.ts'
+import { manage } from './manage.ts'
 import { KERNEL } from '@yaks/platform/meta'
 import { meta } from './speaks.ts'
 
@@ -126,13 +121,13 @@ test('started sign-ins leave no Discord connection until completion, and the sam
 })
 
 test('a member who did not add the bot links their own account from Profile', async () => {
-  let went = await linkOwn(
-    new Request('https://yaks.app/manage/profile'),
+  // What Profile's Connect Discord button asks for.
+  let went = await manage(
+    new Request(
+      'https://yaks.app/manage/account/profile?link=discord-account&enable=discord-account',
+      { headers: { cookie: await signedInAs(env, bob) } },
+    ),
     env,
-    { person: bob, role: 'owner' },
-    space,
-    'discord-account',
-    'https://yaks.app/manage/profile',
   )
   assertEquals(
     await ctxOf(env).graph.read(
@@ -140,7 +135,11 @@ test('a member who did not add the bot links their own account from Profile', as
     ),
     [],
   )
-  await back(went, { id: '5151', global_name: 'Bob' }, bob)
+  let home = await back(went, { id: '5151', global_name: 'Bob' }, bob)
+  assertEquals(
+    new URL(home!.headers.get('location')!, 'https://yaks.app').pathname,
+    '/manage/account/profile',
+  )
   assertEquals(scopes.pop(), 'identify')
   assertEquals(await linked(bob), [['5151', 'Bob']])
 })
