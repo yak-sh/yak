@@ -132,7 +132,8 @@ let line = (rest: Record<string, unknown>) => ({
 // address and number, and a Pending line; the third request came by a channel
 // that adds a note to the words.
 // A background call's interim line (@yaks/session `PENDING`).
-let PENDING = 'Pending; its result will follow.'
+let PENDING =
+  'Pending; its result will follow. Do not wait on this call: wait does not take its id.'
 let NOT_SAID = [
   'Mum is turning 70',
   'Looking at your contacts first.',

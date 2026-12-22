@@ -109,7 +109,7 @@ let NOT_SAID = [
   'Looking at your contacts first.',
   'ada@example.com',
   '+1 555 0100',
-  'Pending; its result will follow.',
+  'Pending; its result will follow. Do not wait on this call: wait does not take its id.',
   `attachment ${'b'.repeat(64)}`,
 ]
 
