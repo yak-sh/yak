@@ -286,6 +286,11 @@ grouped approximately by function, **not** by dependency order.
   operations and declared rules are tested against SQLite, but RAM does not
   support every SQL query.
 
+- **[@yaks/bun](./bun)** — what the packages ask of Bun: the platform side of
+  each `#platform` import, starting with `bun:sqlite` as @yaks/sqlite's engine.
+- **[@yaks/node](./node)** — what the packages ask of Node: the platform side of
+  each `#platform` import, starting with `node:sqlite` as @yaks/sqlite's engine.
+
 - **[@yaks/edge](./edge)** — links between entities as a component: the
   `edge{from, to}` component an entity carries, the id derived from the
   from/relation/to triple it records, the relations a vocabulary declares, and

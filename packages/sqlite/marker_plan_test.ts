@@ -9,7 +9,7 @@ import { graph } from '@yaks/graph'
 import { parse } from '@yaks/query'
 import { catalog } from './catalog.ts'
 import { storage } from './mod.ts'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { sqlitePath } from './sqlitepath.ts'
 
 let status = Deno.dlopen(sqlitePath, {

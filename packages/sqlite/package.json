@@ -26,18 +26,27 @@
     "./statements": "./statements.ts",
     "./testing": "./testing.ts"
   },
+  "imports": {
+    "#platform": {
+      "bun": "@yaks/bun/sqlite",
+      "deno": "./ffi/engine.ts",
+      "node": "@yaks/node/sqlite"
+    }
+  },
   "license": "Apache-2.0",
   "description": "SQLite storage for a graph: builds a schema from a vocabulary, reads queries as bundles, and applies transactional patches.",
   "dependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@std/path": "npm:@jsr/std__path@1.1.2",
     "@yaks/archetype": "0.2.43",
+    "@yaks/bun": "0.2.43",
     "@yaks/effects": "0.2.43",
     "@yaks/file": "0.2.43",
     "@yaks/fp": "0.2.43",
     "@yaks/fts": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/match": "0.2.43",
+    "@yaks/node": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",
     "@yaks/sql": "0.2.43",

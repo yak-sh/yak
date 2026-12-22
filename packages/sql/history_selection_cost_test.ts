@@ -6,7 +6,7 @@ import { test } from '@yaks/testing'
 import { parse } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import { schema, search } from '@yaks/fts'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { sqlitePath } from '../sqlite/sqlitepath.ts'
 import {
   as,

@@ -15,7 +15,7 @@ import { census } from './population.ts'
 import { stepping } from './testing.ts'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
 import { type Bundle, graph } from '@yaks/graph'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { sqlitePath } from './sqlitepath.ts'
 
 let status = Deno.dlopen(sqlitePath, {

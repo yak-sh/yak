@@ -1,0 +1,18 @@
+{
+  "name": "@yaks/node",
+  "version": "0.2.43",
+  "type": "module",
+  "exports": {
+    "./sqlite": "./sqlite.ts"
+  },
+  "runs": {
+    "./sqlite": [
+      "node"
+    ]
+  },
+  "license": "Apache-2.0",
+  "description": "What the packages ask of Node: the platform side of each door that has no web API, starting with SQLite through node:sqlite.",
+  "dependencies": {
+    "@yaks/sql": "0.2.43"
+  }
+}

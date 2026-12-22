@@ -3,7 +3,7 @@ import { Database } from './legacy.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { compile, render } from '@yaks/sql'
 import { parse } from '@yaks/query'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { presenceVocab, seedPresence } from './sparse_presence_fixture.ts'
 
 let db = new Database(':memory:'), d = driver(db), hot = seedPresence(d)

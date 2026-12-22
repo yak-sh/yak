@@ -1,20 +1,23 @@
 import * as io from '@yaks/file/io'
-// The embedded driver itself — @db/sqlite's (./ffi), opened against the
-// library ./sqlitepath.ts names. This module is its one door, and it hands out
-// none of it: a caller gets `open(path)`, a {@link Driver} over the database
-// there (./native.ts), and never the driver's own objects, so a different
-// driver is a change to this package alone.
+// The embedded database itself: the SQLite the platform supplies, taken from
+// `#platform` (@yaks/bun's `bun:sqlite`, @yaks/node's `node:sqlite`, and on
+// Deno the FFI driver in ./ffi until Deno stops running the box). This module
+// is its one door, and it hands out none of it: a caller gets `open(path)`, a
+// {@link Driver} over the database there (./native.ts), and never the
+// engine's own objects, so a different engine is a change to a platform
+// package alone.
 //
 // ./mod.ts stays free of it on purpose: the adapter there works against any
 // `Driver`, and only an application that wants an in-process database needs
 // this.
 
-import { Database } from './legacy.ts'
+import { engine } from '#platform'
 import { type Driver, render } from '@yaks/sql'
-import { chunk, configure, driver, walHook } from './native.ts'
+import { writing } from '@yaks/sql/core'
+import { chunked, driver } from './native.ts'
 import { checkpoint } from './checkpoint.ts'
 
-import { loadable, open as reader } from './read-db.ts'
+import { open as reader } from './read-db.ts'
 
 /** A database this process opened: its {@link Driver}, and the way to close
  * it. */
@@ -63,7 +66,8 @@ export let open = (
   // `file:` URI such as `file:x?mode=memory`) is SQLite's to resolve.
   let dir = path.startsWith('file:') ? 0 : path.lastIndexOf('/')
   if (dir > 0) io.mkdirSync(path.slice(0, dir), { recursive: true })
-  let db = new Database(path)
+  let memory = path == ':memory:'
+  let db = engine.open(path)
   // The busy timeout before anything else: the driver reads the schema as it
   // is built, and a file another connection holds locked (its last checkpoint,
   // as it closes, or a large atomic batch) is waited for, never refused while
@@ -73,7 +77,7 @@ export let open = (
   }
   // A database in memory is lent a spare connection holding its template
   // where one waits (./native.ts `spares`), and gives it back as it closes.
-  let d = driver(db, { lend: path == ':memory:' })
+  let d = driver(db, { lend: memory, memory })
   let set = (name: string, value: string | number) =>
     d.query({ t: 'pragma', name, value })
   set('foreign_keys', 'on')
@@ -89,46 +93,20 @@ export let open = (
     // a few hundred MiB read most of the index pages it touched back from the
     // file, statement by statement.
     set('cache_size', -CACHE / 1024)
-    // A checkpoint that grows the file changes its size, and syncing a size
-    // waits for ext4's journal to commit, which waits for every other
-    // process's ordered writes: beside a copy of the graph held at its disk cap
-    // that was 10 s on a server's main thread (T-133091). Growing a 128th of
-    // the file at a time, between 1 and 64 MiB, makes that once an hour on the
-    // box's graph and costs a small file one MiB.
-    let [{ page_size }] = d.query({ t: 'pragma', name: 'page_size' })
-    let mib = Number(page_count) * Number(page_size) / 128 / 2 ** 20
-    if (d.file) chunk(db, Math.min(64, Math.max(1, Math.floor(mib))) * 2 ** 20)
+    if (d.file) chunked(db)
     // A file kept with a rollback journal is one file, for a copy taken
     // elsewhere. It starts that way rather than leaving WAL once written:
     // SQLite refuses to leave WAL while another connection holds the file,
     // as the checkpoint thread's does, at once and past any busy timeout.
     if (opts.wal === false) set('journal_mode', 'delete')
-    else logged(db, d, path, opts.wal ?? WAL, Number(page_size))
+    else logged(d, path, opts.wal ?? WAL)
   }
-  return Object.assign(d, {
-    ...loadable() && {
-      extension: (file: string) => {
-        let db = d.database()
-        db.enableLoadExtension = true
-        try {
-          db.loadExtension(file)
-        } finally {
-          db.enableLoadExtension = false
-        }
-      },
-    },
-  })
+  return d
 }
 
 // WAL mode with WAL's crash-safe pairing `synchronous = normal`, a WAL of `wal`
 // bytes, and its checkpoints on ./checkpoint.ts's thread.
-let logged = (
-  db: Database,
-  d: ReturnType<typeof driver>,
-  path: string,
-  wal: number,
-  pageSize: number,
-) => {
+let logged = (d: Opened, path: string, wal: number) => {
   let set = (name: string, value: string | number) =>
     d.query({ t: 'pragma', name, value })
   set('journal_mode', 'wal')
@@ -141,34 +119,36 @@ let logged = (
   // process's queue at the disk, where it held a server's main thread 11 s
   // (bug bace8585, T-675). A limit of 0 cuts the WAL back to the commit that
   // starts it over, so every later frame is appended past its end and no
-  // commit reads. The checkpoint's mark is the hook's below. Starting over also
+  // commit reads. The checkpoint's mark is read below. Starting over also
   // syncs the new header, so ./checkpoint_worker.ts makes that commit itself.
   set('journal_size_limit', 0)
-  // The last connection to close leaves the WAL for the next to append to.
-  // A checkpoint on close syncs both files, and the next process's first
-  // commit then starts the WAL afresh and syncs its header: together a
-  // short command's slowest steps. The checkpoint thread still moves the
-  // pages into the file.
-  configure(db, 'SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE', true)
   if (!d.file) return
   // A checkpoint syncs the file, which on this box waited seconds behind
   // other processes' writes, and SQLite runs its own inside the COMMIT that
   // crosses its mark, on the committing thread: a server's main thread was
-  // held 5.6 s (bug bace8585). The hook takes its place, and only asks
-  // ./checkpoint.ts's thread once the WAL holds what it is kept to.
+  // held 5.6 s (bug bace8585). So SQLite's own is off, and each commit here
+  // asks ./checkpoint.ts's thread once the WAL file holds what it is kept to.
+  // No platform's SQLite offers `sqlite3_wal_hook`, so the mark is the file's
+  // size, read after a statement that committed.
+  set('wal_autocheckpoint', 0)
   let checkpoints = checkpoint(path)
-  let hook: { close(): void } | undefined = walHook(
-    db,
-    (pages) => pages >= wal / pageSize && checkpoints.run(),
-  )
+  let log = `${path}-wal`
+  let full = () => {
+    try {
+      return io.statSync(log).size >= wal
+    } catch {
+      return false
+    }
+  }
+  let query = d.query
+  d.query = (s) => {
+    let rows = query(s)
+    if (
+      (s.t == 'commit' || s.t == 'release' || writing(s)) &&
+      !d.inTransaction?.() && full()
+    ) checkpoints.run()
+    return rows
+  }
   let close = d.close
-  d.close = () =>
-    checkpoints.close(() => {
-      try {
-        close()
-      } finally {
-        hook?.close()
-        hook = undefined
-      }
-    })
+  d.close = () => checkpoints.close(close)
 }

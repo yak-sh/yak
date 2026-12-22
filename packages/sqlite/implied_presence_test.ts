@@ -7,7 +7,7 @@ import { compile, render } from '@yaks/sql'
 import { and, eq, list, parse, scalar } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import { storage } from './mod.ts'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { sqlitePath } from './sqlitepath.ts'
 
 let vocab = loadVocab({

@@ -1,4 +1,4 @@
-import { sqlitePath } from './sqlitepath.ts'
+import { sqlitePath } from '../sqlitepath.ts'
 
 let options = {
   SQLITE_DBCONFIG_ENABLE_FKEY: 1002,

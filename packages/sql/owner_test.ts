@@ -3,7 +3,7 @@ import '../sqlite/sqlitepath.ts'
 import { Database } from '@yaks/sqlite/testing'
 import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { reader } from '@yaks/sqlite/reader'
 import {
   orderedOwners,

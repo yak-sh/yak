@@ -1,3 +1,3 @@
-// TODO(T-135463): replace this driver with node:sqlite. Until then it is
-// @db/sqlite's, copied without its prebuilt download (./ffi/mod.ts).
+// @db/sqlite's own objects, for the tests that still open one to count VM
+// steps (T-135463). Nothing published imports this.
 export { Database, Statement } from './ffi/mod.ts'

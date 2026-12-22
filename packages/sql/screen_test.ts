@@ -3,7 +3,7 @@ import '../sqlite/sqlitepath.ts'
 import { Database } from '@yaks/sqlite/testing'
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { type And, parse } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import {

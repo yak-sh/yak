@@ -4,7 +4,7 @@ import { open } from './db.ts'
 import { componentTables } from './physical.ts'
 import './sqlitepath.ts'
 import { Database } from './legacy.ts'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 
 let d = open(':memory:')
 let make = (name: string) =>

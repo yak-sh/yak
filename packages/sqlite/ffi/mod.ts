@@ -5,9 +5,9 @@
 // opens a database, before `yak serve` can listen. @yaks/sqlite always names
 // its library (../sqlitepath.ts), so ./ffi.ts opens that one and nothing else.
 //
-// TODO(T-135463): delete this directory once @yaks/sqlite runs on
-// node:sqlite, which in Deno 2.9.1 still refuses `loadExtension`
-// ("not authorized"), and sqlite-vector is an extension.
+// T-135463: this directory goes once Deno stops running the box and the tests;
+// Deno's own node:sqlite cuts text at a NUL (2.9.9), so Deno's engine is
+// ./engine.ts.
 export {
   type AggregateFunctionOptions,
   Database,

@@ -3,7 +3,7 @@
 import '../sqlite/sqlitepath.ts'
 import { Database } from '@yaks/sqlite/testing'
 import { col, gt, insert, le, render, select, table, val } from '@yaks/sql'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { sqlitePath } from '../sqlite/sqlitepath.ts'
 import { statements } from '../sqlite/statements.ts'
 import { SPINE, TOMBSTONE } from '../sqlite/testing.ts'

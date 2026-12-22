@@ -6,7 +6,7 @@ import './sqlitepath.ts'
 import { Database } from './legacy.ts'
 import { loadVocab } from '@yaks/vocab'
 import { insert, renderStable, STOCK_VARIABLES } from '@yaks/sql'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { backfill, storage } from './mod.ts'
 import { sqlitePath } from './sqlitepath.ts'
 

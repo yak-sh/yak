@@ -3,7 +3,7 @@
 import { equal, test } from '@yaks/testing'
 import '../../packages/sqlite/sqlitepath.ts'
 import { Database } from '../../packages/sqlite/legacy.ts'
-import { driver } from '../../packages/sqlite/native.ts'
+import { driver } from '../../packages/sqlite/ffi/driver.ts'
 import { storage } from '@yaks/sqlite'
 import { graph } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'

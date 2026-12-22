@@ -5,7 +5,7 @@ import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { search } from '@yaks/fts'
 import { parse } from '@yaks/query'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { sqlitePath } from '../sqlite/sqlitepath.ts'
 import {
   among,

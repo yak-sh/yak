@@ -7,7 +7,7 @@ import { Database } from './legacy.ts'
 import { loadVocab } from '@yaks/vocab'
 import { compile, insert, render } from '@yaks/sql'
 import { parse } from '@yaks/query'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { storage } from './mod.ts'
 import { sqlitePath } from './sqlitepath.ts'
 

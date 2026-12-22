@@ -10,7 +10,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { parse, whole } from '@yaks/query'
 import { catalog } from './catalog.ts'
 import { storage } from './mod.ts'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { sqlitePath } from './sqlitepath.ts'
 import { stepping } from './testing.ts'
 

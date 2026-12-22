@@ -80,6 +80,8 @@ const statementFinalizer = new FinalizationRegistry(
 // https://github.com/sqlite/sqlite/blob/195611d8e6fc0bba559a49e91e6ceb42e4bdd6ba/src/json.c#L125-L126
 const JSON_SUBTYPE = 74
 
+const utf8 = new TextDecoder()
+
 function getColumn(
   handle: Deno.PointerValue,
   i: number,
@@ -94,7 +96,16 @@ function getColumn(
     case SQLITE_TEXT: {
       const ptr = sqlite3_column_text(handle, i)
       if (ptr === null) return null
-      const text = readCstr(ptr, 0)
+      // A C string ends at its first NUL, and SQLite's text may hold one.
+      // An ASCII text with none is as long as its bytes; any other is
+      // decoded from the bytes SQLite counts.
+      const bytes = sqlite3_column_bytes(handle, i)
+      let text = readCstr(ptr, 0)
+      if (text.length != bytes) {
+        text = utf8.decode(
+          new Uint8Array(Deno.UnsafePointerView.getArrayBuffer(ptr, bytes)),
+        )
+      }
       if (!parseJson) return text
       const value = sqlite3_column_value(handle, i)
       const subtype = sqlite3_value_subtype(value)

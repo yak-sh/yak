@@ -11,7 +11,8 @@ import { sqlitePath } from './sqlitepath.ts'
 import { Database } from './legacy.ts'
 export { Database } from './legacy.ts'
 import { open } from './db.ts'
-import { deserialize, driver, prepared, serialize } from './native.ts'
+import { driver, prepared } from './ffi/driver.ts'
+import { handle } from './ffi/engine.ts'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { ID_URI, idKeywords } from '@yaks/id'
 import { type Bundle, type Graph, graph } from '@yaks/graph'
@@ -144,7 +145,7 @@ export let snapshot = (
       s.raise()
       for (let stmt of extra) d.query(stmt)
       meta(d).del(EPOCH)
-      kept = { [image]: serialize(db) }
+      kept = { [image]: handle(db).serialize() }
       snapshots.set(key, kept)
     } finally {
       db.close()
@@ -170,9 +171,9 @@ export let imaged = (
 ): Snapshot => {
   let db = new Database(':memory:')
   try {
-    if (from) deserialize(db, from[image])
+    if (from) handle(db).restore(from[image])
     build(Object.assign(driver(db), { file: true }))
-    return { [image]: serialize(db) }
+    return { [image]: handle(db).serialize() }
   } finally {
     db.close()
   }
@@ -181,7 +182,7 @@ export let imaged = (
 let copied = (from: Snapshot) => {
   let db = new Database(':memory:')
   try {
-    deserialize(db, from[image])
+    handle(db).restore(from[image])
     let d = driver(db)
     meta(d).set(EPOCH, crypto.randomUUID())
     return { db, d }
@@ -283,7 +284,7 @@ export let textual = (limits: Limits = {}, from?: Snapshot) => {
   run(keys.sql, keys.params)
   return {
     run,
-    snapshot: (): Snapshot => ({ [image]: serialize(db) }),
+    snapshot: (): Snapshot => ({ [image]: handle(db).serialize() }),
     close: () => db.close(),
   }
 }

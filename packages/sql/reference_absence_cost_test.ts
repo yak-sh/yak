@@ -5,7 +5,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { Archetypes } from '@yaks/archetype'
 import { loadVocab } from '@yaks/vocab'
 import { parse } from '@yaks/query'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { sqlitePath } from '../sqlite/sqlitepath.ts'
 import { archetypeSet, col, compile, insert } from './mod.ts'
 

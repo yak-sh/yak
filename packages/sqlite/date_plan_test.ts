@@ -14,7 +14,7 @@ import {
 } from '@yaks/sql'
 import { parse } from '@yaks/query'
 import { storage } from './mod.ts'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { sqlitePath } from './sqlitepath.ts'
 
 let vocab = loadVocab({

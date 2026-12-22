@@ -18,7 +18,7 @@ import {
   type Tx,
   val,
 } from '@yaks/sql'
-import { driver, prepared } from './native.ts'
+import { driver, prepared } from './ffi/driver.ts'
 import { open } from './db.ts'
 import { storage } from './mod.ts'
 import { epoch, epochAt } from './meta.ts'

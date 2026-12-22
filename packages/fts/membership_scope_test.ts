@@ -14,7 +14,7 @@ import {
 import { match } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { bindings, matched } from '../sqlite/rules.ts'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { fields } from './fields.ts'
 import { search } from './compile.ts'
 import { shelf, shop } from './testing.ts'

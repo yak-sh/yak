@@ -9,7 +9,7 @@ import { loadVocab } from '@yaks/vocab'
 import { type BindOpts, compile, render } from '@yaks/sql'
 import { parse } from '@yaks/query'
 import { cleanup, equal, ok, test } from '@yaks/testing'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { storage } from './mod.ts'
 import { catalog } from './catalog.ts'
 

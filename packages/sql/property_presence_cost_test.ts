@@ -5,7 +5,7 @@ import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { parse } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { sqlitePath } from '../sqlite/sqlitepath.ts'
 import { col, compile, eq, insert, select, sub, table } from './mod.ts'
 

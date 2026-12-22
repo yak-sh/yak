@@ -5,7 +5,7 @@ import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { parse } from '@yaks/query'
 import { compile } from '@yaks/sql'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { mixed, seed, text, vocab } from './cost_testing.ts'
 import { search } from './compile.ts'
 

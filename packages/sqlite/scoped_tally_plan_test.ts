@@ -8,7 +8,7 @@ import {
   tallyScope,
   tallyVocab,
 } from '../sql/scoped_tally_fixture_test.ts'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { sqlitePath } from './sqlitepath.ts'
 let status = Deno.dlopen(sqlitePath, {
   sqlite3_stmt_status: { parameters: ['pointer', 'i32', 'i32'], result: 'i32' },

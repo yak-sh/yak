@@ -15,7 +15,7 @@ import {
   type Stmt,
 } from '@yaks/sql'
 import { get, storage } from './mod.ts'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { reclassify } from './archetype.ts'
 import { sqlitePath } from './sqlitepath.ts'
 

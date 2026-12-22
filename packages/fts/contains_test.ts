@@ -16,7 +16,7 @@ import {
   val,
 } from '@yaks/sql'
 import { parse } from '@yaks/query'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { storage } from '../sqlite/mod.ts'
 import { sqlitePath } from '../sqlite/sqlitepath.ts'
 import {

@@ -11,7 +11,7 @@ import { modelDoc } from '@yaks/model'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { sessionDoc } from '../session/comp.ts'
 import { sessionDerived } from '../session/status.ts'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { storage } from './mod.ts'
 import { sqlitePath } from './sqlitepath.ts'
 

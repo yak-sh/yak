@@ -606,10 +606,16 @@ so the next command appends to the log it left. A copy of the file takes its
 a bare `.backup` starts over whenever another connection commits, and on a busy
 file never ends. A new file starts in incremental auto-vacuum mode, so the pages
 a delete frees can be given back (`reclaim`, under Owed work). A file made
-before keeps its mode until a `VACUUM`. The driver uses `DENO_SQLITE_PATH` when
-set, then the checkout pin in `YAK_SQLITE_PATH`, then the platform's system
-library. This module uses Deno environment/FFI APIs. The root adapter can
-instead receive another runtime's synchronous SQLite driver.
+before keeps its mode until a `VACUUM`. `./db` takes its SQLite from the
+platform, through `#platform`: `bun:sqlite` in [@yaks/bun](../bun/README.md) and
+`node:sqlite` in [@yaks/node](../node/README.md), each an `Engine`
+(@yaks/sql/engine). Deno's own `node:sqlite` cuts text at a NUL, so under Deno
+the engine is the FFI driver in `./ffi`, which opens `DENO_SQLITE_PATH` when
+set, then the checkout pin in `YAK_SQLITE_PATH`, then the system library; it
+goes when Deno stops running the box. No engine has a WAL hook: SQLite's
+automatic checkpoint is off, and a commit that leaves the `-wal` file at its
+mark posts to the checkpoint thread. The root adapter can instead receive any
+synchronous SQLite driver.
 
 A file driver also has `watch`: every 5 ms it reads the file's `data_version`,
 which moves when another connection commits, and calls back when it moved. A
@@ -1505,8 +1511,9 @@ Graph admission, preconditions, plugins, and deletion decisions belong to
 [@yaks/graph](../graph/README.md). Query parsing and SQL compilation belong to
 [@yaks/query](../query/README.md) and [@yaks/sql](../sql/README.md). Full-text
 indexes belong to [@yaks/fts](../fts/README.md); pass its extension in
-`base.extend`. The root adapter accepts synchronous drivers; only `./db` uses
-Deno environment and FFI APIs. Whole-entity reads require SQLite JSON support.
+`base.extend`. The root adapter accepts synchronous drivers; only `./db` and
+`./read-db` open the platform's SQLite. Whole-entity reads require SQLite JSON
+support.
 
 ## License
 

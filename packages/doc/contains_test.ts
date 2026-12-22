@@ -2,7 +2,7 @@
 // including bodies stored by address, rather than walking document history.
 import '../sqlite/sqlitepath.ts'
 import { Database } from '@yaks/sqlite/testing'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { sqlitePath } from '../sqlite/sqlitepath.ts'
 import { storage } from '@yaks/sqlite'
 import { graph } from '@yaks/graph'

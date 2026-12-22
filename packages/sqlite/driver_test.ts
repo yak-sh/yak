@@ -4,7 +4,7 @@ import './sqlitepath.ts'
 import { assertEquals, assertThrows } from '@std/assert'
 import { col, type Driver, insert, render, select, table } from '@yaks/sql'
 import { Database } from './legacy.ts'
-import { driver } from './native.ts'
+import { driver } from './ffi/driver.ts'
 import { open } from './read-db.ts'
 
 let named = (d: Driver, s: Parameters<Driver['query']>[0]) =>

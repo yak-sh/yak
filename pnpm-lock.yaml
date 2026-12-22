@@ -1057,6 +1057,12 @@ importers:
         specifier: 0.2.43
         version: link:../testing
 
+  packages/bun:
+    dependencies:
+      '@yaks/sql':
+        specifier: 0.2.43
+        version: link:../sql
+
   packages/canva:
     dependencies:
       '@yaks/session':
@@ -4173,6 +4179,12 @@ importers:
         specifier: 19.3.0
         version: 19.3.0
 
+  packages/node:
+    dependencies:
+      '@yaks/sql':
+        specifier: 0.2.43
+        version: link:../sql
+
   packages/notify:
     dependencies:
       '@yaks/fp':
@@ -5897,6 +5909,9 @@ importers:
       '@yaks/archetype':
         specifier: 0.2.43
         version: link:../archetype
+      '@yaks/bun':
+        specifier: 0.2.43
+        version: link:../bun
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
@@ -5915,6 +5930,9 @@ importers:
       '@yaks/match':
         specifier: 0.2.43
         version: link:../match
+      '@yaks/node':
+        specifier: 0.2.43
+        version: link:../node
       '@yaks/process':
         specifier: 0.2.43
         version: link:../process

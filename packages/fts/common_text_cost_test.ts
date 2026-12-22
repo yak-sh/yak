@@ -10,7 +10,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { compile } from '@yaks/sql'
 import { parse } from '@yaks/query'
-import { driver } from '../sqlite/native.ts'
+import { driver } from '../sqlite/ffi/driver.ts'
 import { storage } from '../sqlite/mod.ts'
 import { adopt, FEW_TEXTS, indexed, search } from './mod.ts'
 
