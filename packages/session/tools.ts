@@ -150,7 +150,7 @@ export let wakes = (id: string): string =>
   `background command, and start it again each time it ends, so your ` +
   `owner's mail and knocks wake you. When it ends, its output is everything ` +
   `that was waiting, each item whole on one line. If it announces an ended ` +
-  `predecessor, read the transcript entries it points to before the other items.`
+  `predecessor, read the transcript entries it points to before the other items. Only the main session runs it. A fork handed part of the work never does; it reports to the main session.`
 
 /** One entity as a person reads it: its id, its title where it has one, and
  * the answer where it is a decided question (@yaks/kernel `decided.choice`,

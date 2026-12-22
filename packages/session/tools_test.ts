@@ -391,6 +391,7 @@ test('only an operator session is told to keep its listener running', async () =
       'content',
     ).body as string
   assert((await body(true)).includes('yak session listen --session abc --once'))
+  assert((await body(true)).includes('Only the main session runs it'))
   assert(!(await body(false)).includes('listen'))
 })
 
