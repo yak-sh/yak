@@ -80,8 +80,10 @@ let accepted = (bundles: Bundle[]): Receipt => {
 }
 
 // Whether this browser holds a vault for this app, under anyone. One that
-// cannot list its databases answers yes.
+// cannot list its databases answers yes, but for a sandboxed page, whose
+// opaque origin keeps none.
 let keptHere = async (scope: string) => {
+  if (globalThis.origin == 'null') return false
   try {
     let all = await indexedDB.databases()
     return all.some((db) => db.name?.startsWith(`yaks-local:${scope}:`))

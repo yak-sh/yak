@@ -269,6 +269,9 @@ was written: one bundle per entity, each carrying the `$alias` you named it by,
 with the properties the store stamped on it. The stored writes are one
 transaction. A refusal leaves them all unapplied.
 
+An entity wearing `local: {}` is never sent: it stays in this browser, whatever
+else it wears ([Realtime Sync and Persistence](./storage.md)).
+
 Components declared `sync: peers` go over the subscription WebSocket. The client
 relays them after any stored part of the same call is acknowledged. See
 [Realtime Sync and Persistence](./storage.md) for delivery and lifetime.
@@ -300,11 +303,12 @@ Identical queries on one client share a subscription. Kit components use
 
     let recipes = await readOnce('.recipe&?doc')
 
-Sends the filter to `./api/query`. Separate clauses with spaces or `&` and quote
-literal values containing spaces or `&`. The client encodes the filter for the
-URL where needed. The response is an array of rows in creation order, oldest
-first. An aggregate filter returns an object (`readOnce('.doc&.count')` →
-`{count: 12}`).
+A filter asking for `.local` is answered by the page, from the rows this browser
+keeps. Any other filter goes to `./api/query`. Separate clauses with spaces or
+`&` and quote literal values containing spaces or `&`. The client encodes the
+filter for the URL where needed. The response is an array of rows in creation
+order, oldest first. An aggregate filter returns an object
+(`readOnce('.doc&.count')` → `{count: 12}`).
 
 ### search(text, filter?)
 
