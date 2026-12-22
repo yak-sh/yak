@@ -32,7 +32,7 @@ import type { Tool, ToolId } from '@yaks/graph'
 import { argsFor, commandFor, type Grammar, type Reads, Usage } from './args.ts'
 import { lineOf, safe, sketch, toolHelp, wrap } from './show.ts'
 import { hidden } from './hidden.ts'
-import { commandOf, titleOf } from './tool.ts'
+import { commandOf, type Schema, titleOf } from './tool.ts'
 import { nearest } from './nearest.ts'
 import { timed } from '@yaks/api/timing'
 import { doorUrl, type Rpc, rpc, Unauthorized } from './rpc.ts'
@@ -123,6 +123,9 @@ export type Command = Omit<Tool, 'run' | 'recover'> & {
   ) => number | Promise<number>
 }
 
+// The flags a command may declare as its own argument instead.
+let LIFTED = ['as', 'json', 'tui', 'host', 'config', 'timing'] as const
+
 export type GlobalFlag =
   | 'as'
   | 'host'
@@ -145,8 +148,6 @@ export type Opts = {
   version?: string
   /** The notes it closes with. */
   notes?: string
-  /** Global flags reserved by the program; tool inputs use name=value. */
-  globalFlags?: readonly string[]
   /** The MCP server a command talks to where it names neither a config nor a
    * host. */
   host?: string
@@ -256,30 +257,14 @@ type Listed = Grammar & {
 
 // The line to type, with the heading's own word left out: under `graph`, a
 // tool is its verb and its arguments.
-let lineIn = (noun: string, t: Listed, omit: readonly string[]): string =>
-  noun
-    ? `${t.verb} ${sketch(t, t.globals, omit)}`.trimEnd()
-    : lineOf(t, t.globals, omit)
+let lineIn = (noun: string, t: Listed): string =>
+  noun ? `${t.verb} ${sketch(t, t.globals)}`.trimEnd() : lineOf(t, t.globals)
 
-let helpFor = (t: Command, opts: Opts): string =>
-  toolHelp(
-    t,
-    opts.name,
-    (opts.globalFlags ?? []).filter((n) =>
-      !t.globals?.includes(n as GlobalFlag)
-    ),
-  )
+let helpFor = (t: Command, opts: Opts): string => toolHelp(t, opts.name)
 
 type Line = { text: string; title: string }
-let lines = (
-  noun: string,
-  said: Listed[],
-  omit: readonly string[],
-): Line[] =>
-  said.map((t) => ({
-    text: lineIn(noun, t, omit),
-    title: titleOf(t),
-  }))
+let lines = (noun: string, said: Listed[]): Line[] =>
+  said.map((t) => ({ text: lineIn(noun, t), title: titleOf(t) }))
 
 let block = (noun: string, said: Line[], wide: number): string[] => [
   ...(noun ? ['', noun] : []),
@@ -306,7 +291,7 @@ export let usage = (
 ): string => {
   let groups: [string, Line[]][] = nouns(tools).map((
     [noun, said],
-  ) => [noun, lines(noun, said, opts.globalFlags ?? [])])
+  ) => [noun, lines(noun, said)])
   let wide = column(groups)
   return [
     ...(opts.about ? [opts.about, ''] : []),
@@ -331,7 +316,7 @@ export let nounUsage = (
   let said = nouns(tools).find(([noun]) => noun && noun == word)
   if (!said) return undefined
   let rows = said[1].map((t) => ({
-    text: `${t.verb} ${sketch(t, [], [], true)}`.trimEnd(),
+    text: `${t.verb} ${sketch(t, [], true)}`.trimEnd(),
     title: titleOf(t),
   }))
   let wide = Math.max(0, ...rows.map((r) => r.text.length))
@@ -386,13 +371,10 @@ let noVerb = (
 // every option is shown. Not the whole page.
 let refusal = (message: string, t: Command, opts: Opts): string => {
   let program = opts.name ?? 'yak'
-  let reserved = (opts.globalFlags ?? []).filter((n) =>
-    !t.globals?.includes(n as GlobalFlag)
-  )
   return [
     `${program}: ${message}`,
     '',
-    `Usage: ${program} ${lineOf(t, [], reserved)}`.trimEnd(),
+    `Usage: ${program} ${lineOf(t)}`.trimEnd(),
     `\`${program} ${commandOf(t)} --help\` shows every option`,
   ].join('\n')
 }
@@ -400,10 +382,23 @@ let refusal = (message: string, t: Command, opts: Opts): string => {
 /** The flags a program keeps for itself, lifted off the command line before a
  * command ever sees it. `host` and `config` are what the command line gave and
  * nothing else — where a command runs when it gives neither is
- * {@link aimed}'s answer. */
+ * {@link aimed}'s answer.
+ *
+ * A flag a command declares for itself is that command's once its name has
+ * been typed: `keep` names those flags, and `after` is how many words the
+ * command's name is. Before the name the flag is still the program's.
+ *
+ * ```ts
+ * globals(['auth', 'x', '--as', 'y'], () => undefined, ['as'], 1).rest
+ * // ['auth', 'x', '--as', 'y']
+ * globals(['--as', 'me', 'auth', 'x'], () => undefined, ['as'], 1).as // 'me'
+ * ```
+ */
 export let globals = (
   argv: readonly string[],
   env: Env = own,
+  keep: readonly string[] = [],
+  after = 1,
 ): {
   host?: string
   config?: string
@@ -432,7 +427,9 @@ export let globals = (
   let rest: string[] = []
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i]
-    if (a == '--json') json = true
+    let flag = a.startsWith('--') ? a.slice(2).split('=')[0] : ''
+    if (flag && rest.length >= after && keep.includes(flag)) rest.push(a)
+    else if (a == '--json') json = true
     else if (a == '--tui') tui = true
     else if (a == '--no-duties') duties = false
     else if (a == '--help' || a == '-h') help = true
@@ -583,7 +580,15 @@ export let cli = async (
   let out = opts.out ?? ((line: string) => console.log(safe(line)))
   let note = opts.note ?? ((line: string) => console.error(safe(line)))
   let env = opts.env ?? own
-  let said = globals(opts.argv ?? system.args, env)
+  let argv = opts.argv ?? system.args
+  let said = globals(argv, env)
+  // Until the command is known, a flag after its name may be the program's or
+  // its own. One typed before the name is the program's either way, so it is
+  // the one the command is looked up with.
+  let early = globals(argv, env, LIFTED, 1)
+  if (early.as != globals([], env).as) said.as = early.as
+  said.host = early.host ?? said.host
+  said.config = early.config ?? said.config
   let { duties, json, tui, help, timing, rest, as } = said
   // Like the usage page, the version needs no graph, no network and nobody
   // signed in.
@@ -603,6 +608,14 @@ export let cli = async (
       opts.host ?? 'yaks.app',
       env,
     )
+    let asks = (): Rpc =>
+      opts.ask ?? rpc({
+        url: doorUrl(host),
+        token: () =>
+          tokenFor(host, state, { config, as, env, agent: !!speaks }),
+        via: speaks,
+        fetch: timing ? timed(note) : undefined,
+      })
     lost = (why: string) => unplaced && opts.nowhere ? opts.nowhere : why
     let state = stateDir(env)
     // A list that cannot be fetched is a reason printed on the page, not a
@@ -637,13 +650,7 @@ export let cli = async (
       help,
       via: speaks,
       state,
-      ask: opts.ask ?? rpc({
-        url: doorUrl(host),
-        token: () =>
-          tokenFor(host, state, { config, as, env, agent: !!speaks }),
-        via: speaks,
-        fetch: timing ? timed(note) : undefined,
-      }),
+      ask: asks(),
       reads: opts.reads ?? disk,
       out,
       note,
@@ -750,6 +757,29 @@ export let cli = async (
       out(helpFor(found.verb, opts))
       return 0
     }
+    // The command is known, so the flags it declares for itself are read
+    // again as its own: only what it binds, or was typed before its name,
+    // stays the program's.
+    let theirs = LIFTED.filter((n) =>
+      Object.hasOwn(
+        ((found!.verb.inputSchema ?? {}) as Schema).properties ?? {},
+        n,
+      ) && !found!.verb.globals?.includes(n)
+    )
+    if (theirs.length) {
+      let named = rest.length - found.args.length
+      said = globals(argv, env, theirs, named)
+      ;({ json, tui, timing, rest, as } = said)
+      let placed = aimed(said, opts.host ?? 'yaks.app', env)
+      found = { verb: found.verb, args: rest.slice(named) }
+      let moved = host != placed.host || config != placed.config
+      ;({ host, config } = placed)
+      for (let ctx of [c, far]) {
+        Object.assign(ctx, { as, json, tui, ask: asks() })
+        if (moved) ctx.host = host
+      }
+      if (moved) c.config = config
+    }
     try {
       let given = await argsFor(found.verb, found.args, c.reads).catch(
         async (e) => {
@@ -794,12 +824,22 @@ export let helpTool = (opts: Opts = {}): Command => ({
   inputSchema: {
     type: 'object',
     additionalProperties: false,
-    properties: { words: { type: 'array', items: { type: 'string' } } },
+    properties: {
+      words: { type: 'array', items: { type: 'string' } },
+      global: {
+        type: 'boolean',
+        description: 'the options every command takes',
+      },
+    },
   },
   positional: ['words...'],
   readOnly: true,
   run: async (args, c) => {
     let words = (args.words ?? []) as string[]
+    if (args.global) {
+      c.out(opts.notes ?? '')
+      return 0
+    }
     if (!words.length) {
       c.out(await c.page())
       return 0

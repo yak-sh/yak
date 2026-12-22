@@ -30,18 +30,34 @@ export let toolLines = (
     .join('\n')
 }
 
-// `--name <type>`, in brackets when the argument is optional.
-let slot = (
-  name: string,
-  p: Prop | undefined,
-  need: boolean,
-  reserved: boolean,
-): string => {
-  let said = reserved
-    ? `${name}=<${typeOf(p)}>`
-    : `--${name} ${typeOf(p) == 'boolean' ? '' : `<${typeOf(p)}>`}`
-      .trim()
-  return need ? said : `[${said}]`
+// `--name <type>`, as it is typed: a boolean is the flag alone.
+let option = (name: string, p: Prop | undefined): string =>
+  `--${name} ${typeOf(p) == 'boolean' ? '' : `<${typeOf(p)}>`}`.trim()
+
+// A tool's properties in the two ways a command line writes them: the bare
+// words, in order, and every other property as an option.
+let parts = (t: Grammar, omit: readonly string[] = []) => {
+  let schema = (t.inputSchema ?? {}) as Schema
+  let props = schema.properties ?? {}
+  let need = new Set(schema.required ?? [])
+  let names = (t.positional ?? []).map((n) => n.replace(/\.\.\.$/, ''))
+  return {
+    props,
+    need,
+    words: (t.positional ?? []).map((n, i) => ({
+      name: names[i],
+      label: need.has(names[i]) ? `<${n}>` : `[${n}]`,
+    })),
+    named: Object.keys(props).filter(
+      (n) =>
+        !names.includes(n) && n != t.forward && !omit.includes(n) &&
+        !props[n]?.secret,
+    ),
+    // A key or password is asked for, never typed on the line.
+    asked: Object.keys(props).filter((n) =>
+      !names.includes(n) && props[n]?.secret
+    ),
+  }
 }
 
 /**
@@ -54,24 +70,15 @@ let slot = (
 export let sketch = (
   t: Grammar,
   omit: readonly string[] = [],
-  reserved: readonly string[] = [],
   bare = false,
 ): string => {
-  let schema = (t.inputSchema ?? {}) as Schema
-  let props = schema.properties ?? {}
-  let need = new Set(schema.required ?? [])
-  let positional = t.positional ?? []
-  let names = positional.map((n) => n.replace(/\.\.\.$/, ''))
-  let forward = t.forward
-  let named = bare ? [] : Object.keys(props).filter(
-    (n) =>
-      !names.includes(n) && n != forward && !omit.includes(n) &&
-      !props[n]?.secret,
-  )
+  let { props, need, words, named } = parts(t, omit)
   return [
-    ...positional.map((n, i) => need.has(names[i]) ? `<${n}>` : `[${n}]`),
-    ...(forward ? ['[arguments ...]'] : []),
-    ...named.map((n) => slot(n, props[n], need.has(n), reserved.includes(n))),
+    ...words.map((w) => w.label),
+    ...(t.forward ? ['[arguments ...]'] : []),
+    ...(bare ? [] : named).map((n) =>
+      need.has(n) ? option(n, props[n]) : `[${option(n, props[n])}]`
+    ),
     ...(!bare && clearable(t).length ? ['[--clear <field>]'] : []),
   ].join(' ')
 }
@@ -80,53 +87,72 @@ export let sketch = (
 export let lineOf = (
   t: Grammar,
   omit: readonly string[] = [],
-  reserved: readonly string[] = [],
-): string => `${commandOf(t)} ${sketch(t, omit, reserved)}`.trimEnd()
+): string => `${commandOf(t)} ${sketch(t, omit)}`.trimEnd()
 
-/** One tool's help page: the command line to type, what it is for, and a row
- * per argument with its type, whether it is required, and the description the
- * schema gives it. */
+// Rows of a label and what it means, the labels padded to one column.
+let table = (rows: [string, string][]): string[] => {
+  let wide = Math.max(0, ...rows.map(([label]) => label.length))
+  return rows.map(([label, about]) =>
+    `  ${pad(label, wide)}  ${about}`.trimEnd()
+  )
+}
+
+/**
+ * One tool's help page, each argument and option written as it is typed: the
+ * usage line, what the tool is for, a row per positional argument (`<name>`,
+ * or `[name]` when optional), a row per option (`--name <type>`) saying
+ * whether it is required, and what the schema says of each.
+ */
 export let toolHelp = (
   t: Grammar & { description?: string },
   program = 'yak',
-  reserved: readonly string[] = [],
 ): string => {
-  let schema = (t.inputSchema ?? {}) as Schema
-  let props = schema.properties ?? {}
-  let need = new Set(schema.required ?? [])
-  let names = Object.keys(props)
-  let head = `${program} ${lineOf(t, [], reserved)}`.trimEnd()
-  let label = (n: string) => reserved.includes(n) ? `${n}=` : `--${n}`
-  let wide = Math.max(0, ...names.map((n) => label(n).length))
-  let kind = Math.max(0, ...names.map((n) => typeOf(props[n]).length))
-  let rows = names.map((n) => {
-    let p = props[n]
-    let about = [
+  let { props, need, words, named, asked } = parts(t)
+  let about = (n: string): string => {
+    let p = props[n] ?? {}
+    return [
       p.description ?? '',
       p.secret ? 'read from a hidden prompt, or stdin' : '',
       p.enum ? `one of ${p.enum.join(', ')}` : '',
       p.default !== undefined ? `default ${JSON.stringify(p.default)}` : '',
     ].filter(Boolean).join(' — ')
-    return `  ${pad(label(n), wide)}  ${pad(typeOf(p), kind)}  ${
-      pad(need.has(n) ? 'required' : '', 8)
-    }  ${about}`.trimEnd()
-  })
-  return [
-    head,
-    ...(t.description ? ['', wrap(t.description, 76, '  ')] : []),
-    ...(rows.length ? ['', ...rows] : ['', '  (no arguments)']),
-    ...(clearable(t).length
-      ? [
-        `  --clear <field>  Clear ${clearable(t).join(', ')}; repeat for more.`,
-      ]
+  }
+  let must = named.some((n) => need.has(n))
+  let clears = clearable(t)
+  let options: [string, string][] = [
+    ...named.map((n): [string, string] => [
+      option(n, props[n]),
+      (must ? pad(need.has(n) ? 'required' : '', 10) : '') + about(n),
+    ]),
+    ...asked.map((n): [string, string] => [
+      n,
+      (must ? pad('', 10) : '') + about(n),
+    ]),
+    ...(clears.length
+      ? [[
+        '--clear <field>',
+        (must ? pad('', 10) : '') +
+        `Clear ${clears.join(', ')}; repeat for more.`,
+      ] as [string, string]]
       : []),
-    ...(names.some((n) => typeOf(props[n]) == 'string')
+  ]
+  return [
+    `Usage: ${program} ${lineOf(t)}`.trimEnd(),
+    ...(t.description ? ['', wrap(t.description, 76, '  ')] : []),
+    ...(words.length
+      ? ['', 'Arguments:', ...table(words.map((w) => [w.label, about(w.name)]))]
+      : []),
+    ...(options.length ? ['', 'Options:', ...table(options)] : []),
+    ...(words.length || options.length ? [] : ['', '  (no arguments)']),
+    ...(Object.values(props).some((p) => typeOf(p) == 'string')
       ? [
         '',
         `  A value written @path is read from that file, and - from stdin,`,
         `  so text of several lines (a list, a body) needs no shell quoting.`,
       ]
       : []),
+    '',
+    `Global options: ${program} help --global`,
   ].join('\n')
 }
 

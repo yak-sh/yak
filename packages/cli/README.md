@@ -853,15 +853,15 @@ platform operations. For other CLI calls, the connection whose account matches
 the configured person's own address wins, with the oldest connection as
 fallback. `YAKS_TOKEN` still supplies a sandbox bearer without opening a graph.
 
-Global flags stay separate from tool arguments. For a tool property with the
-same name, use `name=value`. This selects the installer's account and names the
-copy `my-books`:
+A flag a command declares as its own argument is that command's once its name
+has been typed; before the name it is still the program's. This selects the
+installer's account and names the copy `my-books`:
 
 ```sh
-yak app_install --name reading-list as=my-books --as installer
+yak --as installer app_install --name reading-list --as my-books
 ```
 
-Omit `as=my-books` to let `app_install` choose the copy's address.
+Omit the second `--as` to let `app_install` choose the copy's address.
 
 A local plugin can explicitly bind a global flag to one of its tool inputs by
 exporting `globals` from its `./cli` facet, keyed by tool name. For example,

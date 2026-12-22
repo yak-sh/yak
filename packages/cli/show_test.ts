@@ -52,21 +52,61 @@ test('a tool help is its own schema, read out', () => {
       },
     }),
     [
-      'yak graph_query --q <string> [--limit <number>] [--deep]',
+      'Usage: yak graph_query --q <string> [--limit <number>] [--deep]',
       '',
       '  Read this store.',
       '',
-      '  --q      string   required  the query line',
-      '  --limit  number             default 50',
-      '  --deep   boolean',
+      'Options:',
+      '  --q <string>      required  the query line',
+      '  --limit <number>            default 50',
+      '  --deep',
       '',
       '  A value written @path is read from that file, and - from stdin,',
       '  so text of several lines (a list, a body) needs no shell quoting.',
+      '',
+      'Global options: yak help --global',
     ].join('\n'),
   )
   assertEquals(
     toolHelp({ name: 'app_list' }),
-    'yak app_list\n\n  (no arguments)',
+    'Usage: yak app_list\n\n  (no arguments)\n\n' +
+      'Global options: yak help --global',
+  )
+})
+
+test('help writes each argument and option as it is typed', () => {
+  let help = toolHelp({
+    name: 'auth',
+    description: 'List integrations or sign in.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'integration name or title' },
+        key: { type: 'boolean', description: 'paste a key' },
+        as: { type: 'string', description: 'outside account' },
+      },
+    },
+    positional: ['name'],
+  })
+  assertEquals(
+    help,
+    [
+      'Usage: yak auth [name] [--key] [--as <string>]',
+      '',
+      '  List integrations or sign in.',
+      '',
+      'Arguments:',
+      '  [name]  integration name or title',
+      '',
+      'Options:',
+      '  --key          paste a key',
+      '  --as <string>  outside account',
+      '',
+      '  A value written @path is read from that file, and - from stdin,',
+      '  so text of several lines (a list, a body) needs no shell quoting.',
+      '',
+      'Global options: yak help --global',
+    ].join('\n'),
   )
 })
 
@@ -83,6 +123,6 @@ test('help shows a secret as prompted for, never as an option to type', () => {
       },
     },
   })
-  assertEquals(help.split('\n')[0], 'yak secret_set <name>')
+  assertEquals(help.split('\n')[0], 'Usage: yak secret_set <name>')
   assertStringIncludes(help, 'read from a hidden prompt, or stdin')
 })

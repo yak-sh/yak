@@ -73,7 +73,6 @@ let TAIL =
                   On the shared box, a session defaults to checks.
                   Select --as admin for platform operations. Outside a
                   session use your own email, else the oldest connection.
-                  A tool's own as argument is written as=<value>.
   --json          print the structured result instead of the text
   --tui           hold the answer in the terminal, scrollable, until Ctrl-C
   --timing        one line on stderr per response, with its Server-Timing
@@ -165,17 +164,6 @@ export let YAK: Opts = {
   about: HEAD,
   version: pinned['@yaks/cli'],
   notes: TAIL,
-  globalFlags: [
-    'as',
-    'json',
-    'host',
-    'config',
-    'timing',
-    'tui',
-    'no-duties',
-    'help',
-    'version',
-  ],
   host: HOST,
   nowhere: 'not signed in to yaks.app, and no graph on this machine: ' +
     '`yak auth yaks.app` signs you in, or `yak init` starts a graph here',

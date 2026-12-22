@@ -242,7 +242,7 @@ test('a shaped 401 keeps the door’s refusal and remains unauthorized', async (
 test('help is drawn from the schema the server published', async () => {
   let query = (await listed()).find((t) => t.name == 'graph_query')!
   let help = toolHelp(query)
-  assert(help.startsWith('yak graph_query --q <string>'), help)
+  assert(help.startsWith('Usage: yak graph_query --q <string>'), help)
   assert(help.includes('--limit'), help)
 })
 

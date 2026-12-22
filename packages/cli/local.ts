@@ -479,7 +479,7 @@ export let tool = async (
   // choice through the same input it declares for every other argument.
   let props = declared.inputSchema?.properties
   if (props && typeof props == 'object' && 'tui' in props) {
-    args.tui = c.tui
+    args.tui ??= c.tui
   }
   let branch = typeof args.branch == 'number' ? args.branch : undefined
   // What the answer names is drawn as the branch it was read on holds it.

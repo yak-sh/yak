@@ -94,7 +94,7 @@ let saying = (name: string): Command[] => [
 let one = saying('one')
 let two = saying('two')
 
-test('account selection stays separate from a tool’s as argument', async () => {
+test('a flag a command declares is its own once its name is typed', async () => {
   let install = commands({
     tools: [{
       name: 'app_install',
@@ -105,38 +105,61 @@ test('account selection stays separate from a tool’s as argument', async () =>
       },
     }],
   })
-  for (let account of [['--as', 'installer'], ['--as=installer']]) {
-    for (let copy of [undefined, 'my-books']) {
-      let selected: string | undefined
-      assertEquals(
-        await ran([], [
-          'app_install',
-          '--name',
-          'reading-list',
-          ...account,
-          ...copy ? [`as=${copy}`] : [],
-        ], {
-          more: (c) => {
-            selected = c.as
-            return install
-          },
-        }),
-        0,
-      )
-      assertEquals(selected, 'installer')
-      assertEquals(asked, [{
-        name: 'app_install',
-        arguments: { name: 'reading-list', ...copy ? { as: copy } : {} },
-      }])
-    }
+  // Before the name the flag selects the account; after it, it is the tool's.
+  for (let copy of [['--as', 'my-books'], ['--as=my-books'], ['as=my-books']]) {
+    let selected: (string | undefined)[] = []
+    assertEquals(
+      await ran(
+        [],
+        ['--as', 'installer', 'app_install', '--name', 'reading-list', ...copy],
+        { more: (c) => (selected.push(c.as), install) },
+      ),
+      0,
+    )
+    assertEquals(selected, ['installer'])
+    assertEquals(asked, [{
+      name: 'app_install',
+      arguments: { name: 'reading-list', as: 'my-books' },
+    }])
   }
-  assertEquals(
-    await ran(install, ['app_install', '--help'], { globalFlags: ['as'] }),
-    0,
-  )
-  assert(printed[0].includes('[as=<string>]'))
-  assert(!printed[0].includes('--as'))
-  assert(usage(install, { globalFlags: ['as'] }).includes('[as=<string>]'))
+  assertEquals(await ran(install, ['app_install', '--help']), 0)
+  assert(printed[0].includes('[--as <string>]'))
+  assert(!printed[0].includes('as='))
+  assert(!usage(install).includes('as='))
+})
+
+test('auth takes its own --as, and its help lists the name as an argument', async () => {
+  let received: Record<string, unknown> | undefined
+  let seen: string | undefined
+  let auth: Command = {
+    name: 'auth',
+    description: 'List integrations or sign in.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        name: { type: 'string', description: 'integration name or title' },
+        as: { type: 'string', description: 'outside account' },
+      },
+    },
+    positional: ['name'],
+    run: (args, c) => {
+      received = args
+      seen = c.as
+      return 0
+    },
+  }
+  assertEquals(await ran([auth], ['auth', 'x', '--as', 'y']), 0)
+  assertEquals(received, { name: 'x', as: 'y' })
+  assertEquals(seen, undefined)
+  assertEquals(await ran([auth], ['auth', '--help']), 0)
+  let [head, rest] = printed[0].split('Arguments:')
+  let [args, options] = rest.split('Options:')
+  assert(head.startsWith('Usage: yak auth [name] [--as <string>]'), head)
+  assert(args.includes('  [name]  integration name or title'), args)
+  assert(options.includes('  --as <string>  outside account'), options)
+  assert(!printed[0].includes('--name'))
+  assert(!printed[0].includes('as='))
 })
 
 test('admin tools explicitly receive the account selector', async () => {
