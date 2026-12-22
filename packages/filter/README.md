@@ -1,16 +1,119 @@
 # @yaks/filter
 
 The query field: completion wherever a query is typed, the same in a browser and
-in a terminal. It is a domain component in the sense of
-https://yak.sh/composable-ui.md: built only of [@yaks/ui](../ui/README.md)'s
-`Field` and `Choices`, its state an entity in the page's own graph, its actions
-patches to that entity.
+in a terminal. It binds [@yaks/query](../query/README.md#completion)'s
+completion to the field behavior of
+[@yaks/ux/completion](../ux/README.md#completion), and is built of
+[@yaks/ui](../ui/README.md)'s `Field` and `Choices`.
+
+## Terms
+
+A **field** is one place a query is typed, named by an id its host chooses
+(`search`, `filter:<board>`). The **host** is the code that shows the field and
+supplies what it cannot know. The **page graph** is the host's front-end graph,
+a local [@yaks/client](../client/README.md) over RAM. A field's **list** is the
+candidates offered at the caret; it is open while it has any.
+
+## Use
+
+`filters(front, opts)` binds the fields of one page graph. This example types a
+query, takes a candidate with a key, and reads what the field holds:
+
+```ts
+import { client } from '@yaks/client'
+import { desk, draftDoc, drafts } from '@yaks/draft'
+import { filters } from '@yaks/filter'
+import { docs } from '@yaks/filter/vocab'
+import { mint } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+// The vocabulary the queries speak.
+let vocab = loadVocab({
+  $defs: {
+    task: {
+      component: true,
+      properties: { status: { type: 'string', enum: ['open', 'done'] } },
+    },
+  },
+})
+let front = client(loadVocab(docs), [], { vault: false })
+let by = mint()
+let kept = desk(client(loadVocab([draftDoc]), [drafts()], { vault: false }), {
+  by: () => by,
+})
+let f = filters(front, { vocab, drafts: kept })
+
+f.type('search', '.st')
+equal(f.row('search')?.cands.map((c) => c.text), ['.task.status'])
+equal(f.press('search', 'Tab'), true) // the list took the key
+equal(f.text('search'), '.task.status')
+equal(f.row('search')?.cands[0].text, '.task.status=')
+
+equal(f.press('search', 'Escape'), true) // closes the list
+equal(f.press('search', 'Enter'), false) // no list: the key is the host's
+
+f.set('search', '') // clears the field and its draft
+equal(f.text('search'), '')
+f.dispose()
+```
+
+A page draws a field with the `Filter` component that `filters()` returns:
+`<Filter id='search' placeholder='search…' onKey={key} />`.
+
+The options are:
+
+- `vocab`: the [vocabulary](../vocab/README.md#vocabulary) its queries speak.
+- `drafts`: where what is typed is kept, such as
+  [@yaks/draft](../draft/README.md)'s `desk`.
+- `source`: what only a graph can answer, the entity ids a reference could name
+  and the values a property holds (@yaks/query `Source`, answering at once or
+  with a promise).
+- `Float`: where the list floats beside its field. Without it the list paints in
+  the flow, under the field.
+
+A source that answers later opens the list when its answer arrives, unless the
+person has typed on since:
+
+```ts
+import { client } from '@yaks/client'
+import { filters } from '@yaks/filter'
+import { docs } from '@yaks/filter/vocab'
+import type { Cand } from '@yaks/query'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab({
+  $defs: {
+    task: {
+      component: true,
+      properties: { owner: { type: 'string', ref: 'entity' } },
+    },
+  },
+})
+let typed = new Map<string, string>()
+let ids: Cand[] = [{ text: 'T-12', kind: 'task' }]
+let f = filters(client(loadVocab(docs), [], { vault: false }), {
+  vocab,
+  drafts: {
+    text: (id) => typed.get(id) ?? '',
+    type: (id, text) => void typed.set(id, text),
+  },
+  source: { ids: () => Promise.resolve(ids) },
+})
+
+f.type('q', '.task.owner=T')
+equal(f.row('q')?.cands, [])
+await new Promise((r) => setTimeout(r))
+equal(f.row('q')?.cands.map((c) => c.text), ['.task.owner=T-12'])
+f.dispose()
+```
 
 ## State
 
-Each field is one entity in a front-end graph (a local @yaks/client over RAM),
-named by its host (`search`, `filter:<board>`), wearing the `filter` component
-this package declares (`vocab.json`, `sync: none`, gone with the page):
+Each field is one entity in the page graph, under the field's id, with the
+`filter` [component](../graph/README.md#data-model) this package declares
+(`vocab.json`, `sync: none`, gone with the page):
 
 | property | what it is                                                  |
 | -------- | ----------------------------------------------------------- |
@@ -20,47 +123,41 @@ this package declares (`vocab.json`, `sync: none`, gone with the page):
 | `cands`  | what can replace it (@yaks/query `complete`), at most eight |
 | `pick`   | which of those is picked, -1 for none                       |
 
-What is typed in a field is the person's draft in the place the field is named
-for, kept by the host's `drafts` (@yaks/draft's `desk` keeps them in the graph,
-synced to every interface the person uses): a reload, another tab or a terminal
-shows the same text, and not its list, until the host clears it. A field's row
-(`row(id)`) is that text over its `filter`. The list is open while `cands` has
-any. Anything on the page reads what is typed in a field by reading its row: a
-board narrows its rows by its filter field, a palette searches for its search
-field's text.
-
-## Use
-
-```ts ignore
-import { client } from '@yaks/client'
-import { filters } from '@yaks/filter'
-import { docs } from '@yaks/filter/vocab'
-import { loadVocab } from '@yaks/vocab'
-
-let front = client(loadVocab(docs), [], { vault: false })
-let { Filter, text } = filters(front, { vocab, drafts, source, Float })
-
-// <Filter id='search' placeholder='search…' onKey={key} />
-text('search') // what is typed there, read reactively
-```
-
-The host supplies what the field cannot know: `vocab`, the vocabulary its
-queries speak; `drafts`, where what is typed is kept; `source`, what only a
-graph can answer, the entity ids a reference could name and the values a
-property holds (@yaks/query `Source`, answering at once or with a promise); and
-`Float`, where the list floats beside its field. Without `Float` the list paints
-in the flow, under the field.
+What is typed in a field is not in that component: it is the person's draft, at
+the place named by the field's id. Drafts kept in a graph show the same text,
+and not its list, after a reload, in another tab or in a terminal, until the
+host clears it. `row(id)` is the draft's text over the `filter` component.
+Anything on the page reads what is typed in a field by reading its row: a board
+narrows what it lists by its field, a palette searches for its search field's
+text.
 
 ## Actions
 
-`type(id, text, caret)` is what the person typed, and completes at the caret.
-`set(id, text)` is text the host put there, offering nothing; `set(id, '')`
-clears the field, which ends its draft. `move(id, d)`, `accept(id, i?)` and
-`dismiss(id)` walk, take and close the list; taking a word completes on from it,
-so `.task.status` rolls on to `.task.status=` and then its values.
-`press(id, key)` is a key, named as a browser names it, and says whether the
-list took it. Each is a patch to the field's row; `state.ts` is what each makes
-of a row, pure.
+Each action is a patch to the field's component, its draft or both:
+
+| action                  | what it does                                                 |
+| ----------------------- | ------------------------------------------------------------ |
+| `type(id, text, caret)` | what the person typed; completes at the caret                |
+| `set(id, text)`         | text the host put there, offering nothing; `''` clears it    |
+| `move(id, d)`           | moves the pick `d` places                                    |
+| `accept(id, i?)`        | takes the pick, or candidate `i`, and completes on from it   |
+| `dismiss(id)`           | closes the list                                              |
+| `press(id, key)`        | a key, named as a browser names it; whether the list took it |
+
+Taking a candidate completes on from it, so `.task.status` rolls on to
+`.task.status=` and then its values. What each action makes of a row is pure, in
+[@yaks/ux/completion](../ux/README.md#completion); this package exports those
+functions too (`typed`, `placed`, `moved`, `taken`, `dismissed`, `act`, `CAP`):
+
+```ts
+import { placed, taken, typed } from '@yaks/filter'
+import { equal } from '@yaks/testing'
+
+let cands = [{ text: '.task.status=', kind: 'is' }]
+let row = typed('.task .s', 8, { from: 6, to: 8, cands, whole: false })
+equal(taken(row), { text: '.task .task.status=', caret: 19 })
+equal(placed('.task').cands, [])
+```
 
 ## Keys
 
@@ -75,8 +172,8 @@ paints its caret (@yaks/tui paints a `data-caret`).
 
 ## Files
 
-| file         | owns                                                    |
-| ------------ | ------------------------------------------------------- |
-| `vocab.json` | the `filter` component                                  |
-| `state.ts`   | what each action makes of a row, and the key table      |
-| `filters.ts` | `filters()`: the actions bound to a graph, and `Filter` |
+| file         | owns                                                |
+| ------------ | --------------------------------------------------- |
+| `vocab.json` | the `filter` component                              |
+| `filters.ts` | `filters()`: query completion bound to a page graph |
+| `state.ts`   | the re-export of @yaks/ux's pure transitions        |
