@@ -18,6 +18,7 @@ import {
 import { beside } from '@yaks/platform/facets'
 import type { Lends } from '@yaks/platform/operator-machine'
 import { memoryDoc } from '@yaks/memory/vocab'
+import { toolsDoc } from '@yaks/tools/vocab'
 import { NANO_BANANA, PROVIDER as VERTEX } from '@yaks/vertex-ai'
 
 export let directoryConfig: Config = {
@@ -313,7 +314,13 @@ export let operatorConfig: Config = {
     { use: '@yaks/speech', facets: ['vocab'] },
     { use: '@yaks/anthropic', facets: ['vocab'] },
     { use: '@yaks/openai', facets: ['vocab'] },
-    { use: '@yaks/tools', facets: ['vocab'] },
+    // A wake's call is `wake_run`'s to run, as the person it is set for
+    // (@yaks/wake below), so the store owes no `call_woken`.
+    {
+      use: '@yaks/tools',
+      facets: ['vocab'],
+      words: Object.keys(toolsDoc.$defs ?? {}).filter((w) => w != 'call_woken'),
+    },
     // Its REPLs and their cells (repl.ts).
     { use: '@yaks/code-mode', facets: ['vocab'] },
     { use: '@yaks/context', facets: ['vocab'] },

@@ -4,6 +4,7 @@ import { whole } from '@yaks/query'
 import { identityEid } from '@yaks/graph'
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
+import { toolEid } from '@yaks/tools'
 import { drain, FITTED, operatorStore } from './operator-store.ts'
 import { type OperatorStore } from '@yaks/platform/operator-store'
 import { durable } from '../../packages/durable-object/testing.ts'
@@ -135,4 +136,30 @@ test('a file fitted with no index over its entries makes and fills one on its ne
   assertEquals(await found((await operatorStore(file)).g, 'wyrmling'), [
     'the wyrmling hatched',
   ])
+})
+
+// A wake set for a person is `wake_run`'s alone to run, as them: the store
+// handling @yaks/tools' `call_woken` too ran its call a second time, as a
+// copy through the store's own tools (T-165854).
+test("a person's scheduled call is owed to wake_run alone", async () => {
+  let store = operatorMemory()
+  let fired = 0
+  store.fx.handle({ wake_run: () => void fired++ })
+  let person = crypto.randomUUID(), eid = crypto.randomUUID()
+  let at = '2026-01-01T00:00:00.000Z'
+  await store.g.apply([
+    { entity: { eid: person }, person: {} },
+    {
+      entity: { eid },
+      call: {
+        to: toolEid('memory_save'),
+        args: { title: 'Kept once', said: 'Kept once' },
+      },
+      wake: { at, every: '1d', for: person },
+    },
+  ], { trusted: true })
+  await drain(store)
+  assertEquals(fired, 1)
+  assertEquals(await store.g.read('.call&!wake'), [])
+  assertEquals(await store.g.read('.memory'), [])
 })
