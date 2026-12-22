@@ -5,6 +5,47 @@ package gives (`Platform`), and this package names none of them. It reads what a
 platform heard as a `Said`, keeps it as rows, says it to whoever answers it, and
 cuts an answer to fit, so a host wires every platform the same way.
 
+- A **platform** is one chat service as a value (`Platform`): how its messages
+  arrive, how a reply is posted, and how long one may be.
+- A **room** is a place messages are said on it: a channel, a direct
+  conversation, a chat.
+- A message **heard** is what a platform read, as a `Said`. A `Reply` is what is
+  posted back.
+- A **chatter** posts into rooms with a bot's credential (`Chatter`,
+  [@yaks/host](../host/README.md)).
+
+## Keep a message and answer it
+
+```ts
+import { framing, kept, pieces, type Said } from '@yaks/chat'
+import { equal } from '@yaks/testing'
+
+let said: Said = {
+  id: '1',
+  room: 'general',
+  author: { id: '7', name: 'Ann' },
+  text: 'is it done?',
+  at: '2026-01-02T10:00:00Z',
+  addressed: 'mention',
+}
+// The rows that keep it: the room, the account and the message.
+let rows = kept('discord', said)
+equal(rows.map((r) => Object.keys(r)[1]), [
+  'chat_room',
+  'chat_account',
+  'chat_message',
+])
+// Heard again, it writes the same rows.
+equal(kept('discord', said), rows)
+
+let opening = framing({ title: 'Discord' }, {
+  name: said.author.name,
+  addressed: said.addressed,
+})
+equal(opening, 'On Discord, naming you, from Ann: ')
+equal(pieces('done. shipping now', 10), ['done.', 'shipping', 'now'])
+```
+
 ## Stored data
 
 - `chat_message{via, room, author, message_id, reply_to, at, addressed, connection}`
@@ -61,6 +102,21 @@ type Platform = {
   basics?: (credential, room, people: string[], fetch?) => Promise<Basics>
   working?: { every: number; show: (credential, room, fetch?) => Promise<void> }
 }
+```
+
+A platform is a plain value, listed by name with `platforms`:
+
+```ts
+import { type Platform, platforms } from '@yaks/chat'
+import { equal } from '@yaks/testing'
+
+let echo: Platform = {
+  name: 'echo',
+  title: 'Echo',
+  limit: 2000,
+  send: async (_credential, reply) => ({ id: `re-${reply.reply_to}` }),
+}
+equal(platforms([echo]).get('echo')?.title, 'Echo')
 ```
 
 A platform that sends its messages over a socket gives it as pure steps
@@ -122,6 +178,72 @@ to whoever answers it ("On Discord, naming you, from Ann: ").
 `pieces(text, limit)` cuts an answer at the last paragraph, line or space that
 fits.
 
+## Posting a message
+
+The `chat_post` effect posts a message that asks for delivery, and records the
+outcome on it:
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { effects as registry } from '@yaks/effects'
+import { docDoc, docs } from '@yaks/doc'
+import { mailDoc } from '@yaks/mail'
+import { roomEid } from '@yaks/chat'
+import { chatDoc } from '@yaks/chat/vocab'
+import { effects } from '@yaks/chat/effects'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([docDoc, mailDoc, chatDoc])
+let fx = registry(vocab, { write: (b) => g.apply(b, { trusted: true }) })
+let g = graph({ storage: ram(vocab), vocab, plugins: [fx, docs()] })
+let posted: string[] = []
+fx.handle(effects({
+  chatters: {
+    discord: {
+      post: async (chat) => {
+        posted.push(`${chat.room}: ${chat.text}`)
+        return { id: 'r1' }
+      },
+    },
+  },
+}))
+
+let room = roomEid('discord', 'general')
+let connection = '0b1c2d3e-0000-4000-8000-00000000c0de'
+await g.apply([
+  { entity: { eid: connection }, doc: { title: 'Discord bot' } },
+  { entity: { eid: room }, chat_room: { via: 'discord', id: 'general' } },
+  {
+    entity: { eid: 'a1' },
+    chat_message: { via: 'discord', connection },
+    doc: { body: 'Done.' },
+    deliver: { to: room },
+  },
+])
+equal(posted, ['general: Done.'])
+let [message] = await g.get(['a1'])
+equal(typeof (message.delivered as { at: string }).at, 'string')
+```
+
+A bot lent to whoever writes rows is wrapped in `confined`, so it posts only
+into the servers its connection serves:
+
+```ts
+import { confined } from '@yaks/chat'
+import { equal } from '@yaks/testing'
+
+let bot = confined({ post: async () => ({ id: 'r1' }) }, {
+  serves: async () => ['barn'],
+  server: async ({ room }) => room == 'general' ? 'barn' : 'elsewhere',
+})
+let post = (room: string) => bot.post({ connection: 'c1', room, text: 'hi' })
+equal((await post('general')).id, 'r1')
+let refused = await post('other').catch((e: Error) => e.message)
+equal(refused, "room other is not in its connection's servers")
+```
+
 ## Holding a socket
 
 `holder(socket, {heard, seated, present, pressed, voices, media})`
@@ -142,6 +264,39 @@ only on a close the platform says is final (`ended`), until `close()` forgets
 the session, as when the credential changes. `send(frame)` sends a frame of the
 host's own on the open socket, false while none is.
 
+```ts
+import type { Platform, Said } from '@yaks/chat'
+import { holder } from '@yaks/chat/socket'
+import { equal } from '@yaks/testing'
+
+// A platform's steps: every frame is a message heard, and is acknowledged.
+let socket: NonNullable<Platform['socket']> extends (c: string) => infer S ? S
+  : never = {
+    start: 0,
+    url: () => 'wss://chat.example',
+    step: (seen, frame) => ({
+      state: Number(seen) + 1,
+      send: ['ack'],
+      heard: [frame as Said],
+    }),
+    beat: (seen) => ({ state: seen, send: ['ping'] }),
+    ends: (code) => code == 4004 ? 'the credential was refused' : undefined,
+  }
+let heard: string[] = [], sent: string[] = []
+let held = holder(socket, {
+  heard: (said) => heard.push(...said.map((s) => s.text)),
+})
+let wire = { send: (text: string) => sent.push(text), close: () => {} }
+await held.frame(wire, JSON.stringify({ text: 'hi' }))
+held.beat(wire)
+equal([held.url(), heard, sent], [
+  'wss://chat.example',
+  ['hi'],
+  ['"ack"', '"ping"'],
+])
+equal(held.ended(4004), 'the credential was refused')
+```
+
 ## Voice rooms
 
 A platform whose bot talks in voice rooms gives `voice`: `join(server, room)`,
@@ -159,6 +314,31 @@ where the bot's own audio goes once it joined one (`media`,
 once the bot's session and media are both known), or let a room go (`left`). The
 bot leaves a room once only bots are left in it. `where(server, account)` is the
 room someone is in.
+
+```ts
+import { voiceRooms } from '@yaks/chat/voice'
+import { equal } from '@yaks/testing'
+
+let rooms = voiceRooms()
+equal(rooms.ask('barn', 'loft', 'stream-1'), [
+  { join: { server: 'barn', room: 'loft' } },
+])
+rooms.voices([
+  { server: 'barn', account: 'bot', room: 'loft', session: 's', me: true },
+  { server: 'barn', account: 'ann', room: 'loft', session: 'a' },
+])
+let [act] = rooms.media({
+  server: 'barn',
+  endpoint: 'voice.example',
+  token: 't',
+})
+equal('relay' in act && act.relay.stream, 'stream-1')
+// The last person leaves, so the bot does too.
+equal(
+  rooms.voices([{ server: 'barn', account: 'ann', room: null, session: 'a' }]),
+  [{ join: { server: 'barn', room: null } }, { left: 'barn' }],
+)
+```
 
 ## Presses
 
@@ -179,3 +359,55 @@ Whether a message is answered is never a platform's call. A platform says only
 how it was `addressed`; the listener reads everything it hears, and answers when
 it is addressed or the words are clearly for it, by the conversation logic every
 channel shares (@yaks/session's `turn`, which a group text uses too).
+
+## Posting by webhook
+
+`receive(request, hook, secret, arrived)` from `@yaks/chat/events` answers an
+HTTP provider's webhook: it verifies the signature as `hook.scheme` says,
+answers a challenge, and hands each message heard to `arrived`.
+
+```ts
+import type { Hook } from '@yaks/chat'
+import { receive } from '@yaks/chat/events'
+import { equal } from '@yaks/testing'
+
+let hook: Hook = {
+  scheme: { header: 'x-token', token: true },
+  event: (body) => body as { challenge: string },
+}
+let ask = (token: string) =>
+  receive(
+    new Request('https://chat.example/hook', {
+      method: 'POST',
+      headers: { 'x-token': token },
+      body: JSON.stringify({ challenge: 'abc' }),
+    }),
+    hook,
+    'secret',
+    async () => {},
+  )
+equal(await (await ask('secret')).text(), 'abc')
+equal((await ask('wrong')).status, 401)
+```
+
+## Exports
+
+| Import               | What it offers                                                     |
+| -------------------- | ------------------------------------------------------------------ |
+| `@yaks/chat`         | `Platform` and its types, `kept`, `framing`, `recounted`, `pieces` |
+| `@yaks/chat/vocab`   | the components above                                               |
+| `@yaks/chat/effects` | the `chat_post` effect                                             |
+| `@yaks/chat/socket`  | `holder`                                                           |
+| `@yaks/chat/listen`  | `listener`                                                         |
+| `@yaks/chat/voice`   | `voiceRooms`                                                       |
+| `@yaks/chat/events`  | `receive`                                                          |
+
+The root also holds the text helpers (`since`, `chain`, `linked`, `mentioned`,
+`reading`, `setting`, `showing`, `confined`, `within`) and the queue of direct
+messages waiting for a destination (`carryDirect`, `admitDirect`,
+`expireDirect`).
+
+## Limits
+
+This package opens no socket and keeps no credential: its host does. It names no
+platform; [@yaks/discord](../discord/README.md) is one.
