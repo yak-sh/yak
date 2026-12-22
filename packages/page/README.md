@@ -5,6 +5,18 @@ recorded sources can still be read after the original page changes or
 disappears. Use it to save HTML captured in a browser or to archive URLs with an
 external command.
 
+## Terms
+
+- A **page** is an [entity](../graph/README.md#data-model) carrying `web{url}`,
+  one per canonical URL.
+- A **capture** is the page's HTML, scrubbed and stored under its SHA-256.
+- An **archiver** is what fetches that HTML for a URL (`Archive`), such as an
+  external command.
+- The **host** is the process that opened the graph, represented by an object
+  holding what a function uses.
+
+## Stored data
+
 The graph's storage adapter stores the `web` component:
 
 | Property    | Meaning                                                               |
@@ -57,10 +69,8 @@ equal(saved.web, { url })
 equal(saved.doc, { title: 'An article' })
 ```
 
-Each object passed to `apply()` is a **bundle**: one entity's components as a
-JSON object. A **batch** is a list of bundles applied in one transaction. The
-example uses memory storage; replace it with a persistent graph storage adapter
-to keep records across restarts.
+The example uses memory storage; replace it with a persistent graph storage
+adapter to keep records across restarts.
 
 ## The address is the identity
 
@@ -105,6 +115,41 @@ the bundles to apply with `{ trusted: true }`. It derives the blob key from the
 stored HTML's SHA-256, so identical stored documents use the same key. It adds
 the HTML title only if the page has no `doc` component.
 
+This captures a document, stores it and serves it back:
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { docDoc } from '@yaks/doc'
+import { memoryBlobs } from '@yaks/blob'
+import { froze, pageDoc, pageEid, pages, scrub } from '@yaks/page'
+import { routes } from '@yaks/page/routes'
+import { equal, ok } from '@yaks/testing'
+
+let raw = '<title>Weather</title><p onclick="x()">rain</p>' +
+  '<script>track()</script>'
+equal(scrub(raw).title, 'Weather')
+ok(!/<script|onclick/.test(scrub(raw).html))
+
+let vocab = loadVocab([docDoc, pageDoc])
+let storage = ram(vocab)
+let g = graph({ vocab, storage, provenance: false, plugins: [pages()] })
+let blobs = memoryBlobs()
+let url = 'https://example.com/weather'
+let eid = pageEid(url)
+await g.apply([{ entity: { eid }, web: { url } }])
+await g.apply(await froze({ entity: { eid } }, raw, { blobs }), {
+  trusted: true,
+})
+
+let [route] = routes({ storage, blobs })
+let got = await route.handle(new Request(`https://host.example/page/${eid}`))
+equal(got.status, 200)
+equal(got.headers.get('link'), `<${url}>; rel="original"`)
+ok((await got.text()).includes('rain'))
+```
+
 ## How the bytes arrive
 
 A host that already holds a document stores it with `froze()` and applies the
@@ -126,9 +171,8 @@ The root import `@yaks/page` provides `pageDoc`, `WEB`, `pages()`, `canon()`,
 and `blobsOf()`, plus the types `Scrubbed`, `Archive`, `Keep`, `Capture`,
 `Options`, and `Run`.
 
-A **host** is the process that opened the graph, represented here by an object
-containing the services a function uses. `effects()` and `blobsOf()` need a
-SQLite `sql` driver; `routes()` also needs `storage`.
+`effects()` and `blobsOf()` need a SQLite `sql` driver; `routes()` also needs
+`storage`.
 
 The server loader uses these separate sub-module exports:
 

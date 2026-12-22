@@ -98,6 +98,40 @@ process to measure several benches. Missing, extra and duplicate names fail. A
 suite can supply `close()` to dispose persistent collectors; the runner calls it
 after measurement, including on failure.
 
+```ts
+import { type CollectedSuite, type Files, run } from '@yaks/benchmark'
+import { equal } from '@yaks/testing'
+
+let suite: CollectedSuite = {
+  name: 'relay',
+  metric: 'median-of-round-medians',
+  workload: 1,
+  benches: [{ name: 'send', unit: 'ms' }, { name: 'receive', unit: 'ms' }],
+  collect: () => ({ send: 2, receive: 3 }),
+}
+let files: Files = {
+  read: () => Promise.reject(new Deno.errors.NotFound('relay.json')),
+  write: () => Promise.resolve(),
+}
+let result = await run(suite, {
+  rounds: 1,
+  output: 'relay.json',
+  files,
+  host: () => ({
+    config: {},
+    configURL: null,
+    commit: null,
+    runtime: 'example',
+    cpu: 'example',
+    load: [0, 0, 0],
+  }),
+})
+equal(result.benches.map((b) => [b.name, b.median]), [
+  ['send', 2],
+  ['receive', 3],
+])
+```
+
 `@yaks/benchmark/deno` imports reports from a CPU-aware Deno workload collector.
 Each result supplies its wall average (`avg`) and CPU average (`cpu`), both in
 ns/op:
@@ -353,6 +387,18 @@ Publishing results and banking a baseline also take the lock and reread the
 latest baseline, so an acceptance cannot undo a faster one banked between
 rounds. Measurements run sequentially; the lock cannot prevent contention from
 programs that do not take it.
+
+The pure ratchet is also `@yaks/benchmark/ratchet`, for figures kept outside a
+run:
+
+```ts
+import { past } from '@yaks/benchmark/ratchet'
+import { equal } from '@yaks/testing'
+
+// 100 banked, lower is better, 20% allowed.
+equal(past(100, 'lower', 119, 0.2), false)
+equal(past(100, 'lower', 130, 0.2), true)
+```
 
 ## Recorded spans
 

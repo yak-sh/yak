@@ -55,6 +55,34 @@ let kept = answering(asked, { url: page.url, allowed: false }).answer
 equal(kept.error?.includes("Chrome's site-access menu"), true)
 ````
 
+The rest of the core is data and pure functions: the frames on the socket
+(`./wire`), the messages between panel and chat (`./frame`), the tools
+(`./tools`) and the name Chrome's permission takes for a site.
+
+```ts
+import {
+  call,
+  callOf,
+  FRAME,
+  heard,
+  pattern,
+  site,
+  TOOLS,
+  viewing,
+} from '@yaks/extension'
+import { equal, ok } from '@yaks/testing'
+
+equal(callOf(call('c1', 'browser_click', { ref: 'e1' })), {
+  id: 'c1',
+  tool: 'browser_click',
+  args: { ref: 'e1' },
+})
+equal(heard({ name: FRAME, type: 'ready' }), { type: 'ready' })
+equal(viewing(null).page, null)
+equal(pattern(site('https://example.com/a/b')!), 'https://example.com/*')
+ok(TOOLS.some((t) => t.name == 'browser_page'))
+```
+
 ## Exports
 
 | Import                  | What it offers                                                                                      |
