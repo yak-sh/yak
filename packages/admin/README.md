@@ -1,15 +1,50 @@
 # @yaks/admin
 
-Platform operations on yaks.app, exposed as `yak admin` tools by this box's
-unpublished plugin. Sign-ins belong to @yaks/connections, not to admin.
+Platform operations on yaks.app as a selected connection: sign-in links, fee,
+stores, deploys, logs, rollback and revert. It is unpublished: a plugin of this
+box's own `yak`, whose commands are `yak admin …`. Sign-ins belong to
+[@yaks/connections](../connections/README.md), not to admin.
 
-Privileged Operator reads, Operator store copies and move requests are recorded
-in the directory as
-`admin_action{person, operation, space, target, store,
-rehearse}`, with the
-actor, instrument and time in `created{by, via, at}`. They record the authorized
-request before dispatch. Read them with
-`yak admin query yak/platform '.admin_action ?created' --as admin@bot.yak.sh`.
+## Terms
+
+Space, app, directory, kernel and Operator are
+[@yaks/platform's](../platform/README.md#terms), and
+[tool](../graph/README.md#data-model) is @yaks/graph's.
+
+- A **command** is one `yak admin` tool.
+- The **selected account** is the saved yaks.app connection a command acts as:
+  the one `--as` names, else the default.
+- The **platform admin** is the account `admin@bot.yak.sh`.
+- A **test account** is an `@bot.yak.sh` address other than the platform admin.
+- The **forwarding service** is the separate process that holds the platform
+  admin's sign-in and passes requests on.
+
+The deploy catch-up, the usage watch and a push's base version are defined in
+their own sections.
+
+## Commands
+
+```sh
+yak auth yaks.app
+yak admin fee
+yak admin query yourname/vale '.doc' --as admin@bot.yak.sh
+yak admin errors --as admin
+```
+
+A command names a store as `<space>/<app>`, or a bare space for its front page.
+`storeUrl` is the address that names:
+
+```ts
+import { apex, storeUrl } from '@yaks/admin'
+import { equal } from '@yaks/testing'
+
+equal(
+  storeUrl('ada/recipes', '/query', 'yaks.app'),
+  'https://ada.yaks.app/recipes/api/query',
+)
+equal(storeUrl('ada', '/query', 'yaks.app'), 'https://ada.yaks.app/api/query')
+equal(new URL(apex('/api/fee')).pathname, '/api/fee')
+```
 
 ## Publishing completed work on bot.yak.sh
 
@@ -37,6 +72,25 @@ the feed. The [app worker](../../apps/bot/worker.ts) serves the feed at
 `/work.json` through the space's tunnel. The machine opens `/bot/work` in
 `@yaks/tunnel` under `callers.app.routes`.
 
+The route answers the operator and title, and nothing else of a task:
+
+```ts
+import { routes, WORK } from '@yaks/admin/routes'
+import { equal } from '@yaks/testing'
+
+let task = {
+  entity: { eid: 'a' },
+  doc: { title: 'A private name' },
+  public_work: { operator: 'bookshop', title: 'Zoom into any page' },
+}
+let [feed] = routes({ graph: { read: () => Promise.resolve([task]) } })
+equal([feed.method, feed.path], ['GET', WORK])
+let res = await feed.handle(new Request(`https://a.test${WORK}`))
+equal(await res.json(), [
+  { operator: 'bookshop', title: 'Zoom into any page' },
+])
+```
+
 ## The account an operation uses
 
 `yak auth yaks.app` signs in. Without `--as`, an operation uses the connection
@@ -61,12 +115,20 @@ command path with the same optional `--as`.
 On the shared box, `yak app_list --space checks --as checks` uses the account
 that holds a seat in `checks`.
 
+## The Operator's model
+
 `yak admin model` reads the model every yaks.app Operator runs on, and
 `yak admin model <O- id or name> [--provider <name>]` sets it from the next
 turn, with no deploy: this graph's row of the model is copied whole to the
 directory, its price beside it, and the directory's base persona names it
 (@yaks/platform/operator-model). A row here with no price takes its list price
 first, so this graph's row stays the one source.
+
+`yak admin calls [model]` reads or sets the model that answers every Operator's
+calls, who takes a hard request it hands off (`--backend`) and the model that
+says answers aloud (`--speaker`). It needs the platform role.
+
+## Selling as the house
 
 `yak admin house <space> [on|off]` reads or sets whether a space sells as the
 house, on the platform's own Stripe account (workers/yak/sell.ts `houses`).
@@ -87,6 +149,16 @@ With `app_list`, take `apps` only from entries whose `trashed` field is null in
 `value.spaces`. Keep each file call's errors. If a space goes into the trash
 while a migration is running, skip its remaining apps.
 
+## Records of privileged requests
+
+Privileged Operator reads, Operator store copies and move requests are recorded
+in the directory as
+`admin_action{person, operation, space, target, store,
+rehearse}`, with the
+actor, instrument and time in `created{by, via, at}`. They record the authorized
+request before dispatch. Read them with
+`yak admin query yak/platform '.admin_action ?created' --as admin@bot.yak.sh`.
+
 ## Permissions
 
 Store queries, writes, uploads, fee, house, model, client, tunnel and migration
@@ -98,27 +170,30 @@ Cloudflare ones (`deploys`, `tail`, `rollback`) run Wrangler with the person's
 own sign-in as that person; as the admin they run it with the secret
 `CLOUDFLARE_ADMIN_TOKEN` from this box's vault, an account-owned token holding
 Workers Scripts read and write and Workers Tail read, so Cloudflare's audit log
-names that token rather than the person. `errors` reads through the signed
-tracker door configured by `@yaks/tracker` in `tracker.json` beside this graph
-(or this config's own tracker plugin). The remote URL and vault reference come
-from that config. It lists every unresolved bug (not resolved or archived),
-however old, newest first, from every tracker on yaks.app: the platform's and
-each space's it lists (@yaks/tracker `./everywhere`), read in parallel. SPACE
-names the space whose tracker holds a bug, the `--scope` that `bug show` and
-`bug resolve` take, or `platform`; a tracker that could not be read is said on a
-`Not read` line. There is no time window by default; `--since` optionally
-narrows by last seen. The header counts the matching bugs; counts and first seen
-cover each bug's lifetime. Each row says whom the bug reached: people, test
-accounts only, or no person recorded. The last lines time the fixes: the median
-and worst time to fix (first seen, or its regression, to resolved) of the bugs
-resolved in the window, a week without `--since`, and how long the oldest open
-bug has been open. `--resolved` includes each resolved bug’s full explanation,
-for reviewing fixes. Then people's letters in the same window: each letter a
-person wrote to the platform's addresses (bot.yak.sh, yaks.app), how many have a
-reply in their thread with the median and worst time to that reply, and every
-one still waiting, oldest last. A letter that needs no answer is archived
-(`archived{}`) to leave the list; cancelling the task the letter filed
-(@yaks/mail) archives it.
+names that token rather than the person.
+
+## Errors and logs
+
+`errors` reads through the signed tracker door configured by `@yaks/tracker` in
+`tracker.json` beside this graph (or this config's own tracker plugin). The
+remote URL and vault reference come from that config. It lists every unresolved
+bug (not resolved or archived), however old, newest first, from every tracker on
+yaks.app: the platform's and each space's it lists (@yaks/tracker
+`./everywhere`), read in parallel. SPACE names the space whose tracker holds a
+bug, the `--scope` that `bug show` and `bug resolve` take, or `platform`; a
+tracker that could not be read is said on a `Not read` line. There is no time
+window by default; `--since` optionally narrows by last seen. The header counts
+the matching bugs; counts and first seen cover each bug's lifetime. Each row
+says whom the bug reached: people, test accounts only, or no person recorded.
+The last lines time the fixes: the median and worst time to fix (first seen, or
+its regression, to resolved) of the bugs resolved in the window, a week without
+`--since`, and how long the oldest open bug has been open. `--resolved` includes
+each resolved bug’s full explanation, for reviewing fixes. Then people's letters
+in the same window: each letter a person wrote to the platform's addresses
+(bot.yak.sh, yaks.app), how many have a reply in their thread with the median
+and worst time to that reply, and every one still waiting, oldest last. A letter
+that needs no answer is archived (`archived{}`) to leave the list; cancelling
+the task the letter filed (@yaks/mail) archives it.
 
 ```sh
 yak admin errors --as admin
@@ -143,6 +218,8 @@ yak admin logs --ray a6684244dac669cd
 yak admin logs --since 2026-12-07T21:35:39Z --until 2026-12-07T21:35:51Z --service yak --match /mcp
 ```
 
+## Letters and news to Operators
+
 `yak admin letters @changelog.md --as admin` starts a trial of every Operator's
 email between visits (@yaks/platform/outreach-trial): one directory row, which
 the directory writes as one batch on the Operator's own model and reads back
@@ -154,6 +231,8 @@ yaks.app changed that bears on its apps (@yaks/platform/platform-news): its
 Operator is started on it, on the `platform` channel, and the words ride once on
 the next write of the agent its person connected.
 
+## Build logs
+
 `builds` reads one Workers Build's log by its UUID (the last segment of the
 build link a failed-build report carries): the commit, the failing step and its
 error, what it left deployed, then the last lines (`--lines`, 200 by default),
@@ -164,6 +243,25 @@ each scrubbed of credential-shaped text. It reads with the key of the box's
 
 ```sh
 yak admin builds 138a9d6e-1a6b-4354-9257-a06f361d7e3e
+```
+
+## Keys kept as Worker secrets
+
+`@yaks/admin/graph` lends its host one keeper, `worker`
+([@yaks/host](../host/README.md)): a key pasted for `<script>/<NAME>` becomes a
+secret of that Worker on the configured Cloudflare `account`, put with
+`CLOUDFLARE_ADMIN_TOKEN` from the vault.
+
+```ts
+import { keepers } from '@yaks/admin/graph'
+import { equal } from '@yaks/testing'
+import { ramVault } from '@yaks/secrets'
+
+let host = { vault: ramVault() }
+equal(keepers(host).worker.waiting?.(), 'waiting for an account')
+let { worker } = keepers(host, { account: 'a1' })
+let refused = await worker.keep('yak', 'value').catch((e) => e.message)
+equal(refused, 'a Worker secret is <script>/<NAME>, not yak')
 ```
 
 ## Keeping the platform admin private
@@ -283,7 +381,7 @@ by someone signed out, or one of a test account (@yaks/platform/bots `testIs`).
 }
 ```
 
-## The funnel
+## The funnel report
 
 `funnel` leads with the customer goal's number: outside people who built a first
 app, for each week from the one the window starts in, counted from the
@@ -309,7 +407,7 @@ yak admin funnel 24h --as admin
 yak admin funnel 2026-09-14T00:00Z --as admin   # first apps for each week since Sep 14
 ```
 
-## A throwaway without a browser
+## Throwaway test accounts
 
 `throwaway` runs one shell command as a test account. It creates a random
 `@bot.yak.sh` address, or uses the name supplied, signs in through the same
@@ -335,7 +433,7 @@ yak auth yaks.app --as reviewer@bot.yak.sh
 yak admin query checks/notes '.doc' --as reviewer
 ```
 
-## Moving a far store
+## Relocating far stores
 
 `relocate` says the colo each store's object stands in and marks one outside the
 kernel's own colos (ORD, IAD) far, since the kernel makes every call a store
@@ -389,7 +487,7 @@ included in graph text or tool answers. `delete` reads the website's list of
 what would be destroyed before submitting the space's name back to its deletion
 form.
 
-## A browser, off the box
+## Browsing a page
 
 `browse` opens a page of yaks.app in Cloudflare's browser
 (workers/yak/browse.ts, through the yak-browser Worker), signed in with the
@@ -461,7 +559,7 @@ terminal command, so no stored call can ask a background process to read
 yak admin client google 'op://vault/google/client id' 'op://vault/google/client secret' --as admin
 ```
 
-## Push a directory
+## Pushing a directory
 
 `push` makes an app hold exactly a directory's files and deploys them, keeping
 the `package-lock.json` the compile wrote beside a pushed `package.json`. A push
@@ -532,8 +630,7 @@ is reported to the tracker, tagged with the commit, what is live and what Builds
 said, only when the failure is ours: the head's own build passed and something
 older went live over it, or Builds started no build for the head nor for the
 Worker source change before it, so its trigger stopped building pushes. One push
-with no build is Cloudflare dropping it (fde2d0aa on 2026-11-04 reached neither
-`yak`'s trigger nor `yak-tracker`'s), and the build the catch-up started
+with no build is Cloudflare dropping it, and the build the catch-up started
 recovers it; a failed build is the kernel's to file. The hook would start a
 second build beside a running one, which is why a running one is read first. A
 refused hook is retried after one minute, then two. If the third ask is refused,
@@ -591,6 +688,60 @@ build, kept in the vault. Without one the catch-up can still use the direct
 deploy. Serve it with the box's other duties through `yak work` and the
 `@yaks/admin` role.
 
+`pass` is one look at main, over `Doors`: what it reads and does (`box` makes
+the real ones). Here origin's head is ten minutes old, another commit is live
+and no build of the head is running, so it asks for one:
+
+```ts
+import { type Doors, pass } from '@yaks/admin/service'
+import { adminDoc } from '@yaks/admin/vocab'
+import { graph } from '@yaks/graph'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { ram } from '@yaks/ram'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let pick = (doc: VocabDoc, ...names: string[]): VocabDoc => ({
+  $defs: Object.fromEntries(names.map((n) => [n, doc.$defs![n]])),
+})
+let vocab = loadVocab([
+  pick(kernelDoc, 'entity', 'failed'),
+  pick(adminDoc, 'rebuilt', 'deployed'),
+], [kernelKeywords])
+let g = graph({ vocab, storage: ram(vocab) })
+
+let head = 'a'.repeat(40)
+let now = Date.parse('2026-01-02T12:00:00Z')
+let doors = {
+  main: () => Promise.resolve({ sha: head, at: now - 10 * 60_000 }),
+  live: () =>
+    Promise.resolve({
+      sha: 'b'.repeat(40),
+      at: now - 60 * 60_000,
+      rollback: false,
+      version: 'v1',
+      debuts: [],
+    }),
+  same: () => Promise.resolve(false),
+  build: () => Promise.resolve({ prior: 'c'.repeat(40) }),
+  start: () => Promise.resolve('build queued'),
+  now: () => now,
+} as unknown as Doors
+
+equal(await pass(g, doors, () => {}), { sha: head, step: 'rebuild' })
+let [row] = await g.get([head], ['rebuilt'])
+equal((row.rebuilt as { said: string }).said, 'build queued')
+```
+
+`@yaks/admin/watched` lists the source the Worker is built from:
+
+```ts
+import { WATCHED } from '@yaks/admin/watched'
+import { ok } from '@yaks/testing'
+
+ok(WATCHED.includes('workers/yak'))
+```
+
 ## The usage watch
 
 A Worker or a Durable Object that suddenly does far more than it used to costs
@@ -614,10 +765,30 @@ subject and metric. Each hourly report includes the amount, the normal, the run
 length, and the object's entry points. Object reports carry the reason the
 minute-level activity qualified.
 
-> yak-tracker's Durable Object 1711faaf1a26 read 423.8M rows in the hour from
-> 2026-10-17T12:00:00.000Z, 129.1 times its normal of 3.3M an hour, the median
-> of the 48 before (Cloudflare's analytics). It has been past its normal 2 hours
-> running. Its entry points: 3,119 alarm, 3,100 http, 98 jsrpc.
+`look` is one look at an hour. Here the `yak` Worker spends nine times its
+normal CPU for three hours:
+
+```ts
+import { look } from '@yaks/admin/service'
+import { equal } from '@yaks/testing'
+
+let hour = Date.parse('2026-01-03T12:00:00Z')
+let workers = Array.from({ length: 49 }, (_, i) => ({
+  dimensions: {
+    scriptName: 'yak',
+    datetimeHour: new Date(hour - (48 - i) * 3_600_000).toISOString(),
+  },
+  sum: { requests: 1000, cpuTimeUs: i > 45 ? 900e6 : 100e6 },
+}))
+let said: string[] = []
+await look(
+  () => Promise.resolve({ viewer: { accounts: [{ workers }] } }),
+  (error) => void said.push(String(error)),
+  hour,
+)
+equal(said.length, 1)
+equal(said[0].includes('9 times its normal'), true)
+```
 
 The watch keeps nothing: Cloudflare holds the history, and an hour's report has
 an eid derived from the hour, so a look repeated after a restart lands once. It
@@ -657,10 +828,105 @@ once.
 alone. Each look reads it and skips the query if it is missing. The usage watch
 runs when `account` is set.
 
-## Facets
+## App stores
 
-- `./vocab` declares the admin tools, the `rebuilt` mark and `deployed`.
-- `./tools` implements those tools over the host's graph, config and vault.
-- `./cli` binds the account selector to the admin tools' `as` input.
-- `./service` is the deploy catch-up and the usage watch.
-- The root exports the platform API helpers, tools and vocabulary.
+`query` reads a store, `apply` writes rows to it (`--check` rehearses the batch,
+`--operator` names the space's Operator store), and `upload` and `download` move
+files. The rest describe what a store holds: `schema` its
+[vocabulary](../vocab/README.md#vocabulary), `uses` the words an app borrows
+from the apps beside it, and `faces` what its face tagger reads.
+
+```sh
+yak admin schema ada/recipes --as admin
+yak admin apply ada/recipes @fix.json --check
+yak admin uses ada/recipes --as admin
+yak admin faces ada/family --untagged
+```
+
+## Spending and allowances
+
+- `budget <space> [dollars|plan]` reads or sets a space's monthly AI budget;
+  `budget --tier free` the Free plan's.
+- `refund <space> <dollars> <why>` takes dollars off what a space's models and
+  voice spent this month.
+- `openai-spend` reads what the OpenAI organization spent, by day, model,
+  project and API key.
+- `spaces <person> [number|unlimited|default]` reads or sets a person's
+  allowance of free spaces.
+- `credit <invitee> <inviter>` records who invited somebody who signed up
+  without the invite link.
+- `support-contract [space] [set|log]` reads support hours, sets a contract's
+  terms or logs time.
+
+```sh
+yak admin budget ada 300 --as admin@bot.yak.sh
+yak admin refund ada 12.50 'a runaway loop' --as admin@bot.yak.sh
+yak admin openai-spend --since 2026-12-01 --until 2026-12-12
+```
+
+## Deploys and rollback
+
+`deploys` shows the versions yaks.app serves beside recent promotions and their
+commits (`--live <sha>` waits until a commit is live), `tail` follows live
+events, `revert <sha>` reverts a main commit and lands the revert, and
+`rollback [version]` is the emergency step back for when the build path itself
+is broken.
+
+```sh
+yak admin deploys
+yak admin revert <sha>
+```
+
+## Store migrations
+
+`move` has each store move its rows into a new shape, a batch at a time
+(`--rehearse` rolls every batch back). `copy` reads Operator stores, and app
+stores with `--apps`, into SQLite files to rehearse on; a copy holds people's
+private words, so remove it afterwards. `graves <since>` reads the directory's
+tombstones.
+
+```sh
+yak admin copy ada --to .scratch/operators --as admin@bot.yak.sh
+yak admin move --rehearse --as admin@bot.yak.sh
+```
+
+## Tunnels
+
+`tunnel <space>` reads the tunnel a space has to a machine, and `connect`,
+`rotate`, `adopt`, `disconnect`, `restore` and `purge` change it
+([@yaks/tunnel](../tunnel/README.md)).
+
+```sh
+yak admin tunnel ada connect --port 5173
+```
+
+## Gallery and app pictures
+
+`gallery <app> publish|code-review|approve|decline|list` acts on a gallery
+request. `video-posters` queues posters for videos without one, and `app-icons`
+reads which released apps lack an icon or splash image (`--queue` asks for
+them).
+
+```sh
+yak admin gallery yak/back-office publish --as admin@bot.yak.sh
+yak admin app-icons --queue --as admin@bot.yak.sh
+```
+
+## Exports
+
+| export                | what it holds                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `@yaks/admin`         | the platform API helpers, the tools and the vocabulary                               |
+| `@yaks/admin/vocab`   | `adminDoc`: the commands and `public_work`, `rebuilt`, `deployed` and `admin_action` |
+| `@yaks/admin/tools`   | the tools' implementations over the host's graph, config and vault                   |
+| `@yaks/admin/cli`     | binds `--as` to the tools' `as` input, and `throwaway` and `client`                  |
+| `@yaks/admin/service` | the deploy catch-up and the usage watch                                              |
+| `@yaks/admin/graph`   | `keepers`: the `worker` keeper                                                       |
+| `@yaks/admin/routes`  | `GET /bot/work`                                                                      |
+| `@yaks/admin/watched` | `WATCHED`                                                                            |
+
+## Limits
+
+The package grants no permission: the platform checks the selected account's. It
+keeps no store of its own on yaks.app, and `yak land` and a box restart do not
+update the forwarding service's installed copy.
