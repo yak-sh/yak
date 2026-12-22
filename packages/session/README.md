@@ -1,7 +1,10 @@
 # @yaks/session
 
-`@yaks/session` stores conversations as graph transcripts, derives their status,
-manages claims, and runs model and tool turns. It does not start an
+`@yaks/session` stores each session as a transcript of graph entities, derives
+its status from those entries, manages claims, and runs model and tool turns
+wherever its [effects](../effects/README.md) are worked. It also reads other
+harnesses' transcripts into the graph, and delivers to a session what is
+addressed to it: comments, mail, texts and knocks. It does not start an
 operating-system process.
 
 <a id="install"></a>
@@ -11,102 +14,100 @@ deno add jsr:@yaks/session
 # or: npx jsr add @yaks/session
 ```
 
-## Prompt-cache observations
+## Sessions and transcripts
 
-`yak session cache` reads request usage without keeping a second rollup. It
-reports token-weighted cached share and separate groups for session, provider,
-model and path. `--requests` adds each observation's id, time, counts and share.
+Entity, component, bundle and batch are
+[@yaks/graph's](../graph/README.md#data-model), and a [host](../host/README.md)
+is the process that opened the graph.
 
-```sh
-yak session cache --until 2026-10-01T20:10:00Z
-yak session cache --from 2026-10-01T20:10:00Z
-yak session cache --from 2026-10-01T20:10:00Z \
-  --until 2026-10-02T00:00:00Z --session S-123 --requests
+- A **session** is an entity with a `session` component.
+- An **entry** is an entity with `entry{session, seq}`: one thing said, asked or
+  done in a session. The components beside `entry` say which
+  ([the transcript](#the-transcript)).
+- A **transcript** is a session's entries in `seq` order, a fork's inherited
+  ones first.
+- An **input** is words from a person or a system, and an **output** is words a
+  model wrote.
+- An **ask** is the entry that records one request to a
+  [model](../model/README.md).
+- A **line** is an entry a model is sent: an input, an output, a call or a
+  result.
+- A **turn** is the work one input starts: asks, tool calls and results, until
+  the transcript settles, fails or stops.
+- A **step** is the next single thing done for a transcript: ask the model, run
+  a tool call, or retry.
+- A **runner** (`Runner`) is what a host lends to take those steps: models,
+  tools and limits.
+- A **native session** has its turns run by this package.
+- An **outside session** is run by another **harness**, a program such as Claude
+  Code or Codex, and its transcript is read in from that harness's file.
+- A **managed run** is a command line that [@yaks/spawn](../spawn/README.md)
+  started; its session wears `process`.
+- A **child** is a session that another, its **parent**, spawned or forked
+  (`spawned{parent}`).
+- A **claim** is `claim{session}` on an entity: that session is working on it.
+- An **operator** is a session a person opened (`session.operator`).
+- The **bus** delivers to a session what is addressed to it: comments, mail,
+  texts and knocks ([@yaks/notify](../notify/README.md)).
+
+## A complete example
+
+This runs a transcript in memory with a local model function: the input leaves
+it `pending`, and `settle()` takes steps until it is `settled`.
+
+```ts
+import { graph } from '@yaks/graph'
+import { type Model, modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import {
+  sessionDoc,
+  sessions,
+  settle,
+  statusOf,
+  textOf,
+  transcript,
+} from '@yaks/session'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+
+// A model is a function. This one runs locally and always answers "pong".
+let model: Model = async (request) => ({
+  id: 'reply-1',
+  model: request.model,
+  items: [{ kind: 'assistant', text: 'pong' }],
+})
+
+await g.apply([
+  { entity: { eid: 'here' }, content: {} },
+  { entity: { eid: '$provider' }, provider: { name: 'local' } },
+  { entity: { eid: '$model' }, model: { name: 'example' } },
+  { entity: { eid: 'chat' }, session: {} },
+  {
+    entity: { eid: 'question' },
+    entry: { session: 'chat' },
+    content: { body: 'Reply with pong' },
+    using: { provider: '$provider', model: '$model' },
+  },
+])
+equal(statusOf(await transcript(g, 'chat')), 'pending')
+
+await settle(g, 'chat', { holder: 'here', model, tools: [] })
+
+let lines = await transcript(g, 'chat')
+equal(statusOf(lines), 'settled')
+equal(textOf(lines.at(-1)!), 'pong')
 ```
 
-Dates are ISO instants with a timezone, selected by request `created.at`. `from`
-is inclusive and `until` exclusive: the two sides of the 20:10 UTC cut never
-overlap. Without bounds, all observations are read. Undated observations appear
-only in an unbounded report.
+Replace the local function with `responses({ credential })` from `@yaks/openai`
+to use that provider; also load its `openaiDoc` vocabulary.
 
-`cached_share` is `reported_cached_tokens / reported_input_tokens`, summed over
-requests reporting both counts, not an average of request percentages. It is
-null when that input denominator is zero. `input_tokens` and `cached_tokens` sum
-all reported counts; the paired `reported_*` totals explain the share.
-`unknown_cache_input_tokens`, `unknown_input_requests` and
-`unknown_cache_requests` expose missing coverage; `zero_cache_requests` counts
-explicitly reported zeros. Requests not yet reporting usage remain unknown.
-Imported CLI entries can carry `ask{to, through}` too; `session{transcript}` on
-their session still identifies them as imported. Imported entries can be
-cumulative turn totals rather than individual requests. They are excluded from
-`total` and the session, provider and model groups, so these never mix
-cumulative imports with per-request usage. `imported_observations` counts the
-excluded entries; `groups.path.imported` keeps their totals separately, and
-`--requests` retains the individual observations. An endpoint that omits cached
-usage (or reports null) is unknown, not a cache miss; it does not enter the
-share denominator.
+## The transcript
 
-Paths come from existing provenance: a session without `session{source}` is
-`native`; `session.source` → `call{source}` → `build{}` is `builder`; a source
-call whose registered `tool{name}` or `call{name}` is `session_compact` is
-`compaction`; another source is `other`. Usage-only entries are `imported`.
-Provider and model names are resolved from their rows; missing identity is
-`unknown`, not guessed from output text.
-
-`cacheOf(rows, metadata, options)` is the pure reducer.
-`cacheRead(graph,
-options)` accepts only `read` and `get`, so an app-store
-consumer can use the same report without a box-specific adapter. Both are
-exported by `@yaks/session`; there is no second consumer needing aggregation in
-`@yaks/model` yet.
-
-## The meter line
-
-Each model turn carries one line beside the transcript, in the request's
-`turnContext`, so the cached conversation never changes for it:
-
-```text
-Meter: the last request held 41,203 of a 200,000-token context window (21%); the oldest lines are summarized past 100,000 tokens; this session has spent $0.42.
-```
-
-The context is the input the provider counted for the newest request since the
-last checkpoint, the window is the model's (`windowOf`), the summary point is
-present where a summarizer is set, and the spend sums the session's `cost` rows.
-Where the account the step runs on is over its weekly pace (`Deps.account`'s
-`over`), the line says so and asks the model to finish the work in hand rather
-than widen it:
-
-```text
-Meter: …; this session runs on .claude-teams-bob, 3.2 points over its weekly pace, so finish the work in hand rather than widen it.
-```
-
-`meterLine(figures, more)` words it; a host words it its own way through
-`Deps.meter`, as the Operator gives spend as a share of its space's budget. A
-host's words are the whole meter: the rates and spawn tree below, which are in
-dollars, are not added to them. The model reads it to choose for itself to fork,
-script, drop or summarize before a summary must.
-
-The meter also shows the selected model's API rates and output limit, the latest
-recorded request cost, and the session's path and spend in the spawn tree. Child
-spend follows `spawned{parent}` and excludes copied or inherited history. The
-weekly account meter reports observed plan usage against pace. Tree points are
-estimates only where a model has a calibration; API-equivalent cost is not
-converted to plan points. The meter states the budget goal: get more done per
-token and keep background usage near zero.
-
-The session page shows the latest stored `turn_meter{text, grade}`. A
-model-issued delegation call names the ask that carried its snapshot in
-`call{source}`. To review choices by tier, query for example
-`.call.name=spawn,fork,session_spawn .call.source.turn_meter.grade=small`. This
-includes calls that failed or were declined, not just children that started.
-
-## Storage model
-
-<a id="the-transcript"></a>
-
-A session entity has a `session` component. Each transcript entry is a separate
-entity with `entry{session, seq}`. A **bundle** is one entity's components as a
-JSON object. The components beside `entry` determine its type:
+The components beside `entry` say what kind of entry it is:
 
 | Components                            | Meaning                                    |
 | ------------------------------------- | ------------------------------------------ |
@@ -127,150 +128,63 @@ JSON object. The components beside `entry` determine its type:
 `entry.seq` is assigned transactionally when omitted. `appendEntry()` is the
 usual way to append text.
 
+<a id="appending-entries"></a>
+
+Explicit sequence positions are supported for imports. Fractional and occupied
+positions are rejected, while retrying an existing entry ID preserves its
+position. Passive notices do not wake a settled session; the `notice` tool
+appends them without requiring a sequence number. Direct `g.apply` calls can
+also omit `entry.seq` when additional components are needed.
+
+`appendEntry()`, a fork and a stop:
+
 ```ts
 import { graph } from '@yaks/graph'
 import { modelDoc } from '@yaks/model'
 import { ram } from '@yaks/ram'
-import { appendEntry, sessionDoc, sessions } from '@yaks/session'
+import {
+  appendEntry,
+  sessionDoc,
+  sessions,
+  statusOf,
+  transcript,
+} from '@yaks/session'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { equal } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 
 let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
 let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
 await g.apply([{ entity: { eid: 'session' }, session: {} }])
+equal(statusOf(await transcript(g, 'session')), 'empty')
 
-await appendEntry(g, 'session', 'Please review this change')
+await appendEntry(g, 'session', 'Please review this change', { eid: 'ask-1' })
 await appendEntry(g, 'session', 'Build completed', {
-  eid: 'notice:build-123',
+  eid: 'notice-1',
   notice: true,
 })
+let lines = await transcript(g, 'session')
+equal(lines.map((b) => (b.entry as { seq: number }).seq), [1, 2])
+
+// A fork reads its parent's entries up to `fork.from`, then its own.
+await g.apply([{
+  entity: { eid: 'other' },
+  session: {},
+  fork: { from: 'ask-1' },
+}])
+await appendEntry(g, 'other', 'Now try it another way', { eid: 'ask-2' })
+equal((await transcript(g, 'other')).map((b) => b.entity.eid), [
+  'ask-1',
+  'ask-2',
+])
+
+await g.apply([{
+  entity: { eid: 'halt' },
+  entry: { session: 'session' },
+  stop: {},
+}])
+equal(statusOf(await transcript(g, 'session')), 'stopped')
 ```
-
-**Sending** is what goes to a model:
-`sending{input, instructions, window, tools}`. It is selected independently of
-`using{provider, model, effort}` on an input and recorded on each ask.
-`sending.input` carries explicit model-native fields, such as lyrics or
-duration, validated by the provider.
-
-`sending.tools` names the tools a turn is offered: exactly those, found among
-the runner's own and then among the ones it runs only for a turn that names them
-(`Deps.named`, `offered()`); without it a turn gets the runner's own. Where no
-input selected any, a host may name them for each ask (`Deps.resolveTools`: the
-tools the transcript's persona contains), read when the instructions are and
-recorded on the ask.
-
-A tool marked `deferred` is offered without its schema: `tool_load` lists each
-one by name and title, and the deferred tools a `tool_load` call names, or a
-call to one, are sent from then on (./deferred.ts). A turn sends the deferred
-tools the newest ask sent (its `sending.offer`) and those the entries since
-load, so a turn anchored past the load, or windowed or summarized past it, still
-sends them: the tools lead a provider's cached prefix, and a set that dropped
-one would change all of it. A runner holding many tools sends the few most turns
-use, and the rest cost a line each. A deferred tool runs whenever it is called;
-only what is sent changes.
-
-`sending.instructions` are the system instructions a turn is asked with (an ask
-keeps its predecessor's while the prefix that one cached is unexpired,
-`cachedInstructions`), and `sending.window` bounds what it sends: the newest
-that many lines, reaching back to the input that began the turn they cut into,
-so a long transcript costs a turn no more than a short one. A line is what a
-model is sent (an input, a reply, a call, a result); the asks and errors kept
-beside them are not lines, and neither are the typed questions other turns asked
-or their answers. Without an explicit window, a long native transcript is
-summarized into a checkpoint once the next request would pass its limit: what
-its model's context window holds beside the model's longest reply (its row's
-`model.output`) and a margin of 4,096 tokens (`fits`), or `compact_at` on the
-model's row, else on its provider's, else 500,000 tokens (`COMPACT_AT`), where
-that is lower, since a request past it costs more than a summary saves. So a
-250k model compacts near 250k and a 1M model at 500k. A runner may name a share
-of the window instead (`Deps.compactAt`). The window is `model.context` on the
-model's row, else `provider.context` on its provider's, else 128,000 tokens
-(./compact.ts). What it weighs is what the model holds: the provider's count of
-the newest request since the checkpoint, which includes any history an anchor
-kept there, plus the lines since. The summary replaces all but the newest 10
-lines (`KEEP`), counted among what is left after the drop below, so the most
-immediate context is never summarized; a result kept stays with its call. Those
-lines weigh at most a tenth (`KEEP_SHARE`) of the room under the limit that the
-request's fixed part (instructions, tools, turn context, measured from the
-request itself) leaves, so most of that room is free for new turns whatever the
-window; past it fewer are kept. More are kept only where the summarizer's own
-window could not read the rest. No checkpoint follows another within `GAP` asks,
-so a window set too small summarizes every few steps, never every step. The next
-turn reads that summary and the entries after its boundary. A provider anchor
-before the checkpoint is not reused. A provider that no longer holds the reply
-an anchor names (it expired) refuses with `UNANCHORED` (@yaks/model): the ask
-ends interrupted with that code, and the next turn sends the whole conversation
-once, so the ask answering it anchors the turns after. Every request names its
-session as `Request.conversation`, so between checkpoints a provider that keys
-its prompt cache by conversation reads the unchanged prefix from it.
-
-The yaks.app Operator and the local native harness load the `contextManagement`
-runner plugin. After the provider's recorded cache expiry, a request omits old
-turn notes, answered calls and their results, and answered worker reports. User
-messages, assistant replies, and calls still in progress stay in the request.
-The omitted lines remain in the graph. When a settled reply used more than
-28,000 input tokens, the plugin can use the runner's summarizer to prepare a
-checkpoint for the next request. This is a separate model call with its own
-recorded usage. Hosts supply its lifetime and may narrow which conversations it
-prepares.
-
-A session that wears `drops{}`, or whose persona does, shrinks without a
-summary. A host whose personas wear bases kept in another graph says whether a
-session drops through `Deps.drops`; @yaks/harness reads the persona and each
-base under it, so the yaks.app Operator drops because its base persona says so.
-It leaves out what it has replied past: each of its own calls with its result,
-and each worker's report, that came before the request its newest reply
-answered. That reply is what keeps what the session took from them. A worker's
-report is the end of a child as its parent was told it (`delivery`), or what a
-session it started wrote to it through the bus (`attention{worker}`). A person's
-words and the session's own replies are never left out, a call still running
-stays with every answer to it, and a fork leaves its parent's lines to its
-parent. Leaving out is the `archived{}` mark, so no model is asked, the row
-stays, and its result is still read by id (`result_query`). It happens at two
-moments:
-
-1. A request starts after the provider's cache of the one before has expired
-   (`cold`, from the ask's recorded `cache_expires_at`). The request pays for
-   its whole context either way, so the drop costs nothing. An ask whose
-   provider recorded no expiry is not cold.
-2. The next request would pass the limit while the cache is warm. The drop is
-   done first and costs one cache write; where a summarizer is set, the summary
-   follows only if what is left still passes the limit. A session with no
-   summarizer (@yaks/harness `compact: false`) is never summarized, but its
-   marks still leave here.
-
-Any session also says for itself what it no longer needs, with the `drop` tool
-(`sessionTools()`, ./drop.ts): a finished call, named by the id it carries, with
-every answer to it (an old screenshot, a long listing it has read), or a
-worker's report by its line id. The tool marks those lines `droppable{}` and
-answers the line each dropped result is read again by; the same two moments
-archive them, whether or not the session wears `drops{}`. The model states the
-intent and the runner picks the moment: a marked line is still sent until then.
-A person's words, the session's own replies, a call still running, a line of
-another session and a line already behind a summary are refused, each with its
-reason.
-
-A session can also put its own summary in place of a stretch of its context,
-with the `summarize` tool (./summarize.ts): every line it reads from `from`
-through `through` (a call's id or a line's id at each end; without `from`, from
-the oldest line after the summary in force, and without `through`, through the
-newest), a person's words and its own replies included, and a call with every
-answer to it. Each is marked `droppable{}` and `summarized{call}`, and the same
-two moments archive them. The summary is the call's own `summary` argument, so
-it stays in the transcript where the model wrote it and needs no line of its
-own. `expand` with that call's id answers with the lines as they were said, and
-leaves the cached prefix as it is. A call still running stays, and is named in
-the answer. Each result a model reads names its call's id
-(`From the read tool (call c1):`, ./project.ts), so the model has an id to name.
-A session that summarizes as it goes keeps itself under the limit: the drop
-before a checkpoint takes those lines first, and the checkpoint follows only if
-what is left still passes it.
-
-A drop changes the archive marks, so the next request replays the conversation
-with no provider anchor. A checkpoint stands while the lines it read keep their
-marks: what it summarized, and the summaries before it. A drop after the
-checkpoint leaves it standing; one before it means the words and replies it
-summarized are sent again.
 
 A fork has `fork{from}` on its session entity. Its logical transcript contains
 the parent transcript through the referenced entry, followed by its own entries.
@@ -293,28 +207,40 @@ the copy, and nothing the provider or the original session kept for itself
 (provider data, costs, prompts, archive marks). yaks.app begins a visitor's
 conversation with a home-page demo's this way.
 
-`spawned{parent, notice, quiet}` selects passive completion delivery. With
-`notice: true`, `deliverChild(g, child, now)` writes one `notice{child}` entry
-in the parent instead of waking it. A settled chat waits `quiet` milliseconds
-after its latest input and for its helpers to finish; failure and stop close it
-immediately. The return value is the quiet deadline the host should wake at, or
-`undefined`. The receipt's `delivery{child, outcome, through}` records its last
-covered entry. Delivery marks the child `completed{}`; a host clears that mark
-when accepting another input and schedules only children without it. Continuing
-the child refreshes that same notice after it closes again. A child that heard a
-stranger (an entry of its own carries `heard`) reports `heard`, by receipt,
-notice or `wait`, so its parent's host narrows the turn that reads it as it
-would its own.
+This copies one store's transcript into another:
 
-Helpers spawned by a passive child inherit `spawned.notice`, report to their
-immediate parent, and their reports are included in that parent's closing
-notice. Failures also send one passive notice to the main thread above that
-chain. `noticeParent(g, child)` finds that thread;
-`raiseNotice(g, child, body,
-eid)` builds a passive notice bundle for
-exceptional work needing it. `spawnChild(g, parent, {prompt, model?})` submits
-helper work through the same admission path as the model's spawn tool, without
-inventing a model call in the parent's transcript.
+```ts
+import { graph } from '@yaks/graph'
+import { modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import {
+  appendEntry,
+  grafted,
+  sessionDoc,
+  sessions,
+  textOf,
+  transcript,
+} from '@yaks/session'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let store = () => graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+let [demo, mine] = [store(), store()]
+await demo.apply([{ entity: { eid: 'demo' }, session: {} }])
+await appendEntry(demo, 'demo', 'A guestbook')
+
+await mine.apply([
+  { entity: { eid: 'mine' }, session: {} },
+  ...grafted(await transcript(demo, 'demo'), 'mine'),
+])
+await appendEntry(mine, 'mine', 'Add photos')
+equal((await transcript(mine, 'mine')).map(textOf), [
+  'A guestbook',
+  'Add photos',
+])
+```
 
 Session status is derived from entries rather than stored. `statusOf()` returns
 `empty`, `pending`, `running`, `settled`, `stopped`, or `failed`.
@@ -339,14 +265,9 @@ spawned CLI run wears) reads `running` where its entries say `pending`, since
 that process owes the answer, not the runner. `marksOf(row)` reads both for
 `statusOf(entries, marks)`.
 
-A request's `cost{dollars, reported}` (@yaks/model) is written beside its
-`usage`: the provider's own dollars where it reports them, and otherwise, in the
-same transaction, the usage weighed at the `price` on the row of the model that
-answered it (`weighing`, a precondition of `sessions()`). `session.cost` is
-computed, never stored: the sum of its entries' `cost`, absent where none
-records any. Whole session reads omit this transcript-wide sum; name
-`session.cost` in a filter or `.fields=session.cost` to compute it.
-`sessionCost` is its SQL, registered in `sessionDerived`.
+`archived{at}` is the general `@yaks/kernel` visibility marker. Archiving a
+session does not stop its runner, release claims, remove entries, or change
+transcript status.
 
 Applications that run a session add components from other packages:
 `process{pid, command, cwd}` and `exit{code}` describe its program;
@@ -355,120 +276,6 @@ describes delegation; and @yaks/file's `lines{file, start}` records the line of
 the file an imported entry was read from. Start, latest-input, and finish times
 are entry `created.at` values. The last `content` and `usage` record what the
 run produced. Persona and role remain referenced entities.
-
-`archived{at}` is the general `@yaks/kernel` visibility marker. Archiving a
-session does not stop its runner, release claims, remove entries, or change
-transcript status.
-
-## What a session is called
-
-`sessionName` names a session by the task it holds or worked, else its
-`doc.title`, else its opening words. `titling(graph, runner)` handles
-`session_title`: at a session's first reply or tool call, a small model writes a
-few words from that exchange, kept as the session's `doc.title`, unless a task
-or a title names it already. Only a host that registers the handler asks, as the
-harness does, at one small request a session.
-
-## Claims
-
-<a id="a-lock-is-a-lease-not-a-patch"></a>
-
-`claim{session}` is stored on the entity a session claims. A **batch** is a list
-of bundles applied in one transaction. If a batch attempts to replace another
-session's claim, the whole transaction fails with `Bounced`; the collision is
-then recorded as `conflict{target, loser, holder, at}`: with `page` claimed by
-`ada`, a batch holding `{ entity: { eid: page }, claim: { session: bo } }` fails
-with `Bounced: <page> is already claimed by <ada>`.
-
-Reclaiming with the same session is harmless. Set `claim: null` to release a
-claim; release is unguarded so a caller can hand a claim over. The collision
-check runs in the transaction's `precondition` phase, before cascades change
-rows. After rollback, the `audit` phase records the conflict in a separate
-transaction. Claims do not expire. Deleting a session releases its claims
-through the graph cascade. `reapLeases(storage)` releases claims whose holder is
-no longer a session; the `/service` duty runs it when it starts.
-`endGone(graph, options)` (`@yaks/session/ended`), run hourly by the same duty,
-writes `session.ended` on a session that is over, which is what makes a page of
-live sessions a presence test (`.session !session.ended`). An outside harness's
-session is over when its process is gone: Claude's by its running-process files,
-where a subagent runs in its root session's process and also ends once its log
-has been quiet for two hours, and Codex's by a fully imported log quiet for two
-hours. A session with no transcript file is over once it has been quiet for two
-hours, a day if its turn is unfinished; a claim keeps it while its turn is
-unfinished or it is parked there (see below), and so does a wake still to fire
-that reaches it (`awaited`, [Standing duties](#standing-duties)). The mark
-leaves `updated` as it was.
-
-A native session spawned on a task retains the assignment in `session.task`
-after its claim is released. Requests include the task's terminal status when it
-is done or cancelled. Once the transcript has settled and its children have
-reported, the runner marks it `session.ended`. An explicit input can reopen it;
-later child receipts are passive, and knocks and mention notices go to the
-project instead of reopening the task session. A knock with no project waits for
-explicit input. Other sessions still reopen on an addressed knock or letter.
-
-What its entries leave unfinished then reads `stopped`; settled, failed and
-empty keep reading that way. `session_release` frees what a marked session held.
-`session_release` records work when a transcript ends or receives a claim after
-ending, so a later worker releases those claims through the ordinary queue. A
-managed run that ended cleanly keeps the claims it is parked on (see below), and
-lets each go once its task finishes or nothing is left to wait for.
-
-## Parking on a task
-
-A transcript is **parked** on a task when its run is over (a native transcript
-has settled; a managed run's process exited 0 and nobody stopped it) while the
-task it holds still waits on a dependency: a `requires` or `contains` edge to a
-task that has not finished (`@yaks/task` `dependencies`). When a dependency
-finishes, `session_wake` wakes every transcript parked on a task that waits on
-it, the same way for both kinds: it appends an input carrying the `using` in
-force, naming what finished. `session_run` answers that input for a provider a
-host lent a model for, and `@yaks/spawn` answers it by running the command line
-again on the provider's own thread. Deleting the link to a dependency that has
-not finished wakes the transcript parked on the task it led from the same way
-(`unlinked(graph, task, dep)`), read from the edge as the commit found it
-(`@yaks/effects` `Event.before`).
-
-Before parking, the transcript follows its unfinished dependency chains. It
-claims unattended runnable leaves and receives an instruction to work them on
-its existing provider. A resting worker that already holds a leaf receives the
-instruction instead; a failed or missing worker's claim goes through
-`session_release` first. Changes to claims and dependency links reconcile the
-waiting ancestors, so losing a worker after parking resumes the work too.
-Decisions, explicit outside blockers and tasks assigned to a person remain
-external waits. A cycle, missing task or missing provider is reported to the
-spawning session through a knock as soon as it is found; repairable dependency
-problems also give the waiting transcript a turn to fix them.
-
-News is a dependency that finished after the claim was taken, by somebody other
-than the holder, or the link to an unfinished one going away. Each wake is named
-for the transcript, the task and what it tells of, so the same news is told
-once. A native turn settling or a managed run ending calls
-`rouse(graph, session)`, so a dependency that finished while it ran is told at
-once. `waits(graph, session, task)` says whether a held task still waits on
-something the holder is to be woken for, `unanswered(graph, session)` lists what
-a transcript was told that its last turn or run was not given, and
-`told(graph, session)` everything it was told, for a run that never began.
-`parkedLine(graph, session)` says where a parked transcript stands, for a
-person, and `parkedAsks(graph, session)` lists the tasks it is parked on that
-wait on a person: their open dependencies assigned to one. A wake records the
-task it woke its transcript for (`woken{task}`), so `carrying(graph, task)`
-finds the transcript already on a task, its claim held or let go, and
-`handing(graph, session, task, body)` gives it an instruction instead of a
-second run starting (`@yaks/spawn`), on the provider, model and account its last
-request named; a transcript never given one gets none. @yaks/heal hands a
-session that is over the bug its work raised the same way.
-
-When `x` finishes, a transcript parked on `y` which requires `x` receives that
-news and a request for another turn, carrying its previous provider choice. The
-complete executable scenario, including those exact assertions, is beside `wake`
-in [`wake_test.ts`](./wake_test.ts).
-
-```ts
-import { wake } from '@yaks/session'
-
-// await wake(graph, 'x') // what session_wake runs when x finishes
-```
 
 ## Running a transcript
 
@@ -526,41 +333,308 @@ Any process working the `@yaks/effects` pool takes an owed step.
 limits it has; a transcript asking for a provider the host was lent nothing for,
 such as a command line `@yaks/spawn` launches, is left to whoever answers it.
 
-This complete example runs in memory with a local model function:
+### Tools
+
+`sending.tools` names the tools a turn is offered: exactly those, found among
+the runner's own and then among the ones it runs only for a turn that names them
+(`Deps.named`, `offered()`); without it a turn gets the runner's own. Where no
+input selected any, a host may name them for each ask (`Deps.resolveTools`: the
+tools the transcript's persona contains), read when the instructions are and
+recorded on the ask.
+
+A tool marked `deferred` is offered without its schema: `tool_load` lists each
+one by name and title, and the deferred tools a `tool_load` call names, or a
+call to one, are sent from then on (./deferred.ts). A turn sends the deferred
+tools the newest ask sent (its `sending.offer`) and those the entries since
+load, so a turn anchored past the load, or windowed or summarized past it, still
+sends them: the tools lead a provider's cached prefix, and a set that dropped
+one would change all of it. A runner holding many tools sends the few most turns
+use, and the rest cost a line each. A deferred tool runs whenever it is called;
+only what is sent changes.
+
+A turn that names its tools is offered those, and the call's result is an entry:
 
 ```ts
 import { graph } from '@yaks/graph'
 import { type Model, modelDoc } from '@yaks/model'
 import { ram } from '@yaks/ram'
-import { sessionDoc, sessions, settle, transcript } from '@yaks/session'
+import {
+  sessionDoc,
+  sessions,
+  settle,
+  textOf,
+  type Tool,
+  transcript,
+} from '@yaks/session'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { equal } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 
-const vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
-const g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
-const model: Model = async (request) => ({
-  id: crypto.randomUUID(),
-  model: request.model,
-  items: [{ kind: 'assistant', text: 'pong' }],
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+let tool = (name: string): Tool => ({
+  name,
+  description: `Answer ${name}`,
+  parameters: { type: 'object', properties: {} },
+  run: async () => `${name} ran`,
 })
+
+// The first request asks for a tool; the second reads its result and replies.
+let offered: string[][] = []
+let model: Model = async (request) => {
+  offered.push(request.tools.map((t) => t.name))
+  return {
+    id: `reply-${offered.length}`,
+    model: request.model,
+    items: offered.length == 1
+      ? [{ kind: 'call', id: 'c1', name: 'weather', args: '{}' }]
+      : [{ kind: 'assistant', text: 'done' }],
+  }
+}
 await g.apply([
   { entity: { eid: 'here' }, content: {} },
   { entity: { eid: '$provider' }, provider: { name: 'local' } },
   { entity: { eid: '$model' }, model: { name: 'example' } },
-  { entity: { eid: 'session' }, session: {} },
+  { entity: { eid: 'chat' }, session: {} },
   {
-    entity: { eid: 'input' },
-    entry: { session: 'session' },
-    content: { body: 'Reply with pong' },
+    entity: { eid: 'question' },
+    entry: { session: 'chat' },
+    content: { body: 'What is the weather?' },
     using: { provider: '$provider', model: '$model' },
+    sending: { tools: ['weather'] },
   },
 ])
-await settle(g, 'session', { holder: 'here', model, tools: [] })
-console.log(await transcript(g, 'session'))
+await settle(g, 'chat', {
+  holder: 'here',
+  model,
+  tools: [tool('weather'), tool('clock')],
+  named: () => [],
+})
+equal(offered[0], ['weather'])
+let lines = await transcript(g, 'chat')
+equal(textOf(lines.find((b) => b.result)!), 'weather ran')
 ```
 
-Replace the local function with `responses({ credential })` from `@yaks/openai`
-to use that provider; also load its `openaiDoc` vocabulary.
+The hosted ask records its exact offered tool names in `sending.tools`, deferred
+ones included. Returned tool calls keep those tools' stable graph identities,
+and execution uses the source ask's offer even when a later input selects
+different tools.
+
+<a id="recorded-tool-execution"></a>
+
+Tool execution vocabulary belongs to `@yaks/tools`. The session loop builds a
+runner for each step, executes transcript calls serially, and writes returned
+text as `content{body}` plus `output{source}` beside a `result` entry with its
+`call` and `ms` fields. A precommit rule adds `entry.session` to results before
+sequence allocation. The general tool-runner plugin is not registered because
+its effect-phase execution would race the session loop. A refused call is one
+entry, its result carrying `refusal{code}` (the runner's `onResult`), and the
+model reads it as that call's result. A tool answering `{text, with}` rather
+than a string puts the components `with` names on its result entry beside its
+words, so a host reading entries finds them there (an image it shows the model
+beside the result). An unknown tool is handled by a refusing tool, producing
+such a result. A durable `execution.state=running` without a result is not
+replayed. On restart, a tool may recover its outcome from durable state;
+otherwise the runner records an interrupted result so the model can inspect the
+state before taking another action. The session then continues.
+
+### Instructions, window and compaction
+
+**Sending** is what goes to a model:
+`sending{input, instructions, window, tools}`. It is selected independently of
+`using{provider, model, effort}` on an input and recorded on each ask.
+`sending.input` carries explicit model-native fields, such as lyrics or
+duration, validated by the provider.
+
+`sending.instructions` are the system instructions a turn is asked with (an ask
+keeps its predecessor's while the prefix that one cached is unexpired,
+`cachedInstructions`), and `sending.window` bounds what it sends: the newest
+that many lines, reaching back to the input that began the turn they cut into,
+so a long transcript costs a turn no more than a short one. A line is what a
+model is sent (an input, a reply, a call, a result); the asks and errors kept
+beside them are not lines, and neither are the typed questions other turns asked
+or their answers. Without an explicit window, a long native transcript is
+summarized into a **checkpoint** once the next request would pass its limit:
+what its model's context window holds beside the model's longest reply (its
+row's `model.output`) and a margin of 4,096 tokens (`fits`), or `compact_at` on
+the model's row, else on its provider's, else 500,000 tokens (`COMPACT_AT`),
+where that is lower, since a request past it costs more than a summary saves. So
+a 250k model compacts near 250k and a 1M model at 500k. A runner may name a
+share of the window instead (`Deps.compactAt`). The window is `model.context` on
+the model's row, else `provider.context` on its provider's, else 128,000 tokens
+(./compact.ts). What it weighs is what the model holds: the provider's count of
+the newest request since the checkpoint, which includes any history an anchor
+kept there, plus the lines since. The summary replaces all but the newest 10
+lines (`KEEP`), counted among what is left after the drop below, so the most
+immediate context is never summarized; a result kept stays with its call. Those
+lines weigh at most a tenth (`KEEP_SHARE`) of the room under the limit that the
+request's fixed part (instructions, tools, turn context, measured from the
+request itself) leaves, so most of that room is free for new turns whatever the
+window; past it fewer are kept. More are kept only where the summarizer's own
+window could not read the rest. No checkpoint follows another within `GAP` asks,
+so a window set too small summarizes every few steps, never every step. The next
+turn reads that summary and the entries after its boundary. A provider anchor
+before the checkpoint is not reused. A provider that no longer holds the reply
+an anchor names (it expired) refuses with `UNANCHORED` (@yaks/model): the ask
+ends interrupted with that code, and the next turn sends the whole conversation
+once, so the ask answering it anchors the turns after. Every request names its
+session as `Request.conversation`, so between checkpoints a provider that keys
+its prompt cache by conversation reads the unchanged prefix from it.
+
+An input selects them for its turn and the turns after it:
+
+```ts
+import { graph } from '@yaks/graph'
+import { type Model, modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import { appendEntry, sessionDoc, sessions, settle } from '@yaks/session'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+let sent: [string | undefined, number][] = []
+let model: Model = async (request) => {
+  sent.push([request.instructions, request.items.length])
+  return {
+    id: `reply-${sent.length}`,
+    model: request.model,
+    items: [{ kind: 'assistant', text: 'ok' }],
+  }
+}
+await g.apply([
+  { entity: { eid: 'here' }, content: {} },
+  { entity: { eid: '$provider' }, provider: { name: 'local' } },
+  { entity: { eid: '$model' }, model: { name: 'example' } },
+  { entity: { eid: 'chat' }, session: {} },
+  {
+    entity: { eid: 'first' },
+    entry: { session: 'chat' },
+    content: { body: 'Name a fruit' },
+    using: { provider: '$provider', model: '$model' },
+    sending: { instructions: 'Answer in one word.', window: 1 },
+  },
+])
+let run = () => settle(g, 'chat', { holder: 'here', model, tools: [] })
+await run()
+await appendEntry(g, 'chat', 'And a color')
+await run()
+
+// The second request keeps the instructions and sends only its own turn.
+equal(sent, [['Answer in one word.', 1], ['Answer in one word.', 1]])
+```
+
+### Dropping and summarizing lines
+
+The chat on yaks.app and [@yaks/harness](../harness/README.md) load the
+`contextManagement` runner plugin. After the provider's recorded cache expiry, a
+request omits old turn notes, answered calls and their results, and answered
+reports from children. User messages, assistant replies, and calls still in
+progress stay in the request. The omitted lines remain in the graph. When a
+settled reply used more than 28,000 input tokens, the plugin can use the
+runner's summarizer to prepare a checkpoint for the next request. This is a
+separate model call with its own recorded usage. Hosts supply its lifetime and
+may narrow which conversations it prepares.
+
+A session that wears `drops{}`, or whose persona does, shrinks without a
+summary. A host whose personas wear bases kept in another graph says whether a
+session drops through `Deps.drops`; @yaks/harness reads the persona and each
+base under it, so every persona worn over a base that drops does too. It leaves
+out what it has replied past: each of its own calls with its result, and each
+child's report, that came before the request its newest reply answered. That
+reply is what keeps what the session took from them. A **report** is what a
+child sends its parent: its ending as the parent was told it (`delivery`), or
+what it wrote to the parent through the bus (`attention{worker}`). A person's
+words and the session's own replies are never left out, a call still running
+stays with every answer to it, and a fork leaves its parent's lines to its
+parent. Leaving out is the `archived{}` mark, so no model is asked, the row
+stays, and its result is still read by id (`result_query`). It happens at two
+moments:
+
+1. A request starts after the provider's cache of the one before has expired
+   (`cold`, from the ask's recorded `cache_expires_at`). The request pays for
+   its whole context either way, so the drop costs nothing. An ask whose
+   provider recorded no expiry is not cold.
+2. The next request would pass the limit while the cache is warm. The drop is
+   done first and costs one cache write; where a summarizer is set, the summary
+   follows only if what is left still passes the limit. A session with no
+   summarizer (@yaks/harness `compact: false`) is never summarized, but its
+   marks still leave here.
+
+Any session also says for itself what it no longer needs, with the `drop` tool
+(`sessionTools()`, ./drop.ts): a finished call, named by the id it carries, with
+every answer to it (an old screenshot, a long listing it has read), or a child's
+report by its line id. The tool marks those lines `droppable{}` and answers the
+line each dropped result is read again by; the same two moments archive them,
+whether or not the session wears `drops{}`. The model states the intent and the
+runner picks the moment: a marked line is still sent until then. A person's
+words, the session's own replies, a call still running, a line of another
+session and a line already behind a summary are refused, each with its reason.
+
+A session can also put its own summary in place of a stretch of its context,
+with the `summarize` tool (./summarize.ts): every line it reads from `from`
+through `through` (a call's id or a line's id at each end; without `from`, from
+the oldest line after the summary in force, and without `through`, through the
+newest), a person's words and its own replies included, and a call with every
+answer to it. Each is marked `droppable{}` and `summarized{call}`, and the same
+two moments archive them. The summary is the call's own `summary` argument, so
+it stays in the transcript where the model wrote it and needs no line of its
+own. `expand` with that call's id answers with the lines as they were said, and
+leaves the cached prefix as it is. A call still running stays, and is named in
+the answer. Each result a model reads names its call's id
+(`From the read tool (call c1):`, ./project.ts), so the model has an id to name.
+A session that summarizes as it goes keeps itself under the limit: the drop
+before a checkpoint takes those lines first, and the checkpoint follows only if
+what is left still passes it.
+
+A drop changes the archive marks, so the next request replays the conversation
+with no provider anchor. A checkpoint stands while the lines it read keep their
+marks: what it summarized, and the summaries before it. A drop after the
+checkpoint leaves it standing; one before it means the words and replies it
+summarized are sent again.
+
+The `drop` tool marks a finished call and its result:
+
+```ts
+import { graph } from '@yaks/graph'
+import { modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import { contextTools, sessionDoc, sessions, transcript } from '@yaks/session'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { equal, match } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await g.apply([
+  { entity: { eid: 'chat' }, session: {} },
+  {
+    entity: { eid: 'listing' },
+    entry: { session: 'chat' },
+    call: { id: 'c1', name: 'list', args: {} },
+  },
+  {
+    entity: { eid: 'listed' },
+    entry: { session: 'chat' },
+    result: { call: 'listing' },
+    content: { body: 'a.txt b.txt' },
+  },
+])
+
+let drop = contextTools(g).find((t) => t.name == 'drop')!
+await drop.run({ ids: ['c1'] }, {
+  session: 'chat',
+  call: { entity: { eid: 'dropping' } },
+  entries: await transcript(g, 'chat'),
+})
+// The call and its result are marked; the runner archives them later.
+let marked = (await transcript(g, 'chat')).filter((b) => b.droppable)
+match(marked.map((b) => b.entity.eid), ['listing', 'listed'])
+equal(marked.length, 2)
+```
+
+### Executors and model metadata
 
 A host can lend an [executor](../model/README.md) through `Deps.executor`, or
 return one as `Served.executor` from `resolveModel` for a selected provider. The
@@ -632,10 +706,7 @@ equal(submitted, ['ask-1'])
 equal(await served.executor!.resume('ask-1'), undefined)
 ```
 
-The hosted ask records its exact offered tool names in `sending.tools`, deferred
-ones included. Returned tool calls keep those tools' stable graph identities,
-and execution uses the source ask's offer even when a later input selects
-different tools.
+### Errors and cancelling
 
 A host that doesn't stream writes `submitted{at}` on each ask it sends itself,
 before the paid request. An ask a restart cut off with no saved result ends
@@ -649,6 +720,62 @@ another try. The pool gives it eight tries with backoff, resetting the tries
 when a reply makes progress. A request not retried wears `failed{reason}`; new
 input permits recovery without replaying completed tool operations.
 
+A streamed request is withdrawn by an entry carrying `cancel{target}` that names
+its in-flight attempt: the run holding the transcript aborts it and records the
+turn as interrupted. Models receive the abort through `Request.signal`; custom
+models must observe it. Independent tool processes are not stopped.
+
+A request the provider refuses for good leaves the transcript `failed`, and new
+input resumes it:
+
+```ts
+import { graph } from '@yaks/graph'
+import { type Model, modelDoc, ModelError } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import {
+  appendEntry,
+  sessionDoc,
+  sessions,
+  settle,
+  statusOf,
+  transcript,
+} from '@yaks/session'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+let model: Model = async () => {
+  throw new ModelError('bad_request', 'no such model', false)
+}
+await g.apply([
+  { entity: { eid: 'here' }, content: {} },
+  { entity: { eid: '$provider' }, provider: { name: 'local' } },
+  { entity: { eid: '$model' }, model: { name: 'example' } },
+  { entity: { eid: 'chat' }, session: {} },
+  {
+    entity: { eid: 'question' },
+    entry: { session: 'chat' },
+    content: { body: 'Reply with pong' },
+    using: { provider: '$provider', model: '$model' },
+  },
+])
+await settle(g, 'chat', { holder: 'here', model, tools: [] })
+
+let lines = await transcript(g, 'chat')
+equal(statusOf(lines), 'failed')
+equal(
+  lines.flatMap((b) => b.refusal ? [(b.refusal as { code: string }).code] : []),
+  ['bad_request'],
+)
+
+await appendEntry(g, 'chat', 'Try again')
+equal(statusOf(await transcript(g, 'chat')), 'pending')
+```
+
+### Typed questions
+
 An entry wearing `questions{asked}` (typed questions in Jev's terms, by name;
 @yaks/model `Questions`) asks them with the next turn: the runner sends them as
 `Request.questions`, and writes each of the reply's answers as its own entry,
@@ -660,10 +787,104 @@ again; a later turn does not, and reads neither them nor their answers: they are
 rows for whoever asked, so a wake asking every few minutes never crowds the
 conversation out of a window.
 
-A streamed request is withdrawn by an entry carrying `cancel{target}` that names
-its in-flight attempt: the run holding the transcript aborts it and records the
-turn as interrupted. Models receive the abort through `Request.signal`; custom
-models must observe it. Independent tool processes are not stopped.
+```ts
+import { graph } from '@yaks/graph'
+import { type Model, modelDoc, type Questions } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions, settle, textOf, transcript } from '@yaks/session'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+let asked: Questions = {
+  greet: { type: 'noul', instructions: 'Should we greet them?' },
+}
+let model: Model = async (request) => ({
+  id: 'reply-1',
+  model: request.model,
+  items: [],
+  answers: request.questions ? { greet: { type: 'noul', noul: 0.81 } } : {},
+})
+await g.apply([
+  { entity: { eid: 'here' }, content: {} },
+  { entity: { eid: '$provider' }, provider: { name: 'local' } },
+  { entity: { eid: '$model' }, model: { name: 'example' } },
+  { entity: { eid: 'chat' }, session: {} },
+  {
+    entity: { eid: 'arrival' },
+    entry: { session: 'chat' },
+    content: { body: 'A visitor arrives' },
+    questions: { asked },
+    using: { provider: '$provider', model: '$model' },
+  },
+])
+await settle(g, 'chat', { holder: 'here', model, tools: [] })
+let answer = (await transcript(g, 'chat')).find((b) => b.answer)!
+equal(textOf(answer), 'greet: 0.81')
+```
+
+### Spawned and forked children
+
+`spawned{parent, notice, quiet}` selects passive completion delivery. With
+`notice: true`, `deliverChild(g, child, now)` writes one `notice{child}` entry
+in the parent instead of waking it. A settled chat waits `quiet` milliseconds
+after its latest input and for its own children to finish; failure and stop
+close it immediately. The return value is the quiet deadline the host should
+wake at, or `undefined`. The receipt's `delivery{child, outcome, through}`
+records its last covered entry. Delivery marks the child `completed{}`; a host
+clears that mark when accepting another input and schedules only children
+without it. Continuing the child refreshes that same notice after it closes
+again. A child that heard a stranger (an entry of its own carries `heard`)
+reports `heard`, by receipt, notice or `wait`, so its parent's host narrows the
+turn that reads it as it would its own.
+
+Sessions spawned by a passive child inherit `spawned.notice`, report to their
+immediate parent, and their reports are included in that parent's closing
+notice. Failures also send one passive notice to the main thread above that
+chain. `noticeParent(g, child)` finds that thread;
+`raiseNotice(g, child, body,
+eid)` builds a passive notice bundle for
+exceptional work needing it. `spawnChild(g, parent, {prompt, model?})` submits
+work for a child through the same admission path as the model's spawn tool,
+without inventing a model call in the parent's transcript.
+
+A host can start a child without a model call:
+
+```ts
+import { graph } from '@yaks/graph'
+import { modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import {
+  appendEntry,
+  sessionDoc,
+  sessions,
+  spawnChild,
+  transcript,
+} from '@yaks/session'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await g.apply([
+  { entity: { eid: '$provider' }, provider: { name: 'local' } },
+  { entity: { eid: '$model' }, model: { name: 'example' } },
+  { entity: { eid: 'main' }, session: {} },
+  {
+    entity: { eid: 'question' },
+    entry: { session: 'main' },
+    content: { body: 'Check the site' },
+    using: { provider: '$provider', model: '$model' },
+  },
+])
+let child = await spawnChild(g, 'main', { prompt: 'Check every link' })
+let [row] = await g.get([child])
+equal((row.spawned as { parent: string }).parent, 'main')
+equal((await transcript(g, child)).length > 0, true)
+```
 
 Spawned children share one bound, `maxChildren`: a child waits
 `dispatch.state: queued` until fewer than that many are `active`, and a child
@@ -679,24 +900,6 @@ status, never a whole row.
 A worker that leaves releases a child or task wait, and the next one runs the
 same call again. Its timeout counts from the call, so restarts don't extend it.
 An answer marks `timedOut` each child or task that had not finished.
-
-<a id="recorded-tool-execution"></a>
-
-Tool execution vocabulary belongs to `@yaks/tools`. The session loop builds a
-runner for each step, executes transcript calls serially, and writes returned
-text as `content{body}` plus `output{source}` beside a `result` entry with its
-`call` and `ms` fields. A precommit rule adds `entry.session` to results before
-sequence allocation. The general tool-runner plugin is not registered because
-its effect-phase execution would race the session loop. A refused call is one
-entry, its result carrying `refusal{code}` (the runner's `onResult`), and the
-model reads it as that call's result. A tool answering `{text, with}` rather
-than a string puts the components `with` names on its result entry beside its
-words, so a host reading entries finds them there (an image it shows the model
-beside the result). An unknown tool is handled by a refusing tool, producing
-such a result. A durable `execution.state=running` without a result is not
-replayed. On restart, a tool may recover its outcome from durable state;
-otherwise the runner records an interrupted result so the model can inspect the
-state before taking another action. The session then continues.
 
 ## Reading transcripts
 
@@ -742,6 +945,7 @@ import { modelDoc } from '@yaks/model'
 import { ram } from '@yaks/ram'
 import { sessionDoc, sessions, transcriptWindow } from '@yaks/session'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { equal } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 
 let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
@@ -754,6 +958,8 @@ await g.apply([
 const newest = await transcriptWindow(g, 'session', { limit: 64 })
 const around = await transcriptWindow(g, 'session', { anchor: 'hello' })
 const oldest = await transcriptWindow(g, 'session', { edge: 'start' })
+equal([newest.total, newest.before, newest.after], [1, false, false])
+equal([around.entries.length, oldest.entries.length], [1, 1])
 ```
 
 The result is `{ entries, before, after, total, offset }`. Limits count entries,
@@ -768,6 +974,514 @@ membership changes. `transcriptSegments()` describes ancestor ranges, and
 `after` indicate unloaded neighbors. Pages remain in logical transcript order. A
 plan reads entry positions first, then limits body reads to the selected ranges;
 it can be used with `@yaks/api` subscriptions.
+
+## The meter line
+
+Each model turn carries one line beside the transcript, in the request's
+`turnContext`, so the cached conversation never changes for it:
+
+```text
+Meter: the last request held 41,203 of a 200,000-token context window (21%); the oldest lines are summarized past 100,000 tokens; this session has spent $0.42.
+```
+
+The context is the input the provider counted for the newest request since the
+last checkpoint, the window is the model's (`windowOf`), the summary point is
+present where a summarizer is set, and the spend sums the session's `cost` rows.
+Where the account the step runs on is over its weekly pace (`Deps.account`'s
+`over`), the line says so and asks the model to finish the work in hand rather
+than widen it:
+
+```text
+Meter: …; this session runs on .claude-teams-bob, 3.2 points over its weekly pace, so finish the work in hand rather than widen it.
+```
+
+`meterLine(figures, more)` words it; a host words it its own way through
+`Deps.meter`, as a host with a budget can give spend as a share of it. A host's
+words are the whole meter: the rates and spawn tree below, which are in dollars,
+are not added to them. The model reads it to choose for itself to fork, script,
+drop or summarize before a summary must.
+
+```ts
+import { meterLine } from '@yaks/session'
+import { equal } from '@yaks/testing'
+
+equal(
+  meterLine({
+    context: 41_203,
+    window: 200_000,
+    summary: 100_000,
+    spent: 0.42,
+  }),
+  'Meter: the last request held 41,203 of a 200,000-token context window ' +
+    '(21%); the oldest lines are summarized past 100,000 tokens; this ' +
+    'session has spent $0.42.',
+)
+```
+
+The meter also shows the selected model's API rates and output limit, the latest
+recorded request cost, and the session's path and spend in the spawn tree. Child
+spend follows `spawned{parent}` and excludes copied or inherited history. The
+weekly account meter reports observed plan usage against pace. Tree points are
+estimates only where a model has a calibration; API-equivalent cost is not
+converted to plan points. The meter states the budget goal: get more done per
+token and keep background usage near zero.
+
+The session page shows the latest stored `turn_meter{text, grade}`. A
+model-issued delegation call names the ask that carried its snapshot in
+`call{source}`. To review choices by tier, query for example
+`.call.name=spawn,fork,session_spawn .call.source.turn_meter.grade=small`. This
+includes calls that failed or were declined, not just children that started.
+
+## Cost
+
+A request's `cost{dollars, reported}` (@yaks/model) is written beside its
+`usage`: the provider's own dollars where it reports them, and otherwise, in the
+same transaction, the usage weighed at the `price` on the row of the model that
+answered it (`weighing`, a precondition of `sessions()`). `session.cost` is
+computed, never stored: the sum of its entries' `cost`, absent where none
+records any. Whole session reads omit this transcript-wide sum; name
+`session.cost` in a filter or `.fields=session.cost` to compute it.
+`sessionCost` is its SQL, registered in `sessionDerived`.
+
+```ts
+import { graph } from '@yaks/graph'
+import { modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await g.apply([
+  {
+    entity: { eid: '$model' },
+    model: { name: 'example' },
+    price: { input: 2, output: 10 }, // dollars per million tokens
+  },
+  { entity: { eid: 'chat' }, session: {} },
+  {
+    entity: { eid: 'request' },
+    entry: { session: 'chat' },
+    ask: { to: '$model' },
+    usage: { input_tokens: 1_000_000, output_tokens: 100_000 },
+  },
+])
+let [request] = await g.get(['request'])
+equal(request.cost, { dollars: 3, reported: false })
+```
+
+## Prompt-cache observations
+
+`yak session cache` reads request usage without keeping a second rollup. It
+reports token-weighted cached share and separate groups for session, provider,
+model and path. `--requests` adds each observation's id, time, counts and share.
+
+```sh
+yak session cache --until 2026-10-01T20:10:00Z
+yak session cache --from 2026-10-01T20:10:00Z
+yak session cache --from 2026-10-01T20:10:00Z \
+  --until 2026-10-02T00:00:00Z --session S-123 --requests
+```
+
+Dates are ISO instants with a timezone, selected by request `created.at`. `from`
+is inclusive and `until` exclusive: the two sides of the 20:10 UTC cut never
+overlap. Without bounds, all observations are read. Undated observations appear
+only in an unbounded report.
+
+`cached_share` is `reported_cached_tokens / reported_input_tokens`, summed over
+requests reporting both counts, not an average of request percentages. It is
+null when that input denominator is zero. `input_tokens` and `cached_tokens` sum
+all reported counts; the paired `reported_*` totals explain the share.
+`unknown_cache_input_tokens`, `unknown_input_requests` and
+`unknown_cache_requests` expose missing coverage; `zero_cache_requests` counts
+explicitly reported zeros. Requests not yet reporting usage remain unknown.
+Imported CLI entries can carry `ask{to, through}` too; `session{transcript}` on
+their session still identifies them as imported. Imported entries can be
+cumulative turn totals rather than individual requests. They are excluded from
+`total` and the session, provider and model groups, so these never mix
+cumulative imports with per-request usage. `imported_observations` counts the
+excluded entries; `groups.path.imported` keeps their totals separately, and
+`--requests` retains the individual observations. An endpoint that omits cached
+usage (or reports null) is unknown, not a cache miss; it does not enter the
+share denominator.
+
+Paths come from existing provenance: a session without `session{source}` is
+`native`; `session.source` → `call{source}` → `build{}` is `builder`; a source
+call whose registered `tool{name}` or `call{name}` is `session_compact` is
+`compaction`; another source is `other`. Usage-only entries are `imported`.
+Provider and model names are resolved from their rows; missing identity is
+`unknown`, not guessed from output text.
+
+`cacheOf(rows, metadata, options)` is the pure reducer.
+`cacheRead(graph,
+options)` accepts only `read` and `get`, so any store with
+those two methods gets the same report. Both are exported by `@yaks/session`.
+
+The reducer alone, over one request:
+
+```ts
+import { cacheOf } from '@yaks/session'
+import { equal } from '@yaks/testing'
+
+let report = cacheOf([{
+  entity: { eid: 'request-1' },
+  entry: { session: 'chat' },
+  ask: {},
+  usage: { input_tokens: 1000, cached_tokens: 900 },
+  created: { at: '2026-01-05T12:00:00Z' },
+}])
+equal(report.total.cached_share, 0.9)
+equal(report.groups.session.map((s) => s.key), ['chat'])
+```
+
+## What a session is called
+
+`sessionName` names a session by the task it holds or worked, else its
+`doc.title`, else its opening words. `titling(graph, runner)` handles
+`session_title`: at a session's first reply or tool call, a small model writes a
+few words from that exchange, kept as the session's `doc.title`, unless a task
+or a title names it already. Only a host that registers the handler asks, as the
+harness does, at one small request a session.
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { edgeDoc } from '@yaks/edge/vocab'
+import { effectDoc, effects } from '@yaks/effects'
+import { graph } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
+import { kernelDoc } from '@yaks/kernel/vocab'
+import { modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessionName, sessions, titling } from '@yaks/session'
+import { taskDoc } from '@yaks/task/vocab'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  docDoc,
+  edgeDoc,
+  taskDoc,
+  modelDoc,
+  sessionDoc,
+  toolsDoc,
+  effectDoc,
+])
+let fx = effects(vocab, {
+  defer: true, // queued runs, worked by `fx.work` below
+  report: (error) => {
+    throw error
+  },
+})
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions(), fx] })
+let small = identityEid('model', ['small'])
+// A host lends an account and a model; this model runs locally.
+fx.handle(titling(g, {
+  account: async () => ({ using: { model: small }, home: '/tmp/work' }),
+  resolveModel: async () => ({
+    name: 'small',
+    model: async (request) => ({
+      id: 'title-1',
+      model: request.model,
+      items: [{ kind: 'assistant', text: 'Fix the print tray' }],
+    }),
+  }),
+}))
+await g.apply([
+  { entity: { eid: small }, model: { name: 'small' } },
+  { entity: { eid: 'chat' }, session: {} },
+  {
+    entity: { eid: 'question' },
+    entry: { session: 'chat' },
+    content: { body: 'The tray jams' },
+  },
+], { trusted: true })
+await g.apply([{
+  entity: { eid: 'reply' },
+  entry: { session: 'chat' },
+  output: {},
+  content: { body: 'Looking.' },
+}], { trusted: true })
+await fx.work(g, undefined, 1) // what a worker does
+
+let [chat] = await g.get(['chat'])
+equal(sessionName(chat, {}), 'Fix the print tray')
+// The title of a task the session holds comes first.
+let task = { entity: { eid: 't' }, doc: { title: 'Repair the printer' } }
+equal(sessionName(chat, { claim: [task] }), 'Repair the printer')
+```
+
+## Claims
+
+<a id="a-lock-is-a-lease-not-a-patch"></a>
+
+`claim{session}` is stored on the entity a session claims. If a
+[batch](../graph/README.md#data-model) attempts to replace another session's
+claim, the whole transaction fails with `Bounced`; the collision is then
+recorded as `conflict{target, loser, holder, at}`: with `page` claimed by `ada`,
+a batch holding `{ entity: { eid: page }, claim: { session: bo } }` fails with
+`Bounced: <page> is already claimed by <ada>`.
+
+Reclaiming with the same session is harmless. Set `claim: null` to release a
+claim; release is unguarded so a caller can hand a claim over. The collision
+check runs in the transaction's `precondition` phase, before cascades change
+rows. After rollback, the `audit` phase records the conflict in a separate
+transaction. Claims do not expire. Deleting a session releases its claims
+through the graph cascade. `reapLeases(storage)` releases claims whose holder is
+no longer a session; the `/service` duty runs it when it starts.
+`endGone(graph, options)` (`@yaks/session/ended`), run hourly by the same duty,
+writes `session.ended` on a session that is over, which is what makes a page of
+live sessions a presence test (`.session !session.ended`). An outside harness's
+session is over when its process is gone: Claude's by its running-process files,
+where a subagent runs in its root session's process and also ends once its log
+has been quiet for two hours, and Codex's by a fully imported log quiet for two
+hours. A session with no transcript file is over once it has been quiet for two
+hours, a day if its turn is unfinished; a claim keeps it while its turn is
+unfinished or it is parked there (see below), and so does a wake still to fire
+that reaches it (`awaited`, [Standing duties](#standing-duties)). The mark
+leaves `updated` as it was.
+
+```ts
+import { graph } from '@yaks/graph'
+import { modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import { Bounced, handoffClaim, sessionDoc, sessions } from '@yaks/session'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { equal, throws } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await g.apply([
+  { entity: { eid: 'ada' }, session: {} },
+  { entity: { eid: 'bo' }, session: {} },
+  { entity: { eid: 'page' }, claim: { session: 'ada' } },
+])
+let take = () =>
+  g.apply([{ entity: { eid: 'page' }, claim: { session: 'bo' } }])
+await throws(take, 'page is already claimed by ada')
+equal(Bounced.name, 'Bounced')
+
+// The holder is named, so this replaces Ada's claim with Bo's.
+await g.apply([handoffClaim('page', 'ada', 'bo')], { trusted: true })
+let holder = async () =>
+  ((await g.get(['page']))[0].claim as { session?: string } | undefined)
+    ?.session
+equal(await holder(), 'bo')
+
+await g.apply([{ entity: { eid: 'page' }, claim: null }])
+equal(await holder(), undefined)
+```
+
+A native session spawned on a task retains the assignment in `session.task`
+after its claim is released. Requests include the task's terminal status when it
+is done or cancelled. Once the transcript has settled and its children have
+reported, the runner marks it `session.ended`. An explicit input can reopen it;
+later child receipts are passive, and knocks and mention notices go to the
+project instead of reopening the task session. A knock with no project waits for
+explicit input. Other sessions still reopen on an addressed knock or letter.
+
+What its entries leave unfinished then reads `stopped`; settled, failed and
+empty keep reading that way. `session_release` frees what a marked session held.
+`session_release` records work when a transcript ends or receives a claim after
+ending, so a later worker releases those claims through the ordinary queue. A
+managed run that ended cleanly keeps the claims it is parked on (see below), and
+lets each go once its task finishes or nothing is left to wait for.
+
+## Parking on a task
+
+A transcript is **parked** on a task when its run is over (a native transcript
+has settled; a managed run's process exited 0 and nobody stopped it) while the
+task it holds still waits on a dependency: a `requires` or `contains` edge to a
+task that has not finished (`@yaks/task` `dependencies`). When a dependency
+finishes, `session_wake` wakes every transcript parked on a task that waits on
+it, the same way for both kinds: it appends an input carrying the `using` in
+force, naming what finished. `session_run` answers that input for a provider a
+host lent a model for, and `@yaks/spawn` answers it by running the command line
+again on the provider's own thread. Deleting the link to a dependency that has
+not finished wakes the transcript parked on the task it led from the same way
+(`unlinked(graph, task, dep)`), read from the edge as the commit found it
+(`@yaks/effects` `Event.before`).
+
+Before parking, the transcript follows its unfinished dependency chains. It
+claims unattended runnable leaves and receives an instruction to work them on
+its existing provider. A resting session that already holds a leaf receives the
+instruction instead; a failed or missing session's claim goes through
+`session_release` first. Changes to claims and dependency links reconcile the
+waiting ancestors, so losing that session after parking resumes the work too.
+Decisions, explicit outside blockers and tasks assigned to a person remain
+external waits. A cycle, missing task or missing provider is reported to the
+spawning session through a knock as soon as it is found; repairable dependency
+problems also give the waiting transcript a turn to fix them.
+
+News is a dependency that finished after the claim was taken, by somebody other
+than the holder, or the link to an unfinished one going away. Each wake is named
+for the transcript, the task and what it tells of, so the same news is told
+once. A native turn settling or a managed run ending calls
+`rouse(graph, session)`, so a dependency that finished while it ran is told at
+once. `waits(graph, session, task)` says whether a held task still waits on
+something the holder is to be woken for, `unanswered(graph, session)` lists what
+a transcript was told that its last turn or run was not given, and
+`told(graph, session)` everything it was told, for a run that never began.
+`parkedLine(graph, session)` says where a parked transcript stands, for a
+person, and `parkedAsks(graph, session)` lists the tasks it is parked on that
+wait on a person: their open dependencies assigned to one. A wake records the
+task it woke its transcript for (`woken{task}`), so `carrying(graph, task)`
+finds the transcript already on a task, its claim held or let go, and
+`handing(graph, session, task, body)` gives it an instruction instead of a
+second run starting (`@yaks/spawn`), on the provider, model and account its last
+request named; a transcript never given one gets none. @yaks/heal hands a
+session that is over the bug its work raised the same way.
+
+When `x` finishes, a transcript parked on `y` which requires `x` receives that
+news and a request for another turn, carrying its previous provider choice. The
+complete executable scenario, including those exact assertions, is beside `wake`
+in [`wake_test.ts`](./wake_test.ts).
+
+A managed run that exits while its task waits is parked, and finishing the
+dependency tells it:
+
+```ts
+import { graph } from '@yaks/graph'
+import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
+import { kernelDoc } from '@yaks/kernel'
+import { modelDoc } from '@yaks/model'
+import { processDoc } from '@yaks/process'
+import { ram } from '@yaks/ram'
+import {
+  parkedLine,
+  sessionDoc,
+  sessions,
+  textOf,
+  told,
+  wake,
+} from '@yaks/session'
+import { taskDoc } from '@yaks/task'
+import { equal, match } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  processDoc,
+  edgeDoc,
+  taskDoc,
+], [edgeKeywords])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await g.apply([
+  {
+    entity: { eid: '$cli' },
+    provider: { name: 'claude', transport: 'process' },
+  },
+  { entity: { eid: 'run' }, session: {}, process: { pid: 1 } },
+  {
+    entity: { eid: 'brief' },
+    entry: { session: 'run' },
+    content: { body: 'Publish the page' },
+    using: { provider: '$cli' },
+  },
+  {
+    entity: { eid: 'end' },
+    entry: { session: 'run' },
+    ask: { through: 'brief' },
+    stop: {},
+  },
+  { entity: { eid: 'write' }, task: {} },
+  { entity: { eid: 'publish' }, task: {}, claim: { session: 'run' } },
+  link('publish', 'requires', 'write'),
+])
+// The run exits cleanly while `publish` still waits on `write`: parked.
+await g.apply([{ entity: { eid: 'run' }, exit: { code: 0 } }])
+equal(typeof await parkedLine(g, 'run'), 'string')
+
+await g.apply([{ entity: { eid: 'write' }, completed: {} }])
+await wake(g, 'write') // what `session_wake` runs when a dependency finishes
+match((await told(g, 'run')).map(textOf).at(-1), /write/)
+```
+
+[`wake_test.ts`](./wake_test.ts) covers each case.
+
+## Identity and HTTP attribution
+
+<a id="one-id-means-one-run"></a>
+
+A session written under an alias with the harness's own id for it
+(`session{id}`) is the entity `sessionEid(id)` names: the id itself where it is
+a uuid, as Claude Code's session ids and Codex's thread ids are, and otherwise
+an eid derived from it. Whoever holds a Claude session id can read that session
+by it, and the hook and the importer that both create it land on one entity. A
+managed run's session is written first under an eid of its own, which
+`@yaks/spawn` hands Claude Code as its `--session-id`.
+
+`sessionFor()` resolves an entity ID, a human-readable session ID, or a harness
+session ID to the same entity. `speaking()` returns the actor a session writes
+as: `by` the actor it works as (`actorOf()`), and `via` the session itself. The
+actor is the session's persona, else the actor it names (`session.actor`), else
+the project it is filed in, else whatever the session that spawned it works as,
+so a subagent works as the persona it runs under. A session with no persona
+anywhere up its line should be rare. A session is never an actor: one that works
+as nobody leaves `by` unsaid.
+
+`standIn()` (`@yaks/session/who`) keeps the session standing here for a
+conversation held in another store and reached through a door such as a tunnel:
+`session{door, persona, source}`, its eid derived from the door and the
+conversation's id, so every request from one conversation speaks through one
+session and none of them names one of this graph's own runs. It answers the
+actor such a request writes as. That actor is the door's word, so a write
+through a session holding `door` names nobody else as the one a mark is by: the
+plugin's `authorize` hook (`attributing`) drops a `$decider` from it, and a
+decision answered through a tunnel is `decided.by` the caller's persona, whoever
+the answer named.
+
+The `@yaks/session/graph` entry point exports `authenticate()`, for every door
+over the graph. It looks up the session for an announced tool call or a known
+Codex thread before falling back to the request's `x-via` header. Claude Code
+runs one MCP connection for a session and all its subagents, so before each MCP
+tool call its `PreToolUse` hook posts the call's id with the session and
+subagent making it, and the call itself carries that id in its `_meta`
+(`claudecode/toolUseId`). A subagent the graph has not met is written then,
+spawned by its session, and so is one the harness's `SubagentStart` hook
+reports. The hook stores `announced{call, session}` in the graph, so the MCP
+request keeps its caller across serving processes and restarts. The result's
+hook removes the pairing; abandoned pairings stay until removed.
+
+Codex sends the calling thread's id in each MCP tool call's `_meta.threadId`.
+The graph matches it to `session.id` and stamps writes with the session's
+persona in `by` and the session's entity ID in `via`. `_meta.sessionId` can name
+another thread and is not used for attribution. Applications enforce access
+separately.
+
+A uuid names its session, and a child with no persona writes as its parent does:
+
+```ts
+import { graph } from '@yaks/graph'
+import { modelDoc } from '@yaks/model'
+import { personaDoc } from '@yaks/persona/vocab'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessionEid, sessions, speaking } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc, personaDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+let id = '4f8b2c1e-5d7a-4a90-9c3e-1b6d8f0a2e47'
+equal(sessionEid(id), id) // a uuid is the eid itself
+
+await g.apply([
+  { entity: { eid: 'keeper' }, persona: {} },
+  { entity: { eid: 'main' }, session: { actor: 'keeper' } },
+  { entity: { eid: 'sub' }, session: {}, spawned: { parent: 'main' } },
+])
+let [sub] = await g.get(['sub'])
+equal(await speaking(g, sub), { by: 'keeper', via: 'sub' })
+```
 
 ## Harness hooks
 
@@ -929,6 +1643,54 @@ tool runner here runs it again, and keeps the name it was called by
 harness's tools. Tool arguments and output pass through `scrub()`, which redacts
 the shapes a credential takes.
 
+`tail()` opens a Claude Code file and `pull()` reads its lines in:
+
+```ts
+import { graph } from '@yaks/graph'
+import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { fileDoc } from '@yaks/file/vocab'
+import { idKeywords } from '@yaks/id'
+import { machineDoc } from '@yaks/machine/vocab'
+import { modelDoc } from '@yaks/model'
+import { processDoc } from '@yaks/process/vocab'
+import { ram } from '@yaks/ram'
+import { claude, sessionDoc, sessions, textOf, transcript } from '@yaks/session'
+import { pull, tail } from '@yaks/session/tail'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  fileDoc,
+  machineDoc,
+  processDoc,
+  edgeDoc,
+], [edgeKeywords, idKeywords])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+
+let path = await Deno.makeTempFile({ suffix: '.jsonl' })
+await Deno.writeTextFile(
+  path,
+  [
+    { type: 'user', message: { content: 'fix it' }, origin: { kind: 'human' } },
+    {
+      type: 'assistant',
+      message: { content: [{ type: 'text', text: 'fixed' }] },
+    },
+  ].map((line) => JSON.stringify(line)).join('\n') + '\n',
+)
+let reading = await tail(g, path, { id: 'outside-run' })
+await pull(g, reading, claude)
+
+let [session] = await g.read('.session.id=outside-run')
+let entries = await transcript(g, session.entity.eid)
+equal(entries.map(textOf), ['fix it', 'fixed'])
+await Deno.remove(path)
+```
+
 Each file read is a @yaks/file `file{path, root}` on the volume that holds it,
 and every entry read from it wears the line it came from, `lines{file, start}`.
 The file carries `transcript{session, consumed, version, finished}`, which says
@@ -1022,17 +1784,17 @@ since the session's cost is their sum.
 | `find`  | `true`  | whether accounts are found on their own                 |
 | `full`  | 14 days | how long a session keeps its full depth                 |
 
-An **account** is a directory a CLI keeps one sign-in and its transcripts in
-(@yaks/model `ACCOUNTS`): Claude Code's `CLAUDE_CONFIG_DIR` (its `projects`),
-Codex's `CODEX_HOME` and Grok's `GROK_HOME` (their `sessions`), and the
-Antigravity CLI's `~/.gemini/antigravity-cli` (its `brain`). Someone with
-several accounts keeps each in a directory of its own, so the duty reads every
-account it finds (`homes` in ./files.ts): the ones `yak serve`'s environment
-names, else `~/.claude`, `~/.codex`, `~/.grok` and `~/.gemini/antigravity-cli`;
-every `~/.claude*`, `~/.codex*` and `~/.grok*` directory holding transcripts;
-and each one the `homes` option lists, known by its name, else as Claude Code's
-by its `projects`, Antigravity's by its `brain` and Codex's by its `sessions`.
-They are found again as often as transcripts are listed. Each is an
+An [account](#accounts) is one per CLI sign-in (@yaks/model `ACCOUNTS`): Claude
+Code's `CLAUDE_CONFIG_DIR` (its `projects`), Codex's `CODEX_HOME` and Grok's
+`GROK_HOME` (their `sessions`), and the Antigravity CLI's
+`~/.gemini/antigravity-cli` (its `brain`). Someone with several accounts keeps
+each in a directory of its own, so the duty reads every account it finds
+(`homes` in ./files.ts): the ones `yak serve`'s environment names, else
+`~/.claude`, `~/.codex`, `~/.grok` and `~/.gemini/antigravity-cli`; every
+`~/.claude*`, `~/.codex*` and `~/.grok*` directory holding transcripts; and each
+one the `homes` option lists, known by its name, else as Claude Code's by its
+`projects`, Antigravity's by its `brain` and Codex's by its `sessions`. They are
+found again as often as transcripts are listed. Each is an
 `account{home, provider}` row (@yaks/model), and each transcript keeps its
 account: a Codex rollout's plan readings are that account's `rate_limit` rows,
 as are those a `claude -p` run reports in its stream (`rate_limit_event`), and
@@ -1040,90 +1802,11 @@ as are those a `claude -p` run reports in its stream (`rate_limit_event`), and
 `moveThread(from, to, thread)` moves a thread's transcript into another
 account's, at the same place, so the CLI signed in there carries it on.
 
-## Identity and HTTP attribution
+## Accounts
 
-<a id="one-id-means-one-run"></a>
-
-A session written under an alias with the harness's own id for it
-(`session{id}`) is the entity `sessionEid(id)` names: the id itself where it is
-a uuid, as Claude Code's session ids and Codex's thread ids are, and otherwise
-an eid derived from it. Whoever holds a Claude session id can read that session
-by it, and the hook and the importer that both create it land on one entity. A
-managed run's session is written first under an eid of its own, which
-`@yaks/spawn` hands Claude Code as its `--session-id`.
-
-`sessionFor()` resolves an entity ID, a human-readable session ID, or a harness
-session ID to the same entity. `speaking()` returns the actor a session writes
-as: `by` the actor it works as (`actorOf()`), and `via` the session itself. The
-actor is the session's persona, else the actor it names (`session.actor`), else
-the project it is filed in, else whatever the session that spawned it works as,
-so a subagent works as the persona it runs under. A session with no persona
-anywhere up its line should be rare. A session is never an actor: one that works
-as nobody leaves `by` unsaid.
-
-`standIn()` (`@yaks/session/who`) keeps the session standing here for a
-conversation held in another store and reached through a door such as a tunnel:
-`session{door, persona, source}`, its eid derived from the door and the
-conversation's id, so every request from one conversation speaks through one
-session and none of them names one of this graph's own runs. It answers the
-actor such a request writes as. That actor is the door's word, so a write
-through a session holding `door` names nobody else as the one a mark is by: the
-plugin's `authorize` hook (`attributing`) drops a `$decider` from it, and a
-decision answered through a tunnel is `decided.by` the caller's persona, whoever
-the answer named.
-
-The `@yaks/session/graph` entry point exports `authenticate()`, for every door
-over the graph. It looks up the session for an announced tool call or a known
-Codex thread before falling back to the request's `x-via` header. Claude Code
-runs one MCP connection for a session and all its subagents, so before each MCP
-tool call its `PreToolUse` hook posts the call's id with the session and
-subagent making it, and the call itself carries that id in its `_meta`
-(`claudecode/toolUseId`). A subagent the graph has not met is written then,
-spawned by its session, and so is one the harness's `SubagentStart` hook
-reports. The hook stores `announced{call, session}` in the graph, so the MCP
-request keeps its caller across serving processes and restarts. The result's
-hook removes the pairing; abandoned pairings stay until removed.
-
-Codex sends the calling thread's id in each MCP tool call's `_meta.threadId`.
-The graph matches it to `session.id` and stamps writes with the session's
-persona in `by` and the session's entity ID in `via`. `_meta.sessionId` can name
-another thread and is not used for attribution. Applications enforce access
-separately.
-
-<a id="appending-entries"></a>
-
-Explicit sequence positions are supported for imports. Fractional and occupied
-positions are rejected, while retrying an existing entry ID preserves its
-position. Passive notices do not wake a settled session; the `notice` tool
-appends them without requiring a sequence number. Direct `g.apply` calls can
-also omit `entry.seq` when additional components are needed.
-
-## Exports
-
-The main module exports:
-
-- vocabulary and constants: `sessionDoc`, `SESSION`, `CLAIM`, `CONFLICT`,
-  `ENTRY`, and the other transcript component names;
-- graph integration: `sessions()`, `leasing()`, `naming`, `auditing()`,
-  `reapLeases()`, and `staleLeases()`;
-- execution: `react()`, `settle()`, `running()`, `admitNext()`, `transcript()`,
-  `sessionTools()`, and the provider lookups `offers()`, `providerResolver()`
-  and `answers()`;
-- parking: `wake()`, `unlinked()`, `rouse()`, `waits()`, `unanswered()`,
-  `told()`, `requested()`, `resting()` and `cleanEnd()`;
-- inspection: `statusOf()`, `kindOf()`, `textOf()`, `ordered()`,
-  `sessionDerived`, `statusComputed`, and the bounded transcript functions;
-- identity and rendering: `sessionFor()`, `sessionEid()`, `speaking()`,
-  `where()`, and `sessionViews`, the portable transcript renderers;
-- harness readers: `claude`, `subagent`, `codex`, `codexRollout`, `readers`, and
-  `scrub()`;
-- error types including `Bounced`, `Unnamed`, and `UnknownSession`.
-
-Additional entry points are `@yaks/session/vocab`, `/graph` (with
-`authenticate`), `/tools`, `/cli` (local context hooks), `/views`, `/service`
-(the duty that reads transcripts), `/tail` (the importer) and `/transcript`
-(`transcript()` alone, for a reader that runs no session). `/accounts` is the
-account picker for a CLI that keeps several accounts on this machine
+An **account** is a directory a CLI keeps one sign-in and its transcripts in
+([@yaks/model](../model/README.md)). `@yaks/session/accounts` is the account
+picker for a CLI that keeps several accounts on this machine
 (`account{home, provider, offered}`): `offered()` and `best()` choose by weekly
 pace, five-hour use and sessions already assigned (@yaks/model `freest`). The
 account a person's live session runs on (`reserved()`) is the operator's,
@@ -1139,38 +1822,210 @@ host's CLI provider is asked (@yaks/model `Lent.signIn`). An account withdrawn
 from runs (`account{offered: false}`, as the operator's own `~/.claude` is) is
 never given one: where no offered account has room, the step is refused as a
 spent plan rather than signed in with the CLI's own login, and the session moves
-on to another provider with room. `/views` is `views`, the portable renderers;
-`joined`, which entries make the lines of a conversation (a result joins the
-call it answers); `conversationKinds`, loaded when asked for;
-`conversationViews`, a session's `Conversation` view, which asks for its
-entries, draws each line by those kinds and hands them to @yaks/ux's
-`Conversation`, which follows its reader; and `inspectViews`, how the inspector
-(@yaks/inspect) draws an entry and a session: an entry as a turn of its
-conversation (`Inspect.Turn`), the turns either side of it
-(`Inspect.Conversation`, what a belief citing the entry shows), the entry's page
-inside its conversation, and a session's page with its status, brief and latest
-turns.
+on to another provider with room.
 
-`/conversation` draws a conversation's lines with @yaks/ui: a person's words, a
-reply, a tool call as one step that opens on what it asked for and what came
-back, a failure, and a stop, with the files that came with a line: `files`, each
-a `Filed` (a picture as itself, any other file as its kind, name and size, with
-a remove button where a box holds it to send). Each is a `Kind`, a
-`Conversation.Line` registration (@yaks/render) that matches on which components
-an entry wears, so it selects the same under any vocabulary.
-`draw(registry, entry, beside)` draws an entry by the most specific kind, and a
-kind that returns `undefined` passes the entry to the next best. A host with
-rows of its own puts its kinds ahead of `kinds` in its own registry; the
-Operator's chat on yaks.app does (packages/platform/operator-draw.ts). A
-**host** is the process that opened the graph; effects and tools receive its
-graph and, where needed, its process entity ID.
+```ts
+import { graph } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
+import { modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions } from '@yaks/session'
+import { offered } from '@yaks/session/accounts'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
 
-<a id="what-is-deliberately-not-here"></a>
-<a id="compatibility"></a>
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+let codex = identityEid('provider', ['codex'])
+await g.apply([
+  { entity: { eid: codex }, provider: { name: 'codex' } },
+  {
+    entity: { eid: '$work' },
+    account: { provider: codex, home: '/tmp/work', offered: true },
+  },
+])
+let choice = await offered(g, 'codex', Date.now())
+equal(choice?.home, '/tmp/work')
+```
 
-The main package runs in Deno, Node, browsers, and Cloudflare Workers. Process
-execution belongs to `@yaks/process`; command-line agent execution belongs to
-`@yaks/spawn`.
+## Delivery to sessions
+
+A knock, a text, a wake and a comment are each addressed to somebody, and the
+sections from [Watching a task](#watching-a-task) to
+[Starting a session on a comment](#a-comment-starts-a-session) say who. One
+example runs them all, a part at a time, in a project with an operator and a
+second session:
+
+```ts
+import { graph } from '@yaks/graph'
+import { effects } from '@yaks/effects'
+import { docDoc } from '@yaks/doc'
+import { idDoc, idKeywords } from '@yaks/id'
+import { ids } from '@yaks/id/graph'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { phoneDoc } from '@yaks/phone/vocab'
+import { personaDoc } from '@yaks/persona/vocab'
+import { projectDoc } from '@yaks/project/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import {
+  running,
+  sessionDoc,
+  sessions,
+  start,
+  statusComputed,
+  transcript,
+} from '@yaks/session'
+import { taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+import { tick, wakeDoc } from '@yaks/wake'
+
+let vocab = loadVocab([
+  kernelDoc,
+  idDoc,
+  provenanceDoc,
+  docDoc,
+  mailDoc,
+  modelDoc,
+  notifyDoc,
+  sessionDoc,
+  toolsDoc,
+  personaDoc,
+  projectDoc,
+  taskDoc,
+  phoneDoc,
+  wakeDoc,
+], [kernelKeywords, idKeywords])
+let fx = effects(vocab)
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed, number: true }),
+  vocab,
+  plugins: [ids(vocab), sessions(), fx],
+})
+fx.handle(running(g, {
+  holder: 'host',
+  model: () => Promise.reject(new Error('no request is made here')),
+  tools: [],
+}))
+// A project, the persona its sessions wear, a person, and the session that
+// person opened (the operator) beside one it did not (`other`).
+await g.apply([
+  { entity: { eid: 'site' }, project: {} },
+  { entity: { eid: 'web' } },
+  { entity: { eid: 'keeper' }, persona: { home: 'site' } },
+  { entity: { eid: 'ada' }, person: {}, doc: { title: 'Ada' } },
+  { entity: { eid: 'op' }, session: { persona: 'keeper', operator: true } },
+  { entity: { eid: 'other' }, session: { persona: 'keeper' } },
+], { trusted: true })
+
+// The knocks left since the last look.
+let seen = new Set<string>()
+let knocks = async () => {
+  await fx.idle()
+  let fresh = (await g.read('.knock ?doc')).filter((b) =>
+    !seen.has(b.entity.eid)
+  )
+  for (let b of fresh) seen.add(b.entity.eid)
+  return fresh.map((b) => b.knock)
+}
+let write = (...bundles: Parameters<typeof g.apply>[0]) =>
+  g.apply(bundles, { trusted: true })
+
+// Watching a task: `other` filed it, so its completion knocks `other`.
+await write({
+  entity: { eid: 'launch' },
+  task: {},
+  doc: { title: 'Launch the site' },
+  $actor: { by: 'keeper', via: 'other' },
+})
+await write({
+  entity: { eid: 'launch' },
+  completed: {},
+  $actor: { by: 'ada', via: 'web' },
+})
+equal(await knocks(), [{ target: 'other', about: 'launch', from: 'ada' }])
+
+// Texts back: Ada answers the number `other` texted her from.
+let ADA = '+15550100'
+let LINE = '+15550199'
+await write({ entity: { eid: 'ada' }, phone: { number: ADA } })
+await write({
+  entity: { eid: 'sent' },
+  doc: { body: 'Deployed.' },
+  text: { to: ADA, from: LINE },
+  deliver: { to: 'ada' },
+  delivered: { at: '2026-11-06T00:00:01Z' },
+  $actor: { by: 'keeper', via: 'other' },
+})
+await write({
+  entity: { eid: 'back' },
+  doc: { body: 'thanks' },
+  text: { from: ADA, to: LINE, at: '2026-11-06T00:01:00Z' },
+})
+equal(await knocks(), [{ target: 'other', from: 'ada' }])
+
+// A standing duty: a persona's morning wake knocks its operator.
+let morning = Date.parse('2026-11-07T12:00:00Z')
+await write({
+  entity: { eid: 'standup' },
+  wake: {
+    every: '0 7 * * * America/Detroit',
+    at: new Date(morning).toISOString(),
+    target: 'keeper',
+    note: 'Plan the day.',
+  },
+})
+await tick(g, morning)
+equal(await knocks(), [{ target: 'op' }])
+
+// A person's comment on an open task nobody holds starts a session on it.
+await write(
+  { entity: { eid: '$sonnet' }, model: { name: 'sonnet' } },
+  { entity: { eid: 'map' }, task: {}, filed: { project: 'site' } },
+  {
+    entity: { eid: 'request' },
+    comment: { target: 'map' },
+    doc: { body: 'Please add a map' },
+    $actor: { by: 'ada' },
+  },
+)
+let [model] = await g.read('.model.name=sonnet')
+let session = await start(g, 'request', () => ({
+  persona: 'keeper',
+  using: { model: model.entity.eid },
+}))
+let [map] = await g.get(['map'])
+equal((map.claim as { session: string }).session, session)
+equal((await transcript(g, session!)).length, 1)
+
+// An operator's helper: with one set, a knock no person wrote is routine.
+await write(
+  { entity: { eid: '$claude' }, provider: { name: 'claude' } },
+  {
+    entity: { eid: 'site' },
+    helper: {
+      persona: 'keeper',
+      provider: '$claude',
+      model: model.entity.eid,
+    },
+  },
+)
+await write({
+  entity: { eid: 'alarm' },
+  knock: { target: 'site' },
+  doc: { body: 'The site is down' },
+})
+await fx.idle()
+let [alarm] = await g.get(['alarm'])
+equal(alarm.routine, { project: 'site' })
+equal((await g.read('.helping .session'))[0].helping, { project: 'site' })
+```
 
 ## Watching a task
 
@@ -1182,7 +2037,7 @@ task is completed, cancelled, answered or reopened, or someone comments on it,
 `session_watch` knocks each watcher once:
 
 ```text
-knock K-9 at S-4: T-8 completed by Jeff: Give the Worker a token
+knock K-9 at S-4: T-8 completed by Ada: Launch the site
 ```
 
 A knock about a comment carries the comment's words whole, so its reader needs
@@ -1228,7 +2083,7 @@ second time nor for the run completing or cancelling the task a little earlier.
 The receipt is said with where the task stands:
 
 ```text
-knock K-12 on T-8 (done) from S-6: S-6 — exited 0 Landed 3f9f64d. The Worker has its token.
+knock K-12 on T-8 (done) from S-6: S-6 — exited 0 Landed 3f9f64d. The site is up.
 ```
 
 `knocks(graph, eid)` returns the knocks a change owes, and
@@ -1251,15 +2106,11 @@ wearing `persona`, whose context holds only what was waiting.
 | a letter that arrived for one of those projects or for an address filed under one, unless it answers a letter another session wrote that is not over (that session hears the answer) | a hand-up: a knock written through a helper's session, a lander (`lands`), or a session opened on a topic (`session.topic`)          |
 |                                                                                                                                                                                      | a person's words relayed: a letter at an address wearing `relay`, from a writer @yaks/mail vouched for                               |
 
-yaks.app sends each person's feedback, test accounts' included, to
-`feedback@bot.yak.sh`. The box files that address under the yaks.app project.
-Its helper answers in the support thread, which the letter identifies.
-
 The rule runs in the write that leaves the knock or letter (`routing`, a
 `precondition` hook in [`routine.ts`](./routine.ts)) and marks a routine one
 `routine{project}`. No listener says a marked item to any session, so the
 operator's session is woken only by a person's mail, comment, text or answer, a
-hand-up, or a progress knock from a worker it started. A worker's knock about a
+hand-up, or a progress knock from a child it started. A child's knock about a
 task goes to its parent directly. An exit report carries a comment on the task
 and goes through the helper.
 
@@ -1270,8 +2121,8 @@ takes and how to hand up, then each waiting item whole, as a listener would say
 it. The same write marks each item `notified`, `via` the helper. That input
 carries `using{grade, work, effort}`, and the native harness chooses a model
 from the eligible subscriptions. Outside words reach a helper, so it runs
-isolated, with reads and `session_handup` in place of the box's shell and keys
-([@yaks/harness](../harness/README.md#sessions-outside-words-start)), never
+isolated, with reads and `session_handup` in place of the machine's shell and
+keys ([@yaks/harness](../harness/README.md#sessions-outside-words-start)), never
 under an outside CLI. It carries no `spawned` link, so its ending is told by
 this rule and not delivered to the operator as a child's. How each kind of item
 is handled is the persona's to say.
@@ -1348,15 +2199,15 @@ never a helper's.
 ## Standing duties
 
 A standing duty is a wake aimed at who is to do it (@yaks/wake's
-`wake{every, target, note}`, written by `wake_new`). Each time the box's clock
+`wake{every, target, note}`, written by `wake_new`). Each time the host's clock
 fires it, `session_woken` knocks once with the note
 ([`woken_test.ts`](./woken_test.ts)). For a cron schedule, the knock includes
 the weekday and date of the firing in the schedule's time zone.
 
 - **Aimed at a persona**, it knocks the persona's operator, else its project,
-  where the knock waits for the next session at work. Shep's morning standup is
-  `wake{every: '0 7 * * * America/Detroit', target: <Shep>, note}`, the owner's
-  morning in his time zone.
+  where the knock waits for the next session at work. A morning standup is
+  `wake{every: '0 7 * * * America/Detroit', target: <persona>, note}`, at seven
+  in the person's time zone.
 - **Aimed at a topic**, it knocks the session opened on that topic
   (`session.topic`, [@yaks/topic](../topic)) that has not ended or stopped, the
   one opened first where several have not (`attending`). One whose last turn
@@ -1388,7 +2239,9 @@ and the waiting items in one batch. Stopping the session cancels its reset. A
 managed run cut off by its provider still notifies its operator at the reset
 instead of automatically starting another run.
 
-## A comment starts a session
+## Starting a session on a comment
+
+<a id="a-comment-starts-a-session"></a>
 
 A person's comment on an open task that no live session holds starts a session
 on that task, with the comment as its first input. The person is whoever
@@ -1442,7 +2295,7 @@ yak session listen --session <outside-session>
 
 A native transcript is recognized by a `using` entry and no `process`.
 
-## Words given from outside
+## Input from pages and channels
 
 A person's words that reach a session by a page, a channel or a conversation
 tool are its next input, taken in by `take` (`@yaks/session/intake`). The input
@@ -1454,7 +2307,49 @@ to that item (`attachment{message}`, @yaks/blob). Words named by an item, or by
 an id the caller gives them, are taken in once: given again, even at the same
 moment, they write nothing, and neither does what the host writes beside them.
 `conversation_start` and `conversation_send` (@yaks/harness) give theirs this
-way, as yaks.app's Operator gives a person's requests.
+way, as the chat on yaks.app gives a person's requests.
+
+The same words given twice are taken in once:
+
+```ts
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { modelDoc } from '@yaks/model'
+import { personaDoc } from '@yaks/persona/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions, take, textOf, transcript } from '@yaks/session'
+import { taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  personaDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  taskDoc,
+])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await g.apply([
+  { entity: { eid: 'ada' }, person: {} },
+  { entity: { eid: 'chat' }, session: {} },
+  { entity: { eid: 'request' }, task: {} },
+])
+let words = {
+  session: 'chat',
+  item: 'request',
+  body: 'By text: hello',
+  by: 'ada',
+  channel: { name: 'text', framing: 'By text: ' },
+}
+equal((await take(g, words)).fresh, true)
+equal((await take(g, words)).fresh, false) // the same item writes nothing
+equal((await transcript(g, 'chat')).map(textOf), ['By text: hello'])
+```
 
 What the machine's person said to an assistant somewhere else (ChatGPT,
 Claude.ai) comes in at `POST /session/said` (`./said.ts`, among the routes),
@@ -1467,7 +2362,59 @@ conversation is a transcript of its own (`saidIn(conversation)`, titled "Said to
 persona and nothing runs it; recall (@yaks/memory/earlier) finds the words as it
 finds anything the person typed here.
 
-## Whose turn it is
+### Connected work
+
+An owner's connector can send app tool activity through their machine's tunnel.
+Open `/session/activity` in the tunnel's `callers.connector.routes` alongside
+`/session/said`. The receiving graph keeps the latest app step as
+`connected_work{person, agent, app, target, call, scope, started, finished}` and
+`brief{text}` on its session. A connection without a conversation id is shown as
+connection activity for the app. Tool arguments and results stay at the
+connector.
+
+```ts
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { modelDoc } from '@yaks/model'
+import { personaDoc } from '@yaks/persona/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions } from '@yaks/session'
+import { keepActivity } from '@yaks/session/connected-work'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  personaDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await g.apply([{ entity: { eid: 'ada' }, person: {} }])
+let eid = await keepActivity(g, 'ada', {
+  id: 'call-1',
+  conversation: 'conversation-1',
+  agent: 'ChatGPT',
+  app: 'ada/recipes',
+  target: 'page',
+  summary: 'Editing the home page',
+  started: '2026-11-07T12:00:00Z',
+})
+let [row] = await g.get([eid])
+equal((row.brief as { text: string }).text, 'Editing the home page')
+```
+
+`yak session context <operator-session>` includes the owner's recent connected
+work. Query an app's observed work and standing together with
+`yak graph query '.connected_work.app=space/app .fields=connected_work,brief'`.
+The standing describes the last observed tool call. After five minutes without
+an observed finish it reads `unknown`.
+
+## Answering in group conversations
 
 Whether a turn is the listener's is decided the same way for every channel, a
 group text, a chat room or a call (`@yaks/session/turn`). A channel says only
@@ -1478,7 +2425,18 @@ everyone reads its answer, and it answers only when the words are for it and
 their speaker is done. Otherwise it answers `PASS` alone, which is kept in its
 transcript and sent nowhere (`passes(text)`). A pause is not a turn.
 
-## When the bus looks
+```ts
+import { cue, named, PASS, passes, worded } from '@yaks/session/turn'
+import { equal, match } from '@yaks/testing'
+
+equal(named('Ask Juniper about it', ['Juniper']), true)
+match(cue({ group: true, to: false }), /not said to you/)
+equal(cue({ group: false, to: true }), '')
+equal(passes(PASS), true)
+equal(worded('See you then.\n(listening)'), 'See you then.')
+```
+
+## Bus timing
 
 The `@yaks/session/service` duty follows the graph's commits, its own and,
 through the host's feed, every other process's (`follow` in
@@ -1544,21 +2502,64 @@ instruction files say. A session wearing no persona hears only its own replies.
 A letter sent with `mail send --about <project>` goes out from the project's
 address, so its answer is routed to the project (@yaks/mail). An entity wears
 one address, so a project's other addresses are filed under it: a letter to an
-entity wearing `email` with `filed.project` naming the project (hello@yaks.app,
-filed under the platform's project) is held for the project the same way. Such a
-letter is also filed as a task on the project's board (@yaks/mail `mail_task`),
-so it stays in sight until it is answered after a session has heard it.
+entity wearing `email` with `filed.project` naming the project (a second
+address, such as `hello@`, filed under it) is held for the project the same way.
+Such a letter is also filed as a task on the project's board (@yaks/mail
+`mail_task`), so it stays in sight until it is answered after a session has
+heard it.
+
+A route sends one correspondent's letter to its session:
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { personaDoc } from '@yaks/persona/vocab'
+import { projectDoc } from '@yaks/project/vocab'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  personaDoc,
+  docDoc,
+  mailDoc,
+  projectDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await g.apply([
+  { entity: { eid: 'ada' }, person: {} },
+  { entity: { eid: 'talk' }, session: {} },
+  { entity: { eid: 'box' }, mail_route: { from: 'ada', session: 'talk' } },
+])
+await g.apply([{
+  entity: { eid: 'letter' },
+  mail: { from: 'ada@example.com', target: 'box' },
+  doc: { title: 'Hello' },
+  $actor: { by: 'ada' }, // the sender @yaks/mail vouched for
+}], { trusted: true })
+let [letter] = await g.get(['letter'])
+equal(letter.mail_session, { session: 'talk' })
+```
 
 What is held for a project a person operates goes to its operator alone. A
 project is operated when a session a person opened (`session.operator`) wears a
-persona homed at it or at a project it is filed under, as Shep's is. The agents
-it starts wear the same persona and hear only what is addressed to them, so the
-platform's feedback reaches Shep rather than whichever agent calls a tool first.
-While no operator can hear, the item stays held, and the next session a person
-opens for the project hears it. Only a project nobody has ever operated gives
-what is held for it to any session that works for it. A mark said at the hook
-door or beside a tool reply names the session that heard it as `notified.via`,
-as `yak session listen` does.
+persona homed at it or at a project it is filed under. The agents it starts wear
+the same persona and hear only what is addressed to them, so what arrives for
+the project reaches the person's own session rather than whichever agent calls a
+tool first. While no operator can hear, the item stays held, and the next
+session a person opens for the project hears it. Only a project nobody has ever
+operated gives what is held for it to any session that works for it. A mark said
+at the hook door or beside a tool reply names the session that heard it as
+`notified.via`, as `yak session listen` does.
 
 An operator session's `yak session listen` holds its projects' operator lock,
 `operating{session, until}` on the project (./operating.ts), renewing it while
@@ -1581,10 +2582,7 @@ knocks. Ordinary native sessions hear project news while working (`pending` or
 `running`), and they wake between turns for items addressed to them. Outside
 sessions hear news on their own calls.
 
-Nothing starts a session for a held reply; it waits for one. A managed spawn in
-the project's checkout, with the thread as its brief and the project's common
-persona, is where that will plug in (./listen.ts), once sessions may be started
-again (T-95308) and its provider, model and spend are chosen.
+Nothing starts a session for a held reply; it waits for one.
 
 ### Prompt context
 
@@ -1619,22 +2617,6 @@ on. Its subject is the item's words, and only what the person said before the
 item was written is recalled. An item anyone else wrote arrives alone.
 `yak session listen` prints one line an item and adds nothing to it.
 
-### Connected work
-
-An owner's connector can send app tool activity through their machine's tunnel.
-Open `/session/activity` in the tunnel's `callers.connector.routes` alongside
-`/session/said`. The receiving graph keeps the latest app step as
-`connected_work{person, agent, app, target, call, scope, started, finished}` and
-`brief{text}` on its session. A connection without a conversation id is shown as
-connection activity for the app. Tool arguments and results stay at the
-connector.
-
-`yak session context <operator-session>` includes the owner's recent connected
-work. Query an app's observed work and standing together with
-`yak graph query '.connected_work.app=space/app .fields=connected_work,brief'`.
-The standing describes the last observed tool call. After five minutes without
-an observed finish it reads `unknown`.
-
 ### Request context
 
 A runner projects explicit transcript inputs, admitted instructions and
@@ -1642,3 +2624,88 @@ source-bound media into model requests. `requestItems` supplies dynamic context
 such as the available skill catalogue. Sending a request does not retrieve
 historical quotations. Stored `input_context{items}` snapshots remain
 inspectable and are excluded from model requests.
+
+## Exports
+
+The main module exports:
+
+- vocabulary and constants: `sessionDoc`, `SESSION`, `CLAIM`, `CONFLICT`,
+  `ENTRY`, and the other transcript component names;
+- graph integration: `sessions()`, `leasing()`, `naming`, `auditing()`,
+  `reapLeases()`, and `staleLeases()`;
+- execution: `react()`, `settle()`, `running()`, `admitNext()`, `transcript()`,
+  `sessionTools()`, and the provider lookups `providerResolver()` and
+  `answers()`;
+- parking: `wake()`, `unlinked()`, `rouse()`, `waits()`, `unanswered()`,
+  `told()`, `requested()`, `resting()` and `cleanEnd()`;
+- inspection: `statusOf()`, `kindOf()`, `textOf()`, `ordered()`,
+  `sessionDerived`, `statusComputed`, and the bounded transcript functions;
+- names: `sessionName()`, `asks()` and `titling()`;
+- identity and rendering: `sessionFor()`, `sessionEid()`, `speaking()`, and
+  `sessionViews`, the portable transcript renderers;
+- harness readers: `claude`, `subagent`, `codex`, `codexRollout`, `readers`, and
+  `scrub()`;
+- error types including `Bounced`, `Unnamed`, and `UnknownSession`.
+
+The entry points:
+
+| Entry point                                                      | What it holds                                                                                                                              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@yaks/session`                                                  | the vocabulary, the graph plugin, the runner and the transcript readers                                                                    |
+| `/vocab`                                                         | the component declarations alone                                                                                                           |
+| `/graph`                                                         | the graph plugins and `authenticate()`                                                                                                     |
+| `/tools`                                                         | the code behind the `tool: true` declarations                                                                                              |
+| `/cli`                                                           | the local context hooks                                                                                                                    |
+| `/views`, `/conversation`                                        | how a transcript is drawn                                                                                                                  |
+| `/service`                                                       | the duty that reads transcripts and delivers to native sessions                                                                            |
+| `/routes`                                                        | the hook door                                                                                                                              |
+| `/tail`, `/files`, `/parts`                                      | the importer, the transcript files each CLI keeps, and what each request carried                                                           |
+| `/transcript`                                                    | `transcript()` alone, for a reader that runs no session                                                                                    |
+| `/status`, `/wait`, `/admission`, `/deferred`, `/told`, `/ended` | session status, waiting on commits, the bound on children, tools loaded on demand, the instructions an ask sent, and marking sessions over |
+| `/intake`, `/turn`, `/connected-work`                            | words given from outside, whose turn it is, and connected work                                                                             |
+| `/who`                                                           | the session a caller names, and the actor it writes as                                                                                     |
+| `/accounts`, `/usage`, `/subscription`, `/routing`               | choosing the account and offering a turn runs on, and reading plan limits                                                                  |
+| `/low-risk`, `/bakeoff`                                          | the trial of small models on low-risk tasks, and its comparison                                                                            |
+| `/operating`                                                     | the operator lock                                                                                                                          |
+
+`@yaks/session/views` exports `views`, the portable renderers; `joined`, which
+entries make the lines of a conversation (a result joins the call it answers);
+`conversationKinds`, loaded when asked for; `conversationViews`, a session's
+`Conversation` view, which asks for its entries, draws each line by those kinds
+and hands them to @yaks/ux's `Conversation`, which follows its reader; and
+`inspectViews`, how the inspector (@yaks/inspect) draws an entry and a session:
+an entry as a turn of its conversation (`Inspect.Turn`), the turns either side
+of it (`Inspect.Conversation`, what a belief citing the entry shows), the
+entry's page inside its conversation, and a session's page with its status,
+brief and latest turns.
+
+`@yaks/session/conversation` draws a conversation's lines with @yaks/ui: a
+person's words, a reply, a tool call as one step that opens on what it asked for
+and what came back, a failure, and a stop, with the files that came with a line:
+`files`, each a `Filed` (a picture as itself, any other file as its kind, name
+and size, with a remove button where a box holds it to send). Each is a `Kind`,
+a `Conversation.Line` registration (@yaks/render) that matches on which
+components an entry wears, so it selects the same under any vocabulary.
+`draw(registry, entry, beside)` draws an entry by the most specific kind, and a
+kind that returns `undefined` passes the entry to the next best. A host with
+rows of its own puts its kinds ahead of `kinds` in its own registry; the chat on
+yaks.app does (packages/platform/operator-draw.ts).
+
+<a id="what-is-deliberately-not-here"></a>
+<a id="compatibility"></a>
+
+The main package runs in Deno, Node, browsers, and Cloudflare Workers. Process
+execution belongs to `@yaks/process`; command-line agent execution belongs to
+`@yaks/spawn`.
+
+## Limits
+
+- It starts no operating-system process: [@yaks/process](../process/README.md)
+  runs programs and [@yaks/spawn](../spawn/README.md) runs command-line agents.
+- It calls no provider itself: a host lends the runner its models, from packages
+  such as [@yaks/openai](../openai/README.md).
+- Its handlers run where [@yaks/effects](../effects/README.md) are worked;
+  composing the vocabulary alone runs nothing.
+- It records who wrote, and applications enforce access.
+- Claims do not expire, and nothing starts a session for a held reply.
+- The Antigravity desktop app's transcripts are not read.
