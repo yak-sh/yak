@@ -41,7 +41,16 @@ import * as disk from '@yaks/file/io'
 import { Usage } from './args.ts'
 import { bundlesIn, chunks } from './apply.ts'
 import { appStray, appTools } from './commands.ts'
-import { cli, type Command, type Ctx, helpTool, type Opts } from './run.ts'
+import {
+  cli,
+  type Command,
+  type Ctx,
+  GLOBALS,
+  globals,
+  helpTool,
+  type Opts,
+} from './run.ts'
+import { script, SHELLS, typed } from './complete.ts'
 import { commands, listed } from './platform.ts'
 import { cached } from './store.ts'
 import { accountName, closeAccounts, personal } from './accounts.ts'
@@ -345,6 +354,57 @@ export let own: Command[] = [
     },
   },
   helpTool(YAK),
+  {
+    name: 'completion',
+    description: 'Print the script that completes yak commands on Tab: ' +
+      '`source <(yak completion bash)`',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['shell'],
+      properties: {
+        shell: {
+          type: 'string',
+          enum: [...SHELLS],
+          description: 'the shell the script is for',
+        },
+      },
+    },
+    positional: ['shell'],
+    readOnly: true,
+    run: (args, c) => (
+      c.out(script(args.shell as typeof SHELLS[number], YAK.name)), 0
+    ),
+  },
+  {
+    // What the completion script calls on Tab. It reads only the lists
+    // already on disk, so a Tab never waits on the network.
+    name: 'complete',
+    description: 'Print what could come next on a line, one word per line',
+    offered: () => false,
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['line'],
+      properties: {
+        line: {
+          type: 'string',
+          description: 'the line up to the cursor, the program name first',
+        },
+      },
+    },
+    positional: ['line'],
+    readOnly: true,
+    run: async (args, c) => {
+      let { here, far } = await c.held().catch(() => ({ here: [], far: [] }))
+      let said = await typed([...here, ...far ?? []], String(args.line), {
+        options: Object.keys(GLOBALS.properties),
+        rest: (words) => globals(words).rest,
+      })
+      if (said.length) c.out(said.join('\n'))
+      return 0
+    },
+  },
   {
     name: 'version',
     description: 'the @yaks/cli release this is',

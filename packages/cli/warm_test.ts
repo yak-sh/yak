@@ -85,6 +85,7 @@ let asked = async (
       out: (line) => said.push(line),
       note: (line) => said.push(line),
       all: () => Promise.resolve([]),
+      held: () => Promise.resolve({ here: [] }),
       page: () => Promise.resolve(''),
       ...more,
     }

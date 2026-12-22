@@ -325,3 +325,18 @@ test('yak lists the host from the list kept on disk, and asks it nothing', async
     Deno.removeSync(home, { recursive: true })
   }
 })
+
+test('yak completion prints a script whose callback answers from the lists in hand', async () => {
+  let { said } = await ran(['completion', 'bash'])
+  assert(said.join('\n').includes('yak complete "$line"'))
+  assertEquals((await ran(['complete', 'yak compl'])).said, ['completion'])
+  assertEquals((await ran(['complete', 'yak completion '])).said, [
+    'bash\nfish\nzsh',
+  ])
+  // The callback is typed by the script, not a person: the page leaves it out.
+  let page = (await ran([])).said.join('\n')
+  assert(page.includes('completion'))
+  assert(!/^\s+complete\s/m.test(page))
+  // Nothing was asked of the host for any of it.
+  assertEquals((await ran(['complete', 'yak graph_'])).calls, [])
+})

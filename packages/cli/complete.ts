@@ -152,3 +152,80 @@ export let complete = async (
     ),
   )
 }
+
+/** What a program reads off a line before its command: the options it offers
+ * there, and the words left once those and their values are taken out. */
+export type Program = {
+  options: readonly string[]
+  rest: (words: string[]) => string[]
+}
+
+/**
+ * What a shell's Tab is answered with: the line up to the cursor as it was
+ * typed, the program's own name first. Each answer is a whole word, quoted so
+ * the shell reads it back as the value.
+ *
+ * ```ts
+ * await typed([{ noun: 'session', verb: 'list' }], 'yak session li')
+ * // ['list']
+ * ```
+ */
+export let typed = async (
+  tools: readonly Grammar[],
+  line: string,
+  program: Program = { options: [], rest: (words) => words },
+  look: Lookup = {},
+): Promise<string[]> => {
+  let words = tokensIn(line, true).map((w) => w.value).slice(1)
+  let partial = words.at(-1) ?? ''
+  let head = program.rest(words.slice(0, -1))
+  let said = (await complete(tools, [...head, partial], look)).map(quoted)
+  return head.length || !partial.startsWith('--')
+    ? said
+    : kept([...said, ...program.options.map((n) => `--${n}`)], partial)
+}
+
+/** The shells {@link script} writes a hook for. */
+export let SHELLS = ['bash', 'zsh', 'fish'] as const
+
+/**
+ * The script that makes a shell ask `<program> complete <line>` on Tab, and
+ * offer file names where that answers nothing. `source <(yak completion bash)`
+ * loads it.
+ */
+export let script = (
+  shell: typeof SHELLS[number],
+  program = 'yak',
+): string => {
+  let fn = `_${program.replace(/\W/g, '_')}_complete`
+  if (shell == 'bash') {
+    // Bash splits the word being typed at = and :, and replaces only the
+    // last piece, so what precedes it is cut from each answer.
+    return `${fn}() {
+  local line="\${COMP_LINE:0:COMP_POINT}" IFS=$'\\n'
+  local word="\${line##*[[:space:]]}"
+  local cut="\${word%"\${word##*[=:]}"}"
+  COMPREPLY=($(${program} complete "$line" 2>/dev/null))
+  COMPREPLY=("\${COMPREPLY[@]#"$cut"}")
+}
+complete -o default -F ${fn} ${program}`
+  }
+  if (shell == 'zsh') {
+    return `(( $+functions[compdef] )) || { autoload -U compinit && compinit }
+${fn}() {
+  local -a said
+  said=(\${(f)"$(${program} complete "\${(j: :)words[1,CURRENT]}" 2>/dev/null)"})
+  if (( $#said )); then compadd -Q -- $said; else _files; fi
+}
+compdef ${fn} ${program}`
+  }
+  return `function ${fn}
+  set -l said (${program} complete (commandline -cp) 2>/dev/null)
+  if test (count $said) -gt 0
+    printf '%s\\n' $said
+  else
+    __fish_complete_path (commandline -ct)
+  end
+end
+complete -c ${program} -f -a '(${fn})'`
+}

@@ -78,6 +78,7 @@ let asking = async (
       out: (line) => said.push(line),
       note: (line) => said.push(line),
       all: () => Promise.resolve([]),
+      held: () => Promise.resolve({ here: [] }),
       page: () => Promise.resolve(''),
     }
     let call = async (name: string, args = {}) => {
@@ -192,6 +193,7 @@ test('prepared views fail only for an entity drawing that needs them', async () 
       out: (line) => said.push(line),
       note: (line) => said.push(line),
       all: () => Promise.resolve([]),
+      held: () => Promise.resolve({ here: [] }),
       page: () => Promise.resolve(''),
     }
     said.length = 0

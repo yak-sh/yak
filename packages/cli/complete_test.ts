@@ -4,8 +4,8 @@
 // declaration reading itself.
 
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
-import { complete, type Lookup } from './complete.ts'
+import { assert, assertEquals } from '@std/assert'
+import { complete, type Lookup, script, SHELLS, typed } from './complete.ts'
 import { argsFor, commandFor, type Grammar, tokensIn } from './args.ts'
 
 let tools: Grammar[] = [
@@ -182,4 +182,40 @@ test('a secret property is never offered as an option', async () => {
     },
   }
   assertEquals(await complete([keyed], 'secret_set --'), ['--name'])
+})
+
+test('a shell’s Tab is answered from the line up to the cursor', async () => {
+  let program = {
+    options: ['host', 'json'],
+    // `--host` takes the next word; `--json` takes none.
+    rest: (words: string[]) =>
+      words.filter((w, i) =>
+        w != '--json' && w != '--host' && words[i - 1] != '--host'
+      ),
+  }
+  let tab = (line: string) => typed(tools, line, program)
+  assertEquals(await tab('yak sess'), ['session'])
+  assertEquals(await tab('yak '), ['apply', 'list', 'session', 'show'])
+  assertEquals(await tab('yak session '), ['list', 'show'])
+  assertEquals(await tab('yak session list --status '), ['done', 'open'])
+  assertEquals(await tab('yak session list --status=o'), ['--status=open'])
+  // Before the command, the program's own options; after it, the command's.
+  assertEquals(await tab('yak --'), ['--host', '--json'])
+  assertEquals(await tab('yak --host yaks.app --json sess'), ['session'])
+  assertEquals(await tab('yak session list --a'), ['--all'])
+  // A value with a space comes back quoted, so the shell reads one word.
+  assertEquals(
+    await typed([beast], 'yak spawn Big', undefined, beasts),
+    ['"Big boar"'],
+  )
+  assertEquals(await tab('yak nonsense '), [])
+})
+
+test('each shell’s script calls the program back with the line', () => {
+  for (let shell of SHELLS) {
+    let text = script(shell, 'yak')
+    assert(text.includes('yak complete '), shell)
+    assert(text.includes('_yak_complete'), shell)
+  }
+  assert(script('bash', 'my-cli').includes('_my_cli_complete()'))
 })

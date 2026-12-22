@@ -28,6 +28,18 @@ yak auth yaks.app               # Sign in to yaks.app,
 yak app_list                    # then call its tools over MCP.
 ```
 
+`yak completion <bash|zsh|fish>` prints a script that completes commands, their
+options and their values on Tab, from the same schemas that run them. Load it
+from your shell's startup file:
+
+```sh
+source <(yak completion bash)   # or zsh
+yak completion fish | source    # fish
+```
+
+A Tab reads only the tool lists already on disk, so it never waits on the
+network.
+
 Use `pnpm add -g @yaks/cli` if pnpm's global bin directory is on your PATH. The
 npm install includes Deno and SQLite for Node.js 22 or later on x64 or Arm64
 macOS and Linux (glibc 2.38 or later). The first command fetches the matching

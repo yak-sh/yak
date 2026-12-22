@@ -89,6 +89,9 @@ export type Ctx = {
    * composition or a round trip. Gathered once; a list that cannot be fetched
    * is left out. */
   all: () => Promise<Command[]>
+  /** The commands already in hand, without a round trip: the ones this line
+   * offers here, and the host's as its list is kept on disk, where one is. */
+  held: () => Promise<{ here: Command[]; far?: Command[] }>
   /** The usage page: a table of commands per place they run, and why a list
    * is missing. */
   page: () => Promise<string>
@@ -855,13 +858,18 @@ export let cli = async (
       out,
       note,
       all: async () => [...tools, ...await fetched()],
+      // A list that costs a round trip is never asked for: the host's rows
+      // are the ones `elsewhere` already holds.
+      held: async () => {
+        let near = config || !opts.elsewhere ? await c.all() : [...tools]
+        return {
+          here: near.filter((t) => t.offered?.(c) ?? true),
+          far: await opts.elsewhere?.(c),
+        }
+      },
       page: async () => {
         let program = opts.name ?? 'yak'
-        // A list that costs a round trip is never asked for the page: the
-        // host's rows are the ones `elsewhere` already holds.
-        let near = config || !opts.elsewhere ? await c.all() : [...tools]
-        let here = near.filter((t) => t.offered?.(c) ?? true)
-        let far = await opts.elsewhere?.(c)
+        let { here, far } = await c.held()
         let who = far && await opts.account?.(c).catch(() => undefined)
         let path = config && tilde(config, env)
         let places: Place[] = opts.elsewhere
