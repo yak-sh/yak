@@ -315,6 +315,59 @@ after the first tool output. This preserves both outcomes without assuming every
 Responses-compatible endpoint accepts duplicate tool outputs. Prefix stability
 preserves cache eligibility, not a guarantee of a cache hit.
 
+A call that outlasts its patience leaves the model to go on, and its final
+result arrives later:
+
+```ts
+import { agent } from '@yaks/harness'
+import type { Model, Request } from '@yaks/model'
+import { PENDING } from '@yaks/session'
+import { equal, until } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let requests: Request[] = []
+let model: Model = (request) => {
+  requests.push(request)
+  return Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: requests.length == 1
+      ? [{ kind: 'call', id: 'c1', name: 'build', args: '{}' }]
+      : [{ kind: 'assistant', text: 'ok' }],
+  })
+}
+let built = Promise.withResolvers<string>()
+let build = {
+  name: 'build',
+  description: 'Build the site.',
+  parameters: { type: 'object' },
+  run: () => built.promise,
+}
+let { g, fx, vocab, me, close } = await harness()
+let a = agent({
+  h: { g, fx, vocab, me },
+  model,
+  tools: [build],
+  patience: 0,
+  release: close,
+})
+try {
+  let s = await a.start('build the site')
+  await until(() => requests.length == 2)
+  let pending = requests[1].items.find((item) => item.kind == 'result')!
+  equal(pending.kind == 'result' && pending.output.endsWith(PENDING), true)
+  equal((await a.transcript(s)).some((e) => e.result), false)
+  built.resolve('site built')
+  await until(() => requests.length == 3)
+  await a.idle(s)
+  let result = (await a.transcript(s)).find((e) => e.result)!
+  equal((result.content as { body: string }).body, 'site built')
+} finally {
+  built.resolve('site built')
+  await a.close()
+}
+```
+
 ### Pending results
 
 Synthetic tool progress acknowledges the provider protocol and owes one model
@@ -396,6 +449,64 @@ new bytes under the previously approved revision. Requests are limited to 20 MiB
 of inspected images. These tools currently inspect signatures rather than fully
 decoding images; animated GIF, SVG, remote URL import, and video are
 unsupported. Unknown imported files receive `application/octet-stream`.
+
+The model imports a PNG from the session's machine and then views it. The
+machine here is a stand-in that holds one file:
+
+```ts
+import { local } from '@yaks/harness/local'
+import type { Model, Request } from '@yaks/model'
+import { equal } from '@yaks/testing'
+import { artifactTools } from './artifact_tools.ts'
+import { harness } from './testing.ts'
+
+let png = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMC' +
+      'AO+aG7cAAAAASUVORK5CYII=',
+  ),
+  (c) => c.charCodeAt(0),
+)
+let requests: Request[] = []
+let call = (name: string, args: Record<string, string>) => ({
+  kind: 'call' as const,
+  id: name,
+  name,
+  args: JSON.stringify(args),
+})
+let model: Model = (request) => {
+  requests.push(request)
+  let imported = JSON.stringify(request.items).match(
+    /artifact\\":\\"([0-9a-f]+)/,
+  )?.[1]
+  return Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: requests.length == 1
+      ? [call('artifact_import', { path: 'dot.png' })]
+      : requests.length == 2
+      ? [call('image_view', { artifact: imported! })]
+      : [{ kind: 'assistant', text: 'a dot' }],
+  })
+}
+model.reads = { 'image/png': 1024 }
+let h = await harness()
+let machines = {
+  files: async function* (_session: string, paths: string[]) {
+    yield { path: paths[0], bytes: png }
+  },
+}
+let tools = artifactTools(h.g, { machines, artifacts: h.artifacts })
+let a = await local({ h, model, tools })
+try {
+  let s = await a.start('look at dot.png')
+  await a.idle(s)
+  let seen = requests[2].items.find((item) => item.kind == 'image')!
+  equal(seen.kind == 'image' && seen.bytes, png)
+} finally {
+  await a.close()
+}
+```
 
 ### Generated images
 
@@ -864,6 +975,52 @@ finishing a task does not dispose its workspace. Sandbox disposal is explicit.
 See [workspace tools](../machine/README.md#workspace-tools-and-session-defaults)
 and [sandbox lifecycle](../sandbox/README.md).
 
+A file tool reads from the session's home unless a call names another workspace.
+`attachedWorkspace` from [`testing.ts`](./testing.ts) lends one directory:
+
+```ts
+import * as fs from '@yaks/file/io'
+import { agent } from '@yaks/harness'
+import { harnessTools } from '@yaks/harness/local'
+import type { Model } from '@yaks/model'
+import { equal } from '@yaks/testing'
+import { attachedWorkspace, harness } from './testing.ts'
+
+let asked = 0
+let model: Model = (request) =>
+  Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: asked++ == 0
+      ? [{ kind: 'call', id: 'c1', name: 'read', args: '{"path":"notes.md"}' }]
+      : [{ kind: 'assistant', text: 'read' }],
+  })
+let root = await fs.makeTempDir()
+await fs.writeTextFile(`${root}/notes.md`, 'water the plants')
+let h = await harness()
+let { g, fx, vocab, me, close } = h
+let { workspace, workspaces } = await attachedWorkspace(h, root)
+let home = { workspace, cwd: root }
+let a = agent({
+  h: { g, fx, vocab, me },
+  model,
+  tools: harnessTools(g, { workspaces }),
+  opening: () => Promise.resolve({ home }),
+  release: close,
+})
+try {
+  let s = await a.start('read the notes')
+  await a.idle(s)
+  let [session] = await g.get([s], ['home'])
+  equal(session.home, home)
+  let result = (await a.transcript(s)).find((e) => e.result)!
+  equal((result.content as { body: string }).body, 'water the plants')
+} finally {
+  await a.close()
+  await fs.remove(root, { recursive: true })
+}
+```
+
 ## Models and providers
 
 The harness names no provider. A provider is a plugin that exports `./provider`
@@ -1190,6 +1347,56 @@ host. A layer no sandbox was made from for a day is removed. Without `dir`,
 sandbox that cannot be built is reported, and exposed sessions keep those tools;
 no other session is affected.
 
+`isolate` ([`isolated.ts`](./isolated.ts)) is what gives a session its registry.
+Here a helper is left with the reads among the host's tools, and with a sandbox
+provider it has the machine tools and `submit_patch` too:
+
+```ts
+import type { SandboxProvider } from '@yaks/sandbox'
+import type { Runner } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { exposed, isolate } from './isolated.ts'
+import { harness } from './testing.ts'
+
+let h = await harness()
+let project = crypto.randomUUID()
+let helper = crypto.randomUUID(), mine = crypto.randomUUID()
+await h.g.apply([
+  { entity: { eid: project }, project: {} },
+  { entity: { eid: helper }, session: {}, helping: { project } },
+  { entity: { eid: mine }, session: {} },
+], { trusted: true })
+equal([await exposed(h.g, helper), await exposed(h.g, mine)], [true, false])
+
+let tool = (name: string) => ({
+  name,
+  description: name,
+  parameters: { type: 'object' },
+  run: () => name,
+})
+let runner: Runner = {
+  holder: h.me,
+  model: () => Promise.reject(new Error('not asked here')),
+  tools: ['shell', 'graph_apply', 'graph_query'].map(tool),
+  named: () => ['mail_send', 'session_handup'].map(tool),
+}
+let names = async (sandbox?: SandboxProvider) =>
+  (await isolate(h.g, { sandbox })(helper, runner)).tools.map((t) => t.name)
+equal(await names(), ['graph_query', 'session_handup'])
+// The provider is reached only when a tool runs.
+equal(await names({} as SandboxProvider), [
+  'shell',
+  'wait',
+  'stop',
+  'read',
+  'write',
+  'submit_patch',
+  'graph_query',
+  'session_handup',
+])
+await h.close()
+```
+
 ## Graph storage
 
 - **Persistent state.** A transcript is `entry` entities, what it ran is
@@ -1226,6 +1433,40 @@ session browser. **Ctrl+S** toggles **Show settled**; NORMAL mode also provides
 ancestors stay reachable. Explicit archival remains separate. This filter
 changes display/navigation only; completion messages and child transcripts
 remain available. Failed and stopped children remain visible.
+
+`yak session tui` runs the app in a terminal. This draws the same `App`
+([`app.ts`](./app.ts)) on the fake terminal in [`testing.ts`](./testing.ts),
+types a message and reads the reply off the screen:
+
+```ts
+import { local } from '@yaks/harness/local'
+import type { Model } from '@yaks/model'
+import { until } from '@yaks/testing'
+import { createElement } from 'react'
+import { App, changes } from './app.ts'
+import { harness, mount } from './testing.ts'
+
+let model: Model = (request) =>
+  Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: [{ kind: 'assistant', text: 'pong' }],
+  })
+let a = await local({ h: await harness(), model, tools: [] })
+let subscribe = changes(a)
+let ui = await mount(
+  () => createElement(App, { agent: a, subscribe }),
+  120,
+  40,
+)
+try {
+  await ui.send('ping\r')
+  await until(() => ui.text().includes('pong'))
+} finally {
+  ui.free()
+  await a.close()
+}
+```
 
 ### Keyboard modes
 
@@ -1919,6 +2160,75 @@ allowance fails as `limit`, and any other failure as `provider`, so the other
 host can answer it another way. yaks.app asks this for its admin's own Operator
 conversation (@yaks/platform/operator-machine `machineTurns`), and the machine
 opens the path to it as `callers.operator.routes`.
+
+The other host asks for a turn with `forwarding` on the `TURN` path. The
+`operator` here is given as options, and `who` stands in for the tunnel that
+says whom a request is from:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { link } from '@yaks/edge'
+import { identityEid } from '@yaks/graph'
+import { hosted, local } from '@yaks/harness/local'
+import { HARNESS } from '@yaks/harness/default'
+import { routes } from '@yaks/harness/routes'
+import type { Model } from '@yaks/model'
+import { forwarding, TURN } from '@yaks/model/step'
+import { equal } from '@yaks/testing'
+import { at } from './testing.ts'
+
+let model: Model = (request) =>
+  Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: [{ kind: 'assistant', text: 'Two tasks are open.' }],
+  })
+let host = await compose(at(), ['graph'])
+let provider = identityEid('provider', ['openai'])
+let small = identityEid('model', ['small'])
+let by = crypto.randomUUID(), persona = crypto.randomUUID()
+let project = crypto.randomUUID()
+await host.graph.apply([
+  { entity: { eid: provider }, provider: { name: 'openai' } },
+  { entity: { eid: small }, model: { name: 'small' } },
+  { ...link(provider, 'serves', small), serves: { name: 'small' } },
+  // What the runner asks where a transcript names no model of its own.
+  { entity: { eid: HARNESS }, using: { provider, model: small } },
+  { entity: { eid: by }, person: {} },
+  { entity: { eid: project }, project: {}, doc: { title: 'Garden' } },
+  {
+    entity: { eid: persona },
+    persona: { home: project },
+    doc: { title: 'Gardener' },
+  },
+], { trusted: true })
+let a = await local({
+  h: hosted(host, () => host.close()),
+  providers: { openai: model },
+  tools: [],
+})
+let operator = { persona, project, provider: 'openai', model: 'small' }
+let [turn] = routes(
+  { ...host, who: () => Promise.resolve({ by }) },
+  { operator },
+)
+let through = forwarding(
+  { fetch: async (url, init) => await turn.handle(new Request(url, init)) },
+  { path: TURN },
+)
+try {
+  let reply = await through({
+    model: 'any',
+    conversation: 'phone',
+    call: 'ask-1',
+    items: [{ kind: 'user', text: 'What is open?' }],
+    tools: [],
+  })
+  equal(reply.items, [{ kind: 'assistant', text: 'Two tasks are open.' }])
+} finally {
+  await a.close()
+}
+```
 
 To use one native Operator session for the machine owner's chat and phone, set
 `operator` to `{ "session": "S-…" }`. Start that session with its workspace and
