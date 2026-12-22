@@ -1,0 +1,247 @@
+// Spend alerts and hard limits over a worked pool: an alert knocks its setter
+// once and leaves the tree running; a limit lets the step in flight finish,
+// stops the tree and says where each session stopped.
+
+import { assertEquals, assertStringIncludes } from '@std/assert'
+import { type Bundle, type Comp, graph, identityEid } from '@yaks/graph'
+import { storage } from '@yaks/sqlite'
+import { mem } from '../sqlite/testing.ts'
+import { effectDoc, effects } from '@yaks/effects'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { signed } from '@yaks/graph/provenance'
+import { docDoc } from '@yaks/doc/vocab'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
+import { processDoc } from '@yaks/process'
+import { type Model, modelDoc } from '@yaks/model'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { line } from '@yaks/query'
+import { test, until } from '@yaks/testing'
+import { sessionDoc } from './comp.ts'
+import { loadTools } from '@yaks/graph/tools'
+import { answerOf, runner, toolEid } from '@yaks/tools'
+import { mint } from '@yaks/graph'
+import { runs } from './tools.ts'
+import { sessions } from './plugin.ts'
+import { sessionDerived } from './status.ts'
+import { answers } from './providers.ts'
+import { sessionTools } from './children.ts'
+import { running } from './run.ts'
+import { transcript } from './react.ts'
+
+let stand: VocabDoc = {
+  $defs: {
+    stand: { component: true, type: 'object', properties: {} },
+    // What says a run here may be started by `session spawn`.
+    session_spawn: { tool: true },
+  },
+}
+let vocab = loadVocab([
+  {
+    $defs: {
+      interrupted: kernelDoc.$defs!.interrupted,
+      failed: kernelDoc.$defs!.failed,
+    },
+  },
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  effectDoc,
+  processDoc,
+  provenanceDoc,
+  notifyDoc,
+  docDoc,
+  stand,
+], [kernelKeywords])
+
+let P = identityEid('provider', ['fake'])
+let M = identityEid('model', ['fake-1'])
+
+let world = async (model: Model) => {
+  let s = storage(mem(), vocab, { derived: sessionDerived(vocab) })
+  s.install()
+  let fx = effects(vocab, {
+    owner: 'w1',
+    write: (b) => g.apply(b, { trusted: true }),
+  })
+  let g = graph({ storage: s, vocab, plugins: [sessions(), fx] })
+  fx.handle(running(g, {
+    holder: 'w1',
+    model,
+    tools: [],
+    answers: answers(g, {}, model),
+  }))
+  await g.apply([
+    { entity: { eid: 'w1' }, stand: {} },
+    { entity: { eid: P }, provider: { name: 'fake' } },
+    { entity: { eid: M }, model: { name: 'fake-1' } },
+    { entity: { eid: 'boss' }, session: { id: 'boss' } },
+    { entity: { eid: 'root' }, session: { id: 'root' } },
+    {
+      entity: { eid: 'kid' },
+      session: { id: 'kid' },
+      spawned: { parent: 'root' },
+    },
+  ], { trusted: true })
+  // A run `session spawn` started from `kid`: no child of it, but under it.
+  await g.apply(
+    signed([
+      { entity: { eid: 'start' }, entry: { session: 'kid' } },
+      { entity: { eid: 'run' }, session: { id: 'run', source: 'start' } },
+    ], { via: 'kid' }),
+    { trusted: true },
+  )
+  return { g, fx }
+}
+
+// A request another session of the tree made, and what it cost.
+let cost = (eid: string, session: string, dollars: number): Bundle => ({
+  entity: { eid },
+  entry: { session },
+  ask: {},
+  cost: { dollars },
+})
+
+let knocks = async (
+  w: Awaited<ReturnType<typeof world>>,
+): Promise<[unknown, string][]> =>
+  (await w.g.read('.knock&*')).map((b) => [
+    (b.knock as Comp).target,
+    String((b.doc as Comp).body),
+  ])
+
+let alerting = (w: Awaited<ReturnType<typeof world>>) => async (args: object) =>
+  String(
+    await sessionTools(w.g).find((t) => t.name == 'session_alert')!.run(
+      { session: 'root', ...args },
+      { session: 'boss', call: { entity: { eid: 'call' } }, entries: [] },
+    ),
+  )
+
+let quiet: Model = (req) =>
+  Promise.resolve({ id: 'r', model: req.model, items: [] })
+
+test('each alert knocks its setter once, when the tree reaches it', async () => {
+  let w = await world(quiet)
+  let set = alerting(w)
+  await set({ alert: ['$1', '$5'] })
+  await w.g.apply([cost('a', 'kid', 0.6)], { trusted: true })
+  await w.fx.work(w.g)
+  assertEquals(await knocks(w), [])
+  await w.g.apply([cost('b', 'root', 0.6)], { trusted: true })
+  await w.g.apply([cost('c', 'run', 0.1)], { trusted: true })
+  await w.fx.work(w.g)
+  await w.fx.idle()
+  let said = await knocks(w)
+  assertEquals(said.map((k) => k[0]), ['boss'])
+  assertStringIncludes(said[0][1], 'Spend alert $1.00 reached')
+  assertStringIncludes(await set({}), 'tree (3 sessions) has spent $1.30')
+  assertStringIncludes(await set({}), 'Alert $5.00')
+  assertEquals(await w.g.read('.stop'), [])
+  // A run started since the tree was last read is found.
+  await w.g.apply(
+    signed([{
+      entity: { eid: 'later' },
+      session: { id: 'later', source: 'start' },
+    }], { via: 'run' }),
+    { trusted: true },
+  )
+  assertStringIncludes(await set({}), 'tree (4 sessions)')
+})
+
+test('a hard limit lets the step in flight finish, then stops the tree', async () => {
+  let gate = Promise.withResolvers<void>()
+  let asked = 0
+  let w = await world(async (req) => {
+    asked++
+    await gate.promise
+    req.signal?.throwIfAborted()
+    return {
+      id: 'r1',
+      model: req.model,
+      items: [{ kind: 'assistant', text: 'half way' }],
+    }
+  })
+  await alerting(w)({ limit: '$2' })
+  await w.g.apply([{
+    entity: { eid: 'go' },
+    entry: { session: 'kid' },
+    content: { body: 'go' },
+    using: { provider: P, model: M },
+  }])
+  let stopping = new AbortController()
+  let working = w.fx.work(w.g, stopping.signal)
+  await until(() => asked == 1)
+  await w.g.apply([cost('a', 'root', 3)], { trusted: true })
+  await until(async () => (await w.g.read('.stop')).length > 0)
+  gate.resolve()
+  await until(async () => (await knocks(w)).length > 0, { timeout: 5000 })
+  stopping.abort()
+  await working
+  let [[to, body]] = await knocks(w)
+  assertEquals(to, 'boss')
+  assertStringIncludes(body, 'Hard limit $2.00 reached')
+  assertStringIncludes(body, 'last said “half way”')
+  let [kid] = await w.g.get(['kid'], ['session'])
+  assertEquals((kid.session as Comp).status, 'stopped')
+  assertEquals(asked, 1)
+  assertEquals(
+    (await transcript(w.g, 'kid')).some((b) => !!b.interrupted),
+    false,
+  )
+})
+
+test('session alert through the runner reads back what a tree has spent', async () => {
+  let w = await world(quiet)
+  await w.g.apply([cost('a', 'kid', 0.25)], { trusted: true })
+  let r = runner(w.g, {
+    tools: loadTools(sessionDoc, runs({ vocab })),
+  })
+  await r.ensure()
+  let id = mint()
+  let answer = answerOf(
+    await r.call({
+      entity: { eid: id },
+      call: {
+        to: toolEid('session_alert'),
+        args: { session: 'root', alert: ['$1'], limit: ['2pt'] },
+      },
+    }),
+    id,
+  )
+  let said = String((answer[0].content as Comp).body)
+  assertStringIncludes(said, 'has spent $0.25')
+  assertStringIncludes(said, 'Alert $1.00')
+  assertStringIncludes(said, 'Hard limit 2 plan points')
+})
+
+test('spawn takes the same settings as session alert', async () => {
+  let w = await world(quiet)
+  await w.g.apply([{
+    entity: { eid: 'go' },
+    entry: { session: 'boss' },
+    content: { body: 'go' },
+    using: { provider: P, model: M },
+  }, { entity: { eid: 'spawn-call' }, entry: { session: 'boss' } }], {
+    trusted: true,
+  })
+  let child = String(
+    await sessionTools(w.g).find((t) => t.name == 'spawn')!.run(
+      { prompt: 'do it', alert: ['2pt'], limit: ['$4'] },
+      {
+        session: 'boss',
+        call: { entity: { eid: 'spawn-call' } },
+        entries: await transcript(w.g, 'boss'),
+      },
+    ),
+  )
+  let rows = await w.g.read(line`.spend_alert.session=${child}&*`)
+  assertEquals(
+    rows.map((b) => {
+      let a = b.spend_alert as Comp
+      return [a.points ?? a.dollars, !!a.stop, (b.created as Comp).via]
+    }).sort(),
+    [[2, false, 'boss'], [4, true, 'boss']],
+  )
+})

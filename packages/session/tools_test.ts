@@ -60,6 +60,7 @@ test('every session tool is declared and implemented', () => {
     'claim_release',
     'claim_take',
     'hooks_install',
+    'session_alert',
     'session_brief',
     'session_cache',
     'session_check',

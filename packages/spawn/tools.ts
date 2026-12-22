@@ -47,6 +47,7 @@ import {
   SESSION,
   sessionFor,
   sessionViews,
+  spendAlerts,
   unwait,
   usingOf,
 } from '@yaks/session'
@@ -429,6 +430,8 @@ export let runs = (
       }
       let run = await handed()
       if (run) {
+        let rows = await spendAlerts(graph, run, who(call), args)
+        if (rows.length) await graph.apply(rows)
         let line =
           `${
             human(graph.vocab)((await one(graph, run))!)
@@ -549,8 +552,10 @@ export let runs = (
         // Work names a grade, and the provider runs its newest model of it;
         // a provider that grades none of its models runs its own default.
         if (!model) model = (await graded(graph, provider, grade))?.model ?? ''
+        let alerts = await spendAlerts(graph, session, who(call), args)
         await graph.apply(
           signed([
+            ...alerts,
             {
               entity: { eid: session },
               [SESSION]: {

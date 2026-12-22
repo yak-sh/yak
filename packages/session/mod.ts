@@ -130,3 +130,5 @@ export * from './cache.ts'
 
 export { type InputText, source } from './source.ts'
 export * from './asks.ts'
+export { type Amount, amountOf, spendAlerts } from './spend-alert.ts'
+export { belowOf, lineageOf, spentOf } from './tree-meter.ts'

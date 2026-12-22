@@ -488,6 +488,27 @@ test('a spawn lands the session, the request and the lease', async () => {
   assertEquals(comp(held, 'claim')?.session, session.entity.eid)
 })
 
+test('a spawn sets its alerts and limits on the run it starts', async () => {
+  let { g } = host()
+  await g.apply(shelf)
+  await through(g, 'session_spawn', {
+    task: 'T-1',
+    provider: P,
+    model: M,
+    alert: ['$1'],
+    limit: ['$4'],
+  })
+  let [run] = await g.read('.session&*')
+  let set = (await g.read('.spend_alert&*')).map((b) => {
+    let a = comp(b, 'spend_alert')!
+    return [a.session, a.dollars, !!a.stop]
+  })
+  assertEquals(set.sort((a, b) => Number(a[1]) - Number(b[1])), [
+    [run.entity.eid, 1, false],
+    [run.entity.eid, 4, true],
+  ])
+})
+
 test('a spawn names its account by its directory or its name, and refuses one not offered', async () => {
   let { g } = host()
   let teams = identityEid('account', ['/u/.fake-teams'])

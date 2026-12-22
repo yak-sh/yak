@@ -1019,10 +1019,11 @@ equal(
 ```
 
 The meter also shows the selected model's API rates and output limit, the latest
-recorded request cost, and the session's path and spend in the spawn tree. Child
-spend follows `spawned{parent}` and excludes copied or inherited history. The
-weekly account meter reports observed plan usage against pace. Tree points are
-estimates only where a model has a calibration; API-equivalent cost is not
+recorded request cost, and the session's path and spend in the spawn tree, with
+the [alerts and limits](#spend-alerts-and-limits) set on it. Child spend counts
+what each session of the tree asked itself, never copied or inherited history.
+The weekly account meter reports observed plan usage against pace. Tree points
+are estimates only where a model has a calibration; API-equivalent cost is not
 converted to plan points. The meter states the budget goal: get more done per
 token and keep background usage near zero.
 
@@ -1070,6 +1071,54 @@ await g.apply([
 ])
 let [request] = await g.get(['request'])
 equal(request.cost, { dollars: 3, reported: false })
+```
+
+## Spend alerts and limits
+
+A session's **tree** is the session and all it started: its spawned and forked
+children, and the runs `session spawn` started from them. A **spend alert** is
+an amount on a session's tree, and a **hard limit** is an alert that also stops
+it. Amounts are dollars (`$5`) or plan points (`2pt`, estimated for Claude Haiku
+5.5 requests only).
+
+`session alert <session> --alert '$5' --limit '$20'` sets them, and with neither
+answers what the tree has spent. `session spawn` and a native `spawn` or `fork`
+take the same `alert` and `limit`. A session holds any number
+(`spend_alert{session, dollars, points, stop}`). Each knocks whoever set it
+once, when the tree reaches it, and is marked
+`spend_reached{at, dollars, points}`. An alert leaves the tree running. A hard
+limit first stops its sessions at the end of their current step
+(`stop{graceful}`), and the knock says what was spent and where each stopped.
+Resume one with `session send`; set the limit again to hold the tree to a new
+amount.
+
+```ts
+import { graph } from '@yaks/graph'
+import { modelDoc } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions, spendAlerts, spentOf } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+await g.apply([
+  { entity: { eid: 'main' }, session: {} },
+  { entity: { eid: 'helper' }, session: {}, spawned: { parent: 'main' } },
+  {
+    entity: { eid: 'request' },
+    entry: { session: 'helper' },
+    ask: {},
+    cost: { dollars: 3 },
+  },
+])
+
+await g.apply(
+  await spendAlerts(g, 'main', null, { alert: '$5', limit: '$20' }),
+)
+equal((await g.read('.spend_alert')).length, 2)
+equal((await spentOf(g, 'main')).dollars, 3)
 ```
 
 ## Prompt-cache observations

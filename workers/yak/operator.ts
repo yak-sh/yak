@@ -2270,6 +2270,8 @@ export let operating = (
   let local = identityEid('provider', [MACHINE_ONLY])
   let children: ChildLimits = {
     forkLatest: true,
+    // Its people are never shown dollars.
+    spendAlerts: false,
     forkRecap: (request, visible) =>
       appRecap(g, request, visible).catch((error) => {
         defect(error, {

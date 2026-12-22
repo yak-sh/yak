@@ -49,6 +49,14 @@ let count = (n: number) => Math.round(n).toLocaleString('en-US')
 export let money = (n: number): string =>
   n >= 0.01 || n == 0 ? `$${n.toFixed(2)}` : `$${Number(n.toPrecision(2))}`
 
+/** A `spend_alert`'s amount, as it is said. */
+/// amountText({ dollars: 5 }) -> '$5.00'
+/// amountText({ points: 2.5 }) -> '2.5 plan points'
+export let amountText = (a: { dollars?: unknown; points?: unknown }): string =>
+  a.points != null
+    ? `${Number(a.points)} plan points`
+    : money(Number(a.dollars))
+
 /** The context clause, the summary clause, the spend clause, the pace
  * clause, then whatever the host adds. */
 /// meterLine({ context: 41_203, window: 200_000, spent: 0.4213 })
@@ -138,6 +146,15 @@ export let treeLine = (t: TreeMeter): string =>
         t.children.map((c) =>
           `${c.id}: ${spend(c.own)}${
             c.spread ? ` (${spend(c.spend)} with descendants)` : ''
+          }`
+        ).join('; ')
+      }.`
+      : '',
+    t.alerts?.length
+      ? `Set on this tree: ${
+        t.alerts.map((a) =>
+          `${a.stop ? 'hard limit' : 'alert'} ${a.amount} on ${a.id}${
+            a.reached ? ' (reached)' : ''
           }`
         ).join('; ')
       }.`

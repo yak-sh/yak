@@ -1167,12 +1167,70 @@
         }
       }
     },
+    "spend_alert": {
+      "$id": "urn:uuid:a49443f3-95ca-4b89-8256-ddd669ad726d",
+      "component": true,
+      "type": "object",
+      "description": "a spend alert or hard limit on a session's tree: the session and all it started. Whoever wrote it (created.via, else created.by) is knocked when the tree reaches it. A session holds any number",
+      "properties": {
+        "session": {
+          "$id": "urn:uuid:3b9f3a45-cfee-4f97-8618-e435227a5ffc",
+          "type": "string",
+          "ref": "session",
+          "death": "cascade",
+          "index": true,
+          "description": "the session whose tree is measured"
+        },
+        "dollars": {
+          "$id": "urn:uuid:ef3f3082-a8f7-4e15-bc8f-6d99e1767fe8",
+          "type": "number",
+          "description": "the amount, where it is in dollars"
+        },
+        "points": {
+          "$id": "urn:uuid:2803f9aa-68f0-46e6-9af1-f950bec70f23",
+          "type": "number",
+          "description": "the amount, where it is in plan points"
+        },
+        "stop": {
+          "$id": "urn:uuid:f95f659c-47b2-4bd9-895a-441b8946d2d9",
+          "type": "boolean",
+          "description": "a hard limit: the tree's sessions stop at the end of their current step"
+        }
+      }
+    },
+    "spend_reached": {
+      "$id": "urn:uuid:81720203-4f76-4b85-bd1d-9d8917b11086",
+      "component": true,
+      "type": "object",
+      "description": "the tree reached this alert, and what it had spent then; removed when the amount of a limit changes",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:611a6540-bfc4-4e4f-b8b0-1b5f8a3e6800",
+          "type": "string",
+          "format": "date-time"
+        },
+        "dollars": {
+          "$id": "urn:uuid:f70bc5e6-d5f3-44c3-9c47-57da64cc39aa",
+          "type": "number"
+        },
+        "points": {
+          "$id": "urn:uuid:ac27f156-4651-4072-8d16-1c79dda1cbb1",
+          "type": "number"
+        }
+      }
+    },
     "stop": {
       "$id": "urn:uuid:5f305107-049e-4076-832a-bafab8b243b5",
       "component": true,
       "type": "object",
       "description": "on an entry, a marker ending the transcript; on a managed session, a request to stop its process",
-      "properties": {}
+      "properties": {
+        "graceful": {
+          "$id": "urn:uuid:f12ea3f1-9e19-45b3-a864-24e173d66aee",
+          "type": "boolean",
+          "description": "let the step in flight finish instead of withdrawing it"
+        }
+      }
     },
     "using": {
       "$id": "urn:uuid:23e58889-6a4e-4959-9f5a-9324175eedaf",
@@ -1416,6 +1474,42 @@
         "about",
         "text"
       ]
+    },
+    "session_alert": {
+      "tool": true,
+      "destructive": false,
+      "noun": "session",
+      "verb": "alert",
+      "title": "Set a spend alert or limit on a session",
+      "description": "Set spend alerts and hard limits on a session's tree (the session and all it started), in dollars ('$5') or plan points ('2pt'). You are knocked when the tree reaches one: an alert leaves it running; a hard limit stops its sessions at the end of their current step, and the knock says what was spent and where each stopped. A limit you set again changes it; alerts add up. Plan points are estimated for Claude Haiku 5.5 requests only, so give dollars for other models. With neither alert nor limit, answers what the tree has spent and what is set. Returns text in content.body.",
+      "input": {
+        "session": {
+          "type": "string",
+          "ref": "session",
+          "description": "the session whose tree to watch; its id or registered name"
+        },
+        "alert": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "amounts to be told at, such as '$5' or '2pt'"
+        },
+        "limit": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "amounts to stop the tree at, such as '$20'"
+        }
+      },
+      "required": [
+        "session"
+      ],
+      "positional": [
+        "session"
+      ],
+      "idempotent": true
     },
     "session_brief": {
       "tool": true,
@@ -1870,6 +1964,21 @@
           "death": "cascade"
         }
       }
+    },
+    "spend_check": {
+      "effect": true,
+      "created": [
+        "cost",
+        "usage",
+        "spend_alert"
+      ],
+      "changed": [
+        "spend_alert.dollars",
+        "spend_alert.points"
+      ],
+      "active": ".spend_alert !spend_reached",
+      "tries": 8,
+      "description": "knock whoever set a spend alert the first time its tree reaches it; for a hard limit, stop the tree's sessions at the end of their current step first"
     },
     "session_tool": {
       "effect": true,

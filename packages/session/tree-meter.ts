@@ -1,11 +1,16 @@
-// Budget awareness for a native turn. Ownership follows spawned.parent, not
-// the fork's inherited transcript, so reading history again never bills it twice.
+// What a session's tree has spent, for a native turn's budget awareness and
+// for spend alerts (./spend-alert.ts). A session is under the one that started
+// it (`spawned.parent`, or the session a `session spawn` was called from), not
+// the fork's inherited transcript, so reading history again never bills it
+// twice.
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
 import { pace, type Reading, weeks } from '@yaks/model/route'
 import { resetsOf } from './accounts.ts'
+import { amountText } from './meter.ts'
 import { line, whole } from '@yaks/query'
+import { system } from '@yaks/fp'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -21,6 +26,8 @@ export type TreeMeter = {
   own: Spend
   total: Spend
   children: { id: string; own: Spend; spend: Spend; spread: boolean }[]
+  /** the spend alerts and hard limits set on this tree or one it is under */
+  alerts?: { id: string; amount: string; stop: boolean; reached: boolean }[]
   plan?: {
     account: string
     used?: number
@@ -62,6 +69,16 @@ let spend = (rows: Bundle[]): Spend => {
 
 // Empirical estimate from the Claude Haiku 5.5 drain: ~3M output tokens per
 // weekly point. Never convert list-price dollars or guess for other models.
+let haikuOutput = (rows: Bundle[]): number[] =>
+  rows.flatMap((b) => {
+    let model = comp(b, 'ask')?.served ?? comp(b, 'ask')?.to ??
+      comp(b, 'using')?.model
+    let tokens = comp(b, 'usage')?.output_tokens
+    return model === HAIKU && typeof tokens == 'number' ? [tokens] : []
+  })
+let pointsFor = (output: number[]) =>
+  output.reduce((a, n) => a + n, 0) / 3_000_000
+
 let planOf = (
   account: Bundle,
   readings: Bundle[],
@@ -83,23 +100,14 @@ let planOf = (
     Date.parse(String(comp(b, 'created')?.at)) >= start &&
     Date.parse(String(comp(b, 'created')?.at)) <= now
   )
-  let output = own.flatMap((b) => {
-    let model = comp(b, 'ask')?.served ?? comp(b, 'ask')?.to ??
-      comp(b, 'using')?.model
-    let tokens = comp(b, 'usage')?.output_tokens
-    return provider === CLAUDE && model === HAIKU && typeof tokens == 'number'
-      ? [tokens]
-      : []
-  })
+  let output = provider === CLAUDE ? haikuOutput(own) : []
   return {
     account: label,
     used: week.used,
     ...p.spent != week.used ? { adjusted: p.spent } : {},
     paced: p.gone,
     ...weeks({ resets }, week.used, now) ? { reset: resets[0] } : {},
-    points: output.length
-      ? output.reduce((a, n) => a + n, 0) / 3_000_000
-      : undefined,
+    points: output.length ? pointsFor(output) : undefined,
     other: own.length - output.length,
   }
 }
@@ -107,14 +115,109 @@ let planOf = (
 let CLAUDE = identityEid('provider', ['claude'])
 let HAIKU = identityEid('model', ['claude-haiku-5-5'])
 
-let ancestry = (session: Eid, byId: Map<Eid, Bundle>): Eid[] => {
-  let path = new Set<Eid>()
-  let at: Eid | undefined = session
-  while (at && !path.has(at)) {
-    path.add(at)
-    at = parent(byId.get(at))
+// The session that started this one: its parent, or the session a spawn was
+// called from, which wrote it (`session.source` names the call).
+let starter = (b: Bundle | undefined): Eid | undefined =>
+  parent(b) ??
+    (comp(b, 'session')?.source
+      ? comp(b, 'created')?.via as Eid | undefined
+      : undefined)
+
+let placing = (g: Graph) =>
+  ['spawned', 'fork', 'session', 'created'].filter((c) => g.vocab.comp(c))
+
+/** The sessions above and including this one, the top first, with the row read
+ * for each. */
+export let lineageOf = async (
+  g: Graph,
+  session: Eid,
+): Promise<{ path: Eid[]; rows: Bundle[] }> => {
+  let path = new Set<Eid>([session])
+  let rows: Bundle[] = []
+  let [at] = await g.get([session], placing(g))
+  while (at) {
+    rows.push(at)
+    let up = starter(at)
+    if (!up || path.has(up)) break
+    let [row] = await g.get([up], placing(g))
+    // A writer that is no session (a process, a person) started nothing.
+    if (!row?.session && !parent(at)) break
+    path.add(up)
+    at = row
   }
-  return [...path].reverse()
+  return { path: [...path].reverse(), rows }
+}
+
+// The runs each session's calls started with `session spawn`, as found, and
+// when it was last looked at. Finding them reads all a session wrote, every
+// entry among it, so only the first look does: later ones read what it wrote
+// since.
+type Started = { runs: Map<Eid, Bundle>; since: string }
+const SESSIONS = 4096
+let started = new WeakMap<Graph, Map<Eid, Started>>()
+// A write stamped just before a look may commit after it (ms).
+let SLACK = 60_000
+
+let spawnsOf = async (g: Graph, at: Eid[], now: number): Promise<Bundle[]> => {
+  let known = started.get(g) ?? new Map<Eid, Started>()
+  started.set(g, known)
+  let fresh = at.filter((s) => !known.has(s))
+  let seen = at.filter((s) => known.has(s))
+  let floor = seen.map((s) => known.get(s)!.since).sort()[0]
+  let arms = [
+    ...fresh.length ? [line`.created.via=${fresh}`] : [],
+    ...seen.length ? [line`.created.via=${seen} .created.at>=${floor}`] : [],
+  ]
+  let fields = [
+    'session.source',
+    'created.via',
+    ...g.vocab.prop('spawned', 'parent') ? ['spawned.parent'] : [],
+  ].join(',')
+  let rows = await g.read(whole(
+    `${arms.map((a) => `(${a} .session.source)`).join('|')} .fields=${fields}`,
+  ))
+  let since = new Date(now - SLACK).toISOString()
+  for (let s of at) {
+    let k = { runs: known.get(s)?.runs ?? new Map<Eid, Bundle>(), since }
+    known.delete(s)
+    known.set(s, k)
+  }
+  for (let b of rows) {
+    known.get(comp(b, 'created')!.via as Eid)?.runs.set(b.entity.eid, b)
+  }
+  let found = at.flatMap((s) => [...known.get(s)!.runs.values()])
+  while (known.size > SESSIONS) known.delete(known.keys().next().value!)
+  return found
+}
+
+/** The sessions this one started and theirs, settled ones included, each with
+ * the one that started it. */
+export let belowOf = async (
+  g: Graph,
+  session: Eid,
+  now: number = system.now(),
+): Promise<Map<Eid, Eid>> => {
+  let spawned = !!g.vocab.prop('spawned', 'parent')
+  // Only where `session spawn` exists: without it nothing is started that way,
+  // and looking would read every entry each session wrote.
+  let sourced = spawned && !!g.vocab.prop('session', 'source') &&
+    !!g.vocab.prop('created', 'via') &&
+    g.vocab.docs.some((d) => d.$defs?.session_spawn)
+  let below = new Map<Eid, Eid>()
+  for (let at = [session]; at.length;) {
+    let [children, spawns] = await Promise.all([
+      spawned ? g.read(line`.spawned.parent=${at} .fields=spawned.parent`) : [],
+      sourced ? spawnsOf(g, at, now) : [],
+    ])
+    at = []
+    for (let b of [...children, ...spawns]) {
+      let eid = b.entity.eid
+      if (eid == session || below.has(eid)) continue
+      below.set(eid, starter(b)!)
+      at.push(eid)
+    }
+  }
+  return below
 }
 
 // The measured rows of each tree a meter read before, and the newest seq of
@@ -159,42 +262,13 @@ let since = async (
   )
 }
 
-/** Read the current session and its descendants, including settled children.
- * Only usage and cost-bearing entries are read, never their transcript text. */
-export let treeMeter = async (
+/** The usage and cost-bearing entries of the sessions of `root`'s tree, never
+ * their transcript text. */
+export let measuredOf = async (
   g: Graph,
-  session: Eid,
-  account: Eid | undefined,
-  now: number,
-): Promise<TreeMeter> => {
-  let spawned = !!g.vocab.prop('spawned', 'parent')
-  let lineage = ['spawned', 'fork'].filter((c) => g.vocab.comp(c))
-  let [here, below, above, accounts, readings, held] = await Promise.all([
-    g.get([session], lineage.length ? lineage : ['session']),
-    spawned
-      ? g.read(line`.spawned.parent->${session} .fields=spawned.parent`)
-      : [],
-    spawned
-      ? g.read(line`.spawned.parent<-${session} .fields=spawned.parent`)
-      : [],
-    account && g.vocab.comp('account') ? g.get([account], ['account']) : [],
-    account && g.vocab.comp('rate_limit')
-      ? g.read(
-        line`.rate_limit.account=${account} .rate_limit.window=10080 .fields=rate_limit`,
-      )
-      : [],
-    resetsOf(g, account ? [account] : [], now),
-  ])
-  let byId = new Map(
-    [...below, ...above, ...here].filter(Boolean).map((b) => [b.entity.eid, b]),
-  )
-  let descendants = new Set(
-    below.map((b) => b.entity.eid).filter((eid) => eid != session),
-  )
-  let branches = new Map<Eid, Bundle[]>()
-  for (let eid of descendants) {
-    if (parent(byId.get(eid)) == session) branches.set(eid, [])
-  }
+  root: Eid,
+  owners: Eid[],
+): Promise<Bundle[]> => {
   let fields = [
     'entry.session',
     'entry.seq',
@@ -214,27 +288,78 @@ export let treeMeter = async (
     : hasCost
     ? '.cost'
     : '.usage'
-  let rows = hasCost || hasUsage
+  return hasCost || hasUsage
     ? await since(
       g,
-      session,
-      [session, ...descendants],
+      root,
+      owners,
       async (owners) =>
         await g.read(whole(`(${owners}) ${measured} .fields=${fields}`)),
     )
     : []
+}
+
+/** A tree's spend so far: its sessions, the measured rows, their dollars and
+ * the plan points they are estimated to have used. */
+export let spentOf = async (
+  g: Graph,
+  root: Eid,
+): Promise<
+  { sessions: Eid[]; rows: Bundle[]; dollars: number; points: number }
+> => {
+  let sessions = [root, ...(await belowOf(g, root)).keys()]
+  let rows = await measuredOf(g, root, sessions)
+  return {
+    sessions,
+    rows,
+    dollars: spend(rows).dollars ?? 0,
+    points: pointsFor(haikuOutput(rows)),
+  }
+}
+
+/** Read the current session and its descendants, including settled children. */
+export let treeMeter = async (
+  g: Graph,
+  session: Eid,
+  account: Eid | undefined,
+  now: number,
+): Promise<TreeMeter> => {
+  let [lineage, below, accounts, readings, held] = await Promise.all([
+    lineageOf(g, session),
+    belowOf(g, session),
+    account && g.vocab.comp('account') ? g.get([account], ['account']) : [],
+    account && g.vocab.comp('rate_limit')
+      ? g.read(
+        line`.rate_limit.account=${account} .rate_limit.window=10080 .fields=rate_limit`,
+      )
+      : [],
+    resetsOf(g, account ? [account] : [], now),
+  ])
+  let byId = new Map(lineage.rows.map((b) => [b.entity.eid, b]))
+  let rows = await measuredOf(g, session, [session, ...below.keys()])
+  let alerts = g.vocab.comp('spend_alert')
+    ? await g.read(line`.spend_alert.session=${lineage.path} *`)
+    : []
+  // The direct child each descendant is under.
+  let under = (eid: Eid): Eid => {
+    let up = below.get(eid)!
+    return up == session ? eid : under(up)
+  }
+  let branches = new Map<Eid, Bundle[]>()
+  for (let [eid, up] of below) if (up == session) branches.set(eid, [])
   let owner = (b: Bundle) => comp(b, 'entry')?.session as Eid
-  let branch = new Map([...descendants].map((eid) => {
-    let path = ancestry(eid, byId)
-    return [eid, path[path.indexOf(session) + 1]]
-  }))
-  for (let b of rows) branches.get(branch.get(owner(b))!)?.push(b)
+  for (let b of rows) {
+    if (owner(b) != session) branches.get(under(owner(b)))?.push(b)
+  }
   let own = rows.filter((b) => owner(b) == session)
+  for (let b of await g.get([...branches.keys()], [])) {
+    byId.set(b.entity.eid, b)
+  }
   let label = (eid: Eid) => name(byId.get(eid) ?? { entity: { eid } })
   return {
-    path: ancestry(session, byId).map(label),
-    fork: !!here[0]?.fork,
-    descendants: descendants.size,
+    path: lineage.path.map(label),
+    fork: !!byId.get(session)?.fork,
+    descendants: below.size,
     own: spend(own),
     total: spend(rows),
     children: [...branches].map(([eid, rows]) => ({
@@ -243,6 +368,15 @@ export let treeMeter = async (
       spend: spend(rows),
       spread: rows.some((b) => owner(b) != eid),
     })).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })),
+    alerts: alerts.map((b) => {
+      let a = comp(b, 'spend_alert')!
+      return {
+        id: label(a.session as Eid),
+        amount: amountText(a),
+        stop: !!a.stop,
+        reached: !!b.spend_reached,
+      }
+    }),
     plan: accounts[0]?.account
       ? planOf(accounts[0], readings, rows, now, held.get(account!))
       : undefined,

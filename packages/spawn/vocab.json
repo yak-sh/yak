@@ -80,6 +80,16 @@
           "type": "string",
           "description": "additional instructions beside the task body, which is the agent’s spec"
         },
+        "alert": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "be knocked when the run's tree has spent this: '$5', or plan points as '2pt' (session alert)"
+        },
+        "limit": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "stop the run's tree at this spend, at the end of each step: '$20' (session alert)"
+        },
         "wait": {
           "type": "boolean",
           "description": "block until the run is over and return how it ended"

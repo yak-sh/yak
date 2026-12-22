@@ -63,6 +63,7 @@ import { cleanEnd, requested, rouse, unlinked, waits, wake } from './wake.ts'
 import { watch } from './watch.ts'
 import { text } from './texted.ts'
 import { knock } from './woken.ts'
+import { checkSpend } from './spend-check.ts'
 import { help } from './help.ts'
 import { HELPING } from './routine.ts'
 import { completeCompact } from './compact_ask.ts'
@@ -341,9 +342,9 @@ let withdrawn = async (
   since: number,
 ): Promise<boolean> => {
   let stops = await g.read(
-    line`.entry.session=${session}&.${STOP_ENTRY}&.entry.seq>${since}`,
+    line`.entry.session=${session}&.${STOP_ENTRY}&.entry.seq>${since}&*`,
   )
-  if (stops.length) return true
+  if (stops.some((b) => !comp(b, STOP_ENTRY)?.graceful)) return true
   let said = await g.read(line`.entry.session=${session}&.cancel&*`)
   if (!said.length) return false
   let targets = said.map((b) => String(comp(b, 'cancel')?.target))
@@ -695,7 +696,7 @@ let advance = (
       let status = await currentStatus(g, session)
       if (
         ['pending', 'running', 'queued'].includes(status) ||
-        cut && ENDED.includes(status) && !pass.told
+        ENDED.includes(status) && !pass.told
       ) {
         await enqueue(g, 'session_run', session)
       }
@@ -1039,6 +1040,20 @@ export let running = (
       : {},
     ...declared(g, 'session_help')
       ? { session_help: (e: Event) => help(g, e.entity.eid) }
+      : {},
+    ...declared(g, 'spend_check')
+      ? {
+        spend_check: (e: Event, _tx, _write, attempt) =>
+          checkSpend(g, e.entity.eid, {
+            running: (s) => runningAt(g, s),
+            ...attempt?.defer
+              ? {
+                later: () =>
+                  attempt.defer!(500, 'A session is finishing its step'),
+              }
+              : {},
+          }),
+      }
       : {},
   }
 }

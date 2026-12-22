@@ -34,6 +34,7 @@ import { coldFork, forkMark, forkRequest } from './fork.ts'
 import { contextTools } from './context-management.ts'
 import { sessionFor, speaking } from './who.ts'
 import { planWaits, unwait } from './plan-wait.ts'
+import { spendAlerts, spendSaid } from './spend-alert.ts'
 import { outside } from './providers.ts'
 
 export type ChildLimits = {
@@ -41,6 +42,9 @@ export type ChildLimits = {
   taskDefaults?: (parent: Eid, child: Eid) => Promise<Record<string, unknown>>
   maxChildren?: number
   maxSessions?: number
+  /** Whether spawn and fork take `alert` and `limit` (default yes, where the
+   * graph keeps spend alerts). A host whose people never see dollars says no. */
+  spendAlerts?: boolean
   /** Fork the current request with a harness-written instruction. */
   forkLatest?: boolean
   /** Return a historical recap for a cold fork, scoped to its request. */
@@ -221,6 +225,61 @@ export let calledFrom = (
 }
 
 /** One admission/write path for model delegation and user-created tasks. */
+// The spend settings spawn, fork and `session_alert` share, where the graph
+// keeps alerts.
+let amounts = (description: string) => ({
+  type: 'array',
+  items: { type: 'string' },
+  description,
+})
+let spending = (g: Graph) =>
+  g.vocab.comp('spend_alert')
+    ? {
+      alert: amounts(
+        "be knocked when its tree has spent this: '$5', or plan points as '2pt'",
+      ),
+      limit: amounts(
+        "stop its tree at this spend, at the end of each step: '$20'",
+      ),
+    }
+    : {}
+
+let alerting = (g: Graph): Tool[] =>
+  g.vocab.comp('spend_alert')
+    ? [{
+      name: 'session_alert',
+      description:
+        "Set spend alerts and hard limits on any session's tree (it and all it started), in dollars ('$5') or plan points ('2pt', estimated for Claude Haiku 5.5 only). You are knocked when the tree reaches one; a hard limit also stops its sessions at the end of their step. With neither, answers what the tree has spent and what is set.",
+      parameters: {
+        type: 'object',
+        properties: {
+          session: {
+            type: 'string',
+            description:
+              'the session: its S- number, eid or harness id; yours is fine',
+          },
+          ...spending(g),
+        },
+        required: ['session'],
+      },
+      run: async (args, context) => {
+        let ctx = caller(context)
+        let session = (await sessionFor(g, String(args.session)))?.entity.eid
+        if (!session) {
+          throw new ToolError('session', `not a session: ${args.session}`)
+        }
+        let rows = await spendAlerts(
+          g,
+          session,
+          await speaking(g, { entity: { eid: ctx.session } }),
+          args,
+        )
+        if (rows.length) await g.apply(rows, { trusted: true })
+        return await spendSaid(g, session)
+      },
+    }]
+    : []
+
 let delegation = (
   g: Graph,
   limits: ChildLimits,
@@ -278,6 +337,7 @@ let delegation = (
           },
         }
         : {},
+      ...limits.spendAlerts == false ? {} : spending(g),
     },
     ...fork == 'latest' ? { additionalProperties: false } : {},
   },
@@ -287,7 +347,16 @@ let delegation = (
     // A cached offer or a replay can still send the earlier tool's fields.
     if (latest) {
       let ask = typeof args.ask == 'string' && args.ask.trim()
-      args = { title: args.title, ...ask ? { ask } : {}, report: 'record' }
+      let { alert, limit } = limits.spendAlerts == false
+        ? {} as typeof args
+        : args
+      args = {
+        title: args.title,
+        ...ask ? { ask } : {},
+        report: 'record',
+        alert,
+        limit,
+      }
     }
     if (
       !latest && (args.task != null) == (args.prompt != null)
@@ -466,7 +535,14 @@ let delegation = (
         ? await limits.forkRecap?.(request, cold.visible)
         : undefined
       let order = await tail(g)
+      let alerts = await spendAlerts(
+        g,
+        eid,
+        await speaking(g, { entity: { eid: ctx.session } }),
+        args,
+      )
       await g.apply([
+        ...alerts,
         ...minted
           ? [{
             entity: { eid: derivedEid('notice:' + eid) },
@@ -614,7 +690,7 @@ export let taskEntry = async (
 export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
   let fork = delegation(g, limits, limits.forkLatest ? 'latest' : true)
   let spawn = delegation(g, limits, false)
-  return [fork, spawn, ...contextTools(g), {
+  return [fork, spawn, ...alerting(g), ...contextTools(g), {
     name: 'notice',
     description:
       'Append your words as passive context to a session without waking it, identified as coming from your session. Sequence is assigned atomically; do not guess entry.seq.',

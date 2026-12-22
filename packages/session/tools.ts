@@ -72,6 +72,7 @@ import type { Options as Reading } from './service.ts'
 import { listen, QUIET } from './listen.ts'
 import { asksOn, asksSaid } from './asks.ts'
 import { planWait, waitsOnPlans } from './plan-wait.ts'
+import { spendAlerts, spendSaid } from './spend-alert.ts'
 import { recentConnected } from './connected-standing.ts'
 
 /** What a config file can set for this package: the checks' patience, and how
@@ -369,6 +370,18 @@ export let runs = (
     entity: { eid: str(argsOf(call).target) },
     [CLAIM]: null,
   }],
+
+  session_alert: async (call, graph): Promise<Bundle[]> => {
+    let args = argsOf(call)
+    let session = String(args.session)
+    let rows = await spendAlerts(graph, session, who(call), args)
+    if (rows.length) await graph.apply(rows)
+    return [{
+      entity: { eid: crypto.randomUUID() },
+      content: { body: await spendSaid(graph, session) },
+      output: { source: call.entity.eid },
+    }]
+  },
 
   session_brief: async (call, graph): Promise<Bundle[]> => {
     let args = argsOf(call)
