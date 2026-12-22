@@ -23,10 +23,9 @@
 }
 
 .Stick-rest {
-  transform: translate(
-    calc(var(--safe-l, 0px) + 4rem),
-    calc(100dvh - var(--safe-b, 0px) - 4rem)
-  );
+  top: auto;
+  bottom: calc(var(--safe-b, 0px) + 4rem);
+  left: calc(var(--safe-l, 0px) + 4rem);
   opacity: 0.45;
 }
 
@@ -43,6 +42,17 @@
 
 @media (pointer: coarse) {
   .Stick {
+    display: block;
+  }
+}
+
+/* A style guide's stage: the face stays inside it, and a mouse sees it too. */
+.Stick_Stage {
+  contain: layout;
+  width: 9rem;
+  height: 9rem;
+
+  & > .Stick {
     display: block;
   }
 }
