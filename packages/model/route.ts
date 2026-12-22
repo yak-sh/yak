@@ -267,13 +267,15 @@ export let newest = <T extends Served>(served: T[], grade: string): T[] => {
  * for the reason. A `last` account is taken only once every other is spent
  * or over pace; a `paced` one never runs over its weekly pace, realtime or
  * not. The caller marks the operator's account both (@yaks/session/accounts
- * `reserved`). */
+ * `reserved`). `resets` are when each reset it holds expires (`plan_reset`):
+ * while one counts as room ({@link weeks}), the account is not taken last. */
 export type Account = {
   account: Eid
   name: string
   running?: number
   last?: boolean
   paced?: boolean
+  resets?: string[]
 }
 
 /** The account chosen and, in one line, why; `under`, its points under
@@ -290,7 +292,8 @@ export type Pace = {
   gone: number
   /** the points used that its reset does not give back */
   spent: number
-  /** `gone` less `spent`: below zero, over pace */
+  /** `gone` and any weeks a held reset adds, less `spent`: below zero, over
+   * pace */
   under: number
 }
 
@@ -302,7 +305,8 @@ let elapsed = (window: number, resets: number, now: number): number =>
  * `back` a reset gives back (Fable's share of Claude's week), set against the
  * share of the window gone by `now`. A window that resets at an unknown time
  * is taken as all gone. The pace `claude-budget` prints (`bin/pace.ts`) and
- * the one {@link freest} picks an account by.
+ * the one {@link freest} picks an account by. `more` is the points held
+ * resets add ({@link weeks}).
  *
  * ```ts
  * import { pace } from './route.ts'
@@ -314,18 +318,52 @@ let elapsed = (window: number, resets: number, now: number): number =>
  * equal(pace(week, now, 7), { gone: 43, spent: 33, under: 10 })
  * equal(pace({ ...week, used: 5 }, now, 7).spent, 0)
  * equal(pace({ window: 10080, used: 40 }, now).gone, 100)
+ * equal(pace(week, now, 0, 100).under, 103)
  * ```
  */
 export let pace = (
   window: { window: number; used: number; resets?: string },
   now: number,
   back = 0,
+  more = 0,
 ): Pace => {
   let ends = window.resets ? Date.parse(window.resets) : NaN
   let gone = isNaN(ends) ? 100 : Math.round(elapsed(window.window, ends, now))
   let spent = Math.max(0, window.used - back)
-  return { gone, spent, under: gone - spent }
+  return { gone, spent, under: gone + more - spent }
 }
+
+// The points of the week left to the operator on their own account while a
+// reset it holds counts as room.
+const RESERVE = 5
+
+/**
+ * The points of room the resets an account holds add to its week: 100 for
+ * each not expired, until the week is used up, or on a `paced` account until
+ * only the operator's reserve of 5 points is left. A reset is worth most
+ * pressed at the limit, so the account is spent toward it.
+ *
+ * ```ts
+ * import { weeks } from './route.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let now = Date.parse('2026-12-22T12:00:00Z')
+ * let resets = ['2026-12-25T07:59:00Z']
+ * equal(weeks({ resets }, 99, now), 100)
+ * equal(weeks({ resets }, 100, now), 0)
+ * equal(weeks({ resets, paced: true }, 94, now), 100)
+ * equal(weeks({ resets, paced: true }, 95, now), 0)
+ * equal(weeks({ resets }, 50, Date.parse(resets[0])), 0)
+ * ```
+ */
+export let weeks = (
+  account: Pick<Account, 'resets' | 'paced'>,
+  used: number,
+  now: number,
+): number =>
+  used < 100 - (account.paced ? RESERVE : 0)
+    ? 100 * (account.resets ?? []).filter((r) => Date.parse(r) > now).length
+    : 0
 
 // The points of the week a plan's limit on one model holds: Claude's cap on
 // Fable is half the week, and a Fable reset gives its share back.
@@ -392,7 +430,8 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
  * there, never on a `paced` account. New work on a held session (a fork, a
  * resume) stays only where its account is under pace and not `last`;
  * otherwise it is routed as a new start: to an account under pace, or it
- * waits.
+ * waits. A reset an account holds is room too ({@link weeks}), on a `paced`
+ * or `last` account as on any other.
  *
  * ```ts
  * import { subscriptionRoute } from './route.ts'
@@ -430,6 +469,14 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
  * // and a `last` one while another is under pace.
  * equal(ask(20, 30, 'a', false), 'b')
  * equal(ask(20, 30, 'b', false), 'b')
+ * // A held reset is a week of room, on the operator's account too, up to the
+ * // operator's reserve.
+ * let holding = (used: number) =>
+ *   subscriptionRoute({
+ *     offers, readings: [week('a', used), week('b', 50)], grade: 'strong', work: 'code', now,
+ *     accounts: [{ ...accounts[0], resets: ['2026-11-15T00:00:00Z'] }, accounts[1]],
+ *   })?.account
+ * equal([holding(60), holding(94), holding(95)], ['a', 'a', undefined])
  * // Small work goes to Codex while it is under pace, however much further
  * // under a Claude account is, and to Claude once Codex is over.
  * let small = [
@@ -523,8 +570,10 @@ export let subscriptionRoute = ({
           return []
         }
         let used = Math.max(0, week.used - (fable ?? 0) * CAP)
-        let under = elapsed(week.window, Date.parse(week.resets!), now) - used
-        return [{ route, a, under }]
+        let more = weeks(a, week.used, now)
+        let under = elapsed(week.window, Date.parse(week.resets!), now) +
+          more - used
+        return [{ route, a: { ...a, last: a.last && !more }, under, more }]
       })
     ).sort((a, b) => cheap(b) - cheap(a) || b.under - a.under)
   }
@@ -547,7 +596,7 @@ export let subscriptionRoute = ({
   let chosen = kept ?? paced(routes) ?? paced(capped) ??
     (realtime ? room(routes) ?? room(capped) : undefined)
   if (!chosen) return
-  let { route, a, under } = chosen
+  let { route, a, under, more } = chosen
   return {
     provider: route.provider,
     model: route.model,
@@ -555,7 +604,7 @@ export let subscriptionRoute = ({
     under: Math.round(under * 10) / 10,
     why: `${route.name}: ${a.name} is ${Math.abs(under).toFixed(1)} points ${
       under > 0
-        ? 'under its weekly pace'
+        ? `under its weekly pace${more ? ', counting a held reset' : ''}`
         : chosen == kept
         ? 'over its weekly pace, where this session runs'
         : 'over its weekly pace, the most room of any account'
@@ -567,7 +616,8 @@ export let subscriptionRoute = ({
  * When the first of these accounts has room for a run again, as
  * {@link freest} weighs room: the latest reset among each account's spent
  * windows, and, unless the work is `realtime`, its return under weekly
- * pace; the soonest of those. `now` where one has room already. Nothing
+ * pace, which a held reset puts it at once ({@link weeks}); the soonest of
+ * those. `now` where one has room already. Nothing
  * where an account's spent window says no reset, or there are no accounts.
  *
  * ```ts
@@ -596,6 +646,7 @@ export let subscriptionRoute = ({
  * let over = [read('a', 10080, 50, '2026-12-14T12:00:00Z')]
  * equal(freed({ accounts: accounts.slice(0, 1), now, readings: over }), '2026-12-11T00:00:00.000Z')
  * equal(freed({ accounts: accounts.slice(0, 1), now, readings: over, realtime: true }), '2026-12-10T12:00:00.000Z')
+ * equal(freed({ accounts: [{ ...accounts[0], resets: ['2026-12-11T00:00:00Z'] }], now, readings: over }), '2026-12-10T12:00:00.000Z')
  * ```
  */
 export let freed = (
@@ -613,7 +664,8 @@ export let freed = (
     if (spent.some((r) => !r.resets)) return undefined
     let week = newestOf(readings, a.account, WEEK)
     let paced = (!asked.realtime || a.paced) && week?.resets &&
-      !spends(week, now) && Date.parse(week.resets) > now
+      !spends(week, now) && Date.parse(week.resets) > now &&
+      !weeks(a, week.used, now)
     // Back under pace once the share of the week gone reaches its use.
     let under = paced
       ? Date.parse(week.resets!) - week.window * 60_000 * (1 - week.used / 100)
@@ -642,7 +694,9 @@ export let freed = (
  * not at all. An account a person's session runs on (`kept`)
  * goes after every other account with room, however far over its pace that
  * one is, so runs leave it to the person: it is taken only where every other
- * is spent. Nothing where there are no accounts.
+ * is spent. A reset an account holds counts as room ({@link weeks}), and
+ * while it does the account is neither `last` nor kept. Nothing where there
+ * are no accounts.
  *
  * ```ts
  * import { freest } from './route.ts'
@@ -721,6 +775,15 @@ export let freed = (
  * equal(freest({ accounts: personal, readings: [week('a', 10), week('b', 30)], now })?.account, 'b')
  * equal(freest({ accounts: personal, readings: [week('a', 10), week('b', 50)], now })?.account, 'a')
  * equal(freest({ accounts, readings: [week('a', 20)], now, kept: ['b'] })?.account, 'a')
+ * // A held reset is room on a person's own account too, up to their reserve.
+ * let holding = [{ ...personal[0], resets: ['2026-11-15T00:00:00Z'] }, accounts[1]]
+ * equal(freest({ accounts: holding, readings: [week('a', 60), week('b', 30)], now, kept: ['a'] }), {
+ *   account: 'a',
+ *   why: '.claude is 83 points under its weekly pace, counting a held reset, ' +
+ *     '.claude-teams is 13 points under its weekly pace',
+ *   under: 83,
+ * })
+ * equal(freest({ accounts: holding, readings: [week('a', 95), week('b', 50)], now, kept: ['a'] })?.full, true)
  * ```
  */
 export let freest = (
@@ -741,13 +804,21 @@ export let freest = (
   let spent = (week?: Reading, hours?: Reading) =>
     [week, hours].find((r) => r && spends(r, now))
   // Points under pace, and what the reason says where it is not a number.
-  let weigh = (a: Account, r?: Reading): { under: number; fresh?: string } => {
-    if (!r) return { under: 100, fresh: 'has no reading of its week' }
-    if (!current(r)) return { under: 100, fresh: 'has a fresh week' }
+  let weigh = (
+    a: Account,
+    r?: Reading,
+  ): { under: number; more: number; fresh?: string } => {
+    let more = weeks(a, r && current(r) ? r.used : 0, now)
+    let under = 100 + more
+    if (!r) return { under, more, fresh: 'has no reading of its week' }
+    if (!current(r)) return { under, more, fresh: 'has a fresh week' }
     let cap = newest(a, WEEK, true)
     let running = cap && current(cap)
     return {
-      under: Math.round(pace(r, now, running ? cap.used * CAP : 0).under),
+      more,
+      under: Math.round(
+        pace(r, now, running ? cap.used * CAP : 0, more).under,
+      ),
     }
   }
   let weighed = asked.accounts.map((a) => {
@@ -765,7 +836,8 @@ export let freest = (
       spent: spent(week, hours),
       over: pace.under < (asked.continuing && !a.paced ? -TIP : 0) &&
         (!asked.realtime || !!a.paced),
-      kept: kept.has(a.account),
+      last: a.last && !pace.more,
+      kept: kept.has(a.account) && !pace.more,
     }
   })
   let open = (w: typeof weighed[0]) => !w.spent && !w.over
@@ -780,7 +852,7 @@ export let freest = (
         ? `has used ${w.spent.used}% of its ${span(w.spent.window)}`
         : w.fresh ??
           `is ${Math.abs(w.under)} points ${w.under < 0 ? 'over' : 'under'} ` +
-            'its weekly pace'
+            `its weekly pace${w.more ? ', counting a held reset' : ''}`
     }${!w.spent && w.used ? `, ${w.used}% of its five hours used` : ''}${
       w.running ? `, ${w.running} assigned` : ''
     }${w.kept ? ', kept for an operator' : ''}`

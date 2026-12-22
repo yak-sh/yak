@@ -2,21 +2,24 @@
 // a script that reads the plan's meters itself (claude-budget), so it and the
 // spawn's account pick (`freest`) cannot disagree:
 //
-//   bin/pace.ts <window minutes> <percent used> <resets, epoch seconds> [points a reset gives back]
+//   bin/pace.ts <window minutes> <percent used> <resets, epoch seconds> [points a Fable reset gives back] [when each held reset expires, ISO]...
 //
 // prints the share of the window gone, the points held against it and the
-// points under pace (below zero, over), one line, space-separated.
+// points under pace (below zero, over), one line, space-separated. A held reset
+// counts as another week of room, as @yaks/model `weeks` counts it.
 
-import { pace } from '@yaks/model/route'
+import { pace, weeks } from '@yaks/model/route'
 
-let [window, used, resets, back] = Deno.args.map(Number)
+let [window, used, resets, back] = Deno.args.slice(0, 4).map(Number)
+let now = Date.now()
 let p = pace(
   {
     window,
     used,
     resets: resets ? new Date(resets * 1000).toISOString() : undefined,
   },
-  Date.now(),
+  now,
   back || 0,
+  weeks({ resets: Deno.args.slice(4) }, used, now),
 )
 console.log(p.gone, p.spent, p.under)

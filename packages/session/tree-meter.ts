@@ -3,7 +3,8 @@
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
-import { pace, type Reading } from '@yaks/model/route'
+import { pace, type Reading, weeks } from '@yaks/model/route'
+import { resetsOf } from './accounts.ts'
 import { line, whole } from '@yaks/query'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -25,6 +26,8 @@ export type TreeMeter = {
     used?: number
     adjusted?: number
     paced?: number
+    /** when the first reset it holds expires */
+    reset?: string
     points?: number
     other: number
   }
@@ -64,6 +67,7 @@ let planOf = (
   readings: Bundle[],
   rows: Bundle[],
   now: number,
+  resets: string[] = [],
 ): TreeMeter['plan'] => {
   let provider = comp(account, 'account')?.provider
   let same = readings.filter((b) => comp(b, 'rate_limit')?.provider == provider)
@@ -92,6 +96,7 @@ let planOf = (
     used: week.used,
     ...p.spent != week.used ? { adjusted: p.spent } : {},
     paced: p.gone,
+    ...weeks({ resets }, week.used, now) ? { reset: resets[0] } : {},
     points: output.length
       ? output.reduce((a, n) => a + n, 0) / 3_000_000
       : undefined,
@@ -164,7 +169,7 @@ export let treeMeter = async (
 ): Promise<TreeMeter> => {
   let spawned = !!g.vocab.prop('spawned', 'parent')
   let lineage = ['spawned', 'fork'].filter((c) => g.vocab.comp(c))
-  let [here, below, above, accounts, readings] = await Promise.all([
+  let [here, below, above, accounts, readings, held] = await Promise.all([
     g.get([session], lineage.length ? lineage : ['session']),
     spawned
       ? g.read(line`.spawned.parent->${session} .fields=spawned.parent`)
@@ -178,6 +183,7 @@ export let treeMeter = async (
         line`.rate_limit.account=${account} .rate_limit.window=10080 .fields=rate_limit`,
       )
       : [],
+    resetsOf(g, account ? [account] : [], now),
   ])
   let byId = new Map(
     [...below, ...above, ...here].filter(Boolean).map((b) => [b.entity.eid, b]),
@@ -238,7 +244,7 @@ export let treeMeter = async (
       spread: rows.some((b) => owner(b) != eid),
     })).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })),
     plan: accounts[0]?.account
-      ? planOf(accounts[0], readings, rows, now)
+      ? planOf(accounts[0], readings, rows, now, held.get(account!))
       : undefined,
   }
 }

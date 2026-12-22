@@ -6,7 +6,12 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { absolute } from '@yaks/file/local'
 import { accountEid, ACCOUNTS, exhausted } from '@yaks/model'
-import { freed, freest, type Reading } from '@yaks/model/route'
+import {
+  type Account as Ranked,
+  freed,
+  freest,
+  type Reading,
+} from '@yaks/model/route'
 import { line } from '@yaks/query'
 import type { Over } from './meter.ts'
 
@@ -20,13 +25,48 @@ export type ReadUsage = (g: Graph) => Promise<Bundle[]>
 export let spentPlan = (choice: Choice): string =>
   `No eligible account has plan capacity. ${choice.why}.`
 
-// What freest needs of an offered account row: its name, and whether it is
-// reserved for the operator, so taken last and never run over pace.
-let ranked = (b: Bundle, reserved: readonly string[]) => ({
-  account: b.entity.eid,
-  name: nameOf(b),
-  ...reserved.includes(b.entity.eid) ? { last: true, paced: true } : {},
-})
+/** The resets these accounts hold, neither used nor expired by `now`
+ * (`plan_reset`): when each expires, by account. */
+export let resetsOf = async (
+  g: Graph,
+  accounts: string[],
+  now: number,
+): Promise<Map<string, string[]>> => {
+  let held = new Map<string, string[]>()
+  if (!accounts.length || !g.vocab.comp('plan_reset')) return held
+  let rows = await g.read(
+    line`.plan_reset.account=${accounts} !plan_reset.used_at .fields=plan_reset`,
+  )
+  for (let b of rows) {
+    let { account, expires } = comp(b, 'plan_reset')!
+    if (!(Date.parse(String(expires)) > now)) continue
+    let of = String(account)
+    held.set(of, [...held.get(of) ?? [], String(expires)].sort())
+  }
+  return held
+}
+
+/** What the router needs of offered account rows: each one's name, the
+ * resets it holds, and whether it is reserved for the operator, so taken last
+ * and never run over pace. */
+export let ranked = async (
+  g: Graph,
+  rows: Bundle[],
+  reserved: readonly string[],
+  now: number,
+): Promise<Ranked[]> => {
+  let held = await resetsOf(g, rows.map((b) => b.entity.eid), now)
+  return rows.map((b) => {
+    let account = b.entity.eid
+    let resets = held.get(account)
+    return {
+      account,
+      name: nameOf(b),
+      ...reserved.includes(account) ? { last: true, paced: true } : {},
+      ...resets ? { resets } : {},
+    }
+  })
+}
 
 /** What an account is called: its directory's last name (`.claude`). */
 export let nameOf = (b: Bundle): string =>
@@ -222,7 +262,7 @@ export let roomAt = async (
   if (!rows.length) return
   let mine = await reserved(g, rows)
   return freed({
-    accounts: rows.map((b) => ranked(b, mine)),
+    accounts: await ranked(g, rows, mine, now),
     readings: await readingsOf(g, rows, readUsage),
     now,
     realtime,
@@ -250,9 +290,9 @@ export let best = async (
     rows.length > 1 ? assigned(g, now) : new Map<string, number>(),
   ])
   let chosen = freest({
-    accounts: rows.map((b) => ({
-      ...ranked(b, kept),
-      running: running.get(b.entity.eid),
+    accounts: (await ranked(g, rows, kept, now)).map((a) => ({
+      ...a,
+      running: running.get(a.account),
     })),
     readings,
     now,

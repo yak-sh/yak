@@ -108,6 +108,16 @@ test('a fork sees its position and owned spend, including each child and its des
   })
 })
 
+test('a meter says when the account holds a reset', async () => {
+  let reset = '2026-12-25T07:59:00.000Z'
+  let row = { entity: { eid: 'reset' } }
+  await g.apply([{ ...row, plan_reset: { account: plan, expires: reset } }])
+  let read = async () => (await treeMeter(g, 'fork', plan, Date.parse(at))).plan
+  assertEquals((await read())?.reset, reset)
+  await g.apply([{ ...row, plan_reset: { used_at: at } }])
+  assertEquals((await read())?.reset, undefined)
+})
+
 test('a meter read again counts what each session appended since, and nothing twice', async () => {
   let before = await treeMeter(g, 'root', plan, Date.parse(at))
   await g.apply([

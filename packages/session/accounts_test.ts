@@ -136,6 +136,34 @@ test('a native step tips a little over pace on its account to finish, and no fur
   )
 })
 
+test("a reset the person's own account holds is room for new work until their reserve", async () => {
+  let { g, claude, own, teams } = await box()
+  let reset = mint()
+  let sign = async () => (await accountUsing(g, { provider: claude }, NOW)).home
+  let used = (account: string, n: number, at: string) => ({
+    ...week(account, n),
+    rate_limit: { ...week(account, n).rate_limit, at },
+  })
+  await g.apply([
+    used(own, 60, '2026-11-13T22:00:00Z'),
+    used(teams, 60, '2026-11-13T22:00:00Z'),
+  ])
+  equal(await sign(), undefined)
+  await g.apply([{
+    entity: { eid: reset },
+    plan_reset: { account: own, expires: '2026-11-15T00:00:00Z' },
+  }])
+  equal(await sign(), '/u/.claude')
+  await g.apply([used(own, 95, '2026-11-13T23:00:00Z')])
+  equal(await sign(), undefined)
+  // Used, it is no longer room.
+  await g.apply([
+    used(own, 60, '2026-11-13T23:30:00Z'),
+    { entity: { eid: reset }, plan_reset: { used_at: '2026-11-13T23:30:00Z' } },
+  ])
+  equal(await sign(), undefined)
+})
+
 test('a provider that runs no local CLI keeps its using and names no account', async () => {
   let { codex, sign } = await box()
   equal(await sign({ provider: codex, model: 'sol' }), {

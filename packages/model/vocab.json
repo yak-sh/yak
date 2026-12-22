@@ -462,6 +462,33 @@
         }
       }
     },
+    "plan_reset": {
+      "$id": "urn:uuid:7f8bdc94-232c-4ce8-9347-7a93727cb804",
+      "component": true,
+      "type": "object",
+      "description": "a reset of its weekly limit an account holds: pressed by hand in the provider's usage panel, it puts the week's usage back to zero, once, before it expires. An account holds one for each of these rows neither used nor expired, and until then its pace counts each as one more week of room (@yaks/model `weeks`)",
+      "properties": {
+        "account": {
+          "$id": "urn:uuid:6e204a0b-3217-4f0d-acb2-2d43ceb904df",
+          "type": "string",
+          "ref": "account",
+          "death": "cascade",
+          "description": "the account that holds it"
+        },
+        "expires": {
+          "$id": "urn:uuid:9ea78c55-ab32-455a-97ab-4e0eaca570de",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it can no longer be used"
+        },
+        "used_at": {
+          "$id": "urn:uuid:bdda67be-e357-46e3-a8bf-162af160daa7",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it was used; absent while it is held"
+        }
+      }
+    },
     "rate_limit": {
       "$id": "urn:uuid:809084be-e82c-4e47-b3d0-39f176cf45f6",
       "component": true,

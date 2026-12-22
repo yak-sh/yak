@@ -6,6 +6,7 @@ import {
   nameOf,
   offeredTo,
   overOf,
+  ranked,
   readingsOf,
   type ReadUsage,
   reserved,
@@ -32,7 +33,7 @@ export const NATIVE_SUBSCRIPTIONS: readonly SubscriptionProvider[] = [
  * tip a few points over pace to finish there (@yaks/model/route
  * `subscriptionRoute`), and is told how far (`over`); new work on the
  * session is routed by pace. The operator's {@link reserved} account is
- * taken last and never run over pace. */
+ * taken last and never run over pace, except that a reset it holds is room. */
 export let subscriptionUsing = async (
   g: Graph,
   using: Comp,
@@ -120,11 +121,9 @@ export let subscriptionUsing = async (
         at: comp(b, 'created')?.at as string | undefined,
       }))
     ),
-    accounts: accounts.map((b) => ({
-      account: b.entity.eid,
-      plan: String(comp(b, 'account')?.provider),
-      name: nameOf(b),
-      ...mine.includes(b.entity.eid) ? { last: true, paced: true } : {},
+    accounts: (await ranked(g, accounts, mine, now)).map((a, i) => ({
+      ...a,
+      plan: String(comp(accounts[i], 'account')?.provider),
     })),
     realtime: using.realtime === true,
     ...using.model && using.account

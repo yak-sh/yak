@@ -428,8 +428,16 @@ every other with room. The caller marks the operator's account, the one a
 person's live session runs on, `paced` and `last` (@yaks/session/accounts
 `reserved`). It answers `{account, why, under}`, `under` the chosen account's
 points under weekly pace (below zero, over it), and `full` where even the chosen
-account has no room. `bin/pace.ts` prints the same weekly pace for
-`claude-budget`.
+account has no room.
+
+An account may hold resets of its week, each a
+`plan_reset{account, expires,
+used_at}` row, held until it is used or expires.
+`weeks(account, used, now)` counts each as 100 more points of room, so the
+account is spent toward its limit and the reset, pressed there, gives back a
+whole week. While it counts, the operator's account takes work like any other,
+until 5 points of its week are left to the operator. `bin/pace.ts` prints the
+same weekly pace for `claude-budget`.
 
 In a graph the offerings are data: a **routes** edge from the row whose `using`
 is the default to a `serves` edge, `routes{pinned}` on the one that is pinned,
