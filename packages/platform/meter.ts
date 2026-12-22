@@ -268,6 +268,10 @@ export let thisMonth = (meter: Meter | null, month: string): Meter | null =>
 
 export let monthOf = (at: Date): string => at.toISOString().slice(0, 7)
 
+/** The first instant of the next UTC budget month, in epoch milliseconds. */
+export let nextMonth = (at: Date): number =>
+  Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1)
+
 export let none = (): Counts => ({
   requests: 0,
   ws_messages: 0,

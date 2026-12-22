@@ -8,7 +8,9 @@
 //
 // The embedder asks again through a passing failure of the model's own
 // (./remote.ts `retrying`). A drain that fails even so comes back `retry` ms
-// later, and nothing else starts one meanwhile. A model that did not answer
+// later, and nothing else starts one meanwhile. A budget refusal with a
+// renewal time persists that time instead of using the outage retry delay.
+// A model that did not answer
 // is an outage the drains ride out (./outage.ts), kept by the host, since it
 // outlives the incarnations its retries wake.
 //
@@ -19,7 +21,7 @@
 import type { Bundle } from '@yaks/graph'
 import type { Statements } from '@yaks/sql'
 import { type Clock, system } from '@yaks/fp'
-import type { Embedder } from './embedder.ts'
+import { type Embedder, Withheld } from './embedder.ts'
 import type { Field } from './fields.ts'
 import { BATCH, drain, type Drained } from './sweep.ts'
 import { due, owing, queues } from './owed.ts'
@@ -96,11 +98,16 @@ export let sleeper = (host: Sleeping): Sleeper => {
     return !!texts && owing(texts.statements)
   }
 
+  let retry = () => {
+    let at = Math.max(waits, host.outage.get()?.until ?? 0)
+    return at > clock.now() ? at : null
+  }
+
   let run = () => {
+    if (retry() != null) return
     let model = host.model()
     let texts = host.texts()
     if (!texts || !model) return
-    if (clock.now() < waits) return
     if (work) {
       if (owes()) again = true
       return
@@ -140,8 +147,13 @@ export let sleeper = (host: Sleeping): Sleeper => {
       if (owes()) await host.arm(host.soon?.() ?? clock.now(), 'embedding')
     })().catch(async (error) => {
       ride(failed(error))
-      waits = clock.now() + (host.retry?.(error) ?? RETRY)
-      await host.arm(waits, 'embedding retry')
+      let until = error instanceof Withheld ? error.until : undefined
+      let now = clock.now()
+      waits = until == null ? now + (host.retry?.(error) ?? RETRY) : 0
+      await host.arm(
+        until == null ? waits : Math.max(now, until),
+        until == null ? 'embedding retry' : 'embedding budget renewal',
+      )
         .catch((e) => host.report(e, { request: 'embedding retry' }))
     }).finally(() => {
       work = null
@@ -160,7 +172,7 @@ export let sleeper = (host: Sleeping): Sleeper => {
     },
     run,
     owes,
-    retry: () => waits > clock.now() ? waits : null,
+    retry,
     work: () => work,
   }
 }

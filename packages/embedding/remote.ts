@@ -255,18 +255,28 @@ export let batched = (
         load.measure,
       )
     ) {
-      let mine = all.slice(at, at += run.length)
+      let start = at
+      let mine = all.slice(start, at += run.length)
       try {
         let got = await ask(run)
         mine.forEach((w, i) => w.ok(got[i]))
       } catch (error) {
+        // The ceiling applies to every input, not just this request.
+        if (error instanceof Withheld) {
+          for (let w of all.slice(start)) w.no(error)
+          return
+        }
         // A refused batch reveals neither which text failed nor whether
         // their combined size failed. Isolate each answer for every reader.
         if (error instanceof Refused && mine.length > 1) {
-          for (let w of mine) {
+          for (let [i, w] of mine.entries()) {
             try {
               w.ok((await ask([w.text]))[0])
             } catch (failure) {
+              if (failure instanceof Withheld) {
+                for (let left of all.slice(start + i)) left.no(failure)
+                return
+              }
               w.no(failure)
             }
           }

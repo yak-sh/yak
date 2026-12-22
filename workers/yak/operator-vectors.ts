@@ -38,7 +38,10 @@ export let operatorVectors = (
       ])
       let model = embedder({
         ...env,
-        AI: withheld(embeddings(env, async (dir) => await dir.at(eid) ?? null)),
+        AI: withheld(
+          embeddings(env, async (dir) => await dir.at(eid) ?? null),
+          env.CLOCK?.now,
+        ),
       })
       if (!model) throw new Error('Operator embedder is unavailable')
       return model
@@ -69,6 +72,7 @@ export let operatorVectors = (
   }
   return {
     model,
+    clock: env.CLOCK,
     arm: o.arm,
     hold: o.hold,
   }

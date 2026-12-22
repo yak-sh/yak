@@ -72,9 +72,17 @@ test('an outage kept across drains reports once, wherever it resumes', () => {
 
 test('a withheld model waits out its ceiling unreported, logging its ends', () => {
   let spent = failed(new Withheld('the budget is spent'))
-  let month = Array.from(
-    { length: 3 * OVERDUE / MIN },
-    (_, m): [number, Ride] => [m, m % 2 ? spent : down],
-  )
-  equal(run(...month, [3 * OVERDUE / MIN, drained]), { reports: [], logs: 2 })
+  equal(run([0, spent], [30, spent], [60, drained]), {
+    reports: [],
+    logs: 2,
+  })
+})
+
+test('a provider outage after a budget wait is reported on its own clock', () => {
+  let spent = failed(new Withheld('the budget is spent'))
+  let met = spent(down(null, 0).outage, MIN).outage
+  let resumed = down(met, 60 * MIN)
+  equal(resumed.report, undefined)
+  let { report } = down(resumed.outage, 60 * MIN + OVERDUE)
+  equal(report instanceof Overdue && report.context.waited, `${OVERDUE} ms`)
 })

@@ -183,6 +183,7 @@ export let metered = (
           hold({ STORE: ns }, space, quote, undefined, {
             visitor,
             source: provider,
+            now: bind.CLOCK && new Date(bind.CLOCK.now()),
           }),
         answered: (name, info) =>
           rows?.answered(provider, name, info) ?? Promise.resolve(),

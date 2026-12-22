@@ -1,3 +1,4 @@
+import type { Clock } from '@yaks/fp'
 import type { Stmt } from '@yaks/sql'
 // The space's private work stays beside its builder, put back apart from any
 // app's store (store_restore with `operator`, build.ts `/restore`).
@@ -147,6 +148,7 @@ export let memoryPlan = plan({
  * `Sleeping`). Without one the store keeps no vectors, and its recall ranks
  * by words alone. */
 export type Vectors = {
+  clock?: Clock
   model: () => Embedder | null
   arm: (at: number) => Promise<void>
   hold?: (work: Promise<unknown>) => void
@@ -181,6 +183,7 @@ export let operatorStore = async (
   let swept = vectors && sleeper({
     texts: () => fitted ? held() : null,
     model: vectors.model,
+    clock: vectors.clock,
     arm: (at) => vectors.arm(at),
     hold: vectors.hold,
     outage: {

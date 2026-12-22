@@ -4,6 +4,7 @@ import { token } from '@yaks/graph/sha256'
 import { effectInvocation } from '@yaks/effects'
 import { ModelError } from '@yaks/model'
 import { line, sub } from '@yaks/query'
+import { nextMonth } from './meter.ts'
 
 /** A refusal from the space's reservation, before any provider was paid. */
 export class BudgetError extends ModelError {
@@ -13,11 +14,10 @@ export class BudgetError extends ModelError {
 }
 
 export let waitForFunds = (error: BudgetError, now = new Date()) => {
-  let next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)
   return new ModelError(error.code, error.message, {
     defer: true,
     resume_on: 'funds',
-    after: next - now.getTime(),
+    after: nextMonth(now) - now.getTime(),
   })
 }
 

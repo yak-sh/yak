@@ -2,8 +2,8 @@
 
 import { clock, equal, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
-import { cut, type Fetch, remote, retrying } from './remote.ts'
-import { Refused, Unanswered } from './embedder.ts'
+import { batched, cut, type Fetch, remote, retrying } from './remote.ts'
+import { Refused, Unanswered, Withheld } from './embedder.ts'
 import { failed } from './outage.ts'
 import { ModelError } from '@yaks/model'
 
@@ -198,4 +198,17 @@ test('a refusal that never passes is asked once, thrown as itself and reported a
   let busy = await asks(new ModelError('busy', 'busy', {}))
   equal([busy[1] instanceof Unanswered, busy[2]], [true, 3])
   equal(failed(unpriced)(null, 0).report, unpriced)
+})
+
+test('a withheld batch does not submit the remaining batches', async () => {
+  let sent: string[][] = []
+  let spent = new Withheld('the budget is spent')
+  let model = batched('m', (input) => {
+    sent.push(input)
+    return Promise.reject(spent)
+  }, { count: 1 })
+  let errors = await Promise.all(
+    ['first', 'second'].map((text) => model.embed(text).catch((e) => e)),
+  )
+  equal([sent, errors.every((e) => e === spent)], [[['first']], true])
 })

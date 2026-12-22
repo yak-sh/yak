@@ -5915,6 +5915,7 @@ export class Store extends Durable {
             async (dir) => (await dir.appAt(app))?.space ?? null,
           )
           : bind.AI,
+        () => this.#now(),
       ),
     })
   }

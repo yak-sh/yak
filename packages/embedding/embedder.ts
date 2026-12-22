@@ -71,6 +71,12 @@ export class Refused extends Error {}
  */
 export class Withheld extends Error {
   override name = 'Withheld'
+  /** When the ceiling can next lift, in milliseconds since the epoch. */
+  readonly until?: number
+  constructor(message?: string, options?: ErrorOptions & { until?: number }) {
+    super(message, options)
+    this.until = options?.until
+  }
 }
 
 /**

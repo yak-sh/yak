@@ -30,6 +30,7 @@ import {
   Refused,
   retrying,
   space,
+  Withheld,
 } from '@yaks/embedding'
 import type { Clock } from '@yaks/fp'
 
@@ -87,7 +88,7 @@ export let embedder = (said: Embeds): Batched => {
           try {
             got = await said.ai.run(said.model, { text: input })
           } catch (e) {
-            if (!unfit(e)) throw e
+            if (e instanceof Withheld || !unfit(e)) throw e
             let bytes = utf8.encode(JSON.stringify({ text: input })).length
             throw new Refused(
               `@yaks/workers-ai: ${said.model} refused ${input.length} text(s), ${bytes} input bytes — ${e}`,

@@ -20,7 +20,7 @@
 // drains, which a Durable Object keeps in its own storage, since it sleeps
 // between the alarms that retry.
 
-import { answered, failing, type Outage } from '@yaks/effects/outage'
+import { answered, failing, type Outage as Failure } from '@yaks/effects/outage'
 import { Unanswered, Withheld } from './embedder.ts'
 
 /**
@@ -36,7 +36,7 @@ export let OVERDUE: number = 15 * 60_000
  * when no drain has answered, whether the wait has been reported or, withheld,
  * needs no report, and as its `cause` the unexpected failure already
  * reported, while drains keep failing by it. */
-export type { Outage }
+export type Outage = Failure & { withheld?: true; until?: number }
 
 /** What one drain's outcome makes of the outage: the outage it leaves, the
  * failure to report and the line to log, where there is one. */
@@ -80,7 +80,9 @@ export let drained: Ride = (outage, now) => {
   if (ms == null) return { outage: null }
   return {
     outage: null,
-    log: outage?.cause
+    log: outage?.withheld
+      ? `the budget wait ended after ${ms} ms`
+      : outage?.cause
       ? `drains answer again after ${ms} ms of ${outage.cause}`
       : `the outage ended after ${ms} ms`,
   }
@@ -106,14 +108,18 @@ export let drained: Ride = (outage, now) => {
  */
 export let failed = (error: unknown): Ride => (met, now) => {
   if (error instanceof Withheld) {
-    let { outage, fresh } = failing(met, now)
+    let since = met?.withheld ? met.since : now
     return {
-      outage: outage.told ? outage : { ...outage, told: true },
-      ...fresh
-        ? { log: `${error.message}; its texts wait until it lifts` }
-        : {},
+      outage: met?.withheld && met.until == error.until
+        ? met
+        : { since, withheld: true, until: error.until },
+      ...met?.withheld
+        ? {}
+        : { log: `${error.message}; its texts wait until it lifts` },
     }
   }
+  // A provider failure after a budget wait starts its own outage clock.
+  if (met?.withheld) met = null
   if (!(error instanceof Unanswered)) {
     let { outage, fresh } = failing(met, now, { cause: String(error) })
     return fresh ? { outage, report: error } : { outage }

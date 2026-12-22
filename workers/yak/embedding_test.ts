@@ -2,9 +2,10 @@
 // over them (embedding.ts, T-59101): `.near` in a query, and words through the
 // meaning it lends its host, which memory recall asks.
 import { whole } from '@yaks/query'
-import { test, until } from '@yaks/testing'
+import { clock, test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { hashEmbedder, pack, TABLE, unit, Withheld } from '@yaks/embedding'
+import { mint } from '@yaks/graph'
 import { ModelError } from '@yaks/model'
 import { driver } from '@yaks/durable-object'
 import { col, select, table, val } from '@yaks/sql'
@@ -12,7 +13,11 @@ import { doorOf } from '@yaks/platform/door'
 import { refused } from '@yaks/workerd/defects'
 import { Store } from './graph.ts'
 import { KERNEL, metaOf } from '@yaks/platform/meta'
+import { platform } from './directory-rows-probe.ts'
+import { stamp } from './directory.ts'
+import { embeddings } from './metered.ts'
 import { state } from './testing.ts'
+import { modelPage } from '../../packages/workers-ai/testing.ts'
 import { DIM, embedder, SPACE, withheld } from './embedding.ts'
 
 // Workers AI, stood in for by word buckets: texts sharing words are near.
@@ -106,25 +111,52 @@ test('deployment of vectors in another space re-embeds them all', async () => {
   assertEquals(spaces(), [{ model: SPACE }])
 })
 
-test("a space's spent budget withholds its vectors, asked once, as a refusal", async () => {
+let { env, dir } = platform('embedding budget')
+let time = clock(Date.parse('2026-12-20T00:00:00Z'))
+let renewal = Date.parse('2027-01-01T00:00:00Z')
+let eid = mint()
+await stamp(env, {
+  entities: [{
+    entity: { eid },
+    space: { slug: 'spent', store: 'spent' },
+    budget: { dollars: 0.2 },
+    starter: { dollars: 0 },
+    meter: { month: '2026-12', models: 0.2 },
+  }],
+})
+
+test("a space's spent budget refuses embeddings before submission and renews", async () => {
   let asked = 0
-  let spent = embedder({
-    AI: withheld({
-      run: () => {
+  let bind = {
+    ...env,
+    CLOCK: { ...time, pause: () => Promise.resolve() },
+    MODEL_FETCH: () => Promise.resolve(modelPage(0.15, 0, 8192)),
+    AI: {
+      ...AI,
+      run: (model: string, input: unknown) => {
         asked++
-        return Promise.reject(new ModelError('limit', 'the budget is spent'))
+        return AI.run(model, input).then((answer) => ({
+          ...answer,
+          usage: { prompt_tokens: 3, completion_tokens: 0 },
+        }))
       },
-    }),
+    },
+  }
+  let model = embedder({
+    ...bind,
+    AI: withheld(embeddings(bind, () => dir.at(eid)), time.now),
   })!
-  let error = await Promise.resolve().then(() => spent.embed('a text'))
-    .catch((e: Error) => e)
+  let error = await Promise.resolve(model.embed('a text')).catch((e) => e)
   assertEquals(
-    [
-      error instanceof Withheld,
-      (error as Error).message,
-      asked,
-      refused(error),
-    ],
-    [true, 'the budget is spent', 1, true],
+    [error instanceof Withheld, error.until, refused(error), asked],
+    [true, renewal, true, 0],
   )
+  await time.advance(renewal - time.now())
+  assertEquals([(await model.embed('a text')).length, asked], [DIM, 1])
+})
+
+test('a provider limit is not a space budget refusal', async () => {
+  let limit = new ModelError('limit', 'provider credits ran out')
+  let ai = withheld({ run: () => Promise.reject(limit) })
+  assertEquals(await ai.run().catch((error) => error === limit), true)
 })
