@@ -49,7 +49,8 @@ export let NONE =
 export let GONE =
   "The yaks.app extension's side panel closed before it answered. Ask the person to open it again."
 
-let CLOSED = 'The page that sent this message is no longer connected.'
+/** What the model reads when the page that sent the turn has gone. */
+export let CLOSED = 'The page that sent this message is no longer connected.'
 
 let refuse = (message: string) => new CallError('browser', message)
 
@@ -84,6 +85,13 @@ export let browsers = <S extends Socket>(
   let arriving = new Set<
     { person: string; screen: string; found: (ws?: S) => void }
   >()
+  // Screens whose page lent them and has since closed: a call asked of one
+  // is refused at once rather than waiting out ARRIVE for a page that left.
+  let left = new Set<string>()
+  let leave = (key: string) => {
+    left.add(key)
+    if (left.size > 1000) left.delete(left.values().next().value!)
+  }
   let arrival = (person: string, screen: string) =>
     new Promise<S | undefined>((ok) => {
       let waiter = {
@@ -122,7 +130,9 @@ export let browsers = <S extends Socket>(
   ): Promise<Said> => {
     let unavailable = screen ? CLOSED : NONE
     let newest = lentBy(person, screen) ??
-      (screen ? await arrival(person, screen) : undefined)
+      (screen && !left.has(person + ' ' + screen)
+        ? await arrival(person, screen)
+        : undefined)
     if (!newest || !await seated(lentOf(newest)!)) throw refuse(unavailable)
     return await new Promise<Said>((ok, no) => {
       let ws = lentBy(person, screen)
@@ -161,6 +171,8 @@ export let browsers = <S extends Socket>(
     return true
   }
   let gone = (ws: S) => {
+    let held = lentOf(ws)
+    if (held?.screen) leave(held.person + ' ' + held.screen)
     for (let p of [...pending.values()]) {
       if (p.ws == ws) p.fail(refuse(p.screen ? CLOSED : GONE))
     }
@@ -170,6 +182,7 @@ export let browsers = <S extends Socket>(
   let lent = (ws: S) => {
     let held = lentOf(ws)
     if (!held?.screen) return
+    left.delete(held.person + ' ' + held.screen)
     for (let w of [...arriving]) {
       if (w.person == held.person && w.screen == held.screen) w.found(ws)
     }
@@ -251,21 +264,35 @@ export let browserTools = (
   told: (said: Said, ctx?: ToolContext) => Promise<Told>,
   turn?: Turn | null,
 ): Tool[] => {
-  let screen = turn?.person == person &&
+  let sent = turn?.person == person &&
       (turn.channel == 'chat' || turn.channel == 'voice')
-    ? screenOf(turn.context?.screen)?.id
+    ? screenOf(turn.context?.screen)
     : undefined
+  // A page that has gone still left the outline it sent with the turn:
+  // reading the whole page answers with that, saying it is no longer live.
+  let kept = (tool: string, args: Record<string, unknown>, e: unknown) =>
+    sent?.summary && tool == 'screen_read' && !args.ref &&
+      e instanceof CallError && e.message == CLOSED
+      ? `${CLOSED} Its outline when the message was sent: ${sent.summary}`
+      : undefined
   let bind = (tools: BrowserTool[], id?: string) =>
     tools.map((t) => ({
       ...t,
       run: async (args: Record<string, unknown>, ctx?: ToolContext) => {
-        let said = await lent.ask(person, t.name, args, id)
+        let said: Said
+        try {
+          said = await lent.ask(person, t.name, args, id)
+        } catch (e) {
+          let text = id && kept(t.name, args, e)
+          if (!text) throw e
+          said = { id: crypto.randomUUID(), text }
+        }
         if (said.error) throw refuse(said.error)
         return told(said, ctx)
       },
     }))
   return [
-    ...screen ? bind(screenTools, screen) : [],
+    ...sent ? bind(screenTools, sent.id) : [],
     ...lent.lends(person) ? bind(TOOLS) : [],
   ]
 }

@@ -9,6 +9,7 @@ import {
   ARRIVE,
   browsers,
   browserTools,
+  CLOSED,
   GONE,
   type Lent,
   NONE,
@@ -79,9 +80,13 @@ test('a screen call stays with the sending page even when the person opens anoth
   tab.heard(page, answer({ id: call.id, text: 'a watch' }))
   assertEquals(await asked, 'a watch')
   open.shift()
-  let closed = assertRejects(async () => await read.run({}), CallError)
+  // Once the page has gone, a whole read answers with the outline it sent.
+  let outline = read.run({})
   await time.advance(ARRIVE)
-  await closed
+  assertEquals(
+    await outline,
+    `${CLOSED} Its outline when the message was sent: ${screen.summary}`,
+  )
   await assertRejects(() => tab.ask(ADA, 'browser_text', {}), CallError)
   assertEquals([next.sent, other.sent], [[], []])
 })
@@ -151,4 +156,38 @@ test('a screen call waits for its page to say it lends the screen', async () => 
   await time.advance(ARRIVE)
   let refused = await assertRejects(() => late)
   assertEquals(refused instanceof CallError, true)
+})
+
+test('a screen whose page lent it and closed is refused at once', async () => {
+  let screen = crypto.randomUUID()
+  let page = socket({ ...lent, screen })
+  open.splice(0, open.length, page)
+  open.shift()
+  tab.gone(page)
+  let refused = await assertRejects(() =>
+    tab.ask(ADA, 'screen_read', {}, screen)
+  )
+  assertEquals((refused as Error).message, CLOSED)
+})
+
+test('reading a page that has gone answers with the outline its turn sent', async () => {
+  let screen = { id: crypto.randomUUID(), summary: 'Taxes: 2026 levy table' }
+  let page = socket({ ...lent, screen: screen.id })
+  open.splice(0, open.length, page)
+  open.shift()
+  tab.gone(page)
+  let tools = browserTools(ADA, tab, (a) => Promise.resolve(a.text!), {
+    channel: 'chat',
+    person: ADA,
+    context: { screen },
+  })
+  let read = tools.find((t) => t.name == 'screen_read')!
+  assertEquals(
+    await read.run({}),
+    `${CLOSED} Its outline when the message was sent: ${screen.summary}`,
+  )
+  // One part, or a picture, can't come from the outline.
+  await assertRejects(async () => await read.run({ ref: 'levy' }), CallError)
+  let shot = tools.find((t) => t.name == 'screen_screenshot')!
+  await assertRejects(async () => await shot.run({}), CallError)
 })
