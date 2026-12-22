@@ -79,6 +79,8 @@ export type VoiceLine = {
   app?: string
   /** the Operator's voice says it, not the person */
   said?: boolean
+  /** where it starts on the call's timeline, in milliseconds */
+  start?: number
 }
 export type Hearing = VoiceLine & { task: string; text: string }
 

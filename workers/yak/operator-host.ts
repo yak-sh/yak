@@ -2090,7 +2090,7 @@ let captionEid = (w: Watch, line: string) =>
   derivedEid(`operator-hearing|${w.opened}|${line}`)
 
 let captionFrame = (w: Watch, c: Hearing) => {
-  let { line, task, call, via, app, said, text } = c
+  let { line, task, call, via, app, said, start, text } = c
   let entity = captionEid(w, line)
   let old = w.captions.get(line)
   let seq = (old?.seq ?? -1) + 1
@@ -2115,6 +2115,7 @@ let captionFrame = (w: Watch, c: Hearing) => {
         via,
         app,
         ...said ? { said } : {},
+        ...start == null ? {} : { start },
         text: '',
       },
     }

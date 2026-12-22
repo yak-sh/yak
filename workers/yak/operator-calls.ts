@@ -478,7 +478,7 @@ export type Talking = Around & {
   hearing?: Talked['hearing']
   /** the model's words so far in the line it is saying, `key` the line's,
    * which its kept line (`note`) is given too */
-  saying?: (text: string, key: string) => void
+  saying?: (text: string, key: string, start?: number) => void
   /** that someone asked for notes of the call (`TAKE_NOTES`), kept so they
    * are written once it ends */
   notes?: () => Promise<void>
@@ -1099,11 +1099,11 @@ export let talking = (o: Talking): Call => {
   // them plays: each part once what reached the line before it has played.
   let says = 0, saying: string | undefined
   let captions: (() => void)[] = []
-  let caption = (text: string) => {
+  let caption = (text: string, start?: number) => {
     if (!o.saying) return
     let key = saying ??= `said ${++says}`
     let show = () => {
-      if (!settled.has(key)) o.saying!(text, key)
+      if (!settled.has(key)) o.saying!(text, key, start)
     }
     let wait = c.ends() - time.now()
     if (wait > 0) captions.push(time.after(wait, show))
@@ -1213,7 +1213,8 @@ export let talking = (o: Talking): Call => {
       activity('working')
     },
     hearing: o.hearing &&
-      ((text, key) => o.hearing!(text && who ? `${who}: ${text}` : text, key)),
+      ((text, key, start) =>
+        o.hearing!(text && who ? `${who}: ${text}` : text, key, start)),
     heard: (text, key, parts) => {
       latest = text
       line(who ? `${who}: ${text}` : text, false, key, parts)
@@ -1579,7 +1580,12 @@ export let calling = async (
   let notify = operator.hearing?.({ person: ticket.person }, space)
   // A line being said, the caller's or (`said`) its voice's, captioned in
   // their conversation until it is kept.
-  let hearing = (text: string, key?: string, said = false) => {
+  let hearing = (
+    text: string,
+    key?: string,
+    start?: number,
+    said = false,
+  ) => {
     if (!notify) return
     let line = captions.get(key)
     if (!text.trim()) {
@@ -1592,6 +1598,7 @@ export let calling = async (
         via: ticket.via,
         app: ticket.browser?.app,
         ...said ? { said } : {},
+        ...start == null ? {} : { start },
       }
       captions.set(key, line)
     }
@@ -1784,7 +1791,7 @@ export let calling = async (
         ask: asking(CALL_MODELS[0], ticket.call),
         note: transcribed,
         hearing,
-        saying: (text, key) => hearing(text, key, true),
+        saying: (text, key, start) => hearing(text, key, start, true),
         notes: () => keeping('', { notes: true }),
         tools: own,
         talk,

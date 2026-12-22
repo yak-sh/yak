@@ -1,4 +1,4 @@
-import { BROWSER_VOICE, transcribed } from './operator-voice.ts'
+import { BROWSER_VOICE, transcribed, turns } from './operator-voice.ts'
 // How the Operator's chat draws a conversation's lines. A line is drawn by
 // @yaks/session's conversation (`kinds`: a person's words, a reply, a tool
 // call, a failure, a stop); what only the Operator's rows say is drawn here,
@@ -229,18 +229,21 @@ export let input = (b: Bundle, body: string, kept?: Kept, room?: string) => {
   let shown = kept && !kept.local ? linked(kept.message, held) : held
   let words = said && (sourceOf(b) != null || said != unsaid(held))
   let marks = words ? shown.filter(paged) : []
+  let came = via(b, room)
   return h(
     Fragment,
     null,
     words
       ? yours(
         said,
-        h(
-          Fragment,
-          null,
-          via(b, room),
-          ...marks.map((f, i) => h(Filed, { key: i, ...f })),
-        ),
+        came || marks.length
+          ? h(
+            Fragment,
+            null,
+            came,
+            ...marks.map((f, i) => h(Filed, { key: i, ...f })),
+          )
+          : undefined,
       )
       : null,
     files(shown.filter((f) => !marks.includes(f)), 'end'),
@@ -950,10 +953,16 @@ let drawing = (
     })
   }
   let calls = new Set(entries.map((b) => b.entity.eid))
-  let inside = asked(entries)
+  // Each side's words on a call are drawn a turn at a time. A turn's line
+  // reads and stands for every line said in it.
+  let rowsOf = new Map(entries.map((b) => [b.entity.eid, b]))
+  let { entries: talked, of: turnOf } = turns(entries)
+  let saidIn = (id: string) => turnOf.get(id) ?? [id]
+  let linesOf = (id: string) => saidIn(id).map((eid) => rowsOf.get(eid)!)
+  let inside = asked(talked)
   let folds = new Map<string, Fold>()
   let drawn: (Line | Fold)[] = []
-  let byId = new Map(entries.map((b) => [b.entity.eid, b]))
+  let byId = new Map(talked.map((b) => [b.entity.eid, b]))
   // The card carries the full report. Its receipts stay in the model's
   // history, but do not become replies where the card already shows them.
   let reports = new Map(
@@ -964,7 +973,7 @@ let drawing = (
     ),
   )
   let echoes = new Map<string, Set<string>>()
-  for (let { entry: b, result, working } of joined(entries)) {
+  for (let { entry: b, result, working } of joined(talked)) {
     let id = b.entity.eid
     let body = String(comp(b, 'content')?.body ?? '')
     let helping = b.call && helpers.some((one) => one.call == id)
@@ -984,7 +993,8 @@ let drawing = (
         id,
         uses: told.get(id)?.uses ?? (b.call
           ? [...helping ? before : [], id, ...result ? [result.entity.eid] : []]
-          : [id]),
+          : saidIn(id)),
+        ...turnOf.has(id) ? { of: saidIn(id), text: spoken(b, body) } : {},
         ...saying,
       }]
       : []
@@ -993,7 +1003,7 @@ let drawing = (
         chat?.[id] && (l.is == 'theirs' || l.is == null || chat[id].work)
           ? { ...l, chat: chat[id] }
           : l,
-        result ? [b, result] : [b],
+        result ? [b, result] : linesOf(id),
       )
     )
     // A room the words came from, as one line of its own just before them.
@@ -1024,8 +1034,8 @@ let drawing = (
         { b, said: spoken(b, body) }
       fold = {
         ...by,
-        of: [...new Set([by.b.entity.eid, id])],
-        uses: [...new Set([by.b.entity.eid, id])],
+        of: [...new Set([...saidIn(by.b.entity.eid), id])],
+        uses: [...new Set([...saidIn(by.b.entity.eid), id])],
         nodes: [],
       }
       folds.set(at, fold)
@@ -1064,7 +1074,7 @@ let drawing = (
             node: h(Called, l),
             text: l.said,
             is: 'theirs',
-          }, [l.b])
+          }, linesOf(l.b.entity.eid))
           : l
       ),
       // A helper no step of these started (one given a task) closes the

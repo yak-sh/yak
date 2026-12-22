@@ -1,7 +1,13 @@
 // The browser's line to the Operator's call, at the same PCM rate as speech.
-import type { Bundle } from '@yaks/graph/bundle'
+import type { Bundle, Comp } from '@yaks/graph/bundle'
 import type { Line } from '@yaks/phone'
-import { base64, spokenProse, unbase64 } from '@yaks/speech'
+import {
+  base64,
+  type Fragment,
+  goesOn,
+  spokenProse,
+  unbase64,
+} from '@yaks/speech'
 import { SLUG } from './names.ts'
 import { type PageContext, pageContext } from './operator-panel.ts'
 import { cameBy } from './operator-source.ts'
@@ -19,6 +25,67 @@ export let transcribed = (entry: Bundle, text: string, channel?: unknown) => {
   return entry.operator_call || via == 'voice' || via == BROWSER_VOICE
     ? spokenProse(text)
     : text
+}
+
+// The pieces a line said aloud on a call came in, where their times say when.
+// A line that names its speaker, as a voice room's do, is more than its
+// pieces: the timeline does not say who spoke, so it stays a line.
+let pieces = (b: Bundle): Fragment[] | undefined => {
+  let called = b.operator_call as Comp | undefined
+  let parts = called?.parts as Fragment[] | undefined
+  if (!parts?.length || parts[0].start == null) return
+  let body = String((b.content as Comp | undefined)?.body ?? '')
+  return spokenProse(body) == spokenProse(joined(parts)) ? parts : undefined
+}
+
+let joined = (parts: Fragment[]) => parts.map((p) => p.text).join('')
+
+/** `entries` with each side's lines of a call joined into the turns they
+ * were said in (@yaks/speech `goesOn`), each turn where its first line was,
+ * so one side's words keep growing in one place while the other talks. `of`
+ * is the lines of each turn of several, by its first. */
+export let turns = (
+  entries: Bundle[],
+): { entries: Bundle[]; of: Map<string, string[]> } => {
+  let out: Bundle[] = []
+  let of = new Map<string, string[]>()
+  // Each side's newest turn, by where it stands in `out`.
+  let open = new Map<string, { at: number; parts: Fragment[] }>()
+  for (let b of entries) {
+    let parts = pieces(b)
+    if (!parts) {
+      out.push(b)
+      continue
+    }
+    let called = b.operator_call as Comp
+    let side = `${called.call}|${!!called.said}`
+    let turn = open.get(side)
+    let first = turn && out[turn.at]
+    if (
+      !turn || !first || !goesOn(turn.parts, parts) ||
+      !first.archived != !b.archived
+    ) {
+      open.set(side, { at: out.length, parts })
+      out.push(b)
+      continue
+    }
+    // A model's next response can open on a word with no space before it.
+    let [head, ...rest] = parts
+    let apart = /^\p{Lu}/u.test(head.text)
+    turn.parts = [
+      ...turn.parts,
+      apart ? { ...head, text: ' ' + head.text } : head,
+      ...rest,
+    ]
+    let eid = first.entity.eid
+    of.set(eid, [...of.get(eid) ?? [eid], b.entity.eid])
+    out[turn.at] = {
+      ...first,
+      content: { ...first.content as Comp, body: joined(turn.parts) },
+      operator_call: { ...first.operator_call as Comp, parts: turn.parts },
+    }
+  }
+  return { entries: out, of }
 }
 
 /** The app beside the chat changed while the same call was open. */

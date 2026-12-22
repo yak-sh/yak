@@ -7,7 +7,7 @@ import { createElement as h } from 'react'
 import { line } from '@yaks/query'
 import { type AppView, covering } from './operator-reply-view.ts'
 import type { Hearing } from './operator-talk.ts'
-import { BROWSER_VOICE } from './operator-voice.ts'
+import { BROWSER_VOICE, turns } from './operator-voice.ts'
 import { chatApp, type ChatMark, replyPreview } from './operator-replies.ts'
 import type { ReplyReference } from './entry-actions.ts'
 import type { MarkedApp } from './routes.ts'
@@ -321,21 +321,42 @@ export let mountTalk = (
   // The files each of those is drawn with from what the page holds.
   let shownFiles: Record<string, Kept> = {}
   let captions: Hearing[] = []
+  let idsOf = (lines: Held['lines']) =>
+    new Set(lines.flatMap((l) => [l.id, ...l.of ?? []]))
+  // Whether the caption `line` goes on with the turn the line `l` draws.
+  let continued = (l: Held['lines'][number], line: string) =>
+    !!l.uses && [
+      ...turns([...l.uses, line].flatMap((eid) => front.ent(eid) ?? [])).of
+        .values(),
+    ].some((of) => of.includes(line))
   let sending = (talk: Held): Held => {
-    let ids = new Set(talk.lines.map((l) => l.id))
+    let ids = idsOf(talk.lines)
     going = going.filter((line) => !ids.has(line.id))
-    let hearing = captions.filter((c) =>
-      c.task == talk.task && !ids.has(c.line)
-    )
-      .map((c) => ({
-        id: c.line,
-        uses: [c.line],
-        ...c.app ? { chat: { app: c.app } } : {},
-      }))
-    if (!going.length && !hearing.length) return talk
+    let lines = [...talk.lines]
+    let hearing: Held['lines'] = []
+    for (let c of captions) {
+      if (c.task != talk.task || ids.has(c.line)) continue
+      let at = c.start == null
+        ? -1
+        : lines.findLastIndex((l) => continued(l, c.line))
+      if (at < 0) {
+        hearing.push({
+          id: c.line,
+          uses: [c.line],
+          ...c.app ? { chat: { app: c.app } } : {},
+        })
+        continue
+      }
+      let turn = lines[at]
+      lines[at] = {
+        ...turn,
+        uses: [...turn.uses!, c.line],
+        of: [...turn.of ?? [turn.id], c.line],
+      }
+    }
     return {
       ...talk,
-      lines: [...talk.lines, ...going, ...hearing],
+      lines: [...lines, ...going, ...hearing],
       ...talk.now || !going.length ? {} : { now: 'Sending…', pending: true },
     }
   }
@@ -683,7 +704,11 @@ export let mountTalk = (
         next.every((c) => was.get(c.line) == c.text)
       ) return
       captions = next
-      let lines = new Set(held.lines.map((l) => l.id))
+      let lines = idsOf(held.lines)
+      let timed = (c: Hearing) =>
+        c.start == null
+          ? {}
+          : { parts: [{ text: c.text, start: c.start, end: c.start }] }
       put(
         next.filter((c) => !lines.has(c.line) && was.get(c.line) != c.text).map(
           (c) => ({
@@ -697,11 +722,17 @@ export let mountTalk = (
                   via: c.via,
                   app: c.app,
                   said: true,
+                  ...timed(c),
                 },
               }
               : {
                 notice: {},
-                operator_call: { call: c.call, via: c.via, app: c.app },
+                operator_call: {
+                  call: c.call,
+                  via: c.via,
+                  app: c.app,
+                  ...timed(c),
+                },
               },
             channel: { name: c.via == BROWSER_VOICE ? BROWSER_VOICE : 'voice' },
             content: { body: c.text },

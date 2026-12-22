@@ -32,6 +32,11 @@
           "type": "boolean",
           "description": "The Operator's voice says it, not the person."
         },
+        "start": {
+          "$id": "urn:uuid:ecf331f7-6944-48bd-b015-e4b275acc4ba",
+          "type": "integer",
+          "description": "Where the utterance starts on the call's timeline, in milliseconds, where the talking model says: the page draws it in the turn it goes on with."
+        },
         "text": {
           "$id": "urn:uuid:ba9a5b0e-32e3-4d6e-b192-ba90951c8580",
           "type": "string"

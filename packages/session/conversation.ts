@@ -239,7 +239,12 @@ export let reply = (text: string): ReactElement =>
 /** A person's words, on their side, in Markdown as a reply is. `mark` sits
  * before them: how they came. */
 export let yours = (text: string, mark?: Node): ReactElement =>
-  h(Transcript.Bubble, {}, mark ?? null, markdown(text))
+  h(
+    Transcript.Bubble,
+    { mod: mark ? 'marked' : undefined },
+    mark ?? null,
+    markdown(text),
+  )
 
 /** A file as a line names it: its name, and its media type where known. */
 export type Sent = { name: string; mime?: string }

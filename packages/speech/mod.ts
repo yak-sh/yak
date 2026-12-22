@@ -89,12 +89,26 @@ export let paced = ({ min, max }: Speeds, speed = 1): number =>
   Math.min(max, Math.max(min, speed))
 
 /** A spoken line as prose. Apply after assembling transcript fragments,
- * which can split words and directions as well as sentences. */
+ * which can split words and directions as well as sentences. A model that
+ * settles a sentence late sends its full stop or comma with the next words
+ * (`it`, ` .It's`), so each goes back to the word before it; one that opens
+ * a line belongs to words of another. A name such as .NET or .env stays.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * equal(spokenProse(" report it .It's not moving ,just"), "report it. It's not moving, just")
+ * equal(spokenProse(' .Meter'), 'Meter')
+ * equal(spokenProse('It runs on .NET and reads .env'), 'It runs on .NET and reads .env')
+ * ```
+ */
 export let spokenProse = (text: string): string =>
   text.replace(
     /(?:[ \t]*\[[^[\]\r\n]+\])+[ \t]*([,.;:!?])?/g,
     (_, punctuation) => punctuation ?? ' ',
-  ).replace(/((?:[\p{L}\p{N}]{2}\.|[!?])["”’]?)(?=\p{Lu})/gu, '$1 ').trim()
+  ).replace(/^\s*(?:,|\.(?=\s|\p{Lu}(?!\p{Lu})))\s*/u, '')
+    .replace(/[ \t]+,[ \t]*/g, ', ')
+    .replace(/[ \t]+\.(?:[ \t]+|$|(?=\p{Lu}(?!\p{Lu})))/gu, '. ')
+    .replace(/((?:[\p{L}\p{N}]{2}\.|[!?])["”’]?)(?=\p{Lu})/gu, '$1 ').trim()
 
 /** A request as a provider words it: the path under its API, and the rest. */
 export type Asked = { path: string; init: RequestInit }
@@ -229,6 +243,28 @@ export type Said = {
  * from its start, where the provider says. A later display regroups a
  * line's pieces from these. */
 export type Fragment = { text: string; start?: number; end?: number }
+
+// The milliseconds a speaker is quiet before what they say next is another
+// turn. A line ends sooner, at a breath or as work is handed over.
+let TURN = 2000
+
+/** Whether a speaker's line `next` goes on with the turn their line `last`
+ * was in, by where their pieces fall on the call's timeline. What the other
+ * side says meanwhile ends no turn: on a duplex call both talk at once.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let last = [{ text: 'used to', start: 80400, end: 81000 }]
+ * equal(goesOn(last, [{ text: ' Meter', start: 82600, end: 83000 }]), true)
+ * equal(goesOn(last, [{ text: ' Okay', start: 99200, end: 99600 }]), false)
+ * equal(goesOn([{ text: 'Hi' }], [{ text: ' there' }]), false)
+ * ```
+ */
+export let goesOn = (last: Fragment[], next: Fragment[]): boolean => {
+  let from = last[0]?.start, end = last.at(-1)?.end, start = next[0]?.start
+  return from != null && end != null && start != null && start >= from &&
+    start - end <= TURN
+}
 
 /** How readily a duplex model starts a reply at a pause: `low` gives the
  * caller more time, `high` answers sooner. */
@@ -1122,14 +1158,16 @@ export type Talked = {
   /** the caller stopped talking, `ago` seconds before now (none: now); the
    * model's answer is on its way */
   stopped?: (ago?: number) => void
-  /** the caller's words so far in one utterance, empty if discarded */
-  hearing?: (text: string, key?: string) => void
+  /** the caller's words so far in one utterance, empty if discarded, and
+   * where it starts on the stream's timeline, where the provider says */
+  hearing?: (text: string, key?: string, start?: number) => void
   /** what the caller said, once heard */
   heard?: (text: string, key?: string, parts?: Fragment[]) => void
   /** audio to play to the caller */
   audio: (bytes: Uint8Array) => void
-  /** the model's words so far in one line, as they come */
-  saying?: (text: string) => void
+  /** the model's words so far in one line, as they come, and where it
+   * starts, as `hearing` has it */
+  saying?: (text: string, start?: number) => void
   /** what the model said, once said */
   said?: (text: string, parts?: Fragment[]) => void
   /** a tool the model asked for, answered with its output */
@@ -1956,7 +1994,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       if (x.hearing) {
         hearing += x.hearing
         heardParts.push(part(x.hearing, x.at))
-        o.told.hearing?.(hearing)
+        o.told.hearing?.(hearing, undefined, heardParts[0].start)
         heardPause()
         if (spoke && !interrupted && meant(hearing) >= OVER) {
           interrupted = true
@@ -1966,7 +2004,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       if (x.saying) {
         saying += x.saying
         saidParts.push(part(x.saying, x.at))
-        o.told.saying?.(saying)
+        o.told.saying?.(saying, saidParts[0].start)
         spokenPause()
       }
       if (x.input) took(x.input)

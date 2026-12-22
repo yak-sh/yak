@@ -297,6 +297,58 @@ test('recognized voice text updates one caller bubble and the final line takes i
   equal(p.box.querySelector('#row-voice-input') === provisional, true)
 })
 
+test('words that go on with a turn grow its bubble while the Operator talks, and stay in it once kept', () => {
+  using p = page([asked])
+  let spoke = (
+    eid: string,
+    seq: number,
+    text: string,
+    start: number,
+    said = false,
+  ) =>
+    entry(eid, seq, {
+      operator_call: {
+        call: 'voice',
+        via: 'browser',
+        parts: [{ text, start, end: start + 500 }],
+        ...said ? { said } : {},
+      },
+      content: { body: text.trim() },
+      ...said ? {} : { channel: { name: 'browser' } },
+      notice: said ? { own: true } : {},
+    })
+  let first = spoke('turn', 2, ' Move my booking', 1000)
+  let over = spoke('over', 3, ' Sure.', 1400, true)
+  let rest = spoke('rest', 4, ' to Friday', 3000)
+  p.talk.heard(frame('task-1', [asked, first, over], names, 1).operator)
+  let bubbles = () =>
+    [...p.box.querySelectorAll('.Transcript_Bubble')].map((b) => b.textContent)
+      .slice(1)
+  let row = p.box.querySelector('#row-turn')
+  equal(bubbles(), ['Move my booking'])
+  let caption = {
+    line: 'rest',
+    task: 'task-1',
+    call: 'voice',
+    via: 'browser',
+    start: 3000,
+  }
+  p.talk.hearing([{ ...caption, text: ' to' }])
+  equal(bubbles(), ['Move my booking to'])
+  p.talk.hearing([{ ...caption, text: ' to Friday' }])
+  equal(bubbles(), ['Move my booking to Friday'])
+  p.talk.heard({
+    ...frame('task-1', [asked, first, over, rest], names, 3).operator,
+    caption: 'rest',
+  })
+  p.talk.hearing([])
+  equal(bubbles(), ['Move my booking to Friday'])
+  equal(p.box.querySelector('#row-turn') === row, true)
+  // Words after a long quiet are another turn.
+  p.talk.hearing([{ ...caption, line: 'later', start: 9000, text: 'Thanks' }])
+  equal(bubbles(), ['Move my booking to Friday', 'Thanks'])
+})
+
 test('the activity fold shows a tool in flight and stays open when the result arrives', () => {
   using p = page([asked, call, result])
   let again = entry('again', 4, {

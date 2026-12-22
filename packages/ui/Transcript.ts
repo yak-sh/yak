@@ -459,7 +459,7 @@ export let specimens = (): Specimen[] => [
           { mod: 'hidden' },
           h(
             Transcript.Bubble,
-            {},
+            { mod: 'marked' },
             h(Transcript.Via, {}, 'By email'),
             'Earlier words',
           ),
@@ -470,6 +470,32 @@ export let specimens = (): Specimen[] => [
         Transcript.Activity,
         {},
         h(Transcript.Status, { role: 'status' }, 'Working'),
+      ),
+    ),
+  ],
+  [
+    'Transcript, said by voice',
+    h(
+      Transcript,
+      {},
+      h(
+        Transcript.Lines,
+        {},
+        ...[
+          'Okay',
+          'It looks like something is wrong with the voice meter. It is not moving when I talk, which it used to.',
+        ].map((said) =>
+          h(
+            Transcript.Entry,
+            { key: said, mod: 'theirs' },
+            h(
+              Transcript.Bubble,
+              { mod: 'marked' },
+              h(ChannelBadge, { of: mic, label: 'By voice in chat' }),
+              h('div', {}, said),
+            ),
+          )
+        ),
       ),
     ),
   ],
@@ -486,7 +512,7 @@ export let specimens = (): Specimen[] => [
           { mod: 'theirs' },
           h(
             Transcript.Bubble,
-            {},
+            { mod: 'marked' },
             h(ChannelBadge, { of: mic, label: 'By voice in chat' }),
             h(PageMark, { page: 'Recipes', href: '#', src: PAGE }),
             'Why is this list cut off?',
