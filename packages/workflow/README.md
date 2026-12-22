@@ -1,63 +1,79 @@
 # @yaks/workflow
 
+Steps stored as rows, run in a write, after it commits or when a wake fires;
+workflows of steps, the cases moving through them, and which step made each row.
+
 A **step** is a rule stored as a row: `step{match, write, when}`. For each
-binding of its `match` (a [query](../query/README.md#multi-entity-matches)), it
-writes `write`, a list of bundles with its variables filled in. A **workflow**
-(`workflow{}` with a `doc{title, body}`) `contains` its steps. A **case**
-(`workflow_case{workflow, for}`) is one item moving through a workflow, and
-every row a step creates for a case carries `made{case, step, binding}`. The
-component is `workflow_case` because @yaks/trial declares `case`; it becomes
-`case` once two packages may declare one label.
+[binding](../graph/README.md#rules-over-more-than-one-entity) of its `match` (a
+[query](../query/README.md#multi-entity-matches)), it writes `write`, a list of
+[bundles](../graph/README.md#data-model) with its variables filled in. A
+**workflow** (`workflow{}` with a `doc{title, body}`) `contains` its steps. A
+**case** (`workflow_case{workflow, for}`) is one item moving through a workflow,
+and every row a step creates for a case carries `made{case, step, binding}`.
+
+This workflow has one step, which opens a shipment for each order:
+
+```ts
+import { edgeDoc, edgeKeywords, edges, link } from '@yaks/edge'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { rerun, workflowDoc, workflows } from '@yaks/workflow'
+
+let shop = {
+  $defs: {
+    order: { component: true },
+    shipment: { component: true, properties: { order: { type: 'string' } } },
+    contains: { component: true, edge: true },
+  },
+}
+let vocab = loadVocab([workflowDoc, edgeDoc, shop], [edgeKeywords])
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [edges(vocab), workflows()],
+})
+
+await g.apply([
+  { entity: { eid: 'flow' }, workflow: {} },
+  {
+    entity: { eid: 'ship' },
+    step: {
+      match: '$o .order',
+      write: [{ entity: { eid: '$s' }, shipment: { order: '$o' } }],
+      when: 'write',
+    },
+  },
+  link('flow', 'contains', 'ship'),
+])
+await g.apply([{ entity: { eid: 'o1' }, order: {} }])
+
+let [shipment] = await g.read('.shipment&?made')
+equal(shipment.shipment, { order: 'o1' })
+let made = shipment.made as { case: string; step: string }
+equal(made.step, 'ship')
+let [kase] = await g.read('.workflow_case')
+equal(kase.workflow_case, { workflow: 'flow', for: 'o1' })
+
+// Run the step again for that case, whatever it made before.
+await rerun(g, 'ship', [made.case])
+equal((await g.read('.shipment')).length, 2)
+```
 
 ```sh
 deno add jsr:@yaks/workflow
 ```
 
-| Import                   | Exports                                                                                                                                                                                         |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/workflow`         | `workflows`, `handlers`, `rerun`, `bindingKey`, `steps`, `Step`, `DEPTH`, `CASE`, `DUE`, `RUN`, `FIRE`; `fill`, `writes`; `feeds`, `needs`; `flow`, `open`, `named`; `outdated`; the vocabulary |
-| `@yaks/workflow/queue`   | `WorkQueue`, the live queue and history built from the UI kits                                                                                                                                  |
-| `@yaks/workflow/work`    | Task history queries and patches for claims, attempts, evidence, questions and handoffs                                                                                                         |
-| `@yaks/workflow/vocab`   | `workflowDoc`, `docs`, `description`                                                                                                                                                            |
-| `@yaks/workflow/graph`   | `plugins()`: the step runner                                                                                                                                                                    |
-| `@yaks/workflow/effects` | `effects(host)`: `step_run` and `step_fire`, the runs the step runner owes                                                                                                                      |
-| `@yaks/workflow/views`   | `inspectViews`, `tabs`, `destinations`: a workflow's page in browse, in a browser and a terminal                                                                                                |
-
-## Lookups by source
-
-Add `work_lookup{source, query, url}` to a queue task to name its next lookup.
-The source carries `doc{title}` and `work_source{url, agents}`. The queue lists
-open lookups by source and collects sources with `agents: false` under **Needs a
-person**. Agents can take work from a source with `agents: true` through that
-source's permitted access. Apps can supply additional lookup fields, such as
-dates or a collection number, through `WorkQueue`’s `lookupDetails`.
-
-Pass the app client’s `upload` to let a person drop or choose PDFs and images
-for a lookup. One submission saves a
-`work_attempt{task, source, scope, query,
-outcome}`, a
-`work_evidence{task, source, attachment, locator, url}` entry and a
-`work_review{attempt, evidence}` mark together. A single file uses `attachment`.
-A record spread across files has ordered
-`work_original{evidence, attachment,
-position}` links. Use `originalsQuery` and
-`originalsOf` to read both shapes. **Not found** keeps the displayed search
-scope and the optional note. The reviewer reads the marked attempt, cites the
-originals, and uses `reviewLookup` to open the next lookup or complete the lead.
-A `work_question{label}` on a task comment offers one labeled field for a
-specific missing answer. `recordLookup` still lets an agent save completed
-research directly.
-
-### Operator review
-
-`reviewStep(prompt, path)` builds a step for a workflow that reviews submitted
-lookups. Add the step to a `workflow{}` with a `contains` edge. The step writes
-one `work_review_handoff{attempt, prompt, path}` per submission, and the host's
-`work_review_send` effect sends it to the submitter's Operator conversation for
-that item. The prompt receives the attempt and evidence IDs, the files in their
-saved order, and `recordUrl` with the item's ID on the app-relative `path`. A
-failed handoff shows a retry on the item. Retrying uses the same attempt and
-conversation.
+| Import                   | Exports                                                                                                                                                                                                                             |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/workflow`         | `workflows`, `handlers`, `rerun`, `bindingKey`, `steps`, `Step`, `DEPTH`, `CASE`, `DUE`, `RUN`, `FIRE`; `fill`, `writes`; `feeds`, `needs`; `flow`, `open`, `named`; `outdated`; `reviewStep`; `workflowDoc`, `docs`, `description` |
+| `@yaks/workflow/queue`   | `WorkQueue`, the live queue and history built from the UI kits                                                                                                                                                                      |
+| `@yaks/workflow/work`    | task history queries and patches for claims, attempts, evidence, questions and handoffs                                                                                                                                             |
+| `@yaks/workflow/vocab`   | `workflowDoc`, `docs`, `description`                                                                                                                                                                                                |
+| `@yaks/workflow/graph`   | `plugins()`: the step runner                                                                                                                                                                                                        |
+| `@yaks/workflow/effects` | `effects(host)`: `step_run` and `step_fire`, the runs the step runner owes                                                                                                                                                          |
+| `@yaks/workflow/views`   | `inspectViews`, `tabs`, `destinations`: a workflow's page in browse, in a browser and a terminal                                                                                                                                    |
 
 ## A step
 
@@ -78,7 +94,19 @@ conversation.
 
 `fill(write, vars)` fills a template for one binding: a string `$name` the match
 bound is replaced by its value at any depth, and an entity eid `$name` it did
-not bind is a fresh entity, one per binding.
+not bind is a fresh entity, one per binding. `writes(write)` lists the
+components a template writes.
+
+```ts
+import { equal } from '@yaks/testing'
+import { fill, writes } from '@yaks/workflow'
+
+let write = [{ entity: { eid: '$s' }, shipment: { order: '$o' } }]
+let { bundles, fresh } = fill(write, { o: 'o1' }, () => 's1')
+equal(bundles, [{ entity: { eid: 's1' }, shipment: { order: 'o1' } }])
+equal(fresh, ['s1'])
+equal(writes(write), ['shipment'])
+```
 
 When it runs:
 
@@ -122,6 +150,19 @@ so an edit reruns only the steps that read what changed. It stamps
 `made{case, step, binding}` on each row it creates. A bare step writes no case
 and no `made`; like a declared rule, its own output must stop it matching.
 
+`bindingKey` is the same for the same match, whatever order a bracket's members
+come in:
+
+```ts
+import { equal } from '@yaks/testing'
+import { bindingKey } from '@yaks/workflow'
+
+let key = bindingKey({ entities: ['o1'], vars: {} })
+equal(key.length, 32)
+equal(bindingKey({ entities: ['o1'], vars: {} }), key)
+equal(bindingKey({ entities: ['o2'], vars: {} }) == key, false)
+```
+
 A firing is an item of its own. When a workflow's step runs because its wake
 fired, what it writes is for the case of that firing, recorded as @yaks/wake's
 `occurrence{wake, at}` in the same write, so a step that fires every morning
@@ -130,14 +171,37 @@ nothing records no occurrence and opens no case. A step that starts an agent run
 writes the rows any opener writes, such as a native session and its first entry
 (@yaks/harness), and they are stamped `made` like anything else it creates.
 
-## The map
+`workflows(report?)` is the plugin that runs steps in each write, and
+`handlers(vocab)` is the code of `step_run` and `step_fire`, which a process
+working the effect pool registers. `steps(tx)` reads the steps a graph holds.
 
-`feeds(steps, vocab?)` says which step feeds which, computed from the steps so
-it cannot drift: one feeds another when it writes a component the other's match
-needs present, or one a reference the match follows points at, or when the
-other's match names it by eid. A step's `requires` (the steps it waits for) adds
-an order the data does not show. `needs(match, vocab?)` is the half that reads a
-match.
+## Which step feeds which
+
+`feeds(steps, vocab?)` says which step feeds which, computed from the steps, so
+it can't disagree with what runs: one feeds another when it writes a component
+the other's match needs present, or one a reference the match follows points at,
+or when the other's match names it by eid. A step's `requires` (the steps it
+waits for) adds an order the data does not show. `needs(match, vocab?)` is the
+half that reads a match.
+
+```ts
+import { equal } from '@yaks/testing'
+import { feeds, needs } from '@yaks/workflow'
+
+let open = {
+  eid: 'open',
+  match: '$o .order',
+  write: [{ entity: { eid: '$s' }, shipment: { order: '$o' } }],
+}
+let send = { eid: 'send', match: '$s .shipment', write: [] }
+let bill = { eid: 'bill', match: '$b .billed', write: [], requires: ['send'] }
+
+equal(needs(send.match).comps, ['shipment'])
+equal(feeds([open, send, bill]), [
+  { from: 'open', to: 'send', by: 'data' },
+  { from: 'send', to: 'bill', by: 'requires' },
+])
+```
 
 ## Editing a step
 
@@ -145,7 +209,73 @@ Editing a step changes what happens next, never what was made.
 `outdated(graph, step)` answers the rows the step made before its last edit,
 read from the journal ([@yaks/journal](../journal)'s `_change` and `_tx`), with
 no fingerprint stored on them. `rerun(graph, step, cases)` runs the step again
-for the cases chosen, whatever it made for them before.
+for the cases chosen, whatever it made for them before, as the first example
+does.
+
+```ts
+import { edgeDoc, edgeKeywords, edges, link } from '@yaks/edge'
+import { graph } from '@yaks/graph'
+import { backed, ddl, journal, log } from '@yaks/journal'
+import { journalDoc } from '@yaks/journal/vocab'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { equal } from '@yaks/testing'
+import { loadVocab, metaDoc } from '@yaks/vocab'
+import { outdated, workflowDoc, workflows } from '@yaks/workflow'
+
+let shop = {
+  $defs: {
+    order: { component: true },
+    shipment: { component: true, properties: { order: { type: 'string' } } },
+    contains: { component: true, edge: true },
+  },
+}
+let vocab = loadVocab(
+  [workflowDoc, edgeDoc, journalDoc, metaDoc, shop],
+  [edgeKeywords],
+)
+let db = open(':memory:')
+let store = storage(db, vocab, { backed: backed(vocab) })
+store.install()
+for (let statement of ddl(vocab)) db.query(statement)
+// The journal names the components it records, as a host describes them.
+graph({ storage: store, vocab }).apply(
+  ['step', 'made'].map((name) => ({
+    entity: { eid: '$' + name },
+    _comp: { name },
+  })),
+  { trusted: true },
+)
+let g = graph({
+  storage: store,
+  vocab,
+  plugins: [
+    journal(log({ rows: (s) => db.query(s), vocab }), vocab),
+    edges(vocab),
+    workflows(),
+  ],
+})
+
+let write = [{ entity: { eid: '$s' }, shipment: { order: '$o' } }]
+await g.apply([
+  { entity: { eid: 'flow' }, workflow: {} },
+  {
+    entity: { eid: 'ship' },
+    step: { match: '$o .order', write, when: 'write' },
+  },
+  link('flow', 'contains', 'ship'),
+])
+await g.apply([{ entity: { eid: 'o1' }, order: {} }])
+let [shipment] = await g.read('.shipment')
+equal(await outdated(g, 'ship'), [])
+
+await g.apply([{
+  entity: { eid: 'ship' },
+  step: { match: '$o .order, !held' },
+}])
+equal(await outdated(g, 'ship'), [shipment.entity.eid])
+db.close()
+```
 
 ## A workflow's page
 
@@ -159,6 +289,31 @@ for it and that no step it reached follows, or whose call or task for it is
 open; it is done when nothing holds it and nothing follows. Each step counts the
 cases standing at it not done, the cases it made rows for and its outdated rows.
 
+`named(step)` is a step's title, else its match, and `open(row, answered)` says
+whether a row still holds its case.
+
+```ts
+import { equal } from '@yaks/testing'
+import { flow } from '@yaks/workflow'
+
+let { stages, cases, counts } = flow({
+  steps: [{
+    entity: { eid: 'ask' },
+    step: { match: '$o .order', write: [{ entity: { eid: '$c' }, call: {} }] },
+  }],
+  cases: [{ entity: { eid: 'k1' }, workflow_case: { for: 'o1' } }],
+  made: [{
+    entity: { eid: 'c1' },
+    call: {},
+    made: { case: 'k1', step: 'ask' },
+  }],
+})
+equal(stages, [[{ eid: 'ask', title: '$o .order', after: [] }]])
+// The call has no result yet, so the case stands at the step and is not done.
+equal([cases[0].at, cases[0].done], [['ask'], false])
+equal(counts.ask, { at: 1, made: 1, outdated: 0 })
+```
+
 The `/views` facet draws it in [@yaks/browse](../browse): the `Workflow` tab a
 workflow opens on, the same page wherever one is asked for (`Inspect.Page`), and
 the sidebar's Workflows. The page asks for the steps the workflow `contains`,
@@ -168,8 +323,96 @@ made is drawn by its own renderer, asked for as
 `Workflow.Inspect.Reference.Inline`, so a task reads as a task and a call as a
 call, and a task filed to someone says who.
 
-It replaces an app's Workflow tab on yaks.app (packages/platform/app-made.ts
-`runs`, drawn from @yaks/builders `workflow`) once app workflows are steps.
+## Lookups by source
+
+Add `work_lookup{source, query, url}` to a queue task to name its next lookup.
+The source carries `doc{title}` and `work_source{url, agents}`. The queue lists
+open lookups by source and collects sources with `agents: false` under **Needs a
+person**. Agents can take work from a source with `agents: true` through that
+source's permitted access. Apps can supply additional lookup fields, such as
+dates or a collection number, through `WorkQueue`'s `lookupDetails`.
+
+Pass the app client's `upload` to let a person drop or choose PDFs and images
+for a lookup. One submission saves a
+`work_attempt{task, source, scope, query,
+outcome}`, a
+`work_evidence{task, source, attachment, locator, url}` entry and a
+`work_review{attempt, evidence}` mark together. A single file uses `attachment`.
+A record spread across files has ordered
+`work_original{evidence, attachment,
+position}` links. Use `originalsQuery` and
+`originalsOf` to read both shapes. **Not found** keeps the displayed search
+scope and the optional note. The reviewer reads the marked attempt, cites the
+originals, and uses `reviewLookup` to open the next lookup or complete the lead.
+A `work_question{label}` on a task comment offers one labeled field for a
+specific missing answer. `recordLookup` lets an agent save completed research
+directly.
+
+```ts
+import { equal, match } from '@yaks/testing'
+import { recordLookup, reviewLookup, submitLookup } from '@yaks/workflow/work'
+
+let row = {
+  entity: { eid: 't1' },
+  task: { status: 'open' },
+  work_lookup: { source: 'archive', query: 'Ada, born 1815' },
+}
+let now = Date.UTC(2026, 0, 1)
+
+// A person uploads what they found, for review.
+let submitted = submitLookup(row, 'bo', now, 'Parish register 1815', {
+  attachment: 'file1',
+  name: 'register.jpg',
+})
+match(submitted, [
+  { work_review: { attempt: '$attempt', evidence: '$evidence' } },
+  { work_attempt: { task: 't1', outcome: 'found' } },
+  { work_evidence: { task: 't1', attachment: 'file1' } },
+])
+
+// An agent records a search that found nothing, and the task is done.
+let [patch, tried] = recordLookup(row, 'bo', now, {
+  outcome: 'negative',
+  scope: 'Births, 1810 to 1820',
+})
+match(patch, { completed: {}, claim: null })
+match(tried, { work_attempt: { outcome: 'negative' } })
+
+// The reviewer sends it back with a different lookup.
+let waiting = { ...row, work_review: { attempt: 'a1' } }
+let next = reviewLookup(waiting, 'a1', {
+  source: 'archive',
+  query: 'Ada, baptized 1816',
+})
+equal(next.work_review, null)
+```
+
+## Operator review
+
+`reviewStep(prompt, path)` builds a step for a workflow that reviews submitted
+lookups. Add the step to a `workflow{}` with a `contains` edge. The step writes
+one `work_review_handoff{attempt, prompt, path}` per submission, and the host's
+`work_review_send` effect sends it to the submitter's Operator conversation for
+that item. The prompt receives the attempt and evidence IDs, the files in their
+saved order, and `recordUrl` with the item's ID on the app-relative `path`. A
+failed handoff shows a retry on the item. Retrying uses the same attempt and
+conversation.
+
+```ts
+import { match } from '@yaks/testing'
+import { reviewStep } from '@yaks/workflow'
+
+match(reviewStep('Check the citation.', '/record'), {
+  when: 'write',
+  write: [{
+    work_review_handoff: {
+      attempt: '$attempt',
+      prompt: 'Check the citation.',
+      path: '/record',
+    },
+  }],
+})
+```
 
 ## A shared work queue
 
@@ -193,3 +436,29 @@ vocabulary and pick `claim` from `@yaks/session/vocab` and `commit` from
 pass an app’s client to `WorkQueue`. Call `claimWork` with the task as read and
 apply its bundles in one write. Use a fresh token from `mint()` for take and
 renew. Workflow steps can read or create the same rows.
+
+```ts
+import { equal, match, throws } from '@yaks/testing'
+import { answer, claimWork, holder, note } from '@yaks/workflow/work'
+
+let now = Date.UTC(2026, 0, 1)
+let row = { entity: { eid: 't1' }, task: { status: 'open' } }
+let [taken] = claimWork(row, 'ada', 'take', now, { token: 'n1' })
+match(taken, {
+  claim: { by: 'ada', until: '2026-01-01T01:00:00.000Z', token: 'n1' },
+})
+equal(holder({ by: 'ada', until: '2026-01-01T01:00:00.000Z' }, now), 'ada')
+
+let held = { ...row, claim: { by: 'ada', until: '2026-01-01T01:00:00.000Z' } }
+await throws(
+  () => claimWork(held, 'bo', 'take', now, { token: 'n2' }),
+  'already claimed',
+)
+
+let question = note('t1', 'question', 'Which parish?')
+match(question, { comment: { target: 't1' }, work_question: {} })
+match(answer('t1', 'q1', 'Saint Mary.'), [
+  { entity: { eid: 'q1' }, completed: {} },
+  { comment: { target: 't1', reply_to: 'q1' } },
+])
+```
