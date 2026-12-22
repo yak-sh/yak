@@ -584,11 +584,13 @@ stranger and `visit: null` to anyone else, so a page can word its own prompts
 **Keeping it.** The install page says what they made in this browser comes with
 it, and installs with **`app_install(name, visit: true)`**: the new app takes
 over that store, rows and uploads, instead of starting from the seed. It works
-only in the browser that made the store, and only once; asking again answers the
-app it already became. The free plan's five apps still apply: past them, the
-install is refused before anything is written, and the store waits. Once
-installed, opening the published app in that browser goes to their own app. Rows
-written before signing up have their `created.by` filled in when they sign in.
+only in the browser that made the store, signed in to the account that claimed
+the visit. Asking again from that browser and account returns the app it already
+became. An install without `visit: true` starts from the seed. The free plan's
+five apps still apply: past them, the install is refused before anything is
+written, and the store waits. Once installed, opening the published app in that
+browser goes to their own app. Rows written before signing up have their
+`created.by` filled in when they sign in.
 
 **Limits.** The platform pays for a visitor's store until it is installed, so a
 first write from one network address makes at most 10 stores per minute, and an

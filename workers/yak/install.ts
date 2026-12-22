@@ -13,7 +13,7 @@ import { whoIs } from './session.ts'
 import { drawn, head } from './shell.ts'
 import { call } from './tools.ts'
 import { type Step, step } from './funnel.ts'
-import { visitOf } from '@yaks/platform/visits'
+import { installableVisit } from '@yaks/platform/visits'
 import { ledgerOf } from './visit.ts'
 import { opened, seal } from '@yaks/platform/token'
 import { cookieValue } from '@yaks/platform/cookie'
@@ -167,10 +167,9 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
   let spaces = (await dir.seats(person))
     .filter((s) => !s.space.trashed && writes(s.role)).map((s) => s.space)
   let title = `Install ${offer.app.title}`
-  // What this browser made at the app before signing up (@yaks/platform/visits)
-  // is the copy's, unless it already became an app.
+  // Only the signed-in account’s visit can come with the copy.
   let visit = who.via
-    ? await visitOf(ledgerOf(env), who.via, offer.app.eid)
+    ? await installableVisit(ledgerOf(env), person, who.via, offer.app.eid)
     : null
   let kept = !!visit && !visit.adopted
   // Asked again once it became one, the install answers that app.

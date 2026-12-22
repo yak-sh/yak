@@ -34,7 +34,7 @@ import { offered } from '@yaks/platform/installs'
 /** The directory as @yaks/platform/visits reads and writes it: every write
  * the kernel's own. */
 export let ledgerOf = (env: Pick<Env, 'STORE'>): Ledger => ({
-  query: (line) => meta(env).query(line as Line),
+  query: (line, opts) => meta(env).query(line as Line, opts),
   apply: (bundles) => meta(env).apply(bundles, KERNEL),
 })
 

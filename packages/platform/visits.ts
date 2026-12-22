@@ -430,7 +430,7 @@ export let due = (seen: string | null, now = new Date()) =>
 /** The directory as visits read and write it, lent by the host: a query in
  * the graph's grammar, and a write vouched as the platform's own. */
 export type Ledger = {
-  query: (line: string) => Promise<Bundle[]>
+  query: (line: string, opts?: { live?: boolean }) => Promise<Bundle[]>
   apply: (bundles: Bundle[]) => Promise<unknown>
 }
 
@@ -457,6 +457,23 @@ export let visitOf = async (
   app: string,
 ): Promise<Visit | null> => {
   let [row] = await l.query(`.entity.eid=${visitEdge(via, app)} .visit`)
+  return visitOfRow(row?.visit as Comp | undefined)
+}
+
+/** The visit this signed-in person can install. The browser identifies the
+ * visit; its directory claim authorizes both adoption and repeat installs. */
+export let installableVisit = async (
+  l: Ledger,
+  person: string,
+  via: string,
+  app: string,
+): Promise<Visit | null> => {
+  let [row] = await l.query(
+    line`.entity.eid=${
+      visitEdge(via, app)
+    } .visit .edge.from.browser.by=${person} .fields=visit`,
+    { live: true },
+  )
   return visitOfRow(row?.visit as Comp | undefined)
 }
 
@@ -559,30 +576,46 @@ export let lapsed = async (l: Ledger, now = new Date()): Promise<Given[]> => {
   ])
 }
 
-// `adopted` moved from `was` to `is` on the visit's edge, refused with Stale
-// where it no longer holds `was`.
-let adopted = (
+/** Reserve the visit for the new app. Check the browser's claim and the
+ * visit's store in the same write that prevents a second adoption. */
+export let adopt = async (
   l: Ledger,
+  person: string,
   via: string,
   app: string,
-  was: string | null,
-  is: string | null,
-) =>
-  l.apply([{
-    entity: { eid: visitEdge(via, app) },
-    visit: { adopted: is },
-    $was: { visit: { adopted: was } },
-  }])
-
-/** The visit's store taken by the app row `eid`, unless another install took
- * it first, which refuses with Stale. */
-export let adopt = (l: Ledger, via: string, app: string, eid: string) =>
-  adopted(l, via, app, null, eid).then(() => {})
+  store: string,
+  eid: string,
+) => {
+  await l.apply([
+    {
+      entity: { eid: instrumentEid(via) },
+      $was: { browser: { by: token(person) }, tombstone: { '': null } },
+    },
+    {
+      entity: { eid: visitEdge(via, app) },
+      visit: { adopted: eid },
+      $was: {
+        visit: { adopted: null, store: token(store) },
+        tombstone: { '': null },
+      },
+    },
+  ])
+}
 
 /** An adoption whose app row could not be written, put back so the store
  * waits for the next install. */
-export let unadopt = (l: Ledger, via: string, app: string, eid: string) =>
-  adopted(l, via, app, eid, null).then(() => {})
+export let unadopt = async (
+  l: Ledger,
+  via: string,
+  app: string,
+  eid: string,
+) => {
+  await l.apply([{
+    entity: { eid: visitEdge(via, app) },
+    visit: { adopted: null },
+    $was: { visit: { adopted: token(eid) } },
+  }])
+}
 
 /** This visit's last use written down. */
 export let used = (l: Ledger, via: string, app: string, now = new Date()) =>

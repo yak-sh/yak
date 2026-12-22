@@ -2,6 +2,7 @@ import {
   assert,
   assertEquals,
   assertNotEquals,
+  assertRejects,
   assertStringIncludes,
 } from '@std/assert'
 import { test } from '@yaks/testing'
@@ -11,11 +12,14 @@ import { client, connector, fresh, signIn, txt, vocabFile } from './probe.ts'
 import { meta } from './speaks.ts'
 import { GRANT, SELF } from './dispatch.ts'
 import {
+  adopt,
   crowded,
   KEPT,
   lapsed,
   storeCookie,
   STORES,
+  unadopt,
+  visitOf,
   visits,
 } from '@yaks/platform/visits'
 import { MOVED } from '@yaks/sync'
@@ -23,6 +27,10 @@ import { ledgerOf } from './visit.ts'
 import { stores } from './sweep.ts'
 import { closed, collected } from './erase.ts'
 import { BOT } from '@yaks/platform/bots'
+import { mint } from '@yaks/graph/mint'
+import { Stale } from '@yaks/graph/errors'
+import { browserOf } from './session.ts'
+import { call } from './tools.ts'
 
 let env!: Env
 let k = await fresh({}, (e) => env = e)
@@ -239,6 +247,47 @@ let ownMoved = ownAnswer.headers.get(MOVED)
 let workedOwn = await worked(ownAnswer)
 delete (env as Partial<Env>).DISPATCH
 
+let viaOf = async (cookie: string) => {
+  let req = new Request(`https://${host}/notes/`, { headers: { cookie } })
+  return (await browserOf(req, k.secret, env))!.via
+}
+let adaVia = await viaOf(adaIn.cookie)
+let guestVia = await viaOf(cookie)
+let ledger = ledgerOf(env)
+let attemptInstall = (person: string, instrument: string) =>
+  call(
+    { env, dir, person, who: { person, via: 'session', instrument } },
+    'app_install',
+    { name: 'notes', visit: true },
+  )
+    .then((out) => out.value, (error: Error) => error.message)
+let claimedVisit = await visitOf(ledger, adaVia, app.eid)
+let wrongClaim = await attemptInstall(boIn.person, adaVia)
+let noClaim = await attemptInstall(boIn.person, guestVia)
+let afterRefused = await visitOf(ledger, adaVia, app.eid)
+
+// The reservation checks the claim even if the caller read the visit earlier.
+await assertRejects(
+  () =>
+    adopt(ledger, boIn.person, adaVia, app.eid, claimedVisit!.store, mint()),
+  Stale,
+)
+let reserved = mint()
+await adopt(
+  ledger,
+  adaIn.person,
+  adaVia,
+  app.eid,
+  claimedVisit!.store,
+  reserved,
+)
+await assertRejects(
+  () =>
+    adopt(ledger, adaIn.person, adaVia, app.eid, claimedVisit!.store, mint()),
+  Stale,
+)
+await unadopt(ledger, adaVia, app.eid, reserved)
+
 // Ada installs, keeping what she made.
 let install = () =>
   k.at(k.host, '/install?name=notes', {
@@ -257,6 +306,7 @@ let installed = await install()
 let kept = new URL(installed.headers.get('location') ?? 'https://none/')
 await installed.body?.cancel()
 let again = await install()
+let wrongRepeat = await attemptInstall(boIn.person, adaVia)
 let againAt = again.headers.get('location')
 await again.body?.cancel()
 let adopted = client(
@@ -567,6 +617,14 @@ test('unused visitor stores survive the sweep with their saved data', () => {
   assertEquals([soon, lapsing], [0, 1])
   assertEquals(afterSweep, afterClosing)
   assertEquals(adaAgain, ['Sample'])
+})
+
+test('installing a visit requires its directory claim, even on a repeat install', () => {
+  for (let answer of [wrongClaim, noClaim, wrongRepeat]) {
+    assert(typeof answer == 'string')
+    assertStringIncludes(answer, 'this account has no visit to keep')
+  }
+  assertEquals(afterRefused, claimedVisit)
 })
 
 test('installing keeps what they made, in their own app', () => {

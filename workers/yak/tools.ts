@@ -579,12 +579,12 @@ import { apart as behind } from '@yaks/workerd/hops'
 import { step } from './funnel.ts'
 import {
   adopt,
+  installableVisit,
   sampleOrder,
   sampleProgress,
   sampling,
   unadopt,
   type Visit,
-  visitOf,
 } from '@yaks/platform/visits'
 import { ledgerOf } from './visit.ts'
 import { Stale } from '@yaks/graph/errors'
@@ -9116,9 +9116,9 @@ let OURS: Row[] = [
         visit: {
           type: 'boolean',
           description:
-            'true to keep what this browser made at the published app ' +
-            'before signing up: the copy takes over that store, rows and ' +
-            'uploads, instead of starting from the seed',
+            'true to keep this account’s visit to the published app in this browser ' +
+            'instead of starting over: the copy takes over that store, rows and ' +
+            'uploads',
         },
         version: {
           type: 'number',
@@ -9149,15 +9149,20 @@ let OURS: Row[] = [
       }
       // The store this browser was given at the published app
       // (@yaks/platform/visits), which the copy takes over rather than starting
-      // from the seed. Only the browser that holds it may, and only once.
+      // from the seed. The directory must also name this person as its claimant.
       let via = visiting ? ctx.who?.instrument : undefined
       let kept = via
-        ? await visitOf(ledgerOf(ctx.env), via, offer.app.eid)
+        ? await installableVisit(
+          ledgerOf(ctx.env),
+          ctx.person,
+          via,
+          offer.app.eid,
+        )
         : null
       if (visiting && !kept) {
         throw refuse(
           'missing',
-          `this browser made nothing at ${name} to keep — app_install ` +
+          `this account has no visit to keep at ${name} in this browser — app_install ` +
             'without visit gets a copy of its own',
         )
       }
@@ -9286,13 +9291,20 @@ let OURS: Row[] = [
       // The visit is taken before the row is written, so two installs never
       // share one store, and given back if the row could not be.
       if (kept) {
-        await adopt(ledgerOf(ctx.env), via!, offer.app.eid, row.entity.eid)
+        await adopt(
+          ledgerOf(ctx.env),
+          ctx.person,
+          via!,
+          offer.app.eid,
+          kept.store,
+          row.entity.eid,
+        )
           .catch(
             (error) => {
               if (!(error instanceof Stale)) throw error
               throw refuse(
                 'conflict',
-                `what this browser made at ${name} is being installed already`,
+                `the visit to ${name} changed while installing — try again`,
               )
             },
           )
