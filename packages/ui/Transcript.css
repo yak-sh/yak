@@ -396,10 +396,13 @@
 }
 /* Back to the newest entry, held just above the foot of what scrolls while
    the reader is scrolled up from it, and above what a page keeps over that
-   foot (a message box sticky there), as tall as `--transcript-foot`. */
+   foot (a message box sticky there), as tall as `--transcript-foot`. At a
+   phone's width the friends dock (the side-car pill) stands over the foot's
+   right, so Newest rises past it by `--sidecar-rise` (pages.css). */
 .Transcript_Jump {
   position: sticky;
-  inset-block-end: calc(var(--transcript-foot, 0px) + .5rem);
+  inset-block-end: calc(var(--transcript-foot, 0px) + var(--sidecar-rise, 0px) +
+    .5rem);
   z-index: 2; /* Above the sticky form's fade. */
   display: flex;
   align-items: end;

@@ -1370,6 +1370,8 @@
        over it rather than beside it. */
     :root {
       --sidecar-lift: var(--talk-box, 0px);
+      /* The friends dock's foot and height (@yaks/ui Sidecar): Newest rises past it. */
+      --sidecar-rise: calc(max(1rem, env(safe-area-inset-bottom)) + 42px);
     }
     .Talk_Hello {
       padding-top: 10vh;
