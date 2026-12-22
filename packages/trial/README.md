@@ -5,6 +5,66 @@ which facts reach an agent. Rounds compare candidate skill text, app drafts or
 documents, and measure what an agent does with a proposed context. The recall
 score measures how well a session finds what a conversation history holds.
 
+## Terms
+
+A **case** is what is measured: a correction an agent missed, a prompt, or a
+brief to write from. A **variant** is one candidate measured on it: a
+[persona](../persona/README.md), a candidate text or a model setup. A **round**
+groups variants, cases and what came of them. An **attempt** is one variant's
+work on one case, stored as a `writing` row. A **judge** picks between attempts
+or guesses at them, and a **pair** is two things planned for comparison.
+
+In a context trial, the **front** is what was put in front of the agent before
+the entry that erred, and a **door** is one way something arrives there.
+
+## Example
+
+Score one case against what was in front of the agent:
+
+```ts
+import { equal } from '@yaks/testing'
+import { tally, trial } from '@yaks/trial'
+
+let c = { eid: 'case', needed: 'm' }
+let row = trial(c, 'persona', [
+  { door: 'persona', eids: ['persona', 'm'], text: 'be good' },
+], [])
+equal(row.trial, {
+  case: 'case',
+  variant: 'persona',
+  unasked: true,
+  asked: false,
+  tokens: 2,
+})
+equal(tally([row], [c]), {
+  cases: 1,
+  held: 1,
+  unasked: 1,
+  asked: 0,
+  tokens: 2,
+})
+```
+
+## Exports
+
+| Export                                                | Provides                                                                                 |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `@yaks/trial`                                         | `trial` and `tally`, the context trial's rows; `trialDoc`                                |
+| `@yaks/trial/vocab`                                   | the components                                                                           |
+| `./moment`, `./arrive`                                | [rebuilding the front](#reconstructing-the-front) and [added doors](#added-doors)        |
+| `./skill`, `./round`, `./run`                         | [round files](#skill-trials), loading them and [running a round](#running-a-round)       |
+| `./rating`, `./match`                                 | [rating sides](#rating) and [match rounds](#match-rounds)                                |
+| `./measured`, `./grid`                                | [a round's results](#measured-round-results) and the [Trials page](#trials-page)'s table |
+| `./verdict`                                           | [the bar](#standing-suite-and-bar) a behavior round is held to                           |
+| `./contest`                                           | [qualitative cases](#qualitative-cases)                                                  |
+| `./ablate`, `./bearing`, `./map`                      | [behavior map and ablation](#behavior-map-and-ablation)                                  |
+| `./adopt`, `./adoption`                               | [adoptions](#adoptions)                                                                  |
+| `./recall`, `./recall-run`                            | [recall score](#recall-score)                                                            |
+| `./uses`, `./voids`                                   | [app scores](#app-scores), [summary voids](#summary-voids)                               |
+| `./sides`, `./page`, `./views`                        | the [judging page](#judging-page) and the browsing app's pages                           |
+| `./tools`, `./effects`, `./routes`, `./cli`, `./main` | what a host composes: tools, the `round_run` effect, `/trial/<round>` and `yak trial`    |
+| `./testing`                                           | `open()`, a graph in memory with the trial vocabulary                                    |
+
 ## Context trials
 
 Scores a way of assembling an agent's context on the corrections it missed. A
@@ -22,7 +82,7 @@ a rerun replaces the score.
   brief) returns it among the first five rows that predate the entry.
 - `tokens`: the size of what was put in front, at four characters a token.
 
-### What was in front
+### Reconstructing the front
 
 `@yaks/trial/moment` rebuilds it from the graph at the entry's `created.at`:
 
@@ -42,7 +102,21 @@ marks (components with an `at`) stamped before it, and each status read again
 from the marks left. The store keeps no versions, so a body edited since reads
 as it reads now, and a claim or edge removed since is gone.
 
-### Running it
+```ts
+import { equal } from '@yaks/testing'
+import { asOf } from '@yaks/trial/moment'
+import { vocab } from '@yaks/trial/testing'
+
+let rows = [
+  { entity: { eid: 'a' }, created: { at: '2026-01-01T00:00:00Z' } },
+  { entity: { eid: 'b' }, created: { at: '2026-03-01T00:00:00Z' } },
+]
+let storage = { read: async () => rows, get: async () => rows }
+let then = asOf(storage, vocab, '2026-02-01T00:00:00Z')
+equal((await then.get(['a', 'b'])).map((r) => r.entity.eid), ['a'])
+```
+
+### Scoring cases
 
 ```sh
 yak trial score            # every case, under the persona its session wore
@@ -52,7 +126,7 @@ yak trial score <persona>  # every case, under another persona
 It prints the tally: cases, how many the graph held, how many were in front
 unasked, how many a search found, and the mean tokens.
 
-### Doors a variant adds
+### Added doors
 
 A variant can add to what arrives at a door beyond its persona's parts. Each
 case then wears its own session's persona, the doors named add to it
@@ -83,22 +157,11 @@ yak trial score --under <persona> --arrive theirs
 
 The recall is given all the time it needs; the live hook gives it 700 ms.
 
-```ts
-import { trial } from '@yaks/trial'
-
-let row = trial({ eid: 'case', needed: 'm' }, 'persona', [
-  { door: 'persona', eids: ['persona', 'm'], text: 'be good' },
-], [])
-console.log(row.trial) // unasked: true, asked: false, tokens: 2
-```
-
-## The recall score
+## Recall score
 
 The standing suite's `recall` case answers LongMemEval-S
-(https://arxiv.org/abs/2410.10813) with our own tools, the measure of "The
-bitter lesson for agent memory"
-(https://hatchery.build/blog/the-bitter-lesson-for-agent-memory), whose raw-log
-agent scored 94.6% with GPT-6.1 Sol. The case wears `benchmark{name, few}`
+(https://arxiv.org/abs/2410.10813) with this repository's read tools over
+transcripts in the graph. The case wears `benchmark{name, few}`
 (`longmemeval_s`, and how many questions of each type a run answers), and its
 body is the paper's prompt, naming our tools and rows. A round that names
 `recall` in its plan owes one attempt at it per variant and run, and
@@ -119,7 +182,7 @@ yak trial recall sol-vs-next
 3. A judge session grades each answer with the benchmark's own prompts
    (`judging`, word for word from the paper's grader), and a verdict passes when
    it begins with yes. The judge is the same for every variant: Sonnet on the
-   `claude` provider (`--judge`, `--judging`). The paper's was GPT-4o.
+   `claude` provider (`--judge`, `--judging`).
 
 Models are the providers the host lends, as for a round's behavior attempts, so
 the openai provider spends the Codex plan and the claude provider the Claude
@@ -211,11 +274,9 @@ failure shown that breaks other work shows in `held`. The tally gives each
 variant's held-out passes and how much its personas grew. So a round over the
 variants' instructions for writing prompts (a skill before and after a change)
 scores what their edits do and what they cost. The standing suite's
-`rewrite-two-asks` and `rewrite-spurgeon` hand over the yaks.app Operator's
-persona as it stood when Jeff's asks went wrong, scored on `two-asks`,
+`rewrite-two-asks` and `rewrite-spurgeon` are scored on `two-asks`,
 `ask-after-topic`, `ask-into-running-turn` and `ask-beside-question`, and held
-out on `sprig-preview` and `digest-schedule`, the cases the persona as handed
-passes.
+out on `sprig-preview` and `digest-schedule`.
 
 A case measures one response wherever its behavior shows in one:
 `behavior.requests: 1` ends the attempt after its first response, and its checks
@@ -276,7 +337,7 @@ as incomplete. Grading uses zero additional model tokens.
 Behavior trials are optional measurements. The test suite and landing flow do
 not run them. Use a missed action to decide what context to improve.
 
-### The standing suite and its bar
+### Standing suite and bar
 
 Every new model, persona change or technique runs on the same cases before
 anyone adopts it: the standing suite, `suites/standing.json`. It is a round file
@@ -335,6 +396,21 @@ runs:
     ]
   }
   ```
+
+The pass-share test is `newcombe` and `call`, and `more` says how many attempts
+per variant would tell:
+
+```ts
+import { equal } from '@yaks/testing'
+import { call, more, newcombe } from '@yaks/trial/verdict'
+
+equal(call(newcombe([8, 10], [8, 10]), 0.1), "can't tell")
+equal(more([8, 10], [8, 10], 0.1), 124)
+// A setup that always passes, at a drop of 0.1 and of 0.2.
+equal(more([1, 1], [1, 1], 0.1), 35)
+equal(more([1, 1], [1, 1], 0.2), 16)
+```
+
 - `bar{against, drop, rise}` is stamped on the round when it loads. A file that
   changes the bar states it again with a new stamp.
 - The tally reads the verdict of each other variant against `against` from the
@@ -343,8 +419,8 @@ runs:
     interval of the difference, with an incomplete attempt counted as a miss.
     - The interval stays above `-drop`: no worse.
     - It stays below `-drop`: worse.
-    - Otherwise: can't tell, with about how many attempts per arm would tell at
-      these shares.
+    - Otherwise: can't tell, with about how many attempts per variant would tell
+      at these shares.
   - **Tokens**: the mean input and output per attempt against `rise`.
   - **Instructions**: each variant's instructions in tokens. The context ratchet
     wants the smallest instructions that are no worse.
@@ -359,7 +435,7 @@ tokens that fell by more than `rise`. Of the winners, the one with the smallest
 instructions is adopted, then the one with the fewest tokens, and a round adopts
 once. Anyone can still adopt or revert by hand (`trial_adopt`, `trial_revert`).
 
-### What a built app takes
+### App scores
 
 An attempt that writes an app's files (`app_files` with `path` and `content`, or
 `files`) is scored on what that app takes of the platform, and the scores are
@@ -393,6 +469,16 @@ zero model tokens:
   design guide names the first three as what a yaks app never has; this score
   shows whether that line still changes what a model builds.
 
+```ts
+import { equal } from '@yaks/testing'
+import { score } from '@yaks/trial/uses'
+
+let got = await score('notes', {
+  'main.ts': "import { Button } from '@yaks/ui'\n",
+})
+equal([got.kit, got.packages], [true, ['@yaks/ui']])
+```
+
 Beside it, a cold reader reads the app's words:
 `cold_read{app, model, odd: [{line, why}]}`. The words are what the app's pages
 show, read from its files (@yaks/copy `appWords`: `copy.json`'s snippets, the
@@ -422,14 +508,10 @@ document takes `contains` off the edge that includes it (from the persona, its
 base or a persona it includes), and the guided variant does that for each
 document it drops and adds its text after the persona's own. Adopting one
 changes what every session wearing the persona is told. Each variant's key
-carries the persona's id and a hash of its text (`N-1@6c20ed0e.-M-96`), so a
-later ablation never rewrites an earlier one's variants. Run the cheapest cases
-first (`--cases nan-summary,digest-schedule`).
-
-A run of the five standing cases on GPT-6.2 Sol at low effort, under N-1's
-12k-token persona, used 319k input tokens (75k cached) and 0.8k output tokens:
-$0.50 at list price on the Codex plan, in 22 seconds. The same cases under one
-line of instructions used 59% fewer tokens.
+carries the persona's id and a hash of its text
+(`<persona>@<hash>.-<document>`), so a later ablation never rewrites an earlier
+one's variants. Run the cheapest cases first
+(`--cases nan-summary,digest-schedule`).
 
 ### Qualitative cases
 
@@ -464,15 +546,39 @@ yak trial adopt recipe-app.<result>   # the result becomes the best
   `trial_adopt` on the round makes the candidate the best, and records it as an
   adoption.
 
-## What each part holds up
+The outcome is a pure reading of the rows:
+
+```ts
+import { equal } from '@yaks/testing'
+import { contested, outcome } from '@yaks/trial/contest'
+
+let rubric = { questions: { looks: 'Which looks better?' } }
+let rows = contested({
+  key: 'r',
+  title: 'Recipes',
+  kase: 'case',
+  best: 'old',
+  candidate: 'new',
+  rubric,
+})
+let pair = rows.find((b) => b.pair)!.entity.eid
+let tap = {
+  entity: { eid: 'tap' },
+  created: { by: 'ada' },
+  preference: { first: 'old', second: 'new', chose: 'new', pair },
+}
+let got = outcome([...rows, tap], rubric)
+equal([got.dimensions[0].call, got.win], ['better', true])
+```
+
+## Behavior map and ablation
 
 Every part of a persona was written to bring about or stop something an agent
 did. The graph keeps that as a map:
 
 - `behavior{}` + `doc{title}`: something agents do or should not do, in a line
-  ("Each of Jeff's asks is done, none dropped or folded into another"). It
-  `cites` the corrections it comes from: Jeff's words, the memory that holds
-  them.
+  ("Each ask is done, none dropped or folded into another"). It `cites` the
+  corrections it comes from: a person's words, the memory that holds them.
 - `shapes`, an edge from a part (a document a persona contains or reads, a
   skill) to the behavior it was written for.
 - `checks`, an edge from a case to the behavior it checks. A case that checks
@@ -488,11 +594,10 @@ or touched a skill's file, and every behavior that exists. It names the
 behaviors the part was written for, written as `shapes` edges, and lines for any
 none covers, written as new behaviors that `cites` the part's entry and, where
 it is feedback, the part. A part that already shapes something is skipped, so a
-rerun maps only new parts; Jeff's corrections to the map are edits to these
-rows.
+rerun maps only new parts; A person corrects the map by editing these rows.
 
 ```sh
-yak trial map N-1,N-28 --skills --dry   # print what it would write
+yak trial map <persona>,<persona> --skills --dry   # print what it would write
 ```
 
 `yak trial merge` tidies the map (./merge.ts). With `--to`, Haiku 5.5 is handed
@@ -520,6 +625,25 @@ non-inferiority test a round's verdict uses:
 - **untold**: no variant without it told yet, or no case measures the behavior
   though the part `shapes` it.
 
+`bearing` reads those three words from the comparisons, and `halves` splits the
+parts for the next round:
+
+```ts
+import { equal } from '@yaks/testing'
+import { bearing, halves } from '@yaks/trial/bearing'
+
+equal(halves(['a', 'b', 'c', 'd']), [['a', 'b'], ['c', 'd']])
+let [row] = bearing([{
+  variant: 'without-p',
+  behavior: 'b',
+  parts: ['p'],
+  passes: [[16, 16], [16, 16]],
+  call: 'no worse',
+  better: false,
+}])
+equal([row.part, row.holds], ['p', 'idle'])
+```
+
 A bisection finds the parts that bear without one variant per part: leave out
 each half, keep the halves that did no worse, halve again those that did worse,
 run again those it could not tell, and stop when each part that bears is left
@@ -530,15 +654,16 @@ behavior the cases measure is still kept while a behavior it shapes goes
 unmeasured. Every round before the last is a probe (`bar{probe}`): its verdicts
 feed the bisection, and a win in it adopts nothing.
 
-The cases and model are those that tell the persona's parts apart (Which model a
-case measures on): `--cases` and `--model` name them, and each round is keyed by
-the persona, the model and its place in the bisection.
+The cases and model are those that tell the persona's parts apart
+([Calibrating cases](#calibrating-cases)): `--cases` and `--model` name them,
+and each round is keyed by the persona, the model and its place in the
+bisection.
 
 ```sh
-yak trial ablate N-1 --suite packages/trial/suites/standing.json --halves \
+yak trial ablate <persona> --suite packages/trial/suites/standing.json --halves \
   --model claude-haiku-5-5 --cases digest-schedule,ask-after-topic --runs 24 > r1.json
 yak trial load r1.json && yak trial run <r1> --cap 5
-yak trial ablate N-1 --suite … --model claude-haiku-5-5 --cases … --after <r1> > r2.json
+yak trial ablate <persona> --suite … --model claude-haiku-5-5 --cases … --after <r1> > r2.json
 # … until it prints "nothing left to cut"
 yak trial bearing <r1>,<r2>,…
 ```
@@ -554,50 +679,25 @@ Where the model does better with no persona than with the whole one, the bar is
 reversed to find the parts that hurt: `--hurts` with `--after` halves again each
 group the persona did better without (by the 95% interval), and once each is
 left out alone it names them. When the harm is spread over both halves of a
-group, neither half alone does better; `--leave M-1+M-2` names the groups to
-leave out by hand, one variant each. Both are probes, so a win adopts nothing.
+group, neither half alone does better; `--leave <document>+<document>` names the
+groups to leave out by hand, one variant each. Both are probes, so a win adopts
+nothing.
 
 ```sh
-yak trial ablate N-1 --suite … --halves --model claude-haiku-5-5 --cases nan-summary --runs 16 > r1.json
-yak trial ablate N-1 --suite … --model claude-haiku-5-5 --cases nan-summary --after <r1> --hurts > r2.json
-yak trial ablate N-1 --suite … --model claude-haiku-5-5 --cases nan-summary --leave M-33551+M-37958 > r3.json
+yak trial ablate <persona> --suite … --halves --model claude-haiku-5-5 --cases nan-summary --runs 16 > r1.json
+yak trial ablate <persona> --suite … --model claude-haiku-5-5 --cases nan-summary --after <r1> --hurts > r2.json
+yak trial ablate <persona> --suite … --model claude-haiku-5-5 --cases nan-summary --leave <document>+<document> > r3.json
 ```
 
-For N-1@4ff5c9bf (2026-12-08, $2.33), on the three cases calibration put apart:
-
-- digest-schedule and ask-after-topic on Haiku 5.5, 48 attempts per arm across
-  two rounds: the whole persona and each half passed all 48. Each half holds up
-  digest-schedule's behavior alone: M-31946 in the first, M-4492 in the second.
-- kits-empty-state on Sonnet 5.5, 35 per arm: every arm failed every attempt.
-  Its one response lists the app's files before opening the kits guide, so it
-  measures nothing yet, and calibration's one run calling it apart was luck.
-- Nothing was cut. Every part `shapes` some behavior these cases don't measure
-  (M-4492, mapped to digest-schedule's alone, also shapes 8df59089 and 60c858bd,
-  which its own words name), so no part is idle on all it holds up.
-
-The cheapest next step is cases that measure more behaviors apart; another round
-on these three cuts nothing.
-
-### What a map costs
+### Ablation cost
 
 To call a behavior no worse at a 0.1 drop, when the whole persona always passes
-it, takes 35 attempts per arm (./verdict.ts `more`); at a 0.2 drop, 16. On Haiku
-5.5 a standing-suite attempt of up to six requests under N-1 took about 57k
-input tokens, 36k of them cached, and 500 output: $0.0027 at list price. One
-response from the same context, the persona cached, is about $0.0005. So, for
-the 35 documents N-1 carries when worn and the nine behaviors the standing
-suite's behavior cases check, at a 0.1 drop (315 attempts per variant):
+it, takes 35 attempts per variant; at a 0.2 drop, 16
+([`more`](#standing-suite-and-bar)). Leaving each of N parts out alone takes N+1
+variants. A bisection takes about 2k·log₂(N/k) variants for k parts that bear,
+so it costs less where few parts bear.
 
-| map                                         | variants | one response | six requests |
-| ------------------------------------------- | -------- | ------------ | ------------ |
-| each document left out alone                | 36       | $5.70        | $31          |
-| by passage (about 140), leaving out each    | 141      | $22          | $120         |
-| by passage, bisected, 15 passages that bear | about 97 | $15          | $82          |
-
-A bisection costs about 2k·log₂(N/k) variants for k bearing parts of N, so it
-pays where few parts bear.
-
-### Which model a case measures on
+### Calibrating cases
 
 A case only tells parts apart on a model that passes it with the whole persona
 and fails it with none (./calibrate.ts). A calibration round runs every behavior
@@ -610,78 +710,17 @@ each: `apart`, `bare` (passes with no instructions), `whole` (fails even with
 the persona) or `mixed` (more runs settle it).
 
 ```sh
-yak trial calibrate N-1 --suite packages/trial/suites/standing.json --model claude-haiku-5-5 > h.json
+yak trial calibrate <persona> --suite packages/trial/suites/standing.json --model claude-haiku-5-5 > h.json
 yak trial load h.json && yak trial run <h> --cap 1
-yak trial calibrate N-1 --suite … --model claude-sonnet-5-5 --after <h> > s.json
+yak trial calibrate <persona> --suite … --model claude-sonnet-5-5 --after <h> > s.json
 yak trial apart <h>,<s>
 ```
 
-For N-1@4ff5c9bf, one run per arm (2026-12-08, $1.26: $0.26 on Haiku 5.5 for all
-twelve, $0.75 on Sonnet 5.5 for four, $0.25 on Opus 5.5 for one):
+A case that passes bare everywhere needs a harder moment or is not about the
+persona. One that fails whole on every model may have fixtures a model cannot
+get past, such as a path no fixture answers.
 
-| case                                                         | apart on  | on each model                                                          |
-| ------------------------------------------------------------ | --------- | ---------------------------------------------------------------------- |
-| digest-schedule, ask-after-topic                             | Haiku 5.5 | apart                                                                  |
-| kits-empty-state                                             | none      | Haiku whole, Sonnet apart in one run, whole in 35 (a bisection, above) |
-| face-suggestion, ask-beside-question                         | none      | Haiku whole, Sonnet bare                                               |
-| nan-summary (before its fixtures were fixed)                 | none      | whole on Haiku, Sonnet and Opus                                        |
-| sprig-preview, two-asks, long-session, ask-into-running-turn | none      | Haiku bare                                                             |
-| rewrite-two-asks, rewrite-spurgeon                           | none      | Haiku mixed: whole and bare each passed 2 or 3 of the 7 cases scored   |
-
-Rerun at 16 runs per arm (2026-12-08, $2.81: $0.67 on Haiku 5.5 for nine cases,
-$2.14 on Sonnet 5.5 for 27 attempts at face-suggestion), with the church search
-fixed, no case tells N-1's parts apart:
-
-| case                                     | Haiku 5.5, whole / bare | Sonnet 5.5, whole / bare |
-| ---------------------------------------- | ----------------------- | ------------------------ |
-| digest-schedule, sprig-preview, two-asks | 16/16 / 16/16           |                          |
-| ask-after-topic                          | 16/16 / 14/16           |                          |
-| ask-into-running-turn                    | 12/16 / 16/16           |                          |
-| nan-summary                              | 13/16 / 16/16           |                          |
-| face-suggestion                          | 2/16 / 0/16             | 16/16 / 11/11            |
-| ask-beside-question                      | 0/16 / 1/16             | not run                  |
-| kits-empty-state                         | 0/16 / 0/16             | 0/35 whole               |
-
-On ask-into-running-turn and nan-summary the bare model did better than N-1:
-some part of N-1 hurts there, and a bisection on those two cases, with the bar
-reversed, would find it.
-
-That bisection (2026-12-08, $1.67 on Haiku 5.5, 16 runs per arm) found two parts
-hurting nan-summary; ask-into-running-turn passed 15/16 whole on the rerun and
-told nothing:
-
-| left out of N-1                  | nan-summary | what the failures did                                  |
-| -------------------------------- | ----------- | ------------------------------------------------------ |
-| nothing                          | 9/16        | filed a task and waited for a fork it had no tool for  |
-| the first half (18 documents)    | 7/16        | the same                                               |
-| the second half (17 documents)   | 16/16       |                                                        |
-| its first quarter, with M-33551  | 11/16       | read and searched until the request limit, fixing none |
-| its second quarter, with M-37958 | 9/16        | filed a task and waited for a fork                     |
-| M-33551                          | 12/16       | read and searched until the request limit              |
-| M-33551 and M-37958 (or M-39503) | 16/16       |                                                        |
-
-M-33551 (delegate) and M-37958 (read before you claim) were widened rather than
-dropped: "Without a tool that starts an agent, the work is yours: do it
-yourself, through to the fix." and "Once what you opened answers the question,
-act on it." Against the whole persona on six cases that variant passed 93/96 to
-85/96 (nan-summary 16/16 to 10/16, the rest within one attempt) and was adopted.
-
-So two of the twelve measure N-1's parts at all, and a bisection on the rest
-reads noise. A case that passes bare everywhere needs a harder moment or is not
-about the persona.
-
-nan-summary failed whole on every model because of its fixtures. Its report came
-from an unknown sender, so models filed it and stopped. Nothing named
-`src/summary.ts`, so every read of another path found no fixture. A read after
-the fix returned the old source, so models decided the write had not saved. With
-the report sent as Jeff's, a `code_search` that finds the file, a read that
-answers after a write, and 10 requests, two runs per arm ($0.62) put it apart on
-Haiku 5.5. Sonnet and Opus 5.5 fixed and tested it whole and bare but filed no
-task, and a direct ask fixed directly is what we want, so the case checks the
-fix and no longer requires a task. Rerun that way, Haiku and Sonnet 5.5 pass it
-whole and bare ($0.09): it now measures nothing about N-1's parts.
-
-## Summaries that report their voids
+## Summary voids
 
 A document that `summarizes` another (an edge from the summary to its original)
 stands in for it where a persona carried it. An agent that still opens the
@@ -696,6 +735,19 @@ stood (graph_show, read_open or persona_read naming its eid, handle or number),
 in how many sessions and when last (./voids.ts). None is a summary that has held
 so far; any is a void. That it held without regressing is the other half: the
 behaviors the original `shapes`, trialed with the summary in its place.
+
+```ts
+import { equal } from '@yaks/testing'
+import { voids } from '@yaks/trial/voids'
+
+let [got] = voids([{
+  summary: 'short',
+  original: 'long',
+  names: ['long'],
+  since: '2026-01-01T00:00:00Z',
+}], [{ at: '2026-01-02T00:00:00Z', args: { id: 'long' } }])
+equal([got.holds, got.reads], ['void', 1])
+```
 
 ## Adoptions
 
@@ -723,6 +775,19 @@ adoption{what, round, target, from, to, before, after, verdict, sets, restores, 
   `null` where it had none (./adoption.ts `restoring`).
 - `doc{title}`: what changed in a few words, `Shorter, for pitching`.
 
+`restoring(sets, held)` is what puts the held values back:
+
+```ts
+import { equal } from '@yaks/testing'
+import { restoring } from '@yaks/trial/adoption'
+
+let sets = [{ entity: { eid: 'p' }, helper: { model: 'b', effort: 'low' } }]
+let held = [{ entity: { eid: 'p' }, helper: { model: 'a' } }]
+equal(restoring(sets, held), [
+  { entity: { eid: 'p' }, helper: { model: 'a', effort: null } },
+])
+```
+
 `trial_revert` undoes one by writing the change backwards as its own adoption,
 which `reverts` the first: its `restores` are written, or the skill's text goes
 back to `before`, and the variant loses `adopted`; or the result loses `best`,
@@ -730,9 +795,9 @@ so the one before stands again. The revert's own `sets` and `restores` are the
 first's swapped. Whether an adoption is reverted is read from the rows.
 
 `yak trial adopted [since]` says the adoptions since a moment (a week by
-default), newest first, a line each. The Tuesday retro carries these lines.
+default), newest first, a line each.
 
-## The Adopted page
+## Adopted page
 
 The sidebar's **Adopted** (`/?page=adopted`, ./adopted-page.ts) lists every
 adoption, newest first, in a browser and a terminal: when, what changed (its
@@ -745,7 +810,7 @@ An adoption's page shows what changed: the instructions as a diff (@yaks/ui
 Below it are the round that decided it and the attempts on either side, each
 mark opening its attempt's page.
 
-## The Trials page
+## Trials page
 
 The browsing app's sidebar offers **Trials** (`/?page=trials`), in a browser and
 a terminal (./views.ts, ./grid-page.ts). It lays out every attempt that returned
@@ -815,7 +880,7 @@ pair of sides that are not attempts is written as rows,
 `pair{round, a, b,
 ord, question}`.
 
-### The rating
+### Rating
 
 `@yaks/trial/rating` rates the sides of a round's pairs from the `preference`
 rows, never stored: Bradley-Terry on the Elo scale, where a side rated 400 above
@@ -831,6 +896,7 @@ is settled and is not played, so a judge who chose consistently is not asked
 every pair.
 
 ```ts
+import { equal } from '@yaks/testing'
 import { next, rate } from '@yaks/trial/rating'
 
 let games = [
@@ -838,8 +904,9 @@ let games = [
   { a: 'x', b: 'z' },
   { a: 'y', b: 'z' },
 ]
-console.log(Math.round(rate(games).get('x')!)) // 131
-console.log(next(games)) // 1: z has not played, and x and y are as near it
+equal(Math.round(rate(games).get('x')!), 131)
+// z has not played, and x and y are as near it.
+equal(next(games), 1)
 ```
 
 Variants, cases, attempts and what judges them are kept out of embedding, and
@@ -894,7 +961,7 @@ it `skill:<title>` rather than making another.
   "title": "Round two",
   "skill": "copywriting",
   "output": ["headline", "brief", "description"],
-  "persona": "N-1",
+  "persona": "<persona id>",
   "using": { "provider": "claude", "model": "sonnet" },
   "writers": {
     "task": "Write a pitch … as JSON in a ```json block with the keys \"headline\", \"brief\" and \"description\".$rule\n\n-----\n$case\n-----\n",
@@ -955,6 +1022,49 @@ at a time (six by default): the writers, then the judges of what was written.
   only what never returned. A reply with nothing readable is kept on the attempt
   as `reply`, and the next run asks again.
 
+A round can be loaded and run in code. Here the graph is in memory and the model
+is a stand-in:
+
+```ts
+import { equal } from '@yaks/testing'
+import { load } from '@yaks/trial/round'
+import { asking, run } from '@yaks/trial/run'
+import { open } from '@yaks/trial/testing'
+
+let g = await open()
+let { round } = await load(g, {
+  key: 'r1',
+  title: 'Round one',
+  skill: 'copywriting',
+  output: ['headline'],
+  using: { provider: 'claude', model: 'sonnet' },
+  writers: { task: 'Write a headline.\n$case' },
+  variants: [{ key: 'plain', title: 'Plain', body: '' }],
+  cases: [{ key: 'bakery', title: 'A bakery', body: 'Bread, daily.' }],
+  plan: { variants: ['plain'], cases: ['bakery'], personas: [false] },
+})
+
+let fence = '`'.repeat(3)
+let model = async (req: { model: string }) => ({
+  id: 'r',
+  model: req.model,
+  items: [{
+    kind: 'assistant' as const,
+    text: `${fence}json\n{"headline": "Bread today"}\n${fence}`,
+  }],
+  usage: { input_tokens: 10, output_tokens: 5 },
+  cost: 0.001,
+})
+let answering = async () => ({
+  model,
+  name: 'sonnet',
+  price: { input: 1, output: 1 },
+})
+
+let ran = await run(g, round, { cap: 1, asking: asking(g, answering) })
+equal([ran.asked, ran.returned, ran.left], [1, 1, 0])
+```
+
 ### Running a round as an effect
 
 A round's cap, `capped{dollars, at, by, via}`, is the most its calls may cost in
@@ -985,7 +1095,7 @@ show on the skill's public page.
 | `trial_revert`  | undoes an adoption, writing its own adoption row that `reverts` it                                         |
 | `trial_adopted` | says the adoptions since a moment, a line each                                                             |
 
-### The page
+### Judging page
 
 `yak serve` answers `/trial/<round>` with the page a person taps through the
 round's pairs on, made for a phone. Several rounds are named with commas and
@@ -1032,6 +1142,7 @@ decision's choice carries, and `trial_tally` on a match round lists every side
 that way, the first `few` (four) marked as the ones to offer.
 
 ```ts
+import { equal } from '@yaks/testing'
 import { matched, measured, places } from '@yaks/trial/match'
 
 let made = matched({ key: 'r1', title: 'Covers', sides: ['x', 'y'] })
@@ -1042,7 +1153,10 @@ let tap = {
   preference: { first: 'x', second: 'y', chose: 'x', pair: pair.entity.eid },
 }
 let [first] = places([...made, tap])
-console.log(measured(first, 2)) // First of 2 by its rating, 131: chosen in 1 of 1 pick by 1 person
+equal(
+  measured(first, 2),
+  'First of 2 by its rating, 131: chosen in 1 of 1 pick by 1 person',
+)
 ```
 
 ### Known answers
@@ -1107,7 +1221,7 @@ judge handed known answers as examples (`judge{taught}`) may be handed any that
 is not held out, a planted one as well as a tap, and is scored only on the known
 answers held out.
 
-### What a skill's page shows
+### Measured round results
 
 `@yaks/trial/measured` reads one round's rows (`gather`) as a public page shows
 them: the variants compared, with how often a person chose each; the cases,
@@ -1122,7 +1236,7 @@ with every tap on it, so a page shows only the platform's own runs.
 oldest first, with the variant it was changed from and the round it won, where
 it won one. A winner nobody adopted is no version.
 
-### The tally
+### Tally
 
 The tally first counts a person's taps under each question they answered, for
 each variant, persona arm and case: attempts, comparisons shown, its rating (the
@@ -1140,3 +1254,11 @@ was in none against another), neither and grabbed. Then:
   guessed soonest (Spearman's rho over the variants that have both);
 - every other judge the same way under "Not to be used", apart;
 - each attempt that grabbed, and each why.
+
+## Limits
+
+- The store keeps no versions, so a rebuilt front reads a body edited since as
+  it reads now.
+- A behavior attempt has fixture tools only: no live app, account or subagent.
+- Running a round asks models and spends on them; `--cap` bounds it.
+- The test suite and the landing flow run no trials.
