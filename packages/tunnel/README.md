@@ -4,32 +4,40 @@
 on it. The space's apps reach the paths the machine opens to them, on its own
 server, and nothing else on that machine or its network.
 
-Three Cloudflare resources make the tunnel:
+## Terms
 
-- a **Cloudflare Tunnel**, the machine's own outbound connection. `cloudflared`
-  runs on the machine with the tunnel's token and dials Cloudflare, so the
-  machine needs no public address and no open port.
-- a **Workers VPC Service**, one host and port behind that tunnel: the machine's
-  server. A Worker bound to it reaches exactly that service, whatever URL it
-  fetches.
-- a **gateway**, the one Worker bound to that service. It lives in the hosting
+A **machine** is a computer running a server of its own, outside the hosting
+platform. The **platform** is the program that hosts spaces, such as yaks.app. A
+[space](../member/README.md#terms) has at most one tunnel.
+
+Three Cloudflare resources make the path to the machine:
+
+- a **Cloudflare Tunnel**, the machine's own outbound connection. The
+  **connector**, `cloudflared`, runs on the machine with the tunnel's **token**
+  and dials Cloudflare, so the machine needs no public address and no open port.
+- a **VPC Service** (Cloudflare's Workers VPC Service), one host and port behind
+  that tunnel: the machine's server. A Worker bound to it reaches exactly that
+  service, whatever URL it fetches.
+- a **gateway**, the one Worker bound to that service. It lives in the
   platform's dispatch namespace, so only the platform calls it, and it marks
   every request it passes on with `x-yak-tunnel`, over whatever the request
   said. An app never holds the binding: it asks the platform, and the platform
   decides.
 
-On the machine, the server's **filter** answers a marked request only at the
-paths the machine opened to the tunnel, and refuses the rest (403) before any
+A **pair** is one tunnel and its VPC Service. A **marked request** is one the
+gateway marked. On the machine, the server's **filter** answers a marked request
+only at the paths the machine opened, and refuses the rest (403) before any
 route sees them. A marked request is also never one of the machine's own
-callers: it writes as the persona the machine names for the tunnel, and is
-offered only the tools the machine lists. The dedicated VPC listener sets the
-mark at ingress; the ordinary listener continues serving local requests.
+callers: it writes as the [persona](../persona/README.md) the machine names for
+the tunnel, and is offered only the tools the machine lists. The dedicated VPC
+listener sets the mark at ingress; the ordinary listener continues serving local
+requests.
 
-The platform also says who is asking, in `x-yak-caller`: its own word for the
-kind of caller, set on every request it hands the gateway and taken off whatever
-a caller sent. The machine opens a path, a tool or a persona to every request
-through the tunnel, or only to the callers it names
-([Who is asking](#who-is-asking)).
+A **caller** is the kind of requester, in the platform's word for it. The
+platform sends that word in `x-yak-caller`, set on every request it hands the
+gateway and taken off whatever a sender put there. The machine opens a path, a
+tool or a persona to every request through the tunnel, or only to the callers it
+names ([Callers](#callers)).
 
 ```sh
 deno add jsr:@yaks/tunnel
@@ -53,16 +61,38 @@ Entry points:
 
 ## Making a tunnel
 
-```ts ignore
-import { connect, disconnect, gateways } from '@yaks/tunnel'
+`connect` makes a pair and answers its ids and token; `disconnect` removes it.
+`api.fetch` replaces the global `fetch`, so this account is a stand-in:
 
-let api = { account: ACCOUNT_ID, token: API_TOKEN }
-let uploader = { account: ACCOUNT_ID, token: WORKERS_TOKEN }
-let { tunnel, service, token } = await connect(api, 'my-box', { port: 5173 })
-await gateways(uploader, 'my-namespace').put('tunnel-ada', service)
-// ... later
-await gateways(uploader, 'my-namespace').remove('tunnel-ada')
-await disconnect(api, { tunnel, service })
+```ts
+import { equal } from '@yaks/testing'
+import { connect, disconnect } from '@yaks/tunnel'
+
+let calls: string[] = []
+let api = {
+  account: 'acct',
+  token: 'api-token',
+  fetch: async (url: string, init: RequestInit) => {
+    calls.push(`${init.method} ${url.split('/accounts/acct')[1]}`)
+    return Response.json({
+      success: true,
+      result: { id: 't1', token: 'run-token', service_id: 's1' },
+    })
+  },
+}
+
+equal(await connect(api, 'my-box', { port: 5173 }), {
+  tunnel: 't1',
+  service: 's1',
+  token: 'run-token',
+})
+await disconnect(api, { tunnel: 't1', service: 's1' })
+equal(calls, [
+  'POST /cfd_tunnel',
+  'POST /connectivity/directory/services',
+  'DELETE /connectivity/directory/services/s1',
+  'DELETE /cfd_tunnel/t1',
+])
 ```
 
 `connect` makes the tunnel, then the service behind it on `127.0.0.1` at the
@@ -95,18 +125,41 @@ record is written, and the one call that hands a request to a space's gateway (a
 machine that did not answer). yaks.app's is a Workers for Platforms dispatch
 binding.
 
-```ts ignore
-import { door, machine, reach } from '@yaks/tunnel/hosted'
+A request an app's own worker makes under `/tunneled/` goes on to the machine,
+marked with its caller:
 
-let answer = await door(req, keeping) // GET ?space=ada, POST do=connect …
-let fromApp = await reach(req, '/tunneled/mail/inbound', {
-  space,
-  app,
-  itself: true,
-}, relay)
-let box = machine(space, owner, { caller: 'connector' }, relay)
-await box('http://machine/mcp')
+```ts
+import { equal } from '@yaks/testing'
+import { machine, reach, type Relay } from '@yaks/tunnel/hosted'
+
+let space = {
+  slug: 'ada',
+  tunnel: { id: 't1', service: 's1', adopted: false },
+}
+// The gateway's end: the path asked for, and who is asking.
+let relay: Relay = async (out) =>
+  new Response(
+    `${new URL(out.url).pathname} ${out.headers.get('x-yak-caller')}`,
+  )
+
+let fromApp = await reach(
+  new Request('https://example.org/tunneled/mail/inbound'),
+  '/tunneled/mail/inbound',
+  { space, app: { slug: 'mail' }, itself: true },
+  relay,
+)
+equal(await fromApp?.text(), '/mail/inbound app')
+
+let box = machine(space, 'person-1', { caller: 'connector' }, relay)
+equal(await (await box('http://machine/mcp')).text(), '/mcp connector')
+
+let none = { slug: 'bo', tunnel: null }
+let off = machine(none, 'person-2', { caller: 'connector' }, relay)
+equal((await off('http://machine/mcp')).status, 404)
 ```
+
+`door` needs the platform's storage and account (`Keeping`), so it has no
+example here.
 
 - `door` is the platform's door onto a space's tunnel (`/api/tunnel` on
   yaks.app). A GET answers the space's tunnel to its owner. A POST changes it:
@@ -132,14 +185,14 @@ await box('http://machine/mcp')
   where the owner's Operator says them. Every way a request fails to arrive is
   an answer: `no_tunnel` (404), `no_gateway` (503) and `unreached` (502).
 
-## The token is a credential
+## Tokens
 
 Whoever holds a tunnel's token can run the tunnel. `connect` and `rotate` hand
 it to their caller and never log or keep it; the caller puts it in a vault. On
 the machine, the connector passes it to `cloudflared` in the environment
 (`TUNNEL_TOKEN`), never on the command line, so no process listing shows it.
 
-## The machine's end
+## Machine configuration
 
 A config names the paths the tunnel opens, and the tunnel's token as a secret
 read from the vault:
@@ -178,7 +231,29 @@ nothing: `/apply` and `/query` stay closed to the tunnel unless the machine's
 owner lists them. The filter is the `web` role's, so it stands in front of every
 route of the process that serves HTTP.
 
-### Who is asking
+```ts
+import { equal, throws } from '@yaks/testing'
+import { filter, offered } from '@yaks/tunnel'
+
+let callers = { operator: { routes: ['/mcp'], tools: ['task_list'] } }
+let check = filter(['/mail/inbound'], callers)
+let ask = (path: string, headers: Record<string, string>) =>
+  new Request(`http://machine${path}`, { headers })
+let through = { 'x-yak-tunnel': '1' }
+let operator = { ...through, 'x-yak-caller': 'operator' }
+
+check(ask('/mail/inbound', through))
+check(ask('/mcp', operator))
+await throws(() => check(ask('/mcp', through)), 'does not answer /mcp')
+// An unmarked request is local, and passes.
+check(ask('/apply', {}))
+
+let tools = offered(['graph_query'], callers)
+equal(tools(ask('/mcp', operator)), ['graph_query', 'task_list'])
+equal(tools(ask('/mcp', {})), undefined)
+```
+
+### Callers
 
 `routes`, `tools` and `persona` at the top of the config are what every request
 through the tunnel gets, and any app built in the space can send one. What only
@@ -193,7 +268,7 @@ one kind of caller gets goes under `callers`, by the platform's word for it:
       "operator": {
         "routes": ["/mcp", "/model/step"],
         "tools": ["task_list", "task_update", "graph_query"],
-        "persona": "N-153900"
+        "persona": "Desk"
       }
     }
   }
@@ -227,7 +302,7 @@ saying which tools the tunnel offers and who its callers are:
       "operator": {
         "routes": ["/mcp"],
         "tools": ["task_list", "task_update", "graph_query"],
-        "persona": "N-153900"
+        "persona": "Desk"
       }
     }
   }
@@ -275,8 +350,8 @@ own:
       "operator": {
         "routes": ["/mcp"],
         "tools": ["comment_new", "decision_answer"],
-        "persona": "N-153900",
-        "owner": "3f0c9a52-6d1e-4b7a-9c58-2a4d7e61b0f3"
+        "persona": "Desk",
+        "owner": "<the platform's id for the person>"
       }
     }
   }
@@ -308,6 +383,27 @@ needs `cloudflared` on its `PATH`, or `cloudflared` in the options names the one
 to run. A machine whose tunnel something else already runs leaves the token out,
 and the service ends at once. Ending the role stops the connector.
 
+```ts
+import { equal } from '@yaks/testing'
+import { service, type Spawn } from '@yaks/tunnel/service'
+
+let env: Record<string, string>[] = []
+let spawn: Spawn = (_cmd, _args, given) => {
+  env.push(given)
+  let end = (_: { code: number }) => {}
+  return {
+    status: new Promise((done) => end = done),
+    kill: () => end({ code: 143 }),
+  }
+}
+
+let stop = new AbortController()
+let running = service(null, { token: 'run-token', spawn }, stop.signal)
+equal(env, [{ TUNNEL_TOKEN: 'run-token' }])
+stop.abort()
+await running
+```
+
 ## The record
 
 `tunnel{id, service, adopted}` on an entity says which tunnel it reaches a
@@ -318,3 +414,10 @@ disabling reach. It stays recoverable until restored or its owner confirms a
 permanent purge. All three are written by the server, never by a client
 (`stamped`, `wire: false`). A hosting platform keeps one on each space that has
 a tunnel, and puts that space's gateway in front of its service.
+
+## Limits
+
+- An account holds at most 1,000 VPC Services.
+- A VPC Service here carries HTTP to one host and port of one machine.
+- The package holds no token. `connect` and `rotate` return it, and the caller
+  keeps it.
