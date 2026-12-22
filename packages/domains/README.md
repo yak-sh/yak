@@ -53,6 +53,10 @@ yaks.app fills them in workers/yak `facets/domains-effects.ts`.
   domain name: `CNAME` at Cloudflare, `ALIAS` at Namecheap, Porkbun and Gandi,
   `ANAME` at Name.com. `{ forward }` is the Markdown for the provider's own
   forwarding setting, which sends the domain to `https://www.<domain>`.
+- `forwardOf(domain, host?)`: the Markdown for sending a domain name to www at
+  its DNS provider: `DnsHost.redirect` where a provider that takes a record
+  there also has a redirect of its own (Namecheap), else its `bare.forward`,
+  else what to look for.
 - `DnsHost.where(zone)` and `DnsHost.page(zone)`: how to add a record in the
   provider's panel, and the page it is on.
 - `relative(name, zone)`: a record's name as its zone names it: `@` for the zone
@@ -88,13 +92,19 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
 - `apex(host)` says whether a name is a domain's apex, where DNS allows no
   CNAME, and `APEX_WAYS` what to do there.
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
+- `bareOf(host)`: the domain name a `www` host stands for. A `www` host takes no
+  mail, so attaching one sets none up.
 
-## What a record is for (`./setup`)
+## What a person sets up (`./setup`)
 
 - `purposeOf(platform, name, type)`: one plain sentence saying what a record a
   person adds is for. A TXT record lets `platform` confirm that the person
   controls `name`; any other makes `name` show the person's site on `platform`.
   The setup step names each record by it, in place of its type and name.
+- `forwarded(bare, get?)`: whether `http://<bare>/` redirects to `www.<bare>`.
+- `forwardingOf(bare, live, zoneOf, get?)`: that redirect as a step: its
+  directions for the provider the nameservers name, its DNS page, and whether it
+  is done, asked only once `live` says www serves.
 
 ## Domain Connect (`./connect`)
 

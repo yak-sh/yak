@@ -97,6 +97,17 @@ let tools = (p: Opened<Named, Named, { id: string }>, app?: Named) =>
     ) => [t.name, (args: Record<string, unknown>) => t.run(null, args)]),
   )
 
+test('a www name takes no mail, and its bare name waits to be sent to it', async () => {
+  let wrote: Bundle[][] = []
+  let { p } = opened([], wrote)
+  let { text } = await tools(p).domain_attach({ hostname: 'www.example.com' })
+  assert(!('mail_domain' in wrote[0][0]), 'the row carries no mail domain')
+  assert(text.includes('No mail is set up at www.example.com'), text)
+  assert(text.includes('sending example.com to www.example.com'), text)
+  let again = await tools(p).domain_attach({ hostname: 'www.example.com' })
+  assert(!wrote.flat().some((b) => 'mail_domain' in b), again.text)
+})
+
 test('attaching writes the hostname row, and says the records', async () => {
   let wrote: Bundle[][] = []
   let rows: Attached[] = []

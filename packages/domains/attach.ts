@@ -31,6 +31,15 @@ export let apex = (host: string): boolean => {
     (l.length == 3 && SECOND.test(l[1]) && l[2].length == 2)
 }
 
+/** The domain name a www hostname stands for, `herbusiness.com` for
+ * `www.herbusiness.com`, or null for any other name. */
+export let bareOf = (host: string): string | null =>
+  host.startsWith('www.') && apex(host.slice(4)) ? host.slice(4) : null
+
+// A www name takes no mail: its CNAME leaves no room for an MX, and nobody
+// writes to an address there.
+let takesMail = (host: string) => !host.startsWith('www.')
+
 /** What to do at an apex, which DNS lets hold no CNAME, best first: the
  * page says it as it is, and domain_attach adds where the guide walks
  * through each. */
@@ -274,6 +283,15 @@ let STEPPED = (host: string) =>
   'Finish setting up on yaks.app, written for its DNS provider, which ' +
   'checks itself off once the domain is live.'
 
+// The other step a www name brings while nothing here serves its bare name.
+let SENT = (host: string, bare: string) =>
+  ` They also have sending ${bare} to ${host} as a step there, done with the ` +
+  `forwarding setting where ${bare}'s DNS is managed; it waits until ${host} ` +
+  'is live.'
+
+let noMail = (host: string) =>
+  `No mail is set up at ${host}: a www name takes none.`
+
 let dmarc = (mail: string) =>
   `If the domain has no DMARC policy, add TXT _dmarc.${mail} → v=DMARC1; p=none.`
 
@@ -372,6 +390,12 @@ export let domainTools = <
         let mine = rows.find((h) =>
           h.name == name && (!h.serves || h.serves == aim || h.trashed)
         )
+        let steps = (host: string) => {
+          let bare = bareOf(host)
+          let served = rows.some((h) => h.name == bare && !h.trashed)
+          return STEPPED(host) +
+            (bare && !to && !served ? SENT(host, bare) : '')
+        }
         // A domain attached before it took mail is given mail now, and one
         // whose mail could not be set up then is set up now.
         if (mine) {
@@ -382,7 +406,8 @@ export let domainTools = <
           let verification = custom ? p.challenge(custom) : {}
           // Not serving yet, its records are a step for the space's owners.
           let stepped = !!custom || mine.stage != 'active'
-          let mail = mine.mail ?? await p.mail.place(name)
+          let mail = mine.mail ??
+            (takesMail(name) ? await p.mail.place(name) : null)
           await p.apply([{
             entity: { eid: mine.eid },
             hostname: {
@@ -397,26 +422,32 @@ export let domainTools = <
                 : {},
             },
             ...mine.trashed ? { trashed: null } : {},
-            ...mine.mail ? {} : { mail_domain: mail },
+            ...mine.mail || !mail ? {} : { mail_domain: mail },
           }])
-          let m = await p.mail.setUp(mail)
+          let m = mail ? await p.mail.setUp(mail) : null
           let recs = [
             ...custom ? p.records(name, verification) : [],
-            ...m.records,
+            ...m?.records ?? [],
           ]
           return {
             text:
               `${name} is attached to ${place(space, app)}. ${
                 serving(name, app, to)
-              }\n\n${mailAt(name, mail.name, mail.via)} ${
-                mailboxes(mail.name, space, app, await p.apps())
+              }\n\n${
+                mail
+                  ? `${mailAt(name, mail.name, mail.via)} ${
+                    mailboxes(mail.name, space, app, await p.apps())
+                  }`
+                  : noMail(name)
               }\n\n` +
               (recs.length
                 ? `Its records, where ${name}'s DNS is managed:\n\n` +
                   recs.map(recordLine).join('\n') +
-                  (m.records.length ? `\n\n${dmarc(mail.name)}` : '')
-                : unready(name, mail.name, m)) +
-              (stepped ? `\n\n${STEPPED(name)}` : ''),
+                  (mail && m?.records.length ? `\n\n${dmarc(mail.name)}` : '')
+                : mail && m
+                ? unready(name, mail.name, m)
+                : '') +
+              (stepped ? `\n\n${steps(name)}` : ''),
             space,
           }
         }
@@ -431,7 +462,7 @@ export let domainTools = <
           )
         }
         p.reachable()
-        let mail = await p.mail.place(name)
+        let mail = takesMail(name) ? await p.mail.place(name) : null
         // The row first, then the provider. The unique index on the name is
         // what decides who gets a hostname, so it decides before a billable
         // custom hostname is spent on it; an attach the provider then refuses
@@ -448,7 +479,7 @@ export let domainTools = <
             at,
             to,
           },
-          mail_domain: mail,
+          ...mail ? { mail_domain: mail } : {},
         }])
         let custom
         try {
@@ -468,25 +499,28 @@ export let domainTools = <
           throw refuse('conflict', `${name} was detached while attaching`)
         }
         // Mail in the same list as the web, so the person adds them at once.
-        let m = await p.mail.setUp(mail)
+        let m = mail ? await p.mail.setUp(mail) : null
+        let mailed = mail && m
+          ? `${mailAt(name, mail.name, mail.via)} ${
+            m.records.length
+              ? `The records from ${m.records[0].name} on are its own. `
+              : unready(name, mail.name, m) + ' '
+          }${mailboxes(mail.name, space, app, await p.apps())}\n\n${
+            m.records.length ? dmarc(mail.name) + '\n\n' : ''
+          }`
+          : `${noMail(name)}\n\n`
         return {
           text:
             `${name} is attached to ${place(space, app)}. ${
               serving(name, app, to)
             }\n\n` +
             `Add these records where ${name}'s DNS is managed:\n\n` +
-            [...recs, ...m.records].map(recordLine).join('\n') +
+            [...recs, ...m?.records ?? []].map(recordLine).join('\n') +
             '\n\n' + (apex(name) ? p.apexHelp : '') +
-            `${read}\n\n${mailAt(name, mail.name, mail.via)} ${
-              m.records.length
-                ? `The records from ${m.records[0].name} on are its own. `
-                : unready(name, mail.name, m) + ' '
-            }${mailboxes(mail.name, space, app, await p.apps())}\n\n${
-              m.records.length ? dmarc(mail.name) + '\n\n' : ''
-            }DNS usually takes minutes and can take a day; ` +
-            'the certificate is issued within minutes of the record ' +
+            `${read}\n\n${mailed}DNS usually takes minutes and can take a ` +
+            'day; the certificate is issued within minutes of the record ' +
             `resolving. domain_status(hostname: '${name}') says where it is.` +
-            `\n\n${STEPPED(name)}`,
+            `\n\n${steps(name)}`,
           space,
         }
       },
@@ -528,6 +562,7 @@ export let domainTools = <
           mail: MailDomain | null,
           app: A | null,
         ) => {
+          if (!mail && !takesMail(name)) return `· ${noMail(name)}`
           if (!mail) {
             return `… mail: none yet — domain_attach(hostname: '${name}') ` +
               'again gives it mail'

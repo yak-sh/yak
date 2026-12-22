@@ -58,7 +58,7 @@ import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail } from './domain-mail.ts'
 import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
-import { purposeOf } from '@yaks/domains/setup'
+import { forwardingOf, purposeOf } from '@yaks/domains/setup'
 import type { Pointing } from '@yaks/platform/blockers'
 
 export let needsHostnames = (env: Host = {}) =>
@@ -280,6 +280,19 @@ export let pointingOf = async (
     ...host ? { dns: { title: host.title, page: host.page(zone) } } : {},
   }
 }
+
+/** How the bare domain `bare` stands at sending its visitors to www
+ * (@yaks/platform/blockers `Forwards`). */
+export let forwarding = (env: Env, bare: string, live: boolean) =>
+  forwardingOf(
+    bare,
+    live,
+    (name) =>
+      zoneOf(env, name).catch((e) =>
+        report(e, 'look up nameservers', name) ?? undefined
+      ),
+    env.SITE_FETCH,
+  )
 
 /** How each of `space`'s domain attachments `eids` stands live, by eid;
  * one in the trash, gone or serving nothing left out. */

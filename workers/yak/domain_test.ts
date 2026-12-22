@@ -716,15 +716,28 @@ test('an attached domain is an owner’s setup step until it is live', async () 
       'The TXT record has not been found yet.',
     )
     assertStringIncludes(step.directions!, 'Domain Portfolio')
-    // Attached again, it is still one step.
+    // Sending the bare name to www waits until www serves.
+    assertObjectMatch((await steps())[1], {
+      of: 'forward',
+      title: `Send ${zone} to ${host}`,
+      state: 'waiting',
+      after: [`Add ${host}’s DNS records`],
+    })
+    // Attached again, each is still one step.
     await connector(k, owner.cookie).tool('domain_attach', {
       space: jeff13,
       app: 'site',
       hostname: host,
     })
-    assertEquals((await steps()).length, 1)
+    assertEquals((await steps()).length, 2)
     await dnsTxt(k, name, value)
-    assertObjectMatch((await steps())[0], { state: 'done' })
+    let [pointed, forward] = await steps()
+    assertObjectMatch(pointed, { state: 'done' })
+    assertObjectMatch(forward, {
+      state: 'unforwarded',
+      go: 'Open GoDaddy',
+    })
+    assertStringIncludes(forward.directions!, `https://${host}`)
   } finally {
     await k.stop()
   }

@@ -67,6 +67,7 @@ let STATES: Record<Standing, [tone: string, words: string]> = {
   off: ['caution', 'Not turned on'],
   ungranted: ['caution', 'Not granted'],
   unpointed: ['caution', 'Not live yet'],
+  unforwarded: ['caution', 'Not forwarding yet'],
   unmarked: ['caution', 'Not done'],
   waiting: ['info', 'Waiting'],
   done: ['positive', 'Done'],

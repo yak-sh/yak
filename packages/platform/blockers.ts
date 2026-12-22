@@ -19,7 +19,10 @@
  *   read live (`Pointing`). A name bought here, or under one, is no step,
  *   since the platform holds its DNS, nor is a name on the platform's own
  *   zone, nor a bare
- *   domain unless its DNS provider is known to take a record at it.
+ *   domain unless its DNS provider is known to take a record at it;
+ * - a `www.` hostname whose bare domain nothing here serves or has a step for:
+ *   send the bare domain to www where its DNS is managed (`Forward`). It waits
+ *   while www is not live, and is done once the bare domain redirects there.
  *
  * A step is one thing that can be completed in isolation. Anything with a
  * completion of its own is a step of its own, and one that can only be done
@@ -48,6 +51,8 @@
  */
 import type { Bundle } from '@yaks/graph'
 import { holds } from '@yaks/connections/answers'
+import { bareOf } from '@yaks/domains/attach'
+import type { Forwarding } from '@yaks/domains/setup'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Built, line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
@@ -80,6 +85,7 @@ export type Of =
   | 'bank_debit'
   | 'donation_loan'
   | 'domain'
+  | 'forward'
   | 'marked'
 
 /** One step: the request it is (`request`, the eid of the connection, the
@@ -193,6 +199,16 @@ export type Asked = {
   /** each domain still to be pointed, as it stands, by its hostname's eid:
    * a step for each with a record to ask for */
   domains?: Map<string, Pointing>
+  /** each bare domain still to be sent to its www name, or sent */
+  forwards?: Forward[]
+}
+
+/** A bare domain (`name`) whose www name serves the space, or the app `app`:
+ * how it stands at sending its visitors there, and whether www is `live`. */
+export type Forward = Forwarding & {
+  name: string
+  app?: string
+  live: boolean
 }
 
 /** How a step stands: a connection with no credential yet, or one the
@@ -208,6 +224,7 @@ export type Standing =
   | 'off'
   | 'ungranted'
   | 'unpointed'
+  | 'unforwarded'
   | 'unmarked'
   | 'waiting'
   | 'done'
@@ -221,8 +238,13 @@ let ORDER: Of[] = [
   'bank_debit',
   'donation_loan',
   'domain',
+  'forward',
   'marked',
 ]
+
+// A domain's records step, as it is titled and as the step waiting on it names
+// it.
+let adding = (name: string) => `Add ${name}’s DNS records`
 
 // Where a step stands in the list: done, can be done now, or waiting.
 let place = (b: Blocker) => b.state == 'done' ? 0 : b.state == 'waiting' ? 2 : 1
@@ -365,12 +387,38 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       of: 'domain',
       address: blockersPath(slug, eid),
       unblocks: d.app && live.has(d.app) ? holdsUp([live.get(d.app)!]) : [],
-      title: `Add ${d.name}’s DNS records`,
+      title: adding(d.name),
       state: d.live ? 'done' : 'unpointed',
       directions: [still, d.directions].filter(Boolean).join('\n\n'),
       records: d.records,
       go: d.dns ? `Open ${d.dns.title}` : 'Open Domains',
       href: d.dns?.page ?? managePath('domains', slug),
+    }
+  }).sort((a, b) => a.title.localeCompare(b.title))
+  // Sent before www serves, visitors would land on a page that does not load,
+  // so the step waits on www's own.
+  let forwarding = (asked.forwards ?? []).map((f): Blocker => {
+    let request = derivedEid(`forward|${f.name}`)
+    let www = `www.${f.name}`
+    return {
+      request,
+      of: 'forward',
+      address: blockersPath(slug, request),
+      unblocks: f.app && live.has(f.app) ? holdsUp([live.get(f.app)!]) : [],
+      title: `Send ${f.name} to ${www}`,
+      ...f.live
+        ? {
+          state: f.done ? 'done' : 'unforwarded',
+          directions: f.directions,
+        }
+        : {
+          state: 'waiting',
+          after: [adding(www)],
+          directions: `Do this once ${www} is live, so visitors are not sent ` +
+            `to a page that does not load yet.\n\n${f.directions}`,
+        },
+      go: f.dns ? `Open ${f.dns.title}` : 'Open Domains',
+      href: f.dns?.page ?? managePath('domains', slug),
     }
   }).sort((a, b) => a.title.localeCompare(b.title))
   let connecting = asked.connections
@@ -417,7 +465,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
   })
   let rank = (b: Blocker) =>
     b.of == 'connection' ? ORDER.length : ORDER.indexOf(b.of)
-  return [...waited, ...pointing, ...connecting]
+  return [...waited, ...pointing, ...forwarding, ...connecting]
     .map((b, i) => [b, i] as const)
     .sort(([a, i], [b, j]) => place(a) - place(b) || rank(a) - rank(b) || i - j)
     .map(([b]) => b)
@@ -457,12 +505,17 @@ export type Pointings = (
   hostnames: string[],
 ) => Promise<Map<string, Pointing>>
 
+/** How the bare domain `bare` stands at sending its visitors to www, which
+ * is asked of it only once `live` says www serves. */
+export type Forwards = (bare: string, live: boolean) => Promise<Forwarding>
+
 /** The blockers of `space`, whose apps are `apps` (asked beside the rest),
  * read through `read`: its connections, the links from its apps to them,
  * its needs, the donation access it granted, the hostnames serving it and its
  * apps and the names it bought, each asked at once, and the integrations its
  * connections go through, the spaces its needs name and how the domains still
- * to be pointed stand (`pointings`) after. `host` says which zone is the
+ * to be pointed stand (`pointings`) after, then how each bare domain a www
+ * name stands for is sent on (`forwards`). `host` says which zone is the
  * platform's own and where the logos are. */
 export let blockersRead = async (
   read: Read,
@@ -471,6 +524,7 @@ export let blockersRead = async (
   provider: Provider,
   host: Host = {},
   pointings: Pointings = () => Promise.resolve(new Map()),
+  forwards: Forwards = () => Promise.resolve({ done: false, directions: '' }),
 ): Promise<Blocker[]> => {
   let known = Promise.resolve(apps)
   let [roster, held, links, asks, loans, serving, orders] = await Promise.all([
@@ -526,6 +580,34 @@ export let blockersRead = async (
     named.length ? read(line`.entity.eid=${named}&.space&?doc`) : [],
     hostnames.length ? pointings(hostnames) : new Map<string, Pointing>(),
   ])
+  // A www name serving the place, whose bare name nothing here serves or has
+  // records to ask for: only the bare name's DNS provider can send it on.
+  let attached = new Map(serving.map((b) => {
+    let h = comp<
+      { name: string; stage: string; serves: string; to?: string }
+    >(b, 'hostname')
+    let name = String(h.name)
+    return [name, { ...h, name, eid: b.entity.eid }]
+  }))
+  let forwarded = await Promise.all(
+    [...attached.values()].flatMap((www) => {
+      let bare = !www.to && bareOf(www.name)
+      if (!bare || ours(bare)) return []
+      let own = attached.get(bare)
+      let records = own && domains.get(own.eid)
+      if (own?.stage == 'active' || (records && askable(records))) return []
+      let live = www.stage == 'active' || !!domains.get(www.eid)?.live
+      let app = www.serves == space.eid ? {} : { app: www.serves }
+      return [
+        forwards(bare, live).then((f) => ({
+          ...f,
+          ...app,
+          name: bare,
+          live,
+        })),
+      ]
+    }),
+  )
   return blockersOf({
     space: { slug: space.slug, title: space.title },
     seller: space.seller,
@@ -558,6 +640,7 @@ export let blockersRead = async (
     })),
     provider,
     domains,
+    forwards: forwarded,
   })
 }
 

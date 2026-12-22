@@ -357,6 +357,8 @@ export let personRows = async (
       env,
       async (eids) =>
         (await import('./domains.ts')).pointings(env, dir, space, eids),
+      async (bare, live) =>
+        (await import('./domains.ts')).forwarding(env, bare, live),
     )
     return blockerRows(person, blocked, all)
   }

@@ -17,7 +17,8 @@ A domain can be attached in two ways, depending on what you name:
   app is a path under the domain.
 - **One app.** `example.com` serves that app at its root, and nothing else.
 
-Either way the domain also takes mail (see "Mail at the domain" below).
+Either way the domain also takes mail, unless it is a `www` name (see "Mail at
+the domain" below).
 
 A space can have both at once, and an app in it can still have a domain of its
 own: at the app's domain the app is served at the root, and at the space's
@@ -84,14 +85,14 @@ A paid order that cannot be registered is refunded in full.
 
 ## Tools: `domain_attach`, `domain_status`, `domain_detach`
 
-- `domain_attach(app?, hostname, to?)` provisions the hostname and queues mail
-  setup. It lists the CNAME and ownership TXT record for the web alongside any
-  available mail records. With `app`, the domain is attached to that app;
-  without it, to the space. With `to`, another domain already attached to the
-  same place, this one sends every visitor there instead of serving the place
-  itself. Attaching an attached domain again sets `to`, finishes its mail if
-  that could not be set up before, and restores an attachment from the trash.
-  Only an owner may attach a domain.
+- `domain_attach(app?, hostname, to?)` provisions the hostname and, for any name
+  but a `www` one, queues mail setup. It lists the CNAME and ownership TXT
+  record for the web alongside any available mail records. With `app`, the
+  domain is attached to that app; without it, to the space. With `to`, another
+  domain already attached to the same place, this one sends every visitor there
+  instead of serving the place itself. Attaching an attached domain again sets
+  `to`, finishes its mail if that could not be set up before, and restores an
+  attachment from the trash. Only an owner may attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, how far
   provisioning has progressed, as the four steps that can be outstanding
   (described below), and which of its mail records have arrived. Omit `hostname`
@@ -138,17 +139,19 @@ yaks.app.
 ## Mail at the domain
 
 An attached domain takes mail for the place it serves, so a township can have
-`clerk@example.org`. Where the mail goes depends on what the domain already has:
+`clerk@example.org`. A `www` name (`www.example.org`) takes none: attaching it
+sets no mail up. For mail at the bare domain, also attach `example.org` (with
+`to: 'www.example.org'` to send its visitors to www). For every other name,
+where the mail goes depends on what the domain already has:
 
 - **An apex that takes no mail** (no MX record at `example.org`): mail is at the
   domain itself, `clerk@example.org`.
 - **A domain that already takes mail**: mail is at `mail.example.org`, so the
   mailboxes they already have keep working and nothing is forwarded. Their
   existing MX record stays as it is; never tell them to change or delete it.
-- **A name below the apex** (`www.example.org`): mail is at
-  `mail.www.example.org`, because the CNAME there is the only record DNS allows
-  at that name. For mail at the bare domain, also attach `example.org` (with
-  `to: 'www.example.org'` to send its visitors to www).
+- **A name below the apex** (`shop.example.org`): mail is at
+  `mail.shop.example.org`, because the CNAME there is the only record DNS allows
+  at that name.
 
 At a space's domain, an app's name is that app's address (`recipes@example.org`)
 and any other name (`hello@`, `office@`) reaches the home app's inbox and the
@@ -178,6 +181,15 @@ bought on yaks.app has no step, since its records are written for the buyer, and
 neither does a name under one, whose DNS yaks.app holds. Nor does a bare domain
 (`example.com`), unless its DNS provider is one yaks.app knows to take a record
 there: attach `www.example.com` for the step, and forward the bare name to it.
+
+A `www` name whose bare name is not served here (not attached, or attached where
+its DNS provider takes no record) adds a second step, **Send example.com to
+www.example.com**: the redirect to set up where the domain's DNS is managed,
+written for that provider. It waits while `www.example.com` is not live, so
+visitors are never sent to a page that does not load, and checks itself off once
+`http://example.com/` redirects to www. It asks for no record at yaks.app and
+leaves the domain's mail records alone. Namecheap's URL Redirect record answers
+`http://` only, so `https://example.com` does not open through it.
 
 ## Adding the records at each registrar
 

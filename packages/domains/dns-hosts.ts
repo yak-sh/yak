@@ -30,7 +30,9 @@ export type Rec = { type: string; name: string; value: string }
  * and `bare`, how it points the domain name at the site. `bare` is `{ type }`,
  * the record type its form takes for the domain name, or `{ forward }`, the
  * Markdown for its own setting that sends the domain to `https://www.<domain>`,
- * for a provider that takes no record there. */
+ * for a provider that takes no record there. `redirect` is the Markdown for sending
+ * the domain to www at a provider that takes a record there and has its own
+ * setting for that too (`forwardOf`). */
 export type DnsHost = {
   name: string
   title: string
@@ -38,6 +40,7 @@ export type DnsHost = {
   page: (zone: string) => string
   where: (zone: string) => string
   bare: { type: string } | { forward: (zone: string) => string }
+  redirect?: (zone: string) => string
 }
 
 let b = (s: string) => `**${s}**`
@@ -155,6 +158,23 @@ export let DNS_HOSTS: DnsHost[] = [
       } under Host Records, ` +
       `once for each record. Type the Name in ${b('Host')} as shown.`,
     bare: { type: 'ALIAS' },
+    // Verified: Namecheap's article on URL redirects (support/knowledgebase
+    // article 385), read 2026-12-22. It also says a redirect of https:// works only
+    // to a different destination domain.
+    redirect: (zone) =>
+      steps(
+        'Send the domain name to www with a redirect at Namecheap.',
+        `Sign in to Namecheap and open ${b('Domain List')}, then ${
+          b('Manage')
+        } beside ${b(zone)} → ${b('Advanced DNS')}.`,
+        `Under Host Records choose ${b('Add New Record')} → ${
+          b('URL Redirect Record')
+        }. Type @ in ${b('Host')} and https://www.${zone} in ${
+          b('Value')
+        }, choose ${b('Permanent (301)')}, and save.`,
+        'Remove any other A, ALIAS or CNAME record whose Host is @. Leave the ' +
+          'MX and TXT records, which carry email.',
+      ),
   },
   // Namecheap web hosting, on its shared plans. Nameservers: verified (a live
   // lookup of lovedfirst.org, on dns1 and dns2.namecheaphosting.com). Bare, page,
@@ -169,11 +189,21 @@ export let DNS_HOSTS: DnsHost[] = [
         b(zone)
       }, open the DNS ` +
       'settings, and add each record. Type the Name as shown.',
-    bare: forwardVia(
-      'Namecheap hosting',
-      (zone) =>
-        `In cPanel, open ${b('Redirects')} and add a redirect for ${b(zone)}.`,
-    ),
+    // Forward and its labels verified: Namecheap's article on redirects in
+    // cPanel (support/knowledgebase article 9257), read 2026-12-22.
+    bare: {
+      forward: (zone) =>
+        steps(
+          'Send the domain name to www with a redirect in Namecheap hosting.',
+          `Sign in to the cPanel of the hosting account for ${b(zone)} and ` +
+            `open ${b('Domains')} → ${b('Redirects')}.`,
+          `Choose ${b('Permanent (301)')} and ${b(zone)}, and type ` +
+            `https://www.${zone} in ${b('Redirects to')}.`,
+          `Choose ${b('Do Not Redirect www.')}, tick ${
+            b('Wild Card Redirect')
+          }, and choose ${b('Add')}.`,
+        ),
+    },
   },
   // Hostinger. Nameservers: guessed (the research's dns-parking.com pattern; a
   // helper's report cites Hostinger's lookup article for it, not read here;
@@ -448,6 +478,32 @@ let unknownWhere = (zone: string) =>
   `Sign in where the DNS for ${zone} is managed, usually the company the domain ` +
   'was bought from. Open the DNS settings there and add each record, typing the ' +
   'Name as shown; @ stands for the domain name.'
+
+/** How a person sends the domain `zone` to https://www.`zone` at its DNS
+ * provider: that provider's own setting where the table has its words, else
+ * what to look for.
+ *
+ * ```ts
+ * import { dnsHostOf, forwardOf } from '@yaks/domains/dns-hosts'
+ * import { assert } from '@std/assert'
+ * let namecheap = dnsHostOf(['dns1.registrar-servers.com'])
+ * assert(forwardOf('ada.com', namecheap).includes('URL Redirect Record'))
+ * assert(forwardOf('ada.com').includes('https://www.ada.com'))
+ * ```
+ */
+export let forwardOf = (zone: string, host?: DnsHost): string => {
+  if (host?.redirect) return host.redirect(zone)
+  if (host && 'forward' in host.bare) return host.bare.forward(zone)
+  return steps(
+    'Send the domain name to www with the forwarding setting where its DNS is ' +
+      `managed${host ? `, at ${host.title}` : ''}.`,
+    `Sign in there and find the setting called forwarding or redirect for ${
+      b(zone)
+    }.`,
+    `Send ${zone} to https://www.${zone}, as a permanent (301) redirect. ` +
+      'Leave any email records as they are.',
+  )
+}
 
 /** What to do about a record at the domain name where the provider is not known. */
 let unknownApex = (zone: string) =>
