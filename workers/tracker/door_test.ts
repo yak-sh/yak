@@ -438,7 +438,7 @@ test('a grouping-only resolution leaves linked app reports and stopped work alon
     rerun: () => Promise.resolve(++reruns),
   })
   await g.ingest(capture(Error('platform misgrouped the report'), {
-    at: '2026-10-18T15:49:30Z',
+    at: '2026-10-18T15:49:30.000Z',
     sink: () => {},
     tags: { source: 'app', scope: space, occurrence, rerun: space },
   }))
@@ -527,7 +527,7 @@ test('tracker /settle archives the occurrences it names for its reason', async (
   let report = '00000000-0000-4000-8000-0000000000a1'
   await g.graph.apply([{
     entity: { eid: report },
-    error: { at: '2026-10-18T15:49:30Z', bug: other },
+    error: { at: '2026-10-18T15:49:30.000Z', bug: other },
     during: { space, app: other },
   }], { trusted: true })
   let response = await door(g, platform, secret)(
@@ -546,7 +546,7 @@ test('tracker /scrub refuses a reader and withholds the credentials stored rows 
   await g.graph.apply([{
     entity: { eid: report },
     error: {
-      at: '2026-11-27T04:21:35Z',
+      at: '2026-11-27T04:21:35.000Z',
       bug: other,
       tags: { request: 'page /emberwild/~s3cr.et/' },
     },
@@ -560,7 +560,7 @@ test('tracker /scrub refuses a reader and withholds the credentials stored rows 
   equal(await (await scrub(marker, [report])).json(), { scrubbed: 0 })
   let [row] = await g.graph.get([report], ['error'])
   equal(row.error, {
-    at: '2026-11-27T04:21:35Z',
+    at: '2026-11-27T04:21:35.000Z',
     bug: other,
     tags: { request: 'page /emberwild/~token/' },
   })

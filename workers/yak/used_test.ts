@@ -55,19 +55,19 @@ let observed = (() => {
   g.apply(patch('installed'))
   remember()
   g.apply(signed(patch('person changed'), { by: PERSON }), {
-    now: '2026-10-01T12:00:00Z',
+    now: '2026-10-01T12:00:00.000Z',
   })
   remember()
-  g.apply(patch('platform touched'), { now: '2026-10-11T21:00:00Z' })
+  g.apply(patch('platform touched'), { now: '2026-10-11T21:00:00.000Z' })
   remember()
   allowed = false
   g.apply(signed(patch('administrative repair'), { by: ADMIN }), {
-    now: '2026-10-12T12:00:00Z',
+    now: '2026-10-12T12:00:00.000Z',
   })
   remember()
   allowed = true
   g.apply(signed(patch('guest changed'), { via: BROWSER }), {
-    now: '2026-10-13T12:00:00Z',
+    now: '2026-10-13T12:00:00.000Z',
   })
   remember()
   return found
@@ -76,10 +76,10 @@ let observed = (() => {
 test('directory use survives platform writes and excludes administrative work', () => {
   equal(observed, [
     undefined,
-    { at: '2026-10-01T12:00:00Z' },
-    { at: '2026-10-01T12:00:00Z' },
-    { at: '2026-10-01T12:00:00Z' },
-    { at: '2026-10-13T12:00:00Z' },
+    { at: '2026-10-01T12:00:00.000Z' },
+    { at: '2026-10-01T12:00:00.000Z' },
+    { at: '2026-10-01T12:00:00.000Z' },
+    { at: '2026-10-13T12:00:00.000Z' },
   ])
 })
 
@@ -365,7 +365,7 @@ test('a person who calls or visits is active too; an administrator is not', asyn
       get: () => ({
         fetch: async (r: Request) => {
           eids.push((await r.json()).eid)
-          return Response.json({ at: '2999-01-01T00:00:00Z' })
+          return Response.json({ at: '2999-01-01T00:00:00.000Z' })
         },
       }),
     },

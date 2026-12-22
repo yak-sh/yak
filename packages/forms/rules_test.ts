@@ -48,7 +48,7 @@ test('a sign-up shared with the app writes its marked answers beside it, gone wi
   let pray = (eid: string, answers: object) =>
     g.apply([{
       entity: { eid },
-      registration: { form: 'prayer', answers, at: '2026-11-10T12:00:00Z' },
+      registration: { form: 'prayer', answers, at: '2026-11-10T12:00:00.000Z' },
       completed: {},
     }])
   await pray('kept', { with: 'Just the team', ask: 'Quiet', email: 'a@b.c' })
@@ -58,7 +58,7 @@ test('a sign-up shared with the app writes its marked answers beside it, gone wi
     form: 'prayer',
     registration: 'told',
     answers: { ask: 'For Ann' },
-    at: '2026-11-10T12:00:00Z',
+    at: '2026-11-10T12:00:00.000Z',
   }])
   await g.apply([{ entity: { eid: 'told' }, $delete: true }])
   equal(await g.read('.shared'), [])

@@ -480,7 +480,7 @@ test("a host words the meter line from the turn's figures, beside the transcript
   )
   assertEquals(figures, [{ context: undefined, window: 200_000 }])
   assertEquals(
-    asked.map((r) => metered({ ...r, items: [] }).map((m) => m.split('\n')[0])),
+    asked.map((r) => metered({ ...r, items: [] })),
     [['Meter: 9% of the budget is left.']],
   )
 })

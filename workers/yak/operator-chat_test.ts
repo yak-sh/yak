@@ -309,7 +309,14 @@ test('a conversation opens in the chat app: its words, each step in plain words,
     'This step did not work, so the Operator went on without it.',
     'This step did not work, so the Operator went on without it.',
   ])
-  assertEquals(text('.More-no .Pairs-nested dt'), [])
+  // A failed step opens on what it was for and how it ended, never on its raw
+  // arguments.
+  assertEquals(text('.More-no .Pairs-nested dt'), [
+    'Action',
+    'Outcome',
+    'Action',
+    'Outcome',
+  ])
   // Done: nothing is said to be under way, and Stop is not offered.
   assertEquals(page.document.querySelector('[data-pending]'), null)
   assertEquals(

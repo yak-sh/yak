@@ -550,8 +550,9 @@ export type Deps = {
    * read already is sent once. */
   arriving?: (session: Eid, entries: Bundle[]) => Promise<Bundle[]>
   /** The turn's meter line (./meter.ts), from its figures: `meterLine` of
-   * them by default. A host words them its own way or adds its own, as the
-   * Operator words spend as a share of its space's budget. */
+   * them by default, with the model's rates and the spawn tree after it. A
+   * host's words are the whole meter, as the Operator's give spend as a share
+   * of its space's budget and never in dollars. */
   meter?: (session: Eid, figures: Figures) => Promise<string>
   /** Unexpected model/tool defects, separate from expected refusals. */
   report?: (error: unknown, session: Eid, phase: string) => void
@@ -937,9 +938,12 @@ let metered = async (
     ...tree.own.dollars == null ? {} : { spent: tree.own.dollars },
     ...o.over ? { over: o.over } : {},
   }
+  // A host that words its own meter says all of it: the Operator's people are
+  // never shown dollars, which the rates and the spawn tree are in.
+  if (o.word) return await o.word(session, figures)
   let rates = ratesLine(o.price, o.output)
-  let words = o.word ? await o.word(session, figures) : meterLine(figures)
-  return [words, rates && `Model: ${rates}.`, treeLine(tree)].filter(Boolean)
+  return [meterLine(figures), rates && `Model: ${rates}.`, treeLine(tree)]
+    .filter(Boolean)
     .join('\n')
 }
 

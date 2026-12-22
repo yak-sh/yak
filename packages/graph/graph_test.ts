@@ -1245,7 +1245,7 @@ await graphTests(async ({ test, store, adapter }) => {
       await one.apply([{ entity: { eid: 'b1' }, doc: { title: 'Before' } }])
       let before = await one.get(['b1'])
       for (let check of [false, true]) {
-        for (let at of ['2026-10-07T00:00:00Z', null]) {
+        for (let at of ['2026-10-07T00:00:00.000Z', null]) {
           let refused: unknown
           try {
             await one.apply([
@@ -1264,11 +1264,11 @@ await graphTests(async ({ test, store, adapter }) => {
       // A migration can preserve provenance, and a trusted writer can clear it.
       await one.apply([{
         entity: { eid: 'b1' },
-        created: { at: '2020-01-01T00:00:00Z' },
+        created: { at: '2020-01-01T00:00:00.000Z' },
       }], { trusted: true, stamp: false })
       assertEquals(
         comp((await one.get(['b1']))[0], 'created').at,
-        '2020-01-01T00:00:00Z',
+        '2020-01-01T00:00:00.000Z',
       )
       await one.apply([{ entity: { eid: 'b1' }, created: { at: null } }], {
         trusted: true,

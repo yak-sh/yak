@@ -240,6 +240,11 @@ let RETRIED: [string, string, string?][] = [
   ['look', 'Opened recipes at phone size'],
   ['edit', 'Edited index.html'],
 ]
+// The last step is under way.
+let WORKING: [string, string, string?][] = [
+  ['read', 'Read the notes'],
+  ['run', 'Running the numbers…', 'on'],
+]
 // The work's last step did not work, and nothing came after it.
 let ENDED: [string, string, string?][] = [
   ['read', 'Read index.html'],
@@ -394,6 +399,7 @@ export let specimens = (): Specimen[] => [
     ['Transcript, steps', STEPS, 0],
     ['Transcript, steps where one failed and the work went on', RETRIED, 0],
     ['Transcript, steps that ended on a failure', ENDED, 1],
+    ['Transcript, steps with one under way', WORKING, 0],
   ] as const).map(([name, steps, failed]): Specimen => [
     name,
     h(
@@ -433,7 +439,7 @@ export let specimens = (): Specimen[] => [
             steps: steps.map(([icon, said, tone]) => ({
               id: said,
               preview: h(StepLabel, { icon }, said),
-              tone: tone == 'no' ? 'no' as const : undefined,
+              tone: tone as 'on' | 'no' | undefined,
             })),
           }),
         ),

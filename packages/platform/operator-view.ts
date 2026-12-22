@@ -345,8 +345,10 @@ export let now = (entries: Bundle[], names: Names) => {
     }).join(' ')
   }
   // Between calls the model is thinking; say what it last did, so a turn of
-  // silent tool calls reads as work moving, not a stalled "Thinking…".
-  let last = comp(entries.findLast((b) => b.call), 'call')
+  // silent tool calls reads as work moving, not a stalled "Thinking…". Only
+  // calls since the words it answers count: an earlier turn's are not this work.
+  let turn = entries.slice(entries.findLastIndex(theirs) + 1)
+  let last = comp(turn.findLast((b) => b.call), 'call')
   let done = last &&
     names(String(last.to), last.args as Record<string, unknown>).done
   return done ? `${done}; thinking…` : 'Thinking…'
@@ -381,6 +383,8 @@ let at = (b: Bundle | undefined) => String(comp(b, 'created')?.at ?? '')
  * let answered = [...asked, line(3, { call: { to: 'shell' } }),
  *   line(4, { result: { call: 'e3' } }), line(5, { ask: {}, using: {} })]
  * equal(turnOf(answered, ran)?.what, 'Ran shell; thinking…')
+ * let again = line(6, { content: { body: 'And my places' }, using: {} })
+ * equal(turnOf([...answered, again], ran)?.what, 'Thinking…')
  * equal(turnOf([...asked, line(3, { output: {}, content: { body: 'Done.' } })], names), null)
  * ```
  */

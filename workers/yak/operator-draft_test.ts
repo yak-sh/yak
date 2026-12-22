@@ -920,6 +920,13 @@ let begun = async (say: string) => {
 let road = await begun('Post the road millage notice')
 let park = await begun('Book the park pavilion for June')
 
+// The sockets of its own a page has open. One a send opened lends the screen
+// at once (@yaks/platform/screen-browser), and that is the only one it opens.
+let opened = (page: { sockets: { url: string; readyState: number }[] }) =>
+  page.sockets.filter((s) => s.readyState < 2)
+    .map((s) => new URL(s.url).pathname)
+let SCREEN = [new URL(base).pathname + '/ws']
+
 test('swapping between conversations and leaving for Manage lets go of each chat', async () => {
   let stash = storage()
   // Leave with timers still pending, regardless of when the runner would
@@ -945,8 +952,8 @@ test('swapping between conversations and leaving for Manage lets go of each chat
   assert(!stays(doc), 'the navigator can leave the conversation in place')
   first.leave()
   // The tab's page graph stays open, holding no page's drafts or
-  // conversation, and the page opened no socket of its own.
-  assertEquals([first.sockets.length, first.conversing()], [0, 0])
+  // conversation, and the page's own socket is closed.
+  assertEquals([opened(first), first.conversing()], [[], 0])
   assertEquals(first.drafting(), 0)
   assertEquals(first.intervals.size, 0)
   assertEquals(first.timeouts(), 0)
@@ -958,7 +965,7 @@ test('swapping between conversations and leaving for Manage lets go of each chat
   let second = await visit(park, first.view)
   await second.heard()
   assertEquals(field().value, '')
-  assertEquals([second.sockets.length, second.conversing()], [0, 1])
+  assertEquals([opened(second), second.conversing()], [SCREEN, 1])
   assertEquals(second.stores.length, 1)
   assertEquals(second.intervals.size, 1)
   assertEquals(doc.querySelectorAll('#ask').length, 1)
@@ -989,14 +996,14 @@ test('swapping between conversations and leaving for Manage lets go of each chat
   ).document
   swap(doc, manage as unknown as Document, sources(doc, base), () => {}, base)
   assertEquals(doc.querySelector('main')?.textContent, 'Manage')
-  assertEquals([second.sockets.length, second.conversing()], [0, 0])
+  assertEquals([opened(second), second.conversing()], [[], 0])
   assertEquals(second.drafting(), 0)
   assertEquals(second.intervals.size, 0)
   assertEquals(second.timeouts(), 0)
 
   let back = await visit(road, second.view)
   await back.heard()
-  assertEquals([back.sockets.length, back.conversing()], [0, 1])
+  assertEquals([opened(back), back.conversing()], [SCREEN, 1])
   assertEquals(back.stores.length, 1)
   assertStringIncludes(
     doc.querySelector('[data-conversation]')!.textContent!,
@@ -1784,7 +1791,7 @@ test('the bar’s button to the aside shows a dot for each, “+N” past four, 
 let none = { lines: [], entries: [], helpers: [], offers: {}, tools: {} }
 
 // A reply's words reach the page as they are written, through its page
-// graph and no socket of its own, and are drawn once: across a reconnect
+// graph and no socket of their own, and are drawn once: across a reconnect
 // mid-reply, which answers with the words so far, and as the step that wrote
 // them lands.
 test('a reply shows as it is written, once across a reconnect, until its step lands', async () => {
@@ -1810,6 +1817,7 @@ test('a reply shows as it is written, once across a reconnect, until its step la
   })
   let again = last()
   await page.hear({ operator: { task, lines: none, now: '' } })
+  let own = opened(page)
   let landed = page.document.querySelector('[data-conversation]')!.textContent!
   page.leave()
   assertStringIncludes(written, 'It is the lentil soup.')
@@ -1821,7 +1829,7 @@ test('a reply shows as it is written, once across a reconnect, until its step la
     false,
     'the step took its place',
   )
-  assertEquals(page.sockets.length, 0)
+  assertEquals(own, SCREEN, 'only its screen has a socket of its own')
 })
 
 // Drafts are read only as the store's socket answers: one it cannot open is
@@ -1858,7 +1866,7 @@ test('a line’s menu copies its words and link, and attaches a separate editabl
   assert(entryActions.document.querySelector('script[src*="_overlays"]'))
   assertEquals(
     entryActions.document.querySelector(`[data-context-menu="${first.id}"]`)
-      ?.matches('.Transcript_Entry'),
+      ?.matches('.Transcript_Entry > .Transcript_Subject'),
     true,
   )
   // Copy is the menu's own (@yaks/ux/context-menu-browser): it holds the

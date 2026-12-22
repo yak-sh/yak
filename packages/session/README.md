@@ -81,9 +81,10 @@ Meter: …; this session runs on .claude-teams-bob, 3.2 points over its weekly p
 ```
 
 `meterLine(figures, more)` words it; a host words it its own way through
-`Deps.meter`, as the Operator gives spend as a share of its space's budget. The
-model reads it to choose for itself to fork, script, drop or summarize before a
-summary must.
+`Deps.meter`, as the Operator gives spend as a share of its space's budget. A
+host's words are the whole meter: the rates and spawn tree below, which are in
+dollars, are not added to them. The model reads it to choose for itself to fork,
+script, drop or summarize before a summary must.
 
 The meter also shows the selected model's API rates and output limit, the latest
 recorded request cost, and the session's path and spend in the spawn tree. Child

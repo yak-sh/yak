@@ -102,7 +102,7 @@ test('a line’s menu hides its entries, and restores them once hidden', () => {
       let line = page.querySelector(
         `[data-context-menu="${hide.closest('[role="menu"]')!.id}"]`,
       )
-      equal(line?.matches('.Transcript_Entry'), true)
+      equal(line?.matches('.Transcript_Entry > .Transcript_Subject'), true)
     }
   }
 })

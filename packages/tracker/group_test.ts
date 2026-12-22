@@ -86,9 +86,9 @@ let imported = (id: string, marks: Record<string, object> = {}): Bundle => {
   }
 }
 let historical: Record<string, { at: string }> = {
-  archived: { at: '2026-09-01T00:00:00Z' },
-  resolved: { at: '2026-09-02T00:00:00Z' },
-  notified: { at: '2026-09-03T00:00:00Z' },
+  archived: { at: '2026-09-01T00:00:00.000Z' },
+  resolved: { at: '2026-09-02T00:00:00.000Z' },
+  notified: { at: '2026-09-03T00:00:00.000Z' },
 }
 let historyGroup = async (...rows: Bundle[]) => {
   let g = fixture()
@@ -125,8 +125,8 @@ let existingLifecycle = await (async () => {
   await put(g, occurrence('1'))
   let [bug] = await bugs(g)
   let marks = {
-    resolved: { at: '2026-10-10T00:00:00Z' },
-    notified: { at: '2026-10-10T00:00:00Z' },
+    resolved: { at: '2026-10-10T00:00:00.000Z' },
+    notified: { at: '2026-10-10T00:00:00.000Z' },
   }
   await g.apply([{ entity: bug.entity, ...marks }], { trusted: true })
   let old = imported('2', historical)
@@ -155,9 +155,9 @@ test('marked imported samples cannot close an existing open reporter group', () 
 })
 
 let later: Record<string, { at: string }> = {
-  archived: { at: '2026-10-10T00:00:00Z' },
-  resolved: { at: '2026-10-11T00:00:00Z' },
-  notified: { at: '2026-10-12T00:00:00Z' },
+  archived: { at: '2026-10-10T00:00:00.000Z' },
+  resolved: { at: '2026-10-11T00:00:00.000Z' },
+  notified: { at: '2026-10-12T00:00:00.000Z' },
 }
 let latestHistorical = await historyGroup(
   imported('1', historical),
@@ -233,7 +233,7 @@ test('old code counts without reopening; a new commit regresses once', async () 
   let [bug] = await bugs(g)
   await g.apply([{
     entity: bug.entity,
-    resolved: { at: '2026-10-02T00:00:01Z' },
+    resolved: { at: '2026-10-02T00:00:01.000Z' },
     notified: {},
   }], {
     trusted: true,
@@ -265,7 +265,7 @@ test('a warning joins no bug, and its grouping clears those older than the chart
   let [bug] = await bugs(g)
   await g.apply([{
     entity: bug.entity,
-    resolved: { at: '2026-10-02T00:00:03Z' },
+    resolved: { at: '2026-10-02T00:00:03.000Z' },
   }], {
     trusted: true,
   })
@@ -285,7 +285,7 @@ let versions = await (async () => {
   await put(g, versioned('1', 1, null))
   await put(g, versioned('2', 2, a))
   let [bug] = await bugs(g)
-  let resolved = { at: '2026-10-02T00:00:02Z' }
+  let resolved = { at: '2026-10-02T00:00:02.000Z' }
   await g.apply([{ entity: bug.entity, resolved }], { trusted: true })
   await put(g, versioned('3', 1, null))
   let old = (await bugs(g))[0]
@@ -300,9 +300,9 @@ test('a version seen without a commit counts without reopening; one seen only be
 for (let kind of ['commit', 'version', 'no release']) {
   for (
     let [when, at] of [
-      ['before', '2026-10-02T00:00:01Z'],
-      ['equal', '2026-10-02T00:00:02Z'],
-      ['after', '2026-10-02T00:00:03Z'],
+      ['before', '2026-10-02T00:00:01.000Z'],
+      ['equal', '2026-10-02T00:00:02.000Z'],
+      ['after', '2026-10-02T00:00:03.000Z'],
     ]
   ) {
     let g = fixture()
@@ -320,8 +320,8 @@ for (let kind of ['commit', 'version', 'no release']) {
     await put(g, first)
     let [bug] = await bugs(g)
     let marks = {
-      resolved: { at: '2026-10-02T00:00:02Z' },
-      notified: { at: '2026-10-02T00:00:02Z' },
+      resolved: { at: '2026-10-02T00:00:02.000Z' },
+      notified: { at: '2026-10-02T00:00:02.000Z' },
     }
     await g.apply([{ entity: bug.entity, ...marks }], { trusted: true })
     await put(g, row)
@@ -353,15 +353,15 @@ test('a delayed observation spanning a deploy counts without reopening its bug',
     capture(Error('High CPU usage'), {
       sink: () => {},
       fault: 'usage jump|worker yak|cpuTimeUs',
-      at: `2026-10-02T00:00:${at}Z`,
-      windowStart: `2026-10-02T00:00:${windowStart}Z`,
+      at: `2026-10-02T00:00:${at}.000Z`,
+      windowStart: `2026-10-02T00:00:${windowStart}.000Z`,
       commit,
     })[0]
   await put(g, sample('01', '00', a))
   let [bug] = await bugs(g)
   let resolved = {
-    at: '2026-10-02T00:00:05Z',
-    live: '2026-10-02T00:00:03Z',
+    at: '2026-10-02T00:00:05.000Z',
+    live: '2026-10-02T00:00:03.000Z',
     cause: 'a change in the runtime',
     recur: 'yes, if the runtime changes again',
   }
@@ -375,7 +375,7 @@ test('a delayed observation spanning a deploy counts without reopening its bug',
   equal(still.resolved, resolved)
   ok(still.notified && !still.regressed)
 
-  let after = sample('07', '03.000', a)
+  let after = sample('07', '03', a)
   await put(g, after)
   let [back] = await bugs(g)
   equal(comp(back, 'bug').hits, 3)
@@ -407,7 +407,7 @@ test('retention preserves the first per commit and historical hit count', async 
 test('retention keeps the newest occurrence of each owner whose stopped work it names', () => {
   let rows = ['ada', 'bo', 'ada', '', '', ''].map((rerun, i) => ({
     entity: { eid: String(i) },
-    error: { at: `2026-10-02T00:00:0${i}Z`, tags: rerun ? { rerun } : {} },
+    error: { at: `2026-10-02T00:00:0${i}.000Z`, tags: rerun ? { rerun } : {} },
   }))
   equal([...retained(rows, 2)].sort(), ['1', '2', '4', '5'])
 })
@@ -487,7 +487,7 @@ test('a bug wears the session and work of the occurrence that opened it', async 
   let [bug] = await bugs(g)
   await g.apply([{
     entity: bug.entity,
-    resolved: { at: '2026-10-02T00:00:02Z' },
+    resolved: { at: '2026-10-02T00:00:02.000Z' },
   }], {
     trusted: true,
   })
@@ -502,7 +502,7 @@ test('a probe is grouped with a receipt and no bug, and clears spent probes', as
     probe: grouped ? { grouped } : {},
   })
   let recent = new Date(Date.now() - 60_000).toISOString()
-  await g.apply([probe('1', '2026-10-02T00:00:01Z'), probe('2', recent)], {
+  await g.apply([probe('1', '2026-10-02T00:00:01.000Z'), probe('2', recent)], {
     trusted: true,
   })
   await put(g, probe('3'))

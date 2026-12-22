@@ -24,7 +24,7 @@ let seed = (g: Desk) =>
           first: `2026-10-30T15:0${i}:00Z`,
           last: `2026-10-30T15:0${i}:30Z`,
         },
-        notified: { at: '2026-10-30T15:00:01Z' },
+        notified: { at: '2026-10-30T15:00:01.000Z' },
       },
       {
         entity: { eid: ids[i + 3] },
@@ -45,9 +45,9 @@ test('regroup preserves historical hits, capture bytes, marks and issued address
   equal(bugs.length, 1)
   equal(bugs[0].entity.eid, ids[0])
   equal(comp(bugs[0], 'bug').hits, 34)
-  equal(comp(bugs[0], 'bug').last, '2026-10-30T16:00:00Z')
+  equal(comp(bugs[0], 'bug').last, '2026-10-30T16:00:00.000Z')
   equal(comp(bugs[0], 'bug').spot, 'kernel.js:82 elapsed')
-  equal(comp(bugs[0], 'notified').at, '2026-10-30T15:00:01Z')
+  equal(comp(bugs[0], 'notified').at, '2026-10-30T15:00:01.000Z')
   equal((await survivor(g, ids[2]))?.entity.eid, ids[0])
   let errors = await g.read(line`.error.bug=${ids[0]} *`)
   equal(errors.length, 4)
@@ -69,7 +69,7 @@ let fresh = crypto.randomUUID()
 await g.apply([{
   entity: { eid: fresh },
   error: {
-    at: '2026-10-30T16:00:00Z',
+    at: '2026-10-30T16:00:00.000Z',
     fault: ':loop@at elapsed (kernel-NEWHash1.js#)',
   },
 }], { trusted: true })
@@ -91,7 +91,11 @@ test('consolidation refuses a concurrent counter change without moving any group
 test('consolidation keeps an open survivor and leaves resolved history closed', () => {
   let closed = {
     ...before[0],
-    resolved: { at: '2026-10-30T15:01:00Z', cause: 'fixed', recur: 'fixed' },
+    resolved: {
+      at: '2026-10-30T15:01:00.000Z',
+      cause: 'fixed',
+      recur: 'fixed',
+    },
   }
   let patch = consolidation([closed, before[1]], [])
   equal(patch[0].entity.eid, ids[1])

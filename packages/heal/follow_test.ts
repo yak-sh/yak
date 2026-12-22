@@ -125,7 +125,7 @@ let trackerGraph = (unstamped = false) => {
   return graph({
     vocab: schema,
     storage: ram(schema, { computed }),
-    clock: clock(Date.parse('2026-10-02T00:00:10Z')),
+    clock: clock(Date.parse('2026-10-02T00:00:10.000Z')),
   })
 }
 
@@ -186,7 +186,7 @@ let fixture = async (options: Options = {}, unstamped = false) => {
   })
   await tracker.apply([{
     entity: { eid: bug },
-    bug: { fault: 'missing row', hits: 7, last: '2026-10-02T00:00:01Z' },
+    bug: { fault: 'missing row', hits: 7, last: '2026-10-02T00:00:01.000Z' },
     doc: { title: 'TypeError: missing row\nstack stays in tracker' },
   }], { trusted: true })
   let seen = watches(tracker)
@@ -249,7 +249,7 @@ let off = async (options: Options = {}, unstamped = false) => {
   return f
 }
 
-let expiry = clock(Date.parse('2026-10-17T14:00:00Z'))
+let expiry = clock(Date.parse('2026-10-17T14:00:00.000Z'))
 let planBound = await fixture({ now: expiry.now })
 let claude = identityEid('provider', ['claude'])
 let homes = ['/u/.claude-one', '/u/.claude-two']
@@ -496,17 +496,17 @@ let regression = async () => {
   await put(f.g, [
     {
       entity: { eid: taskEid(bug) },
-      completed: { at: '2026-10-02T00:00:02Z' },
+      completed: { at: '2026-10-02T00:00:02.000Z' },
     },
     { entity: (await rows(f.g, 'fixer'))[0].entity, exit: {} },
   ])
   await put(f.tracker, [
-    { entity: { eid: bug }, resolved: { at: '2026-10-02T00:00:02Z' } },
+    { entity: { eid: bug }, resolved: { at: '2026-10-02T00:00:02.000Z' } },
     {
       entity: { eid: 'occurrence' },
       error: {
         fault: 'missing row',
-        at: '2026-10-02T00:00:03Z',
+        at: '2026-10-02T00:00:03.000Z',
         commit: 'b'.repeat(40),
       },
     },
@@ -547,7 +547,7 @@ let restored = await regression()
 await restored.replay()
 await put(restored.g, [{
   entity: { eid: taskEid(bug) },
-  completed: { at: '2026-10-02T00:00:02Z' },
+  completed: { at: '2026-10-02T00:00:02.000Z' },
 }])
 test('a reopening closed again with the completion it undid reopens without knocking twice', async () => {
   await restored.replay()
@@ -560,11 +560,11 @@ let done = await fixture({ cooldown: 0 })
 await done.run()
 await put(done.g, [{
   entity: { eid: taskEid(bug) },
-  completed: { at: '2026-10-02T00:00:02Z' },
+  completed: { at: '2026-10-02T00:00:02.000Z' },
 }])
 await put(done.tracker, [{
   entity: { eid: bug },
-  bug: { last: '2026-10-02T00:00:03Z' },
+  bug: { last: '2026-10-02T00:00:03.000Z' },
 }])
 done.commits.length = 0
 test('a completed task waits for a regression, not another occurrence', async () => {
@@ -612,7 +612,7 @@ await put(
   flood.tracker,
   gone.map((eid, i) => ({
     entity: { eid },
-    bug: { fault: eid, hits: 1, last: '2026-10-02T00:00:01Z' },
+    bug: { fault: eid, hits: 1, last: '2026-10-02T00:00:01.000Z' },
     doc: { title: 'Gone' },
     ...i == 0 ? {} : { resolved: {} },
   })),
@@ -997,13 +997,13 @@ let cooling = async () => {
   await put(f.g, [
     {
       entity: { eid: taskEid(bug) },
-      completed: { at: '2026-10-02T00:00:02Z' },
+      completed: { at: '2026-10-02T00:00:02.000Z' },
     },
     { entity: (await rows(f.g, 'fixer'))[0].entity, exit: {} },
   ])
   await put(f.tracker, [{
     entity: { eid: bug },
-    regressed: { at: '2026-10-02T00:00:03Z' },
+    regressed: { at: '2026-10-02T00:00:03.000Z' },
   }])
   f.commits.length = 0
   return f
@@ -1043,7 +1043,7 @@ for (
   await f.replay()
   await put(f.tracker, [{
     entity: { eid: bug },
-    [bugMark]: { at: '2026-10-02T00:00:02Z' },
+    [bugMark]: { at: '2026-10-02T00:00:02.000Z' },
   }])
   await f.ready()
   let [row] = await f.ask([bug])
@@ -1069,7 +1069,7 @@ for (
   let reason = bugMark == 'archived' ? { reason: "the app's own code" } : {}
   await put(f.tracker, [{
     entity: { eid: bug },
-    [bugMark]: { at: '2026-10-02T00:00:02Z', ...reason },
+    [bugMark]: { at: '2026-10-02T00:00:02.000Z', ...reason },
   }])
   f.commits.length = 0
   f.trackerCommits.length = 0
@@ -1077,7 +1077,7 @@ for (
     await f.replay()
     await f.replay()
     let [task] = await f.g.get([taskEid(bug)])
-    equal(comp(task, taskMark).at, '2026-10-02T00:00:02Z')
+    equal(comp(task, taskMark).at, '2026-10-02T00:00:02.000Z')
     equal(comp(task, taskMark).reason, reason.reason)
     equal(f.commits.length, 1)
     equal(f.trackerCommits, [])
@@ -1100,13 +1100,13 @@ let resumed = await fixture()
 await resumed.replay()
 await put(resumed.tracker, [{
   entity: { eid: bug },
-  resolved: { at: '2026-10-02T00:00:02Z' },
+  resolved: { at: '2026-10-02T00:00:02.000Z' },
 }])
 await resumed.replay()
 await put(resumed.g, [{
   entity: { eid: taskEid(bug) },
   completed: null,
-  started: { at: '2026-10-02T00:00:03Z' },
+  started: { at: '2026-10-02T00:00:03.000Z' },
 }])
 test('work resumed after a resolution stays open until a later resolution', async () => {
   await resumed.replay()
@@ -1114,12 +1114,12 @@ test('work resumed after a resolution stays open until a later resolution', asyn
   ok(!(await resumed.g.get([taskEid(bug)]))[0].completed)
   await put(resumed.tracker, [{
     entity: { eid: bug },
-    resolved: { at: '2026-10-02T00:00:04Z' },
+    resolved: { at: '2026-10-02T00:00:04.000Z' },
   }])
   await resumed.replay()
   equal(
     comp((await resumed.g.get([taskEid(bug)]))[0], 'completed').at,
-    '2026-10-02T00:00:04Z',
+    '2026-10-02T00:00:04.000Z',
   )
   equal(await count(resumed.g, 'fixer'), 1)
   resumed.close()
@@ -1130,7 +1130,7 @@ let linkedTask = identityEid('task', ['linked completed work'])
 await put(archiveDone.g, [{
   entity: { eid: linkedTask },
   task: {},
-  completed: { at: '2026-10-02T00:00:01Z' },
+  completed: { at: '2026-10-02T00:00:01.000Z' },
 }, link(linkedTask, 'about', bug)])
 await put(archiveDone.tracker, [{ entity: { eid: bug }, archived: {} }])
 archiveDone.trackerCommits.length = 0
@@ -1164,14 +1164,14 @@ await put(trackerCycle.g, [{
 }])
 await put(trackerCycle.tracker, [{
   entity: { eid: bug },
-  resolved: { at: '2026-10-02T00:00:02Z' },
+  resolved: { at: '2026-10-02T00:00:02.000Z' },
 }])
 await trackerCycle.replay()
 await put(trackerCycle.tracker, [{
   entity: { eid: 'tracker-cycle-occurrence' },
   error: {
     fault: 'missing row',
-    at: '2026-10-02T00:00:03Z',
+    at: '2026-10-02T00:00:03.000Z',
     commit: 'd'.repeat(40),
   },
 }])
@@ -1195,7 +1195,7 @@ let finished = async (mark: string) => {
   await f.run()
   await put(f.g, [{
     entity: { eid: taskEid(bug) },
-    [mark]: { at: '2026-10-02T00:00:02Z' },
+    [mark]: { at: '2026-10-02T00:00:02.000Z' },
   }])
   f.commits.length = 0
   f.trackerCommits.length = 0
@@ -1220,7 +1220,7 @@ await put(hitAgain.g, [
   { entity: (await rows(hitAgain.g, 'fixer'))[0].entity, exit: {} },
   {
     entity: { eid: taskEid(bug) },
-    cancelled: { at: '2026-10-02T00:00:02Z' },
+    cancelled: { at: '2026-10-02T00:00:02.000Z' },
   },
 ])
 await hitAgain.replay()
@@ -1230,7 +1230,7 @@ test('a cancelled task stays cancelled until its bug hits again', async () => {
 })
 await put(hitAgain.tracker, [{
   entity: { eid: bug },
-  bug: { hits: 8, last: '2026-10-02T00:00:03Z' },
+  bug: { hits: 8, last: '2026-10-02T00:00:03.000Z' },
 }])
 test('a bug hitting after its task was cancelled reopens the task with a fixer', async () => {
   await hitAgain.replay()
@@ -1275,7 +1275,7 @@ for (let between of [true, false]) {
   let resolve = () =>
     put(f.tracker, [{
       entity: { eid: bug },
-      resolved: { at: '2026-10-02T00:00:02Z' },
+      resolved: { at: '2026-10-02T00:00:02.000Z' },
     }])
   if (!between) await f.run().then(resolve)
   let stop = new AbortController(), waits = 0
@@ -1292,7 +1292,7 @@ for (let between of [true, false]) {
   let [completed] = [comp(await task(), 'completed')]
   f.close()
   test(`a bug resolved ${between ? 'between passes' : 'while no follower ran'} completes its work at its time, naming nobody`, () => {
-    equal(completed, { at: '2026-10-02T00:00:02Z' })
+    equal(completed, { at: '2026-10-02T00:00:02.000Z' })
   })
 }
 
@@ -1348,11 +1348,11 @@ let heldRegression = await fixture({ cooldown: 0, cap: 0 })
 await heldRegression.run()
 await put(heldRegression.g, [{
   entity: { eid: taskEid(bug) },
-  completed: { at: '2026-10-02T00:00:02Z' },
+  completed: { at: '2026-10-02T00:00:02.000Z' },
 }])
 await put(heldRegression.tracker, [{
   entity: { eid: bug },
-  regressed: { at: '2026-10-02T00:00:03Z' },
+  regressed: { at: '2026-10-02T00:00:03.000Z' },
 }])
 heldRegression.trackerCommits.length = 0
 test('a fixer gate reopens regressed work and announces its bug', async () => {
@@ -1462,7 +1462,7 @@ test("until the platform's first poll settles, no other tracker's bug takes a sl
 let nativeCase = async (ended: boolean, recent = false) => {
   let f = await fixture({ cap: 1 })
   let holder = crypto.randomUUID()
-  let created = recent ? new Date().toISOString() : '2026-01-01T00:00:00Z'
+  let created = recent ? new Date().toISOString() : '2026-01-01T00:00:00.000Z'
   await put(f.g, [
     {
       entity: { eid: holder },
@@ -1476,7 +1476,7 @@ let nativeCase = async (ended: boolean, recent = false) => {
       entry: { session: holder },
       content: { body: 'Fix this bug' },
       using: { provider, model },
-      created: { at: '2026-01-01T00:00:00Z' },
+      created: { at: '2026-01-01T00:00:00.000Z' },
     },
     ...(ended
       ? [{
@@ -1517,7 +1517,7 @@ let turns = await off({ cap: 1 })
 let untried = identityEid('bug', ['untried'])
 await put(turns.tracker, [{
   entity: { eid: untried },
-  bug: { fault: 'untried', hits: 1, last: '2026-10-02T00:00:01Z' },
+  bug: { fault: 'untried', hits: 1, last: '2026-10-02T00:00:01.000Z' },
   doc: { title: 'untried' },
 }])
 await turns.run()
@@ -1526,7 +1526,7 @@ await put(turns.g, [{ entity: { eid: project }, nofix: null }, {
   session: {},
   fixer: { bug },
   exit: {},
-  created: { at: '2026-10-02T00:00:02Z' },
+  created: { at: '2026-10-02T00:00:02.000Z' },
 }])
 test('a bug no fixer has had takes the slot before one that had its turn', async () => {
   await turns.run()
@@ -1552,11 +1552,11 @@ let nativeCooling = await nativeCase(true, true)
 await put(nativeCooling.f.g, [{
   entity: { eid: taskEid(bug) },
   task: {},
-  completed: { at: '2026-10-01T00:00:00Z' },
+  completed: { at: '2026-10-01T00:00:00.000Z' },
 }])
 await put(nativeCooling.f.tracker, [{
   entity: { eid: bug },
-  regressed: { at: '2026-10-02T00:00:00Z' },
+  regressed: { at: '2026-10-02T00:00:00.000Z' },
 }])
 test('a stopped native fixer cools down while its regressed work reopens', async () => {
   let { f } = nativeCooling
@@ -1650,13 +1650,13 @@ test('a live deploy wakes a waiting fixer once even with an unchanged tracker', 
   let before = await count(f.g, 'entry')
   await put(f.g, [{
     entity: { eid: 'a'.repeat(40) },
-    deployed: { began: '2026-10-02T00:00:00Z' },
+    deployed: { began: '2026-10-02T00:00:00.000Z' },
   }])
   await f.run()
   equal(await count(f.g, 'entry'), before)
   await put(f.g, [{
     entity: { eid: 'a'.repeat(40) },
-    deployed: { live: '2026-10-02T00:00:10Z' },
+    deployed: { live: '2026-10-02T00:00:10.000Z' },
   }])
   await f.run()
   equal(await count(f.g, 'entry'), before + 1)
@@ -1677,11 +1677,11 @@ await prerequisite(waiting.f.g, 'project')
 await put(waiting.f.g, [
   {
     entity: { eid: cancelledTask },
-    cancelled: { at: '2026-10-02T00:00:01Z' },
+    cancelled: { at: '2026-10-02T00:00:01.000Z' },
   },
   {
     entity: { eid: 'b'.repeat(40) },
-    deployed: { live: '2026-10-02T00:00:10Z' },
+    deployed: { live: '2026-10-02T00:00:10.000Z' },
   },
 ])
 test('a deploy wake waits for the person’s prerequisite to close', async () => {
@@ -1693,7 +1693,7 @@ test('a deploy wake waits for the person’s prerequisite to close', async () =>
   equal((await f.tracker.read('.bug.status=open'))[0]?.entity.eid, bug)
   await put(f.g, [{
     entity: { eid: personTask },
-    completed: { at: '2026-10-02T00:00:11Z' },
+    completed: { at: '2026-10-02T00:00:11.000Z' },
   }])
   await f.run()
   equal(await count(f.g, 'entry'), before + 1)
@@ -1713,7 +1713,7 @@ await put(stuck.f.g, [
   { entity: { eid: taskEid(bug) }, blocked: { on: 'a new 5xx group' } },
   {
     entity: { eid: 'c'.repeat(40) },
-    deployed: { live: '2026-10-02T00:00:10Z' },
+    deployed: { live: '2026-10-02T00:00:10.000Z' },
   },
 ])
 test('a blocked task’s fixer sleeps through deploys and wakes for a report', async () => {
@@ -1731,7 +1731,7 @@ let reportedWhileWaiting = await settledCase()
 await prerequisite(reportedWhileWaiting.f.g, 'person')
 await put(reportedWhileWaiting.f.g, [{
   entity: { eid: 'b'.repeat(40) },
-  deployed: { live: '2026-10-02T00:00:10Z' },
+  deployed: { live: '2026-10-02T00:00:10.000Z' },
 }])
 test('a new tracker report still wakes a fixer waiting on a person', async () => {
   let { f, holder } = reportedWhileWaiting
@@ -1758,7 +1758,7 @@ test('no new fixer starts while a person’s prerequisite is open, and one start
   equal(await count(f.g, 'fixer'), 0)
   await put(f.g, [{
     entity: { eid: unstartedTask },
-    completed: { at: '2026-10-02T00:00:11Z' },
+    completed: { at: '2026-10-02T00:00:11.000Z' },
   }])
   await f.run()
   equal(await count(f.g, 'fixer'), 1)
@@ -1882,7 +1882,7 @@ test('heal waits for tier capacity and retries a lost-capacity race', async () =
   }
 })
 let overPace = await fixture({
-  now: () => Date.parse('2026-12-17T12:00:00Z'),
+  now: () => Date.parse('2026-12-17T12:00:00.000Z'),
   subscriptionAvailable: (using) => Promise.resolve(using.realtime === true),
 })
 await put(overPace.g, [{
@@ -1905,7 +1905,7 @@ test('no fixer starts over weekly pace, even for a bug a person waited on', asyn
 let resolvedSettled = await settledCase()
 await put(resolvedSettled.f.tracker, [{
   entity: { eid: bug },
-  resolved: { at: '2026-10-02T00:00:10Z' },
+  resolved: { at: '2026-10-02T00:00:10.000Z' },
 }])
 test('a resolved tracker bug never continues its settled native fixer', async () => {
   let { f } = resolvedSettled
@@ -2022,7 +2022,7 @@ for (let completed of [false, true]) {
       native: null,
       session: { ended: true },
       exit: { code: 0 },
-      created: { at: '2026-01-01T00:00:00Z' },
+      created: { at: '2026-01-01T00:00:00.000Z' },
     },
     {
       entity: { eid: taskEid(bug) },
@@ -2104,7 +2104,7 @@ for (let managed of [false, true]) {
           entity: { eid: holder },
           native: null,
           exit: { code: 0 },
-          created: { at: '2026-01-01T00:00:00Z' },
+          created: { at: '2026-01-01T00:00:00.000Z' },
         }]
         : []),
       {
@@ -2165,7 +2165,7 @@ for (let terminal of ['ended', 'stop', 'failed']) {
     await put(f.g, [{
       entity: { eid: holder },
       created: {
-        at: recent ? new Date().toISOString() : '2026-01-01T00:00:00Z',
+        at: recent ? new Date().toISOString() : '2026-01-01T00:00:00.000Z',
       },
       ...(terminal == 'ended' ? { session: { ended: true } } : {}),
       ...(terminal == 'stop' ? { stop: {} } : {}),
@@ -2186,7 +2186,7 @@ for (let terminal of ['ended', 'stop', 'failed']) {
       let [original] = await f.g.get([holder])
       await put(f.g, [{
         entity: { eid: crypto.randomUUID() },
-        deployed: { live: '2026-10-02T00:00:10Z' },
+        deployed: { live: '2026-10-02T00:00:10.000Z' },
       }])
       await f.replay()
       equal(await count(f.g, 'entry'), before)
@@ -2354,7 +2354,7 @@ let standing = async (open: number, closed: number) => {
       f.tracker,
       eids.map((eid) => ({
         entity: { eid },
-        bug: { fault: eid, hits: 1, last: '2026-10-02T00:00:01Z' },
+        bug: { fault: eid, hits: 1, last: '2026-10-02T00:00:01.000Z' },
         doc: { title: eid },
       })),
     )
@@ -2450,7 +2450,7 @@ test('successive regressions each knock once while fixer starts are muted', asyn
   await put(tracker, [{
     entity: { eid: bug },
     resolved: null,
-    regressed: { at: '2026-10-02T00:00:04Z' },
+    regressed: { at: '2026-10-02T00:00:04.000Z' },
   }])
   await mutedRegression.replay()
   equal(await count(g, 'knock'), 3)
@@ -2473,7 +2473,7 @@ test('one reopening knocks once, however many stamps it is told with', async () 
   let [row] = await tracker.get([bug])
   let moved = {
     ...row,
-    regressed: { ...comp(row, 'regressed'), at: '2026-10-02T00:00:20Z' },
+    regressed: { ...comp(row, 'regressed'), at: '2026-10-02T00:00:20.000Z' },
   }
   await alone(g, config)(moved, url, (rows) => put(tracker, rows))
   await alone(g, config)(moved, PLATFORM, (rows) => put(tracker, rows))
@@ -2486,7 +2486,7 @@ let told = await regression()
 await put(told.tracker, [{
   entity: { eid: bug },
   regressed: {
-    at: '2026-10-02T00:00:03Z',
+    at: '2026-10-02T00:00:03.000Z',
     error: 'occurrence',
     message: 'Error: gate failed (4941ab6c4) https://ci.test/runs/2',
     commit: '4941ab6c4'.padEnd(40, '0'),
@@ -2509,14 +2509,17 @@ let pausedNativeRegression = await settledCase()
 await put(pausedNativeRegression.f.g, [
   {
     entity: { eid: pausedNativeRegression.holder },
-    created: { at: '2026-01-01T00:00:00Z' },
+    created: { at: '2026-01-01T00:00:00.000Z' },
   },
   { entity: { eid: project }, nofix: {} },
-  { entity: { eid: taskEid(bug) }, completed: { at: '2026-10-01T00:00:00Z' } },
+  {
+    entity: { eid: taskEid(bug) },
+    completed: { at: '2026-10-01T00:00:00.000Z' },
+  },
 ])
 await put(pausedNativeRegression.f.tracker, [{
   entity: { eid: bug },
-  regressed: { at: '2026-10-02T00:00:00Z' },
+  regressed: { at: '2026-10-02T00:00:00.000Z' },
 }])
 await pausedNativeRegression.f.replay()
 await put(pausedNativeRegression.f.g, [{
@@ -2546,7 +2549,7 @@ let raised = async (
   f.g.use(sessions())
   let session = crypto.randomUUID(), work = crypto.randomUUID()
   let running = crypto.randomUUID()
-  let done = { at: '2026-10-02T00:00:00Z' }
+  let done = { at: '2026-10-02T00:00:00.000Z' }
   let up = state == 'up', quiet = state == 'quiet'
   await put(f.g, [
     {
@@ -2602,13 +2605,13 @@ let raised = async (
   let [reconciled] = await f.g.get([taskEid(bug)])
   await put(f.tracker, [{
     entity: { eid: bug },
-    resolved: { at: '2026-10-02T00:00:02Z' },
+    resolved: { at: '2026-10-02T00:00:02.000Z' },
   }])
   await f.replay()
   await put(f.tracker, [{
     entity: { eid: bug },
     resolved: null,
-    regressed: { at: '2026-10-02T00:00:03Z' },
+    regressed: { at: '2026-10-02T00:00:03.000Z' },
   }])
   await f.replay()
   let [task] = await f.g.get([work])
@@ -2715,7 +2718,7 @@ await put(waitingFixer.tracker, [{
   entity: { eid: crypto.randomUUID() },
   error: {
     bug,
-    at: '2026-10-02T00:00:01Z',
+    at: '2026-10-02T00:00:01.000Z',
     message: 'app_transfer refused',
     tags: { request: 'operator found a platform fault', waiting: 'operator' },
   },

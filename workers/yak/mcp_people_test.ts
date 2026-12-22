@@ -554,12 +554,12 @@ test('the answers four builders had to guess at', async () => {
       entities: [{
         entity: { eid: '$e' },
         doc: { title: 'Beans in' },
-        dayline: { written: '2026-04-11T12:00:00Z' },
+        dayline: { written: '2026-04-11T12:00:00.000Z' },
       }],
     })
     let entry = minted(written, '$e')
     let [one] = await rows('.dayline')
-    assertEquals(one.dayline!.written, '2026-04-11T12:00:00Z')
+    assertEquals(one.dayline!.written, '2026-04-11T12:00:00.000Z')
     assertEquals(
       new Date(one.dayline!.written).toISOString().slice(0, 10),
       '2026-04-11',
