@@ -1,4 +1,4 @@
-# Sandboxes
+# @yaks/sandbox
 
 Containers and jails recorded separately from computers, with provisioning
 intentions and confirmed disposal in the graph.
@@ -38,14 +38,19 @@ implicit local computer. Changing a session's home does not release a sandbox.
 
 ## Exports
 
-| Export         | Offers                                                       |
-| -------------- | ------------------------------------------------------------ |
-| `.`            | `sandboxDoc`, sandbox provider types, export path validation |
-| `./vocab`      | `sandboxDoc`, `docs`, `description`                          |
-| `./docker`     | `dockerSandboxes`                                            |
-| `./pve`        | `pveClones`                                                  |
-| `./bubblewrap` | `sandboxProvider`, limits and options                        |
-| `./cloudflare` | `cloudflareProvider`, `hold` and `lending`, SDK types        |
+| Export            | Offers                                                       |
+| ----------------- | ------------------------------------------------------------ |
+| `.`               | `sandboxDoc`, sandbox provider types, export path validation |
+| `./vocab`         | `sandboxDoc`, `docs`, `description`                          |
+| `./docker`        | `dockerSandboxes`                                            |
+| `./pve`           | `pveClones`                                                  |
+| `./bubblewrap`    | `sandboxProvider`, limits and options                        |
+| `./cloudflare`    | `cloudflareProvider`, `hold` and `lending`, SDK types        |
+| `./lifecycle`     | `sandboxNew`, `sandboxConnect`, dispose, restore and export  |
+| `./effects`       | `provisioning`, the `sandbox_provision` effect               |
+| `./tools`         | the `sandbox_new`, `sandbox_dispose`, `sandbox_restore` runs |
+| `./recovery`      | archiving a container's writable files and restoring them    |
+| `./configuration` | `resolveOptions`, binding JSON configuration to providers    |
 
 ## Docker Sandboxes
 
@@ -336,24 +341,63 @@ assumed for LXC. `image` is refused; `from` requires an idempotent `prepare`
 callback. Disposal stops and retains the token-matching clone in trash. No PVE
 account, API token, template or storage allocation is created by the adapter.
 
-## Bubblewrap and Cloudflare
+## Sandbox lifecycle
 
-The `./bubblewrap` adapter provides an explicitly local Linux jail, with CPU,
-memory and task limits. It requires user namespaces, bubblewrap and delegated
-cgroup controls. See its `SandboxProviderOpts` for filesystem and network
-choices. It retains the workspace and a trash receipt outside the jail
-directory. It is not a fallback for an unreachable remote computer.
+A **binding** gives a provider name its implementation and computer
+(`SandboxBindings`). `sandboxNew` records a sandbox as `pending`, the
+`provisioning` effect asks the provider to create it, `sandboxDispose` retains
+it in trash and `sandboxRestore` brings it back. `sandboxConnect` and
+`sandboxExport` reach one that is ready.
 
-The `./cloudflare` adapter binds a deployed sandbox namespace. Its image comes
-from the deployment: `from`, `image` and foreign addresses are refused. Computer
-placement remains unknown when the backend cannot disclose it. Cloudflare
-requires a durable, serialized lifecycle seam to distinguish a requested
-resource from missing or disposed writable storage. Connecting does not silently
-rebuild that storage, unless the host says it is ephemeral. The host owns
-billing, grants and the store its lent rows are kept in. Cloudflare SDK process
-ids are recovered through that namespace, and commands retain the SDK timeout.
-Unlike the other adapters, absolute export names are accepted for the published
-sandbox ship interface.
+```ts
+import { equal } from '@yaks/testing'
+import { type Comp, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { kernelDoc } from '@yaks/kernel'
+import { machineDoc } from '@yaks/machine/vocab'
+import { sandboxDoc, type SandboxProvider } from '@yaks/sandbox'
+import {
+  sandboxDispose,
+  sandboxNew,
+  sandboxRestore,
+} from '@yaks/sandbox/lifecycle'
+import { provisioning } from '@yaks/sandbox/effects'
+
+let vocab = loadVocab([kernelDoc, machineDoc, sandboxDoc])
+let g = graph({ storage: ram(vocab), vocab })
+let machine = 'b3bc6db8-d998-4cde-b14e-c56ef2af59ab'
+await g.apply([{ entity: { eid: machine }, machine: {} }])
+
+// A stand-in provider. An adapter below is a real one.
+let workspace = {} as never
+let provider: SandboxProvider = {
+  request: async () => ({ workspace, root: '/workspace' }),
+  connect: async () => ({ workspace, root: '/workspace' }),
+  dispose: async () => {},
+  restore: async () => {},
+  export: async function* () {},
+}
+let providers = { local: { machine, provider } }
+
+let row = await sandboxNew(g, providers, { provider: 'local', machine })
+let status = async () =>
+  ((await g.get([row.entity.eid]))[0].sandbox as Comp).status
+equal(await status(), 'requested')
+
+// The effect a host runs for a pending sandbox.
+await provisioning({ providers })(
+  { entity: row.entity } as never,
+  g,
+  (bundles) => g.apply(bundles),
+)
+equal(await status(), 'ready')
+
+await sandboxDispose(g, providers, row.entity.eid)
+equal(await status(), 'released')
+await sandboxRestore(g, providers, row.entity.eid)
+equal(await status(), 'ready')
+```
 
 ## Configure graph provisioning
 
