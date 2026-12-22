@@ -39,7 +39,8 @@
   padding: var(--half-gap) var(--pad-inline);
   border-bottom: 1px solid var(--border2);
 }
-.Card_Head:last-child {
+/* Nothing shown follows it: a part it holds hidden draws no rule. */
+.Card_Head:not(:has(~ :not([hidden]))) {
   margin-bottom: calc(-1 * var(--pad-block));
   border-bottom: 0;
 }

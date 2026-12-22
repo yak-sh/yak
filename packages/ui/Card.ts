@@ -220,6 +220,14 @@ export let specimens = (): Specimen[] => [
     }),
   ],
   [
+    'Card with only a hidden body',
+    h(Card, {
+      title: 'Voice call',
+      actions: h(Action, { type: 'button' }, 'Mute'),
+      empty: true,
+    }, h('p', { hidden: true }, 'Allow the microphone.')),
+  ],
+  [
     'Card with a wrapping title and two actions',
     h(
       'div',

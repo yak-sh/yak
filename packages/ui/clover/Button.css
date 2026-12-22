@@ -4,7 +4,7 @@
 .Button {
   --button-ink: var(--text);
   --button-line: var(--edge-color);
-  --button-fill: var(--card);
+  --button-fill: var(--press-card);
   align-items: center;
   justify-content: center;
   gap: .35rem;

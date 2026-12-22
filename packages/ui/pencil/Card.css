@@ -16,10 +16,10 @@
   background: var(--rule);
   filter: var(--drawn);
 }
-.Card_Head:last-child {
+.Card_Head:not(:has(~ :not([hidden]))) {
   margin-bottom: calc(-1 * var(--pad-block));
 }
-.Card_Head:last-child::after,
+.Card_Head:not(:has(~ :not([hidden])))::after,
 .Card-button > .Card_Head::after {
   content: none;
 }

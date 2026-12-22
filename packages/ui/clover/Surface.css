@@ -15,15 +15,21 @@
   --press-shade: var(--shade, color-mix(in srgb, var(--text) 16%, transparent));
   --panel-shadow: 0 1px 2px var(--press-shade),
     0 5px 14px -7px var(--press-shade);
-  --press-shadow: inset 0 1px #ffffff38, inset 0 -2px #341e0f1f,
-    0 1px 2px var(--press-shade);
+  /* A raised control is the same in both schemes: a face no darker than the
+     card under it, a gleam along its top and a lip along its foot. At night
+     the face is lifted off the card, and the gleam and the lip are deeper,
+     or the lip is lost in the dark and the control reads as a hole. */
+  --press-gleam: light-dark(#ffffff38, #ffffff12);
+  --press-lip: light-dark(#341e0f1f, #00000061);
+  --press-shadow: inset 0 1px var(--press-gleam),
+    inset 0 -2px var(--press-lip), 0 1px 2px var(--press-shade);
   --card-edge: color-mix(in srgb, var(--border) 80%, var(--card));
   --card-shadow: 0 1px 2px color-mix(in srgb, var(--press-shade) 55%, transparent);
   --frame-border: 1px solid var(--card-edge);
   --frame-shadow: var(--card-shadow);
   --press-down-shadow: inset 0 1px 3px #0003;
-  --press-hover-shadow: inset 0 1px #ffffff50, inset 0 -2px #341e0f1f,
-    0 3px 5px var(--press-shade);
+  --press-hover-shadow: inset 0 1px var(--press-gleam),
+    inset 0 -2px var(--press-lip), 0 3px 5px var(--press-shade);
   --edge-color: var(--border);
   --stroke: 1px;
   --room: 0px;
@@ -50,7 +56,19 @@
 .Menu_Summary {
   --edge-color: color-mix(in srgb, var(--border2) 42%, var(--border));
   border-radius: var(--control-radius);
+  background: var(--press-card);
   box-shadow: var(--press-shadow);
+}
+/* The face, and what a hover and a press are mixed from, read from the card
+   the control sits on. A button's own fill wins. */
+:where(.Button, .Surface_Press, .Menu_Summary) {
+  --press-card: light-dark(var(--card),
+    color-mix(in srgb, var(--card), #fff1dc 7%));
+  --button-fill: var(--press-card);
+}
+/* A menu's trigger fills with its menu's card fill; this is a press. */
+.Menu_Summary {
+  --card-fill: var(--press-card);
 }
 .Surface_Well {
   border-color: var(--border2);
