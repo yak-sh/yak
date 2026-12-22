@@ -163,20 +163,82 @@ export type FenceActivity = {
 
 let turn = 0
 
+/** The declared words `bundles` write, each once, with `$delete` for a
+ * deletion.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { loadVocab } from '@yaks/vocab'
+ * import { fenceWords } from '@yaks/platform/fence'
+ * let vocab = loadVocab([{
+ *   $defs: { app: { component: true }, doc: { component: true } },
+ * }])
+ * equal(
+ *   fenceWords(vocab, [
+ *     { entity: { eid: 'a' }, app: { access: 'private' }, doc: {} },
+ *     { entity: { eid: 'b' }, doc: {} },
+ *     { entity: { eid: 'c' }, $delete: true },
+ *   ]),
+ *   ['app', 'doc', '$delete'],
+ * )
+ * ```
+ */
+export let fenceWords = (vocab: Vocab, bundles: Bundle[]): string[] => [
+  ...new Set(
+    bundles.flatMap((b) =>
+      dead(b)
+        ? ['$delete']
+        : comps(b).map(([name]) => name).filter((name) => vocab.comp(name))
+    ),
+  ),
+]
+
 /** A bounded label made of declared words, without IDs or property values. */
 export let fenceWrite = (vocab: Vocab, bundles: Bundle[]): string => {
-  let names = new Set<string>()
-  for (let bundle of bundles.slice(0, 8)) {
-    if (dead(bundle)) names.add('$delete')
-    else {
-      for (let [name] of comps(bundle)) {
-        if (vocab.comp(name)) names.add(name)
-      }
-    }
-    if (names.size >= 8) break
-  }
-  let words = [...names].slice(0, 8).join(', ').slice(0, 120)
+  let words = fenceWords(vocab, bundles.slice(0, 8)).slice(0, 8).join(', ')
+    .slice(0, 120)
   return words ? `apply ${words}` : 'apply'
+}
+
+/** A fence whose write committed: what it wrote, and when the copy was asked
+ * for it and the write committed, in ms. */
+export type Committed = {
+  revision: number
+  words: string[]
+  raised: number
+  committed: number
+}
+
+/** The committed fences still unconfirmed once `next` commits. One revision
+ * can commit in several parts, and its words are all of theirs.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { unconfirmed } from '@yaks/platform/fence'
+ * let at = (revision: number, word: string) => ({
+ *   revision, words: [word], raised: 1, committed: 2,
+ * })
+ * equal(unconfirmed([at(3, 'doc'), at(4, 'app')], at(5, 'member'), 3), [
+ *   at(4, 'app'),
+ *   at(5, 'member'),
+ * ])
+ * equal(unconfirmed([at(5, 'app')], at(5, 'doc'), 3), [
+ *   { ...at(5, 'app'), words: ['app', 'doc'] },
+ * ])
+ * ```
+ */
+export let unconfirmed = (
+  held: Committed[],
+  next: Committed,
+  confirmed: number,
+): Committed[] => {
+  let same = held.find((f) => f.revision == next.revision)
+  return [
+    ...held.filter((f) => f.revision > confirmed && f != same),
+    same
+      ? { ...same, words: [...new Set([...same.words, ...next.words])] }
+      : next,
+  ]
 }
 
 /** A directory turn and the work it did before committing or leaving. */
@@ -200,6 +262,11 @@ export let fenceActivity = (
     end: () => void (stage.end ??= now()),
   }
 }
+
+/** When the copy was last asked for this turn's fence. */
+export let raisedAt = (activity: FenceActivity): number =>
+  (activity.stages.findLast((s) => s.phase == 'copy begin') ??
+    activity.stages[0]).at
 
 type Blocker = Pick<FenceActivity, 'turn' | 'entry' | 'write'> & {
   phase: FencePhase

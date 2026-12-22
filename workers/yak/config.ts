@@ -44,10 +44,10 @@ export let directoryConfig: Config = {
     },
     provenance,
     { use: '@yaks/admin', facets: ['vocab'], words: ['admin_action'] },
-    // Who changed a space's or an app's address or title, its seats and
-    // invitations, when and from what (T-135993): read as `_change` and `_tx`
-    // rows. Only these words: the rest of the directory is written on every
-    // visit, spend and deploy.
+    // Who changed a space's or an app's address or title, who may open an
+    // app, a space's seats and invitations, when and from what (T-135993):
+    // read as `_change` and `_tx` rows. Only these words: most of the rest is
+    // written on every visit and spend.
     {
       use: '@yaks/journal',
       facets: ['vocab', 'graph'],
@@ -55,6 +55,7 @@ export let directoryConfig: Config = {
       with: {
         components: [
           'space',
+          'app',
           'doc',
           'former',
           'member',

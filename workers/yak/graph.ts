@@ -29,6 +29,7 @@ import {
   handover,
   LOWERED,
   MEND_PATH,
+  RAISING,
   READS,
   readsAnswer,
   regionalOf,
@@ -587,12 +588,16 @@ import {
 import { movedSpace } from '@yaks/platform/connections-page'
 import { GRANTS } from '@yaks/platform/agents'
 import {
+  type Committed,
   fenceActivity,
   type Fences,
   fences,
   type FenceWaits,
   fenceWaits,
+  fenceWords,
   fenceWrite,
+  raisedAt,
+  unconfirmed,
 } from '@yaks/platform/fence'
 import { spaceLine } from '@yaks/platform/space-pages'
 import {
@@ -971,6 +976,8 @@ type Word =
   // The newest revision the serving copy has confirmed (directory-copy.ts
   // `fenceTurns`), kept across incarnations.
   | 'directory-confirmed'
+  // The committed fences it has not confirmed (`#outlasted`).
+  | 'directory-fences'
   | 'app-copy-revision'
   // The eid filter this store last made and told (eid-filter.ts `Kept`).
   | 'eids'
@@ -1320,7 +1327,9 @@ export class Store extends Durable {
     write: (revision) => {
       try {
         if (this.#get('name') != PLATFORM_STORE) return
+        let before = Number(this.#get('directory-confirmed') ?? 0)
         this.#put('directory-confirmed', String(revision))
+        this.#outlasted(before, revision)
       } catch (error) {
         // Unkept, the next incarnation asks the copy, as before it was kept.
         if (!stopped(error)) {
@@ -1330,6 +1339,8 @@ export class Store extends Durable {
     },
   })
   #regionalHeld = new Map<number, () => void>()
+  // When the copy was asked for each fence a write holds.
+  #raised = new Map<number, number>()
   #regionalRoutes?: RegionalAuthority
   #bind: Bindings
   // The mover's rules (mover.ts `RULES`), and the ones whose batch failed in
@@ -2635,6 +2646,7 @@ export class Store extends Durable {
                       )
                     }
                     this.#put('directory-revision', String(revision))
+                    this.#fenceCommitted(revision, fenceWords(vocab, bundles))
                     // The transaction commits synchronously from here, so
                     // the write holds its fence no longer, though its
                     // effects may run on for a while (directory-copy.ts).
@@ -3357,7 +3369,9 @@ export class Store extends Durable {
       copy,
       async (revision) => {
         if (at !== undefined) this.#regionalHeld.delete(at)
+        if (at !== undefined) this.#raised.delete(at)
         at = revision
+        this.#raised.set(revision, raisedAt(activity))
         this.#regionalHeld.set(revision, release)
         activity.step('regional fence', revision)
         await regional
@@ -3369,8 +3383,61 @@ export class Store extends Durable {
       { activity, waits, standing },
     ).finally(() => {
       if (at !== undefined) this.#regionalHeld.delete(at)
+      if (at !== undefined) this.#raised.delete(at)
       release()
     })
+  }
+
+  // Kept in the commit's own transaction, so a directory that stops before
+  // the copy confirms the fence still knows when it was raised.
+  #fenceCommitted(revision: number, words: string[]) {
+    let now = this.#now()
+    this.#put(
+      'directory-fences',
+      JSON.stringify(unconfirmed(
+        this.#unconfirmed(),
+        {
+          revision,
+          words,
+          raised: this.#raised.get(revision) ?? now,
+          committed: now,
+        },
+        Number(this.#get('directory-confirmed') ?? 0),
+      )),
+    )
+  }
+
+  // Read past a rolled-back write's memory of it, as `#committed` is.
+  #unconfirmed = (): Committed[] => {
+    this.#kv.delete('directory-fences')
+    return JSON.parse(this.#get('directory-fences') ?? '[]')
+  }
+
+  // The fences just confirmed that stood past RAISING, each kept as a row, so
+  // a withdrawal can be held against the time its fence was unconfirmed
+  // (T-8720). The row raises no fence of its own, and is written outside the
+  // write whose effects may have lowered this one.
+  #outlasted(before: number, revision: number) {
+    let now = this.#now(), iso = (ms: number) => new Date(ms).toISOString()
+    let rows = this.#unconfirmed().filter((f) =>
+      f.revision > before && f.revision <= revision && now - f.raised > RAISING
+    ).map((f) => ({
+      entity: { eid: mint() },
+      serving_fence: {
+        revision: f.revision,
+        words: f.words.join(', '),
+        raised: iso(f.raised),
+        committed: iso(f.committed),
+        confirmed: iso(now),
+      },
+    }))
+    if (!rows.length) return
+    this.#ctx.waitUntil?.(
+      this.#copyBatch.run(
+        undefined as unknown as number,
+        async () => void await this.#trust(rows, null),
+      ).catch((e) => caught(e, { request: 'keep slow serving fence' })),
+    )
   }
 
   #releasedFence(revision: number) {
@@ -5832,6 +5899,7 @@ export class Store extends Durable {
                     revision < Number(this.#get('directory-revision') ?? 0)
                   ) throw new Unfenced('Mover')
                   this.#put('directory-revision', String(revision))
+                  this.#fenceCommitted(revision, [`move ${rule.mark}`])
                 }
                 let s = step(m, rule, was, size, now, plan)
                 this.#put(rule.mark, JSON.stringify(s))

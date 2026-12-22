@@ -127,6 +127,14 @@ cost, a letter, a title. Under the fence of any other write the copy drops its
 earlier answers, so a seat, grant, session or app visibility whose withdrawal
 committed but was never confirmed admits nobody.
 
+A committed write whose fence stood longer than an answer waits for it (4 s) is
+kept in the directory once the copy confirms it, as
+`serving_fence{revision, words, raised, committed, confirmed}`. To ask whether a
+withdrawal overlapped an unconfirmed fence, read
+`.serving_fence.confirmed>=<time>&.serving_fence.raised<=<time>`. An app's
+visibility changes are dated by the directory's journal:
+`._change.target=<app>&._change.component=app`.
+
 ## Blockers: what a space must set up
 
 A blocker is one step a person must take before something in a space works,

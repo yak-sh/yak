@@ -217,6 +217,51 @@
         }
       },
       "$comment": "Worn by a deploy row; tools.ts `released`."
+    },
+    "serving_fence": {
+      "$id": "urn:uuid:d307a882-e3b6-4aa6-bc0a-8992a60b1e53",
+      "description": "A committed directory write whose fence on the serving copy stood longer than an answer waits for it: what it wrote, and when. Between `raised` and `confirmed` the directory could not tell anyone the copy had moved past what it answered before the write.",
+      "component": true,
+      "fence": "own",
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "properties": {
+        "revision": {
+          "$id": "urn:uuid:280611fb-6b66-405e-8477-2e8047c888fd",
+          "type": "number",
+          "stamped": true,
+          "description": "the directory revision the write committed under"
+        },
+        "words": {
+          "$id": "urn:uuid:ae36b9a2-c46f-4f63-aa85-cd481756c081",
+          "type": "string",
+          "stamped": true,
+          "description": "the components it wrote, comma-separated, with `$delete` for a deletion and `move <mark>` for a migration"
+        },
+        "raised": {
+          "$id": "urn:uuid:f3d0be31-fba6-4dca-b83a-30b877407bdc",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the directory asked the copy for the fence"
+        },
+        "committed": {
+          "$id": "urn:uuid:1ac9485c-6e37-46b5-93ea-38ee972cbceb",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the write committed"
+        },
+        "confirmed": {
+          "$id": "urn:uuid:e267444a-3913-450c-b35b-61437ddb0f37",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the directory heard that the copy cannot answer from before the write"
+        }
+      },
+      "$comment": "graph.ts `#outlasted` writes one; directory-copy.ts `RAISING` is how long is too long."
     }
   }
 }

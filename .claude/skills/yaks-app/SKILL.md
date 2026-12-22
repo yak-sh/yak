@@ -183,7 +183,8 @@ package each area goes to; the move for your area is the one to do or to follow.
   directory is paused under a fence, the copy answers from before it only when
   the write can withdraw nobody's access: every word it writes declares a
   `fence` class (`"keep"` for a cost, a letter, a title). A word that declares
-  none may withdraw access, so its fence ends every earlier answer. A directory
+  none may withdraw access, so its fence ends every earlier answer. A committed
+  fence that outlasts `RAISING` is kept as a `serving_fence` row. A directory
   that can't answer for a moment (a throw, a 5xx, no revision) is waited out, at
   most `FENCE_WAIT`, never refused, and a read that gives up says what its last
   look saw. A store takes the kernel's word at the revision it read, and rereads

@@ -1542,6 +1542,67 @@ await proof(
   },
 )
 
+// How long a fence stood unconfirmed, as the directory keeps it.
+let stood = async (ms: number, restarted = false) => {
+  let time = clock()
+  let { f, initial, applied, release } = await held(time)
+  let from = time.now()
+  await time.advance(ms)
+  if (restarted) f.restartPrimary()
+  release()
+  if (restarted) await (await f.read(true)).body?.cancel()
+  await f.settle()
+  await (await applied).body?.cancel()
+  await f.settle()
+  let begins = f.begins.length
+  let rows = await f.at.query('.serving_fence')
+  return { from, initial, begins, rows: rows.map((r) => r.serving_fence) }
+}
+for (let restarted of [false, true]) {
+  await proof(
+    `a fence unconfirmed past RAISING is kept with its times${
+      restarted ? ', across a restart' : ''
+    }`,
+    async () => {
+      let ms = RAISING + 1
+      let { from, initial, begins, rows } = await stood(ms, restarted)
+      return () => {
+        equal(rows.length, 1)
+        let { words, raised, committed, confirmed, revision } = rows[0] as Comp
+        equal(revision, initial + 1)
+        ok(String(words).split(', ').includes('app'), String(words))
+        equal(
+          [raised, committed, confirmed],
+          [from, from, from + ms].map((at) => new Date(at).toISOString()),
+        )
+        // Keeping it raises no fence of its own.
+        equal(begins, 1)
+      }
+    },
+  )
+}
+await proof('a fence confirmed in time is not kept', async () => {
+  let { rows } = await stood(RAISING - 1)
+  return () => equal(rows, [])
+})
+
+await proof(
+  "an app made private is dated by the directory's journal",
+  async () => {
+    let f = await fixture()
+    await f.at.apply(patch, KERNEL)
+    let changes = await f.at.query(
+      '._change.target=app&._change.component=app',
+    )
+    let last = changes.map((c) => c._change as Comp).at(-1)!
+    let [tx] = await f.at.query(line`.entity.eid=${String(last.tx)}&._tx`)
+    return () => {
+      equal((last.value as Comp).access, 'private')
+      ok(Date.parse(String((tx._tx as Comp).at)) > 0)
+    }
+  },
+)
+
 // What a paused copy can answer once a write has committed and its finish
 // never came.
 let member = { entity: { eid: 'person' }, person: {} }
