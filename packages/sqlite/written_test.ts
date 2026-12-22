@@ -84,13 +84,66 @@ let set = (
   ),
 })
 
+// Statements erasing the entity `eid`, spine and all, as a prune does.
+let erase = (b: ReturnType<typeof open>, eid: string) => {
+  let id = Number(
+    b.query(select({
+      cols: [col('id')],
+      from: table('entity'),
+      where: eq(col('eid'), val(eid)),
+    }))[0].id,
+  )
+  for (let comp of ['player', 'position']) {
+    b.query({ t: 'delete', from: comp, where: eq(col('entity'), val(id)) })
+  }
+  b.query({ t: 'delete', from: 'entity', where: eq(col('id'), val(id)) })
+  return id
+}
+
 let named = file(), unlogged = file(['position']), rolled = file()
+let pruned = file(), taken = file(), renamed = file()
 
 test('another connection that wrote one entity has only it read again', () => {
   named.b.query(set('player', 'other', { active: false }))
   equal(named.read(['hero', 'other']), {
     found: [[{ active: true }, { x: 0 }], [{ active: false }, undefined]],
     asked: [['other']],
+  })
+})
+
+test('an entity another connection pruned is let go, and only it', () => {
+  erase(pruned.b, 'other')
+  equal(pruned.read(['hero', 'other']), {
+    found: [[{ active: true }, { x: 0 }]],
+    asked: [['other']],
+  })
+})
+
+test('an entity pruned is let go though another took its id', () => {
+  let { b, read } = taken
+  let id = erase(b, 'other')
+  b.query({
+    t: 'insert',
+    into: 'entity',
+    cols: ['id', 'eid'],
+    rows: [[val(id), val('heir')]],
+  })
+  equal(read(['hero', 'other']), {
+    found: [[{ active: true }, { x: 0 }]],
+    asked: [['other']],
+  })
+})
+
+test('an eid that moved lets every entity go', () => {
+  renamed.b.query({
+    t: 'update',
+    table: 'entity',
+    set: { eid: val('renamed') },
+    where: eq(col('eid'), val('other')),
+  })
+  equal(renamed.read(['hero', 'other']), {
+    found: [[{ active: true }, { x: 0 }]],
+    asked: [['hero', 'other']],
   })
 })
 

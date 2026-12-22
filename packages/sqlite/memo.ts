@@ -5,6 +5,8 @@
 // any other way and when the schema moves. When another connection commits
 // (@yaks/sql `revision`'s `outside`), a file's log of which entity each write
 // named (./written.ts) says which to let go; where it can't say, every one.
+// The log names an entity by its integer id, and one since pruned has no eid
+// left to find, so memory knows what it keeps by id too (`names`).
 //
 // A transaction can roll back what it wrote, so its known writes stay in its
 // pending image until commit. A getter for stored components can read that
@@ -411,6 +413,8 @@ type Kept = {
   commit: () => void
   sizes: Map<string, number>
   bytes: number
+  /** entities held whose integer id no spine told */
+  nameless: Set<string>
   answers: Map<string, Answer>
   /** queries asked once and not kept, oldest first */
   asked: Set<string>
@@ -423,6 +427,8 @@ type Kept = {
    * once while the schema stands at `schema` */
   follows: (schema: number) => boolean
   clear: () => void
+  /** let go of what it holds of one entity */
+  evict: (eid: string) => void
   /** let go of what another connection may have written: the entities
    * `eids` names, or every one, and every answer */
   drop: (eids?: Set<string>) => void
@@ -437,6 +443,9 @@ type Connection = {
   dirty: Set<string>
   blind: boolean
   spines: Map<string, Spine>
+  /** the eid of each integer id whose spine was kept: every one of a spine
+   * kept now, or of an entity held and not `nameless`, is here */
+  names: Map<number, string>
   /** eids a read found no entity for, since any was made */
   absent: Set<string>
   /** eids whose spine was kept while a transaction is open */
@@ -494,6 +503,7 @@ let opened = (): Connection => ({
   dirty: new Set(),
   blind: false,
   spines: new Map(),
+  names: new Map(),
   absent: new Set(),
   since: new Set(),
   classes: new Map(),
@@ -512,6 +522,19 @@ let trimSpines = (c: Connection) => {
   if (c.spines.size <= SPINES) return
   let oldest = c.spines.keys()
   while (c.spines.size > SPINES) c.spines.delete(oldest.next().value!)
+}
+
+// Names outlive what they were kept for, and are swept once they are twice
+// as many as what is kept.
+let trimNames = (c: Connection) => {
+  let most = SPINES
+  for (let k of c.kept) most += k.held.size
+  if (c.names.size <= 2 * most) return
+  for (let [id, eid] of c.names) {
+    if (!c.spines.has(eid) && ![...c.kept].some((k) => k.held.has(eid))) {
+      c.names.delete(id)
+    }
+  }
 }
 
 // What hears each statement and transaction run on the connection `c`.
@@ -536,12 +559,13 @@ let ear = (c: Connection): Ear => {
   }
   let ended = (committed: boolean) => {
     if (!committed) undone()
-    trimSpines(c)
     for (let k of c.kept) {
       if (committed && !c.blind) k.commit()
       k.after.clear()
       k.afterPart.clear()
     }
+    trimSpines(c)
+    trimNames(c)
     c.depth = 0
     c.dirty.clear()
     c.blind = false
@@ -657,11 +681,25 @@ let follow = (driver: Driver, c: Connection) => {
   let written = logged && schema == c.schema && c.cursor != null
     ? since(driver, c.cursor)
     : undefined
-  for (let k of c.kept) k.drop(written?.eids)
   c.absent.clear()
   if (written) {
-    for (let eid of written.eids) c.spines.delete(eid)
+    let eids = new Set<string>()
+    for (let [id, eid] of written.moved) {
+      // What was kept under this id may be an entity since pruned, whether or
+      // not another has taken the id.
+      let was = c.names.get(id)
+      if (was != null) eids.add(was)
+      if (eid != null) eids.add(eid)
+      c.names.delete(id)
+    }
+    // A `nameless` entity may be any of those pruned.
+    for (let k of c.kept) {
+      k.drop(written.moved.size ? eids.union(k.nameless) : eids)
+    }
+    for (let eid of eids) c.spines.delete(eid)
   } else {
+    for (let k of c.kept) k.drop()
+    c.names.clear()
     c.spines.clear()
     c.since.clear()
   }
@@ -691,6 +729,13 @@ export let foundSpines = (driver: Driver, eids: string[], rows: Row[]) =>
 export let spined = (driver: Driver): Spines => {
   let c = connect(driver)
   let keep = (eid: string, spine: Spine) => {
+    // An entity that had this id before was pruned.
+    let was = c.names.get(spine.id)
+    if (was != null && was != eid) {
+      for (let k of c.kept) k.evict(was)
+      c.spines.delete(was)
+    }
+    c.names.set(spine.id, eid)
     c.spines.delete(eid)
     c.spines.set(eid, spine)
     if (c.depth) c.since.add(eid)
@@ -698,6 +743,7 @@ export let spined = (driver: Driver): Spines => {
   let trim = () => {
     if (c.depth) return
     trimSpines(c)
+    trimNames(c)
     if (c.absent.size > SPINES) c.absent.clear()
   }
   let found = (eids: string[], spines: Map<string, Spine>) => {
@@ -905,6 +951,7 @@ export let memoized = (
     part: new Map(),
     sizes: new Map(),
     bytes: 0,
+    nameless: new Set(),
     answers: new Map(),
     asked: new Set(),
     after: new Map(),
@@ -927,13 +974,21 @@ export let memoized = (
       k.held.clear()
       k.part.clear()
       k.sizes.clear()
+      k.nameless.clear()
       k.bytes = 0
+    },
+    evict: (eid) => {
+      k.bytes -= k.sizes.get(eid) ?? 0
+      k.sizes.delete(eid)
+      k.held.delete(eid)
+      k.part.delete(eid)
+      k.nameless.delete(eid)
     },
     drop: (eids) => {
       k.answers.clear()
       if (!eids) k.clear()
       for (let eid of eids ?? k.after.keys()) {
-        if (eids) evict(eid)
+        if (eids) k.evict(eid)
         if (k.after.has(eid)) k.after.set(eid, LOST)
       }
     },
@@ -947,12 +1002,6 @@ export let memoized = (
     },
   }
   c.kept.add(k)
-  let evict = (eid: string) => {
-    k.bytes -= k.sizes.get(eid) ?? 0
-    k.sizes.delete(eid)
-    k.held.delete(eid)
-    k.part.delete(eid)
-  }
   // Held whole, or in part: only the components `asked` names. What memory
   // already holds of it in part still stands, since nothing wrote it, and
   // is held beside them: two reads naming different components of one
@@ -963,12 +1012,13 @@ export let memoized = (
       b = { ...was, ...b }
       asked = new Set([...had, ...asked])
     }
-    evict(eid)
+    k.evict(eid)
     let size = b ? sizeOf(b) : 64
     k.sizes.set(eid, size)
     k.bytes += size
     k.held.set(eid, b && kept(b))
     if (asked) k.part.set(eid, asked)
+    if (b && !c.spines.has(eid)) k.nameless.add(eid)
   }
   // Whether memory holds what a read asks of an entity: all of it, or the
   // components `wanted` names.
@@ -987,7 +1037,7 @@ export let memoized = (
   let trim = () => {
     let oldest = k.held.keys()
     while (k.held.size > count || k.bytes > memory) {
-      evict(oldest.next().value!)
+      k.evict(oldest.next().value!)
     }
   }
   // A get returns no derived property a whole read leaves out (`whole:
@@ -1033,10 +1083,7 @@ export let memoized = (
       c.writing--
     }
     let gone = (other: Kept, eid: string) => {
-      other.bytes -= other.sizes.get(eid) ?? 0
-      other.sizes.delete(eid)
-      other.held.delete(eid)
-      other.part.delete(eid)
+      other.evict(eid)
       other.afterPart.delete(eid)
       if (c.depth) other.after.set(eid, LOST)
     }

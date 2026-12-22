@@ -218,18 +218,20 @@ export let wrote = (driver: Driver, at: number): Set<number> | undefined => {
   return rows && new Set(rows.map((r) => Number(r.entity)))
 }
 
-/** The eids of the entities written after the seq `at`, and the newest seq
- * read; `undefined` where the log can't say: the rows after `at` were pruned
- * (or `at` is past what it holds), or one names no entity standing (one since
- * pruned, or an eid moved). */
+/** The entities written after the seq `at`, each id with the eid it stands
+ * under now, or `null` for one since pruned, and the newest seq read. An id
+ * whose entity was pruned may have been given to another since. `undefined`
+ * where the log can't say: the rows after `at` were pruned (or `at` is past
+ * what it holds), or an eid moved, which names no entity. */
 export let since = (
   driver: Driver,
   at: number,
-): { at: number; eids: Set<string> } | undefined => {
+): { at: number; moved: Map<number, string | null> } | undefined => {
   let rows = gap(driver, at)
-  if (!rows || rows.some((r) => r.eid == null)) return undefined
-  return {
+  return rows && {
     at: rows.reduce((n, r) => Math.max(n, Number(r.last)), at),
-    eids: new Set(rows.map((r) => String(r.eid))),
+    moved: new Map(
+      rows.map((r) => [Number(r.entity), r.eid == null ? null : String(r.eid)]),
+    ),
   }
 }

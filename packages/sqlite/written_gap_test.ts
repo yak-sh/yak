@@ -30,13 +30,15 @@ test('an entity written many times is named once, with the newest seq', () => {
   let a = mint(), b = mint()
   write(mint(), 'before')
   let at = newest(db)
-  equal(since(db, at), { at, eids: new Set() })
+  equal(since(db, at), { at, moved: new Map() })
   equal(wrote(db, at), new Set())
   for (let body of ['1', '2', '3']) write(a, body)
   write(b, '1')
   write(a, '4')
-  equal(since(db, at), { at: newest(db), eids: new Set([a, b]) })
-  equal(wrote(db, at)?.size, 2)
+  let { at: read, moved } = ok(since(db, at))
+  equal(read, newest(db))
+  equal([...moved.values()].sort(), [a, b].sort())
+  equal(wrote(db, at), new Set(moved.keys()))
 })
 
 test('a seq the log does not hold is refused', () => {
@@ -58,5 +60,18 @@ test('an entity since pruned is named by id, and has no eid to name', () => {
   db.query({ t: 'delete', from: 'note', where: eq(col('entity'), val(id)) })
   db.query({ t: 'delete', from: 'entity', where: eq(col('id'), val(id)) })
   equal(wrote(db, at), new Set([id]))
+  equal(since(db, at), { at: newest(db), moved: new Map([[id, null]]) })
+})
+
+test('an eid that moved is refused', () => {
+  let was = mint()
+  write(was, 'here')
+  let at = newest(db)
+  db.query({
+    t: 'update',
+    table: 'entity',
+    set: { eid: val(mint()) },
+    where: eq(col('eid'), val(was)),
+  })
   equal(since(db, at), undefined)
 })

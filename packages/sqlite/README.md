@@ -316,8 +316,10 @@ reading the same thousand lines of a transcript each step reads again only the
 ones that changed, while other processes commit to the file. Triggers on the
 spine, the graves and every component's table write it, in the same transaction
 as the rows, whoever wrote them, raw SQL included; it keeps about its newest
-65,536 rows. Where it can't say what moved, every entity is let go, as before:
-for a connection that fell further behind, over a file whose tables lack those
+65,536 rows. It names an entity by its integer id, and memory knows what it
+holds by that id too, so an entity since pruned lets go of only itself. Where it
+can't say what moved, every entity is let go: when an eid moved, for a
+connection that fell further behind, over a file whose tables lack those
 triggers (one an older install made), and for a store reading a stored value
 through a table other than its own and @yaks/blob's, whose text no write changes
 under an address. A store in memory has no other connection and keeps no log.
