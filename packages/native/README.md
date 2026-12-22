@@ -1,8 +1,44 @@
 # @yaks/native
 
-`@yaks/native` paints the kits' Preact tree as plain native nodes. Preact
-renders into @yaks/dom's in-memory DOM, as it does for a terminal, and `paint`
-reads that tree into the kinds of node a native host draws with its own widgets:
+Loads a kit-built app's view and store outside a browser and turns its Preact
+tree into native nodes that a host draws with its own widgets.
+
+## Terms
+
+The **kit** is [@yaks/ui](../ui/README.md)'s. A **host** here is the program
+that draws with native widgets. To **paint** is to read the tree into **nodes**,
+plain objects a host draws. A **look** (`Look`) is the style of each tag and
+each CSS class. The app's **view** is the component its front page names, and
+its **store** is its data over HTTP.
+
+## Painting
+
+Preact renders into [@yaks/dom](../dom/README.md)'s in-memory DOM, as it does
+for a terminal. `mount(tree, look, drawn, { fell, follow })` renders the tree
+and calls `drawn` with its painted nodes after every change; the answer unmounts
+it.
+
+```ts
+import { mount, type Node } from '@yaks/native'
+import { equal } from '@yaks/testing'
+import { createElement as h } from 'react'
+
+let seen: (Node | null)[] = []
+let unmount = mount(
+  h('button', { onClick: () => {} }, 'Save'),
+  { tags: {}, classes: {} },
+  (node) => seen.push(node),
+)
+await new Promise((r) => setTimeout(r))
+let root = seen.at(-1)!
+equal(root.kind, 'box')
+let button = root.kind == 'box' ? root.children[0] : null
+equal(button?.kind, 'text')
+equal(button?.kind == 'text' && typeof button.press, 'function')
+unmount()
+```
+
+The nodes are of these kinds:
 
 - `box`: a flex box holding other nodes, pressable when the element takes a
   click;
@@ -30,43 +66,77 @@ paints as these nodes; embedded browser content paints as a `web` notice.
 A closed `details` paints its `summary` alone, which a press opens, as a
 browser's does.
 
-The package imports no platform and holds no widget, so it runs and is tested
-anywhere. The iOS shell (`native/kit.tsx` at the repository root) is the host
-that turns each node into a React Native view.
+`fell` hears what a broken tree threw, and `follow` is given each pressed link
+no listener took. Call `unmount.wear(anotherLook)` to repaint the same mounted
+tree, keeping the view's state. The DOM is one per process, so one tree is
+mounted at a time. The package imports no platform and holds no widget, so it
+runs and is tested anywhere. The iOS shell is a host that turns each node into a
+React Native view, and `yak open` ([@yaks/browse](../browse/README.md)) is
+another.
 
-```ts ignore
-import { createElement as h } from 'react'
-import { look, mount } from '@yaks/native'
+## Looks
 
-let unmount = mount(h(App, {}), look(colors), (node) => draw(node))
+`paint(element, look)` paints one element without mounting. A node's style is
+its tag's defaults merged with the native style of each class it wears, read
+from a `Look`. Words take the text style (colour, size, weight) of the boxes
+around them, which a native box does not pass on by itself.
+
+`look(colors, composition?)` is the native look over a theme's colors: the tags'
+defaults, and each class's style, which every @yaks/ui part carries beside its
+terminal `sheet` (`native`). The composition's kits and skin, @yaks/ui's own by
+default, say which parts there are and how they are worn, so a white-labelled
+app themes the look with data alone. A host that receives the skin's colors and
+class styles as data imports `mount` and `drawing` from `@yaks/native/paint`
+instead, and builds its look with `drawing(colors, classes)`, keeping the
+registry of themes and skins out of its bundle.
+
+```ts
+import { look } from '@yaks/native'
+import { drawing } from '@yaks/native/paint'
+import { themes } from '@yaks/ui'
+import { equal } from '@yaks/testing'
+
+let colors = themes.gouache.colors
+equal(Object.keys(look(colors)).sort(), ['classes', 'tags'])
+let own = drawing(colors, { Card: { padding: 16 } })
+equal(own.classes.Card.padding, 16)
 ```
 
-`mount(tree, look, drawn, { fell, follow })` renders the tree and calls `drawn`
-with its painted nodes after every change, as a terminal repaints; `fell` hears
-what a broken tree threw, and `follow` is given each pressed link no listener
-took. Call `unmount.wear(anotherLook)` to repaint the same mounted tree, keeping
-the view's state. The DOM is one per process, so one tree is mounted at a time.
-`paint(element, look)` paints one element without mounting.
+## Loading an app
 
-A node's style is its tag's defaults merged with the native style of each class
-it wears, read from a `Look`. Words take the text style (colour, size, weight)
-of the boxes around them, which a native box does not pass on by itself.
-`@yaks/native/remote` is what a host outside a browser needs of the app itself:
-`nativeOf(page, fetch)` is the view its front page names
-(`<link rel="yaks-native" href="view.ts">`), `viewAt(url, carried, fetch)` loads
-that module and what it imports by relative path, compiled from TypeScript, with
-the host's own copies of the app's `"platform"` packages (`carried`) standing in
-for them, and `store(api, fetch)` is the app's store over HTTP. The module's
-default export is a component taking that `store`. The iOS shell and `yak open`
-in a terminal (@yaks/browse) are its two hosts, each with its own `fetch`.
+`@yaks/native/remote` is what a host outside a browser needs of the app itself,
+each function taking the host's own `fetch`:
 
-`look(colors, composition?)` is the native look over a theme's colours: the
-tags' defaults, and each class's style, which every @yaks/ui part carries beside
-its terminal `sheet` (`native`). The composition's kits and skin, @yaks/ui's own
-by default, say which parts and how they are worn, so a white-labelled app
-themes the look with data alone.
+- `nativeOf(page, fetch)`: the view its front page names
+  (`<link rel="yaks-native" href="view.ts">`), or `null`;
+- `viewAt(url, carried, fetch)`: that module and what it imports by relative
+  path, compiled from TypeScript, with the host's own copies of the app's
+  `"platform"` packages (`carried`) standing in for them. Its default export is
+  a component taking a `store`;
+- `store(api, fetch)`: the app's store over HTTP.
 
-A host that receives the selected skin's colours and class styles as data
-imports `mount` and `drawing` from `@yaks/native/paint`. It builds its look with
-`drawing(colors, classes)`, keeping the registry of themes and skins out of its
-bundle.
+```ts
+import { nativeOf, store, Unloadable, viewAt } from '@yaks/native/remote'
+import { equal, throws } from '@yaks/testing'
+
+let files: Record<string, string> = {
+  'https://a.yaks.app/trip/': '<link rel="yaks-native" href="view.ts">',
+  'https://a.yaks.app/trip/view.ts': 'export default () => null',
+  'https://a.yaks.app/trip/api/query?.bring': '[{"n":1}]',
+}
+let go = ((url: string) =>
+  Promise.resolve(
+    new Response(files[String(url)] ?? '', {
+      status: files[String(url)] ? 200 : 404,
+    }),
+  )) as typeof fetch
+
+let url = await nativeOf('https://a.yaks.app/trip/', go)
+equal(url, 'https://a.yaks.app/trip/view.ts')
+equal(typeof await viewAt(url!, {}, go), 'function')
+equal(await store('https://a.yaks.app/trip/api', go).query('.bring'), [{
+  n: 1,
+}])
+let missing = await throws(() => viewAt('https://a.yaks.app/x.ts', {}, go))
+equal(missing instanceof Unloadable, true)
+```
