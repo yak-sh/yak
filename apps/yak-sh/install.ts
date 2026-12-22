@@ -27,8 +27,8 @@ if [ -z "$deno" ]; then
   fi
 fi
 
-if ! "$deno" eval 'let [a, b] = Deno.version.deno.split(".").map(Number); Deno.exit(a > 2 || (a == 2 && b >= 9) ? 0 : 1)'; then
-  echo "yak needs Deno 2.9 or later, and $deno is $("$deno" --version | head -n 1). Update it with: $deno upgrade" >&2
+if ! "$deno" eval 'let [a, b, c] = Deno.version.deno.split(".").map(Number); Deno.exit(a > 2 || (a == 2 && (b > 9 || (b == 9 && c >= 8))) ? 0 : 1)'; then
+  echo "yak needs Deno 2.9.8 or later, and $deno is $("$deno" --version | head -n 1). Update it with: $deno upgrade" >&2
   exit 1
 fi
 

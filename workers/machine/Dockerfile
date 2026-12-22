@@ -17,8 +17,8 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
     sudo=1.9.16p2-3+deb13u2 unzip=6.0-29+deb13u1 \
  && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 
-ARG DENO_VERSION=2.9.1
-ARG DENO_SHA256=710c54d63477d1100844ef4818f19507ce0dbf40510903b1d883f19e394446a2
+ARG DENO_VERSION=2.9.8
+ARG DENO_SHA256=e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609
 RUN curl -fsSL -o /tmp/deno.zip "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip" \
  && echo "${DENO_SHA256}  /tmp/deno.zip" | sha256sum -c - \
  && unzip -q /tmp/deno.zip -d /usr/local/bin \

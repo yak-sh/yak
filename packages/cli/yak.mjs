@@ -16,7 +16,6 @@ process.argv.splice(
   '-A',
   '--quiet',
   '--no-lock',
-  '--unstable-no-legacy-abort',
   '--config',
   fileURLToPath(new URL('./yak.runtime.json', import.meta.url)),
   `jsr:${pkg.name}@${pkg.version}/yak`,

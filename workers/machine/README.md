@@ -34,7 +34,7 @@ release.
 
 ## What is inside
 
-- Deno 2.9.1, Git, GitHub CLI, ripgrep, curl, jq, OpenSSH client, Python and
+- Deno 2.9.8, Git, GitHub CLI, ripgrep, curl, jq, OpenSSH client, Python and
   process tools. `yak` runs the checked-out CLI with that checkout's import map
   and lock. Its first use downloads dependencies; network access is needed.
   Dependency caches and account credentials are intentionally not baked in.

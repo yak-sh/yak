@@ -32,10 +32,9 @@ cat >"$bin/yak" <<EOF
 #!/bin/sh
 [ '$root/node_modules/.pnpm/lock.yaml' -nt '$root/pnpm-lock.yaml' ] ||
   deno run -q -A --config '$root/deno.json' '$root/bin/workspace-dependencies.ts' >&2 || exit \$?
-exec deno run -q -A --unstable-no-legacy-abort --config '$root/deno.json' '$root/packages/cli/yak.ts' "\$@"
+exec deno run -q -A --config '$root/deno.json' '$root/packages/cli/yak.ts' "\$@"
 EOF
 chmod +x "$bin/yak"
-# TODO: drop --unstable-no-legacy-abort once Deno honors deno.json's (2.9.1 does not)
 ln -sf yak "$bin/task"
 echo "yak is at $bin/yak, running $root"
 case ":$PATH:" in

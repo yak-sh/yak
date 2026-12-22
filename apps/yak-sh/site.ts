@@ -166,7 +166,7 @@ export let SECTIONS: Section[] = [
       sh('yak help'),
       'Run `yak init` to create a local graph. You can also use the packages directly without installing the CLI.',
       '### Alternative for Deno users',
-      'With [Deno](https://deno.com) 2.9 or later and a system SQLite library with JSONB support (3.45 or later), install directly from JSR. Make sure `~/.deno/bin` is on your PATH.',
+      'With [Deno](https://deno.com) 2.9.8 or later and a system SQLite library with JSONB support (3.45 or later), install directly from JSR. Make sure `~/.deno/bin` is on your PATH.',
       sh('deno run -A jsr:@yaks/cli/install'),
       'Deno normally selects a release at least a day old. To update a JSR installation to the latest release, run',
       sh(UPDATE),

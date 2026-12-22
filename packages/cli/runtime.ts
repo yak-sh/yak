@@ -369,10 +369,9 @@ export let inspector = (port: string): number => {
   return Number(port)
 }
 
-// The flags `yak` runs with, beside its deno.json.
-// TODO: deno.json's "no-legacy-abort" says this; Deno 2.9.1 ignores it there
-// (./install.ts).
-export let FLAGS = ['-q', '-A', '--unstable-no-legacy-abort']
+// The flags `yak` runs with. Every launch passes a config listing the unstable
+// features: the deno.json of a checkout, or release.ts UNSTABLE for a release.
+export let FLAGS = ['-q', '-A']
 
 // The open `.live` file of the slot this process runs from (`live`).
 let held: disk.FsFile | undefined

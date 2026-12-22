@@ -36,7 +36,7 @@ first command fetches the matching CLI release and plugins from JSR. pnpm
 normally selects a release at least a day old. To install a release published
 today, append its version to `@yaks/cli`.
 
-If you already have [Deno](https://deno.com) 2.9 or later and SQLite 3.45 or
+If you already have [Deno](https://deno.com) 2.9.8 or later and SQLite 3.45 or
 later, run `deno run -A jsr:@yaks/cli/install`. Deno normally selects the newest
 release at least a day old. To update to the latest release, run
 `deno run -A --minimum-dependency-age=0 --reload=jsr:@yaks/cli jsr:@yaks/cli/install`.
@@ -107,7 +107,7 @@ A clone runs its own code: every `@yaks/*` package comes from the checkout, and
 `deno.lock` and `pnpm-lock.yaml` pin everything else, so nothing is fetched from
 jsr.io and the minimum dependency age never applies. You need:
 
-- [Deno](https://deno.com) 2.9 or later
+- [Deno](https://deno.com) 2.9.8 or later
 - [pnpm](https://pnpm.io/installation) 12 (`package.json` names 12.16.1)
 - git, and a C compiler with `make`: the install builds the SQLite every `yak`
   process opens, once, into `~/.cache/yak` (about a minute)
@@ -134,8 +134,8 @@ environment names another, or with no value runs it here. `bin/elsewhere.ts`
 says how a run gets there and back.
 
 `deno task install` writes `~/.deno/bin/yak`, a shim that runs
-`deno run -A --unstable-no-legacy-abort --config deno.json packages/cli/yak.ts`
-in this checkout, so every edit runs at once and nothing needs reinstalling.
+`deno run -A --config deno.json packages/cli/yak.ts` in this checkout, so every
+edit runs at once and nothing needs reinstalling.
 `deno run -A packages/cli/yak.ts serve` from the checkout does the same without
 the shim. Installing from jsr.io writes the same `~/.deno/bin/yak`, so the last
 install wins: a "newer than the specified minimum dependency date" error means

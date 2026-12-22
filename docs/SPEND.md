@@ -8,7 +8,7 @@ and keeps everything on your machine.
 
 ## Install on a Mac
 
-You need [Deno](https://deno.com) 2.9 or later.
+You need [Deno](https://deno.com) 2.9.8 or later.
 
 ```sh
 brew install deno        # or: curl -fsSL https://deno.land/install.sh | sh
