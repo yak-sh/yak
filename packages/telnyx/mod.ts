@@ -141,6 +141,7 @@ export let telnyx = (
     from: async () => (await ours()).number,
     send: async ({ to, text, from, agent, group }: Text): Promise<Receipt> => {
       let sender = from ?? (await ours()).number
+      let short = fitted(text)
       // A group text goes to everyone in it as one MMS, from a long code
       // only: Telnyx carries none on a toll-free number.
       let said = group?.length
@@ -157,10 +158,13 @@ export let telnyx = (
           agent_message: { content_message: { text } },
           // The fallback's shape is from Telnyx's RCS guide's prose; no
           // example of it was found.
-          sms_fallback: { from: sender, text: fitted(text) },
+          sms_fallback: { from: sender, text: short },
         })
-        : await call('/messages', { from: sender, to, text: fitted(text) })
-      return said.data?.id ? { id: String(said.data.id) } : {}
+        : await call('/messages', { from: sender, to, text: short })
+      return {
+        ...said.data?.id ? { id: String(said.data.id) } : {},
+        ...!group?.length && !agent && short != text ? { sent: short } : {},
+      }
     },
   }
 }

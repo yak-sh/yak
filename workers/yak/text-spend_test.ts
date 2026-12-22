@@ -25,6 +25,14 @@ let phone = charged(
 let text = { to: '+12695550142', text: 'Your album closes in 1 day.' }
 let look = () => phone.went!(text, new Date().toISOString())
 
+let cutting = charged(env, space, {
+  send: () => Promise.resolve({ sent: 'Short.' }),
+})
+// Read before the budget is taken away below.
+let start = await spent()
+await cutting.send({ to: '+12695550142', text: 'word '.repeat(400) })
+let cutCharge = await spent() - start
+
 let before = await spent()
 let unanswered = await phone.send(text).catch((e) => e)
 let unlisted = await look()
@@ -42,10 +50,14 @@ listed = true
 let found = await look()
 let charge = await spent() - before
 
+test('a text its sender cut is charged for the words that went', () => {
+  assertAlmostEquals(cutCharge, PER_SEGMENT)
+})
+
 test('an unanswered send is charged nothing, nor a look that finds it not sent', () => {
   equal(unanswered instanceof Unsure, true)
   equal(unlisted, null)
-  equal(unseen, 0)
+  assertAlmostEquals(unseen, 0, 1e-12)
 })
 
 test('a send found sent later is charged then, even past the budget', () => {

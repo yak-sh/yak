@@ -57,8 +57,9 @@ test('telnyx sends a long text cut to the ten segments carriers join', async () 
   posted.length = 0
   refuse = ''
   let text = 'word '.repeat(400)
-  await sender.send({ to: ANA, text })
+  let receipt = await sender.send({ to: ANA, text })
   await sender.send({ to: ANA, text, agent: 'agent-1' })
+  assertEquals(receipt.sent, posted[0].body.text)
   let { sms_fallback } = posted[1].body as { sms_fallback: { text: string } }
   for (let sent of [posted[0].body.text as string, sms_fallback.text]) {
     assertEquals([segments(sent), sent.endsWith('word...')], [10, true])

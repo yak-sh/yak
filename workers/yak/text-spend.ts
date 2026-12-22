@@ -11,7 +11,7 @@ import type { Texter } from '@yaks/host/senders'
 import { usage } from '@yaks/platform/numbers'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
-import { fitted, segments } from '@yaks/phone'
+import { segments } from '@yaks/phone'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { charge, onHold } from './model-spend.ts'
@@ -26,9 +26,8 @@ export let PER_SEGMENT = usage(0.008)
 export let costOf = (text: string) => segments(text) * PER_SEGMENT
 
 /**
- * The dollars sending `text` costs: its segments, at most the ten (@yaks/phone
- * `fitted`) unless it is a group's MMS, to each number it reaches, since a
- * group text is carried to everyone in it.
+ * The dollars sending `text` costs: its segments, to each number it reaches,
+ * since a group text is carried to everyone in it.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -38,9 +37,7 @@ export let costOf = (text: string) => segments(text) * PER_SEGMENT
  * ```
  */
 export let sentCost = (text: { text: string; group?: string[] }) =>
-  text.group?.length
-    ? costOf(text.text) * (1 + text.group.length)
-    : costOf(fitted(text.text))
+  costOf(text.text) * (1 + (text.group?.length ?? 0))
 
 /** Whether `error` is a text refused for the space's budget (`charged`). */
 export let unpaid = (error: unknown) =>
@@ -50,7 +47,8 @@ export let unpaid = (error: unknown) =>
  * `texter`, its texts paid from `space`'s budget: each held before it goes,
  * refused in the directory's own transaction when the budget cannot pay it
  * (model-spend.ts `onHold`), which rejects as a `limit` refusal in words for
- * the person, and charged once it went. A send its provider did not answer
+ * the person, and charged once it went, for the words that went where the
+ * texter cut them (`TextReceipt.sent`). A send its provider did not answer
  * (@yaks/host/senders `Unsure`) is charged nothing then, and is charged when
  * `went` finds it sent, never refused: it already went. Its dollars are kept
  * under `person`, the one whose work the texts are, if one is.
@@ -66,7 +64,8 @@ export let charged = (
     let cost = sentCost(text)
     return onHold(env, space, cost, 'texts', async (spent) => {
       let receipt = await texter.send(text)
-      spent(cost)
+      let { sent } = receipt
+      spent(sent == null ? cost : sentCost({ ...text, text: sent }))
       return receipt
     }, { person }).catch((e) => {
       throw e instanceof ModelError && e.code == 'limit'

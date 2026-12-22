@@ -125,6 +125,8 @@ export type TextReceipt = {
   id?: string
   /** the number it left from, when the texter chose it */
   from?: string
+  /** the words that went, when the texter cut them to fit */
+  sent?: string
 }
 
 /** A texter resolves when the text is accepted and rejects when it is not,
