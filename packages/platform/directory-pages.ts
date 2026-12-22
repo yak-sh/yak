@@ -51,13 +51,14 @@ export let directoryPages = async <R extends Row>(
 }
 
 /** {@link directoryPages} that hands each page to `each` and keeps none, so
- * what is read never sits in memory all at once. */
+ * what is read never sits in memory all at once. The next page is read once
+ * `each` has finished with this one. */
 export let directoryEach = async <R extends Row>(
   read: Read<R>,
   query: Built,
   size: number,
   paging: Paging<R>,
-  each: (page: R[]) => void,
+  each: (page: R[]) => void | Promise<void>,
 ): Promise<void> => {
   let cursor = line``
   for (;;) {
@@ -79,7 +80,7 @@ export let directoryEach = async <R extends Row>(
       size = Math.floor(size / 2)
       continue
     }
-    each(page)
+    await each(page)
     if (page.length < size) return
     cursor = paging.past(page.at(-1)!)
   }

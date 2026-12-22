@@ -427,6 +427,42 @@ export let objectBlobs = (
   ),
 })
 
+/**
+ * The object at `from`, under `to` as well: whether `to` holds it afterwards,
+ * which is no only where nothing is at `from`. A key that already holds an
+ * object is left alone, so copying again costs one `has`. A bucket has no
+ * copy, so the bytes stream from one key into the put of the other, and are
+ * sent again, from a fresh read, while the bucket answers that it is busy.
+ *
+ * ```ts
+ * import { bucketObjects, copied } from '@yaks/blob'
+ * import { memoryBucket } from '@yaks/blob/memory'
+ * import { assertEquals } from '@std/assert'
+ *
+ * let objects = bucketObjects(memoryBucket().bucket)
+ * await objects.put('a/x', new Uint8Array([1, 2]))
+ * assertEquals(await copied(objects, 'a/x', 'b/x'), true)
+ * assertEquals(await objects.get('b/x'), new Uint8Array([1, 2]))
+ * assertEquals(await copied(objects, 'a/none', 'b/none'), false)
+ * ```
+ */
+export let copied = async (
+  objects: Pick<Objects, 'open' | 'has'> & {
+    put: (key: string, sent: Streamed) => Promise<void>
+  },
+  from: string,
+  to: string,
+  pause: Pause = sleep,
+): Promise<boolean> => {
+  if (await objects.has(to)) return true
+  return await patient(async () => {
+    let held = await objects.open(from)
+    if (!held) return false
+    await objects.put(to, { stream: await held.read(), size: held.size })
+    return true
+  }, pause)
+}
+
 /** Where a stream waits, under a key of its own, until its address is known
  * (`staging`). Whatever is left here was dropped by a process that ended
  * before it could let it go. */
@@ -463,13 +499,9 @@ async (sent: Streamed, most = Infinity): Promise<Staged> => {
       return await held.read()
     }
     let keep = async () => {
-      if (await objects.has(prefix + sha)) return
-      await patient(async () => {
-        await objects.put(prefix + sha, {
-          stream: await read(),
-          size,
-        })
-      }, pause)
+      if (!await copied(objects, key, prefix + sha, pause)) {
+        throw new Error(`no object at ${key}`)
+      }
     }
     return { sha, size, head, read, keep, drop }
   } catch (e) {

@@ -161,3 +161,83 @@ test('planning again after the merge is written moves nothing', () => {
   equal(again.skipped, 4)
   equal(again.stays.gifts, ['sub_1'])
 })
+
+// The merge itself: two stores in memory and one bucket, each app's uploads
+// under its own prefix.
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { bucketObjects } from '@yaks/blob'
+import { memoryBucket } from '@yaks/blob/memory'
+import { provenanceDoc } from '@yaks/provenance'
+import { carry } from './store-merge.ts'
+
+let linked = loadVocab([
+  metaDoc,
+  provenanceDoc,
+  kernelDoc,
+  pick(appsDoc, ['gift']),
+  edgeDoc,
+  words,
+  { $defs: { cites: { component: true, type: 'object', edge: true } } },
+], [edgeKeywords])
+let store = () =>
+  graph({ storage: ram(linked), vocab: linked, plugins: [edges(linked)] })
+let U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+let SHA = 'c'.repeat(64)
+let made = { at: '2026-01-02T03:04:05.000Z', by: U(9) }
+
+test('a merge carries rows, an edge and an upload, and again carries nothing', async () => {
+  let from = store(), into = store()
+  let { bucket, held } = memoryBucket()
+  let objects = bucketObjects(bucket)
+  let prefix = { from: 'ada/give/blobs/', into: 'ada/website/blobs/' }
+  await objects.put(prefix.from + SHA, new Uint8Array([1, 2, 3, 4]))
+  await from.apply([
+    {
+      entity: { eid: U(1) },
+      gift: { fund: U(3), session: 'cs_1', total_cents: 500 },
+      created: made,
+      updated: made,
+    },
+    { entity: { eid: U(2) }, note: { text: 'one' }, created: made },
+    { entity: { eid: U(3) }, note: { text: 'fund' }, created: made },
+    { entity: { eid: U(4) }, edge: { from: U(2), to: U(3) }, cites: {} },
+    { entity: { eid: SHA }, blob: { bytes: 4 }, created: made },
+    { entity: { eid: U(5) }, attachment: { blob: SHA, mime: 'image/png' } },
+  ], { trusted: true, stamp: false })
+  await into.apply([{ entity: { eid: U(2) }, note: { text: 'theirs' } }])
+
+  let first = await carry({ from, into, objects, prefix })
+  // The target's own row was made at another moment, so its stamp differs too.
+  equal(first.refused, [
+    { eid: U(2), why: 'differs', words: ['note', 'created'] },
+  ])
+  equal(first.uploads, { copied: 1, bytes: 4, missing: [] })
+  equal(first.moves.gift, 1)
+  equal(held.get(prefix.into + SHA), new Uint8Array([1, 2, 3, 4]))
+  let [gift] = await into.get([U(1)])
+  equal(gift.gift, { fund: U(3), session: 'cs_1', total_cents: 500 })
+  equal(gift.created, made)
+  equal(gift.updated, made)
+  let [link] = await into.read('.cites&*')
+  equal(link.entity.eid, (await from.read('.cites&*'))[0].entity.eid)
+  equal(link.edge, { from: U(2), to: U(3) })
+  equal((await into.get([U(2)]))[0].note, { text: 'theirs' })
+
+  let again = await carry({ from, into, objects, prefix })
+  equal(again.moves, {})
+  equal(again.uploads, { copied: 0, bytes: 0, missing: [] })
+  equal(again.refused, first.refused)
+})
+
+test('an upload whose bytes the source lost is named, and its row still moves', async () => {
+  let from = store(), into = store()
+  let objects = bucketObjects(memoryBucket().bucket)
+  await from.apply([{ entity: { eid: SHA }, blob: { bytes: 4 } }])
+  let out = await carry({
+    from,
+    into,
+    objects,
+    prefix: { from: 'a/', into: 'b/' },
+  })
+  equal(out.uploads, { copied: 0, bytes: 0, missing: [SHA] })
+})

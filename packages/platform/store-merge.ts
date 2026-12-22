@@ -1,10 +1,11 @@
 // The plan of a store merge (D-515): what folding one app's store into
 // another app of the space would write, what it would refuse and why, what
 // the target already holds, which uploads' bytes need copying, and what stays
-// pointed at the source. Pure: the caller reads both stores and hands the
-// rows in, a dry run answers the plan, a merge writes `write` as a trusted
-// writer and copies `uploads`, and a verify is this plan again, moving
-// nothing.
+// pointed at the source. `plan` is pure: the caller reads both stores and
+// hands the rows in, a dry run answers the plan, and a verify is the plan
+// again, moving nothing. `carry` is the merge: it reads the source a page at
+// a time, plans each page against what the target holds, copies the uploads'
+// bytes and writes `write` as a trusted writer.
 //
 // A row moves under its own eid. An eid the target already holds is compared
 // one component at a time: components the target lacks move, components it
@@ -17,7 +18,11 @@
 // in both stores, so each one still due is named in `stays` for its owner to
 // set again in the target.
 import { same } from '@yaks/fp'
-import { type Bundle, type Comp, comps, dead } from '@yaks/graph'
+import { type Bundle, type Comp, comps, dead, type Graph } from '@yaks/graph'
+import { copied, type Objects } from '@yaks/blob'
+import { line } from '@yaks/query'
+import { byEid, directoryEach } from './directory-pages.ts'
+import { cut, PART } from './parts.ts'
 import type { Vocab } from '@yaks/vocab'
 
 /** A row that cannot move: `undeclared` names the words the target does not
@@ -165,4 +170,81 @@ export let plan = (vocab: Vocab, held: Bundle[]) => (source: Source): Plan => {
     },
     stays: stays(source, rows),
   }
+}
+
+/** What a merge did: {@link Plan}'s counts summed over every page, with the
+ * uploads whose bytes the source's prefix does not hold named in `missing`. */
+export type Carried = {
+  moves: Record<string, number>
+  refused: Refusal[]
+  skipped: number
+  uploads: { copied: number; bytes: number; missing: string[] }
+}
+
+/** Both ends of a merge: each app's store, and where each keeps its uploads
+ * in `objects` (its `blobPrefix`). The source may be a trashed app's kept
+ * store; it is only read. */
+export type Ends = {
+  from: Pick<Graph, 'read'>
+  into: Pick<Graph, 'vocab' | 'get' | 'apply'>
+  objects: Pick<Objects, 'open' | 'has' | 'put'>
+  prefix: { from: string; into: string }
+}
+
+// How many uploads copy at once.
+let ABREAST = 8
+
+/**
+ * Carry the source's live rows into the target, eid for eid, and its uploads'
+ * bytes from one prefix to the other. The rows are written as a trusted
+ * writer with no stamping, so `created`, `updated` and platform-written rows
+ * arrive as they were. An upload's bytes are copied before its row is
+ * written, and asked after again for a row already there, so a call that
+ * stopped part way is finished by calling again; a row the target already
+ * holds equal is skipped.
+ */
+export let carry = async (ends: Ends): Promise<Carried> => {
+  let { from, into, objects, prefix } = ends
+  let out: Carried = {
+    moves: {},
+    refused: [],
+    skipped: 0,
+    uploads: { copied: 0, bytes: 0, missing: [] },
+  }
+  let page = async (rows: Bundle[]) => {
+    let held = await into.get(rows.map((r) => r.entity.eid))
+    let made = plan(into.vocab, held)({ rows })
+    let refused = new Set(made.refused.map((r) => r.eid))
+    let moving = new Set(made.uploads.shas)
+    let files = rows.filter((r) => r.blob && !refused.has(r.entity.eid))
+    for (let at = 0; at < files.length; at += ABREAST) {
+      await Promise.all(
+        files.slice(at, at + ABREAST).map(async (file) => {
+          let sha = file.entity.eid
+          if (!await copied(objects, prefix.from + sha, prefix.into + sha)) {
+            out.uploads.missing.push(sha)
+          } else if (moving.has(sha)) {
+            out.uploads.copied++
+            out.uploads.bytes += bytes(file)
+          }
+        }),
+      )
+    }
+    for (let part of cut(made.write)) {
+      await into.apply(part, { trusted: true, stamp: false })
+    }
+    for (let [name, n] of Object.entries(made.moves)) {
+      out.moves[name] = (out.moves[name] ?? 0) + n
+    }
+    out.refused.push(...made.refused)
+    out.skipped += made.skipped
+  }
+  await directoryEach(
+    async (query) => await from.read(query),
+    line`.entity&*`,
+    PART,
+    byEid,
+    page,
+  )
+  return out
 }
