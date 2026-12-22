@@ -78,6 +78,13 @@ test('a conversation an agent begins holds no tool making what it withholds', ()
   equal(free.withholds, undefined)
 })
 
+test('its Operator is told why, and where the person can do it', () => {
+  let told = (req: Request) =>
+    JSON.stringify([req.items, req.turnContext]).includes(withholds!.why)
+  equal([withheld, free].map(told), [true, false])
+  equal(woken.every(told), true)
+})
+
 test('a wake set in it withholds the same when it fires', () => {
   equal(wake.withholds, withholds)
   equal(woken.length > 0, true)

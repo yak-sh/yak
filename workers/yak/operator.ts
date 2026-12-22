@@ -4022,7 +4022,11 @@ export let operating = (
           { person: ctx.person, session },
           store.g,
         )
-        return reached('turn_items', [{ kind: 'instruction', text }])
+        let why = work.held.withholds?.why
+        return reached('turn_items', [
+          { kind: 'instruction', text },
+          ...why ? [{ kind: 'instruction' as const, text: why }] : [],
+        ])
       }
       let [{ space, ctx, apps, held: o }, [row], asked] = await Promise.all([
         workFor(session),
@@ -4127,6 +4131,9 @@ export let operating = (
       let [held, rest] = await Promise.all([map, others])
       let texts = [
         plan(current),
+        // Said here, since a tool the turn does not hold is never listed: asked
+        // for what it makes, the Operator says where the person can have it.
+        o.withholds?.why,
         held,
         ...rest,
       ]
