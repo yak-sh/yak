@@ -155,7 +155,8 @@ import {
 } from './link.ts'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { door, taken } from './invite.ts'
+import { door, joining, taken } from './invite.ts'
+import { joinCode } from '@yaks/platform/referral'
 import { bounce, letterRows, mailable } from './mail.ts'
 import { type Clock, clock, timed } from './timing.ts'
 import { apart, elapsed, recall, writing } from '@yaks/workerd/hops'
@@ -1860,6 +1861,18 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     }
     let inviter = took.by ?? undefined
     return quiet(await landed(req, env, { ...arrived, inviter }, '', took.link))
+  }
+
+  // An invite link (invite.ts `joining`): whoever signs in on it joins.
+  if (path.startsWith(`${INVITE}/`)) {
+    return joining(
+      req,
+      joinCode(path),
+      env,
+      dirOf(env),
+      await browser(env, req),
+      (at) => signCard(env, at),
+    )
   }
 
   // The custom-domain end of cross-domain sign-in (`handoff`). index.ts sends

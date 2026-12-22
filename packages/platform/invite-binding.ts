@@ -16,19 +16,23 @@ import type { Change } from '@yaks/ux/sidecar'
 import { actionFailure, tell } from './account-browser.ts'
 import { INVITE_PAGE, inviteOf } from './account-rows.ts'
 import { INVITE_BODY, INVITE_TAB, inviteView } from './invite-view.ts'
-import { mailed, texted } from './referral.ts'
+import { mailed, numberOf, texted } from './referral.ts'
+import { message, type Sharer, shares } from './sharing.ts'
 
-/** What a browser shares with, where it can. */
-export type Sharer = Partial<Pick<Navigator, 'share' | 'canShare'>> | undefined
+export type { Sharer } from './sharing.ts'
 
 type Graph = Pick<Client, 'watch' | 'mutate'>
 let text = 'Come build apps with me on yaks.app.'
-let message = (url: string) => ({ text, url })
-
-let share = async (root: HTMLElement, sharer: Sharer, url: string) => {
+/** Open the share sheet with `url`, saying in `root` when it can't. */
+export let share = async (
+  root: HTMLElement,
+  sharer: Sharer,
+  url: string,
+  said?: string,
+): Promise<void> => {
   showError(root)
   try {
-    await sharer?.share?.(message(url))
+    await sharer?.share?.(message(url, said))
   } catch (error) {
     if (error instanceof Error && error.name == 'AbortError') return
     let fallback = 'Can’t share here. Copy the invite link instead.'
@@ -48,16 +52,10 @@ export let drawInvite = (
   let invite = inviteOf(rows)
   if (!invite) return
   let link = invite.link
-  let share = !!sharer?.share && (sharer.canShare?.(message(link)) ?? true)
+  let share = shares(sharer, link)
   let next = root.cloneNode(false) as HTMLElement
   next.append(fragment(root.ownerDocument, inviteView({ link, share })))
   morph(root, next)
-}
-
-// Send from the person's phone, preserving local numbers and country codes.
-let numberOf = (contact: string) => {
-  let number = contact.replace(/[\s().-]/g, '')
-  return /^\+?\d{7,15}$/.test(number) ? number : undefined
 }
 
 let asking = (

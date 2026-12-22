@@ -163,8 +163,8 @@ build access through their space roles.
 
 ## Inviting people: `member_add` and `member_remove`
 
-    member_add(email | friend, app?, name?, note?, role?, roles?, space?)
-    member_remove(email, app?, space?)
+    member_add(email | friend | phone | name, app?, note?, role?, roles?, space?)
+    member_remove(email | invite, app?, space?)
 
 Any owner can invite people. A space can have multiple owners with the same
 permissions. Each owner can manage Billing, Selling and Stripe setup,
@@ -302,6 +302,21 @@ out. There is nothing to install and no account to create first.
 The accept link is sent only to the invited address, so the tool's answer never
 includes it. If the email cannot be sent, the invitation still stands, and
 calling `member_add` again sends it.
+
+### Invite links
+
+For someone whose email you don't know, call `member_add` with only their
+`phone` or only their `name`. It sends nothing and answers an invite link for
+the person to text, or to share on Facebook or anywhere else. On the People
+page, type the number or name under **Recipients**: the page shows the link with
+Copy, Share and a QR code, and for a number a button that opens the text message
+in the owner's own messages app.
+
+The first person to open the link and sign in joins with the role chosen, so
+share it only with the person it is for. The link works once and does not
+expire. Until it is used, `app_list` and the People page list it as a pending
+invitation under that name or number, with its link. `member_remove(invite)`
+withdraws it, by the `invite` id `app_list` gives.
 
 Invitation emails never count against the space's monthly email ceiling, so a
 space can invite as many people as it likes; one person may send 50 invitations

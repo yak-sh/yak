@@ -56,6 +56,15 @@ let tools = (o: {
         left: () => Promise.resolve(),
         room: () => Promise.resolve({ entity: { eid: 'counted' } }),
         send: (letter) => sent.push(letter),
+        link: ({ name, phone, roles }) => ({
+          eid: 'link',
+          named: name ?? phone!,
+          url: 'https://x.test/invite/c',
+          write: { entity: { eid: 'link' }, invite_link: { roles } },
+        }),
+        linked: () => {},
+        linkAt: (eid) =>
+          Promise.resolve(eid == 'link' ? { eid, named: 'Sam' } : null),
       }),
   })
   let run = (t: typeof add) => (args: Record<string, unknown>) =>
@@ -109,4 +118,30 @@ test('removing withdraws an invitation first, and someone gone is nothing to do'
     (await tools().remove({ email: 'cy@x.com', app: 'menu' })).text,
     'cy@x.com is not a guest of ada/menu; nothing to remove',
   )
+})
+
+test('a name or a number alone makes one counted link, and mails nobody', async () => {
+  for (let who of [{ name: 'Sam' }, { phone: '2695550142' }]) {
+    let t = tools()
+    let { text, value } = await t.add({ ...who, role: 'viewer' })
+    assertEquals(value, {
+      invited: true,
+      link: 'https://x.test/invite/c',
+      invite: 'link',
+    })
+    assertEquals(t.wrote[0].map((b) => b.entity.eid), ['link', 'counted'])
+    assertEquals(t.wrote[0][0].invite_link, { roles: ['viewer'] })
+    assertEquals(t.sent, [])
+    assert(text.includes('https://x.test/invite/c'), text)
+  }
+})
+
+test('an unused invite link is withdrawn by its id', async () => {
+  let t = tools()
+  let gone = await t.remove({ invite: 'link' })
+  assert(gone.text.includes('for Sam to ada is withdrawn'), gone.text)
+  assertEquals(t.wrote, [[{ entity: { eid: 'link' }, tombstone: {} }]])
+  let none = tools()
+  await none.remove({ invite: 'other' })
+  assertEquals(none.wrote, [])
 })

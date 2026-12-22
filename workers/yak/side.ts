@@ -1,3 +1,4 @@
+import { joinLink } from '@yaks/platform/referral'
 import { caught } from '@yaks/workerd/defects'
 // What the person's own pages draw, read from the directory: the sidebar's
 // spaces and apps (@yaks/platform/side-rows), their account, browsers and
@@ -539,7 +540,11 @@ let peopleRows = async (
       ...holderRows(
         person,
         eid,
-        ranked(people).map(({ eid: place, ...p }) => ({ place, ...p })),
+        ranked(people).map(({ eid: place, link, ...p }) => ({
+          place,
+          ...p,
+          ...link ? { link: joinLink(env, link.code) } : {},
+        })),
       ),
       ...roles.flat(),
     ]

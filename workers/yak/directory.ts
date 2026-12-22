@@ -252,11 +252,26 @@ export type Granted = { space: Space; app: App; access: Role }
  * letter went. `on` is the space or app it is in. */
 export type Held = {
   eid: string
-  held: 'seat' | 'grant' | 'invite'
+  held: 'seat' | 'grant' | 'invite' | 'link'
   on: string
   person: string
   role: string
   sent: string | null
+  /** for an invite link, which names no person (`person` is the link itself):
+   * its code, and whom its maker made it for */
+  link?: { code: string; name: string | null; phone: string | null }
+}
+
+/** An invite link (invite.ts), and who joined by it, once someone has. */
+export type InviteLink = {
+  eid: string
+  code: string
+  to: string
+  roles: string[]
+  name: string | null
+  phone: string | null
+  by: string | null
+  used: string | null
 }
 /** The modes an app's `access.mode` takes, from everyone to its own people. */
 export { MODES }
@@ -769,6 +784,15 @@ export type Row = MeteredRow & {
     sent?: string | null
     by?: Id | null
   }
+  invite_link?: {
+    code: string
+    to: Id
+    roles: string[]
+    name?: string | null
+    phone?: string | null
+    by?: Id | null
+  }
+  invite_used?: { person: Id; at?: string | null }
   inviting?: { hour?: string | null; sent?: number | null }
   referral_code?: { code?: string; share?: string }
   referral?: { inviter?: Id; invitee: Id }
@@ -2577,13 +2601,20 @@ export let ownOf = (rows: Row[], person: string): Space | undefined =>
 // Each seat, grant and invitation among the rows, as `held` answers them.
 let heldOf = (rows: ReadRow[]) =>
   rows.flatMap((r): Held[] => {
-    let { member: m, grant: g, invite: i } = r
+    let { member: m, grant: g, invite: i, invite_link: l } = r
     let at = m
       ? { held: 'seat' as const, on: m.space, who: m.person, role: m.role }
       : g
       ? { held: 'grant' as const, on: g.app, who: g.person, role: g.access }
       : i
       ? { held: 'invite' as const, on: i.to, who: i.person, role: i.role }
+      : l && !r.invite_used
+      ? {
+        held: 'link' as const,
+        on: l.to,
+        who: r.entity.eid,
+        role: l.roles.join(', '),
+      }
       : null
     return at
       ? [{
@@ -2593,6 +2624,15 @@ let heldOf = (rows: ReadRow[]) =>
         person: idOf(at.who),
         role: at.role,
         sent: i?.sent ?? null,
+        ...at.held == 'link'
+          ? {
+            link: {
+              code: l!.code,
+              name: l!.name ?? null,
+              phone: l!.phone ?? null,
+            },
+          }
+          : {},
       }]
       : []
   })
@@ -2611,15 +2651,17 @@ export type Known = {
   bot: boolean
 }
 
-// Each person among the rows with an address, by eid (`persons`).
-let personsOf = (rows: Row[]): Map<string, Known> =>
+// Each person among the rows with an address, by eid (`persons`), and with
+// `phones` whoever signed in with a number alone, whose `email` is empty.
+let personsOf = (rows: Row[], phones = false): Map<string, Known> =>
   new Map(
     rows.flatMap((row) =>
-      row.email
+      row.email || phones && row.person && row.phone
         ? [
           [row.entity.eid, {
-            name: nameOf(row.doc?.title, row.email.address),
-            email: row.email.address,
+            name: nameOf(row.doc?.title, row.email?.address ?? '') ||
+              (row.phone?.number ?? ''),
+            email: row.email?.address ?? '',
             phone: row.phone?.number ?? null,
             bot: testIs(row),
           }] as const,
@@ -2680,8 +2722,14 @@ let placed = (at: Built, offers = true) => {
     ...places.map(([held, to]) =>
       line`(.${held}s_person.${held}.${
         sub(to)
-      }&.email&?doc&?phone&?test&?newcomer)`
+      }&?person&?email&?doc&?phone&?test&?newcomer)`
     ),
+    ...offers
+      ? [
+        line`(.invite_link.to${sub(at)}&!invite_used)`,
+        line`(.invite_link.to.app.space${sub(at)}&!invite_used)`,
+      ]
+      : [],
   ]
 }
 
@@ -2713,7 +2761,9 @@ let listedIn = (rows: ReadRow[], seats: Seat[], viewer: string): Listing => {
   let platform = rows.find((row) => platformSpace(row.space))
   let people = seenIn({
     held,
-    persons: new Map([...personsOf(rows)].filter(([eid]) => named.has(eid))),
+    persons: new Map(
+      [...personsOf(rows, true)].filter(([eid]) => named.has(eid)),
+    ),
   }, viewer)
   return {
     ...platform ? { fee: platform.fee?.bps ?? 0 } : {},
@@ -5179,6 +5229,29 @@ export let directoryRows = (rows: {
         }
         : null
     },
+    // An invite link by the code its address carries, or by its eid.
+    inviteLink: async (
+      by: { code: string } | { eid: string },
+    ): Promise<InviteLink | null> => {
+      let row = await one(
+        'code' in by
+          ? line`.invite_link.code=${by.code}&?invite_used`
+          : line`.entity.eid=${by.eid}&.invite_link&?invite_used`,
+      )
+      let link = row?.invite_link
+      return row && link
+        ? {
+          eid: row.entity.eid,
+          code: link.code,
+          to: idOf(link.to),
+          roles: link.roles,
+          name: link.name ?? null,
+          phone: link.phone ?? null,
+          by: link.by ? idOf(link.by) : null,
+          used: row.invite_used ? idOf(row.invite_used.person) : null,
+        }
+        : null
+    },
     // Everyone holding or offered a place in these spaces and their apps, by
     // their eids or a walk to them: each seat, each guest's grant and each
     // invitation standing, what to call each of those people, and the roles'
@@ -5205,7 +5278,7 @@ export let directoryRows = (rows: {
       ], '|'))
       let all = {
         held: heldOf(rows),
-        persons: personsOf(rows),
+        persons: personsOf(rows, true),
         reviewers: roleReviewersOf(rows),
       }
       return viewer == undefined ? all : seenIn(all, viewer)

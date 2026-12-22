@@ -19,6 +19,7 @@ import {
   Fragment,
   memo,
   type ReactNode as Kids,
+  useEffect,
   useState,
 } from 'react'
 import { sendable } from '@yaks/mail/addr'
@@ -58,7 +59,11 @@ import {
   memberId,
   type PeopleAct,
   type PeopleFields,
+  recipient,
 } from './people-rows.ts'
+import { inviteLink, inviteScan } from './invite-view.ts'
+import { shares } from './sharing.ts'
+import { texted } from './referral.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
 import {
   dialog,
@@ -168,14 +173,53 @@ let acting = (
     ...kids,
   )
 
-/** Send each selected recipient through the graph and return those accepted. */
+/** Send each selected recipient through the graph and return those accepted,
+ * each with the invite link made for it, if one was. */
 export type SendInvites = (
   form: HTMLFormElement,
   tokens: readonly Token[],
-) => Promise<ReadonlySet<string>>
+) => Promise<ReadonlyMap<string, string | undefined>>
 
 let typed = (text: string): Token | undefined =>
-  sendable(text) ? { value: text, label: text } : undefined
+  !text || text.includes('@') && !sendable(text) ? undefined : {
+    value: text,
+    label: text,
+    ...text.includes('@')
+      ? {}
+      : { note: recipient(text).phone ? 'Invite by text' : 'Invite by link' },
+  }
+
+// An invite link to hand over: opened as a text to its number, copied,
+// shared, or scanned. Whether Share can work is the browser's to say.
+let Sharing = ({ at, app, link, phone, note }: {
+  at: PeopleView
+  app?: PeopleApp
+  link: string
+  phone?: string
+  note?: string
+}) => {
+  let text = note || `Join me on ${named(app ?? at.space)}.`
+  let [share, can] = useState(false)
+  useEffect(() => can(shares(globalThis.navigator, link, text)), [link, text])
+  return h(
+    'div',
+    { className: 'Invite_Details' },
+    phone
+      ? h(
+        Button,
+        { as: 'a', mod: 'go', href: texted(phone, `${text} ${link}`) },
+        'Open text message',
+      )
+      : null,
+    inviteLink({ link, share, text }),
+    h(
+      'p',
+      { className: 'Invite_Benefit' },
+      'The first person to open the link and sign in joins. The link works once.',
+    ),
+    inviteScan(link, 'Scan to join.'),
+  )
+}
 
 // A role someone may be given, and what it lets them do, in a line.
 type RoleOffer = { name: string; title: string; body?: string }
@@ -320,6 +364,9 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
   let [tokens, setTokens] = useState<Token[]>([])
   let [rev, clear] = useState(0)
   let [busy, setBusy] = useState(false)
+  let [made, setMade] = useState<
+    { label: string; link: string; note?: string; app?: PeopleApp }[]
+  >([])
   let submit = async (event: FormEvent<HTMLFormElement>) => {
     if (!sendInvites) return
     event.preventDefault()
@@ -327,7 +374,13 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
     let form = event.currentTarget
     let input = form.querySelector<HTMLInputElement>('#invite-email')!
     let text = input.value.trim()
-    let extra = typed(text)
+    // A friend's whole name typed is that friend, not a link for the name.
+    let friend = text
+      ? open.find((p) => p.name.toLowerCase() == text.toLowerCase())
+      : undefined
+    let extra = friend ? choice(friend) : typed(text)
+    let note = form.querySelector<HTMLTextAreaElement>('[name=note]')?.value
+      .trim()
     let selected = extra && !tokens.some((t) => t.value == extra.value)
       ? [...tokens, extra]
       : tokens
@@ -335,6 +388,11 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
     try {
       let done = await sendInvites(form, text && !extra ? [] : selected)
       setTokens((current) => current.filter((t) => !done.has(t.value)))
+      let links = selected.flatMap(({ value, label }) => {
+        let link = done.get(value)
+        return link ? [{ label, link, note, app: choosing }] : []
+      })
+      if (done.size) setMade(links)
       if (extra && done.has(extra.value)) {
         input.value = ''
         clear((r) => r + 1)
@@ -358,13 +416,14 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
           id: 'invite-email',
           name: 'invite',
           initial: rev ? undefined : draft.email,
-          placeholder: 'Find a person or enter an email',
+          placeholder: 'Email, phone or name',
           choices: open.map(choice),
           find: (text: string) => matchInvitable(open, text).map(choice),
           tokens,
           onTokens: setTokens,
           typed,
         }),
+        'A name alone makes an invite link to share.',
       ),
       labeled(
         'invite-app',
@@ -420,7 +479,7 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
             h(Field, {
               lines: true,
               id: 'invite-note',
-              'aria-label': 'A note for the email',
+              'aria-label': 'A note for the invitation',
               placeholder: 'Tell them why you’re inviting them…',
               name: 'note',
               defaultValue: draft.note,
@@ -431,10 +490,18 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
         h(
           Button,
           { mod: 'go', type: 'submit', disabled: busy },
-          'Send invitation',
+          'Invite',
         ),
       ),
       said(),
+    ),
+    made.map(({ label, link, note, app }) =>
+      h(
+        'section',
+        { key: link, 'aria-label': `Invite link for ${label}` },
+        h('h3', null, `Invite link for ${label}`),
+        h(Sharing, { at, app, link, note, phone: recipient(label).phone }),
+      )
     ),
   )
 })
@@ -443,7 +510,8 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
 let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
   let name = p.name || p.email || 'Someone'
   let email = p.email != name ? p.email : null
-  let waiting = p.held == 'invite'
+  let waiting = p.held == 'invite' || p.held == 'link'
+  let reached = email ?? (p.phone != name ? p.phone : undefined)
   return [
     h(
       Identity.Avatar,
@@ -454,14 +522,14 @@ let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
       Rows.Main,
       { key: 'main' },
       h(Rows.Name, null, name),
-      waiting || email
+      waiting || reached
         ? h(
           Rows.Meta,
-          { 'data-tip': email },
+          { 'data-tip': reached },
           waiting && h(
             'span',
             { className: 'People_Waiting' },
-            p.sent
+            p.held == 'link' ? 'Invite link, not used yet' : p.sent
               ? [
                 'Invited ',
                 h(Time, { key: 'sent', at: p.sent }),
@@ -469,7 +537,7 @@ let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
               ]
               : 'Invited, not accepted yet',
           ),
-          waiting && email ? ` · ${email}` : email,
+          waiting && reached ? ` · ${reached}` : reached,
         )
         : null,
     ),
@@ -498,7 +566,12 @@ let ids = (p: Holder) => ({
   role: `member-role-${p.place}`,
   again: `member-again-${p.place}`,
   off: `member-off-${p.place}`,
+  link: `member-link-${p.place}`,
 })
+
+// What a member is changed and removed by: their address, or the number they
+// sign in with.
+let addressed = (p: Holder) => p.email ?? p.phone
 
 /** What an owner can do with one person on their People page, declared once:
  * the row's buttons and its menu (a right-click, a long press: @yaks/ux
@@ -507,12 +580,18 @@ let ids = (p: Holder) => ({
 export let memberActions = (p: Holder, app?: PeopleApp): Actions => {
   let waits = p.held == 'invite'
   let id = ids(p)
+  if (p.held == 'link') {
+    return {
+      link: { label: 'Invite link', opens: id.link },
+      off: { label: 'Withdraw', submits: id.off, danger: true },
+    }
+  }
   return {
-    role: p.email && !waits
+    role: addressed(p) && !waits
       ? { label: app ? 'Roles' : 'Change role', opens: id.role }
       : undefined,
     again: waits ? { label: 'Send again', submits: id.again } : undefined,
-    off: p.email && !(app && p.held == 'seat')
+    off: addressed(p) && !(app && p.held == 'seat')
       ? {
         label: waits ? 'Withdraw' : 'Remove',
         submits: id.off,
@@ -550,7 +629,7 @@ let roleDialog = (
   app?: PeopleApp,
 ) => {
   let id = ids(p).role
-  let them = p.name || p.email!
+  let them = p.name || addressed(p)!
   return dialog(
     id,
     app
@@ -564,7 +643,7 @@ let roleDialog = (
         at,
         'memberRoles',
         {},
-        hidden('member-roles', p.email),
+        hidden('member-roles', addressed(p)),
         hidden('app', app?.slug),
         app ? roleChecks(app, id, roles ?? []) : h(RolePills, {
           id,
@@ -594,8 +673,8 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
   let them = p.email ?? p.name
   let id = ids(p)
   let actions = memberActions(p, app)
-  let { role, again, off } = actions
-  let enabled = role || again || off
+  let { role, again, off, link } = actions
+  let enabled = role || again || off || link
   return h(
     Rows.Item,
     {
@@ -605,6 +684,7 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
       'data-search-text': [
         p.name,
         p.email,
+        p.phone,
         app?.title,
         app?.slug,
         p.role,
@@ -618,7 +698,7 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
       { mod: ['feedback', 'compact'], className: 'People_Actions' },
       role && h(Button, {
         ...actionProps(role),
-        'aria-label': `Change ${possessive(p.name || p.email!)} ${
+        'aria-label': `Change ${possessive(p.name || addressed(p)!)} ${
           app ? 'roles' : 'role'
         }`,
       }, role.label),
@@ -630,13 +710,21 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
         id.again,
         `Send the invitation to ${them} again`,
       ),
+      link && h(Button, {
+        ...actionProps(link),
+        'aria-label': `Show the invite link for ${them}`,
+      }, link.label),
       off && pressing(
         at,
-        'memberRemove',
-        [hidden('remove', p.email), hidden('app', app?.slug)],
+        link ? 'linkRemove' : 'memberRemove',
+        link
+          ? hidden('unlink', p.place)
+          : [hidden('remove', addressed(p)), hidden('app', app?.slug)],
         off,
         id.off,
-        p.held == 'invite'
+        p.held == 'link'
+          ? `Withdraw the invite link for ${them}`
+          : p.held == 'invite'
           ? `Withdraw the invitation to ${them}`
           : `Remove ${them}`,
       ),
@@ -648,6 +736,14 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
       }),
     ),
     role ? roleDialog(at, p, roles, app) : null,
+    p.link
+      ? dialog(
+        id.link,
+        `Invite link for ${them}`,
+        `Opens ${named(app ?? at.space)}.`,
+        () => h(Sharing, { at, app, link: p.link!, phone: p.phone }),
+      )
+      : null,
   )
 })
 
@@ -679,7 +775,8 @@ let list = (
             roles: app
               ? [
                 ...new Set(
-                  [p, ...more].map((holder) => holder.role).filter(Boolean),
+                  [p, ...more].flatMap((holder) => holder.role.split(', '))
+                    .filter(Boolean),
                 ),
               ]
               : undefined,
@@ -818,6 +915,7 @@ export let peopleView = (
     list(at, at.space.eid, 'Members · every app', [
       ...on(at.space.eid, 'seat'),
       ...on(at.space.eid, 'invite'),
+      ...on(at.space.eid, 'link'),
     ]),
     operating(at, rows),
     rows.apps.map((a) =>
@@ -828,6 +926,7 @@ export let peopleView = (
         [
           ...on(a.eid, 'grant'),
           ...on(a.eid, 'invite'),
+          ...on(a.eid, 'link'),
           ...a.roles?.length
             ? on(at.space.eid, 'seat').filter((p) =>
               p.role != 'owner' &&

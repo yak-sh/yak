@@ -1796,7 +1796,10 @@ member_add:
           done: 'Invited %{email}'
   description: >-
     Invite someone by email address, or a confirmed friend by friend (their
-    person id from friend_list): an editor writes, a viewer only reads,
+    person id from friend_list). When the person has no email for them, pass
+    only their phone or only their name: nothing is sent, and the answer is an
+    invite link to text or share, which joins the first person to open it and
+    sign in, once. An editor writes, a viewer only reads,
     and an owner can manage billing, Selling, connections, and people. Spaces
     can have multiple owners with the same permissions. Name the app and that one app is all
     they get, its page and its data (how a player joins one game, or a
@@ -1815,8 +1818,9 @@ member_add:
     accepted changes their role and sends nothing. Invitations never count
     against the space's monthly emails, and one person may send 50 per hour.
     Returns
-    the role and scope; the accept link goes only to the invited address, so
-    there is none to pass on. If delivery fails, calling again sends it.
+    the role and scope; an emailed invitation's accept link goes only to the
+    invited address, so there is none to pass on, while an invite link is
+    returned to give them. If delivery fails, calling again sends it.
     Someone new to yaks.app who signs up by accepting it and builds their
     first app gives the inviter's own space one more free month of the Plus
     plan, as the person's own invite
@@ -1831,7 +1835,8 @@ member_remove:
   description: >-
     Remove a membership, or withdraw an invitation not yet accepted: pass an
     app slug to revoke its app-specific invitation, or omit app to revoke
-    space-wide membership. Independent app
+    space-wide membership. Withdraw an unused invite link by invite, the id
+    app_list gives it. Independent app
     invitations and space-wide membership do not revoke each other. Either
     way the person keeps their sign-in. Any owner can remove someone. Before
     removing the last owner, promote another member or invite another owner

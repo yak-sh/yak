@@ -51,6 +51,14 @@
         "rank": {
           "$id": "urn:uuid:ee98f7bb-ce50-4516-a507-3d9f084901c4",
           "type": "integer"
+        },
+        "link": {
+          "$id": "urn:uuid:7f2b6303-7bed-4a46-b0ef-fa4372500ed5",
+          "type": "string"
+        },
+        "phone": {
+          "$id": "urn:uuid:bdf1adb0-f5f7-458d-bb2a-13512dce6db0",
+          "type": "string"
         }
       },
       "required": [
@@ -168,6 +176,18 @@
         "roles": {
           "$id": "urn:uuid:d6281cbd-0291-4fa1-92f1-9350a2ef9eb7",
           "type": "string"
+        },
+        "name": {
+          "$id": "urn:uuid:da571034-d587-45cb-9043-ddbf5ecab30c",
+          "type": "string"
+        },
+        "phone": {
+          "$id": "urn:uuid:1c09e288-2059-47d4-8260-cfd48cc185c4",
+          "type": "string"
+        },
+        "link": {
+          "$id": "urn:uuid:868e2428-31a7-47b2-a340-2c22265b02a7",
+          "type": "string"
         }
       },
       "required": [
@@ -216,6 +236,29 @@
         },
         "said": {
           "$id": "urn:uuid:e6381a69-779b-49d5-a70d-df90e6be3a68",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space",
+        "invite"
+      ]
+    },
+    "linkRemove": {
+      "$id": "urn:uuid:39b3eaa1-f50c-4b8f-90f4-83c491442aa9",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:eab69193-11cc-4667-8e81-eda908148fbb",
+          "type": "string"
+        },
+        "invite": {
+          "$id": "urn:uuid:2fd9de1d-e0fb-4c0d-8d5b-56e9a53c2956",
+          "type": "string"
+        },
+        "said": {
+          "$id": "urn:uuid:cc9dee07-2d45-43a9-a826-2091097164a5",
           "type": "string"
         }
       },

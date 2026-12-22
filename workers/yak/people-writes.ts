@@ -57,11 +57,18 @@ export let peopleApply = async (
     let space = await ownedBy(dir, person, asked.space)
     if (!space) throw new CallError('access', 'That space is not yours.')
     let headers = vouched({ ...who, role: 'owner' })
-    let said: string
+    let said: string, link: string | undefined
     if (act == 'memberAdd') {
       let out = await tool('member_add', {
         space: space.slug,
-        ...asked.friend ? { friend: asked.friend } : { email: asked.email },
+        ...asked.friend
+          ? { friend: asked.friend }
+          : asked.name || asked.phone
+          ? {
+            ...asked.name ? { name: asked.name } : {},
+            ...asked.phone ? { phone: asked.phone } : {},
+          }
+          : { email: asked.email },
         ...asked.app ? { app: asked.app } : {},
         ...asked.role ? { role: asked.role } : {},
         ...asked.roles != null
@@ -69,9 +76,13 @@ export let peopleApply = async (
           : {},
         ...asked.note ? { note: asked.note } : {},
       })
+      let done = out.value as { invited?: boolean; link?: string } | undefined
+      if (done?.link) link = done.link
       said = told(
         out,
-        (out.value as { invited?: boolean } | undefined)?.invited
+        done?.link
+          ? 'Invite link made.'
+          : done?.invited
           ? 'Invitation sent.'
           : 'Saved.',
       )
@@ -105,6 +116,9 @@ export let peopleApply = async (
       let no = await again(env, dir, space, who, asked.invite!)
       if (no) throw new CallError('arguments', no.say)
       said = 'Sent again.'
+    } else if (act == 'linkRemove') {
+      await tool('member_remove', { space: space.slug, invite: asked.invite })
+      said = 'Withdrawn.'
     } else if (act == 'operatorAdmit') {
       // Only a space the owner sits in is let in.
       let other = (await dir.seated(person))
@@ -117,7 +131,7 @@ export let peopleApply = async (
       await plainly(letOut(dir, space, asked.operator!, headers))
       said = 'Removed.'
     }
-    answered.push({ ...b, [act]: { ...asked, said } })
+    answered.push({ ...b, [act]: { ...asked, said, ...link ? { link } : {} } })
   }
   return answered
 }

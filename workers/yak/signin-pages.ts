@@ -188,10 +188,13 @@ export let askEmail = (at: {
   copy?: Copy
   providers?: Offered[]
   by?: string
+  /** what signing in here joins, for an invite link (invite.ts `joining`) */
+  join?: { title: string; lead: string }
   shop?: string
 }, env: Host = {}) => {
   let copy = at.copy && copying(at.copy)
-  let invite = at.by == null ? null : inviteCard(at.by)
+  let invite = at.join ??
+    (at.by == null ? null : inviteCard(at.by))
   let shop = !at.shop ? null : at.who
     ? {
       title: `Use ${at.shop} from ${at.who}`,
@@ -206,11 +209,13 @@ export let askEmail = (at: {
     {
       title: shop?.title ?? invite?.title ?? copy?.title ??
         'Sign in or sign up',
-      preview: at.preview ??
-        (shop ? undefined : destination(
-          at.back ?? (at.q ? '/oauth/authorize' : null),
-          env,
-        )),
+      preview: at.join
+        ? { title: at.join.title, description: at.join.lead }
+        : at.preview ??
+          (shop ? undefined : destination(
+            at.back ?? (at.q ? '/oauth/authorize' : null),
+            env,
+          )),
       lead: at.why ?? shop?.lead ?? invite?.lead ?? copy?.lead ??
         welcome(at.back ?? null, env),
       status: at.status ?? 200,
@@ -328,7 +333,7 @@ export let askEmail = (at: {
       )
       : null,
     passkeyForm(at.q ?? null, at.back, !at.providers?.length),
-    invite
+    invite && !at.join
       ? h(
         'p',
         { className: 'Note' },
@@ -704,6 +709,29 @@ let pressed = (o: Offer, env: Host) =>
     o.as
       ? h('p', null, h('a', { href: url(env, MANAGE) }, `Stay as ${o.as}`))
       : null,
+  )
+
+/** An invite link opened by somebody signed in: one press joins. */
+export let joinPage = (
+  at: {
+    title: string
+    lead: string
+    as: string | null
+    action: string
+    headers: Record<string, string>
+  },
+  env: Host = {},
+) =>
+  page(
+    env,
+    { title: at.title, lead: at.lead, headers: at.headers },
+    h(
+      Form,
+      { method: 'post', action: at.action },
+      at.as ? h('p', null, `You are signed in as ${at.as}.`) : null,
+      send('Join'),
+    ),
+    home(env),
   )
 
 // An invitation opened by somebody who is not signed in as the person it is

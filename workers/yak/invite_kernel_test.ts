@@ -153,7 +153,7 @@ test('the People page invites, changes roles and takes people off the way member
         .then((r) => r.text())
     let press = (act: PeopleAct, args: Record<string, string>) =>
       pressPeople(k, jeff, mine, act, args)
-    assertStringIncludes(await page(), 'Send invitation')
+    assertStringIncludes(await page(), 'Email, phone or name')
 
     let ana = await signIn(k)
     let sent = await press('memberAdd', {

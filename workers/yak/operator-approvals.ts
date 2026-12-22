@@ -281,9 +281,11 @@ export let ESCALATING: Record<
     return to.length ? `Email ${to.join(', ')}` : undefined
   },
   member_add: (a, { place }) =>
-    `Add ${a.email} to ${
-      a.app ? `the app ${a.app}` : place ?? 'the space'
-    } as ${roleOf(a)}`,
+    `${
+      a.email || a.friend
+        ? `Add ${a.email ?? 'a friend'}`
+        : `Make an invite link for ${a.name ?? a.phone}`
+    } to ${a.app ? `the app ${a.app}` : place ?? 'the space'} as ${roleOf(a)}`,
   app_transfer: async (a, { transferEmail }) => {
     let app = text(a.app, 'app')
     if (a.to != null) {

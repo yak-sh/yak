@@ -17,6 +17,8 @@ import { type Client, type Watch, WriteRefused } from '@yaks/client'
 import { hydrate, render } from '@yaks/react/draw'
 import { leaving, PAGE } from '@yaks/ui/navigate'
 import { showError } from '@yaks/ui/ErrorNotice'
+import { copying } from '@yaks/ui/copy-browser'
+import { share, type Sharer } from './invite-binding.ts'
 import { actionFailure, tell } from './account-browser.ts'
 import { drawn, pageGraph } from './page-graph.ts'
 import {
@@ -26,6 +28,7 @@ import {
   peopleFields,
   peopleWords,
   peopleWrite,
+  recipient,
 } from './people-rows.ts'
 import {
   peopleLines,
@@ -45,6 +48,7 @@ export let VIEW = '[data-view="people"]'
 export let bindPeople = (
   root: HTMLElement,
   graph: Pick<Client, 'watch' | 'mutate'>,
+  sharer: Sharer = globalThis.navigator,
 ): () => void => {
   let view = JSON.parse(root.dataset.peopleView!) as PeopleView
   let content = root.querySelector<HTMLElement>('[data-people-content]')!
@@ -78,25 +82,29 @@ export let bindPeople = (
       )?.value ?? '').trim()
     })
   let sendInvites: SendInvites = async (form, tokens) => {
-    let accepted = new Set<string>()
+    let accepted = new Map<string, string | undefined>()
     if (!tokens.length) {
-      tell(form, 'Choose a person or enter an email address.', true)
+      tell(form, 'Enter an email, a phone number or a name.', true)
       return accepted
     }
     tell(form, '')
-    let { email: _, friend: __, ...fields } = fieldsOf(form, 'memberAdd')
+    let { email: _, friend: __, name: ___, phone: ____, ...fields } = fieldsOf(
+      form,
+      'memberAdd',
+    )
     let results: string[] = []
     let failed: string[] = []
     for (let token of tokens) {
       let target: PeopleFields = token.value.startsWith('friend:')
         ? { friend: token.value.slice('friend:'.length) }
-        : { email: token.value }
+        : recipient(token.value)
       try {
         let [answer] = await graph.mutate([
           peopleWrite('memberAdd', view.space.eid, { ...fields, ...target }),
         ])
-        accepted.add(token.value)
-        results.push((answer.memberAdd as { said?: string })?.said ?? 'Saved.')
+        let done = answer.memberAdd as { said?: string; link?: string }
+        accepted.set(token.value, done?.link)
+        results.push(done?.said ?? 'Saved.')
       } catch (error) {
         if (asked(error)) break
         let message = actionFailure(
@@ -177,9 +185,20 @@ export let bindPeople = (
       if (button) button.disabled = false
     }
   }
+  let click = (e: Event) => {
+    let go = (e.target as Element).closest<HTMLElement>('.Invite_Share')
+    let box = go?.closest<HTMLElement>('.Invite_Details')
+    if (go && box) {
+      void share(box, sharer, go.dataset.share!, go.dataset.shareText)
+    }
+  }
+  let uncopy = copying(root)
+  root.addEventListener('click', click)
   root.addEventListener('submit', submit)
   draw()
   return () => {
+    uncopy()
+    root.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
     for (let stop of off) stop()
     for (let watch of watches.values()) watch.close()

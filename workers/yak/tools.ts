@@ -402,7 +402,7 @@ import {
 import { part, type Progress, progress } from '@yaks/effects/progress'
 import { acting, vouched, type Who } from './session.ts'
 import { type Clock, clock } from './timing.ts'
-import { addressee, canon } from './signin.ts'
+import { addressee, canon, texted } from './signin.ts'
 import { nameOf } from './names.ts'
 import { ACCEPTED } from '@yaks/platform/door'
 import { type Edit, patching } from '@yaks/platform/app-patch'
@@ -443,7 +443,7 @@ import {
   VISITORS,
 } from '@yaks/platform/meter'
 import { holding } from './held.ts'
-import { room, send } from './invite.ts'
+import { inviteLinkFor, linkMade, placeOf, room, send } from './invite.ts'
 import { aloud, peopleOwned, shown } from './people.ts'
 import {
   committed,
@@ -1181,6 +1181,14 @@ let address = (v: unknown) => {
   }
   return at
 }
+
+// Who a member is by: their address, or the number they sign in with.
+let contact = (v: unknown) => {
+  let at = canon(text(v, 'email'))
+  return texted(at) ? at : address(v)
+}
+let personBy = (dir: Ctx['dir'], at: string) =>
+  texted(at) ? dir.phoned(at) : dir.personAt(at)
 
 let slug = (v: unknown, what: string) => {
   let s = text(v, what)
@@ -4962,11 +4970,11 @@ let seatRows = memberTools<
 >({
   space: SPACE,
   friend: FRIEND,
-  address,
+  address: contact,
   mint: mintEid,
   time: (ctx, stage, run) => (ctx.clock ?? clock()).time(stage, run),
   addressee: async (ctx, args) => {
-    let email = address(await recipientOf(ctx.dir, ctx.person, args))
+    let email = contact(await recipientOf(ctx.dir, ctx.person, args))
     let name = args.name == null
       ? undefined
       : nameOf(text(args.name, 'name'), email)
@@ -4981,7 +4989,7 @@ let seatRows = memberTools<
         await ctx.dir.app(space, slug) ?? await Promise.reject(
           await noApp(ctx, space, slug),
         ),
-      personAt: (email) => ctx.dir.personAt(email),
+      personAt: (email) => personBy(ctx.dir, email),
       member: (person) => ctx.dir.member(space, person),
       grants: (app, person) => ctx.dir.appGrants(app, person),
       invites: (to, person) => ctx.dir.appInvites(to, person),
@@ -5005,6 +5013,15 @@ let seatRows = memberTools<
         }
       },
       room: () => room(ctx.dir, ctx.person),
+      link: (o) => inviteLinkFor(ctx.env, { ...o, by: ctx.person }),
+      linked: (link) => linkMade(ctx.env, { ...link, by: ctx.person }),
+      linkAt: async (eid) => {
+        let link = await ctx.dir.inviteLink({ eid })
+        let at = link && !link.used && await placeOf(ctx.dir, link.to)
+        return at && at.space.eid == space.eid
+          ? { eid: link!.eid, named: link!.name ?? link!.phone ?? 'someone' }
+          : null
+      },
       send: (letter) =>
         background(
           send(ctx.env, ctx.dir, { ...letter, by: ctx.person }).then(
@@ -5094,7 +5111,7 @@ let roleWrite = (ctx: Ctx, space: Space, app: App, who: Who, rows: Bundle[]) =>
 let roleTools = appRoleTools({
   spaceInput: SPACE,
   text,
-  address,
+  address: contact,
   target: async (ctx: Ctx, args) => {
     let { space, app, who } = await appRoleTarget(ctx, args)
     let store = appStore(ctx.env.STORE, space, app, ctx.env)
@@ -5121,7 +5138,7 @@ let roleTools = appRoleTools({
             [APP_ROLES]: roles.join(','),
           },
         ),
-      personAt: (email) => ctx.dir.personAt(email),
+      personAt: (email) => personBy(ctx.dir, email),
       reviewers: async () =>
         (await appRoleReviewers(ctx.dir, [app.eid])).get(app.eid) ?? new Map(),
       canReview: async (person) =>
@@ -8523,8 +8540,8 @@ let OURS: Row[] = [
             })),
             ...here
               ? {
-                guests: here.guests.map(shown),
-                invited: here.invited.map(shown),
+                guests: here.guests.map((p) => shown(p, ctx.env)),
+                invited: here.invited.map((p) => shown(p, ctx.env)),
               }
               : {},
           }
@@ -8554,8 +8571,8 @@ let OURS: Row[] = [
           trash,
           ...them
             ? {
-              members: them.members.map(shown),
-              invited: them.invited.map(shown),
+              members: them.members.map((p) => shown(p, ctx.env)),
+              invited: them.invited.map((p) => shown(p, ctx.env)),
             }
             : {},
           standing: standingOf(space, alive, now, ctx.env, hold),

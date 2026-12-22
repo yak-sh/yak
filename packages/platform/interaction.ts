@@ -7,7 +7,7 @@ import {
   spaced,
   type SpaceView,
 } from './routes.ts'
-import { INVITED } from './names.ts'
+import { INVITE, INVITED } from './names.ts'
 import { SECTIONS } from './home/parts.ts'
 import { SLOW } from '@yaks/timing/interaction'
 
@@ -71,7 +71,9 @@ export let pageKind = (path: string, app = false): string => {
   if (path.endsWith('/_web')) return 'app-inspect'
   if (path == '/') return 'home'
   if (path == '/operator') return 'operator-tour'
-  if (path.startsWith(INVITED)) return 'invited'
+  if (path.startsWith(INVITED) || path.startsWith(INVITE + '/')) {
+    return 'invited'
+  }
   let [root] = path.split('/').filter(Boolean)
   if (root == 'apps') return 'published-app'
   if (root == 'spaces') return 'publisher'

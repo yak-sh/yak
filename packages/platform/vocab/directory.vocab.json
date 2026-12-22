@@ -1205,6 +1205,76 @@
       },
       "$comment": "invite.ts, T-37880. `to` is one property the way `hostname.serves` is. A word of its own rather than a pending mark on the seat, so everything that reads `member` and `grant` (reach, the roster, a bare app slug) reads accepted rows and nothing else, with no filter for a new reader to forget. people.ts reads `sent` when the person says they cannot get in; pages.ts `invited` reads `by`."
     },
+    "invite_link": {
+      "$id": "urn:uuid:9ef5b507-4f15-4054-bb1f-671d159fde4f",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "An invitation carried by a link, for someone known only by a name or a phone number: whoever first opens the link and signs in joins `to` (a space, or one app) with `roles`. `name` is what the inviter calls them, and `phone` the number it is texted to. Deleting it withdraws the link.",
+      "properties": {
+        "code": {
+          "$id": "urn:uuid:c3742521-89c0-4d06-9eae-a021d3398155",
+          "type": "string",
+          "unique": true,
+          "stamped": true
+        },
+        "to": {
+          "$id": "urn:uuid:9b4e8c08-433d-4385-8c24-e275e2a7cbd6",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "stamped": true
+        },
+        "roles": {
+          "$id": "urn:uuid:499ee4fd-a058-409a-9e08-542038f4b452",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "stamped": true
+        },
+        "name": {
+          "$id": "urn:uuid:e2d6b140-c4a7-4125-a8f9-2978ff108357",
+          "type": "string",
+          "stamped": true
+        },
+        "phone": {
+          "$id": "urn:uuid:465d1e30-ca31-4e69-a129-7ffba3952b36",
+          "type": "string",
+          "stamped": true
+        },
+        "by": {
+          "$id": "urn:uuid:cddd365a-05fa-4a83-ba5d-7a8b0dc7bbfe",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true
+        }
+      },
+      "$comment": "invite.ts, T-8115. A word of its own rather than an `invite` naming nobody, since every reader of `invite` reads its person."
+    },
+    "invite_used": {
+      "$id": "urn:uuid:4f5883f2-ba34-4bab-9207-c24390246328",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "Who joined by an invite link, and when. The link then opens the space or app for that person and admits nobody else.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:7fdb7fce-ccd5-4e85-8e82-d83049cb4492",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "stamped": true
+        },
+        "at": {
+          "$id": "urn:uuid:faf10f1d-5308-4fd3-a311-cff0da49dbe7",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        }
+      }
+    },
     "inviting": {
       "$id": "urn:uuid:875cfe7b-1fda-4daa-bee0-ebcb1362d908",
       "component": true,

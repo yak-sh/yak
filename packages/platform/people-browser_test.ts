@@ -277,6 +277,7 @@ test('recipient suggestions rank name, handle and email', async () => {
     ['Riley Morgan', '@riley'],
     ['Blair', '@maker'],
     ['Alix', 'm@example.com'],
+    ['m', 'Invite by link'],
   ])
   at.root.querySelector('[role=option]')!.dispatchEvent(
     new at.window.Event('click', { bubbles: true }),
@@ -376,4 +377,60 @@ test('people search keeps filtering incoming rows without disturbing an invitati
     root.querySelector<HTMLInputElement>('#invite-email')?.value,
     'pat@example.com',
   )
+})
+
+test('a name or a number typed makes an invite link to copy, share or text', async () => {
+  let link = 'https://yaks.app/invite/abcdefghjkmnpqrs'
+  let at = bound(watched(), (b) =>
+    Promise.resolve(
+      b.map((x) => ({
+        ...x,
+        memberAdd: {
+          ...x.memberAdd as object,
+          said: 'Invite link made.',
+          link,
+        },
+      })),
+    ))
+  let form = at.root.querySelector<HTMLFormElement>('[data-people=memberAdd]')!
+  let invite = async (who: string) => {
+    form.querySelector<HTMLInputElement>('[name=invite]')!.value = who
+    await press(at, form)
+    await flush()
+    return at.root.querySelector(`[aria-label="Invite link for ${who}"]`)!
+  }
+  let sam = await invite('Sam Reed')
+  equal(sam.querySelector('.Copy_Text')?.textContent, link)
+  equal(sam.querySelector('.Invite_Code')?.getAttribute('href'), link)
+  equal(sam.querySelector('a[href^="sms:"]'), null)
+  let number = await invite('(269) 555-0142')
+  equal(
+    number.querySelector('a[href^="sms:"]')?.getAttribute('href'),
+    `sms:2695550142?&body=${
+      encodeURIComponent(`Join me on Gift shop. ${link}`)
+    }`,
+  )
+  equal(at.g.wrote.map(([b]) => b.memberAdd), [
+    { space: SPACE.eid, name: 'Sam Reed', role: 'editor' },
+    { space: SPACE.eid, phone: '2695550142', role: 'editor' },
+  ])
+})
+
+test('an unused invite link is listed under its name, and Withdraw names it', async () => {
+  let link = 'https://yaks.app/invite/abcdefghjkmnpqrs'
+  let at = bound(watched({
+    holders: roster({
+      ...holder('Sam', 'viewer', 'link'),
+      email: null,
+      link,
+    }),
+  }))
+  equal(names(at.root), ['ada', 'Sam'])
+  equal(at.root.textContent!.includes('Invite link, not used yet'), true)
+  equal(at.root.querySelector('.Copy_Text')?.textContent, link)
+  await press(at, at.root.querySelector('[data-people=linkRemove]')!)
+  equal(at.g.wrote[0][0].linkRemove, {
+    space: SPACE.eid,
+    invite: holder('Sam', 'viewer', 'link').place,
+  })
 })

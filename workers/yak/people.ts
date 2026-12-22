@@ -11,10 +11,15 @@ import type { Host } from '@yaks/platform/host'
 import type { Bundle } from '@yaks/graph'
 import { conjoin, line, whole } from '@yaks/query'
 import { manageAt } from '@yaks/platform/routes'
+import { joinLink } from '@yaks/platform/referral'
 
 /** One person here: where they stand, what to call them, and where
  * their letters go. */
-export type Person = Held & { name: string; email: string | null }
+export type Person = Held & {
+  name: string
+  email: string | null
+  phone?: string
+}
 
 /** A space's people: its members and the invitations to it, then each app's
  * guests and the invitations to that app. */
@@ -28,6 +33,13 @@ export type People = {
 // Owners first, then whoever writes, then whoever reads.
 let RANK = ['owner', 'editor', 'viewer']
 
+// The number to know somebody by who has no address here.
+let phoned = (h: Held, persons: Listing['persons']) => {
+  let known = persons.get(h.person)
+  let phone = h.link ? h.link.phone : known?.email ? null : known?.phone
+  return phone ? { phone } : {}
+}
+
 /** Every place held or offered, each with what to call its person, in the
  * order the People page lists them: owners first, then whoever writes, then
  * whoever reads, each by name. */
@@ -36,8 +48,11 @@ export let ranked = (
 ): Person[] =>
   held.map((h): Person => ({
     ...h,
-    name: persons.get(h.person)?.name ?? '',
-    email: persons.get(h.person)?.email ?? null,
+    name: h.link
+      ? h.link.name ?? h.link.phone ?? ''
+      : persons.get(h.person)?.name ?? '',
+    email: persons.get(h.person)?.email || null,
+    ...phoned(h, persons),
   })).sort((a, b) =>
     RANK.indexOf(a.role) - RANK.indexOf(b.role) ||
     a.name.localeCompare(b.name)
@@ -57,11 +72,11 @@ export let peopleOf = (
   return spaces.map((space) => ({
     space,
     members: at(space.eid, 'seat'),
-    invited: at(space.eid, 'invite'),
+    invited: [...at(space.eid, 'invite'), ...at(space.eid, 'link')],
     apps: apps.filter((a) => a.space == space.eid).map((app) => ({
       app,
       guests: at(app.eid, 'grant'),
-      invited: at(app.eid, 'invite'),
+      invited: [...at(app.eid, 'invite'), ...at(app.eid, 'link')],
     })),
   }))
 }
@@ -95,11 +110,13 @@ let who = (p: Person) =>
 
 /** One person as data: what to call them, where their letters go, where they
  * stand, and for an invitation the day its latest letter went. */
-export let shown = (p: Person) => ({
+export let shown = (p: Person, env: Host = {}) => ({
   name: p.name,
   email: p.email,
   role: p.role,
+  ...p.phone ? { phone: p.phone } : {},
   ...p.held == 'invite' ? { sent: p.sent } : {},
+  ...p.link ? { invite: p.eid, link: joinLink(env, p.link.code) } : {},
 })
 
 /**
@@ -122,7 +139,11 @@ export let aloud = (
     ...p.apps.flatMap((a) => a.invited.map((x) => [x, a.app.title] as const)),
   ].map(([x, of]) =>
     `${who(x)} (${x.role} of ${of}${
-      x.sent ? `, letter sent ${x.sent.slice(0, 10)}` : ''
+      x.link
+        ? ', by invite link'
+        : x.sent
+        ? `, letter sent ${x.sent.slice(0, 10)}`
+        : ''
     })`
   )
   let others = new Set(
@@ -133,7 +154,7 @@ export let aloud = (
     ...waiting.length
       ? [
         `Not accepted yet: ${waiting.join('; ')} — member_add sends another ` +
-        'letter, member_remove withdraws one',
+        'letter, member_remove withdraws one (an invite link by its id)',
       ]
       : [],
     ...named

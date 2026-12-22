@@ -143,6 +143,8 @@ let DIRECTORY_VIEWS = [
   // Who is in a space they own: an invitation, and another
   // space's Operator let in and taken back out (people-rows).
   'invite',
+  'invite_link',
+  'invite_used',
   'operator_reach',
   'tombstone',
   // A space's plan, seller, credit and month (payment-rows).

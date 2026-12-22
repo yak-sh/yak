@@ -26,7 +26,7 @@ let selectedApp = (
 type Seat = { role: Role; space: Space }
 type Source = {
   seat: () => Promise<Seat | undefined>
-  people: () => Promise<(Omit<Holder, 'place'> & { eid: string })[]>
+  people: () => Promise<(Omit<Holder, 'place' | 'link'> & { eid: string })[]>
   friends: () => Promise<{ person: string; name: string; standing: string }[]>
   connections: (seat: Seat) => Promise<Bundle>
 }

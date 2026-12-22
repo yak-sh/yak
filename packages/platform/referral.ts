@@ -6,7 +6,7 @@ import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { type Host, signupAddress, url } from './host.ts'
-import { INVITED } from './names.ts'
+import { INVITE, INVITED } from './names.ts'
 import type { Invitation } from './account-rows.ts'
 import { type Referred, shareLink } from './referral-link.ts'
 
@@ -58,6 +58,22 @@ export let texted = (number: string, said: string): string =>
   `sms:${number}?&body=${encodeURIComponent(said)}`
 
 /// mailed('signup@yaks.app', 'Hi') -> 'mailto:signup@yaks.app?subject=Sign%20me%20up&body=Hi'
+/** The number someone typed, as their own phone dials it (a local number or
+ * one with its country's code), or undefined for anything else.
+ *
+ * ```ts
+ * import { numberOf } from '@yaks/platform/referral'
+ * import { equal } from '@yaks/testing'
+ * equal(numberOf('(269) 555-0142'), '2695550142')
+ * equal(numberOf('+44 7700 900123'), '+447700900123')
+ * equal(numberOf('Sam'), undefined)
+ * ```
+ */
+export let numberOf = (typed: string): string | undefined => {
+  let number = typed.replace(/[\s().-]/g, '')
+  return /^\+?\d{7,15}$/.test(number) ? number : undefined
+}
+
 /** The `mailto:` link that opens a letter to `address` holding `said`. */
 export let mailed = (
   address: string,
@@ -93,6 +109,26 @@ type Writes = { stamp(mutation: { entities: Bundle[] }): Promise<unknown> }
 type CodeDirectory = Writes & { referralCodes(person: string): Promise<Codes> }
 
 let mintShare = () => minted(crypto.getRandomValues(new Uint8Array(10)))
+
+/** How long an invite link's code is: whoever holds one joins, so nobody
+ * guesses it. */
+let JOINING = 16
+
+/** A fresh code for an invite link into a space or an app. */
+export let mintJoin = (): string =>
+  minted(crypto.getRandomValues(new Uint8Array(JOINING)))
+
+/// joinCode('/invite/abcdefghjkmnpqrs') -> 'abcdefghjkmnpqrs'
+/// joinCode('/invite') -> undefined
+/** The code an invite link carries in its path. */
+export let joinCode = (path: string): string | undefined =>
+  path.startsWith(`${INVITE}/`)
+    ? /^[a-z0-9]{16}$/.exec(path.slice(INVITE.length + 1).toLowerCase())?.[0]
+    : undefined
+
+/** The link that lets whoever opens it join, by its `code`. */
+export let joinLink = (env: Host, code: string): string =>
+  url(env, `${INVITE}/${code}`)
 
 // The directory enforces uniqueness and keeps the first concurrent write.
 let saveCode = async (
@@ -229,6 +265,7 @@ type Attribution = Writes & {
   shareReferrer(code: string): Promise<string | null>
   referral(invitee: string): Promise<RecordedReferral | null>
   invitation(eid: string): Promise<{ by: string | null } | null>
+  inviteLink(at: { eid: string }): Promise<{ by: string | null } | null>
   at(eid: string): Promise<Space | null>
   appAt(
     eid: string,
@@ -276,7 +313,8 @@ let inviterOf = async (
     : 'ref' in by
     ? await dir.shareReferrer(by.ref)
     : 'invitation' in by
-    ? (await dir.invitation(by.invitation))?.by ?? null
+    ? (await dir.invitation(by.invitation) ??
+      await dir.inviteLink({ eid: by.invitation }))?.by ?? null
     : by.inviter
 
 /**

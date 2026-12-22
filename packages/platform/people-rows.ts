@@ -20,10 +20,12 @@
  * The owner changes them through the page graph, each row an act the door
  * does as them with the tool their assistant calls (yaks.app's
  * people-writes.ts), answered with what it came to in `said`:
- * `memberAdd{space, friend, email, app, role, note}` invites someone,
+ * `memberAdd{space, friend, email, phone, name, app, role, note}` invites
+ * someone, answering the `link` to give whoever has no address,
  * `memberRoles{space, email, app, roles}` changes their roles on an app, or
  * without one their role in the space, `memberRemove{space, email, app}` takes them off or withdraws an
- * invitation, `inviteAgain{space, invite}` sends its letter again, and
+ * invitation, `inviteAgain{space, invite}` sends its letter again,
+ * `linkRemove{space, invite}` withdraws an invite link, and
  * `operatorAdmit{space, operator, role}` and `operatorOut{space, operator}`
  * let another space's Operator in and take it back out.
  *
@@ -31,6 +33,7 @@
  */
 import { type Bundle, mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import { numberOf } from './referral.ts'
 import type { VocabDoc } from '@yaks/vocab'
 import peopleJson from './vocab/people.vocab.json' with { type: 'json' }
 
@@ -42,13 +45,17 @@ export type Role = 'owner' | 'editor' | 'viewer'
  * for an invitation when its latest letter went. */
 export type Holder = {
   place: string
-  held: 'seat' | 'grant' | 'invite'
+  held: 'seat' | 'grant' | 'invite' | 'link'
   on: string
   person: string
   name: string
   email: string | null
   role: string
   sent: string | null
+  /** the number of somebody with no address */
+  phone?: string
+  /** an invite link's address; `person` is then the link itself */
+  link?: string
 }
 
 /** The People page draws all of a guest's app roles in one row. */
@@ -161,6 +168,7 @@ export let PEOPLE_ACTS = [
   'memberRoles',
   'memberRemove',
   'inviteAgain',
+  'linkRemove',
   'operatorAdmit',
   'operatorOut',
 ] as const
@@ -176,12 +184,43 @@ export let peopleAct = (form: Pick<FormData, 'has'>): PeopleAct | undefined =>
   PEOPLE_ACTS.find((act) => form.has(FIELDS[act][0]))
 
 let FIELDS: Record<PeopleAct, [string, string, ...string[]]> = {
-  memberAdd: ['invite', 'email', 'app', 'role', 'roles', 'note'],
+  memberAdd: [
+    'invite',
+    'email',
+    'app',
+    'role',
+    'roles',
+    'note',
+    'name',
+    'phone',
+  ],
   memberRoles: ['member-roles', 'email', 'app', 'roles'],
   memberRemove: ['remove', 'email', 'app'],
   inviteAgain: ['again', 'invite'],
+  linkRemove: ['unlink', 'invite'],
   operatorAdmit: ['operator', 'operator', 'role'],
   operatorOut: ['unreach', 'operator'],
+}
+
+/**
+ * Whom the words typed as a recipient name: an address, a number, or else
+ * somebody by name, who gets an invite link.
+ *
+ * ```ts
+ * import { recipient } from '@yaks/platform/people-rows'
+ * import { equal } from '@yaks/testing'
+ * equal(recipient('bo@example.com'), { email: 'bo@example.com' })
+ * equal(recipient('(269) 555-0142'), { phone: '2695550142' })
+ * equal(recipient('Bo Peterson'), { name: 'Bo Peterson' })
+ * ```
+ */
+export let recipient = (typed: string): PeopleFields => {
+  let phone = numberOf(typed)
+  return phone
+    ? { phone }
+    : !typed || typed.includes('@')
+    ? { email: typed }
+    : { name: typed }
 }
 
 /** The fields a People form writes, read from the browser or a plain POST. */
@@ -191,7 +230,11 @@ export let peopleFields = (
 ): PeopleFields => {
   let [field, target, ...optional] = FIELDS[act]
   let friend = act == 'memberAdd' ? get('friend') : ''
-  let fields: PeopleFields = friend ? { friend } : { [target]: get(field) }
+  let fields: PeopleFields = friend
+    ? { friend }
+    : act == 'memberAdd'
+    ? recipient(get(field))
+    : { [target]: get(field) }
   for (let name of optional) {
     let value = get(name)
     if (value || name == 'roles' && get('app-roles')) fields[name] = value

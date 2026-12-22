@@ -477,12 +477,14 @@ The main export includes:
 `memberTools(host)` (`./seats`) is the connector's `member_add` and
 `member_remove`: a seat on the space reaches every app in it, a grant on one app
 reaches that app alone, and anyone not already in is invited, holding nothing
-until they accept. Asking again revises the invitation that stands; removing
-withdraws a pending invitation before it touches a seat. `host.open(ctx, args)`
-answers `Seats`, the space the caller owns with its seats, grants and
-invitations, the writes as the caller, the inviter's letter count and the letter
-itself. `invitedWords`, `noteOf`, `seat` and `an` are the words and readings the
-tools use.
+until they accept. Someone named by a phone number or a name alone gets no
+letter: `member_add` answers an invite link (`Seats.link`) to hand them, and
+`member_remove(invite)` withdraws it. Asking again revises the invitation that
+stands; removing withdraws a pending invitation before it touches a seat.
+`host.open(ctx, args)` answers `Seats`, the space the caller owns with its
+seats, grants and invitations, the writes as the caller, the inviter's letter
+count and the letter itself. `invitedWords`, `noteOf`, `seat` and `an` are the
+words and readings the tools use.
 
 `grantTool(host)` (`./grant`) is the connector's `grant`: a token that signs a
 terminal in as the person for a few hours, perhaps narrowed to one space. A

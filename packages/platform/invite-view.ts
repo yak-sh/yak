@@ -21,8 +21,9 @@ import { qr } from './qr.ts'
 
 type Link = { link: string; share?: boolean }
 
-/** The link and what a friend gets for using it. */
-export let inviteView = ({ link, share }: Link): ReactNode =>
+/** An invite's link with Copy, and Share where the browser can; `text` is
+ * said with it. */
+export let inviteLink = ({ link, share, text }: Link & { text?: string }) =>
   h(
     Fragment,
     null,
@@ -35,27 +36,40 @@ export let inviteView = ({ link, share }: Link): ReactNode =>
           type: 'button',
           className: 'Invite_Share',
           'data-share': link,
+          'data-share-text': text,
         }, 'Share')
         : null,
     ),
     h(ErrorNotice, null),
+  )
+
+/** An invite's link as a QR code to scan. */
+export let inviteScan = (link: string, says: string) =>
+  h(
+    'figure',
+    { className: 'Invite_Scan' },
+    h('a', {
+      className: 'Invite_Code',
+      href: link,
+      dangerouslySetInnerHTML: {
+        __html: qr(link, 'QR code for the invite link'),
+      },
+    }),
+    h('figcaption', null, says),
+  )
+
+/** The link and what a friend gets for using it. */
+export let inviteView = ({ link, share }: Link): ReactNode =>
+  h(
+    Fragment,
+    null,
+    inviteLink({ link, share }),
     h(
       'p',
       { className: 'Invite_Benefit' },
       `Friends get a free space and $${STARTER} to build apps. Their first app earns you a free month of the Plus plan.`,
     ),
-    h(
-      'figure',
-      { className: 'Invite_Scan' },
-      h('a', {
-        className: 'Invite_Code',
-        href: link,
-        dangerouslySetInnerHTML: {
-          __html: qr(link, 'QR code for the invite link'),
-        },
-      }),
-      h('figcaption', null, 'Have a friend scan this.'),
-    ),
+    inviteScan(link, 'Have a friend scan this.'),
   )
 
 /** The sidecar's tab and pane the invite is drawn in. */

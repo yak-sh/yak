@@ -99,6 +99,20 @@ export let invitedWords = (o: {
     `of ${space.slug} is in their reach, and member_remove withdraws it`
 }
 
+/** What member_add tells the inviter about an invite link it made. */
+export let linkWords = (o: {
+  named: string
+  roles: string
+  place: Place
+  url: string
+}): string => {
+  let { space, app } = o.place
+  return `invite link for ${o.named} as ${an(o.roles)} ${o.roles} of ` +
+    `${app ? `${space.slug}/${app.slug}` : space.slug}: ${o.url} — nothing ` +
+    'was sent, so give them this link. The first person to open it and sign ' +
+    'in joins, and it works once; member_remove(invite) withdraws it'
+}
+
 // What a member tool adds about the Operators a seat's change took out of
 // the space.
 let operatorsOut = (spaces: Named[]) =>
@@ -148,6 +162,18 @@ export type Seats<
   left: (person: string) => Promise<void>
   /** the inviter's letter counted on their hour, or a refusal past it */
   room: () => Promise<Bundle>
+  /** a link that lets whoever opens it first join `place` with `roles`: the
+   * row to write, and its address */
+  link: (o: {
+    place: Place<S, A>
+    roles: string[]
+    name?: string
+    phone?: string
+  }) => { eid: string; named: string; url: string; write: Bundle }
+  /** once that link is written */
+  linked: (link: { eid: string; named: string; place: Place<S, A> }) => void
+  /** the unused invite link by this id in this space, and whom it is for */
+  linkAt: (eid: string) => Promise<{ eid: string; named: string } | null>
   /** send the invitation's letter after the answer */
   send: (letter: {
     invite: string
@@ -204,6 +230,41 @@ export type SeatTool<C, S> = {
   ) => Promise<{ text: string; space: S; value?: Record<string, unknown> }>
 }
 
+// An invitation for someone with no address: a link its maker hands over. It
+// is counted on the inviter's hour as a letter is.
+let linking = async <
+  C,
+  S extends Named,
+  A extends Named,
+  M extends Row,
+  G extends { eid: string },
+>(host: Host<C, S, A, M, G>, ctx: C, args: Args) => {
+  let p = await host.time(ctx, 'owns', () => host.open(ctx, args))
+  let { space } = p
+  let want = args.role == null ? 'editor' : seat(args.role)
+  let app = args.app == null ? null : await p.app(text(args.app, 'app'))
+  if (!app && args.roles != null) {
+    throw refuse('arguments', 'Name an app to assign app roles')
+  }
+  let roles = app ? await p.roles(app, args.roles ?? [want]) : [want]
+  if (!roles.length) throw refuse('arguments', 'Choose at least one role')
+  let place = { space, app }
+  let { eid, named, url, write } = p.link({
+    place,
+    roles,
+    ...args.name == null ? {} : { name: text(args.name, 'name') },
+    ...args.phone == null ? {} : { phone: text(args.phone, 'phone') },
+  })
+  let counted = await p.room()
+  await host.time(ctx, 'invite', () => p.stamp([write, counted]))
+  p.linked({ eid, named, place })
+  return {
+    text: linkWords({ named, roles: roles.join(', '), place, url }),
+    space,
+    value: { invited: true, link: url, invite: eid },
+  }
+}
+
 /** The connector's member_add and member_remove over `host`. */
 export let memberTools = <
   C,
@@ -227,6 +288,10 @@ export let memberTools = <
         space: host.space,
         friend: host.friend,
         email: str('their email address, when they are not a friend'),
+        phone: str(
+          'their phone number, when that is all the person has: answers an ' +
+            'invite link to text them. Nothing is sent',
+        ),
         app: str(
           'the app slug they are being invited to, and the only app they get: ' +
             'they have access to this app and nothing else in the space. ' +
@@ -236,7 +301,8 @@ export let memberTools = <
         name: str(
           'what to call them: the name their apps show beside what they ' +
             'write. Leave it out and they go by the front of their address ' +
-            'until they change it in their own settings',
+            'until they change it in their own settings. A name with no ' +
+            'friend, email or phone answers an invite link to give them',
         ),
         note: str(
           "the person's own message to them, placed at the top of the " +
@@ -259,6 +325,10 @@ export let memberTools = <
       },
     },
     run: async (ctx, args) => {
+      if (
+        args.friend == null && args.email == null &&
+        (args.name != null || args.phone != null)
+      ) return await linking(host, ctx, args)
       // Who the address names is read beside the owner check, since neither
       // waits on the other (T-124082); a refusal of the caller still comes
       // first. The invitation is what makes a person the platform has never
@@ -347,6 +417,10 @@ export let memberTools = <
           value: { invited: false, unreached: unreached.map((s) => s.slug) },
         }
       }
+      // Somebody known by a number alone gets no letter: a link to text them.
+      if (!email.includes('@')) {
+        return await linking(host, ctx, { ...args, phone: email })
+      }
       // Anyone else is invited. The letter is counted on the inviter's hour,
       // written in the one batch with the invitation and the person it names,
       // and never on the space's monthly emails (T-131892).
@@ -400,17 +474,33 @@ export let memberTools = <
       properties: {
         space: host.space,
         email: str('their email address'),
+        invite: str(
+          'an unused invite link to withdraw, by the id app_list gives it, ' +
+            'in place of an email',
+        ),
         app: str(
           'the app slug they were invited to: revokes that app invitation ' +
             'and leaves the rest. Omit to revoke space-wide membership; ' +
             'independent app invitations remain',
         ),
       },
-      required: ['email'],
     },
     run: async (ctx, args) => {
       let p = await host.open(ctx, args)
       let { space } = p
+      if (args.invite != null) {
+        let link = await p.linkAt(text(args.invite, 'invite'))
+        if (link) {
+          await p.stamp([{ entity: { eid: link.eid }, tombstone: {} }])
+        }
+        return {
+          text: link
+            ? `the invite link for ${link.named} to ${space.slug} is withdrawn`
+            : `no unused invite link of ${space.slug} has that id; nothing ` +
+              'to withdraw',
+          space,
+        }
+      }
       let email = host.address(args.email)
       let person = await p.personAt(email)
       // The other rung, taken back (T-37615): a guest of one app holds a

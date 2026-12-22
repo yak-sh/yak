@@ -30,9 +30,9 @@
 import type { Bundle } from '@yaks/graph'
 import { roleGrants } from '@yaks/platform/app-roles'
 import { token } from '@yaks/graph/sha256'
-import { mode, reads } from '@yaks/member'
+import { builtIn, mode, reaches, reads } from '@yaks/member'
 import { opened, seal } from '@yaks/platform/token'
-import { type Directory, stamp, url } from './directory.ts'
+import { type Directory, type InviteLink, stamp, url } from './directory.ts'
 import type { App, Role, Space } from '@yaks/platform/directory-types'
 import { reachChanged } from './declared.ts'
 import { background, caught } from '@yaks/workerd/defects'
@@ -41,7 +41,7 @@ import { type Host, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { owe } from './mail.ts'
 import { invitation } from '@yaks/platform/letters'
 import { closed, lost, sentence } from './pages.ts'
-import { invited } from './signin-pages.ts'
+import { invited, joinPage } from './signin-pages.ts'
 import { INVITE } from '@yaks/platform/names'
 import { refuse } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
@@ -50,7 +50,11 @@ import { hear } from './owner-news.ts'
 import * as news from '@yaks/platform/owner-news'
 import { apart } from '@yaks/workerd/hops'
 import { remembered } from '@yaks/platform/referral-link'
-import { credit } from '@yaks/platform/referral'
+import { credit, joinLink, mintJoin, numberOf } from '@yaks/platform/referral'
+import { cookieValue } from '@yaks/platform/cookie'
+import { Stale } from '@yaks/graph/errors'
+import { chose, keepName } from './names.ts'
+import { meta } from './speaks.ts'
 
 /** Invitations one person may send in an hour. Enough to bring a whole team
  * or a class in at once, few enough that a loop aimed at strangers stops
@@ -407,6 +411,17 @@ let seated = async (
   notify: typeof tell,
 ) => {
   await accept(dir, invite, place)
+  await welcome(env, dir, invite, place, notify)
+}
+
+// Whoever sent the invitation credited with the person, and everyone told.
+let welcome = async (
+  env: Env,
+  dir: Directory,
+  invite: Parameters<typeof accept>[1] & { by: string | null },
+  place: Place,
+  notify: typeof tell,
+) => {
   if (invite.by) {
     await credit(dir, invite.person, { inviter: invite.by }).catch((e) =>
       caught(e, { request: 'invitation credit', space: place.space.slug })
@@ -542,4 +557,238 @@ export let taken = async (
   if (!invite || !place || invite.to != sealed.to) return null
   await seated(env, dir, invite, place, notify)
   return { person: invite.person, link: linkOf(place, env), by: invite.by }
+}
+
+// An invite link (T-8115): an invitation for somebody known only by a name or
+// a number, handed over by its maker rather than mailed. It names nobody, so
+// whoever opens it and signs in first joins, once, and its maker may withdraw
+// it until then. Opening it joins nobody by itself: a signed-out browser is
+// shown the sign-in card, which says what signing in there joins, and one
+// signed in already is asked with a press, so no page elsewhere can put its
+// space in a visitor's reach by sending them to a link.
+
+/** An invite link into `place`: the row to write, whom it is for, and its
+ * address. */
+export let inviteLinkFor = (
+  env: Host,
+  o: {
+    place: Place
+    roles: string[]
+    name?: string
+    phone?: string
+    by: string
+  },
+) => {
+  let name = o.name == null ? null : chose(o.name)
+  if (o.name != null && !name) {
+    throw refuse('arguments', 'name: what to call them, without an @')
+  }
+  let phone = o.phone == null ? null : numberOf(o.phone)
+  if (o.phone != null && !phone) {
+    throw refuse('arguments', 'phone: a number like 269-555-0142')
+  }
+  let eid = crypto.randomUUID(), code = mintJoin()
+  let { space, app } = o.place
+  return {
+    eid,
+    named: name ?? phone!,
+    url: joinLink(env, code),
+    write: {
+      entity: { eid },
+      invite_link: {
+        code,
+        to: app ? app.eid : space.eid,
+        roles: o.roles,
+        ...name ? { name } : {},
+        ...phone ? { phone } : {},
+        by: o.by,
+      },
+    } as Bundle,
+  }
+}
+
+let titleOf = ({ space, app }: Place) =>
+  app ? app.title || app.slug : space.title || space.slug
+
+/** yaks.app's owners told of an invite link made, as of a letter sent. */
+export let linkMade = (
+  env: Env,
+  o: { eid: string; named: string; place: Place; by: string },
+) =>
+  background(apart(() =>
+    hear(env, [o.by], (rows) =>
+      news.invited(
+        o.eid,
+        news.namedOf(rows.get(o.by)!),
+        o.named,
+        `to ${titleOf(o.place)} by link`,
+      ))
+  ))
+
+// Whether `person` already has what the link offers, so opening it spends
+// nothing: its maker trying it, or somebody in the space already.
+let has = async (
+  dir: Directory,
+  link: InviteLink,
+  { space, app }: Place,
+  person: string,
+) => {
+  let seat = await dir.member(space, person)
+  let level = (role: string) =>
+    !!seat && builtIn(role) && reaches(seat.role, role)
+  if (!app) return link.roles.every(level)
+  if (seat?.role == 'owner') return true
+  let held = (await dir.appGrants(app, person)).map((g) => g.access)
+  return link.roles.every((role) =>
+    held.length ? held.includes(role) : level(role)
+  )
+}
+
+// Taking it: the link marked used and the seat or grants written in one
+// batch, only while it is unused and not withdrawn, so two people opening it
+// at once cannot both join. False when it was taken or withdrawn first.
+let used = async (
+  dir: Directory,
+  link: InviteLink,
+  place: Place,
+  person: string,
+) => {
+  let { space, app } = place
+  let waiting = await dir.appInvites(link.to, person)
+  let seats: Bundle[]
+  if (app) {
+    let held = await dir.appGrants(app, person)
+    seats = roleGrants(app.eid, person, held, [
+      ...new Set([
+        ...held.map((g) => g.access),
+        ...waiting.map((row) => row.role),
+        ...link.roles,
+      ]),
+    ])
+  } else {
+    seats = [await holding(dir, { space, app }, person, link.roles[0] as Role)]
+  }
+  try {
+    await dir.stamp({
+      entities: [
+        {
+          entity: { eid: link.eid },
+          invite_used: { person, at: new Date().toISOString() },
+          $was: {
+            tombstone: { '': null },
+            invite_link: { code: token(link.code) },
+            invite_used: { person: null },
+          },
+        },
+        ...waiting.map((row) => ({ entity: { eid: row.eid }, tombstone: {} })),
+        ...seats,
+      ],
+    }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
+    return true
+  } catch (e) {
+    if (e instanceof Stale) return false
+    throw e
+  }
+}
+
+// Which link's sign-in card this browser was shown, so coming back signed in
+// joins without another press. Host-only, so no space's page can set it.
+let JOINING = '__Host-yak_join'
+let joiningCookie = (code: string, age: number) =>
+  `${JOINING}=${code}; Max-Age=${age}; Path=/; Secure; HttpOnly; SameSite=Lax`
+
+// The address carries the code, which admits whoever holds it.
+let PRIVATE = {
+  'cache-control': 'private, no-store',
+  'referrer-policy': 'same-origin',
+}
+
+/** An invite link opened (`GET /invite/<code>`) or its Join pressed (`POST`),
+ * by whoever is signed in on this browser. `card` draws the sign-in card. */
+export let joining = async (
+  req: Request,
+  code: string | undefined,
+  env: Env,
+  dir: Directory,
+  person: string | null,
+  card: (at: {
+    back: string
+    join: { title: string; lead: string }
+  }) => Promise<Response>,
+  notify = tell,
+): Promise<Response> => {
+  let link = code ? await dir.inviteLink({ code }) : null
+  let place = link && await placeOf(dir, link.to)
+  if (!link || !place || place.space.trashed || place.app?.trashed) {
+    return closed(env)
+  }
+  // Someone building without an account yet has no address to be found by.
+  let who = person && !await dir.newcomer(person) ? person : null
+  let there = () =>
+    new Response(null, {
+      status: 303,
+      headers: {
+        ...PRIVATE,
+        location: linkOf(place, env),
+        'set-cookie': joiningCookie('', 0),
+      },
+    })
+  if (who && await has(dir, link, place, who)) return there()
+  if (who && link.used) return closed(env)
+  let what = titleOf(place)
+  let carded = async (join: { title: string; lead: string }) => {
+    let res = await card({ back: joinLink(env, link.code), join })
+    for (let [k, v] of Object.entries(PRIVATE)) res.headers.set(k, v)
+    return res
+  }
+  if (link.used) {
+    return await carded({
+      title: 'This invite link has been used',
+      lead: `If you joined with it, sign in to open ${what}.`,
+    })
+  }
+  let by = link.by ? await dir.nameAt(link.by) : null
+  let verb = link.roles.every((r) => r == 'viewer') ? 'see' : 'use'
+  let title = `${by || 'Someone'} invited you to ${what}`
+  if (!who) {
+    let res = await carded({
+      title,
+      lead: `Sign in or sign up to ${verb} ${what}.`,
+    })
+    res.headers.append('set-cookie', joiningCookie(link.code, 86400))
+    // Signing up by it credits its maker (referral.ts `credit`).
+    res.headers.append('set-cookie', remembered({ invitation: link.eid }))
+    return res
+  }
+  let agreed = req.method == 'POST' || req.method == 'GET' &&
+      cookieValue(req.headers.get('cookie'), JOINING) == link.code
+  if (!agreed) {
+    return joinPage({
+      title,
+      lead: `Join to ${verb} ${what}.`,
+      as: await addressOf(dir, who),
+      action: joinLink(env, link.code),
+      headers: PRIVATE,
+    }, env)
+  }
+  if (!await used(dir, link, place, who)) return closed(env)
+  // What their inviter calls them, where nobody has said better.
+  if (link.name) {
+    await keepName(meta(env), who, link.name, 'invite').catch((e) =>
+      caught(e, { request: 'invite link name' })
+    )
+  }
+  await welcome(
+    env,
+    dir,
+    {
+      eid: link.eid,
+      person: who,
+      role: link.roles.join(', '),
+      by: link.by,
+    },
+    place,
+    notify,
+  )
+  return there()
 }
