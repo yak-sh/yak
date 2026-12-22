@@ -893,14 +893,14 @@ equal(checked, ['/health'])
 
 `@yaks/api/vocab` declares the request component and the `serve` tool.
 `@yaks/api/tools` implements `serve`: it binds a TCP port, starts the host's
-[duties](../cli/README.md#duties-the-work-nobody-is-asking-for), and returns
-when the server stops. Port and hostname come from tool arguments, then
-configuration, then `PORT` (8787) and `HOSTNAME` (`127.0.0.1`). It reports the
-bound address on stderr while the call remains running. Keep the listener on
-loopback when a local proxy such as cloudflared serves it. A non-loopback TCP
-peer must present `Authorization: Bearer <token>` on every request, including
-MCP, graph reads and writes, plugin routes and WebSocket upgrades. Configure the
-credential in this plugin's options as
+[duties](../cli/README.md#duties), and returns when the server stops. Port and
+hostname come from tool arguments, then configuration, then `PORT` (8787) and
+`HOSTNAME` (`127.0.0.1`). It reports the bound address on stderr while the call
+remains running. Keep the listener on loopback when a local proxy such as
+cloudflared serves it. A non-loopback TCP peer must present
+`Authorization: Bearer <token>` on every request, including MCP, graph reads and
+writes, plugin routes and WebSocket upgrades. Configure the credential in this
+plugin's options as
 `{"use":"@yaks/api","with":{"token":{"secret":"YAK_API_TOKEN"}}}`; the host
 reads the secret from its vault for each request, so rotations take effect
 immediately. Without a configured credential, remote requests receive 401. Host,

@@ -2,11 +2,19 @@
 
 `@yaks/cli` provides `yak`, a command-line client for a
 [@yaks/graph](../graph/README.md), and the functions that assemble a graph from
-a JSON config file. A graph stores entities. Each entity has a stable ID and
-components, which are named objects containing properties. A bundle is one
-entity's components represented as a JSON object; it can describe the entity's
-current state or a change to it. A batch is a list of bundles applied in one
-transaction.
+a config file.
+
+## Terms
+
+A **config** is a JSON file naming one graph: its SQLite database, its plugins
+and how a process over it behaves. A config names a graph, not a server.
+
+[Entity, component, bundle, batch](../graph/README.md#data-model) and
+[tool](../graph/README.md#tools) are [@yaks/graph](../graph)'s terms.
+[Host, facet and role](../host/README.md) are [@yaks/host](../host)'s; duty,
+lease and effect pool are [@yaks/effects](../effects/README.md)'s.
+
+## Using `yak`
 
 ```sh
 npm install -g @yaks/cli
@@ -32,10 +40,9 @@ published today, append its version to `@yaks/cli`.
 The [repository README](https://github.com/yak-sh/yak#start) walks a first
 session.
 
-A tool is an operation declared by a graph, with a name, an input schema, and an
-implementation. `yak` turns each tool in the selected graph into a subcommand.
-Its arguments and help come from the tool's input schema, so a new tool does not
-require a new CLI release.
+`yak` turns each tool in the selected graph into a subcommand. Its arguments and
+help come from the tool's input schema, so a new tool does not require a new CLI
+release.
 
 `yak` provides `help`, `init`, and `apply` itself. Its other commands come from
 a configured plugin, a graph opened in the current process, or an MCP server
@@ -261,6 +268,27 @@ valid addresses.
 There is no default database path. `compose` throws unless `db` or `$DB_PATH` is
 present.
 
+`read(path)` from `@yaks/cli/config` reads a config, and `configPath` picks the
+one a command opens:
+
+```ts
+import { configPath, read } from '@yaks/cli/config'
+import { equal } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+await Deno.writeTextFile(
+  `${dir}/yak.json`,
+  JSON.stringify({ db: 'graph.db', plugins: ['@yaks/task'] }),
+)
+let config = read(`${dir}/yak.json`)
+equal(config.db, `${dir}/graph.db`)
+equal(config.plugins, ['@yaks/task'])
+
+let env = (name: string) => name == 'YAK_CONFIG' ? 'env.json' : undefined
+equal(configPath('said.json', env), 'said.json')
+equal(configPath(undefined, env), 'env.json')
+```
+
 ### What a config passes to one plugin
 
 A plugin entry is either a package specifier or an object with `use` and `with`
@@ -280,6 +308,18 @@ background job purges this trash. `fileVault` and `vaultOf`
 ([vault.ts](./vault.ts)) are exported for code that opens a graph without
 `compose`.
 
+```ts
+import { vaultOf } from '@yaks/cli/vault'
+import { secretEid } from '@yaks/secrets'
+import { equal } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+let vault = vaultOf(`${dir}/graph.db`)
+let eid = secretEid('MAIL_TOKEN')
+vault.seal(eid, { handle: 'yak_secret_a', value: 'key' })
+equal(vaultOf(`${dir}/graph.db`).read(eid)?.value, 'key')
+```
+
 At any depth in `with`, an object containing only `{ "secret": "NAME" }` reads
 that secret when the property is accessed: the local value in the vault, or else
 the environment variable `NAME`. Runtime reads never invoke 1Password. This
@@ -291,14 +331,13 @@ Plugin factories may omit functionality when configuration is unavailable. Any
 diagnostic behavior, including a `check` tool, belongs to the plugin; the CLI
 does not impose a startup policy for missing plugin options.
 
-## A plugin is a package, and each part of it is a subpath export
+## Plugin facets
 
-A facet is a sub-module export: one optional plugin subpath that supplies a
-specific part of the running graph. `compose(config, roles)` imports, from each
-configured package, the facets of the roles the process serves and no others. An
-unexported facet is skipped; an exported facet that fails to import causes
-composition to fail. A package that exports none of a process's facets
-contributes nothing to that process.
+Each facet of a plugin is one optional subpath export of its package.
+`compose(config, roles)` imports, from each configured package, the facets of
+the roles the process serves and no others. An unexported facet is skipped; an
+exported facet that fails to import causes composition to fail. A package that
+exports none of a process's facets contributes nothing to that process.
 
 ```json
 {
@@ -425,7 +464,7 @@ door asks it, a command line naming its session as much as an HTTP request, and
 at most one plugin may export it. Without an authenticated caller, writes are
 attributed to the host process.
 
-## Who a process writes as, and what starting up IS
+## Process entities and start-up work
 
 Every command, server, or TUI that opens a graph, and every thread of one that
 does, creates its own process entity:
@@ -444,7 +483,34 @@ through, which serves no `effects` role, owes none; there is no separate
 `./boot` facet. Start-up work that must run in the process that started holds a
 lease instead.
 
-## What `compose` does
+## Composition: `compose`
+
+`compose(config, roles)` from `@yaks/cli/host` opens a config's graph in this
+process. `words(config)` reads only its vocabulary and tools, opening nothing:
+
+```ts
+import { compose, words } from '@yaks/cli/host'
+import { equal } from '@yaks/testing'
+
+let config = {
+  db: ':memory:',
+  plugins: ['@yaks/kernel', '@yaks/doc', '@yaks/task'],
+}
+let { vocab } = await words(config)
+equal(vocab.comp('task')?.name, 'task')
+
+let host = await compose(config, ['graph'])
+try {
+  await host.graph.apply([{
+    entity: { eid: 't1' },
+    task: {},
+    doc: { title: 'Add the sign-up page' },
+  }])
+  equal((await host.graph.read('.task.status=open')).length, 1)
+} finally {
+  await host.close()
+}
+```
 
 [`compose(config, roles)`](./host.ts) opens the box's resources and calls
 [@yaks/host's assembly](../host/README.md#assembly). It performs these steps:
@@ -550,6 +616,19 @@ derivations are never saved. `options.imports` can supply an explicit dependency
 scanner when a caller already enumerates every source. `options.valid(value)`
 can reject a cached value whose generated outputs were lost or changed.
 
+```ts
+import { remember } from '@yaks/cli/memo'
+import { equal } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+let made = 0
+let squares = () =>
+  remember(['squares'], [], () => (made++, [1, 4, 9]), { dir })
+equal(await squares(), [1, 4, 9])
+equal(await squares(), [1, 4, 9])
+equal(made, 1)
+```
+
 Command declarations and vocabulary documents are data. The CLI derives them
 once and keeps an internal memo under `$XDG_CACHE_HOME/yak/cli` (otherwise
 `$HOME/.cache/yak/cli`). Each command checks the configured plugins and the
@@ -577,7 +656,7 @@ equal(typeof words, 'object')
 equal(absent, null)
 ```
 
-## Duties: the work nobody is asking for
+## Duties
 
 Working the effect pool and each plugin's `./service` export are duties: the
 pool is the `effects` role's, and a service is the role named by its plugin. Any
@@ -749,6 +828,7 @@ remaining bare word. A browser caller does not need a separate argument parser.
 
 ```ts
 import { argsFor, complete, type Grammar } from '@yaks/cli/grammar'
+import { equal } from '@yaks/testing'
 
 let greet: Grammar = {
   name: 'greet',
@@ -759,9 +839,9 @@ let greet: Grammar = {
   },
 }
 
-await argsFor(greet, ['--name=Ada']) // { name: 'Ada' }
-await argsFor(greet, ['--name', 'Ada']) // { name: 'Ada' }
-await complete([greet], 'greet --name A') // ['Ada']
+equal(await argsFor(greet, ['--name=Ada']), { name: 'Ada' })
+equal(await argsFor(greet, ['--name', 'Ada']), { name: 'Ada' })
+equal(await complete([greet], 'greet --name A'), ['Ada'])
 ```
 
 `argsFor(tool, argv, reads?)` returns a promise of the typed, validated argument
@@ -793,8 +873,38 @@ matches without putting graph IO in the grammar.
 | `1`  | A tool or server refused or failed the request |
 | `2`  | Invalid command-line usage                     |
 
-A program with commands of its own runs
-`Deno.exitCode = await cli([helpTool(opts), ...commands], opts)`.
+A program with commands of its own passes them in, with `helpTool` for its help
+page:
+
+```ts
+import { cli, type Command, helpTool } from '@yaks/cli'
+import { equal } from '@yaks/testing'
+
+let lines: string[] = []
+let opts = {
+  name: 'greeter',
+  env: () => undefined,
+  out: (line: string) => void lines.push(line),
+  note: () => {},
+}
+let greet: Command = {
+  name: 'greet',
+  inputSchema: {
+    type: 'object',
+    properties: { name: { type: 'string' } },
+    required: ['name'],
+  },
+  run: ({ name }, c) => {
+    c.out(`Hello, ${name}`)
+    return 0
+  },
+}
+let run = (...argv: string[]) => cli([helpTool(opts), greet], { ...opts, argv })
+
+equal(await run('greet', '--name', 'Ada'), 0)
+equal(lines, ['Hello, Ada'])
+equal(await run('greet'), 2)
+```
 
 Commands earlier in the array take precedence. A graph's tools become commands
 unless their `surfaces` leaves out `cli`. Tools with a noun and verb can be
@@ -886,42 +996,61 @@ version the cache is not stamped with lists the tools again and stamps them with
 it. A command line the cached schema refuses, such as an argument a release
 added, is read against a fresh list once before it is refused.
 
-The package exports these entry points:
+## Pages for plugin routes
 
-- `@yaks/cli` exports command parsing, schema conversion, display and completion
-  helpers, MCP transport, token and roster storage, config reading, remote tool
-  listing and app-command adapters. It is what the command is built from, not
-  the command: importing it starts nothing. Browser callers use the IO-free
-  `@yaks/cli/grammar` entry point rather than the CLI runtime.
-- `@yaks/cli/grammar` is the browser-safe command grammar and completion entry
-  point, with no runtime IO: `argsFor`, `complete`, command lookup and token
-  helpers, and the `Grammar`, `Reads`, `Lookup`, `Prop` and `Schema` types.
-- `@yaks/cli/yak` is the command: the executable `main`, its built-in commands,
-  and the `YAK`, `TOOLS` and `HOST` defaults it runs with. Run it directly or
-  pass additional commands to `main(argv, extra)`.
-- `@yaks/cli/config` reads a config file: where its graph is, the plugins it
-  names, and the release a plugin named without a version comes from. It imports
-  no plugin, for a command that only needs to know where the graph is.
-- `@yaks/cli/host` exports the facet loader, `compose`, and re-exports portable
-  host types from `@yaks/host`, and the box's `CliCommand`, `person`, `read` and
-  `dbOf`. Portable facet contracts and graph assembly belong to `@yaks/host`.
-- `@yaks/cli/install` is the installer: run it and `yak` is on PATH at the
-  installer's own release, under a config that lets Deno resolve that release
-  the day it publishes.
-- `@yaks/cli/release` exports that config (`released`), for anything else that
-  resolves a release from JSR, as `@yaks/cli/page`'s bundler does.
-- `@yaks/cli/page` is what a plugin's `./routes` serve a page with: `kept`
-  answers an address with a body made once and kept for the process, bounded,
-  healed on its next request after a failure, and ended as its host closes;
-  `bundle(entry, signal)` makes a page's script and everything it imports into
-  one browser module with esbuild and Deno’s module resolver, from a file or
-  from an entry written for the host (`Written`: its code, and where its imports
-  resolve from). `split(entries, signal)` makes several of a checkout's page
-  scripts in one build, what they share in chunks they import from the site's
-  `/_yak/` (`imports` reads which). It loads esbuild only when it makes a body,
-  so a host that serves only bodies a release made ahead downloads none.
-  @yaks/web serves the application its plugin config chooses through a
-  contributed `./web` facet, such as @yaks/browse.
+`@yaks/cli/page` serves what a plugin's `./routes` answer a page with. `kept`
+answers an address with a body made once and kept for the process. It is
+bounded, made again on the next request after a failure, and ended as its host
+closes:
+
+```ts
+import { kept } from '@yaks/cli/page'
+import { equal } from '@yaks/testing'
+
+let made = 0
+let script = kept(
+  '/app.js',
+  'text/javascript',
+  async () => `let n = ${++made}`,
+)
+let get = async () => (await script(new Request('http://box/app.js'))).text()
+equal(await get(), 'let n = 1')
+equal(await get(), 'let n = 1')
+```
+
+`bundle(entry, signal)` makes a page's script and everything it imports into one
+browser module with esbuild and Deno's module resolver, from a file or from an
+entry written for the host (`Written`: its code, and where its imports resolve
+from). `split(entries, signal)` makes several of a checkout's page scripts in
+one build, what they share in chunks they import from the site's `/_yak/`
+(`imports` reads which). esbuild loads only when a body is made, so a host that
+serves only bodies a release made ahead downloads none. @yaks/web serves the
+application its plugin config chooses through a contributed `./web` facet, such
+as @yaks/browse.
+
+## Exports
+
+| Import path                 | Exports                                                                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@yaks/cli`                 | Command parsing and running (`cli`, `helpTool`), schema conversion, display and completion, MCP transport, token and tool-list storage, config reading. Importing it starts nothing. |
+| `@yaks/cli/grammar`         | The command grammar and completion with no runtime IO, for a browser: `argsFor`, `complete`, `Grammar`, `Reads`, `Lookup`, `Prop`, `Schema`.                                         |
+| `@yaks/cli/main`            | What the `yak` command runs: `main(argv, extra)`, its built-in commands, and the `YAK`, `TOOLS` and `HOST` defaults.                                                                 |
+| `@yaks/cli/yak`             | The executable module, which starts `main` from a runtime snapshot.                                                                                                                  |
+| `@yaks/cli/config`          | Reading a config: where its graph is and the plugins it names. It imports no plugin.                                                                                                 |
+| `@yaks/cli/host`            | `compose`, `words`, the facet loader, and the `Host` types of [@yaks/host](../host).                                                                                                 |
+| `@yaks/cli/facets`          | Loading one plugin subpath: `subpath`, `subpaths`, `exported`, `located`, `pluginViews`, `pluginTui`.                                                                                |
+| `@yaks/cli/vault`           | `fileVault` and `vaultOf`, the vault kept in private files.                                                                                                                          |
+| `@yaks/cli/memo`            | `remember`, derived JSON data kept until its sources change.                                                                                                                         |
+| `@yaks/cli/page`            | `kept`, `bundle`, `split` and the helpers for bodies made ahead.                                                                                                                     |
+| `@yaks/cli/answer`          | Drawing a tool's answer through plugins' views, in a page or a terminal.                                                                                                             |
+| `@yaks/cli/terminal`        | `show`, an answer prepared and printed as text.                                                                                                                                      |
+| `@yaks/cli/dependencies`    | A workspace's members and its install: `members`, `stale`, `installed`.                                                                                                              |
+| `@yaks/cli/install`         | The installer: run it and `yak` is on PATH at the installer's own release, under a config that lets Deno resolve that release the day it publishes.                                  |
+| `@yaks/cli/release`         | That config (`released`), for anything else that resolves a release from JSR.                                                                                                        |
+| `@yaks/cli/account-forward` | Routing platform requests through a private admin sign-in: `boxAccount`, `adminForward`, `forwarded`.                                                                                |
+| `@yaks/cli/hidden`          | The masked reader for secret arguments: `hidden`, `readHidden`.                                                                                                                      |
+
+## App commands
 
 Application commands use `yak command <name> [arguments] --app <app>`, or the
 short form `yak <app> <name> [arguments]`, as the selected yaks.app connection.
