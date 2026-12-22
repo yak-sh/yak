@@ -144,6 +144,20 @@ test('a stranger signs in at an app’s own MCP door and runs what it opened to 
   ])
 })
 
+// The home app is mounted at the space's root, but a client signs in to the
+// door at the address it connected to.
+test('a space’s home app names its sign-in details under the address asked', async () => {
+  let { p, dir, rpc } = await setup()
+  await using _ = p
+  let app = (await dir.app((await dir.space('ada'))!, 'cookbook'))!
+  await dir.stamp({ entities: [{ entity: { eid: app.eid }, home: {} }] })
+  let { res } = await rpc('initialize')
+  assertStringIncludes(
+    res.headers.get('www-authenticate') ?? '',
+    'https://ada.yaks.app/cookbook/.well-known/oauth-protected-resource/mcp',
+  )
+})
+
 // ChatGPT hands a file from the conversation by a temporary address only its
 // file service answers; the app reads it later, as the customer's own.
 test('a file handed to an app’s door is kept as the customer’s and read by its address', async () => {

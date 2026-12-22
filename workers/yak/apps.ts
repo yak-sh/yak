@@ -4034,7 +4034,10 @@ let served = async (
   // command by command (@yaks/platform/app-command `admits`).
   if (isDoor(path)) {
     if (edge) return passed()
-    let at = new URL(bare, new URL(req.headers.get(ADDRESS) ?? req.url).origin)
+    // Under the address the client asked, which is the one it signs in to: a
+    // home app's pages are mounted at `/`, where its `/<app>/mcp` is not.
+    let asked = new URL(req.headers.get(ADDRESS) ?? req.url)
+    let at = new URL(asked.pathname.slice(0, 1 - path.length), asked.origin)
     return appMcp(
       req,
       env,
