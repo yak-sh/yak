@@ -4,7 +4,9 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertThrows } from '@std/assert'
 import {
   and,
+  batch,
   contains,
+  described,
   eq,
   list,
   listed,
@@ -141,5 +143,27 @@ test('a value the grammar cannot say throws rather than say another', () => {
   assertEquals(
     parse(stringify(and(contains('doc.title', scalar('a,b..c'))))),
     parse('.doc.title~="a,b..c"'),
+  )
+})
+
+// A trace, a log line and a refusal name the read they are about. Naming it
+// must never fail: a joined bundle has no line of its own, and is written
+// beside the bundles it is joined to.
+test('described names any query, a joined bundle beside its others', () => {
+  assertEquals(described(parse('.task .limit=5')), '.task&.limit=5')
+  assertEquals(described('.a=1 .b=2'), '.a=1 .b=2')
+  let [tasks, comments] = batch('$t .task .limit=5; .comment.target=$t')
+  assertThrows(() => stringify(tasks), SyntaxError)
+  assertEquals(
+    described(tasks),
+    '.task&.limit=5 $t; .comment.target .comment.target=$t',
+  )
+  assertEquals(
+    described(comments),
+    '.comment.target .comment.target=$t; .task $t',
+  )
+  assertEquals(
+    described(contains('t', list('a', 'b'))),
+    'a query with no text form',
   )
 })

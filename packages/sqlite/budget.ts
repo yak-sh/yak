@@ -8,7 +8,7 @@
 
 import { Refused } from '@yaks/graph/errors'
 import type { Row } from '@yaks/sql'
-import { mask, stringify } from '@yaks/query'
+import { described, mask } from '@yaks/query'
 import type { Query } from './read.ts'
 
 /** The most one read may answer: rows decoded, and their size. */
@@ -80,7 +80,7 @@ export let metered = <R>(
  * ```
  */
 export let named = (query: Query) => (): string => {
-  let line = typeof query == 'string' ? query : stringify(query)
+  let line = described(query)
   let masked = mask(line)
   return `the query \`${masked.slice(0, 512)}\`` +
     (masked == line ? '' : ' (its values masked)')

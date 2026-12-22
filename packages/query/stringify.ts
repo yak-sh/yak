@@ -14,7 +14,9 @@ import {
   type Clause,
   coerce,
   type Input,
+  type Join,
   type Pred,
+  type Slot,
   type Value,
 } from './ast.ts'
 import { parseDot } from './parse.ts'
@@ -207,3 +209,44 @@ export let stringify = <Q extends string | Clause>(
   q: Q,
 ): Q extends Clause ? Built : Q =>
   (typeof q == 'string' ? q : one(q)) as Q extends Clause ? Built : Q
+
+// A slot as its bundle wrote it: the entity itself, or the property it reads.
+let slot = (s: Slot): string =>
+  s.path.join('.') == 'entity.eid'
+    ? `$${s.name}`
+    : `.${path(s.path)}=$${s.name}`
+
+let bundle = (clauses: Clause[], slots: Slot[]): string =>
+  [joined(clauses), ...slots.map(slot)].filter(Boolean).join(' ')
+
+/**
+ * A query as text for a person to read in a trace, a log or a refusal: what
+ * {@link stringify} writes, with a bundle joined to others written beside
+ * them, and a tree the grammar cannot say named as one. It never throws, so
+ * naming a read cannot fail the read, or the process that names it.
+ *
+ * ```ts
+ * import { batch, described, parse } from '@yaks/query'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(described(parse('.task .limit=5')), '.task&.limit=5')
+ * equal(described(batch('$t .task; .comment.target=$t')[0]),
+ *   '.task $t; .comment.target .comment.target=$t')
+ * equal(described('.a=1 .b=2'), '.a=1 .b=2')
+ * ```
+ */
+export let described = (q: string | Clause): string => {
+  if (typeof q == 'string') return q
+  try {
+    let all = q.kind == 'and' ? q.clauses : [q]
+    let joins = all.filter((c): c is Join => c.kind == 'join')
+    if (!joins.length) return one(q)
+    let own = all.filter((c) => c.kind != 'join')
+    return [
+      bundle(own, joins.flatMap((j) => j.slots)),
+      ...joins.flatMap((j) => j.with.map((w) => bundle([w.query], w.slots))),
+    ].join('; ')
+  } catch {
+    return 'a query with no text form'
+  }
+}

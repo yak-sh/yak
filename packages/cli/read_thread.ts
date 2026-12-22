@@ -4,7 +4,7 @@
 // Deno 2.9), so a web that ended one per cancelled read grew by gigabytes a
 // day as tabs navigated (T-130803). A cancelled read is answered at once, and
 // its worker finishes the synchronous SQL unheard, then takes the next read.
-import { mask, parse, stringify } from '@yaks/query'
+import { described, mask, parse } from '@yaks/query'
 import type {
   Binding,
   Bundle,
@@ -114,8 +114,7 @@ let asked = (call: Call): string =>
     ? `${call.op} of ${call.words.length} characters`
     : !('query' in call)
     ? call.op
-    : mask(typeof call.query == 'string' ? call.query : stringify(call.query))
-      .slice(0, 512)
+    : mask(described(call.query)).slice(0, 512)
 
 // A read refused at shutdown says which read it was and who asked it, so the
 // reader that outlived its host is named in the report.
