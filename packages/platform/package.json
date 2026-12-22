@@ -460,6 +460,7 @@
     "./door": "./door.ts",
     "./meta": "./meta.ts",
     "./directory-types": "./directory-types.ts",
+    "./guide-door": "./guide-door.ts",
     "./operator-render": "./operator-render.ts",
     "./operator-picture": "./operator-picture.ts",
     "./operator-conversation-picture": "./operator-conversation-picture.ts",

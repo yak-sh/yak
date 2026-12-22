@@ -334,7 +334,14 @@ import {
 import { mail } from './mail.ts'
 import { requested } from './confirm.ts'
 import { NARROW, PAGES, uriOf, whole } from './guide.ts'
-import { EITHER, guideText, NO_ARGS, PUBLIC, publics, what } from './preauth.ts'
+import {
+  EITHER,
+  NO_ARGS,
+  PUBLIC,
+  publics,
+  servedGuideText,
+  what,
+} from './preauth.ts'
 import { BUDGET, paid, seconds, spending, workbench } from './sandbox.ts'
 import { CWD } from '@yaks/sandbox/cloudflare'
 import {
@@ -9598,8 +9605,9 @@ let OURS: Row[] = [
   // The guide, handed over rather than linked (T-34284). Every description
   // here points at a page of it, and an agent that cannot fetch yaks.app —
   // which is most of them, on their default allowlists — could not follow one.
-  // The text is the very files the web serves, out of the bundle (preauth.ts
-  // `guideText`), so this door and that address can never disagree.
+  // The text is the very files the web serves, out of the serving kernel's
+  // bundle (preauth.ts `servedGuideText`), so this door and that address agree
+  // from the moment a deploy is live.
   {
     name: 'guide',
     // The one row whose words are not a constant: the pages there are today,
@@ -9624,7 +9632,7 @@ let OURS: Row[] = [
         ? args.page.trim().toLowerCase().replace(/\.md$/, '')
         : ''
       let page = PAGES.find((p) => p.slug == asked)
-      let markdown = await guideText(
+      let markdown = await servedGuideText(
         ctx.env,
         page ? uriOf(page.slug, ctx.env) : whole(ctx.env),
       )

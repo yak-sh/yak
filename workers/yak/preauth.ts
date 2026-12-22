@@ -40,6 +40,7 @@ import type { Security } from '@yaks/mcp'
 import { APP_CULTURE } from './content.ts'
 import type { Env } from './env.ts'
 import { PAGES, uriOf, whole } from './guide.ts'
+import { servingText } from '@yaks/platform/guide-door'
 import { apex, type Host, hosted, spaceHost, url } from '@yaks/platform/host'
 import { IDEAS } from './prompts.ts'
 import { connector } from './seo.ts'
@@ -215,6 +216,16 @@ export let guideText = async (site: Site, uri: string): Promise<string> => {
   let text = TEXT[new URL(uri).pathname]
   if (text == undefined) throw new Error(`the guide has no file at ${uri}`)
   return hosted(text, site)
+}
+
+// {@link guideText} for a tool, which may run in a host still on the last
+// deploy's bundle: the serving kernel's file where ASSETS reaches it.
+export let servedGuideText = async (
+  env: Site & Pick<Env, 'ASSETS'>,
+  uri: string,
+): Promise<string> => {
+  let live = await servingText(env.ASSETS, new URL(uri).pathname)
+  return live == undefined ? guideText(env, uri) : hosted(live, env)
 }
 
 // The part of the pre-auth surface that looks nothing up: a result for a

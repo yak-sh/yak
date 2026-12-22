@@ -174,6 +174,12 @@ export let classes: Record<string, Deferred> = {
         let { operatorRender } = await import('@yaks/platform/operator-render')
         let drawn = operatorRender(req)
         if (drawn) return drawn
+        let { guideDoor } = await import('@yaks/platform/guide-door')
+        let said = guideDoor(req, async (path) => {
+          let { TEXT } = await import('../guide-text.ts')
+          return TEXT[path]
+        })
+        if (said) return said
       }
       return env.ASSETS.fetch(req)
     },
