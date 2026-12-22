@@ -9,6 +9,7 @@ import { clock, test } from '@yaks/testing'
 import {
   assertAlmostEquals,
   assertEquals,
+  assertRejects,
   assertStringIncludes,
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -68,7 +69,7 @@ import { textingOf } from '@yaks/platform/operator-settings'
 import { elsewhere } from '@yaks/platform/operator-settings-view'
 import { operatorDoor } from './build-door.ts'
 import { arrived, reading, Refused } from './inbox.ts'
-import type { Inbound } from './env.ts'
+import type { Env, Inbound } from './env.ts'
 import { endpoints } from './endpoints.ts'
 import { REPLIES, textDoor, textSend } from './operator-texts.ts'
 import { textSigned } from './operator-channels.ts'
@@ -648,6 +649,34 @@ test('a link to the whole of a cut text stays open for WHOLE_DAYS after it was s
   let gone = await closed.text()
   assertStringIncludes(gone, 'This link has expired.')
   assertStringIncludes(gone, 'to send it again.')
+})
+
+// A Builder answering `body` as its `/operator/whole` does, read through the
+// link a cut text ends with.
+let throughBuilder = (body: unknown) => {
+  let link = longText.text.slice(longText.text.lastIndexOf('https://'))
+  let path = new URL(link).pathname
+  let BUILDER: Env['BUILDER'] = {
+    idFromName: (name) => name,
+    get: () => ({ fetch: () => Promise.resolve(Response.json(body)) }),
+  }
+  return wholeDoor(
+    new Request(`https://yaks.app${path}`),
+    { ...f.env, BUILDER },
+    wholed(path)!,
+  )
+}
+
+test('a Builder answer with no whole is a fault, not a text that is not there', async () => {
+  await assertRejects(
+    () => throughBuilder({ words: 'That is all.' }),
+    Error,
+    'answered no whole',
+  )
+})
+
+test('a Builder that holds no such text answers its link as no text', async () => {
+  assertEquals((await throughBuilder({ whole: null })).status, 404)
 })
 
 answer = LONG

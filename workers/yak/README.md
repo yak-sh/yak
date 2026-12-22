@@ -159,6 +159,14 @@ deploy the live version again:
 `wrangler versions deploy
 <version>@100% -c <config> --durable-objects-code-update-mode immediate`.
 
+A Builder keeps the code it started with until it updates, up to 30 minutes for
+a busy one, so for that long the kernel and a Builder can run different code. A
+change to what a Builder answers goes in steps: the answer gains the field in
+one deploy, and a reader reads that field in a later deploy, once the Builders
+have updated. A reader that finds its field missing throws a fault (`wholeDoor`,
+in text-whole.ts), so the mismatch is reported rather than answered as a missing
+text.
+
 Workers Builds resolves each namespace's owner from the kernel's binding ID.
 Each host bundles beside the kernel and uploads only when its bundle or
 configuration changes; the two upload together, before the kernel. The kernel,

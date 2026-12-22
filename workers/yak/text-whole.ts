@@ -77,7 +77,15 @@ export let wholeDoor = async (
     })
   )
   if (!answer.ok) throw new Error(`whole text: ${await answer.text()}`)
-  let { whole } = await answer.json() as { whole: Whole | null }
+  // Every answer names `whole`, null for no text. One without it comes from a
+  // Builder on the code from before the deploy that added it, still running
+  // until it updates (README, Store and Builder releases): a fault to report,
+  // not a text that is not there.
+  let got = await answer.json() as { whole?: Whole | null }
+  if (!('whole' in got)) {
+    throw new Error('whole text: the Builder answered no whole')
+  }
+  let { whole } = got
   if (!whole) return nothingHere(env)
   let from = space.title || space.slug
   if (wholeExpired(whole.sent, clock.now())) {
