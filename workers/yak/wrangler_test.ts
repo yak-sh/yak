@@ -155,6 +155,10 @@ for (
       `✘ [ERROR] A request to the Cloudflare API (/accounts/a/workers/scripts/yak/versions?deployable=true) failed.\n\n  This Worker does not exist on your account. [code: 10007]`,
     ],
     [
+      'a paid plan Cloudflare briefly does not see',
+      `✘ [ERROR] A request to the Cloudflare API (/accounts/a/workers/scripts/yak-builder-staging/versions) failed.\n\n  In order to use Dynamic Workers, you must switch to a paid plan at https://dash.cloudflare.com/a/workers/plans. [code: 10195]`,
+    ],
+    [
       'a container application internal error',
       `╭ Deploy a container application deploy changes to your application\n│\n\n✘ [ERROR] There has been an internal error\n\n\nIf you think this is a bug then please create an issue`,
     ],

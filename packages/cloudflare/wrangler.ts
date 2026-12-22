@@ -69,8 +69,11 @@ let UNREACHED = /^\s*fetch failed\b/
 // uploads it again. In its incidents Cloudflare answers 404 "This Worker does
 // not exist on your account" (10007) for a Worker it served a second before
 // and after, between 200s for the same read; asking again gets past it, and a
-// Worker that is in fact gone costs only the retries.
-let RACED = /\[code: (?:10007|100146|100312)\]/
+// Worker that is in fact gone costs only the retries. It can misread the
+// account's plan the same way: on 2026-12-22 it refused one Worker's Worker
+// Loader binding with "In order to use Dynamic Workers, you must switch to a
+// paid plan" (10195) while the same build uploaded four others with one.
+let RACED = /\[code: (?:10007|10195|100146|100312)\]/
 
 // Cloudflare saying in its own words that the failure is its own and passing:
 // on 2026-12-16 a staging Store version upload answered "binding VAULT of type

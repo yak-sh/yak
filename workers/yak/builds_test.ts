@@ -601,7 +601,8 @@ test('builds: a host deploy names what Wrangler said, not its wrapper', () => {
     {
       step: 'deploy staging',
       reason: 'A request to the Cloudflare API ' +
-        '(/accounts/a/workers/scripts/yak-store-staging) failed [code 10027]',
+        '(/accounts/a/workers/scripts/yak-store-staging) failed: ' +
+        'Script too large [code 10027]',
     },
   )
   assertEquals(

@@ -128,7 +128,12 @@ let rank = (line: string) =>
 
 let REPO = /(?:file:\/\/)?\/opt\/buildhome\/repo\//g
 
-/** The statement at `i`, with the repo place and code printed under it. */
+// Wrangler names the request Cloudflare refused, and prints Cloudflare's own
+// reason on the lines under it. The code alone often says nothing.
+let REFUSED = /^A request to the Cloudflare API\b.* failed$/
+
+/** The statement at `i`, with the reason Cloudflare gave, the repo place and
+ * the code printed under it. */
 let statement = (lines: string[], i: number) => {
   let following = lines.slice(i + 1, i + 16)
   let next = following.findIndex((line) =>
@@ -139,6 +144,11 @@ let statement = (lines: string[], i: number) => {
   let code = near.match(/\[code:\s*(\d+)\]/)?.[1]
   let text = lines[i].trim().replace(MARKER, '').replace(REPO, '')
     .replace(/\.$/, '')
+  let why = REFUSED.test(text) &&
+    following.slice(0, next < 0 ? undefined : next)
+      .map((line) => line.replace(/\[code:.*/, '').trim().replace(/\.$/, ''))
+      .find(Boolean)
+  if (why) text += `: ${why}`
   let said = scrub(
     [text, place && `at ${place[1]}:${place[2]}`, code && `[code ${code}]`]
       .filter(Boolean).join(' '),
