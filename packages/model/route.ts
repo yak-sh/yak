@@ -483,6 +483,12 @@ const CHEAPEST: Partial<Record<string, SubscriptionOffer['runner']>> = {
  *     accounts: [{ ...accounts[0], resets: ['2026-11-15T00:00:00Z'] }, accounts[1]],
  *   })?.account
  * equal([holding(60), holding(94), holding(95)], ['a', 'a', undefined])
+ * // A Fable cap whose window has reset since it was read is unused.
+ * equal(subscriptionRoute({
+ *   offers: [{ ...offers[0], grade: 'frontier' }], accounts: [accounts[1]],
+ *   grade: 'frontier', work: 'code', now,
+ *   readings: [week('b', 20), { ...week('b', 100), model: 'opus', resets: '2026-11-13T00:00:00Z' }],
+ * })?.account, 'b')
  * // Small work goes to Codex while it is under pace, however much further
  * // under a Claude account is, and to Claude once Codex is over.
  * let small = [
@@ -570,7 +576,10 @@ export let subscriptionRoute = ({
             true,
           )
           : undefined
-        let fable = current(cap) ? cap.used : undefined
+        // A cap whose window has reset since it was read is unused: only a
+        // run on it would read it again.
+        let reset = !!cap?.resets && Date.parse(cap.resets) <= now
+        let fable = reset ? 0 : current(cap) ? cap.used : undefined
         if (claude && grade == 'frontier' && !(fable != null && fable < 100)) {
           return []
         }

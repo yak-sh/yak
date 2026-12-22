@@ -164,14 +164,14 @@ equal(rates([week], days, now).get('c'), 0.1) // percent of the week a dollar
 
 `@yaks/spend/service` is a duty: every ten minutes it tallies today again (and
 yesterday, for the first hours of a day), and keeps the Claude plan's newest
-limits as `rate_limit` rows, read from the cache that claude-status and
-`claude-budget` use (`~/.cache/claude-usage`, or `$CLAUDE_USAGE_DIR`): the
-limits of the account `yak serve`'s environment signs in with, or of the one a
-`CLAUDE_CONFIG_DIR=` line in the reading names. A `claude -p` run reports the
-same limits in its own stream, and they arrive with the run (@yaks/session's
-`claude` reader), so the readings stay fresh with nobody in Claude Code. Codex's
-limits arrive with its sessions, each account's with its own. Options: `every`
-(milliseconds) and `usage` (the cache directory).
+limits as `rate_limit` rows, read from the cache that claude-status writes
+(`~/.cache/claude-usage`, or `$CLAUDE_USAGE_DIR`): the limits of the account
+`yak serve`'s environment signs in with, or of the one a `CLAUDE_CONFIG_DIR=`
+line in the reading names. A `claude -p` run reports the same limits in its own
+stream, and they arrive with the run (@yaks/session's `claude` reader), so the
+readings stay fresh with nobody in Claude Code. Codex's limits arrive with its
+sessions, each account's with its own. Options: `every` (milliseconds) and
+`usage` (the cache directory).
 
 `@yaks/spend/graph` is what marks a day `untallied`: a request written after its
 day ended, as every request of a transcript read in after the fact is, marks its

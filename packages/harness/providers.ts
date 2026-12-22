@@ -26,7 +26,7 @@ import { subscriptionUsing } from './subscription.ts'
 
 /** The account a step signs in with, where the graph keeps accounts
  * (@yaks/session/accounts): the offered one the picker spawned runs use
- * chooses, weighed with the plan readings `claude-budget` caches. The login a
+ * chooses, weighed with the plan readings cached on this machine. The login a
  * CLI signs in with unnamed is used only where it is not withdrawn from runs,
  * so a step never falls to the operator's own `~/.claude`. */
 export let accounts = (

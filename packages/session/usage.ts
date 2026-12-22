@@ -11,7 +11,7 @@ import * as io from '@yaks/file/io'
  * one `yak serve`'s environment signs in with. Only an interactive session has a
  * status line: a `claude -p` run reports its limits in its stream, read with
  * the run (@yaks/session's `claude` reader), and the newer of the two
- * readings is the one kept. Both windows cached by claude-budget
+ * readings is the one kept. Both windows cached by claude-plan-usage
  * (`plan` or `plan.<account>`) are read the same way. Codex's arrive with its sessions, each account's
  * in its own (@yaks/session's importer). A native session's requests carry
  * theirs on each reply (@yaks/model `Reply.limits`), kept as it is recorded.
@@ -468,9 +468,11 @@ export let METERS: Record<string, Meter> = {
  * sign-in its CLI keeps reads them where it has not expired; else the
  * long-lived token its row names (`account.token`, revealed by `token`)
  * asks with a request, except while the last reading says the week is used
- * up, has not reset and may be paid past, so no request can be paid for. An account with
- * neither, or whose provider does not answer, keeps its last reading; each
- * failure is returned, not thrown, so one account never stops another's.
+ * up, has not reset and may be paid past, so no request can be paid for.
+ * An account that could not be read keeps its last reading, and why is a
+ * failure: an expired sign-in with no token to ask with, or an answer with no
+ * meters. Failures are returned, not thrown, so one account never stops
+ * another's. An account signed in nowhere is not asked and is no failure.
  */
 export let meter = async (
   g: Graph,
@@ -511,6 +513,12 @@ export let meter = async (
       }
       return res
     }
+    let answered = (limits: Limit[], url: string, status: number) => {
+      if (!limits.length) {
+        throw new Error(`${url} answered ${status} with no meters`)
+      }
+      return limits.map((l) => ({ ...l, account }))
+    }
     try {
       let creds: Comp | undefined
       try {
@@ -521,15 +529,24 @@ export let meter = async (
       let headers = creds && m.headers(creds, now)
       if (headers) {
         let res = await ask(m.url, { headers })
-        return m.limits(await res.json(), fable).map((l) => ({ ...l, account }))
+        return answered(
+          m.limits(await res.json(), fable),
+          m.url,
+          res.status,
+        )
       }
       let secret = m.probe && held ? await token(held) : undefined
-      if (!m.probe || !secret || await full(g, provider, account, now)) {
-        return []
+      if (!m.probe || !secret) {
+        if (!creds) return []
+        throw new Error(
+          `the sign-in in ${m.creds} has expired and no long-lived token reads its meters`,
+        )
       }
-      let res = await ask(...m.probe.request(secret))
+      if (await full(g, provider, account, now)) return []
+      let [url, init] = m.probe.request(secret)
+      let res = await ask(url, init)
       await res.body?.cancel()
-      return m.probe.limits(res.headers).map((l) => ({ ...l, account }))
+      return answered(m.probe.limits(res.headers), url, res.status)
     } catch (error) {
       failed.push({ account: of, error })
       return []

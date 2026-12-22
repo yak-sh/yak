@@ -198,9 +198,18 @@ test("each account's provider is asked for its meters without a session", async 
     equal(asked.length, 2)
     let failing = (() =>
       Promise.resolve(new Response('', { status: 500 }))) as typeof fetch
-    equal((await meter(graph, failing, now)).map((f) => f.account), [
-      homes.codex,
-    ])
+    // An expired sign-in with no token to ask with is a failure too, and so
+    // is an answer that carries no meters.
+    let empty = (() =>
+      Promise.resolve(Response.json({}, { status: 429 }))) as typeof fetch
+    let why = async (get: typeof fetch, held?: typeof token) =>
+      (await meter(graph, get, now, undefined, held)).map((f) =>
+        f.account
+      )
+        .sort()
+    let both = [homes.claude, homes.codex].sort()
+    equal(await why(failing), both)
+    equal(await why(empty, token), both)
   } finally {
     Deno.removeSync(dir, { recursive: true })
   }
