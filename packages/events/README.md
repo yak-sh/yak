@@ -4,8 +4,9 @@ Calendar event rows, pure occurrence expansion and iCalendar feeds. The caller
 supplies the event data and time window; the core reads no storage or clock.
 
 An **event** is `event{starts, ends, repeats, place, zone}` on an entity, with
-`doc{title, body}` for its title and description. A recurring series stays on
-one entity. An **occurrence** is one start and end expanded from that series.
+`doc{title, body}` for its title and description. An event that recurs is a
+**series**, and stays on one entity. An **occurrence** is one start and end
+expanded from it.
 
 ```ts
 import { calendar, type Entry, occurrences } from '@yaks/events'
@@ -54,6 +55,23 @@ end means one day for an all-day event, or a point in time for a timed event.
 Invalid dates, zones, reversed ends and mixed date/date-time forms throw. An
 empty or invalid window yields no occurrences.
 
+```ts
+import { occurrences } from '@yaks/events'
+import { equal, throws } from '@yaks/testing'
+
+let from = Date.parse('2026-12-01T00:00:00Z')
+let until = Date.parse('2027-01-01T00:00:00Z')
+equal(occurrences({ starts: '2026-12-25' }, from, until), [
+  { starts: '2026-12-25', ends: '2026-12-26' },
+])
+equal(occurrences({ starts: '2026-12-25' }, until, from), [])
+// A timed event with no zone needs an offset.
+await throws(
+  () => occurrences({ starts: '2026-12-25T10:00:00' }, from, until),
+  'Invalid event date',
+)
+```
+
 `repeats` is one RFC 5545 recurrence rule, with an optional `RRULE:` prefix,
 such as `FREQ=WEEKLY;BYDAY=SU`, `FREQ=MONTHLY;BYDAY=1MO;COUNT=12` or
 `FREQ=DAILY;UNTIL=20261225T235959Z`. Use a date-only `UNTIL` for all-day events.
@@ -63,6 +81,27 @@ It preserves the event's elapsed duration and includes occurrences already in
 progress at `from`. `UNTIL` is inclusive and evaluated as a UTC instant for
 timed events. Window bounds are required even for an unending series. Expansion
 never writes occurrence rows.
+
+```ts
+import { occurrences } from '@yaks/events'
+import { equal } from '@yaks/testing'
+
+// 10:00 in Detroit on each side of the end of daylight saving.
+let weekly = {
+  starts: '2026-10-25T10:00:00',
+  zone: 'America/Detroit',
+  repeats: 'FREQ=WEEKLY;COUNT=2',
+}
+let found = occurrences(
+  weekly,
+  Date.parse('2026-10-01T00:00:00Z'),
+  Date.parse('2026-12-01T00:00:00Z'),
+)
+equal(found.map((o) => o.starts), [
+  '2026-10-25T14:00:00.000Z',
+  '2026-11-01T15:00:00.000Z',
+])
+```
 
 `calendar` retains the series' RRULE instead of expanding it into a limited
 window. Timed events with a zone use IANA `TZID` on both `DTSTART` and `DTEND`,
