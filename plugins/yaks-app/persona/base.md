@@ -20,6 +20,7 @@ reads:
   - options
   - decisions
   - texts
+  - rooms
   - starting
   - icon
   - page
