@@ -19,43 +19,52 @@ deno add jsr:@yaks/task
 The examples also use `@yaks/graph`, `@yaks/vocab`, `@yaks/ram`, `@yaks/kernel`,
 `@yaks/doc` and `@yaks/edge`.
 
-## What it is
+## Terms
 
-The package declares these stored components:
+A **task** is an entity with a `task` component. It is one component among the
+entity's others, so the same entity can also carry a title from
+[@yaks/doc](../doc), filing from [@yaks/project](../project), or components your
+application defines. [Bundle](../graph/README.md#data-model), batch, plugin and
+actor are [@yaks/graph](../graph)'s terms; a
+[mark](../vocab/README.md#vocabulary) and a
+[ladder](../vocab/README.md#vocabulary) of rungs are [@yaks/vocab](../vocab)'s.
 
-| Component                                  | Meaning                                                           |
-| ------------------------------------------ | ----------------------------------------------------------------- |
-| `decision{question, choices, recommended}` | A task asking for a listed or custom answer.                      |
-| `task{}`                                   | Identifies an entity as a task.                                   |
-| `blocked{on, since}`                       | Describes an external obstacle; `since` is declared server-owned. |
-| `accept{body}`                             | Describes the conditions for completion.                          |
-| `requires{}`, `contains{}`                 | Relation components on an `edge{from, to}` entity.                |
+A task's **status** is computed from the marks on it and never stored. A task
+**settles** when its status is `done` or `cancelled`.
 
-`task.status` is computed from component presence; it is never stored. The first
-mark the task wears, in the order its `status` ladder declares, wins:
-`cancelled` means `cancelled`, otherwise `completed` means `done`, otherwise a
-task is `open`. `completed{at, by, via}` and `cancelled{at, by, via, reason}`
-are [@yaks/kernel](../kernel)'s marks, shared with anything that finishes or is
-called off, so a graph of tasks loads the kernel's words beside these. An entity
-without `task` has no task status. If both completion and cancellation are
-present, cancellation takes precedence.
+A **dependency** of a task is the far end of a `requires` or `contains`
+[link](../edge) from it: work it waits for, or work that is part of it. A
+**decision** is a task that asks a question and lists two to four **choices**,
+one of them **recommended**.
 
-This package does not open or own storage. The graph's storage adapter keeps
-these components, using memory, SQLite or another supported backend. References
-from completion and cancellation records remain as history when the referenced
-entity is deleted. `accept.body` is declared for blob storage; composing
-[@yaks/blob](../blob) supplies that behavior.
+## Components
 
-Project, priority, domain and assignee are properties on `filed`, which belongs
+| Component                                  | Meaning                                                                |
+| ------------------------------------------ | ---------------------------------------------------------------------- |
+| `task{}`                                   | Makes an entity a task.                                                |
+| `started{at, by, via}`                     | The mark of a person working on it.                                    |
+| `blocked{on, since}`                       | Something outside the graph is in the way; `since` is server-owned.    |
+| `accept{body}`                             | The conditions for completion.                                         |
+| `low_risk{model, provider}`                | Coding work small and clear enough for a small model.                  |
+| `decision{question, choices, recommended}` | A question with its choices and the recommended label.                 |
+| `shows{choice}`                            | A link from a decision to an entity one of its choices presents.       |
+| `requires{}`, `contains{}`                 | Relations on an `edge{from, to}` entity: waits for, and has as a part. |
+
+`completed{at, by, via}` and `cancelled{at, by, via, reason}` are marks from
+[@yaks/kernel](../kernel), shared with anything that finishes or is called off,
+so a graph of tasks loads the kernel's vocabulary beside this one. The graph's
+storage keeps the components: memory, SQLite or another. The `by` and `via` of a
+mark keep pointing at a deleted entity. `accept.body` is declared for blob
+storage, which [@yaks/blob](../blob) supplies.
+
+Project, priority, domain and assignee are properties of `filed`, which belongs
 to [@yaks/project](../project). That package also owns `board{query}`, a saved
-query whose results determine board membership. Neither filing nor a board is
-required to create a task.
+query. A task needs neither.
 
 ## Use
 
-A **bundle** is one entity's components as a JSON object. A **batch** is a list
-of bundles applied in one transaction. This complete example creates two tasks
-and their dependency in an in-memory graph:
+This example creates two tasks and the dependency between them in an in-memory
+graph:
 
 ```ts
 import { loadVocab } from '@yaks/vocab'
@@ -102,7 +111,7 @@ To attribute a new completion, supply an authenticated actor beside it:
 Code accepting remote requests must authenticate that identity and replace any
 actor supplied by the client.
 
-## A plan is one list of bundles
+## Plans: several tasks in one batch
 
 Create related tasks together by putting their bundles and edge bundles in one
 batch. An id beginning with `$` is a temporary alias resolved during `apply()`.
@@ -145,19 +154,23 @@ journal writes and runs no post-commit effects. Invalid batches still fail. Ids
 generated during a preview are not reserved for a later write. The HTTP form is
 `POST /apply?check=1`; the CLI form is `yak graph apply --check`.
 
-## The status rule is written once
+## Status
 
-`task` declares its status in the vocabulary with the `status` keyword
-([@yaks/vocab](../vocab)): an ordered map from a mark to the status it gives.
+`task` declares its status in the vocabulary with the `status` keyword: a ladder
+from a mark to the status it gives. The first rung whose mark the task carries
+wins, so a task both completed and cancelled reads `cancelled`, and a task with
+none is `open`.
 
 ```json
-"status": { "cancelled": "cancelled", "completed": "done", "started": "wip", "default": "open" }
+"status": { "cancelled": "cancelled", "completed": "done", "snoozed": "snoozed", "started": "wip", "default": "open" }
 ```
 
-Every store reads `.task.status` from that declaration: @yaks/sql as a `case`
-over the marks, @yaks/match off a bundle, so a saved filter selects the same
-tasks in a database and in a page, and nothing has to be registered.
-`statusOf(vocab, bundle)` reads it off an entity in hand:
+`snoozed{until}` belongs to [@yaks/wake](../wake), and its rung applies where a
+graph loads that component. An entity without `task` has no status. Every store
+reads `.task.status` from that declaration, @yaks/sql as a `case` over the marks
+and @yaks/match off a bundle, so a saved filter selects the same tasks in a
+database and in a page. `statusOf(vocab, bundle)` reads it off a bundle you
+hold:
 
 ```ts
 import { loadVocab } from '@yaks/vocab'
@@ -174,44 +187,88 @@ matcher('.task.status=open', vocab)(tasks) // t1 alone
 statusOf(vocab, tasks[1]) // done
 ```
 
-`started` is a person saying they are on a task. Another package adds a rung
-with an `extends` entry, appended after these. [@yaks/session](../session) reads
-a held `claim` as `wip`:
-`"task": {"component": true, "extends": true, "status": {"claim": "wip"}}`. A
-claim, like `started`, marks work in progress, which is not completion:
-`settled(status)` is true for `done` and `cancelled` alone.
+Another package adds a rung with an `extends` entry, appended after these.
+[@yaks/session](../session) reads a held `claim` as `wip`:
+`"task": {"component": true, "extends": true, "status": {"claim": "wip"}}`.
+Neither `started` nor a claim settles a task: `settled(status)` is true for
+`done` and `cancelled` alone. `statusComps(vocab)` names `task` and the mark on
+every rung, so a read naming only those answers the status without the rest of
+the bundle: `graph.get([eid], statusComps(vocab))`.
 
-`statusComps(vocab)` names what the status reads: `task` and the mark on every
-rung, including those another package adds. A read naming only these answers the
-status without the rest a task wears, which is how `done` and `openDeps` read:
-`graph.get([eid], statusComps(vocab))`.
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { settled, statusComps, taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
 
-## Blocked is not a status
+let vocab = loadVocab([kernelDoc, taskDoc], [kernelKeywords])
 
-`blocked{on}` describes an external obstacle independently of status. Adding it
-to an open task leaves the task open. `gated(bundle)` tests for the component's
-presence.
+equal(statusComps(vocab), [
+  'task',
+  'cancelled',
+  'completed',
+  'started',
+])
+equal(settled('wip'), false)
+equal(settled('cancelled'), true)
+```
 
-`openDeps(graph, eid, options?)` follows outgoing `requires` and `contains`
-links and counts distinct direct endpoints that are unfinished. Cancelled and
-completed tasks both count as settled. Missing endpoints and entities without
-`task` remain counted. It does not recursively inspect descendants.
+## Dependencies and blocks
 
-`done(graph, eid, options?)` returns true only when the entity is a settled task
-and has no unfinished direct dependencies. Both read status through the graph's
-vocabulary, and accept `{ relations }` to override the relation names. They
-return values with synchronous storage and promises with asynchronous storage.
-`dependencies(graph, eid, options?)` lists the same direct endpoints, settled or
-not, and `dependents(graph, eid, options?)` walks the edges the other way: the
-tasks that require or contain this one, which its finishing may free. A UI can
-display the dependency count as "3 left" and omit zero; this package does not
-render it.
+`blocked{on}` records an obstacle outside the graph. It is not a status: a
+blocked task is still open. `gated(bundle)` tests for it.
+
+`openDeps(graph, eid, options?)` counts a task's distinct direct dependencies
+that have not settled. A missing entity, or one without `task`, cannot settle
+and stays counted. It does not walk further than the direct links.
+`done(graph, eid, options?)` is true when the task has settled and `openDeps` is
+zero. `dependencies(graph, eid, options?)` lists the dependencies, settled or
+not, and `dependents(graph, eid, options?)` follows the links the other way: the
+tasks that require or contain this one. All four accept `{ relations }` to name
+other relations, and return values over synchronous storage and promises over
+asynchronous storage.
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { edgeDoc, edgeKeywords, edges, link } from '@yaks/edge'
+import {
+  dependencies,
+  dependents,
+  done,
+  gated,
+  openDeps,
+  taskDoc,
+  tasks,
+} from '@yaks/task'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([kernelDoc, edgeDoc, taskDoc], [
+  kernelKeywords,
+  edgeKeywords,
+])
+let g = graph({ storage: ram(vocab), vocab, plugins: [edges(vocab), tasks()] })
+
+await g.apply([
+  { entity: { eid: 'party' }, task: {}, blocked: { on: 'the venue' } },
+  { entity: { eid: 'date' }, task: {}, completed: {} },
+  link('party', 'contains', 'date'),
+])
+
+equal(gated((await g.get(['party']))[0]), true)
+equal(await dependencies(g, 'party'), ['date'])
+equal(await dependents(g, 'date'), ['party'])
+equal(await openDeps(g, 'party'), 0)
+equal(await done(g, 'party'), false) // the party itself has not settled
+equal(await done(g, 'date'), true)
+```
 
 ## Tools
 
-`@yaks/task/tools` exports `runs()`, which supplies implementations for the tool
-declarations in `taskDoc`. A server that loads these tools exposes them through
-CLI or MCP:
+`@yaks/task/tools` exports `runs()`, the implementations of the tools `taskDoc`
+declares. A server that loads them offers each over the CLI and MCP:
 
 ```sh
 yak task new 'Buy the cake' --project P-1 --priority 1
@@ -219,15 +276,37 @@ yak task list '.filed.project=P-1&.filed.priority<3'
 yak task update T-42 done
 ```
 
-| MCP name      | Behavior                                                             |
-| ------------- | -------------------------------------------------------------------- |
-| `task_new`    | Creates one task, an atomic plan, or a chain of steps, with links.   |
-| `task_list`   | Reads matching task bundles; it does not write them.                 |
-| `task_update` | Updates one task or a batch, including body edits and filing fields. |
+| Tool              | Behavior                                                       |
+| ----------------- | -------------------------------------------------------------- |
+| `task_new`        | Creates one task, a plan, or a chain of steps, with its links. |
+| `task_list`       | Reads the tasks a query matches.                               |
+| `task_update`     | Updates one task or several, including body edits and filing.  |
+| `decision_new`    | Asks a decision.                                               |
+| `decision_answer` | Answers a decision.                                            |
+| `decision_record` | Records a decision the caller made itself, already answered.   |
 
-The tool runner commits results from the write tools. `done` adds `completed`
-and removes `cancelled`; `cancelled` does the reverse; `open` removes both.
-Omitted arguments leave existing values unchanged.
+The tool runner applies what a write tool returns. `status` writes marks: `done`
+adds `completed`, `cancelled` adds `cancelled`, `wip` adds `started`, and `open`
+removes all three. An omitted argument leaves the stored value as it was.
+`listing(query, limit)` builds the query `task_list` runs, and `marked` holds
+the marks each status writes. `taskText(title, body)` from `@yaks/task/text`
+makes the `doc` a new task gets: a title over 120 characters is shortened to its
+first sentence and kept whole in the body.
+
+```ts
+import { line } from '@yaks/query'
+import { listing, marked } from '@yaks/task/tools'
+import { taskText } from '@yaks/task/text'
+import { equal } from '@yaks/testing'
+
+equal(listing(), '.task&.task.status=open&*')
+equal(listing('.filed.project=P-1', 5), '.task&.filed.project=P-1&.limit=5&*')
+equal(marked.done, { completed: {}, cancelled: null })
+equal(taskText('Buy the cake'), {
+  title: 'Buy the cake',
+  body: 'Buy the cake',
+})
+```
 
 ### Create a task plan
 
@@ -236,6 +315,31 @@ has a title and can name a local `$id`. `parent` puts a `contains` link from the
 parent to the task; `requires` puts links from the task to its prerequisites.
 Both accept existing ids and local ids from the same call. Top-level fields
 provide defaults that each row can override:
+
+`runs()` turns those arguments into one batch:
+
+```ts
+import { runs } from '@yaks/task/tools'
+import { equal } from '@yaks/testing'
+
+let graph = {} as Parameters<ReturnType<typeof runs>[string]>[1]
+let batch = await runs().task_new({
+  entity: { eid: 'call' },
+  call: {
+    args: {
+      title: 'Take donations',
+      steps: ['Connect Stripe', 'Verify the bank'],
+    },
+  },
+}, graph)
+
+// three tasks, two `contains` links and one `requires` link
+equal(batch.filter((b) => b.task).length, 3)
+equal(batch.filter((b) => b.contains).length, 2)
+equal(batch.filter((b) => b.requires).length, 1)
+```
+
+The arguments of a plan:
 
 ```json
 {
@@ -249,8 +353,7 @@ provide defaults that each row can override:
 ```
 
 The CLI takes the same array with
-`yak task new --project P-1 --tasks
-@tasks.json`. `check: true` (CLI `--check`)
+`yak task new --project P-1 --tasks @tasks.json`. `check: true` (CLI `--check`)
 previews the whole plan. The result includes resolved ids beside the local
 aliases, ready for later calls.
 
@@ -325,9 +428,12 @@ top-level fields, so this `task_update` call closes both tasks:
 { "status": "done", "updates": [{ "task": "T-42" }, { "task": "T-43" }] }
 ```
 
-The CLI form is
-`yak task update --status done --updates
-'[{"task":"T-42"},{"task":"T-43"}]'`.
+The CLI form is:
+
+```sh
+yak task update --status done --updates '[{"task":"T-42"},{"task":"T-43"}]'
+```
+
 For text or arrays kept in a file, the CLI reads `@path` as that argument's
 contents.
 
@@ -350,11 +456,87 @@ separate show, search or tree tool.
 
 ## Decisions
 
-`decision{question, choices, recommended}` is a question on a task. `choices` is
-two to four `{label, description}` values, and `recommended` is a listed label.
-An answer is kernel’s `decided{choice, at, by, via}`: a listed label or custom
-words, stamped as whoever answers. A transactional rule adds `completed` so
-requiring work proceeds. Ordinary approval verdicts do not complete tasks.
+A decision carries `decision{question, choices, recommended}`: two to four
+`{label, description}` choices, and `recommended` is one of the labels. Its
+answer is the `decided{choice, at, by, via}` mark from @yaks/kernel: a listed
+label or the answerer's own words. A [rule](../graph/README.md#rules) in the
+vocabulary then adds `completed`, so work requiring the decision proceeds. A
+`decided` verdict on anything else completes nothing.
+
+The `tasks()` plugin checks every write of a decision, whichever door it comes
+through: an empty answer, a recommendation that is not a label, a repeated
+label, or an answer to a settled decision refuses the batch.
+`answer(eid,
+choice, by?)` builds the answer's bundle.
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { kernel, kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { answer, asked, statusOf, taskDoc, tasks } from '@yaks/task'
+import { equal, throws } from '@yaks/testing'
+
+let vocab = loadVocab([kernelDoc, docDoc, edgeDoc, taskDoc], [
+  kernelKeywords,
+  edgeKeywords,
+])
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [kernel(), edges(vocab), tasks()],
+})
+
+await g.apply([{
+  entity: { eid: 'd1' },
+  task: {},
+  decision: {
+    question: 'Which route?',
+    choices: [
+      { label: 'Train', description: 'Arrive earlier' },
+      { label: 'Bus', description: 'Spend less' },
+    ],
+    recommended: 'Train',
+  },
+}])
+equal(
+  asked(await g.get(['d1'])),
+  '- d1: Which route? "Train" (recommended), "Bus"',
+)
+
+await g.apply(answer('d1', 'Bus'))
+let [route] = await g.get(['d1'])
+equal(statusOf(vocab, route), 'done')
+await throws(() => g.apply(answer('d1', 'Train')), 'already answered')
+```
+
+`asked(rows)` writes waiting decisions as lines of text, and `waiting(person)`
+is the query for the decisions assigned to a person with neither an answer nor a
+cancellation. A choice can present entities through `shows` links:
+`showing(eid)` is the query for a decision's links, and `shown(links)` groups
+what they present by choice label.
+
+```ts
+import { showing, shown, waiting } from '@yaks/task'
+import { equal } from '@yaks/testing'
+
+equal(String(showing('d1')), '.edge.from=d1&.shows')
+equal(
+  String(waiting('dana')),
+  '.decision .filed.assignee=dana !decided !cancelled',
+)
+
+let links = [{
+  entity: { eid: 'l1' },
+  edge: { from: 'd1', to: 'mockup', ord: 0 },
+  shows: { choice: 'Train' },
+}]
+equal(shown(links).get('Train'), ['mockup'])
+```
+
+On the command line:
 
 ```sh
 yak decision new 'Which route?' --choices '[{"label":"Train","description":"Arrive earlier"},{"label":"Bus","description":"Spend less"}]' --recommended Train --assignee <person>
@@ -363,54 +545,68 @@ yak decision answer T-42 'Walk together'
 yak decision answer T-42 Bus --by Jeff
 ```
 
-Every door validates the ask and answer, including partial graph edits. Empty
-answers, invalid recommendations, duplicate labels, and answers to cancelled or
-already answered decisions refuse the transaction. Pass `by` to record a
-person's explicit answer. The caller remains the writer for authorization and
-the journal, while `decided.by` names that person and `decided.via` keeps the
-calling session. `answer(eid, choice, by?)` gives interfaces the answer patch,
-leaving stamps and lifecycle to the graph.
+Pass `by` to record a person's own answer. The caller remains the writer for
+authorization and the journal, while `decided.by` names that person and
+`decided.via` keeps the calling session.
 
-Blocking is derived only from incoming `requires` edges from unfinished work;
-without one, a decision is eventual. `contains` never makes a decision blocking.
-Filing and assignment use the same `filed` fields as other tasks. Nothing sends
-mail as part of asking or answering.
+A decision is **blocking** while unfinished work `requires` it, and **eventual**
+otherwise; a `contains` link does not make it blocking. Filing and assignment
+use the same `filed` fields as other tasks. Nothing sends mail as part of asking
+or answering.
 
-## The board guard
+## Views and the decision form
 
-[@yaks/project](../project) validates saved board queries in a `precondition`
-hook. It rejects unknown properties such as `.task.staus=open` and unsupported
-status values such as `.task.status=complete`. A refusal rolls back the whole
-batch. Writing `task.status` itself does not set status: graph admission drops
-computed properties before that hook runs.
+`@yaks/task/views` exports `views`, a [@yaks/render](../render) registry whose
+`Status` view draws a task's status in a browser or a terminal, and
+`inspectViews()`, which loads the task's page for the inspector
+([@yaks/inspect](../inspect)): where it stands, what it asks, and its comments.
 
-## Integration
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { taskDoc } from '@yaks/task'
+import { views } from '@yaks/task/views'
+import { render } from '@yaks/text'
+import { equal } from '@yaks/testing'
 
-Use [@yaks/edge](../edge) for dependency relations, [@yaks/project](../project)
-for filing and boards, and [@yaks/sql](../sql) or [@yaks/match](../match) for
-status filtering. The task package supplies no database or transport. Its UI is
-a portable [@yaks/render](../render) `Status` view in `@yaks/task/views`, which
-draws the status its marks give in a browser or a terminal alike, and a task's
-page in the inspector (@yaks/inspect): where it stands, what it asks, and the
-comments on it. `DecisionForm` draws a question, choices, recommendation and
-answer controls using the shared UI parts. Its host supplies the graph write
-door, draft desk, reference names and the blocking classification. The web and
-TUI use the same `<eid>.decision.answer` draft place; choosing a listed answer
-keeps an unused custom draft. In the TUI, 1–4 choose, a types a custom answer,
-Enter sends it and Escape leaves its draft.
+let vocab = loadVocab([kernelDoc, taskDoc], [kernelKeywords])
+let shipped = { entity: { eid: 't1' }, task: {}, completed: {} }
+equal(render(views, shipped, 'Status', vocab), 'done')
+```
 
-## Compatibility
+`DecisionForm` from `@yaks/task/form` draws a decision's question, choices,
+recommendation and answer field with [@yaks/ui](../ui). Its host passes the
+bundle, a [draft](../draft) desk, `apply`, how to name a reference and whether
+the decision is blocking. An unsent custom answer waits at `answerPlace(eid)`,
+which the browser and the terminal share. In a terminal, 1–4 choose, `a` types a
+custom answer, Enter sends it and Escape leaves it as a draft.
 
-Pure TypeScript with no platform API imports. It can run on Deno, Node, browsers
-and Cloudflare Workers with suitable storage and package resolution.
+```ts
+import { answerPlace } from '@yaks/task/form'
+import { equal } from '@yaks/testing'
 
-## Interface
+equal(answerPlace('d1'), 'd1.decision.answer')
+```
 
-| Import path        | Exports                                                                                                                                                                                                                                 |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/task`       | `taskDoc`, `tasks`, `settled`, `statusOf`, `statusComps`, `gated`, `openDeps`, `dependencies`, `dependents`, `done`, `answer`; types `Choice`, `Decision`, `DepOpts`; constants `TASK`, `CANCELLED`, `BLOCKED`, `REQUIRES`, `CONTAINS`. |
-| `@yaks/task/vocab` | `taskDoc` and `docs`.                                                                                                                                                                                                                   |
-| `@yaks/task/graph` | `plugins()`, returning the task graph plugin in an array.                                                                                                                                                                               |
-| `@yaks/task/tools` | `runs()`, status patches in `marked`, and the query-building helper `listing()`.                                                                                                                                                        |
-| `@yaks/task/form`  | `DecisionForm`, `answerPlace` for a decision question and its answer.                                                                                                                                                                   |
-| `@yaks/task/views` | `views`: the `Status` renderer, the status read with `statusOf` through the vocabulary the view was chosen by; `inspectViews()`: loads a task's page in the inspector.                                                                  |
+## Limits
+
+This package has no storage and no transport. A query naming an unknown property
+or status (`.task.status=complete`) is refused where [@yaks/project](../project)
+saves a board. Writing `task.status` sets nothing: a computed property is
+dropped. Filing and boards are [@yaks/project](../project); relations are
+[@yaks/edge](../edge); filtering is [@yaks/sql](../sql) or
+[@yaks/match](../match). Nothing sends mail when a decision is asked or
+answered. The code calls no platform API, so it runs on Deno, Node, browsers and
+Cloudflare Workers.
+
+## Exports
+
+| Import path        | Exports                                                                                                                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@yaks/task`       | `taskDoc`, `tasks`, `settled`, `statusOf`, `statusComps`, `gated`, `openDeps`, `dependencies`, `dependents`, `done`, `answer`, `asked`, `waiting`, `showing`, `shown`; types `Choice`, `Decision`, `DepOpts`, `Shown`; constants `TASK`, `CANCELLED`, `BLOCKED`, `REQUIRES`, `CONTAINS`, `DECISION_SETTLED`. |
+| `@yaks/task/vocab` | `taskDoc` and `docs`.                                                                                                                                                                                                                                                                                        |
+| `@yaks/task/graph` | `plugins()`, the task plugin in an array.                                                                                                                                                                                                                                                                    |
+| `@yaks/task/tools` | `runs()`, `marked`, `listing()`.                                                                                                                                                                                                                                                                             |
+| `@yaks/task/text`  | `taskText()`.                                                                                                                                                                                                                                                                                                |
+| `@yaks/task/form`  | `DecisionForm`, `answerPlace`.                                                                                                                                                                                                                                                                               |
+| `@yaks/task/views` | `views`, `inspectViews()`.                                                                                                                                                                                                                                                                                   |
