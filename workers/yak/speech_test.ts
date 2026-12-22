@@ -11,6 +11,7 @@ import { endpoints } from './endpoints.ts'
 import { budget } from '@yaks/platform/meter'
 import { ELEVENLABS } from '@yaks/speech'
 import {
+  CALL_MODELS,
   calls,
   modelOf,
   offered,
@@ -24,6 +25,8 @@ import { connect, grant, integrationEid, need } from '@yaks/connections'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import { ctxOf } from './connections.ts'
+
+let [HAIKU, SONNET, OPUS] = CALL_MODELS
 
 let left = 199.5
 let voices: string[] = []
@@ -407,16 +410,16 @@ test('Google’s voices, Gemini 3.8 Live and its voice models are offered where 
   let c = call(undefined, google)
   equal(c.ways.map((w) => w.model), [
     'gemini-3.8-live',
-    'claude-haiku-5-5',
-    'claude-sonnet-5-5',
-    'claude-opus-5-5',
+    HAIKU,
+    SONNET,
+    OPUS,
   ])
   equal(c.speakers.map((s) => s.model), [
     'gemini-3.8-flash-lite-tts',
     'gemini-3.8-flash-tts',
   ])
   equal(names(offer(undefined, undefined, google).voices), ['Charon', 'Kore'])
-  let s = offer('Kore', 'claude-haiku-5-5', google).setup
+  let s = offer('Kore', HAIKU, google).setup
   equal([s.provider.name, s.hears.name, s.speaker, s.talks], [
     'google',
     'google',
@@ -469,14 +472,14 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
       speaker: 'aura-2',
       pace: 'normal',
       speed: 1.15,
-      model: 'claude-haiku-5-5',
+      model: HAIKU,
       talks: false,
       duplex: false,
       backend: 'operator',
     },
   )
   // A voice the quickest way can't speak keeps its voice, answered the next.
-  equal(of('aura-2-draco-en').model, 'claude-haiku-5-5')
+  equal(of('aura-2-draco-en').model, HAIKU)
   equal(of('marin').model, 'gpt-realtime-2.1-mini')
   equal(of('cedar', 'gpt-realtime-2.1-mini', 'relaxed'), {
     provider: 'openai',
@@ -490,9 +493,9 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
     duplex: false,
     backend: 'operator',
   })
-  equal(of('aura-2-draco-en', 'claude-sonnet-5-5', 'brisk').pace, 'brisk')
+  equal(of('aura-2-draco-en', SONNET, 'brisk').pace, 'brisk')
   equal(of(undefined, undefined, 'gone').pace, 'normal')
-  equal(of('fable', 'claude-sonnet-5-5').talks, false)
+  equal(of('fable', SONNET).talks, false)
   equal(of('fable', 'gpt-realtime-2.1').voice, 'cedar')
   // GPT-Live hears and speaks at once, in the realtime model's voices.
   equal(
@@ -527,9 +530,9 @@ test('an ElevenLabs voice is said by the platform’s ElevenLabs model while ano
     speaker: string,
   ) => ['elevenlabs', jon, 'deepgram', speaker, false]
   // The quickest that keeps the pace, unless the platform picked another.
-  equal(of('claude-haiku-5-5'), said('eleven_flash_v2_5'))
-  equal(of('claude-haiku-5-5', 'eleven_v4'), said('eleven_v4'))
-  equal(of('claude-haiku-5-5', 'aura-2'), said('eleven_flash_v2_5'))
+  equal(of(HAIKU), said('eleven_flash_v2_5'))
+  equal(of(HAIKU, 'eleven_v4'), said('eleven_v4'))
+  equal(of(HAIKU, 'aura-2'), said('eleven_flash_v2_5'))
   // A talking model speaks in its own voice instead.
   equal(of('gpt-live-1'), [
     'openai',
@@ -539,7 +542,7 @@ test('an ElevenLabs voice is said by the platform’s ElevenLabs model while ano
     true,
   ])
   // Nothing picked answers it the quickest way that speaks it.
-  equal(setupOf(all, { voice: jon }).model, 'claude-haiku-5-5')
+  equal(setupOf(all, { voice: jon }).model, HAIKU)
 })
 
 // What the settings page offers, by the names a person reads.
@@ -581,7 +584,7 @@ test('the butler-like voices are offered first, then every one of OpenAI’s, wi
   // provider that says text aloud, none of GPT-Live's own.
   equal(names(offer(undefined, 'gpt-live-1.2').voices).length, 48)
   equal(
-    names(offer(undefined, 'claude-haiku-5-5').voices).includes('Halo'),
+    names(offer(undefined, HAIKU).voices).includes('Halo'),
     false,
   )
   // A voice picked before and not offered is still offered, picked.
@@ -594,7 +597,7 @@ test('the butler-like voices are offered first, then every one of OpenAI’s, wi
   ])
   // ElevenLabs' where it is on and the Operator's own model answers.
   let eleven = { ...bothOn, ELEVENLABS_API_KEY: 'c' }
-  equal(names(offer(undefined, 'claude-haiku-5-5', eleven).voices).slice(-4), [
+  equal(names(offer(undefined, HAIKU, eleven).voices).slice(-4), [
     'George',
     'Daniel',
     'Alice',
@@ -619,15 +622,15 @@ test('each way of answering is its model, the talking ones only where their prov
     'gpt-live-1.2',
     'gpt-live-1.1',
     'gpt-live-1',
-    'claude-haiku-5-5',
-    'claude-sonnet-5-5',
-    'claude-opus-5-5',
+    HAIKU,
+    SONNET,
+    OPUS,
   ])
   let deepgram = call(undefined, onlyDeepgram)
   equal(models(deepgram), [
-    'claude-haiku-5-5',
-    'claude-sonnet-5-5',
-    'claude-opus-5-5',
+    HAIKU,
+    SONNET,
+    OPUS,
   ])
   equal(deepgram.backends.map((b) => b.id), ['operator'])
   equal(call().setup, {
@@ -636,7 +639,7 @@ test('each way of answering is its model, the talking ones only where their prov
     speaker: '',
   })
   equal(call().speakers, [])
-  equal(offer('aura-2-draco-en').setup.model, 'claude-haiku-5-5')
+  equal(offer('aura-2-draco-en').setup.model, HAIKU)
   // One picked that its provider no longer offers here stays, picked.
   equal(models(call('gpt-live-1.1', onlyDeepgram)).at(-1), 'gpt-live-1.1')
 })
@@ -685,8 +688,8 @@ test('a few speeds are offered, Normal until another is picked', () => {
 test('a talking model is picked only with one of its own voices', () => {
   equal(modelOf('gpt-realtime-2.1', 'cedar'), 'gpt-realtime-2.1')
   equal(
-    modelOf('claude-haiku-5-5', 'aura-2-draco-en'),
-    'claude-haiku-5-5',
+    modelOf(HAIKU, 'aura-2-draco-en'),
+    HAIKU,
   )
   assertThrows(
     () => modelOf('gpt-realtime-2.1', 'aura-2-draco-en'),

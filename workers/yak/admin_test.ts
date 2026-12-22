@@ -23,6 +23,7 @@ import type { Env } from './env.ts'
 import { COOKIE, sign } from '@yaks/platform/token'
 import { drawn } from './render/mod.ts'
 import { referralEid } from '@yaks/platform/referral'
+import { CALL_MODELS } from './speech.ts'
 
 let SECRET = 'secret'
 let EMPTY: Census = {
@@ -888,9 +889,9 @@ test("the admin's Calls page picks how every Operator's calls are answered, savi
   assertEquals(form?.getAttribute('data-save'), 'calls')
   assertStringIncludes(html, '_settings')
   assertEquals(picked('voice_model'), [
-    ['claude-haiku-5-5', true],
-    ['claude-sonnet-5-5', false],
-    ['claude-opus-5-5', false],
+    [CALL_MODELS[0], true],
+    [CALL_MODELS[1], false],
+    [CALL_MODELS[2], false],
   ])
   assertEquals(picked('voice_backend'), [['operator', true]])
 })

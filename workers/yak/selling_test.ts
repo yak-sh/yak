@@ -22,7 +22,7 @@ import { added, asked } from './examples/shop/cart.js'
 import { delivered } from '@yaks/stripe/testing'
 import { paymentDoor } from './payment-doors.ts'
 import * as sell from './sell.ts'
-import { callsDoor, platformCalls } from './speech.ts'
+import { CALL_MODELS, callsDoor, platformCalls } from './speech.ts'
 import { BASE } from '@yaks/platform/operator-model'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { packed, type Quote } from '@yaks/host/payments'
@@ -760,7 +760,7 @@ test("how every Operator's calls are answered is an owner's to set, on the base 
   await seeded(env, 'public', scenario.dir)
   let dir = directory({ fetch: (r: Request) => dirPart.fetch(r, env) })
   let cookie = await as(ADA)
-  let sonnet = 'voice_model=claude-sonnet-5-5&voice_backend=operator'
+  let sonnet = `voice_model=${CALL_MODELS[1]}&voice_backend=operator`
   assertEquals((await callsAt(env, answering(cookie, sonnet))).status, 403)
   await seated(env, dir)
   assertEquals(await (await callsAt(env, { headers: { cookie } })).json(), {
@@ -769,13 +769,13 @@ test("how every Operator's calls are answered is an owner's to set, on the base 
     voice_speaker: null,
   })
   assertEquals(await (await callsAt(env, answering(cookie, sonnet))).json(), {
-    voice_model: 'claude-sonnet-5-5',
+    voice_model: CALL_MODELS[1],
     voice_backend: 'operator',
     voice_speaker: null,
   })
   let [base] = await meta(env).query(line`.entity.eid=${BASE}`)
   assertEquals(base.speech, {
-    model: 'claude-sonnet-5-5',
+    model: CALL_MODELS[1],
     backend: 'operator',
   })
   // The base persona is not yet seeded here, so the write makes it.
@@ -787,7 +787,7 @@ test("how every Operator's calls are answered is an owner's to set, on the base 
   let flash = `${sonnet}&voice_speaker=eleven_flash_v2_5`
   assertEquals((await callsAt(env, answering(cookie, flash))).status, 400)
   assertEquals(await platformCalls(env), {
-    voice_model: 'claude-sonnet-5-5',
+    voice_model: CALL_MODELS[1],
     voice_backend: 'operator',
     voice_speaker: null,
   })
