@@ -4,6 +4,74 @@ The feedback tool sends feature requests and bug reports from yak and yaks.app
 to the platform's support team. The hosted workflow opens, reads and extends
 threads in the platform's support store.
 
+## Terms
+
+A **thread** is one support conversation in the platform's support store: the
+sender's opening words and the messages that follow, named by a thread ID. A
+**private receipt** is a string beginning `yak_feedback_` that lets a signed-out
+sender read and add to their own thread.
+
+A page sends two things beside the sender's words. The **trail** is the list of
+recent steps the page recorded, with secrets removed. The **screenshot** is a
+JPEG of the visible page.
+
+A **host** is the program that stores threads and answers the tool: yaks.app, or
+yak's side of the connection to it. It implements **Support**, the interface
+through which the workflow reads and writes threads, checks credentials and
+limits, and words its reply. On yaks.app a space's **Operator** is the agent
+that answers for the space's apps.
+
+## The thread workflow
+
+`submit(support, args)` from `@yaks/feedback/hosted` opens a thread (`text`),
+reads one (`thread`) or adds to one (both). Each host supplies `Support`. This
+one keeps threads in memory:
+
+```ts
+import { equal } from '@yaks/testing'
+import { RECEIPT, submit, type Support } from '@yaks/feedback/hosted'
+
+type Thread = { eid: string; person: string | null; words: string[] }
+let threads = new Map<string, Thread>()
+let support: Support<Thread> = {
+  signedIn: false,
+  login: 'https://yaks.app/login',
+  email: 'help@example.com',
+  receipt: {
+    seal: async (eid) => RECEIPT + eid,
+    open: async (receipt) => receipt.slice(RECEIPT.length),
+  },
+  page: true,
+  read: async (eid) => threads.get(eid) ?? null,
+  opens: async () => false,
+  open: async (words) => {
+    let thread = { eid: 't1', person: null, words: [words] }
+    threads.set(thread.eid, thread)
+    return { thread, where: '' }
+  },
+  add: async (thread, words) => (thread.words.push(words), thread),
+  recent: async () => 0,
+  within: async () => true,
+  answer: (thread, lead, receipt) => ({
+    text: lead,
+    value: { thread: thread.eid, words: thread.words, receipt },
+  }),
+}
+
+let opened = await submit(support, { text: 'The export is missing.' })
+equal(opened.value.receipt, 'yak_feedback_t1')
+
+let added = await submit(support, {
+  thread: opened.value.receipt,
+  text: 'CSV would do.',
+})
+equal(added.value.words, ['The export is missing.', 'CSV would do.'])
+```
+
+A signed-in sender can add `SAYS` replies an hour. `args.reply` and
+`args.complete` answer as the app, through `Support.respond`. Refusals are
+`CallError`s from @yaks/tools.
+
 The tool returns a thread ID and link as soon as it saves the message. In a
 signed-in session, a support reply arrives with the next tool result after the
 reply is ready. This works for the hosted connector and local yak. Use the
@@ -59,3 +127,111 @@ thread.
    the opening thread and its JPEG in private storage. Check thread access
    before returning the picture. Use `@yaks/feedback/routing` to notify the
    app's Operator and check the responder's role.
+
+## Receiving a page's report
+
+`receive(req, host)` from `@yaks/feedback/page` answers the page's `POST`. It
+checks the trail and screenshot against the bounds in `@yaks/feedback/limits`
+(`context`), then calls `submit`. The host is handed `capture()`, which returns
+the new thread's `eid`, the `page` to keep on it and the screenshot's `bytes`.
+`screenshot(path, objects)` serves a stored screenshot once the host has checked
+access to its thread.
+
+```ts
+import { equal, throws } from '@yaks/testing'
+import { context, screenshot } from '@yaks/feedback/page'
+
+let jpeg = 'data:image/jpeg;base64,/9j/2v/Z'
+let kept = context({ trail: ['press: Save'], screenshot: jpeg })
+equal(kept.page, {
+  trail: ['press: Save'],
+  screenshot: `/support/${kept.eid}/screenshot.jpg`,
+})
+equal(kept.bytes?.length, 6)
+
+await throws(
+  () => context({ screenshot: 'data:image/png;base64,AAAA' }),
+  'Remove the screenshot',
+)
+
+let none = await screenshot(undefined, { get: async () => new Uint8Array() })
+equal(none.status, 404)
+```
+
+## Capturing the page
+
+`capture(doc, api)` from `@yaks/feedback/capture` returns the trail and, where
+the page can draw itself, the screenshot. It loads the painter from the app's
+mount, so a page whose painter fails still returns its trail:
+
+```ts
+import { equal } from '@yaks/testing'
+import { capture } from '@yaks/feedback/capture'
+
+let doc = {
+  baseURI: 'https://example.org/list/',
+  location: { pathname: '/list/items' },
+  defaultView: {
+    [Symbol.for('yaks.report-context')]: () => [
+      { category: 'press', message: 'Save' },
+    ],
+  },
+} as unknown as Document
+
+let shot = await capture(doc, '/list/', async () => ({
+  pageImage: async () => null,
+}))
+equal(shot, { trail: ['press: Save', 'page: /list/items'] })
+```
+
+`@yaks/feedback/page-image` is that painter. `@yaks/feedback/svg-image` draws
+the same view through SVG, for a page with no origin of its own.
+
+## Routing to an app's team
+
+`@yaks/feedback/routing` decides who a thread on an app's page reaches. `notice`
+is the message sent to the app's Operator for each visitor message, `appAnswer`
+the prompt for a first reply, `canAnswer` whether a person may answer as the app
+(an owner of its space), and `pageLines` what a responder sees beside the
+sender's words.
+
+```ts
+import { equal } from '@yaks/testing'
+import { canAnswer, notice } from '@yaks/feedback/routing'
+
+let thread = {
+  eid: 't1',
+  app: 'menu',
+  space: 'cafe',
+  page: { trail: [] },
+  words: 'The soup is listed twice.',
+  messages: [],
+}
+equal(notice(thread, 't1', 'https://yaks.app/t/t1'), {
+  app: 'menu',
+  space: 'cafe',
+  key: 'feedback|t1',
+  words:
+    '[Visitor feedback](https://yaks.app/t/t1)\n\nThe soup is listed twice.',
+})
+equal(await canAnswer(thread, 'ada', async () => 'owner'), true)
+equal(await canAnswer(thread, 'bo', async () => 'member'), false)
+```
+
+A thread with no page context is the platform's own, and `notice` returns `null`
+for it.
+
+## Which app a session is on
+
+`@yaks/feedback/session` keeps the last app each MCP session opened, so a report
+sent through the tool can name it:
+
+```ts
+import { equal } from '@yaks/testing'
+import { following, followsApp } from '@yaks/feedback/session'
+
+equal(followsApp('app_deploy'), true)
+let held = following({}, 's1', { space: 'cafe', app: 'menu', at: 1 }, 100)
+held = following(held, 's1', { space: 'cafe', app: 'old', at: 0 }, 100)
+equal(held.s1.app, 'menu')
+```
