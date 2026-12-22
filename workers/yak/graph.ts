@@ -1915,15 +1915,29 @@ export class Store extends Durable {
   // branch adds to them (`#branchWords`), so a draft's new component or
   // property has its table and column beside main's, which main neither
   // speaks nor writes.
+  //
+  // Kept on the object while main's words and the branches' stay the same:
+  // since the listing reader checks this fit on every read (`#plain`), working
+  // it out again parsed each branch's declaration, widened them and asked the
+  // isolate's shape cache, whose few entries the isolate's other stores evict,
+  // so the shape's print was rendered again too. printbound's store spent
+  // 150-300 ms of CPU on each one-row read, and a page's dozen reads at once
+  // queued past the gateway's deadline (bug 9e9b3e3e, 2026-12-21 16:10 UTC).
+  #fittedHeld?: { said: string; shape: Shape }
   #fitted(shape: Shape): Shape {
     if (storeKind(this.#name() ?? '') != 'app') return shape
-    let said = this.#slots.branches()
-    if (!said.length) return shape
-    return this.#shape(JSON.stringify(widened(
+    let branches = this.#slots.branches()
+    if (!branches.length) return shape
+    let said = [shape.key, this.#get('vocab') ?? '{}', ...branches].join('\n')
+    let held = this.#fittedHeld
+    if (held?.said === said) return held.shape
+    let fitted = this.#shape(JSON.stringify(widened(
       appDoc(this.#get('vocab') ?? '{}'),
-      said.map((text) => appDoc(text)),
+      branches.map((text) => appDoc(text)),
       (name) => shape.vocab.def(name),
     )))
+    this.#fittedHeld = { said, shape: fitted }
+    return fitted
   }
 
   #fit(shape: Shape): string {
