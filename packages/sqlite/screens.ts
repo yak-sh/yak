@@ -27,6 +27,7 @@ import {
 } from '@yaks/sql'
 import { storedOnly, tablesOf } from '@yaks/sql/query'
 import { minted } from '@yaks/graph/mint'
+import { tableVersion } from './versions.ts'
 import { follows, newest, wrote } from './written.ts'
 
 /** How many screens' ids a connection holds, the longest unasked let go. */
@@ -37,6 +38,7 @@ export let SCREENS = 16
 let BLOBS = 'blob_text'
 
 type Held = { schema: number; at: number; ids: Set<number> }
+type Compiled = { schema: number; shapes: string; selection: Selection }
 
 /** The component tables a screen tells an entity by, where they hold only the
  * entity's own rows; undefined for one that reads anything else: another
@@ -90,6 +92,29 @@ export let owned = (
  * memory (@yaks/sql `Selection.held`) where the file's log can keep them. */
 export let screens = (driver: Driver, vocab: Vocab, derived?: Derived) => {
   let kept = new Map<string, Held>()
+  // Each screen as it was compiled, good while the schema and the archetypes
+  // it names stand. Compiling the box's screen of a person's words asks the
+  // substring index how many texts hold each needle, 35-72 ms a search.
+  let compiled = new Map<string, Compiled>()
+  let standing = (
+    key: string,
+    schema: number,
+    compile: () => Selection | null,
+  ): Selection | null => {
+    let shapes = tableVersion(driver, 'archetype')
+    let was = compiled.get(key)
+    compiled.delete(key)
+    let selection = was && was.schema == schema && was.shapes === shapes
+      ? was.selection
+      : compile()
+    if (selection && shapes !== undefined) {
+      compiled.set(key, { schema, shapes, selection })
+      if (compiled.size > SCREENS) {
+        compiled.delete(compiled.keys().next().value!)
+      }
+    }
+    return selection
+  }
   // What `was` admits now, as `selection` tells it.
   let followed = (was: Held, selection: Selection) => {
     let moved = wrote(driver, was.at)
@@ -113,7 +138,7 @@ export let screens = (driver: Driver, vocab: Vocab, derived?: Derived) => {
     if (!tables || !follows(driver, tables)) return compile()
     let schema = revision(driver, 'schema')
     let at = newest(driver)
-    let selection = compile()
+    let selection = standing(key, schema, compile)
     if (!selection) return null
     let held = (most = Infinity): ReadonlySet<number> | null => {
       let was = kept.get(key)

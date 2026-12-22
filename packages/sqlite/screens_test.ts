@@ -18,7 +18,7 @@ import { storage } from './mod.ts'
 import { storage as reading } from './read-store.ts'
 import { open } from './db.ts'
 import { open as openRead } from './read-db.ts'
-import { owned } from './screens.ts'
+import { owned, screens } from './screens.ts'
 import { newest, WRITTEN } from './written.ts'
 
 let comp = (properties = {}) => ({
@@ -140,4 +140,24 @@ test('a gap the log has pruned past is read whole', () => {
     where: lt(col('seq'), lit(last)),
   })
   equal(held(), fresh())
+})
+
+test('a screen is compiled again only once a shape it could name is new', () => {
+  let compiles = 0
+  let ask = screens(b, vocab)
+  let asked = () =>
+    ids(
+      ask(line, parse(line), () => {
+        compiles++
+        return reader.screen(line, {})
+      })!.held!()!,
+    )
+  equal(asked(), fresh())
+  let first = compiles
+  write([note(mint(), ada)])
+  equal(asked(), fresh())
+  equal(compiles, first)
+  write([note(mint(), bob, { memo: {} })])
+  equal(asked(), fresh())
+  equal(compiles, first + 1)
 })
