@@ -154,3 +154,40 @@ test('highlighting a preview keeps its ticket out of the answer', async () => {
   equal(answer.text?.includes('abc.def'), false)
   equal(doc.querySelector('[data-yak-highlight] h2')?.textContent, 'Watching')
 })
+
+test('the person’s one conversation takes over the screen a send from another page handed it', () => {
+  let doc = view()
+  let tab = new Map()
+  Object.defineProperty(doc, 'defaultView', {
+    value: {
+      sessionStorage: {
+        getItem: tab.get.bind(tab),
+        setItem: tab.set.bind(tab),
+        removeItem: tab.delete.bind(tab),
+      },
+    },
+  })
+  let form = new FormData()
+  let stop = new AbortController()
+  try {
+    handoffScreen(doc, at, form)
+    let socket = new Socket()
+    // It opens under its own id, not the send's request.
+    operatorScreen(
+      doc,
+      at,
+      mint(),
+      stop.signal,
+      () => socket as unknown as WebSocket,
+      true,
+    )
+    socket.dispatchEvent(new Event('open'))
+    equal(
+      offered(socket.sent[0])?.screen,
+      JSON.parse(String(form.get('context'))).screen.id,
+    )
+    equal(tab.size, 0)
+  } finally {
+    stop.abort()
+  }
+})

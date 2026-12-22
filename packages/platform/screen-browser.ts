@@ -71,11 +71,11 @@ let remember = (doc: Document, at: string, request: string, id: string) => {
   } catch { /* The summary still travels when tab storage is disabled. */ }
 }
 
-let resume = (doc: Document, at: string, request: string) => {
+let resume = (doc: Document, at: string, request: string, joined: boolean) => {
   try {
     let tab = doc.defaultView!.sessionStorage
     let last = JSON.parse(tab.getItem(handoffKey) ?? 'null')
-    if (last?.at == at && last.request == request) {
+    if (last?.at == at && (joined || last.request == request)) {
       tab.removeItem(handoffKey)
       return screenId(last.id)
     }
@@ -83,15 +83,19 @@ let resume = (doc: Document, at: string, request: string) => {
 }
 
 /** The tab graph multiplexes subscriptions across stores. Screen requests
- * return directly from this Operator's store, only after a send or call. */
+ * return directly from this Operator's store, only after a send or call.
+ * A send from another page joins the person's one conversation, which opens
+ * at the space's address under its own id, never the send's request:
+ * `joined` says this page shows it, and takes over that send's screen. */
 export let operatorScreen = (
   doc: Document,
   at: string,
   request: string,
   signal: AbortSignal,
   open?: (address: string, protocols: string[]) => WebSocket,
+  joined = false,
 ) => {
-  let previous = resume(doc, at, request)
+  let previous = resume(doc, at, request, joined)
   let id = previous ?? crypto.randomUUID()
   let lent = lending(
     (call) => {

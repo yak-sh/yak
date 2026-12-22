@@ -3291,7 +3291,9 @@ let failedSend = 'The message could not be sent. Your draft is kept. Try again.'
 // While its socket cannot reach the store, the page says the draft is kept.
 let page = pageDrafts('${space.eid}', '${who.person}')
 let store = operatorAt(location.origin + '${at}', signal)
-let screen = operatorScreen(document, '${at}', open, signal)
+// The person's one conversation takes over the screen of a send from another
+// page, which it joined under its own id rather than the send's request.
+let screen = operatorScreen(document, '${at}', open, signal, undefined, Boolean(root) && open == root)
 let unheard = keptOffline(page.connected, () => boxed, { wait: WAIT })
 // A draft sent with the words it holds is spent by the same request that
 // takes the words in.
