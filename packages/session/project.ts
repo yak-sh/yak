@@ -332,6 +332,9 @@ export let project = (
         text: typeof input == 'string' ? input : input.text,
       }, (typeof input == 'string' ? undefined : input.from) ?? source(b)))
     } else if (kind == 'output') {
+      // The ending of an empty reply (./react.ts) is for people: the model
+      // said nothing.
+      if (b.notice && b.failed) return
       if (opts.anchor && comp(b, 'output')?.source == opts.anchor) return
       out.push(
         message(

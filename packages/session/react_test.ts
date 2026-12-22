@@ -7,7 +7,7 @@ import { seedIdentities } from './testing.ts'
 // parent's visible history; failed provider asks stop;
 // and the same steps run themselves as `session_run`.
 
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { graph, identityEid } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
@@ -321,7 +321,7 @@ test('a reply with nothing in it is kept as the ending of the turn', async () =>
 
 test('words said while an empty reply was on its way are still answered', async () => {
   let g = world()
-  let { model } = scripted([says('r2', 'done')])
+  let { model, asked } = scripted([says('r2', 'done')])
   let late: Model = async (req) => {
     late = model
     await appendEntry(g, ids.s, 'and then?')
@@ -329,6 +329,7 @@ test('words said while an empty reply was on its way are still answered', async 
   }
   let deps = { model: (req: Request) => late(req), tools: [], mint }
   assertEquals(await rest(g, ids.s, deps), 'settled')
+  assert(!JSON.stringify(asked[0].items).includes('ended without an answer'))
 })
 
 test('a background turn uses the brief and its own inputs, then direct chat can read the transcript', async () => {
