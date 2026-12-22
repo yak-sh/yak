@@ -71,6 +71,10 @@ export type Deploy = {
   first?: string
   last?: string
   live: number
+  // The commit the version's latest deployment names. A commit that changes
+  // nothing the kernel runs deploys the serving version again under its own
+  // message, so this can be newer than the commit the version was made from.
+  deployed?: string
   prior?: number
   boundary: string[]
   refusal?: string
@@ -234,6 +238,10 @@ export let deploysIn = (
       }
       : log.find((c) => Date.parse(c.at) <= Date.parse(v.metadata.created_on))
     let served = deploymentsFor(v.id, history)
+    let last = served.at(-1)
+    let deployed = last?.annotations?.['workers/triggered_by'] == 'rollback'
+      ? undefined
+      : shaIn(last?.annotations?.['workers/message'])
     return {
       id: v.id,
       created: v.metadata.created_on,
@@ -242,7 +250,8 @@ export let deploysIn = (
       ...copied(v) && { copy: true },
       marks: null,
       first: served[0]?.created_on,
-      last: served.at(-1)?.created_on,
+      last: last?.created_on,
+      ...deployed && { deployed },
       live: latest?.versions.find((s) => s.version_id == v.id)?.percentage ?? 0,
       prior: history.at(-2)?.versions.find((s) =>
         s.version_id == v.id
@@ -324,6 +333,9 @@ export let table = (
           r.commit?.subject ?? '(commit unknown)'
         }`,
     )
+    if (r.deployed && r.commit && !r.deployed.startsWith(r.commit.sha)) {
+      lines.push(`  ── deployed again, unchanged, as ${r.deployed.slice(0, 8)}`)
+    }
     if (r.boundary.length) {
       let before = Date.parse(r.first!) == first
         ? ' (at or before the first retained deployment)'
@@ -345,9 +357,11 @@ export let table = (
 
 /** Wait, in one call, until the version the gateway serves carries a commit
  * (`carries` its sha), where a caller would otherwise poll this report by
- * hand and pay for each look. The history is read again only when the
- * gateway serves a version it does not list; an unreachable gateway is
- * asked again at the next look. `live` is false once `until` passes. */
+ * hand and pay for each look. The commit is the one the version's latest
+ * deployment names, else the one it was made from. The history is read again
+ * at each later look, since a deploy can name a new commit over the version
+ * already serving; an unreachable gateway is asked again at the next look.
+ * `live` is false once `until` passes. */
 export let servedWith = async (o: {
   history: () => Promise<Deploy[]>
   observe: () => Promise<Gateway>
@@ -361,7 +375,7 @@ export let servedWith = async (o: {
 > => {
   let { now = Date.now, every = 20_000 } = o
   let rows = await o.history()
-  for (;;) {
+  for (let first = true;; first = false) {
     let observed = await o.observe().catch((error: unknown) => {
       if (error instanceof GatewayUnavailable) return error
       throw error
@@ -369,9 +383,12 @@ export let servedWith = async (o: {
     let kernel = observed instanceof GatewayUnavailable
       ? undefined
       : observed.kernel
-    if (kernel && !rows.some((r) => r.id == kernel)) rows = await o.history()
-    let served = rows.find((r) => r.id == kernel)?.commit
-    if (served && await o.carries(served.sha)) {
+    if (kernel && !(first && rows.some((r) => r.id == kernel))) {
+      rows = await o.history()
+    }
+    let row = rows.find((r) => r.id == kernel)
+    let served = row?.deployed ?? row?.commit?.sha
+    if (served && await o.carries(served)) {
       return { rows, observed, live: true }
     }
     if (now() + every > o.until) return { rows, observed, live: false }

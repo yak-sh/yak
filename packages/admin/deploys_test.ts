@@ -529,3 +529,39 @@ test('live waits in one call until the served version carries the commit', async
   assertEquals([got.live, reads, waited], [true, 2, 20])
   assertEquals((await run(25)).live, false)
 })
+
+// A commit that changes only what an object host runs deploys the serving
+// kernel version again, and only that deployment names it.
+test('a commit deployed over an unchanged kernel version is live', async () => {
+  let named = (n: number, id: string, by = 'deployment'): Deployment => ({
+    ...deployment(n, id),
+    annotations: {
+      'workers/message': `${commit(n).sha} change ${n}`,
+      'workers/triggered_by': by,
+    },
+  })
+  let made = [version(1, `${commit(1).sha} change 1`)]
+  let run = (...histories: Deployment[][]) => {
+    let waited = 0
+    return servedWith({
+      history: () =>
+        Promise.resolve(
+          deploysIn(
+            made,
+            histories.length > 1 ? histories.shift()! : histories[0],
+            [commit(1), commit(2)],
+          ),
+        ),
+      observe: () => Promise.resolve({ kernel: 'v1', front: 'f', at: at(9) }),
+      carries: (sha) => Promise.resolve(sha == commit(2).sha),
+      wait: (ms) => Promise.resolve(void (waited += ms)),
+      until: 30,
+      now: () => waited,
+      every: 10,
+    })
+  }
+  let before = [named(1, 'v1')]
+  assertEquals((await run(before, [...before, named(2, 'v1')])).live, true)
+  assertEquals((await run(before)).live, false)
+  assertEquals((await run([...before, named(2, 'v1', 'rollback')])).live, false)
+})
