@@ -11,9 +11,6 @@ preview_urls = false
 [version_metadata]
 binding = "VERSION_METADATA"
 
-[observability]
-redact_query_string = true
-
 [observability.logs]
 enabled = true
 invocation_logs = true

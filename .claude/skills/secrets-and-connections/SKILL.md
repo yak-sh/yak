@@ -437,8 +437,9 @@ A call the Worker made to an outside service is an event of its own. A filter
 on `url.full` (`includes` the service's host and path), with no `datasets`
 parameter, returns them, each with its address at `source.url.full` and its
 status at `source.http.response.status_code`; with `datasets:
-['cloudflare-workers']` only the invocations come back. Every platform
-Worker's config sets `redact_query_string`, which Cloudflare documents as
+['cloudflare-workers']` only the invocations come back. Each platform
+Worker's config but the frozen executor's (workers/model) sets
+`redact_query_string`, which Cloudflare documents as
 removing query strings from request URLs in logs and traces. Whether an
 outbound call's span is covered is unchecked, so print only the parameters you
 name.

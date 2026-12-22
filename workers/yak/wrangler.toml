@@ -82,8 +82,10 @@ region = "aws:us-east-2"
 # request: Nov 5–24, 2026, that was some 57M events (T-3094).
 #
 # `redact_query_string` keeps URLs' query strings out of logs and traces,
-# here and in every platform Worker's config: a query carries what a person
-# searched, an email address, a phone number or a sign-in ticket. Text our own
+# here and in each platform Worker's config but the executor's: a query carries
+# what a person searched, an email address, a phone number or a sign-in ticket.
+# The executor's published release is frozen, config included
+# (../model/wrangler.ts `fingerprint`), so its next release name takes the line. Text our own
 # code logs about a request is masked for the same reason (@yaks/query
 # `maskPath`). Paths are kept as sent, draft link codes (`/<app>/~<code>/`)
 # and calendar feed tokens among them: no setting hides a path, and only this
