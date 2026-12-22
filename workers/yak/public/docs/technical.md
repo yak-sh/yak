@@ -86,7 +86,9 @@ to the OAuth resource metadata. `https://yaks.app/mcp?auth=required` has the
 same behavior. For clients that support mixed authentication,
 `https://yaks.app/mcp?auth=mixed` also serves the signed-out tools: the guide,
 gallery and public app reads. Protected calls still require sign-in. An existing
-bearer token works at all three URLs.
+bearer token works at every one of these URLs. Claude's connector directory
+lists `https://yaks.app/mcp/claude`, which requires sign-in and starts no image,
+video or audio model.
 
 Authentication uses OAuth with dynamic client registration and Client ID
 Metadata Documents (CIMD). Accounts have no password; yaks.app emails a

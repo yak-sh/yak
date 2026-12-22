@@ -22,6 +22,7 @@ import { knocks } from '@yaks/git/address'
 import { type Level, writes } from '@yaks/member/words'
 import { upgrading } from './app-outbound.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
+import { connectorPath } from './listings.ts'
 import { fill, letter } from './monogram.ts'
 import { PLATFORM, REACH, RESERVED, ROOT, SLUG } from './names.ts'
 import type { LogoSize } from './space-logo.ts'
@@ -1269,7 +1270,7 @@ export let guarded = (req: Request): boolean => {
   let { method } = req, path = new URL(req.url).pathname
   return (method != 'GET' && method != 'HEAD' && method != 'OPTIONS' &&
     path != OAUTH.token && path != OAUTH.register) ||
-    path == '/mcp' || /^(?:\/[^/]+)?\/api\//.test(path) || upgrading(req)
+    connectorPath(path) || /^(?:\/[^/]+)?\/api\//.test(path) || upgrading(req)
 }
 
 // The browser's own word for the page that asked, against the hostname it
@@ -1483,7 +1484,7 @@ export let previewWaiting = (req: Request, preparing = false): Response => {
 
 /** The connector and app or platform API doors answer failures as JSON. */
 export let jsonDoor = (path: string) =>
-  path == '/mcp' || /^(?:\/[^/]+)?\/api\//.test(path)
+  connectorPath(path) || /^(?:\/[^/]+)?\/api\//.test(path)
 
 /** A request waiting for a response reached its deadline. */
 export let timedOut = (req: Request): Response => {

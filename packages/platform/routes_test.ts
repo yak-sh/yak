@@ -272,6 +272,7 @@ test('guarded: every write, and the graph doors, not the pages', () => {
     ['GET', '/recipes/api', false],
     ['GET', '/recipes/apiary/x', false],
     ['GET', '/recipes/photo.png', false],
+    ['GET', '/mcp/claude', true],
     ['GET', '/mcpx', false],
     // Every socket, wherever it is aimed (T-704): the Operator's, under
     // `/manage`, among them.

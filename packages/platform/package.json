@@ -253,6 +253,7 @@
     "./app-subs": "./app-subs.ts",
     "./app-storage": "./app-storage.ts",
     "./listing": "./listing.ts",
+    "./listings": "./listings.ts",
     "./instrument": "./instrument.ts",
     "./notices-vocab": "./notices-vocab.ts",
     "./schema": "./schema.ts",

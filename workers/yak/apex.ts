@@ -1,3 +1,4 @@
+import { connectorPath } from '@yaks/platform/listings'
 import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
 import { AGENT_APPROVAL } from '@yaks/platform/agent-token'
 import { toolsOf } from './declaration.ts'
@@ -400,7 +401,7 @@ export let answer = async (req: Request, env: Env, path: string) => {
   if (path == '/api/funnel') {
     return (await import('./admin.ts')).funnelDoor(req, env)
   }
-  if (path == '/mcp' || path.startsWith('/api/')) {
+  if (connectorPath(path) || path.startsWith('/api/')) {
     return bound(env.MCP, mcp, env).fetch(req)
   }
   // The one static token OpenAI's apps directory fetches to verify the domain.

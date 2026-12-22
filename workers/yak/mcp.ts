@@ -67,7 +67,11 @@ import { copyOf } from './directory-copy.ts'
 // plus the tools anon.ts permits over a graph with nobody in it. Its full
 // roster keeps each tool's securitySchemes, so clients can offer sign-in at
 // the first protected call. `?auth=required` remains the default's alias for
-// existing connectors. All three addresses share one resource and OAuth flow.
+// existing connectors. These three share one resource and OAuth flow.
+//
+// `/mcp/claude` is the address Claude's directory lists, the same door with
+// its own resource metadata, whose calls start no image, video or audio model
+// (@yaks/platform/listings).
 import {
   type Exchange,
   type Invocation,
@@ -93,7 +97,8 @@ import { instructions, pageFor } from './guide.ts'
 import { asking, type Caller, challenge, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
 import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
-import { agentCalled, withholdsOf } from '@yaks/platform/agents'
+import { agentCalled } from '@yaks/platform/agents'
+import { connectorPath, withholdsOf } from '@yaks/platform/listings'
 import {
   type Activity,
   activity,
@@ -1074,7 +1079,7 @@ let answered = async (
   let url = new URL(req.url)
   if (url.pathname == CANARY && req.method == 'POST') return canary(req, env)
   if (url.pathname == '/api/app') return appAddress.fetch(req, env)
-  if (url.pathname != '/mcp') {
+  if (!connectorPath(url.pathname)) {
     return json(404, { error: { code: 'not_found' } })
   }
   if (req.method != 'POST' && req.method != 'GET') {
@@ -1185,7 +1190,7 @@ let answered = async (
   let instrument = auth &&
     await instrumentOf(session, auth.person, env.SESSION_SECRET)
   let agent = auth && auth.via != 'session' ? agentOf(auth, session) : undefined
-  let withholds = agent && withholdsOf(agent)
+  let withholds = withholdsOf(url.pathname)
   let who = auth
     ? {
       ...auth,

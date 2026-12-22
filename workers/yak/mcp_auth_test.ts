@@ -751,6 +751,18 @@ test('discovery requires sign-in unless auth=mixed', async () => {
     assertMatch(prm.resource, /\/mcp$/)
     assertEquals(prm.authorization_servers.length, 1)
 
+    // A directory listing's address is a resource of its own: its challenge
+    // leads to metadata naming exactly the URL connected to.
+    let listed = await k.at('yaks.app', '/mcp/claude', hello())
+    assertEquals(listed.status, 401)
+    let [, at] = /resource_metadata="([^"]+)"/.exec(
+      listed.headers.get('www-authenticate') ?? '',
+    )!
+    await listed.body?.cancel()
+    let own = await (await k.at('yaks.app', new URL(at).pathname)).json()
+    assertMatch(own.resource, /\/mcp\/claude$/)
+    assertEquals(own.authorization_servers, prm.authorization_servers)
+
     // Step 4, the authorization server's own document: every endpoint the
     // host has to be handed, and the two things it checks before it starts —
     // that S256 is offered, and that it can name itself without a secret,
@@ -809,6 +821,7 @@ test('discovery requires sign-in unless auth=mixed', async () => {
     let strict = await tools('/mcp?auth=required')
     assertEquals(strict, await tools('/mcp'))
     assertEquals(strict, await tools('/mcp?auth=mixed'))
+    assertEquals(strict, await tools('/mcp/claude'))
     assert(strict.includes('app_new'), 'the whole list, not the public one')
     assert(strict.length > 1)
   } finally {

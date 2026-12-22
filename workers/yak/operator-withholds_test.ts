@@ -1,10 +1,10 @@
-// What an outside agent withholds (@yaks/platform/agents `withholdsOf`) holds
+// What a directory listing withholds (@yaks/platform/listings `withholdsOf`) holds
 // for the Operator work it asks for, and for what that work leaves behind.
 import { equal, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import type { Item, Request } from '@yaks/model'
-import { withholdsOf } from '@yaks/platform/agents'
+import { withholdsOf } from '@yaks/platform/listings'
 import { agentEid } from '@yaks/platform/instrument'
 import { platform } from './directory-rows-probe.ts'
 import { seated } from './build-door.ts'
@@ -34,7 +34,7 @@ let service = operatorService(p.env, { person, space: eid, role: 'owner' }, {
     return Promise.resolve({ id: mint(), model: req.model, items, cost: 0 })
   }),
 })
-let withholds = withholdsOf('Claude')
+let withholds = withholdsOf('/mcp/claude')
 let talk = async (prompt: string, by: { withholds?: typeof withholds }) => {
   await (await service.binding.get(eid).fetch(
     new globalThis.Request('https://builder/operator/talk', {
