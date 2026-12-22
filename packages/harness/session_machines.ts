@@ -5,7 +5,7 @@ import { Refused } from '@yaks/graph/errors'
 import { CallError } from '@yaks/tools/errors'
 import type { Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { type Machine, settle } from '@yaks/machine'
+import type { Machine } from '@yaks/machine'
 import { targetFor, unlent, type Workspaces } from '@yaks/machine/targets'
 import type { ChildLimits } from '@yaks/session'
 import { isAbsolute, relative, resolve } from 'node:path/posix'
@@ -162,44 +162,36 @@ export let machines = (
     cwd: async (session) => (await lent(session)).cwd,
     // Resource disposal is explicit, never a consequence of transcript state.
     release: async () => {},
-    files: async function* (session, paths) {
-      let loan = await lent(session)
+    files: async function* (session, paths, max) {
+      let { machine, root, cwd } = await lent(session)
+      if (!machine.readBytes) {
+        throw new Refused('This workspace reads no file bytes')
+      }
       for (let path of paths) {
-        let target = resolve(loan.cwd, path)
-        let scoped = relative(loan.root, target)
-        if (
-          !scoped || scoped == '..' || scoped.startsWith('../') ||
-          isAbsolute(scoped)
-        ) {
-          throw new CallError(
+        let target = resolve(cwd, path)
+        let outside = () =>
+          new CallError(
             'path',
             'Workspace file is outside its export root: ' + path,
           )
+        let within = (root: string, path: string) => {
+          let scoped = relative(root, path)
+          return scoped && scoped != '..' && !scoped.startsWith('../') &&
+              !isAbsolute(scoped)
+            ? scoped
+            : undefined
         }
-        let quote = (path: string) => "'" + path.replaceAll("'", "'\\''") + "'"
-        // Resolve links on the target before reading, not on the graph host.
-        let id = await loan.machine.start(
-          `set -eu; root=$(cd -- ${
-            quote(loan.root)
-          } && pwd -P); file=$(realpath -e -- ${
-            quote(target)
-          }); if [ "$root" != / ]; then case "$file" in "$root"/*) ;; *) exit 1;; esac; fi; test -f "$file"; base64 -- "$file"`,
-          loan.cwd,
-        )
-        let proc = await settle(loan.machine, id)
-        if (!proc) throw new Error('Workspace export lost its process')
-        if (proc.exit?.code != 0) {
-          throw new Error(
-            'Workspace export failed: ' +
-              (await loan.machine.tail(id, 40)).join('\n'),
-          )
+        let scoped = within(root, target)
+        if (!scoped) throw outside()
+        // Links are resolved on the target's filesystem, not the graph host's.
+        let [top, file] = await machine.stat([root, target])
+        if (file.kind != 'file' || top.kind != 'directory') {
+          throw new CallError('path', 'No file to export at ' + path)
         }
-        let binary = atob(
-          (await loan.machine.tail(id, Number.MAX_SAFE_INTEGER)).join(''),
-        )
+        if (!within(top.canonical, file.canonical)) throw outside()
         yield {
           path: scoped,
-          bytes: Uint8Array.from(binary, (c) => c.charCodeAt(0)),
+          bytes: await machine.readBytes(file.canonical, max),
         }
       }
     },
@@ -211,6 +203,10 @@ export type SessionMachines = {
   cwd: (session: string) => Promise<string | undefined>
   homeAt: typeof homeAt
   release: (session: string) => Promise<void>
-  files: (session: string, paths: string[]) => AsyncIterable<WorkspaceFile>
+  files: (
+    session: string,
+    paths: string[],
+    max: number,
+  ) => AsyncIterable<WorkspaceFile>
   limits: ChildLimits
 }

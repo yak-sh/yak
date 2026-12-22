@@ -8,7 +8,7 @@ import { command as processCommand } from '@yaks/process/command'
 import { resolve } from 'node:path/posix'
 import { derivedEid } from '@yaks/graph/identity'
 import { CallError } from '@yaks/tools/errors'
-import type { Proc, Stat, Workspace } from '@yaks/machine'
+import { type Proc, type Stat, tooBig, type Workspace } from '@yaks/machine'
 import type {
   SandboxConnection,
   SandboxProvider,
@@ -412,6 +412,15 @@ export let sandboxProvider = (
             await rpc<string>(ref, { op: 'read', path: guestPath(path) }),
           ),
         ),
+      readBytes: async (path, max) => {
+        let said = await rpc<string | { size: number }>(ref, {
+          op: 'read',
+          path: guestPath(path),
+          max,
+        })
+        if (typeof said != 'string') throw tooBig(path, said.size, max)
+        return Uint8Array.fromBase64(said)
+      },
       stat: (paths) =>
         paths.length
           ? rpc<Stat[]>(ref, { op: 'stat', paths: paths.map(guestPath) })

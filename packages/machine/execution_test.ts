@@ -7,6 +7,7 @@ import { kernelDoc } from '@yaks/kernel'
 import { processDoc } from '@yaks/process'
 import { machineDoc } from './vocab.ts'
 import { executionWorkspace } from './execution.ts'
+import { CallError } from '@yaks/tools/errors'
 import { localConnector } from './connectors.ts'
 import { recordedWorkspace } from './recorded.ts'
 import { workspaceEffects } from './effects.ts'
@@ -195,4 +196,30 @@ await Deno.remove(receipts, { recursive: true })
 test('a command output reads from any byte on, as it was printed', () => {
   equal(read, [bytes, bytes.subarray(3), new Uint8Array()])
   equal(unknown, new Uint8Array())
+})
+
+let held = await Deno.makeTempDir()
+// Well past the 256 KiB a command's output keeps.
+let screenshot = Uint8Array.from({ length: 700_000 }, (_, i) => i % 251)
+await Deno.writeFile(held + '/shot.png', screenshot)
+let reader = executionWorkspace(g, await localConnector().connect('local://'), {
+  workspace,
+  root: held,
+  receipts: held + '/receipts',
+})
+let whole = await reader.readBytes!('shot.png', screenshot.length)
+let refused = await throws(
+  () => reader.readBytes!('shot.png', 1000),
+) as Error
+await Deno.remove(held, { recursive: true })
+
+test('a file past the command output cap is read whole', () => {
+  equal(whole, screenshot)
+})
+
+test('a file over the limit is refused with its size and the fix', () => {
+  ok(refused instanceof CallError)
+  ok(refused.message.includes('700000 bytes'))
+  ok(refused.message.includes('1000 byte limit'))
+  ok(refused.message.includes('scale an image down'))
 })

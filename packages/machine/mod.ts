@@ -9,7 +9,14 @@ export type Machine = import('./workspace.ts').Workspace
 
 export * from './comp.ts'
 
-export { follow, settle, shellStat } from './workspace.ts'
+export {
+  follow,
+  quote,
+  settle,
+  shellStat,
+  tooBig,
+  unbase64,
+} from './workspace.ts'
 export type {
   ComputerConnector,
   ComputerTransport,

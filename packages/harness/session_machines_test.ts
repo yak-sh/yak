@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
@@ -132,4 +132,37 @@ test('prompt children share a workspace and resolve command directories without 
     workspace: 'tree',
     cwd: '/repo/sub',
   })
+})
+
+let exporting = machines(g, undefined, undefined, {
+  connect: () =>
+    Promise.resolve({
+      start: () => Promise.resolve(''),
+      look: () => Promise.resolve(null),
+      tail: () => Promise.resolve([]),
+      kill: async () => {},
+      read: () => Promise.resolve(''),
+      // `out` is a link to a file outside the workspace's root
+      stat: (paths) =>
+        Promise.resolve(paths.map((path) => ({
+          kind: path == '/first' ? 'directory' as const : 'file' as const,
+          canonical: path.endsWith('/out') ? '/private/key' : path,
+        }))),
+      readBytes: (path) => Promise.resolve(new TextEncoder().encode(path)),
+      write: () => Promise.resolve(),
+    }),
+})
+
+test('a file export reads inside the workspace root, links followed', async () => {
+  let paths = async (path: string) => {
+    let got: string[] = []
+    for await (let file of exporting.files('session', [path], 100)) {
+      got.push(new TextDecoder().decode(file.bytes))
+    }
+    return got
+  }
+  await sessionHome(g, 'session', 'first')
+  equal(await paths('shot.png'), ['/first/shot.png'])
+  await throws(() => paths('out'), 'outside its export root')
+  await throws(() => paths('/tmp/shot.png'), 'outside its export root')
 })

@@ -1,6 +1,7 @@
 // File-and-command targets are independent of computer connection and sandbox
 // provisioning. A connector only reaches an explicitly selected computer.
 import { sleep as nap } from '@yaks/fp'
+import { CallError } from '@yaks/tools/errors'
 import type { Proc } from './mod.ts'
 
 /** Commands and files in one filesystem; durable ids are process entity ids. */
@@ -24,6 +25,9 @@ export type Workspace = {
   /** asks it to end */
   kill(id: string, signal: 'SIGTERM' | 'SIGKILL'): Promise<void>
   read(path: string): Promise<string>
+  /** a file's bytes, whole; one over `max` bytes is refused (`tooBig`)
+   * before it is read. Never through a command, whose output is capped. */
+  readBytes?: (path: string, max: number) => Promise<Uint8Array>
   /** what each path names, its links followed, in the order asked; a read,
    * answered without starting a command */
   stat(paths: string[]): Promise<Stat[]>
@@ -41,6 +45,15 @@ export type Workspace = {
 export type Stat =
   | { kind: 'missing' | 'dangling' }
   | { kind: 'file' | 'directory' | 'other'; canonical: string }
+
+/** The refusal of a file too big to read, with its size and what to do. */
+export let tooBig = (path: string, size: number, max: number): CallError =>
+  new CallError(
+    'size',
+    `${path} is ${size} bytes, over the ${max} byte limit. Send a smaller ` +
+      'file: scale an image down or save it as JPEG; compress or split ' +
+      'anything else.',
+  )
 
 /** Bytes from base64, whitespace and all. */
 export let unbase64 = (text: string): Uint8Array =>

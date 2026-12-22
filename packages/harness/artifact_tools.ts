@@ -4,6 +4,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { type Item, type Model, modelReads } from '@yaks/model'
 import { type Tool, ToolError } from '@yaks/session'
+import { CallError } from '@yaks/tools/errors'
 import { artifactBytes, type Blobs, mediaTypeOf, sizeOf } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import { attachedTo } from '@yaks/blob/attachment'
@@ -60,7 +61,11 @@ export let artifactTools = (
   opts: {
     artifacts?: Blobs
     machines?: {
-      files(session: string, paths: string[]): AsyncIterable<WorkspaceFile>
+      files(
+        session: string,
+        paths: string[],
+        max: number,
+      ): AsyncIterable<WorkspaceFile>
     }
   } = {},
 ): Tool[] => [
@@ -85,25 +90,21 @@ export let artifactTools = (
       }
       let bytes: Uint8Array | undefined
       try {
-        for await (let file of opts.machines.files(ctx.session, [path])) {
+        for await (let file of opts.machines.files(ctx.session, [path], MAX)) {
           if (bytes) throw new ToolError('artifact', 'Expected one file')
-          if (file.bytes.length > MAX) {
-            throw new ToolError('artifact', 'Expected a file up to 20 MiB')
-          }
           bytes = file.bytes
         }
       } catch (error) {
-        if (error instanceof ToolError) throw error
+        if (error instanceof CallError) throw error
         throw new ToolError(
           'artifact',
-          'Cannot export file from session machine',
+          `Cannot export ${path} from session machine: ${
+            error instanceof Error ? error.message : error
+          }`,
         )
       }
       if (!bytes) {
-        throw new ToolError(
-          'artifact',
-          'Cannot export file from session machine',
-        )
+        throw new ToolError('artifact', `No file exported for ${path}`)
       }
       let artifact = await artifactStore(opts.artifacts)(
         bytes,

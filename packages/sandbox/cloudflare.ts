@@ -3,7 +3,13 @@
 // Grants, accounts and billing are not container concerns.
 import { type Clock, sleep, system } from '@yaks/fp'
 import { type Bundle, type Comp, identityEid } from '@yaks/graph'
-import { shellStat, type Workspace } from '@yaks/machine'
+import {
+  quote,
+  shellStat,
+  tooBig,
+  unbase64,
+  type Workspace,
+} from '@yaks/machine'
 import type {
   SandboxFile,
   SandboxProvider,
@@ -616,6 +622,14 @@ let workspaceOf = (box: Box): Workspace => ({
     }
   },
   read: async (path) => (await box.readFile(path)).content,
+  readBytes: async (path, max) => {
+    let size = Number(
+      await checked(box, `cd ${CWD} && stat -L -c %s -- ${quote(path)}`),
+    )
+    if (size > max) throw tooBig(path, size, max)
+    let { content } = await box.readFile(path, { encoding: 'base64' })
+    return unbase64(content)
+  },
   stat: shellStat((script) => checked(box, `cd ${CWD} || exit 1\n${script}`)),
   write: (path, content) => writeFile(box, path, content),
   writeBytes: (path, bytes) => writeFile(box, path, base64(bytes), 'base64'),

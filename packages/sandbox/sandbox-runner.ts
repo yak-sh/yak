@@ -134,6 +134,13 @@ for q in json.loads(p):
     said.append({'kind': kind, 'canonical': os.path.realpath(q)})
 sys.stdout.write(json.dumps(said))'''
 
+# A file of at most as many bytes as stdin says: ok and its bytes, or its size.
+SIZED = '''size = os.path.getsize(p)
+if size > int(sys.stdin.read()):
+    print(size)
+else:
+    sys.stdout.buffer.write(b"ok\\\\n" + open(p, "rb").read())'''
+
 def handle(request):
     op = request['op']
     if op == 'hello':
@@ -191,6 +198,12 @@ def handle(request):
                 except ProcessLookupError:
                     pass
         return None
+    if op == 'read' and 'max' in request:
+        said = run_file(SIZED, request['path'], str(request['max']).encode())
+        head, _, body = said.partition(b'\\n')
+        if head != b'ok':
+            return {'size': int(head)}
+        return base64.b64encode(body).decode()
     if op in ('read', 'export'):
         code = 'sys.stdout.buffer.write(open(p, "rb").read())'
         if op == 'export':

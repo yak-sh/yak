@@ -10,6 +10,7 @@ import {
   decode,
   quote,
   shellStat,
+  tooBig,
   unbase64,
   type Workspace,
   type WorkspaceTarget,
@@ -286,6 +287,26 @@ fi`)
         throw new Error('Invalid workspace file response')
       }
       return decode(answer.slice(3))
+    },
+    readBytes: async (path, max) => {
+      let answer = await transport.execute(
+        `file=${
+          quote(fileAt(root, path))
+        }; if test -f "$file" && test -r "$file"; then size=$(stat -L -c %s -- "$file"); if test "$size" -gt ${max}; then printf 'size\\n%s' "$size"; else printf 'ok\\n'; base64 < "$file"; fi; else printf 'path\\n'; fi`,
+      )
+      if (answer.startsWith('size\n')) {
+        throw tooBig(path, Number(answer.slice(5)), max)
+      }
+      if (answer.startsWith('path\n')) {
+        throw new CallError(
+          'path',
+          'File is not a readable regular file: ' + path,
+        )
+      }
+      if (!answer.startsWith('ok\n')) {
+        throw new Error('Invalid workspace file response')
+      }
+      return unbase64(answer.slice(3))
     },
     stat: (paths) =>
       shellStat(transport.execute)(paths.map((path) => fileAt(root, path))),

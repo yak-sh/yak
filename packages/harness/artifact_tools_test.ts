@@ -303,7 +303,7 @@ test('vision admission rejects unsupported files and changed artifact revisions'
   }
 })
 
-test('machine file export preserves arbitrary binary bytes and refuses oversize before storage', async () => {
+test('machine file export preserves arbitrary binary bytes', async () => {
   let h = await harness()
   let blobs = memoryBlobs()
   let puts = 0
@@ -337,12 +337,6 @@ test('machine file export preserves arbitrary binary bytes and refuses oversize 
     assertEquals(await artifactBytes(blobs, result), binary)
     assertEquals(result.media_type, 'application/octet-stream')
     assertEquals(puts, 1)
-    source = new Uint8Array(20 * 1024 * 1024 + 1)
-    await assertRejects(
-      async () => await tool.run({ path: 'too-big' }, ctx),
-      Error,
-      'up to 20 MiB',
-    )
     assertEquals(puts, 1)
     assertEquals((await h.g.read('.artifact')).length, 1)
   } finally {
