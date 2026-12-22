@@ -239,6 +239,20 @@ test('a hard limit says nothing until a call still running has answered', async 
   assertEquals([asked.length, (await knocks(w)).length], [1, 1])
 })
 
+test('a limit raised after it was reached holds the tree to the new amount', async () => {
+  let w = await world(quiet)
+  let set = alerting(w)
+  await set({ limit: '$2' })
+  await w.g.apply([cost('a', 'root', 3)], { trusted: true })
+  await checkSpend(w.g, 'a')
+  await set({ limit: '$5' })
+  await checkSpend(w.g, 'a')
+  assertEquals((await knocks(w)).length, 1)
+  await w.g.apply([cost('b', 'root', 3)], { trusted: true })
+  await checkSpend(w.g, 'b')
+  assertEquals((await knocks(w)).length, 2)
+})
+
 test('spawn takes the same settings as session alert', async () => {
   let w = await world(quiet)
   await w.g.apply([{
