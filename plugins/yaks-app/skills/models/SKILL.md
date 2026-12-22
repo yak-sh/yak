@@ -114,7 +114,7 @@ on the same entry sets what the model is sent:
         entity: { eid: '$said' },
         entry: { session: smith },
         content: { body: 'A stranger walks up to the forge.' },
-        using: { model: 'astra' },
+        using: { model: 'luna' },
         sending: {
           instructions: 'You are the village smith: gruff, kind, brief.',
         },
@@ -322,7 +322,7 @@ its answer becomes `built` rows:
       entity: { eid: '$summaries' },
       doc: { title: 'Summaries' },
       content: { body: 'Summarize $body.' },
-      using: { model: 'astra' },
+      using: { model: 'luna' },
       builder: {
         query: '$note .note, doc.body=$body',
         to: modelToolEid(),
