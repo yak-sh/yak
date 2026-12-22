@@ -84,7 +84,16 @@ import { INTERNAL } from './mail-config.ts'
 import { type Actor, type Bundle, token } from '@yaks/graph'
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { asset } from './sheets.ts'
-import { Button, Card, Form, Notice, Search, Toolbar } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  Form,
+  Notice,
+  Search,
+  State,
+  Toolbar,
+} from '@yaks/ui/parts'
+import { buyWords, offerLd, priceTag } from '@yaks/platform/price'
 import { markup } from './html.ts'
 import { GALLERY } from './seo.ts'
 import { drawn, head } from './shell.ts'
@@ -597,9 +606,11 @@ export let pictureOf = async (env: Env, space: Space, app: App) =>
 
 // ---- the page ----------------------------------------------------------
 
-// The app's name and picture open it too. Get a copy posts to the install page.
-export let card = (a: Shown) =>
-  h(
+// The app's name and picture open it too. Get a copy posts to the install
+// page, which sells one where the app has a price.
+export let card = (a: Shown) => {
+  let price = a.app.published?.price ?? null
+  return h(
     Card,
     {
       as: 'li',
@@ -616,7 +627,11 @@ export let card = (a: Shown) =>
             method: 'post',
             action: `/install?name=${encodeURIComponent(a.name)}`,
           },
-          h(Card.Action, { type: 'submit' }, 'Get a copy'),
+          h(
+            Card.Action,
+            { type: 'submit' },
+            price ? buyWords(price) : 'Get a copy',
+          ),
         ),
         h(
           Card.Action,
@@ -652,9 +667,11 @@ export let card = (a: Shown) =>
           height: 384,
         }),
     ),
+    price ? h(State, null, priceTag(price)) : null,
     a.about ? h(Card.Sub, null, a.about) : null,
     a.reputation ? reputationOf(a.reputation) : null,
   )
+}
 
 // The card a gallery page stands on: its heading, what it says, and what
 // follows from it.
@@ -677,7 +694,8 @@ let back = () =>
   )
 
 // The gallery itself. The JSON-LD is the same list said for a machine — an
-// ItemList of SoftwareApplications, which is what each of these is.
+// ItemList of SoftwareApplications, which is what each of these is, each
+// offered at its price.
 export let page = (all: Shown[], env: Host = {}) =>
   drawn(
     `${head(env, GALLERY.title, GALLERY.description, `${siteUrl(env, PATH)}`)}
@@ -705,6 +723,7 @@ ${
               url: a.at,
               applicationCategory: 'WebApplication',
               operatingSystem: 'Web browser',
+              offers: offerLd(a.app.published?.price ?? null),
             },
           })),
         },

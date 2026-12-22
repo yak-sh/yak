@@ -100,7 +100,8 @@ test('a copy is said to be free beside its button, unless its maker priced it', 
   }
   assertEquals(
     await said({ published: priced }),
-    'Your copy is yours: its own address, its own data, and the people you choose.',
+    'Your copy is yours: its own address, its own data, and the people you choose. ' +
+      'Paid once, it brings every update its maker publishes.',
   )
 })
 
@@ -141,4 +142,24 @@ test('a name nothing is published under, or a deeper path, is not found', async 
   assertEquals((await visit([offer()], '/apps/recipes/x')).status, 404)
   assertEquals((await visit([], '/apps/recipes')).status, 404)
   assertEquals((await visit([offer()], '/apps/recipes', 'POST')).status, 405)
+})
+
+test("a priced app's page says its price and sells the copy at the install door", async () => {
+  let priced = (cents: number, interval: 'month' | null) =>
+    offer({ published: { ...app().published!, price: { cents, interval } } })
+  let { document } = parseHTML((await visit([priced(4000, null)])).html)
+  assertEquals(
+    document.querySelector('.Listing .State')!.textContent,
+    '$40 once',
+  )
+  let buy = document.querySelector('form .Button')!
+  assertEquals(buy.textContent, 'Buy for $40')
+  assertEquals(
+    buy.closest('form')!.getAttribute('action'),
+    '/install?name=recipes',
+  )
+  assertStringIncludes(document.body.textContent!, 'Paid once')
+  let monthly = (await visit([priced(500, 'month')])).html
+  assertStringIncludes(monthly, 'Subscribe for $5 per month')
+  assertStringIncludes(monthly, 'keeps running with all its data')
 })

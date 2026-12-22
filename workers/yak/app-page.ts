@@ -1,5 +1,6 @@
 // Each published app's own page on yaks.app (T-131911, D-131886 item 21):
 // what it is, who made it, a way to open it and a way to make your own copy,
+// which a priced app sells (D-464, @yaks/platform/price),
 // at https://yaks.app/apps/<name> (gallery.ts `pageAt`), where <name> is the platform-wide name it
 // is published under (tools.ts app_publish), the one `app_install` takes.
 //
@@ -22,7 +23,8 @@ import { openable, pictureOf, reputing, type Shown, shown } from './gallery.ts'
 import { PAGE, pageAt, publisherAt } from '@yaks/platform/routes'
 import { reputationOf } from './gallery-row.ts'
 import { createElement as h, type ReactNode } from 'react'
-import { Button, Card, Form } from '@yaks/ui/parts'
+import { Button, Card, Form, State } from '@yaks/ui/parts'
+import { bought, buyWords, priceTag } from '@yaks/platform/price'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
 import { appReferralLink } from '@yaks/platform/app-referral'
 import { at as installAt } from './install.ts'
@@ -35,6 +37,7 @@ export let page = (a: Shown, env: Host = {}) => {
   let opened = openable(a, env)
   let listed = !!a.app.gallery?.listedAt
   let shot = a.shot && (reads(mode(a.app.access), null) || listed) ? a.shot : ''
+  let price = a.app.published?.price ?? null
   let small = (...said: ReactNode[]) =>
     h('p', { className: 'Note Note-small' }, ...said)
   return drawn(
@@ -75,6 +78,7 @@ export let page = (a: Shown, env: Host = {}) => {
             : spaceHost(env, a.space.slug),
         ),
         a.reputation ? reputationOf(a.reputation) : null,
+        price ? h(State, null, priceTag(price)) : null,
         shot
           ? h(
             'a',
@@ -104,15 +108,20 @@ export let page = (a: Shown, env: Host = {}) => {
               method: 'post',
               action: installAt(a.name),
             },
-            h(Button, { type: 'submit' }, 'Make your own copy'),
+            h(
+              Button,
+              { type: 'submit' },
+              price ? buyWords(price) : 'Make your own copy',
+            ),
           ),
         ),
         // What a copy costs, beside the button, in the sign-in page's words
         // (signin-pages.ts `copying`): nothing, unless its maker priced it.
         small(
           `Your copy is ${
-            a.app.published?.price ? 'yours' : 'free'
+            price ? 'yours' : 'free'
           }: its own address, its own data, and the people you choose.`,
+          price ? ` ${bought(price)}` : '',
         ),
       ),
       h(
