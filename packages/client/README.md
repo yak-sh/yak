@@ -458,6 +458,9 @@ Give an entity the mark in the write that makes it. Adding it to an entity the
 server already holds stops this page syncing it, and leaves the server's copy as
 it was.
 
+The kept rows are back once `ready` resolves. A patch to one made before then
+has to name `local: {}` again.
+
 ### Where it is stored
 
 In environments with IndexedDB, `idb()` is the default local `Vault`. Its
