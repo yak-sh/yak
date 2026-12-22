@@ -188,8 +188,8 @@ export let imageContext = async (
       items.set(entry.entity.eid, [{
         kind: 'user',
         from: 'the system',
-        text:
-          `${label}, which is not shown here: it is no longer in the graph.`,
+        text: `${label}. It was there when you viewed it and has been ` +
+          `deleted since, so it is not shown again here.`,
       }])
       continue
     }
