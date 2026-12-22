@@ -45,26 +45,41 @@ import {
 let str = (v: unknown) => v == null ? '' : String(v)
 let comp = (b: Bundle, name: string) => b[name] as Comp | undefined
 
-/** Run a command in a directory and return its stdout; a failure throws with
- * its stderr. */
-let run = async (cmd: string, args: string[], cwd: string) => {
+/** A command run in a directory: whether it succeeded and what it printed.
+ * Where a sync starts `git` and `deno doc`, so a caller can stand in for
+ * both. */
+export type Run = (
+  cmd: string,
+  args: string[],
+  cwd: string,
+) => Promise<{ ok: boolean; out: string; err: string }>
+
+let command: Run = async (cmd, args, cwd) => {
   let out = await processCommand(cmd, {
     args,
     cwd,
+    env: { NO_COLOR: '1' },
     stdout: 'piped',
     stderr: 'piped',
   }).output()
-  let err = new TextDecoder().decode(out.stderr)
-  if (!out.success) throw new Error(`${cmd} ${args[0]}: ${err.trim()}`)
-  return new TextDecoder().decode(out.stdout)
+  let text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+  return { ok: out.success, out: text(out.stdout), err: text(out.stderr) }
+}
+
+// What a command printed; a failure throws with its stderr.
+let printed = async (run: Run, cmd: string, args: string[], cwd: string) => {
+  let { ok, out, err } = await run(cmd, args, cwd)
+  if (!ok) throw new Error(`${cmd} ${args[0]}: ${err.trim()}`)
+  return out
 }
 
 /** The checkout `cwd` is in: its root, and its repository's common Git
  * directory, both canonical. */
 export let checkout = async (
   cwd: string,
+  run: Run = command,
 ): Promise<{ root: string; common: string }> => {
-  let [top, git] = (await run('git', [
+  let [top, git] = (await printed(run, 'git', [
     'rev-parse',
     '--path-format=absolute',
     '--show-toplevel',
@@ -89,23 +104,18 @@ export let covered = (path: string): boolean =>
 export let exported = async (
   root: string,
   paths: string[],
+  run: Run = command,
 ): Promise<{ nodes: Record<string, DocNode>; refused: string[] }> => {
   let refused: string[] = []
   let left = paths.filter(isCode)
   while (left.length) {
-    let out = await processCommand('deno', {
-      args: ['doc', '--json', '-q', ...left],
-      cwd: root,
-      env: { NO_COLOR: '1' },
-      stdout: 'piped',
-      stderr: 'piped',
-    }).output()
-    if (out.success) {
-      let json = JSON.parse(new TextDecoder().decode(out.stdout))
+    let out = await run('deno', ['doc', '--json', '-q', ...left], root)
+    if (out.ok) {
+      let json = JSON.parse(out.out)
       return { nodes: json.nodes ?? {}, refused }
     }
     // deno doc names the module it could not resolve from as a file URL.
-    let err = new TextDecoder().decode(out.stderr)
+    let err = out.err
     let bad = [...err.matchAll(/from 'file:\/\/([^']+)'/g)]
       .map((m) => m[1].slice(root.length + 1))
       .find((p) => left.includes(p))
@@ -135,9 +145,10 @@ let BATCH = 1000
 export let codeMirror = async (
   g: Graph,
   cwd: string,
-  opts: { full?: boolean; actor?: Actor | null } = {},
+  opts: { full?: boolean; actor?: Actor | null; run?: Run } = {},
 ): Promise<{ binding: Binding; said: Read; root: string }> => {
-  let { root, common } = await checkout(cwd)
+  let run = opts.run ?? command
+  let { root, common } = await checkout(cwd, run)
   let derive = identities(g.vocab)
   // The id a component's declared identity gives these values; a graph whose
   // vocabulary declares no such identity cannot hold a codebase.
@@ -162,7 +173,8 @@ export let codeMirror = async (
 
   // Regular files only: a symlink's blob is the path it points at, and a
   // submodule is somebody else's tree.
-  let tracked = (await run('git', ['ls-files', '-s', '-z'], root)).split('\0')
+  let tracked = (await printed(run, 'git', ['ls-files', '-s', '-z'], root))
+    .split('\0')
     .filter((l) => /^100/.test(l)).map((l) => l.slice(l.indexOf('\t') + 1))
     .filter(covered)
   let isTracked = new Set(tracked)
@@ -191,7 +203,7 @@ export let codeMirror = async (
   let read = async (paths: string[], gone: string[]) => {
     let here = paths.filter((p) => !gone.includes(p))
     let mods = new Set([...paths.map(moduleOf)])
-    let { nodes, refused } = await exported(root, here)
+    let { nodes, refused } = await exported(root, here, run)
     said.refused = refused
     let bundles: Bundle[] = []
     let later: Bundle[] = []

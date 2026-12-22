@@ -11,13 +11,13 @@ import { argsOf, who } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { sync } from '@yaks/mirror'
 import { CallError } from '@yaks/tools/errors'
-import { codeMirror } from './sync.ts'
+import { codeMirror, type Run } from './sync.ts'
 
 /** Sync the checkout at `cwd` into `g`, and say what it did in one line. */
 export let codeSync = async (
   g: Graph,
   cwd: string | undefined,
-  opts: { full?: boolean; actor?: Actor | null } = {},
+  opts: { full?: boolean; actor?: Actor | null; run?: Run } = {},
 ): Promise<string> => {
   if (!cwd) {
     throw new CallError(

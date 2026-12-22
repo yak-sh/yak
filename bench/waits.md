@@ -38,6 +38,21 @@ release have separate figures. Each operation checks populated output or its
 committed effect; a successful empty answer is not a stand-in for a write or a
 populated list.
 
+The other operation suites run one process each: no listener, no child process,
+no request that leaves. A `connector/` figure is an MCP request answered by the
+host's own HTTP handler, so it has no socket in it; a `runner/` figure is a tool
+no connector offers, run by the host's tool runner, so it has no `yak` start in
+it (`person-commands` and `operation-commands` time that). `handler/` and
+`host/` figures call the code behind a command with its far side stood in for.
+Each figure is the median CPU of a few calls after three untimed ones, and each
+call's answer or saved row is checked outside the timing.
+
+| Suite                  | Figures                                                                                                                                                                                                                                                           | What stands in                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `operation-records`    | search; design new/decide; effect retry/drop; memory source/around/target/thread/session; connection need/list; mail show/reply/send/check; persona sync and its check; visualize anatomy/activity; vector check; builder build/supply/choose; cites check/verify | Mail goes to the stash; a build is planned only  |
+| `operation-sessions`   | session list/peek/wait/brief/check/spawn/stop/new/send/cache/listen; model list                                                                                                                                                                                   | A model that answers at once; a canned catalogue |
+| `operation-boundaries` | code sync; admin fee; serve ready; land; restart                                                                                                                                                                                                                  | Canned `git`, `deno doc`, `systemctl`, yaks.app  |
+
 `hook-waits` measures the SessionStart, SubagentStart, SessionEnd and
 PostToolUse HTTP handlers in process, without a listener or child process. These
 figures exclude shell/curl transport and are checked against the older
@@ -48,7 +63,7 @@ hook leaves that work pending. UserPromptSubmit remains measured by
 `person-commands`. There is no installed Stop or PreCompact hook to time.
 
 ```sh
-deno run -A bench/run.ts accept operation-commands
+deno run -A bench/run.ts accept operation-records
 deno run -A bench/run.ts check hook-waits
 ```
 
@@ -56,45 +71,26 @@ These suites each have a half-hour monitor entry. The hourly shell dispatch
 reads `HOURLY` from `monitor.ts`, so adding a suite there also schedules it
 rather than leaving a second hard-coded list behind.
 
-### Registered doors still outside these fixtures
+### What these figures are not
 
-`inventory(config?)` in `operation-commands.ts` lists declared tools, CLI doors,
-HTTP-eligible declarations and measured operation names without opening a graph.
-The configured box has 96 CLI doors (including `trace`) and 82 declared tools.
-HTTP tools/list is also checked by collection; declaration is not visibility.
+- `land`, `restart` and `code sync` time the box's deciding and graph writes,
+  never Git, a push, `deno doc` or a unit starting. Each `land` and `restart`
+  figure is 100 decisions.
+- `cites check` and `cites verify` are of cited records; a cited file also asks
+  Git.
+- `admin fee` stands for the account lookup and request the admin tools share.
+  The other admin tools are not timed.
+- `serve ready` composes a host and answers one request with modules already
+  loaded and no page: not a process or a script bundle starting.
+- A model, a catalogue, mail delivery, OAuth, payment and deployment take as
+  long as their service does; none is called.
+
+[operation-inventory.ts](operation-inventory.ts) lists the declared tools and
+which have a figure, without opening a graph:
 
 ```sh
-deno eval 'import { inventory } from "./bench/operation-commands.ts"; import { read } from "./packages/cli/config.ts"; console.log(JSON.stringify(await inventory(read(Deno.env.get("HOME") + "/.yak/yak.json")), null, 2))'
+deno run -A bench/operation-inventory.ts ~/.yak/yak.json
 ```
-
-## Isolated lifecycle acceptance
-
-The lifecycle suites bank best-of-three runs, three round medians per run, three
-samples per round, with tolerance zero. All are registered in `SUITES` and
-`HOURLY`, under the persistent scheduler's 25-minute window. The installed cron
-invokes that lane every 30 minutes; a collection that fails twice running
-reports a failure. Existing baseline, budget and floor records are not raised or
-reaccepted.
-
-### Explicit dependencies, not successful local coverage
-
-- The seventeen external admin doors require the appropriate administrator
-  account and service availability; no admin credential or live mutation is
-  used.
-- Real OpenAI catalogue authentication, provider generation and remote session
-  completion require an independently authorized provider run. The local model
-  and catalogue fixtures prove local handling only.
-- Managed process-transport session spawn/stop/wait require exclusively owned
-  managed runs; native fixture sessions do not stand in for those runs. No
-  existing managed run is reaped. MCP conversation start/send are separate
-  variants, not the CLI-only session new/send declarations.
-- OAuth completion, SMTP delivery, upstream pushes, deployment/payment and
-  provider builder execution depend on external credentials/services/authorized
-  spending. Local planning, stash mail and retained artifacts do not prove them.
-- Successful MCP code-sync/land/file-citation verification depend on a genuine
-  checkout-bound runner capability. Current production HTTP doors refuse them.
-- Live owner-service handover and live owner-graph mutation are deliberately not
-  executed; private lifecycle readiness is measured instead.
 
 ## Boundaries and exclusions
 
@@ -111,6 +107,5 @@ limit by measuring the code beside the code its baseline was banked at
 ([README](README.md#the-monitor)). A check is bounded at ten minutes, so a hang
 cannot hide later suites; a run past that cap tells nothing and reports nothing.
 
-The registered-door gaps above, external provider latency and remote Cloudflare
-timings remain outside these isolated fixture measurements. Platform management
-coverage is described by its own suite; CLI results do not stand in for it.
+External provider latency and remote Cloudflare timings remain outside these
+fixture measurements. CLI results do not stand in for platform coverage.

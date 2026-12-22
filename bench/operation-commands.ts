@@ -9,8 +9,6 @@ import { sessionEnv } from '@yaks/session'
 import { compose } from '../packages/cli/host.ts'
 import { read } from '../packages/cli/config.ts'
 import { starter } from '../packages/cli/init.ts'
-import { declarations } from '../packages/cli/declarations.ts'
-import type { Config } from '../packages/cli/config.ts'
 import { initialize, rpc } from '../packages/cli/rpc.ts'
 import { settled } from './settled.ts'
 import { runtimeCache } from './runtime.ts'
@@ -18,6 +16,7 @@ import { selected } from './selected.ts'
 import { cliAnswer, fault } from './operation-answer.ts'
 export { fault } from './operation-answer.ts'
 import {
+  OPERATION_TASKS,
   PERSON,
   PERSONA,
   populate,
@@ -29,7 +28,7 @@ import {
 let root = new URL('../', import.meta.url).pathname
 let decode = new TextDecoder()
 let id = (n: number) => `b66dbec0-632c-4fe8-a5ed-${String(n).padStart(12, '0')}`
-export let OPERATION_TASKS = 2000
+export { OPERATION_TASKS }
 
 /** Names are deliberately separate across process and HTTP boundaries. */
 export let OPERATION_FAMILIES = [
@@ -56,71 +55,6 @@ export let OPERATION_FAMILIES = [
 export let OPERATION_COMMANDS = ['cli', 'connector'].flatMap((door) =>
   OPERATION_FAMILIES.map((family) => `${door}/${family}`)
 )
-
-/** Full discovered command inventory, including unmeasured doors. This is a
- * report, not a claim that one measured family covers every registered door.
- * Pass the host's actual config to audit plugins beyond this fixture. */
-export let inventory = async (
-  config: Config = {
-    ...starter(PERSON),
-    plugins: [...starter(PERSON).plugins!, '@yaks/sqlite'],
-  },
-) => {
-  let said = await declarations(config, true)
-  let { TOOLS } = await import('../packages/cli/main.ts')
-  let toolNames = said.tools.map((tool) => tool.name).sort()
-  let measured = new Set(
-    OPERATION_FAMILIES.map((f) => f.replaceAll('-', '_')),
-  )
-  measured.add('task_list')
-  measured.add('graph_query')
-  measured.add('graph_show')
-  measured.add('graph_apply')
-  measured.add('builder_build')
-  for (
-    let name of [
-      'model_list',
-      'vector_check',
-      'serve',
-      'session_list',
-      'session_new',
-      'session_peek',
-      'session_send',
-      'session_spawn',
-      'session_stop',
-      'session_wait',
-      'session_home',
-    ]
-  ) measured.add(name)
-  let httpTools = said.tools.filter((t) =>
-    !t.surfaces || t.surfaces.includes('mcp')
-  ).map((t) => t.name)
-  let controls = said.controls.flatMap(({ value }) =>
-    value?.commands?.map((c) => c.name) ?? []
-  )
-  return {
-    tools: toolNames,
-    fixture:
-      'config declarations; compare HTTP tools/list for actual visibility',
-    cli: [
-      ...new Set([
-        ...TOOLS.map((t) => t.name),
-        'trace',
-        ...controls,
-        ...toolNames,
-      ]),
-    ].sort(),
-    httpTools,
-    scope:
-      'Measured names identify operations, not every variant of their arguments.',
-    measuredTools: toolNames.filter((name) => measured.has(name)),
-    unmeasuredTools: toolNames.filter((name) => !measured.has(name)),
-    unmeasuredDoors: {
-      land:
-        'Successful landing is measured through the private CLI fixture; the connector would repeat that mutation.',
-    },
-  }
-}
 
 export type Operation = {
   family: string
@@ -232,10 +166,6 @@ async function collect(
     console.error(
       'operation fixture registered tools:',
       [...registered].sort().join(', '),
-    )
-    console.error(
-      'operation inventory:',
-      JSON.stringify(await inventory(config)),
     )
     let seq = 0
     let fresh = (kind: string) => `operation ${kind} ${++seq}`

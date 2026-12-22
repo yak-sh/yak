@@ -2,6 +2,7 @@
 import type { Graph } from '@yaks/graph'
 
 let id = (n: number) => `b66dbec0-632c-4fe8-a5ed-${String(n).padStart(12, '0')}`
+export let OPERATION_TASKS = 2000
 export let PERSON = id(1), PROJECT = id(2), TARGET = id(3), SESSION = id(4)
 export let PERSONA = id(5), BOARD = id(6)
 

@@ -6,6 +6,9 @@ import { KERNEL_WRITES, RELAY_ENTITIES } from './names.ts'
 import { PERSON_COMMANDS } from './person-commands.ts'
 import { HOOK_WAITS } from './hook-waits.ts'
 import { OPERATION_COMMANDS } from './operation-commands.ts'
+import { RECORD_NAMES } from './operation-records.ts'
+import { SESSION_NAMES } from './operation-sessions.ts'
+import { BOUNDARY_NAMES } from './operation-boundaries.ts'
 import { collector, denoWorker } from './collector.ts'
 
 let deno = (
@@ -87,6 +90,13 @@ export let standalone: Registration[] = [
     'operation-commands',
     'bench/operation-commands.ts',
     OPERATION_COMMANDS,
+  ),
+  measured('operation-records', 'bench/operation-records.ts', RECORD_NAMES),
+  measured('operation-sessions', 'bench/operation-sessions.ts', SESSION_NAMES),
+  measured(
+    'operation-boundaries',
+    'bench/operation-boundaries.ts',
+    BOUNDARY_NAMES,
   ),
   measured('person-commands', 'bench/person-commands.ts', [...PERSON_COMMANDS]),
   deno('client-frame', 'packages/client/frame_bench.ts', [

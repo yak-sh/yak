@@ -37,6 +37,9 @@ export let SUITES = [
   'person-commands',
   'hook-waits',
   'operation-commands',
+  'operation-records',
+  'operation-sessions',
+  'operation-boundaries',
   'web-client',
   'client-frame',
   'client-rules',
@@ -57,6 +60,9 @@ export let HOURLY = [
   'person-commands',
   'hook-waits',
   'operation-commands',
+  'operation-records',
+  'operation-sessions',
+  'operation-boundaries',
 ]
 
 /** Suites that measure the live box (its server, its workers, its deploys),

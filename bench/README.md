@@ -81,12 +81,11 @@ a browser or server. No monitored suite starts a separate server process, so
 `operation-lifecycle`, `terminal-interactions` and the tmux figures of
 `person-commands` are removed too.
 
-The `operation-sessions` suite is removed. Its CLI figures timed a fresh Deno
-process and the configured plugin set, while the fixture's HTTP server and
-native runner remained active in the measured parent. Connector samples shared
-that runner's background work. Those figures do not isolate session operations;
-paired runs still inherit the interference. Session behavior remains covered by
-package tests, and `session-status` and the harness suites measure in process.
+`operation-records`, `operation-sessions` and `operation-boundaries` time one
+operation at a time through its own door in the collecting process
+([waits.md](waits.md#cli-connector-hook-and-terminal-operation-families)): no
+listener, child process or request that leaves, and a session's model answers at
+once, so no figure carries a startup or another run's background work.
 
 Benches run separately from `deno task test` and `deno task check`. The fast
 suite checks fixture correctness and the ratchet's comparison logic. The
