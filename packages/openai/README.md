@@ -1,159 +1,193 @@
 # @yaks/openai
 
-An OpenAI Responses API client and an adapter for `@yaks/model`. The client
-handles streamed responses, credentials, retries, and errors. It does not open a
-database or persist conversations. Applications can call it directly, or use
-`@yaks/session` to save requests, replies, usage, and response IDs in a graph.
-Optional generated images are written through a storage callback supplied by the
-application.
-
-## Exports
-
-- `responses(options)` returns a provider-neutral `Model` from `@yaks/model`.
-- `transport(options)` returns the lower-level Responses client, with `run()`
-  and `reach()` methods. `frames(stream)` decodes server-sent events (SSE).
-- `fromEnv` reads an API key from an application-supplied environment function;
-  `fromChatGPT` takes an OAuth bearer and derives its account. `OPENAI` and
-  `CODEX` identify the two default endpoints.
-- `input`, `body`, and `items` convert between model requests/replies and
-  Responses API data. `ResponseError` describes transport failures; exported
-  types describe options, credentials, events, results, usage, and images.
-- `listing(credential, fetch?, refresh?, headers?, options?)` reads the
-  credential's `/models` catalog. Transient HTTP failures (408, 409, 429, 5xx,
-  and provider capacity codes) and dropped connections retry at the fetch
-  boundary, twice by default. `options.retries` and `options.pause` configure
-  that bounded retry. Backoff grows from one second to at most a minute;
-  `Retry-After` seconds or HTTP dates are a lower bound, even above a minute.
-  Exhausted transient failures remain retryable `ModelError`s; authentication,
-  validation, and spent quota fail fast. A supplied Codex refresh runs once on
-  401. Catalog error messages never repeat the provider's response body.
-- `@yaks/openai/batches` is `@yaks/model/batch`'s `Batches` over OpenAI's Batch
-  API: the requests are uploaded as one JSON-lines file of Responses requests
-  (their system text as `instructions`) and run at half the price within a day;
-  `results` reads the output and error files back as answers. Requests naming
-  the same `cache` are sent with it as `prompt_cache_key`, so the prefix they
-  share is read from OpenAI's cache. `lineOf` and `answerOf` turn one request
-  and one line between the neutral shapes and the API's.
-- `openaiDoc` and `OPENAI_COMP` describe the `openai{response_id}` component.
-- `./provider` is the plugin a config names (@yaks/model `ProviderFacet`): it
-  serves `openai`, signed in with its own `key`, `OPENAI_API_KEY` or the
-  person's ChatGPT grant. Its options turn `images` and `web` off, or aim it at
-  another OpenAI-compatible endpoint (`base`, with `headers` on every request)
-  or at OpenAI through a Cloudflare AI Gateway (`gateway`: its `account` and
-  `id`, and the `token` of a gateway that keeps OpenAI's key itself). An
-  endpoint is opened by the key, the lent `openai` key, or by nothing, which
-  leaves the gateway to authenticate the call. `hosts(options)` says where those
-  models call, so a host sends a credential it lends them nowhere else.
-  `native(lent, options, spending)` is its own door (@yaks/model `Native`) for a
-  host that passes a caller's chat input on: it answers only the names
-  `options.aliases` maps to OpenAI models, as one Chat Completions call each,
-  taking the dialect OpenAI-compatible servers share (`prompt`, `max_tokens`,
-  flat tools, a bare JSON schema; sampling and template settings dropped, no
-  reasoning unless asked) and answering OpenAI's completion with the text as
-  `response` and its calls flat beside it. Each call is held to the model's list
-  price and published window before it is made and settled at its usage; nothing
-  OpenAI refused is paid for. `@yaks/openai/vocab` exports `openaiDoc` and
-  `docs` for schema loading.
-
-## Install
+`@yaks/openai` implements the
+[model interface](../model/README.md#model-interface) over OpenAI's streaming
+Responses API using `fetch`, with API-key or Codex sign-in authentication. It
+also serves OpenAI's image and batch APIs. It opens no database and keeps no
+conversation: an application calls it directly, or uses
+[@yaks/session](../session/README.md#storage-model) to keep requests, replies,
+usage and response ids in a graph.
 
 ```sh
 deno add jsr:@yaks/openai
 ```
 
-## Use
+## Terms
 
-```ts ignore
-import { fromEnv, responses } from '@yaks/openai'
+A
+[model, a model request (`Request`), a reply and its
+items](../model/README.md#model-interface), a
+[provider](../model/README.md#providers-and-models-in-a-graph), an
+[anchor](../model/README.md#anchors-and-provider-components), a
+[media receipt](../model/README.md#generated-media-recovery), a
+[submission checkpoint](../model/README.md#submission-checkpoints) and a
+[cached prefix](../model/README.md#cached-prefix-expiry) are defined by
+@yaks/model. This package adds:
 
+- A **credential** is `{ token, base, account? }`: a bearer and the endpoint it
+  opens.
+- The **public API** is the endpoint an API key reaches (`OPENAI`).
+- The **Codex backend** is the endpoint a ChatGPT OAuth bearer reaches
+  (`CODEX`), under the account in that bearer.
+- The **transport** is what `transport()` returns: the Responses API over HTTP,
+  without the model interface.
+- A **frame** is one server-sent event of a response.
+
+## A complete example
+
+`responses()` returns a model. Every example here lends a scripted `fetch`, so
+it runs without a network or a key.
+
+```ts
+import { responses } from '@yaks/openai'
+import { equal } from '@yaks/testing'
+
+let posts: Record<string, unknown>[] = []
 let model = responses({
-  credential: () => fromEnv(Deno.env.get)!,
-  web: false, // Enable provider-hosted search when the application needs it.
+  credential: () => ({
+    token: 'sk-example',
+    base: 'https://api.openai.com/v1',
+  }),
+  store: true,
+  web: false,
+  fetch: async (_url, init) => {
+    posts.push(JSON.parse(String(init?.body)))
+    return new Response(
+      'data: ' + JSON.stringify({
+        type: 'response.completed',
+        response: {
+          id: 'resp_1',
+          model: 'gpt-6-luna',
+          status: 'completed',
+          output: [{
+            type: 'message',
+            content: [{ type: 'output_text', text: 'Hello back' }],
+          }],
+          usage: { input_tokens: 12, output_tokens: 3, total_tokens: 15 },
+        },
+      }) + '\n\n',
+    )
+  },
 })
+
 let reply = await model({
-  model: 'your-model-id',
+  model: 'gpt-6-luna',
   items: [{ kind: 'user', text: 'hi' }],
   tools: [],
 })
-console.log(reply.items)
+equal(reply.items, [{ kind: 'assistant', text: 'Hello back' }])
+equal(reply.usage?.input_tokens, 12)
+equal(posts[0].stream, true)
+
+// The reply's mark is what a caller stores; the anchor read from it continues
+// the stored response.
+let mark = model.mark!(reply)
+equal(mark.openai.response_id, 'resp_1')
+await model({
+  model: 'gpt-6-luna',
+  items: [{ kind: 'user', text: 'and again' }],
+  tools: [],
+  anchor: model.anchor!(mark),
+})
+equal(posts[1].previous_response_id, 'resp_1')
 ```
 
-An application owns credential storage and refresh. API keys use the public API.
-A ChatGPT OAuth grant can use the Codex backend: `fromChatGPT` derives the
-account from its access token, and the application passes a refresh function to
-`responses`. The native harness keeps its grant in a graph connection.
+An application owns credential storage and refresh. `fromEnv` reads
+`OPENAI_API_KEY` through an environment function the application supplies, for
+the public API. `fromChatGPT` takes an OAuth bearer, derives its account and
+opens the Codex backend. Pass `refresh` to `responses()` to replace a rejected
+bearer once.
 
-Every HTTP request streams and is read to the end. The returned reply contains
-completed model items. Supply `request.onText` to receive text deltas while the
-request runs. Reasoning and other provider-specific items are available through
-the lower-level transport rather than the neutral model item list.
+```ts
+import { CODEX, fromChatGPT, fromEnv, OPENAI } from '@yaks/openai'
+import { equal } from '@yaks/testing'
 
-`store` defaults to `false`. The model's `mark(reply)` returns
-`openai{response_id}` for the caller to persist; it does not write the graph
-itself. With `store: true`, `anchor(components)` returns that ID so a session
-can continue from a stored response and send only subsequent context. Without
-storage, `anchor` returns nothing and the caller replays the conversation. The
-Codex backend requires `store: false`. A request whose anchor the API no longer
-holds (past OpenAI's retention, 30 days by default) is refused with a
-`ModelError` coded `UNANCHORED` (@yaks/model), and the caller sends the whole
-conversation again.
+equal(fromEnv(() => 'sk-example'), { token: 'sk-example', base: OPENAI })
+equal(fromEnv(() => undefined), undefined)
 
-A request with a cache prefix (`Request.cachePrefix`) sends its instructions as
-the conversation's first items, the shared part ending at a 12-hour breakpoint,
-then declares the tools only some requests have in an `additional_tools` item
-after them. An anchored one sends neither again: the conversation OpenAI holds
-already has them. It declares only the tools its anchor's request lacked
-(`Request.held`), so loading a tool mid-conversation keeps the cached prefix,
-and @yaks/session anchors such a request only while its instructions read as the
-anchor's did. Measured on GPT-6.2 Sol (T-2432): a later request with a different
-roster read the shared prefix, and an anchored request that added a tool read
-22,958 of its 24,323 tokens from the cache.
+let claims = { 'https://api.openai.com/auth': { chatgpt_account_id: 'a1' } }
+let bearer = 'header.' + btoa(JSON.stringify(claims)) + '.signature'
+equal(fromChatGPT(bearer), { token: bearer, account: 'a1', base: CODEX })
+```
 
-Don't run such requests in background mode (`background`). There OpenAI also
-declares the `additional_tools` ahead of the breakpoint: the same request
-counted 33,328 input tokens against 21,805 in the foreground, nothing after a
-changed roster was read from the cache, and an anchored request that added a
-tool read none of it.
+## Requests and replies
 
-The `openai` provider a config names (`./provider`) stores on OpenAI's own API,
-reached on a key (`key`, `OPENAI_API_KEY`) or through the AI Gateway
-(`gateway`), and anchors each request on the reply before it. Through the Codex
-backend a ChatGPT grant reaches, or another endpoint a config names (`base`), it
-stores nothing and replays.
+Every request streams and is read to the end; the reply holds completed items.
+`request.onText` receives text deltas while the request runs. Reasoning and
+other provider-specific items are read through [the transport](#the-transport).
 
-Operational transport failures are mapped to `ModelError`, except a provider
-`invalid_request_error`, which remains a `ResponseError` so callers can inspect
-invalid request history. The `ModelError` keeps the provider's message, the
-transport's `retry` for a failure that may pass, and `response{body, headers}`:
-the redacted body and the limit headers, never the request's. Other exceptions,
-including application callback failures, propagate unchanged.
+`store` defaults to `false`. `model.mark(reply)` returns
+`openai{response_id, cache_expires_at}` for the caller to keep; it writes no
+graph. With `store: true`, `model.anchor(components)` returns the response id,
+so a caller sends only what followed it. Without it, `anchor` returns nothing
+and the caller replays the conversation. The Codex backend takes `store: false`
+only. A request whose anchor the API no longer holds (past its retention, or
+deleted) fails with a `ModelError` coded `UNANCHORED` (@yaks/model), and the
+caller sends the whole conversation again.
+
+`body()` builds the Responses request, `input()` converts items into Responses
+input, and `items()` converts output back.
+
+### Cache prefixes
+
+A request with `cachePrefix` sends its instructions as the conversation's first
+items, the shared part ending at a breakpoint. On GPT-6 models the tools only
+some requests have are declared after it, in an `additional_tools` item. An
+anchored request sends neither again, since the conversation OpenAI holds has
+them. It declares only the tools its anchor's request lacked (`Request.held`),
+so loading a tool mid-conversation keeps the cached prefix.
+
+Don't send such a request in background mode (`background`): OpenAI then
+declares the `additional_tools` ahead of the breakpoint, and the cached prefix
+is not read after the tools change.
+
+```ts
+import { body } from '@yaks/openai'
+import { equal } from '@yaks/testing'
+
+let tool = (name: string) => ({ name, description: name, parameters: {} })
+let sent = body({
+  model: 'gpt-6-luna',
+  instructions: 'Shared rules. This conversation.',
+  cachePrefix: {
+    length: 'Shared rules.'.length,
+    key: 'app',
+    retention: 1800,
+    tools: ['search'],
+  },
+  items: [{ kind: 'user', text: 'hi' }],
+  tools: [tool('search'), tool('deploy')],
+})
+equal(sent.instructions, undefined)
+equal(sent.prompt_cache_key, 'app')
+equal((sent.tools as { name: string }[]).map((t) => t.name), ['search'])
+```
+
+### Errors
+
+A transport failure reaches the model's caller as a `ModelError` (@yaks/model).
+It keeps the provider's message, `retry` for a failure that may pass, and
+`response{body, headers}`: the redacted body and the limit headers, never the
+request's. A provider `invalid_request_error` stays a `ResponseError`, so a
+caller can inspect the invalid history. Other exceptions, an application
+callback's among them, pass through unchanged.
 
 ## Submission checkpoints and recovery
 
-The adapter awaits `request.onSubmit` immediately before the paid POST and
+The model awaits `request.onSubmit` immediately before the paid POST, and calls
 `request.onAck` with `openai{response_id}` at the first provider
 acknowledgement. Supplying `onSubmit` prevents automatic paid retries, including
-a 401 credential refresh. If the endpoint explicitly rejects the effort setting
-with HTTP 400, the adapter corrects the request once without it or the default
-summary, under the same submission checkpoint. It does not retry an uncertain
-submission. Credential loading may retry before submission. The low-level
-transport offers the same boundary through `run(request, { submit })`, passing
-the wire request body to the callback. Its `event` callback is awaited before
-the next frame; a callback failure propagates without a provider retry.
+a refresh after a 401. If the endpoint rejects the effort setting with HTTP 400,
+the model sends the request once more without it, under the same checkpoint.
 
-Supply `receipts` to save private
-[media receipts](../model/README.md#generated-media-recovery) before image
-conversion or reply delivery. The adapter records text responses too. It retains
-partial image events with `complete: false`; these cannot be recovered as a
-finished reply. Complete receipts contain the original call, wire request,
-provider response, completed output items and any reported cost. `onReceipt`
-runs after saving each receipt; `onMedia` runs only for a complete receipt. Keep
-both callbacks and storage private, since they contain image payloads.
+`receipts` saves private media receipts before image conversion or reply
+delivery, text responses included. A partial image event is kept with
+`complete: false` and cannot be recovered as a finished reply. `onReceipt` runs
+after each receipt is saved, `onMedia` only for a complete one. Keep both
+callbacks and the storage private, since receipts contain image payloads.
 
-`model.recover(call)` delivers a complete receipt without another paid POST and
-saves the reply for repeated recovery. A missing receipt remains missing;
-recovery does not ask the provider to generate a replacement. This example uses
-a scripted provider and memory storage:
+`model.recover(call)` delivers a complete receipt without another paid POST. A
+missing receipt stays missing: recovery asks the provider for no replacement.
 
 ```ts
 import { equal } from '@yaks/testing'
@@ -163,7 +197,7 @@ import { responses } from '@yaks/openai'
 let receipt: MediaReceipt | undefined
 let posts = 0
 let model = responses({
-  credential: () => ({ token: 'example' }),
+  credential: () => ({ token: 'example', base: 'https://api.openai.com/v1' }),
   receipts: {
     read: async () => receipt,
     save: async (value) => {
@@ -195,199 +229,524 @@ equal(await model.recover!('ask-1'), reply)
 equal(posts, 1)
 ```
 
-## Provider-native transport
+## The transport
 
-`responses` adapts the shared `transport` to neutral model items. A caller that
-needs encrypted reasoning replay, usage, rate limits, unknown provider events,
-or the details of a partial failure can use that same HTTP transport directly:
+`responses()` is the transport plus the model interface. A caller that needs
+encrypted reasoning, rate limits, unknown provider events or the details of a
+partial failure uses the transport directly. `run()` reads one response to the
+end, and `reach()` probes `/models` with a five-second timeout: any HTTP answer
+proves connectivity, not authorization.
 
-```ts ignore
-import { fromEnv, transport } from '@yaks/openai'
+```ts
+import { OPENAI, transport } from '@yaks/openai'
+import { equal } from '@yaks/testing'
 
+let frames = [
+  { type: 'response.output_text.delta', delta: 'Hi' },
+  {
+    type: 'response.output_item.done',
+    item: { type: 'message', content: [{ type: 'output_text', text: 'Hi' }] },
+  },
+  {
+    type: 'response.completed',
+    response: {
+      id: 'resp_1',
+      model: 'gpt-6-luna',
+      status: 'completed',
+    },
+  },
+]
 let client = transport({
-  credentials: {
-    get: () => fromEnv(Deno.env.get)!,
-    // refresh: renewBearer, // invoked at most once after a 401 per run
-  },
-  stallMs: 60_000,
+  credentials: { get: () => ({ token: 'sk-example', base: OPENAI }) },
   redact: true,
+  fetch: async () =>
+    new Response(
+      frames.map((f) => 'data: ' + JSON.stringify(f) + '\n\n').join(''),
+    ),
 })
-let result = await client.run({ model: 'your-model-id', input: [] }, {
-  // signal: controller.signal,
+
+let seen: string[] = []
+let result = await client.run({ model: 'gpt-6-luna', input: [] }, {
   event: (frame) => {
-    if (frame.type == 'response.output_text.delta') {
-      // A transient delta; completed items come back in result.items.
-    }
+    seen.push(frame.type)
   },
 })
+equal(seen, [
+  'response.output_text.delta',
+  'response.output_item.done',
+  'response.completed',
+])
+equal([result.model, result.items.length], ['gpt-6-luna', 1])
 ```
 
-The watchdog covers connection, first frame, and gaps between frames (also an
-HTTP error body). Each frame resets it; `0` (the default) disables it. Caller
-cancellation stays an abort, not a stall. The frame hook runs after redaction,
-before terminal-item collection; it includes unknown events too. The transport
-reads through EOF and requires a completed response naming its serving model.
+- **Stall watchdog.** It covers connection, first frame, the gaps between frames
+  and an HTTP error body. `stallMs` defaults to 300 seconds (@yaks/model/stall
+  `STALL_TIMEOUT`); `0` disables it. A caller's abort stays an abort, not a
+  stall.
+- **Retries.** Two by default (`retries`) for credential loading and transient
+  failures: a connection that failed or was cut, a stalled stream, a stream that
+  ends without completing or in `response.failed` or `error`, a 5xx or 429, and
+  a provider code saying it is out of capacity. Authentication and validation
+  refusals, and codes saying the request cannot succeed, fail at once.
+  `Retry-After` or a rate limit's "try again in" extends the backoff, up to 60
+  seconds. `patienceMs` keeps retrying past the attempt limit, and `pause` and
+  `clock` (an @yaks/fp `Clock`) supply the waiting and the time.
+- **Replay.** `run(request, { noRetry: true })` prevents it, and `noRetry` as a
+  function decides after a failure. `submit` is the transport's submission
+  checkpoint: it receives the wire request, and its presence forbids replay. The
+  `event` hook is awaited before the next frame, and its failure ends the run.
+- **Redaction.** With `redact: true`, credential token and account values are
+  scrubbed from frames and error text. It is not a filter for personal data.
+- **Shape.** `shape` replaces the default request shaping for a compatible
+  provider. Without it, requests stream, default to `store: false` and ask for
+  encrypted reasoning.
 
-Redaction is opt-in: it scrubs credential token/account values from provider
-frames and HTTP error reasons, remembers old credentials across refresh and
-later runs, and hides credential-loader exception messages. It is not a general
-PII filter. Observation vocabulary is not part of this package.
+A failed run throws a `ResponseError` with a `kind`, and where the provider sent
+them a `code`, an HTTP `status`, rate `limits`, the redacted `body` and the
+partial `items`. `frames(stream)` is the event decoder alone, with no retries or
+redaction.
 
-The native transport defaults to two bounded retries for credential loading and
-for transient request failures: an unestablished connection, a truncated body, a
-stalled stream, a stream ending without completion or in `response.failed` or
-`error`, a 5xx or 429, and any failure whose provider `code` indicates capacity
-(`server_is_overloaded`, `server_error`, `overloaded`, `overloaded_error`,
-`rate_limit_exceeded`) whatever its status. Auth and validation refusals, and a
-code that says the request itself cannot succeed (a spent allowance, a prompt
-too long or refused), fail fast. `Retry-After`, or a rate limit's "try again
-in", extends the backoff, up to 60s. One refresh on 401 when supplied. `retries`
-sets the attempt limit and `pause` supplies the delay function. `patienceMs` can
-extend HTTP retries beyond that limit; its default of zero keeps the attempt
-limit. `clock` (an @yaks/fp `Clock`, the runtime's by default) is the time the
-watchdog, the backoff, a `Retry-After` date and `reach()`'s timeout keep, so a
-test hands the transport a clock of its own. `run(request, { noRetry: true })`
-prevents replay; a function can defer that decision until partial output is
-exposed. `shape` replaces the default request shaping for compatible providers;
-otherwise requests always stream, default to `store: false`, and request
-encrypted reasoning. `reach()` probes `/models` with a five-second timeout: any
-HTTP answer proves connectivity, not authorization.
+## Usage
 
-Native failures are `ResponseError`s with a stable `kind` and optional provider
-`code` (the error body's or event's `code`, or its `type` when the code is
-null), HTTP `status`, rate `limits` (Retry-After, `x-ratelimit-*` and the Codex
-backend's `x-codex-*` plan windows), the redacted `body` the provider sent (an
-error status's body, or the event that ended the stream), and partial
-`items`/`evidence`. Its message is the provider's own: the code and message it
-sent, and `(rate limited; asked to wait 2s)` for a rate limit. Fetch failures
-include a bounded, redacted cause chain with URL parameters removed. The model
-adapter uses the same retry defaults and stops replay after it has delivered a
-public text delta, preventing duplicate streamed text. It accepts the transport
-policies plus `refresh`, `signal`, and `event`; error mapping and continuation
-behavior are described above. `frames(stream)` exposes the same SSE decoder
-without transport policies or redaction and releases its reader on exit.
-
-Completed Responses usage is returned as provider-neutral `Reply.usage` and
-persisted by the session on the model-request entry's `usage` component. Counts
-include input, output, total, cached input, and reasoning output tokens when
-reported. Cached tokens are part of input, and reasoning tokens are part of
-output; neither should be added again. Missing counts remain unknown, not zero.
-The provider does not report a cache expiration timestamp here; a cache hit
-records past reuse, not a promise that the next request will hit the cache.
+A completed response's usage is `reply.usage`, and
+[@yaks/session](../session/README.md) keeps it on the request entry's `usage`
+component. Cached tokens are part of input and reasoning tokens part of output:
+add neither again. A count the provider didn't send is unknown, not zero.
 
 ## Native image generation
 
-Image generation is opt-in. Supply an external binary store through the existing
-`@yaks/blob` backend interface:
+The `images` option adds OpenAI's `image_generation` tool beside the function
+tools. It is offered on every request except one that withholds images
+(`Request.withholds`), whatever the model or endpoint; the server decides
+whether it supports the tool, and its error is not retried without it. Without
+`images` the tool is not offered.
 
 ```ts
 import { artifactStore } from '@yaks/blob/identify'
-import { fileBlobs } from '@yaks/file/blobs'
 import { responses } from '@yaks/openai'
+import { equal } from '@yaks/testing'
 
-const apiKey = Deno.env.get('OPENAI_API_KEY')!
-const model = responses({
-  credential: () => ({ token: apiKey, base: 'https://api.openai.com/v1' }),
+let png =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG7cAAAAASUVORK5CYII='
+let kept = new Map<string, Uint8Array>()
+let model = responses({
+  credential: () => ({
+    token: 'sk-example',
+    base: 'https://api.openai.com/v1',
+  }),
   images: {
     tool: { output_format: 'png', quality: 'auto' },
-    store: artifactStore(fileBlobs('/private/artifacts')),
+    store: artifactStore({
+      has: (key) => kept.has(key),
+      get: (key) => kept.get(key),
+      put: (key, bytes) => {
+        kept.set(key, bytes)
+      },
+    }),
+  },
+  fetch: async () =>
+    new Response(
+      'data: ' + JSON.stringify({
+        type: 'response.completed',
+        response: {
+          id: 'resp_1',
+          model: 'gpt-4.1',
+          status: 'completed',
+          output: [{
+            type: 'image_generation_call',
+            id: 'ig_1',
+            status: 'completed',
+            result: png,
+          }],
+        },
+      }) + '\n\n',
+    ),
+})
+let reply = await model({ model: 'gpt-4.1', items: [], tools: [] })
+equal(reply.artifacts?.length, 1)
+equal(kept.size, 1)
+```
+
+A completed image is decoded, checked against a 32 MiB limit (`maxBytes`) and
+its PNG, JPEG or WebP signature, then stored before the reply is returned.
+`reply.artifacts` holds addresses and metadata, never base64, and image payloads
+are removed from the model's `event` callback. The transport's own frames still
+carry them, so don't log them. The check validates the signature, not a full
+decode. A storage error fails the response. See OpenAI's
+[image generation guide](https://developers.openai.com/api/docs/guides/tools-image-generation)
+for models, permissions and pricing.
+
+## GPT Image models
+
+The `openai` provider answers a GPT Image model's name (`gpt-image-2` and later,
+such as `gpt-image-2.5-flare`) through the Image API instead of Responses:
+`/images/generations`, or `/images/edits` where the request has `kind: 'image'`
+items.
+
+```ts
+import { artifactStore } from '@yaks/blob/identify'
+import { providers } from '@yaks/openai/provider'
+import { equal } from '@yaks/testing'
+
+let png =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG7cAAAAASUVORK5CYII='
+let asked = ''
+let kept = new Map<string, Uint8Array>()
+let { openai } = providers({
+  env: (name) => name == 'OPENAI_API_KEY' ? 'sk-example' : undefined,
+  key: async () => undefined,
+  refresh: async () => undefined,
+  store: artifactStore({
+    has: (key) => kept.has(key),
+    get: (key) => kept.get(key),
+    put: (key, bytes) => {
+      kept.set(key, bytes)
+    },
+  }),
+  fetch: async (url) => {
+    asked = String(url)
+    return Response.json({
+      data: [{ b64_json: png }],
+      usage: {
+        input_tokens_details: { text_tokens: 10 },
+        output_tokens: 1000,
+      },
+    })
+  },
+})
+let reply = await openai({
+  model: 'gpt-image-2.5-flare',
+  items: [{ kind: 'user', text: 'a red square' }],
+  tools: [],
+})
+equal(asked, 'https://api.openai.com/v1/images/generations')
+equal(reply.artifacts?.length, 1)
+equal(reply.cost, 0.03005)
+```
+
+- **References** are PNG, JPEG or WebP, up to 16, at most 14 MiB each. Their
+  labels precede the newest user text in the prompt. An invalid one fails before
+  submission; none is dropped. Without image items the newest user text is the
+  prompt.
+- **Settings** in `Request.input` are `size`, `quality`, `background`,
+  `output_format`, `output_compression`, `moderation` and `complexity`. Anything
+  else is refused as `bad_request`. One image is made.
+- **Recovery.** The answer is saved as a media receipt before its bytes are
+  stored, so `recover(call)` delivers it again without buying it twice.
+- **Quote.** `quote(req, remaining)` reserves twice what OpenAI's cost
+  calculator says the image makes at its quality and size (`max` and 2880x2880
+  for `auto`), plus the prompt's bytes as text tokens and an estimate for each
+  reference. It is not a spending limit: the host settles measured usage even
+  above it.
+- **Cost.** `reply.cost` is the answer's `usage` at the model's listed price,
+  else $5 per million text input tokens, $8 per million image input tokens and
+  $30 per million output tokens.
+
+A ChatGPT bearer cannot use the Image API and is refused.
+
+## Hosted web tools
+
+`responses()` offers OpenAI's `web_search` tool unless `web: false`, or a
+request sets `web: false`. `Request.sites` limits it to those domains. The
+provider runs the search, and on models that support it opens pages
+(`open_page`) and finds text in them (`find_in_page`); none of these is a local
+function call. An endpoint that rejects the tool fails the request. See OpenAI's
+[web search guide](https://developers.openai.com/api/docs/guides/tools-web-search).
+
+A response's URL citations become Markdown links in the text, once the final
+response arrives.
+
+```ts
+import { items } from '@yaks/openai'
+import { equal } from '@yaks/testing'
+
+equal(
+  items([{
+    type: 'message',
+    content: [{
+      type: 'output_text',
+      text: 'It shipped.',
+      annotations: [{
+        type: 'url_citation',
+        url: 'https://example.com/notes',
+        title: 'Release notes',
+      }],
+    }],
+  }]),
+  [{
+    kind: 'assistant',
+    text: 'It shipped. [Release notes](<https://example.com/notes>)',
+  }],
+)
+```
+
+## Cached-prefix expiry
+
+A reply's mark records when its cached prefix expires, as
+`openai.cache_expires_at`: the response's own `cache_expires_at` where it sends
+one, else the request's start plus a retention (a provider row's
+`cache_retention`, else `responses({ retention })`), else unknown (`null`). See
+[cached-prefix expiry](../model/README.md#cached-prefix-expiry) for the reader.
+
+The `openai` provider on OpenAI's own API, with a key or through the AI Gateway,
+takes the retention from the model's name (`retention: 'openai-default'`): 30
+minutes for GPT-5.6 and later, 24 hours for GPT-4.1, GPT-5, GPT-5-Codex and the
+GPT-5.1, 5.2, 5.4 and 5.5 models, else 1 hour. For the Codex backend and another
+endpoint (`base`) it sets none. A request with a `cachePrefix` on GPT-5.6 and
+later records 30 minutes.
+
+```ts
+import { responses } from '@yaks/openai'
+import { equal } from '@yaks/testing'
+
+let model = responses({
+  credential: () => ({
+    token: 'sk-example',
+    base: 'https://api.openai.com/v1',
+  }),
+  retention: 300,
+})
+let reply = { id: 'resp_1', model: 'gpt-6-luna', items: [] }
+equal(model.mark!(reply, { requestedAt: 0 }), {
+  openai: {
+    response_id: 'resp_1',
+    cache_expires_at: '1970-01-01T00:05:00.000Z',
   },
 })
 ```
 
-The option adds OpenAI's native `image_generation` tool alongside function
-tools. It is not a function tool implemented by the application. Use a Responses
-model that supports it (for example `gpt-4.1`), with API access to image
-generation. The adapter does not assume every model or the Codex subscription
-endpoint supports the tool. See the current
-[OpenAI image generation guide](https://developers.openai.com/api/docs/guides/tools-image-generation)
-for model availability, permissions, settings, and pricing.
+## The `openai` provider
 
-Completed `image_generation_call` items are decoded, checked against a default
-32 MiB per-image limit and their PNG/JPEG/WebP signature, then persisted before
-returning the reply. `reply.artifacts` contains addresses and metadata, never
-base64. Partial or incomplete images are not published. Image payloads are
-removed from the adapter's event callback, including nested completion events.
-The low-level transport is still a raw protocol interface: consumers using it
-directly must not log raw image events.
+`@yaks/openai/provider` is the plugin a config names
+([`ProviderFacet`](../model/README.md#model-interface)). It serves `openai`,
+signed in with its `key` option, `OPENAI_API_KEY` or the person's ChatGPT
+sign-in, and, where the host lends account files, `codex`: the Codex backend,
+signed in with the Codex account each request names and nothing else. On the
+public API or through the AI Gateway it stores responses and anchors each
+request on the reply before it; elsewhere it replays.
 
-The check validates format signatures, not full image decoding. Dimensions are
-not inferred. A storage error fails the response rather than claiming an image
-was saved. A failed graph write after a successful external write can leave an
-unreferenced blob; cleanup is not automatic. No live-provider generation was
-used in the automated tests.
+| option               | what it does                                                                     |
+| -------------------- | -------------------------------------------------------------------------------- |
+| `images`             | image settings, or `false` for none (also `HARNESS_IMAGES=0`)                    |
+| `web`                | `false` offers no web search (also `HARNESS_WEB=0`)                              |
+| `store`              | `false` stores no responses                                                      |
+| `background`         | lets an acknowledged response be read after a disconnect                         |
+| `socket`             | names that reuse a Worker WebSocket for saved continuations                      |
+| `base`, `headers`    | another OpenAI-compatible endpoint, and headers for every request                |
+| `gateway`            | a Cloudflare AI Gateway: `account`, `id`, and the `token` of one holding the key |
+| `key`, `textKey`     | the API key, and a separate one for conversational models                        |
+| `credentialFallback` | `false` uses configured keys only                                                |
+| `aliases`            | the names [the native door](#native-door) answers                                |
 
-When `images` provides a storage callback, the tool is offered on every request,
-including OAuth, unknown models, and custom endpoints. Omitting `images`
-disables it. The legacy `auto` option is deprecated and ignored; it no longer
-filters models or endpoints. The server decides whether the tool is supported.
+`hosts(options)` says where those models call, so a host sends a credential it
+lends them nowhere else.
 
-Provider errors propagate without a speculative retry that removes the tool.
-There is no reliable structured capability-rejection contract across these
-endpoints, so the adapter does not infer support from error-message substrings
-or cache negative observations. No paid capability probes are performed.
+```ts
+import { hosts } from '@yaks/openai/provider'
+import { equal } from '@yaks/testing'
 
-## GPT Image models
+equal(hosts(), ['api.openai.com'])
+equal(hosts({ gateway: { account: 'a', id: 'g' } }), [
+  'gateway.ai.cloudflare.com',
+])
+```
 
-The `openai` provider answers a GPT Image model's name
-(`gpt-image-2.6-sunburst`, `gpt-image-2.6-flare`, `gpt-image-2.5-sunburst`,
-`gpt-image-2.5-flare` and their snapshots) through the Image API's
-`/images/generations` door instead of Responses. With `kind: 'image'` items it
-uses `/images/edits`, passing the bytes as data URLs in `images`. References are
-PNG, JPEG or WebP, up to 16, at most 14 MiB each. Their labels precede the
-newest user text in the prompt. Invalid references fail before submission; no
-reference is silently dropped. Without image items the newest user text is the
-prompt, as before. `Request.input` may carry `size`, `quality`, `background`,
-`output_format` (`png`, `jpeg` or `webp`), `output_compression`, `moderation`
-and `complexity`, and anything else is refused as `bad_request` before a call.
-One image is made. Its answer is saved as a private media receipt before its
-bytes are stored in the lent store, so `recover(call)` delivers it again without
-buying it twice; `reply.artifacts` carries its address, never the payload.
-`info(name)` lists it with image output.
+### Native door
 
-`quote(req, remaining)` reserves twice what OpenAI's cost calculator says the
-image makes at its quality and size (`max` and 2880x2880 where `auto`), plus the
-prompt's bytes as text tokens. For reference inputs, it uses the same calculator
-at each reference's dimensions and max quality as a finite estimate. OpenAI
-publishes no input-token estimator for these image families; this estimate is
-not a spending limit. The host settles measured usage even when it exceeds the
-quote, and later calls see that full debit. `reply.cost` is what the answer's
-`usage` says it used at OpenAI's published rates: $5 per million text input
-tokens, $8 per million image input tokens and $30 per million output tokens. A
-ChatGPT grant cannot use the Image API and is refused.
+`native(lent, options, spending)` is the provider's own door
+([`Native`](../model/README.md#model-interface)), for a host that passes a
+caller's chat input on. It answers only the names `aliases` maps to OpenAI
+models, one Chat Completions call each. It takes the dialect OpenAI-compatible
+servers share (`prompt`, `max_tokens`, flat tools, a bare JSON schema), drops
+sampling and template settings, and asks for no reasoning unless asked. The
+answer is OpenAI's completion with the text as `response` and its calls flat
+beside it. Each call is held to the model's list price and published window
+before it is made and settled at its usage; nothing OpenAI refused is paid for.
 
-## Hosted web tools
+```ts
+import { native } from '@yaks/openai/provider'
+import type { Lent, Spending } from '@yaks/model'
+import { equal } from '@yaks/testing'
 
-`responses()` offers OpenAI's native `web_search` tool by default, alongside
-function and image tools. Set `web: false` to disable it. The provider executes
-search actions; supported reasoning models can also open pages (`open_page`) and
-find text within them (`find_in_page`). There is no separate generic fetch tool
-in this integration. These actions do not run as local function calls.
+let lent = {
+  env: () => undefined,
+  fetch: async (url: string | URL | Request) =>
+    String(url).endsWith('.md')
+      ? new Response('1,050,000 context window')
+      : Response.json({
+        choices: [{ message: { content: 'Hi.' } }],
+        usage: { prompt_tokens: 1_000_000, completion_tokens: 0 },
+      }),
+} as unknown as Lent
+let settled: number[] = []
+let spending: Spending = {
+  hold: async (quote) => ({
+    value: quote(1)!,
+    settle: async (dollars) => settled.push(dollars),
+  }),
+}
+let door = native(
+  lent,
+  { key: 'sk-example', aliases: { quick: 'gpt-6-luna' } },
+  spending,
+)
 
-Final response URL citations are preserved as clickable Markdown source links.
-During streaming, source links become available when the final response arrives.
-Provider/model support and account permissions still apply; an unsupported-tool
-error is reported rather than silently retrying without web access. This was
-validated with mocked responses, not a paid live request.
+equal([door.serves!('quick'), door.serves!('other')], [true, false])
+let answer = await door.run('quick', { prompt: 'hi', max_tokens: 10 })
+equal((answer as { response: string }).response, 'Hi.')
+equal(settled, [0.125])
+```
 
-See the
-[OpenAI web search guide](https://developers.openai.com/api/docs/guides/tools-web-search)
-for provider behavior and supported models.
+## Model listing
 
-## Cached-prefix expiry
+`listing(credential, fetch?, refresh?, headers?, options?)` reads the
+credential's `/models` catalog, and `model.list()` is the same for a model's
+credential. Transient HTTP failures (408, 409, 429, 5xx and capacity codes) and
+dropped connections retry twice by default (`retries`, `pause`), waiting from
+one second up to a minute, or longer where `Retry-After` asks. Exhausted retries
+are a retryable `ModelError`; authentication, validation and spent quota fail at
+once. A Codex `refresh` runs once on a 401. Error messages never repeat the
+provider's body.
 
-Each reply's mark records when its cached prefix expires as
-`openai.cache_expires_at`: the response's own `cache_expires_at` (ISO instant or
-Unix seconds) where it sends one, else the request's start plus a retention
-(`responses({ retention })`, or a provider row's `cache_retention`), else
-unknown. See [cached-prefix expiry](../model/README.md#cached-prefix-expiry) for
-the reader. A session keeps sending the instructions its newest ask cached until
-then, so a prompt that changed meanwhile does not change the prefix.
+```ts
+import { listing, OPENAI } from '@yaks/openai'
+import { equal } from '@yaks/testing'
 
-OpenAI's
-[prompt caching documentation](https://developers.openai.com/api/docs/guides/prompt-caching)
-keeps a prefix 5–10 minutes for earlier models and at least 30 minutes for
-GPT-5.6 and later. The `openai` provider (`./provider`) marks replies from
-OpenAI's own API, on a key or through the AI Gateway, with the shortest of
-these, 300 seconds. Nothing documents a lifetime for the Codex backend or
-another endpoint (`base`), so there the expiry stays unknown.
+let catalog = await listing(
+  { token: 'sk-example', base: OPENAI },
+  async () => Response.json({ data: [{ id: 'gpt-6-luna' }] }),
+)
+equal(catalog, [{ name: 'gpt-6-luna' }])
+```
+
+## Batches
+
+`@yaks/openai/batches` is [`@yaks/model/batch`](../model/README.md#exports)'s
+`Batches` over OpenAI's Batch API: the requests are uploaded as one JSON-lines
+file of Responses requests and run at half the price within a day, and `results`
+reads the output and error files back as answers. Requests naming the same
+`cache` are sent with it as `prompt_cache_key`, so the prefix they share is read
+from OpenAI's cache. `lineOf` and `answerOf` convert one request and one line.
+
+```ts
+import { batches } from '@yaks/openai/batches'
+import { equal } from '@yaks/testing'
+
+let line = {
+  custom_id: 'one',
+  response: {
+    status_code: 200,
+    body: {
+      output: [{
+        type: 'message',
+        content: [{ type: 'output_text', text: 'Hello' }],
+      }],
+    },
+  },
+}
+let api = batches({
+  key: () => 'sk-example',
+  fetch: async (url) => {
+    let path = new URL(String(url)).pathname
+    return path == '/v1/files'
+      ? Response.json({ id: 'file-1' })
+      : path == '/v1/batches'
+      ? Response.json({ id: 'batch-1' })
+      : path == '/v1/batches/batch-1'
+      ? Response.json({ status: 'completed', output_file_id: 'file-2' })
+      : new Response(JSON.stringify(line))
+  },
+})
+
+let id = await api.submit([
+  { id: 'one', model: 'gpt-6-luna', system: 'Be brief.', text: 'hi', max: 20 },
+])
+equal(await api.ended(id), true)
+equal((await api.results(id)).map((a) => [a.id, 'text' in a && a.text]), [[
+  'one',
+  'Hello',
+]])
+```
+
+## Organization spend and project keys
+
+`@yaks/openai/organization` reads what an OpenAI organization spent, with an
+admin key. `orgRead(admin, path, query)` reads one page of its costs, usage,
+projects or keys. `orgSpend(read, from, until)` pages and sums through any
+reader into totals by day, model, project and key; a key's cost is an estimate,
+its project's line items shared by request count. `spendLines` prints it.
+
+```ts
+import { orgSpend, type Read, spendLines } from '@yaks/openai/organization'
+import { equal } from '@yaks/testing'
+
+let start_time = Date.parse('2026-12-01T00:00:00Z') / 1000
+let bucket = (result: object) => [{ start_time, results: [result] }]
+// With a key: (path, query) => orgRead(admin, path, query)
+let read: Read = async (path) => ({
+  data: path == 'costs'
+    ? bucket({
+      project_id: 'proj_a',
+      line_item: 'gpt-6-luna, input',
+      amount: { value: 2 },
+    })
+    : path == 'usage/completions'
+    ? bucket({
+      project_id: 'proj_a',
+      api_key_id: 'key_1',
+      model: 'gpt-6-luna',
+      num_model_requests: 4,
+    })
+    : path == 'projects'
+    ? [{ id: 'proj_a', name: 'App' }]
+    : path == 'projects/proj_a/api_keys'
+    ? [{ id: 'key_1', name: 'server' }]
+    : [],
+})
+
+let spend = await orgSpend(read, '2026-12-01', '2026-12-01')
+equal(spend.dollars, 2)
+equal(spend.keys.map((k) => [k.name, k.dollars]), [['server', 2]])
+equal(
+  spendLines(spend).split('\n')[0],
+  '$2.00 from 2026-12-01 through 2026-12-01',
+)
+```
+
+`@yaks/openai/project-keys` issues a project's own API key through a new service
+account. OpenAI returns the key only when it is created.
+
+```ts
+import { projectKey } from '@yaks/openai/project-keys'
+import { equal } from '@yaks/testing'
+
+let key = await projectKey(
+  'sk-admin-example',
+  'proj_a',
+  'server',
+  async () => Response.json({ api_key: { value: 'sk-svcacct-example' } }),
+)
+equal(key, 'sk-svcacct-example')
+```
+
+## Exports
+
+| entry point                 | what it exports                                                                                                                                                                                                                               |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/openai`              | `responses`, `transport`, `frames`, `listing`, `body`, `input`, `items`, `fromEnv`, `fromChatGPT`, `OPENAI`, `CODEX`, `ResponseError`, `CREDENTIAL_FAULT`, `openaiDoc`, `OPENAI_COMP`, `generatedBytes`, `generatedMedia`, `mediaRoom`, types |
+| `@yaks/openai/provider`     | `providers`, `native`, `subscription`, `signedIn`, `hosts`, `modelOptions`, `configuredImages`                                                                                                                                                |
+| `@yaks/openai/vocab`        | `openaiDoc` (the `openai{response_id, cache_expires_at}` component), `responseAnchor`, `docs`, `description`                                                                                                                                  |
+| `@yaks/openai/batches`      | `batches`, `lineOf`, `answerOf`                                                                                                                                                                                                               |
+| `@yaks/openai/organization` | `orgRead`, `orgSpend`, `spendLines`, `orgPath`, `itemModel`                                                                                                                                                                                   |
+| `@yaks/openai/project-keys` | `projectKey`, `projectId`                                                                                                                                                                                                                     |
+
+## Limits
+
+- It stores no conversation and writes no graph. @yaks/session does.
+- It stores no credentials. The application or its host keeps and refreshes
+  them.
+- It declares no observation vocabulary.
+- A failed graph write after a stored image can leave a blob nothing refers to;
+  nothing cleans it up.
+- Image generation and web search are tested against scripted responses, not
+  live requests.
