@@ -1,6 +1,7 @@
 // Recover a native reply that left its claim open. A recovery input is durable
-// and belongs to one claim. If its answer still leaves the claim open, keep
-// the reply on the task and release the claim in one write.
+// and belongs to one claim. A session that has called a tool since its last
+// reminder is asked again, up to REMINDERS times a claim. Otherwise keep its
+// reply on the task and release the claim in one write.
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
@@ -79,10 +80,40 @@ let guard = (session: string, task: Bundle): Bundle => ({
   },
 })
 
-let recovery = (session: string, task: Bundle) =>
+// Enough for long work that pauses between steps, and an end to a session that
+// answers every reminder with a call that changes nothing.
+let REMINDERS = 5
+
+let recovery = (session: string, task: Bundle, nth: number) =>
   derivedEid(
-    `native-recovery|${session}|${task.entity.eid}|${comp(task, 'claim')?.at}`,
+    `native-recovery|${session}|${task.entity.eid}|${comp(task, 'claim')?.at}${
+      nth ? `|${nth}` : ''
+    }`,
   )
+
+// The next reminder this claim is owed, or none once the session has answered
+// the last one without a call or has had them all.
+let owing = async (
+  g: Graph,
+  session: string,
+  task: Bundle,
+  called: number,
+): Promise<string | undefined> => {
+  let ids = Array.from(
+    { length: REMINDERS },
+    (_, nth) => recovery(session, task, nth),
+  )
+  let sent = new Map(
+    (await g.get(ids, ['entry'])).filter((b) => b.entry).map((b) => [
+      b.entity.eid,
+      Number(comp(b, 'entry')?.seq),
+    ]),
+  )
+  let last = Math.max(0, ...sent.values())
+  return !sent.size || called > last
+    ? ids.find((id) => !sent.has(id))
+    : undefined
+}
 
 let reminder = (
   g: Graph,
@@ -100,7 +131,7 @@ let reminder = (
     body:
       `You still hold ${
         human(g.vocab)(task)
-      }. If its requested work is complete, mark it done. ` +
+      }. If its requested work is complete, mark it done by setting its completed component to {}; task.status is computed and can't be set. ` +
       'Otherwise keep working. If you cannot continue, comment on the task with what you finished, ' +
       'what remains and the next step, then release its claim with claim_release. ' +
       'If it is waiting on a dependency, record the dependency on the task.',
@@ -150,9 +181,10 @@ let handBack = async (
   )
 }
 
-/** Ask once for each open claim, then hand it back if the session still ends
- * with it. Pending tool results and working children can wake the session on
- * their own. Completed, blocked and explicitly released work is left alone. */
+/** Ask about each open claim when the session ends with it, and hand it back
+ * once a reminder brings no more work. Pending tool results and working
+ * children can wake the session on their own. Completed, blocked and explicitly
+ * released work is left alone. */
 export let recoverSettled = (g: Graph, report?: Report) => {
   let recover = async (session: string): Promise<boolean> => {
     let tasks = await candidates(g, session)
@@ -165,13 +197,16 @@ export let recoverSettled = (g: Graph, report?: Report) => {
       line`.entry.session=${session}&.output&.content&!result&!reasoning&!notice&!lines&.order=-entry.seq&.limit=1&.fields=entity.eid,output.source,content.body,created.by`,
     )
     if (!reply || await currentStatus(g, session) != 'settled') return false
+    let [worked] = await g.read(
+      line`.entry.session=${session}&.call&.order=-entry.seq&.limit=1&.fields=entry.seq`,
+    )
+    let called = Number(comp(worked, 'entry')?.seq ?? 0)
     let owed: [Bundle, string][] = []
     let used: Bundle[] = []
     for (let task of tasks) {
-      let eid = recovery(session, task)
-      let [sent] = await g.get([eid], ['entry'])
-      if (sent?.entry) used.push(task)
-      else owed.push([task, eid])
+      let eid = await owing(g, session, task, called)
+      if (eid) owed.push([task, eid])
+      else used.push(task)
     }
     try {
       if (owed.length) {

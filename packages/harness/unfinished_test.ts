@@ -138,10 +138,26 @@ let fixture = async (mode: string) => {
           { trusted: true },
         )
       }
+      if (asks == 4 && mode == 'resumed') {
+        await g.apply([{ entity: { eid: task }, completed: {} }], {
+          trusted: true,
+        })
+      }
       return {
         id: `reply-${asks}`,
         model: 'scripted',
-        items: [{ kind: 'assistant' as const, text: latest }],
+        items: [
+          { kind: 'assistant' as const, text: latest },
+          ...asks == 2 && mode.startsWith('resumed') ||
+              asks % 2 == 0 && mode == 'looping'
+            ? [{
+              kind: 'call' as const,
+              id: `look-${asks}`,
+              name: 'look',
+              args: '{}',
+            }]
+            : [],
+        ],
       }
     },
   }
@@ -187,6 +203,27 @@ for (
     }
   })
 }
+
+// Asked once, the session works, then pauses again: it is asked once more.
+for (let mode of ['resumed', 'resumed-unfinished']) {
+  let f = await fixture(mode)
+  test(`work since a reminder earns another when ${mode}`, async () => {
+    let { work, reports, asks } = await f.run()
+    equal(asks, 4)
+    equal(!!work.completed, mode == 'resumed')
+    equal(work.claim, undefined)
+    equal(reports.length, mode == 'resumed' ? 0 : 1)
+  })
+}
+
+let looping = await fixture('looping')
+test('a session whose calls never close its task is handed back', async () => {
+  let { work, comments, reports, asks } = await looping.run()
+  equal(asks, 11)
+  equal(work.claim, undefined)
+  equal(comments.length, 1)
+  equal(reports.length, 1)
+})
 
 for (
   let mode of [
