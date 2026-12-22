@@ -204,3 +204,44 @@ test('work about a bug absent from a quiet scope costs no repeated reads there',
     open.close()
   }
 })
+
+test('a scope the feed says holds no bug is never read until it holds one', async () => {
+  let time = clock(), revision = 0, populated: boolean | undefined = false
+  let asked: string[] = []
+  let doors: Doors = {
+    changes: () =>
+      Promise.resolve({
+        ok: true,
+        tag: String(revision),
+        value: { scopes: [{ scope: 's', tag: String(revision), populated }] },
+      }),
+    bugs: (params) => {
+      asked.push(params.get('query')!.includes('.entity.eid=') ? 'id' : 'page')
+      return Promise.resolve({ ok: true, value: [] })
+    },
+    mark: () => Promise.resolve(),
+  }
+  let feed = changes(doors, { clock: time })
+  let open = poll({}, '.bug', {
+    scope: 's',
+    doors,
+    version: feed.version,
+    empty: feed.empty,
+    clock: time,
+  })
+  try {
+    await heard(open)
+    equal([open.ready, open.value, await open.get(['x'])], [true, [], []])
+    equal(asked, [])
+    populated = undefined
+    revision++
+    let done = heard(open)
+    await time.advance(30_000)
+    await done
+    await open.get(['x'])
+    equal(asked, ['page', 'id'])
+  } finally {
+    open.close()
+    feed.close()
+  }
+})

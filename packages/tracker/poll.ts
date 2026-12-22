@@ -97,6 +97,9 @@ export type PollOpts = {
   /** A shared change feed's version of this scope. An unchanged version
    * skips its bug read; a failed read never acknowledges the version. */
   version?: (scope?: string) => Promise<string | undefined>
+  /** Whether that feed says this scope holds no bug at all, open or closed:
+   * its answer is then none, with no read. */
+  empty?: (scope?: string) => Promise<boolean>
   /** time between polls, in ms (default 30000) */
   every?: number
   /** how long one page of a poll may take before the poll counts as failed,
@@ -333,7 +336,9 @@ export let poll = (
       await watched(async () => {
         let version = await opts.version?.(opts.scope)
         if (ready && version != null && version == seen) return
-        let fresh = await since(page, query, held)
+        let fresh = opts.empty && await opts.empty(opts.scope)
+          ? { rows: [] }
+          : await since(page, query, held)
         if (fresh) {
           value = renewed(value, fresh)
           held = fresh.tag
@@ -390,6 +395,7 @@ export let poll = (
       return bundles
     },
     get: async (eids) => {
+      if (opts.empty && await opts.empty(opts.scope)) return []
       let version = await opts.version?.(opts.scope)
       if (version != missing.version) {
         missing = { version: version ?? '', eids: new Set() }

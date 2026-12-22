@@ -53,7 +53,8 @@ turn: every open bug in a periodic pass, or only the bugs whose answer moved. A
 bug that left an answer was resolved or archived, and the pass reads it from
 that tracker by id with its marks; a periodic pass also reads by id what the
 box's open work is about (`about` edges from tasks neither completed nor
-cancelled), so a bug closed while no pass heard it, before a restart say, still
+cancelled, leaving out what the box itself describes, such as a letter or a
+session), so a bug closed while no pass heard it, before a restart say, still
 closes its work. The platform's bugs reach people, so each pass takes them
 first, then each space's, then the box's. A bug no fixer has had since it opened
 takes a slot before one that has, and those take turns by whose last fixer start

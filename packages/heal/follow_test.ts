@@ -40,6 +40,7 @@ import { valueIn } from '@yaks/tools/value'
 import { HARNESS } from '@yaks/harness/default'
 import { healDoc } from './vocab.ts'
 import { fixing } from './fix.ts'
+import { owed } from './follow.ts'
 import {
   follow,
   type Options,
@@ -1187,6 +1188,20 @@ test('replaying a reopened regression does not file another fixer', async () => 
   equal(await count(trackerCycle.g, 'task'), 1)
   equal(await count(trackerCycle.g, 'fixer'), 2)
   trackerCycle.close()
+})
+
+let owing = await off()
+await owing.replay()
+let letter = identityEid('mail', ['a letter'])
+let answering = identityEid('task', ['answer the letter'])
+await put(owing.g, [
+  { entity: { eid: letter }, doc: { title: 'A letter' } },
+  { entity: { eid: answering }, task: {} },
+  link(answering, 'about', letter),
+])
+test("open work about the box's own rows is asked of no tracker", async () => {
+  equal(await owed(owing.g), [bug])
+  owing.close()
 })
 
 // Terminal work is the durable receipt for a tracker mark, across service runs.

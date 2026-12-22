@@ -440,9 +440,10 @@ host, and reads a closed bug by id with the watch's `get`, a page of ids to a
 request, while work on the box is still open about it. Its watches share
 `./poll`'s `changes` feed: one conditional `/changes` read every 30 seconds
 names the scopes whose bugs moved. Each watch acknowledges its scope's version
-only after reading its bugs successfully. Idle spaces make no bug requests;
-first reads and failed reads still fetch the answer. The feed retains its tag
-and each scope's version in memory; a restarted follower reads them afresh.
+only after reading its bugs successfully. Idle spaces make no bug requests, and
+neither does a space the feed says holds no bug, open or closed, even at start;
+other first reads and failed reads still fetch the answer. The feed retains its
+tag and each scope's version in memory; a restarted follower reads them afresh.
 Reads by id remember which bugs a scope does not hold until its version changes,
 so work about another tracker's bug causes no repeated empty reads. On-demand
 bug lists skip trackers known to have no bugs, open or closed, using

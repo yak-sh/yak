@@ -305,6 +305,7 @@ export let service = async (
           scope,
           doors: thread,
           version: feed?.version,
+          empty: feed?.empty,
         })
         : track(url, {
           // A refused mark is the tracker refusing heal's own write: an

@@ -8,7 +8,7 @@ import { token } from '@yaks/graph/sha256'
 import type { Client } from '@yaks/client'
 import { link } from '@yaks/edge'
 import { human, short } from '@yaks/id'
-import { absent, and, eq, fields, list, present } from '@yaks/query'
+import { absent, and, eq, fields, list, or, present } from '@yaks/query'
 import { handing } from '@yaks/session'
 import { remoteBug } from '@yaks/tracker'
 import { active, backgroundUsing, fixing, live, type Options } from './fix.ts'
@@ -42,21 +42,28 @@ export let waited = (bug: Bundle): boolean =>
   Number(comp(bug, 'bug')?.waited ?? 0) > 0
 
 // What a task neither completed nor cancelled is about.
-let opened = and(
+let opened = [
   present('about'),
   present('edge.from.task'),
   absent('edge.from.completed'),
   absent('edge.from.cancelled'),
   fields('edge.to'),
-)
+]
 
-/** What the box's open work is about. Among it is every bug whose
+/** What the box's open work is about, leaving out what the box itself
+ * describes (a letter, a session, a task), which is no tracker's bug: every id
+ * here is asked of every tracker. Among it is every bug whose
  * resolution or archival still has a task to close, however long ago the bug
  * left its tracker's open answer, so a follower asks its trackers for these
  * by id rather than following every bug ever filed. */
 export let owed = async (g: Graph): Promise<string[]> => [
   ...new Set(
-    (await g.read(opened)).map((edge) => str(comp(edge, 'edge')?.to)),
+    (await g.read(and(
+      ...opened,
+      g.vocab.comp('bug')
+        ? or(absent('edge.to.doc'), present('edge.to.bug'))
+        : absent('edge.to.doc'),
+    ))).map((edge) => str(comp(edge, 'edge')?.to)),
   ),
 ]
 

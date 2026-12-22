@@ -7,6 +7,9 @@ import { platform, Unavailable } from './remote.ts'
 
 export type Changes = {
   version: (scope?: string) => Promise<string | undefined>
+  /** whether the feed says the scope holds no bug, open or closed; false when
+   * it does not say */
+  empty: (scope?: string) => Promise<boolean>
   scopes: () => Promise<string[]>
   close: () => void
 }
@@ -17,6 +20,7 @@ export let changes = (
 ): Changes => {
   let tag: string | undefined, next = -Infinity
   let scopes = new Map<string, string | undefined>()
+  let bare = new Set<string>()
   let pending: Promise<void>
   let running = false
   let stop = new AbortController()
@@ -35,17 +39,24 @@ export let changes = (
       scopes = new Map(
         [platform, ...legacy.scopes].map((scope) => [scope, undefined]),
       )
+      bare.clear()
       tag = undefined
       return
     }
-    let value = got.value as { scopes?: { scope: string; tag: string }[] }
+    let value = got.value as {
+      scopes?: { scope: string; tag: string; populated?: boolean }[]
+    }
     if (
       !got.tag || !Array.isArray(value?.scopes) ||
       value.scopes.some((s) =>
         typeof s.scope != 'string' || typeof s.tag != 'string'
       )
     ) throw Error('Tracker returned an invalid change feed')
-    for (let scope of value.scopes) scopes.set(scope.scope, scope.tag)
+    for (let { scope, tag, populated } of value.scopes) {
+      scopes.set(scope, tag)
+      if (populated === false) bare.add(scope)
+      else bare.delete(scope)
+    }
     tag = got.tag
   }
   let fresh = () => {
@@ -60,6 +71,10 @@ export let changes = (
     version: async (scope = platform) => {
       await fresh()
       return scopes.get(scope)
+    },
+    empty: async (scope = platform) => {
+      await fresh()
+      return bare.has(scope)
     },
     scopes: async () => {
       await fresh()
