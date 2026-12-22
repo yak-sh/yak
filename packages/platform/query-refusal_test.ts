@@ -1,0 +1,15 @@
+import { equal, test } from '@yaks/testing'
+import { queryRefusal } from './query-refusal.ts'
+
+test('asking an app store for .connection points to connection_list and store_connection_list', async () => {
+  let advice = await queryRefusal(
+    new Error('unknown prop: .connection'),
+    '.connection',
+    'acme/recipes',
+  )
+  equal(
+    advice?.message.includes('store_connection_list with space: "acme"'),
+    true,
+  )
+  equal(advice?.message.includes('connection_list with owner: "acme"'), true)
+})

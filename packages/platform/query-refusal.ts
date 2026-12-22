@@ -425,6 +425,14 @@ export let queryRefusal = async (
         `for example q: ".doc&.in=${at ?? 'recipes'}".`,
     )
   }
+  if (word == 'connection' && at && at != PLATFORM_STORE) {
+    let here = space ?? '<space slug>'
+    return explain(
+      'Connections belong to a space or a person, not to an app’s store. ' +
+        `To list the connections ${here} holds and the apps that use each, call ` +
+        `store_connection_list with space: "${here}", or connection_list with owner: "${here}".`,
+    )
+  }
   let sessionProp = /^\.session is a property, not a component/.test(message)
   let operator = sessionProp ? 'session' : word
   if (operator == 'session' && at == PLATFORM_STORE) {
