@@ -459,7 +459,9 @@ export let blockersOf = (asked: Asked): Blocker[] => {
             app: live.get(u.app)!,
             service: face?.title ?? c.integration,
             account: c.account,
-            keyed: !!face?.of && keyed(face.of),
+            fields: face?.of && keyed(face.of)
+              ? face.of.fields ?? []
+              : undefined,
           })
         )),
         ...face?.of ? { access: accessOf(face.of, c.scopes ?? []) } : {},

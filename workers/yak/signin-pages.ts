@@ -45,6 +45,7 @@ import {
   signingIn,
   status,
 } from './pages.ts'
+import { credentialLabel } from '@yaks/platform/connect-parts'
 
 /** The sign-in's door: the home page's hero (@yaks/platform/home), its sky
  * over it and the yak on its line, with the sign-in's words laid out in the
@@ -802,8 +803,9 @@ export let askConnect = (at: {
   access?: string[]
   say?: string
   no?: boolean
-}, env: Host = {}) =>
-  page(
+}, env: Host = {}) => {
+  let what = credentialLabel(at.face)
+  return page(
     env,
     {
       title: `Connect ${at.face.title}`,
@@ -841,7 +843,7 @@ export let askConnect = (at: {
           of: [reasonFor(at.why, {
             app: at.app,
             service: at.face.title,
-            keyed: at.keyed,
+            fields: at.keyed ? at.face.fields : undefined,
             each: true,
           })],
           access: at.access,
@@ -850,12 +852,18 @@ export let askConnect = (at: {
       howTo(at.face, !at.held || at.refused),
       said(at.say, at.no),
       !at.on
-        ? h(Card.Sub, null, 'Saving connection keys is currently unavailable.')
+        ? h(Card.Sub, null, 'Saving credentials is currently unavailable.')
         : at.keyed
         ? h(
           Form,
           { method: 'post' },
-          keyBox('key', 'Paste your key', send('Save key'), '', at.face.fields),
+          keyBox(
+            'key',
+            'Paste your key',
+            send(`Save ${what == 'API key' ? 'key' : what}`),
+            '',
+            at.face.fields,
+          ),
         )
         : null,
     ),
@@ -865,6 +873,7 @@ export let askConnect = (at: {
       h('a', { href: at.back }, `Back to ${at.app}`),
     ),
   )
+}
 
 // A one-click link, opened (identity.ts LINK). Opening it spends nothing: a
 // messaging app or mail scanner that fetches the address to draw a preview

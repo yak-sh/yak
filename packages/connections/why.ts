@@ -14,6 +14,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Integration } from './integrations.ts'
 import { keyed } from './answers.ts'
+import { type Field, loginFields } from './field.ts'
 import { WHY } from './identity.ts'
 
 /** What the asker says for the person: what the app does with it, who should
@@ -24,6 +25,8 @@ export type Why = { does?: string; who?: string; skipped?: string }
 export type Reason = Why & { app?: string }
 
 let PARTS = ['does', 'who', 'skipped'] as const
+
+let BOTH = new Intl.ListFormat('en', { type: 'conjunction' })
 
 /** The parts of `said` that say something, or undefined where none does. */
 export let whyFrom = (said: unknown): Why | undefined => {
@@ -55,17 +58,32 @@ export let whyOf = (b: Bundle | undefined): Why | undefined => whyFrom(b?.[WHY])
  *   reason.skipped,
  *   'The parts of Website that use Facebook won’t work until it is connected.',
  * )
+ *
+ * // A username and password are never called a key.
+ * let site = reasonFor(undefined, {
+ *   app: 'Ancestry',
+ *   service: 'ArkivDigital',
+ *   fields: [
+ *     { name: 'username', label: 'Username or email' },
+ *     { name: 'password', label: 'Password' },
+ *   ],
+ * })
+ * equal(
+ *   site.who,
+ *   'Someone who can sign in to the ArkivDigital account Ancestry should use.',
+ * )
  * ```
  */
 export let reasonFor = (
   why: Why | undefined,
-  { app, service, account, keyed, each }: {
+  { app, service, account, fields, each }: {
     app: string
     service: string
     /** the account it was connected as, for one to connect again */
     account?: string
-    /** connected by pasting a key */
-    keyed?: boolean
+    /** what a person fills in to connect it, for one connected that way rather
+     * than by signing in at the service; empty where it is one key */
+    fields?: Field[]
     /** each person who uses the app connects their own */
     each?: boolean
   },
@@ -74,8 +92,12 @@ export let reasonFor = (
   does: `Lets ${app} use ${each ? `your ${service} account` : service}.`,
   who: each
     ? `You, with your own ${service} account.`
-    : keyed
-    ? `Someone who can get a key from the ${service} account ${app} should use.`
+    : fields && !loginFields(fields)
+    ? `Someone who can get ${
+      fields.length > 1
+        ? `the ${BOTH.format(fields.map((f) => f.label))}`
+        : 'a key'
+    } from the ${service} account ${app} should use.`
     : account
     ? `Someone who can sign in to ${service} as ${account}.`
     : `Someone who can sign in to the ${service} account ${app} should use.`,

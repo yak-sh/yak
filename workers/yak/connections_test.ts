@@ -212,7 +212,7 @@ test('without a vault no key is taken, and the page says so', async () => {
       hosts: 'api.weather.test',
       key: 'k',
     }),
-    { say: 'Saving connection keys is currently unavailable.', no: true },
+    { say: 'Saving credentials is currently unavailable.', no: true },
   )
   assertEquals((await s.shown()).on, false)
 })

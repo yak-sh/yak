@@ -994,6 +994,39 @@ test('askConnect: every built key service says its steps as sentences, and shows
   assertEquals(shapes.anthropic, ['sk-ant-••••••••'])
 })
 
+test('askConnect: a site login asks to sign in, never for a key', async () => {
+  let { document } = parseHTML(
+    await askConnect({
+      app: 'Notes',
+      face: {
+        ...CAL,
+        theirs: true,
+        fields: [
+          { name: 'username', label: 'Username or email', shown: true },
+          { name: 'password', label: 'Password' },
+        ],
+      },
+      keyed: true,
+      on: true,
+      held: false,
+      refused: false,
+      back: 'https://ada.yaks.fyi/notes/',
+    }, env).text(),
+  )
+  let card = document.querySelector('.Card')!
+  assertEquals(
+    [...card.querySelectorAll('input[name^=key]')].map((b) =>
+      b.getAttribute('type')
+    ),
+    ['text', 'password'],
+  )
+  assertEquals(
+    card.querySelector('button[type=submit]')?.textContent,
+    'Save sign-in details',
+  )
+  assert(!/\bkey\b/i.test(card.textContent!), card.textContent!)
+})
+
 test('askConnect: the app, the service, the one form, and the way back', async () => {
   let html = await askConnect({
     app: 'Notes',

@@ -1599,11 +1599,11 @@ export let connecting = async (
     return no('Only an owner of this space can change its connections.')
   }
   if (['key', 'add', 'own'].includes(act) && !vaulted(env)) {
-    return no('Saving connection keys is currently unavailable.')
+    return no('Saving credentials is currently unavailable.')
   }
   if (act.startsWith('mcp-') || act.startsWith('source-')) {
     if (['mcp-add', 'mcp-key', 'mcp-client'].includes(act) && !vaulted(env)) {
-      return no('Saving connection keys is currently unavailable.')
+      return no('Saving credentials is currently unavailable.')
     }
     let { pageServers, sourceActed } = await import('./connected-mcp.ts')
     let { acted } = await import('@yaks/connections/mcp')
@@ -2454,7 +2454,7 @@ export let own: Answer = async (
   let form = await req.formData().catch(() => new FormData())
   let given = givenOf(form, fieldsOf(i))
   if (keyed(i) && !vaulted(env)) {
-    return page(no('Saving connection keys is currently unavailable.'))
+    return page(no('Saving credentials is currently unavailable.'))
   }
   if (keyed(i) && typeof given == 'string') return page(no(given))
   try {
@@ -2479,7 +2479,7 @@ export let own: Answer = async (
     let [now] = await c.graph.read(line`.entity.eid=${eid}&.${CONNECTION}&*`)
     return now?.exception
       ? page(
-        no(String(comp(now, 'content').body ?? 'The key could not be saved.')),
+        no(String(comp(now, 'content').body ?? 'It could not be saved.')),
       )
       : Response.redirect(back, 303)
   } catch (e) {

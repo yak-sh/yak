@@ -605,7 +605,7 @@ let connection = (
           app: a.title,
           service: c.face.title,
           account: as,
-          keyed: c.keyed,
+          fields: c.keyed ? c.face.fields : undefined,
           each: c.each,
         })
       ),
@@ -642,7 +642,9 @@ let connection = (
     : standsAs(c)
   let notice = c.failed
     ? noticed(
-      `We couldn’t save the new credentials for ${c.face.title}. Enter them again to retry.`,
+      `We couldn’t save the new ${credential} for ${c.face.title}. Enter ${
+        credential == 'API key' ? 'it' : 'them'
+      } again to retry.`,
       true,
     )
     : c.standing.reason
