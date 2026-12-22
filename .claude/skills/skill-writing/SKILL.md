@@ -214,6 +214,9 @@ prompted the edit and held-out cases for behavior it should preserve. Prefer
 the shorter wording when it carries the same behavior. Keep the owner's words
 in their source and distill the instructions agents wear (M-118).
 
+Run `yak help --check <files>` on a skill or persona you wrote: it lists every
+`yak <x>` the text shows whose `<x>` is not a command.
+
 ## Which agents load a skill
 
 A skill here reaches Claude Code, native harness sessions and agents on the

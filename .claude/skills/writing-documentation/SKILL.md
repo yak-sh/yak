@@ -186,6 +186,8 @@ it says why, and doesn't retell what the code already makes plain.
   but not built carries its id: "Namespacing (D-338) is designed, not built".
 - **Only what you checked.** A document is trusted more than a guess, so a
   claim in it is one you ran or read in the code (M-37958).
+- **Every command shown runs.** `yak help --check <files>` on what you wrote
+  lists each `yak <x>` whose `<x>` is not a command.
 - **Cite what you checked.** Whenever you write or audit a claim about what
   the product does, cite the code you read for it: a `cites` edge from the
   document to the file, its lines or the symbol (graph_apply `links`, relation

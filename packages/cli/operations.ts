@@ -9,7 +9,8 @@ import { said } from '@yaks/tools/result'
 import { toolsIn } from '@yaks/vocab/tools'
 import doc from './vocab.json' with { type: 'json' }
 import { toolHelp } from './show.ts'
-import { commandFor } from './run.ts'
+import { commandFor, GLOBALS } from './run.ts'
+import { reported, unknownIn } from './named.ts'
 import { queue, type RestartOptions } from './restart.ts'
 
 export let definitions = toolsIn([doc])
@@ -49,6 +50,15 @@ export let operations = (
       }
       let words = (argsOf(call).words ?? []) as string[]
       let tools = host.tools
+      let check = argsOf(call).check
+      if (typeof check == 'string') {
+        let found = unknownIn(check, tools, GLOBALS.properties)
+        return [said(
+          call,
+          found.map((u) => reported(u)).join('\n') ||
+            'Every `yak` command shown is a command.',
+        )]
+      }
       if (!words.length) {
         return [said(call, tools.map((t) => t.name).join('\n'))]
       }

@@ -41,6 +41,11 @@ test('host operations answer through MCP without a CLI plugin', async () => {
       arguments: { words: ['restart'] },
     })
     ok(text(detail).includes('ready replacements'))
+    let checked = await client.callTool({
+      name: 'help',
+      arguments: { check: 'Run `yak restart`,\nthen `yak restrat`.' },
+    })
+    equal(text(checked), '2  yak restrat  (did you mean: yak restart?)')
     // A role the box has none of is refused at once, queueing nothing.
     let unknown = await client.callTool({
       name: 'restart',

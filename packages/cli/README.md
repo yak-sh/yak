@@ -919,6 +919,12 @@ command is a row with its title. `yak graph`, `yak graph --help`, and
 `GLOBALS` schema in run.ts, which is also what `globals()` lifts off a command
 line.
 
+`yak help --check <files>` reads each file and lists every `yak <x>` it shows,
+in inline or fenced code, whose `<x>` is not a command, as
+`file:line  yak login  (did you mean: yak auth?)`, and exits 1 when it found
+any. Over MCP, `help` with `{ "check": "<text>" }` answers the same list for
+that text.
+
 An argument value written as `@path` is read from that file; `-` reads from
 stdin. Strings stay literal: `--body null` writes the word `null`, as does a
 file containing that word. For a nullable input, `--clear <field>` supplies JSON

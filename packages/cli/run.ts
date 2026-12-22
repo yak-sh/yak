@@ -42,6 +42,7 @@ import {
   typeOf,
 } from './tool.ts'
 import { nearest } from './nearest.ts'
+import { reported, unknownIn } from './named.ts'
 import { timed } from '@yaks/api/timing'
 import { doorUrl, type Rpc, rpc, Unauthorized } from './rpc.ts'
 import { configPath } from './config.ts'
@@ -1068,6 +1069,12 @@ export let helpTool = (opts: Opts = {}): Command => ({
         type: 'boolean',
         description: 'the options every command takes',
       },
+      check: {
+        type: 'boolean',
+        description:
+          'read the files named instead, and list every `yak <x>` they show ' +
+          'whose `<x>` is not a command; exits 1 when it found any',
+      },
     },
   },
   positional: ['words...'],
@@ -1081,6 +1088,25 @@ export let helpTool = (opts: Opts = {}): Command => ({
         ),
       )
       return 0
+    }
+    if (args.check) {
+      if (!words.length) throw new Usage('help --check takes the files to read')
+      // A text may show a command of either place: this line's own, and the
+      // host's from the list already in hand.
+      let all = [
+        ...await c.all(),
+        ...await opts.elsewhere?.(c).catch(() => undefined) ?? [],
+      ]
+      let found = (await Promise.all(words.map(async (file) =>
+        unknownIn(await c.reads.file(file), all, GLOBALS.properties)
+          .map((u) =>
+            reported(u, file)
+          )
+      ))).flat()
+      if (found.length) {
+        c.out(found.join('\n'))
+      }
+      return found.length ? 1 : 0
     }
     if (!words.length) {
       c.out(await c.page())

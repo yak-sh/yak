@@ -12,6 +12,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "check": {
+          "type": "string",
+          "description": "A text to read instead: answers every `yak <x>` it shows, in inline or fenced code, whose `<x>` is not a command here, by line."
         }
       },
       "positional": [
