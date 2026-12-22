@@ -23,11 +23,49 @@ host's when it fills an npm package's home (below); and `./dependencies`,
 `dependencies` and `Unplanned` alone, for a host that reads an app's
 package.json without walking its modules.
 
-An **ask** (`Ask`) is what a compile is handed: the text of every file it reads,
-and the entries to build. An **answer** (`Answer`) is what it returns: one
-module per entry, the lock, and any errors, each a line an agent can act on.
+The terms this README uses:
 
-## The verbs
+- A **host** is the program that composes this package: it reads an app's files,
+  keeps what was compiled and serves it.
+- An **entry** is a file a compile builds: a page script, a module worker or the
+  server source.
+- A **plan** says whether an app needs a compile, and of what (`Plan`).
+- An **ask** is what a compile is handed: the text of every file it reads, and
+  the entries to build (`Ask`).
+- An **answer** is what a compile returns: one module per entry, the lock, and
+  any errors, each a line an agent can act on (`Answer`).
+- A **toolkit package** is a package a host ships with its compiler, such as
+  `@yaks/client`, and the **catalog** is the map of them it passes to a compile
+  (`Catalog`).
+
+## Planning a compile
+
+`plan` needs no compiler, so it runs in a Worker too. It returns `null` for an
+app that deploys as it is written.
+
+```ts
+import { plan } from '@yaks/esbuild'
+import { strip } from '@yaks/esbuild/strip'
+import { equal } from '@yaks/testing'
+
+let app = (files: Record<string, string>) => ({
+  paths: Object.keys(files),
+  read: async (path: string) =>
+    path in files ? new TextEncoder().encode(files[path]) : null,
+  strip,
+})
+
+let planned = await plan(app({
+  'index.html': '<script type="module" src="./main.ts"></script>',
+  'main.ts': "import { twice } from './twice.ts'\ntwice(21)",
+  'twice.ts': 'export let twice = (n: number) => n * 2',
+}))
+equal(planned?.ask.pages, ['main.ts'])
+equal(Object.keys(planned!.ask.files).sort(), ['main.ts', 'twice.ts'])
+equal(await plan(app({ 'index.html': '<p>Hello</p>' })), null)
+```
+
+## Functions that decide
 
 - `plan({paths, read, main, flags, strip})` returns
   `{ask, notes, inputs,
@@ -56,6 +94,38 @@ module per entry, the lock, and any errors, each a line an agent can act on.
 - `compile(ask, catalog, origin)`, from `./compile`, builds what an ask names
   and answers. It never throws for the app's own mistakes, which are the
   answer's `errors`.
+
+```ts
+import { loaded, mapped, modules, sources } from '@yaks/esbuild'
+import { dependencies } from '@yaks/esbuild/dependencies'
+import { strip } from '@yaks/esbuild/strip'
+import { equal, throws } from '@yaks/testing'
+
+let files: Record<string, string> = {
+  'main.ts': "import './data'",
+  'data.ts': 'export let n = 1',
+}
+let read = async (path: string) =>
+  path in files ? new TextEncoder().encode(files[path]) : null
+// As the runtime links, a specifier names a file exactly, and TypeScript is a
+// leaf. As esbuild resolves, the extension may be left off.
+equal([...(await modules(read, 'main.ts')).files.keys()], ['main.ts'])
+equal([...(await sources(strip)(read, 'main.ts')).files.keys()], [
+  'main.ts',
+  'data.ts',
+])
+
+let html =
+  '<script type="importmap">{"imports":{"three":"/three.js"}}</script>' +
+  '<script type="module" src="app.js"></script>'
+equal(loaded('index.html', html), ['app.js'])
+equal(mapped(html), ['three'])
+
+equal(dependencies('{"dependencies":{"three":"^0.180.0"}}'), {
+  three: '^0.180.0',
+})
+await throws(() => dependencies('{'), 'package.json is not JSON')
+```
 
 ## A file at a time
 
@@ -86,6 +156,26 @@ page open before a later release still finds every module it names. yaks.app
 keeps them in its bucket and compiles through its compiler Worker
 (@yaks/platform/hashed, with workers/yak/esbuild.ts `compiling`).
 
+```ts
+import { compiled } from '@yaks/esbuild/strip'
+import { compiledFiles, sourcesOf } from '@yaks/esbuild/file'
+import { equal, match } from '@yaks/testing'
+
+match(compiled('app.ts', 'export let n: number = 1'), /export let n\s*= 1/)
+
+let files = await sourcesOf([
+  { path: 'app.ts', source: 'export let n: number = 1' },
+])
+let first = await compiledFiles(files, compiled)
+equal(first.fresh.size, 1)
+// The next release names the same source the same, and compiles nothing.
+let again = await compiledFiles(files, compiled, {
+  known: new Set(first.names.values()),
+})
+equal(again.names, first.names)
+equal(again.fresh.size, 0)
+```
+
 ## A package at a time
 
 A package is compiled once for the whole platform, at one version: an npm
@@ -115,6 +205,34 @@ The record also says what each module imports statically (`links`), and
 in one graph by address, which a page walks to preload every module it reaches
 beside its first (@yaks/platform/asset-url `reached`).
 
+```ts
+import { keptPackage, packageKey, servedModule } from '@yaks/esbuild/file'
+import { equal } from '@yaks/testing'
+
+let held = new Map<string, Uint8Array>()
+let store = {
+  read: async (key: string) => held.get(key) ?? null,
+  put: async (key: string, bytes: Uint8Array) => void held.set(key, bytes),
+}
+let module = 'a'.repeat(64) + '.js'
+let compiles = 0
+let compile = async () => {
+  compiles++
+  return {
+    entries: { three: module },
+    modules: { [module]: 'export let n = 1' },
+    imports: [],
+    links: {},
+  }
+}
+let key = packageKey('three', '0.180.0')
+await keptPackage(store, key, compile)
+let kept = await keptPackage(store, key, compile)
+equal(kept.entries, { three: module })
+equal(compiles, 1)
+equal((await servedModule(store, module))?.status, 200)
+```
+
 ## Packs
 
 A page of hundreds of modules loads slower than the same app bundled: each
@@ -136,6 +254,22 @@ the packer's version, raised when the same modules would pack to other bytes; a
 host keeps only an answer of its own packer's, since containers roll out after
 it. @yaks/platform/hashed `packFor` keeps a pack, after the release is live,
 never before.
+
+```ts
+import { packModules } from '@yaks/esbuild/pack'
+import { equal } from '@yaks/testing'
+
+let packed = await packModules({
+  roots: ['main.js'],
+  modules: {
+    'main.js': "import { a } from './a.js'\nexport let b = a + 1",
+    'a.js': 'export let a = 1',
+  },
+})
+// The two modules are one file.
+equal(Object.keys(packed.entries), ['main.js'])
+equal(Object.keys(packed.files).length, 1)
+```
 
 ## Linked modules
 
@@ -166,9 +300,33 @@ that reaches no bare specifier needs no linking and keeps its name.
 
 `linkNames`, `graphOf`, `resolver`, `rewritten` and `linkedTexts` are the parts.
 
+```ts
+import { linkWorkers } from '@yaks/esbuild/link'
+import { equal } from '@yaks/testing'
+
+let scripts: Record<string, string> = {
+  'main.js': "new Worker(new URL('./grow.js', import.meta.url))",
+  'grow.js': 'export let n = 1',
+}
+let held = new Map<string, string>()
+let linking = await linkWorkers(
+  { modules: { 'main.js': 'm1', 'grow.js': 'g1' }, imports: {} },
+  {
+    source: async (path) => scripts[path],
+    read: async (node) => scripts[node.slice(2)],
+    keep: () => ({
+      has: async (name) => held.has(name),
+      put: async (name, code) => void held.set(name, code),
+    }),
+  },
+)
+equal(Object.keys(linking.starts), ['./main.js'])
+equal([...held.values()], ['export let n = 1'])
+```
+
 ## The compile
 
-```ts ignore
+```ts
 import { equal } from '@yaks/testing'
 import { compile } from '@yaks/esbuild/compile'
 
@@ -211,6 +369,16 @@ and app-local resources, so a compiler rollout keeps answering older hosts.
 Direct `compile` calls enable sharing by default; the fourth argument
 `{shared: false}` selects fully bundled pages, and its `get` replaces `fetch`
 for reaching the npm registry.
+
+`serving()` is that `fetch`:
+
+```ts
+import { serving } from '@yaks/esbuild/compile'
+import { equal } from '@yaks/testing'
+
+let answer = await serving()(new Request('https://compiler.test/'))
+equal(answer.status, 405) // a job is posted
+```
 
 ## Compiler timing
 
@@ -351,6 +519,29 @@ compilation with the missing specifier in its error. App files cannot use the
 reserved `node_modules/` namespace, and shared builds read only compiler-owned
 package files, so an app's private source cannot enter public shared output.
 
+```ts
+import { seed, toolkitOf, toolkits } from '@yaks/esbuild'
+import { equal } from '@yaks/testing'
+
+let version = 'sha256:' + 'a'.repeat(64)
+let catalog = {
+  '@yaks/client': {
+    files: {
+      'package.json': '{"name":"@yaks/client","exports":"./mod.js"}',
+      'mod.js': 'export let a = 1',
+    },
+    resources: {},
+    dependencies: {},
+    version,
+  },
+}
+let pkg = '{"dependencies":{"@yaks/client":"platform"}}'
+let setup = seed({ 'package.json': pkg }, catalog)
+equal(setup.platform, { '@yaks/client': version })
+equal('node_modules/@yaks/client/mod.js' in setup.files, true)
+equal(toolkitOf(pkg, toolkits(catalog)), { '@yaks/client': version })
+```
+
 ## The shelf
 
 A container keeps its caches in memory, and loses them when it sleeps. The
@@ -430,6 +621,21 @@ ships: a page importing `three` reads 2 MB of the 20 MB of sources `three`
 ships. Of a package's files, a build can read its text (scripts, JSON, CSS and
 the like), never an image or a binary.
 
+`./resolve` answers which version a declared range takes, from a package's
+registry document:
+
+```ts
+import { resolve } from '@yaks/esbuild/resolve'
+import { equal } from '@yaks/testing'
+
+let meta = {
+  'dist-tags': { latest: '2.0.0' },
+  versions: { '1.0.0': {}, '1.2.0': {}, '2.0.0': {} },
+}
+equal(resolve('^1', meta), '1.2.0')
+equal(resolve('latest', meta), '2.0.0')
+```
+
 ## A package's files
 
 A page that bundles an npm package reaches the package's files as shipped: a
@@ -450,6 +656,29 @@ tarball as it streams in and answers the file's bytes, every path the tarball
 holds, and its SHA-256, which must be the home's name before the bytes are
 served. A home is served like the shared modules, immutable.
 
+```ts
+import { unpacked } from '@yaks/esbuild/unpack'
+import { equal } from '@yaks/testing'
+
+// A tarball as npm packs one: a 512-byte header, then the file's bytes.
+let tar = new Uint8Array(2048)
+let put = (text: string, at: number) =>
+  tar.set(new TextEncoder().encode(text), at)
+put('package/note.txt', 0)
+put('00000000002', 124)
+put('0', 156)
+put('hi', 512)
+let tgz = await new Response(
+  new Blob([tar]).stream().pipeThrough(new CompressionStream('gzip')),
+).bytes()
+let sha = new Uint8Array(await crypto.subtle.digest('SHA-256', tgz)).toHex()
+
+let out = await unpacked(new Blob([tgz]).stream(), 'note.txt')
+equal(out.sha256, sha)
+equal(out.paths, ['note.txt'])
+equal(new TextDecoder().decode(out.bytes!), 'hi')
+```
+
 ## The lock
 
 `package-lock.json`, npm's lockfile version 3, top level only. Every locked
@@ -461,6 +690,18 @@ Toolkit entries instead hold the compiler's current exact source digest in
 versions) are never passed to the npm installer. The current catalog replaces
 that provenance on every compile, while external versions remain pinned.
 
+The root exports the lock's three functions:
+
+```ts
+import { lockfile, pins, wanted } from '@yaks/esbuild'
+import { equal } from '@yaks/testing'
+
+let ranges = { three: '^0.180.0' }
+let lock = lockfile('app', ranges, { three: '0.180.0' })
+equal(pins(lock), { three: '0.180.0' })
+equal(wanted(ranges, pins(lock)), { three: '0.180.0' })
+```
+
 ## Inline scripts
 
 `inline(source)` minifies a function's source for an HTML `<script>`. `scripts`
@@ -469,3 +710,54 @@ each `script(fn)` (`@yaks/ui/script`) in its place as `fn`'s source compiled
 apart. Keeping names wraps each function named inside `fn` in a helper the
 bundle defines, which a page's inline script would call and not have. `fn` is a
 name its module exports.
+
+```ts
+import { compactStyle, inline } from '@yaks/esbuild/inline'
+import { equal } from '@yaks/testing'
+
+let code = await inline('(n) => n * 2')
+equal(new Function(`return ${code}`)()(4), 8)
+equal(compactStyle('a {  color: red;  }'), 'a{color:red}\n')
+```
+
+The plugin goes in a bundle whose names are kept. It reads the module that
+exports the function from disk, so this example does not run here:
+
+```ts ignore
+import { build } from 'esbuild'
+import { scripts } from '@yaks/esbuild/scripts'
+
+await build({
+  entryPoints: ['page.ts'],
+  bundle: true,
+  keepNames: true,
+  plugins: [scripts],
+  outfile: 'page.js',
+})
+```
+
+## Limits
+
+This package keeps nothing, serves nothing on its own and chooses no toolkit: a
+host supplies the files, the catalog and the stores. A page's shared modules,
+packs and package homes are written by path for the host to keep
+([@yaks/platform](../platform/README.md) does this for yaks.app). One version of
+each npm package is installed, so two consumers that need ranges that do not
+overlap cannot be compiled together.
+
+## Exports
+
+| import                       | has                                                                 |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `@yaks/esbuild`              | `plan`, the module walks, the lock, `seed`, `toolkits`, `toolkitOf` |
+| `@yaks/esbuild/plan`         | `plan` and its types                                                |
+| `@yaks/esbuild/compile`      | `compile`, `compilePackage`, `serving` and the server's `fetch`     |
+| `@yaks/esbuild/strip`        | `compiled`, `strip`                                                 |
+| `@yaks/esbuild/file`         | compiled names, kept modules and packages, serving them             |
+| `@yaks/esbuild/link`         | `linkWorkers`, `serverUpload` and their parts                       |
+| `@yaks/esbuild/pack`         | `packModules`                                                       |
+| `@yaks/esbuild/unpack`       | `unpacked`                                                          |
+| `@yaks/esbuild/resolve`      | `resolve`, `resolved`, `metadata`                                   |
+| `@yaks/esbuild/dependencies` | `dependencies`, `Unplanned`                                         |
+| `@yaks/esbuild/inline`       | `inline`, `compactStyle`                                            |
+| `@yaks/esbuild/scripts`      | `scripts`, `compiled`                                               |
