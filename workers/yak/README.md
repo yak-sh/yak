@@ -225,18 +225,19 @@ The dashboard settings, in full (Workers & Pages → `yak` → Settings → Buil
 | Build command           | `../../bin/build-yak install`                                                                                                                                                                                                                                                                                                             |
 | Deploy command          | `../../bin/build-yak deploy`                                                                                                                                                                                                                                                                                                              |
 | Build watch paths       | include `workers/yak/**`, `packages/**`, `src/**`, `apps/home/copy.json`, `plugins/yaks-app/persona/**`, `deno.json`, `deno.lock`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.npmrc`, `bin/build-yak`, `bin/build-tools`; exclude `**/*_test.*`, `**/README.md`, `.github/**`, `bench/**` (@yaks/admin/watched `WATCHED`) |
-| Non-production branches | build only; previews off for now (below)                                                                                                                                                                                                                                                                                                  |
+| Non-production branches | build only; previews off (below)                                                                                                                                                                                                                                                                                                          |
 
 Worker Previews give a branch its own URL, and since Cloudflare's 2026-09-22
 launch each preview gets its own Durable Object namespace
-(https://developers.cloudflare.com/workers/previews/). They are off for now.
-Turning them on for `yak` means a `previews` block in wrangler.toml and
-`npx wrangler preview` (Wrangler 4.135 or later), and these hold for us: D1, R2
-and KV bind by id, so a preview shares production's rows and objects unless it
-names its own; service bindings call the production Worker; queue consumers and
-cron triggers stay on production, so no job or build alert runs in a preview;
-and a preview is one hostname, while yaks.app serves each space at
-`<space>.<APEX>`, so spaces need a wildcard below the preview's hostname.
+(https://developers.cloudflare.com/workers/previews/). They are off: a preview
+would share production's D1, R2 and KV, as below. Turning them on for `yak`
+means a `previews` block in wrangler.toml and `npx wrangler preview` (Wrangler
+4.135 or later), and these hold for us: D1, R2 and KV bind by id, so a preview
+shares production's rows and objects unless it names its own; service bindings
+call the production Worker; queue consumers and cron triggers stay on
+production, so no job or build alert runs in a preview; and a preview is one
+hostname, while yaks.app serves each space at `<space>.<APEX>`, so spaces need a
+wildcard below the preview's hostname.
 
 A push outside the watch paths deploys nothing: no build check, no version, and
 nothing for the deploy catch-up to time (`bench/deploys.md`).
