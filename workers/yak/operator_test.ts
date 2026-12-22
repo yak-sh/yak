@@ -985,6 +985,27 @@ test('the conversation draws the helper’s report as the person’s stop', asyn
   )
 })
 
+test('the conversation draws a fork the Operator stopped as the Operator’s stop', async () => {
+  let fork = crypto.randomUUID()
+  await heldBack.g.apply([
+    {
+      entity: { eid: fork },
+      session: { id: fork },
+      spawned: { parent: opened.session },
+    },
+    line(fork),
+  ], { trusted: true })
+  await stopAll(heldBack.g, fork, roundsHeld.person, opened.session)
+  await drain(heldBack)
+  let drawn = await conversationOf(heldBack, '/chat', opened.session, {
+    opens: '/chat',
+  })
+  assertStringIncludes(
+    drawn.html,
+    `The Operator stopped <a href="/chat/${fork}">a helper</a>.`,
+  )
+})
+
 test('another model working for a person is offered the tools their conversation is, and runs them through the same reach', async () => {
   let store = operatorMemory()
   let op = operate(store, f, operatorModel(() => Promise.reject('no model')))

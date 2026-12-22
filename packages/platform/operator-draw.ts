@@ -1303,24 +1303,37 @@ let onCall = (b: Bundle, heard: Heard): Said | null | undefined => {
   return { node: theirLine(b, heard), is: 'theirs' }
 }
 
-// A helper the person stopped (@yaks/session `stopAll`, the only stop here),
-// told to the session that started it in its report and, up the
-// conversation, in a notice of its end (older rows: `operator_stopped`).
-let halted = (helper: unknown, { opens }: Heard): Said => ({
+// A helper the person or the Operator stopped (@yaks/session `stopAll`, the
+// only stop here), told to the session that started it in its report and, up
+// the conversation, in a notice of its end (older rows: `operator_stopped`).
+let halted = (
+  helper: unknown,
+  { opens }: Heard,
+  who = 'You',
+): Said => ({
   node: h(
     Notice,
     {},
-    'You stopped ',
+    `${who} stopped `,
     opens ? h('a', { href: `${opens}/${helper}` }, 'a helper') : 'a helper',
     '.',
   ),
 })
 
-// A helper's end: stopped by the person, or heard back from.
+// How `stopAll` words a stop a session made, which ends its receipt; the last
+// is the wording of older rows.
+let BY_SESSION =
+  /(^|\n)(Stopped by session \S+\.|Session \S+ stopped helper \S+\.|Your Operator stopped this work because the request changed\.)$/
+
+// A helper's end: stopped, or heard back from.
 let delivered = (b: Bundle, heard: Heard) => {
   let delivery = comp(b, 'delivery')!
   return delivery.outcome == 'stopped' && delivery.child != null
-    ? halted(delivery.child, heard)
+    ? halted(
+      delivery.child,
+      heard,
+      BY_SESSION.test(said(b)) ? 'The Operator' : 'You',
+    )
     : helper(b, said(b), heard)
 }
 
