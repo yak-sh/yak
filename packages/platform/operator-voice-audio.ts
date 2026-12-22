@@ -35,6 +35,28 @@ export let microphone = async (
   return stream.getAudioTracks()[0]
 }
 
+// How loud what reaches `analyser` is now, from 0 to 1.
+let volume = (analyser: AnalyserNode): () => number => {
+  analyser.fftSize = 512
+  let data = new Float32Array(analyser.fftSize)
+  return () => {
+    analyser.getFloatTimeDomainData(data)
+    let sum = 0
+    for (let sample of data) sum += sample * sample
+    return Math.min(1, Math.sqrt(sum / data.length) * 5)
+  }
+}
+
+/** How loud `stream` is now, from 0 to 1, read through `context`. */
+export let loudness = (
+  context: AudioContext,
+  stream: MediaStream,
+): () => number => {
+  let analyser = context.createAnalyser()
+  context.createMediaStreamSource(stream).connect(analyser)
+  return volume(analyser)
+}
+
 export let player = (
   context: AudioContext,
   speaking: (on: boolean) => void,
@@ -42,7 +64,12 @@ export let player = (
   let until = 0
   let sources = new Set<AudioBufferSourceNode>()
   let audible = new Set<AudioBufferSourceNode>()
+  // All that plays goes through here, where its level is read.
+  let out = context.createAnalyser()
+  out.connect(context.destination)
   return {
+    /** how loud what is playing is now, from 0 to 1 */
+    level: volume(out),
     play: (audio: string) => {
       if (context.state != 'running') return
       let data = unbase64(audio)
@@ -61,7 +88,7 @@ export let player = (
       }
       let source = context.createBufferSource()
       source.buffer = buffer
-      source.connect(context.destination)
+      source.connect(out)
       sources.add(source)
       source.onended = () => {
         sources.delete(source)

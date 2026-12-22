@@ -58,20 +58,3 @@ export let peer = async (
     share: (track) => video.sender.replaceTrack(track),
   }
 }
-
-/** How loud `stream` is now, from 0 to 1, read through `context`. */
-export let loudness = (
-  context: AudioContext,
-  stream: MediaStream,
-): () => number => {
-  let analyser = context.createAnalyser()
-  analyser.fftSize = 512
-  context.createMediaStreamSource(stream).connect(analyser)
-  let data = new Float32Array(analyser.fftSize)
-  return () => {
-    analyser.getFloatTimeDomainData(data)
-    let sum = 0
-    for (let sample of data) sum += sample * sample
-    return Math.min(1, Math.sqrt(sum / data.length) * 5)
-  }
-}

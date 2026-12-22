@@ -27,6 +27,7 @@
     "./Modal": "./Modal.ts",
     "./Lightbox": "./Lightbox.ts",
     "./Attachments": "./Attachments.ts",
+    "./meter-browser": "./meter-browser.ts",
     "./modal-browser": "./modal-browser.ts",
     "./palette-browser": "./palette-browser.ts",
     "./highlight-target": "./highlight-target.ts",

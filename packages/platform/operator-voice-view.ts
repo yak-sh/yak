@@ -1,6 +1,6 @@
 /** The controls that stay available while the conversation's page moves. @module */
 import { createElement as h, Fragment } from 'react'
-import { Card } from '@yaks/ui/parts'
+import { Card, Meter } from '@yaks/ui/parts'
 
 export let VoiceControls = ({ operator }: { operator: string }) =>
   h(
@@ -25,12 +25,9 @@ export let VoiceControls = ({ operator }: { operator: string }) =>
             },
             'Connecting…',
           ),
-          h('meter', {
+          h(Meter, {
             className: 'VoiceCall_Level',
-            'aria-label': 'Microphone level',
-            min: 0,
-            max: 1,
-            value: 0,
+            'aria-label': 'Voice level',
           }),
         ),
         actions: [

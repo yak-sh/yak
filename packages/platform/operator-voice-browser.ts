@@ -1,8 +1,10 @@
 // The document outlives a page transition. One call owns the mic, socket and
 // controls until it ends. The composer only supplies an entry point to it.
-import { microphone, player } from './operator-voice-audio.ts'
+import { type Clock, system } from '@yaks/fp'
+import { fill } from '@yaks/ui/meter-browser'
+import { loudness, microphone, player } from './operator-voice-audio.ts'
 import type { VoiceState } from './operator-voice.ts'
-import { loudness, type Peer, peer } from './operator-voice-rtc.ts'
+import { type Peer, peer } from './operator-voice-rtc.ts'
 
 type Door = {
   at: string
@@ -17,6 +19,8 @@ type Door = {
   /** Chrome would not let the page hear the person, which a frame in the
    * yaks.app extension asks the extension to allow */
   denied?: () => void
+  /** what times the meter's readings */
+  clock?: Clock
 }
 
 type CallFrame = {
@@ -90,7 +94,8 @@ let draw = (template: HTMLTemplateElement, style: string) => {
   let status = bar.querySelector<HTMLElement>('[data-call-status]')!
   let mute = bar.querySelector<HTMLButtonElement>('[data-call-mute]')!
   let end = bar.querySelector<HTMLButtonElement>('[data-call-end]')!
-  let meter = bar.querySelector<HTMLMeterElement>('meter')!
+  let meter = bar.querySelector<HTMLElement>('[role=meter]')!
+  let shown = 0
   let camera = bar.querySelector<HTMLButtonElement>('[data-call-camera]')
   let screen = bar.querySelector<HTMLButtonElement>('[data-call-screen]')
   let view = bar.querySelector<HTMLVideoElement>('[data-call-view]')
@@ -112,7 +117,7 @@ let draw = (template: HTMLTemplateElement, style: string) => {
     },
     level: (value: number) => {
       let level = Math.round(value * 20) / 20
-      if (meter.value != level) meter.value = level
+      if (shown != level) fill(meter, shown = level)
     },
   }
 }
@@ -131,7 +136,7 @@ export let voicePage = (page: unknown): void => active?.page(page)
 
 let start = async (
   template: HTMLTemplateElement,
-  { at, worklet, style, protocols, page, denied }: Door,
+  { at, worklet, style, protocols, page, denied, clock = system }: Door,
   trigger: HTMLElement,
 ) => {
   let ui = draw(template, style)
@@ -172,6 +177,7 @@ let start = async (
   let release = (error?: string) => {
     if (released.signal.aborted) return
     released.abort()
+    ui.level(0)
     seen?.track.stop()
     seen = undefined
     wire?.close()
@@ -330,7 +336,7 @@ let start = async (
       released.signal,
       (audio, level) => {
         if (!live) return
-        ui.level(mic?.enabled ? level : 0)
+        ui.level(speaking ? output!.level() : mic?.enabled ? level : 0)
         if (
           wire?.readyState == WebSocket.OPEN && wire.bufferedAmount < 64_000
         ) {
@@ -373,17 +379,25 @@ let start = async (
       (s) => heard = loudness(context!, s),
     )
     let level = loudness(context!, stream)
-    // The meter and whether the model is speaking, read off the audio.
-    let timer = setInterval(() => {
+    // Whether the model is speaking, and the meter: its voice while it is,
+    // else the caller's.
+    let read = () => {
       if (!live || !rtc?.answered) return
-      ui.level(mic?.enabled ? level() : 0)
-      let on = (heard?.() ?? 0) > 0.02
+      let theirs = heard?.() ?? 0
+      let on = theirs > 0.02
       if (on != speaking) speaking = on, show()
-    }, 100)
+      ui.level(on ? theirs : mic?.enabled ? level() : 0)
+    }
+    let next = () =>
+      clock.after(100, () => {
+        stopReading = next()
+        read()
+      })
+    let stopReading = next()
     // Its audio goes elsewhere, so the socket says the caller is still on.
     let beat = setInterval(() => tell('beat'), 2000)
     signal.addEventListener('abort', () => {
-      clearInterval(timer)
+      stopReading()
       clearInterval(beat)
     })
     rtc = { peer: made, off, got: false, answered: false }
