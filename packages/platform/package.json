@@ -375,6 +375,7 @@
     "./file-operation": "./file-operation.ts",
     "./app-patch": "./app-patch.ts",
     "./app-command": "./app-command.ts",
+    "./customers": "./customers.ts",
     "./app-guide": "./app-guide.ts",
     "./app-agent": "./app-agent.ts",
     "./agent-page": "./agent-page.ts",

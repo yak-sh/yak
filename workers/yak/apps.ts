@@ -340,7 +340,7 @@ import { refuse } from '@yaks/tools/arguments'
 import type { PoolCtx } from './declared.ts'
 import { CallError } from '@yaks/tools/errors'
 import { routes as commandRoutes } from '@yaks/tools/routes'
-import { commandIn, commandsIn, toolsOf } from './app-command.ts'
+import { commandIn, commandsIn, toolsOf, usedBy } from './app-command.ts'
 import { appMcp, isDoor } from './app-mcp.ts'
 import type { Reply } from '@yaks/platform/app-command'
 import { type Limiter, source, tooMany, within } from '@yaks/workerd/rate'
@@ -4585,6 +4585,12 @@ let served = async (
         browsers: browserClaims(routing, person, who),
         shared: edgeWorker,
       }))
+  // A write the app's worker took from somebody with no seat: its customer. A
+  // command run at `./api/command` is kept where it runs.
+  if (
+    own && own.status < 400 && !path.startsWith('/api/') &&
+    !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+  ) await usedBy(env, app, who)
   if (
     negotiate && (!own || own.status == 404 ||
       own.headers.get('content-type')?.startsWith('text/html'))

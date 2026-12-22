@@ -5922,6 +5922,30 @@ export let directoryRows = (rows: {
           })
       })
     },
+    // The apps this person is a customer of (@yaks/platform/customers), with
+    // their spaces: no seat or grant, so none of these is in `reachable`.
+    customers: async (
+      person: string,
+    ): Promise<{ space: Space; app: App }[]> => {
+      if (!person) return []
+      let used = line`.app_customers_app.app_customer.person=${person}`
+      let rows = await theirs(
+        person,
+        chain([
+          line`(.space&(.apps${sub(used)})&${sub(SPACE_ABOUT)})`,
+          line`|(.app&(${sub(used)})&${sub(LIVE)}&${sub(ABOUT)})`,
+        ]),
+      )
+      let spaces = new Map(
+        rows.filter((r) => r.space).map((r) => [r.entity.eid, spaceOf(r)]),
+      )
+      return rows.filter((r) => r.app).map(appOf).flatMap((app) => {
+        let space = spaces.get(app.space)
+        return space && !space.trashed && !platformSpace(space)
+          ? [{ space, app }]
+          : []
+      })
+    },
     // Every app this person is a guest of, by a grant rather than a seat
     // (T-37615), with its space and what the grant lets them do: what their
     // dashboard lists as shared with them (apps.ts `shared`). Fresh, because

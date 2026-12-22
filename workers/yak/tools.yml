@@ -1345,6 +1345,10 @@ commands:
     or connection:<connection eid>, or a kind alone (mcp:, connection:). A
     connection offers request, an HTTPS request to its service with its
     credential added, and a built-in integration's own tools beside it.
+    Apps the person uses as a customer, with no seat in them, are listed by
+    address and command names; name one as app (space/app, for one they have
+    not used yet too) to see what its commands take, and pass that app to
+    command.
     The result gives each command's address and says whether it reads or writes. Documentation:
     https://yaks.app/docs/tools.
 command:

@@ -24,26 +24,36 @@
 // call — wait on Workers for Platforms dispatch (T-32345).
 //
 // Which commands a caller sees is which apps they can reach: every app in
-// every space they belong to. A `public` or `open` app in a space they are NOT
-// in is reachable on the web and not here, because a call names an app by slug
-// and has no space to resolve it against — the door would have to remember
-// which apps this session has opened, and it remembers nothing (mcp.ts).
+// every space they belong to. Past those come the apps they use as a customer
+// (@yaks/platform/customers), with the commands each opens to them, and any app
+// they name as <space>/<app>, which opens the same ones at its own address.
+// Using a page is enough to be a customer, so an app of somebody else's is
+// unasked listed by its address and command names alone, and its own words are
+// read and its commands run only where the call names it.
 import { appRoleStanding, appStore, type Directory } from './directory.ts'
 import type { App, Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { CallError } from '@yaks/tools/errors'
 import { closestApps, platformSpace } from '@yaks/platform/names'
+import { customerCaller, offeredTo } from '@yaks/platform/customers'
+import { part } from '@yaks/effects/progress'
 import { based } from '@yaks/platform/woven'
 import { acting } from './apps.ts'
 import { commandAt, toolsOf } from './app-command.ts'
 import { declarationsFor } from './declaration.ts'
 export { toolsOf } from './app-command.ts'
-import { mayCall, schemaOf, type ToolDef } from '@yaks/tools/declared'
+import {
+  mayCall,
+  schemaOf,
+  type ToolDef,
+  type Tools,
+} from '@yaks/tools/declared'
 import { legacyOptions } from '@yaks/vocab/tools'
 import type { Ctx, Out } from './tools.ts'
 import { uiMeta, VIEW_MIME } from '@yaks/tools/app-view'
 import { asCaller } from './tool.ts'
+import type { Who } from './session.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { mode, reads } from '@yaks/member'
 import type { Reach } from './reach.ts'
@@ -157,15 +167,85 @@ export let picked = <R extends { space: Space; app: App }>(
   )
 }
 
+/** One app as a caller's commands reach it: who they are in it and what it
+ * declares for them. A `customer` holds no seat or grant there, and is offered
+ * only what the app opens to them. */
+type Offering = {
+  space: Space
+  app: App
+  who: Who
+  tools: Tools
+  guest?: boolean
+  customer?: boolean
+}
+
+let offerings = async (ctx: Ctx, mine: Reached[]): Promise<Offering[]> => {
+  // Every app's declaration at once: one round trip for the reach, not one
+  // per app (T-34986).
+  await declarationsFor(ctx.env, mine, ctx.person || undefined)
+  return await Promise.all(
+    mine.map(async ({ space, app, role, guest }) => ({
+      space,
+      app,
+      guest,
+      who: asCaller(ctx, role),
+      tools: await toolsOf(ctx.env, space, app),
+    })),
+  )
+}
+
+// The app at `said`, a <space>/<app> address, whoever holds a seat there.
+let addressedApp = async (ctx: Ctx, said: string) => {
+  let [slug, name, more] = said.split('/')
+  if (!slug || !name || more != null) return []
+  let space = await ctx.dir.space(slug)
+  if (!space || space.trashed || platformSpace(space)) return []
+  let app = await ctx.dir.app(space, name)
+  return app && !app.trashed ? [{ space, app }] : []
+}
+
+// The apps a call means where the caller holds no seat: those they use as a
+// customer, or the one they addressed. Only an app that offers them something
+// is here, so any other is answered as one that is missing. An Operator works
+// for its own space and reaches none of these.
+let serving = async (
+  ctx: Ctx,
+  said: string,
+  seated: Offering[] = [],
+): Promise<Offering[]> => {
+  if (ctx.operatorScope || ctx.contentApp) return []
+  let kept = await part(
+    () => ctx.dir.customers(ctx.person),
+    (error) => caught(error, { request: 'list the apps a customer uses' }),
+  )
+  let used = picked(kept.ok ? kept.value : [], said)
+  if (!used.length) used = await addressedApp(ctx, said)
+  let had = new Set(seated.map((o) => o.app.eid))
+  let theirs = used.filter((r) => !had.has(r.app.eid))
+  await declarationsFor(ctx.env, theirs, ctx.person || undefined)
+  let out = await Promise.all(theirs.map(async ({ space, app }) => {
+    let as = customerCaller(ctx.person, app.access)
+    return {
+      space,
+      app,
+      customer: true,
+      who: { ...asCaller(ctx, null), reads: as.reads },
+      tools: offeredTo(await toolsOf(ctx.env, space, app), as),
+    }
+  }))
+  return out.filter((o) =>
+    Object.values(o.tools).some((tool) => tool.discoverable !== false)
+  )
+}
+
 // What there is instead, when a caller asks for a command nobody has: every
 // app they reach and what it offers, so the next call is the right one rather
 // than another guess. An app declaring nothing is left out — naming it would
 // only say where not to look.
-let offered = async (ctx: Ctx, mine: Reached[]) => {
+let offered = (mine: Offering[]) => {
   let said: string[] = []
-  for (let { space, app, role } of mine) {
-    let who = asCaller(ctx, role)
-    let names = Object.entries(await toolsOf(ctx.env, space, app))
+  for (let { space, app, who, tools } of mine) {
+    let names = Object.entries(tools)
       .filter(([, tool]) =>
         tool.discoverable !== false &&
         mayCall(tool.floor, who.person, who.role)
@@ -514,7 +594,20 @@ export let runCommand = async (
   }
   let actor = personal(ctx)
   let all = await reachable(actor)
-  let mine = picked(all, said)
+  let seated = await offerings(actor, picked(all, said))
+  let declaring = (of: Offering[]) =>
+    of.flatMap((o) =>
+      Object.hasOwn(o.tools, name) ? [{ ...o, tool: o.tools[name] }] : []
+    )
+  // Their own apps first; the ones they are a customer of where none of
+  // theirs has the command, or the name is none of theirs.
+  let found = declaring(seated)
+  let theirs = !found.length && (!said || !seated.length)
+    ? await serving(actor, said, seated)
+    : []
+  // An app they are only a customer of takes their arguments where they name it.
+  if (said) found.push(...declaring(theirs))
+  let mine = [...seated, ...theirs]
   if (said && !mine.length) {
     throw new CallError(
       'missing',
@@ -525,11 +618,6 @@ export let runCommand = async (
           : ' You have no apps yet. app_new makes one.'),
     )
   }
-  let found: (Reached & { tool: ToolDef })[] = []
-  for (let reached of mine) {
-    let tool = (await toolsOf(ctx.env, reached.space, reached.app))[name]
-    if (tool) found.push({ ...reached, tool })
-  }
   if (found.length > 1) {
     throw refuse(
       'arguments',
@@ -539,7 +627,7 @@ export let runCommand = async (
     )
   }
   if (!found.length) {
-    let there = await offered(actor, mine)
+    let there = offered(mine)
     throw refuse(
       'missing',
       `no command ${name}${said ? ` in ${said}` : ''} — ${
@@ -549,14 +637,13 @@ export let runCommand = async (
       }. commands lists them with their arguments.`,
     )
   }
-  let { space, app, role, guest, tool } = found[0]
-  let who = asCaller(actor, role)
+  let { space, app, who, guest, customer, tool } = found[0]
   let lookup = readsOnly(tool)
   // Start the optional reply's tracker read beside the app's work, as the
   // other writing tools do. `answered` still rechecks the seat before using
   // it. Administrative reach can supply a role without a seat.
   if (
-    !lookup && !guest && !actor.operatorScope?.administrative &&
+    !lookup && !guest && !customer && !actor.operatorScope?.administrative &&
     mayCall(tool.floor, who.person, who.role)
   ) actor.ahead?.(space, who)
   let answer = await commandAt(
@@ -575,9 +662,12 @@ export let runCommand = async (
   })
   return {
     ...answer,
+    // A customer's answer is the app's words, not their own.
+    ...customer ? { heard: true as const } : {},
     // The space on an answer is for the news rider, which reads and marks
-    // unseen errors. A declared lookup must leave that news untouched.
-    ...!lookup ? { space } : {},
+    // unseen errors. A declared lookup must leave that news untouched, and a
+    // customer is owed none of it.
+    ...!lookup && !customer ? { space } : {},
   }
 }
 
@@ -641,23 +731,24 @@ export let commandListing = async (
   said = '',
 ) => {
   if (ctx.app || addressed(said)) {
-    return { commands: await outside(ctx, said) }
+    return { commands: await outside(ctx, said), uses: [] }
   }
   let actor = personal(ctx)
   let out = said ? [] : await outside(ctx, '')
-  // Every app's declaration at once: one round trip for the reach, not one
-  // per app (T-34986).
-  let apps = picked(await reachable(actor), said)
-  await declarationsFor(ctx.env, apps, ctx.person || undefined)
-  let tools = await Promise.all(
-    apps.map(({ space, app }) => toolsOf(ctx.env, space, app)),
-  )
-  let callers = apps.map(({ role }) => asCaller(actor, role))
-  let named = said && apps.length == 1 ? apps[0] : undefined
-  let heard = !!named?.app.installed
-  for (let [i, { space, app }] of apps.entries()) {
-    for (let [name, tool] of Object.entries(tools[i])) {
-      let who = callers[i]
+  let seated = await offerings(actor, picked(await reachable(actor), said))
+  let theirs = !said || !seated.length ? await serving(actor, said, seated) : []
+  let named = said && seated.length == 1 ? seated[0] : undefined
+  let heard = !!named?.app.installed || theirs.length > 0
+  let uses = said ? [] : theirs.map(({ space, app, tools }) => ({
+    at: at(space, app),
+    names: Object.entries(tools)
+      .filter(([, tool]) => tool.discoverable !== false)
+      .map(([name]) => name),
+  }))
+  for (
+    let { space, app, who, tools } of said ? [...seated, ...theirs] : seated
+  ) {
+    for (let [name, tool] of Object.entries(tools)) {
       if (
         tool.discoverable === false ||
         !mayCall(tool.floor, who.person, who.role)
@@ -692,7 +783,7 @@ export let commandListing = async (
       })
     }
   }
-  return { commands: out, named, heard }
+  return { commands: out, uses, named, heard }
 }
 
 export let listCommands = async (ctx: PoolCtx, said = ''): Promise<Command[]> =>
@@ -781,13 +872,10 @@ export let listViews = async (ctx: Ctx) => {
     _meta: ReturnType<typeof metaFor>
   }[] = []
   let seen = new Set<string>()
-  let apps = await reachable(ctx)
-  await declarationsFor(ctx.env, apps, ctx.person || undefined)
-  let tools = await Promise.all(
-    apps.map(({ space, app }) => toolsOf(ctx.env, space, app)),
-  )
-  for (let [i, { space, app }] of apps.entries()) {
-    for (let tool of Object.values(tools[i])) {
+  for (
+    let { space, app, tools } of await offerings(ctx, await reachable(ctx))
+  ) {
+    for (let tool of Object.values(tools)) {
       if (!tool.view) continue
       let uri = viewUri(space, app, tool.view)
       if (seen.has(uri)) continue
@@ -813,13 +901,14 @@ export let readView = async (ctx: Ctx, uri: string) => {
   let at = AT.exec(uri)
   if (!at) return null
   let [, slug, name, file] = at
-  let mine = (await reachable(ctx)).find((r) =>
-    r.space.slug == slug && r.app.slug == name
+  let seated = await offerings(
+    ctx,
+    picked(await reachable(ctx), `${slug}/${name}`),
   )
+  let [mine] = seated.length ? seated : await serving(ctx, `${slug}/${name}`)
   if (!mine) return null
-  let { space, app } = mine
-  let declared = Object.values(await toolsOf(ctx.env, space, app))
-    .some((t) => t.view == file)
+  let { space, app, tools } = mine
+  let declared = Object.values(tools).some((t) => t.view == file)
   if (!declared) return null
   let blobs = r2Objects(ctx.env.BLOBS)
   let key = `${prefixOf(space, app)}/${file}`

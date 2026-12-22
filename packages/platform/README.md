@@ -761,6 +761,10 @@ its callers use. Three documents only point at another package's words:
   (`Acts`): `commandReply`, its floor checked and its answer said; `listed`, the
   commands a caller can discover; `workerReply`, the app worker's answer as a
   command's
+- `customers`: the people an app serves who hold nothing in it: `isCustomer`,
+  `remember`, which keeps one as `app_customer{app, person}` through a host's
+  `Ledger`, and `customerCaller` with `offeredTo`, the commands the app opens to
+  them
 - `instrument`: `instrumentEid` and `instrumentActor`, a credential's one graph
   identity; `agentEid` and `agentRow`, an agent writing for a person
 - `running`: which deploy an isolate runs and whether a caller's is newer:

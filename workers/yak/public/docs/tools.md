@@ -161,6 +161,23 @@ an object keyed by command name, with each command's `description`, `input`,
 discover and call, using the same access rule as `POST ./api/command`. A page
 can use it to build its own command menu without copying that access rule.
 
+### A customer's assistant
+
+A person with no seat in a space and no grant on its app is its customer once
+they use it signed in: they run one of its commands, or its worker takes
+something they send from its page (any request but a `GET`). From then on their
+own assistant, connected to `https://yaks.app/mcp`, finds the app in `commands`
+by its address and command names. `commands {app: '<space>/<app>'}` says what
+each takes, and `command {app: '<space>/<app>', name: …}` runs one as them. A
+customer who hasn't used the app yet names it the same way. The app's
+descriptions are read, and its commands run, only where the call names it.
+
+A customer is offered the `floor: "person"` commands, and on an app whose
+`access` lets anyone read, the ones with no floor too: the same as at the app's
+page and its [own MCP server](#the-apps-own-mcp-server). The app's data stays as
+closed as before, so a command that acts for a customer is a `worker` command
+that checks the caller owns what it touches.
+
 ## Tools of what a person or a space connected
 
 Every tool outside an app is in one pool, each source named by an address:
@@ -441,7 +458,9 @@ its customers to add to ChatGPT or Claude. Its tools are the app's commands the
 caller may run, under the names in `vocab.json`, with no `commands`/`command`
 indirection: a customer sees the `floor: "person"` ones, a member every command
 the app lets them in to. A call runs the command as `./api/command` does and
-answers its words as text and its value as structured content.
+answers its words as text and its value as structured content. A customer can
+also reach the same commands from yaks.app's connector
+([A customer's assistant](#a-customers-assistant)).
 
 A customer signs in through yaks.app's OAuth with the app's door as the
 resource. The protected-resource metadata is at

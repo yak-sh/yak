@@ -490,6 +490,8 @@ export let narrowed = (
       ])
       return [...here, ...there]
     },
+    customers: async (person: string) =>
+      (await dir.customers(person)).filter((r) => matches(r.space)),
     seated: async (person: string, role?: Role) => [
       ...(await dir.seated(person, role)).filter((s) => matches(s.space)),
       ...(await also(role)).map(seat),

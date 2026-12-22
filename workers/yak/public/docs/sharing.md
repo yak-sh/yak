@@ -148,7 +148,8 @@ not-found answer.
 For an [agent guide](./store.md#using-an-app-from-an-agent) that requires
 access, the platform returns an approval link with HTTP 401 when signed out or
 403 when signed in without access. A signed-in customer can use commands the app
-offers them without gaining access to the app's data.
+offers them without gaining access to the app's data, from the app's page and
+from [their own assistant](./tools.md#a-customers-assistant).
 
 Two things are served before the page redirect. A file the app published is
 served to anyone at its path; that is how a private app puts a page on the

@@ -110,6 +110,36 @@
         }
       },
       "$comment": "An app whose code still sends a query in a retired spelling, which the grammar translates for kept releases (T-122930). A translation goes only once no app has sent its spelling for a while (T-123000, M-37853)."
+    },
+    "app_customer": {
+      "$id": "urn:uuid:6d09a07d-535c-4960-bc28-ea50f7158d7e",
+      "description": "A person with no seat or grant on an app who has used it, signed in: a command of theirs ran, or its worker took what they sent. Their assistant is offered the commands the app opens to anyone signed in. It grants nothing.",
+      "component": true,
+      "fence": "keep",
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "identity": [
+        "app",
+        "person"
+      ],
+      "properties": {
+        "app": {
+          "$id": "urn:uuid:f0ac655f-3bf0-45c8-98f2-998ff6248d13",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "stamped": true
+        },
+        "person": {
+          "$id": "urn:uuid:39a94e19-82ae-4810-97de-749fd3285535",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "stamped": true
+        }
+      },
+      "$comment": "@yaks/platform/customers, T-6779. The app's store stays closed and each command checks its own caller, so this only says which apps to list in a person's connector."
     }
   }
 }

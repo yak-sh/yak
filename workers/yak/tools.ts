@@ -8709,16 +8709,25 @@ let OURS: Row[] = [
     },
     run: async (ctx, args) => {
       let said = args.app == null ? '' : text(args.app, 'app')
-      let { commands: all, named, heard } = await commandListing(ctx, said)
+      let { commands: all, uses, named, heard } = await commandListing(
+        ctx,
+        said,
+      )
       // Each command whole, for a program: the words below are the same list
       // said for a model, grouped and shortened.
-      let value = { commands: all }
+      let value = { commands: all, ...uses.length ? { uses } : {} }
       let outside = heard ? { heard: true as const } : {}
       if (named) {
         let { space, app } = named
         return { value, text: await appEntry(ctx, space, app, all), ...outside }
       }
+      let used = uses.length
+        ? '## Apps you use as a customer\n' +
+          uses.map((u) => `${u.at}: ${u.names.join(', ')}`).join('\n') +
+          '\ncommands(app) says what each takes; command needs that app too.'
+        : ''
       if (!all.length) {
+        if (used) return { value, text: used, ...outside }
         if (sourceAt(said)) {
           return {
             value,
@@ -8735,7 +8744,8 @@ let OURS: Row[] = [
             : 'no app you can reach declares a command yet. A vocab.json is ' +
               'worth two of them per word it declares (add_<word>, ' +
               'find_<word>), and a $defs entry marked "tool": true declares ' +
-              'any other.',
+              "any other. To use somebody's app as their customer, name " +
+              'it: commands(app: "<space>/<app>").',
         }
       }
       // Grouped by app, because that is how a person thinks about them: the
@@ -8755,7 +8765,8 @@ let OURS: Row[] = [
         value,
         ...outside,
         text: `${lines.join('\n')}\n\nRun one with command(name, args) — and ` +
-          'app too where two apps spell the same command.',
+          'app too where two apps spell the same command.' +
+          (used ? `\n\n${used}` : ''),
       }
     },
   },
