@@ -32,8 +32,9 @@ give the task's words and feedback. Follow the returned task with
 `operator_read` in the same space and under the same account. Keep
 `--provider machine-only` when sending follow-ups.
 
-When a platform change you shipped was made for, or bears on, a particular
-space's apps, tell that space once it is live: `yak admin news <space> '<what
+Send a space platform news only when your brief asks for it; each item starts
+that space's Operator, which spends the space's budget. To send it, once the
+change is live: `yak admin news <space> '<what
 yaks.app now does, and what to use for which need>' --app <slug> --as
 admin@bot.yak.sh` (@yaks/platform/platform-news). Its Operator is started on
 the `platform` channel and keeps what it learns as the app's memory, for
