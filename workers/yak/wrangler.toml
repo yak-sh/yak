@@ -81,10 +81,21 @@ region = "aws:us-east-2"
 # kernel, each Store and directory hop), about one per Workers or Durable Object
 # request: Nov 5–24, 2026, that was some 57M events (T-3094).
 #
+# `redact_query_string` keeps URLs' query strings out of logs and traces,
+# here and in every platform Worker's config: a query carries what a person
+# searched, an email address, a phone number or a sign-in ticket. Text our own
+# code logs about a request is masked for the same reason (@yaks/query
+# `maskPath`). Paths are kept as sent, draft link codes (`/<app>/~<code>/`)
+# and calendar feed tokens among them: no setting hides a path, and only this
+# account reads these logs.
+#
 # This is telemetry ABOUT the platform and is not where an app's failures go:
 # app failures go through the tracker intake (unseen.ts). A log nobody opens
 # is not a report.
 #
+[observability]
+redact_query_string = true
+
 [observability.logs]
 enabled = true
 invocation_logs = true
@@ -786,6 +797,9 @@ MAIL_VIA = "binding"
 # TELNYX_API (a stand-in's URL), TELNYX_API_KEY and TELNYX_PUBLIC_KEY (a key
 # it signs replays with), and deletes them afterwards.
 PHONE_SENDER = { via = "telnyx" }
+
+[env.staging.observability]
+redact_query_string = true
 
 [env.staging.observability.logs]
 enabled = true

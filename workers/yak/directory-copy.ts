@@ -1,5 +1,6 @@
 import { cookieValue } from '@yaks/platform/token'
 import { FILED } from '@yaks/api/refuse'
+import { mask } from '@yaks/query/core'
 import { HOST_COOKIE } from './browser-cookie.ts'
 // The directory answers every read itself, and a copy of its answers stands in
 // when it stalls: publicDirectory for anonymous pages, signedDirectory for
@@ -235,8 +236,10 @@ let timedCopy = (copy: ServingCopyDoor): ServingCopyDoor => {
   let { read, kept, valid, current, publish, publishes, revision, settle } =
     copy
   return {
-    ...read && { read: (key) => timed(() => copy.read!(key), `read ${key}`) },
-    ...kept && { kept: (key) => timed(() => copy.kept!(key), `kept ${key}`) },
+    ...read &&
+      { read: (key) => timed(() => copy.read!(key), `read ${mask(key)}`) },
+    ...kept &&
+      { kept: (key) => timed(() => copy.kept!(key), `kept ${mask(key)}`) },
     ...valid && { valid: (at) => timed(() => copy.valid!(at), `valid ${at}`) },
     ...current && { current: (at) => timed(() => copy.current!(at)) },
     ...publish && {
@@ -1119,7 +1122,8 @@ export let signedDirectory = (
             }
             body = await waiting(
               'directory_body_wait',
-              () => spanned('body', () => answer.text(), key.slice(0, 120)),
+              () =>
+                spanned('body', () => answer.text(), mask(key).slice(0, 120)),
             )
           } catch (e) {
             if (!settled) await fallback()

@@ -32,6 +32,9 @@ directory = "./public"
 binding = "CLI"
 run_worker_first = true
 
+[observability]
+redact_query_string = true
+
 [observability.logs]
 enabled = true
 invocation_logs = true
@@ -118,6 +121,9 @@ routes = [
 directory = "./public"
 binding = "CLI"
 run_worker_first = true
+
+[env.staging.observability]
+redact_query_string = true
 
 [env.staging.observability.logs]
 enabled = true

@@ -33,6 +33,9 @@ SANDBOX_TRANSPORT = "rpc"
 binding = "BLOBS"
 bucket_name = "yak-blobs"
 
+[observability]
+redact_query_string = true
+
 [observability.logs]
 enabled = true
 invocation_logs = true
@@ -92,6 +95,9 @@ SANDBOX_TRANSPORT = "rpc"
 [[env.staging.r2_buckets]]
 binding = "BLOBS"
 bucket_name = "yak-blobs-staging"
+
+[env.staging.observability]
+redact_query_string = true
 
 [env.staging.observability.logs]
 enabled = true

@@ -500,7 +500,9 @@ type Observability = {
   traces?: Record<string, unknown> | null
 }
 
-/** Native invocation and binding spans explain a dispatch that never answered. */
+/** Native invocation and binding spans explain a dispatch that never answered.
+ * An app's script keeps console and invocation logs off: its failures land in
+ * its own store, where its owner's agent reads them (T-33178). */
 export let observability = (prior?: Observability | null) => {
   let logged = prior?.enabled ?? false
   return {

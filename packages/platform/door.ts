@@ -18,7 +18,7 @@ import { ARRIVED_HEADER } from '@yaks/platform/arrival'
 import type { Caller } from '@yaks/egress'
 import { type Clock, system } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'
-import { drifts, parse } from '@yaks/query'
+import { drifts, maskPath, parse } from '@yaks/query'
 import { answerBy } from '@yaks/workerd/fetch'
 import { kept as keptRead, noStore, type Stored } from '@yaks/workerd/cache'
 import type { Wait } from '@yaks/workerd/waits'
@@ -91,14 +91,9 @@ export {
 // (timing.ts).
 // What a request asked, for a trace (hops.ts `traced`) and a stalled
 // request's pending waits (waits.ts): the store, its path and query, cut short.
-let asked = (name: string, req: Request) => {
-  let { pathname, search } = new URL(req.url)
-  let said = pathname + search
-  try {
-    said = decodeURIComponent(said)
-  } catch { /* said as sent */ }
-  return `${name} ${said}`.slice(0, 120)
-}
+// Both end in log lines, so the query keeps its shape and no values.
+let asked = (name: string, req: Request) =>
+  `${name} ${maskPath(new URL(req.url))}`.slice(0, 120)
 
 let metered = async (
   wait: string,

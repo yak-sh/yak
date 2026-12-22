@@ -32,6 +32,9 @@ binding = "CF_VERSION_METADATA"
 # Every fetch an app's worker makes passes here. Its invocations and spans are
 # the only record of the hop between an app's call and the kernel's Outbound
 # entrypoint (bug f8a63358: a call reached the kernel 13 s after the app sent it).
+[observability]
+redact_query_string = true
+
 [observability.logs]
 enabled = true
 invocation_logs = true
@@ -63,6 +66,9 @@ WORKER_NAME = "yak-out-staging"
 
 [env.staging.version_metadata]
 binding = "CF_VERSION_METADATA"
+
+[env.staging.observability]
+redact_query_string = true
 
 [env.staging.observability.logs]
 enabled = true

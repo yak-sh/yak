@@ -41,7 +41,16 @@ test('staging repeats the kernel bindings without production resources', () => {
   let kinds = config.observability as Record<string, Record<string, unknown>>
   let own = staging.observability as Record<string, Record<string, unknown>>
   assertEquals(Object.keys(own), Object.keys(kinds))
-  for (let [kind, { destinations: _, ...rest }] of Object.entries(kinds)) {
+  for (let [kind, live] of Object.entries(kinds)) {
+    if (typeof live != 'object') {
+      assertEquals(
+        own[kind],
+        live,
+        `observability.${kind} must match on staging`,
+      )
+      continue
+    }
+    let { destinations: _, ...rest } = live
     let { destinations, ...mine } = own[kind]
     assertEquals(mine, rest, `observability.${kind} must match on staging`)
     assertEquals(destinations, undefined, `staging exports no ${kind}`)

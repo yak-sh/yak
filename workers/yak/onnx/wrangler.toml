@@ -6,6 +6,9 @@ workers_dev = false
 preview_urls = false
 minify = true
 
+[observability]
+redact_query_string = true
+
 [observability.logs]
 enabled = true
 invocation_logs = true
@@ -36,6 +39,9 @@ max_instances = 1
 name = "yak-onnx-staging"
 workers_dev = false
 preview_urls = false
+
+[env.staging.observability]
+redact_query_string = true
 
 [env.staging.observability.logs]
 enabled = true

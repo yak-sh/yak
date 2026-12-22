@@ -33,3 +33,29 @@ export let mask = (q: string): string =>
     let name = head.replace(/^[.?!]/, '').split('.')[0]
     return SHAPE.has(name) ? t : head + op + '?'
   })
+
+/** A URL's path and query for a log line. A `q` parameter and a parameter
+ * that is itself a query term keep their shape ({@link mask}); every other
+ * value is hidden, so no log keeps what a person typed, their address or
+ * their number.
+ *
+ * ```ts
+ * import { maskPath } from './mask.ts'
+ * import { equal } from '@yaks/testing'
+ *
+ * let url = 'http://s/query?q=.phone.number=%2B15550100+milk&.to=a%40b.co&.limit=1&names=0'
+ * equal(maskPath(new URL(url)), '/query?q=.phone.number=? ?&.to=?&.limit=1&names=?')
+ * ```
+ */
+export let maskPath = ({ pathname, searchParams }: URL): string => {
+  let asked = [...searchParams].map(([key, value]) =>
+    key == 'q'
+      ? `q=${mask(value)}`
+      : /^[.?!]/.test(key)
+      ? mask(value ? `${key}=${value}` : key)
+      : value
+      ? `${key}=?`
+      : mask(key)
+  ).join('&')
+  return asked ? `${pathname}?${asked}` : pathname
+}
