@@ -320,6 +320,10 @@ export type Env = {
   // The signing secret of the webhook a provider whose own line carries
   // calls rings when one comes in (speech.ts LINES, operator-carried.ts).
   OPENAI_CALLS_SECRET?: string
+  // `true` once a call from outside the trunk that forges its SIP headers is
+  // refused (T-9003). Until then a call on the line vouches nobody from its
+  // headers (speech.ts LINES, operator-carried.ts).
+  OPENAI_CALLS_ATTESTS?: string
   // The relay that holds a chat platform's voice rooms (@yaks/discord-voice,
   // chat-voice.ts): its `https://` address and the bearer its joins carry,
   // both secrets its deploy puts (packages/discord-voice/deploy.sh). Unset,

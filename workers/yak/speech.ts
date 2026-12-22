@@ -112,9 +112,18 @@ export let OWN = new Map<string, Provider>(
 )
 
 /** The providers whose own line carries calls sent to them over SIP
- * (operator-carried.ts), the secret their webhook is signed with, and how. */
-export let LINES = new Map<Provider, { secret: keyof Env; scheme: Scheme }>([
-  [OPENAI, { secret: 'OPENAI_CALLS_SECRET', scheme: 'standard' }],
+ * (operator-carried.ts), the secret their webhook is signed with, how, and
+ * the flag that says the line's carriers prove their attestation. Until the
+ * flag is on, a call's headers vouch nobody (T-9003). */
+export let LINES = new Map<
+  Provider,
+  { secret: keyof Env; scheme: Scheme; attests: keyof Env }
+>([
+  [OPENAI, {
+    secret: 'OPENAI_CALLS_SECRET',
+    scheme: 'standard',
+    attests: 'OPENAI_CALLS_ATTESTS',
+  }],
 ])
 
 /** The platform provider for reading text and hearing recordings. */

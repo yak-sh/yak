@@ -22,9 +22,11 @@
 //
 // Whether the carriers vouched for a caller is read from the headers the
 // trunk sent (@yaks/phone `Provider.attests`), and the provider passes on
-// whatever headers reach its SIP address. The project id in that address is
-// what keeps anyone else from sending it a call with headers of their own, so
-// it is kept as a secret is: never in this repo, a log or a page.
+// whatever headers reach its SIP address. Those headers are untrusted: the
+// project id in that address is not a lock, and OpenAI calls the headers
+// untrusted caller metadata. So nothing is vouched from them until the
+// line's config says its attestation is proven (speech.ts LINES). The project
+// id is kept as a secret is: never in this repo, a log or a page.
 import { ours, refusal } from '@yaks/hook'
 import { addressed } from '@yaks/phone'
 import { mobile } from '@yaks/phone/mobile'
@@ -117,7 +119,9 @@ export let carriedDoor = async (
     await reject({ ...speech, call: rang.id })
     return new Response(null, { status: 204 })
   }
-  let attested = mobile(phone?.attests?.(rang.headers) ?? '') == from
+  // Trusted only where the line's config says its attestation is proven.
+  let attested = env[line.attests] == 'true' &&
+    mobile(phone?.attests?.(rang.headers) ?? '') == from
   let ticket: Ticket = {
     space: who.space.eid,
     person: who.person,

@@ -79,14 +79,19 @@ test('the door takes only a signed webhook, and refuses a call from anyone the p
   }])
 })
 
-test('a call is picked up as attested only where the trunk vouched for the number calling', async () => {
+// A call from Ana, the trunk asserting her number as `asserted` (or not at
+// all), is picked up attested only on a line whose config says its
+// attestation is proven (`attests`). Until it does, a forged verstat vouches
+// nobody.
+let vouching = (attests?: string) => async () => {
   let ANA = '+12695550143', OTHER = '+12695550144'
   let tickets: Ticket[] = []
-  let p = platform('carried-attested', {
+  let p = platform(attests ? 'carried-vouched' : 'carried-forged', {
     PHONE_SENDER: { via: 'telnyx', number: '+18663141594' },
     TELNYX_API_KEY: 'a-key',
     OPENAI_VOICE_KEY: 'k1',
     OPENAI_CALLS_SECRET: `whsec_${btoa(KEY)}`,
+    ...attests ? { OPENAI_CALLS_ATTESTS: attests } : {},
     SPEECH_API: openai.url,
     BUILDER: {
       idFromName: (name: string) => name,
@@ -121,9 +126,22 @@ test('a call is picked up as attested only where the trunk vouched for the numbe
     tickets.length = 0
     let req = await rung(incoming(ANA, asserted))
     equal((await carriedDoor(req, p.env, OPENAI)).status, 204)
-    equal(tickets.map((t) => [t.from, t.attested]), [[ANA, attested]])
+    equal(
+      tickets.map((t) => [t.from, t.attested]),
+      [[ANA, attests ? attested : undefined]],
+    )
   }
-})
+}
+
+test(
+  'a call is picked up as attested only where the trunk vouched for the number calling, on a line whose config says that is proven',
+  vouching('true'),
+)
+
+test(
+  'a forged verstat vouches nobody on a line whose config does not say its attestation is proven',
+  vouching(),
+)
 
 // One carried call: the Operator's conversation around a stream joined to
 // the call, its socket a stand-in a test speaks into.
