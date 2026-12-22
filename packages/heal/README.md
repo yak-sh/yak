@@ -1,10 +1,33 @@
 # @yaks/heal
 
-`@yaks/heal` follows tracker bugs to file work, request fixer sessions and mark
-finished bugs.
+`@yaks/heal` follows tracker bugs to file tasks and request fixer sessions for
+them.
 
 ```sh
 deno add jsr:@yaks/heal
+```
+
+## Terms
+
+A **bug** is [@yaks/tracker's](../tracker/README.md): errors with the same
+fault, open until resolved or archived. The **box graph** is the graph the host
+opened, where the work is filed, and a **tracker** is a graph whose bugs are
+followed. A bug's **task** is its work item in the box graph. A **fixer** is a
+session asked to fix a bug. The **home project** is the project the config
+names: tasks for bugs nobody else owns are filed under it.
+
+## Reporting a failure
+
+`actionable(message)`, from the root export, says whether a caught failure is
+worth reporting. A known transient, such as a timeout or an HTTP 5xx, is not. It
+is [@yaks/tools'](../tools/README.md) filter.
+
+```ts
+import { actionable } from '@yaks/heal'
+import { equal } from '@yaks/testing'
+
+equal(actionable('fetch timed out'), false)
+equal(actionable('no such table: bug'), true)
 ```
 
 ## Stored data
@@ -28,7 +51,12 @@ deno add jsr:@yaks/heal
 - `nofix{}` sits on a project. Its tasks start no fixer; on the home project
   (config `project`), no task starts one.
 
+- `blamed{session}` sits on a bug's task whose failure CI blamed on a commit
+  that session landed.
+
 `fixer.bug` is written by the host only.
+
+## The fixer switch
 
 The Sessions page offers an **Automatic fixers** switch when heal is configured.
 It edits `nofix{}` on the configured home project, so every browser sees the
@@ -37,7 +65,28 @@ follow-up turns; existing sessions continue and manual sessions remain
 available. Turning it on lets pending tracker bugs start again on the next
 follower pass, under the usual cap and cooldown. Individual project mutes stay
 in place. A configured `project` is needed to enable the switch. The read-only
-`/heal/control` door exposes that project's eid and nothing else.
+`/heal/control` door (`@yaks/heal/routes`) exposes that project's eid and
+nothing else, and `@yaks/heal/views` adds the switch to @yaks/inspect's Sessions
+page.
+
+```ts
+import { routes } from '@yaks/heal/routes'
+import { healDoc } from '@yaks/heal/vocab'
+import { graph, mint } from '@yaks/graph'
+import { projectDoc } from '@yaks/project'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([projectDoc, healDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+let project = mint()
+await g.apply([{ entity: { eid: project }, project: {}, nofix: {} }])
+
+let [door] = routes({ graph: g }, { project })
+let answer = await door.handle(new Request('http://box/heal/control'))
+equal(await answer.json(), { project })
+```
 
 ## What happens
 
@@ -270,17 +319,76 @@ but no fixer is requested. A host running without duties runs no follower.
 ## Exports
 
 The root export is `healDoc` and the pure `actionable` filter.
-`@yaks/heal/vocab` exports `docs` for plugin loaders. `@yaks/heal/service`
-exports `service`, `track` (a headless tracker watch), `follow` (one tracker's
-pass), and `taskEid`. `service` accepts `open(url)` returning a `Tracker` (a
-client `Watch` of the open bugs, with `mutate` and `get`, which reads bugs by id
-whatever their marks) and an abortable `wait(ms, signal)` for hosts with their
-own graph transport or clock.
+`@yaks/heal/vocab` exports `healDoc` and `docs` for plugin loaders.
+`@yaks/heal/routes` and `@yaks/heal/views` are the fixer switch.
+`@yaks/heal/service` exports `service`, `track` (a headless tracker watch),
+`follow` (one tracker's pass), and `taskEid`. `service` accepts `open(url)`
+returning a `Tracker` (a client `Watch` of the open bugs, with `mutate` and
+`get`, which reads bugs by id whatever their marks) and an abortable
+`wait(ms, signal)` for hosts with their own graph transport or clock.
 
 `await follow(graph, options)(bugs, url, tracker.mutate)` reads the pass's work
 for `bugs` and answers `(bug) => Promise<void>`, which reconciles one of them
 through the same acknowledged write door; its `turn(bug)` is when the bug last
-had a fixer's turn since it opened, `''` for never.
+had a fixer's turn since it opened, `''` for never. `taskEid(bug)` is the eid of
+a bug's task.
+
+This pass runs with fixers off on the home project, so it files the task and
+requests nobody:
+
+```ts
+import { follow, taskEid } from '@yaks/heal/service'
+import { healDoc } from '@yaks/heal/vocab'
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { graph, mint } from '@yaks/graph'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { personaDoc } from '@yaks/persona/vocab'
+import { processDoc } from '@yaks/process'
+import { projectDoc } from '@yaks/project'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import { sessionDoc } from '@yaks/session'
+import { taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  edgeDoc,
+  docDoc,
+  taskDoc,
+  projectDoc,
+  personaDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  processDoc,
+  notifyDoc,
+  healDoc,
+], [kernelKeywords, edgeKeywords])
+let g = graph({ vocab, storage: ram(vocab) })
+let project = mint()
+await g.apply([{ entity: { eid: project }, project: {}, nofix: {} }])
+
+let bug = {
+  entity: { eid: mint() },
+  bug: { fault: 'missing row', hits: 1, last: '2026-01-01T00:00:00.000Z' },
+  doc: { title: 'TypeError: missing row' },
+}
+let pass = follow(g, { project })
+let settle = await pass([bug], 'http://tracker.test', async () => {})
+await settle(bug)
+
+let [task] = await g.get([taskEid(bug.entity.eid)])
+equal(task.task, { status: 'open' })
+equal((task.filed as { project: string }).project, project)
+equal(await g.read('.fixer'), [])
+```
 
 `@yaks/fts` has a `heal()` that rebuilds a full-text index. That is a different
 act.
