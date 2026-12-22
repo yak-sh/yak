@@ -1143,7 +1143,8 @@ integration_set:
     up, which page issues the key, what to paste). Only an owner of the space may
     do this, and only for an integration this space made with
     store_connection_need; a built one is the platform's. An empty value
-    clears it. Where its key may be sent never changes. The instructions show
+    clears it. Where its key may be sent is named with store_connection_need,
+    and is fixed once a key is saved. The instructions show
     beside every connection needing that key, on each space's connections
     page and on the page where a person connects their own, and in
     store_connection_need and store_connection_list answers. listed: true puts
@@ -1193,7 +1194,9 @@ connection_need:
     connect it and with which account, and what happens if they skip it. The
     person reads that on the card they connect it from. Name a built integration, or any other name with
     the hosts its key may be sent to (integration: 'ESV', hosts:
-    ['api.esv.org']). The app is handed a sentinel by binding (default the
+    ['api.esv.org']). Asking again with other hosts corrects them until a
+    key has been saved to a connection through the integration; after that
+    they are fixed. The app is handed a sentinel by binding (default the
     name in capitals), which yaks.app swaps for the key on the way out, only
     to those hosts, so a page may hold it: the page reads it from ./api/env,
     puts it wherever the service wants its key (a header, the query, the
