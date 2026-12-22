@@ -1,19 +1,70 @@
 # @yaks/anthropic
 
-Anthropic's Messages API as an `@yaks/model` model, spoken over `fetch` with no
-SDK, so a Worker that bundles it uploads only the few kilobytes it runs. Model
-names are Anthropic's own: `claude-sonnet-5-6`, `claude-opus-5-6`,
-`claude-haiku-5-5`.
+Implements the [model](../model/README.md) interface over Anthropic's Messages
+API, spoken over `fetch` with no SDK, so a Worker that bundles it uploads only
+the few kilobytes it runs. Model names are Anthropic's own: `claude-sonnet-5-6`,
+`claude-opus-5-6`, `claude-haiku-5-5`.
 
-```ts ignore
+`messages(options)` returns the model. This example answers its request from a
+stub; leave `fetch` out to reach the API.
+
+```ts
 import { messages } from '@yaks/anthropic'
+import { equal } from '@yaks/testing'
 
-let model = messages({ key: () => myPrivateKey })
+// One reply as the API streams it.
+let events = [
+  {
+    type: 'message_start',
+    message: {
+      id: 'msg_1',
+      model: 'claude-sonnet-5-6',
+      content: [],
+      usage: {
+        input_tokens: 4,
+        output_tokens: 1,
+        cache_read_input_tokens: 90,
+      },
+    },
+  },
+  {
+    type: 'content_block_start',
+    index: 0,
+    content_block: { type: 'text', text: '' },
+  },
+  {
+    type: 'content_block_delta',
+    index: 0,
+    delta: { type: 'text_delta', text: 'Hello.' },
+  },
+  { type: 'content_block_stop', index: 0 },
+  {
+    type: 'message_delta',
+    delta: { stop_reason: 'end_turn' },
+    usage: { output_tokens: 3 },
+  },
+  { type: 'message_stop' },
+]
+let fetch = () =>
+  Promise.resolve(
+    new Response(
+      events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''),
+      { headers: { 'content-type': 'text/event-stream' } },
+    ),
+  )
+
+let model = messages({ key: () => 'key', fetch })
+let heard = ''
 let reply = await model({
   model: 'claude-sonnet-5-6',
-  items: [{ kind: 'user', text: 'Hello' }],
+  items: [{ kind: 'user', text: 'Hi' }],
   tools: [],
+  onText: (part) => {
+    if (part.kind == 'delta') heard += part.delta
+  },
 })
+equal(reply.items, [{ kind: 'assistant', text: 'Hello.' }])
+equal([reply.usage?.input_tokens, reply.usage?.cached_tokens], [94, 90])
 ```
 
 `key` is asked at the moment of each call, so a rotated key lands on the next
@@ -63,8 +114,30 @@ it, as `[title](<url>)`. Thinking blocks and the API's own tool blocks are not
 kept, and the next request is sent without them, which the API accepts. A turn
 the API paused (`pause_turn`) answers with what it said.
 
-`usage` names input as Anthropic counts it plus what the cache read and wrote,
-so `cached_tokens` and `cache_write_tokens` are parts of `input_tokens`, and the
+`usage(u)` turns the API's counts into @yaks/model's:
+
+```ts
+import { usage } from '@yaks/anthropic'
+import { equal } from '@yaks/testing'
+
+equal(
+  usage({
+    input_tokens: 10,
+    output_tokens: 5,
+    cache_read_input_tokens: 90,
+    cache_creation_input_tokens: 6,
+  }),
+  {
+    input_tokens: 106,
+    output_tokens: 5,
+    cached_tokens: 90,
+    cache_write_tokens: 6,
+  },
+)
+```
+
+It names input as Anthropic counts it plus what the cache read and wrote, so
+`cached_tokens` and `cache_write_tokens` are parts of `input_tokens`, and the
 searches it ran as `web_searches`, which a model's `web_search` price weighs (a
 cent each at list price). A page fetch costs only the tokens it reads. The API
 reports no dollars: a caller weighs usage at the model row's price.
@@ -102,16 +175,43 @@ by the `id` it was asked with. Each request's system text is marked with
 and read by the requests after it. `entryOf` and `answerOf` turn one request and
 one result between the neutral shapes and the API's.
 
-```ts ignore
+```ts
 import { batches } from '@yaks/anthropic/batches'
+import { equal } from '@yaks/testing'
 
-let api = batches({ key: () => myPrivateKey })
+// Stands in for the API: a batch of one, already finished.
+let fetch = (url: string | URL | Request, init?: RequestInit) => {
+  let path = new URL(String(url)).pathname
+  if (init?.method == 'POST') {
+    return Promise.resolve(Response.json({ id: 'batch_1' }))
+  }
+  if (!path.endsWith('/results')) {
+    return Promise.resolve(Response.json({ processing_status: 'ended' }))
+  }
+  return Promise.resolve(
+    new Response(JSON.stringify({
+      custom_id: 'a',
+      result: {
+        type: 'succeeded',
+        message: {
+          content: [{ type: 'text', text: 'Dear Ada,' }],
+          usage: { input_tokens: 10, output_tokens: 5 },
+        },
+      },
+    })),
+  )
+}
+
+let api = batches({ key: () => 'key', fetch })
 let id = await api.submit([{
   id: 'a',
   model: 'claude-opus-5-6',
-  system: shared,
+  system: 'You write short letters.',
   text: 'Write to Ada.',
   max: 16_000,
 }])
-if (await api.ended(id)) await api.results(id)
+equal(await api.ended(id), true)
+let [answer] = await api.results(id)
+equal(answer.id, 'a')
+equal('text' in answer && answer.text, 'Dear Ada,')
 ```
