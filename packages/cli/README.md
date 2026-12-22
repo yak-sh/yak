@@ -14,6 +14,9 @@ and how a process over it behaves. A config names a graph, not a server.
 [Host, facet and role](../host/README.md) are [@yaks/host](../host)'s; duty,
 lease and effect pool are [@yaks/effects](../effects/README.md)'s.
 
+An example that imports a `./` file uses a module of this package that isn't
+exported, so it runs here and not from an install.
+
 ## Using `yak`
 
 ```sh
@@ -56,16 +59,94 @@ session.
 help come from the tool's input schema, so a new tool does not require a new CLI
 release.
 
-`yak` provides `help`, `init`, and `apply` itself. Its other commands come from
-a configured plugin, a graph opened in the current process, or an MCP server
-queried at run time. `yak serve` is a tool rather than a command of this
-package: [@yaks/api](../api/README.md) declares and implements it, so a config
-listing that package is a config whose graph can be served.
+`yak` has built-in commands of its own, such as `help`, `init`, `apply`,
+`start`, `work`, `restart` and `mcp`. Its other commands come from a configured
+plugin, a graph opened in the current process, or an MCP server queried at run
+time. `yak serve` is a tool rather than a command of this package:
+[@yaks/api](../api/README.md) declares and implements it, so a config listing
+that package is a config whose graph can be served.
 
-A composed CLI host also offers `help` and `restart` through MCP. `help` with
-`{ "words": ["task", "update"] }` returns that tool's arguments; no words lists
-names. `restart` with `{}` uses the same ready-first systemd handover as
-`yak restart`, with the host's configured processes.
+`cli` runs the same lines inside a program. Here no server answers for the
+config's graph, so each line opens the graph in this process:
+
+```ts
+import { cli } from '@yaks/cli'
+import { TOOLS, YAK } from '@yaks/cli/main'
+import { equal } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+await Deno.writeTextFile(
+  `${dir}/yak.json`,
+  JSON.stringify({
+    db: 'graph.db',
+    port: 1, // nothing listens here
+    numbers: true,
+    plugins: [
+      '@yaks/kernel',
+      '@yaks/id',
+      '@yaks/doc',
+      '@yaks/task',
+      '@yaks/tools',
+    ],
+  }),
+)
+let lines: string[] = []
+let yak = (...argv: string[]) =>
+  cli(TOOLS, {
+    ...YAK,
+    argv: ['--config', `${dir}/yak.json`, ...argv],
+    env: () => undefined,
+    out: (line) => void lines.push(line),
+  })
+
+equal(await yak('task', 'new', 'Add the sign-up page'), 0)
+equal(await yak('list', 'task'), 0)
+equal(lines.splice(0), [
+  'T-1 Add the sign-up page open',
+  'T-1 Add the sign-up page open',
+])
+
+// `apply --dry-run` reports what a file of bundles would write.
+await Deno.writeTextFile(
+  `${dir}/more.ndjson`,
+  JSON.stringify({ entity: { eid: '$new' }, task: {}, doc: { title: 'Ship' } }),
+)
+equal(await yak('apply', `${dir}/more.ndjson`, '--dry-run'), 0)
+lines.splice(0)
+await yak('task', 'list')
+equal(lines, ['T-1 Add the sign-up page open'])
+```
+
+A composed CLI host also offers `help`, `restart` and `feedback` through MCP.
+`help` with `{ "words": ["task", "update"] }` returns that tool's arguments; no
+words lists names. `restart` with `{}` uses the same ready-first systemd
+handover as `yak restart`, with the host's configured processes.
+
+An MCP client reaches them like any other tool. This one calls the host's
+handler directly, with no listener:
+
+```ts
+import { rpc, toolCall } from '@yaks/cli'
+import { compose } from '@yaks/cli/host'
+import { match } from '@yaks/testing'
+
+let host = await compose({
+  db: ':memory:',
+  plugins: ['@yaks/kernel', '@yaks/tools', '@yaks/api', '@yaks/mcp'],
+}, ['graph', 'web'])
+try {
+  let ask = rpc({
+    url: 'http://box/mcp',
+    fetch: (request) => host.handler!(request),
+  })
+  let help = await toolCall(ask, 'help', ['--words', 'restart'])
+  match(help.content, [{ text: /Usage: yak restart/ }])
+  let checked = await toolCall(ask, 'help', ['--check', 'Run `yak restrat`.'])
+  match(checked.content, [{ text: /did you mean: yak restart/ }])
+} finally {
+  await host.close()
+}
+```
 
 `yak mcp --host http://localhost:5173` connects a local MCP client over stdio
 and forwards requests to that host. Configure an agent with `command: "yak"` and
@@ -77,6 +158,33 @@ whitespace. Use `@@` to escape a file reference. Omit `_files` for literal `@`
 text. The client reads the file on its machine and sends the contents to the
 HTTP server. CLI arguments such as `--body @note.md` expand locally. `--_files`
 also expands strings inside JSON arguments.
+
+The bridge is [`mcp.ts`](./mcp.ts). With a stand-in for the server, the file is
+read on the client and its text is what gets sent:
+
+```ts
+import { bridge } from './mcp.ts'
+import { equal } from '@yaks/testing'
+
+let sent: unknown
+let schema = { type: 'object', properties: { body: { type: 'string' } } }
+let local = bridge((method, params) => {
+  if (method == 'tools/list') {
+    return Promise.resolve({
+      tools: [{ name: 'note', inputSchema: schema }],
+    })
+  }
+  sent = params
+  return Promise.resolve({ content: [] })
+}, (path) => `contents of ${path}`)
+
+await local({
+  id: 1,
+  method: 'tools/call',
+  params: { name: 'note', arguments: { _files: true, body: '@/tmp/note.md' } },
+})
+equal(sent, { name: 'note', arguments: { body: 'contents of /tmp/note.md' } })
+```
 
 For a [file argument](../mcp/README.md#file-arguments) declared with
 `file: true`, `--file @report.pdf` streams the file to `POST /blob` on the same
@@ -132,6 +240,42 @@ When retiring a machine, finish its work and stop its runner. Then run
 `yak --host yaks.app machine remove my-laptop` with the name you registered.
 This removes the registration and the CLI providers it lent to the space.
 
+`yak start` installs a service and needs a signed-in `claude` or `codex`, so it
+is not run here. What the service runs is `run()` from
+[@yaks/spawn/runner](../spawn/README.md#a-developers-own-machine). With
+stand-ins for yaks.app, the checkout and the CLI, one session goes from asked to
+ended:
+
+```ts
+import { run } from '@yaks/spawn/runner'
+import { equal } from '@yaks/testing'
+
+let stop = new AbortController()
+let job = { session: 'S1', name: 'S-1', cli: 'claude', instruction: 'Fix it.' }
+let jobs = [JSON.stringify(job)]
+let exits: unknown[] = []
+await run({
+  machine: 'my-laptop',
+  call: (tool, args) => {
+    if (tool == 'session_take') return Promise.resolve(jobs.pop() ?? '')
+    if ('exit' in args) {
+      exits.push(args.exit)
+      stop.abort()
+    }
+    return Promise.resolve('')
+  },
+  checkout: (session) => Promise.resolve(`/srv/runs/${session}`),
+  launch: () =>
+    Promise.resolve({
+      pid: 42,
+      lines: (async function* () {})(),
+      done: Promise.resolve(0),
+    }),
+  signal: stop.signal,
+})
+equal(exits, [0])
+```
+
 ## Roles
 
 A plugin says what it contributes, one facet per subpath, and never where it
@@ -154,6 +298,31 @@ roles: the graph and the roles it declares (`serve` declares `web`). The duty
 roles, the effect pool and each plugin's service, run in independent processes
 for `serve` where no live process serves them (see Duties). The rendering role
 imports `./views`, and `./tui` under `--tui`.
+
+`compose` asks for a plugin's modules by subpath. Its third argument is how one
+is loaded, so a plugin written inline shows which are asked for. A process
+serving `web` asks for `routes`; one serving only `graph` does not:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { equal } from '@yaks/testing'
+
+let asked = async (roles: string[]) => {
+  let facets = new Set<string>()
+  let host = await compose(
+    { db: ':memory:', plugins: ['shop'] },
+    roles,
+    (_plugin, facet) => (facets.add(facet), Promise.resolve(null)),
+  )
+  await host.close()
+  return facets
+}
+
+equal((await asked(['graph'])).has('routes'), false)
+equal((await asked(['graph'])).has('effects'), false)
+equal((await asked(['graph', 'web'])).has('routes'), true)
+equal((await asked(['graph', 'effects'])).has('effects'), true)
+```
 
 ## Where a command runs
 
@@ -209,6 +378,30 @@ text. Terminal controls from a plugin's `./cli` facet, such as the harness's
 `connection authorize`, run in that terminal process and use their own command
 implementations, as do `help`, `init`, and `apply`.
 
+`aimed` makes that choice from what the line said and the environment:
+
+```ts
+import { aimed } from '@yaks/cli'
+import { equal } from '@yaks/testing'
+
+let env = (vars: Record<string, string>) => (name: string) => vars[name]
+let none = env({})
+
+equal(aimed({ config: 'a.json' }, 'yaks.app', none).config, 'a.json')
+equal(aimed({ host: 'box.test' }, 'yaks.app', none), { host: 'box.test' })
+equal(
+  aimed({}, 'yaks.app', env({ YAKS_HOST: 'other.test' })).host,
+  'other.test',
+)
+// A config from the environment is only first: `onward` asks the host next.
+equal(aimed({}, 'yaks.app', env({ YAK_CONFIG: 'b.json' })), {
+  config: 'b.json',
+  host: 'yaks.app',
+  onward: true,
+})
+equal(aimed({}, 'yaks.app', none), { host: 'yaks.app', unplaced: true })
+```
+
 ## The config
 
 `yak init` starts a machine's own graph: it writes `~/.yak/yak.json` (or the
@@ -219,6 +412,22 @@ and the graph's first task, T-1, filed to you, is confirming it, which any agent
 that connects finds and asks you about. `yak name <your name>` renames you. It
 never replaces a config that is already there. Its connections are where
 `yak auth yaks.app` keeps your sign-in.
+
+```ts
+import { main } from '@yaks/cli/main'
+import { read } from '@yaks/cli/config'
+import { equal, ok } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+let path = `${dir}/yak.json`
+equal(await main(['--config', path, 'init']), 0)
+let config = read(path)
+equal(config.db, `${dir}/yak.db`)
+ok(config.person)
+equal(await main(['--config', path, 'name', 'Ada']), 0)
+// It never replaces a config that is already there.
+equal(await main(['--config', path, 'init']), 1)
+```
 
 A config is plain JSON, so a plugin is one more line. Pass another with
 `--config`, or set `$YAK_CONFIG`. This one adds @yaks/mail, with its options:
@@ -343,6 +552,41 @@ Plugin factories may omit functionality when configuration is unavailable. Any
 diagnostic behavior, including a `check` tool, belongs to the plugin; the CLI
 does not impose a startup policy for missing plugin options.
 
+A plugin reads the option as an ordinary property:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { secretEid } from '@yaks/secrets'
+import { equal } from '@yaks/testing'
+
+let options: Record<string, unknown> = {}
+let host = await compose(
+  {
+    db: ':memory:',
+    plugins: [{ use: 'mail', with: { token: { secret: 'EXAMPLE_TOKEN' } } }],
+  },
+  ['graph'],
+  (_plugin, facet) =>
+    Promise.resolve(
+      facet == 'graph'
+        ? {
+          plugins: (
+            _host: unknown,
+            given: typeof options,
+          ) => (options = given, []),
+        }
+        : null,
+    ),
+)
+equal(options.token, undefined) // nobody has supplied it
+await host.vault.seal(secretEid('EXAMPLE_TOKEN'), {
+  handle: 'yak_secret_b',
+  value: 'key',
+})
+equal(options.token, 'key')
+await host.close()
+```
+
 ## Plugin facets
 
 Each facet of a plugin is one optional subpath export of its package.
@@ -437,6 +681,26 @@ command call; the sandbox effect provisions it. See
 [sandbox configuration](../sandbox/README.md) and
 [workspace tools](../machine/README.md#workspace-tools-and-session-defaults).
 
+With no default, a request that names no provider is refused:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { match } from '@yaks/testing'
+
+let host = await compose({
+  db: ':memory:',
+  plugins: [
+    '@yaks/kernel',
+    '@yaks/provenance',
+    '@yaks/machine',
+    '@yaks/sandbox',
+  ],
+}, ['graph'])
+let refused = await host.sandboxes!.request('s1').catch((e) => e.message)
+match(refused, /no default sandbox provider/)
+await host.close()
+```
+
 ### A tool that acts on the machine
 
 Some tools change the machine running them instead of only changing the graph.
@@ -476,6 +740,57 @@ door asks it, a command line naming its session as much as an HTTP request, and
 at most one plugin may export it. Without an authenticated caller, writes are
 attributed to the host process.
 
+This plugin's one tool answers with the directory of the program running it:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { answerOf, toolEid } from '@yaks/tools'
+import { equal } from '@yaks/testing'
+import type { Bundle, Comp } from '@yaks/graph'
+
+let doc = {
+  $defs: {
+    where: {
+      tool: true,
+      description: 'The directory this call runs in',
+      type: 'object',
+      properties: {},
+    },
+  },
+}
+let shop = {
+  vocab: { docs: [doc] },
+  tools: {
+    runs: () => ({
+      where: (call: Bundle) => [{
+        entity: { eid: '$said' },
+        content: { body: String((call.process as Comp).cwd) },
+        output: { source: call.entity.eid },
+      }],
+    }),
+  },
+}
+let tools = await import('@yaks/tools/vocab')
+let host = await compose(
+  { db: ':memory:', plugins: ['@yaks/tools', 'shop'] },
+  ['graph'],
+  async (plugin, facet) =>
+    plugin == 'shop'
+      ? shop[facet as keyof typeof shop] ?? null
+      : facet == 'vocab'
+      ? tools
+      : null,
+)
+await host.runner.ensure(['where'])
+let id = crypto.randomUUID()
+let landed = await host.runner.call({
+  entity: { eid: id },
+  call: { to: toolEid('where'), args: {} },
+})
+equal((answerOf(landed, id)[0].content as Comp).body, Deno.cwd())
+await host.close()
+```
+
 ## Process entities and start-up work
 
 Every command, server, or TUI that opens a graph, and every thread of one that
@@ -494,6 +809,24 @@ that starts working the pool owes itself a run of it, and a command passing
 through, which serves no `effects` role, owes none; there is no separate
 `./boot` facet. Start-up work that must run in the process that started holds a
 lease instead.
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { match } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+let config = {
+  db: `${dir}/graph.db`,
+  plugins: ['@yaks/kernel', '@yaks/process'],
+}
+let first = await compose(config, ['graph'])
+await first.close(0)
+let second = await compose(config, ['graph'])
+match(await second.graph.read('.exit&.process'), [
+  { process: { cwd: Deno.cwd(), roles: ['graph'] }, exit: { code: 0 } },
+])
+await second.close()
+```
 
 ## Composition: `compose`
 
@@ -657,7 +990,7 @@ callbacks belong to invocation: the memo excludes those callbacks, and the
 selected command loads their current code when it runs.
 
 ```ts
-import { subpaths } from './config.ts'
+import { subpaths } from '@yaks/cli/facets'
 import { equal } from '@yaks/testing'
 
 let [words, absent] = await subpaths([
@@ -687,9 +1020,25 @@ timers. The schema duty runs file upkeep, including planner statistics and index
 maintenance, on a separate thread and connection. Shutdown drains its current
 window before ending that thread.
 
-```ts ignore
-await host.duties() // Run until the host shuts down.
-await host.duties(AbortSignal.abort()) // Run one pass, then release leases.
+```ts
+import { compose, facet } from '@yaks/cli/host'
+import { equal } from '@yaks/testing'
+
+let ran = 0
+let poll = { service: () => void ran++ }
+let host = await compose(
+  { db: ':memory:', plugins: ['@yaks/kernel', '@yaks/effects', 'poll'] },
+  ['graph', 'poll'],
+  (plugin, name) =>
+    plugin != 'poll'
+      ? facet(plugin, name)
+      : Promise.resolve(name == 'service' ? poll : null),
+)
+// One pass under the service's lease, then the lease is released.
+// `host.duties()` with no signal runs until the host shuts down.
+await host.duties(AbortSignal.abort())
+equal(ran, 1)
+await host.close()
 ```
 
 `yak serve` serves web without a duty thread in its process. It checks live
@@ -781,6 +1130,48 @@ taken from the record and computed only for the roots it does not cover, with
 every file it reaches, the `deno.json` and `package.json` over each, the lock
 and every file read, compared byte for byte. A unit with no record, or one that
 cannot be proved, is replaced, and its journal line says why each old unit went.
+
+The handover is `restart()` in [`restart.ts`](./restart.ts). With stand-ins for
+systemd and the ready files, each role's replacement is started and ready before
+its old unit is stopped:
+
+```ts
+import { restart } from './restart.ts'
+import { equal } from '@yaks/testing'
+
+let done: string[] = []
+await restart({
+  runtimeDir: '/run/example',
+  processes: [{ unit: 'yak-work' }, { unit: 'yak-web' }],
+  lock: () =>
+    Promise.resolve({
+      read: () => Promise.resolve(''),
+      write: () => Promise.resolve(),
+      close: () => {},
+    }),
+  run: (_command, args) => {
+    let [verb, unit] = args.filter((a) => !a.startsWith('--'))
+    if (verb == 'start' || verb == 'stop') {
+      done.push(`${verb} ${unit.replace(/@.*/, '')}`)
+    }
+    return Promise.resolve({
+      code: 0,
+      stderr: '',
+      stdout: verb == 'list-units'
+        ? 'yak-work@old.service\nyak-web@old.service\n'
+        : '',
+    })
+  },
+  ready: () => Promise.resolve(true),
+  stale: () => Promise.resolve('a.ts differs'),
+})
+equal(done, [
+  'start yak-work',
+  'stop yak-work',
+  'start yak-web',
+  'stop yak-web',
+])
+```
 
 A worker is ready once its pool and graph are assembled; the old worker drains
 its steps in flight. A web listens on the old web's shared port before that web
@@ -874,6 +1265,23 @@ suffixes. `line` may be a string or a words array. It offers commands, options
 and schema values (enums, booleans and examples), recognizing both option-value
 forms. Optional `Lookup{ids, hits}` callbacks supply entity IDs and full-text
 matches without putting graph IO in the grammar.
+
+`readHidden` takes the bytes from anywhere, so a paste can be shown without a
+terminal:
+
+```ts
+import { readHidden } from '@yaks/cli/hidden'
+import { equal } from '@yaks/testing'
+
+let chunks = [new TextEncoder().encode('\x1b[200~key-123\x1b[201~\r')]
+let shown: boolean[] = []
+let line = await readHidden(
+  () => Promise.resolve(chunks.shift() ?? null),
+  (masked) => shown.push(masked),
+)
+equal(line, 'key-123')
+equal(shown, [true])
+```
 
 ## The command line
 
@@ -988,6 +1396,36 @@ yak --as installer app_install --name reading-list --as my-books
 
 Omit the second `--as` to let `app_install` choose the copy's address.
 
+`yak auth` opens a browser and signs in to a live service:
+
+```ts ignore
+import { main } from '@yaks/cli/main'
+
+await main(['auth', 'yaks.app'])
+```
+
+On a box whose @yaks/admin plugin names a `forward` endpoint, the account picks
+the route:
+
+```ts
+import {
+  adminForward,
+  boxAccount,
+  CHECKS_ACCOUNT,
+  forwarded,
+} from '@yaks/cli/account-forward'
+import { equal } from '@yaks/testing'
+
+let config = {
+  plugins: [{ use: '@yaks/admin', with: { forward: 'http://127.0.0.1:9/f' } }],
+}
+equal(boxAccount(config, undefined, true), CHECKS_ACCOUNT) // an agent session
+equal(boxAccount(config, undefined, false), undefined) // a person
+let credential = adminForward(config, 'admin')
+let sent = forwarded('https://yaks.app/mcp', credential, false, {})
+equal(sent.url, 'http://127.0.0.1:9/f?url=https%3A%2F%2Fyaks.app%2Fmcp')
+```
+
 A local plugin can explicitly bind a global flag to one of its tool inputs by
 exporting `globals` from its `./cli` facet, keyed by tool name. For example,
 `export let globals = { admin_fee: ['as'] }` supplies the selected account to
@@ -1016,6 +1454,59 @@ that reports a changed roster invalidates the cache, and an `about` naming a
 version the cache is not stamped with lists the tools again and stamps them with
 it. A command line the cached schema refuses, such as an argument a release
 added, is read against a fresh list once before it is refused.
+
+## Showing a tool's answer
+
+`registry(plugins, load)` from `@yaks/cli/answer` collects the views of those
+plugins, and `printed` draws an answer as text. `show` from `@yaks/cli/terminal`
+also fetches what the drawing refers to:
+
+```ts
+import { printed, registry } from '@yaks/cli/answer'
+import { pluginViews } from '@yaks/cli/facets'
+import { words } from '@yaks/cli/host'
+import { show } from '@yaks/cli/terminal'
+import { prepared } from '@yaks/render'
+import { equal } from '@yaks/testing'
+
+let plugins = ['@yaks/kernel', '@yaks/doc', '@yaks/task']
+let { vocab } = await words({ db: ':memory:', plugins })
+let views = await prepared(await registry(plugins, pluginViews))
+let answer = [{
+  entity: { eid: '6f1c2b9e-0000-4000-8000-000000000001' },
+  task: {},
+  doc: { title: 'Add the sign-up page' },
+}]
+let text = printed(views, vocab, answer)
+equal(text.endsWith('Add the sign-up page open'), true)
+
+let lines: string[] = []
+await show(
+  { tui: false, out: (line) => void lines.push(line) },
+  views,
+  vocab,
+  answer,
+)
+equal(lines, [text])
+```
+
+## A workspace's install
+
+`@yaks/cli/dependencies` reads a workspace's members from its `package.json`:
+
+```ts
+import { members } from '@yaks/cli/dependencies'
+import { equal } from '@yaks/testing'
+
+let root = await Deno.makeTempDir()
+await Deno.mkdir(`${root}/packages/shop`, { recursive: true })
+await Deno.writeTextFile(`${root}/packages/shop/package.json`, '{}')
+await Deno.writeTextFile(
+  `${root}/package.json`,
+  JSON.stringify({ workspaces: ['./packages/*'] }),
+)
+equal(members(root), ['packages/shop'])
+```
 
 ## Pages for plugin routes
 
@@ -1048,6 +1539,19 @@ one build, what they share in chunks they import from the site's `/_yak/`
 serves only bodies a release made ahead downloads none. @yaks/web serves the
 application its plugin config chooses through a contributed `./web` facet, such
 as @yaks/browse.
+
+```ts
+import { bundle } from '@yaks/cli/page'
+import { match } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+await Deno.writeTextFile(`${dir}/name.ts`, `export let name: string = 'Ada'`)
+await Deno.writeTextFile(
+  `${dir}/app.ts`,
+  `import { name } from './name.ts'\ndocument.title = name`,
+)
+match(await bundle(new URL(`file://${dir}/app.ts`)), /Ada/)
+```
 
 ## Exports
 
@@ -1091,6 +1595,57 @@ yak app_list --space checks --as checks
 yak app_errors --space checks --app vale --as checks
 ```
 
+With a stand-in for yaks.app that has one app, `recipes`, declaring
+`add_recipe`:
+
+```ts
+import { appStray, appTools, cli } from '@yaks/cli'
+import { equal } from '@yaks/testing'
+
+let ran: unknown[] = []
+let input = {
+  type: 'object',
+  properties: { title: { type: 'string' }, serves: { type: 'integer' } },
+}
+let commands = [
+  { name: 'add_recipe', at: 'recipes', input, positional: ['title'] },
+]
+let lines: string[] = []
+let yak = (...argv: string[]) =>
+  cli(appTools, {
+    argv,
+    env: () => undefined,
+    out: (line) => void lines.push(line),
+    stray: appStray,
+    ask: (method, params) => {
+      if (method == 'tools/list') return Promise.resolve({ tools: [] })
+      let { name, arguments: args } = params as Record<string, unknown>
+      if (name == 'commands') {
+        return Promise.resolve({
+          content: [],
+          structuredContent: {
+            result: [{ entity: { eid: 'c' }, output: { value: { commands } } }],
+          },
+        })
+      }
+      ran.push(args)
+      return Promise.resolve({ content: [{ type: 'text', text: 'Added' }] })
+    },
+  })
+
+equal(await yak('recipes', 'add_recipe', 'Lemon cake', '--serves', '4'), 0)
+equal(await yak('command', 'add_recipe', 'Scones', '--app', 'recipes'), 0)
+equal(ran, [
+  {
+    name: 'add_recipe',
+    app: 'recipes',
+    args: { title: 'Lemon cake', serves: 4 },
+  },
+  { name: 'add_recipe', app: 'recipes', args: { title: 'Scones' } },
+])
+equal(lines, ['Added', 'Added'])
+```
+
 ### Reporting outside the watched graph
 
 `tracker: {spool: "tracker-spool"}` names the file spool relative to the config
@@ -1101,6 +1656,17 @@ the spool using its own config and database. Its configured remote tracker
 receives failures through signed intake before the spool is acknowledged, so an
 outage leaves failures ready for retry. The task graph keeps no tracker error
 rows. Console telemetry remains enabled.
+
+```ts
+import { reporter } from './report.ts'
+import { equal } from '@yaks/testing'
+
+let spool = await Deno.makeTempDir()
+let report = reporter({ plugins: [], tracker: { spool } })
+await report(new Error('the mail poll failed'), { tags: { step: 'poll' } })
+await report.close()
+equal([...Deno.readDirSync(spool)].length > 0, true)
+```
 
 The daily `bin/backup` uses this same reporter for nonzero exits, including its
 hard timeout. Its supervisor stays outside the bounded backup child, forwards
@@ -1181,6 +1747,42 @@ the tracker service's `with.spool` name the same spool directory. Browse
 `/?.trace` on the tracker for grouped traces and each trace's flamegraph and
 places list.
 
+Arming, and what an armed host delivers. The recorder here is given a stand-in
+for the tracker's spool:
+
+```ts
+import { cli } from '@yaks/cli'
+import { traceCommand, traceControl } from './trace_control.ts'
+import { traces } from './traces.ts'
+import { during, peek } from '@yaks/trace'
+import { equal, until } from '@yaks/testing'
+
+let db = `${await Deno.makeTempDir()}/graph.db` // never opened
+equal(
+  await cli([traceCommand({ db, plugins: [] })], {
+    argv: ['trace', '--next', '1'],
+    env: () => undefined,
+    out: () => {},
+  }),
+  0,
+)
+
+let control = traceControl(db)
+let host = {}
+let delivered: unknown[] = []
+let recorder = traces(host, {
+  process: crypto.randomUUID(),
+  take: control.take,
+  sink: (rows) => void delivered.push(rows),
+})
+let tracing = peek(host)!
+during(tracing.begin({ kind: 'request', name: 'query' }), () => {})
+// Selection reads the capture controls, so delivery follows the root's end.
+await until(() => delivered.length == 1, { poll: 1, label: 'delivery' })
+await recorder.close()
+control.close()
+```
+
 ### Reporting systemd unit failures
 
 `yak unit failure <unit> --config <config>` is an `ExecStopPost` command. It
@@ -1236,6 +1838,40 @@ process.
 ```sh
 # Inside a systemd service's [Service] section:
 ExecStopPost=%h/.deno/bin/yak unit failure %n --config %h/.yak/yak.json
+```
+
+What the command reports, with stand-ins for the journal and the spool:
+
+```ts
+import { reportUnit } from './unit_failure.ts'
+import { equal, match } from '@yaks/testing'
+
+let reports: [string, Record<string, string>][] = []
+let report = (error: Error, tags: Record<string, string>) => {
+  reports.push([error.name, tags])
+  return Promise.resolve()
+}
+let journal = () => Promise.resolve('Fatal JavaScript out of memory')
+
+await reportUnit(
+  { unit: 'yak-web@a.service', result: 'signal', status: 'ABRT' },
+  report,
+  journal,
+)
+// A clean stop that leaves no other instance ready.
+await reportUnit(
+  { unit: 'yak-web@a.service', result: 'success', others: 0 },
+  report,
+  journal,
+)
+// A handover: another instance is ready, so nothing is reported.
+await reportUnit(
+  { unit: 'yak-web@a.service', result: 'success', others: 1 },
+  report,
+  journal,
+)
+equal(reports.map(([name]) => name), ['SystemdUnitFailure', 'SystemdUnitAlone'])
+match(reports[0][1], { status: 'ABRT', stderr: /out of memory/ })
 ```
 
 ### Worker inspection and unit failures

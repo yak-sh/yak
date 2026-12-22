@@ -50,7 +50,7 @@
     ]
   },
   "license": "Apache-2.0",
-  "description": "Groups tracked errors into bugs, reports without interrupting callers, and retains and notifies their occurrences.",
+  "description": "Groups tracked errors into bugs, reports without interrupting callers, and retains their occurrences.",
   "dependencies": {
     "@jridgewell/trace-mapping": "^0.3.31",
     "@yaks/api": "0.2.43",

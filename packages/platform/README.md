@@ -160,7 +160,7 @@ the other's names. Each is pure. Each name below is `@yaks/platform/<name>`.
   `cookieValue(header, name?)`, one cookie out of a `Cookie` header
 - `bots`: which accounts and visitors are nobody's: `BOT`, the domain of the
   platform's own bot accounts, `ADMIN` and `DEMO`, its two addresses that are
-  not throwaways, `isTestAddress` and `isVerifiedBot`
+  not throwaways, `isTestAddress` and `testIs`
 - `host`: `Host`, a deployment's addresses read from its bindings; `apex`,
   `spaceHost` and `url`, its hostnames and pages; `hosted`, the platform's text
   said at them
@@ -347,6 +347,20 @@ equal(allowance('emails', 'plus') > allowance('emails', null), true)
 - `launcher`: the `yak` a sandbox runs: `LAUNCHER` and its `LAUNCHER_PATH`;
   `INSTALL`, the one command that installs it as a container starts; `WARM`,
   what fetches the CLI ahead of the first command
+
+A letter is sent from the space's own address under its Operator's name, and the
+funnel says which way in a person took:
+
+```ts
+import { envelope, signed } from '@yaks/platform/letters'
+import { doorSays } from '@yaks/platform/funnel'
+import { equal } from '@yaks/testing'
+
+let space = { slug: 'ada', title: 'Garden', operator: 'Nova' }
+equal(envelope(space), { from: 'ada@yaks.app', name: 'Nova' })
+equal(signed(space), 'Nova\nGarden’s Operator')
+equal(doorSays('login', 'ask'), 'login, had opened home page variant ask')
+```
 
 ## Sessions and sealed values
 
@@ -903,6 +917,40 @@ app panel uses its existing socket and forwards calls to its parent. The socket
 answers for one screen and one signed-in person. If that screen closes, the call
 fails without switching to another tab.
 
+`@yaks/platform/operator-browser` declares the three tools (`screenTools`), and
+`browsers` sends a call down the socket of the page that sent the message. Here
+that page is a stand-in that answers as soon as it is asked:
+
+```ts
+import {
+  browsers,
+  screenTools,
+  type Socket,
+} from '@yaks/platform/operator-browser'
+import { answer, callOf } from '@yaks/extension/wire'
+import { equal } from '@yaks/testing'
+
+equal(screenTools.map((t) => t.name), [
+  'screen_read',
+  'screen_screenshot',
+  'screen_highlight',
+])
+
+let page: Socket = {
+  send: (data) => {
+    let { id, tool } = callOf(data)!
+    lent.heard(page, answer({ id, text: `${tool}: Recipes` }))
+  },
+}
+let lent = browsers(
+  () => [page],
+  () => ({ person: 'p1', space: 's1', screen: 'tab-1' }),
+  () => Promise.resolve(true),
+)
+let said = await lent.ask('p1', 'screen_read', {}, 'tab-1')
+equal(said.text, 'screen_read: Recipes')
+```
+
 ## MCP conversation metadata
 
 An authenticated MCP client with a durable conversation reference can put its
@@ -1022,7 +1070,8 @@ module that draws them and a `-browser` module that runs it in the browser.
   `app-outbound`, `app-models`, `app-roles`, `app-role-tools`, `app-proposal`,
   `app-decision`, `app-recovery`, `app-referral`, `app-transfer`, `app-tile`,
   `app-link`, `app-friends`, `app-starter`, `app-style-guide`, `passes`,
-  `toolkit`, `platform-credentials`, `provider-credits`.
+  `toolkit`, `platform-credentials`, `provider-credits`, `mcp-repl`,
+  `mcp-repl-browser` (the page at `/repl` for calling the MCP tools by hand).
 - Managed browser: `managed-browser`, `managed-browser-wire`,
   `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
   `browser-viewer`, `browser-mockup`, `browser-wire`.
@@ -1037,6 +1086,221 @@ module that draws them and a `-browser` module that runs it in the browser.
 - Email, feeds and support: `facebook`, `mail-request`, `mail-senders`,
   `gmail-mailbox`, `gmail-outbox`, `owner-news`, `support-contract`,
   `support-contract-service`, `support-contract-view`.
+
+### Space pages
+
+A space page watches a query line, and its host answers with rows built from
+what it read. `space-apps` does this for the Apps page, `people-rows` for People
+and `visit-counts` for Visits:
+
+```ts
+import { listedOf, listedRows, spaceApps } from '@yaks/platform/space-apps'
+import { recipient } from '@yaks/platform/people-rows'
+import { countRows, countsOf, visitCounts } from '@yaks/platform/visit-counts'
+import { equal } from '@yaks/testing'
+
+equal(spaceApps('s1'), '.spaceApp.space=s1')
+let apps = [{ eid: 'a1', slug: 'recipes', title: 'Recipes', source: null }]
+let rows = listedRows('p1', 's1', apps)
+equal(listedOf(rows, 's1'), apps)
+
+// what was typed in the invitation box
+equal(recipient('(269) 555-0142'), { phone: '2695550142' })
+equal(recipient('bo@example.com'), { email: 'bo@example.com' })
+
+equal(visitCounts('s1'), '.visitCount.space=s1&.visitCount.bots=false')
+// null: the platform cannot count this space's visits
+equal(countsOf(countRows('s1', null), 's1'), null)
+```
+
+### Selling, billing and giving
+
+The arithmetic a checkout, a page and a letter share is pure, so no payment
+provider is called here. `fee` is the platform's share of a sale, `giving` is
+what a donor is charged, and `trial` is a space's 30-day trial of the Plus plan,
+whose clock pauses once its owners have been away for a week:
+
+```ts
+import { kept, rate } from '@yaks/platform/fee'
+import { charge } from '@yaks/platform/giving'
+import { begun, trialOf } from '@yaks/platform/trial'
+import { equal } from '@yaks/testing'
+
+let card = { bps: 290, cents: 30 }
+equal(rate(100), '1%')
+equal(kept(2000, 100, card), { provider: 88, platform: 20, seller: 1892 })
+equal(charge({ cents: 10000, cover: true }, card, 50), {
+  asked: { cents: 10000, monthly: false, cover: true },
+  charge: { cents: 10000, covered: 330, total: 10330 },
+})
+
+let day = 86_400_000
+let at = Date.parse('2026-01-01')
+let trial = begun(at)
+equal(trialOf(trial, at + day).state, 'running')
+equal(trialOf(trial, at + 40 * day, at + 2 * day).state, 'paused')
+equal(trialOf(trial, at + 31 * day, at + 30 * day).state, 'ended')
+```
+
+### Operator chat
+
+`OperatorChat` (`./operator-chat`) is the React component an app embeds for a
+visitor's conversation with the space's Operator. Rendered without a browser, it
+is the loading card:
+
+```ts
+import { OperatorChat } from '@yaks/platform/operator-chat'
+import { ok } from '@yaks/testing'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+let html = renderToStaticMarkup(createElement(OperatorChat, {}))
+ok(html.includes('Loading conversation'))
+```
+
+A member's chat page watches the line `operatorTalk` makes (`./operator-talk`),
+and the Operator offers places to go on its reply (`./operator-go`):
+
+```ts
+import { operatorTalk, talkAsked } from '@yaks/platform/operator-talk'
+import { destination, goPath } from '@yaks/platform/operator-go'
+import { equal } from '@yaks/testing'
+
+let line = operatorTalk('s1', 't1')
+equal(talkAsked(line), { space: 's1', task: 't1' })
+
+let billing = destination({ kind: 'manage', tab: 'billing' })!
+equal(goPath(billing, 'ada'), '/manage/ada/billing')
+equal(destination({ kind: 'manage', tab: 'nowhere' }), undefined)
+```
+
+### Site search
+
+`jump-pages` lists the pages a person can jump to, from the spaces their sidebar
+offers. `jump` (`searchResponse`) answers a search request with those pages and
+with what its host reads from the directory, listings, connections, Operators
+and updates.
+
+```ts
+import { pageDestinations } from '@yaks/platform/jump-pages'
+import { searchResponse } from '@yaks/platform/jump'
+import { equal, ok } from '@yaks/testing'
+
+let ada = {
+  slug: 'ada',
+  title: 'Garden',
+  owner: true,
+  own: true,
+  operator: 'Ash',
+}
+let pages = () =>
+  pageDestinations({
+    signedIn: true,
+    admin: false,
+    shops: false,
+    spaces: [ada],
+  })
+equal(pages().find((p) => p.title == 'Ash')?.href, '/ada/operator')
+
+// a signed-out visitor: no reader, so only what the host names
+let answer = await searchResponse(new URLSearchParams({ source: 'pages' }), {
+  pages: () => [{ title: 'Docs', href: '/docs', group: 'Page' }],
+  listings: () => Promise.resolve([]),
+  report: () => {},
+})
+ok(answer.ok)
+equal((await answer.json())[0].href, '/docs')
+```
+
+### Managed browser
+
+`managedBrowser` (`./managed-browser`) runs one hosted browser for an agent's
+conversation. Its host lends it the browser, storage, the person's access and
+the spend ledger. It reserves spend a minute at a time, closes after five idle
+minutes and bills the time used. `./managed-browser-wire` validates what a page
+or an agent sends it. Here the browser and the ledger are stand-ins:
+
+```ts
+import { managedBrowser } from '@yaks/platform/managed-browser'
+import { extensionSite } from '@yaks/platform/managed-browser-sites'
+import { command, type Usage } from '@yaks/platform/managed-browser-wire'
+import type { Driver } from '@yaks/browser'
+import { clock, equal } from '@yaks/testing'
+
+equal(command({ kind: 'click', target: 3 }), { kind: 'click', target: 3 })
+equal(command({ kind: 'click', target: 'menu' }), undefined)
+
+let time = clock()
+let kept = new Map<string, unknown>()
+let spent: Usage[] = []
+let done = () => Promise.resolve()
+let driver: Driver = {
+  act: () =>
+    Promise.resolve({ text: 'Ready', targets: [], tabs: [], dialog: false }),
+  signIn: () => Promise.resolve('signed-in'),
+  verify: () => Promise.resolve('signed-in'),
+  restore: () => Promise.resolve(false),
+  clean: () => Promise.resolve(undefined),
+  input: done,
+  watch: () => Promise.resolve(done),
+  close: done,
+}
+let browser = managedBrowser({
+  time,
+  hold: () => {},
+  storage: {
+    get: <T>(key: string) => Promise.resolve(kept.get(key) as T | undefined),
+    put: (key, value) => {
+      kept.set(key, structuredClone(value))
+      return done()
+    },
+    delete: (key) => Promise.resolve(kept.delete(key)),
+    setAlarm: done,
+    deleteAlarm: done,
+  },
+  allows: () => Promise.resolve(true),
+  credential: () => Promise.resolve(undefined),
+  remembered: () => Promise.resolve(undefined),
+  remember: () => Promise.resolve(undefined),
+  forget: done,
+  reserve: done,
+  settle: () => Promise.resolve(true),
+  finish: (_, usage) => {
+    spent.push(usage)
+    return done()
+  },
+  checkpoint: () => Promise.resolve(undefined),
+  saveCheckpoint: done,
+  open: async (_, { opened }) => {
+    await opened?.('remote-1', time.now())
+    return driver
+  },
+  release: done,
+  viewer: () => {
+    throw new Error('nobody watches this run')
+  },
+  report: (_, stage, error) => {
+    throw new Error(stage, { cause: error })
+  },
+})
+
+let lease = {
+  id: 'run-1',
+  connection: 'c1',
+  revision: 'r1',
+  call: 'call-1',
+  person: 'p1',
+  space: 's1',
+  agent: 'a1',
+  conversation: 'talk-1',
+}
+await browser.start(lease, extensionSite('example.com'), false)
+let seen = await browser.act(lease, 'run-1', { kind: 'observe' })
+equal(seen.text, 'Ready')
+await time.advance(15_000)
+await browser.act(lease, 'run-1', { kind: 'close' })
+equal(spent[0].browserMs, 15_000)
+```
 
 ## Limits
 

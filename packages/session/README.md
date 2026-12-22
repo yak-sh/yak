@@ -1902,179 +1902,7 @@ equal(choice?.home, '/tmp/work')
 
 A knock, a text, a wake and a comment are each addressed to somebody, and the
 sections from [Watching a task](#watching-a-task) to
-[Starting a session on a comment](#a-comment-starts-a-session) say who. One
-example runs them all, a part at a time, in a project with an operator and a
-second session:
-
-```ts
-import { graph } from '@yaks/graph'
-import { effects } from '@yaks/effects'
-import { docDoc } from '@yaks/doc'
-import { idDoc, idKeywords } from '@yaks/id'
-import { ids } from '@yaks/id/graph'
-import { kernelDoc, kernelKeywords } from '@yaks/kernel'
-import { mailDoc } from '@yaks/mail/vocab'
-import { modelDoc } from '@yaks/model'
-import { notifyDoc } from '@yaks/notify/vocab'
-import { phoneDoc } from '@yaks/phone/vocab'
-import { personaDoc } from '@yaks/persona/vocab'
-import { projectDoc } from '@yaks/project/vocab'
-import { provenanceDoc } from '@yaks/provenance'
-import { ram } from '@yaks/ram'
-import {
-  running,
-  sessionDoc,
-  sessions,
-  start,
-  statusComputed,
-  transcript,
-} from '@yaks/session'
-import { taskDoc } from '@yaks/task'
-import { equal } from '@yaks/testing'
-import { toolsDoc } from '@yaks/tools/vocab'
-import { loadVocab } from '@yaks/vocab'
-import { tick, wakeDoc } from '@yaks/wake'
-
-let vocab = loadVocab([
-  kernelDoc,
-  idDoc,
-  provenanceDoc,
-  docDoc,
-  mailDoc,
-  modelDoc,
-  notifyDoc,
-  sessionDoc,
-  toolsDoc,
-  personaDoc,
-  projectDoc,
-  taskDoc,
-  phoneDoc,
-  wakeDoc,
-], [kernelKeywords, idKeywords])
-let fx = effects(vocab)
-let g = graph({
-  storage: ram(vocab, { computed: statusComputed, number: true }),
-  vocab,
-  plugins: [ids(vocab), sessions(), fx],
-})
-fx.handle(running(g, {
-  holder: 'host',
-  model: () => Promise.reject(new Error('no request is made here')),
-  tools: [],
-}))
-// A project, the persona its sessions wear, a person, and the session that
-// person opened (the operator) beside one it did not (`other`).
-await g.apply([
-  { entity: { eid: 'site' }, project: {} },
-  { entity: { eid: 'web' } },
-  { entity: { eid: 'keeper' }, persona: { home: 'site' } },
-  { entity: { eid: 'ada' }, person: {}, doc: { title: 'Ada' } },
-  { entity: { eid: 'op' }, session: { persona: 'keeper', operator: true } },
-  { entity: { eid: 'other' }, session: { persona: 'keeper' } },
-], { trusted: true })
-
-// The knocks left since the last look.
-let seen = new Set<string>()
-let knocks = async () => {
-  await fx.idle()
-  let fresh = (await g.read('.knock ?doc')).filter((b) =>
-    !seen.has(b.entity.eid)
-  )
-  for (let b of fresh) seen.add(b.entity.eid)
-  return fresh.map((b) => b.knock)
-}
-let write = (...bundles: Parameters<typeof g.apply>[0]) =>
-  g.apply(bundles, { trusted: true })
-
-// Watching a task: `other` filed it, so its completion knocks `other`.
-await write({
-  entity: { eid: 'launch' },
-  task: {},
-  doc: { title: 'Launch the site' },
-  $actor: { by: 'keeper', via: 'other' },
-})
-await write({
-  entity: { eid: 'launch' },
-  completed: {},
-  $actor: { by: 'ada', via: 'web' },
-})
-equal(await knocks(), [{ target: 'other', about: 'launch', from: 'ada' }])
-
-// Texts back: Ada answers the number `other` texted her from.
-let ADA = '+15550100'
-let LINE = '+15550199'
-await write({ entity: { eid: 'ada' }, phone: { number: ADA } })
-await write({
-  entity: { eid: 'sent' },
-  doc: { body: 'Deployed.' },
-  text: { to: ADA, from: LINE },
-  deliver: { to: 'ada' },
-  delivered: { at: '2026-11-06T00:00:01Z' },
-  $actor: { by: 'keeper', via: 'other' },
-})
-await write({
-  entity: { eid: 'back' },
-  doc: { body: 'thanks' },
-  text: { from: ADA, to: LINE, at: '2026-11-06T00:01:00Z' },
-})
-equal(await knocks(), [{ target: 'other', from: 'ada' }])
-
-// A standing duty: a persona's morning wake knocks its operator.
-let morning = Date.parse('2026-11-07T12:00:00Z')
-await write({
-  entity: { eid: 'standup' },
-  wake: {
-    every: '0 7 * * * America/Detroit',
-    at: new Date(morning).toISOString(),
-    target: 'keeper',
-    note: 'Plan the day.',
-  },
-})
-await tick(g, morning)
-equal(await knocks(), [{ target: 'op' }])
-
-// A person's comment on an open task nobody holds starts a session on it.
-await write(
-  { entity: { eid: '$sonnet' }, model: { name: 'sonnet' } },
-  { entity: { eid: 'map' }, task: {}, filed: { project: 'site' } },
-  {
-    entity: { eid: 'request' },
-    comment: { target: 'map' },
-    doc: { body: 'Please add a map' },
-    $actor: { by: 'ada' },
-  },
-)
-let [model] = await g.read('.model.name=sonnet')
-let session = await start(g, 'request', () => ({
-  persona: 'keeper',
-  using: { model: model.entity.eid },
-}))
-let [map] = await g.get(['map'])
-equal((map.claim as { session: string }).session, session)
-equal((await transcript(g, session!)).length, 1)
-
-// An operator's helper: with one set, a knock no person wrote is routine.
-await write(
-  { entity: { eid: '$claude' }, provider: { name: 'claude' } },
-  {
-    entity: { eid: 'site' },
-    helper: {
-      persona: 'keeper',
-      provider: '$claude',
-      model: model.entity.eid,
-    },
-  },
-)
-await write({
-  entity: { eid: 'alarm' },
-  knock: { target: 'site' },
-  doc: { body: 'The site is down' },
-})
-await fx.idle()
-let [alarm] = await g.get(['alarm'])
-equal(alarm.routine, { project: 'site' })
-equal((await g.read('.helping .session'))[0].helping, { project: 'site' })
-```
+[Starting a session on a comment](#a-comment-starts-a-session) say who.
 
 ## Watching a task
 
@@ -2150,6 +1978,66 @@ knock K-12 on T-8 (done) from S-6: S-6 — exited 0 Landed 3f9f64d. The site is 
 [`watch_test.ts`](./watch_test.ts) runs each case through the effect. A knock
 says whose act it tells in `knock.from` (@yaks/notify): the actor who finished
 the task or wrote the comment.
+
+The session that filed a task is knocked when a person completes it:
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { effects } from '@yaks/effects'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { personaDoc } from '@yaks/persona/vocab'
+import { ram } from '@yaks/ram'
+import { running, sessionDoc, sessions, statusComputed } from '@yaks/session'
+import { taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  personaDoc,
+  provenanceDoc,
+  docDoc,
+  notifyDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  mailDoc,
+  taskDoc,
+])
+let fx = effects(vocab)
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions(), fx],
+})
+let model = () => Promise.reject(new Error('no request is made here'))
+fx.handle(running(g, { holder: 'host', model, tools: [] }))
+await g.apply([
+  { entity: { eid: 'ada' }, person: {}, doc: { title: 'Ada' } },
+  { entity: { eid: 'filer' }, session: {} },
+])
+await g.apply([{
+  entity: { eid: 'launch' },
+  task: {},
+  doc: { title: 'Launch the site' },
+  $actor: { via: 'filer' },
+}])
+await g.apply([{
+  entity: { eid: 'launch' },
+  completed: {},
+  $actor: { by: 'ada' },
+}], { trusted: true })
+await fx.idle()
+
+let [knock] = await g.read('.knock ?doc')
+equal(knock.knock, { target: 'filer', about: 'launch', from: 'ada' })
+```
 
 ## An operator's helper
 
@@ -2245,6 +2133,70 @@ wrote, and `.routine&.notified.via=<helper>` what it took. Removing `helper`
 from the project gives what is still waiting back to the operator.
 [`help_test.ts`](./help_test.ts) runs each case through the rule and the effect.
 
+A knock no person wrote, at a project with a helper, starts one:
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { effects } from '@yaks/effects'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { personaDoc } from '@yaks/persona/vocab'
+import { projectDoc } from '@yaks/project/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import { running, sessionDoc, sessions, statusComputed } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  docDoc,
+  mailDoc,
+  notifyDoc,
+  personaDoc,
+  projectDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+])
+let fx = effects(vocab)
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions(), fx],
+})
+let model = () => Promise.reject(new Error('no request is made here'))
+fx.handle(running(g, { holder: 'host', model, tools: [] }))
+await g.apply([
+  { entity: { eid: '$claude' }, provider: { name: 'claude' } },
+  { entity: { eid: '$opus' }, model: { name: 'opus' } },
+  { entity: { eid: 'keeper' }, persona: { home: 'site' } },
+  { entity: { eid: 'op' }, session: { persona: 'keeper', operator: true } },
+  {
+    entity: { eid: 'site' },
+    project: {},
+    helper: { persona: 'keeper', provider: '$claude', model: '$opus' },
+  },
+])
+
+await g.apply([{
+  entity: { eid: 'alarm' },
+  knock: { target: 'site' },
+  doc: { body: 'The site is down' },
+}], { trusted: true })
+await fx.idle()
+
+let [alarm] = await g.get(['alarm'])
+equal(alarm.routine, { project: 'site' }) // not the operator's to hear
+let [helper] = await g.read('.helping .session')
+equal(helper.helping, { project: 'site' })
+```
+
 ## Texts back
 
 A text that arrives (@yaks/phone's `text`) back to the number a session texted
@@ -2255,6 +2207,77 @@ texted goes the same way to the project the number it reached is filed under
 knocks once per text ([`texted_test.ts`](./texted_test.ts)), and the knock names
 the entity wearing the sender's number in `knock.from`, so a person's text is
 never a helper's.
+
+A person's answer to a session's text knocks that session:
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { effects } from '@yaks/effects'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { phoneDoc } from '@yaks/phone/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { personaDoc } from '@yaks/persona/vocab'
+import { ram } from '@yaks/ram'
+import { running, sessionDoc, sessions, statusComputed } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  personaDoc,
+  provenanceDoc,
+  docDoc,
+  mailDoc,
+  notifyDoc,
+  phoneDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+])
+let fx = effects(vocab)
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions(), fx],
+})
+let model = () => Promise.reject(new Error('no request is made here'))
+fx.handle(running(g, { holder: 'host', model, tools: [] }))
+
+let ADA = '+15550100'
+let LINE = '+15550199'
+await g.apply([
+  {
+    entity: { eid: 'ada' },
+    person: {},
+    doc: { title: 'Ada' },
+    phone: { number: ADA },
+  },
+  { entity: { eid: 'agent' }, session: {} },
+])
+// The text the session sent from LINE, and Ada's answer to that number.
+await g.apply([{
+  entity: { eid: 'sent' },
+  doc: { body: 'Deployed.' },
+  text: { to: ADA, from: LINE },
+  deliver: { to: 'ada' },
+  delivered: { at: '2026-11-06T00:00:01Z' },
+  $actor: { via: 'agent' },
+}], { trusted: true })
+await g.apply([{
+  entity: { eid: 'back' },
+  doc: { body: 'thanks' },
+  text: { from: ADA, to: LINE, at: '2026-11-06T00:01:00Z' },
+}], { trusted: true })
+await fx.idle()
+
+let [knock] = await g.read('.knock ?doc')
+equal(knock.knock, { target: 'agent', from: 'ada' })
+```
 
 ## Standing duties
 
@@ -2289,6 +2312,70 @@ A wake still to fire keeps the session it reaches from being marked over
 and is still the one its wake finds, while a run that once answered a question
 about the topic ends after its two quiet hours.
 
+A morning wake aimed at a persona knocks its operator:
+
+```ts
+import { graph } from '@yaks/graph'
+import { effects } from '@yaks/effects'
+import { docDoc } from '@yaks/doc'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { personaDoc } from '@yaks/persona/vocab'
+import { projectDoc } from '@yaks/project/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import { running, sessionDoc, sessions, statusComputed } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+import { tick, wakeDoc } from '@yaks/wake'
+
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  docDoc,
+  notifyDoc,
+  personaDoc,
+  projectDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  mailDoc,
+  wakeDoc,
+])
+let fx = effects(vocab)
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions(), fx],
+})
+let model = () => Promise.reject(new Error('no request is made here'))
+fx.handle(running(g, { holder: 'host', model, tools: [] }))
+await g.apply([
+  { entity: { eid: 'site' }, project: {} },
+  { entity: { eid: 'keeper' }, persona: { home: 'site' } },
+  { entity: { eid: 'op' }, session: { persona: 'keeper', operator: true } },
+])
+
+let morning = Date.parse('2026-11-07T12:00:00Z')
+await g.apply([{
+  entity: { eid: 'standup' },
+  wake: {
+    every: '0 7 * * * America/Detroit',
+    at: new Date(morning).toISOString(),
+    target: 'keeper',
+    note: 'Plan the day.',
+  },
+}], { trusted: true })
+await tick(g, morning)
+await fx.idle()
+
+let [knock] = await g.read('.knock ?doc')
+equal(knock.knock, { target: 'op' })
+```
+
 ### Plan capacity
 
 Use `session_pause` with `until` and `note` to pause your own session until a
@@ -2298,6 +2385,68 @@ adds the resume note and releases the wait together. The bus delivers the note
 and the waiting items in one batch. Stopping the session cancels its reset. A
 managed run cut off by its provider still notifies its operator at the reset
 instead of automatically starting another run.
+
+`planWaits` says who is waiting and until when, and the reset wakes them:
+
+```ts
+import { effects } from '@yaks/effects'
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { personaDoc } from '@yaks/persona/vocab'
+import { ram } from '@yaks/ram'
+import {
+  planWait,
+  planWaits,
+  running,
+  sessionDoc,
+  sessions,
+  statusComputed,
+} from '@yaks/session'
+import { equal, match } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+import { tick, wakeDoc } from '@yaks/wake'
+
+let vocab = loadVocab([
+  kernelDoc,
+  personaDoc,
+  provenanceDoc,
+  docDoc,
+  notifyDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  mailDoc,
+  wakeDoc,
+])
+let fx = effects(vocab)
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions(), fx],
+})
+let model = () => Promise.reject(new Error('no request is made here'))
+fx.handle(running(g, { holder: 'host', model, tools: [] }))
+await g.apply([{ entity: { eid: 'agent' }, session: {} }])
+
+// The write `session_pause` makes for the session that calls it.
+let at = '2026-11-07T12:00:00.000Z'
+await g.apply([
+  planWait('agent', { at, note: 'capacity is back', resume: true }),
+], { trusted: true })
+equal(await planWaits(g), new Map([['agent', at]]))
+
+await tick(g, Date.parse(at))
+await fx.idle()
+equal((await planWaits(g)).size, 0)
+let [knock] = await g.read('.knock ?doc')
+match((knock.doc as { body: string }).body, /capacity is back/)
+```
 
 ## Starting a session on a comment
 
@@ -2337,6 +2486,75 @@ says its work runs on, `using{provider, model}` on the project, or its own
 default model where the project names none. [`start_test.ts`](./start_test.ts)
 runs each case through the commit, the pool and the bus.
 
+`start` is what the effect runs for a comment:
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { personaDoc } from '@yaks/persona/vocab'
+import { projectDoc } from '@yaks/project/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import {
+  sessionDoc,
+  sessions,
+  start,
+  statusComputed,
+  transcript,
+} from '@yaks/session'
+import { taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  docDoc,
+  notifyDoc,
+  personaDoc,
+  projectDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  mailDoc,
+  taskDoc,
+])
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions()],
+})
+await g.apply([
+  { entity: { eid: 'ada' }, person: {} },
+  { entity: { eid: 'site' }, project: {} },
+  { entity: { eid: 'keeper' }, persona: { home: 'site' } },
+  { entity: { eid: '$sonnet' }, model: { name: 'sonnet' } },
+  { entity: { eid: 'map' }, task: {} },
+])
+await g.apply([{
+  entity: { eid: 'request' },
+  comment: { target: 'map' },
+  doc: { body: 'Please add a map' },
+  $actor: { by: 'ada' },
+}])
+
+// A host runs this from the `session_start` effect (`starting()`), and says
+// what the session opens with.
+let [model] = await g.read('.model.name=sonnet')
+let session = await start(g, 'request', () => ({
+  persona: 'keeper',
+  using: { model: model.entity.eid },
+}))
+let [task] = await g.get(['map'])
+equal(task.claim?.session, session)
+equal((await transcript(g, session!)).length, 1)
+```
+
 ## Claimed-work comments
 
 A person's comment on a record a session holds a claim on reaches that session:
@@ -2354,6 +2572,74 @@ yak session listen --session <outside-session>
 ```
 
 A native transcript is recognized by a `using` entry and no `process`.
+
+An outside harness hears a person's comment at its hook, once:
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { provenanceDoc } from '@yaks/provenance'
+import { personaDoc } from '@yaks/persona/vocab'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions, statusComputed } from '@yaks/session'
+import { routes } from '@yaks/session/routes'
+import { taskDoc } from '@yaks/task'
+import { equal, match } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  personaDoc,
+  provenanceDoc,
+  docDoc,
+  mailDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  taskDoc,
+])
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions()],
+})
+await g.apply([
+  { entity: { eid: 'ada' }, person: {} },
+  // A session another harness runs, by that harness's id for it.
+  { entity: { eid: 'agent' }, session: { id: 'claude-1' } },
+  {
+    entity: { eid: 'map' },
+    task: {},
+    doc: { title: 'Add a map' },
+    claim: { session: 'agent' },
+  },
+])
+await g.apply([{
+  entity: { eid: 'reply' },
+  comment: { target: 'map' },
+  doc: { body: 'try the other way' },
+  $actor: { by: 'ada' },
+}])
+
+// The harness posts an event after a tool call, as its hook does.
+let hook = routes({ graph: g }).find((r) => r.path == '/session/hook')!
+let ask = async () =>
+  await (await hook.handle(
+    new Request('http://box/session/hook', {
+      method: 'POST',
+      body: JSON.stringify({
+        session_id: 'claude-1',
+        hook_event_name: 'PostToolUse',
+      }),
+    }),
+  )).json()
+match((await ask()).hookSpecificOutput.additionalContext, /try the other way/)
+equal(await ask(), {}) // said once
+```
 
 ## Input from pages and channels
 
@@ -2528,6 +2814,87 @@ last use and what its own session is owed, never the unsaid history, and reads
 the projects again only after a commit writes one. A host with no feed reads
 everything at each door.
 
+Two knocks waiting for a native transcript reach it in one batch:
+
+```ts
+import { docDoc } from '@yaks/doc'
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { notifyDoc } from '@yaks/notify/vocab'
+import { provenanceDoc } from '@yaks/provenance'
+import { personaDoc } from '@yaks/persona/vocab'
+import { ram } from '@yaks/ram'
+import {
+  sessionDoc,
+  sessions,
+  statusComputed,
+  textOf,
+  transcript,
+} from '@yaks/session'
+import { service } from '@yaks/session/service'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  personaDoc,
+  provenanceDoc,
+  docDoc,
+  mailDoc,
+  notifyDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+])
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions()],
+})
+await g.apply([
+  { entity: { eid: 'chat' }, session: {} },
+  // A native transcript, at work on its first input.
+  {
+    entity: { eid: 'start' },
+    entry: { session: 'chat' },
+    content: { body: 'start' },
+    using: {},
+  },
+  {
+    entity: { eid: 'one' },
+    knock: { target: 'chat' },
+    doc: { body: 'tests passed' },
+  },
+  {
+    entity: { eid: 'two' },
+    knock: { target: 'chat' },
+    doc: { body: 'deployed' },
+  },
+])
+
+// Run the duty until its first delivery, with no quiet window and reading no
+// harness's transcript files.
+let done = new AbortController()
+let batches: number[] = []
+g.use({
+  name: 'delivered',
+  hooks: {
+    effect: (bundles) => {
+      let inputs = bundles.filter((b) => b.intake).length
+      if (inputs) batches.push(inputs), done.abort()
+      return bundles
+    },
+  },
+})
+await service({ graph: g }, { quiet: 0, find: false }, done.signal)
+
+equal(batches, [2]) // one batch, so one turn takes both
+equal((await transcript(g, 'chat')).map(textOf).length, 3)
+```
+
 ## Replies to a session's letters
 
 A mailbox can wear `mail_route{from, session}` to deliver one verified
@@ -2683,6 +3050,67 @@ on. Its subject is the item's words, and only what the person said before the
 item was written is recalled. An item anyone else wrote arrives alone.
 `yak session listen` prints one line an item and adds nothing to it.
 
+The hook's answer to a prompt, with a stand-in for the transcript file:
+
+```ts
+import { graph } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel'
+import { mailDoc } from '@yaks/mail/vocab'
+import { modelDoc } from '@yaks/model'
+import { provenanceDoc } from '@yaks/provenance'
+import { personaDoc } from '@yaks/persona/vocab'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions, statusComputed } from '@yaks/session'
+import { routes } from '@yaks/session/routes'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  personaDoc,
+  provenanceDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  mailDoc,
+])
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions()],
+})
+
+// A stand-in for the harness's transcript file.
+let row = (type: string, timestamp: string, more: object) =>
+  JSON.stringify({ type, timestamp, ...more })
+let text = [
+  row('assistant', '2026-11-07T12:00:00Z', {
+    message: { stop_reason: 'end_turn' },
+  }),
+  row('user', '2026-11-07T12:01:00Z', { promptId: 'p1' }),
+].join('\n')
+let host = { graph: g, tailText: () => ({ text, truncated: false }) }
+
+let hook = routes(host).find((r) => r.path == '/session/hook')!
+let answer = await hook.handle(
+  new Request('http://box/session/hook', {
+    method: 'POST',
+    body: JSON.stringify({
+      hook_event_name: 'UserPromptSubmit',
+      prompt: 'Add a map',
+      prompt_id: 'p1',
+      transcript_path: '/transcript.jsonl',
+    }),
+  }),
+)
+equal(
+  (await answer.json()).hookSpecificOutput.additionalContext,
+  'Prompt sent: 2026-11-07T12:01:00.000Z; previous reply ended: ' +
+    '2026-11-07T12:00:00.000Z.\n\nRecall: skipped.', // no `person` configured
+)
+```
+
 ### Request context
 
 A runner projects explicit transcript inputs, admitted instructions and
@@ -2690,6 +3118,56 @@ source-bound media into model requests. `requestItems` supplies dynamic context
 such as the available skill catalogue. Sending a request does not retrieve
 historical quotations. Stored `input_context{items}` snapshots remain
 inspectable and are excluded from model requests.
+
+A runner given `requestItems` sends what it returns with each request:
+
+```ts
+import { graph } from '@yaks/graph'
+import { type Model, modelDoc, type ModelRequest } from '@yaks/model'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions, settle, statusComputed } from '@yaks/session'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([sessionDoc, toolsDoc, modelDoc])
+let g = graph({
+  storage: ram(vocab, { computed: statusComputed }),
+  vocab,
+  plugins: [sessions()],
+})
+
+let sent: ModelRequest[] = []
+let model: Model = async (request) => {
+  sent.push(request)
+  return {
+    id: 'reply-1',
+    model: request.model,
+    items: [{ kind: 'assistant', text: 'ok' }],
+  }
+}
+await g.apply([
+  { entity: { eid: 'here' }, content: {} },
+  { entity: { eid: '$provider' }, provider: { name: 'local' } },
+  { entity: { eid: '$model' }, model: { name: 'example' } },
+  { entity: { eid: 'chat' }, session: {} },
+  {
+    entity: { eid: 'question' },
+    entry: { session: 'chat' },
+    content: { body: 'Which skills do you have?' },
+    using: { provider: '$provider', model: '$model' },
+  },
+])
+
+await settle(g, 'chat', {
+  holder: 'here',
+  model,
+  tools: [],
+  requestItems: () =>
+    Promise.resolve([{ kind: 'instruction', text: 'Skills: maps' }]),
+})
+equal(JSON.stringify(sent[0].items).includes('Skills: maps'), true)
+```
 
 ## Exports
 

@@ -283,7 +283,7 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/trace**: Subscriber-only, bounded, value-free causal runtime activity
   for graphs and their consumers.
 - **@yaks/tracker**: Groups tracked errors into bugs, reports without
-  interrupting callers, and retains and notifies their occurrences.
+  interrupting callers, and retains their occurrences.
 - **@yaks/trial**: Trials as rows.
 - **@yaks/ui**: UI parts with semantic variants, CSS and terminal sheet entries;
   compose kits with themes and skins, and inspect their specimens in the style
