@@ -32,8 +32,9 @@ export let workerKernel = async (
       ...bindings,
       DISPATCH: {
         get: () => ({
-          fetch: (req: Request) =>
-            worker.fetch(req, {}, {}, (asked: Request) => {
+          // A binding answers with a promise, whatever the worker returns.
+          fetch: async (req: Request) =>
+            await worker.fetch(req, {}, {}, (asked: Request) => {
               let url = new URL(asked.url)
               return k.at(url.hostname, url.pathname + url.search, {
                 method: asked.method,

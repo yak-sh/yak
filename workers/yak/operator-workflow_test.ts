@@ -1,3 +1,4 @@
+import { WARMING } from './dispatch.ts'
 import { line } from '@yaks/query'
 import { cleanup, equal, ok, test } from '@yaks/testing'
 import type { Item, Request } from '@yaks/model'
@@ -93,8 +94,12 @@ let fetched: {
 }[] = []
 env.DISPATCH = {
   get: () => ({
-    fetch: async (request: globalThis.Request) =>
-      Response.json(
+    fetch: async (request: globalThis.Request) => {
+      // The platform's wrapper answers a start before the app's code runs.
+      if (request.headers.has(WARMING)) {
+        return new Response(null, { status: 204 })
+      }
+      return Response.json(
         await worker.videos(
           { YOUTUBE: 'fixture-sentinel' },
           (url: string, init: RequestInit) => {
@@ -107,7 +112,8 @@ env.DISPATCH = {
             return Promise.resolve(Response.json(feed))
           },
         ),
-      ),
+      )
+    },
   }),
 }
 let vocab = {
