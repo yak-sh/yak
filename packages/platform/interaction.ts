@@ -98,6 +98,7 @@ let ACTIONS: Record<string, string> = {
   '[data-cta="join"]': 'join',
   '[data-cta="walk-ask"]': 'walk-ask',
   '[data-cta="yak"]': 'yak',
+  '[data-cta="tabs"]': 'tabs',
   '[data-cta="free"]': 'free',
   '[data-cta="plus"]': 'plus',
   '[data-cta="pro"]': 'pro',

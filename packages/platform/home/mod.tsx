@@ -231,7 +231,10 @@ let Hero = (
   </section>
 )
 
-// The features' tabs, in a row that scrolls when they don't fit. A chevron
+// The features' tabs, in a row that scrolls when they don't fit. On a narrow
+// page, where no yak holds a sign up in the margin, the row ends with a
+// button back to the hero's box (story.js `toBox`), so the box is one tap
+// away all the way down the features. A chevron
 // at each end that has more says so, and scrolls it (story.js `navigation`);
 // keyboard focus scrolls the row on its own, so the chevrons stay out of it.
 let FeatureNav = (
@@ -274,6 +277,13 @@ let FeatureNav = (
         tabIndex={-1}
       />
     </div>
+    <Button
+      className='Home_ToBox'
+      mod='go'
+      href='#say'
+      data-cta='tabs'
+      {...copy.text('home.hello.go')}
+    />
   </nav>
 )
 

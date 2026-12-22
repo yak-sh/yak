@@ -64,6 +64,8 @@ let page = ({ calm = true, words = '' } = {}) => {
   return {
     box,
     go,
+    window,
+    says: () => says.textContent,
     click,
     fetched,
     focused: () => focused,
@@ -90,6 +92,24 @@ test("a person's own words in the box are kept, and he points at the button", ()
   assertEquals(p.click().said, 'home.yak.typing-had')
   assertEquals(p.box.value, 'a sign-up sheet')
   assertEquals(p.go.dataset.nudge, '')
+})
+
+test('Build my app with nothing to build starts the sentence in the box and says how to finish', () => {
+  using p = page()
+  let send = (type: string) => {
+    let e = new p.window.Event(type, { bubbles: true, cancelable: true })
+    ;(type == 'invalid' ? p.box : p.box.closest('form')!).dispatchEvent(e)
+    return e.defaultPrevented
+  }
+  assertEquals(send('invalid'), true)
+  assertEquals(p.box.value, 'home.yak.typing-type')
+  assertEquals(p.says(), 'home.yak.flag')
+  assertEquals(p.go.dataset.nudge, '')
+  // the start of the sentence alone is nothing to build either
+  assertEquals(send('submit'), true)
+  assertEquals(p.box.value, 'home.yak.typing-type')
+  p.box.value = 'home.yak.typing-type tracks my chores'
+  assertEquals(send('submit'), false)
 })
 
 test('with motion, each pose plays once over his seat and the words are typed a letter at a time', async () => {

@@ -186,6 +186,7 @@ export let CTAS = [
   { name: 'walk', say: "Start free, beside a demo's walkthrough" },
   { name: 'walk-ask', say: "Ask for your own change to a demo's step" },
   { name: 'yak', say: 'Start Free, on the sign the yak holds up' },
+  { name: 'tabs', say: "Build my app, beside a narrow page's feature tabs" },
   { name: 'free', say: "The Free plan's Start Free" },
   { name: 'plus', say: "The Plus plan's Get Started" },
   { name: 'pro', say: "The Pro plan's Get Started" },

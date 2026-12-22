@@ -8,6 +8,13 @@
 // the box are never touched: then he says the step's other line and points
 // at the box instead.
 //
+// A press of Build my app with nothing to build is answered the same way
+// (T-8641): the box is required, so the form calls it invalid, and in place
+// of the browser's own bubble he starts the sentence in the box, says how
+// to finish it and nudges the button. The start of the sentence alone is
+// nothing to build either, so sending it does the same. The closing box
+// under the page (`#join-say`) starts its sentence alike, without him.
+//
 // He answers only in the hero: out in the margin he lets clicks through
 // (wander.js). The click is his, so wander.js leaves it be (its nose lick
 // waits for a click no page answers). For anyone who asks for less motion
@@ -23,7 +30,6 @@ export let run = (root) => {
   let slot = root.querySelector('.Story_Hero [data-wander]')
   let list = root.querySelector('[data-yak-run]')
   let box = root.querySelector('#say')
-  let go = box?.closest('form').querySelector('.Home_Build')
   if (!slot || !list || !box) return
   let calm = matchMedia('(prefers-reduced-motion: reduce)')
   let steps = [...list.children].map((li) => ({
@@ -90,31 +96,32 @@ export let run = (root) => {
     bubble.dataset.on = ''
     said = setTimeout(hush, Math.max(3600, ms + 800))
   }
-  let nudge = () => {
+  let button = (field) => field.closest('form').querySelector('.Home_Build')
+  let nudge = (field = box) => {
+    let go = button(field)
     if (!go) return
     delete go.dataset.nudge
     void go.offsetWidth
     go.dataset.nudge = ''
   }
-  go?.addEventListener('animationend', () => delete go.dataset.nudge)
-  // the box, its caret after its words, and its button nudged
-  let point = () => {
-    box.focus()
-    box.setSelectionRange(box.value.length, box.value.length)
-    nudge()
+  // a box, its caret after its words, and its button nudged
+  let point = (field = box) => {
+    field.focus()
+    field.setSelectionRange(field.value.length, field.value.length)
+    nudge(field)
   }
-  // `words` typed into the box a letter at a time, stopping if the person
+  // `words` typed into a box a letter at a time, stopping if the person
   // takes over
-  let type = (words) => {
+  let type = (words, field = box) => {
     clearTimeout(typing)
-    box.focus()
+    field.focus()
     let put = (n) => {
-      box.value = words.slice(0, n)
-      box.setSelectionRange(n, n)
-      box.dispatchEvent(new Event('input', { bubbles: true }))
-      if (n == words.length) return nudge()
+      field.value = words.slice(0, n)
+      field.setSelectionRange(n, n)
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+      if (n == words.length) return nudge(field)
       typing = setTimeout(() => {
-        if (box.value == words.slice(0, n)) put(n + 1)
+        if (field.value == words.slice(0, n)) put(n + 1)
       }, KEY)
     }
     put(calm.matches ? words.length : 1)
@@ -129,6 +136,40 @@ export let run = (root) => {
     say(own && step.had || step.say, step.ms)
     if (step.act == 'start' && !own) type(step.type)
     else if (step.act) point()
+  }
+
+  // Nothing to build: the sentence started in the box, or the caret put
+  // after a start already there, and beside the hero's box his last line,
+  // which says how to finish.
+  let starter = steps.find((s) => s.act == 'start')?.type ?? ''
+  let bare = (field) => {
+    let words = field.value.trim()
+    return !words || words == starter.trim()
+  }
+  let begin = (field) => {
+    if (field.value.trim()) point(field)
+    else type(starter, field)
+    if (field != box) return
+    at = steps.length - 1
+    let step = steps[at]
+    pose(step).catch(() => poses.delete(step.pose))
+    say(step.say, step.ms)
+  }
+  let closing = root.ownerDocument?.querySelector('#join-say')
+  for (let field of closing ? [box, closing] : [box]) {
+    button(field)?.addEventListener(
+      'animationend',
+      (e) => delete e.currentTarget.dataset.nudge,
+    )
+    field.addEventListener('invalid', (e) => {
+      e.preventDefault()
+      begin(field)
+    })
+    field.closest('form').addEventListener('submit', (e) => {
+      if (!bare(field)) return
+      e.preventDefault()
+      begin(field)
+    })
   }
 
   // his click, before wander.js hears it; only while he sits in his place

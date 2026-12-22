@@ -178,6 +178,18 @@ let ideas = (root) => {
   }
 }
 
+// A link to the hero's box puts the caret in it, so a phone's keyboard
+// opens on arrival and the next thing a visitor does is type.
+let toBox = (root) => {
+  let box = root.querySelector('#say')
+  root.ownerDocument.addEventListener('click', (e) => {
+    if (!ordinary(e) || !e.target.closest?.('a[href="#say"]')) return
+    e.preventDefault()
+    box.scrollIntoView({ block: 'center' })
+    box.focus({ preventScroll: true })
+  })
+}
+
 let copyLinks = (root) => {
   for (let button of root.querySelectorAll('[data-copy-link]')) {
     let box = button.closest('.Copy')
@@ -385,6 +397,7 @@ let mount = (root) => {
   })
   copyLinks(root)
   ideas(root)
+  toBox(root)
   run(root)
   measure()
   draw(false)

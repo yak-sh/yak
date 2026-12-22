@@ -522,6 +522,11 @@
   background: var(--bg);
 }
 
+/* The way back to the hero's box, at the end of the tabs on a narrow page. */
+.Home_ToBox.Button {
+  display: none;
+}
+
 .Home_Jumps {
   --earlier: 0px;
   --later: 0px;
@@ -1123,6 +1128,21 @@
 }
 
 @media (width < 64rem) {
+  .Home_Contents {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+  }
+
+  .Home_ToBox.Button {
+    --control-height: var(--control-small);
+    --control-pad-inline: .8rem;
+    display: inline-flex;
+    font-size: var(--small);
+    white-space: nowrap;
+  }
+
   .Story_Page .Home_Demo {
     grid-area: features;
     align-self: end;
