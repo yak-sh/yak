@@ -1,62 +1,110 @@
 # @yaks/design
 
-Defines graph components and tools for design proposals, reviews, and accepted
-architecture documentation. The proposal text is a `doc{title, body}` component
-from [@yaks/doc](../doc) on the same entity (a record identified by
-`entity.eid`).
+Components and tools for design proposals, their reviews, and accepted
+architecture descriptions.
 
-- `design{}` marks a proposal.
-- `review{verdict}` — approved, rejected, or changes requested.
-- `architecture{}` marks a description of the current system architecture. It
-  declares `governed: true`, so [@yaks/project](../project)'s health check
-  reports it if no project can reach it through filing or containment
-  relationships.
+## Terms
 
-Who proposed it and who decided are [@yaks/kernel](../kernel)'s `proposed` and
-`decided` components — anything can be proposed.
+A **design** is a proposal written down so it can be argued with: `design{}`
+beside a `doc{title, body}` ([@yaks/doc](../doc/README.md)) on the same
+[entity](../graph/README.md#data-model). A **review** is one person's assessment
+of a design, and its **verdict** is `approved`, `rejected` or
+`changes_requested`. A **decision** settles the design: `approved` or
+`declined`. An **architecture** is a description of the system as it stands.
 
-## Exports and setup
+Who proposed a design and who decided it are
+[@yaks/kernel](../kernel/README.md)'s `proposed` and `decided` components, since
+anything can be proposed.
 
-The root import exports `designDoc`, the JSON Schema document.
-`@yaks/design/vocab` exports that document and `docs: [designDoc]`.
-`@yaks/design/tools` exports `runs()`, the tool implementation factory. There is
-no database or duty in this package.
+## The components
 
-For the commands below, use a [yak configuration](../cli/README.md) that loads
-`@yaks/design`, `@yaks/doc`, `@yaks/kernel`, and `@yaks/alias`; load
-`@yaks/project` as well to file a proposal under a project. The CLI loads the
-vocabulary and tool implementations from their subpath exports.
+- `design{}` marks a proposal. A `design` written by any route gets `proposed`,
+  and reads as the kind `design` (a `D-` id).
+- `review{verdict}` sits on a comment on the design, its words in `doc`.
+- `architecture{}` marks a description of the current architecture. It declares
+  `governed: true`, so [@yaks/project](../project/README.md)'s health check
+  reports one that no project can reach through filing or containment.
 
-```sh
-yak design new 'Use an append-only audit log' 'Record each committed change.'
-# Use the proposal id returned by the first command:
-yak design decide <proposal-id> approved
+```ts
+import { designDoc } from '@yaks/design'
+import { docDoc } from '@yaks/doc/vocab'
+import { graph, mint } from '@yaks/graph'
+import { kernelDoc } from '@yaks/kernel/vocab'
+import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([designDoc, docDoc, kernelDoc])
+let g = graph({ vocab, storage: ram(vocab) })
+let ada = mint(), log = mint()
+await g.apply([{ entity: { eid: ada }, doc: { title: 'Ada' } }])
+let [design] = await g.apply([{
+  entity: { eid: log },
+  design: {},
+  doc: { title: 'Use an append-only audit log' },
+  $actor: { by: ada },
+}])
+equal((design.proposed as { by: string }).by, ada)
+equal(vocab.kindOf(design), 'design')
 ```
 
 ## Tools
 
-- `design new <title> [body]` — creates a `design{}` component and a
-  `doc{title, body}` beside it. The `design` kind's rule adds `proposed`, so a
-  `design{}` written through any door is put forward the same way.
-- `design decide <design> [verdict]` — writes `decided{verdict}`, defaulting to
-  `approved`; the other decision value is `declined`. This is distinct from the
-  three review verdicts above. It does not automatically add `architecture`.
+`@yaks/design/tools` exports `runs()`, which implements the two tools the
+vocabulary declares. Each returns bundles for its host to apply.
 
-The caller is the decider by default. Pass `by` when recording a person's
-explicit decision; the caller remains the writer used for authorization and the
-journal, and `decided.via` keeps the calling session:
+- `design new <title> [body]` writes a design and its words. `project` files it,
+  and `from` links the memories of a person's words it comes from.
+- `design decide <design> [verdict]` writes `decided{verdict}`, `approved` by
+  default. It does not add `architecture`.
+
+```ts
+import { runs } from '@yaks/design/tools'
+import type { Graph } from '@yaks/graph'
+import { equal } from '@yaks/testing'
+
+let { design_new, design_decide } = runs()
+let call = (args: Record<string, unknown>) =>
+  [{ entity: { eid: 'c1' }, call: { args } }, {} as Graph] as const
+
+equal(await design_new!(...call({ title: 'One shape', body: 'Why.' })), [{
+  entity: { eid: '$design' },
+  design: {},
+  doc: { title: 'One shape', body: 'Why.' },
+}])
+equal(
+  await design_decide!(...call({ design: 'd1', verdict: 'declined' })),
+  [{ entity: { eid: 'd1' }, decided: { verdict: 'declined' } }],
+)
+```
+
+The caller is the decider by default. Pass `by` to record a person's explicit
+decision; the caller remains the writer used for authorization and the journal,
+and `decided.via` keeps the calling session.
+
+For the commands, use a [yak configuration](../cli/README.md) that loads
+`@yaks/design`, `@yaks/doc`, `@yaks/kernel` and `@yaks/alias`, and
+`@yaks/project` to file a proposal under a project:
 
 ```sh
-yak design decide <proposal-id> approved --by Jeff
+yak design new 'Use an append-only audit log' 'Record each committed change.'
+# The first command prints the design's id.
+yak design decide D-12 approved --by Ada
 ```
 
-The MCP call takes the same arguments:
+The MCP tool takes the same arguments:
 
 ```json
-{ "design": "D-12", "verdict": "approved", "by": "Jeff" }
+{ "design": "D-12", "verdict": "approved", "by": "Ada" }
 ```
 
-## Compatibility
+## Exports
 
-Deno and Node — a JSON document plus two tool implementations, with no runtime
-calls.
+| Export               | What it offers          |
+| -------------------- | ----------------------- |
+| `@yaks/design`       | `designDoc`             |
+| `@yaks/design/vocab` | `designDoc`, `docs`     |
+| `@yaks/design/tools` | `runs()`, the two tools |
+
+The package declares a vocabulary and two tools; it has no database and no
+background work.
