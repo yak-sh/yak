@@ -17,8 +17,6 @@ import { platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
 import { declared } from './directory-fixture.ts'
 import { connecting, ctxOf, ended } from './connections.ts'
-import { credential } from '@yaks/connections'
-import { reveal } from '@yaks/secrets'
 import { replies } from '@yaks/phone'
 import {
   callable,
@@ -806,30 +804,6 @@ test("a text back from one of the fleet's numbers is a test account's, and a str
   )
 })
 
-test('a voip.ms key kept as its email and password joined by a colon is read as its fields, and kept as them', async () => {
-  let c = ctxOf(env)
-  let [line] = await c.graph.read(
-    `.connection.integration=voipms&.secret.value&!refused&*`,
-  )
-  let name = String((line.secret as Record<string, unknown>).name)
-  await c.graph.apply([{
-    entity: { eid: line.entity.eid },
-    secret: { name, value: 'jeff@example.com:pw:with-colon' },
-  }])
-  assertEquals(
-    await credential(c, line.entity.eid, 'username'),
-    'jeff@example.com',
-  )
-  assertEquals(
-    await credential(c, line.entity.eid, 'password'),
-    'pw:with-colon',
-  )
-  assertEquals(
-    JSON.parse((await reveal(c.vault, name, { env: () => undefined }))!),
-    { username: 'jeff@example.com', password: 'pw:with-colon' },
-  )
-})
-
 test('a fresh text to the chosen voip.ms inbound number reaches only sign-up tools, and keywords preserve its opt-out', () => {
   assertEquals(
     signupOffered.map((t) => t.name).sort(),
@@ -891,13 +865,6 @@ test("a number's keyword replies are recorded alone, and one emptied falls back 
 
 // Last, since it ends the connection every test above reads.
 test("disconnecting a person's own voip.ms account puts back its callbacks and asks voip.ms nothing else", async () => {
-  let c = ctxOf(env)
-  // The key the test above changed, as voip.ms takes it.
-  let name = String((connection.secret as Record<string, unknown>).name)
-  await c.graph.apply([{
-    entity: connection.entity,
-    secret: { name, value: 'jeff@example.com:pw' },
-  }])
   let did = dids.find((d) => d.did == '2695550111')!
   did.sms_url_callback_enabled = '1'
   did.sms_url_callback = callback

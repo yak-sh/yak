@@ -141,24 +141,22 @@ The owner can supply an HTTPS image URL to either connection tool or upload a
 replacement under Advanced on the Connections page. `anthropic` is built: a
 pasted API key, sent to `api.anthropic.com` alone, with no logo yet. `voipms` is
 built: a person's own phone number at voip.ms, its fields the account's sign-in
-email (`username`) and API password (`password`), sent to `voip.ms` alone. A
-voip.ms key kept before it named fields, the two joined by a colon, is read as
-them the first time it is used and kept as them. `elevenlabs` is built in-house:
-a pasted API key, sent to `api.elevenlabs.io` alone in its own `xi-api-key`
-header. It takes the place of Nango's listing of the same name, so a key kept
-through that listing is the same connection. Its `mcp` names ElevenLabs' own MCP
-server, which a connections page offers to sign in to instead: an integration's
-`mcp` is connected as any MCP server is (./mcp.ts), and `hostKey` finds the
-credential a server took for a host, which yaks.app's speech sends to
-`api.elevenlabs.io` as a bearer token. `lulu` is built: Lulu's print API, its
-fields the account's client `key` and `secret`, sent to `api.lulu.com` and
-`api.sandbox.lulu.com` alone. An app exchanges them for a token (Basic or form
-body, the egress swaps either) and every book it orders is charged to that Lulu
-account; PrintBound prints through it, and any app that prints books uses its
-own. Its logo is a plain mark, not Lulu's. `openrouter` is built: its sign-in
-needs no registered client, and its exchange answers an API key
-(`answers: 'key'`, @yaks/oauth), kept as the connection's grant. `gmail` is
-brokered by Nango's CASA-verified Google app
+email (`username`) and API password (`password`), sent to `voip.ms` alone.
+`elevenlabs` is built in-house: a pasted API key, sent to `api.elevenlabs.io`
+alone in its own `xi-api-key` header. It takes the place of Nango's listing of
+the same name, so a key kept through that listing is the same connection. Its
+`mcp` names ElevenLabs' own MCP server, which a connections page offers to sign
+in to instead: an integration's `mcp` is connected as any MCP server is
+(./mcp.ts), and `hostKey` finds the credential a server took for a host, which
+yaks.app's speech sends to `api.elevenlabs.io` as a bearer token. `lulu` is
+built: Lulu's print API, its fields the account's client `key` and `secret`,
+sent to `api.lulu.com` and `api.sandbox.lulu.com` alone. An app exchanges them
+for a token (Basic or form body, the egress swaps either) and every book it
+orders is charged to that Lulu account; PrintBound prints through it, and any
+app that prints books uses its own. Its logo is a plain mark, not Lulu's.
+`openrouter` is built: its sign-in needs no registered client, and its exchange
+answers an API key (`answers: 'key'`, @yaks/oauth), kept as the connection's
+grant. `gmail` is brokered by Nango's CASA-verified Google app
 (`broker: {name: 'nango', integration: 'google-mail', managed: true}`, D-439).
 Its grant is the whole mailbox (`https://mail.google.com/`), the fixed scope
 Nango's app is verified for, and it sends its token to `gmail.googleapis.com`

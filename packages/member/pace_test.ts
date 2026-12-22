@@ -262,60 +262,6 @@ test('stored clocks survive rebuilding the graph over its storage', () => {
   reopened.at(1000, browser, position('a', 1))
 })
 
-test('legacy stamps initialize recent clocks once, then component clocks stand alone', () => {
-  let f = admission()
-  f.storage.tx((tx) =>
-    tx.patch([{
-      ...position('a', 1),
-      volume: { level: 0 },
-      created: { at: new Date(0).toISOString(), via: 'created-via' },
-      updated: { at: new Date(100).toISOString(), via: 'updated-via' },
-    }])
-  )
-  assertEquals(
-    refused(() => f.at(200, { via: 'created-via' }, position('a', 2))).wait,
-    800,
-  )
-  assertEquals(
-    refused(() => f.at(200, { via: 'updated-via' }, volume('a', 1))).wait,
-    900,
-  )
-  // A third instrument migrates the row without discarding either clock.
-  f.at(200, browser, position('a', 2))
-  refused(() => f.at(200, { via: 'created-via' }, position('a', 3)))
-  refused(() => f.at(200, { via: 'updated-via' }, volume('a', 1)))
-  f.at(1000, { via: 'created-via' }, position('a', 3))
-  // The updated stamp now names created-via; it cannot extend volume's clock.
-  f.storage.tx((tx) =>
-    tx.patch([{
-      entity: { eid: 'a' },
-      updated: { at: new Date(1000).toISOString(), via: 'created-via' },
-    }])
-  )
-  f.at(1100, { via: 'created-via' }, volume('a', 1))
-})
-
-test('a legacy signed writer with no via enters the pooled clock', () => {
-  let f = fixture()
-  graph({ storage: f.storage, vocab }).apply(
-    signed([position('a')], { by: actors.one }),
-    {
-      now: new Date(0).toISOString(),
-    },
-  )
-  assertEquals(
-    refused(() =>
-      f.at(
-        100,
-        { by: actors.two },
-        position('a', 1),
-      )
-    ).wait,
-    900,
-  )
-  f.at(1000, { by: actors.two }, position('a', 1))
-})
-
 test('a delete wins over paced patches, and its clocks die with it', () => {
   let storage = ram(vocab)
   storage.tx((tx) =>

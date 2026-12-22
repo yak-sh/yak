@@ -85,39 +85,15 @@ export let pacesIn = (v: Vocab): Paces =>
 // One independent clock. The ledger is read whole, never queried inside.
 type Write = { comp: string; via: Eid | null; at: number }
 
-let clocks = (
-  row: Bundle | undefined,
-  paces: Paces,
-  now: number,
-  instrument?: Instrument,
-): Write[] => {
-  let ledger = row?._pace as Comp | undefined
-  if (ledger && !instrument) return ledger.writes as Write[]
+let clocks = (row: Bundle | undefined, instrument?: Instrument): Write[] => {
+  let writes = ((row?._pace as Comp | undefined)?.writes ?? []) as Write[]
+  if (!instrument) return writes
   let recent = new Map<string, Write>()
-  let remember = (write: Write) => {
-    let via = write.via == null ? null : instrument?.(write.via) ?? write.via
+  for (let write of writes) {
+    let via = write.via == null ? null : instrument(write.via) ?? write.via
     let key = JSON.stringify([write.comp, via])
     if (write.at > (recent.get(key)?.at ?? -Infinity)) {
       recent.set(key, { ...write, via })
-    }
-  }
-  if (ledger) {
-    for (let write of ledger.writes as Write[]) remember(write)
-    return [...recent.values()]
-  }
-  // TODO: Remove this transition reader once pre-ledger rows have migrated.
-  // Their stamps lack component history, so conservatively initialize every
-  // worn paced component from both recent instruments. The first accepted
-  // write persists these clocks; all later checks read only the ledger.
-  for (let stamp of ['created', 'updated']) {
-    let s = row?.[stamp] as Comp | undefined
-    if (!s) continue
-    let at = Date.parse(String(s.at))
-    if (!Number.isFinite(at)) continue
-    let via = s.via as Eid | undefined ?? null
-    for (let [comp, pace] of Object.entries(paces)) {
-      if (!row?.[comp] || at + pace <= now) continue
-      remember({ comp, via, at })
     }
   }
   return [...recent.values()]
@@ -169,7 +145,7 @@ export let pacing = (
       let row = held.get(eid)
       let wrote = writer(eid).via
       let via = wrote == null ? null : instrument?.(wrote) ?? wrote
-      let recent = clocks(row, paces, now, instrument)
+      let recent = clocks(row, instrument)
       let next: Write[] | undefined
       for (let [comp, pace] of Object.entries(paces)) {
         if (!writes(b[comp] as Comp | null, row?.[comp] as Comp | undefined)) {

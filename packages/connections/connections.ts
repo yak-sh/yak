@@ -1302,7 +1302,7 @@ let keyEntries = async (
   if (raw?.status == 'rejected') throw raw.reason
   let fields = fieldsOf(i)
   let named = namesOf(binding, fields.map((f) => f.name))
-  let values = await keyValues(c, connection, fields, raw?.value)
+  let values = keyValues(fields, raw?.value)
   return Object.entries(named).flatMap(([field, name]) =>
     values?.[field] ? [[name, values[field]] as const] : []
   )
@@ -2291,30 +2291,6 @@ let marking = async (
   }
 }
 
-// A connection's fields, as the vault keeps them. A voip.ms key pasted before
-// its integration named fields was its fields joined by colons; it is read so
-// and kept as the object it is now, behind the same handle, so its sentinels
-// hold. TODO: delete the colon reading once no such record is left.
-let fieldsKept = async (
-  c: Ctx,
-  b: Bundle,
-  fields: Field[],
-  raw: string,
-): Promise<Record<string, string>> => {
-  if (raw.trimStart().startsWith('{')) return JSON.parse(raw)
-  let parts = raw.split(':')
-  let said = Object.fromEntries(fields.map((f, n) => [
-    f.name,
-    (n < fields.length - 1 ? parts[n] : parts.slice(n).join(':'))?.trim() ??
-      '',
-  ]))
-  await c.graph.apply([{
-    entity: { eid: b.entity.eid },
-    [SECRET]: { name: nameOf(b), value: JSON.stringify(said) },
-  }])
-  return said
-}
-
 /** What a call out sends in a sentinel's place: the pasted key, one `field` of
  * several by name, or an access token, refreshed first when it is about to
  * expire. A credential kept as several fields is only ever read one at a
@@ -2363,18 +2339,15 @@ let keyOf = async (c: Ctx, b: Bundle, i: Integration, field?: string) => {
 }
 
 let keyFields = async (c: Ctx, b: Bundle, fields: Field[]) =>
-  keyValues(c, b, fields, await reveal(c.vault, nameOf(b)))
+  keyValues(fields, await reveal(c.vault, nameOf(b)))
 
+// One field is kept as the value itself, several as a JSON object by name.
 let keyValues = (
-  c: Ctx,
-  b: Bundle,
   fields: Field[],
   raw: string | undefined,
-) => {
+): Record<string, string> | undefined => {
   if (!raw) return undefined
-  return fields.length == 1
-    ? { [fields[0].name]: raw }
-    : fieldsKept(c, b, fields, raw)
+  return fields.length == 1 ? { [fields[0].name]: raw } : JSON.parse(raw)
 }
 
 export let credential = async (
