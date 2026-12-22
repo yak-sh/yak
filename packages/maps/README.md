@@ -5,6 +5,36 @@ data rather than code: the tiles a map is drawn from, and the geocoder that
 finds where a place is. Switching a host's provider changes which row it names,
 and no app.
 
+## Terms
+
+A **provider** is a row of data naming an outside map service. A **tile
+provider** supplies the map that is drawn, and a **geocoder** answers where a
+place is.
+
+A **tile** is one square of the map at a zoom level, named `z/x/y`. An
+**archive** is a PMTiles file holding all of a provider's tiles. The **tile
+door** is the request handler that serves an archive from a bucket. A **theme**
+is the handful of colours a map is drawn in, and a **lookup** is one question to
+a geocoder.
+
+```ts
+import { equal } from '@yaks/testing'
+import { TILES, TILES_DEFAULT } from '@yaks/maps/providers'
+import { PLAIN, style } from '@yaks/maps/style'
+
+equal(Object.keys(TILES), ['protomaps', 'openfreemap'])
+let made = style(TILES_DEFAULT, PLAIN, 'https://yaks.app/maps')
+equal(
+  typeof made == 'string' ? made : made.glyphs,
+  'https://yaks.app/maps/fonts/{fontstack}/{range}.pbf',
+)
+// A provider with a `style` address is drawn as that site styles it.
+equal(
+  style(TILES.openfreemap, PLAIN, ''),
+  'https://tiles.openfreemap.org/styles/liberty',
+)
+```
+
 ## Providers
 
 A **tile provider** is
@@ -39,6 +69,32 @@ any origin. The archive's header and directories are kept for the isolate as
 values, never promises, and for an hour at most, so a refreshed archive is read
 again.
 
+`@yaks/maps/testing` makes an archive and a bucket in memory:
+
+```ts
+import { equal } from '@yaks/testing'
+import { TILES_DEFAULT } from '@yaks/maps/providers'
+import { archive, bucket, unique } from '@yaks/maps/testing'
+import { serve } from '@yaks/maps/tiles'
+
+let key = unique('planet')
+let files = bucket()
+files.put(key, archive({ '0/0/0': 'earth' }))
+let door = {
+  provider: { ...TILES_DEFAULT, archive: key },
+  bucket: files,
+  base: 'https://example.org/maps',
+}
+let ask = (path: string) =>
+  serve(new Request(`${door.base}${path}`), path, door)
+
+let tile = await ask('/0/0/0.mvt')
+equal([tile.status, await tile.text()], [200, 'earth'])
+equal((await ask('/1/0/0.mvt')).status, 204)
+```
+
+A door answers 503 until the archive is in the bucket.
+
 yaks.app mounts it at `https://yaks.app/maps` (workers/yak/maps.ts).
 
 ## Styles and themes
@@ -57,6 +113,17 @@ a shield or a town's dot is drawn as its words.
 a page, each custom property resolved to `#rrggbb` as the page draws it, so
 `light-dark()` and `oklch()` arrive as the colour the person sees.
 
+```ts
+import { equal } from '@yaks/testing'
+import { hex, mix, rgb } from '@yaks/maps/color'
+
+equal(rgb('rgb(255, 0, 0)'), [255, 0, 0])
+equal(hex([255, 0, 0]), '#ff0000')
+equal(mix('#000000', '#ffffff', 0.5), '#808080')
+```
+
+`@yaks/maps/color` is the colour arithmetic a flavor is made with.
+
 ## Drawing
 
 `<Place at label zoom directions>` (`@yaks/maps/Place`) is one place on a still
@@ -73,6 +140,30 @@ with the frame's, as one `<style>`.
 Apps name it `"@yaks/maps": "platform"` in package.json; yaks.app's guide page
 is workers/yak/public/docs/maps.md.
 
+`directions(at)` is the directions link `<Place>` shows:
+
+```ts
+import { equal } from '@yaks/testing'
+import { directions } from '@yaks/maps/draw'
+
+equal(
+  directions([32.58, 0.43]).startsWith('https://www.openstreetmap.org/'),
+  true,
+)
+```
+
+The components take their props as below. A page needs a DOM and MapLibre to
+draw them, so this example is not run:
+
+```ts ignore
+import { createElement as h } from 'react'
+import { Map } from '@yaks/maps/Map'
+import { Place } from '@yaks/maps/Place'
+
+h(Place, { at: [32.58, 0.43], label: 'Masooli', zoom: 14 })
+h(Map, { center: [32.58, 0.43], pins: [{ at: [32.58, 0.43] }] })
+```
+
 ## Lookups
 
 `lookup(geocoder, words, host, lang?)` from `@yaks/maps/lookup` answers where
@@ -83,6 +174,35 @@ provider and the words as `queryOf` writes them (`geocodeEid`). The host lends
 `read`, `keep` and `fetch`. Calls to a geocoder from one isolate are paced by
 its `interval`. yaks.app keeps the answers in its directory and asks through the
 `place_find` tool (workers/yak/places.ts).
+
+The second lookup of the same words reads the kept answer:
+
+```ts
+import { equal } from '@yaks/testing'
+import { type Geocode, lookup } from '@yaks/maps/lookup'
+import { GEOCODERS } from '@yaks/maps/providers'
+
+let kept = new Map<string, Geocode>()
+let calls = 0
+let host = {
+  read: async (provider: string, query: string) =>
+    kept.get(`${provider} ${query}`) ?? null,
+  keep: async (answer: Geocode) => {
+    kept.set(`${answer.provider} ${answer.query}`, answer)
+  },
+  fetch: async () => {
+    calls++
+    return Response.json([
+      { lat: '0.43', lon: '32.58', display_name: 'Masooli' },
+    ])
+  },
+}
+
+let first = await lookup(GEOCODERS.nominatim, ' Masooli,  Uganda', host)
+equal([first.query, first.lat, first.lng], ['masooli, uganda', 0.43, 32.58])
+await lookup(GEOCODERS.nominatim, 'masooli, uganda', host)
+equal(calls, 1)
+```
 
 ## Refreshing the archive
 
@@ -97,10 +217,7 @@ once it is whole. The S3 credentials are the box's vault secrets
 `MAPS_R2_ACCESS_KEY_ID` and `MAPS_R2_SECRET_ACCESS_KEY`, a token for that bucket
 alone, handed to rclone in its environment.
 
-## Testing
-
-`@yaks/maps/testing` makes a PMTiles archive from a few tiles (`archive`) and a
-bucket in memory that counts its reads (`bucket`).
+## Record maps, year slider and explorer
 
 For record maps, pass `points={[{id, at}]}` and `onPoint(id)` to `Map`. Changing
 the points refreshes the layer without moving the map. Pass
@@ -119,10 +236,23 @@ controls float over it. Embedded maps have their own height and allow the page
 to scroll over them. Give it dated place groups, the available layers and
 images, the initial settings, and a renderer for the selected place.
 
-## People’s routes
+## People's routes
 
 Pass an `events(groups)` function to `MapExplorer` to offer dated routes
 alongside the place list. Each event names a person and a place, with a year,
 label and coordinates. In a route view the year shows the events up through that
 year. `tracksThrough` groups and sorts the events, and `trackLayers` draws them
 on a map with a label, hover details and a selection callback.
+
+```ts
+import { equal } from '@yaks/testing'
+import { tracksThrough } from '@yaks/maps/tracks'
+
+let event = { person: 'ada', name: 'Ada', label: '', place: '', placeId: '' }
+let events = [
+  { ...event, id: 'b', year: 1902, at: [1, 1] as [number, number] },
+  { ...event, id: 'a', year: 1890, at: [0, 0] as [number, number] },
+]
+equal(tracksThrough(events, 1895)[0].events.map((e) => e.year), [1890])
+equal(tracksThrough(events, null)[0].events.map((e) => e.year), [1890, 1902])
+```
