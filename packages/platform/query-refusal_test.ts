@@ -11,5 +11,7 @@ test('asking an app store for .connection points to connection_list and store_co
     advice?.message.includes('store_connection_list with space: "acme"'),
     true,
   )
-  equal(advice?.message.includes('connection_list with owner: "acme"'), true)
+  // The connector's connection_list is addressed by space; it takes no owner.
+  equal(advice?.message.includes(' connection_list with space: "acme"'), true)
+  equal(advice?.message.includes('owner:'), false)
 })
