@@ -11,6 +11,9 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { personaDoc } from '@yaks/persona/vocab'
 import { projectDoc } from '@yaks/project/vocab'
 import { ram } from '@yaks/ram'
+import { effectDoc } from '@yaks/effects/vocab'
+import { take } from '@yaks/effects/lease'
+import { processDoc } from '@yaks/process/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc } from '@yaks/doc'
 import { edgeDoc, edgeEid } from '@yaks/edge'
@@ -915,3 +918,82 @@ test('an ended predecessor without a checkpoint still supplies its messages and 
     'person-second',
   ])
 })
+
+// One listener to a session: two processes, one of which holds it.
+let leasable = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  docDoc,
+  mailDoc,
+  notifyDoc,
+  sessionDoc,
+  toolsDoc,
+  personaDoc,
+  projectDoc,
+  edgeDoc,
+  effectDoc,
+  processDoc,
+], [idKeywords])
+let attended = async () => {
+  let g = graph({
+    storage: ram(leasable, { computed: statusComputed }),
+    vocab: leasable,
+  })
+  await g.apply([
+    { entity: { eid: 'me' }, session: { id: 'me' } },
+    { entity: { eid: 'first' }, process: { pid: 41 } },
+    { entity: { eid: 'second' }, process: { pid: 42 } },
+  ], { trusted: true })
+  return g
+}
+let knock = (g: Graph) =>
+  g.apply([{
+    entity: { eid: 'news' },
+    knock: { target: 'me' },
+    doc: { body: 'run it' },
+  }], { trusted: true })
+// Listen as `holder` for one read, answering what it heard.
+let once = async (g: Graph, holder: string, gone?: (h: string) => boolean) => {
+  let lines: string[] = [], stop = new AbortController()
+  await listen(g, null, 'me', {
+    holder,
+    gone,
+    out: (line) => lines.push(line),
+    every: () => Promise.resolve(stop.abort()),
+    stop: stop.signal,
+  })
+  return lines
+}
+
+let shared = await attended()
+test('a second listener on a session is told who holds it and takes nothing', async () => {
+  let first: string[] = [], refused = '', reads = 0
+  let stop = new AbortController()
+  await listen(shared, null, 'me', {
+    holder: 'first',
+    out: (line) => first.push(line),
+    every: async () => {
+      if (reads++) return stop.abort()
+      await knock(shared)
+      await once(shared, 'second').catch((e) => refused = e.message)
+    },
+    stop: stop.signal,
+  })
+  equal(first.length, 1)
+  assertEquals(
+    ['pid 41', 'process first', 'since '].filter((s) => !refused.includes(s)),
+    [],
+  )
+})
+
+let over = await attended()
+await once(over, 'first')
+await knock(over)
+test('a listener that ends lets the next one hear', async () =>
+  equal((await once(over, 'second')).length, 1))
+
+let killed = await attended()
+await take(killed, 'session listen me', { holder: 'first' })
+await knock(killed)
+test('a session whose listener is gone is taken at once', async () =>
+  equal((await once(killed, 'second', (h) => h == 'first')).length, 1))

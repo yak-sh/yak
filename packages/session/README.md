@@ -2621,6 +2621,12 @@ operated gives what is held for it to any session that works for it. A mark said
 at the hook door or beside a tool reply names the session that heard it as
 `notified.via`, as `yak session listen` does.
 
+A session has one listener. While `yak session listen` runs it holds a lease on
+its session, so a second one for the same session, from a fork say, is told the
+holder's pid, process and start time and exits without taking anything. The
+lease is released when the listener ends, and one whose process is gone is taken
+at once.
+
 An operator session's `yak session listen` holds its projects' operator lock,
 `operating{session, until}` on the project (./operating.ts), renewing it while
 it listens; a lock nobody renews lapses after 30 minutes. The holder is the

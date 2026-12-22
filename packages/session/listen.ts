@@ -10,6 +10,12 @@
 // waiting: the command stays up through a quiet window after each line and
 // ends when nothing new came in it, with everything that arrived meanwhile.
 //
+// A session has one listener. Two would take turns at what it is owed, and
+// whatever read each would act on half of it. So a listener holds a lease on
+// its session (@yaks/effects `lease`) while it listens, and a second one says
+// who holds it (pid, process, since when) and hears nothing. A lease whose
+// process is gone is taken at once.
+//
 // A line is marked said as it is printed, so the printing is the delivery: the
 // command's output goes to the agent's own harness, never to a file a second
 // loop watches, which can vanish and take every line after it.
@@ -89,9 +95,10 @@
 // seconds rather than waiting on commits: @yaks/client's `watch` hears only the
 // commits made in its own process.
 
-import type { Actor, Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import type { Access, Actor, Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { signed } from '@yaks/graph/provenance'
-import { Stale } from '@yaks/graph/errors'
+import { Refused, Stale } from '@yaks/graph/errors'
+import { held as leased, holding } from '@yaks/effects/lease'
 import { token } from '@yaks/graph/sha256'
 import { human } from '@yaks/id'
 import { called } from '@yaks/id/graph'
@@ -739,6 +746,34 @@ export type Ear = {
   /** stops the loop when it aborts; a command under a monitor stops when its
    * process is killed, so this is for a program that runs it in-process */
   stop?: AbortSignal
+  /** the process listening (@yaks/process), which holds the session while it
+   * does: one listener at a time (default: none is held) */
+  holder?: Eid
+  /** whether another listener's process is over, so the session is free
+   * (@yaks/process `gone`) */
+  gone?: (holder: Eid) => boolean | Promise<boolean>
+}
+
+// How long a listener's lease stands unrenewed. One whose process is gone is
+// taken at once, so this is long enough to write seldom.
+let ATTENDED = 5 * 60_000
+
+// Who holds the session, for the listener that may not.
+let heldBy = async (
+  graph: Access,
+  session: Eid,
+  name: string,
+): Promise<string> => {
+  let holder = (await leased(graph, name))?.holder
+  let rows = await graph.get([session, ...holder ? [holder] : []])
+  let row = (eid?: Eid) => rows.find((b) => b.entity.eid == eid)
+  let mine = row(session)
+  let at = comp(row(holder ?? undefined), 'created').at
+  let { pid, command } = comp(row(holder ?? undefined), 'process')
+  return `${mine ? human(graph.vocab)(mine) : session} already has a ` +
+    `listener, so this one hears nothing: pid ${pid ?? 'unknown'}, process ` +
+    `${holder ?? 'unknown'}${command ? ` (${command})` : ''}` +
+    `${at ? `, since ${at}` : ''}`
 }
 
 let pause = (every: Ear['every'], stop?: AbortSignal) =>
@@ -1156,13 +1191,13 @@ let takeOver = async (
   )
 }
 
+type Heard = Access & Partial<Pick<Graph, 'storage'>>
+
 /** Say everything addressed to the session as it arrives, until `stop`
  * aborts or, when `once`, until something was said and nothing new came for
- * `quiet`. */
+ * `quiet`. Refused while another `holder` is listening to the session. */
 export let listen = async (
-  graph:
-    & Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>
-    & Partial<Pick<Graph, 'storage'>>,
+  graph: Heard,
   actor: Actor | null,
   session: Eid,
   ear: Ear,
@@ -1173,6 +1208,35 @@ export let listen = async (
         'declares — compose that plugin',
     )
   }
+  let { holder, gone } = ear
+  if (!holder) return attend(graph, actor, session, ear)
+  let name = `session listen ${session}`
+  let ran = false, lost = false
+  await holding(
+    graph,
+    name,
+    {
+      holder,
+      gone,
+      hold: ATTENDED,
+      signal: ear.stop ?? new AbortController().signal,
+      wait: false,
+    },
+    async (stop) => {
+      ran = true
+      await attend(graph, actor, session, { ...ear, stop })
+      lost = stop.aborted && !ear.stop?.aborted
+    },
+  )
+  if (!ran || lost) throw new Refused(await heldBy(graph, session, name))
+}
+
+let attend = async (
+  graph: Heard,
+  actor: Actor | null,
+  session: Eid,
+  ear: Ear,
+): Promise<void> => {
   let first = true, prior: unknown
   let now = ear.now ?? Date.now, quiet = ear.quiet ?? 0
   let tops = await operated(graph, session)

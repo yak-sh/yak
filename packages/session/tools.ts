@@ -56,6 +56,7 @@ import { identityEid } from '@yaks/graph/identity'
 import { type Clock, system } from '@yaks/fp'
 import { tailTextSync } from '@yaks/file/io'
 import * as systemProcess from '@yaks/process/system'
+import { gone, selfEid, store } from '@yaks/process'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { and, every, line as query, present, whole } from '@yaks/query'
@@ -362,6 +363,8 @@ export let runs = (
       once: args.once == true,
       quiet: args.quiet == null ? QUIET : 1000 * (Number(args.quiet) || 0),
       stop: host.stopping,
+      holder: selfEid(),
+      gone: (holder) => gone(store(graph), holder, { me: selfEid() }),
     })
     return []
   },
