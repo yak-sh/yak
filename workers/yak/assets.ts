@@ -67,6 +67,19 @@ let cornerPiece = (name: string): Asset => ({
   },
 })
 
+// A bundle a page runs as a classic script, woven inline or by its address.
+// Wrapped, so none of its names land in the scope it shares with an app's own
+// scripts, where an app declaring the same name would not run at all.
+let classic = (name: string, bundle: URL): Asset => ({
+  name,
+  named: true,
+  body: async (signal) => {
+    let code = await make({ name, bundle }, signal)
+    let text = typeof code == 'string' ? code : new TextDecoder().decode(code)
+    return `;(() => {\n${text}\n})()\n`
+  },
+})
+
 // What the page scripts leave to the page to load once (./page-imports.ts).
 let external = Object.keys(SHARED)
 let paged = { external }
@@ -128,21 +141,7 @@ export let ASSETS: Asset[] = [
     file: here('../../packages/platform/operator-voice.css'),
     named: true,
   },
-  // Wrapped, so none of its names land in the page's global scope.
-  {
-    name: 'release.js',
-    named: true,
-    body: async (signal) => {
-      let code = await make({
-        name: 'release.js',
-        bundle: here('../../packages/platform/release-entry.js'),
-      }, signal)
-      let text = typeof code == 'string'
-        ? code
-        : new TextDecoder().decode(code as Uint8Array)
-      return `;(() => {\n${text}\n})()\n`
-    },
-  },
+  classic('release.js', here('../../packages/platform/release-entry.js')),
   cornerPiece('badge.js'),
   cornerPiece('edit.js'),
   // Edit mode on an app's page, loaded by its pencil.
@@ -402,11 +401,7 @@ export let ASSETS: Asset[] = [
     bundle: of('@yaks/platform/interaction-browser'),
     named: true,
   },
-  {
-    name: '_install.js',
-    bundle: of('@yaks/platform/install-browser'),
-    named: true,
-  },
+  classic('_install.js', of('@yaks/platform/install-browser')),
   // Session replay (@yaks/replay): the gate every platform page loads
   // (sheets.ts `replay`), the recorder it loads for a tab it records, and
   // the admin's player and heatmap with the player's sheet.
