@@ -38,31 +38,60 @@ let iso = (value: unknown): string | undefined => {
   if (Number.isFinite(at)) return new Date(at).toISOString()
 }
 
-let observation = (value: unknown): Observation | undefined => {
-  if (!value || typeof value != 'object') return
+let APP = /^[a-z0-9][a-z0-9-]{0,62}\/[a-z0-9][a-z0-9-]{0,62}$/
+
+// The observation a body holds, or what is wrong with it: the names of the
+// fields that do not fit, never their values, which are the person's.
+let observation = (value: unknown): Observation | string => {
+  if (!value || typeof value != 'object') return 'not an object'
   let b = value as Record<string, unknown>
   let started = iso(b.started)
   let finished = iso(b.finished)
-  if (
-    !id(b.id) || !id(b.conversation) || !id(b.target) ||
-    !word(b.agent, 64) || !word(b.summary, 96) ||
-    b.outcome != null && !word(b.outcome, 96) ||
-    b.scope != null && b.scope != 'connection' ||
-    typeof b.app != 'string' ||
-    !/^[a-z0-9][a-z0-9-]{0,62}\/[a-z0-9][a-z0-9-]{0,62}$/.test(b.app) ||
-    !started || b.finished != null && (!finished || finished < started)
-  ) return
+  let fits: Record<keyof Observation, boolean> = {
+    id: id(b.id),
+    conversation: id(b.conversation),
+    target: id(b.target),
+    agent: word(b.agent, 64),
+    summary: word(b.summary, 96),
+    outcome: b.outcome == null || word(b.outcome, 96),
+    scope: b.scope == null || b.scope == 'connection',
+    app: typeof b.app == 'string' && APP.test(b.app),
+    started: !!started,
+    finished: b.finished == null ||
+      !!finished && (!started || finished >= started),
+  }
+  let misfits = Object.entries(fits).filter(([, fit]) => !fit)
+  if (misfits.length) return misfits.map(([name]) => name).join(', ')
+  let { id: call, conversation, agent, app, target, summary } = b as Observation
   return {
-    id: b.id,
-    conversation: b.conversation,
-    agent: b.agent,
-    app: b.app,
-    target: b.target,
-    summary: b.summary,
+    id: call,
+    conversation,
+    agent,
+    app,
+    target,
+    summary,
     outcome: b.outcome as string | undefined,
     scope: b.scope == 'connection' ? 'connection' : undefined,
-    started,
+    started: started!,
     finished,
+  }
+}
+
+// A body that never arrived whole is not a wrong field, and its sender can
+// tell the two apart only by what is said here.
+let received = async (request: Request): Promise<Observation | string> => {
+  let text: string
+  try {
+    text = await request.text()
+  } catch (error) {
+    return `its body could not be read (${(error as Error).name})`
+  }
+  try {
+    return observation(JSON.parse(text))
+  } catch {
+    return `its body is not JSON (${
+      new TextEncoder().encode(text).length
+    } bytes)`
   }
 }
 
@@ -118,11 +147,12 @@ export let activityRoute = (host: Hearing): Route => ({
   handle: async (request) => {
     let owner = await machinePerson(host, request)
     if (!owner) return new Response(null, { status: 403 })
-    let step = observation(await request.json().catch(() => null))
-    if (!step) {
-      return Response.json({ error: 'Invalid activity observation' }, {
-        status: 400,
-      })
+    let step = await received(request)
+    if (typeof step == 'string') {
+      return Response.json(
+        { error: `Invalid activity observation: ${step}` },
+        { status: 400 },
+      )
     }
     return Response.json({
       session: await keepActivity(host.graph, owner.by, step),

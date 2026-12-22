@@ -30,7 +30,12 @@ let hosted = async () => {
   })
   let send = (
     payload: unknown,
-    { path = ACTIVITY_PATH, by = person, origin = false } = {},
+    { path = ACTIVITY_PATH, by = person, origin = false, body }: {
+      path?: string
+      by?: string
+      origin?: boolean
+      body?: BodyInit
+    } = {},
   ) =>
     doors.find((door) => door.path == path)!.handle(
       new Request(`http://localhost${path}`, {
@@ -39,7 +44,7 @@ let hosted = async () => {
           'x-person': by,
           ...origin ? { origin: 'https://example.com' } : {},
         },
-        body: JSON.stringify(payload),
+        body: body ?? JSON.stringify(payload),
       }),
     )
   return { person, visitor, graph, send }
@@ -115,5 +120,32 @@ test('the activity door accepts valid observations from the machine owner', asyn
   equal((await send(seen, { by: visitor })).status, 403)
   equal((await send(seen, { origin: true })).status, 403)
   equal((await send({ ...seen, target: 'without-an-app' })).status, 400)
+  equal(await graph.read('.connected_work'), [])
+})
+
+test('a refused observation says which field was wrong, or that its body did not arrive', async () => {
+  let { graph, send } = await hosted()
+  let said = async (sent: Promise<Response> | Response) => {
+    let answer = await sent
+    return [answer.status, (await answer.json()).error]
+  }
+  let refused = (why: string) => [400, `Invalid activity observation: ${why}`]
+  let seen = step()
+  equal(
+    await said(send({ ...seen, target: 'x', finished: '2020-01-01' })),
+    refused('target, finished'),
+  )
+  equal(await said(send(null)), refused('not an object'))
+  equal(
+    await said(send(seen, { body: '' })),
+    refused('its body is not JSON (0 bytes)'),
+  )
+  let cut = new ReadableStream({
+    start: (c) => c.error(new TypeError('gone')),
+  })
+  equal(
+    await said(send(seen, { body: cut })),
+    refused('its body could not be read (TypeError)'),
+  )
   equal(await graph.read('.connected_work'), [])
 })
