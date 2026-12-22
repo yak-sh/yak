@@ -1,6 +1,6 @@
 ---
 name: models
-description: "AI Models (yaks.app). Calling AI models (LLMs) from an app with no API key: a page writes a transcript entry naming a model, the app's store calls the model, and the reply is written as rows in the same transcript for any subscribed page to receive. Model family names select the latest available version. Instructions, typed questions answered as rows (a choice, a yes-or-no, a score), image generation with GPT Image and Nano Banana, video generation with Veo, audio from a connected model, builders over stored rows, a single synchronous call through ./api/ai/run or a worker's AI binding, speech spoken and heard through ./api/speech (a recording posted or kept at ./api/blob and heard whole, or a microphone heard live over a WebSocket, each with its speakers' turns), image input from an uploaded image, document extraction workflows, the commands a model may call, who may call a model, and model prices and how platform and connected models are paid for."
+description: "AI Models (yaks.app). Calling AI models (LLMs) from an app with no API key: a page writes a transcript entry naming a model, the app's store calls the model, and the reply is written as rows in the same transcript for any subscribed page to receive. Model family names select the latest available version. Instructions, typed questions answered as rows (a choice, a yes-or-no, a score), image generation with GPT Image and Nano Banana, video generation with Veo, music with Lyria, sound effects with ElevenLabs, audio from a connected model, builders over stored rows, a single synchronous call through ./api/ai/run or a worker's AI binding, speech spoken and heard through ./api/speech (a recording posted or kept at ./api/blob and heard whole, or a microphone heard live over a WebSocket, each with its speakers' turns), image input from an uploaded image, document extraction workflows, the commands a model may call, who may call a model, and model prices and how platform and connected models are paid for."
 ---
 
 # AI Models
@@ -46,6 +46,7 @@ no such limit.
 | Generate spoken audio                | [ElevenLabs](#elevenlabs-voices-provider-elevenlabs) through `./api/speech/speak` or the Operator’s `speech_new`. Uses the space budget or the connected account when selected.                                                                                                                     |
 | Generate an image                    | [GPT Image or Nano Banana](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                             |
 | Generate a video                     | [Veo](#video-generation) writes an MP4 attachment, with sound, the app can play.                                                                                                                                                                                                                    |
+| Generate music or a sound effect     | [Lyria or ElevenLabs](#music-and-sound-effects) writes an audio attachment the app can play.                                                                                                                                                                                                        |
 | Upload a file                        | [`upload` or `POST ./api/blob`](https://yaks.app/docs/files#http-endpoints-for-uploads-apiblob). An agent with a local file can use a [space grant](https://yaks.app/docs/steps#the-two-tools).                                                                                                     |
 | Use an outside service               | [Connections and egress](https://yaks.app/docs/code#api-keys-and-connections) let pages, workers and agent scripts call a connected service.                                                                                                                                                        |
 | Run a workflow                       | [Workflow rules and recorded calls](https://yaks.app/docs/code#workflow-rules-and-calls) run in the store. The person's own agent can also [answer a builder step](https://yaks.app/docs/steps) using its own tools and subscription.                                                               |
@@ -125,11 +126,11 @@ on the same entry sets what the model is sent:
 `using.model` accepts a [model family](#model-families-and-exact-versions) or an
 exact model name. For an exact model, `using.provider` can select Workers AI
 (`workers-ai`), OpenAI (`openai`), Anthropic (`anthropic`), Google Cloud Vertex
-AI (`vertex-ai`), or the app's connected OpenRouter account (`openrouter`).
-Without `using.provider`, the store uses the model's sole known provider. An
-untried `@cf/` model or `typesafe/jev` resolves to `workers-ai`. An unknown or
-ambiguous selection receives a `refusal` entry and the transcript becomes
-`failed`.
+AI (`vertex-ai`), ElevenLabs sound effects (`elevenlabs`), or the app's
+connected OpenRouter account (`openrouter`). Without `using.provider`, the store
+uses the model's sole known provider. An untried `@cf/` model or `typesafe/jev`
+resolves to `workers-ai`. An unknown or ambiguous selection receives a `refusal`
+entry and the transcript becomes `failed`.
 
 `sending` holds what the model is sent, and `sending.instructions` is what a
 conversational model is told before the transcript. The store refuses
@@ -284,6 +285,36 @@ longer. The reply is an `entry` with `attachment.artifact` pointing to an
 filters hold back, receives a `refusal` entry. Veo bills each second it makes,
 so the call holds and is charged exactly that, as the table in
 [Models and pricing](#models-and-pricing) prices it.
+
+## Music and sound effects
+
+`lyria-3-pro-preview` on Google Cloud Vertex AI makes a full song, and
+`lyria-3-clip-preview` a 30-second one. The entry's text is the prompt, a PNG or
+JPEG on it sets the mood, and `sending.input` takes nothing.
+
+    await apply({
+      entity: { eid: '$song' },
+      entry: { session: band },
+      content: { body: 'A slow harp waltz, instrumental, with a warm ending' },
+      using: { provider: 'vertex-ai', model: 'lyria-3-pro-preview' },
+    })
+
+`eleven_text_to_sound_v3` on ElevenLabs makes one sound effect of up to 30
+seconds from the entry's text. Its `sending.input` takes `duration` (0.5 to 30
+seconds; the model chooses when unset), `loop` (`true` for a clip that repeats
+without a seam) and `prompt_influence` (0 to 1).
+
+    await apply({
+      entity: { eid: '$sound' },
+      entry: { session: smith },
+      content: { body: 'A forge hammer ringing on an anvil' },
+      using: { provider: 'elevenlabs', model: 'eleven_text_to_sound_v3' },
+      sending: { input: { duration: 2 } },
+    })
+
+Each reply is an `entry` with `attachment.artifact` pointing to an `artifact`
+row of type `audio/mpeg`, played from `./api/blob/<artifact-id>`. Both spend the
+space's budget, as [Models and pricing](#models-and-pricing) prices them.
 
 ## Audio generation with a connected model
 
@@ -851,6 +882,11 @@ Veo is priced per second of video, by its resolution and whether it has sound:
 | `veo-3.1-lite-generate-001` | $0.05       | $0.03        | $0.08        | $0.05         | —         | —          |
 
 An 8-second `veo-fast` clip at 720p with sound costs $0.80.
+
+A `lyria-3-pro-preview` song costs $0.08 and a `lyria-3-clip-preview` clip
+$0.04. An `eleven_text_to_sound_v3` sound costs $0.12 per minute of audio; a
+call that names no `duration` holds the price of 30 seconds and is charged for
+the length it gets.
 
 A GPT Image call holds twice what OpenAI's calculator says its image costs (the
 largest size and `max` quality when unset) and is charged what OpenAI reports it
