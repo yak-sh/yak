@@ -479,8 +479,9 @@ export let queryRefusal = async (
   }
   if (word == 'app') {
     return explain(
-      'This space has no component named app. Call graph_schema to see the ' +
-        'components and properties you can query.',
+      'This space has no component named app. To list the space’s apps, call ' +
+        `${appList(space)}. graph_schema lists the components and ` +
+        'properties you can query.',
     )
   }
   if (word == 'is' && testsPresence(line, word)) {

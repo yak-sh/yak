@@ -3,6 +3,12 @@
 // where the platform keeps what a caller guessed.
 import { placeholder, unknownName, unqualified } from '@yaks/vocab'
 
+// An app's errors are read with app_errors, which lists the unarchived ones,
+// each with its own id.
+let appErrors =
+  "an app's errors are no component: app_errors(app: '<space>/<app>') lists " +
+  'the unarchived ones, each with its own id'
+
 // Words callers guess for something the platform keeps elsewhere, and where
 // it is read instead.
 export let ELSEWHERE: Record<string, string> = {
@@ -23,6 +29,8 @@ export let ELSEWHERE: Record<string, string> = {
     "with where the call's time went, and a slow page is timed in the " +
     'browser, with its resource timings and the Server-Timing header every ' +
     'response carries: call guide with page speed',
+  app_error: appErrors,
+  app_errors: appErrors,
 }
 
 /** An app store's refusal of a word, said in the words the app speaks: a

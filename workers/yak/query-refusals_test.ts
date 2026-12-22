@@ -43,6 +43,17 @@ test('graph_query refusals in a checks app speak its words', async () => {
       assertStringIncludes(message, 'edit vocab.json with app_files')
       assertStringIncludes(message, 'release it with app_deploy')
     }
+    // A platform word with its own tool names that tool, never a vocab edit.
+    for (
+      let [word, tool] of [
+        ['app', 'app_list('],
+        ['app_error', 'app_errors('],
+        ['app_errors', 'app_errors('],
+      ]
+    ) {
+      let { message } = await refused(`.${word}`, tool)
+      assertEquals(message.includes('vocab.json'), false)
+    }
     await refused(
       '.sandwich',
       'Call graph_schema() to list the components and their properties.',
@@ -417,11 +428,9 @@ test('graph_query refusals in a checks app speak its words', async () => {
         ['.entity.eid=""', 'Copy entity.eid from a result'],
         ['.check&.refs=', 'is written !refs for absence'],
         ['.check&!refs', '!comment.target for absence'],
-        [
-          '.app',
-          'This space has no component named app. Call graph_schema',
-        ],
+        ['.app', `app_list(space: '${space}')`],
         ['.app&.trashed', `app_list(space: '${space}')`],
+        ['.app_error', "app_errors(app: '"],
       ]
     ) {
       await refused(q, hint)
