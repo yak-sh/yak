@@ -21,6 +21,7 @@ import {
   UnfinishedCall,
 } from '@yaks/tools/errors'
 import { toolEid } from '@yaks/tools/result'
+import { shown } from '@yaks/tools/readable'
 import type { InputText } from './source.ts'
 import type { Steps } from '@yaks/tools/title'
 import type { Refusal } from '@yaks/tools'
@@ -1065,7 +1066,7 @@ let compaction = async (o: {
 // A task's current specification is graph data, never a summary of what a
 // tool once returned. Read only at/after a cut, not on ordinary uncut turns.
 let tasksOf = async (g: Graph, session: Eid): Promise<Bundle[]> =>
-  (await g.read(query`.task .claim.session=${session}&*`))
+  (await shown(g)(await g.read(query`.task .claim.session=${session}&*`)))
     .toSorted((a, b) => a.entity.eid.localeCompare(b.entity.eid))
 
 // A task-spawn's original input is its specification, not conversational

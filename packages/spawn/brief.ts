@@ -11,6 +11,7 @@ import {
   textOf,
 } from '@yaks/session'
 import { quotes } from '@yaks/memory'
+import { spelled } from '@yaks/tools/readable'
 
 /** The current task spec, the words it comes from (each memory it cites,
  * rendered whole) and feedback, shared by new and continuing runs. */
@@ -30,7 +31,7 @@ export let briefs = async (
     let targets = [name, session]
     let feedback =
       line`(.entity.eid=${name}|.comment.target=${name}|.knock.target=${targets}) .order=-created.at ?doc`
-    return [
+    let brief = [
       `The task is your spec. Read \`yak graph show ${name} --json\` for its current body.`,
       doc?.title,
       doc?.body,
@@ -42,6 +43,7 @@ export let briefs = async (
       ].join('\n'),
       `Before you ship, reread the task, comments and session knocks with \`yak graph query '${feedback}' --json\`. Check each requested outcome against the result, including behavior the work should carry forward.`,
     ].filter(Boolean).join('\n\n')
+    return await spelled(graph, brief)
   }))
 }
 

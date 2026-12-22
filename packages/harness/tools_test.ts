@@ -5,7 +5,7 @@ import { core, inputSchemaOf } from '@yaks/mcp/tools'
 import { type Bundle, type Comp, identityEid, mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import { wordsOf } from '@yaks/session'
-import { unnamed } from '@yaks/id'
+import { short, unnamed } from '@yaks/id'
 import { harness } from './testing.ts'
 import { local } from './local.ts'
 import { agent } from './agent.ts'
@@ -64,6 +64,24 @@ test('a graph tool writes and reads the harness graph', async () => {
   let out = wordsOf(await by('graph_query').run({ q: '.task&?doc' }))
   assert(out.includes('a task'), out)
   h.close()
+})
+
+// A stored body naming an entity by eid, as a graph tool answers it.
+let [named, read] = await (async () => {
+  let h = await harness()
+  let named = mint()
+  await h.g.apply([
+    { entity: { eid: named }, task: {} },
+    { entity: { eid: 't1' }, doc: { body: `after ${named}` } },
+  ])
+  let show = graphTools(h.g).find((t) => t.name == 'graph_show')!
+  let read = wordsOf(await show.run({ id: 't1' }))
+  h.close()
+  return [named, read]
+})()
+
+test('a graph tool reads stored prose without whole eids', () => {
+  assert(read.includes(`after ${short(named)}`), read)
 })
 
 // A session's call through a graph tool, and the stamp it left.
@@ -366,7 +384,7 @@ test('a session’s graph_show of an id that names nothing answers the rest', ()
   assertEquals(shown, {
     shown: [shown.held],
     held: shown.held,
-    words: `${unnamed(gone)}; the other is shown`,
+    words: `${unnamed(gone).replace(gone, short(gone))}; the other is shown`,
     refused: false,
   })
 })

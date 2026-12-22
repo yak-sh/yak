@@ -2,6 +2,7 @@ import { derivedEid, mint } from '@yaks/graph/identity'
 import { toolName } from '@yaks/graph/call'
 import { line } from '@yaks/query'
 import type { Reply } from '@yaks/tools'
+import { shown } from '@yaks/tools/readable'
 import { answerOf, faultOf, toolEid, worded } from '@yaks/tools/result'
 import { Interrupted } from '@yaks/tools/errors'
 import { runner } from '@yaks/tools'
@@ -94,6 +95,10 @@ export let graphTools = (
     host: g,
     ...opts.reply ? { reply: opts.reply } : {},
   })
+  // Prose is stored naming entities by eid (@yaks/graph `Prose`), and the
+  // model reads each as the entity's id.
+  let draw = shown(g)
+  let said = async (answer: Bundle[]) => worded(await draw(answer), Infinity)
   return r.registry.list().map((t) => ({
     name: toolName(t),
     ...t.title ? { title: t.title } : {},
@@ -121,7 +126,7 @@ export let graphTools = (
       })
       let fault = faultOf(landed, id)
       if (fault) throw failure(fault)
-      return worded(answerOf(landed, id), Infinity)
+      return await said(answerOf(landed, id))
     },
     recover: async (_, ctx) => {
       let id = derivedEid(`harness graph tool ${ctx.call.entity.eid}`)
@@ -132,7 +137,7 @@ export let graphTools = (
         'Graph tool execution was interrupted. Its write may have landed; ' +
           'inspect the graph before repeating it.',
       )
-      return worded(answerOf(answer, id), Infinity)
+      return await said(answerOf(answer, id))
     },
   }))
 }

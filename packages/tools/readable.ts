@@ -2,9 +2,9 @@
 // stored, and a model, a printout and `--json` read it drawn: each eid it holds
 // as the entity's id or short handle, never a whole uuid.
 
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { human } from '@yaks/id'
-import type { Held } from '@yaks/id/graph'
+import { called, type Held } from '@yaks/id/graph'
 import { drawn, eids, type Ids } from '@yaks/markdown/structural'
 import type { Vocab } from '@yaks/vocab'
 
@@ -108,6 +108,41 @@ export let drawing = (
     return readable(vocab, await held(named))(answer)
   }
 }
+
+type Reads = Pick<Graph, 'vocab' | 'read'>
+
+// The ids a graph gives the eids asked, read as they are asked.
+let asking = (g: Reads): Held => async (eids = []) => {
+  let known = g.vocab.prop('entity', 'num')
+    ? await called(g, eids, g.vocab)
+    : undefined
+  return (eid) => known?.get(eid)
+}
+
+/** {@link drawing} for a reader that holds the graph itself and no series in
+ * memory: a model handed rows or a tool's answer in this process. */
+export let shown = (g: Reads): (answer: Bundle[]) => Promise<Bundle[]> =>
+  drawing(g.vocab, asking(g))
+
+/**
+ * Text quoting stored prose, a task handed to an agent, drawn as {@link shown}
+ * draws a row's: each eid as the id the graph gives it, else its short handle.
+ * Code keeps its eids.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { loadVocab } from '@yaks/vocab'
+ * import { spelled } from '@yaks/tools/readable'
+ * let g = { vocab: loadVocab({ $defs: {} }), read: () => [] }
+ * let eid = '0e513227-de00-4000-8000-000000000001'
+ * assertEquals(
+ *   await spelled(g, `See ${eid}, not \`${eid}\`.`),
+ *   `See #0e513227de, not \`${eid}\`.`,
+ * )
+ * ```
+ */
+export let spelled = async (g: Reads, text: string): Promise<string> =>
+  drawn(text, await asking(g)(eids(text)))
 
 /** A bundle with each prose property (@yaks/vocab `prose`) given to `rewrite`,
  * the same bundle where nothing changed. */

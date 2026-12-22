@@ -15,6 +15,7 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { link } from '@yaks/edge'
 import { human, parse } from '@yaks/id'
+import { shown } from '@yaks/tools/readable'
 import { done, statusComps, statusOf as taskStatus } from '@yaks/task'
 import {
   type Tool,
@@ -335,7 +336,12 @@ let delegation = (
         ? await g.read(line`.task .claim.session=${ctx.session}`)
         : []
       let parents = work.length ? work.map((b) => b.entity.eid) : [ctx.session]
-      let doc = comp(task, 'doc')
+      // A stored task names entities by eid; the helper reads their ids, as
+      // its claimed specification says them.
+      let doc = comp(
+        minted ?? (task && (await shown(g)([task]))[0]),
+        'doc',
+      )
       let prompt = latest
         ? args.ask ? forkAsk(String(args.ask)) : FORK_LATEST
         : minted
