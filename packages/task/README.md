@@ -597,8 +597,9 @@ saves a board. Writing `task.status` sets nothing: a computed property is
 dropped. Filing and boards are [@yaks/project](../project); relations are
 [@yaks/edge](../edge); filtering is [@yaks/sql](../sql) or
 [@yaks/match](../match). Nothing sends mail when a decision is asked or
-answered. The code calls no platform API, so it runs on Deno, Node, browsers and
-Cloudflare Workers.
+answered; [@yaks/session](../session/README.md#watching-a-task) knocks the
+session that carries a person's answer out. The code calls no platform API, so
+it runs on Deno, Node, browsers and Cloudflare Workers.
 
 ## Exports
 

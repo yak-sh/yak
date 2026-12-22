@@ -47,6 +47,9 @@
 // not knocked about what it wrote: that knock would be routine and start the
 // next helper on the same work (`standing`).
 //
+// A person's answer to a decision also asks one session to carry it out
+// (./carry.ts): its knock says so, and it is knocked whoever wrote the answer.
+//
 // A mark that names nobody who made it, no `by` and no `via`, records an act in
 // another store at that store's time, as @yaks/heal closes a bug's task when
 // the tracker resolves or archives the bug. That store tells of the act, so the
@@ -68,6 +71,7 @@ import { addressed, argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { human } from '@yaks/id'
+import { carrier, carrying } from './carry.ts'
 import { CLAIM, SESSION } from './comp.ts'
 import {
   above,
@@ -620,6 +624,8 @@ export let knocks = async (
   if (row.comment) {
     to = to.filter((t) => [replied, ''].includes(stood.get(t) ?? ''))
   }
+  let carries = change.decision ? await carrier(g, task, muting) : undefined
+  if (carries && !to.includes(carries)) to.push(carries)
   if (!to.length) return []
   let [who] = change.by
     ? await g.get(
@@ -647,10 +653,15 @@ export let knocks = async (
       : `${prefix}${title} ${
         change.to == person && change.yours ? change.yours : change.done
       }${name ? ` by ${name}` : ''}`
+  let ask = carries ? await carrying(g, task) : ''
   let named = to.map((target) => ({
     target,
     eid: derivedEid(`session watch ${target} ${change.key}`),
-    body: stood.get(target) ? toPerson(stood.get(target)!) : body,
+    body: target == carries
+      ? `${body} ${ask}`
+      : stood.get(target)
+      ? toPerson(stood.get(target)!)
+      : body,
   }))
   let had = new Set(
     (await g.get(named.map((n) => n.eid), ['knock']))

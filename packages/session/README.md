@@ -2111,10 +2111,21 @@ is taken up by a session at work on it
 ([a comment starts a session](#a-comment-starts-a-session)), so a watcher that
 is over passes that knock to nobody: the operator is not asked to relay it.
 
-A writer is never knocked about its own write, and its subagents write for it: a
-subagent runs inside its parent's process and hands back what it did as the
-result of the parent's own call, so a change written through one knocks no
-session up its line (`writers`). A helper writes in its operator's place
+A person's answer to a decision also asks one session to carry it out: the
+session that asked while it can hear, else the operator of the project the
+decision is filed in, else that project. Its knock says to file the work the
+answer calls for as a task that requires the decision, and to start it, naming
+any unfinished task that requires it already. That session is knocked even when
+the answer was written through it. An answer an agent gives asks nobody.
+
+```text
+knock K-10 at S-4: T-7 answered "Bus" by Ada: Which route? This answer is yours to carry out: …
+```
+
+Otherwise a writer is never knocked about its own write, and its subagents write
+for it: a subagent runs inside its parent's process and hands back what it did
+as the result of the parent's own call, so a change written through one knocks
+no session up its line (`writers`). A helper writes in its operator's place
 ([an operator's helper](#an-operators-helper)), so what it writes knocks neither
 that operator nor the project it helps or one filed under it: such a knock would
 be routine, and start the next helper on the work the first one just did.

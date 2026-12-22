@@ -11,6 +11,7 @@ import { ids } from '@yaks/id/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
 import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
 import { mailDoc } from '@yaks/mail/vocab'
 import { notifyDoc } from '@yaks/notify/vocab'
 import { taskDoc } from '@yaks/task'
@@ -40,6 +41,7 @@ let vocab = loadVocab([
   idDoc,
   provenanceDoc,
   docDoc,
+  edgeDoc,
   mailDoc,
   notifyDoc,
   taskDoc,
@@ -48,7 +50,7 @@ let vocab = loadVocab([
   personaDoc,
   projectDoc,
   processDoc,
-], [kernelKeywords, idKeywords])
+], [kernelKeywords, idKeywords, edgeKeywords])
 
 let JEFF = { by: 'jeff', via: 'web' }
 
@@ -255,32 +257,84 @@ test("a session's comment and brief watch what they name by mention; a mute stan
   )
 })
 
-for (
-  let { actor, message } of [
-    { actor: JEFF, message: (id: string) => `${id} answered "Yes" by Jeff` },
-    {
-      actor: { by: 'taskmaster', via: 'operator' },
-      message: (id: string) => `Agent decision: ${id} answered "Yes" by Shep`,
-    },
-  ]
-) {
-  test(`an answer by ${actor.by} knocks once with its choice and attribution`, async () => {
-    let o = await office()
-    await o.write([{
-      entity: { eid: 't' },
-      decision: {
-        question: 'Which?',
-        choices: [
-          { label: 'Yes', description: 'do it' },
-          { label: 'No', description: 'do not' },
-        ],
-        recommended: 'Yes',
-      },
-    }], { by: 'taskmaster', via: 'worker' })
-    await o.write([{ entity: { eid: 't' }, decided: { choice: 'Yes' } }], actor)
-    equal(await o.heard('worker'), [`${message(o.id)}: ${TITLE}`])
-  })
+let ask = {
+  entity: { eid: 't' },
+  filed: { project: 'p' },
+  decision: {
+    question: 'Which?',
+    choices: [
+      { label: 'Yes', description: 'do it' },
+      { label: 'No', description: 'do not' },
+    ],
+    recommended: 'Yes',
+  },
 }
+let yes = [{ entity: { eid: 't' }, decided: { choice: 'Yes' } }]
+let SHEP = { by: 'taskmaster', via: 'operator' }
+
+// The office with `t` a decision `filer` asked.
+let asking = async (filer?: string, more?: Bundle[]) => {
+  let o = await office(filer, more)
+  await o.write([ask], { by: 'taskmaster', via: 'worker' })
+  return o
+}
+// Whether each line a session heard asks it to carry the answer out.
+let asked = (lines: string[]) =>
+  lines.map((l) => l.includes('yours to carry out'))
+
+test("a person's answer asks the session that asked, once, to file and start its work", async () => {
+  let o = await asking()
+  await o.write(yes)
+  let [line, ...rest] = await o.heard('worker')
+  equal(rest, [])
+  equal(line.startsWith(`${o.id} answered "Yes" by Jeff: ${TITLE}`), true)
+  equal(asked([line]), [true])
+  equal(line.includes(`requires ${o.id}`), true)
+  equal(await o.heard('operator'), [])
+})
+
+test("an agent's answer is news, and asks nobody to carry it out", async () => {
+  let o = await asking()
+  await o.write(yes, SHEP)
+  equal(await o.heard('worker'), [
+    `Agent decision: ${o.id} answered "Yes" by Shep: ${TITLE}`,
+  ])
+})
+
+test("an answer whose asker is over, wearing no persona, asks the decision's operator", async () => {
+  let o = await asking('lost', [{
+    entity: { eid: 'lost' },
+    session: { id: 'lost', ended: true },
+  }])
+  await o.write(yes)
+  equal(asked(await o.heard('operator')), [true])
+})
+
+test("a person's answer recorded through the operator asks it all the same", async () => {
+  let o = await asking('gone')
+  await o.write(yes, { by: 'jeff', via: 'operator' })
+  equal(asked(await o.heard('operator')), [true])
+})
+
+test('a session that only named the decision hears the answer as news', async () => {
+  let o = await asking('worker', [agent('talker')])
+  await o.write([says('talker', `asked ${o.id}`)], SHEP)
+  await o.write(yes)
+  equal(asked(await o.heard('talker')), [false])
+  equal(asked(await o.heard('worker')), [true])
+})
+
+test('an answer names the unfinished work that already requires it', async () => {
+  let o = await asking()
+  await o.write([
+    { entity: { eid: 'next' }, task: {}, doc: { title: 'Do it' } },
+    link('next', 'requires', 't'),
+  ], SHEP)
+  let [next] = await o.g.get(['next'])
+  await o.write(yes)
+  let [line] = await o.heard('worker')
+  equal(line.includes(`${human(vocab)(next)} already requires ${o.id}`), true)
+})
 
 test("an agent's comment knocks the filer; a person's reaches it as a comment once the task is closed", async () => {
   let o = await office()
