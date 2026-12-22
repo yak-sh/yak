@@ -16,7 +16,7 @@ import { pack, type Packed } from '@yaks/voxel/mesh'
 import type { Bundle } from './net.ts'
 import type { Access } from '@yaks/graph'
 import { serve } from '@yaks/threads/graph'
-import type { PortLink } from '@yaks/sync/port'
+import { pool, spare } from '@yaks/voxel/pool'
 import { model } from './props.ts'
 import {
   type Affects,
@@ -26,19 +26,25 @@ import {
   vale,
 } from './terrain.ts'
 
-// How many workers mesh at once: a core each, less the page's own, up to four.
-export let capacity = Math.max(
-  1,
-  Math.min(4, (navigator.hardwareConcurrency || 2) - 1),
-)
+// How many workers mesh at once.
+export let capacity = spare()
 
-// The workers, started with the first ask, each with how many of its asks
-// are waiting; and each ask still being answered, by its number.
-type Hand = { w: Worker; load: number; link?: PortLink }
-let pool: Hand[] = []
-let themes: Bundle[] = []
 let graph: Access | null = null
-let buildingDesigns: Bundle[] | null = null
+// The workers, started with the first ask, each given the page's graph.
+let workers = pool<Ask, Answer>(
+  () => new Worker(new URL('./grow.ts', import.meta.url), { type: 'module' }),
+  {
+    name: 'grow.ts',
+    size: capacity,
+    join: (send) => {
+      if (!graph) return
+      let { port1, port2 } = new MessageChannel()
+      let link = serve(port1, graph)
+      send('graph', port2, [port2])
+      return () => link.close()
+    },
+  },
+)
 // The map's pixels depend on both sets of designs.
 export let chartVersion = 0
 let charts = chartbook<Uint8ClampedArray<ArrayBuffer>>(CHUNK)
@@ -74,83 +80,20 @@ export let useBuildingDesigns = (rows: Bundle[]): {
   chartVersion++
   charts.clear()
   groundCoverage.clear()
-  buildingDesigns = rows
   let impact = installBuildingDesigns(rows)
-  for (let hand of pool) hand.w.postMessage({ buildingDesigns: rows })
+  workers.set('buildingDesigns', rows)
   return impact
 }
-let asks = new Map<
-  number,
-  { done: (a: Answer) => void; fail: (e: Error) => void }
->()
-let count = 0
-
-// An ask that failed because another failure stopped the pool, which is the
-// one reported.
-class Stopped extends Error {}
-
-// A failed worker: every ask still being answered fails with it, the pool
-// goes, to start afresh on the next ask, and why is reported.
-let broke = (e: unknown) => {
-  if (e instanceof Stopped) return
-  for (let { fail } of asks.values()) {
-    fail(new Stopped('grow.ts: its pool stopped'))
-  }
-  asks.clear()
-  for (let h of pool) {
-    h.link?.close()
-    h.w.terminate()
-  }
-  pool = []
-  reportError(e)
-}
-
-let hands = () =>
-  pool.length ? pool : pool = Array.from({ length: capacity }, () => {
-    let hand: Hand = {
-      w: new Worker(new URL('./grow.ts', import.meta.url), { type: 'module' }),
-      load: 0,
-    }
-    if (graph) {
-      let { port1, port2 } = new MessageChannel()
-      hand.link = serve(port1, graph)
-      hand.w.postMessage({ graph: port2 }, [port2])
-    }
-    if (buildingDesigns) hand.w.postMessage({ buildingDesigns })
-    hand.w.onmessage = (e) => {
-      hand.load--
-      let a = asks.get(e.data.n)
-      asks.delete(e.data.n)
-      a?.done(e.data)
-    }
-    hand.w.onerror = (e) => {
-      e.preventDefault()
-      broke(new Error(`grow.ts: ${e.message || 'the worker did not start'}`))
-    }
-    if (themes.length) hand.w.postMessage({ themes })
-    return hand
-  })
 
 /** Keep the page and each growth worker on the store's region designs. */
 export let useThemeRows = (rows: Bundle[]): Affects => {
   chartVersion++
   charts.clear()
   groundCoverage.clear()
-  themes = rows
   let affects = installThemeDesigns(rows)
-  for (let hand of pool) hand.w.postMessage({ themes: rows })
+  workers.set('themes', rows)
   return affects
 }
-
-// One ask of the worker with the fewest waiting.
-let ask = (a: Ask): Promise<Answer> =>
-  new Promise((done, fail) => {
-    let hand = hands().reduce((best, h) => h.load < best.load ? h : best)
-    let n = count++
-    asks.set(n, { done, fail })
-    hand.load++
-    hand.w.postMessage({ ...a, n })
-  })
 
 /** Chunk (ci, ck) of the world grown at voxel edge `voxel`, meshed, with its
  * small things when `small` asks for them. */
@@ -163,16 +106,19 @@ export let meshed = async (
   let version = chartVersion
   let drawn: Chunk
   try {
-    let a = await ask({ voxel, ci, ck, small })
+    let a = await workers.ask({ voxel, ci, ck, small })
     drawn = a.drawn ?? chunk(vale(voxel), ci, ck, small)
-  } catch (e) {
-    broke(e)
+  } catch {
+    // The pool reports why it stopped.
     drawn = chunk(vale(voxel), ci, ck, small)
   }
   if (version == chartVersion) {
     charts.keep([ci, ck], () => {
       groundCoverage.keep([ci, ck], chartRegions(drawn.patch))
-      return chartPatch(drawn.patch, drawn.stood?.map(({ prop }) => prop) ?? [])
+      return chartPatch(
+        drawn.patch,
+        drawn.stood?.map(({ prop }) => prop) ?? [],
+      )
     }).catch(reportError)
   }
   return drawn
@@ -186,10 +132,9 @@ export let template = async (
   near: boolean,
 ): Promise<Packed> => {
   try {
-    let a = await ask({ template: [kind, seed, turn, near] })
+    let a = await workers.ask({ template: [kind, seed, turn, near] })
     return a.template ?? pack(model(kind, seed, turn, near))
-  } catch (e) {
-    broke(e)
+  } catch {
     return pack(model(kind, seed, turn, near))
   }
 }
@@ -202,7 +147,7 @@ export let charted = async (
   size: number,
   m: number,
 ): Promise<Uint8ClampedArray<ArrayBuffer>> => {
-  let a = await ask({ chart: [x, z, size], m })
+  let a = await workers.ask({ chart: [x, z, size], m })
   if (!a.px) throw new Error('grow.ts: a chart reply has no pixels')
   return a.px
 }
@@ -213,10 +158,9 @@ export let fogged = async (
   visited: ReadonlySet<string>,
 ): Promise<Uint8ClampedArray<ArrayBuffer>> => {
   try {
-    let a = await ask({ fog: box, visited: [...visited] })
+    let a = await workers.ask({ fog: box, visited: [...visited] })
     return a.fog ?? veil(box, visited)
-  } catch (e) {
-    broke(e)
+  } catch {
     return veil(box, visited)
   }
 }

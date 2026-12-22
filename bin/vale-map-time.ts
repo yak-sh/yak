@@ -1,6 +1,7 @@
 // Native headless canvas timings; no browser or server. The baseline uses its
 // own tracked painter, images and seeds, with its scratch removed on exit.
 // deno run -A bin/vale-map-time.ts --before=<commit>
+import { patchOf } from '@yaks/voxel/ground'
 import { createCanvas, ImageData } from '@napi-rs/canvas'
 import { chart, chartPatch, chartRegions } from '../apps/vale/chart.ts'
 import { chartbook } from '@yaks/voxel/chartbook'
@@ -9,7 +10,7 @@ import { SIZE } from '../apps/vale/levels.ts'
 import { coverage } from '../apps/vale/chartcover.ts'
 import { type Box, pan, view, zoom } from '../apps/vale/mapview.ts'
 import { arriveOf } from '../apps/vale/ways.ts'
-import { CHUNK, patchOf, vale } from '../apps/vale/terrain.ts'
+import { CHUNK, vale } from '../apps/vale/terrain.ts'
 import { seedThemes } from '../apps/vale/themes_fixture.ts'
 import { seedBuildings } from '../apps/vale/buildings_fixture.ts'
 

@@ -1,10 +1,11 @@
 // A route cannot end above every supporting floor near its destination.
+import { adopt } from '@yaks/voxel/ground'
 import { fits } from '@yaks/voxel/walker'
 import { footing } from './sim.ts'
 import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import type { Vec } from '@yaks/voxel/mesh'
-import { adopt, flat, type Vale } from './terrain.ts'
+import { flat, type Vale } from './terrain.ts'
 import { walk } from './walk.ts'
 
 let prepared = (v: Vale) => {

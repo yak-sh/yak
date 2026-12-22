@@ -25,6 +25,20 @@
 // place builds stands round its middle, laid out once for its level. A
 // building among it is raised on the ground at its middle, as rounded to
 // voxels, and lays the ground round it as it needs (`lay`).
+import {
+  chunkKey,
+  columnAt,
+  type Field,
+  layersOf,
+  NONE,
+  type Patch,
+  type Shelf,
+  shelf,
+  spaceIn,
+  SPAN_UNIT,
+  topOf,
+  usedRegions,
+} from '@yaks/voxel/ground'
 import { dressed, PLANS } from './buildings.ts'
 import { comp } from './bundle.ts'
 import { changed } from './designs.ts'
@@ -51,7 +65,6 @@ import {
   boundaryAt,
   levelsNear,
   lie,
-  pairKey,
   pick,
   type Placed,
   placesAt,
@@ -92,14 +105,9 @@ export let VOXEL = 0.25
 export let VOXELS = [0.125, 0.25, 0.5, 1, 2]
 /** The water's surface, in metres. */
 export let WATER = 4.8
-/** The underside of a stone span keeps its thin edge at every terrain detail. */
-export let BRIDGE_UNIT = 0.125
 /** A chunk's side, in metres: the ground is grown and drawn a chunk at a
  * time. */
 export let CHUNK = 16
-/** A height map's value where the layer is not: no cave there. */
-export let NONE = -32768
-
 // What stands on the ground stands on a grid this fine, in metres.
 let GRID = 0.5
 
@@ -139,52 +147,6 @@ export type Wall = {
   prop?: Prop
 }
 
-/** A chunk's ground as grown at one voxel size. Its layers are `n` columns
- * on a side, the chunk's own and one more all round, from the column
- * north-west of its corner (index i + k × n), in voxels: the surface, then
- * a cave's ceiling and its floor or a bridge's riverbed (NONE where neither
- * lies). `span` holds a bridge underside in BRIDGE_UNITs so coarse voxels do
- * not fill the space above water. The rest
- * is of the chunk's own columns only (index i + k × (n − 2)): what tops each,
- * its hue (how green, lush or dry: a gentle colour drift), the region it lies
- * in and the one it blends with, as indexes into `regions`, and how much it is
- * the first's, from 0 for half to 255 for all. */
-export type Patch = {
-  ci: number
-  ck: number
-  voxel: number
-  n: number
-  layers: Int16Array[]
-  /** Bridge underside in BRIDGE_UNITs, zero beyond a span. */
-  span?: Int16Array
-  top: Uint8Array
-  hue: Float32Array
-  region: Uint8Array
-  other: Uint8Array
-  share: Uint8Array
-  regions: string[]
-}
-
-/** The regions whose cover can be picked in a chunk. A second region at
- * share 255 is known for the border but contributes nothing here. */
-export let usedRegions = (p: Patch): string[] => {
-  let ids = new Set<string>()
-  for (let j = 0; j < p.region.length; j++) {
-    ids.add(p.regions[p.region[j]])
-    if (p.share[j] < 255) ids.add(p.regions[p.other[j]])
-  }
-  return [...ids]
-}
-
-/** What has been grown, kept by chunk, the latest `put` last. */
-export type Shelf<T> = {
-  get: (ci: number, ck: number) => T | undefined
-  /** Keep a chunk's value and answer it as `get` now will. */
-  put: (ci: number, ck: number, value: T) => T
-  /** Forget every chunk `take` picks. */
-  drop: (take: (ci: number, ck: number, value: T) => boolean) => void
-}
-
 /** Where what is grown is kept: the ground at each voxel size, and what
  * stands in each chunk at any of them. */
 export type Shelves = {
@@ -196,47 +158,21 @@ export type Shelves = {
 export let PATCHES = 200
 export let PLANTED = 400
 
-/** A shelf of its own in memory, holding the last `most` chunks put. */
-export let shelf = <T>(most: number): Shelf<T> => {
-  let got = new Map<number, { ci: number; ck: number; value: T }>()
-  return {
-    get: (ci, ck) => got.get(chunkKey(ci, ck))?.value,
-    put: (ci, ck, value) => {
-      let key = chunkKey(ci, ck)
-      got.delete(key)
-      got.set(key, { ci, ck, value })
-      if (got.size > most) got.delete(got.keys().next().value!)
-      return value
-    },
-    drop: (take) => {
-      for (let [key, { ci, ck, value }] of got) {
-        if (take(ci, ck, value)) got.delete(key)
-      }
-    },
-  }
-}
-
 /** The world's ground as a page or a worker grows it, at one voxel size: how
  * high the smooth ground is anywhere, how a chunk's ground grows, what stands
  * in it and what a walker bumps into there; and the chunks' ground grown so
  * far or handed in (`adopt`), kept for the chunks asked about last. */
-export type Vale = {
-  voxel: number
+export type Vale = Field & {
   world?: true
   rise: (x: number, z: number) => number
-  grow: (ci: number, ck: number) => Patch
   plant: (ci: number, ck: number) => Prop[]
   bump: (ci: number, ck: number) => Wall[]
   /** the buildings whose ground comes within `r` metres of (x, z) */
   buildings: (x: number, z: number, r: number) => Building[]
-  patches: Shelf<Patch>
 }
 
 /** Which chunk a point lies in. */
 export let chunkOf = (m: number): number => Math.floor(m / CHUNK)
-// A chunk as one number, to key it by: one of its own while it lies within
-// 2^24 chunks of the origin either way.
-export let chunkKey = pairKey
 
 // A cache of the last `most` things asked for, most recent last. What a
 // walker asks it asks again and again of the one chunk it is in, so the last
@@ -491,7 +427,8 @@ let villageDistance = (x: number, z: number, v: Village) => {
 // Designs change buildings and streets, while the sites keep their identity.
 let villageCells = new Map<number, Map<number, Village[]>>()
 for (let village of VILLAGES) {
-  let x = Math.floor(village.at[0] / SIZE), z = Math.floor(village.at[1] / SIZE)
+  let x = Math.floor(village.at[0] / SIZE),
+    z = Math.floor(village.at[1] / SIZE)
   for (let i = x - 1; i <= x + 1; i++) {
     let column = villageCells.get(i)
     if (!column) villageCells.set(i, column = new Map())
@@ -1096,7 +1033,7 @@ let growing = (v: Vale) => (ci: number, ck: number): Patch => {
         }
         span ??= new Int16Array(n * n)
         h[j] = Math.round(deck / V)
-        span[j] = Math.round((h[j] * V - 0.4) / BRIDGE_UNIT)
+        span[j] = Math.round((h[j] * V - 0.4) / SPAN_UNIT)
         floor![j] = Math.round(riverFloor(a.near, a.boundary, x, z) / V)
         if (i > 0 && i <= C && k > 0 && k <= C) {
           top[i - 1 + (k - 1) * C] = Top.stone
@@ -1520,14 +1457,6 @@ export let withoutSpent = (v: Vale, spent: (p: Prop) => boolean): Vale => ({
   bump: (ci, ck) => v.bump(ci, ck).filter((w) => !w.prop || !spent(w.prop)),
 })
 
-/** Keep a chunk's ground grown elsewhere (a worker) in a vale, which then
- * reads it rather than growing it. */
-export let adopt = (v: Vale, p: Patch): Patch => v.patches.put(p.ci, p.ck, p)
-
-/** Chunk (ci, ck)'s ground in a vale: as kept, or grown now and kept. */
-export let patchOf = (v: Vale, ci: number, ck: number): Patch =>
-  v.patches.get(ci, ck) ?? adopt(v, v.grow(ci, ck))
-
 /** Ground `high` metres up, or as high as `high` says at each point, holding
  * nothing but `walls` and `props`: somewhere to try a rule with nothing else
  * in the way. */
@@ -1591,15 +1520,10 @@ export let flat = (
   return v
 }
 
-// The column (x, z) lies in, as a voxel index, and its layers: from a patch
-// kept, or the smooth ground rounded there.
+// The column (x, z) lies in, from a patch kept, or null when none is.
 let column = (v: Vale, x: number, z: number) => {
-  let V = v.voxel, ci = chunkOf(x), ck = chunkOf(z)
-  let p = v.patches.get(ci, ck)
-  if (!p) return null
-  let C = p.n - 2
-  let i = Math.floor(x / V) - ci * C + 1, k = Math.floor(z / V) - ck * C + 1
-  return { p, j: i + k * p.n }
+  let p = v.patches.get(chunkOf(x), chunkOf(z))
+  return p ? { p, j: columnAt(p, x, z) } : null
 }
 
 // The upper terrain before an open cave mouth removes its top.
@@ -1625,11 +1549,7 @@ let surfaceAt = (v: Vale, x: number, z: number): number => {
 /** The exposed ground under (x, z), including an open cave mouth. */
 export let groundAt = (v: Vale, x: number, z: number): number => {
   let c = column(v, x, z)
-  if (c) {
-    return (c.p.layers[0][c.j] == NONE
-      ? c.p.layers[2][c.j]
-      : c.p.layers[0][c.j]) * v.voxel
-  }
+  if (c) return topOf(c.p, c.j)
   let surface = surfaceAt(v, x, z)
   let mx = (Math.floor(x / v.voxel) + 0.5) * v.voxel
   let mz = (Math.floor(z / v.voxel) + 0.5) * v.voxel
@@ -1643,7 +1563,7 @@ let columns = new WeakMap<
   Map<number, { patch?: Patch; layers: number[] }>
 >()
 let layersAt = (v: Vale, x: number, z: number): number[] => {
-  let key = pairKey(Math.floor(x / v.voxel), Math.floor(z / v.voxel))
+  let key = chunkKey(Math.floor(x / v.voxel), Math.floor(z / v.voxel))
   let c = column(v, x, z)
   let cache = columns.get(v)
   if (!cache) columns.set(v, cache = new Map())
@@ -1651,13 +1571,7 @@ let layersAt = (v: Vale, x: number, z: number): number[] => {
   if (known && known.patch == c?.p) return known.layers
   let layers: number[]
   if (c) {
-    layers = c.p.span?.[c.j]
-      ? [
-        c.p.layers[0][c.j] * v.voxel,
-        c.p.span[c.j] * BRIDGE_UNIT,
-        c.p.layers[2][c.j] * v.voxel,
-      ]
-      : c.p.layers.map((l) => l[c.j] == NONE ? NONE : l[c.j] * v.voxel)
+    layers = layersOf(c.p, c.j)
   } else {
     let surface = surfaceAt(v, x, z)
     let mx = (Math.floor(x / v.voxel) + 0.5) * v.voxel
@@ -1669,7 +1583,7 @@ let layersAt = (v: Vale, x: number, z: number): number[] => {
     layers = deck != null
       ? [
         surface,
-        Math.round((surface - 0.4) / BRIDGE_UNIT) * BRIDGE_UNIT,
+        Math.round((surface - 0.4) / SPAN_UNIT) * SPAN_UNIT,
         Math.round(riverFloor(placesAt(mx, mz), boundaryAt, mx, mz) / v.voxel) *
         v.voxel,
       ]
@@ -1697,22 +1611,7 @@ export let spaceOf = (
   x: number,
   y: number,
   z: number,
-): [number, number] => {
-  let ls = layersAt(v, x, z)
-  if (ls[0] == NONE) return [ls[2], Infinity]
-  let roof = Infinity
-  for (let i = 0; i < ls.length; i += 2) {
-    let floor = ls[i]
-    if (floor == NONE) break
-    if (y >= floor || i + 2 >= ls.length || ls[i + 1] == NONE) {
-      return [floor, roof]
-    }
-    // Under the ceiling of the cave below? Then in it, or in its rock.
-    if (y >= ls[i + 1]) return [floor, roof]
-    roof = ls[i + 1]
-  }
-  return [ls[0], Infinity]
-}
+): [number, number] => spaceIn(layersAt(v, x, z), y)
 
 /** The floor under a point at height `y` over (x, z), in metres: the ground
  * of the open space it is in, the surface or a cave's floor.

@@ -1,5 +1,6 @@
 // Village streets reach the buildings as placed, and their grown ground is
 // walkable at the voxel size a nearby hero sees.
+import { patchOf } from '@yaks/voxel/ground'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { seedBuildings } from './buildings_fixture.ts'
@@ -13,7 +14,6 @@ import {
   chunkOf,
   groundAt,
   hearthOf,
-  patchOf,
   propsNear,
   streetsOf,
   vale,

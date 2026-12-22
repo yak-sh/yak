@@ -1,4 +1,5 @@
 // A cave uses the same terrain for movement, camera clearance and meshes.
+import { adopt } from '@yaks/voxel/ground'
 import { type Body, walk } from '@yaks/voxel/walker'
 import { footing } from './sim.ts'
 import { test } from '@yaks/testing'
@@ -9,14 +10,7 @@ import { aim } from '@yaks/stage/cam'
 import { chunk } from './chunks.ts'
 import { fights } from '@yaks/voxel/mesh'
 import { spotOf } from './regions.ts'
-import {
-  adopt,
-  chunkOf,
-  floorUnder,
-  groundAt,
-  roofOver,
-  vale,
-} from './terrain.ts'
+import { chunkOf, floorUnder, groundAt, roofOver, vale } from './terrain.ts'
 import { seedThemes } from './themes_fixture.ts'
 
 seedThemes()

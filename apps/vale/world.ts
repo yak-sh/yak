@@ -6,12 +6,13 @@
 // look of the region the focus is in, blended with the next near a border.
 // `tick` moves the sun, the water and the flames, and streams the chunks:
 // those within sight of the focus are grown and meshed off the page's thread
-// (chunks.ts), nearest first and finer the nearer (stream.ts), and those left
+// (chunks.ts), nearest first and finer the nearer (@yaks/voxel/stream), and those left
 // behind are let go, with the lamps and doors of what stands in them. A
 // chunk's ground arrays are let go once the GPU has them; natural props and
 // their first mesh stay until the chunk leaves, for gathering. The ground a
 // finest chunk was grown from is kept in the page's vale for its walkers.
 // @ts-types="npm:@types/three@^0.186.0"
+import { adopt, usedRegions } from '@yaks/voxel/ground'
 import * as THREE from 'three'
 import { AIRS } from './air.ts'
 import { airOf } from '@yaks/stage/air'
@@ -33,9 +34,8 @@ import { blend } from './regions.ts'
 import { type Building, cutaway } from './solid.ts'
 import { cut, CUTS, geometry, night, sight, soft } from '@yaks/voxel/three'
 import { day } from './day.ts'
-import { COARSER, type Want, wanted } from '@yaks/voxel/stream'
+import { streamer } from '@yaks/voxel/stream'
 import {
-  adopt,
   adoptProps,
   type Affects,
   buildingOf,
@@ -44,7 +44,6 @@ import {
   hearthNear,
   roofOver,
   standAt,
-  usedRegions,
   type Vale,
   vale,
   WATER,
@@ -213,9 +212,8 @@ export let world = (v: Vale, mesh: Mesher): World => {
     sprite: THREE.Sprite
   }
   type Drawn = {
-    revision: number
+    key: string
     render: Render
-    lod: number
     solid: THREE.Mesh
     roof: THREE.Mesh | null
     small: THREE.Mesh | null
@@ -228,17 +226,9 @@ export let world = (v: Vale, mesh: Mesher): World => {
     x: number
     z: number
   }
-  let drawn = new Map<string, Drawn>()
   let props: ChunkProps[] | null = null
-  let asked = new Map<string, number>()
-  let revision = 0
-  let base = 0
-  let generations = new Map<string, number>()
-  let current = (k: string) => generations.get(k) ?? base
-  let wants = new Map<string, Want>()
-  let waiting: (() => void)[] = []
   let gone = false
-  let key = (ci: number, ck: number) => `${ci} ${ck}`
+  let focus = new THREE.Vector3(SIZE / 2, 6, SIZE / 2)
 
   let meshOf = (
     p: Chunk['solid'],
@@ -307,16 +297,13 @@ export let world = (v: Vale, mesh: Mesher): World => {
 
   // Let a chunk go, and its lamps and doors unless it `keeps` them for the
   // same chunk drawn at another detail.
-  let drop = (k: string, keeps = false) => {
-    let d = drawn.get(k)
-    if (!d) return
+  let drop = (d: Drawn, keeps = false) => {
     for (let m of [d.solid, d.roof, d.small]) {
       if (!m) continue
       scene.remove(m)
       m.geometry.dispose()
     }
-    d.render.buildings.drop(k)
-    drawn.delete(k)
+    d.render.buildings.drop(d.key)
     props = null
     if (!keeps) {
       for (let l of d.lamps) {
@@ -329,33 +316,27 @@ export let world = (v: Vale, mesh: Mesher): World => {
     d.render.used--
     retire(d.render)
   }
-  let put = async (c: Chunk, lod: number, rev: number) => {
-    let k = key(c.ci, c.ck)
+  // A chunk made, drawn once its buildings are ready: what was drawn there
+  // before, at another detail, keeps its lamps and doors.
+  let prepare = (c: Chunk, { lod }: { lod: number }) => {
+    let k = `${c.ci} ${c.ck}`
     let r = render
     let prepared = r.buildings.prepare(c.buildings, lod == 0)
     r.pending++
-    try {
-      await prepared.ready
-      if (
-        gone || rev != current(k) || !wants.has(k) ||
-        (drawn.has(k) && wants.get(k)?.lod != lod)
-      ) return
+    let show = (was: Drawn | undefined, same: boolean): Drawn => {
       // What the worker grew is the page's to keep, at whatever detail, as
       // the worker keeps none of it.
       let at = c.patch.voxel == v.voxel ? v : vale(c.patch.voxel)
       if (!at.patches.get(c.ci, c.ck)) adopt(at, c.patch)
       if (c.stood) adoptProps(c.ci, c.ck, c.stood.map(({ prop }) => prop))
-      // What was drawn in the chunk at another detail keeps its lamps and
-      // doors.
-      let was = drawn.get(k)
-      let keeps = was?.render == r && was?.revision == rev
+      let keeps = same && was?.render == r
       let lamps = keeps ? was?.lamps : undefined
       let hung = keeps ? was?.doors : undefined
       let glows = (keeps ? was?.glows : undefined) ?? glowsOf(c.ci, c.ck)
       let solid = meshOf(c.solid, c.ci, c.ck)
       let roof = c.roof && meshOf(c.roof, c.ci, c.ck, caveRoof)
       let small = c.small && meshOf(c.small, c.ci, c.ck)
-      drop(k, keeps)
+      if (was) drop(was, keeps)
       prepared.draw(k)
       solid.castShadow = true
       solid.receiveShadow = true
@@ -364,11 +345,11 @@ export let world = (v: Vale, mesh: Mesher): World => {
       scene.add(solid)
       if (roof) scene.add(roof)
       if (small) scene.add(small)
-      let x = (c.ci + 0.5) * CHUNK, z = (c.ck + 0.5) * CHUNK
-      drawn.set(k, {
-        revision: rev,
+      r.used++
+      props = null
+      return {
+        key: k,
         render: r,
-        lod,
         solid,
         roof,
         small,
@@ -384,83 +365,26 @@ export let world = (v: Vale, mesh: Mesher): World => {
           stood: c.stood ?? [],
         },
         regions: usedRegions(c.patch),
-        x,
-        z,
-      })
-      r.used++
-      props = null
-    } finally {
+        x: (c.ci + 0.5) * CHUNK,
+        z: (c.ck + 0.5) * CHUNK,
+      }
+    }
+    let release = () => {
       prepared.release()
       r.pending--
       retire(r)
     }
+    return { ready: prepared.ready, show, release }
   }
-  // Every chunk wanted near the focus is drawn, at any detail.
-  let close = () =>
-    [...wants].every(([k, c]) =>
-      c.d >= FIRST || drawn.get(k)?.revision == current(k)
-    )
-  let settle = () => {
-    if (!waiting.length || !close()) return
-    for (let done of waiting.splice(0)) done()
-  }
-  // Ask for the chunks wanted, nearest first, and let go of the ones left
-  // behind.
-  let stream = () => {
-    if (gone) return
-    let list = wanted(
-      CHUNK,
-      focus.x,
-      focus.z,
-      fog.far,
-      (ci, ck) => drawn.get(key(ci, ck))?.lod,
-    )
-    wants = new Map(list.map((c) => [key(c.ci, c.ck), c]))
-    for (let k of drawn.keys()) if (!wants.has(k)) drop(k)
-    // A departed chunk keeps its generation only while an old ask can still
-    // answer. Replacements stay wanted, including while their mesh is old.
-    for (let k of generations.keys()) {
-      if (!wants.has(k) && !asked.has(k)) generations.delete(k)
-    }
-    let missing = list.filter(({ ci, ck }) => !drawn.has(key(ci, ck)))
-    let replace = list.filter(({ ci, ck, lod }) => {
-      let d = drawn.get(key(ci, ck))
-      return d && (d.lod != lod || d.revision != current(key(ci, ck)))
-    })
-    w.pending = missing.length + replace.length
-    let detailing = [...asked.keys()].filter((k) => drawn.has(k)).length
-    // Cover the ground round the hero first, and keep one worker available
-    // for new ground while nearby detail catches up. An undrawn chunk keeps
-    // its coarsest mesh until its wanted detail is ready.
-    let near = (c: Want) => c.d < FIRST
-    let order = [
-      ...missing.filter(near),
-      ...replace.filter(near),
-      ...missing.filter((c) => !near(c)),
-      ...replace.filter((c) => !near(c)),
-    ]
-    for (let { ci, ck, lod: want } of order) {
-      let k = key(ci, ck)
-      let covered = drawn.has(k)
-      let lod = covered ? want : COARSER.length - 1
-      if (asked.has(k) || asked.size >= mesh.capacity) continue
-      if (covered && detailing >= Math.max(1, mesh.capacity - 1)) continue
-      let rev = current(k)
-      asked.set(k, rev)
-      if (covered) detailing++
-      mesh.chunk(ci, ck, lod).then(async (c) => {
-        if (!gone && rev == current(k) && wants.has(k)) await put(c, lod, rev)
-        if (asked.get(k) == rev) asked.delete(k)
-        stream()
-      }).catch((e) => {
-        if (asked.get(k) == rev) asked.delete(k)
-        reportError(e)
-      })
-    }
-    w.chunks = [0, 0, 0]
-    for (let d of drawn.values()) w.chunks[d.lod]++
-    settle()
-  }
+  let chunks = streamer<Chunk, Drawn>({
+    size: CHUNK,
+    capacity: mesh.capacity,
+    first: FIRST,
+    view: () => [focus.x, focus.z, fog.far],
+    make: mesh.chunk,
+    prepare,
+    drop,
+  })
 
   // The water: one plane at the water line under the focus, out past the
   // fog, drawn over the ground beneath it.
@@ -520,7 +444,10 @@ export let world = (v: Vale, mesh: Mesher): World => {
     let la = levelOf(b.a)?.look ?? {}, lb = levelOf(b.b)?.look ?? la
     let haze = lerp(lb.haze ?? 1, la.haze ?? 1, b.t)
     sky.haze(haze)
-    leans.set(lb.sky ?? 0xffffff).lerp(new THREE.Color(la.sky ?? 0xffffff), b.t)
+    leans.set(lb.sky ?? 0xffffff).lerp(
+      new THREE.Color(la.sky ?? 0xffffff),
+      b.t,
+    )
     lean = lerp(lb.tint ?? 0, la.tint ?? 0, b.t)
     let wa = paletteOf(levelOf(b.a) ?? LEVELS.mossvale).water
     let wb = paletteOf(levelOf(b.b) ?? LEVELS.mossvale).water
@@ -530,7 +457,6 @@ export let world = (v: Vale, mesh: Mesher): World => {
     return b.t > 0.5 ? la.air : lb.air
   }
 
-  let focus = new THREE.Vector3(SIZE / 2, 6, SIZE / 2)
   let w: World = {
     scene,
     fog,
@@ -538,9 +464,13 @@ export let world = (v: Vale, mesh: Mesher): World => {
     focus,
     fire,
     day: 0.4,
-    pending: 0,
-    chunks: [0, 0, 0],
-    props: () => props ??= [...drawn.values()].map((d) => d.props),
+    get pending() {
+      return chunks.pending
+    },
+    get chunks() {
+      return chunks.chunks
+    },
+    props: () => props ??= [...chunks.drawn()].map((d) => d.props),
     see: (from, feet, tall, dt = 1 / 60, foes = []) => {
       sight(ground, from, feet, tall, foes)
       sight(caveRoof, from, feet, tall, foes)
@@ -577,38 +507,28 @@ export let world = (v: Vale, mesh: Mesher): World => {
       )
     },
     swing: (near, dt) => {
-      for (let d of drawn.values()) d.doors.swing(near, dt)
+      for (let d of chunks.drawn()) d.doors.swing(near, dt)
     },
-    near: () =>
-      new Promise((done) => {
-        looks()
-        waiting.push(done)
-        stream()
-      }),
+    near: () => {
+      looks()
+      return chunks.near()
+    },
     refresh: (affects, kinds) => {
       if (gone) return
-      revision++
       if (affects) {
         render.buildings.invalidate(kinds ?? new Set())
-        for (let k of new Set([...drawn.keys(), ...asked.keys()])) {
-          let [ci, ck] = k.split(' ').map(Number)
-          if (affects(ci, ck, drawn.get(k)?.regions)) {
-            generations.set(k, revision)
-          }
-        }
+        chunks.refresh((ci, ck, d) => affects(ci, ck, d?.regions))
       } else {
-        base = revision
-        generations.clear()
         let old = render
         render = makeRender()
         retire(old)
+        chunks.refresh()
       }
-      stream()
     },
     dispose: () => {
       if (gone) return
       gone = true
-      for (let k of drawn.keys()) drop(k)
+      chunks.dispose()
       sky.dispose()
       render.hanging.dispose()
       render.buildings.dispose()
@@ -629,7 +549,7 @@ export let world = (v: Vale, mesh: Mesher): World => {
     },
     tick: (t, dt) => {
       let air = looks()
-      stream()
+      chunks.tick()
       kindle()
       let d = day(t)
       w.day = d
@@ -641,7 +561,7 @@ export let world = (v: Vale, mesh: Mesher): World => {
       night(ground, dark)
       night(caveRoof, dark)
       // Lamps unlit by day are left undrawn.
-      for (let c of drawn.values()) {
+      for (let c of chunks.drawn()) {
         for (let l of c.lamps) {
           l.lantern.opacity = 0.95 * dark
           l.halo.opacity = 0.55 * dark
@@ -649,7 +569,7 @@ export let world = (v: Vale, mesh: Mesher): World => {
         }
       }
       let lit: Glow | null = null, score = -Infinity
-      for (let c of drawn.values()) {
+      for (let c of chunks.drawn()) {
         for (let g of c.glows) {
           let worth = 12 - Math.hypot(g.at[0] - focus.x, g.at[2] - focus.z)
           if (worth > score) score = worth, lit = g
@@ -682,13 +602,13 @@ export let world = (v: Vale, mesh: Mesher): World => {
           size: 0.62,
         })
       }
-      for (let c of drawn.values()) {
+      for (let c of chunks.drawn()) {
         for (let g of c.glows) {
           if (g.fire) fires.push({ at: g.at, size: 0.42 })
         }
       }
       burn(t, focus, fires)
-      for (let d of drawn.values()) {
+      for (let d of chunks.drawn()) {
         if (d.small) {
           d.small.visible = Math.hypot(d.x - focus.x, d.z - focus.z) < NEAR
         }

@@ -2,7 +2,8 @@
 // region names under each chart so panning only checks the explored set.
 import { SIZE, type Spot } from './levels.ts'
 import { CHUNK } from './terrain.ts'
-import { pairKey, regionCandidates, regionOf } from './regions.ts'
+import { chunkKey } from '@yaks/voxel/ground'
+import { regionCandidates, regionOf } from './regions.ts'
 
 let overlaps = (ids: ReadonlySet<string>, known: ReadonlySet<string>) => {
   for (let id of ids) if (known.has(id)) return true
@@ -15,11 +16,11 @@ export let coverage = (sample = regionOf) => {
   let chunks = new Map<number, Set<string>>()
   let visible = ([ci, ck]: Spot, known: ReadonlySet<string>) => {
     if (!known.size) return false
-    let key = pairKey(ci, ck), got = kept.get(key)
+    let key = chunkKey(ci, ck), got = kept.get(key)
     if (got && overlaps(got.regions, known)) return true
     if (got?.next == CHUNK * CHUNK) return false
     let gx = Math.floor(ci * CHUNK / SIZE), gz = Math.floor(ck * CHUNK / SIZE)
-    let sheet = pairKey(gx, gz), candidates = sheets.get(sheet)
+    let sheet = chunkKey(gx, gz), candidates = sheets.get(sheet)
     if (!candidates) {
       candidates = regionCandidates(gx * SIZE, gz * SIZE, SIZE)
       sheets.set(sheet, candidates)
@@ -50,7 +51,7 @@ export let coverage = (sample = regionOf) => {
   }
   return Object.assign(visible, {
     keep: (cell: Spot, ids: Iterable<string>) => {
-      kept.set(pairKey(...cell), {
+      kept.set(chunkKey(...cell), {
         regions: new Set(ids),
         next: CHUNK * CHUNK,
       })

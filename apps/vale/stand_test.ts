@@ -2,7 +2,8 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { LODES } from './gather.ts'
-import { groundChunk } from './ground.ts'
+import { skin } from './ground.ts'
+import { groundMesh } from '@yaks/voxel/surface'
 import { fights, out, pack, place } from '@yaks/voxel/mesh'
 import { modelOf } from './nodes.ts'
 import { model } from './props.ts'
@@ -21,7 +22,7 @@ test('adjacent crowns and a gathering node do not fight the ground or each other
     seed,
   }))
   let v = flat(5, [], props, 1)
-  let o = groundChunk(v.grow(0, 0), out())
+  let o = groundMesh(v.grow(0, 0), skin, out())
   for (let p of props) {
     let d = off(step(v, p))
     place(o, model(p.kind, p.seed), [

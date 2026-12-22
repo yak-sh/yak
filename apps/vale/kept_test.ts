@@ -1,5 +1,6 @@
 // The page keeps what the world grows as rows of its own graph: read back as
 // grown, never sent, read by a worker over a port, and let go oldest first.
+import { adopt, type Patch, patchOf } from '@yaks/voxel/ground'
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { client } from '@yaks/client'
@@ -7,7 +8,7 @@ import { remote, serve } from '@yaks/threads/graph'
 import { loadVocab } from '@yaks/vocab'
 import ground from './ground-vocab.json' with { type: 'json' }
 import { borrow, shelves } from './kept.ts'
-import { adopt, flat, type Patch, patchOf } from './terrain.ts'
+import { flat } from './terrain.ts'
 
 let page = () => {
   let sent: unknown[] = []

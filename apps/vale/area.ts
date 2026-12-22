@@ -2,8 +2,9 @@
 // A chunk has one numeric key (terrain.ts): a tile's few chunks are one short
 // indexed list of keys, and its two indices make the whole rectangle one
 // query for the page's own graph.
+import { chunkKey } from '@yaks/voxel/ground'
 import { levelsNear, regionOf } from './regions.ts'
-import { CHUNK, chunkKey, chunkOf } from './terrain.ts'
+import { CHUNK, chunkOf } from './terrain.ts'
 
 /** How far from a hero the page reads world rows, including gatherings. */
 export let REACH = 120

@@ -14,6 +14,7 @@
 // function of where a point is, so a chunk grown alone agrees with its
 // neighbours, and every page with every other. Far beyond the authored lands,
 // every lattice cell grows another named region.
+import { chunkKey } from '@yaks/voxel/ground'
 import { type Feature, FEATURES } from './features.ts'
 import { levelAt, levelOf, LEVELS, SIZE, type Spot } from './levels.ts'
 import { fbm, hashOf, lerp, smooth } from '@yaks/game'
@@ -35,12 +36,6 @@ export type Placed = {
 }
 
 let norm = (x: number, z: number) => Math.sqrt(x * x + z * z)
-
-/** Two whole numbers as one, to key a map by: one of its own while each lies
- * within 2^24 of zero either way. The maps here are read at every metre of
- * the ground, where a key built as a string costs more than what it finds. */
-export let pairKey = (i: number, k: number) =>
-  (i + 0x1000000) * 0x2000000 + k + 0x1000000
 
 // How far in from its reach a place's shape fades out, in metres, so that
 // past its reach it changes nothing and a point that leaves it off sees no
@@ -169,7 +164,7 @@ let reachingIn = (gx: number, gz: number): Placed[] => {
     measured = true
     for (let p of PLACES) [p.reach, p.holds] = reachOf(p.kind)
   }
-  let key = pairKey(gx, gz)
+  let key = chunkKey(gx, gz)
   let got = reaching.get(key)
   if (got) return got
   let candidates = [
@@ -262,12 +257,12 @@ let SITES: Site[] = Object.values(LEVELS).flatMap((lv) => {
 })
 let sited = new Map<number, Site[]>()
 for (let s of SITES) {
-  let key = pairKey(cellOf(s.x), cellOf(s.z))
+  let key = chunkKey(cellOf(s.x), cellOf(s.z))
   sited.set(key, [...sited.get(key) ?? [], s])
 }
 let sites = new Map<number, Site[]>()
 let sitesIn = (gx: number, gz: number): Site[] => {
-  let key = pairKey(gx, gz)
+  let key = chunkKey(gx, gz)
   let got = sites.get(key)
   if (got) return got
   let lv = levelAt(gx, gz)
@@ -292,7 +287,7 @@ let sitesIn = (gx: number, gz: number): Site[] => {
 type Around = { xs: Float64Array; zs: Float64Array; levels: string[] }
 let arounds = new Map<number, Around>()
 let around = (gx: number, gz: number): Around => {
-  let key = pairKey(gx, gz)
+  let key = chunkKey(gx, gz)
   let got = arounds.get(key)
   if (got) return got
   let all: Site[] = []
@@ -397,7 +392,7 @@ export let refreshRegions = () => {
 // ridge, and its river after it.
 let sample = (i: number, k: number): number => {
   let ti = Math.floor(i / TILE), tk = Math.floor(k / TILE)
-  let key = pairKey(ti, tk)
+  let key = chunkKey(ti, tk)
   if (key !== tileKey) {
     let got = tiles.get(key)
     if (!got) {
@@ -531,14 +526,14 @@ export let blendsIn = (x0: number, z0: number, x1: number, z1: number) => {
         let dz = Math.max(north - all.zs[j], 0, all.zs[j] - south)
         if (dx * dx + dz * dz <= bound) indices.push(j)
       }
-      kept.set(pairKey(gx, gz), {
+      kept.set(chunkKey(gx, gz), {
         xs: Float64Array.from(indices, (j) => all.xs[j]),
         zs: Float64Array.from(indices, (j) => all.zs[j]),
         levels: indices.map((j) => all.levels[j]),
       })
     }
   }
-  let read = blending((gx, gz) => kept.get(pairKey(gx, gz))!)
+  let read = blending((gx, gz) => kept.get(chunkKey(gx, gz))!)
   return (x: number, z: number): Blend =>
     x >= x0 && x <= x1 && z >= z0 && z <= z1 ? read(x, z) : blend(x, z)
 }

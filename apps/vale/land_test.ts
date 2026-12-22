@@ -1,12 +1,13 @@
 // The land beyond each village: its ground, what grows there, and the
 // creatures a traveler meets after leaving the old center.
+import { patchOf } from '@yaks/voxel/ground'
 import { test } from '@yaks/testing'
 import { seedBuildings } from './buildings_fixture.ts'
 import { assert } from '@std/assert'
 import { Top } from './features.ts'
 import { homesOf } from './homes.ts'
 import { LEVELS, SIZE } from './levels.ts'
-import { CHUNK, patchOf, propsIn, vale } from './terrain.ts'
+import { CHUNK, propsIn, vale } from './terrain.ts'
 import { seedDesigns } from './designs_fixture.ts'
 import { seedThemes } from './themes_fixture.ts'
 

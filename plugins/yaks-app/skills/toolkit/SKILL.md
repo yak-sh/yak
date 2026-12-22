@@ -290,9 +290,9 @@ To inspect an app's store, a space owner calls `store_inspect`.
 - **@yaks/visualize**: Shows what a serving platform is composed of and the
   activity running through it, on /visualize and through agent tools, without
   reading stored values.
-- **@yaks/voxel**: Worker-safe voxel geometry, baked lamp light, chunk detail,
-  heightfield charts and a walker over the ground, with Three.js materials and
-  box rigs at /three.
+- **@yaks/voxel**: Worker-safe voxel geometry, heightfield ground and its
+  mesher, a worker pool, chunk streaming, baked lamp light and charts, with
+  Three.js materials and box rigs at /three.
 - **@yaks/wake**: Stores one-shot and recurring schedules as graph components,
   marking due wakes as fired and advancing their next scheduled times.
 - **@yaks/workerd**: Makes a Cloudflare Worker from a plugin config, and serves

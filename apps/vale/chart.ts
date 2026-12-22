@@ -4,18 +4,12 @@
 // what stands tall as a darker round, what is built in the colour of a roof,
 // and a faint line where one region meets the next. Pure, so a worker paints
 // the map's (grow.ts), and the page paints ground already grown.
+import { type Patch, patchOf } from '@yaks/voxel/ground'
 import { type Palette, paletteOf } from './ground.ts'
 import { levelOf } from './levels.ts'
 import { bulk, KINDS } from './props.ts'
 import { clamp } from '@yaks/game'
-import {
-  CHUNK,
-  type Patch,
-  patchOf,
-  type Prop,
-  vale,
-  WATER,
-} from './terrain.ts'
+import { CHUNK, type Prop, vale, WATER } from './terrain.ts'
 
 // What is built, seen from above.
 let ROOF = 0xa9553a

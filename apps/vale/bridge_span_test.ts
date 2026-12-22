@@ -1,5 +1,6 @@
 // A bridge uses the terrain layers for both the walkable deck and the river
 // below it; its meshed sides stay open to the water.
+import { adopt } from '@yaks/voxel/ground'
 import { fits } from '@yaks/voxel/walker'
 import { footing } from './sim.ts'
 import { test } from '@yaks/testing'
@@ -7,11 +8,11 @@ import { seedBuildings } from './buildings_fixture.ts'
 import { assert, assertEquals } from '@std/assert'
 import * as THREE from 'three'
 import { chunk } from './chunks.ts'
-import { groundChunk } from './ground.ts'
+import { skin } from './ground.ts'
+import { groundMesh } from '@yaks/voxel/surface'
 import { fights, out } from '@yaks/voxel/mesh'
 import { boundaryAt } from './regions.ts'
 import {
-  adopt,
   chunkOf,
   floorUnder,
   groundAt,
@@ -100,7 +101,7 @@ test('a bridge span meshes with an open side and matching chunk seams', () => {
     assertEquals(c.roof, null)
     assertEquals(fights(c.solid), [])
 
-    let ground = groundChunk(p, out(), out())
+    let ground = groundMesh(p, skin, out(), out())
     let geometry = new THREE.BufferGeometry()
     geometry.setAttribute(
       'position',

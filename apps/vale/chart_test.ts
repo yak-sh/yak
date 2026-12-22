@@ -1,9 +1,10 @@
+import { adopt, patchOf, shelf } from '@yaks/voxel/ground'
 import { assertEquals, assertNotEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { chart, chartPatch, chartRegions } from './chart.ts'
 import { Top } from './features.ts'
 import { useThemes } from './levels.ts'
-import { adopt, CHUNK, flat, PATCHES, patchOf, shelf, vale } from './terrain.ts'
+import { CHUNK, flat, PATCHES, vale } from './terrain.ts'
 import { rows, seedThemes } from './themes_fixture.ts'
 
 seedThemes()

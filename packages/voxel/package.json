@@ -11,6 +11,9 @@
     "./walker": "./walker.ts",
     "./chartbook": "./chartbook.ts",
     "./chartsheet": "./chartsheet.ts",
+    "./ground": "./ground.ts",
+    "./surface": "./surface.ts",
+    "./pool": "./pool.ts",
     "./three": "./three/mod.ts"
   },
   "runs": {
@@ -38,12 +41,21 @@
     "./chartsheet": [
       "browser"
     ],
+    "./ground": [
+      "browser"
+    ],
+    "./surface": [
+      "browser"
+    ],
+    "./pool": [
+      "browser"
+    ],
     "./three": [
       "browser"
     ]
   },
   "license": "Apache-2.0",
-  "description": "Worker-safe voxel geometry, baked lamp light, chunk detail, heightfield charts and a walker over the ground, with Three.js materials and box rigs at /three.",
+  "description": "Worker-safe voxel geometry, heightfield ground and its mesher, a worker pool, chunk streaming, baked lamp light and charts, with Three.js materials and box rigs at /three.",
   "dependencies": {
     "@types/three": "^0.186.0",
     "three": "^0.186.1"

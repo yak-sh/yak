@@ -1,18 +1,16 @@
 // A watched design edit keeps unrelated ground and refreshes the ground,
 // buildings and collision where the changed design reaches.
+import { adopt, patchOf, usedRegions } from '@yaks/voxel/ground'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertNotEquals } from '@std/assert'
 import buildings from './seed/buildings/plans.json' with { type: 'json' }
 import themes from './seed/themes.json' with { type: 'json' }
 import type { Bundle } from './net.ts'
 import {
-  adopt,
   builtOf,
   chunkOf,
   installBuildingDesigns,
   installThemeDesigns,
-  patchOf,
-  usedRegions,
   vale,
 } from './terrain.ts'
 

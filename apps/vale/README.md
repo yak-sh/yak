@@ -66,7 +66,10 @@ world, designs and policies. Its vocabulary and saved rows do not move.
 `@yaks/voxel/three` owns voxel materials, packed-quad geometry, box rigs and
 puppets, `@yaks/voxel/light` bakes lamp light and `@yaks/voxel/walker` steps a
 body over the ground, which Vale describes from its terrain and buildings
-(`sim.ts` `footing`). `@yaks/stage` owns renderer and loop, sky and daylight,
+(`sim.ts` `footing`). `@yaks/voxel/ground` holds the patches Vale grows,
+`/surface` meshes them in Vale's colors (`ground.ts`), `/pool` runs the world
+workers (`grown.ts`, `grow.ts`) and `/stream` keeps the chunks in sight drawn
+(`world.ts`). `@yaks/stage` owns renderer and loop, sky and daylight,
 ordinary-geometry instancing, effects, camera, picking and positional sound;
 Vale supplies its designs, collision, voices and settings. Preact, signals,
 Three.js and marked are ordinary npm dependencies.

@@ -2,19 +2,12 @@
 // holds (ground-vocab.json): the shelves terrain.ts keeps them on (`keepIn`).
 // A row's eid is derived from its chunk, so a worker given the page's graph
 // reads the ground the page holds (`borrow`) and keeps none of its own.
+import { chunkKey, type Patch, type Shelf } from '@yaks/voxel/ground'
 import type { Client } from '@yaks/client'
 import type { Access, Comp, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Built, line } from '@yaks/query'
-import {
-  chunkKey,
-  type Patch,
-  PATCHES,
-  PLANTED,
-  type Prop,
-  type Shelf,
-  type Shelves,
-} from './terrain.ts'
+import { PATCHES, PLANTED, type Prop, type Shelves } from './terrain.ts'
 
 let groundEid = (voxel: number, ci: number, ck: number): Eid =>
   derivedEid(`ground|${voxel}|${ci}|${ck}`)

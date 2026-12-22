@@ -1,7 +1,8 @@
 // A grown chunk may replace a column already read from procedural ground.
+import { adopt } from '@yaks/voxel/ground'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { adopt, flat, floorUnder } from './terrain.ts'
+import { flat, floorUnder } from './terrain.ts'
 
 test('an adopted patch changes a previously read floor', () => {
   let v = flat(5, [], [], 1)

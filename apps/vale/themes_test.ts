@@ -1,15 +1,11 @@
 // A changed region design reaches authored lands and already-grown frontier.
+import { patchOf } from '@yaks/voxel/ground'
 import { test } from '@yaks/testing'
 import { assertEquals, assertNotEquals } from '@std/assert'
 import { seedBuildings } from './buildings_fixture.ts'
 import { levelAt, levelOf, useThemes } from './levels.ts'
 import { blend } from './regions.ts'
-import {
-  installThemeDesigns,
-  patchOf,
-  refreshTerrain,
-  vale,
-} from './terrain.ts'
+import { installThemeDesigns, refreshTerrain, vale } from './terrain.ts'
 import rows from './seed/themes.json' with { type: 'json' }
 
 test('region themes replace the cover and look of a land and its frontier', () => {

@@ -1,9 +1,11 @@
+import { NONE } from '@yaks/voxel/ground'
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import * as THREE from 'three'
-import { groundChunk } from './ground.ts'
+import { skin } from './ground.ts'
+import { groundMesh } from '@yaks/voxel/surface'
 import { out } from '@yaks/voxel/mesh'
-import { flat, NONE } from './terrain.ts'
+import { flat } from './terrain.ts'
 
 test('mountain steps above a cave retain their exposed sides and open space', () => {
   for (let voxel of [0.5, 1, 2]) {
@@ -22,7 +24,7 @@ test('mountain steps above a cave retain their exposed sides and open space', ()
         p.layers[0][j] = 16
         p.layers[1][j] = 14
         let roof = out()
-        groundChunk(p, out(), roof)
+        groundMesh(p, skin, out(), roof)
         let geometry = new THREE.BufferGeometry()
         geometry.setAttribute(
           'position',

@@ -1,9 +1,10 @@
 # @yaks/voxel
 
 Voxel geometry over plain values. Mesh a voxel grid or a set of boxes into
-packed quads, select chunks by distance and detail, cache heightfield charts for
-a map, and walk a body over the ground. The root and geometry subpaths have no
-runtime dependencies, renderer, graph or game world and run in a page or a
+packed quads, hold and mesh heightfield ground a chunk at a time, grow it on a
+pool of workers, stream chunks by distance and detail, cache heightfield charts
+for a map, and walk a body over the ground. The root and geometry subpaths have
+no runtime dependencies, renderer, graph or game world and run in a page or a
 worker. The `/three` subpath draws these values with Three.js; nothing in the
 root imports it.
 
@@ -50,6 +51,78 @@ ok(blob(out(), cells, 0.5).idx.length)
 
 light(crate, [{ at: [2, 0.5, 0.5], size: 2 }]) // a lamp beside the crate
 ok(crate.edge.some((e, i) => i % 4 == 2 && e >> 4 > 0))
+```
+
+## Ground
+
+A game grows its ground a chunk at a time and `@yaks/voxel/ground` holds it. A
+**patch** is one chunk's height maps and what tops each column, in voxels of one
+size. A **shelf** keeps patches by chunk (`shelf(most)` in memory, or a game's
+own, such as rows of its graph). A **field** is a voxel size, a `grow` and a
+shelf: `patchOf` reads a chunk or grows it, and `adopt` keeps one grown
+elsewhere. `columnAt`, `topOf`, `layersOf` and `spaceIn` read a column: where
+the land is, and the floor and roof of the space at a height.
+
+`@yaks/voxel/surface` meshes a patch with `groundMesh`, in the colors a **skin**
+gives each region, with a skirt at the chunk's edge so a neighbor at a coarser
+voxel shows no crack.
+
+```ts
+import { adopt, type Patch, patchOf, shelf } from '@yaks/voxel/ground'
+import { groundMesh } from '@yaks/voxel/surface'
+import { out, pack } from '@yaks/voxel/mesh'
+
+let flat = (ci: number, ck: number): Patch => ({
+  ci,
+  ck,
+  voxel: 1,
+  n: 6,
+  layers: [new Int16Array(36).fill(2)],
+  top: new Uint8Array(16),
+  hue: new Float32Array(16),
+  region: new Uint8Array(16),
+  other: new Uint8Array(16),
+  share: new Uint8Array(16).fill(255),
+  regions: ['meadow'],
+})
+let field = { voxel: 1, grow: flat, patches: shelf<Patch>(8) }
+adopt(field, flat(1, 0)) // grown by a worker
+let green = {
+  tops: { 0: 0x8cc85c },
+  band: { 0: 0x7db653 },
+  earth: { 0: 0x9c6d47 },
+  rock: () => 0x8a8983,
+}
+let mesh = groundMesh(patchOf(field, 0, 0), { paint: () => green }, out())
+console.log(pack(mesh).idx.length > 0) // true
+```
+
+## Workers
+
+`@yaks/voxel/pool` is both sides of a pool of workers. The page makes one with
+`pool(spawn, options)`: `ask` goes to the worker with the fewest waiting, and
+`set` hands every worker a named value, such as the game's designs. A worker
+that fails takes the pool with it: the failure is reported once, every waiting
+ask fails, and the next ask starts a fresh pool. The worker calls `answer` with
+what it does with each value and ask, and names the buffers to hand back rather
+than copy. `spare()` says how many workers a page's cores allow.
+
+```ts ignore
+// The page. Needs the built worker module, grow.js.
+let workers = pool<Ask, Answer>(() =>
+  new Worker(new URL('./grow.js', import.meta.url), { type: 'module' })
+)
+workers.set('themes', themes)
+let { drawn } = await workers.ask({ ci: 0, ck: 0 })
+
+// grow.js
+answer<Ask, Answer>({
+  set: { themes: installThemes },
+  work: (ask) => {
+    let drawn = mesh(ask)
+    return [{ drawn }, buffers(drawn)]
+  },
+})
 ```
 
 ## Three.js presentation
@@ -113,6 +186,13 @@ equal(wanted(32, -16, -16, 1, () => undefined), [
   { ci: -1, ck: -1, lod: 0, d: 0 },
 ])
 ```
+
+`streamer` keeps those chunks drawn. It calls `make` for each, nearest first and
+up to `capacity` at once, coarse until the ground is covered and then as fine as
+wanted, and hands what comes back to the game's `prepare`, whose `show` draws it
+in place of what was there. `drop` lets go of a chunk left behind. Call `tick`
+each frame; `near()` waits for the ground around the focus, and `refresh` makes
+stale chunks again while the old ones stay drawn.
 
 ## Charts
 

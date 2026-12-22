@@ -1,8 +1,9 @@
 // Exercise the page's growth boundary without meshing a world or starting a
 // browser. Worker replies carry the same already-grown patch as gameplay.
+import { shelf } from '@yaks/voxel/ground'
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { flat, PATCHES, shelf, vale } from './terrain.ts'
+import { flat, PATCHES, vale } from './terrain.ts'
 import { chartPatch } from './chart.ts'
 import { seedThemes } from './themes_fixture.ts'
 import type { Chunk } from './chunks.ts'
@@ -14,20 +15,19 @@ test('gameplay charts survive terrain eviction and reload asks the worker once',
   let WorkerWas = globalThis.Worker
   let chartAsks = 0, grown = flat(8, [], [], 0.25).grow(0, 0)
   class Hand {
-    onmessage: ((e: { data: Answer }) => void) | null = null
-    postMessage(a: Ask & { n: number }) {
-      if (!('n' in a)) return
+    onmessage: ((e: { data: { n: number; answer: Answer } }) => void) | null =
+      null
+    postMessage(sent: { n: number; ask: Ask }) {
+      if (!('n' in sent)) return
+      let { n, ask } = sent
       let answer: Answer
-      if ('chart' in a) {
+      if ('chart' in ask) {
         chartAsks++
-        answer = { n: a.n, px: chartPatch(grown) }
+        answer = { px: chartPatch(grown) }
       } else {
-        answer = {
-          n: a.n,
-          drawn: { patch: grown, stood: [] } as unknown as Chunk,
-        }
+        answer = { drawn: { patch: grown, stood: [] } as unknown as Chunk }
       }
-      queueMicrotask(() => this.onmessage?.({ data: answer }))
+      queueMicrotask(() => this.onmessage?.({ data: { n, answer } }))
     }
   }
   globalThis.Worker = Hand as unknown as typeof Worker

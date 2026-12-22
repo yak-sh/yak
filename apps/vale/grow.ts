@@ -5,14 +5,14 @@
 // over a square (chart.ts). The page runs a few of these at once (grown.ts); a
 // deploy compiles this file as an entry of its own, since the page script
 // starts it.
+import { adopt } from '@yaks/voxel/ground'
 import { chart } from './chart.ts'
 import { veil } from './mapfog.ts'
 import { type Chunk, chunk } from './chunks.ts'
 import { buffers, pack, type Packed } from '@yaks/voxel/mesh'
-import type { Bundle } from './net.ts'
+import { answer, type Reply } from '@yaks/voxel/pool'
 import { model } from './props.ts'
 import {
-  adopt,
   forget,
   installBuildingDesigns,
   installThemeDesigns,
@@ -25,23 +25,15 @@ import ground from './ground-vocab.json' with { type: 'json' }
 
 /** What the page asks of a worker: one chunk, grown at a voxel edge, with
  * its small things or without; or a chart of the square `size` metres on a
- * side from (x, z), a pixel every `m` metres. Each ask is numbered (`n`), and
- * its answer names it. */
+ * side from (x, z), a pixel every `m` metres. */
 export type Ask =
   | { voxel: number; ci: number; ck: number; small: boolean }
   | { chart: [number, number, number]; m: number }
   | { fog: [number, number, number]; visited: string[] }
   | { template: [string, number, number, boolean] }
 
-type Init =
-  | { graph: MessagePort }
-  | { buildingDesigns: Bundle[] }
-  | { themes: Bundle[] }
-
-/** What a worker answers: the number of the ask, and the chunk or the chart
- * it asked for. */
+/** What a worker answers: the chunk or the chart asked for. */
 export type Answer = {
-  n: number
   drawn?: Chunk
   px?: Uint8ClampedArray<ArrayBuffer>
   fog?: Uint8ClampedArray<ArrayBuffer>
@@ -53,55 +45,42 @@ export type Answer = {
 let page: Remote | null = null
 
 let draw = (
-  a: Extract<Ask, { ci: number }> & { n: number },
+  a: Extract<Ask, { ci: number }>,
   held?: Chunk['patch'],
-) => {
+): Reply<Answer> => {
   let v = vale(a.voxel)
   if (held) adopt(v, held)
   let drawn = chunk(v, a.ci, a.ck, a.small)
   forget(v)
-  let handed = [
+  return [{ drawn }, [
     ...buffers(drawn.solid),
     ...(drawn.roof ? buffers(drawn.roof) : []),
     ...(drawn.small ? buffers(drawn.small) : []),
     ...(drawn.nature ? buffers(drawn.nature) : []),
-  ]
-  let answer: Answer = { n: a.n, drawn }
-  postMessage(answer, { transfer: handed })
+  ]]
 }
 
-addEventListener('message', (e: MessageEvent<Init | (Ask & { n: number })>) => {
-  let a = e.data
-  if ('graph' in a) {
-    page = remote(a.graph, loadVocab([ground]))
-    return
-  }
-  if ('buildingDesigns' in a) {
-    installBuildingDesigns(a.buildingDesigns)
-    return
-  }
-  if ('themes' in a) {
-    installThemeDesigns(a.themes)
-    return
-  }
-  if ('template' in a) {
-    let template = pack(model(...a.template))
-    let answer: Answer = { n: a.n, template }
-    return postMessage(answer, { transfer: buffers(template) })
-  }
-  if ('chart' in a) {
-    let px = chart(...a.chart, a.m)
-    forget(vale(a.m))
-    let answer: Answer = { n: a.n, px }
-    return postMessage(answer, { transfer: [px.buffer] })
-  }
-  if ('fog' in a) {
-    let fog = veil(a.fog, new Set(a.visited))
-    let answer: Answer = { n: a.n, fog }
-    return postMessage(answer, { transfer: [fog.buffer] })
-  }
-  if (!page) return draw(a)
-  // A throw here reaches the page as the worker's error, as a sync one does.
-  borrow(page, a.voxel, a.ci, a.ck).then((held) => draw(a, held))
-    .catch(reportError)
+answer<Ask, Answer>({
+  set: {
+    graph: (port: MessagePort) => page = remote(port, loadVocab([ground])),
+    buildingDesigns: installBuildingDesigns,
+    themes: installThemeDesigns,
+  },
+  work: (a) => {
+    if ('template' in a) {
+      let template = pack(model(...a.template))
+      return [{ template }, buffers(template)]
+    }
+    if ('chart' in a) {
+      let px = chart(...a.chart, a.m)
+      forget(vale(a.m))
+      return [{ px }, [px.buffer]]
+    }
+    if ('fog' in a) {
+      let fog = veil(a.fog, new Set(a.visited))
+      return [{ fog }, [fog.buffer]]
+    }
+    if (!page) return draw(a)
+    return borrow(page, a.voxel, a.ci, a.ck).then((held) => draw(a, held))
+  },
 })

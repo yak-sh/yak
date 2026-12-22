@@ -3,22 +3,16 @@
 // buildings are placements of shared shapes (world.ts). Flowers and grass
 // are drawn only near the player. A worker runs this without three.js, and
 // the page turns each packed chunk into meshes and keeps its ground.
-import { groundChunk } from './ground.ts'
+import { type Patch, patchOf } from '@yaks/voxel/ground'
+import { skin } from './ground.ts'
+import { groundMesh } from '@yaks/voxel/surface'
 import { cuboids } from '@yaks/voxel/boxes'
 import { out, pack, type Packed, place, type Vec } from '@yaks/voxel/mesh'
 import { KINDS, model } from './props.ts'
 import { type Natural, naturalAt } from './nature.ts'
 import { baseline, natureMesh } from './nature_mesh.ts'
 import { off, propAt, spacer, step, type Stood, thingAt } from './stand.ts'
-import {
-  CHUNK,
-  decor,
-  foundation,
-  type Patch,
-  patchOf,
-  standAt,
-  type Vale,
-} from './terrain.ts'
+import { CHUNK, decor, foundation, standAt, type Vale } from './terrain.ts'
 
 /** A chunk, `ci` across and `ck` down: what casts shadows, and its small
  * things, or null when it has none or none were asked for; and its ground,
@@ -58,7 +52,7 @@ export let chunk = (v: Vale, ci: number, ck: number, small: boolean): Chunk => {
   let ox = ci * CHUNK, oz = ck * CHUNK
   let patch = patchOf(v, ci, ck)
   let roof = out()
-  let solid = groundChunk(patch, out(), roof)
+  let solid = groundMesh(patch, skin, out(), roof)
   let bits = out()
   let buildings: Chunk['buildings'] = []
   let props = v.plant(ci, ck)

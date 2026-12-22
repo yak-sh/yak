@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { wanted } from './stream.ts'
+import { streamer, wanted } from './stream.ts'
 
 test('chunk selection accepts a game’s chunk size and negative coordinates', () => {
   let chunks = wanted(32, -16, -16, 1, () => undefined)
@@ -18,4 +18,39 @@ test('detail and sight retain drawn chunks through their hysteresis margin', () 
   assert(old.some((c) => c.d >= 40 && c.d < 46))
   assert(old.every((c) => c.d < 46))
   assert(fresh.every((c, i) => !i || fresh[i - 1].d <= c.d))
+})
+
+test('a stale chunk stays drawn until its replacement is ready', async () => {
+  let made = 0, dropped: number[] = []
+  let later: ((n: number) => void)[] = []
+  let hold = false
+  let s = streamer<number, number>({
+    size: 16,
+    capacity: 1,
+    first: 1,
+    view: () => [8, 8, 1],
+    make: () =>
+      hold ? new Promise((done) => later.push(done)) : Promise.resolve(++made),
+    prepare: (n) => ({
+      ready: Promise.resolve(),
+      show: (was) => {
+        if (was != null) dropped.push(was)
+        return n
+      },
+      release: () => {},
+    }),
+    drop: (n) => dropped.push(n),
+  })
+  await s.near()
+  for (let i = 0; s.pending && i < 50; i++) await Promise.resolve()
+  // Coarse first, to cover the ground, then as fine as wanted.
+  assertEquals([[...s.drawn()], dropped, s.chunks], [[2], [1], [1, 0, 0]])
+  hold = true
+  s.refresh()
+  assertEquals([...s.drawn()], [2])
+  later[0](9)
+  for (let i = 0; [...s.drawn()][0] != 9 && i < 50; i++) await Promise.resolve()
+  assertEquals([[...s.drawn()], dropped], [[9], [1, 2]])
+  s.dispose()
+  assertEquals(dropped, [1, 2, 9])
 })
