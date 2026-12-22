@@ -21,12 +21,23 @@ and `@yaks/doc`.
 ## Terms
 
 A **principal** is the entity making a request: usually a person, or a grant
-entity representing a share link. An **app** is the entity whose access rules
-apply to the graph. A **space** groups memberships; its owners receive owner
-permission when a policy or guard is configured with that space's id.
+entity behind a share link. It is `null` for an anonymous caller. An **app** is
+the entity whose access rules apply to the graph. A **space** groups people.
 
-The application supplies app, space and principal entity ids. This package does
-not declare their components or infer an app's space from its contents.
+A **membership** (`member`) puts a person in a space. A **grant** (`grant`)
+gives a principal a level on one app. A **level** is `viewer`, `editor` or
+`owner`. An app's **mode** (`access.mode`) says what a principal with no level
+may do.
+
+The **guard** is the write check `members()` installs. A **floor** is the least
+a component asks of whoever writes or reads it: `person` (anyone signed in) or a
+level. A **visitor** is a principal an `open` app admits and no level does.
+
+[Entity, component, bundle, batch, plugin, hook and
+actor](../graph/README.md#data-model) are [@yaks/graph](../graph)'s terms, and a
+[mark](../vocab/README.md#vocabulary) is [@yaks/vocab](../vocab)'s. The
+application supplies app, space and principal ids: this package declares no
+component for them and does not infer an app's space.
 
 ## The three components
 
@@ -74,30 +85,61 @@ every app. Omitting `space` from the policy or guard disables this source of
 permission. The package does not combine multiple grants by taking their highest
 level; avoid conflicting duplicate grants for a person and app.
 
-## The three checks
+## The pure checks
 
-`reads(mode, level)` allows reads when the mode is not `private` or the
-principal has any level. `edits(mode, level)` allows writes when the mode is
-`open` or the level is `owner` or `editor`. `callsOut(anyone, level)` is
-egress-use: it allows calling out through a credential an app uses when the app
-opened that credential to anyone, or the principal has any level, whatever the
-mode. [@yaks/egress](../egress) asks it before it swaps a sentinel.
+`reads(mode, level)` allows reading when the mode is not `private` or the
+principal has a level. `edits(mode, level)` allows writing when the mode is
+`open` or the level is `owner` or `editor`, and `writes(level)` asks the level
+alone. `reaches(level, floor)` compares levels and `stands(who, level, floor)`
+tests a floor. `callsOut(anyone, level)` is egress-use: calling out through a
+credential an app uses, when the app opened that credential to anyone or the
+principal has a level, whatever the mode. [@yaks/egress](../egress) asks it
+before it swaps a sentinel. `mode`, `level` and `role` read a stored value with
+its least default.
 
-These exported functions require no storage. A viewer can write an `open` app;
-on `public` and `private` apps a viewer can only read. `writes(level)` checks
-the level alone and returns true for `owner` and `editor`.
+```ts
+import {
+  callsOut,
+  edits,
+  level,
+  mode,
+  reaches,
+  reads,
+  role,
+  stands,
+  writes,
+} from '@yaks/member'
+import { equal } from '@yaks/testing'
+
+equal(reads('private', null), false)
+equal(reads('public', null), true)
+equal(edits('public', 'viewer'), false)
+equal(edits('open', null), true)
+equal(writes('editor'), true)
+equal(reaches('editor', 'viewer'), true)
+equal(stands('kim', null, 'person'), true)
+equal(callsOut(false, null), false)
+equal([mode(undefined), level('admin'), role(null)], [
+  'private',
+  'viewer',
+  'member',
+])
+```
+
+A `friends` mode also lets a confirmed friend of a space owner read:
+`reads('friends', null, true)`. The caller says who is a friend.
 
 ## Where each check runs
 
-This complete example uses in-memory storage, creates an initial owner, then
-installs the write guard:
+This example creates the first owner, then installs the guard:
 
 ```ts
 import { loadVocab } from '@yaks/vocab'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { docDoc } from '@yaks/doc'
-import { memberDoc, members, policy } from '@yaks/member'
+import { Denied, memberDoc, members, policy } from '@yaks/member'
+import { equal, ok, throws } from '@yaks/testing'
 
 let vocab = loadVocab([memberDoc, docDoc])
 let storage = ram(vocab)
@@ -106,6 +148,7 @@ let g = graph({ storage, vocab })
 await g.apply([
   { entity: { eid: 'club' }, doc: { title: 'Book club' } },
   { entity: { eid: 'dana' }, doc: { title: 'Dana' } },
+  { entity: { eid: 'kim' }, doc: { title: 'Kim' } },
   {
     entity: { eid: 'notes' },
     doc: { title: 'Club notes' },
@@ -118,33 +161,35 @@ await g.apply([
 ])
 g.use(members({ app: 'notes', space: 'club', vocab }))
 
-await g.apply([{
-  entity: { eid: 'notes' },
-  doc: { body: 'Next meeting: Thursday' },
-  $actor: { by: 'dana' },
-}])
+let write = (by: string) =>
+  g.apply([{
+    entity: { eid: 'notes' },
+    doc: { body: 'Next meeting: Thursday' },
+    $actor: { by },
+  }])
+await write('dana')
+ok(await throws(() => write('kim')) instanceof Denied)
 
 let may = policy(storage, { space: 'club' })
-console.log(await may.canRead('dana', 'notes')) // true
-console.log(await may.canRead(null, 'notes')) // false
+equal(await may.canRead('dana', 'notes'), true)
+equal(await may.canRead(null, 'notes'), false)
+equal(await may.levelOf('dana', 'notes'), 'owner')
+equal(await may.modeOf('notes'), 'private')
 ```
 
-A **bundle** is one entity's components as a JSON object. A **batch** is a list
-of bundles applied in one transaction. The guard selects the first nonempty
-`$actor.by` in the batch as its principal, and uses the configured app's access
-rules for the entire batch. It is not a per-entity filter for a graph containing
-several independently protected apps.
+The guard takes the first nonempty `$actor.by` in the batch as its principal and
+applies the configured app's rules to the whole batch. It is not a per-entity
+filter for a graph holding several separately protected apps.
 
-`members()` registers a `precondition` hook. It reads permissions inside the
-transaction before applying bundles; throwing `Denied` or `Paced` rolls back
-that transaction. It is handed the vocabulary the graph was loaded with, whose
-components may declare who writes them and how often (below). Batches without an
-actor are anonymous, so ordinary writes are allowed only when the app is `open`.
+`members()` registers a `precondition` hook: it reads permissions inside the
+transaction, and throwing `Denied` or `Paced` rolls the batch back. It takes the
+vocabulary the graph was loaded with, whose components may declare who writes
+them and how often. A batch with no actor is anonymous, so ordinary writes are
+allowed only when the app is `open`.
 
-A host migrating instrument identities may supply `instrument`, a pure function
-from an instrument id to its canonical eid. Ownership, companion permission and
-pacing compare both the vouched writer and stored instrument through that same
-function. Without it, instrument eids compare exactly.
+A host migrating instrument identities may pass `instrument`, a function from a
+`via` to its canonical eid. Ownership, companion permission and pacing compare
+both the writer's `via` and the stored one through it.
 
 The code receiving a request must authenticate the caller and replace any
 client-supplied actor before applying bundles. [@yaks/api](../api) uses
@@ -162,27 +207,77 @@ owner permission on the configured app. An editor can change ordinary data but
 cannot write these access-control components. This additional check also runs
 for an `open` app.
 
-## A component says who writes it, and how often
+## Floors: who writes a component
 
-A component may declare a `floor`: the least its writer holds, whatever the
-app's mode. `person` is anyone signed in; `viewer`, `editor` and `owner` are
-that level on the app, or more. The keyword is this package's, so load the
-vocabulary with `memberKeywords` for the loader to keep it; `floorsIn(vocab)`
-reads the floors back, and `floored(doc)` lists a document's floors that are not
-one.
+A component may declare a `floor`, asked of whoever writes it, whatever the
+app's mode. The keyword is this package's, so load the vocabulary with
+`memberKeywords` for the loader to keep it; `floorsIn(vocab)` reads the floors
+back, and `floored(doc)` lists a document's floors that are not one.
 
-```json
-{
-  "$defs": {
-    "line": {
-      "component": true,
-      "type": "object",
-      "floor": "person",
-      "pace": "1s",
-      "properties": { "text": { "type": "string" } }
-    }
-  }
-}
+This example declares a floor and a pace, and writes against both:
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { Denied, memberDoc, memberKeywords, members, Paced } from '@yaks/member'
+import { equal, ok, throws } from '@yaks/testing'
+
+let vocab = loadVocab([memberDoc, {
+  $defs: {
+    person: {
+      component: true,
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    },
+    line: {
+      component: true,
+      type: 'object',
+      floor: 'person',
+      pace: '1h',
+      properties: { text: { type: 'string' } },
+    },
+    // who made a row, so a visitor may change its own
+    created: {
+      component: true,
+      type: 'object',
+      properties: { by: { type: 'string', stamped: true } },
+    },
+  },
+}], [memberKeywords])
+let storage = ram(vocab)
+let setup = graph({ storage, vocab })
+await setup.apply([
+  { entity: { eid: 'chat' }, access: { mode: 'open' } },
+  { entity: { eid: 'kim' }, person: { name: 'Kim' } },
+  { entity: { eid: 'kim-phone' }, person: { name: 'Kim’s phone' } },
+])
+let g = graph({
+  storage,
+  vocab,
+  plugins: [members({ app: 'chat', vocab })],
+})
+let say = (eid: string, by?: string) =>
+  g.apply([{
+    entity: { eid },
+    line: { text: 'hi' },
+    ...by ? { $actor: { by, via: `${by}-phone` } } : {},
+  }])
+
+let refused = await throws(() => say('a'))
+ok(refused instanceof Denied)
+equal([refused.need, refused.comp], ['person', 'line'])
+
+await say('a', 'kim')
+ok(
+  await throws(() =>
+    g.apply([{
+      entity: { eid: 'a' },
+      line: { text: 'again' },
+      $actor: { by: 'kim', via: 'kim-phone' },
+    }])
+  ) instanceof Paced,
+)
 ```
 
 A batch that writes or removes a floored component is refused for anyone below
@@ -192,14 +287,14 @@ declare with `floors`, which win over declared ones:
 `members({ app: 'shop', space: 'club', vocab, floors: { product: 'editor' } })`.
 The access rows ask `owner` whatever either says.
 
-## A component says who reads it
+## Readers: who reads a component
 
-`readers` takes the same values as `floor` and asks them of whoever reads the
-component, whatever the app's mode: an entity wearing it is seen only by a
-reader standing on that floor. Form sign-ups declare `"readers": "editor"`, so
-anyone reads a `public` form and only the app's editors and owners read the
-sign-ups. `readersIn(vocab)` reads the declarations back, and `floored(doc)`
-reports a `readers` that is not a floor too.
+A `readers` declaration takes the same values as `floor` and asks them of
+whoever reads the component, whatever the app's mode: an entity wearing it is
+seen only by a reader standing on that floor. Form sign-ups declare
+`"readers": "editor"`, so anyone reads a `public` form and only the app's
+editors and owners read the sign-ups. `readersIn(vocab)` reads the declarations
+back, and `floored(doc)` reports a `readers` that is not a floor too.
 
 `readers` can also map floors to queries on the component's own properties,
 `{ "editor": ".individual.status&.individual.status!=member,attender" }`: an
@@ -221,14 +316,59 @@ declaring `interests` `"shown": "editor"` beside a members' `individual`.
 `shownIn(vocab)` reads the declarations back, and `floored(doc)` reports a
 `shown` that is not a floor.
 
-The [person-owned data](#person-owned-data) plugin enforces both, at the same
-reads and with the same bypasses. Each external read supplies `ReadOpts.level`
-beside `ReadOpts.person`: the level the host verified the person holds on the
-app, or none. A guest, a stranger signed in and a level this package does not
-know stand below every level. It keeps rows from readers only; writes keep their
-floor and mode.
+The [person-owned data](#person-owned-data) plugin, `personal(vocab)`, enforces
+both, at the same reads and with the same bypasses. Each external read supplies
+`ReadOpts.level` beside `ReadOpts.person`: the level the host verified the
+person holds on the app, or none. A guest, a stranger signed in and an unknown
+level stand below every floor. These declarations keep rows from readers only;
+writes keep their floor and mode.
 
-## The owner of a referenced row may answer with a mark
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { memberDoc, memberKeywords, personal } from '@yaks/member'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([memberDoc, {
+  $defs: {
+    signup: {
+      component: true,
+      type: 'object',
+      readers: 'editor',
+      properties: { email: { type: 'string' } },
+    },
+    person: {
+      component: true,
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    },
+    interests: {
+      component: true,
+      type: 'object',
+      shown: 'editor',
+      properties: { list: { type: 'string' } },
+    },
+  },
+}], [memberKeywords])
+let g = graph({ storage: ram(vocab), vocab, plugins: [personal(vocab)] })
+await g.apply([
+  { entity: { eid: 's1' }, signup: { email: 'kim@example.com' } },
+  {
+    entity: { eid: 'p1' },
+    person: { name: 'Raj' },
+    interests: { list: 'choir' },
+  },
+])
+let guest = { person: null }
+let editor = { person: 'dana', level: 'editor' as const }
+equal((await g.get(['s1'], undefined, guest)).length, 0)
+equal((await g.get(['s1'], undefined, editor)).length, 1)
+equal((await g.get(['p1'], undefined, guest))[0].interests, undefined)
+equal((await g.get(['p1'], undefined, editor))[0].interests, { list: 'choir' })
+```
+
+## Permits: the owner of a referenced entity may mark it
 
 A component may declare `permit`: companion mark names mapped to local reference
 properties. On an existing row, the owner of the stored reference's target may
@@ -236,27 +376,74 @@ add or remove the named mark. The target belongs to its `created.by`, or, when
 it has no byline, to its `created.via`. The app must still admit the writer; the
 mark's floor and pace apply too.
 
-```json
-{
-  "$defs": {
-    "request": {
-      "component": true,
-      "type": "object",
-      "floor": "owner",
-      "permit": { "completed": "target" },
-      "properties": {
-        "target": { "type": "string", "ref": "entity", "death": "keep" },
-        "text": { "type": "string" }
-      }
-    }
-  }
+Here an app owner writes `request{target, text}`, and the person who made the
+target answers it with `completed{}`:
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { Denied, memberDoc, memberKeywords, members } from '@yaks/member'
+import { equal, ok, throws } from '@yaks/testing'
+
+let stamps = {
+  component: true,
+  type: 'object',
+  properties: {
+    at: { type: 'string', stamped: true },
+    by: { type: 'string', stamped: true },
+    via: { type: 'string', stamped: true },
+  },
 }
+let vocab = loadVocab([memberDoc, {
+  $defs: {
+    person: {
+      component: true,
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    },
+    created: stamps,
+    completed: stamps,
+    page: {
+      component: true,
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    },
+    request: {
+      component: true,
+      type: 'object',
+      floor: 'owner',
+      permit: { completed: 'target' },
+      properties: {
+        target: { type: 'string', ref: 'page', death: 'keep' },
+        text: { type: 'string' },
+      },
+    },
+  },
+}], [memberKeywords])
+let storage = ram(vocab)
+let setup = graph({ storage, vocab })
+await setup.apply([
+  { entity: { eid: 'site' }, access: { mode: 'open' } },
+  { entity: { eid: 'kim' }, person: { name: 'Kim' } },
+  { entity: { eid: 'mo' }, person: { name: 'Mo' } },
+  {
+    entity: { eid: 'home' },
+    page: { title: 'Home' },
+    $actor: { by: 'kim' },
+  },
+  { entity: { eid: 'r1' }, request: { target: 'home', text: 'Add a map?' } },
+])
+let g = graph({ storage, vocab, plugins: [members({ app: 'site', vocab })] })
+let answer = (by: string) =>
+  g.apply([{ entity: { eid: 'r1' }, completed: {}, $actor: { by } }])
+ok(await throws(() => answer('mo')) instanceof Denied)
+await answer('kim')
+equal((await g.get(['r1']))[0].completed?.by, 'kim')
 ```
 
-Here an app owner writes `request{target, text}`. The referenced row's owner
-answers on that request with `completed{}`; the graph fills the mark's `at`,
-`by` and `via`. Repeating the mark preserves its history. Writing
-`completed: null` removes it under the same referenced ownership.
+The graph fills the mark's `at`, `by` and `via`. Repeating the mark keeps its
+history, and `completed: null` removes it under the same ownership.
 
 Load declarations with `memberKeywords`. `permitted(vocab)` reports malformed
 maps, undeclared companions, companions with writable properties, and properties
@@ -270,19 +457,67 @@ across several bundles in one batch. A missing or deleted target grants nothing,
 and a newly created request cannot supply its own permission. Owners and editors
 retain their ordinary rights; floors and access-control words remain protected.
 
-## A row kept within a row of one's own
+## `within`: rows a visitor writes only inside its own
 
-A program installing the guard may name components a principal holding no
-writing level writes only inside a row of its own, each with the reference
-property naming that row: `within: { entry: 'session' }` lets an `open` app's
-visitor add lines only to transcripts they started. The parent belongs to its
-`created.by`, or, with no byline, to its `created.via`; a parent created in the
-same batch is the writer's. Owners and editors write anywhere.
+`within` names components a visitor writes only inside a row of its own, each
+with the reference property naming that row: `within: { entry: 'session' }` lets
+an `open` app's visitor add lines only to transcripts they started. The parent
+belongs to its `created.by`, or, with no byline, to its `created.via`; a parent
+created in the same batch is the writer's. Owners and editors write anywhere.
 
-## How often a component may be written
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { Denied, memberDoc, members } from '@yaks/member'
+import { ok, throws } from '@yaks/testing'
 
-`pace` is @yaks/vocab's keyword: how often one instrument may write one entity's
-component. On a stored component this guard holds it by the bundle's
+let vocab = loadVocab([memberDoc, {
+  $defs: {
+    person: {
+      component: true,
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    },
+    created: {
+      component: true,
+      type: 'object',
+      properties: { by: { type: 'string', stamped: true } },
+    },
+    session: { component: true, type: 'object', properties: {} },
+    entry: {
+      component: true,
+      type: 'object',
+      properties: {
+        session: { type: 'string', ref: 'entity', death: 'cascade' },
+      },
+    },
+  },
+}])
+let storage = ram(vocab)
+let setup = graph({ storage, vocab })
+await setup.apply([
+  { entity: { eid: 'help' }, access: { mode: 'open' } },
+  { entity: { eid: 'kim' }, person: { name: 'Kim' } },
+  { entity: { eid: 'mo' }, person: { name: 'Mo' } },
+  { entity: { eid: 's1' }, session: {}, $actor: { by: 'kim' } },
+])
+let g = graph({
+  storage,
+  vocab,
+  plugins: [members({ app: 'help', vocab, within: { entry: 'session' } })],
+})
+let say = (eid: string, by: string) =>
+  g.apply([{ entity: { eid }, entry: { session: 's1' }, $actor: { by } }])
+await say('e1', 'kim')
+ok(await throws(() => say('e2', 'mo')) instanceof Denied)
+```
+
+## Pace: how often a component is written
+
+A **pace** is how often one instrument may write one entity's component,
+declared with [@yaks/vocab](../vocab)'s `pace` keyword (the floor example above
+declares one). On a stored component this guard holds it by the bundle's
 `$actor.via`, for guests and signed-in writers alike. Writers with no `via`
 share a clock on each entity's component, even when their `by` differs. Another
 entity, component or `via` keeps its own clock, so one batch may write many
@@ -308,24 +543,62 @@ patches, and derives each entity's writer from the bundles as the graph does.
 The hook supplied by `guarding()` therefore needs `memberDoc` in the graph's
 vocabulary when any component declares a stored pace.
 
-## A visitor to an open app adds, and changes only its own rows
+## Visitors add, and change only their own rows
 
-A principal that an `open` app admits and no level does (an anonymous caller, a
-viewer, a stranger signed in) may create entities, and may change or delete an
-existing entity when its `created.by` names that principal, or when the entity
-is the principal itself. A row without `created.by` belongs only to the caller
-whose `$actor.via` matches its `created.via`; a guest with only `via` may change
-and delete those rows. A matching `via` grants no permission on a row carrying
-someone else's `created.by`, and supplies no signed-in identity or permission
-level. A caller with neither `by` nor `via` owns nothing, so it only adds. A
-batch that leaves every property it names as it was is admitted on any row, so a
-retried write of the same values is not refused. Owners and editors are not
-affected.
+A visitor (an anonymous caller, a viewer, a stranger signed in to an `open` app)
+may create entities, and may change or delete an existing entity when its
+`created.by` names that principal, or when the entity is the principal itself. A
+row without `created.by` belongs only to the caller whose `$actor.via` matches
+its `created.via`; a guest with only `via` may change and delete those rows. A
+matching `via` grants no permission on a row carrying someone else's
+`created.by`, and supplies no signed-in identity or permission level. A caller
+with neither `by` nor `via` owns nothing, so it only adds. A batch that leaves
+every property it names as it was is admitted on any row, so a retried write of
+the same values is not refused. Owners and editors are not affected.
 
-Create the first owner membership before installing `members()`, as in the
-example. With the guard installed, writing the first owner membership requires
-an owner that does not yet exist. Thereafter an authorized owner can maintain
-memberships and grants through the guarded graph.
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { Denied, memberDoc, members } from '@yaks/member'
+import { ok, throws } from '@yaks/testing'
+
+let vocab = loadVocab([memberDoc, {
+  $defs: {
+    person: {
+      component: true,
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    },
+    created: {
+      component: true,
+      type: 'object',
+      properties: { by: { type: 'string', stamped: true } },
+    },
+    note: {
+      component: true,
+      type: 'object',
+      properties: { text: { type: 'string' } },
+    },
+  },
+}])
+let storage = ram(vocab)
+let setup = graph({ storage, vocab })
+await setup.apply([
+  { entity: { eid: 'book' }, access: { mode: 'open' } },
+  { entity: { eid: 'kim' }, person: { name: 'Kim' } },
+  { entity: { eid: 'mo' }, person: { name: 'Mo' } },
+])
+let g = graph({ storage, vocab, plugins: [members({ app: 'book', vocab })] })
+let sign = (eid: string, text: string, by: string) =>
+  g.apply([{ entity: { eid }, note: { text }, $actor: { by } }])
+await sign('n1', 'Lovely', 'kim')
+await sign('n1', 'Lovely!', 'kim')
+ok(await throws(() => sign('n1', 'Awful', 'mo')) instanceof Denied)
+```
+
+Create the first owner membership before installing `members()`: with the guard
+installed, writing it would require an owner who does not exist yet.
 
 ## Person-owned data
 
@@ -334,6 +607,46 @@ property, such as `"personal": "by"`, makes the entire entity private to the
 person that property names. `"personal": "entity"` makes just the component
 private on the person's entity; its public name and other public components
 remain visible.
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { memberDoc, memberKeywords, personal, unowned } from '@yaks/member'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([memberDoc, {
+  $defs: {
+    person: {
+      component: true,
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    },
+    draft: {
+      component: true,
+      type: 'object',
+      personal: 'by',
+      properties: {
+        by: { type: 'string', ref: 'entity', death: 'keep' },
+        text: { type: 'string' },
+      },
+    },
+  },
+}], [memberKeywords])
+equal(unowned(vocab), [])
+let g = graph({ storage: ram(vocab), vocab, plugins: [personal(vocab)] })
+await g.apply([
+  { entity: { eid: 'ada' }, person: { name: 'Ada' } },
+  {
+    entity: { eid: 'd1' },
+    draft: { by: 'ada', text: 'unsent' },
+    $actor: { by: 'ada' },
+  },
+])
+equal((await g.read('.draft', { person: 'ada' })).length, 1)
+equal((await g.read('.draft', { person: 'bob' })).length, 0)
+equal((await g.read('.draft', { person: null })).length, 0)
+```
 
 Register `memberKeywords` when loading these declarations. `personal(vocab)`
 protects them as a graph plugin; `personalsIn(vocab)` reads them, refusing the
@@ -382,11 +695,29 @@ administrative headers.
 
 A grant can identify a link token instead of a person:
 
-```json
-{
-  "entity": { "eid": "share" },
-  "grant": { "app": "notes", "token": "a-secret-token", "access": "viewer" }
-}
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { memberDoc, policy } from '@yaks/member'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([memberDoc])
+let storage = ram(vocab)
+let g = graph({ storage, vocab })
+await g.apply([
+  { entity: { eid: 'notes' }, access: { mode: 'private' } },
+  {
+    entity: { eid: 'share' },
+    grant: { app: 'notes', token: 'a-secret-token', access: 'viewer' },
+  },
+])
+let may = policy(storage)
+equal(await may.levelOf('share', 'notes'), 'viewer')
+equal(await may.canRead('share', 'notes'), true)
+equal(await may.canWrite('share', 'notes'), false)
+await g.apply([{ entity: { eid: 'share' }, $delete: true }])
+equal(await may.canRead('share', 'notes'), false)
 ```
 
 The authentication layer validates the token and identifies the caller as
@@ -400,19 +731,43 @@ HTTP route for opening a link.
 
 ## Passes
 
-A pass opens part of a private app to whoever holds its link, with no account
-and no seat: a guest's way into one album, scanned from a QR code.
+A **pass** (`pass{read, uploads, from, until}`) opens part of a private app to
+whoever holds its link, with no account and no seat: a guest's way into one
+album, scanned from a QR code.
 
-```json
-{
-  "entity": { "eid": "6c2e…" },
-  "pass": {
-    "read": ".photo.album=6f48…|.attachment.pass=6c2e…",
-    "uploads": 10,
-    "from": "2027-06-12T14:00:00Z",
-    "until": "2027-06-13T14:00:00Z"
-  }
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { memberDoc } from '@yaks/member'
+import { passLeft, passOpen, passReads } from '@yaks/member/passes'
+import { matcher } from '@yaks/match'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([memberDoc, {
+  $defs: {
+    photo: {
+      component: true,
+      type: 'object',
+      properties: { album: { type: 'string' } },
+    },
+  },
+}])
+let pass = {
+  read: '.photo.album=party',
+  uploads: 10,
+  from: '2027-06-12T14:00:00Z',
+  until: '2027-06-13T14:00:00Z',
 }
+let during = Date.parse('2027-06-12T20:00:00Z')
+equal(passOpen(pass, during), true)
+equal(passOpen(pass, Date.parse(pass.until)), false)
+equal(passLeft(pass, 4), 6)
+
+let opened = passReads(vocab, [{ entity: { eid: 'p1' }, pass }], during)
+let photos = [
+  { entity: { eid: 'a' }, photo: { album: 'party' } },
+  { entity: { eid: 'b' }, photo: { album: 'other' } },
+]
+equal(matcher(opened, vocab)(photos).map((b) => b.entity.eid), ['a'])
 ```
 
 - `read` is a query, as a role's read ability takes. A holder reads what it
@@ -422,14 +777,14 @@ and no seat: a guest's way into one album, scanned from a QR code.
   it.
 - `from` and `until` bound when it works. Deleting the row ends it at once.
 
-A holder stands as a viewer: it writes no rows. Only an app's owners and editors
-write a pass. The host checks the link, keeps the passes a browser opened, and
-names them on each read (`ReadOpts.passes`). This package answers what they open
-(`passReads`), whether one works now (`passOpen`) and how many uploads one has
-left (`passLeft`). @yaks/platform/passes is the yaks.app side: the sealed link,
-the cookie and the upload count.
+A holder has the `viewer` level: it writes no rows. Only an app's owners and
+editors write a pass. The host checks the link, keeps the passes a browser
+opened, and names them on each read (`ReadOpts.passes`). This package answers
+what they open (`passReads`), whether one works now (`passOpen`) and how many
+uploads one has left (`passLeft`). @yaks/platform/passes is the yaks.app side:
+the sealed link, the cookie and the upload count.
 
-## Invitations belong to another package
+## Invitations are in another package
 
 [@yaks/mail](../mail) supplies invitation handling through
 [@yaks/effects](../effects). A `created('member')` handler runs after commit, so
@@ -471,7 +826,8 @@ The main export includes:
 
 ## The guest list and grants as tools
 
-`memberTools(host)` (`./seats`) is the connector's `member_add` and
+A **seat** is a person's place in a space or one app, at `owner`, `editor` or
+`viewer`. `memberTools(host)` (`./seats`) is the connector's `member_add` and
 `member_remove`: a seat on the space reaches every app in it, a grant on one app
 reaches that app alone, and anyone not already in is invited, holding nothing
 until they accept. Someone named by a phone number or a name alone gets no
@@ -483,15 +839,32 @@ seats, grants and invitations, the writes as the caller, the inviter's letter
 count and the letter itself. `invitedWords`, `noteOf`, `seat` and `an` are the
 words and readings the tools use.
 
+```ts
+import { an, noteOf, seat } from '@yaks/member/seats'
+import { equal } from '@yaks/testing'
+
+equal(seat('editor'), 'editor')
+equal(an('editor'), 'an')
+equal(noteOf('  See you Tuesday  '), 'See you Tuesday')
+```
+
 `grantTool(host)` (`./grant`) is the connector's `grant`: a token that signs a
 terminal in as the person for a few hours, perhaps narrowed to one space. A
 grant revokes only itself and never mints another, and a credential narrowed to
 one space manages no grants. The host's `Ledger` keeps, mints and revokes them.
 
+```ts ignore
+// Needs a host's ledger and caller, which a server supplies.
+import { grantTool } from '@yaks/member/grant'
+
+let tool = grantTool(host)
+await tool.run(ctx, { hours: 2 })
+```
+
 Each row is a name, an input and `run`; the host gives it its title and
 description. yaks.app fills both hosts in workers/yak `tools.ts`.
 
-## What is deliberately not here
+## Limits
 
 Authentication belongs to the caller. App permissions, component floors and
 person ownership are separate checks; this package supplies no per-grant query
