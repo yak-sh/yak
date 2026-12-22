@@ -5,6 +5,13 @@ creates search indexes and maintenance triggers, extends `@yaks/sql` queries
 with text matching, and returns ranked results with snippets. It uses a database
 connection supplied by the application and opens no storage itself.
 
+A **word index** is an FTS5 table over one component's searchable text, matched
+by whole words and prefixes. A **substring index** is an FTS5 trigram table,
+matched by any run of characters. **Ranked search** orders what matches by
+relevance and returns a **snippet** of each, the text around the words that
+matched. The other terms are those of
+[@yaks/graph](../graph/README.md#data-model) and [@yaks/sql](../sql/README.md).
+
 ## Install
 
 ```sh
@@ -65,6 +72,35 @@ as its `not`.
 
 ## Substring indexes
 
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { statements, storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { grams, indexed, pieces, schema, search } from '@yaks/fts'
+import { equal } from '@yaks/testing'
+
+let body = { type: 'string', contains: true }
+let vocab = loadVocab([{
+  $defs: { note: { component: true, properties: { body } } },
+}])
+let db = open(':memory:')
+let store = storage(db, vocab, {
+  extend: [search(indexed(vocab), statements(db))],
+})
+for (let statement of store.ddl()) db.query(statement)
+for (let statement of schema(indexed(vocab))) db.query(statement)
+graph({ storage: store, vocab }).apply([
+  { entity: { eid: 'n1' }, note: { body: 'here be wyrmlings' } },
+])
+
+equal(grams(vocab).map((f) => [f.comp, f.prop]), [['note', 'body']])
+let found = store.read('.note.body~=yrmling')
+equal(found.map((b) => b.entity.eid), ['n1'])
+// No text here is longer than `CUT`, so no tail index piece is owed.
+equal(pieces(db, indexed(vocab)), false)
+```
+
 A `~=` test (`.content.body~=wyrmling`) matches a substring, which a word index
 cannot find, so it reads every value it tests. Mark a stored text property
 `contains: true` and it keeps a substring index instead: `grams(vocab)` selects
@@ -72,10 +108,10 @@ those fields, and `indexed(vocab)` is both lists, what a store builds and its
 `search` extension reads. Each component's are one FTS5 trigram index,
 `<comp>_trigram`, kept by the same triggers as a word index and filled in
 windows by the same `Filler`. It keeps only which rows hold each trigram
-(`detail=none`): on the box's transcripts it is half the size of the text, where
-positions made it 2.4 times. It holds each text's first MiB (`CUT`), since a
-row's trigrams are made inside the write that stores it (about 190 ms a MiB),
-and a longer text carries one more trigram (`PAST`).
+(`detail=none`), which keeps it several times smaller than an index that keeps
+positions. It holds each text's first MiB (`CUT`), since a row's trigrams are
+made inside the write that stores it (about 190 ms a MiB), and a longer text
+carries one more trigram (`PAST`).
 
 The rest of a longer text goes in its **tail index**, `<comp>_trigram_tail`, in
 pieces of `CUT`, each starting `SPAN - 1` (1,023) characters before the one
@@ -83,15 +119,14 @@ before it ends, so any run of `SPAN` characters lies whole in the first `CUT` or
 in one piece. The first `pieces(db, fields)` pass with a piece to make creates
 the tail index in the same unit. Each pass makes one piece, a window of about
 190 ms, and the last piece gets a done row (`DONE`). Until then the text is
-**owed**, and a test reads it whole. The box runs this as an @yaks/sqlite
-`Chore`. In stores without that process, longer texts stay owed. The tail index
-reads each piece out of its text through `<comp>_trigram_tail_text`, a view over
-the table of the pieces it holds, `<comp>_trigram_piece`, whose ids are
-`entity * PIECES + i`, the done row at `i = 0`. A text that changes or goes
-takes its pieces with it, and is owed again. `heal` empties a tail index that
-drifted from its piece table or whose head index it rebuilt. `adopt` keeps
-populated, compatible tails and drops empty or stale ones, which the next
-`pieces` pass recreates when needed.
+**owed**, and a test reads it whole. Run it as an @yaks/sqlite `Chore`; in a
+store that runs none, longer texts stay owed. The tail index reads each piece
+out of its text through `<comp>_trigram_tail_text`, a view over the table of the
+pieces it holds, `<comp>_trigram_piece`, whose ids are `entity * PIECES + i`,
+the done row at `i = 0`. A text that changes or goes takes its pieces with it,
+and is owed again. `heal` empties a tail index that drifted from its piece table
+or whose head index it rebuilt. `adopt` keeps populated, compatible tails and
+drops empty or stale ones, which the next `pieces` pass recreates when needed.
 
 The `search` extension answers @yaks/sql's `contains` hook from both: the texts
 holding up to `GRAMS` (8) of the trigrams of the needle's first `SPAN`
@@ -108,16 +143,13 @@ text for it read them all. More than `FEW_TEXTS`, a word index that covers the
 property finds the texts holding the needle's whole words in order (`phrased`),
 and where those are few they take the trigrams' place: an index scoped to a
 component (`entry` for `content.body`) only for a read that requires it, which
-@yaks/sql says as `within`.
-`.entry & .content.body~="apps shows the new
-button"` found 18,841 texts by
-their trigrams, 1.1 GB of them, and 117 by "shows the new". Beside a shape, the
-walk of the archetype index tests each owner of the shape for being one of them
-before any of its rows is read. A needle shorter than three characters, and a
-test while `fill` says the index is still being filled, test every text. Bare
-words never read a substring index (`worded(fields)`).
+@yaks/sql says as `within`. Beside a shape, the walk of the archetype index
+tests each owner of the shape for being one of them before any of its rows is
+read. A needle shorter than three characters, and a test while `fill` says the
+index is still being filled, test every text. Bare words never read a substring
+index (`worded(fields)`).
 
-## The four pieces
+## Creating and searching indexes
 
 Here `db` is @yaks/sql's synchronous `Driver`, which runs a statement with
 `query(statement)`, over an in-memory database. The graph's component tables are
@@ -129,6 +161,7 @@ import { graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { fields, find, heal, schema, search } from '@yaks/fts'
+import { equal } from '@yaks/testing'
 import { compile, screen } from '@yaks/sql'
 import { parse } from '@yaks/query'
 
@@ -144,18 +177,22 @@ graph({ storage: store, vocab }).apply([
 
 let text = fields(vocab)
 for (let statement of schema(text)) db.query(statement)
-heal(db, text) // populate indexes if the component tables already had rows
+// The row was written before its index existed, so `heal` fills the index.
+equal(heal(db, text), ['book_fts'])
 
 let within = screen(parse('.book.price<20'), vocab) ?? undefined
 let hits = find(db, text, 'hobbit', { screen: within, limit: 10 })
-// Each hit: { entity: 'book-1', rank: -1.9, snippet: 'A \x01hobbit\x02…' }
+equal(hits.map((h) => [h.entity, h.snippet]), [
+  ['book-1', 'The \x01Hobbit\x02'],
+])
 
 let statement = compile(parse('hobbit .book.price<20'), vocab, {
   extend: [search(text)],
 })
+equal(db.query(statement).length, 1)
 ```
 
-The pieces can be used independently:
+Each function can be used on its own:
 
 - `fields(vocab, pick?)` selects properties.
 - `schema(fields, reads?)` returns SQL statements to create the indexes and
@@ -188,6 +225,43 @@ The pieces can be used independently:
   see, reading a component no table stands for as worn by nobody.
 
 ## Matching and ranking
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { fields, find, schema, search } from '@yaks/fts'
+import { equal } from '@yaks/testing'
+
+let title = { type: 'string', search: true }
+let vocab = loadVocab([{
+  $defs: {
+    book: { component: true, properties: { title } },
+    quarantined: { component: true, found: false },
+  },
+}])
+let db = open(':memory:')
+let text = fields(vocab)
+let store = storage(db, vocab, { extend: [search(text, db)] })
+for (let statement of store.ddl()) db.query(statement)
+for (let statement of schema(text)) db.query(statement)
+let g = graph({ storage: store, vocab })
+g.apply([
+  { entity: { eid: 'b1' }, book: { title: 'Research methods' } },
+  { entity: { eid: 'b2' }, book: { title: 'Research' } },
+  { entity: { eid: 'b3' }, book: { title: 'She was researching' } },
+])
+let found = (words: string) => find(db, text, words).map((h) => h.entity)
+
+equal(found('resear').sort(), ['b1', 'b2', 'b3']) // a prefix
+equal(found('"resear"'), []) // quoted: the exact word
+equal(found('research')[0], 'b2') // an exact name comes first
+equal(store.read('research .order=search')[0].entity.eid, 'b2')
+
+g.apply([{ entity: { eid: 'b3' }, quarantined: {} }])
+equal(found('researching'), []) // no word search finds it
+```
 
 Words match prefixes. `research` can match `researching`. Quotes require the
 exact word or sequence of words. A trailing `*` requests a prefix. Other FTS5
@@ -231,21 +305,21 @@ the page's owners by key, never the disjunction beside them.
 
 A ranking reads a page, not every match: each index hands back only its own best
 `limit` admitted rows through FTS5's `order by rank`, which sorts inside the
-index, and the names through `^`, newest first, until it has `limit`. A yaks.app
-store bills the rows a cursor hands back, so a word in a thousand rows costs
-about as much as one in twenty. `limit` defaults to 20 and snippet `context`
-defaults to 10 words. `plan: 'index'` keeps these bounded index pages for stores
-that bill rows read; `plan: 'sort'` orders relevance and newest-first ties in
-one scan an index, avoiding a second prefix expansion at a tied page boundary.
-`find()` and the query extension choose the sort plan for a shared file driver;
-`hits()` and `ranked()` keep the index plan unless requested otherwise. An
-optional `screen` is SQL selecting the ids of the permitted entities, such as
-the statement `screen()` returns above. Ranking reads only the index. Snippets
-are cut afterwards in one scan per matching index, for the rows returned. FTS5
-retokenizes a whole row to cut a snippet, so rows over 64 KiB instead get a
-short excerpt around a literal search phrase in their first MiB, or the
-beginning when that preview has no literal match. This bounds display work
-without changing membership or rank; the excerpt may mark only that phrase.
+index, and the names through `^`, newest first, until it has `limit`. A store
+that bills by rows read pays for the rows a cursor hands back, so a word in a
+thousand rows costs about as much as one in twenty. `limit` defaults to 20 and
+snippet `context` defaults to 10 words. `plan: 'index'` keeps these bounded
+index pages for stores that bill rows read; `plan: 'sort'` orders relevance and
+newest-first ties in one scan an index, avoiding a second prefix expansion at a
+tied page boundary. `find()` and the query extension choose the sort plan for a
+shared file driver; `hits()` and `ranked()` keep the index plan unless requested
+otherwise. An optional `screen` is SQL selecting the ids of the permitted
+entities, such as the statement `screen()` returns above. Ranking reads only the
+index. Snippets are cut afterwards in one scan per matching index, for the rows
+returned. FTS5 retokenizes a whole row to cut a snippet, so rows over 64 KiB
+instead get a short excerpt around a literal search phrase in their first MiB,
+or the beginning when that preview has no literal match. This bounds display
+work without changing membership or rank; the excerpt may mark only that phrase.
 Smaller rows keep FTS5's token, phrase and Unicode highlighting. `find()` reads
 each index's declared content source from the schema so a preview can be sliced
 before it reaches the full-text virtual table. A caller of `hits()` can supply
@@ -253,6 +327,32 @@ the same index-to-source map as `content`; omitting it reads through the index.
 
 Snippets mark matches with `OPEN` (`\x01`) and `CLOSE` (`\x02`), not HTML.
 Renderers must escape the text and add their own highlighting.
+
+## Searching a snapshot
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { fields, snapshotSearch } from '@yaks/fts'
+import { equal } from '@yaks/testing'
+
+let title = { type: 'string', search: true }
+let vocab = loadVocab([{
+  $defs: { book: { component: true, properties: { title } } },
+}])
+let db = open(':memory:')
+let store: ReturnType<typeof storage> = storage(db, vocab, {
+  extend: [snapshotSearch(fields(vocab), () => store.statements)],
+})
+store.install()
+graph({ storage: store, vocab }).apply([
+  { entity: { eid: 'b1' }, book: { title: 'The Hobbit' } },
+])
+// No FTS5 table: the clause reads the text itself.
+equal(store.read('hobbit').map((b) => b.entity.eid), ['b1'])
+```
 
 ## Text stored outside the component row
 
@@ -264,8 +364,16 @@ resolved text:
 import { loadVocab } from '@yaks/vocab'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
-import { blobKeywords, blobRead, blobSchema } from '@yaks/blob'
-import { adopt, fields } from '@yaks/fts'
+import {
+  blobKeywords,
+  blobRead,
+  blobs,
+  blobSchema,
+  sqliteBlobs,
+} from '@yaks/blob'
+import { adopt, fields, find } from '@yaks/fts'
+import { graph } from '@yaks/graph'
+import { equal } from '@yaks/testing'
 
 let body = { type: 'string', store: 'blob', search: true }
 let vocab = loadVocab([{
@@ -274,10 +382,17 @@ let vocab = loadVocab([{
   blobKeywords,
 ])
 let db = open(':memory:')
-for (let s of [...storage(db, vocab).ddl(), ...blobSchema()]) db.query(s)
+let store = storage(db, vocab, { derived: blobRead(vocab) })
+for (let s of [...store.ddl(), ...blobSchema()]) db.query(s)
 let text = fields(vocab)
-
 adopt(db, text, blobRead(vocab))
+
+let bytes = sqliteBlobs(store.statements)
+graph({ storage: store, vocab, plugins: [blobs(vocab, bytes)] }).apply([
+  { entity: { eid: 'p1' }, post: { body: 'A long essay.' } },
+])
+let [hit] = find(db, text, 'essay')
+equal(hit.snippet, 'A long \x01essay\x02.')
 ```
 
 The generated `<comp>_text` view resolves content for snippets and rebuilds. The
@@ -359,7 +474,8 @@ The root module is the only export path. It exports field selection (`fields`,
 `grams`, `indexed`, `worded`, `searched`, `indexes`, `indexName`, `gramName`,
 `textName`), DDL and maintenance (`schema`, `heal`, `adopt`), query integration
 (`search`), ranked search (`find`, `hits`), text conversion (`term`, `match`,
-`OPEN`, `CLOSE`), and their supporting types, including `Field`, `Hit` and
+`OPEN`, `CLOSE`), snapshot search (`snapshotSearch`), the substring tail index
+(`pieces`), and their supporting types, including `Field`, `Hit` and
 `SearchOpts`. The `Driver` it runs on is `@yaks/sql`'s.
 
 ## Compatibility
