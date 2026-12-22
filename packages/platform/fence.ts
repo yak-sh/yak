@@ -12,6 +12,11 @@
 // - `hold`: what a hold on a space's budget commits. The directory's own
 //   transaction refuses a spend past the budget, so no refusal reads a copied
 //   balance: a copy that has not heard of it shows a slightly older one.
+// - `keep`: it fences, and withdraws nobody's access: a cost, a letter, a
+//   title. While the directory is paused under its fence, the copy may answer
+//   from before it (serving-copy.ts). Under any other fence the copy drops
+//   what it answered before, so a seat, grant or session withdrawn by a write
+//   nobody confirmed admits nobody. `hold` withdraws nothing either.
 
 import type { Bundle, Comp } from '@yaks/graph'
 import { comps, dead } from '@yaks/graph/bundle'
@@ -29,8 +34,8 @@ export let fenceKeywords: Keywords = {
     $defs: {
       fence: {
         description:
-          'How a directory write of this component is fenced against the serving copy: "none" when no authorization reads it, "own" for a row only the directory\'s own work reads (its stamps raise none either), "hold" for what a hold on a space\'s budget commits. Left out, it fences.',
-        enum: ['none', 'own', 'hold'],
+          'How a directory write of this component is fenced against the serving copy: "none" when no authorization reads it, "own" for a row only the directory\'s own work reads (its stamps raise none either), "hold" for what a hold on a space\'s budget commits, "keep" when it fences but can withdraw nobody\'s access, so answers from before it may stand while the directory is paused. Left out, it fences and no earlier answer stands.',
+        enum: ['none', 'own', 'hold', 'keep'],
       },
     },
   },
@@ -41,6 +46,9 @@ export type Fences = {
   /** Whether a write of `bundles` raises no fence; in a budget hold, with
    * `held`. A delete always fences: see `unheld`. */
   unfenced(bundles: Bundle[], held?: boolean): boolean
+  /** Whether a write of `bundles` can withdraw nobody's access, so the copy
+   * may stand on its answers from before it. A delete may withdraw some. */
+  keeps(bundles: Bundle[]): boolean
   /** Whether entities as they stand hold nothing an authorization reads, so
    * deleting them raises no fence. */
   unheld(rows: Bundle[]): boolean
@@ -63,6 +71,7 @@ let STAMPS = new Set(PROVENANCE)
  *     used: { component: true, fence: 'none' },
  *     effect: { component: true, fence: 'own' },
  *     spend: { component: true, fence: 'hold' },
+ *     cost: { component: true, fence: 'keep' },
  *     member: { component: true },
  *   },
  * }], [fenceKeywords]))
@@ -77,7 +86,14 @@ let STAMPS = new Set(PROVENANCE)
  *   f.hold([row('s', { spend: { held: true } })]),
  *   f.hold([row('s', { spend: {} })]),
  *   f.unheld([row('r', { effect: {}, created: {} })]),
- * ], [true, false, true, false, false, true, true, false, true])
+ *   f.unfenced([row('a', { cost: {} })]),
+ *   f.keeps([row('a', { cost: {}, used: {}, updated: {} })]),
+ *   f.keeps([row('a', { cost: {}, member: {} })]),
+ *   f.keeps([row('a', { $delete: true })]),
+ * ], [
+ *   ...[true, false, true, false, false, true, true, false, true],
+ *   ...[false, true, false, false],
+ * ])
  * ```
  */
 export let fences = (vocab: Vocab): Fences => {
@@ -108,6 +124,13 @@ export let fences = (vocab: Vocab): Fences => {
   }
   return {
     unfenced,
+    keeps: (bundles) =>
+      bundles.every((b) =>
+        !dead(b) &&
+        comps(b).every(([name]) =>
+          free(name, true) || classOf(name) == 'keep' || STAMPS.has(name)
+        )
+      ),
     unheld: (rows) =>
       rows.every((b) =>
         comps(b).every(([name]) => free(name) || STAMPS.has(name))

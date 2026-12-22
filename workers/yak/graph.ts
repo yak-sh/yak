@@ -1188,8 +1188,9 @@ let UNREAD = -2
 // Whether a write raises no fence (in a budget hold, with `held`), by what its
 // words declare. A request decided inside fences from the start.
 let unfenced = (f: Fences, bundles: Bundle[], held?: boolean): boolean =>
-  !bundles.some((b) => DECIDED.some((request) => request in b)) &&
-  f.unfenced(bundles, held)
+  !decided(bundles) && f.unfenced(bundles, held)
+let decided = (bundles: Bundle[]) =>
+  bundles.some((b) => DECIDED.some((request) => request in b))
 // The entities a batch deletes.
 let killed = (bundles: Bundle[]): Eid[] => [
   ...new Set(bundles.filter(deleted).map((b) => b.entity.eid)),
@@ -1300,6 +1301,9 @@ export class Store extends Durable {
   // it to hold nothing an authorization reads (`unheld`).
   #unheld = new WeakMap<object, Set<Eid>>()
   #copyBatch = new AsyncLocalStorage<number>()
+  // The fences raised for writes foreseen to withdraw nobody's access, under
+  // which the copy may stand on earlier answers (@yaks/platform/fence `keeps`).
+  #keeping = new Set<number>()
   // This object's write turns and the fences they hold: the isolate can
   // outlive the object, and a turn the reset one held must not hold this one
   // (directory-copy.ts `fenceTurns`).
@@ -2620,6 +2624,16 @@ export class Store extends Durable {
                     ) {
                       throw new Unfenced()
                     }
+                    // A rule can write more than its request named. What may
+                    // withdraw access commits only once the copy has dropped
+                    // its earlier answers.
+                    if (
+                      this.#keeping.has(revision) && !fencing.keeps(bundles)
+                    ) {
+                      throw new Unraised(
+                        'A write that may withdraw access kept earlier answers',
+                      )
+                    }
                     this.#put('directory-revision', String(revision))
                     // The transaction commits synchronously from here, so
                     // the write holds its fence no longer, though its
@@ -2736,17 +2750,35 @@ export class Store extends Durable {
           if (!copy) return under(-1)
           // Effects may themselves write the directory and acquire a newer
           // fence. Only explicit synchronous mover batches reuse an epoch.
-          let fence = () =>
-            this.#fenced(copy, under, fenceWrite(vocab, bundles))
+          let raise = (standing: boolean) =>
+            this.#fenced(
+              copy,
+              async (at) => {
+                if (standing) this.#keeping.add(at)
+                try {
+                  return await under(at)
+                } finally {
+                  this.#keeping.delete(at)
+                }
+              },
+              fenceWrite(vocab, bundles),
+              standing,
+            )
+          // A write that commits more than it names may withdraw access.
+          let strict = () => raise(false)
+          let fence = async () =>
+            !decided(bundles) && fencing.keeps(bundles)
+              ? await refenced(() => raise(true), strict)
+              : await strict()
           // A write no authorization reads raises no fence (`unfenced`), and
           // one decided inside raises it as foreseen (`deciding`). Either
           // raises it once it turns out to.
-          let unraised = () => refenced(() => under(UNREAD), fence)
+          let unraised = () => refenced(() => under(UNREAD), strict)
           let unread = () =>
             deciding(bundles)
               ? after(
                 foreseeing(bundles, opts?.trusted),
-                (raises) => raises ? fence() : unraised(),
+                (raises) => raises ? strict() : unraised(),
               )
               : unraised()
           // Whether what a batch's requests decide names what a copied line
@@ -2776,7 +2808,7 @@ export class Store extends Durable {
             )
           }
           if (fencing.hold(bundles)) {
-            return refenced(() => under(HOLD), fence)
+            return refenced(() => under(HOLD), strict)
           }
           return fence()
         }
@@ -3294,6 +3326,7 @@ export class Store extends Durable {
     copy: ServingCopyDoor,
     write: (revision: number) => T | Promise<T>,
     name: string,
+    standing = false,
   ) {
     let doing = this.#doing.getStore()
     let activity = fenceActivity(doing?.entry ?? 'store work', name, this.#now)
@@ -3333,7 +3366,7 @@ export class Store extends Durable {
       },
       this.#committed,
       clockOf(this.#time),
-      { activity, waits },
+      { activity, waits, standing },
     ).finally(() => {
       if (at !== undefined) this.#regionalHeld.delete(at)
       release()

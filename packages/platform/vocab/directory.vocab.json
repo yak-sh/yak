@@ -132,6 +132,7 @@
     "history_pruned": {
       "$id": "urn:uuid:6a1d6da5-0be7-42fd-a0c1-d3953ebb3741",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "properties": {},
       "description": "On a space's main branch: its history holds only paths of apps whose rows stand. It was either made from those apps or pruned. A later erasure rewrites the history itself."
@@ -414,6 +415,7 @@
       "$id": "urn:uuid:8f76e8fb-8f8c-4a0a-8508-a09350058e16",
       "description": "The platform artwork requested and drawn for an app.",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "properties": {
         "requested": {
@@ -445,6 +447,7 @@
       "$id": "urn:uuid:8f670216-f342-48f3-add1-e8ab2b55d5ea",
       "description": "The splash images drawn for an app, by the key of the set its pages name (@yaks/platform/splash): its icon on its background, for every iPhone and iPad screen, dark too where the app has a dark background. requested asks for the set again.",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "properties": {
         "key": {
@@ -580,6 +583,7 @@
       "$id": "urn:uuid:e6961871-5378-4506-8118-e229d87ad1b9",
       "description": "Where one source puts one of a person's places, roughly: home, work, current (where they are now) or a place they named, as their own words (said), their billing address (billing) or their connection (network) put it. One row per person, place and source; never a street address or coordinates. Their phone's area code is read off their `phone{number}`, never kept here. Read only by the person and their own Operator.",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "journal": false,
       "identity": [

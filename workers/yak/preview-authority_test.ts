@@ -22,7 +22,7 @@ let copy = new ServingCopy({
   },
 })
 let rpc: ServingCopyDoor = {
-  begin: (floor) => Promise.resolve(copy.begin(floor)),
+  begin: (floor, standing) => Promise.resolve(copy.begin(floor, standing)),
   finish: (revision) => Promise.resolve(copy.finish(revision)),
   revision: () => Promise.resolve(copy.revision),
   settle: (revision, committed) =>

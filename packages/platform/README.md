@@ -121,6 +121,12 @@ reads (its stamps raise none either), and `"hold"` is what a hold on a space's
 budget commits. A word without it fences. `fences(vocab)` reads a write's class
 from a vocabulary loaded with `fenceKeywords`.
 
+While the directory is paused under a fence, the copy answers from before it
+only when the write can withdraw nobody's access. `"keep"` marks such a word: a
+cost, a letter, a title. Under the fence of any other write the copy drops its
+earlier answers, so a seat, grant, session or app visibility whose withdrawal
+committed but was never confirmed admits nobody.
+
 ## Blockers: what a space must set up
 
 A blocker is one step a person must take before something in a space works,

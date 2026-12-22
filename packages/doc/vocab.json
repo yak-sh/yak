@@ -2,6 +2,7 @@
   "$id": "urn:uuid:b617d629-f91e-460c-a597-536f4d99142b",
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/fence": true,
     "https://yak.sh/vocab/blob": true
   },
   "title": "doc",
@@ -9,6 +10,7 @@
     "doc": {
       "$id": "urn:uuid:e8a36111-d334-4772-a0f9-89512f1e76ea",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "description": "the text a person reads: a title and a body",
       "properties": {

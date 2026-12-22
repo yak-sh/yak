@@ -186,6 +186,7 @@
       "$id": "urn:uuid:6f03aff5-4307-4800-9929-b07dc80dd224",
       "description": "What a release's tests found when it was deployed: the counts, the wall time of the whole run as the kernel saw it, the SQL statements and rows its tests had the store do, and whether its deploy skipped the app's gate as a hotfix.",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "properties": {
         "passed": {

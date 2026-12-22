@@ -5,6 +5,7 @@
     "mail": {
       "$id": "urn:uuid:ea7b9af6-9fd2-4d87-a0ab-ae7d635d1e4f",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "description": "one letter's envelope, sent or received; in an app, read only by its owners and editors, whatever the app's access",
       "readers": "editor",
@@ -147,6 +148,7 @@
     "deliver": {
       "$id": "urn:uuid:715e5e0e-a87e-4471-b619-ed940c71f7a3",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "description": "who a letter is for, as an entity in your graph",
       "properties": {
@@ -195,6 +197,7 @@
     "delivered": {
       "$id": "urn:uuid:e99b7661-ed9e-4ab4-b839-8e7e882a925c",
       "component": true,
+      "fence": "keep",
       "journal": false,
       "type": "object",
       "description": "the letter left: half of the outcome pair",

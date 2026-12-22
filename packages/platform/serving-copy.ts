@@ -22,12 +22,20 @@
 // so a read answered from the revision before it is a read that came first.
 // A copy told of a newer committed revision any other way drops them.
 //
+// A write that can withdraw access (a seat, a grant, a session, an app's
+// visibility) keeps none of this: it can commit and then never be confirmed,
+// and an answer from before it would admit whoever it shut out. Its `begin`
+// says `withheld` (fence.ts `keeps`): before the directory commits, every kept
+// answer is dropped and the ones set aside answer nobody, however long the
+// fence stands, so a read waits for the directory. They serve again only once
+// the directory says the write rolled back.
+//
 // Every write's fence empties the copy, and the directory writes every few
 // seconds, so most keys are cold when the runtime stops running it: on
 // 2026-12-11 at 22:07 UTC it ran nothing for 148 s, the copy held almost
 // none of the rows Site routes by, and every page those rows route waited
 // out its deadline. So the copy also keeps each key's last answer, at the
-// revision it was taken at, through fences and clears (`kept`), for KEPT. It
+// revision it was taken at, through standing fences (`kept`), for KEPT. It
 // is no authority: a public read asks for it only once the directory has
 // answered nobody for PAUSED (directory-copy.ts `publicDirectory`).
 
@@ -79,6 +87,13 @@ export class ServingCopyUnavailable extends Error {
   }
 }
 
+/**
+ * What becomes of the answers a fence goes up over. `true`: they answer once
+ * it has stood past PAUSED, and again if its write rolls back. `'withheld'`:
+ * only if it rolls back. `false`: never.
+ */
+export type Standing = boolean | 'withheld'
+
 export class ServingCopy {
   #revision: number
   #blocked: boolean
@@ -87,7 +102,9 @@ export class ServingCopy {
   #units = 0
   #maxAnswers: number
   // The answers of the revision a fence went up over, and when it went up.
-  #standing: { revision: number; answers: Map<string, string> } | null = null
+  #standing:
+    | { revision: number; answers: Map<string, string>; withheld: boolean }
+    | null = null
   #fencedAt = 0
   #clock: Pick<Clock, 'now'>
   // Each key's last answer and when it was taken, through fences (`kept`).
@@ -121,7 +138,7 @@ export class ServingCopy {
    * fence is newer than what the directory says it has committed too, so a
    * copy left behind it still grants a fence the commit accepts.
    */
-  begin(committed = 0, standing = true): number {
+  begin(committed = 0, standing: Standing = true): number {
     let revision = Math.max(this.#revision, committed) + 1
     if (!Number.isSafeInteger(revision)) {
       throw new RangeError('Serving copy revision exhausted')
@@ -132,7 +149,7 @@ export class ServingCopy {
     // the copy is retired.
     if (!this.#blocked) {
       this.#standing = standing
-        ? { revision: this.#revision, answers: this.#answers }
+        ? { revision: this.#revision, answers: this.#answers, withheld: false }
         : null
       this.#fencedAt = this.#clock.now()
       this.#answers = new Map()
@@ -141,6 +158,11 @@ export class ServingCopy {
       !standing || (this.#standing?.revision ?? Infinity) < committed ||
       revision == RETIRED
     ) this.#standing = null
+    if (standing !== true) {
+      if (this.#standing) this.#standing.withheld = true
+      this.#kept.clear()
+      this.#keptUnits = 0
+    }
     this.#revision = revision
     this.#blocked = true
     this.#clear()
@@ -260,8 +282,9 @@ export class ServingCopy {
 
   /**
    * The last answer the copy took for `key` within KEPT, at the revision it
-   * was taken at, whatever fence stands since: what stands in for a directory
-   * that has answered nobody for a while. A retired copy keeps none.
+   * was taken at, unless a write that may withdraw access has fenced since:
+   * what stands in for a directory that has answered nobody for a while. A
+   * retired copy keeps none.
    */
   kept(key: string): { revision: number; body: string } | null {
     let kept = this.#kept.get(key)
@@ -278,7 +301,7 @@ export class ServingCopy {
 
   // The standing answers, once their fence has stood past PAUSED.
   get #paused() {
-    return this.#blocked && this.#standing &&
+    return this.#blocked && this.#standing && !this.#standing.withheld &&
         this.#clock.now() - this.#fencedAt >= PAUSED
       ? this.#standing
       : null

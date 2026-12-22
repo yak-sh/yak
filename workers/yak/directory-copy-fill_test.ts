@@ -19,7 +19,7 @@ let copied = () => {
   })
   let told: Filled[] = []
   let rpc: ServingCopyDoor = {
-    begin: (floor) => Promise.resolve(core.begin(floor)),
+    begin: (floor, standing) => Promise.resolve(core.begin(floor, standing)),
     finish: (revision) => Promise.resolve(core.finish(revision)),
     revision: () => Promise.resolve(core.revision),
     settle: (revision, committed) =>

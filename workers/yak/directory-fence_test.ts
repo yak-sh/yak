@@ -85,8 +85,8 @@ let fixture = async (
   let beforeRevision = () => Promise.resolve()
   let beforeSync = () => Promise.resolve()
   let rpc: ServingCopyDoor = {
-    begin: async (floor) => {
-      let revision = core.begin(floor)
+    begin: async (floor, standing) => {
+      let revision = core.begin(floor, standing)
       begins.push(revision)
       trail.push('begin')
       await beforeBegin()
@@ -1394,9 +1394,14 @@ await proof('a failed begin RPC prevents the directory mutation', async () => {
 // has heard of it, so a copy fenced past PAUSED may answer from before it
 // (serving-copy.ts). A finish that never comes holds answers RAISING at most:
 // the revision's own finish in flight proves it once it lands.
-let held = async (time?: Clock) => {
+let held = async (
+  time?: Clock,
+  write: Bundle[] = patch,
+  rows: Bundle[] = [],
+) => {
   let f = await fixture([], time)
   await seeding(f.at)
+  if (rows.length) await f.at.apply(rows, KERNEL)
   await f.settle()
   let before = await f.read()
   let initial = Number(before.headers.get(EPOCH)), body = await before.text()
@@ -1414,7 +1419,7 @@ let held = async (time?: Clock) => {
       new Request('http://directory/apply', {
         method: 'POST',
         headers: { [IDEMPOTENCY]: key, ...KERNEL },
-        body: JSON.stringify({ entities: patch }),
+        body: JSON.stringify({ entities: write }),
       }),
     )
   let applied = send().then((response) => {
@@ -1486,7 +1491,7 @@ await proof(
 )
 
 await proof(
-  'an unconfirmed privacy change is never acknowledged before a paused read',
+  'an unconfirmed privacy change leaves a paused read nothing older to answer with',
   async () => {
     let time = clock()
     let { f, key, initial, body: before, applied, send, release, answered } =
@@ -1501,10 +1506,11 @@ await proof(
       f.env.SERVING_COPY!.get(f.env.SERVING_COPY!.idFromName(COPY)),
       time,
     )
+    let heard = false
     let pending = directory.fetch(new Request('http://directory/query?q=.app'))
+      .then((answer) => (heard = true, answer))
     await time.advance(PAUSED + LOOK)
-    let old = await pending
-    let body = await old.text()
+    let old = heard
     release()
     await f.settle()
     let replayed = await send()
@@ -1515,14 +1521,17 @@ await proof(
     let current = await read.text()
     ok(f.core().put(Number(read.headers.get(EPOCH)), '.app', current))
     let next = directory.fetch(new Request('http://directory/query?q=.app'))
-    await time.advance(0)
+    await time.advance(LOOK)
     let after = await next
     let afterBody = await after.text()
+    let waitedBody = await (await pending).text()
     return () => {
       equal(early, false)
       equal(response.status, 504)
       ok(message.includes('has not confirmed the write'))
-      equal(body, before)
+      ok(before.includes('"access":"public"'))
+      equal(old, false)
+      equal(waitedBody, current)
       equal(replayed.status, 200)
       equal(receipt[0].app.access, 'private')
       equal(f.keys, [key, key])
@@ -1532,6 +1541,70 @@ await proof(
     }
   },
 )
+
+// What a paused copy can answer once a write has committed and its finish
+// never came.
+let member = { entity: { eid: 'person' }, person: {} }
+let withdrawals: [string, Bundle[], Bundle[]][] = [
+  ['a demoted member', [member, {
+    entity: { eid: 'seat' },
+    member: { space: 'space', person: 'person', role: 'editor' },
+  }], [{ entity: { eid: 'seat' }, member: { role: 'viewer' } }]],
+  ['a removed member', [member, {
+    entity: { eid: 'seat' },
+    member: { space: 'space', person: 'person', role: 'editor' },
+  }], [{ entity: { eid: 'seat' }, $delete: true }]],
+  ['a withdrawn grant', [member, {
+    entity: { eid: 'lent' },
+    grant: { app: 'app', person: 'person', access: 'viewer' },
+  }], [{ entity: { eid: 'lent' }, $delete: true }]],
+  ['a cancelled session', [], [{ entity: { eid: 'login' }, cancelled: {} }]],
+  ['sessions ended everywhere', [member], [{
+    entity: { eid: 'person' },
+    sessions_ended: {},
+  }]],
+  ['a trashed app', [], [{ entity: { eid: 'app' }, trashed: {} }]],
+]
+for (
+  let [what, rows, write] of [
+    ...withdrawals,
+    ['a new title', [], [{ entity: { eid: 'app' }, doc: { title: 'After' } }]],
+  ] as typeof withdrawals
+) {
+  let stands = what == 'a new title'
+  await proof(
+    `${what}, committed and unconfirmed, ${
+      stands ? 'leaves the earlier answers standing' : 'ends every earlier one'
+    }`,
+    async () => {
+      let time = clock()
+      let { f, initial, body, applied, release } = await held(time, write, rows)
+      await time.advance(RAISING)
+      let response = await applied
+      await response.body?.cancel()
+      await time.advance(PAUSED)
+      let committed = Number(f.committed().epoch)
+      let answers = !unavailable(f)
+      let seen = [
+        f.core().valid(initial),
+        f.core().kept('.app')?.body ?? null,
+      ]
+      release()
+      await f.settle()
+      return () => {
+        equal([response.status, committed], [504, initial + 1])
+        equal(
+          [answers, ...seen],
+          stands ? [true, true, body] : [
+            false,
+            false,
+            null,
+          ],
+        )
+      }
+    },
+  )
+}
 
 await proof(
   'a read can see a later fence confirm the revision it read after restart',

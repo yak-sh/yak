@@ -2,6 +2,7 @@
   "$id": "urn:uuid:f8bd3b74-70ec-4310-81f3-9fd01190455d",
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/fence": true,
     "https://yak.sh/vocab/edge": true,
     "https://yak.sh/vocab/key": true
   },
@@ -90,6 +91,7 @@
     "ref": {
       "$id": "urn:uuid:44eb2972-6127-4937-981b-2518d5847a8d",
       "component": true,
+      "fence": "keep",
       "journal": false,
       "type": "object",
       "description": "where one branch of one repository points; one row per repository and branch name, so moving a branch updates the row that is already there",

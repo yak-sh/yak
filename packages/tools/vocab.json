@@ -94,6 +94,7 @@
     "content": {
       "$id": "urn:uuid:72f04d9e-0a8a-4bf9-a179-e5ca64ab4819",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "description": "Text content, retained with the call that asked for it.",
       "properties": {
@@ -147,6 +148,7 @@
     "refusal": {
       "$id": "urn:uuid:74d3b5e3-ecb0-43a7-96b5-30a86de3454a",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "description": "A deliberate no: the tool or provider refused the request. Never tracked; its prose is on the content component beside it.",
       "properties": {

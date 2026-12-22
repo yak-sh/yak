@@ -27,7 +27,7 @@ import {
   within,
 } from '@yaks/fp'
 import { setImmediate } from 'node:timers'
-import { PAUSED, RETIRED } from '@yaks/platform/serving-copy'
+import { PAUSED, RETIRED, type Standing } from '@yaks/platform/serving-copy'
 import type { FenceActivity, FenceWaits } from '@yaks/platform/fence'
 import {
   PAGE_ROUTE,
@@ -44,8 +44,9 @@ export type ServingCopyDoor = {
   publish?(revision: number, key: string, body: string): Promise<boolean>
   /** Many answers in one trip, each said as `publish` says it. */
   publishes?(answers: Filled[]): Promise<boolean[]>
-  /** A fence newer than the copy's revision and than `committed`. */
-  begin(committed?: number, standing?: boolean): Promise<number>
+  /** A fence newer than the copy's revision and than `committed`, and what
+   * becomes of the answers from before it. */
+  begin(committed?: number, standing?: Standing): Promise<number>
   /** The newest fence raised, committed or not. */
   revision?(): Promise<number>
   finish(revision: number): Promise<boolean>
@@ -145,9 +146,9 @@ export let handover = (
   }
   return {
     ...copy,
-    begin: async (at) => {
+    begin: async (at, standing) => {
       await ready()
-      return await copy.begin(at)
+      return await copy.begin(at, standing)
     },
   }
 }
@@ -248,7 +249,8 @@ let timedCopy = (copy: ServingCopyDoor): ServingCopyDoor => {
     ...settle && {
       settle: (at, committed) => timed(() => copy.settle!(at, committed)),
     },
-    begin: (at) => elapsed('copy_fence_wait', () => copy.begin(at)),
+    begin: (at, standing) =>
+      elapsed('copy_fence_wait', () => copy.begin(at, standing)),
     finish: (at) => timed(() => copy.finish(at)),
     put: (at, key, body) => timed(() => copy.put(at, key, body)),
     get: (key) => timed(() => copy.get(key)),
@@ -316,7 +318,8 @@ export class Unfenced extends Error {
 // The directory answers nobody at a revision before the copy has lowered its
 // fence there (`lowered`, which the Store's door awaits): a fence that stays
 // up is then a write nobody has been told of, and a copy whose fence has
-// stood past PAUSED answers from the revision before it (serving-copy.ts).
+// stood past PAUSED answers from the revision before it (serving-copy.ts),
+// unless the write could withdraw access: then it answers nobody (`standing`).
 // That is what keeps reads answering when the runtime stops running the
 // directory for minutes (T-7724). The wait is one trip to the copy beside
 // the directory. The wait is bounded by LOWERED, or RAISING while a write of
@@ -332,7 +335,14 @@ export type FenceTurns = {
     write: (revision: number) => T | Promise<T>,
     committed: () => number,
     clock?: Clock,
-    options?: { tries?: number; activity?: FenceActivity; waits?: FenceWaits },
+    options?: {
+      tries?: number
+      activity?: FenceActivity
+      waits?: FenceWaits
+      /** The write can withdraw nobody's access, so the copy may answer from
+       * before it while the directory is paused. */
+      standing?: boolean
+    },
   ): Promise<T>
   released(revision: number): void
   /** Start lowering a committed fence before its effects can read it. */
@@ -488,7 +498,7 @@ export let fenceTurns = (memory?: Confirmed): FenceTurns => {
     write,
     readCommitted,
     clock = system,
-    { tries = 4, activity, waits } = {},
+    { tries = 4, activity, waits, standing = false } = {},
   ) => {
     let wait = jittered(clock)
     let failed = true
@@ -522,7 +532,7 @@ export let fenceTurns = (memory?: Confirmed): FenceTurns => {
         try {
           let floor = 0
           revision = await retried(
-            () => copy.begin(floor = readCommitted()),
+            () => copy.begin(floor = readCommitted(), standing || 'withheld'),
             true,
             moving,
             wait,

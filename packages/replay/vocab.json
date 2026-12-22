@@ -2,6 +2,7 @@
   "$id": "urn:uuid:22c9b495-618d-472f-b9ee-c574e4393380",
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/fence": true,
     "https://yak.sh/vocab/id": true
   },
   "title": "replay",
@@ -9,6 +10,7 @@
     "replay": {
       "$id": "urn:uuid:5c3608d7-f308-4c0c-baf2-b12feff018dd",
       "component": true,
+      "fence": "keep",
       "journal": false,
       "type": "object",
       "identity": ["view"],

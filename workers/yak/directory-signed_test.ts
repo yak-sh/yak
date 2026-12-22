@@ -72,7 +72,8 @@ let independent = (time?: Clock) => {
   let publications: [number, string, string][] = []
   let loseFinish = false
   let door: ServingCopyDoor = {
-    begin: (committed) => Promise.resolve(core.begin(committed)),
+    begin: (committed, standing) =>
+      Promise.resolve(core.begin(committed, standing)),
     revision: () => Promise.resolve(core.revision),
     settle: (n, committed) => Promise.resolve(core.settle(n, committed)),
     finish: (n) => {
@@ -261,8 +262,9 @@ for (let anonymous of [true, false]) {
     async () => {
       let time = clock(), f = independent(time), used = 0
       f.core().publish(0, 'route', 'public')
-      // A fence that keeps no standing answers: the copy is cold.
-      f.core().begin(0, false)
+      // The directory has committed past the standing answers: the copy is
+      // cold, and holds only its kept row.
+      f.core().begin(1)
       let transport = servingDirectory(
         { fetch: () => new Promise(() => {}) },
         {

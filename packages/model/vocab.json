@@ -2,6 +2,7 @@
   "$id": "urn:uuid:86a85e39-cea0-4863-8507-938931b53026",
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/fence": true,
     "https://yak.sh/vocab/id": true,
     "https://yak.sh/vocab/names": true,
     "https://yak.sh/vocab/edge": true
@@ -406,6 +407,7 @@
     "cost": {
       "$id": "urn:uuid:ebd7b339-8456-4194-9ce6-cb59bfe12cef",
       "component": true,
+      "fence": "keep",
       "journal": false,
       "type": "object",
       "description": "what one model request or tool call cost, in dollars, on the entity that spent it: a request's entry beside its `usage`, or a call",

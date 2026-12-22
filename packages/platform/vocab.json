@@ -286,6 +286,7 @@
     "last_deploy": {
       "$id": "urn:uuid:4927812b-dcb7-4517-a026-bdf0c000eece",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "properties": {
         "at": {
@@ -1056,6 +1057,7 @@
     "tool_refusal": {
       "$id": "urn:uuid:e5e68c2c-1a2a-4442-b3f6-028f5f44a8ca",
       "component": true,
+      "fence": "keep",
       "journal": false,
       "type": "object",
       "identity": [
@@ -1106,6 +1108,7 @@
     "refusal_report": {
       "$id": "urn:uuid:815ac988-9614-4883-b159-72a7f8de595e",
       "component": true,
+      "fence": "keep",
       "journal": false,
       "type": "object",
       "properties": {},
@@ -1114,6 +1117,7 @@
     "counted": {
       "$id": "urn:uuid:9a3c2f8c-a158-42fc-b6a9-de1f176b1710",
       "component": true,
+      "fence": "keep",
       "journal": false,
       "type": "object",
       "properties": {
@@ -1529,6 +1533,7 @@
     "draft_rows": {
       "$id": "urn:uuid:a0a3070b-2f45-4903-b904-095aad98cc10",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "wire": false,
       "description": "Rows a released draft's preview wrote, kept on its branch of the app's store and out of the live app, because the release did not ask for them (app_deploy rows). app_deploy with the draft and rows: all merges them; a discard of the draft drops the branch and them. Either deletes this row.",

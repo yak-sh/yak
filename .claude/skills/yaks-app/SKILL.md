@@ -179,7 +179,11 @@ package each area goes to; the move for your area is the one to do or to follow.
   copied body answers only while the copy holds its revision current. A
   directory write raises a fence on the copy until it commits, so a copied body
   from before it never answers, and asks for it above the revision it holds
-  committed, so a copy that fell behind costs the write nothing. A directory
+  committed, so a copy that fell behind costs the write nothing. While the
+  directory is paused under a fence, the copy answers from before it only when
+  the write can withdraw nobody's access: every word it writes declares a
+  `fence` class (`"keep"` for a cost, a letter, a title). A word that declares
+  none may withdraw access, so its fence ends every earlier answer. A directory
   that can't answer for a moment (a throw, a 5xx, no revision) is waited out, at
   most `FENCE_WAIT`, never refused, and a read that gives up says what its last
   look saw. A store takes the kernel's word at the revision it read, and rereads

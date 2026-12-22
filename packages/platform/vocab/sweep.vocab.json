@@ -4,6 +4,7 @@
     "file_retirement": {
       "$id": "urn:uuid:c3712a10-6cc4-4987-888d-a12f1d3a2d9d",
       "component": true,
+      "fence": "keep",
       "type": "object",
       "wire": false,
       "journal": false,

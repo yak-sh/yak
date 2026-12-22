@@ -352,7 +352,7 @@ test('serving copy: a write rolled back serves the answers that stood aside', ()
 test('serving copy: a key keeps its last answer through fences, for KEPT', () => {
   let f = fixture()
   f.copy.put(0, 'app', 'zero')
-  let fence = f.copy.begin(0, false)
+  let fence = f.copy.begin()
   unavailable(f.copy, 'app')
   equal(f.copy.kept('app'), { revision: 0, body: 'zero' })
   f.copy.finish(fence)
@@ -362,6 +362,30 @@ test('serving copy: a key keeps its last answer through fences, for KEPT', () =>
   equal(f.copy.kept('other'), null)
   f.pass(KEPT + 1)
   equal(f.copy.kept('app'), null)
+})
+
+test('serving copy: a write that may withdraw access leaves no earlier answer', () => {
+  let f = paused()
+  f.pass(PAUSED)
+  equal(f.copy.read('app'), { revision: 3, body: 'three' })
+  let withdrawn = f.copy.begin(3, 'withheld')
+  // A later write that withdraws nothing brings none of them back.
+  f.copy.begin(withdrawn)
+  f.pass(PAUSED)
+  unavailable(f.copy, 'app')
+  equal([f.copy.valid(3), f.copy.kept('app')], [false, null])
+})
+
+test('serving copy: withheld answers serve again only once their write rolled back', () => {
+  let rolled = paused(), committed = paused()
+  for (let f of [rolled, committed]) {
+    let fence = f.copy.begin(3, 'withheld')
+    f.pass(PAUSED)
+    unavailable(f.copy, 'app')
+    f.copy.settle(fence, f == rolled ? 3 : fence)
+  }
+  equal(rolled.copy.read('app'), { revision: 3, body: 'three' })
+  unavailable(committed.copy, 'app')
 })
 
 test('serving copy: a retired or restarted copy keeps nothing', () => {

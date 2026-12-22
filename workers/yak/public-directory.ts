@@ -9,6 +9,7 @@ import {
   ServingCopy,
   type ServingCopyState,
   ServingCopyUnavailable,
+  type Standing,
 } from '@yaks/platform/serving-copy'
 import {
   type RegionalLease,
@@ -102,7 +103,7 @@ export class PublicDirectoryStore extends Durable {
   read(key: string) {
     return this.#at('read', (c) => unavailable(() => c.read(key)))
   }
-  begin(committed?: number, standing?: boolean) {
+  begin(committed?: number, standing?: Standing) {
     return this.#at('begin', (c) => c.begin(committed, standing))
   }
   revision() {
