@@ -5,7 +5,7 @@ import { OPENAI, type Socket, talk } from '@yaks/speech'
 import { platform } from './directory-rows-probe.ts'
 import { stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
-import { type Around, talking } from './operator-calls.ts'
+import { type Around, talking, type Ticket } from './operator-calls.ts'
 import { carriedDoor } from './operator-carried.ts'
 
 let KEY = 'a probe key'
@@ -44,11 +44,14 @@ let rung = async (event: object, key = KEY) => {
   })
 }
 
-let incoming = (from: string) => ({
+let incoming = (from: string, asserted?: string) => ({
   type: 'realtime.call.incoming',
   data: {
     call_id: 'rtc_1',
-    sip_headers: [{ name: 'From', value: `"Caller" <sip:${from}@sip.x>` }],
+    sip_headers: [
+      { name: 'From', value: `"Caller" <sip:${from}@sip.x>` },
+      ...asserted ? [{ name: 'P-Asserted-Identity', value: asserted }] : [],
+    ],
   },
 })
 
@@ -74,6 +77,52 @@ test('the door takes only a signed webhook, and refuses a call from anyone the p
     path: '/v1/realtime/calls/rtc_1/reject',
     body: '{"status_code":486}',
   }])
+})
+
+test('a call is picked up as attested only where the trunk vouched for the number calling', async () => {
+  let ANA = '+12695550143', OTHER = '+12695550144'
+  let tickets: Ticket[] = []
+  let p = platform('carried-attested', {
+    PHONE_SENDER: { via: 'telnyx', number: '+18663141594' },
+    TELNYX_API_KEY: 'a-key',
+    OPENAI_VOICE_KEY: 'k1',
+    OPENAI_CALLS_SECRET: `whsec_${btoa(KEY)}`,
+    SPEECH_API: openai.url,
+    BUILDER: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: (req: Request) => {
+          tickets.push(JSON.parse(req.headers.get('x-yak-call')!))
+          return Promise.resolve(new Response(null, { status: 204 }))
+        },
+      }),
+    },
+  })
+  let ana = crypto.randomUUID(), own = crypto.randomUUID()
+  await stamp(p.env, {
+    entities: [
+      { entity: { eid: ana }, person: {}, phone: { number: ANA } },
+      { entity: { eid: own }, space: { slug: 'ana', store: 'ana' } },
+      {
+        entity: { eid: crypto.randomUUID() },
+        member: { person: ana, space: own, role: 'owner' },
+      },
+    ],
+  })
+  let said = (number: string, verstat: string) =>
+    `"Ana" <sip:${number}@sip.telnyx.com;verstat=${verstat}>`
+  let cases: [string | undefined, true | undefined][] = [
+    [said(ANA, 'TN-Validation-Passed'), true],
+    [said(ANA, 'TN-Validation-Passed-B'), undefined],
+    [said(OTHER, 'TN-Validation-Passed'), undefined],
+    [undefined, undefined],
+  ]
+  for (let [asserted, attested] of cases) {
+    tickets.length = 0
+    let req = await rung(incoming(ANA, asserted))
+    equal((await carriedDoor(req, p.env, OPENAI)).status, 204)
+    equal(tickets.map((t) => [t.from, t.attested]), [[ANA, attested]])
+  }
 })
 
 // One carried call: the Operator's conversation around a stream joined to

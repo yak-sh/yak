@@ -14,6 +14,19 @@ export type Ring = {
   attested?: boolean
 }
 
+/** The URI a SIP address header names (`From`, `P-Asserted-Identity`), never
+ * one written in its display name, which is the caller's own text. Undefined
+ * where it names none, or several. */
+/// addressed('"Ana" <sip:+12695550142@x;a=b>;tag=1') -> 'sip:+12695550142@x;a=b'
+/// addressed('sip:+12695550142@x') -> 'sip:+12695550142@x'
+/// addressed('"<sip:1@x>" <sip:2@x>') -> 'sip:2@x'
+/// addressed('<sip:1@x>, <sip:2@x>') -> undefined
+export let addressed = (header = ''): string | undefined => {
+  let bare = header.replace(/"(?:[^"\\]|\\.)*"/g, '').trim()
+  return /^[^<>",]*<([^<>",\s]+)>[^<>",]*$/.exec(bare)?.[1] ??
+    /^[^<>",\s]+$/.exec(bare)?.[0]
+}
+
 /** What a provider is asked to do with a call. */
 export type Caller = {
   /** pick up, streaming the call's audio both ways over `stream`, a wss URL */

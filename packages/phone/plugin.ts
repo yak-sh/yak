@@ -71,6 +71,9 @@ export type Phone = Texter & {
   caller?: () => Caller
   /** the wire its calls' audio streams over, where it takes them */
   line?: Line
+  /** the number its carriers vouched for on a call it sent over a SIP trunk
+   * (`Provider.attests`), where it reads that */
+  attests?: Provider['attests']
   /** how a person connects a number of their own through it, where it
    * offers that: their account opens with their own settings alone */
   own?: Own
@@ -118,6 +121,7 @@ let phone = (via: string, provider: Provider, options: () => Lent): Phone => {
     },
     ...provider.caller ? { caller: () => provider.caller!(transport()) } : {},
     ...provider.line ? { line: provider.line } : {},
+    ...provider.attests ? { attests: provider.attests } : {},
     ...provider.own ? { own: provider.own } : {},
     ...provider.numbers
       ? { numbers: () => provider.numbers!(transport()) }

@@ -59,7 +59,13 @@ export {
   sender,
   verified,
 } from './provider.ts'
-export type { Caller, Frame, Line, Ring } from './call.ts'
+export {
+  addressed,
+  type Caller,
+  type Frame,
+  type Line,
+  type Ring,
+} from './call.ts'
 export {
   type Address,
   type Bought,

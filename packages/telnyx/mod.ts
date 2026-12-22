@@ -7,6 +7,7 @@
 import { lazy } from '@yaks/fp'
 import { Unsent } from '@yaks/host/senders'
 import {
+  addressed,
   Blocked,
   type Caller,
   Denied,
@@ -550,6 +551,34 @@ export let numbers = (
   }
 }
 
+/**
+ * The number Telnyx says a trunk call's caller holds. It writes its verdict as
+ * `verstat` on the number it asserts: `TN-Validation-Passed` alone is full
+ * attestation, verified; `-B` and `-C` are the lesser ones.
+ * https://developers.telnyx.com/docs/voice/stir-shaken/sip-header-parameters
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { attests } from '@yaks/telnyx'
+ * let said = (verstat: string) =>
+ *   attests({
+ *     'p-asserted-identity':
+ *       `"Ana" <sip:+12695550142@sip.telnyx.com;verstat=${verstat}>`,
+ *   })
+ * equal(said('TN-Validation-Passed'), '+12695550142')
+ * equal(said('TN-Validation-Passed-B'), undefined)
+ * ```
+ */
+export let attests = (headers: Record<string, string>): string | undefined => {
+  let uri = addressed(headers['p-asserted-identity']) ?? ''
+  let [at, ...params] = uri.split('?')[0].split(';')
+  let said = params.map((p) => p.toLowerCase())
+    .filter((p) => p.startsWith('verstat='))
+  return said.join() == 'verstat=tn-validation-passed'
+    ? /^sips?:(\+?\d+)@/i.exec(at)?.[1]
+    : undefined
+}
+
 /** The transport plugged into @yaks/phone's provider boundary. */
 export let provider: import('@yaks/phone').Provider = {
   needs: ['key', 'profile'],
@@ -566,6 +595,7 @@ export let provider: import('@yaks/phone').Provider = {
     return caller({ ...options, key: options.key })
   },
   line,
+  attests,
   numbers: (options) => {
     if (!options.key || !options.profile) {
       throw new Error('telnyx numbers need `key` and `profile`')

@@ -73,6 +73,11 @@ export type Provider = {
   /** a provider that takes calls: its commands, and its audio stream */
   caller?: (options: Transport) => Caller
   line?: Line
+  /** the number its carriers vouched the caller holds (`Ring.attested`), of
+   * a call it sent on over a SIP trunk, from that call's headers, their names
+   * lower case; undefined where they did not. The headers are only as
+   * trustworthy as whoever could have sent them. */
+  attests?: (headers: Record<string, string>) => string | undefined
   /** a provider a person connects their own number through */
   own?: Own
   /** a provider that sells numbers: what it has on offer, buying and

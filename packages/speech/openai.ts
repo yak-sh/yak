@@ -13,6 +13,7 @@
 // https://developers.openai.com/api/docs/guides/realtime-conversations
 // https://developers.openai.com/api/reference/resources/realtime/server-events
 // https://developers.openai.com/api/reference/resources/live/primary-websocket
+import { groupBy } from '@yaks/fp'
 import { listPrice, weigh } from '@yaks/model'
 import {
   audioForm,
@@ -803,10 +804,15 @@ export let OPENAI: Provider = {
         if (e?.type != 'realtime.call.incoming' || !e.data?.call_id) return
         return {
           id: e.data.call_id,
+          // A header sent twice is one list, as SIP reads it, so neither
+          // hides the other.
           headers: Object.fromEntries(
-            (e.data.sip_headers ?? []).map((h) => [
-              String(h.name).toLowerCase(),
-              String(h.value ?? ''),
+            [...groupBy(
+              e.data.sip_headers ?? [],
+              (h) => String(h.name).toLowerCase(),
+            )].map(([name, all]) => [
+              name,
+              all.map((h) => String(h.value ?? '')).join(', '),
             ]),
           ),
         }

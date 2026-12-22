@@ -19,7 +19,14 @@
 // 2. The phone provider's number gets a SIP trunk connection to the
 //    provider's SIP address (OpenAI's `sip:<project>@sip.api.openai.com`,
 //    TLS signaling and SRTP media).
+//
+// Whether the carriers vouched for a caller is read from the headers the
+// trunk sent (@yaks/phone `Provider.attests`), and the provider passes on
+// whatever headers reach its SIP address. The project id in that address is
+// what keeps anyone else from sending it a call with headers of their own, so
+// it is kept as a secret is: never in this repo, a log or a page.
 import { ours, refusal } from '@yaks/hook'
+import { addressed } from '@yaks/phone'
 import { mobile } from '@yaks/phone/mobile'
 import { accept, hangup, type Provider, reject, talk } from '@yaks/speech'
 import { directoryOf } from './directory.ts'
@@ -62,8 +69,9 @@ let lined = (provider: Provider) => provider.talk?.find((t) => t.calls)
 /// numberIn('"Ana" <sip:+12695550142@sip.telnyx.com>;tag=1') -> '+12695550142'
 /// numberIn('<sip:12695550142@10.0.0.1>') -> '+12695550142'
 /// numberIn('<sip:anonymous@x>') -> null
+/// numberIn('"sip:+12695550142@x" <sip:+12695550199@x>') -> '+12695550199'
 export let numberIn = (header = '') =>
-  mobile(/sips?:([+\d]+)@/.exec(header)?.[1] ?? '')
+  mobile(/^sips?:([+\d]+)@/i.exec(addressed(header) ?? '')?.[1] ?? '')
 
 /**
  * `POST /<provider>/calls`: the provider's webhook, signed as LINES says.
@@ -109,6 +117,7 @@ export let carriedDoor = async (
     await reject({ ...speech, call: rang.id })
     return new Response(null, { status: 204 })
   }
+  let attested = mobile(phone?.attests?.(rang.headers) ?? '') == from
   let ticket: Ticket = {
     space: who.space.eid,
     person: who.person,
@@ -120,6 +129,7 @@ export let carriedDoor = async (
     at: Date.now(),
     first: who.first,
     carried: provider.name,
+    ...attested ? { attested } : {},
   }
   let { builderOf } = await import('./build-door.ts')
   return builderOf(env, ticket.space)(() =>

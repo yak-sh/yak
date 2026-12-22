@@ -1174,10 +1174,20 @@ test('OpenAI’s webhook says which call rang, with its headers', () => {
       type: 'realtime.call.incoming',
       data: {
         call_id: 'rtc_1',
-        sip_headers: [{ name: 'X-Yak-Call', value: 'sealed' }],
+        sip_headers: [
+          { name: 'X-Yak-Call', value: 'sealed' },
+          { name: 'P-Asserted-Identity', value: '<sip:1@x>' },
+          { name: 'p-asserted-identity', value: '<sip:2@x>' },
+        ],
       },
     }),
-    { id: 'rtc_1', headers: { 'x-yak-call': 'sealed' } },
+    {
+      id: 'rtc_1',
+      headers: {
+        'x-yak-call': 'sealed',
+        'p-asserted-identity': '<sip:1@x>, <sip:2@x>',
+      },
+    },
   )
   equal(
     rang({ type: 'realtime.call.ended', data: { call_id: 'x' } }),

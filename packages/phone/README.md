@@ -276,6 +276,10 @@ calls too.
   for an answered minute, `frame(data)` reading a frame as `start{call}`,
   `audio`, `stop` or `played`, and the frames `play(audio)`, `clear()` and
   `mark(name)` that a host sends back.
+- `attests(headers)`, for a provider whose SIP trunk sends calls on to somebody
+  else, reads such a call's headers for the number its carriers vouched the
+  caller holds. The host trusts it only as far as it trusts who sent the
+  headers. `addressed(header)` is the URI a SIP address header names.
 
 What a call says and hears is the host's: yaks.app's Operator hears it and
 speaks through @yaks/speech (workers/yak/operator-calls.ts).

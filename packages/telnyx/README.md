@@ -18,7 +18,11 @@ long codes only, not on toll-free numbers or short codes
 connection is a Call Control application: `answer` streams the call's audio both
 ways as μ-law (PCMU), the telephone's own, so nothing is transcoded; `reject`
 and `hangup` end it. `line` reads and writes the media stream's frames. `heard`
-answers `ring` for an incoming `call.initiated` and `ended` for `call.hangup`.
+answers `ring` for an incoming `call.initiated` and `ended` for `call.hangup`. A
+call a SIP trunk sends elsewhere rings no webhook here: `attests(headers)` reads
+its `P-Asserted-Identity` for the number whose full STIR/SHAKEN attestation
+Telnyx verified
+([`verstat`](https://developers.telnyx.com/docs/voice/stir-shaken/sip-header-parameters)).
 
 `numbers({ key, profile, api?, fetch? })` is its number suite: the search of
 numbers on offer with their prices, a number order onto the named messaging

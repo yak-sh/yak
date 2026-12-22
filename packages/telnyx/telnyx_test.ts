@@ -2,7 +2,13 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { Unsent } from '@yaks/host/senders'
 import { Blocked, segments, sender as configured } from '@yaks/phone'
-import { heard, numbers, provider as telnyxProvider, telnyx } from './mod.ts'
+import {
+  attests,
+  heard,
+  numbers,
+  provider as telnyxProvider,
+  telnyx,
+} from './mod.ts'
 
 let ANA = '+12695550142'
 let OURS = '+12695550100'
@@ -149,6 +155,33 @@ test('a call is attested only where its carrier vouched in full and the signatur
   ]
   for (let [shaken, attested] of cases) {
     assertEquals(rang(shaken), attested, JSON.stringify(shaken))
+  }
+})
+
+test('a trunk call is attested only by a full, verified verdict on the one number asserted', () => {
+  let PASSED = 'verstat=TN-Validation-Passed'
+  let cases: [string | undefined, string | undefined][] = [
+    [`"John Doe" <sip:${ANA}@sip.telnyx.com;${PASSED}>`, ANA],
+    [`<sip:${ANA}@sip.telnyx.com;user=phone;${PASSED}>`, ANA],
+    [`"John Doe" <sip:${ANA}@sip.telnyx.com;${PASSED}-B>`, undefined],
+    [`"John Doe" <sip:${ANA}@sip.telnyx.com;${PASSED}-C>`, undefined],
+    [`<sip:${ANA}@sip.telnyx.com;verstat=TN-Validation-Failed>`, undefined],
+    [`<sip:${ANA}@sip.telnyx.com;verstat=No-TN-Validation>`, undefined],
+    [`<sip:${ANA}@sip.telnyx.com>`, undefined],
+    [undefined, undefined],
+    // A caller writes their own display name.
+    [`"<sip:${ANA}@x;${PASSED}>" <sip:${OURS}@x>`, undefined],
+    [`"a\\"<sip:${ANA}@x;${PASSED}>" <sip:${OURS}@x>`, undefined],
+    [`"${PASSED}" <sip:${ANA}@x;${PASSED}-C>`, undefined],
+    [`<sip:${ANA}@x;${PASSED}-C;${PASSED}>`, undefined],
+    [`<sip:${ANA}@x;${PASSED}>, <sip:${OURS}@x>`, undefined],
+  ]
+  for (let [header, number] of cases) {
+    assertEquals(
+      attests(header ? { 'p-asserted-identity': header } : {}),
+      number,
+      header,
+    )
   }
 })
 
