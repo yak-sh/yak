@@ -51,6 +51,7 @@
         "command": {
           "$id": "urn:uuid:108add78-7e11-4421-80dc-734404a5b607",
           "type": "string",
+          "contains": true,
           "description": "the command line it was launched with, argv joined by spaces; absent when the process was adopted rather than started here"
         },
         "cwd": {

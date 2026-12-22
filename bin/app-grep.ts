@@ -7,6 +7,9 @@
 // key it matched under for anything else. A path after the pattern narrows the
 // search, as it would for rg.
 //
+// `\b`, `\w` and `-i` know ASCII alone, which keeps a search of the whole mirror
+// cheap; `--unicode` makes them know every letter, for a search that needs it.
+//
 // An app's files are objects in the R2 bucket yak-blobs, stored once for the
 // whole bucket under their SHA-256 at `sha/<sha>` (workers/yak/versions.ts
 // `addressed`). A release's index, `<space>/.releases/<app eid>/<uuid>.json`,
@@ -354,6 +357,10 @@ let main = async () => {
       '--no-ignore',
       '--color=never',
       '--field-match-separator=\\x00',
+      // A Unicode `\b` puts rg on its slow engine wherever a file holds a
+      // byte past ASCII: one search of the mirror took 20 CPU minutes and most
+      // of the box's cores. A `--unicode` of the caller's own wins over this.
+      '--no-unicode',
       ...Deno.args,
     ],
     cwd: FILES,

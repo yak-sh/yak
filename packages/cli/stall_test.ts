@@ -1,6 +1,6 @@
 // The stall watch (stall.ts) over ticks: which held main threads it reports.
 import { equal, ok, test } from '@yaks/testing'
-import { type Spent, stalls } from './stall.ts'
+import { how, since, type Spent, stalls } from './stall.ts'
 
 // Each step is a tick `<ms> <cpu> <wait>` after the one before, with what the
 // thread spent between them (in s), or `<ms>` where the platform does not
@@ -70,4 +70,16 @@ test('a held report carries stacks sampled during the gap', async () => {
   fire()
   let error = await reported.promise
   ok((error.cause as Error).message.includes('at serialize (web.ts:10:3)'))
+})
+
+test('a wait is told with the turns it was spread over', () => {
+  let spent = since(
+    { cpu: 100, wait: 200, turns: 1000 },
+    { cpu: 700, wait: 5600, turns: 99_000 },
+  )
+  equal(
+    how('a read worker', 10_000, spent),
+    'in 10.0 s a read worker ran 0.6 s on a CPU, waited 5.4 s for one over ' +
+      '98000 turns and was off one 4.0 s',
+  )
 })
