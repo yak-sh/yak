@@ -5357,6 +5357,10 @@ let roads = (
     let gate = render({
       ...q,
       cols: [raw(ctx.d.ownerKey('entity') + ' as "id"')],
+      // Grouping is the outer statement's: an arm grouped too hands over one
+      // owner a group, and a tally counts 1 for each.
+      group: undefined,
+      having: undefined,
       order: page == null ? undefined : q.order,
       limit: {
         t: 'case',

@@ -40,6 +40,11 @@ test('a window of a crowded operation is counted from its window', async () => {
   ok(cost < 8000, `${cost} VM steps to count 10 of 4096 actions`)
 })
 
+test('a tally over a window sums to its count', async () => {
+  let rows = await store.rows(`${window} .tally=admin_action.operation`)
+  equal(rows.map((row) => [row.value, row.n]), [['operator_copy', 10]])
+})
+
 test('a window of a crowded operation is paged from its window', async () => {
   let start = steps()
   let rows = await store.rows(`${window} .limit=100`)
