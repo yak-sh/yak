@@ -16,32 +16,52 @@ Entry points:
 - `@yaks/mcp-client/servers`: optional graph-backed server configuration.
 - `@yaks/mcp-client/vocab`: the graph vocabulary document alone.
 
-This example talks to a server over the network, so it is not run as a test:
+A **server** (`Server`) is a remote MCP server: its name and URL. A
+**connection** (`Connection`) is what `connect` returns for one server, which
+lists and calls its tools.
 
-```ts ignore
+This example answers the protocol from a stub; leave `fetch` out to reach the
+server:
+
+```ts
 import { connect } from '@yaks/mcp-client'
+import { equal } from '@yaks/testing'
 
-const remote = connect({ name: 'design', url: 'https://example.com/mcp' }, {
-  token: async () => credentialFromYourHost(),
-})
-try {
-  const tools = await remote.list()
-  // This example server is assumed to advertise render_html with an html argument.
-  console.log(tools.map((tool) => tool.name))
-  const result = await remote.call('render_html', {
-    html: '<h1>Example</h1>',
-  })
-  console.log(result)
-} finally {
-  await remote.close()
+// Stands in for a server with one tool.
+let answers: Record<string, unknown> = {
+  initialize: {
+    protocolVersion: '2025-06-18',
+    capabilities: { tools: {} },
+    serverInfo: { name: 'design', version: '1' },
+  },
+  'tools/list': {
+    tools: [{ name: 'render_html', inputSchema: { type: 'object' } }],
+  },
+  'tools/call': { content: [{ type: 'text', text: 'rendered' }] },
 }
+let stub: typeof fetch = async (input, init) => {
+  let request = new Request(input, init)
+  if (request.method != 'POST') return new Response(null, { status: 405 })
+  let { id, method } = await request.json()
+  return id === undefined
+    ? new Response(null, { status: 202 })
+    : Response.json({ jsonrpc: '2.0', id, result: answers[method] })
+}
+
+let remote = connect({ name: 'design', url: 'https://example.com/mcp' }, {
+  fetch: stub,
+})
+let tools = await remote.tools()
+equal(tools.map((tool) => tool.name), ['design__render_html'])
+let result = await remote.call('render_html', { html: '<h1>Example</h1>' })
+equal(result.content, [{ type: 'text', text: 'rendered' }])
+await remote.close()
 ```
 
-`credentialFromYourHost` is application code that returns the credential for
-this server. The application supplies credentials; the package does not search
-config files. The token callback runs for every HTTP request. Credentials
-require HTTPS except on loopback hosts and are never forwarded across origins.
-Redirects are refused.
+A `token` option is an async function that returns the server's credential. The
+application supplies credentials; the package does not search config files. The
+token callback runs for every HTTP request. Credentials require HTTPS except on
+loopback hosts and are never forwarded across origins. Redirects are refused.
 
 A failed call is never replayed, because a lost response does not prove that a
 remote mutation failed. Recreate the connection after a connection failure.
@@ -53,11 +73,20 @@ remote JSON Schema `inputSchema`, MCP annotations, connection metadata, and a
 `run` handler. Existing graph, CLI, and model adapters can execute these tools;
 this package adds no invocation or result components.
 
-A **bundle** is one entity's components represented as a JSON object. A tool's
-`run` method returns bundles containing its text blocks, or its structured
-output when it wrote no text: a model reads one form, never both. Call
-`remote.call()` when the application needs the complete MCP result, including
-non-text content blocks.
+A tool's `run` method returns [bundles](../graph/README.md#data-model)
+containing its text blocks, or its structured output when it wrote no text: a
+model reads one form, never both. Call `remote.call()` when the application
+needs the complete MCP result, including non-text content blocks.
+
+`namespaceOf` and `nameOf` compute a tool's local name:
+
+```ts
+import { nameOf, namespaceOf } from '@yaks/mcp-client'
+import { equal } from '@yaks/testing'
+
+equal(namespaceOf('yaks.app'), 'yaks_app')
+equal(nameOf('yaks.app', 'app_list'), 'yaks_app__app_list')
+```
 
 Remote protocol names remain unchanged in `tools/call`. Exposed local names
 combine a normalized namespace with the exact remote name: `yaks.app` and
@@ -142,14 +171,25 @@ HTTPS except on loopback addresses. Configure only trusted MCP servers.
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
+import { graphToolName, serverOf } from '@yaks/mcp-client/servers'
 import { mcpDoc } from '@yaks/mcp-client/vocab'
+import { equal } from '@yaks/testing'
 
 let vocab = loadVocab([mcpDoc])
 let g = graph({ storage: ram(vocab), vocab })
-await g.apply([{
+let [row] = await g.apply([{
   entity: { eid: '$server' },
   mcp_server: { name: 'Example', url: 'https://example.org/mcp' },
 }])
+let server = serverOf(row)!
+equal([server.label, server.server.url], [
+  'Example',
+  'https://example.org/mcp',
+])
+equal(
+  graphToolName(server.id, server.server, 'render_html'),
+  'Example__render_html',
+)
 ```
 
 `serverOf(bundle)` validates an enabled `mcp_server` component and returns its
