@@ -1,8 +1,9 @@
 # @yaks/vertex-ai
 
-Serves Gemini text and image models and Veo video models through Google Cloud
-Vertex AI. It streams text, supports tool calls through the model interface, and
-writes images and videos to the host's artifact store.
+Serves Gemini text and image models, Veo video models and Lyria music models
+through Google Cloud Vertex AI. It streams text, supports tool calls through the
+model interface, and writes images, videos and music to the host's artifact
+store.
 
 A **model** and a **provider** are [@yaks/model's](../model/README.md): this
 package is the provider `vertex-ai`, over the Vertex AI global endpoint. Its
@@ -86,7 +87,7 @@ its grade: `gemini-4-carbon` (frontier, deep reasoning), `gemini-4-neon`
 (strong, code and agents), `gemini-4-hydrogen` and `gemini-3.8-flash` (mid), and
 `gemini-3.5-flash-lite` (small).
 
-## Images and videos
+## Images, videos and music
 
 `gemini-nano-banana-3` makes PNG and JPEG images. A request can include
 reference images, and its `input` accepts `size`, `quality`, `background` and
@@ -101,8 +102,13 @@ every 10 seconds (`poll`, in milliseconds) until the video is ready, for up to
 10 minutes. Veo bills each second at a rate set by the resolution and the sound,
 so the request's **quote**, what it may cost at most, is its cost.
 
+`lyria-3-pro-preview` makes a full song as MP3 and `lyria-3-clip-preview` a
+30-second one, from the same words and any PNG or JPEG images among them. The
+reply's text is what Lyria wrote beside the music, its lyrics or a description.
+Lyria bills each song, so its quote is its cost too.
+
 A host that keeps private media **receipts**, the provider's saved results, can
-`recover(call)` an image or a video without purchasing it again.
+`recover(call)` an image, a video or a song without purchasing it again.
 
 ```ts
 import { toBase64 } from '@yaks/fp'

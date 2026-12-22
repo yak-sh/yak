@@ -7,17 +7,15 @@ import { toBase64 } from '@yaks/fp'
 import {
   type Affordable,
   generatedMedia,
-  type Item,
   type MediaReceipt,
   type MediaStore,
-  message,
   ModelError,
   type Reply,
   type Request,
-  UNANCHORED,
 } from '@yaks/model'
-import { MAX_IMAGE, veoRates } from './catalogue.ts'
+import { veoRates } from './catalogue.ts'
 import { refusal } from './reply.ts'
+import { turnOf } from './turn.ts'
 
 type Video = { bytesBase64Encoded?: string; mimeType?: string }
 
@@ -104,52 +102,17 @@ export let videoQuote = (
   return dollars <= remaining ? { dollars, tokens: 0 } : null
 }
 
-// What this turn asked: the items after the model's last answer.
-let turnOf = (items: Item[]) =>
-  items.slice(
-    items.findLastIndex((item) =>
-      item.kind == 'assistant' || item.kind == 'call' || item.kind == 'result'
-    ) + 1,
-  )
-
 /** The `predictLongRunning` body: the instructions and this turn's words as
  * the prompt, and its image, where it has one, as the first frame. */
 export let videoBody = (req: Request, shot: Shot) => {
-  if (req.anchor) {
-    throw new ModelError(UNANCHORED, 'Vertex AI requires the conversation')
-  }
-  if (req.questions) {
-    throw new ModelError('questions', 'Veo does not answer typed questions')
-  }
   if (req.modalities?.some((m) => m != 'video')) {
     throw new ModelError('input', 'Veo writes video only')
   }
-  let items = req.items.map((item) => message(item))
-  let turn = turnOf(items)
-  let said = turn.flatMap((item) => item.kind == 'user' ? [item.text] : [])
-  if (!said.length) {
-    throw new ModelError('input', 'A Veo request needs a prompt')
-  }
-  let words = [
-    req.instructions,
-    ...items.flatMap((item) => item.kind == 'instruction' ? [item.text] : []),
-    ...said,
-  ].filter(Boolean).join('\n\n')
-  if (turn.some((item) => item.kind == 'document')) {
-    throw new ModelError('input', 'Veo starts from an image, not a document')
-  }
-  let frames = turn.flatMap((item) => item.kind == 'image' ? [item] : [])
-  if (frames.length > 1) {
+  let { words, images } = turnOf(req, 'Veo')
+  if (images.length > 1) {
     throw new ModelError('input', 'Veo starts from one image at most')
   }
-  let [frame] = frames
-  if (
-    frame &&
-    (!['image/png', 'image/jpeg'].includes(frame.mediaType) ||
-      !frame.bytes.length || frame.bytes.length > MAX_IMAGE)
-  ) {
-    throw new ModelError('input', 'Veo starts from a PNG or JPEG of 14 MiB')
-  }
+  let [frame] = images
   return {
     instances: [{
       prompt: words,

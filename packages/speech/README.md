@@ -492,6 +492,30 @@ equal(inLanguage(list, ['es']).map((v) => v.id), ['sol'])
 equal(byLanguageTag(list).map(([tag]) => tag).sort(), ['', 'es'])
 ```
 
+## Sound effects
+
+`@yaks/speech/provider` is the `ProviderFacet` (@yaks/model) a host's config
+names to serve ElevenLabs' sound effects as the model provider `elevenlabs`,
+with `{"key": {"secret": NAME}}` as its options. `eleven_text_to_sound_v3` makes
+one MP3 from the latest message, and its `input` takes `duration` (0.5 to 30
+seconds), `loop` and `prompt_influence`. A clip costs $0.12 a minute: a request
+that names no `duration` is quoted at 30 seconds and charged at the length of
+what came back.
+
+```ts
+import type { Lent } from '@yaks/model'
+import { available, hosts, providers } from '@yaks/speech/provider'
+import { equal } from '@yaks/testing'
+
+let { elevenlabs } = providers({} as Lent, { key: 'k1' })
+let ask = { model: 'eleven_text_to_sound_v3', items: [], tools: [] }
+equal(elevenlabs.quote?.({ ...ask, input: { duration: 5 } }, 1), {
+  dollars: 0.01,
+  tokens: 0,
+})
+equal([available({}), hosts()], [false, ['api.elevenlabs.io']])
+```
+
 ## Prices and balance
 
 - `spoken(provider, text, model?)` and `heard(provider, seconds)` price speech
@@ -660,13 +684,14 @@ await throws(
 
 ## Exports
 
-| import                 | has                                                                                          |
-| ---------------------- | -------------------------------------------------------------------------------------------- |
-| `@yaks/speech`         | the providers, speaking, hearing, talking, calls, voices, audio, `speechFrom`, `SpeechError` |
-| `@yaks/speech/voices`  | sorting and filtering voices by language                                                     |
-| `@yaks/speech/vocab`   | the `speech` component's vocabulary                                                          |
-| `@yaks/speech/ui`      | `VoiceCard`, `CallsCard`                                                                     |
-| `@yaks/speech/service` | `call`, `service`: the AudioSocket phone bridge                                              |
+| import                  | has                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `@yaks/speech`          | the providers, speaking, hearing, talking, calls, voices, audio, `speechFrom`, `SpeechError` |
+| `@yaks/speech/voices`   | sorting and filtering voices by language                                                     |
+| `@yaks/speech/vocab`    | the `speech` component's vocabulary                                                          |
+| `@yaks/speech/ui`       | `VoiceCard`, `CallsCard`                                                                     |
+| `@yaks/speech/service`  | `call`, `service`: the AudioSocket phone bridge                                              |
+| `@yaks/speech/provider` | `providers`, `hosts`, `available`: ElevenLabs sound effects as a model provider              |
 
 `@yaks/speech/vocab` exports `docs`, the vocabulary documents a graph loads:
 

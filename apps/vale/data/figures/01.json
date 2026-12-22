@@ -16,8 +16,8 @@
       "immediate": true
     },
     "using": {
-      "provider": "6df4837a-8f9e-8da1-8148-b64fa9f4c32c",
-      "model": "openai/gpt-6-luna",
+      "provider": "openai",
+      "model": "luna",
       "tools": []
     },
     "content": {

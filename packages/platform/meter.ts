@@ -727,6 +727,7 @@ export let SOURCES: Record<string, string> = {
   openai: 'OpenAI',
   'workers-ai': 'Workers AI',
   'vertex-ai': 'Google Cloud Vertex AI',
+  elevenlabs: 'ElevenLabs',
   openrouter: 'OpenRouter',
   voice: 'Voice',
   texts: 'Texts',

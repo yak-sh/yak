@@ -289,6 +289,44 @@ test('Veo refuses what it cannot film, and says why an operation failed', async 
   await refused({}, 'Vertex AI filtered the video: Faces')
 })
 
+test('Lyria sets this turn to music, keeps its words and charges the song', async () => {
+  let mp3 = toBase64(new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]))
+  let finishReason = 'STOP'
+  let f = fixture((path, body) => {
+    equal([path, body], ['lyria-3-pro-preview:generateContent', {
+      contents: [{ role: 'user', parts: [{ text: 'a blue cup' }] }],
+      generationConfig: { responseModalities: ['AUDIO', 'TEXT'] },
+    }])
+    let parts = finishReason == 'STOP'
+      ? [
+        { text: 'A slow harp.' },
+        { inlineData: { mimeType: 'audio/mpeg', data: mp3 } },
+      ]
+      : []
+    return Response.json({
+      responseId: 'song-1',
+      candidates: [{ content: { parts }, finishReason }],
+    })
+  })
+  let req: Asked = {
+    ...ask('lyria-3-pro-preview'),
+    modalities: ['text', 'audio'],
+    call: 'song-call',
+  }
+  equal(f.model.quote?.(req, 0.07), null)
+  equal(f.model.quote?.(req, 1), { dollars: 0.08, tokens: 0 })
+  let reply = await f.model(req)
+  equal([reply.artifacts?.[0]?.call, reply.cost], ['song-call', 0.08])
+  equal(reply.items, [{ kind: 'assistant', text: 'A slow harp.' }])
+  equal(f.kept, [mp3])
+  equal(await f.model.recover?.('song-call'), reply)
+  finishReason = 'RECITATION'
+  await throws(
+    () => f.model(req),
+    'Vertex AI stopped the request: RECITATION',
+  )
+})
+
 test('Vertex direct text limits output to the host budget before buying', async () => {
   let f = fixture((path, body) => {
     equal(path, FLASH + ':streamGenerateContent?alt=sse')

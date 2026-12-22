@@ -520,9 +520,9 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/openrouter](./openrouter)** — Implement the model interface over
   OpenRouter's Responses API, with response metadata schemas and optional PKCE
   authorization. The application supplies credentials or a private store.
-- **[@yaks/vertex-ai](./vertex-ai)** — Serve Gemini text and image models
-  through Vertex AI, with a scoped Google Cloud service account and host
-  artifact storage.
+- **[@yaks/vertex-ai](./vertex-ai)** — Serve Gemini text and image models, Veo
+  video and Lyria music through Vertex AI, with a scoped Google Cloud service
+  account and host artifact storage.
 - **[@yaks/workers-ai](./workers-ai)** — Implement the model interface over
   Cloudflare Workers AI through the `AI` binding a Worker is given, with no key:
   chat messages out, either of the catalog's answer shapes back. As a plugin it
@@ -559,7 +559,7 @@ grouped approximately by function, **not** by dependency order.
 - **[@yaks/speech](./speech)** — Speech to text, text to speech and speech to
   speech, each provider given as data (Deepgram, OpenAI): a recording heard,
   text spoken, a call's audio heard a turn at a time, and a model that hears and
-  speaks a call itself.
+  speaks a call itself; and ElevenLabs sound effects as a model provider.
 - **[@yaks/stripe](./stripe)** — Stripe's API over fetch with retries under one
   idempotency key, acting on a connected account when asked; its graph facet
   lends Stripe as a payment provider whose plans are customers, Checkout, the

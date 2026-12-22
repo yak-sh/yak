@@ -28,6 +28,13 @@ import {
   refusal,
   textReply,
 } from './reply.ts'
+import {
+  checkedSong,
+  composing,
+  songBody,
+  songQuote,
+  songReply,
+} from './music.ts'
 import { quote } from './quote.ts'
 import {
   checkedVideo,
@@ -90,8 +97,8 @@ let answerOf = async <T>(res: Response, signal?: AbortSignal): Promise<T> => {
   }
 }
 
-/** A model serving Gemini text and image requests and Veo video requests on
- * the service account's project. */
+/** A model serving Gemini text and image requests, Veo video requests and
+ * Lyria music requests on the service account's project. */
 export let vertex = (options: Options): Model => {
   let now = options.now ?? Date.now
   let auth = authorizing(options.fetch, options.key, now)
@@ -127,7 +134,11 @@ export let vertex = (options: Options): Model => {
       (await auth()).project
     }/locations/global/publishers/google/models/${req.model}`
   let delivery = (receipt: MediaReceipt) =>
-    (filming(receipt.model) ? videoReply : mediaReply)(receipt, store)
+    (filming(receipt.model)
+      ? videoReply
+      : composing(receipt.model)
+      ? songReply
+      : mediaReply)(receipt, store)
   // Checkpoint the private receipt before storing and delivering its media.
   let delivered = async (req: Request, receipt: MediaReceipt) => {
     await receivedMedia(req, receipt, options.receipts)
@@ -187,6 +198,31 @@ export let vertex = (options: Options): Model => {
       costReported: false,
     })
   }
+  let compose = async (req: Request): Promise<Reply> => {
+    let body = songBody(req)
+    await mediaRoom(store)
+    let url = await modelUrl(req)
+    await submitted(req)
+    // Uncompressed for the reason a video is (`film`).
+    let res = await ask(req, url + ':generateContent', body, {
+      'accept-encoding': 'identity',
+    })
+    await acknowledged(req, {})
+    let response = await answerOf<Answer>(res, req.signal)
+    began(req)
+    checkedSong(response)
+    let id = response.responseId ?? req.call ?? crypto.randomUUID()
+    return await delivered(req, {
+      provider: PROVIDER,
+      call: req.call ?? id,
+      id,
+      model: req.model,
+      input: req.input,
+      response,
+      cost: songQuote(req, Infinity)!.dollars,
+      costReported: false,
+    })
+  }
   let model: Model = async (req) => {
     req.signal?.throwIfAborted()
     let info = req.listing ?? models().find((model) => model.name == req.model)
@@ -197,6 +233,7 @@ export let vertex = (options: Options): Model => {
       )
     }
     if (filming(req.model)) return await film(req)
+    if (composing(req.model)) return await compose(req)
     let image = info.modalities?.includes('image') ?? false
     let body = prompt(req, image)
     if (image) await mediaRoom(store)

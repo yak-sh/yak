@@ -8,7 +8,7 @@
     "./provider": "./provider.ts"
   },
   "license": "Apache-2.0",
-  "description": "Serves Gemini text and image models and Veo video models through Google Cloud Vertex AI.",
+  "description": "Serves Gemini text and image models, Veo video models and Lyria music models through Google Cloud Vertex AI.",
   "dependencies": {
     "@yaks/blob": "0.2.43",
     "@yaks/fp": "0.2.43",

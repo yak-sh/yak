@@ -28,6 +28,20 @@ export let veoRates: Record<
   },
 }
 
+/** Dollars per song of Lyria music.
+ * https://cloud.google.com/vertex-ai/generative-ai/pricing */
+export let lyriaRates: Record<string, number> = {
+  'lyria-3-pro-preview': 0.08,
+  'lyria-3-clip-preview': 0.04,
+}
+
+let lyria = (name: string, label: string): Listed => ({
+  name,
+  label,
+  modalities: ['audio'],
+  price: { input: 0, output: 0 },
+})
+
 let veo = (name: string, label: string): Listed => ({
   name,
   label,
@@ -100,6 +114,8 @@ export let catalogue = (now: number): Listed[] => [
   veo('veo-3.1-generate-001', 'Veo 3.1'),
   veo('veo-3.1-fast-generate-001', 'Veo 3.1 Fast'),
   veo('veo-3.1-lite-generate-001', 'Veo 3.1 Lite'),
+  lyria('lyria-3-pro-preview', 'Lyria 3 Pro'),
+  lyria('lyria-3-clip-preview', 'Lyria 3 Clip'),
 ]
 
 export const MAX_IMAGE = 14 * 1024 * 1024

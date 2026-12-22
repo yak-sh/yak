@@ -531,6 +531,12 @@ let vertex: Plug = {
   with: { key: { secret: 'GOOGLE_VERTEX_SERVICE_ACCOUNT' } },
 }
 
+// ElevenLabs' sound effects, on the key yaks.app speaks through.
+let elevenlabs: Plug = {
+  use: '@yaks/speech',
+  with: { key: { secret: 'ELEVENLABS_API_KEY' } },
+}
+
 // OpenAI, on a key of the platform's: by default the "yaks.app images"
 // project's, which may use only the GPT Image models. Apps use the models
 // project for text and vision turns. The Operator's key searches the web
@@ -663,6 +669,7 @@ export let serving: Config = {
     '@yaks/openrouter',
     openai(customerImageKey, false, customerTextKey),
     vertex,
+    elevenlabs,
     {
       use: '@yaks/anthropic',
       with: { key: { secret: 'ANTHROPIC_API_KEY' }, web: false },

@@ -5,6 +5,7 @@ import {
   type Request,
 } from '@yaks/model'
 import { catalogue, IMAGE_OUTPUT_PRICE, NANO_BANANA } from './catalogue.ts'
+import { composing, songQuote } from './music.ts'
 import { filming, videoQuote } from './video.ts'
 
 export let imageTokens = (req: Request): number => {
@@ -21,13 +22,14 @@ export let imageTokens = (req: Request): number => {
 
 /** Reserve bounded image output at the highest tariff and reserve input text
  * and image references at their published rates. A video costs what Veo
- * bills for its seconds. */
+ * bills for its seconds, and music what Lyria bills for a song. */
 export let quote = (
   req: Request,
   remaining: number,
   now: number,
 ): Affordable | null | undefined => {
   if (filming(req.model)) return videoQuote(req, remaining)
+  if (composing(req.model)) return songQuote(req, remaining)
   let info = req.listing ??
     (req.model == NANO_BANANA
       ? catalogue(now).find((m) => m.name == req.model)

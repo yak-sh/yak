@@ -26,7 +26,8 @@
       "body": "Generate one isolated game sound effect. Follow the description. No speech, words, or music.\n\n$description"
     },
     "using": {
-      "model": "1ebeb786-990b-83b1-abd7-2a195e980796"
+      "provider": "elevenlabs",
+      "model": "eleven_text_to_sound_v3"
     },
     "builder": {
       "query": "$sfx .sfx, doc.body=$description",

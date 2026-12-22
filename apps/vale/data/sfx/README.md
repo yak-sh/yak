@@ -5,7 +5,7 @@
 crackles. The file creates descriptions without starting new builds.
 
 `01.json` has the shared sound builder. Its query binds one build to each `sfx`
-description, and its content template gives Seed Audio that description. Each
+description, and its content template gives ElevenLabs that description. Each
 later file has up to seven descriptions. Load one file at a time with
 `store_load` after the app release is live. Editing one description changes only
 its build. An output cites its description and names an existing blob; the page
