@@ -91,9 +91,11 @@ export const photoSheet: string =
   'Draw the character sheet from the supplied photos and cast description. ' +
   likeness
 
-/** The first drawing of a cast: one face each, for every later drawing to copy. */
+/** The first drawing of a cast: one face each, for every later drawing to copy.
+ * A pose or expression the photos don't show is invented, and an invented face
+ * drifts toward a generic one, so each face keeps the photos' own. */
 export const portraits: string =
-  'Draw one wordless page of portraits on a plain light background. Show one large head-and-shoulders portrait of each character, each exactly once and well apart. Every character faces the viewer, eyes open, with a relaxed slight smile and even light, so the face is easy to copy into other drawings. Image 1 is an unrelated sample of the painting technique. Omit all its subjects, props, scenery and lettering. Keep the margins clear of characters.'
+  'Draw one wordless page of portraits on a plain light background. Show one large head-and-shoulders portrait of each character, each exactly once and well apart. Copy each face from the photos as it is, the way a portrait painter would: the same apparent age, face length and width, jaw, cheekbones, brows, eye shape and spacing, nose, mouth and lines. Never idealize, smooth, slim or make anyone younger or more conventionally pretty. Draw each face from the angle and with the expression the photos show it most clearly, in even light. Image 1 is an unrelated sample of the painting technique. Omit all its subjects, props, scenery and lettering. Keep the margins clear of characters.'
 
 /** The character sheet, drawn from the portraits. Small faces drift, so its
  * full-body figures are few and large. */
