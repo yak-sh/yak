@@ -180,7 +180,11 @@ test('a bare flag is a boolean, and only a boolean', async () => {
 test('the command line is refused before the round trip', async () => {
   // A name the tool does not declare, a required one nobody gave, and a bare
   // word where a name belongs.
-  await assertRejects(() => args(['--app', 'r', '--nmae', 'x']), Usage)
+  await assertRejects(
+    () => args(['--app', 'r', '--pth', 'x']),
+    Usage,
+    '--pth is not an option of app_files. Did you mean --path?',
+  )
   await assertRejects(() => args(['--path', 'index.html']), Usage)
   await assertRejects(() => args(['recipes']), Usage)
 })
@@ -244,7 +248,7 @@ test('unknown options stay refused without a declared object rest', async () => 
       await assertRejects(
         () => argsFor(grammar, words),
         Usage,
-        'Unknown',
+        'is not an option of',
       )
     }
   }
@@ -490,7 +494,7 @@ test('a name=value the schema lacks is refused, never taken as a positional', as
   await assertRejects(
     () => argsFor(update, ['id=T-1', 'x']),
     Usage,
-    'Unknown option: id',
+    'id is not an option of app_files.',
   )
   assertEquals(await argsFor(update, ['app=a', 'p/q=r']), {
     app: 'a',

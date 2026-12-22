@@ -170,7 +170,7 @@ test('one list is the registry, and the first to name a word wins', async () => 
   assertEquals(await ran([...two, ...one], ['both']), 0)
   assertEquals(printed, ['two'])
   assertEquals(await ran([...one, ...two], ['neither']), 2)
-  assert(printed.join('\n').includes('nothing called neither'), printed[0])
+  assert(printed.join('\n').includes('no command called neither'), printed[0])
 })
 
 test('two tools that answer to one line are refused, either order', () => {
@@ -421,7 +421,7 @@ test('a line that opened a graph asks no host about a word the graph lacks', asy
     2,
   )
   assertEquals(asked, [])
-  assert(printed.join('\n').includes('here.json has nothing called show'))
+  assert(printed.join('\n').includes('no command called show'))
 })
 
 test('a word the graph found at home lacks is the host’s, run as the host’s', async () => {
@@ -443,7 +443,7 @@ test('a word the graph found at home lacks is the host’s, run as the host’s'
   assertEquals(printed, ['ran at home.json'])
   // A word neither has is a usage error naming both.
   assertEquals(await ran([], ['nobody'], { more, env: home }), 2)
-  assert(printed.join('\n').includes('neither home.json nor yaks.test'))
+  assert(printed.join('\n').includes('no command called nobody'))
   // A config the line named is the one place it means: no host is asked.
   aimedAt = []
   assertEquals(
@@ -565,8 +565,62 @@ test('an option the schema does not declare is refused', async () => {
   await assertRejects(
     () => said(['root', '--unknown']),
     Usage,
-    'Unknown option',
+    '--unknown is not an option of session list.',
   )
+})
+
+let verbs: Command[] = ['list', 'new'].map((verb) => ({
+  noun: 'session',
+  verb,
+  description: `${verb} sessions`,
+  inputSchema: {
+    type: 'object',
+    properties: { title: { type: 'string' }, limit: { type: 'integer' } },
+  },
+  run: () => 0,
+}))
+let secret: Command = { name: 'secret', description: 'keys', run: () => 0 }
+
+test('an unknown first word names the nearest commands', async () => {
+  let flat: Command = { name: 'secret_set', description: '', run: () => 0 }
+  assertEquals(
+    await ran([secret], ['sesion'], { more: () => [...verbs, flat] }),
+    2,
+  )
+  assertEquals(printed, [
+    'yak: no command called sesion.\nDid you mean: session?\n' +
+    '`yak` lists every command.',
+  ])
+  assertEquals(await ran([secret, ...verbs], ['secert']), 2)
+  assert(printed[0].includes('Did you mean: secret?'), printed[0])
+  assertEquals(await ran([secret], ['secret_st'], { more: () => [flat] }), 2)
+  assert(printed[0].includes('Did you mean: secret_set?'), printed[0])
+  assertEquals(await ran([secret, ...verbs], ['bogus']), 2)
+  assertEquals(printed, [
+    'yak: no command called bogus.\n`yak` lists every command.',
+  ])
+})
+
+test('an unknown verb names the nearest of its noun’s, then the noun’s table', async () => {
+  assertEquals(await ran(verbs, ['session', 'lst']), 2)
+  let [first, blank, ...table] = printed[0].split('\n')
+  assertEquals(
+    [first, blank],
+    ['yak: session has no verb called lst. Did you mean: list?', ''],
+  )
+  assertEquals(table[0], 'session')
+  assert(table[1].includes('list sessions'), table[1])
+  assertEquals(await ran([...verbs, helpTool()], ['help', 'session', 'nw']), 2)
+  assert(printed[0].includes('no verb called nw. Did you mean: new?'))
+})
+
+test('an unknown option names the nearest one and the line to type, not the whole page', async () => {
+  assertEquals(await ran(verbs, ['session', 'new', '--titel', 'x']), 2)
+  assertEquals(printed, [
+    'yak: --titel is not an option of session new. Did you mean --title?\n\n' +
+    'Usage: yak session new [--title <string>] [--limit <integer>]\n' +
+    '`yak session new --help` shows every option',
+  ])
 })
 
 test('declaration is JSON Schema validated without component association', () => {

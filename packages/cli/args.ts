@@ -19,6 +19,7 @@ import { toolCheck, validateToolInput } from '@yaks/vocab/tools'
 import { CallError } from '@yaks/tools/errors'
 import { fileArgs, fileSchema } from './files.ts'
 import { commandOf, type Prop, type Schema, typeOf } from './tool.ts'
+import { nearest } from './nearest.ts'
 
 /** As much of a tool as a command line reads: what it is called, the schema
  * its arguments must satisfy, and how they are written on a command line. A
@@ -167,6 +168,16 @@ export let valueOf = (name: string, raw: string, p?: Prop): unknown => {
 
 let listed = (names: string[]): string =>
   names.length ? names.map((n) => `--${n}`).join(', ') : '(no arguments)'
+
+// What an option the tool does not declare is told: the nearest ones it does.
+let stranger = (flag: string, tool: Grammar): string => {
+  let props = ((tool.inputSchema ?? {}) as Schema).properties ?? {}
+  let near = nearest(flag.replace(/^-+/, ''), Object.keys(props))
+  return `${flag} is not an option of ${commandOf(tool)}.` +
+    (near.length
+      ? ` Did you mean ${listed(near)}?`
+      : ` It takes ${listed(Object.keys(props))}.`)
+}
 
 let restOf = (tool: Grammar): string | undefined => {
   let last = tool.positional?.at(-1)
@@ -426,11 +437,7 @@ export let scanned = (
         continue
       }
       if (!p) {
-        throw new Usage(
-          `Unknown option: ${flag} — ${commandOf(tool)} takes ${
-            listed(Object.keys(props))
-          }`,
-        )
+        throw new Usage(stranger(flag, tool))
       }
       if (eq > 0) {
         put(name, word.slice(eq + 1))
@@ -465,11 +472,7 @@ export let scanned = (
     // `id=T-5` names an option this tool does not have; taken as the task
     // it would run on the wrong thing, or on nothing. `--` passes it as is.
     if (!literal && at < positional.length && /^[a-z_]\w*=/i.test(word)) {
-      throw new Usage(
-        `Unknown option: ${word.slice(0, eq)} — ${commandOf(tool)} takes ${
-          listed(Object.keys(props))
-        }`,
-      )
+      throw new Usage(stranger(word.slice(0, eq), tool))
     }
     if (at < positional.length) put(positional[at++], word)
     else if (rest && !given.has(rest)) put(rest, word)

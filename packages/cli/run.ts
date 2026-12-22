@@ -32,6 +32,7 @@ import type { Tool, ToolId } from '@yaks/graph'
 import { argsFor, commandFor, type Grammar, type Reads, Usage } from './args.ts'
 import { lineOf, safe, sketch, toolHelp, wrap } from './show.ts'
 import { commandOf, titleOf } from './tool.ts'
+import { nearest } from './nearest.ts'
 import { timed } from '@yaks/api/timing'
 import { doorUrl, type Rpc, rpc, Unauthorized } from './rpc.ts'
 import { configPath } from './config.ts'
@@ -346,6 +347,55 @@ export let nounUsage = (
   ].join('\n')
 }
 
+// A first word nothing answers to: the nearest nouns, single-word commands
+// and flat names, and where every command is listed.
+let noCommand = (
+  word: string,
+  tools: readonly Grammar[],
+  program = 'yak',
+): string => {
+  let near = nearest(
+    word,
+    tools.map((t) => t.noun && t.verb ? t.noun : commandOf(t)),
+  )
+  return [
+    `no command called ${word}.`,
+    ...(near.length ? [`Did you mean: ${near.join(', ')}?`] : []),
+    `\`${program}\` lists every command.`,
+  ].join('\n')
+}
+
+// A noun's second word that is none of its verbs: the nearest of them, then
+// the noun's table.
+let noVerb = (
+  noun: string,
+  word: string,
+  tools: readonly Grammar[],
+  page: string,
+): string => {
+  let near = nearest(
+    word,
+    tools.flatMap((t) => t.noun == noun && t.verb ? [t.verb] : []),
+  )
+  return `${noun} has no verb called ${word}.` +
+    (near.length ? ` Did you mean: ${near.join(', ')}?` : '') + `\n\n${page}`
+}
+
+// A command line its command refused: the error, the line to type, and where
+// every option is shown. Not the whole page.
+let refusal = (message: string, t: Command, opts: Opts): string => {
+  let program = opts.name ?? 'yak'
+  let reserved = (opts.globalFlags ?? []).filter((n) =>
+    !t.globals?.includes(n as GlobalFlag)
+  )
+  return [
+    `${program}: ${message}`,
+    '',
+    `Usage: ${program} ${lineOf(t, [], reserved)}`.trimEnd(),
+    `\`${program} ${commandOf(t)} --help\` shows every option`,
+  ].join('\n')
+}
+
 /** The flags a program keeps for itself, lifted off the command line before a
  * command ever sees it. `host` and `config` are what the command line gave and
  * nothing else — where a command runs when it gives neither is
@@ -624,8 +674,11 @@ export let cli = async (
     let found = commandFor(tools, rest)
     let again: (() => Promise<typeof found>) | undefined
     if (!found) ({ found, again } = await lookup(fetched))
+    // Asked only for a line nothing matched: a list that costs a round trip
+    // is not fetched for a command already in hand.
+    let known: Command[] = found ? [] : await c.all()
     let page = !found
-      ? nounUsage(await c.all(), rest[0], {
+      ? nounUsage(known, rest[0], {
         columns: c.tty?.columns,
         name: opts.name,
       })
@@ -659,6 +712,7 @@ export let cli = async (
           )
         }
         ;({ found, again } = theirs)
+        known = [...known, ...theirs.list]
         page = !found
           ? nounUsage([...tools, ...theirs.list], rest[0], {
             columns: c.tty?.columns,
@@ -678,17 +732,12 @@ export let cli = async (
       // lifted off) asks what that word can do, and the answer is its verbs.
       if (page) {
         if (rest.length > 1) {
-          throw new Usage(`Unknown command: ${rest[1]}\n\n${page}`)
+          throw new Usage(noVerb(rest[0], rest[1], known, page))
         }
         out(page)
         return 0
       }
-      let where = onward && opts.more
-        ? `neither ${config} nor ${host} has anything`
-        : `${config ?? host} has nothing`
-      throw new Usage(
-        `${where} called ${rest[0]} — try \`${opts.name ?? 'yak'} help\``,
-      )
+      throw new Usage(noCommand(rest[0], known, opts.name))
     }
     if (help) {
       out(helpFor(found.verb, opts))
@@ -716,9 +765,7 @@ export let cli = async (
       )
     } catch (e) {
       if (!(e instanceof Usage)) throw e
-      note(
-        `${opts.name ?? 'yak'}: ${e.message}\n\n${helpFor(found.verb, opts)}`,
-      )
+      note(refusal(e.message, found.verb, opts))
       return 2
     }
   } catch (e) {
@@ -757,11 +804,13 @@ export let helpTool = (opts: Opts = {}): Command => ({
     }
     // `yak help graph` is the same question `yak graph` asks: the verbs that
     // word holds.
-    let page = nounUsage(await c.all(), words[0], {
+    let all = await c.all()
+    let page = nounUsage(all, words[0], {
       columns: c.tty?.columns,
       name: opts.name,
     })
-    if (!page) throw new Usage(`nothing here is called ${words[0]}`)
+    if (!page) throw new Usage(noCommand(words[0], all, opts.name))
+    if (words.length > 1) throw new Usage(noVerb(words[0], words[1], all, page))
     c.out(page)
     return 0
   },
