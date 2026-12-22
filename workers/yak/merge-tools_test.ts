@@ -1,8 +1,16 @@
 // store_merge (merge-tools.ts, D-515): an owner folds a trashed app's rows and
 // uploads into another app of the space, first as a plan and then for real.
-import { cleanup, equal, ok, test, throws } from '@yaks/testing'
+import { cleanup, equal, ok, test, throws, until } from '@yaks/testing'
 import { shaOf } from './blob-key.ts'
-import { accepted, connector, fresh, seed, signIn, unique } from './probe.ts'
+import {
+  accepted,
+  connector,
+  fresh,
+  letters,
+  seed,
+  signIn,
+  unique,
+} from './probe.ts'
 
 let k = await fresh()
 cleanup(() => k.stop())
@@ -44,6 +52,23 @@ let stamp = (row: Record<string, unknown>) => {
   }
   return { at, by: typeof by == 'string' ? by : by.eid, via }
 }
+// A letter the source sent, settled before the source is retired.
+let reader = `${unique('reader')}@books.example`
+await owner.send('store_mail_send', {
+  space,
+  app: 'give',
+  to: reader,
+  subject: 'Your gift',
+  body: 'Thank you.',
+})
+let mailed = async (app: string) =>
+  JSON.parse(
+    await owner.tool('mail_list', { space, app, direction: 'sent' }),
+  ) as { delivered?: unknown; mail: Record<string, unknown> }[]
+let [sent] = await until(async () => {
+  let all = await mailed('give')
+  return all[0]?.delivered ? all : null
+}, { timeout: 30_000, poll: 100, label: 'the letter to leave' })
 let made = await saved('give')
 await owner.tool('app_delete', { space, app: 'give' })
 let trash = them.eids[`${space}/give`]
@@ -63,7 +88,7 @@ test('check answers the plan for a trashed source and writes nothing', async () 
       { space, from: trash, into: 'website', check: true },
       '.result[0].output.value | [.moves.doc, .moves.comment, .uploads.absent, .refused]',
     ),
-    [2, 1, [sha], []],
+    [3, 1, [sha], []],
   )
   equal(await titles(), [])
   equal((await k.at(host, `/website/api/blob/${sha}`)).status, 404)
@@ -81,6 +106,10 @@ test('a merge carries rows and uploads under their own ids and verifies them', a
     equal(row.doc, was.doc)
     equal(stamp(row), stamp(was))
   }
+  // The sent letter keeps the address it left from, and does not leave again.
+  let [letter] = await mailed('website')
+  equal(letter.mail, sent.mail)
+  equal(letters(k, reader).length, 1)
   // The bare address forwards to the target's own representation of it.
   let headers = { cookie: them.cookie }
   let bare = await k.at(host, `/website/api/blob/${sha}`, { headers })

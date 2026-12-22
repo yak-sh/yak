@@ -51,6 +51,7 @@ let WRITES: CreateTable = {
     { name: 'generation', type: 'integer' },
     { name: 'audit', type: 'integer', notNull: true, default: lit(0) },
     { name: 'status', type: 'integer' },
+    { name: 'search', type: 'text' },
   ],
 }
 
@@ -164,6 +165,7 @@ let kept = (r: Record<string, unknown>) => ({
   seq: Number(r.seq),
   headers: String(r.headers),
   body: String(r.body),
+  ...r.search ? { search: String(r.search) } : {},
 })
 
 /** The write log of `db`'s connection.
@@ -217,7 +219,7 @@ let bound = (db: Driver): WriteLog => {
   let next = (seq = 0) => {
     if (idle.has(of)) return null
     let [row] = db.query(select({
-      cols: [col('seq'), col('headers'), col('body')],
+      cols: [col('seq'), col('headers'), col('body'), col('search')],
       from: table(LOG),
       where: and(PENDING, gt(col('seq'), val(seq))),
       order: [col('seq')],
@@ -267,6 +269,7 @@ let bound = (db: Driver): WriteLog => {
           'body',
           KEY,
           'generation',
+          'search',
           ...answer ? ['state', 'answer', 'status'] : [],
         ],
         rows: [[
@@ -275,6 +278,7 @@ let bound = (db: Driver): WriteLog => {
           val(row.body),
           val(row.key),
           lit(1),
+          val(row.search || null),
           ...answer ? [lit('applied'), val(answer.answer), lit(200)] : [],
         ]],
         returning: placed ? [col('seq')] : undefined,
@@ -367,7 +371,7 @@ let bound = (db: Driver): WriteLog => {
     },
     kept: (seq) => {
       let [row] = db.query(select({
-        cols: [col('seq'), col('headers'), col('body')],
+        cols: [col('seq'), col('headers'), col('body'), col('search')],
         from: table(LOG),
         where: and(at(seq), REVIEWABLE),
         limit: lit(1),
@@ -465,7 +469,13 @@ let bound = (db: Driver): WriteLog => {
     unanswered: () =>
       [PENDING, RUNNING, FAILED].flatMap((where) =>
         db.query(select({
-          cols: [col('seq'), col('headers'), col('body'), col('tries')],
+          cols: [
+            col('seq'),
+            col('headers'),
+            col('body'),
+            col('search'),
+            col('tries'),
+          ],
           from: table(LOG),
           where,
         }))

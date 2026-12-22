@@ -68,6 +68,8 @@ let refusals = (s: Survey) =>
             ? `the target does not declare ${r.words.join(', ')}`
             : r.why == 'differs'
             ? `the target holds other values of ${r.words.join(', ')}`
+            : r.why == 'unsent'
+            ? 'it is still waiting to be sent'
             : 'the target deleted it'
         })`
       )) + '.'

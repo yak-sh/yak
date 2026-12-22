@@ -7,7 +7,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { open } from '@yaks/sqlite/db'
-import { IDEMPOTENCY, keep, rekey } from './log.ts'
+import { IDEMPOTENCY, keep, rekey, replayed } from './log.ts'
 import { type Door, door } from './receipts.ts'
 
 let vocab = loadVocab({
@@ -141,4 +141,21 @@ test('a key kept as its sender said it is named by its writer, and its resend is
     rekey(h.db, () => null),
   ], [1, 0])
   equal(await told(await h.write('a', 'k')), [202, seq])
+})
+
+test('a kept write is replayed with the options it was sent with', () => {
+  let { db } = host()
+  let url = 'http://store/apply?stamp=0'
+  keep(db, new Request(url, { method: 'POST', body: '[]' }), '[]')
+  equal(replayed(db.next()!).url, url)
+})
+
+test('a log kept before writes held their options still replays', () => {
+  let db = open(':memory:')
+  let log = writeLog(db)
+  log.raise()
+  db.query({ t: 'alter table', table: 'yak_writes', drop: 'search' })
+  log.raise()
+  keep(log, new Request('http://store/apply', { method: 'POST' }), '[]')
+  equal(replayed(log.next()!).url, 'http://store/apply')
 })

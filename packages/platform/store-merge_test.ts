@@ -1,4 +1,5 @@
 import { alive, type Bundle, graph } from '@yaks/graph'
+import { mailDoc } from '@yaks/mail'
 import { ram } from '@yaks/ram'
 import { equal, test } from '@yaks/testing'
 import { loadVocab, metaDoc, pick } from '@yaks/vocab'
@@ -62,6 +63,26 @@ test('an eid the target deleted is refused', () => {
   let held = [{ entity: { eid: 'n1' }, tombstone: {} }]
   let out = plan(vocab, held)({ rows: [note('n1', 'ours')] })
   equal(out.refused, [{ eid: 'n1', why: 'deleted', words: [] }])
+})
+
+test('a letter still waiting to be sent is refused, and a settled one moves', () => {
+  let mailed = loadVocab([metaDoc, kernelDoc, mailDoc])
+  let letter = (eid: string, more: Partial<Bundle> = {}): Bundle => ({
+    entity: { eid },
+    mail: { from: 'give@yaks.app' },
+    deliver: { to: 'ann' },
+    ...more,
+  })
+  let at = '2026-01-02T03:04:05.000Z'
+  let rows = [
+    letter('waiting'),
+    letter('sent', { delivered: { at } }),
+    letter('bounced', { bounced: { at, reason: 'no such box' } }),
+    letter('draft', { deliver: { to: 'ann', withdrawn: at } }),
+  ]
+  let out = plan(mailed, [])({ rows })
+  equal(out.refused, [{ eid: 'waiting', why: 'unsent', words: ['deliver'] }])
+  equal(out.write, rows.slice(1))
 })
 
 test('a row the target holds equal is skipped', () => {

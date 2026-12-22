@@ -10,8 +10,14 @@ export let DURABLE = 'outbox:'
  * what tells a key kept as its sender said it from a named one. */
 export let RECEIPT = 'receipt:'
 
-/** One kept write. */
-export type Kept = { seq: number; headers: string; body: string }
+/** One kept write. `search` is its address's query, the options it was sent
+ * with (`?stamp=0`), where it had any. */
+export type Kept = {
+  seq: number
+  headers: string
+  body: string
+  search?: string
+}
 
 /** A kept write as a list shows it: its body, key and answer only when one is
  * asked for by its place. */
@@ -55,6 +61,8 @@ export type Added = {
   headers: string
   body: string
   key: string | null
+  /** its address's query ({@link Kept}) */
+  search?: string
   applied?: { answer: string | null }
 }
 

@@ -3860,7 +3860,9 @@ export class Store extends Durable {
    * letter the kernel writes is left alone unless it asks to leave: an arrival
    * (T-33687) keeps the sender's own `from`, out on the web, and the receipt
    * the platform files beside a sale (sell.ts) leaves from the app like any
-   * other letter.
+   * other letter. A batch written as it is (`stamp: false`: a store merge, a
+   * row back from the trash) carries letters stamped when they were first
+   * written, and they keep that sender and connection.
    *
    * Who may ask for one to leave is `FLOORS` below, not this plugin.
    */
@@ -3886,7 +3888,13 @@ export class Store extends Durable {
     // The selected transport and its address are stamped on the letter
     // before it is queued. Gmail uses its primary address. A reply through
     // the platform's mail transport can use a custom domain the app holds.
-    let replying = async (bundles: Bundle[], tx: Tx): Promise<Bundle[]> => {
+    let replying = async (
+      bundles: Bundle[],
+      tx: Tx,
+      _err?: unknown,
+      context?: HookContext,
+    ): Promise<Bundle[]> => {
+      if (context?.stamp === false) return bundles
       let own = this.#get('mail') ?? '',
         app = this.#get('app'),
         space = this.#get('space')
@@ -3957,8 +3965,12 @@ export class Store extends Durable {
       // only admits a batch may run it.
       admission: () => true,
       hooks: {
-        normalize: (bundles) =>
-          bundles.map((b) => this.#kernelling && !b[DELIVER] ? b : letter(b)),
+        normalize: (bundles, _tx, _err, context) =>
+          context?.stamp === false
+            ? bundles
+            : bundles.map((b) =>
+              this.#kernelling && !b[DELIVER] ? b : letter(b)
+            ),
         prepare: hook([MAIL, DELIVER], replying),
       },
     }

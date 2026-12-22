@@ -14,6 +14,9 @@
 // a word the target does not declare is refused whole too, because part of a
 // row is a different row.
 //
+// A letter or text still waiting to be sent is refused too: the target would
+// send it, from its own address, and so might the source.
+//
 // The platform's own rows in a store (./listing.ts `STORAGE`, `PLATFORM`) and
 // the components a store's plugins keep for themselves never move: the target
 // has and makes its own.
@@ -24,6 +27,8 @@
 import { same } from '@yaks/fp'
 import { type Bundle, type Comp, comps, dead, type Graph } from '@yaks/graph'
 import { copied, type Objects } from '@yaks/blob'
+import { DELIVER } from '@yaks/mail'
+import { unclaimed } from '@yaks/mail/delivery'
 import { line } from '@yaks/query'
 import { byEid, directoryEach } from './directory-pages.ts'
 import { PLATFORM, STORAGE } from './listing.ts'
@@ -32,10 +37,11 @@ import type { Vocab } from '@yaks/vocab'
 
 /** A row that cannot move: `undeclared` names the words the target does not
  * declare, `differs` the components it holds with other values, and `deleted`
- * an eid the target has deleted. */
+ * an eid the target has deleted, and `unsent` a letter or text still waiting
+ * to be sent. */
 export type Refusal = {
   eid: string
-  why: 'undeclared' | 'differs' | 'deleted'
+  why: 'undeclared' | 'differs' | 'deleted' | 'unsent'
   words: string[]
 }
 
@@ -130,6 +136,9 @@ let judge =
       return { eid, why: 'differs', words: differs.map(([name]) => name) }
     }
     let missing = sent.filter(([name]) => !has(name))
+    if (unclaimed(row) && missing.some(([name]) => name == DELIVER)) {
+      return { eid, why: 'unsent', words: [DELIVER] }
+    }
     return missing.length
       ? { entity: { eid }, ...Object.fromEntries(missing) }
       : null

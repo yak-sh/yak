@@ -576,6 +576,7 @@ type Run = {
   transaction?: object
   admission: boolean
   trusted?: boolean
+  stamp?: boolean
   expiring?: boolean
   tracing?: Context
   parent: () => string | undefined
@@ -945,6 +946,7 @@ export let graph = (opts: Options): Graph => {
               parent: run.parent(),
               admission: run.admission,
               trusted: run.trusted,
+              stamp: run.stamp,
               expiring: run.expiring,
             }),
           plugin,
@@ -955,6 +957,7 @@ export let graph = (opts: Options): Graph => {
           transaction: run.transaction,
           admission: run.admission,
           trusted: run.trusted,
+          stamp: run.stamp,
           expiring: run.expiring,
         })
       out = after(out, (b) => run.actors(b, tx))
@@ -1099,6 +1102,7 @@ export let graph = (opts: Options): Graph => {
     let run: Run = {
       admission,
       trusted: o.trusted,
+      stamp: o.stamp,
       expiring: o.expiring,
       tracing,
       parent: () => current,
@@ -1366,6 +1370,7 @@ export let graph = (opts: Options): Graph => {
             let tracker = p.track!(tx, (eid) => snap.got.get(eid), {
               graph: g,
               trusted: o.trusted,
+              stamp: o.stamp,
               admission: checking,
               bundles,
             })

@@ -342,8 +342,9 @@ of committing; it returns the proposed patches, runs audit hooks, and skips
 effects. Trusted server code may correct metadata with
 `apply(bundles, { trusted: true, stamp: false })`: core provenance and mark
 rules are skipped, preserving stored timestamps and attribution, while plugin
-rules and hooks, validation, journaling and effects still run. Disabling
-stamping is refused without `trusted: true`.
+rules and hooks, validation, journaling and effects still run. A hook reads
+`context.stamp === false` there, so one that stamps values of its own keeps the
+ones the rows carry. Disabling stamping is refused without `trusted: true`.
 `apply(bundles, { trusted: true, expiring: true })` removes values whose life
 ended (an [`expire`](../vocab/README.md#expiration) declaration) and tells
 plugin hooks so, letting a plugin that holds a copy of one release it.

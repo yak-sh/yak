@@ -897,7 +897,8 @@ how many uploads and bytes copy, and what stays pointed at the source: monthly
 gift subscriptions, wakes still due, its mail address and its connections. A row
 cannot move when it names a component or property `into` does not declare (add
 it to `into`'s `vocab.json` and deploy), when `into` already holds that eid with
-other values, or when `into` deleted it.
+other values, when `into` deleted it, or when it is a letter or text still
+waiting to be sent, which `into` would send again.
 
 Without `check`, each row is written under its own eid, with its `created` and
 `updated` stamps, so references between rows, edges, and platform-written rows

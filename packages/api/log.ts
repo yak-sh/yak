@@ -195,6 +195,7 @@ export let keep = (
     headers: JSON.stringify([...req.headers]),
     body,
     key: req.headers.get(IDEMPOTENCY),
+    search: new URL(req.url).search,
   }, true)
 }
 
@@ -441,12 +442,12 @@ export let landed = (
   })
 }
 
-/** The request a kept write was, to send `at` its door again (a Store's
- * `/apply` unless said): a binary one's envelope as it came, which its
- * apply door decodes ({@link decoded}). */
+/** The request a kept write was, with the options it was sent with, to send
+ * `at` its door again (a Store's `/apply` unless said): a binary one's
+ * envelope as it came, which its apply door decodes ({@link decoded}). */
 export let replayed = (k: Kept, at = 'http://store/apply'): Request => {
   let headers = new Headers(JSON.parse(k.headers))
-  return new Request(at, {
+  return new Request(at + (k.search ?? ''), {
     method: 'POST',
     headers,
     body: opened(headers, k.body),

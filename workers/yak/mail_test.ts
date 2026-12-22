@@ -374,6 +374,44 @@ test("the platform's receipt leaves from the app's own address", async () => {
   assertEquals(mail.sent[0]?.from, 'ada.cookbook@yaks.app')
 })
 
+// A store merge writes another app's rows as they are (merge-tools.ts): a
+// letter that already left keeps the address and connection it left by, and
+// is not sent again.
+test('a letter written as it is keeps its sender and is not sent again', async () => {
+  let { store, mail } = await cookbook()
+  let kernel: Vouch = { person: APP, role: 'editor', kernel: true }
+  let [ana, note] = letter()
+  let envelope = {
+    from: 'ada.give@yaks.app',
+    connection: SPACE,
+    to: 'ana@example.com',
+    message_id: 'm9@yaks.app',
+  }
+  let carried = {
+    ...note,
+    mail: envelope,
+    delivered: { at: '2026-01-02T03:04:05.000Z' },
+  }
+  assertEquals(
+    (await post(store, '/apply?stamp=0', [ana, carried], kernel)).status,
+    200,
+  )
+  let kept = async () => {
+    let row = (await read(store, NOTE)).mail as Record<string, unknown>
+    return Object.fromEntries(
+      Object.keys(envelope).map((name) => [name, row[name]]),
+    )
+  }
+  assertEquals(await kept(), envelope)
+  // A letter written after it has left by the time the first would have.
+  let later = crypto.randomUUID()
+  let next = { ...note, entity: { eid: later } }
+  assertEquals((await post(store, '/apply', [next], owner)).status, 200)
+  await settled(store, later)
+  assertEquals(mail.sent.length, 1)
+  assertEquals(await kept(), envelope)
+})
+
 test("a member's letter leaves from the app's own address", async () => {
   let { store, mail } = await cookbook()
   assertEquals((await post(store, '/apply', letter(), owner)).status, 200)

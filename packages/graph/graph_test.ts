@@ -546,6 +546,21 @@ await graphTests(async ({ test, store, adapter }) => {
     assertEquals(out[0].updated, undefined)
   })
 
+  test('a hook is told when its batch is written as it is', async () => {
+    let told: unknown[] = []
+    let one = await g([{
+      name: 'watcher',
+      hooks: {
+        normalize: (b, _tx, _err, context) => (told.push(context?.stamp), b),
+        prepare: (b, _tx, _err, context) => (told.push(context?.stamp), b),
+      },
+    }])
+    let bundles = [{ entity: { eid: 'b1' }, doc: { title: 'Dune' } }]
+    await answer(one.apply(bundles, { trusted: true, stamp: false }))
+    await answer(one.apply(bundles))
+    assertEquals(told, [false, false, undefined, undefined])
+  })
+
   test('unstamped corrections require trust and still validate and guard writes', async () => {
     let one = await g()
     let bundles = [{ entity: { eid: 'b1' }, doc: { title: 'Dune' } }]

@@ -120,6 +120,9 @@ export type HookContext = {
   now?: () => string
   /** An internal server capability, never accepted from incoming bundles. */
   trusted?: boolean
+  /** False where the batch is written as it is (`ApplyOpts.stamp`): a hook
+   * that stamps values of its own keeps the ones the rows carry. */
+  stamp?: boolean
   /** The batch removes expired values (`ApplyOpts.expiring`): a plugin
    * holding a copy of a removed value lets it go. */
   expiring?: boolean
