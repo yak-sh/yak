@@ -11,19 +11,20 @@ export { formatting } from './format.ts'
 // Git's own, so whoever ran it can see exactly what happened. Git exit codes
 // decide every branch in the control flow; Git's prose is diagnostics only.
 //
-// One invocation does at most one thing:
+// One invocation lands the branch, or says why the caller has to look first:
 //   - Fast-forward the current branch into the base. This succeeds exactly
 //     when the base is still an ancestor of the branch — the common case, and
 //     the whole job when it works. If the base has an upstream (config `@{u}`,
 //     nothing configured anywhere else), the branch is pushed to it first.
 //   - If the base moved (it is no longer an ancestor), or its upstream moved
 //     (the push was refused and a fetch shows commits the branch lacks, which
-//     the base then catches up to), the fast-forward is refused: rebase
-//     the branch onto the base and return without merging, printing what
-//     happened, a `git diff --stat` of what the base pulled in (so the caller
-//     can judge whether re-running its tests matters — docs-only versus code
-//     it touches), and, on a rebase conflict, Git's conflict output verbatim. The caller re-runs its tests if needed and lands again, which
-//     then fast-forwards cleanly.
+//     the base then catches up to), rebase the branch onto the base and print
+//     a `git diff --stat` of what the base pulled in. When the rebase is clean
+//     and none of those files is one the branch changes, go on to the
+//     fast-forward: the base's own CI covers the combination.
+//   - Otherwise return without merging: a file both sides changed is named, for
+//     the caller to re-run its tests and land again, and a conflict leaves the
+//     rebase in progress with Git's output verbatim.
 //
 // A landing is also guarded: before the fast-forward, land refuses a branch
 // whose files carry content no commit on it wrote — the rebase artifact that
@@ -31,7 +32,7 @@ export { formatting } from './format.ts'
 // whose rewind is deliberate.
 //
 // The `--ff-only` merge is the compare-and-swap that serializes concurrent
-// landers: a lander whose base moved is refused, rebases, and comes back.
+// landers: a lander whose base moved is refused, rebases, and tries again.
 // Everything land writes in the shared checkout (its index, its files, the
 // base) happens under that checkout's land lock ({@link hold}), held
 // exclusively, so two landers never take its index at once and a reader that
@@ -48,7 +49,7 @@ export { formatting } from './format.ts'
 // only path that writes the base or pushes it.
 //
 // Running a test suite is the caller's job, not this operation's — before
-// landing, and again after a rebase if the incoming diff could affect it. Land
+// landing, and again when a rebase changed a file the branch changes. Land
 // neither runs tests nor knows of any. It runs `git` as a subprocess, so like
 // ./host.ts it is kept out of this package's portable entry point (./mod.ts).
 import { backoff, type Clock, sleep } from '@yaks/fp'
@@ -169,9 +170,9 @@ export let commits = (log: string): Commit[] =>
  * left behind. */
 export type Landed = { landed: string; root: string; commits: Commit[] }
 
-/** Diverged means the base moved: the branch has been rebased and is waiting,
- * and `conflict` reports whether that rebase is sitting unresolved for the
- * caller to finish before landing again. */
+/** Diverged means the base moved in a way the caller should look at: the branch
+ * has been rebased and is waiting, and `conflict` reports whether that rebase
+ * is sitting unresolved for the caller to finish before landing again. */
 export type Diverged = { diverged: true; conflict: boolean }
 
 export type Outcome = Landed | Diverged
@@ -399,9 +400,13 @@ export let named = (raw: string): string[] =>
 export let manifest = (path: string): boolean =>
   /(^|\/)package\.json$/.test(path) || path == 'pnpm-workspace.yaml'
 
-/** Land the branch you are standing on: fast-forward it into the base, or
- * rebase onto a base that moved and return, for the caller to re-run its tests
- * and land again. */
+// How many times one landing rebases onto a base that keeps moving.
+let rounds = 5
+
+/** Land the branch you are standing on: fast-forward it into the base, first
+ * rebasing onto a base that moved. A rebase that conflicts, or that pulls in a
+ * file the branch also changes, returns instead, for the caller to resolve or
+ * test and land again. */
 export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   let command = ops.run ?? run
   let write = ops.write ?? defaultWrite
@@ -484,7 +489,7 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
   }
   let gitdir = must('find the shared checkout', common)
 
-  // Ancestry decides which of the two things this invocation does, and it is
+  // Ancestry decides between the fast-forward and the rebase, and it is
   // asked before the merge because the guard's refusal has to come before the
   // merge too: once the base has fast-forwarded, the bad content has landed.
   let ancestry = async () => {
@@ -499,7 +504,9 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     return r.code
   }
 
-  if (await ancestry() == 0) {
+  // Fast-forward the branch into the base; nothing when the base moved.
+  let forward = async (): Promise<Landed | undefined> => {
+    if (await ancestry()) return
     // The base has not moved: the branch is rebased onto it (or never left it),
     // so `base...HEAD` is the landing diff and the guard can read it.
     let found = await reverts(read, base)
@@ -623,30 +630,59 @@ export let land = async (ops: LandOps = {}): Promise<Outcome> => {
     }
   }
 
-  // The base moved; rebase onto it and return, for the caller to re-run its
-  // tests and land again. The guard runs on that second landing, once the
-  // rebase is finished.
-
-  write(`land: ${base} moved — rebasing ${branch} onto it, not merging.`)
-  write(`land: changes pulled in from ${base}:`)
-  // Three dots: from where the branch forked to the base.
-  await git(tree, ['diff', '--stat', `${branch}...${base}`])
-  let rebased = await git(tree, ['rebase', base])
-  if (rebased.code) {
-    // The rebase is left in progress on purpose: the caller resolves the
-    // conflict, runs `git rebase --continue`, then lands again. Git printed
-    // the conflict above; this only names the next step.
-    write(
-      'land: rebase hit conflicts — resolve them, `git rebase --continue`, ' +
-        'then land again.',
-      true,
-    )
-    return { diverged: true, conflict: true }
+  // Rebase onto a base that moved, and answer which files both sides changed;
+  // nothing when it conflicts. The guard runs on the landing that follows.
+  let pull = async (): Promise<string[] | undefined> => {
+    // The branch's own commits, without copies of ones the base holds: a replay
+    // of unpublished base commits leaves the old copies on the branch.
+    let [ours, theirs] = await Promise.all([
+      read([
+        'log',
+        '--cherry-pick',
+        '--right-only',
+        '--format=',
+        '--name-only',
+        '--no-renames',
+        `${base}...${branch}`,
+      ]),
+      read(['diff', '--name-only', '--no-renames', `${branch}...${base}`]),
+    ])
+    write(`land: ${base} moved — rebasing ${branch} onto it.`)
+    write(`land: changes pulled in from ${base}:`)
+    await git(tree, ['diff', '--stat', `${branch}...${base}`])
+    if ((await git(tree, ['rebase', base])).code) return
+    let mine = new Set(lines(ours))
+    return lines(theirs).filter((file) => mine.has(file))
   }
-  write(
-    'land: rebased cleanly. Run affected tests if the diff above reaches them, then ' +
-      'land again.',
-  )
+
+  for (let round = 0; round < rounds; round++) {
+    let landed = await forward()
+    if (landed) return landed
+    let shared = await pull()
+    if (!shared) {
+      // The rebase is left in progress on purpose: the caller resolves the
+      // conflict, runs `git rebase --continue`, then lands again. Git printed
+      // the conflict above; this only names the next step.
+      write(
+        'land: rebase hit conflicts — resolve them, `git rebase --continue`, ' +
+          'then land again.',
+        true,
+      )
+      return { diverged: true, conflict: true }
+    }
+    if (shared.length) {
+      write(
+        `land: rebased cleanly, not merged: ${base} also changed ${
+          shared.join(', ')
+        }. Run the tests they affect, then land again.`,
+      )
+      return { diverged: true, conflict: false }
+    }
+    write(
+      'land: rebased cleanly, and no file above is one this branch changes.',
+    )
+  }
+  write(`land: ${base} moved during all ${rounds} tries — land again.`)
   return { diverged: true, conflict: false }
 }
 

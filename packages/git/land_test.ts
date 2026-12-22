@@ -13,7 +13,6 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
   let locks: string[] = []
   let reports: { error: string; tags?: Record<string, string> }[] = []
   let waits: number[] = []
-  let moved = false
   let values: Record<string, Answer | Answer[]> = {
     'rev-parse --show-toplevel': { out: '/work' },
     'symbolic-ref -q --short HEAD': { out: 'work' },
@@ -32,8 +31,6 @@ let fixture = (answers: Record<string, Answer | Answer[]> = {}) => {
     let value = Array.isArray(given)
       ? given.length > 1 ? given.shift()! : given[0]
       : given
-    if (args[0] == 'merge' && value.code) moved = true
-    if (args[0] == 'merge-base' && moved && values.raced) value = { code: 1 }
     let code = value.code ?? 0
     return Promise.resolve({ out: '', err: '', ...value, code, ok: code == 0 })
   }
@@ -231,26 +228,67 @@ for (
   })
 }
 
-for (let conflict of [false, true]) {
-  test(`a moved base rebases and returns${conflict ? ' its conflict' : ''} without merging`, async () => {
-    let f = fixture({
-      'merge-base --is-ancestor main work': { code: 1 },
-      'diff --stat work...main': { out: ' rival.txt | 1 +\n' },
-      'rebase main': {
-        code: conflict ? 1 : 0,
-        err: conflict ? 'CONFLICT in rival.txt' : '',
-      },
-    })
-    assertEquals(await f.invoke(), { diverged: true, conflict })
-    assert(f.said.join('\n').includes(' rival.txt | 1 +'))
-    if (conflict) assert(f.said.join('\n').includes('CONFLICT in rival.txt'))
-    assert(!f.calls.some((c) => ['merge', 'push'].includes(c.args[0])))
-  })
+let apart = {
+  'log --cherry-pick --right-only --format= --name-only --no-renames main...work':
+    { out: 'mine.txt\n' },
+  'diff --name-only --no-renames work...main': { out: 'rival.txt\n' },
+  'diff --stat work...main': { out: ' rival.txt | 1 +\n' },
 }
+let landed = { landed: 'sha', root: '/repo', commits: [] }
 
-test('a rival landing after the ancestry read causes a rebase', async () => {
-  let f = fixture({ 'merge --ff-only work': { code: 1 }, raced: {} })
+test('a moved base that changed other files rebases and lands in one call', async () => {
+  let f = fixture({
+    ...apart,
+    'merge-base --is-ancestor main work': [{ code: 1 }, {}],
+  })
+  assertEquals(await f.invoke(), landed)
+  let at = f.commands()
+  assert(at.indexOf('rebase main') < at.indexOf('merge --ff-only work'))
+  assert(f.said.join('\n').includes(' rival.txt | 1 +'))
+})
+
+test('a moved base that changed a file the branch changes rebases and returns, naming it', async () => {
+  let f = fixture({
+    ...apart,
+    'diff --name-only --no-renames work...main': {
+      out: 'rival.txt\nmine.txt\n',
+    },
+    'merge-base --is-ancestor main work': [{ code: 1 }, {}],
+  })
   assertEquals(await f.invoke(), { diverged: true, conflict: false })
+  assert(f.commands().includes('rebase main'))
+  assert(f.said.join('\n').includes('also changed mine.txt.'))
+  assert(!f.calls.some((c) => ['merge', 'push'].includes(c.args[0])))
+})
+
+test('a conflicting rebase returns its conflict without merging', async () => {
+  let f = fixture({
+    ...apart,
+    'merge-base --is-ancestor main work': { code: 1 },
+    'rebase main': { code: 1, err: 'CONFLICT in rival.txt' },
+  })
+  assertEquals(await f.invoke(), { diverged: true, conflict: true })
+  assert(f.said.join('\n').includes('CONFLICT in rival.txt'))
+  assert(!f.calls.some((c) => ['merge', 'push'].includes(c.args[0])))
+})
+
+test('a base that never stops moving returns unmerged', async () => {
+  let f = fixture({
+    ...apart,
+    'merge-base --is-ancestor main work': { code: 1 },
+  })
+  assertEquals(await f.invoke(), { diverged: true, conflict: false })
+  assert(!f.calls.some((c) => ['merge', 'push'].includes(c.args[0])))
+})
+
+test('a rival landing after the ancestry read causes a rebase, then lands', async () => {
+  let f = fixture({
+    ...apart,
+    // Read before the landing, under its lock, and after the refused merge.
+    'merge-base --is-ancestor main work': [{}, {}, { code: 1 }, {}],
+    'merge --ff-only work': [{ code: 1 }, {}],
+  })
+  assertEquals(await f.invoke(), landed)
   assert(f.commands().includes('rebase main'))
 })
 
@@ -309,34 +347,42 @@ test('a push the remote declines lands nothing and refuses the caller with its w
   assertEquals(f.reports, [])
 })
 
-test('a push refused because the upstream moved brings the base up to it and rebases', async () => {
-  let f = refusal({ 'merge-base --is-ancestor up work': { code: 1 } })
-  assertEquals(await f.invoke(), { diverged: true, conflict: false })
+// The upstream moved once: the first push is refused, and the rebased branch
+// contains what the fetch found.
+let upstreamMoved = () => ({
+  'push --quiet origin work:main': [{ code: 1, err: refused }, {}],
+  'merge-base --is-ancestor up work': [{ code: 1 }, {}],
+})
+
+test('a push refused because the upstream moved brings the base up to it, rebases and lands', async () => {
+  let f = refusal(upstreamMoved())
+  assertEquals(await f.invoke(), landed)
   let at = f.commands()
   assert(at.indexOf('merge --ff-only up') < at.indexOf('release'))
   assert(at.indexOf('rebase main') > at.indexOf('release'))
-  assert(!at.includes('merge --ff-only work'))
+  assert(at.indexOf('merge --ff-only work') > at.indexOf('rebase main'))
+  assertEquals(pushes(f), 2)
   assertEquals(f.reports, [])
 })
 
 let split = (answers: Record<string, Answer | Answer[]> = {}) =>
   refusal({
-    'merge-base --is-ancestor up work': { code: 1 },
+    ...upstreamMoved(),
     'merge-base --is-ancestor main up': { code: 1 },
     ...answers,
   })
 
 let replay = '-c rebase.autoStash=false rebase --no-update-refs up'
 
-test('unpublished base commits follow the moved upstream under the lock before the caller rebases', async () => {
+test('unpublished base commits follow the moved upstream under the lock before the branch rebases and lands', async () => {
   let f = split()
-  assertEquals(await f.invoke(), { diverged: true, conflict: false })
+  assertEquals(await f.invoke(), landed)
   let at = f.commands()
   assert(at.indexOf('hold') < at.indexOf(replay))
   assert(at.indexOf(replay) < at.indexOf('release'))
   assert(at.indexOf('release') < at.indexOf('rebase main'))
   assert(f.calls.some((c) => c.cwd == '/repo' && c.args.join(' ') == replay))
-  assert(!at.includes('merge --ff-only work'))
+  assert(at.indexOf('rebase main') < at.indexOf('merge --ff-only work'))
   assertEquals(f.reports, [])
 })
 
@@ -366,7 +412,7 @@ test('catching up saves edits before replaying unpublished base commits', async 
   let f = split({
     [sharedStatus]: { out: ' M base.txt\0' },
   })
-  assertEquals(await f.invoke(), { diverged: true, conflict: false })
+  assertEquals(await f.invoke(), landed)
   let at = f.commands()
   assert(at.indexOf('hold') < at.indexOf(stash('up')))
   assert(at.indexOf(stash('up')) < at.indexOf(replay))
@@ -410,16 +456,16 @@ test('a push the remote keeps failing is tried four times, then reported once', 
   ])
 })
 
-test('a retried push that finds the upstream moved rebases onto it, reporting nothing', async () => {
+test('a retried push that finds the upstream moved rebases onto it and lands, reporting nothing', async () => {
   let f = refusal({
     'push --quiet origin work:main': [{ code: 1, err: failed }, {
       code: 1,
       err: ' ! [rejected] work -> main (fetch first)',
-    }],
-    'merge-base --is-ancestor up work': { code: 1 },
+    }, {}],
+    'merge-base --is-ancestor up work': [{ code: 1 }, {}],
   })
-  assertEquals(await f.invoke(), { diverged: true, conflict: false })
-  assertEquals(pushes(f), 2)
+  assertEquals(await f.invoke(), landed)
+  assertEquals(pushes(f), 3)
   assertEquals(f.reports, [])
 })
 

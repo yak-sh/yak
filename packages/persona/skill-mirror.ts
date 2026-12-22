@@ -462,8 +462,9 @@ let syncRepository = async (
       format,
       write: () => {},
     })
-    // These commits contain validated skill text only. A clean rebase does not
-    // require TS tests, but must validate the newly combined documents again.
+    // These commits contain validated skill text only. A clean rebase that
+    // returns combined two edits of one file: it needs no TS tests, but the
+    // combined documents must be validated again.
     if ('diverged' in outcome && !outcome.conflict) {
       let paths = (await git(tree, ['ls-files', '-z', '--', '.claude/skills']))
         .split('\0').filter(Boolean)

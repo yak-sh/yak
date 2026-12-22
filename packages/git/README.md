@@ -498,25 +498,28 @@ yak land --allow-revert=a.ts,b.ts   # …and accept those files' rewind
 
 Every coordinate comes from Git alone: the primary worktree is the shared
 checkout to merge into, and the branch that checkout has checked out is the
-base. One invocation does at most one of two things: fast-forward the branch
-into the base and push if the base has an upstream; or, if the base moved,
-rebase onto it and return without merging, printing the incorporated diff so the
-caller can rerun tests and land again. The `--ff-only` merge is the
-compare-and-swap that serializes concurrent landers. Everything landing writes
-in the shared checkout happens while it holds that checkout's `land.lock` (in
-its Git directory) exclusively, since Git refuses a second writer of the index
-rather than waiting for it; `hold(gitdir, exclusive)` takes the lock, and a
-reader that needs the checkout whole, such as the CLI's runtime snapshot, holds
-it shared. No test suite is run here, and this operation knows of none.
+base. Landing fast-forwards the branch into the base and pushes if the base has
+an upstream. If the base moved, it first rebases the branch onto it and prints
+the files that pulled in. When the rebase is clean and the branch changes none
+of those files, landing goes on in the same call. When both sides changed a
+file, it names the file and returns without merging, so the caller can rerun
+tests and land again; a conflict returns with the rebase left to resolve. The
+`--ff-only` merge is the compare-and-swap that serializes concurrent landers.
+Everything landing writes in the shared checkout happens while it holds that
+checkout's `land.lock` (in its Git directory) exclusively, since Git refuses a
+second writer of the index rather than waiting for it; `hold(gitdir, exclusive)`
+takes the lock, and a reader that needs the checkout whole, such as the CLI's
+runtime snapshot, holds it shared. No test suite is run here, and this operation
+knows of none.
 
 If publishing fails and the upstream has advanced, landing brings the base up to
 the fetched commit under the same lock. Unpublished base commits are rebased
-onto it, then the caller's branch rebases onto the base and returns for
-retesting. Before a fast-forward, Git checks whether the incoming files would
-overwrite local edits in the shared checkout. Landing saves the blocking staged,
-unstaged and untracked edits in a named Git stash and leaves unrelated paths in
-place. Replaying unpublished base commits saves all staged, unstaged and
-untracked edits first. The saved edits are available through `git stash list`. A
+onto it, then the caller's branch rebases onto the base as above. Before a
+fast-forward, Git checks whether the incoming files would overwrite local edits
+in the shared checkout. Landing saves the blocking staged, unstaged and
+untracked edits in a named Git stash and leaves unrelated paths in place.
+Replaying unpublished base commits saves all staged, unstaged and untracked
+edits first. The saved edits are available through `git stash list`. A
 conflicting replay is aborted before the lock is released, restoring the base
 and returning Git's conflict output to the caller.
 

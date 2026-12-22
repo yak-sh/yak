@@ -124,8 +124,8 @@ all. "Add a test" alone gets one that restates the code (M-39441).
 **The loop**: `session spawn` creates the session and claims the task, starts
 the CLI in a checkout of its own off main, and imports its transcript. The agent
 runs the affected tests, lands with `yak land` (check affected behavior again
-when land rebases onto newer work), closes the task and runs `yak restart` when
-it changed the server. The system puts its final report on the task, releases
+when land returns because newer work changed the same files), closes the task and
+runs `yak restart` when it changed the server. The system puts its final report on the task, releases
 the claim when it ends, and tells the spawning session through the delivery
 `yak session listen` reads. A run parked on a dependency keeps its claim. Landed
 worktrees are removed; dirty or unlanded work stays available. A task has one

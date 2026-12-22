@@ -202,7 +202,9 @@ about ten minutes in one runtime. A run expected to take a minute or more
 says so as it starts; stop it and run what your change reaches instead.
 Finish with the no-path
 command so dependency selection covers the change. There is no separate landing
-run or gate. When landing rebases onto new work, rerun it on that combination.
+run or gate. When landing rebases onto new work that changed none of your
+files, it lands in the same call and main's CI covers the combination. When it
+returns naming a file both sides changed, rerun the tests and land again.
 
 The dependency key comes from the module graph and recorded reads
 (packages/testing/deps.ts, choose.ts and reads.ts). A pass record is shared
