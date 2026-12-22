@@ -5062,6 +5062,12 @@ export let directoryRows = (rows: {
       (await inPages(line`.space&${sub(SPACE_ABOUT)}`)).map(spaceOf),
     meteredSpaces: async (): Promise<MeteredSpace[]> =>
       (await inPages(line`.space&${sub(SPACE_METER)}`)).map(meteredSpaceOf),
+    // The spaces whose plan follows a subscription and was written before a
+    // plan said when its period began (billing.ts `fill`, T-8704).
+    unfilled: async (): Promise<Space[]> =>
+      (await query(
+        line`.plan.subscription&!plan.from&.space&${sub(SPACE_ABOUT)}`,
+      )).map(spaceOf),
     // Every app of these spaces, a few spaces at a time, each read sought
     // by the apps' space. Paged in the number's order instead, a page of the
     // apps' hundreds of shapes read and sorted all 2,680 of them, every page
