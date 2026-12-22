@@ -19,6 +19,8 @@ import { opened, seal } from '@yaks/platform/token'
 import { cookieValue } from '@yaks/platform/cookie'
 import { fromOurs } from './page-report.ts'
 import { referred } from './arrival.ts'
+import { GIT_STORE } from '@yaks/platform/door'
+import { wake } from './used.ts'
 
 export { INSTALL as PATH, installAt as at } from '@yaks/platform/routes'
 
@@ -162,6 +164,9 @@ export let answer = async (req: Request, env: Env, dir: Directory) => {
     )
   }
   let person = who.person
+  // The copy's files are read from the Git store, whose cold start held an
+  // install 2 s (T-8452), so it starts while they choose a space.
+  wake(env, GIT_STORE, undefined, { whole: true })
   let address = await dir.emailAt(person)
   let counted = (taken: Step) => step(env, taken, req, { who: address })
   let spaces = (await dir.seats(person))

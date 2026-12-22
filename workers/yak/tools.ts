@@ -9236,11 +9236,11 @@ let OURS: Row[] = [
       )
       // A copy of a release the space has no reason to trust is born in the
       // sandbox (T-1857), borrowing nothing, until its owner lets it out.
-      let [source, ok] = await Promise.all([
+      let [source, ok, definitions] = await Promise.all([
         offered(ctx, release),
         vetting(ctx, space, offer, theirs),
+        appRoleRows(ctx.env, offer.space, offer.app),
       ])
-      let definitions = await appRoleRows(ctx.env, offer.space, offer.app)
       let walled = !ok(release)
       // The words the copy will declare, read off the app it is copied from,
       // before anything is written. A release refuses a manifest it cannot

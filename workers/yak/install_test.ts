@@ -7,6 +7,7 @@ import { sign } from '@yaks/platform/token'
 import { dataset } from './testing.ts'
 import { connector, kernel, signIn, unique } from './probe.ts'
 import { mint } from '@yaks/graph'
+import { GIT_STORE, WAKE } from '@yaks/platform/door'
 
 let auth = platform('install-test')
 await auth.dir.stamp({ entities: [{ entity: { eid: 'person' }, person: {} }] })
@@ -219,6 +220,30 @@ test('an install page offers only writable spaces without making a copy', async 
     action: '/install?name=trip-plan',
     options: ['owner', 'editor'],
   })
+})
+
+test('the install form starts the Git store its copy is read from, and a stranger starts none', async () => {
+  let woken = async (signed: boolean) => {
+    let asked: string[] = []
+    let stores = env.STORE
+    let STORE: typeof stores = {
+      ...stores,
+      get: (id, options) => {
+        let store = stores.get(id, options)
+        return {
+          ...store,
+          fetch: (req: Request) => {
+            asked.push(`${id} ${new URL(req.url).pathname}`)
+            return store.fetch(req)
+          },
+        } as typeof store
+      },
+    }
+    let response = await answer(request('GET', signed), { ...env, STORE }, dir)
+    await response.body?.cancel()
+    return asked.filter((a) => a == `${GIT_STORE} ${WAKE}`).length
+  }
+  assertEquals([await woken(true), await woken(false)], [1, 0])
 })
 
 test('a gallery install with several destinations asks where to put the copy', async () => {

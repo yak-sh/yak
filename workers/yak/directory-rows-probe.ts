@@ -30,7 +30,7 @@ import { refusal } from '@yaks/api'
 import { status } from '@yaks/graph/errors'
 import { assertEquals } from '@std/assert'
 import { stale, useUntil } from './used.ts'
-import { doorOf, GIT_STORE, PLATFORM_OBJECT } from '@yaks/platform/door'
+import { doorOf, GIT_STORE, PLATFORM_OBJECT, WAKE } from '@yaks/platform/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import {
   EPOCH,
@@ -291,6 +291,7 @@ export let hosting = <T extends { env: Env }>(
   let gitDoor = {
     fetch: async (req: Request) => {
       let url = new URL(req.url)
+      if (url.pathname == WAKE) return new Response(null, { status: 204 })
       if (url.pathname == '/query') {
         return Response.json(
           await git.read(whole(url.searchParams.get('q') ?? '')),
