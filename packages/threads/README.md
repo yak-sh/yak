@@ -11,10 +11,10 @@ A **thread** here is a Deno or browser Worker, started by `thread(module)`. Its
 **roles** ([@yaks/host](../host/README.md#assembly)'s word) name what it serves:
 `effects` is the [effects](../effects/README.md) pool, and any other role is a
 **service**, a callback held under a [lease](../effects/README.md) so one holder
-runs it at a time. A thread's duties, [effects](../effects/README.md)' word, are
-the work of those roles. Its **opening module** is the module it imports, which
-composes the roles. The **owning graph** is the graph that holds the data, when
-it is not the thread's own.
+runs it at a time. A thread's [duties](../effects/README.md) are the work of
+those roles. Its **opening module** is the module it imports, which composes the
+roles. The **owning graph** is the graph that holds the data, when it is not the
+thread's own.
 
 ## Running a thread
 
