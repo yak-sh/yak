@@ -122,6 +122,13 @@ selects its graph. Only the platform tracker uses `--source yaks.app`; resolving
 the same bug in another tracker does not complete the authoritative tracker's
 work.
 
+A new bug with a culprit and a source spot, that nobody waits on and that is not
+a regression, has its task marked `low_risk`. Its first fixer is then a small
+model on trial (@yaks/session `cheaply`): one of the models the low-risk routing
+row routes, at max effort, asked alone, so it waits for that plan and is never
+moved to another. Its lander asks the default. `model_bakeoff` compares the
+runs.
+
 Three gates precede the request; a gate refusing it still leaves the task filed:
 
 - muted: `nofix` on the task's project or on the home project;
