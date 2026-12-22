@@ -5,11 +5,20 @@ import { storage } from '@yaks/sqlite'
 import { mem } from '../sqlite/testing.ts'
 import { loadVocab } from '@yaks/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
+import { processDoc } from '@yaks/process/vocab'
+import { kernelDoc } from '@yaks/kernel'
+import { provenanceDoc } from '@yaks/provenance'
 import { sessionDoc } from './comp.ts'
 import { sessionDerived } from './status.ts'
-import { stopAll, topOf } from './children.ts'
+import { deliverChild, sessionTools, stopAll, topOf } from './children.ts'
 
-let vocab = loadVocab([sessionDoc, toolsDoc])
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  sessionDoc,
+  toolsDoc,
+  processDoc,
+])
 // A conversation whose helper started a helper of its own, each at work.
 let tree = async () => {
   let s = storage(mem(), vocab, { derived: sessionDerived(vocab) })
@@ -57,4 +66,37 @@ test('a helper stopped alone says who stopped it, and the conversation above is 
   assertEquals((told.entry as { session: string }).session, 'top')
   assertEquals(told.delivery, { child: 'low', outcome: 'stopped' })
   assertEquals(await topOf(low, 'low'), 'top')
+})
+
+// The tool an agent holds, called by the session that started the work.
+let stopping = async (g: Awaited<ReturnType<typeof tree>>, session: string) =>
+  await sessionTools(g).find((t) => t.name == 'stop')!.run({ session }, {
+    session: 'top',
+    call: { entity: { eid: 'call' } },
+    entries: [],
+  })
+
+let mid = await tree()
+let said = await stopping(mid, 'mid')
+await deliverChild(mid, 'mid')
+test('a session stops what it started and all under it, and its receipt starts no turn', async () => {
+  assertEquals(said, 'mid stopped, with every helper under it')
+  assertEquals(await stops(mid), ['low', 'mid'])
+  let [told] = await mid.read('.delivery.child=mid ?notice ?entry')
+  assertEquals((told.entry as { session: string }).session, 'top')
+  assertEquals(told.notice, { child: 'mid' })
+  assertEquals(
+    await stopping(mid, 'mid'),
+    'mid was not working, so there was nothing to stop',
+  )
+})
+
+let run = await tree()
+await run.apply([{ entity: { eid: 'low' }, process: { pid: 1 } }], {
+  trusted: true,
+})
+await stopping(run, 'mid')
+test('a helper held by a process is asked to stop on its session', async () => {
+  assertEquals(await stops(run), ['mid'])
+  assertEquals(!!(await run.get(['low'], ['stop']))[0].stop, true)
 })

@@ -194,7 +194,8 @@ export let workspaceTool = (
   }
 }
 
-/** The machine, delegation, and the graph, with one wait for all three targets.
+/** The machine, delegation, and the graph, with one wait for all three targets
+ * and one stop for a process or a session.
  * react records every tool's wall-clock and projects it after output bounding;
  * these raw answers remain parseable JSON for non-model callers. */
 export let harnessTools = (
@@ -276,9 +277,30 @@ export let harnessTools = (
         : childWait.run(args, ctx)
     },
   }
+  let processStop = machine.find((t) => t.name == 'stop')!
+  let sessionStop = session.find((t) => t.name == 'stop')!
+  let props = (t: Tool) => t.parameters.properties as Record<string, unknown>
+  let stop: Tool = {
+    name: 'stop',
+    defers: (call) =>
+      argsOf(call).process != null && (processStop.defers?.(call) ?? false),
+    description:
+      `Stop a process OR a session, such as a child you spawned. ${processStop.description} ${sessionStop.description}`,
+    parameters: {
+      type: 'object',
+      properties: { ...props(processStop), ...props(sessionStop) },
+    },
+    run: (args, ctx) => {
+      if ((args.process == null) == (args.session == null)) {
+        throw new ToolError('stop', 'name exactly one of process or session')
+      }
+      return (args.process != null ? processStop : sessionStop).run(args, ctx)
+    },
+  }
+  let merged = [wait, stop]
   return [
-    ...machine.map((t) => t.name == 'wait' ? wait : t),
-    ...session.filter((t) => t.name != 'wait'),
+    ...machine.map((t) => merged.find((m) => m.name == t.name) ?? t),
+    ...session.filter((t) => !merged.some((m) => m.name == t.name)),
     {
       name: 'session_home',
       description:

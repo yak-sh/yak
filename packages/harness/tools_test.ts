@@ -41,6 +41,12 @@ test('the harness gives an agent the shell and the graph', async () => {
   let names = harnessTools(h.g).map((t) => t.name)
   assertEquals(names.slice(0, 3), ['shell', 'wait', 'stop'])
   assertEquals(new Set(names).size, names.length)
+  let stop = harnessTools(h.g).find((t) => t.name == 'stop')!
+  assertEquals(Object.keys(stop.parameters.properties as object), [
+    'process',
+    'grace',
+    'session',
+  ])
   assert(names.includes('fork'))
   assert(names.includes('spawn'))
   assert(names.includes('graph_apply'))

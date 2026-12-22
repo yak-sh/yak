@@ -31,7 +31,8 @@ import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
 import { coldFork, forkMark, forkRequest } from './fork.ts'
 import { contextTools } from './context-management.ts'
-import { sessionFor } from './who.ts'
+import { sessionFor, speaking } from './who.ts'
+import { planWaits, unwait } from './plan-wait.ts'
 
 export type ChildLimits = {
   /** Defaults for user-created tasks, resolved before durable queue admission. */
@@ -742,6 +743,31 @@ export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
         await back()
       }
     },
+  }, {
+    name: 'stop',
+    description:
+      'Stop a session and every helper under it. The step each is in is withdrawn and none starts another until it is sent new input.',
+    parameters: {
+      type: 'object',
+      properties: {
+        session: {
+          type: 'string',
+          description: 'its S- number, eid or harness id',
+        },
+      },
+      required: ['session'],
+    },
+    run: async (args, context) => {
+      let ctx = caller(context)
+      let found = await sessionFor(g, String(args.session), ['session.id'])
+      if (!found) {
+        throw new ToolError('session', 'not a session: ' + args.session)
+      }
+      let { by } = await speaking(g, { entity: { eid: ctx.session } })
+      return await stopAll(g, found.entity.eid, by, ctx.session)
+        ? `${args.session} stopped, with every helper under it`
+        : `${args.session} was not working, so there was nothing to stop`
+    },
   }]
 }
 
@@ -773,13 +799,16 @@ let askedOf = async (g: Graph, helper: Eid) => {
  * the session that started it reads in its report (`deliverChild`), and the
  * conversation it works for ({@link topOf}), where that is further up, is told
  * of its end in a notice, as a passive child's is (./child-notice.ts), which
- * no report of its own would tell it and which starts no turn. Answers whether
- * any of them was working; where none was, nothing is written.
+ * no report of its own would tell it and which starts no turn. A session `via`
+ * stops is named in its stop instead. A run held by a process of its own is
+ * asked to stop on its session, which is what signals that process
+ * (@yaks/spawn), and a wait on budget goes, so nothing resumes. Answers whether
+ * any of them was working or waiting; where none was, nothing is written.
  */
 export let stopAll = async (
   g: Graph,
   session: Eid,
-  by: Eid,
+  by: Eid | undefined,
   via?: Eid,
 ): Promise<boolean> => {
   let helpers: Eid[] = []
@@ -791,19 +820,24 @@ export let stopAll = async (
   // Each one's status as the store computes it (`session.status`): a tree of
   // hundreds read transcript by transcript costs more than a request has.
   let busy: Eid[] = [], idle: Eid[] = []
-  for (let b of await g.get([session, ...helpers], ['session'])) {
+  let managed = new Set<Eid>()
+  let comps = ['session', 'native', 'process'].filter((c) => g.vocab.comp(c))
+  for (let b of await g.get([session, ...helpers], comps)) {
+    if (b.process && !b.native) managed.add(b.entity.eid)
     let status = comp(b, 'session')?.status
     if (status == 'pending' || status == 'running' || status == 'queued') {
       busy.push(b.entity.eid)
     } else if (status != 'stopped') idle.push(b.entity.eid)
   }
   let link = await spawnedOf(g, session)
-  if (!busy.length && !link?.notice) return false
+  let waits = [...(await planWaits(g, [session, ...helpers])).keys()]
+  if (!busy.length && !waits.length && !link?.notice) return false
   // The person as the model knows them: the id their own words are labeled
   // with (@yaks/harness `senders`).
-  let person = link && !via
-    ? human(g.vocab)(await row(g, by) ?? { entity: { eid: by } })
-    : ''
+  let called = async (eid: Eid) =>
+    human(g.vocab)(await row(g, eid, []) ?? { entity: { eid } })
+  let person = link && by && !via ? await called(by) : ''
+  let stopper = via ? await called(via) : ''
   let parent = String(link?.parent ?? '')
   let top = link ? await topOf(g, parent) : ''
   let leave =
@@ -817,7 +851,7 @@ export let stopAll = async (
         delivery: { child: session, outcome: 'stopped' },
         content: {
           body: via
-            ? `Your Operator stopped helper ${session} because the request changed.`
+            ? `Session ${stopper} stopped helper ${session}.`
             : `The person (${person}) stopped helper ${session} ("${await askedOf(
               g,
               session,
@@ -826,13 +860,19 @@ export let stopAll = async (
         $actor: { by, via: via ?? top },
       }]
       : [],
-    ...[...busy, ...idle].map((s) => ({
+    ...(await Promise.all(waits.map((s) => unwait(g, s)))).flat(),
+    ...[...managed].map((s) => ({
+      entity: { eid: s },
+      stop: {},
+      $actor: { by, via: via ?? s },
+    })),
+    ...[...busy, ...idle].filter((s) => !managed.has(s)).map((s) => ({
       entity: { eid: crypto.randomUUID() },
       entry: { session: s },
       stop: {},
       content: {
         body: via
-          ? 'Your Operator stopped this work because the request changed.'
+          ? `Stopped by session ${stopper}.`
           : link && s == session
           ? `The person (${person}) stopped helper ${session}, ${leave}`
           : 'Stopped by the person watching.',
@@ -976,9 +1016,13 @@ export let deliverChild = async (
   let stopped = await entryStatus(g, parent) == 'stopped'
   if (stopped && !parentRow?.['session.task']) return
   let open = (await openOf(g, parent)).some((b) => b.entity.eid == link.call)
-  let record = !open && (stopped || parentRow?.['session.ended'] === true ||
-    link.report == 'record' && status == 'settled' && (!task || ready) &&
-      !!textOf(last))
+  // A stop the parent made is known to it already, so its receipt starts no
+  // turn.
+  let own = status == 'stopped' && comp(last, 'created')?.via == parent
+  let record = !open &&
+    (stopped || own || parentRow?.['session.ended'] === true ||
+      link.report == 'record' && status == 'settled' && (!task || ready) &&
+        !!textOf(last))
   // The parent's `using` in force rides on the receipt: it is the request for
   // the turn the receipt calls for (./run.ts).
   let using = await usingOf(g, parent)
