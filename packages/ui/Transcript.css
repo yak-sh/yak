@@ -16,6 +16,12 @@
 .Transcript_History > * {
   flex: none;
 }
+/* Where the page scrolls, the history is no scroll area of its own, or what
+   sticks to the page's foot (Transcript_Jump) would stick to it instead. */
+.Transcript_History-flow {
+  min-block-size: auto;
+  overflow: visible;
+}
 /* In a card the scroll area spans the card edge to edge, so its scrollbar sits
    on the card's edge, and the card's inset is its inner padding. */
 .Card > .Transcript_History {

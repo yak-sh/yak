@@ -119,11 +119,14 @@ let page = (
     ...filled
       ? {
         pane: () =>
-          Object.assign(document.createElement('div'), {
-            scrollTop: 5000,
-            clientHeight: 500,
-            scrollHeight: 10000,
-          }),
+          Object.defineProperty(
+            Object.assign(document.createElement('div'), {
+              clientHeight: 500,
+              scrollHeight: 10000,
+            }),
+            'scrollTop',
+            { get: () => 5000, set: () => {} },
+          ),
       }
       : {},
     ...chat
@@ -915,6 +918,25 @@ test('a copied link and a quote without a sequence both find a message before th
     equal(p.box.querySelector('[data-yak-highlight]')?.id, 'row-asked')
     p.talk.close()
   }
+})
+
+test('earlier lines asked for while mounting wait for the page to hold it', async () => {
+  let all = words(3), earlier = store(all, 3)
+  // A link to a drawn line leaves the reader away from the newest, which the
+  // mount says at once, and the caller's `older` reads what mounting returns.
+  using p = page(
+    all.slice(-1),
+    (before) => (p.talk.task(), earlier.older(before)),
+    undefined,
+    undefined,
+    'new',
+    undefined,
+    false,
+    { hash: '#row-said-2', query: () => Promise.resolve([]) },
+    true,
+  )
+  await act(() => tick())
+  equal(p.errors, [])
 })
 
 test("a reply to a voice request points to the caller's words that contain it", async () => {

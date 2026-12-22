@@ -252,6 +252,9 @@ export let mountTalk = (
     let before = String(Number(start) + 1)
     let read: Held | null
     try {
+      // A link in the address asks for earlier lines while mountTalk is still
+      // running, and the caller's `older` may read what it returns.
+      await null
       read = parse(await older(before, closing.signal))
     } finally {
       asking = false
