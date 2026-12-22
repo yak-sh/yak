@@ -7,6 +7,19 @@ ASTs, `schema` for old vocabulary declarations, and `find` for stored rows still
 carrying old properties. This package owns the private
 `_lens{package, step, ops}` declarations and the graph plugin.
 
+## Terms
+
+- An **op** is one change to a JSON document, such as a rename.
+- A **lens** applies a list of ops in both directions: `put` from old to
+  current, `get` from current to old.
+- A **step** is one dated list of ops, numbered by a UTC timestamp written
+  `YYYYMMDDHHMMSS`.
+- A caller **speaks** the timestamp of the last step it knows, one per package.
+- A **view** is an op that retires a whole
+  [component](../graph/README.md#data-model) while old reads and writes of it
+  still work.
+- The **mover** is whatever rewrites stored rows to the current shape.
+
 | Export    | What it offers                                                                                                              |
 | --------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `.`       | `document`, `documentChain`, `compile`, `lensesIn`, `described`, `versions`, `packageEid`, `history`, `timestamp`, `lenses` |
@@ -64,12 +77,23 @@ equal(current, {
 equal(lens.get(current), old)
 ```
 
-`tools.fixture.json` contains declarations copied from `@yaks/graph`,
-`@yaks/builders` and `@yaks/spawn`: ordinary positional arguments, rest alone,
-and positional/rest/short together. The test applies this change within a whole
-declaration document's `$defs` map and runs it both ways. The declaration format
-change can therefore be expressed by lenses; no platform reader needs that
-change yet.
+`in` applies ops within existing children:
+
+```ts
+import { document } from '@yaks/lens'
+import { equal } from '@yaks/testing'
+
+let lens = document([
+  { in: { path: '*', ops: [{ add: { path: 'done', default: false } }] } },
+])
+let old = { tea: { qty: 1 }, milk: { qty: 2, done: true } }
+equal(lens.put(old), {
+  tea: { qty: 1, done: false },
+  milk: { qty: 2, done: true },
+})
+```
+
+## What each op can invert
 
 Inverse domains are explicit. Add/remove cannot reconstruct arbitrary removed
 data: removing a value different from its declared default refuses. Concat
@@ -85,14 +109,15 @@ declarations. Hoist/plunge destinations must be strictly shallower/deeper; paths
 cannot contain their own source. Array index moves address the resulting array
 after source consumption; `in` is useful for transforming array entries.
 
-Each change has a numeric UTC timestamp, written as `YYYYMMDDHHMMSS` (for
-example, `20261003140000`). Calendar dates are validated; steps need not be
-contiguous or authored in declaration order. A caller speaks one timestamp per
-package, meaning every change up to that timestamp. Translation applies only
-later steps, sorted by timestamp; the inverse runs them in reverse. Steps are
-immutable once landed. Re-stamp a branch's new step before landing if another
-branch has already landed a later timestamp; inserting an earlier step would
-change what an existing timestamp means.
+## Steps and timestamps
+
+Calendar dates are validated, as in `20261003140000`; steps need not be
+contiguous or authored in declaration order. Speaking a timestamp means knowing
+every step up to it. Translation applies only later steps, sorted by timestamp;
+the inverse runs them in reverse. Steps are immutable once landed. Re-stamp a
+branch's new step before landing if another branch has already landed a later
+timestamp; inserting an earlier step would change what an existing timestamp
+means.
 
 For JSON file formats, `documentChain(steps, speaks)` compiles that suffix. An
 omitted `speaks` (or zero) means before all changes. `history(steps).version`
@@ -113,6 +138,8 @@ equal(lens.get({ heading: 'Cake' }), { name: 'Cake' })
 equal(history(steps).version, 20261004102000)
 ```
 
+## Graph changes
+
 The graph stores steps as `_lens` rows and authors them with `lensesIn`. That
 registration accepts graph renames and declared component views. Declaration
 documents use the JSON operation lists above and require no graph rows. Graph
@@ -125,6 +152,7 @@ entry:
 
 ```ts
 import { compile, lensesIn, versions } from '@yaks/lens'
+import { equal } from '@yaks/testing'
 
 let docs = [{
   label: 'kitchen',
@@ -139,9 +167,10 @@ let docs = [{
   },
 }]
 let lens = compile(lensesIn(docs))
-lens.put([{ entity: { eid: 'cake' }, recipe: { title: 'Cake' } }])
-// [{ entity: { eid: 'cake' }, recipe: {}, doc: { title: 'Cake' } }]
-Object.values(versions(docs)) // [20261003140000]
+equal(lens.put([{ entity: { eid: 'cake' }, recipe: { title: 'Cake' } }]), [
+  { entity: { eid: 'cake' }, recipe: {}, doc: { title: 'Cake' } },
+])
+equal(Object.values(versions(docs)), [20261003140000])
 ```
 
 `lensesIn` reads entries ignored by `loadVocab`, derives the namespace's row
@@ -153,17 +182,60 @@ retained later step refuses instead of reinterpreting an old caller.
 content and the package version map. Without `speaks` it starts at zero, for the
 mover. With current versions it returns identity functions.
 
+## The graph plugin
+
+`lenses()` translates writes and reads at the graph:
+
+```ts
+import { lenses, lensesIn, packageEid } from '@yaks/lens'
+import { docs } from '@yaks/lens/vocab'
+import { type Bundle, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab, metaDoc } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let text = { type: 'string' }
+let kitchen = {
+  label: 'kitchen',
+  $defs: {
+    recipe: { component: true, properties: { title: text } },
+    doc: { component: true, properties: { title: text } },
+    title: {
+      lens: true,
+      step: 20261003140000,
+      ops: [{ rename: { from: 'recipe.title', to: 'doc.title' } }],
+    },
+  },
+}
+let vocab = loadVocab([metaDoc, ...docs, kitchen])
+let g = graph({ vocab, storage: ram(vocab), plugins: [lenses()] })
+let pkg = packageEid('kitchen')
+await g.apply([
+  { entity: { eid: pkg }, _namespace: { name: 'kitchen' } },
+  ...lensesIn([kitchen]),
+], { trusted: true })
+
+// A caller that knows no step of `kitchen`.
+let speaks = { [pkg]: 0 }
+await g.apply([
+  { entity: { eid: 'cake' }, recipe: { title: 'Cake' }, $speaks: speaks },
+])
+let [now] = await g.get(['cake'])
+equal(now.doc, { title: 'Cake' })
+let [old] = await g.read('.recipe', { speaks }) as Bundle[]
+equal(old.recipe, { title: 'Cake' })
+```
+
 The plugin declares `$speaks`, a package-eid to latest-timestamp map on writes.
 Reads carry the same map in `ReadOpts.speaks`. No map means current: without
 pending component views, normalization returns the exact inputs and reads no
 rows. Pending views expand stored sources for current callers, including
 version-pinned pages, until the mover consumes them.
 
-Landed pilot histories retain their original contiguous steps `0..n-1` and count
-versions `0..n` so deployed clients keep answering. A package may append
-timestamp steps after those retained steps; its current version then becomes the
-greatest timestamp. A pilot count still selects its original suffix plus all
-later timestamp steps. New declarations use timestamps.
+A history may also begin with contiguous steps `0..n-1`, spoken as a count
+`0..n`. Timestamp steps may follow them; the current version is then the
+greatest timestamp, and a count selects its own suffix plus every timestamp
+step.
 
 For a rename, Omission is preserved, null clears a property, and moving a
 property retains `recipe{}`. Removing the source aspect clears its moved
@@ -192,16 +264,15 @@ serves older code with the newest vocabulary and retained chain, so it does not
 reintroduce the old column. This package owns neither storage movement nor kept
 app versions, reload policy, rollback decisions, envelopes or tool arguments.
 
-An op list expresses direction and patch consumption. Declared graph rules can
-copy a value after admission, but do not clear or consume it, and do not invert.
-Relations could give both directions one definition; they would still need
-omission/null semantics, a compiled mode for speed, and query rewriting. The
-pilot ships no dependency on `@yaks/logic`. Grammar routing such as bare `.eid=`
-stays at its door. Query rewriting for the document operations beyond rename is
-outside this pilot: their inverses transform documents, while the graph adapter
-uses graph renames and declared component views.
+## Limits
 
-A `view` operation retires a whole component while preserving its old doors. It
+The package moves no storage, keeps no app versions and decides no rollback.
+Queries are rewritten for renames and component views only: the other ops
+transform documents.
+
+## Component views
+
+A `view` op retires a whole component while preserving its old doors. It
 declares `from`, the old `declaration`, a canonical membership `match`, and
 `props`. Each property maps to a canonical `path` (optionally converting ISO
 strings to numeric milliseconds with `convert: "milliseconds"`), an explicit

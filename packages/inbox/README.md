@@ -21,6 +21,53 @@ letters, and every other plugin works the same.
 Every option is for its [email door](#the-email-door); `"@yaks/inbox"` alone is
 the inbox without one.
 
+## Terms
+
+- The **person** is whose inbox is read, an
+  [entity](../graph/README.md#data-model).
+- A **thread** is one subject and what was said or happened under it. Its
+  **root** is the entity the thread is about.
+- A thread's **lane** is why it is in the inbox: Needs you, Replies, Updates or
+  Recent, in that order of precedence.
+- A thread is **blocking** when open work requires the decision or ask it waits
+  on.
+- **Attention** is what the person did with a thread: opened or archived it.
+
+## Threads and lanes
+
+`threads(rows, reader, search)` is the whole policy as a pure function. A
+**row** is `{eid, comps}`, and a **reader** says whom to read for.
+
+```ts
+import { type Row, threads } from '@yaks/inbox'
+import { equal } from '@yaks/testing'
+
+let rows: Row[] = [{
+  eid: 'work',
+  comps: {
+    task: {},
+    filed: { assignee: 'ana' },
+    doc: { title: 'Book the hall' },
+    created: { at: '2026-10-02T12:00:00.000Z', by: 'agent' },
+  },
+}]
+let [thread] = threads(rows, { actor: 'ana' })
+equal([thread.eid, thread.lane, thread.reason, thread.unread], [
+  'work',
+  'Needs you',
+  'assigned to you',
+  true,
+])
+equal(threads(rows, { actor: 'ana' }, { lane: 'Replies' }), [])
+equal(
+  threads(rows, { actor: 'ana' }, { text: 'hall', direction: 'received' })
+    .map((t) => t.eid),
+  ['work'],
+)
+```
+
+## Conversations
+
 A **conversation** is a thread with no other subject: `conversation{}` on a
 `doc{title, body}`. The body holds the caller's words verbatim; the title is
 their first line. Replies are `comment{target, reply_to}` on that root.
@@ -46,20 +93,27 @@ let tool = loadTools(inboxDoc, runs())[0]
 equal(await argsFor(tool, ['Help', 'me', 'plan']), { text: 'Help me plan' })
 ```
 
-| Export      | Owns                                                                         |
-| ----------- | ---------------------------------------------------------------------------- |
-| `.`         | Thread and attention policy, reader profiles, `inboxDoc`                     |
-| `./queries` | Inbox read queries                                                           |
-| `./read`    | `readInbox` and `readThread`, the server reads                               |
-| `./vocab`   | `conversation{}`, `inbox_summary`, `mail_notice` and the tool declarations   |
-| `./graph`   | The `inbox_summary` view                                                     |
-| `./tools`   | `inbox_new`, `inbox_list`, `inbox_archive` and `inbox_open`                  |
-| `./views`   | The Inbox a browsing app draws, and its home page                            |
-| `./service` | The email door's letters, as a duty                                          |
-| `./letters` | The email door's letters as policy, for a host with its own clock and writes |
-| `./mail`    | The email door's reading of letters that arrive (@yaks/mail `Reading`)       |
+| Export              | Owns                                                                         |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `.`                 | Thread and attention policy, reader profiles, `inboxDoc`                     |
+| `./queries`         | Inbox read queries                                                           |
+| `./read`            | `readInbox` and `readThread`, the server reads                               |
+| `./vocab`           | `conversation{}`, `inbox_summary`, `mail_notice` and the tool declarations   |
+| `./graph`           | The `inbox_summary` view                                                     |
+| `./tools`           | `inbox_new`, `inbox_list`, `inbox_archive` and `inbox_open`                  |
+| `./views`           | The Inbox a browsing app draws, and its home page                            |
+| `./service`         | The email door's letters, as a duty                                          |
+| `./letters`         | The email door's letters as policy, for a host with its own clock and writes |
+| `./mail`            | The email door's reading of letters that arrive (@yaks/mail `Reading`)       |
+| `./actions`         | The actions taken on a card (`InboxAction`), their labels and form fields    |
+| `./actions-browser` | Those actions in a page                                                      |
 
-The shared policy exports remain usable without a graph or session runtime.
+The root's policy exports need no graph or session runtime.
+
+## Listing and archiving
+
+`runs()` from `@yaks/inbox/tools` implements the tools. `inbox_new` and
+`inbox_archive` return bundles for the host to apply.
 
 ```sh
 yak inbox list                      # the caller's threads, blocking first
@@ -73,13 +127,45 @@ yak inbox archive T-12              # hidden until its next qualifying activity
 a letter's thread follows its `reply_to` chain to its root, then to what that
 root is about.
 
-`threads(rows, reader, {lane?, text?, direction?: 'said' | 'received', all?})`
-returns one record per thread: `eid`, `row` (root), `latest`, `messages`,
-`lane`, `reason`, `blocking`, `at`, and `unread`. Lanes are Needs you, Replies,
-Updates, Recent, with that precedence. Unassigned decisions reach the operator;
-explicit assignments reach that person. Open tasks requiring an outstanding
-assigned decision or ask make it blocking. Blocking threads sort first, then
-newest qualifying activity.
+```ts
+import { type Bundle, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { kernel, kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { provenanceDoc } from '@yaks/provenance'
+import { docDoc } from '@yaks/doc'
+import { notifyDoc } from '@yaks/notify'
+import { inboxDoc } from '@yaks/inbox/vocab'
+import { runs } from '@yaks/inbox/tools'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab(
+  [kernelDoc, provenanceDoc, docDoc, inboxDoc, notifyDoc],
+  [kernelKeywords],
+)
+let g = graph({ vocab, storage: ram(vocab), plugins: [kernel()] })
+await g.apply([{ entity: { eid: 'ana' }, doc: { title: 'Ana' } }])
+let tools = runs()
+let call = async (name: string, args: Record<string, unknown>) =>
+  await tools[name]!({ entity: { eid: 'c' }, call: { args } }, g) as Bundle[]
+
+let [said] = await call('inbox_new', { text: 'Plan dinner' })
+let [made] = await g.apply([{ ...said, $actor: { by: 'ana' } }])
+let item = made.entity.eid
+let listed = async () =>
+  (await call('inbox_list', { who: 'ana' })).map((b) => b.entity.eid)
+equal(await listed(), [item])
+
+await g.apply(await call('inbox_archive', { who: 'ana', item }))
+equal(await listed(), [])
+```
+
+## What reaches a thread
+
+`threads()` returns one record per thread: `eid`, `row` (root), `latest`,
+`messages`, `lane`, `reason`, `blocking`, `at` and `unread`. Unassigned
+decisions reach the operator; explicit assignments reach that person. Blocking
+threads sort first, then newest qualifying activity.
 
 Replies follow comment reply ancestry to the person's words. On a conversation
 the person started, a comment on the root also answers their opening words.
@@ -93,9 +179,11 @@ except whoever wrote it. Recent contains what the person said, started, opened
 or decided. Said search includes decision choices; received search excludes the
 person's words. Mute wins over direct address.
 
-**Personal attention** lives on the existing `subscription{actor, target, mode}`
-row for that actor and thread. Its `opened{at, by, via}` mark records reading;
-its `archived{at, by, via}` mark hides the thread through that instant. Later
+## Attention
+
+Attention lives on the existing `subscription{actor, target, mode}` row for that
+actor and thread. Its `opened{at, by, via}` mark records reading; its
+`archived{at, by, via}` mark hides the thread through that instant. Later
 qualifying activity resurfaces it without removing the archive mark. An absent
 `mode` neither watches nor mutes; clearing watch or mute preserves these marks.
 The entity's own `archived{}` keeps meaning the entity is archived. Archived
@@ -114,9 +202,24 @@ person, search, project)` and
 is addressed to the project reaches them, and its unassigned decisions are
 theirs to answer.
 
+A card action is data, and `./actions` names each one:
+
+```ts
+import { actionLabel, answerField } from '@yaks/inbox/actions'
+import { equal } from '@yaks/testing'
+
+equal(
+  actionLabel({ space: 's', kind: 'snooze', target: 't', answer: 'monday' }),
+  'Snoozed',
+)
+equal(answerField('choose'), 'choice')
+```
+
 A door that shows only some threads says which in `search.within`: the
 components a thread's candidate must hold. `{within: ['task', 'decision']}`
 reads the threads of tasks and decisions, and never a conversation's entries.
+
+## Server reads
 
 A **thread summary** is an exact policy record without historical message
 bodies. `readInbox` reads metadata on the server and returns the same lanes,
@@ -231,6 +334,44 @@ reads changed. `mail_notice{activity, comment, thread, letter}` keeps the
 activity as rendered: on a thread letter it points to the shown comment, on a
 digest entry to its thread and digest letter. These snapshots deduplicate queued
 mail; they are not conversation or new inbox activity.
+
+The policy is pure, so what a letter says is checked without a transport:
+
+```ts
+import { type Row, threads } from '@yaks/inbox'
+import { eligible, planned, rendered } from '@yaks/inbox/letters'
+import { equal, ok } from '@yaks/testing'
+
+let created = { at: '2026-10-02T12:00:00.000Z', by: 'agent' }
+let rows: Row[] = [{
+  eid: 'route',
+  comps: {
+    created,
+    doc: { title: 'Route' },
+    decision: {
+      question: 'Which route?',
+      choices: [{ label: 'Train', description: 'Arrive earlier' }],
+      recommended: 'Train',
+    },
+  },
+}, {
+  eid: 'trip',
+  comps: { created, task: {} },
+}, {
+  eid: 'needs',
+  comps: { created, edge: { from: 'trip', to: 'route' }, requires: {} },
+}]
+let door = {
+  person: 'ana',
+  from: 'inbox@books.example',
+  base: 'https://books.example',
+}
+let inbox = threads(rows, { actor: 'ana', operator: true })
+ok(inbox[0].blocking && eligible(inbox[0], door))
+ok(rendered(inbox[0], door).includes('1. Train: Arrive earlier (recommended)'))
+let [letter] = planned(inbox, [], door, '2026-10-02T13:00:00.000Z')
+equal([letter.deliver, letter.entity.eid == 'route'], [{ to: 'ana' }, false])
+```
 
 Thread letters use the previous letter's Message-ID as In-Reply-To. A digest
 contains links and a separate reply address for each thread (or shown comment),
