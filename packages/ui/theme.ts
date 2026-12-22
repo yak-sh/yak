@@ -116,6 +116,8 @@ export type Piece = {
   // deno-lint-ignore no-explicit-any -- heterogeneous component registry
   Component: ComponentType<any>
   css: Stylesheet
+  /** base parts this one is drawn with, worn wherever it is */
+  drawnWith?: string[]
   description: string
   sheet: (c: Colors) => Sheet
   native?: (c: Colors) => Native

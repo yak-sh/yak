@@ -322,3 +322,11 @@ test('a published alias keeps the same skin rendering as its part', async () => 
     '.Cards { color: blue }',
   )
 })
+
+test('a subset wearing Transcript also wears what hides its entry actions', async () => {
+  let out = await stylesheet({
+    kits: { base: { Transcript: kits.base.Transcript } },
+    theme: everforest,
+  })
+  assert(out.includes('.Reveal_Control'))
+})

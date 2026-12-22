@@ -309,10 +309,6 @@ export let rendering = (
 }
 
 let pieces = (c: Composition) => {
-  // Surface is the paint every kit composes, including a host's subset.
-  let hasSurface = Object.values(c.kits).some((kit) =>
-    Object.values(kit).some((part) => part.Component == surface.Surface)
-  )
   let counts = new Map<string, number>()
   for (let kit of Object.values(c.kits)) {
     for (let name of Object.keys(kit)) {
@@ -326,8 +322,14 @@ let pieces = (c: Composition) => {
       skin: rendering(c, kit, name),
     }))
   )
-  return hasSurface ? selected : [
-    { name: 'Surface', part: kit.Surface, skin: c.skin?.Surface },
+  // A host's subset also wears what its parts are drawn with, and Surface,
+  // the paint every kit composes.
+  let worn = selected.map(({ part }) => part)
+  let missing = [
+    ...new Set(['Surface', ...worn.flatMap((part) => part.drawnWith ?? [])]),
+  ].filter((name) => !worn.some((p) => p.Component == kit[name].Component))
+  return [
+    ...missing.map((name) => ({ name, part: kit[name], skin: c.skin?.[name] })),
     ...selected,
   ]
 }

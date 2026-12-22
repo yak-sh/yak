@@ -199,6 +199,9 @@ export let ChannelBadge: FunctionComponent<{
     h(Icon, { of }),
   )
 
+/** An entry's actions are hidden until {@link Reveal} shows them. */
+export let drawnWith = ['Reveal']
+
 /** What this part presents. */
 export let description =
   'Messages, their replies and the marks describing each entry.'
@@ -271,7 +274,7 @@ let actionRow = (id: string, kind: string, subject: ReactNode) =>
     h(
       Transcript.Entry,
       { as: Reveal, mod: [kind, 'actions'] },
-      h(Transcript.Subject, {}, subject),
+      h(Transcript.Subject, { tabIndex: -1 }, subject),
       h(
         Transcript.Actions,
         {},
