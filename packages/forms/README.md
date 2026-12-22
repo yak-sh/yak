@@ -1,20 +1,36 @@
 # @yaks/forms
 
-Form, question and registration rows, with pure functions for question progress
-and sign-up availability. The caller supplies the rows, answers, time and count;
-these functions read no storage and perform no effects. The `./fill` export
-adapts form rows and HTTP calls to the interface components in @yaks/ux.
-`./graph` and `./effects` are the plugin a store runs forms with: the rules a
-registration is accepted by and the letters a completed one owes (see
-[The plugin](#the-plugin)). `./routes` is the door a page shows and sends a form
-at (see [The door](#the-door)). `./text` says which texts answer a sign-up by
-text.
+Forms as graph data: the form, question and registration components, pure
+functions for question progress and availability, the rules and letters a store
+runs forms with, the HTTP endpoint a form is read and sent at, and the adapter
+that draws one with [@yaks/ux](../ux/README.md).
 
-A **question** is a graph bundle with `entity.eid` and
-`question{form, label,
-kind, …}`. A **form** passed to the core contains its
-`form` component and the loaded `questions` belonging to it. **Answers** are
-keyed by question eid.
+## Terms
+
+A **form** is an [entity](../graph/README.md#data-model) with a `form`
+component. A **question** is an entity with `question{form, label, kind, …}`,
+belonging to one form. **Answers** are an object keyed by question eid. A
+**registration** is one filled-in form, stored as
+`registration{form, person, answers, at}`.
+
+The core functions take a `Form`: a `form` component and the loaded `questions`
+belonging to it. They read no storage and perform no effects; the caller
+supplies the rows, answers, time and count.
+
+A **door** is the request handler a form is read and sent at. A **submission**
+is one set of answers sent to it. The **host** is the program that runs the door
+and the plugin.
+
+| Export      | What it holds                                                |
+| ----------- | ------------------------------------------------------------ |
+| `.`         | [the core functions](#question-progress)                     |
+| `./vocab`   | [the components](#components)                                |
+| `./graph`   | [the plugin](#graph-plugin-and-effects)'s rules              |
+| `./effects` | [the letters](#graph-plugin-and-effects) a registration owes |
+| `./routes`  | [the door](#the-door)                                        |
+| `./fill`    | [drawing and sending a form](#filling-forms)                 |
+| `./file`    | file upload for a file question                              |
+| `./text`    | which texts answer a registration by text                    |
 
 ```ts
 import { type Form, missing, next, open } from '@yaks/forms'
@@ -63,9 +79,10 @@ choices it lacks, and `household` alone on an `address` question fills the
 street, city, region and postal code of the person's household. On a repeat,
 `relates` says what each entry is to the person it is listed under: `child`,
 `parent`, `spouse` or `sibling`, and absent when the entries are no relation.
-The core performs no directory writes: matching a sign-up to an app's people is
-@yaks/people's. `notify` lists recipient entity ids. `seen` is the app page that
-shows a sign-up (`signups?id={id}`), which the alert to those people links to.
+The core performs no directory writes: matching a registration to an app's
+people is @yaks/people's. `notify` lists recipient entity ids. `seen` is the app
+page that shows a registration (`signups?id={id}`), which the alert to those
+people links to.
 
 Registration state comes from marks. `registration.status` is `cancelled` when
 it carries `cancelled{at, by, via, reason}`, then `waitlisted` when it carries
@@ -75,13 +92,13 @@ component is declared. The core reports missing answers and does not write
 marks.
 
 A registration declares @yaks/member's `"readers": "editor"`: whatever the app's
-access, only its owners and editors read one, so a `public` form's sign-ups, and
-a members' directory's, stay with the people who run it rather than every
-reader.
+access, only its owners and editors read one, so a `public` form's
+registrations, and a members' directory's, stay with the people who run it
+rather than every reader.
 
-## What a sign-up shares
+## Shared answers
 
-A sign-up stays with the people who run the app unless its sender chooses
+A registration stays with the people who run the app unless its sender chooses
 otherwise. `form.shares{question, is}` names the question that asks, and the
 answer that shares; `question.shared` marks the top-level questions whose
 answers are shown. `shared(form, answers)` returns those answers when the
@@ -146,7 +163,7 @@ children. A required repeat needs at least one entry. For an answer such as
 path `['children', 1, 'born']`. Nested repeats use the same structure. An empty
 array answers an optional repeat without entries; null skips it.
 
-## What a form shows
+## Visible questions
 
 `asked(form, answers)` lists the visible questions in order, each with its
 `path`. A repeat also holds `entries`: for each entry answered so far, that
@@ -198,16 +215,17 @@ implements no HTTP door, tools or registration side effects; the door is
 
 ## Screening bots
 
-A sending carries **signs** beside its answers: `trap`, what was typed in a
+A submission carries **signs** beside its answers: `trap`, what was typed in a
 field people never see, and `took`, the milliseconds from the form being drawn
-to its sending. `screened(signs)` says why a sending is taken for a bot's:
+to its submission. `screened(signs)` says why a submission is taken for a bot's:
 `trap` when the field holds words, `quick` when it was sent in under `QUICKEST`
 (2 seconds). An absent sign says nothing. `signsOf(fields)` reads them from a
 native post, whose controls are named by `SIGNS` (`yak-trap`, `yak-took`).
 
-A door keeps a sign-up it takes for a bot's, wearing `held{why, at, by, via}`
-and no `completed`. Its status is `held`. Accepting it is removing `held` and
-marking it `completed`, which runs everything completion runs.
+A door keeps a registration it takes for a bot's, wearing
+`held{why, at, by, via}` and no `completed`. Its status is `held`. Accepting it
+is removing `held` and marking it `completed`, which runs everything completion
+runs.
 
 ```ts
 import { screened, signsOf } from '@yaks/forms'
@@ -218,7 +236,36 @@ equal(screened({ trap: 'https://spam.example' }), 'trap')
 equal(screened(signsOf(new URLSearchParams('yak-took=150'))), 'quick')
 ```
 
-## The plugin
+## Graph plugin and effects
+
+```ts
+import { equal, throws } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { docDoc } from '@yaks/doc'
+import { kernelDoc } from '@yaks/kernel/vocab'
+import { plugins } from '@yaks/forms/graph'
+import { formsDoc } from '@yaks/forms/vocab'
+
+let vocab = loadVocab([kernelDoc, formsDoc, docDoc])
+let g = graph({
+  vocab,
+  storage: ram(vocab),
+  plugins: plugins(undefined, { now: () => 0 }),
+})
+await g.apply([{ entity: { eid: 'tea' }, form: { capacity: 1 } }])
+let register = (eid: string) =>
+  g.apply([{
+    entity: { eid },
+    registration: { form: 'tea', answers: {} },
+    completed: {},
+  }])
+
+await register('r1')
+await throws(() => register('r2'), 'closed or full')
+equal((await g.read('.registration')).length, 1)
+```
 
 `plugins(host, options)` from `@yaks/forms/graph` is the rule that accepts a
 registration in its own transaction: a `completed` one is refused while a
@@ -228,17 +275,35 @@ whose answer says to share it writes `shared{…}` beside it.
 
 `effects(host, options)` from `@yaks/forms/effects` is `form_post`, owed by a
 completed registration that is not `held`: a confirmation to the address the
-sign-up gave and a letter to each person in `form.notify` (`told`), each once
-however often it is retried, wearing `form_mail{registration, purpose}`, each
-from `form.from` where the form names one. The host says how they are written
-(`options.post`, the effect's own write by default), where the app's pages are
-for the `seen` link (`options.site`), and where a notified person whose row has
-no `email{address}` is written to (`options.addressOf`).
+registration gave and a letter to each person in `form.notify` (`told`), each
+once however often it is retried, wearing `form_mail{registration, purpose}`,
+each from `form.from` where the form names one. The host says how they are
+written (`options.post`, the effect's own write by default), where the app's
+pages are for the `seen` link (`options.site`), and where a notified person
+whose row has no `email{address}` is written to (`options.addressOf`).
+
+```ts
+import { equal } from '@yaks/testing'
+import { type Form, step } from '@yaks/forms'
+import { formKeyword } from '@yaks/forms/text'
+
+let form: Form = {
+  form: {},
+  questions: [{
+    entity: { eid: 'name' },
+    question: { form: 'tea', label: 'Name', kind: 'line', required: true },
+  }],
+}
+let got = step(form, {}, ['name'], 'Ann')
+equal([got?.answers, got?.complete], [{ name: 'Ann' }, true])
+equal(formKeyword('STOP'), 'stop')
+equal(formKeyword('Yes!'), null)
+```
 
 A conversation asks one question at a time: `step(form, answers, path,
 value)`
 records a reply to the question `next` owes, refusing one for another question
-or a skipped required one, and says whether the sign-up is complete.
+or a skipped required one, and says whether the registration is complete.
 `formKeyword` from `@yaks/forms/text` tells a carrier's STOP or HELP from a
 reply, a bare yes being a reply.
 
@@ -254,7 +319,43 @@ files a registration and answers 204. Invalid answers get a 400 response. A host
 can set `options.maxBytes` to limit either format. A larger submission gets a
 413 response with the same browser redirect behavior as other errors. A
 submission carrying an `idempotency-key` it has filed before is not filed again.
-A sending `screened` as a bot's is filed `held` and not `completed`.
+A submission `screened` as a bot's is filed `held` and not `completed`.
+
+```ts
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { docDoc } from '@yaks/doc'
+import { kernelDoc } from '@yaks/kernel/vocab'
+import { plugins } from '@yaks/forms/graph'
+import { routes } from '@yaks/forms/routes'
+import { formsDoc } from '@yaks/forms/vocab'
+
+let vocab = loadVocab([kernelDoc, formsDoc, docDoc])
+let g = graph({ vocab, storage: ram(vocab), plugins: plugins(undefined) })
+await g.apply([
+  { entity: { eid: 'tea' }, form: {}, doc: { title: 'Tea' } },
+  {
+    entity: { eid: 'name' },
+    question: { form: 'tea', label: 'Name', kind: 'line', required: true },
+  },
+])
+let [route] = routes({ graph: g })
+let ask = (init?: RequestInit) =>
+  route.handle(new Request('https://example.org/api/form/tea', init))
+let send = (answers: Record<string, unknown>) =>
+  ask({
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ answers }),
+  })
+
+equal((await (await ask()).json()).doc.title, 'Tea')
+equal((await send({ name: 'Ann' })).status, 204)
+equal((await send({})).status, 400)
+equal((await g.read('.registration')).length, 1)
+```
 
 The host says who is asking (`host.who`, whose `by` is the registration's
 `submitter`), how the registration is written (`options.post`, the host's graph
@@ -393,8 +494,8 @@ What it draws:
   and keeps every answer.
 - **A field people never see.** Each form holds one more field, named `yak-trap`
   in a `Form.Trap` that is off the page, out of the tab order and hidden from
-  screen readers. A bot fills it in. A sending's `signs` carry what it holds and
-  how long the form was open (`Submit.shown` to the sending).
+  screen readers. A bot fills it in. A submission's `signs` carry what it holds
+  and how long the form was open (`Submit.shown` to the submission).
 - **Without JavaScript.** It is a native `<form method="post" action={at}>`,
   each control named by its answer's path (`children.0.born`), with `required`
   set. The door takes URL-encoded controls as well as JSON. A native post
