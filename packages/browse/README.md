@@ -129,7 +129,7 @@ its words, and a session its work—not a search-specific untitled placeholder.
 The arrow beside the query opens the search's own page at `/?.task`; that
 address is also a draggable link for keeping or sharing a query.
 
-A search's page shows its results as a **Table** (the default), a **List** or a
+A search's page shows its results as a **List** (the default), a **Table** or a
 **Grid** of cards, picked from the tabs in its bar; the address keeps the choice
 (`/?.goal&v=Grid`). The table's columns are the components the rows carry, every
 row's by default; its Columns menu turns each on or off (`&cols=doc,goal`). A
@@ -142,8 +142,15 @@ bar, or Save on the right-click menu of the palette's link, opens a line to name
 it in place; Enter saves it, named the query where nothing is typed, and the
 line says which board it became. Dropping the link on Saved searches in the
 sidebar saves it too, and on Favorites saves it as a favorite. A board opens on
-the view it was saved with, and remembers a results view (Board, List, Table,
-Grid or Split) and the table's columns chosen on it later (boards.ts).
+the view it was saved with, else its List, and remembers a results view (List,
+Table, Grid or Split) and the table's columns chosen on it later (boards.ts).
+Its columns view (Board) is a tab to choose, never what opens.
+
+A list whose query selects tasks, and names no order of its own, is in the order
+to take them up (`.order=queue`, @yaks/project). A task's row says its title,
+the day it is due by, what blocks it and the open tasks that wait for it
+(`requires`), and none of its filing: no priority, project, assignee or id. A
+project opens on its open tasks.
 
 ## Creating entities
 
@@ -255,15 +262,16 @@ keys walk only the front one, and Esc or q closes it with the cursor back where
 it stood. The cursor wears the theme's accent ring, or paints inverse in a
 terminal.
 
-The sidebar is a short fixed list of places: search, then home (named for the
-offered home page, or Home), Favorites, Recent, each package's destinations,
-Sessions, and the Schema when the host serves its packages. Each is a plain
-link, and the one you are on is lit. Narrower than a tablet, it folds behind the
-bar's menu. A destination is a page at `/?page=<key>` listing what its query
-finds, under a page part its `view` draws, or that part alone where it names no
-query (the topics' shelves, @yaks/topic). A package offers its own from its
-`./views` facet beside its renderers, so Browse lists a tracker's bugs without
-knowing a bug:
+The sidebar is a short list of places: search, then home (named for the offered
+home page, or Home), the lines packages pin under it (the conversation with each
+project's operator, @yaks/session), New, Favorites, Recent, each package's
+destinations, Sessions, and the Schema when the host serves its packages. Each
+is a plain link, and the one you are on is lit. Narrower than a tablet, it folds
+behind the bar's menu. A destination is a page at `/?page=<key>` listing what
+its query finds, under a page part its `view` draws, or that part alone where it
+names no query (the topics' shelves, @yaks/topic). A package offers its own from
+its `./views` facet beside its renderers, so Browse lists a tracker's bugs
+without knowing a bug:
 
 ```ts
 import { destinations } from '@yaks/tracker/views'
@@ -289,13 +297,19 @@ package's facet before the app paints, and takes in these exports:
 | `inspectViews` | @yaks/inspect views, drawn with the app's `io`                   |
 | `destinations` | pages listed in the sidebar                                      |
 | `home`         | the owner's home page                                            |
+| `pinned`       | lines in the sidebar under home, each leading to one entity      |
 | `tabs`         | views offered as tabs on the entities they draw                  |
 | `icons`        | Lucide glyphs, by the names its destinations, home and tabs wear |
 
 A **home page** is `{name, icon, view}`: `/` draws the owner in `view`, and the
-sidebar's first line is `name` wearing `icon`. Without one, `/` lists the host's
-home query (@yaks/web's `home` option) under the title Home, and nothing at `/`
-asks for more than that list.
+sidebar's first line is `name` wearing `icon`. In place of `view` it may give
+`query(owner)`, and `/` lists what that finds, saying `empty` where it finds
+nothing (@yaks/project's Asks). Without a home page, `/` lists the host's home
+query (@yaks/web's `home` option) under the title Home, and nothing at `/` asks
+for more than that list.
+
+`pinned(io)` is a hook answering `{eid, name, icon}` lines, asked as the sidebar
+paints through the same `io` as the package's views.
 
 A **tab** is `{view, icon}`: a view offered on every entity it draws, ahead of
 the app's own, so an entity it draws opens on it. A project's cockpit

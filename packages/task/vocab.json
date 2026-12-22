@@ -42,6 +42,20 @@
         }
       }
     },
+    "deadline": {
+      "$id": "urn:uuid:ea019ace-7e78-4b21-acf9-d68ead1f1962",
+      "component": true,
+      "type": "object",
+      "description": "the day this is due by",
+      "properties": {
+        "on": {
+          "$id": "urn:uuid:67fbb0d8-ac12-47a0-90d9-d304eff8867c",
+          "type": "string",
+          "format": "date",
+          "description": "the day, as 2026-10-13"
+        }
+      }
+    },
     "low_risk": {
       "$id": "urn:uuid:1d897953-a661-4992-b335-9e4df6c36fc3",
       "component": true,
@@ -192,6 +206,14 @@
           "type": "boolean",
           "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
         },
+        "deadline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The day it is due by, as 2026-10-13; null clears."
+        },
         "blocked": {
           "type": [
             "string",
@@ -251,6 +273,14 @@
               "low_risk": {
                 "type": "boolean",
                 "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
+              },
+              "deadline": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "The day it is due by, as 2026-10-13; null clears."
               },
               "blocked": {
                 "type": [
@@ -314,6 +344,14 @@
               "low_risk": {
                 "type": "boolean",
                 "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
+              },
+              "deadline": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "The day it is due by, as 2026-10-13; null clears."
               },
               "blocked": {
                 "type": [
@@ -476,6 +514,14 @@
           "type": "boolean",
           "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
         },
+        "deadline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "description": "The day it is due by, as 2026-10-13; null clears."
+        },
         "blocked": {
           "type": [
             "string",
@@ -599,6 +645,14 @@
               "low_risk": {
                 "type": "boolean",
                 "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
+              },
+              "deadline": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "The day it is due by, as 2026-10-13; null clears."
               },
               "blocked": {
                 "type": [
@@ -837,6 +891,14 @@
               "low_risk": {
                 "type": "boolean",
                 "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
+              },
+              "deadline": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "The day it is due by, as 2026-10-13; null clears."
               },
               "blocked": {
                 "type": [

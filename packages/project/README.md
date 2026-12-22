@@ -174,7 +174,8 @@ await throws(
 `@yaks/project/graph` exports `extend()`, which adds two rankings to
 [@yaks/sqlite](../sqlite/README.md) storage:
 
-- `.order=queue`: work with a `filed.rank` first, lowest first, then the rest by
+- `.order=queue`: finished and cancelled work after all open work, newest first.
+  Among open work, what has a `filed.rank` first, lowest first, then the rest by
   `priority` (none comes after every priority), then work an open task
   `requires` before work nothing waits on, then oldest first. Set `filed.rank`
   to move an item up, and clear it to return it to the default.
@@ -183,7 +184,8 @@ await throws(
   first, and each priority step and serving a goal (a `satisfies` edge leaves
   it) count as 30 more days.
 
-Work back from a snooze ([@yaks/wake](../wake/README.md)) comes before both.
+Work back from a snooze ([@yaks/wake](../wake/README.md)) comes before both,
+ahead of all other open work.
 
 ```ts
 import { extend } from '@yaks/project/graph'
@@ -269,7 +271,7 @@ match(said, {
 | `@yaks/project/vocab` | the vocabulary documents, `docs`                                                                                                                         |
 | `@yaks/project/graph` | `plugins(host)`, `extend`, `QUEUE` and `QUIET`                                                                                                           |
 | `@yaks/project/tools` | `runs(host, options)`                                                                                                                                    |
-| `@yaks/project/views` | `destinations`, the Projects and Saved searches pages a browsing app lists in its sidebar                                                                |
+| `@yaks/project/views` | `destinations`, the Projects and Saved searches sidebar pages; `home`, the owner's Asks (open work assigned to them, in queue order, with a count)       |
 
 ```ts
 import { destinations } from '@yaks/project/views'

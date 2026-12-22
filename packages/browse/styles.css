@@ -599,6 +599,18 @@ html {
   min-width: 0;
   overflow: hidden;
 }
+.Row > .TaskWaiters {
+  grid-column: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.Row-task:has(> .TileSlot-before) > .TaskWaiters {
+  grid-column: 3;
+}
 .Row > .TileSlot-body {
   grid-column: 1 / -1;
 }
@@ -1109,6 +1121,12 @@ html {
 }
 /* The block signal (D-17094): an EXTERNAL stuck, red like the Dot's alarm —
    distinct from the calm deps tally above. Carries the free-text reason. */
+.Show_Due {
+  white-space: nowrap;
+}
+.Show_Due-late {
+  color: var(--negative);
+}
 .Show_Blocked {
   white-space: nowrap;
   font-size: var(--small);

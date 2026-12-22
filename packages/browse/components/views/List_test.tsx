@@ -40,7 +40,7 @@ test('a list grows by appending, and keeps its rows while it loads', async () =>
   let board = uuid()
   applyLocal([
     { eid: board, name: 'entity', comp: { eid: board, num: 100 } },
-    { eid: board, name: 'board', comp: { query: '.task' } },
+    { eid: board, name: 'board', comp: { query: '.doc' } },
   ])
   let mounted = mount(<BoardList e={ent(board)} />)
   // The nth page the list asks for, and its answer as the server gives it.
@@ -84,6 +84,24 @@ test('a list grows by appending, and keeps its rows while it loads', async () =>
     assertEquals(mounted.root.querySelector('[role=status]'), null)
     assertEquals(titles(mounted.root).slice(0, 10), shown)
     assertEquals(titles(mounted.root).length, 12)
+  } finally {
+    mounted.free()
+    wire.free()
+    cache.value = {}
+    config.host = prior
+  }
+})
+
+test('a list of tasks asks for them in the order to take them up', async () => {
+  let prior = config.host
+  config.host = 'browser.test'
+  cache.value = {}
+  let wire = host()
+  let mounted = mount(<QueryList eid='tasks' query='.task' />)
+  try {
+    await until(() =>
+      wire.asked().some((a) => a.subscribe.includes('.order=queue'))
+    )
   } finally {
     mounted.free()
     wire.free()

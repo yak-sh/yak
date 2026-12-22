@@ -65,7 +65,8 @@ test('Entity mounts hooks with the original Ent and extra props', async () => {
 
 test('query groups preserve chosen tabs and default faces', () => {
   let project = fixture({ doc: { title: 'Project' }, project: {} })
-  assertEquals(resolve(project).view, 'Full')
+  assertEquals(resolve(project).view, 'List')
+  assertEquals(applicable(project).includes('Full'), true)
   assertEquals(applicable(project).includes('Dashboard'), true)
   assertEquals(
     applicable(fixture({ project: {} })).includes('Dashboard'),
@@ -77,12 +78,12 @@ test('query groups preserve chosen tabs and default faces', () => {
   assertEquals(applicable(fixture({ doc: {} })).includes('Split'), false)
 })
 
-test('boards open on Board with List still available', () => {
+test('boards open on List with Board still available', () => {
   let board = fixture({
     doc: { eid: 'board', title: 'Board', body: '' },
     board: { eid: 'board' },
   }, 'board')
-  assertEquals(applicable(board).slice(0, 2), ['Board', 'List'])
+  assertEquals(applicable(board).slice(0, 2), ['List', 'Board'])
 })
 
 test('sessions open on Session with Full still available', () => {

@@ -76,6 +76,8 @@ test('.order=queue: ranked first, then priority, blocking work, oldest', () => {
     'p1-blocks-done',
     'none',
   ]
+  // Finished work follows everything open, however urgent it was.
+  assertEquals(found('.doc .order=queue').at(-1), 'done-work')
   let asks = '.doc !completed .entity.eid!=open-work'
   assertEquals(found(`${asks} .order=queue`), order)
   assertEquals(found(`${asks} .order=queue .limit=3`), order.slice(0, 3))

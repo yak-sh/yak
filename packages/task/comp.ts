@@ -55,6 +55,9 @@ export let CANCELLED = 'cancelled'
 /** The component recording that something outside the graph is in the way. */
 export let BLOCKED = 'blocked'
 
+/** The component holding the day a task is due by. */
+export let DEADLINE = 'deadline'
+
 /** The relation from a task to work it waits for. */
 export let REQUIRES = 'requires'
 

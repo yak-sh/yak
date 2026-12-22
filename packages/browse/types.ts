@@ -715,6 +715,7 @@ export type Session = {
   persona?: string | null // the persona it wears
   standing?: string | null // log-derived: busy|terminal|idle
   status?: typeof sessionStates[number] | null // derived by the host
+  transcript?: string | null // the harness file it is read from
 }
 export type Using = {
   eid: string
@@ -1307,6 +1308,7 @@ export type EntCore = {
   bug?: Bug
   finding?: Finding
   blocked?: Blocked
+  deadline?: { on?: string }
   anchor?: Anchor
   refs: Ref[]
   kids: Ent[]

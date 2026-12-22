@@ -979,6 +979,7 @@ export let clearForTest = () => {
   entryUses.clear()
   routeUses.clear()
   rowsSub.clear()
+  requiredSub.clear()
   oneShots.clear()
   mem = makeResolver()
   agreement = undefined
@@ -1854,6 +1855,7 @@ let implicitQuery = (sub: string) => {
     return routeLine(...sub.slice(6).split(':') as [string, string?])
   }
   if (sub.startsWith('rows:')) return `id=${sub.slice(5)}`
+  if (sub.startsWith('required:')) return requiredLine(sub.slice(9))
   if (sub.startsWith('q:')) {
     try {
       return predsToQuery(JSON.parse(sub.slice(2))) ?? `remote:${sub}`
@@ -2242,6 +2244,16 @@ export let edgeTotal = (eid: string): number | undefined => {
 // `id=a,b,c` line answers the same rows together. Concurrent readers share an
 // immutable bounded request; each still owns its lifetime independently.
 let rowsSub = rowHolds(ownBoard, dropBoard)
+
+// The `requires` edges arriving at a list's rows, asked together the same way.
+let requiredLine = (ids: string) => `.requires&.edge.to=${ids}&*`
+let requiredSub = rowHolds(
+  ownBoard,
+  dropBoard,
+  queueMicrotask,
+  'required',
+  requiredLine,
+)
 
 // Bring a lazy board's scoped-session entry subscriptions into line with its
 // query `q` (`''` closes them all). Reuses the ref-counted entrySub, so a board
@@ -2967,6 +2979,7 @@ export type Hold =
   | { board: Ent }
   | { entity: string; fields?: string }
   | { rows: string[] }
+  | { required: string }
   | { entries: string }
   | { agg: string; line: string; once?: boolean; typed?: boolean }
   | { comments: string }
@@ -2996,6 +3009,8 @@ let holdKey = (h: Hold): string =>
     ? routeName(h.entity, h.fields)
     : 'rows' in h
     ? `rows:${[...new Set(h.rows)].join(',')}`
+    : 'required' in h
+    ? `required:${h.required}`
     : 'entries' in h
     ? `entries:${h.entries}`
     : 'agg' in h
@@ -3017,6 +3032,8 @@ let open = (h: Hold): () => void =>
     ? routeSub(h.entity, h.fields)
     : 'rows' in h
     ? rowsSub([...new Set(h.rows)])
+    : 'required' in h
+    ? requiredSub([h.required])
     : 'entries' in h
     ? entrySub(h.entries)
     : 'agg' in h

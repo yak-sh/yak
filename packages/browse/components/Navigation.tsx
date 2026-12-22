@@ -25,8 +25,8 @@ import { vocab } from '../types.ts'
 import { front } from './fields.tsx'
 import { Icon } from './icons.tsx'
 import { follow, route } from './nav.tsx'
-import { destinationOffers, homeOffer } from './offers.ts'
-import { Waiting } from './inspect.tsx'
+import { destinationOffers, homeOffer, pinnedOffers } from './offers.ts'
+import { inspectIo, pathOf, Waiting } from './inspect.tsx'
 import { droppedSearch } from '../boards.ts'
 import { save } from './views/Results.tsx'
 
@@ -130,7 +130,14 @@ export let Navigation = () => {
       })
     }
   }, [expanded])
-  let places = useDerived(allPlaces, [])
+  let listed = useDerived(allPlaces, [])
+  // Each offer is a hook, and the offers are set once, before the first paint.
+  let pins = pinnedOffers().flatMap((offer) => offer(inspectIo))
+  let places = [
+    ...listed.slice(0, 1),
+    ...pins.map((p) => ({ name: p.name, icon: p.icon, path: pathOf(p.eid) })),
+    ...listed.slice(1),
+  ]
   let lit = placeAt(path, places)?.path
   let go = (path: string) => (ev: MouseEvent) => {
     follow(path)(ev)

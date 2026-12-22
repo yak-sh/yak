@@ -23,14 +23,15 @@ export let readable = (query: string): string => {
 export let RESULTS = ['List', 'Table', 'Grid']
 
 /** The views a board remembers when chosen: how its results show, never a
- * page about the board itself (Full, Debug). */
-export let REMEMBERED = new Set(['Board', ...RESULTS, 'Split'])
+ * page about the board itself (Full, Debug), nor its columns: a board is
+ * never what opens unasked. */
+export let REMEMBERED = new Set([...RESULTS, 'Split'])
 
 /** A search: its query, the view it shows in and a table's columns. */
 export type Search = { query: string; view: string; columns: string[] }
 
 /** The view a search opens on when its address names none. */
-export let FIRST = 'Table'
+export let FIRST = 'List'
 
 /** A search's address.
  *
@@ -118,7 +119,7 @@ export let boardView = (
   let kept = String(e?.board?.view ?? '')
   return asked && tabs.includes(asked)
     ? asked
-    : kept && tabs.includes(kept)
+    : REMEMBERED.has(kept) && tabs.includes(kept)
     ? kept
     : tabs[0]
 }

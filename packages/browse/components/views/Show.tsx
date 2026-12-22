@@ -70,6 +70,7 @@ let Frame = block('div', 'Show', {
   Deps: 'span',
   Done: 's',
   Blocked: 'span',
+  Due: 'span',
   Superseded: 'span',
   Mail: 'div',
   MailKey: 'span',
@@ -97,6 +98,7 @@ let {
   Deps,
   Done,
   Blocked,
+  Due,
   Superseded,
   Mail: MailEl,
   MailKey,
@@ -589,6 +591,22 @@ let tally = (type: string, open: number, done: number) =>
     ].filter(Boolean).join(' · ')
   }`
 
+// The day a task is due by, in red once it has passed and the task is open.
+let Deadline = ({ e }: { e: Ent }) => {
+  let on = e.deadline?.on
+  if (!on) return null
+  let day = new Date(`${on}T00:00:00`)
+  let late = !settled(statusOf(e)) && day.getTime() + 86_400_000 <= Date.now()
+  return (
+    <Due mod={late && 'late'}>
+      due {day.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+      })}
+    </Due>
+  )
+}
+
 let ProposalState = ({ e }: { e: Ent }) => {
   if (!e.proposed) return null
   let declined = e.decided?.verdict == 'declined'
@@ -645,16 +663,19 @@ let ClaimLine = ({ session }: { session: string }) => {
 // frame the titlebar carries title, pip, and id, so an empty line renders
 // nothing; the document face and dense tile pass `id` to keep its chip here.
 export let Meta = (
-  { e, id, before, children }: {
+  { e, id, row, before, children }: {
     e: Ent
     id?: boolean
+    /** a list's row: what a task needs, never its filing, hands or ids */
+    row?: boolean
     before?: ReactNode
     children?: ReactNode
   },
 ) => {
   useHold(!!vocab.prop('comment', 'target') && { comments: e.eid })
   let talk = commentCount(e.eid).value
-  let edges = tallies(e)
+  // A row holds no edges of its own, so it tallies none.
+  let edges = row ? [] : tallies(e)
   let hasEdges = edges.some(([, open, done]) => open > 0 || done > 0)
   // What replaced this — the incoming supersedes edges. A superseded entity
   // is marked on its own face (never hidden), pointing to the current one.
@@ -672,7 +693,7 @@ export let Meta = (
     <MetaEl>
       {before}
       <ProposalState e={e} />
-      {task && (
+      {task && !row && (
         <>
           {rank(task)}
           {home(task)}
@@ -706,6 +727,7 @@ export let Meta = (
           />
         </Blocked>
       )}
+      <Deadline e={e} />
       {e.snoozed && (
         <Deps>
           snoozed until {pretty(String(e.snoozed.until))}
@@ -730,9 +752,9 @@ export let Meta = (
           {talk}
         </Talk>
       )}
-      {task && plate(task)}
-      {e.claim && <ClaimLine session={e.claim.session} />}
-      <Stamp e={e} by={(comp) => <By e={e} comp={comp} />} />
+      {!row && task && plate(task)}
+      {!row && e.claim && <ClaimLine session={e.claim.session} />}
+      {!row && <Stamp e={e} by={(comp) => <By e={e} comp={comp} />} />}
       {id && <Id e={e} />}
       {children}
     </MetaEl>

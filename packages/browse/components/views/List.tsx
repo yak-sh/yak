@@ -74,10 +74,11 @@ export let BoardList = ({ e }: { e: Ent }) => (
 // row faces. `grid` lays the rows out as cards side by side (Grid.Tile), as
 // many to a line as fit, one to a line on a phone.
 export let QueryList = (
-  { eid, query: saved, grid = false }: {
+  { eid, query: saved, grid = false, empty = 'No results.' }: {
     eid: string
     query: string
     grid?: boolean
+    empty?: string
   },
 ) => {
   let root = useRef<HTMLDivElement>(null)
@@ -104,7 +105,12 @@ export let QueryList = (
     let preds = parseQuery(query)
     bound = windowOf(preds).limit ?? Infinity
     if (!orderOf(preds)) {
-      if (vocab.prop('entity', 'num')) line += '&.order=-entity.num'
+      // Tasks read in the order to take them up.
+      if (
+        vocab.prop('filed', 'rank') &&
+        preds.some((p) => p.comp == 'task' && p.op != '!')
+      ) line += '&.order=queue'
+      else if (vocab.prop('entity', 'num')) line += '&.order=-entity.num'
       else if (vocab.prop('created', 'at')) line += '&.order=-created.at'
     }
     // Apply the feed's existing exclusions before the server takes a window.
@@ -189,7 +195,7 @@ export let QueryList = (
     <Frame elRef={root} mod={!grid && 'ruled'} aria-busy={!page.ready}>
       <Answer
         answered={answered}
-        empty='No results.'
+        empty={empty}
         updating='Loading more…'
         failed='The list could not load.'
         retry={retryOf(boardRead)}

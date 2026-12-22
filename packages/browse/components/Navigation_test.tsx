@@ -14,6 +14,8 @@ import { offerPlaces } from './offers.ts'
 import { mount } from './mount.ts'
 import '../domain-host.tsx'
 
+let chat = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+
 test('the sidebar lists its places, lights the one you are on, and goes where you ask', async () => {
   let docs = vocab.docs
   learn([...docs, ...schemaDocs])
@@ -23,6 +25,7 @@ test('the sidebar lists its places, lights the one you are on, and goes where yo
   owner.value = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   offerPlaces({
     destinations: [{ key: 'bugs', name: 'Bugs', icon: 'bug', query: '.task' }],
+    pinned: [() => [{ eid: chat, name: 'Chat with Ada', icon: 'bot' }]],
   })
   bindHistory(undefined)
   let mounted!: ReturnType<typeof mount>
@@ -52,6 +55,7 @@ test('the sidebar lists its places, lights the one you are on, and goes where yo
   try {
     assertEquals(lines(), [
       ['Home', '/'],
+      ['Chat with Ada', '/bbbbbbbbbb'],
       ['New', '/?page=new'],
       ['Favorites', '/?page=favorites'],
       ['Recent', '/?page=recent'],

@@ -260,7 +260,9 @@ export let screenTarget = (at = route.value) => {
     let eid = routed(id)
     return eid ? { eid, view: url.searchParams.get('v') ?? undefined } : null
   }
-  return home && owner.value ? { eid: owner.value, view: home.view } : null
+  return home?.view && owner.value
+    ? { eid: owner.value, view: home.view }
+    : null
 }
 
 // A route whose id the finder refuses (a handle written with a letter, an

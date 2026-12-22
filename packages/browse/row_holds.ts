@@ -4,6 +4,9 @@ export let rowHolds = (
   open: (name: string, query: string) => void,
   close: (name: string) => void,
   later: (run: () => void) => void = queueMicrotask,
+  // What a group is named under, and the line that answers for its ids.
+  kind = 'rows',
+  line: (ids: string) => string = (ids) => `id=${ids}`,
 ) => {
   type Group = { name: string; readers: Set<string> }
   let groups = new Map<string, Group>()
@@ -12,11 +15,11 @@ export let rowHolds = (
   let queued = false
   let generation = 0
   let start = (names: string[], ids: string[]) => {
-    let key = `rows:${ids.join(',')}`
+    let key = `${kind}:${ids.join(',')}`
     let group = groups.get(key)
     if (!group) {
       groups.set(key, group = { name: key, readers: new Set() })
-      open(key, `id=${ids.join(',')}`)
+      open(key, line(ids.join(',')))
     }
     for (let name of names) {
       let reader = held.get(name)
@@ -45,7 +48,7 @@ export let rowHolds = (
   }
   let hold = (ids: string[]): () => void => {
     if (!ids.length) return () => {}
-    let name = `rows:${ids.join(',')}`
+    let name = `${kind}:${ids.join(',')}`
     let reader = held.get(name)
     if (reader) reader.uses++
     else {

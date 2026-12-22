@@ -18,27 +18,42 @@ export type Offer = {
   waiting?: (e: Bundle, io: Io) => number | undefined
 }
 
-/** The owner's home page: `/` draws the owner in `view`, and the sidebar's
+/** The owner's home page: `/` draws the owner in `view`, or lists what
+ * `query` finds for them (`empty` where it finds nothing), and the sidebar's
  * first line is `name`, wearing `icon` and what waits there. */
-export type Home = Offer & { name: string }
-
-let offered: { home?: Home; tabs: Offer[]; destinations: Destination[] } = {
-  tabs: [],
-  destinations: [],
+export type Home = Omit<Offer, 'view'> & {
+  name: string
+  view?: string
+  query?: (owner: string) => string
+  empty?: string
 }
+
+/** A line under home that leads to one entity, such as a conversation. */
+export type Pin = { eid: string; name: string; icon: string }
+
+/** The pins a package offers now: a hook, called as the sidebar paints. */
+export type Pinned = (io: Io) => Pin[]
+
+let offered: {
+  home?: Home
+  tabs: Offer[]
+  destinations: Destination[]
+  pinned: Pinned[]
+} = { tabs: [], destinations: [], pinned: [] }
 
 /** Set what the configured packages offer: a home page, and every tab and
  * destination in the order the packages come. The function returned puts
  * back what was offered before. */
 export let offerPlaces = (
-  { home, tabs = [], destinations = [] }: {
+  { home, tabs = [], destinations = [], pinned = [] }: {
     home?: Home
     tabs?: Offer[]
     destinations?: Destination[]
+    pinned?: Pinned[]
   },
 ): () => void => {
   let prior = offered
-  offered = { home, tabs, destinations }
+  offered = { home, tabs, destinations, pinned }
   return () => {
     offered = prior
   }
@@ -46,6 +61,9 @@ export let offerPlaces = (
 
 /** The home page a package offers, if one does. */
 export let homeOffer = (): Home | undefined => offered.home
+
+/** The pins packages offer, in the order the packages come. */
+export let pinnedOffers = (): Pinned[] => offered.pinned
 
 /** The tabs packages offer, ahead of the app's own. */
 export let tabOffers = (): Offer[] => offered.tabs

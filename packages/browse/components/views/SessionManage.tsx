@@ -12,7 +12,8 @@ import { block, Button, Select } from '@yaks/ui'
 import { Answer } from '@yaks/ux'
 import { answeredOf, retryOf } from '../answered.ts'
 import { usePage } from '../useQuery.ts'
-import { subWindow } from '../../live.ts'
+import { owner, subWindow } from '../../live.ts'
+import type { Bundle } from '@yaks/graph'
 
 let Frame = block('div', 'SessionManage', {
   Input: 'div',
@@ -24,7 +25,31 @@ let Frame = block('div', 'SessionManage', {
 })
 let { Input, Label, Related, Group, Gist, List } = Frame
 
-export let SessionInput = ({ e }: { e: Ent }) => {
+// Words for a session another harness runs, one row that is both: a comment on
+// the session, kept and shown here, and the knock its listener says to it.
+let knocked = (session: string, body: string, from?: string): Bundle[] => [{
+  entity: { eid: crypto.randomUUID() },
+  doc: { title: '', body },
+  comment: { target: session },
+  knock: { target: session, ...from ? { from } : {} },
+}]
+
+// A session read from a harness's own file takes words by knock: an entry
+// written here is never run, and no model picked here reaches that harness.
+export let SessionInput = ({ e }: { e: Ent }) =>
+  e.session?.transcript && !e.process
+    ? (
+      <Input>
+        <Composer
+          eid={e.eid}
+          entry
+          make={(body) => knocked(e.eid, body, owner.value)}
+        />
+      </Input>
+    )
+    : <NativeInput e={e} />
+
+let NativeInput = ({ e }: { e: Ent }) => {
   let current = useModel(e)
   let [choice, setChoice] = useState('')
   let [effort, setEffort] = useState('')

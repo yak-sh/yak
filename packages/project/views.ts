@@ -2,7 +2,7 @@
  * The `./views` facet: the pages this package offers a browsing app's
  * sidebar, each a list of what its query finds (@yaks/browse destinations):
  * the projects work is filed under, and the boards that are saved searches
- * over it.
+ * over it. Also the owner's home page, `home`: what waits on them.
  *
  * ```ts
  * import { destinations } from '@yaks/project/views'
@@ -11,6 +11,24 @@
  *
  * @module
  */
+
+import type { Bundle, Io } from '@yaks/inspect'
+
+// Open work assigned to one person.
+let asked = (owner: string) => `.task.status=open,wip&.filed.assignee=${owner}`
+
+/** The owner's home page: the open work assigned to them, most urgent first,
+ * the sidebar saying how much waits. */
+export let home = {
+  name: 'Asks',
+  icon: 'square-check',
+  query: (owner: string): string => `${asked(owner)}&.order=queue`,
+  empty: 'Nothing is waiting on you.',
+  waiting: (e: Bundle, io: Io): number | undefined => {
+    let got = io.ask({ asks: `${asked(e.entity.eid)}&.count` }).asks
+    return got?.ready && !got.error ? got.count : undefined
+  },
+}
 
 /** The sidebar's pages: a key for the address, a name, an icon, a query. */
 export let destinations = [

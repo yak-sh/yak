@@ -40,7 +40,7 @@ import {
 import { front } from './fields.tsx'
 import { ago } from './Stamp.tsx'
 import { navigate } from './nav.tsx'
-import { type Home, type Offer, offerPlaces } from './offers.ts'
+import { type Home, type Offer, offerPlaces, type Pinned } from './offers.ts'
 import { learnGlyphs } from './icons.tsx'
 import { Fault } from './Fault.tsx'
 import type { IconNode } from 'lucide'
@@ -50,7 +50,7 @@ let held = (eid: string): Bundle | undefined =>
 
 // An entity's page: by the id it displays, or, for a deleted entity the page
 // knows only by the id it was named by (`M-4446`), by that id.
-let pathOf = (eid: string) =>
+export let pathOf = (eid: string) =>
   entityPath(row(eid).value || EID.test(eid) ? idOf(ent(eid)) : eid)
 
 let AGGREGATES = ['count', 'tally', 'distinct']
@@ -281,6 +281,7 @@ export type Facet = {
   destinations?: import('../navigation.ts').Destination[]
   home?: Home
   tabs?: Offer[]
+  pinned?: Pinned
   icons?: Record<string, IconNode>
 }
 
@@ -318,6 +319,7 @@ export let contribute = async (facets: Facet[]): Promise<() => void> => {
     home: facets.find((f) => f.home)?.home,
     tabs: facets.flatMap((f) => f.tabs ?? []),
     destinations: facets.flatMap((f) => f.destinations ?? []),
+    pinned: facets.flatMap((f) => f.pinned ? [f.pinned] : []),
   })
   for (let f of facets) learnGlyphs(f.icons ?? {})
   return () => {
@@ -330,7 +332,7 @@ export let contribute = async (facets: Facet[]): Promise<() => void> => {
  * while nothing does or it is still unknown. */
 export let Waiting = (
   { offer, eid, children }: {
-    offer: Offer
+    offer: Pick<Offer, 'waiting'>
     eid: string
     children: (n: number) => ReactNode
   },

@@ -6,14 +6,14 @@ import type { ReactElement } from 'react'
 import { assertEquals } from '@std/assert'
 import { type Ent } from '../../types.ts'
 import { TileSlot } from '../Tile.tsx'
-import { TaskTile } from './TaskTile.tsx'
+import { Blocking, TaskTile } from './TaskTile.tsx'
 
 type Part = ReactElement<{ children?: unknown; name?: string }>
 let children = (v: Part) =>
   (Array.isArray(v.props.children) ? v.props.children : [v.props.children])
     .flat().filter(Boolean) as Part[]
 
-test('task tile delegates its dense meta row to the registry', () => {
+test('task tile draws a row’s facts through the registry, then what it blocks', () => {
   let e: Ent = {
     eid: 'task',
     num: 1,
@@ -44,16 +44,18 @@ test('task tile delegates its dense meta row to the registry', () => {
   assertEquals(parts[2].props.children, title)
   assertEquals(props.eid, 'task')
   assertEquals(props.view, 'Meta')
-  assertEquals(props.id, true)
+  assertEquals(props.row, true)
+  assertEquals(props.id, undefined)
   let tail = props.children as Part
   assertEquals(tail.type === TileSlot, true)
   assertEquals(tail.props.children, after)
-  assertEquals(parts[4].type === TileSlot, true)
+  assertEquals(parts[4].type === Blocking, true)
+  assertEquals(parts[5].type === TileSlot, true)
   assertEquals(
-    (parts[4].props as unknown as Record<string, unknown>).name,
+    (parts[5].props as unknown as Record<string, unknown>).name,
     'body',
   )
-  assertEquals(parts[4].props.children, body)
+  assertEquals(parts[5].props.children, body)
   tile.props.onClick({ metaKey: true } as MouseEvent)
   assertEquals(opened, 1)
 })

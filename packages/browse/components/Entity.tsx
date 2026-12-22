@@ -59,7 +59,13 @@ import { Conversation } from './Chat.tsx'
 import { MemoryTile } from './views/Memory.tsx'
 import { TaskTile } from './views/TaskTile.tsx'
 import { BoardMeta, BoardTile } from './views/BoardTile.tsx'
-import { BoardList, List, ListEntry, ListTile } from './views/List.tsx'
+import {
+  BoardList,
+  List,
+  ListEntry,
+  ListTile,
+  QueryList,
+} from './views/List.tsx'
 import { BoardGrid, BoardTable, GridTile } from './views/Results.tsx'
 import { Canvas } from './Canvas.tsx'
 import { IdFace, Inline, SessionId, TaskInline } from './views/Inline.tsx'
@@ -127,6 +133,18 @@ define([
     view: 'List',
     match: parse('.canvas'),
     Render: (props) => <List {...props} />,
+  },
+  // A project lists its open tasks, most urgent first, ahead of everything
+  // else filed under it (its board's query).
+  {
+    view: 'List',
+    match: parse('.project'),
+    Render: ({ e }) => (
+      <QueryList
+        eid={e.eid}
+        query={`.task.status=open,wip&.filed.project->${e.eid}&.order=queue`}
+      />
+    ),
   },
   {
     view: 'List',
@@ -354,8 +372,8 @@ define([
 ], [
   'Wake',
   'Canvas',
-  'Board',
   'List',
+  'Board',
   'Table',
   'Grid',
   'Split',

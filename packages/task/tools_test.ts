@@ -109,6 +109,15 @@ test('a reason alone is refused, so only a status cancels a task', async () => {
   assertEquals(comp(held, 'cancelled').reason, 'called off')
 })
 
+test('a deadline is set by its day and cleared by null', async () => {
+  let said = async (deadline: string | null) =>
+    ((await tools.task_update!(
+      ...asked({ task: 't', deadline }),
+    )) as Bundle[])[0].deadline
+  assertEquals(await said('2026-10-13'), { on: '2026-10-13' })
+  assertEquals(await said(null), null)
+})
+
 test('what the line left out is left alone', async () => {
   let { g } = teamGraph()
   await g.apply([{

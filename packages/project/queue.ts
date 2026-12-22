@@ -2,7 +2,8 @@
 // order it should be taken up, and what matters that was left alone, each as
 // one @yaks/sql ORDER BY expression every read path consults.
 //
-// Work back from a snooze (`resurfaced`, @yaks/wake) comes before all of it,
+// Finished and cancelled work comes after all open work, newest first. Work
+// back from a snooze (`resurfaced`, @yaks/wake) comes before all open work,
 // so what was set aside is seen again. Below that, two layers. A person or agent places some work by hand with
 // `filed.rank` (lower first), and that work comes first, in rank order. The
 // default order places everything else after it:
@@ -58,6 +59,10 @@ export let QUIET = 'quiet'
 let RANKED = -1e13
 // Where work back from a snooze sits: below every rank.
 let RETURNED = -1e14
+// Where settled work sits: after everything open.
+let SETTLED = 1e14
+// The marks that settle work.
+let MARKS = ['completed', 'cancelled']
 // A priority step of 1, and the band blocking work is lifted by.
 let PRIORITY = 1e9
 let BLOCKING = 1e7
@@ -123,8 +128,13 @@ let queue = (site: Site): Expr => {
     iff(blocking, lit(0), lit(BLOCKING)),
     day,
   )
-  let placed = iff(notNull(rank), op('+', lit(RANKED), rank), score)
-  return row.row(returning(site, row, placed))
+  let ranked = iff(notNull(rank), op('+', lit(RANKED), rank), score)
+  let placed = MARKS.reduce((rest, mark) => {
+    if (!v.comp(mark)) return rest
+    let done = row.read(mark, `__q${mark}`)('entity')
+    return iff(notNull(done), op('-', lit(SETTLED), day), rest)
+  }, returning(site, row, ranked))
+  return row.row(placed)
 }
 
 let quiet = (site: Site): Expr => {

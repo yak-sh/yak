@@ -22,6 +22,7 @@ import {
   mode,
   mutate,
   myClient,
+  owner,
   useHold,
 } from '../live.ts'
 import { block, Loading, Section, Shell, Tabs, Viewport } from '@yaks/ui'
@@ -131,6 +132,7 @@ export let Page = ({ at }: { at: string }) => {
   let t = useDerived(() => screenTarget(at), [at])
   let home = url.pathname == '/' && !url.search
   let offered = home ? homeOffer() : undefined
+  let actor = useObserved(owner)
   // The owner's home page holds what its view asks, never the owner's
   // neighborhood, and opening it is not opening the owner.
   // Keep the addressed subscription when its answer resolves a human id to
@@ -180,6 +182,8 @@ export let Page = ({ at }: { at: string }) => {
     ? place.query ? `destination:${place.key}` : undefined
     : list
     ? 'app-browse'
+    : offered?.query
+    ? 'app-home'
     : page && filterable.has(view ?? '')
     ? page.eid
     : undefined
@@ -321,6 +325,14 @@ export let Page = ({ at }: { at: string }) => {
               id={idOf(e)}
               at={past}
               lost={<Lost at={at} />}
+            />
+          )
+          : offered?.query && actor
+          ? (
+            <QueryList
+              eid='app-home'
+              query={offered.query(actor)}
+              empty={offered.empty}
             />
           )
           : offered && e

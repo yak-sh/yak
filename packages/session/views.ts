@@ -7,7 +7,7 @@
 // (./talk.ts); and `inspectViews`, the inspector's pages and parts for an
 // entry and a session (./inspect.ts). The three the kit draws load when asked
 // for, so a host that prints text loads no kit.
-import type { View } from '@yaks/inspect'
+import type { Bundle, Io, View } from '@yaks/inspect'
 import type { Kind } from './conversation.ts'
 import type { Registry } from '@yaks/render'
 
@@ -19,3 +19,42 @@ export let conversationViews = (): Promise<View[]> =>
   import('./talk.ts').then((m) => m.conversationViews)
 export let inspectViews = (): Promise<View[]> =>
   import('./inspect.ts').then((m) => m.inspectViews)
+
+let str = (b: Bundle | undefined, comp: string, prop: string): string =>
+  String((b?.[comp] as Record<string, unknown> | undefined)?.[prop] ?? '')
+
+/** The conversations a browsing app keeps one click away, under its home: the
+ * session operating each project (`operating{session}`), named for the persona
+ * it wears, else for the project. */
+export let pinned = (io: Io): { eid: string; name: string; icon: string }[] => {
+  let read = (name: string, ids: string[], fields: string) =>
+    io.ask(
+      ids.length
+        ? { [name]: `.entity.eid=${ids.join(',')}&.fields=${fields}` }
+        : {},
+    )[name]?.rows ?? []
+  let projects = io.ask({ operating: '.operating&?doc&?operating' }).operating
+    .rows
+  let sessions = read(
+    'sessions',
+    projects.map((p) => str(p, 'operating', 'session')).filter(Boolean),
+    'session.persona',
+  )
+  let personas = read(
+    'personas',
+    sessions.map((s) => str(s, 'session', 'persona')).filter(Boolean),
+    'doc.title',
+  )
+  let by = (rows: Bundle[]) => new Map(rows.map((b) => [b.entity.eid, b]))
+  let worn = by(personas), held = by(sessions)
+  return projects.flatMap((p) => {
+    let eid = str(p, 'operating', 'session')
+    if (!eid) return []
+    let name = str(
+      worn.get(str(held.get(eid), 'session', 'persona')),
+      'doc',
+      'title',
+    ) || str(p, 'doc', 'title')
+    return [{ eid, name: `Chat with ${name}`, icon: 'message-circle' }]
+  })
+}

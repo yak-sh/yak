@@ -214,7 +214,7 @@ test('a search link dropped on the saved searches or the favorites saves it ther
     assertEquals(
       made.map((b) => [read(b.board?.query), b.board?.view, !!b.favorite])
         .toSorted(),
-      [['.goal', 'Grid', false], ['.task', 'Table', true]],
+      [['.goal', 'Grid', false], ['.task', 'List', true]],
     )
   } finally {
     shown.free()
