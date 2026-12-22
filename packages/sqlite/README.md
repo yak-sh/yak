@@ -364,8 +364,8 @@ file's log names since, by the screen's own probe. It holds the last 16 screens,
 each only where the screen tells an entity by its own rows: a path through a
 reference, a reference to a number or a name, a computed value, words, or a time
 phrase is read every time, as is one asked with options of its own. A screen is
-read whole again after the schema moves, or past 16,384 writes. A writing store
-holds none, since it could roll back what it had tested.
+read whole again after the schema moves, or once the log has pruned past it. A
+writing store holds none, since it could roll back what it had tested.
 
 ## API
 

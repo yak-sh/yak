@@ -32,10 +32,6 @@ import { follows, newest, wrote } from './written.ts'
 /** How many screens' ids a connection holds, the longest unasked let go. */
 export let SCREENS = 16
 
-/** How many writes a held screen reads on through before it is read whole
- * again instead. */
-export let FOLLOW = 1 << 14
-
 // The table a content-addressed property's text is read from: no write changes
 // a text under its address.
 let BLOBS = 'blob_text'
@@ -96,7 +92,7 @@ export let screens = (driver: Driver, vocab: Vocab, derived?: Derived) => {
   let kept = new Map<string, Held>()
   // What `was` admits now, as `selection` tells it.
   let followed = (was: Held, selection: Selection) => {
-    let moved = wrote(driver, was.at, FOLLOW)
+    let moved = wrote(driver, was.at)
     if (!moved) return
     if (!moved.size) return was.ids
     for (let id of moved) was.ids.delete(id)

@@ -5,12 +5,21 @@ import { equal, ok, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { parse } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
-import { col, type Driver, from, select, type Selection } from '@yaks/sql'
+import {
+  col,
+  type Driver,
+  from,
+  lit,
+  lt,
+  select,
+  type Selection,
+} from '@yaks/sql'
 import { storage } from './mod.ts'
 import { storage as reading } from './read-store.ts'
 import { open } from './db.ts'
 import { open as openRead } from './read-db.ts'
 import { owned } from './screens.ts'
+import { newest, WRITTEN } from './written.ts'
 
 let comp = (properties = {}) => ({
   component: true,
@@ -119,4 +128,16 @@ test('a screen that reads anything but the entity itself is not held', () => {
   equal(tables('.note.at>today'), undefined)
   equal(tables('.note word'), undefined)
   equal(tables(`.entity.eid=${ada}`), undefined)
+})
+
+test('a gap the log has pruned past is read whole', () => {
+  held()
+  write([note(mint(), ada), note(mint(), ada)])
+  let last = newest(a)
+  a.query({
+    t: 'delete',
+    from: WRITTEN,
+    where: lt(col('seq'), lit(last)),
+  })
+  equal(held(), fresh())
 })
