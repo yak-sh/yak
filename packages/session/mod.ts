@@ -100,6 +100,8 @@ export { admitNext } from './admission.ts'
 export { kindOf, seqOf } from './state.ts'
 export * from './providers.ts'
 export * from './lines.ts'
+export { asks, type Read, sessionName } from './name.ts'
+export { type Titler, titling } from './title.ts'
 export * from './readers.ts'
 
 export * from './children.ts'

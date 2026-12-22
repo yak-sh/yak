@@ -20,7 +20,7 @@ import type { Host } from '@yaks/host'
 import { recordedWorkspace } from '@yaks/machine/recorded'
 import { SandboxReleased } from '@yaks/sandbox'
 
-import { recall, type Runner, running, starting } from '@yaks/session'
+import { recall, type Runner, running, starting, titling } from '@yaks/session'
 import { usingFor } from './default.ts'
 import { lend } from './agent.ts'
 import { here, type Opts } from './local.ts'
@@ -236,10 +236,10 @@ export let effects = (
       }], { trusted: true })
     }
   }
+  let ran = lent.then(lend)
   let sessions = running(
     g,
-    lent.then((lent) => {
-      let runner = lend(lent)
+    ran.then((runner) => {
       return {
         ...runner,
         answers: async (using, session) => {
@@ -274,6 +274,7 @@ export let effects = (
   }
   return {
     ...sessions,
+    ...titling(g, ran),
     ...starting(g, {
       beside: recall(host).beside,
       limit: typeof options.starts == 'number' ? options.starts : undefined,

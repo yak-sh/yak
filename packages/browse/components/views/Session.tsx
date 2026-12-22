@@ -831,7 +831,9 @@ let RowLine = block('div', 'SessionRow', {
 let excerpt = (text?: string | null) => text?.trim().replace(/\s+/g, ' ')
 
 export let SessionRow = ({ e, slots, onOpen }: TileProps) => {
-  let task = e.refs.find((r) => r.type == 'worked')?.child
+  // The task it holds now, else the one it worked.
+  let job = useJob(e)
+  let task = job ?? e.refs.find((r) => r.type == 'worked')?.child
   let face = useReference(task)
   let first = useQueryResult(
     `.entry.session=${e.eid}&.content&!output&!notice&!prompt&` +

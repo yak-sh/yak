@@ -10,8 +10,8 @@
 // loads its transcript.
 
 import type { Bundle } from '@yaks/graph'
+import { type Built, line } from '@yaks/query'
 import { SESSION } from './comp.ts'
-import { ENTRY } from './native.ts'
 
 /** The rows a session's name is found from, each answering its query in
  * {@link asks}: the task it holds, the `worked` edge and the task it worked,
@@ -21,12 +21,11 @@ export type Read = { claim?: Bundle[]; work?: Bundle[]; first?: Bundle[] }
 
 /** The bounded reads a session's name is found from, by what {@link Read}
  * holds each answer under. */
-export let asks = (eid: string): Record<keyof Read, string> => ({
-  claim: `.claim.session=${eid}&.fields=doc.title&.limit=1`,
-  work: `.worked&.edge.from=${eid}&.fields=edge.to.doc.title&.limit=1`,
-  first: `.${ENTRY}.session=${eid}&.order=${ENTRY}.seq&.limit=12` +
-    '&?content&?output&?notice&?prompt&?call&?result&?reasoning&?stop' +
-    '&?exception&?refusal&?ask&?interrupted&?using&?lines',
+export let asks = (eid: string): Record<keyof Read, Built> => ({
+  claim: line`.claim.session=${eid}&.fields=doc.title&.limit=1`,
+  work: line`.worked&.edge.from=${eid}&.fields=edge.to.doc.title&.limit=1`,
+  first:
+    line`.entry.session=${eid}&.order=entry.seq&.limit=12&?content&?output&?notice&?prompt&?call&?result&?reasoning&?stop&?exception&?refusal&?ask&?interrupted&?using&?lines`,
 })
 
 /** How long a name drawn from words runs before it is cut. */

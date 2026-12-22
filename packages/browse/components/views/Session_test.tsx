@@ -7,7 +7,7 @@ import { test as preparedTest } from '@yaks/testing'
 import { identityEid } from '@yaks/graph/identity'
 import { createElement as h } from 'react'
 import { render } from '@yaks/react/draw'
-import { assert, assertEquals } from '@std/assert'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import {
   cache,
@@ -915,5 +915,33 @@ test('Session hears a comment its transcript cites, on whatever it targets', asy
     useRoute(off)
     cache.value = {}
     resetSignals()
+  }
+})
+
+test('SessionRow names the task its session holds over its own title', async () => {
+  let prior = useRoute(() => {})
+  cache.value = {
+    holding: {
+      entity: { eid: 'holding', num: 920, prefix: 'S' },
+      session: { eid: 'holding', id: 'native' },
+      doc: { eid: 'holding', title: 'A few words' },
+    },
+    held: {
+      entity: { eid: 'held', num: 921, prefix: 'T' },
+      task: { eid: 'held' },
+      doc: { eid: 'held', title: 'Fix the tray' },
+      claim: { eid: 'held', session: 'holding' },
+    },
+  }
+  let mounted = mount(<SessionRow e={ent('holding')} />)
+  try {
+    await tick()
+    assertStringIncludes(
+      mounted.root.querySelector('.SessionRow_Title')!.textContent!,
+      'Fix the tray',
+    )
+  } finally {
+    mounted.free()
+    useRoute(prior)
   }
 })

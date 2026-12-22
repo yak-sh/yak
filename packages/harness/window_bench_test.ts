@@ -12,5 +12,7 @@ await h.close()
 test('stored transcript benchmark reads history without owing model turns', () => {
   equal(page.entries.length, 2)
   equal(page.total, 3)
-  equal(effects, [])
+  // A first reply owes its session a title; history owes no turn.
+  let owed = effects.map((b) => (b.effect as { handler: string }).handler)
+  equal(owed.filter((h) => h != 'session_title'), [])
 })

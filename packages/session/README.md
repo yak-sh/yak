@@ -360,6 +360,15 @@ run produced. Persona and role remain referenced entities.
 session does not stop its runner, release claims, remove entries, or change
 transcript status.
 
+## What a session is called
+
+`sessionName` names a session by the task it holds or worked, else its
+`doc.title`, else its opening words. `titling(graph, runner)` handles
+`session_title`: at a session's first reply or tool call, a small model writes a
+few words from that exchange, kept as the session's `doc.title`, unless a task
+or a title names it already. Only a host that registers the handler asks, as the
+harness does, at one small request a session.
+
 ## Claims
 
 <a id="a-lock-is-a-lease-not-a-patch"></a>

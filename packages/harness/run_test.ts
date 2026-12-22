@@ -4,7 +4,7 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import { type Comp, identityEid } from '@yaks/graph'
 import type { Model } from '@yaks/model'
 import { react, statusOf, transcript, UnknownSession } from '@yaks/session'
-import { seed, sessionTitle, titleOf } from './agent.ts'
+import { seed, sessionTitle } from './agent.ts'
 import { sessionTree } from './tree.ts'
 import { local } from './local.ts'
 import { harness } from './testing.ts'
@@ -60,7 +60,6 @@ test('a started transcript runs to settled and reads back', async () => {
   await a.idle(s)
   let entries = await a.transcript(s)
   assertEquals(statusOf(entries), 'settled')
-  assertEquals(titleOf(entries), 'ping')
   assertEquals((entries.at(-1)!.content as Comp).body, 'heard: ping')
   await a.close()
 })
@@ -300,25 +299,38 @@ test('transcript doors refuse unknown sessions before doing work', async () => {
   }
 })
 
-test('transcript titles ignore instruction snapshots and lazy notices', () => {
-  assertEquals(
-    titleOf([
+test('a session is titled by the task it holds, else its title, else its words', async () => {
+  const h = await harness()
+  try {
+    await h.g.apply([
+      { entity: { eid: 's' }, session: { id: 's' } },
       {
-        entity: { eid: 'p' },
+        entity: { eid: 'rules' },
+        entry: { session: 's' },
         prompt: { scope: 'shared' },
         content: { body: 'rules' },
       },
-      { entity: { eid: 'n' }, notice: {}, content: { body: 'task started' } },
-      { entity: { eid: 'u' }, content: { body: 'actual request\nmore' } },
-    ]),
-    'actual request',
-  )
-  assertEquals(
-    titleOf([
-      { entity: { eid: 'p' }, prompt: {}, content: { body: 'rules' } },
-    ]),
-    '',
-  )
+      {
+        entity: { eid: 'ask' },
+        entry: { session: 's' },
+        content: { body: 'actual request' },
+      },
+    ], { trusted: true })
+    let title = async () =>
+      await sessionTitle(h.g, (await h.g.read('.entity.eid=s&*'))[0])
+    assertEquals(await title(), 'actual request')
+    await h.g.apply([{ entity: { eid: 's' }, doc: { title: 'A few words' } }])
+    assertEquals(await title(), 'A few words')
+    await h.g.apply([{
+      entity: { eid: 't' },
+      task: {},
+      doc: { title: 'Fix the tray' },
+      claim: { session: 's' },
+    }], { trusted: true })
+    assertEquals(await title(), 'Fix the tray')
+  } finally {
+    h.close()
+  }
 })
 
 test('archiving is a persistent visibility mark, not an execution transition', async () => {
@@ -531,7 +543,7 @@ test('send commits during a provider turn and unserved input reaches the next an
   }
 })
 
-test('session titles read only the first eligible local entry', async () => {
+test('session titles read a bounded opening of the local transcript', async () => {
   let a = await started()
   try {
     let id = await a.start('bounded title')
@@ -549,7 +561,7 @@ test('session titles read only the first eligible local entry', async () => {
     )
     let titles = queries.filter((q) => q.includes('.entry.session='))
     assertEquals(titles.length, 1)
-    assertEquals(titles[0].includes('.limit=1'), true)
+    assertEquals(titles[0].includes('.limit=12'), true)
     assertEquals(titles[0].includes('.order=entry.seq'), true)
   } finally {
     await a.close()

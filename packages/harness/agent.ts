@@ -55,6 +55,7 @@ import {
   answer,
   answering,
   answers,
+  asks,
   type ChildLimits,
   children,
   CONTENT,
@@ -69,6 +70,7 @@ import {
   type Runner,
   running,
   type Served,
+  sessionName,
   sessionViews,
   type Step,
   taskEntry,
@@ -97,8 +99,6 @@ import { PART } from '@yaks/persona'
 import { type RuntimeAction, runtimeAction, runtimeRows } from './runtime.ts'
 import { recoverSettled } from './unfinished.ts'
 import type { Harness } from './store.ts'
-
-let comp = (b: Bundle, name: string) => b[name] as Comp | undefined
 
 /** The provider, model and tool rows a transcript is served from, as one
  * idempotent batch with identities derived from each name, and the provider's
@@ -1134,30 +1134,20 @@ export let agent = <H extends Host>(opts: Opts<H>): Agent<H> => {
   return a
 }
 
-/** Child assignment is explicit admission data; copied fork context is not its title. */
+/** What a session is called in a listing (@yaks/session `sessionName`). A
+ * child's opening words are its assignment, not the context its fork copied. */
 export let sessionTitle = async (
   g: Graph,
   session: Bundle,
 ): Promise<string> => {
-  if (session.spawned) {
-    const [assignment] = await g.get([session.entity.eid + ':input'])
-    if (assignment?.content) return titleOf([assignment])
-  }
-  return titleOf(
-    await g.read(
-      line`.entry.session=${session.entity.eid}&.content&!prompt&!notice&.order=entry.seq&.limit=1`,
-    ),
-  )
+  let q = asks(session.entity.eid)
+  let [assignment] = session.spawned
+    ? await g.get([session.entity.eid + ':input'])
+    : []
+  let [claim, work, first] = await Promise.all([
+    g.read(q.claim),
+    g.vocab.comp('worked') ? g.read(q.work) : [],
+    assignment?.content ? [assignment] : g.read(q.first),
+  ])
+  return sessionName(session, { claim, work, first })
 }
-
-/** What a transcript is called in a listing: the first message sent to it. */
-export let titleOf = (entries: Bundle[]): string =>
-  String(
-    comp(
-      entries.find((b) => CONTENT in b && !b.prompt && !b.notice) ??
-        {} as Bundle,
-      CONTENT,
-    )
-      ?.body ?? '',
-  )
-    .split('\n')[0].slice(0, 60)
