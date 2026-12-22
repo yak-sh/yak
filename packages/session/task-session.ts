@@ -14,7 +14,12 @@ export let assignment = async (
   g: Graph,
   session: Eid,
 ): Promise<Eid | undefined> => {
-  if (!g.vocab.prop('session', 'task') || !g.vocab.comp('task')) return
+  // A host may speak sessions and tasks without running native task sessions:
+  // an app's store on yaks.app declares no `native`, so it has no assignments.
+  if (
+    !g.vocab.prop('session', 'task') || !g.vocab.comp('task') ||
+    !g.vocab.comp('native')
+  ) return
   let [row] = await g.read(
     line`.entity.eid=${session}&.native&.fields=session.task,session.source,session.operator,session.standing`,
   )
