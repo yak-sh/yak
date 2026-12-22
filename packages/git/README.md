@@ -10,6 +10,22 @@ them. File, tree, and commit bodies live in an `@yaks/blob` store. Graph
 entities hold object type, size, byte-store address, tree entries, commit
 parents, and refs.
 
+[Entity, eid, component, bundle, batch, plugin and hook](../graph/README.md#data-model)
+are @yaks/graph's terms. This package adds:
+
+- A **Git object** is a blob, a tree, a commit or a tag, stored as one entity.
+- An **oid** is an object's SHA-1 object id, 40 hex digits, and **oid256** its
+  SHA-256 object id.
+- A **file manifest** maps `path → sha256` for bytes already in an
+  [@yaks/blob](../blob/README.md) store (`Files`).
+- A **ref** is where one branch of one repository points.
+- A **repository** is an object database, and a **worktree** is a checkout of
+  one.
+- A **door** is the addresses a clone or a push asks for.
+- A **citation** is an edge `A cites B` recording that a document quotes code.
+- The **host** is the program that composes this package. It decides where refs
+  and objects are kept and who may read them.
+
 ## Install
 
 ```sh
@@ -36,13 +52,16 @@ Entry points:
 - `@yaks/git/tools`: graph-tool implementations — `land`, `cites check` and
   `cites verify`.
 - `@yaks/git/vocab`: vocabulary documents without runtime behavior.
+- `@yaks/git/push`: receive-pack, the server side of a push.
+- `@yaks/git/address`: which paths a clone or push asks for.
+- `@yaks/git/hold`: the lock on a checkout while it is landed into.
+- `@yaks/git/source`: the blob ids a commit holds at given paths.
 
-## The idea
+## Writing a commit
 
-A file manifest maps `path → sha256` for bytes already in an
-[@yaks/blob](https://jsr.io/@yaks/blob) store. Git describes the same set of
-files as blobs, trees and a commit, and names each of those by the digest of its
-own bytes. So the object id is the entity id, and no separate lookup is needed:
+Git describes the files of a file manifest as blobs, trees and a commit, and
+names each of those by the digest of its own bytes. So the oid is the entity's
+eid, and no separate lookup is needed:
 
 ```ts
 import { graph } from '@yaks/graph'
@@ -52,6 +71,7 @@ import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
 import { keyDoc, keyKeywords, keys } from '@yaks/key'
 import { address, encode, memoryBlobs } from '@yaks/blob'
 import { gitDoc, index } from '@yaks/git'
+import { equal, match } from '@yaks/testing'
 
 let vocab = loadVocab([edgeDoc, keyDoc, gitDoc], [edgeKeywords, keyKeywords])
 let plugins = [edges(vocab), keys(vocab)]
@@ -81,14 +101,17 @@ let head = await git.commit({
   message: 'deploy 7',
 })
 
-head.oid // the Git object id, 40 hex digits, and the entity id
-head.oid256 // the same commit's SHA-256 object id
+match(head.oid, /^[0-9a-f]{40}$/) // also the commit's eid
+match(head.oid256, /^[0-9a-f]{64}$/)
+let [stored] = await g.get([head.oid])
+match(stored, { gitobj: { type: 'commit' } })
+equal(await git.files({ 'index.html': sha, 'lib/app.js': other }), tree)
 ```
 
 Writing the same manifest again produces the same ids, which are the same rows:
 an object is stored once no matter how many versions, apps or runs mention it.
 
-## Consequences
+## How objects are stored
 
 - **An object's entity id is its Git object id.** There is no `sha` property, no
   uniqueness constraint and nothing to reconcile: a `want` line in a fetch
@@ -205,8 +228,42 @@ repository than the checkout's. `tracked(to, get)` answers which file of a
 repository, if any, a citation of `to` is checked against.
 
 A citation of an entity uses the kernel's `status(cite, target, vocab)` and
-needs no checkout or journal. An older verified edge without a content hash
-reads `unknown` until it is verified again.
+needs no checkout or journal. A verified edge without a content hash reads
+`unknown` until it is verified again.
+
+This runs `status` with a stand-in for Git that reports one commit on the file:
+
+```ts
+import { status } from '@yaks/git/cites'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let file = {
+  entity: { eid: 'file' },
+  file: { path: 'src/db.ts', root: 'repo' },
+}
+let cite = { entity: { eid: 'cite' }, cites: {} }
+let checked = {
+  ...cite,
+  verified: { at: '2026-01-01T00:00:00Z' },
+  revision: { commit: 'a'.repeat(40) },
+}
+let ops = {
+  checkout: { cwd: '.', repository: 'repo' },
+  vocab: loadVocab([]),
+  run: async (args: string[]) => ({
+    ok: true,
+    code: 0,
+    out: args[0] == 'log' ? 'b8b0f89\n' : '',
+    err: '',
+  }),
+}
+equal(await status(cite, file, ops, file), { state: 'unverified' })
+equal(await status(checked, file, ops, file), {
+  state: 'moved',
+  changes: ['b8b0f89'],
+})
+```
 
 ## Checking and verifying citations
 
@@ -287,6 +344,7 @@ import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
 import { keyDoc, keyKeywords, keys } from '@yaks/key'
 import { address, encode, memoryBlobs } from '@yaks/blob'
 import { commitOnto, gitDoc, refAt, refDoc } from '@yaks/git'
+import { equal } from '@yaks/testing'
 
 // The branches in one graph, the objects in another, their bytes in a store.
 let refVocab = loadVocab([refDoc])
@@ -309,37 +367,67 @@ let head = await commitOnto(repo, {
   message: 'deploy 7\n',
 })
 
-await refAt(repo.refs, app) // head.oid
+equal(await refAt(repo.refs, app), head.oid)
 ```
 
 That writes every object and points the branch at the new commit. An optional
 `was` answers the manifest a commit on the branch was made from,
 `(commit) => Files | null`; given it, the new manifest is folded against the
-branch's last commit, so only what changed is read or written. A **bundle** is
-one entity's components represented as a JSON object. An optional `beside`
-returns bundles about the commit —
+branch's last commit, so only what changed is read or written. An optional
+`beside` returns bundles about the commit —
 `(oids) => [{ entity: { eid: oids.oid },
 made: { release } }]` — that are
-submitted with the ref update as one **batch**, a list of bundles applied in one
-transaction. This package declares no component joining a commit to its
-application input, because that input depends on the application; `beside` is
-where the caller supplies those rows. The parent commit is read from the ref
-rather than passed in, so a commit written the moment a release landed and a
-commit written later by a repair pass end up on the same chain.
+submitted with the ref update as one batch. This package declares no component
+joining a commit to its application input, because that input depends on the
+application; `beside` is where the caller supplies those rows. The parent commit
+is read from the ref rather than passed in, so a commit written the moment a
+release landed and a commit written later by a repair pass end up on the same
+chain.
 
 The same step is also available as a graph plugin, hooked on the `effect` phase:
 
 ```ts
-import type { Bundle } from '@yaks/graph'
-import { commits, type Released } from '@yaks/git'
+import { graph, mint } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { keyDoc, keyKeywords, keys } from '@yaks/key'
+import { address, encode, memoryBlobs } from '@yaks/blob'
+import { commits, gitDoc, refAt, refDoc } from '@yaks/git'
+import { match } from '@yaks/testing'
 
-declare let alreadyCommitted: (b: Bundle) => boolean
-declare let landingFor: (b: Bundle) => Promise<Released>
+let refVocab = loadVocab([refDoc])
+let refs = graph({ storage: ram(refVocab), vocab: refVocab })
+let vocab = loadVocab([edgeDoc, keyDoc, gitDoc], [edgeKeywords, keyKeywords])
+let plugins = [edges(vocab), keys(vocab)]
+let repo = {
+  refs,
+  objects: graph({ storage: ram(vocab), vocab, plugins }),
+  bytes: memoryBlobs(),
+}
+repo.bytes.put(address('hello\n'), encode('hello\n'))
+let who = { name: 'Build Service', email: 'build@example.com', at: 0 }
 
+// The application: every `deploy` written becomes a commit.
+let releases = loadVocab({
+  $defs: { deploy: { component: true, type: 'object', properties: {} } },
+})
 let plugin = commits({
   comp: 'deploy',
-  of: async (b, tx) => alreadyCommitted(b) ? null : landingFor(b),
+  of: async (b) => ({
+    repo,
+    app: b.entity.eid,
+    files: { 'index.html': address('hello\n') },
+    author: who,
+    committer: who,
+    message: 'deploy\n',
+  }),
 })
+let g = graph({ storage: ram(releases), vocab: releases, plugins: [plugin] })
+let app = mint()
+await g.apply([{ entity: { eid: app }, deploy: {} }])
+
+match(await refAt(refs, app), /^[0-9a-f]{40}$/)
 ```
 
 Everything specific to the application's release model — what a release is
@@ -349,10 +437,10 @@ answered by that one `of` function. An application with its own post-commit hook
 registry can register `minting(…)` directly; the plugin adds the graph phase
 registration.
 
-## A clone is a packfile
+## Packfiles
 
-`objects(g, store)` reads the objects a graph and byte store hold:
-`reach([head.oid])` is every object a clone of `head` needs, and
+A clone is a packfile. `objects(g, store)` reads the objects a graph and byte
+store hold: `reach([head.oid])` is every object a clone of `head` needs, and
 `pack([head.oid], have)` is the same as a v2 packfile, streaming.
 
 `reach` returns each reachable object once. It follows `parent` edges for
@@ -372,23 +460,171 @@ uses zlib through `CompressionStream('deflate')`, rather than raw deflate. The
 pack is streamed; `./sha1.ts` updates the trailer digest as bytes pass, so only
 one object's body is held in memory at a time.
 
-## The byte-level builders
+This packs a commit and pushes the pack to an empty repository with
+`receivePack` from `@yaks/git/push` (see [Receiving pushes](#receiving-pushes)):
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { keyDoc, keyKeywords, keys } from '@yaks/key'
+import { address, encode, memoryBlobs } from '@yaks/blob'
+import {
+  concat,
+  FLUSH,
+  gitDoc,
+  index,
+  MAIN,
+  mark,
+  objects,
+  pkt,
+} from '@yaks/git'
+import { receivePack } from '@yaks/git/push'
+import { equal, match } from '@yaks/testing'
+
+let vocab = loadVocab([edgeDoc, keyDoc, gitDoc], [edgeKeywords, keyKeywords])
+let plugins = [edges(vocab), keys(vocab)]
+let g = graph({ storage: ram(vocab), vocab, plugins })
+let bytes = memoryBlobs()
+bytes.put(address('hello\n'), encode('hello\n'))
+let git = index(g, bytes)
+let who = { name: 'Ada', email: 'ada@example.com', at: 0 }
+let tree = await git.files({ 'hello.txt': address('hello\n') })
+let head = await git.commit({
+  tree,
+  author: who,
+  committer: who,
+  message: 'one\n',
+})
+
+let source = objects(g, bytes)
+equal((await source.reach([head.oid])).length, 3) // commit, tree, blob
+equal((await source.reach([head.oid], [head.oid])).length, 0)
+let pack = new Uint8Array(
+  await new Response(await source.pack([head.oid])).arrayBuffer(),
+)
+equal(new TextDecoder().decode(pack.subarray(0, 4)), 'PACK')
+
+let zero = '0'.repeat(40)
+let pushed: string[] = []
+let response = await receivePack(
+  new Request('https://example.com/app.git/git-receive-pack', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-git-receive-pack-request' },
+    body: concat([
+      pkt(`${zero} ${head.oid} ${MAIN}\0report-status\n`),
+      mark(FLUSH),
+      pack,
+    ]),
+  }),
+  { list: async () => [] },
+  objects(graph({ storage: ram(vocab), vocab, plugins }), memoryBlobs()),
+  {
+    branch: MAIN,
+    accept: async (push) => void pushed.push(...push.objects.keys()),
+  },
+)
+match(await response.text(), /ok refs\/heads\/main/)
+equal(pushed.includes(head.oid), true)
+```
+
+## Trees, manifests and history
+
+- `commitTree(g, bytes, commit)` is a commit's root tree, and
+  `listFiles(g, bytes, tree)` is the file manifest below a tree.
+- `storedManifests(bucket, prefix)` keeps each commit's file manifest in a
+  bucket, so a reader need not walk the trees again. It is derived from the
+  commit's tree, so a missing entry can be rebuilt from Git.
+- `rewriteDirectory(repo, tip, folder, remove)` removes chosen entries from one
+  root directory throughout a branch's history. It returns the new tip and the
+  commits it rewrote, and moves no ref. A commit whose tree and parents are
+  unchanged keeps its oid.
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { keyDoc, keyKeywords, keys } from '@yaks/key'
+import { address, encode, memoryBlobs } from '@yaks/blob'
+import {
+  commitTree,
+  gitDoc,
+  index,
+  listFiles,
+  rewriteDirectory,
+  storedManifests,
+} from '@yaks/git'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([edgeDoc, keyDoc, gitDoc], [edgeKeywords, keyKeywords])
+let plugins = [edges(vocab), keys(vocab)]
+let g = graph({ storage: ram(vocab), vocab, plugins })
+let bytes = memoryBlobs()
+let file = (text: string) => {
+  bytes.put(address(text), encode(text))
+  return address(text)
+}
+let files = {
+  'index.html': file('<h1>Hi</h1>\n'),
+  'drafts/keep.txt': file('keep\n'),
+  'drafts/secret.txt': file('secret\n'),
+}
+let git = index(g, bytes)
+let who = { name: 'Ada', email: 'ada@example.com', at: 0 }
+let head = await git.commit({
+  tree: await git.files(files),
+  author: who,
+  committer: who,
+  message: 'one\n',
+})
+let tree = await commitTree(g, bytes, head.oid)
+equal(await listFiles(g, bytes, tree), files)
+
+// The bucket: a Map here, any `read`, `put` and `list` by key.
+let kept = new Map<string, Uint8Array<ArrayBuffer>>()
+let manifests = storedManifests({
+  read: async (key) => kept.get(key) ?? null,
+  put: async (key, value) =>
+    void kept.set(key, value as Uint8Array<ArrayBuffer>),
+  list: async (prefix) =>
+    [...kept.keys()].filter((key) => key.startsWith(prefix)),
+}, 'manifests/')
+await manifests.put(head.oid, files)
+equal(await manifests.read(head.oid), files)
+
+let repo = { refs: g, objects: g, bytes }
+let { tip, rewritten } = await rewriteDirectory(
+  repo,
+  head.oid,
+  'drafts',
+  () => new Set(['secret.txt']),
+)
+equal(rewritten.map((c) => c.before), [head.oid])
+let left = await listFiles(g, bytes, await commitTree(g, bytes, tip))
+equal(Object.keys(left).sort(), ['drafts/keep.txt', 'index.html'])
+```
+
+## Object ids and bodies
 
 The builders do not touch a graph at all, and each one is tested against the
 bytes Git itself produced for the same input:
 
 ```ts
-import { commitBody, DIR, FILE, oid, oid256, treeBody } from '@yaks/git'
+import { DIR, FILE, oid, treeBody, treeEntries } from '@yaks/git'
+import { equal } from '@yaks/testing'
 
 const fileOid = await oid('blob', new TextEncoder().encode('hello\n'))
-// 'ce013625030ba8dba906f756967f9e9ca394464a'
+equal(fileOid, 'ce013625030ba8dba906f756967f9e9ca394464a')
 
 const treeOid = await oid('tree', new Uint8Array())
-treeBody([
-  { name: 'a.txt', mode: FILE, oid: fileOid },
+const body = treeBody([
   { name: 'a', mode: DIR, oid: treeOid },
+  { name: 'a.txt', mode: FILE, oid: fileOid },
 ])
 // a.txt sorts first: a directory sorts as though its name ended in `/`
+equal(treeEntries(body).map((e) => e.name), ['a.txt', 'a'])
 ```
 
 A directory's mode is `40000` in the body, without the leading zero printed by
@@ -401,6 +637,8 @@ bytes.
 import type { Graph } from '@yaks/graph'
 import type { Blobs } from '@yaks/blob'
 import { advertise, objects, uploadPack } from '@yaks/git'
+import { memoryBlobs } from '@yaks/blob'
+import { equal, match } from '@yaks/testing'
 
 // One repository's two doors: the graph and byte store holding its objects,
 // and the commit its main branch points at.
@@ -411,6 +649,16 @@ let repository = (g: Graph, store: Blobs, main: string) => {
       ? advertise(req) // <repo>/info/refs?service=git-upload-pack
       : uploadPack(req, refs, objects(g, store)) // <repo>/git-upload-pack
 }
+
+// The advertisement reads no objects.
+let serve = repository(undefined as never, memoryBlobs(), '0'.repeat(40))
+let response = await serve(
+  new Request('https://x.test/info/refs?service=git-upload-pack', {
+    headers: { 'git-protocol': 'version=2' },
+  }),
+)
+equal(response instanceof Response && response.status, 200)
+match(await (await response).text(), /version 2/)
 ```
 
 This is Git's smart HTTP protocol, version 2, read-only. The response to the
@@ -443,7 +691,10 @@ them, are the host's.
 
 ```ts
 import { door } from '@yaks/git/door'
+import { knocks } from '@yaks/git/address'
 import { objects } from '@yaks/git'
+import { memoryBlobs } from '@yaks/blob'
+import { equal } from '@yaks/testing'
 import type { Graph } from '@yaks/graph'
 import type { Blobs } from '@yaks/blob'
 
@@ -461,8 +712,23 @@ let repositories = (g: Graph, store: Blobs, main: string) =>
         }
         : null,
   })
-// repositories(g, store, main)(req) is a Response, or null for an address
-// that is no repository's.
+
+let answer = repositories(undefined as never, memoryBlobs(), '0'.repeat(40))
+let ask = (path: string, password?: string) =>
+  answer(
+    new Request(`https://x.test${path}?service=git-upload-pack`, {
+      headers: {
+        'git-protocol': 'version=2',
+        ...password && { authorization: `Basic ${btoa(`git:${password}`)}` },
+      },
+    }),
+  )
+equal((await ask('/recipes.git/info/refs'))?.status, 401)
+equal((await ask('/recipes.git/info/refs', 'open sesame'))?.status, 200)
+equal((await ask('/other.git/info/refs'))?.status, 404)
+equal((await ask('/recipes/info/refs'))?.status, 301)
+equal(await ask('/recipes/'), null) // not a clone's address
+equal(knocks('/recipes.git/info/refs'), true)
 ```
 
 A repository the request may not read answers `401` with a Basic challenge while
@@ -495,6 +761,38 @@ current working directory in the same process.
 ```sh
 yak land                            # fast-forward this branch into the base
 yak land --allow-revert=a.ts,b.ts   # …and accept those files' rewind
+```
+
+`land(ops)` from `@yaks/git/land` is the same operation as a function:
+
+```ts
+import { land } from '@yaks/git/land'
+import { equal } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir({ prefix: 'land-' })
+try {
+  let git = async (at: string, ...args: string[]) => {
+    let id = ['-c', 'user.name=t', '-c', 'user.email=t@example.com']
+    let done = await new Deno.Command('git', {
+      args: [...id, ...args],
+      cwd: at,
+    }).output()
+    equal(done.code, 0, new TextDecoder().decode(done.stderr))
+  }
+  await Deno.mkdir(`${dir}/repo`)
+  await git(`${dir}/repo`, 'init', '-q', '-b', 'main')
+  await git(`${dir}/repo`, 'commit', '-qm', 'one', '--allow-empty')
+  await git(`${dir}/repo`, 'worktree', 'add', '-qb', 'task', `${dir}/task`)
+  await Deno.writeTextFile(`${dir}/task/a.txt`, 'a\n')
+  await git(`${dir}/task`, 'add', 'a.txt')
+  await git(`${dir}/task`, 'commit', '-qm', 'add a')
+
+  let done = await land({ cwd: `${dir}/task`, write: () => {} })
+  equal('landed' in done && done.commits.map((c) => c.message), ['add a'])
+  equal(await Deno.readTextFile(`${dir}/repo/a.txt`), 'a\n')
+} finally {
+  await Deno.remove(dir, { recursive: true })
+}
 ```
 
 Every coordinate comes from Git alone: the primary worktree is the shared
@@ -575,7 +873,6 @@ clones and incremental fetches.
 
 ## Checkouts on one machine
 
-Here a **host** is the process that opened the graph and runs these operations.
 `@yaks/git/host` adds `discover`, `checkoutAt`, `createWorktree`, `keepSpare`,
 `holds`, `reclaim`, `lost`, `idleFor`, `linked`, `locate`, `reconcile`,
 `restore`, `processCwds`, `processPaths` and `inUse`, which run `git` as a
@@ -586,6 +883,56 @@ to get just the four components below — `repository`, `worktree`, `ref` and
 
 Git is authoritative here; the graph holds an observation of it that can be
 refreshed at any time without changing anything.
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { keyDoc, keyKeywords, keys } from '@yaks/key'
+import { fileDoc } from '@yaks/file/vocab'
+import { machineDoc } from '@yaks/machine/vocab'
+import {
+  checkoutDoc,
+  createWorktree,
+  holds,
+  linked,
+  locate,
+  reclaim,
+} from '@yaks/git/host'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([keyDoc, fileDoc, machineDoc, checkoutDoc], [keyKeywords])
+let g = graph({ storage: ram(vocab), vocab, plugins: [keys(vocab)] })
+let dir = await Deno.realPath(await Deno.makeTempDir({ prefix: 'host-' }))
+try {
+  let git = async (...args: string[]) => {
+    let id = ['-c', 'user.name=t', '-c', 'user.email=t@example.com']
+    let done = await new Deno.Command('git', {
+      args: [...id, ...args],
+      cwd: `${dir}/repo`,
+    }).output()
+    equal(done.code, 0, new TextDecoder().decode(done.stderr))
+  }
+  await Deno.mkdir(`${dir}/repo`)
+  await git('init', '-q', '-b', 'main')
+  await git('commit', '-qm', 'one', '--allow-empty')
+
+  let path = `${dir}/task`
+  await createWorktree(g, `${dir}/repo`, { path, branch: 'task' })
+  let found = await locate(path)
+  equal(found?.path, path)
+  equal(await linked(found!.common), [path])
+
+  await Deno.writeTextFile(`${path}/notes.txt`, 'unsaved\n')
+  equal(await holds(path), 'dirty')
+  equal(await reclaim(path), 'dirty') // kept
+  await Deno.remove(`${path}/notes.txt`)
+  equal(await reclaim(path), undefined) // removed
+  equal(await locate(path), undefined)
+} finally {
+  await Deno.remove(dir, { recursive: true })
+}
+```
 
 - `repository{workspace,common,origin}` identifies an object database by its
   stable filesystem workspace and canonical common Git directory. The workspace
@@ -737,6 +1084,23 @@ the 16 commits read most recently (`keep`), and callers asking at once share one
 read; a read Git refused is asked again. `rootsOf(common)` lists the
 repository's primary and linked checkout roots without pruning or changing Git
 state.
+
+```ts
+import { trees } from '@yaks/git/source'
+import { equal } from '@yaks/testing'
+
+let asked = 0
+let read = trees('/repo', {
+  ask: async () => {
+    asked++
+    return { ok: true, code: 0, out: '100644 blob b1\ta.ts\0', err: '' }
+  },
+})
+let commit = 'a'.repeat(40)
+equal(await read(commit, ['a.ts']), new Map([['a.ts', 'b1']]))
+equal(await read(commit, ['a.ts']), new Map([['a.ts', 'b1']]))
+equal(asked, 1)
+```
 
 ### Explicit workspace Git
 
