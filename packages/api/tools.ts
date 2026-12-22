@@ -260,7 +260,9 @@ export let runs = (
     let timer: ReturnType<typeof setTimeout> | undefined
     let graced = new Promise<void>((done) => {
       let stop = () => {
-        void server.shutdown()
+        // A body still arriving would be lost with the listener. The end of
+        // the grace shuts it down regardless, below.
+        void active.received().then(server.shutdown)
         timer = setTimeout(() => {
           cut = true
           console.error('serve drain —', JSON.stringify(active.open()))

@@ -2,6 +2,8 @@
 // closes. These lifetimes belong to the HTTP server, not its storage adapter.
 import { resolvers } from '@yaks/fp'
 import { Refused } from '@yaks/graph/errors'
+import { WRITE_BYTES } from './body.ts'
+import { rebuild } from './deno.ts'
 import type { Handler } from './route.ts'
 
 class Cancelled extends Refused {}
@@ -123,6 +125,32 @@ let streamed = (
   return new Response(body, response)
 }
 
+// A listener told to stop can lose a body its handler has not finished reading,
+// even one already sent: Deno's read of it then throws BadResource. So a body is
+// taken in as it arrives, up to a whole write's size ahead of its handler, and
+// `whole` settles once nothing more of it is to come.
+let arriving = (body: ReadableStream<Uint8Array>) => {
+  let { promise: whole, resolve: end } = resolvers<void>()
+  let reader = body.getReader()
+  let taken = new ReadableStream<Uint8Array>({
+    pull: async (into) => {
+      try {
+        let { value } = await reader.read()
+        if (value) return into.enqueue(value)
+        into.close()
+      } catch (error) {
+        into.error(error)
+      }
+      end()
+    },
+    cancel: (reason) => {
+      end()
+      return reader.cancel(reason)
+    },
+  }, { highWaterMark: WRITE_BYTES, size: (bytes) => bytes.byteLength })
+  return { taken, whole, end }
+}
+
 /** The work a listener admits: the cut at the end of a grace stops reads and
  * every answer still streaming that no admitted work is producing, never an
  * admitted write. */
@@ -134,6 +162,7 @@ export let requests = (handler: Handler) => {
   let outputs = new Map<Request, AbortController>()
   let producing = (request: Request) =>
     [...producers.values()].includes(request)
+  let bodies = new Set<Promise<void>>()
   let failures: unknown[] = []
   let keep = (done: Promise<unknown>) => {
     pending.add(done)
@@ -155,7 +184,19 @@ export let requests = (handler: Handler) => {
         path: new URL(request.url).pathname,
         phase,
       })),
-    handle: (request: Request) => {
+    /** Settles once every admitted request's body is in, when the listener
+     * can stop without losing one. */
+    received: async () => {
+      while (bodies.size) await Promise.all(bodies)
+    },
+    handle: (incoming: Request) => {
+      let body = incoming.body && arriving(incoming.body)
+      let request = body ? rebuild(incoming, { body: body.taken }) : incoming
+      if (body) {
+        let { whole } = body
+        bodies.add(whole)
+        void whole.then(() => bodies.delete(whole))
+      }
       owners.set(request, (work) => {
         producers.set(work, request)
         keep(work)
@@ -166,6 +207,7 @@ export let requests = (handler: Handler) => {
       })
       open.set(request, 'handler')
       let ended = () => {
+        body?.end()
         open.delete(request)
         outputs.delete(request)
       }
