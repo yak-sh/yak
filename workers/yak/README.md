@@ -570,7 +570,7 @@ Production selects Resend (`MAIL_VIA = "resend"` in wrangler.toml); staging
 leaves it unset. Both `bot.yak.sh` and `yaks.app` are verified sending domains
 in Resend. A deployment on another apex verifies that apex with Resend before
 selecting it. Reply-tracking mailboxes also need the
-[Message-ID receipt bridge](../../packages/mail/README.md#named-transports).
+[Message-ID receipt bridge](../../packages/mail/README.md#choosing-a-sender-by-name).
 Receiving remains on Email Routing until Resend's MX, signed webhook, body and
 attachment retrieval, and durable acknowledgement path are configured and
 proved. Existing queued letters and receiving cursors are retained.

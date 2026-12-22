@@ -59,7 +59,8 @@ boundary in probes. Missing Resend credentials leave queued delivery effects
 waiting for configuration; they never select the binding instead. `MAIL_FROM`
 and `MAIL_TO` keep their addresses, and switching a sender preserves the stored
 activation time and letters' delivery outcomes. Threaded tracker letters require
-the [Message-ID receipt bridge](../../packages/mail/README.md#named-transports).
+the
+[Message-ID receipt bridge](../../packages/mail/README.md#choosing-a-sender-by-name).
 
 Authenticated endpoints: `/bugs`, `/unseen`, `/traces`, `/trace`, `/query`,
 `/vocab`, `/ws`, `/scopes`, `POST /resolve`, `/archive` and `/reopen` with

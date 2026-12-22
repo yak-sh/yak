@@ -281,16 +281,15 @@ equal(Object.keys(senders!), ['post'])
 
 ## Mail senders
 
-`Host.senders` lends named
-[senders](../mail/README.md#the-transport-is-supplied-by-the-caller).
-`@yaks/mail` selects one with `sender: {via: name}` in its plugin options. The
-host constructs its own and owns their credentials, metering and lifetime. A
-provider plugin lends one too, from its graph facet's `senders(host, options)`,
-built from its own options. One name has one sender: two parties lending a name
-fail composition. `afresh(build)` (`@yaks/host/senders`) makes a sender that
-builds again at every use, and says through `waiting()` why it cannot send yet,
-so a letter waits for a credential instead of bouncing. `Message.id` is the
-caller's letter UUID, for an asynchronous receipt. A list message can set
+`Host.senders` lends named [senders](../mail/README.md#senders). `@yaks/mail`
+selects one with `sender: {via: name}` in its plugin options. The host
+constructs its own and owns their credentials, metering and lifetime. A provider
+plugin lends one too, from its graph facet's `senders(host, options)`, built
+from its own options. One name has one sender: two parties lending a name fail
+composition. `afresh(build)` (`@yaks/host/senders`) makes a sender that builds
+again at every use, and says through `waiting()` why it cannot send yet, so a
+letter waits for a credential instead of bouncing. `Message.id` is the caller's
+letter UUID, for an asynchronous receipt. A list message can set
 `Message.unsubscribe` to the recipient's HTTPS unsubscribe URL. Senders use
 `mailHeaders(message)` from `@yaks/host/senders` for the paired one-click
 unsubscribe headers, threading and automatic replies. `Incoming` is a
