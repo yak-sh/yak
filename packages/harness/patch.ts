@@ -43,6 +43,8 @@ let filed = async (g: Graph, session: Eid): Promise<Bundle[]> => {
 
 // Stage into a private index. The fixer's index stays available for its own
 // commits, and the diff includes commits it made since the sandbox opened.
+// Another call's command may still be writing: a file it removes between git's
+// listing and its stat ends the whole add, so that add runs again.
 let diff = async (workspace: Workspace): Promise<string> => {
   let id = await workspace.start(
     `
@@ -56,10 +58,14 @@ if [ -f .git/index ]; then
 else
   git read-tree "$base"
 fi
-git -c core.hooksPath=/dev/null add -A 2>"$scratch/errors" || {
-  cat "$scratch/errors" >&2
-  exit 1
-}
+for try in 1 2 3 4 5 6 7 8 9 10; do
+  git -c core.hooksPath=/dev/null add -A 2>"$scratch/errors" && break
+  if [ "$try" = 10 ] || ! grep -q 'No such file or directory' "$scratch/errors"; then
+    cat "$scratch/errors" >&2
+    exit 1
+  fi
+  sleep 0.2
+done
 git diff --cached --binary --no-ext-diff --no-textconv --color=never "$base" |
   base64 -w0
 `,
