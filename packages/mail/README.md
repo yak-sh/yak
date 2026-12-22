@@ -1,15 +1,27 @@
 # @yaks/mail
 
-Email storage, incoming-message processing, and outgoing delivery for
-[@yaks/graph](../graph/README.md). Use it to record correspondence, send
-messages when graph entities are created, or read and answer mail through the
-CLI and MCP.
+Email as graph data for [@yaks/graph](../graph/README.md): it records letters,
+sends them after the write that asks commits, takes in what arrives, and offers
+reading and answering them over the CLI and MCP. The graph's storage keeps
+everything; this package opens no database, and you supply the sender.
 
-The graph's storage adapter stores messages, addresses, recipients, and delivery
-outcomes. This package opens no database of its own. You supply the email
-transport; `stash()` provides an in-memory transport for tests and development.
-A **bundle** is one entity's components as a JSON object. A **batch** is a list
-of bundles applied in one transaction.
+## Terms
+
+A **letter** is an entity with `mail{}`: its envelope, beside `doc{title, body}`
+for its subject and body. A letter with `deliver{to}` is **outgoing**. An
+**arrival** is a letter that came in from outside.
+
+A **sender** is the object that hands a letter to a provider. What it is handed
+is a **message** (`Message`): addresses, subject, text and HTML. `stash()` is a
+sender that keeps messages in memory, for tests and development.
+
+An **edge** is a server outside the graph that holds what arrived until the
+graph pulls it. A **reading** is another package's say in what an arrival means.
+
+[Entity, bundle, batch and plugin](../graph/README.md#data-model) are
+[@yaks/graph](../graph)'s terms;
+[effect, handler and pool](../effects/README.md) are
+[@yaks/effects](../effects)'s.
 
 ## Install
 
@@ -18,87 +30,27 @@ deno add jsr:@yaks/mail
 # or: npx jsr add @yaks/mail
 ```
 
-## Example: membership and messages
+## Components
 
-A message is an entity with these components, here about the entity `potluck`
-and addressed to the entity `ana`:
+| Component   | Stored information                                                                                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mail`      | Sender and recipient addresses, time, related entity (`target`), threading fields, Message-ID (arrived with, or given by the sender), verification result, and where an answer goes (`reply_address`, from `Reply-To:`). |
+| `email`     | An entity's email address (`address`).                                                                                                                                                                                   |
+| `recipient` | An `email` row only a letter names; the `recipients()` plugin marks it, and an app keeps it to its owners and editors (`readers: editor`).                                                                               |
+| `deliver`   | The recipient entity (`to`) and when the letter was handed to the sender (`tried`); asks for the letter to be sent.                                                                                                      |
+| `delivered` | Delivery time (`at`).                                                                                                                                                                                                    |
+| `bounced`   | Failed delivery time and reason (`at`, `reason`).                                                                                                                                                                        |
+| `notified`  | When a recipient was notified, by whom, and through which entity (`at`, `by`, `via`).                                                                                                                                    |
 
-```ts
-let message = {
-  entity: { eid: 'e1' },
-  doc: {
-    title: 'Potluck Friday',
-    body: 'Bring a dish. [Sign up](https://books.example/potluck)',
-  },
-  mail: { from: 'hello@books.example', target: 'potluck' },
-  deliver: { to: 'ana' },
-}
-```
+`doc{title, body}` comes from [@yaks/doc](../doc/README.md), loaded beside this
+package. `mail.target` can name any entity, so a page or a task can have
+correspondence. `deliver.to` names an entity whose `email.address` is looked up
+at send time; `mail.to` records the address used once delivery succeeds.
 
-| Component   | Stored information                                                                                                                                                                                                          |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mail`      | Sender and recipient addresses, time, related entity (`target`), threading fields, Message-ID (arrived with, or given by the transport), verification result, and where an answer goes (`reply_address`, from `Reply-To:`). |
-| `email`     | An entity's email address (`address`).                                                                                                                                                                                      |
-| `recipient` | An `email` row only a letter names; the `recipients()` plugin marks it, and an app keeps it to its owners and editors (`readers: editor`).                                                                                  |
-| `deliver`   | The recipient entity id (`to`) and when the message was handed to the sender (`tried`); requests outgoing delivery.                                                                                                         |
-| `delivered` | Delivery time (`at`).                                                                                                                                                                                                       |
-| `bounced`   | Failed delivery time and reason (`at`, `reason`).                                                                                                                                                                           |
-| `notified`  | When a recipient was notified, by whom, and through which entity (`at`, `by`, `via`).                                                                                                                                       |
+## Sending a letter
 
-The subject and body use `doc{title, body}` from [@yaks/doc](../doc/README.md).
-Load that package alongside this one. `mail.target` can refer to any entity, so
-a page or task can have related correspondence. `deliver.to` refers to an entity
-whose `email.address` is looked up at send time; `mail.to` records the address
-used once delivery succeeds.
-
-## Delivery requests
-
-A message with both `mail` and `deliver` requests sending. A message with only
-`mail` is stored without sending, as a draft or received message. Received
-messages have no `deliver`, so receiving them does not send them back out.
-
-The declared sending handler runs when either `mail` or `deliver` is created, so
-adding a recipient to a saved draft sends it. The handler skips a message that
-already has `delivered`, `bounced` or `deliver.tried`; retry those by creating a
-new message.
-
-Sending is at most once. The handler stamps `deliver.tried` before the message
-reaches the transport, so a crash between the send and its outcome leaves a
-message with `tried` and no outcome, which is never handed over again. A sender
-that knows the message never left rejects with `Unsent` (`@yaks/host/senders`):
-the handler gives the claim back, writes the reason to `deliver.waiting` and
-fails the run, so the pool hands it over again after `retry.after` (six tries).
-The provider senders reject that way for a failed connection and a 429. Each
-write owes its delivery in the durable effect pool, so a worker can pick it up
-after an outage without rediscovering messages. Exhausted transport failures
-remain failed until explicitly retried with `effect retry`.
-
-### Checking or withdrawing a send
-
-Use `deliveryProgress(row, service)` from `@yaks/mail/delivery` on an outgoing
-letter or text, including its
-`deliver{to, tried, waiting, stopped, unsure,
-withdrawn}`, `delivered{at}`, and
-`bounced{at, reason}`. It gives a message for the writer and `canWithdraw`. When
-the last known-unsent attempt fails, `deliver.stopped` says automatic retries
-ended.
-
-Offer Unsend while `canWithdraw` holds. Apply the patch from `withdraw(row)` if
-present. Its `$was` competes with the sender's claim. On a stale write, read the
-message again to see which won. A withdrawn message keeps its words and
-recipient as a draft. Send it later as a new message.
-
-## Delivery after commit
-
-`sending()` registers with [@yaks/effects](../effects/README.md) and calls the
-transport after the original transaction commits. It records the outcome through
-a second `graph.apply()` call. This makes the outcome available to queries,
-subscriptions, and journaling when those plugins are configured. A transport
-failure does not roll back the original message. Where the graph keeps no effect
-pool, the send is awaited, so a slow transport delays completion of the call;
-with one, the send is written down with the message and run by a worker.
-
-This complete in-memory example sends through `stash()`:
+`mailbox()` is the plugin. Given `effects` and a `sender`, it sends each
+outgoing letter after its write commits:
 
 ```ts
 import { effects } from '@yaks/effects'
@@ -107,6 +59,7 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc, docs } from '@yaks/doc'
 import { mailbox, mailDoc, stash } from '@yaks/mail'
+import { equal, ok } from '@yaks/testing'
 
 let vocab = loadVocab([docDoc, mailDoc])
 let fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
@@ -124,30 +77,72 @@ let g = graph({
 await g.apply([
   { entity: { eid: 'ana' }, email: { address: 'ana@books.example' } },
   {
-    entity: { eid: 'message' },
+    entity: { eid: 'letter' },
     doc: { title: 'Thursday', body: 'We meet at seven.' },
     mail: { from: 'hello@books.example' },
     deliver: { to: 'ana' },
   },
 ])
-console.log(post.last()?.subject) // Thursday
+equal(post.last()?.subject, 'Thursday')
+let [letter] = await g.get(['letter'])
+equal(letter.mail?.to, 'ana@books.example')
+ok(letter.delivered)
 ```
 
-The outcome writer uses `trusted: true` because `delivered` and `bounced`
-properties are server-owned. `docs()` supplies the document component
-separately; `mailbox()` declares only the six mail components and normalizes
-addresses. Pass both `effects` and `sender` to `mailbox()` to enable automatic
-sending.
+## When a letter is sent
 
-Success writes `delivered{at}`, and the Message-ID the receipt carries as
-`mail.message_id`, which is what a reply to the letter threads on. A rejected
-send writes `bounced{at, reason}`, unless it was `Unsent`. An `Undeliverable`
-rejection, a provider's refusal of an address on the letter, bounces it with
-`refused: true` and ends the run; every other bounce also fails the run, so it
-reaches the host's reporter. Missing recipient addresses and missing sender
-addresses also produce `bounced`.
+An outgoing letter is sent; a letter with only `mail` is a draft or an arrival,
+so receiving one never sends it back out. The sending handler runs when either
+`mail` or `deliver` is created, so adding `deliver` to a draft sends it. It
+skips a letter that already has `delivered`, `bounced` or `deliver.tried`; to
+try such a letter again, write a new one.
 
-### The transport is supplied by the caller
+Sending is at most once. The handler stamps `deliver.tried` before the sender
+gets the message, so a crash between the send and its outcome leaves a letter
+with `tried` and no outcome, which is never handed over again. A sender that
+knows the message never left rejects with `Unsent` (`@yaks/host/senders`): the
+handler gives the claim back, writes the reason to `deliver.waiting` and fails
+the run, so the pool hands it over again after `retry.after` (six tries). The
+provider senders reject that way for a failed connection and a 429.
+
+The handler records the outcome through a second `graph.apply()` call, trusted,
+since `delivered` and `bounced` are server-owned, so a failed send does not roll
+back the letter. Success writes `delivered{at}`, and the Message-ID the receipt
+carries as `mail.message_id`, which a reply threads on. A rejection writes
+`bounced{at, reason}`, unless it was `Unsent`. An `Undeliverable` rejection, a
+provider's refusal of an address, bounces the letter with `refused: true` and
+ends the run; every other bounce also fails the run, so it reaches the host's
+reporter. A missing recipient or sender address bounces too.
+
+Where the graph keeps no effect pool, `apply` waits for the send. With one, the
+run is written down with the letter and a worker does it, after an outage too.
+Exhausted runs stay failed until `effect retry`.
+
+### Checking or withdrawing a send
+
+`deliveryProgress(row, service)` from `@yaks/mail/delivery` says what the writer
+should read about an outgoing letter or text and whether it `canWithdraw`. When
+the last known-unsent attempt fails, `deliver.stopped` says automatic retries
+ended. `withdraw(row)` is the patch that unsends a letter nothing has taken yet:
+its `$was` competes with the sender's claim, so on a stale write, read the
+letter again to see which won. A withdrawn letter keeps its words and recipient
+as a draft.
+
+```ts
+import { deliveryProgress, withdraw } from '@yaks/mail/delivery'
+import { equal } from '@yaks/testing'
+
+let queued = { entity: { eid: 'e1' }, mail: {}, deliver: { to: 'ana' } }
+equal(deliveryProgress(queued, 'Resend').canWithdraw, true)
+let at = '2026-01-01T00:00:00.000Z'
+equal(withdraw(queued, at)?.deliver, { withdrawn: at })
+
+let tried = { ...queued, deliver: { to: 'ana', tried: at } }
+equal(deliveryProgress(tried, 'Resend').canWithdraw, false)
+equal(withdraw(tried), undefined)
+```
+
+## Senders
 
 ```ts
 import type { Message, Receipt } from '@yaks/mail'
@@ -159,13 +154,29 @@ type Sender = {
 ```
 
 Credentials, endpoints and HTTP belong to the sender, never to this package.
-`stash()` retains messages in `sent`, provides `last()`, and returns receipts
-named `stash-1`, `stash-2`, and so on. `stash({ refuse: 'reason' })` simulates
-delivery failure. A sender may also say why it cannot send yet, such as a
-credential not set, with `waiting()`: a letter then waits instead of being
-handed over.
+`stash()` keeps messages in `sent`, has `last()`, and returns receipts named
+`stash-1`, `stash-2` and so on. `stash({ refuse: 'reason' })` fails every send.
+A sender may say why it cannot send yet, such as a credential not set, with
+`waiting()`: a letter then waits instead of being handed over.
 
-### Named transports
+```ts
+import { stash } from '@yaks/mail'
+import { equal, throws } from '@yaks/testing'
+
+let post = stash()
+let message = {
+  from: 'hello@books.example',
+  to: 'ana@books.example',
+  subject: 'Thursday',
+  text: 'At seven.',
+  html: '<p>At seven.</p>',
+}
+await post.send(message)
+equal(post.sent.length, 1)
+await throws(() => stash({ refuse: 'mailbox full' }).send(message), 'full')
+```
+
+## Choosing a sender by name
 
 `post(sender, host)` selects a sender by name from `host.senders`, or the
 built-in `stash`. A provider's sender is lent by its own plugin, listed in the
@@ -211,7 +222,7 @@ A message's `to` accepts an address or a list, and `replyAddress` chooses where
 replies arrive. `replyTo` remains the RFC Message-ID being answered. A sender
 preserves those fields, `cc` and `bcc`.
 
-### The owner's copy
+## The owner's copy
 
 `"bcc": ["owner@example.com"]` beside `sender` Bcc's every letter the graph
 sends to somebody else to those addresses, so the owner holds each conversation
@@ -234,9 +245,9 @@ can take the provider's signed delivery receipt on a route of its own and fill
 `mail.message_id` on the same letter with `receipted(graph, {letter, id})`. A
 receipt arriving before its letter is retried rather than discarded.
 
-Selecting another transport retains the same durable delivery requests. Owed
+Selecting another sender retains the same durable delivery requests. Owed
 letters use the selected sender; `delivered`, `bounced` and `deliver.tried` keep
-preventing repeated handovers. No transport failure selects another provider. A
+preventing repeated handovers. No sending failure selects another provider. A
 connection failure known to precede sending or an HTTP 429 rejects as `Unsent`;
 an ambiguous failure retains the attempted handover.
 
@@ -244,42 +255,64 @@ If the sender is unavailable, the letter records the reason in
 `deliver.waiting`. Its queued delivery stays pending without being retried while
 that reason still applies. Delivery resumes once a worker has the sender.
 
-### Local delivery
+## Local delivery
 
-For addresses whose recipients read messages directly from this graph, pass a
-local domain:
+For addresses whose recipients read their letters in this graph, pass a local
+domain: a letter to it gets `delivered` and `mail.to` with no sender call. Omit
+`local` when mail for that domain must reach an external mailbox. A config file
+says `local: true` beside `domain`; `mailbox()` takes the domain string.
 
 ```ts
 import { effects } from '@yaks/effects'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { docDoc } from '@yaks/doc'
+import { docDoc, docs } from '@yaks/doc'
 import { mailbox, mailDoc, stash } from '@yaks/mail'
+import { equal, ok } from '@yaks/testing'
 
-let fx = effects(loadVocab([docDoc, mailDoc]))
-mailbox({
-  domain: 'books.example',
-  local: 'books.example',
-  sender: stash(),
-  effects: fx,
+let vocab = loadVocab([docDoc, mailDoc])
+let fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
+let post = stash()
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [
+    fx,
+    docs(),
+    mailbox({
+      domain: 'books.example',
+      local: 'books.example',
+      sender: post,
+      effects: fx,
+    }),
+  ],
 })
+await g.apply([
+  { entity: { eid: 'ana' }, email: { address: 'ana@books.example' } },
+  {
+    entity: { eid: 'letter' },
+    doc: { title: 'Thursday' },
+    mail: { from: 'hello@books.example' },
+    deliver: { to: 'ana' },
+  },
+])
+ok((await g.get(['letter']))[0].delivered)
+equal(post.sent.length, 0)
 ```
 
-Recipients at that domain get `delivered` and `mail.to` without a transport
-call. Omit `local` when mail for that domain must reach an external mailbox. The
-configuration-file form uses `local: true` with `domain`; the direct `mailbox()`
-API takes the domain string as `local`.
+## Arrivals
 
-## Incoming messages
-
-`inbound()` converts a message into a bundle without querying the graph. It
-accepts `from`, `to`, and a `headers` object with a `get(name)` method, matching
-the relevant parts of a Cloudflare Email Workers message. Parse MIME separately
-and supply the resulting text:
+`inbound()` converts an incoming email into a bundle without querying the graph.
+It accepts `from`, `to`, and a `headers` object with a `get(name)` method,
+matching the relevant parts of a Cloudflare Email Workers message. Parse MIME
+separately and supply the resulting text:
 
 ```ts
 import { inbound } from '@yaks/mail'
+import { equal } from '@yaks/testing'
 
-let message = {
+let email = {
   from: 'bounces@relay.example',
   to: 'hello@books.example',
   headers: new Headers({
@@ -288,8 +321,8 @@ let message = {
     'Message-ID': '<message-1@books.example>',
   }),
 }
-let batch = inbound(message, { text: 'See you at seven.' })
-console.log(batch[0].doc) // { title: 'Thursday', body: 'See you at seven.' }
+let batch = inbound(email, { text: 'See you at seven.' })
+equal(batch[0].doc, { title: 'Thursday', body: 'See you at seven.' })
 ```
 
 The author comes from the `From` header, falling back to the envelope sender.
@@ -297,7 +330,7 @@ The subject, Message-ID, and date come from headers. `Arrival` options can
 supply an entity id, timestamp, target, reply entity, and verification result.
 Defaults use a new UUID and, when no date is supplied, the current time.
 
-### The two questions that need a graph
+### Routing, replies and authors
 
 `arrived()` adds recipient routing, reply lookup, duplicate detection, and
 author attribution:
@@ -308,6 +341,7 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { docDoc, docs } from '@yaks/doc'
 import { arrived, mailbox, mailDoc } from '@yaks/mail'
+import { equal } from '@yaks/testing'
 
 let vocab = loadVocab([docDoc, mailDoc])
 let g = graph({
@@ -317,13 +351,21 @@ let g = graph({
 })
 await g.apply([{ entity: { eid: 'triage' }, doc: { title: 'Triage' } }])
 
-let message = {
+let email = {
   from: 'ana@books.example',
   to: 'hello@books.example',
-  headers: new Headers({ Subject: 'Thursday' }),
+  headers: new Headers({
+    Subject: 'Thursday',
+    'Message-ID': '<1@books.example>',
+  }),
 }
 let receive = arrived({ graph: g, domain: 'books.example', triage: 'triage' })
-await g.apply(await receive(message, { text: 'See you at seven.' }))
+let [letter] = await g.apply(
+  await receive(email, { text: 'See you at seven.' }),
+)
+equal(letter.mail?.target, 'triage')
+// the same Message-ID again is already recorded
+equal(await receive(email, { text: 'See you at seven.' }), [])
 ```
 
 `triage` is an existing fallback entity id. `wearer()` finds an entity by its
@@ -336,11 +378,11 @@ An explicit address in `publicAddresses` can route a particular tag to a
 dedicated consumer. Unmatched recipients use `triage`, or have no target if it
 is omitted.
 
-`known()` finds a stored message by Message-ID, whether it arrived or this graph
+`known()` finds a stored letter by Message-ID, whether it arrived or this graph
 sent it. `arrived()` returns `[]` if that id is already stored, and resolves
 `In-Reply-To` to `mail.reply_to` when possible. This duplicate check is a read
 before the caller writes, not a uniqueness constraint covering concurrent
-arrivals. Messages without a Message-ID cannot be deduplicated this way.
+arrivals. Letters without a Message-ID cannot be deduplicated this way.
 
 The author is found as a recipient is (`routed()`), and writes the letter:
 `$actor.by`, but only when the receiving edge vouched for the From address
@@ -354,7 +396,7 @@ is recorded as `false`, not grounds for discarding the message.
 ## The arrival endpoint
 
 `@yaks/mail/routes` exports `routes()`, which provides `POST /mail/inbound` by
-default. It accepts the message headers and already parsed body:
+default. It accepts the email's headers and already parsed body:
 
 ```sh
 curl -X POST http://localhost:8000/mail/inbound \
@@ -373,6 +415,36 @@ address. The edge presents the bearer token `door.secret` names; without one
 configured the route answers 401 and records nothing, since a caller who could
 post would also say who wrote the letter. `door.path` changes the path, and the
 top-level `triage` sets the fallback recipient entity.
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { docDoc } from '@yaks/doc'
+import { mailDoc } from '@yaks/mail'
+import { routes } from '@yaks/mail/routes'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([docDoc, mailDoc])
+let g = graph({ storage: ram(vocab), vocab })
+let [door] = routes({ graph: g }, { door: { secret: 'TOKEN' } })
+let post = (token: string) =>
+  door.handle(
+    new Request('http://box/mail/inbound', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        from: 'bounces@relay.example',
+        to: 'ana@books.example',
+        headers: { Subject: 'Thursday' },
+        text: 'See you at seven.',
+      }),
+    }),
+  )
+equal((await post('wrong')).status, 401)
+equal((await post('TOKEN')).status, 200)
+equal((await g.read('.mail')).length, 1)
+```
 
 A plugin entry in a `yak serve` configuration can be, beside
 `{"use": "@yaks/cloudflare-mail", "with": {"account": "a1b2", "token": {"secret": "CF_EMAIL_TOKEN"}}}`,
@@ -419,7 +491,7 @@ the project hears the letter once on its bus (@yaks/session) and marks it
 - `mail_task`: an arrival (`mail` with no `deliver`) whose `mail.target` is a
   project, or an address filed under one (`email{address}` + `filed{project}`,
   as hello@yaks.app is filed under the yaks.app project), files `task{}` +
-  `doc{title, body}` + `filed{project, priority: 1}` and an `about` edge from
+  `doc{title, body}` + `filed{project, priority: 1}` and an `about` link from
   the task to the letter. The task's eid derives from the letter (`taskEid` in
   ./work.ts), so a run that is repeated writes nothing new.
 - `mail_answered`: once a letter answering it is `delivered`, the task is
@@ -436,12 +508,88 @@ All three are declared with `"option": "local"`, so a graph whose mail a person
 reads in a mail client files nothing, and a graph without `task` or
 `filed.project` does nothing.
 
+```ts
+import { effects } from '@yaks/effects'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { docDoc, docs } from '@yaks/doc'
+import { taskDoc } from '@yaks/task'
+import { projectDoc } from '@yaks/project'
+import { mailbox, mailDoc, stash } from '@yaks/mail'
+import { effects as mail } from '@yaks/mail/effects'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab(
+  [kernelDoc, edgeDoc, docDoc, taskDoc, projectDoc, mailDoc],
+  [kernelKeywords, edgeKeywords],
+)
+let fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
+fx.handle(mail({ vocab }, { sender: { via: 'stash' } }))
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [
+    fx,
+    docs(),
+    mailbox({ domain: 'books.example', sender: stash(), effects: fx }),
+  ],
+})
+await g.apply([{
+  entity: { eid: 'club' },
+  project: {},
+  doc: { title: 'Book club' },
+}])
+await g.apply([{
+  entity: { eid: 'letter' },
+  doc: { title: 'Which book?', body: 'What are we reading?' },
+  mail: { from: 'ana@books.example', target: 'club' },
+}], { trusted: true })
+
+let [task] = await g.read('.task&*')
+equal(task.doc?.title, 'Letter from ana@books.example: Which book?')
+equal(task.filed?.project, 'club')
+```
+
 ## Pulling from an edge
 
-A graph behind a perimeter cannot be posted to. Its edge keeps what arrived
-instead, and `@yaks/mail/service` pulls it: a duty a host runs under the
-`@yaks/mail` lease, so one process over the graph pulls at a time. Name the edge
-under `pull`:
+A graph behind a perimeter cannot be posted to, so an edge keeps what arrived
+and `@yaks/mail/service` pulls it: a duty a host runs under the `@yaks/mail`
+lease, so one process over the graph pulls at a time. `pull(arrivals, edge)` is
+one pass:
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { docDoc } from '@yaks/doc'
+import { type Edge, mailDoc, pull } from '@yaks/mail'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([docDoc, mailDoc])
+let g = graph({ storage: ram(vocab), vocab })
+let taken: string[] = []
+let held: Edge = {
+  messages: async () => [{
+    id: 'msg:1:<m1@far.example>',
+    ts: Date.now(),
+    from_header: 'bo@far.example',
+    to: 'ana@books.example',
+    subject: 'Hello',
+    text: 'Are you in?',
+  }],
+  notified: async (ids) => void taken.push(...ids),
+  requests: async () => null,
+  processed: async () => {},
+}
+equal(await pull({ graph: g }, held), { messages: 1, requests: 0 })
+equal(taken, ['msg:1:<m1@far.example>'])
+equal((await g.read('.mail')).length, 1)
+```
+
+Name the edge under `pull` to run it:
 
 ```json
 {
@@ -486,9 +634,9 @@ tray it cannot take at once.
 
 ## The tools
 
-`@yaks/mail/tools` exports `runs()`. A server loading these implementations and
-the vocabulary exposes the following CLI commands and corresponding MCP names
-with underscores, such as `mail_send`:
+`@yaks/mail/tools` exports `runs(host, options)`. A server loading them and the
+vocabulary offers these CLI commands, and MCP tools named with underscores such
+as `mail_send`:
 
 | Tool              | Behavior                                                                                    |
 | ----------------- | ------------------------------------------------------------------------------------------- |
@@ -503,7 +651,35 @@ yak mail reply E-12 --body @answer.md
 yak mail send ana@books.example 'Thursday' --body 'We meet at seven.'
 ```
 
-A thread is a message and the messages that answer it, through `reply_to`. `●`
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { docDoc, docs } from '@yaks/doc'
+import { mailbox, mailDoc } from '@yaks/mail'
+import { runs } from '@yaks/mail/tools'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([docDoc, mailDoc])
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [docs(), mailbox({ domain: 'books.example' })],
+})
+let args = {
+  to: 'ana@books.example',
+  subject: 'Thursday',
+  body: 'We meet at seven.',
+  from: 'hello@books.example',
+}
+await g.apply(
+  await runs().mail_send({ entity: { eid: 'c1' }, call: { args } }, g),
+)
+equal((await g.read('.mail&.deliver')).length, 1)
+equal((await g.read('.email.address=ana@books.example')).length, 1)
+```
+
+A **thread** is a letter and the letters that answer it, through `reply_to`. `●`
 means unread, `·` read, and `×` archived. Each mark is removed and added again
 in one batch, so a repeated read or answer gets a fresh time. The `opened` and
 `archived` components belong to [@yaks/kernel](../kernel/README.md) and are
@@ -523,8 +699,8 @@ outgoing messages in memory.
 
 ## Membership invitations
 
-Register `invited()` as a `created('member')` handler to create a welcome
-message when [@yaks/member](../member/README.md) adds a membership:
+Register `invited()` as a `created('member')` handler to create a welcome letter
+when [@yaks/member](../member/README.md) adds a membership:
 
 ```ts
 import { effects } from '@yaks/effects'
@@ -534,16 +710,18 @@ import { loadVocab } from '@yaks/vocab'
 import { docDoc, docs } from '@yaks/doc'
 import { memberDoc } from '@yaks/member'
 import { invited, mailbox, mailDoc, stash } from '@yaks/mail'
+import { equal } from '@yaks/testing'
 
 let vocab = loadVocab([docDoc, mailDoc, memberDoc])
 let fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
+let post = stash()
 let g = graph({
   storage: ram(vocab),
   vocab,
   plugins: [
     fx,
     docs(),
-    mailbox({ domain: 'books.example', sender: stash(), effects: fx }),
+    mailbox({ domain: 'books.example', sender: post, effects: fx }),
   ],
 })
 
@@ -560,9 +738,19 @@ fx.created(
     }),
   }),
 )
+
+await g.apply([
+  { entity: { eid: 'club' }, doc: { title: 'Book club' } },
+  { entity: { eid: 'ana' }, email: { address: 'ana@books.example' } },
+])
+await g.apply([{
+  entity: { eid: 'seat' },
+  member: { space: 'club', person: 'ana' },
+}])
+equal(post.last()?.subject, 'You are in the book club')
 ```
 
-`welcome` can return `null` to skip an invitation. The handler creates a message
+`welcome` can return `null` to skip an invitation. The handler creates a letter
 about the membership entity with `deliver.to` set to the member's person id. The
 normal sending effect handles it, including recording `bounced` if that entity
 has no email address.
@@ -574,10 +762,11 @@ underscores from their local part. Other domains are unchanged:
 
 ```ts
 import { canon } from '@yaks/mail'
+import { equal } from '@yaks/testing'
 
 let mine = canon('books.example')
-mine('Book_Club@Books.Example') // 'bookclub@books.example'
-mine('ana@elsewhere.com') // 'ana@elsewhere.com'
+equal(mine('Book_Club@Books.Example'), 'bookclub@books.example')
+equal(mine('ana@elsewhere.com'), 'ana@elsewhere.com')
 ```
 
 The underscore rule is this package's Cloudflare-routing compatibility policy.
@@ -586,12 +775,24 @@ before storage. Normalization does not impose uniqueness on email entities.
 
 ## Bodies
 
-`message()` renders a Markdown body as plain text and HTML. The small renderer
-supports paragraphs, headings, bullets, pipe tables, an image on a line of its
-own (`![alt](https://…)`), links, bold, italic, and inline code. It escapes
-input HTML and emits links only for absolute `http`, `https`, `mailto`, and
-`tel` URLs. Relative links remain text. To use another renderer, construct a
-`Message` with your own `html` and pass it to a sender directly.
+`message()` renders a letter's Markdown body as plain text and HTML, through
+`text()` and `html()`. The small renderer handles paragraphs, headings, bullets,
+pipe tables, an image on a line of its own (`![alt](https://…)`), links, bold,
+italic and inline code. It escapes input HTML and makes links only of absolute
+`http`, `https`, `mailto` and `tel` URLs; a relative link stays text. To use
+another renderer, build a `Message` with your own `html`.
+
+```ts
+import { html, linkable } from '@yaks/mail'
+import { equal } from '@yaks/testing'
+
+equal(
+  html('Bring **bread** <now>'),
+  '<p>Bring <strong>bread</strong> &lt;now&gt;</p>',
+)
+equal(linkable('https://books.example'), true)
+equal(linkable('/potluck'), false)
+```
 
 ## What a person was sent
 
@@ -608,28 +809,55 @@ wears (`mail`, `text`) and where on a person its address lives (`email.address`,
 
 `mail send`, `mail reply` and @yaks/phone's `text send` show it first. Their
 first call writes nothing and answers with the history and the draft. Call again
-with the history's `seen` mark (`seal`, read back by `markOf`) and the message
-is sent. A person with no history is sent to at once.
+with the history's `seen` mark (`seal`, read back by `markOf`) and the letter is
+sent. A person with no history is sent to at once.
+
+```ts
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { docDoc } from '@yaks/doc'
+import { mailDoc } from '@yaks/mail'
+import { markOf, review, seal, seen, sentTo } from '@yaks/mail/sent'
+import { equal } from '@yaks/testing'
+
+let vocab = loadVocab([docDoc, mailDoc])
+let g = graph({ storage: ram(vocab), vocab })
+await g.apply([
+  { entity: { eid: 'ana' }, email: { address: 'ana@books.example' } },
+  {
+    entity: { eid: 'letter' },
+    doc: { title: 'Thursday' },
+    mail: { from: 'hello@books.example', at: new Date().toISOString() },
+    deliver: { to: 'ana' },
+  },
+])
+let history = await sentTo(g, ['ana@books.example'])
+equal(history.rows.map((b) => b.entity.eid), ['letter'])
+equal(seen(history, undefined), false)
+equal(seen(history, seal(history)), true)
+equal(markOf(review(history, 'Bring a dish.')), seal(history))
+```
 
 ## Exports
 
 The root import `@yaks/mail` provides:
 
-| Exports                                                                                              | Purpose                                                                    |
-| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `mailDoc`, `MAIL`, `EMAIL`, `DELIVER`, `DELIVERED`, `BOUNCED`, `NOTIFIED`                            | Vocabulary and component names.                                            |
-| `mailbox`, `Mailbox`                                                                                 | Graph plugin and its options.                                              |
-| `sending`, `message`, `addressOf`, `Post`, `Sender`, `Message`, `Receipt`, `Unsent`, `Undeliverable` | Sending handler, message composition, address lookup, and transport types. |
-| `post`, `receipted`                                                                                  | Sender selection by name, and a provider's delivery receipt.               |
-| `stash`, `Stash`, `Kept`                                                                             | In-memory transport.                                                       |
-| `inbound`, `author`, `messageId`, `verdict`, `Received`, `Arrival`, `Head`                           | Incoming-message conversion and header interpretation.                     |
-| `arrived`, `wearer`, `named`, `routed`, `known`, `Arrivals`, `Book`                                  | Graph lookups used when receiving.                                         |
-| `Reading`, `Read`                                                                                    | What another package makes of an arrival.                                  |
-| `pull`, `edge`, `received`, `hookTo`, `messageIdOf`, `Edge`, `Pulled`, `Down`, `Unavailable`, `LATE` | Pulling arrivals from an edge.                                             |
-| `invited`, `Invite`, `Welcome`, `Seat`                                                               | Membership invitation handler and types.                                   |
-| `canon`, `local`, `at`, `parts`, `address`                                                           | Address parsing and normalization.                                         |
-| `html`, `text`, `tokens`, `linkable`, `escape`, `Token`                                              | Body rendering.                                                            |
-| `Options`, `Transport`, `Door`, `Pull`                                                               | Plugin configuration types.                                                |
+| Exports                                                                                              | Purpose                                                                 |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `mailDoc`, `MAIL`, `EMAIL`, `DELIVER`, `DELIVERED`, `BOUNCED`, `NOTIFIED`                            | Vocabulary and component names.                                         |
+| `mailbox`, `Mailbox`                                                                                 | Graph plugin and its options.                                           |
+| `sending`, `message`, `addressOf`, `Post`, `Sender`, `Message`, `Receipt`, `Unsent`, `Undeliverable` | Sending handler, message composition, address lookup, and sender types. |
+| `post`, `receipted`                                                                                  | Sender selection by name, and a provider's delivery receipt.            |
+| `stash`, `Stash`, `Kept`                                                                             | In-memory transport.                                                    |
+| `inbound`, `author`, `messageId`, `verdict`, `Received`, `Arrival`, `Head`                           | Incoming-message conversion and header interpretation.                  |
+| `arrived`, `wearer`, `named`, `routed`, `known`, `Arrivals`, `Book`                                  | Graph lookups used when receiving.                                      |
+| `Reading`, `Read`                                                                                    | What another package makes of an arrival.                               |
+| `pull`, `edge`, `received`, `hookTo`, `messageIdOf`, `Edge`, `Pulled`, `Down`, `Unavailable`, `LATE` | Pulling arrivals from an edge.                                          |
+| `invited`, `Invite`, `Welcome`, `Seat`                                                               | Membership invitation handler and types.                                |
+| `canon`, `local`, `at`, `parts`, `address`                                                           | Address parsing and normalization.                                      |
+| `html`, `text`, `tokens`, `linkable`, `escape`, `Token`                                              | Body rendering.                                                         |
+| `Options`, `Transport`, `Door`, `Pull`                                                               | Plugin configuration types.                                             |
 
 Separate entry points provide `mailDoc` and `docs` from `@yaks/mail/vocab`,
 `plugins()` from `@yaks/mail/graph`, `effects()` and `post()` from
@@ -644,19 +872,12 @@ represented by the services each function needs; for example, `routes()` needs
 `{ graph }`, and `{ graph, config }` to ask the configured packages what an
 arrival means.
 
-## What is deliberately not here
+## Limits
 
 The package does not parse MIME, speak IMAP or POP, schedule retries, or manage
-credentials. Applications supply those services. A failed message remains
-queryable, and a retry is a new message. `deliver.to` is an entity id; the
+credentials. Applications supply those services. A failed letter remains
+queryable, and a retry is a new letter. `deliver.to` is an entity id; the
 recipient's address is resolved when sending.
-
-## Integration
-
-Use [@yaks/doc](../doc/README.md) for message text,
-[@yaks/effects](../effects/README.md) for sending and invitations, and
-[@yaks/member](../member/README.md) when invitations should follow membership
-creation. The graph's storage adapter and optional journal retain the data.
 
 ## Compatibility
 
