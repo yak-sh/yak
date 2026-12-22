@@ -93,6 +93,9 @@
   font-size: var(--size);
   font-weight: normal;
 }
+.More-row > .More_Summary::after {
+  content: none;
+}
 .More-row > .More_Summary > * {
   min-width: 0;
 }
