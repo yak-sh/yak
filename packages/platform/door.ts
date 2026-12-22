@@ -436,7 +436,7 @@ let stamped = (req: Request) => (stamp(req.headers), req)
  * declaration. */
 export type QueryVocab = () => Promise<Vocab>
 
-let GRAPH_WAIT = 10_000
+export let GRAPH_WAIT = 10_000
 
 /** How long a write waits for its receipt. A write is never cancelled: its one
  * send commits whether or not anyone still listens. A Store that restarts onto

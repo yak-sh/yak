@@ -1,6 +1,6 @@
 import { clock, equal, ok, test, tick } from '@yaks/testing'
 import { stub } from '@std/testing/mock'
-import { ACROSS, objectOf } from '@yaks/platform/door'
+import { ACROSS, GRAPH_WAIT, KEPT_WAIT, objectOf } from '@yaks/platform/door'
 import { pageAt } from '@yaks/platform/kept'
 import { KERNEL } from '@yaks/platform/meta'
 import { within } from '@yaks/workerd/defects'
@@ -29,6 +29,7 @@ for (let route of ['Site', 'gateway', 'Query Worker'] as const) {
 
     let time = clock(), paused = false, reads: Request[] = []
     let shelf = new Map<string, Response>(), held: Promise<void>[] = []
+    let reached = () => {}
     let cache = () =>
       Promise.resolve({
         match: (req: Request) => Promise.resolve(shelf.get(req.url)?.clone()),
@@ -53,6 +54,7 @@ for (let route of ['Site', 'gateway', 'Query Worker'] as const) {
             if (id == target && new URL(req.url).pathname == '/query') {
               reads.push(req)
               if (paused) {
+                reached()
                 return new Promise<Response>((_, fail) => {
                   let stop = () => fail(req.signal.reason)
                   if (req.signal.aborted) stop()
@@ -84,42 +86,23 @@ for (let route of ['Site', 'gateway', 'Query Worker'] as const) {
         ? queryEntrypoint.fetch(req, env)
         : gateway(req, env)
     }
-    let run = async (request: () => Promise<Response>) => {
-      let result: { answer?: Response; error?: unknown } = {}
-      let started = time.now(), before = reads.length
-      void within({}, {}, request, time, { retain: (work) => held.push(work) })
-        .then(
-          (answer) => result.answer = answer,
-          (error) => result.error = error,
-        )
-      for (
-        let turn = 0;
-        !result.answer && !result.error && turn < 1_000;
-        turn++
-      ) {
-        await new Promise<void>((resolve) => setImmediate(resolve))
-        // Advance on the stalled Store, once route and seal verification have
-        // completed. They use real crypto scheduling, outside the test clock.
-        if (
-          paused && reads.length > before && !result.answer && !result.error
-        ) {
-          if (time.now() - started >= 20_000) break
-          await time.advance(1_000)
-          await tick()
-        }
-      }
-      if (result.error) throw result.error
-      let answer = result.answer
-      if (!answer) {
-        throw new Error(
-          'the request did not finish before the fixture deadline',
-        )
-      }
+    // A paused Store leaves the request waiting on the test clock, which moves
+    // `wait` ms once the read has reached it. Route and seal verification take
+    // as long as their real crypto takes, so the answer itself is awaited.
+    let run = async (request: () => Promise<Response>, wait = 0) => {
+      let arrived = Promise.withResolvers<void>()
+      reached = arrived.resolve
+      let answer = within({}, {}, request, time, {
+        retain: (work) => held.push(work),
+      })
+      await Promise.race([arrived.promise, answer])
+      await time.advance(wait)
+      let answered = await answer
       await Promise.all(held.splice(0))
-      return [answer, time.now() - started] as const
+      return answered
     }
 
-    let [warm] = await run(ask)
+    let warm = await run(ask)
     equal(warm.status, 200)
     equal(reads.at(-1)!.headers.get('x-yak-via'), null)
     let expected = await warm.text()
@@ -128,41 +111,42 @@ for (let route of ['Site', 'gateway', 'Query Worker'] as const) {
     equal(shelf.size, 1)
     paused = true
     let before = reads.length
-    let [answer, elapsed] = await run(ask)
+    let answer = await run(ask, KEPT_WAIT)
     equal(answer.status, 200)
     equal(await answer.text(), expected)
     ok(
       reads.length > before,
       'the primary app Store received the paused request',
     )
-    ok(elapsed < 10_000, `kept answer took ${elapsed} ms`)
 
-    let [live] = await run(() => ask(query + '&live=1'))
+    let live = await run(() => ask(query + '&live=1'), GRAPH_WAIT)
     if (route == 'Site') {
       equal(live.status, 204)
     } else {
       equal(live.status, 504)
       let noStore = { headers: { 'cache-control': 'no-store' } }
-      let [fresh] = await run(() => ask(query, noStore))
+      let fresh = await run(() => ask(query, noStore), GRAPH_WAIT)
       equal(fresh.status, 504)
       equal(reads.at(-1)!.headers.get('cache-control'), 'no-store')
       let cookie = warm.headers.get('set-cookie')?.split(';')[0]
       ok(cookie?.startsWith(`${COOKIE}=`), 'the browser receives its new seal')
-      let [returning] = await run(() =>
-        ask(query, { headers: { cookie: cookie! } })
+      let returning = await run(
+        () => ask(query, { headers: { cookie: cookie! } }),
+        KEPT_WAIT,
       )
       equal(returning.status, 200)
       equal(await returning.text(), expected)
       ok(reads.at(-1)!.headers.has('x-yak-via'), 'the returning seal is scoped')
 
       let door = appStore(env.STORE, space, app, env)
-      let [direct] = await run(() =>
-        door(`/query${query}&listing=1`, noStore, { [ACROSS]: '1' })
+      let direct = await run(
+        () => door(`/query${query}&listing=1`, noStore, { [ACROSS]: '1' }),
+        GRAPH_WAIT,
       )
       equal(direct.status, 504)
       equal(reads.at(-1)!.headers.has('x-yak-via'), false)
       paused = false
-      let [uncached] = await run(() =>
+      let uncached = await run(() =>
         door(`/query${query}&live=1&listing=1`, {}, { [ACROSS]: '1' })
       )
       equal(uncached.status, 200)
@@ -176,7 +160,7 @@ for (let route of ['Site', 'gateway', 'Query Worker'] as const) {
     await dir.stamp({
       entities: [{ entity: { eid: app.eid }, app: { access: 'private' } }],
     })
-    let [hidden] = await run(ask)
+    let hidden = await run(ask)
     equal(hidden.status, route == 'Site' ? 204 : 401)
     ok(!(await hidden.text()).includes('Soup'))
   })
