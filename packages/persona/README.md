@@ -120,8 +120,9 @@ composed vocabulary does not declare contributes nothing rather than throwing.
   those with no scope, in `worn.goals`. They print as a `## Goals` section
   before the Reads, one line each: the goal's id and title, then its
   `goal.measure` if it has one. A goal archived, deleted, or proposed and not
-  approved is not open. A `runs` edge from the persona to another project says
-  it runs that project too.
+  approved is not open. Goals follow the home alone: a `runs` edge from the
+  persona to another project has [@yaks/session](../session) route that
+  project's work to it, and adds none of its goals.
 
 At each level, documents are ordered by their edge's `ord`, then by entity id;
 those without `ord` come last. Nested personas are read breadth-first for up to
