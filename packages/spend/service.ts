@@ -22,7 +22,7 @@ import { sleep } from '@yaks/fp'
 import { recompute } from './day.ts'
 import { after, dayOf, midnight } from './window.ts'
 import { meter, read } from '@yaks/session/usage'
-import { reveal, type Vault } from '@yaks/secrets'
+import { revealOf, type Vault } from '@yaks/secrets'
 import { identityEid } from '@yaks/graph/identity'
 
 // The plans a tally kept by provider, before each account kept its own.
@@ -132,11 +132,8 @@ export let service = async (
         : await owed(host.graph)
       if (whole) {
         let vault = host.vault
-        let token = async (connection: Eid) => {
-          let [row] = await host.graph.get([connection], ['secret'])
-          let name = (row?.secret as { name?: string } | undefined)?.name
-          return vault && name ? await reveal(vault, name) : undefined
-        }
+        let token = async (connection: Eid) =>
+          vault && await revealOf(host.graph, vault, connection)
         let failed = await meter(
           host.graph,
           fetch,

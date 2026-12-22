@@ -13,11 +13,12 @@ yak session new 'Read the task graph' --provider claude --model haiku
 
 The harness host needs the `claude` executable and subscription sign-in. A
 request that names an `account` (an `account{home}` directory) runs its CLI
-signed in with that account (`CLAUDE_CONFIG_DIR`, none for `~/.claude`), and the
-plan limits its reply carries are that account's; the harness names the one the
-spawn picker gives the session (@yaks/session/accounts `accountUsing`), so
-native sessions leave the account a person is talking on to them. A request that
-names none, such as a trial's, signs in with the account the host lends
+signed in with that account (`CLAUDE_CONFIG_DIR`, none for `~/.claude`, and the
+account's long-lived token where `account{token}` names one), and the plan
+limits its reply carries are that account's; the harness names the one the spawn
+picker gives the session (@yaks/session/accounts `accountUsing`), so native
+sessions leave the account a person is talking on to them. A request that names
+none, such as a trial's, signs in with the account the host lends
 (`Lent.signIn`), which refuses where no offered account has room. Model and
 provider selection remain graph rows (`@yaks/model`); `list()` advertises
 `haiku`, `sonnet`, `opus`, resolved by the installed CLI. No default model,

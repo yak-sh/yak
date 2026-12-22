@@ -41,6 +41,9 @@ export type Lent = {
   /** Read a CLI's private sign-in from the account directory selected by the
    * host. Never available on a host without local accounts. */
   accountFile?: (dir: string, name: string) => Promise<string | undefined>
+  /** the long-lived token of the account in `dir` (`account{token}`), which a
+   * local CLI signs in with; nothing for the login the CLI keeps there */
+  accountToken?: (dir: string) => Promise<string | undefined>
 }
 
 /** What a host holds a provider's own calls to ({@link Native}): each is

@@ -21,7 +21,13 @@
 // reads them on from where the transcript stands.
 
 import { sleep } from '@yaks/effects'
-import { detaching, type Host, type Options, reporting } from './effects.ts'
+import {
+  detaching,
+  type Host,
+  type Options,
+  reporting,
+  revealing,
+} from './effects.ts'
 import { type Opts, resume, takeUp } from './run.ts'
 
 /** How often the duty looks again for runs nobody reads (ms). */
@@ -40,7 +46,7 @@ export let SWEEP = 30_000
  */
 export let adopting = (o: Opts & { sweep?: number } = {}) =>
 async (
-  host: Pick<Host, 'graph' | 'report' | 'defer'>,
+  host: Pick<Host, 'graph' | 'vault' | 'report' | 'defer'>,
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
 ): Promise<void> => {
@@ -52,6 +58,7 @@ async (
     signal,
     report,
     detach: detaching(o, host),
+    reveal: revealing(o, host),
   }
   await resume(host.graph, opts).catch(report)
   while (!signal.aborted) {

@@ -31,6 +31,7 @@
     "@yaks/persona": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/secrets": "0.2.43",
     "@yaks/session": "0.2.43",
     "@yaks/text": "0.2.43",
     "@yaks/tools": "0.2.43",

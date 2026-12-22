@@ -452,7 +452,7 @@
           "type": "string",
           "ref": "connection",
           "death": "keep",
-          "description": "the connection keeping a long-lived sign-in for it (`claude setup-token`), which reads its plan's meters when its CLI's own sign-in has expired (@yaks/session/usage `meter`)"
+          "description": "the connection keeping a long-lived sign-in for it (`claude setup-token`), which its runs sign in with (@yaks/model `signingIn`), and which reads its plan's meters when its CLI's own sign-in has expired (@yaks/session/usage `meter`)"
         }
       }
     },

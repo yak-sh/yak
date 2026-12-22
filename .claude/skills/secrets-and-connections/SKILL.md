@@ -207,6 +207,13 @@ one paste and nothing else to think about.
   (packages/connections/auth_command.ts). Anything that could refuse is asked
   before the paste. Pasting again makes a second connection; `--as` names one
   to replace, so a key he gave is never written over by accident.
+- **A Claude account's unattended sign-in is one of these keys.** The person runs
+  `CLAUDE_CONFIG_DIR=<dir> claude setup-token`, then `yak auth --key
+  claude-<name>`; the account's row names that connection (`account{token}`),
+  and its runs sign in with it (@yaks/model `signingIn`). It never goes in a
+  shell profile, where it would sign in every account's runs. A replacement
+  pasted with `--as` keeps the connection the row names; a new connection needs
+  the row pointed at it.
 - **Hosts are named when the key is used, not when it is stored.** Until then
   the key is sent nowhere: `call` and the egress refuse every host. Whoever
   first uses it asks `connection_need` with the integration, the person as

@@ -157,7 +157,11 @@ offered account has room: its thread moves to that account's transcripts
 telling it to carry on starts its next run there, on the same thread and in the
 same checkout. The run is started with that account's variable
 (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`), and without it for the CLI's
-default directory, which Claude Code reads its `~/.claude.json` beside. A
+default directory, which Claude Code reads its `~/.claude.json` beside. A Claude
+account whose row names a long-lived token (`account{token}`, a connection in
+the host's vault) signs in with it as `CLAUDE_CODE_OAUTH_TOKEN`; without one the
+run uses the login the directory keeps. A token the server inherited never
+reaches a run, since it would bill its own account whichever one was chosen. A
 provider that offers no account runs on the server's own environment, except
 Claude and Grok, which start nothing without an offered account and say so as a
 spent plan does. A request naming an account since withdrawn

@@ -46,6 +46,7 @@ import {
   start,
 } from './run.ts'
 import { complete } from './completion.ts'
+import { revealOf, type Vault } from '@yaks/secrets'
 import { fits, managedRoom, reserving, type Room } from '@yaks/machine/room'
 
 /** How long a start the machine has no room for waits before it asks again
@@ -67,6 +68,8 @@ let describeRoom = (room: Room): string =>
  * graph closes is handed (@yaks/host `Host.defer`). */
 export type Host = {
   graph: Graph
+  /** where the accounts' long-lived tokens are kept (`account{token}`) */
+  vault?: Vault
   stopping?: AbortSignal
   report?: Report
   defer?: (release: () => Promise<void>) => void
@@ -78,6 +81,14 @@ export let detaching = (
   o: Opts,
   host: Pick<Host, 'defer'>,
 ): Opts['detach'] => o.detach ?? (host.defer && detached(host.defer))
+
+/** How a run reads its account's token: the caller's own way, else from the
+ * host's vault. */
+export let revealing = (
+  o: Opts,
+  { graph, vault }: Pick<Host, 'graph' | 'vault'>,
+): Opts['reveal'] =>
+  o.reveal ?? (vault && ((eid) => revealOf(graph, vault, eid)))
 
 /** Where a run's failures go: the caller's own, else the host's tracker, else
  * the console. */
@@ -158,6 +169,7 @@ export let spawning =
       signal: host.stopping,
       report,
       detach: detaching(o, host),
+      reveal: revealing(o, host),
     }
     let admit = o.admit ??
       reserving(o.room ?? managedRoom, undefined, o.clock?.now)

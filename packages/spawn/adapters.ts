@@ -166,7 +166,6 @@ let settings = (j: Job): string[] =>
               ANTHROPIC_AUTH_TOKEN: '',
               ANTHROPIC_BASE_URL: 'https://api.anthropic.com',
               ANTHROPIC_CUSTOM_HEADERS: '',
-              CLAUDE_CODE_OAUTH_TOKEN: '',
               CLAUDE_CODE_USE_BEDROCK: '0',
               CLAUDE_CODE_USE_FOUNDRY: '0',
               CLAUDE_CODE_USE_VERTEX: '0',

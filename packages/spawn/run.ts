@@ -137,6 +137,7 @@ import {
   PlanSpent,
   roomAt,
   spentPlan,
+  tokenOf,
 } from '@yaks/session/accounts'
 import { continuing, conversation } from './brief.ts'
 import { complete } from './completion.ts'
@@ -170,6 +171,10 @@ export type Opts = {
    * provider's subscription credentials are found through `HOME` and its CLI
    * through `PATH`) */
   env?: Record<string, string>
+  /** the value of a connection's key, which reads the long-lived token of the
+   * account a run signs in with (`account{token}`); without it a run signs in
+   * with the login its CLI keeps */
+  reveal?: (connection: string) => Promise<string | undefined>
   /** where @yaks/process keeps its files (default its own rule) */
   dir?: string
   /** how often the log and the ending are read (ms, default 250) */
@@ -533,11 +538,13 @@ let waitOnPlan = async (g: Graph, session: string, o: Opts): Promise<void> => {
 }
 
 // The environment a run starts in: the server's own, the adapter's
-// variables, and the sign-in of the account it runs on.
+// variables, and the sign-in of the account it runs on, with that account's
+// long-lived `token`. A token the server inherited never reaches a run.
 let runEnv = (
   adapter: Adapter,
   job: Asked,
   o: Opts,
+  token?: string,
 ): Record<string, string> => {
   let env = { ...o.env ?? system.env.toObject(), ...adapter.env }
   if (job.subscription) {
@@ -551,8 +558,8 @@ let runEnv = (
       }
     }
   }
-  return adapter.account && job.account
-    ? signingIn(adapter.account, job.account.home, env)
+  return adapter.account
+    ? signingIn(adapter.account, job.account?.home, env, token)
     : env
 }
 
@@ -1059,6 +1066,9 @@ export let start = async (
       : o.cwd
     let persona = await given(g, session, cwd ?? system.cwd(), adapter)
     let stdin = fresh && adapter.stdin ? job.instruction : undefined
+    let token = o.reveal && job.account
+      ? await tokenOf(g, job.account.home, o.reveal)
+      : undefined
     let [program, ...args] = adapter.argv({
       ...job,
       stdin: stdin != null,
@@ -1073,7 +1083,7 @@ export let start = async (
       command: job.command ?? program,
       args,
       cwd,
-      env: sessionEnv(session, runEnv(adapter, job, o)),
+      env: sessionEnv(session, runEnv(adapter, job, o, token)),
       ...stdin == null ? {} : { stdin },
     }, {
       ...o,

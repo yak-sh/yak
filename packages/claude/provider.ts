@@ -38,6 +38,7 @@ export let providers = (
               account,
               env: lent.env,
               signIn: lent.signIn,
+              accountToken: lent.accountToken,
               ...options,
               web,
             })
@@ -50,7 +51,12 @@ export let providers = (
           model: deferredModel(
             () =>
               import('./mod.ts').then(({ claude }) =>
-                claude({ env: lent.env, web, subscriptionOnly: true })
+                claude({
+                  env: lent.env,
+                  accountToken: lent.accountToken,
+                  web,
+                  subscriptionOnly: true,
+                })
               ),
             { vocab: claudeDoc, mark, reads: READS },
           ),

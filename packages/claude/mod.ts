@@ -17,6 +17,7 @@ import { claudeDoc } from './vocab.ts'
  */
 import {
   accountEid,
+  ACCOUNTS,
   acknowledged,
   began,
   type Item,
@@ -51,6 +52,9 @@ export type Options = {
   /** the account directory a request that names none signs in with, as the
    * host chooses it (@yaks/model `Lent.signIn`) */
   signIn?: Lent['signIn']
+  /** the long-lived token an account signs in with, where it has one
+   * (@yaks/model `Lent.accountToken`) */
+  accountToken?: Lent['accountToken']
   /** offer the CLI's own web search and page fetch ({@link WEB}) */
   web?: boolean
   clock?: Parameters<typeof watchdog>[1]
@@ -471,13 +475,18 @@ type Proc = { child: Child; cwd: string; ended: boolean }
 
 // What signs a step's CLI in with the account its request names: the
 // variable naming that account's directory, and nothing for the account
-// Claude Code keeps by default (@yaks/model `signingIn`).
-let signedIn = (opts: Options, account?: string): Record<string, string> => {
-  if (!account) return {}
+// Claude Code keeps by default (@yaks/model `signingIn`), with the account's
+// long-lived token. The step inherits the host's environment, so a token held
+// there is blanked where the account has none.
+let signedIn = (
+  opts: Options,
+  account?: string,
+  token?: string,
+): Record<string, string> => {
   let { HOME: _, ...env } = signingIn('claude', account, {
     HOME: opts.env?.('HOME') ?? '',
-  })
-  return env
+  }, token)
+  return { [ACCOUNTS.claude.token]: '', ...env }
 }
 
 // Whether a step is offered the web: where its host offers it, and not held
@@ -486,6 +495,7 @@ let webbed = (opts: Options, req: Request) =>
   !!opts.web && req.web !== false && !req.sites
 
 let start = async (opts: Options, req: Request) => {
+  let token = req.account && await opts.accountToken?.(req.account)
   let cwd = await io.makeTempDir({ prefix: 'yak-claude-' })
   let child = (opts.spawn ?? spawn)(opts.command ?? 'claude', {
     args: [
@@ -503,8 +513,9 @@ let start = async (opts: Options, req: Request) => {
           HOME: opts.env?.('HOME') ?? '',
           PATH: opts.env?.('PATH') ?? '/usr/bin:/bin',
           CLAUDE_CONFIG_DIR: req.account!,
+          ...token ? { [ACCOUNTS.claude.token]: token } : {},
         }
-        : signedIn(opts, req.account),
+        : signedIn(opts, req.account, token),
       ...CACHE_ENV,
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',

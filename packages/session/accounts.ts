@@ -47,6 +47,19 @@ export let accountOf = async (g: Graph, eid: string): Promise<Account> => {
   }
 }
 
+/** The long-lived token of the account in `home`, read by `reveal` from the
+ * connection its row names (`account{token}`); nothing where it names none,
+ * and its CLI signs in with the login it keeps there. */
+export let tokenOf = async (
+  g: Graph,
+  home: string,
+  reveal: (connection: string) => Promise<string | undefined>,
+): Promise<string | undefined> => {
+  let [row] = await g.get([accountEid(home)], ['account'])
+  let token = comp(row, 'account')?.token
+  return token ? await reveal(String(token)) : undefined
+}
+
 // An account withdrawn from runs: `account{offered: false}`, as the
 // operator's own login is, or past `account{expires}`.
 let withdrawn = (a: Comp | undefined, now: number) =>

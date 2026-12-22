@@ -4,6 +4,7 @@
 // person's interactive command reads references through opRead.
 
 import { after } from '@yaks/fp'
+import type { Eid, Graph } from '@yaks/graph'
 import { isOpRef } from './ref.ts'
 import { secretEids } from './sealed.ts'
 import { sentinel } from './sentinel.ts'
@@ -39,6 +40,18 @@ export let reveal = (
   s: Sources = {},
 ): string | undefined | Promise<string | undefined> =>
   after(found(vault, secretEids(name)), (kept) => valueOf(kept, name, s))
+
+/** The value of the secret an entity wears (`secret{name}`), such as a
+ * connection's key. */
+export let revealOf = async (
+  g: Pick<Graph, 'get'>,
+  vault: Vault,
+  eid: Eid,
+): Promise<string | undefined> => {
+  let [row] = await g.get([eid], ['secret'])
+  let name = (row?.secret as { name?: string } | undefined)?.name
+  return name ? await reveal(vault, name) : undefined
+}
 
 /** Read selected secrets by name, keeping each value's outcome independent.
  * Both current and legacy addresses share the same storage lookup. */

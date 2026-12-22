@@ -5677,6 +5677,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.43
         version: link:../query
+      '@yaks/secrets':
+        specifier: 0.2.43
+        version: link:../secrets
       '@yaks/session':
         specifier: 0.2.43
         version: link:../session

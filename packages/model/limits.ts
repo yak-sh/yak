@@ -158,12 +158,21 @@ export let accountEid = (home: string): Eid => identityEid('account', [home])
 /** Where each CLI on this machine keeps the account it signs in with, and
  * its transcripts: the variable that names the directory, and the one it
  * keeps under the home directory without it. Antigravity's CLI reads no such
- * variable. */
+ * variable. `token` is the variable a long-lived sign-in is given in, which
+ * the CLI uses over the directory's own. */
 export let ACCOUNTS = {
-  claude: { env: 'CLAUDE_CONFIG_DIR', dir: '.claude' },
-  codex: { env: 'CODEX_HOME', dir: '.codex' },
-  grok: { env: 'GROK_HOME', dir: '.grok' },
-  antigravity: { env: undefined, dir: '.gemini/antigravity-cli' },
+  claude: {
+    env: 'CLAUDE_CONFIG_DIR',
+    dir: '.claude',
+    token: 'CLAUDE_CODE_OAUTH_TOKEN',
+  },
+  codex: { env: 'CODEX_HOME', dir: '.codex', token: undefined },
+  grok: { env: 'GROK_HOME', dir: '.grok', token: undefined },
+  antigravity: {
+    env: undefined,
+    dir: '.gemini/antigravity-cli',
+    token: undefined,
+  },
 } as const
 
 /** A CLI that keeps an account on this machine (`ACCOUNTS`). */
@@ -188,6 +197,11 @@ export let accountHome = (
  * keeps its default account's config beside `~/.claude`, in `~/.claude.json`,
  * and reads `$CLAUDE_CONFIG_DIR/.claude.json` once the variable is set.
  *
+ * The account's long-lived `token` signs it in where it has one. A token the
+ * environment already held is always taken out, since it would sign in
+ * whichever account it is of. With no `home`, the environment's own account
+ * stays.
+ *
  * ```ts
  * import { signingIn } from './limits.ts'
  * import { equal } from '@yaks/testing'
@@ -196,17 +210,29 @@ export let accountHome = (
  * equal(signingIn('claude', '/u/.claude-teams', env).CLAUDE_CONFIG_DIR, '/u/.claude-teams')
  * equal(signingIn('claude', '/u/.claude', env), { HOME: '/u' })
  * equal(signingIn('codex', '/u/.codex-2', { HOME: '/u' }).CODEX_HOME, '/u/.codex-2')
+ *
+ * let held = { HOME: '/u', CLAUDE_CODE_OAUTH_TOKEN: 'other' }
+ * equal(signingIn('claude', '/u/.claude', held), { HOME: '/u' })
+ * equal(signingIn('claude', '/u/.claude', held, 'own').CLAUDE_CODE_OAUTH_TOKEN, 'own')
  * ```
  */
 export let signingIn = (
   runner: Runner,
-  home: string,
+  home: string | undefined,
   env: Record<string, string>,
+  token?: string,
 ): Record<string, string> => {
-  let { env: name, dir } = ACCOUNTS[runner]
-  if (!name) return env
-  let { [name]: _, ...rest } = env
-  return home == `${env.HOME}/${dir}` ? rest : { ...rest, [name]: home }
+  let { env: name, dir, token: held } = ACCOUNTS[runner]
+  let out = { ...env }
+  if (held) {
+    delete out[held]
+    if (token) out[held] = token
+  }
+  if (name && home) {
+    delete out[name]
+    if (home != `${env.HOME}/${dir}`) out[name] = home
+  }
+  return out
 }
 
 /**

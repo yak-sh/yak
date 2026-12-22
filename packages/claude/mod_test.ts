@@ -306,6 +306,34 @@ test('a subscription step starts Claude with only the selected login environment
   )
 })
 
+test("a step signs in with its account's own token, and blanks one its host holds", async () => {
+  let tokens: Record<string, string> = { '/u/seat': 'seat-token' }
+  let given = async (account: string | undefined, subscriptionOnly = false) => {
+    let env: Record<string, string> | undefined
+    await using model = claude({
+      subscriptionOnly,
+      env: (name) => name == 'HOME' ? '/u' : undefined,
+      accountToken: (dir) => Promise.resolve(tokens[dir]),
+      spawn: (_program, opts) => {
+        env = opts.env
+        throw new Error('checked launch')
+      },
+    })
+    await assertRejects(
+      () => model({ ...req, ...account ? { account } : {} }),
+      Error,
+      'checked launch',
+    )
+    return env!.CLAUDE_CODE_OAUTH_TOKEN
+  }
+  assertEquals(await given('/u/seat'), 'seat-token')
+  assertEquals(await given('/u/seat', true), 'seat-token')
+  // An inherited environment is overridden; a cleared one holds none.
+  assertEquals(await given('/u/other'), '')
+  assertEquals(await given(undefined), '')
+  assertEquals(await given('/u/other', true), undefined)
+})
+
 test('a call ends the step with the call, never answered', async () => {
   await using cli = await faked()
   await using model = cli.model

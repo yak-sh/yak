@@ -18,7 +18,8 @@ import {
   type ProviderFacet,
   type Runner,
 } from '@yaks/model'
-import { accountUsing } from '@yaks/session/accounts'
+import { accountUsing, tokenOf } from '@yaks/session/accounts'
+import { revealOf } from '@yaks/secrets'
 import { cached } from '@yaks/session/usage'
 import type { Harness } from './store.ts'
 import { subscriptionUsing } from './subscription.ts'
@@ -60,7 +61,7 @@ export let accounts = (
  * artifact store and `env`. Every lender lends the same: a step another host
  * forwards here signs in as one this host runs itself does. */
 export let lending = (
-  h: Pick<Harness, 'person' | 'artifacts' | 'g'>,
+  h: Pick<Harness, 'person' | 'artifacts' | 'g' | 'vault'>,
   signin: Pick<SignIns, 'key' | 'refresh'>,
   fetch: typeof globalThis.fetch,
   env: (name: string) => string | undefined,
@@ -82,7 +83,11 @@ export let lending = (
         if (!isNotFound(error)) throw error
       }
     },
-    ...signIn && { signIn },
+    ...signIn && {
+      signIn,
+      accountToken: (dir) =>
+        tokenOf(h.g, dir, (eid) => revealOf(h.g, h.vault, eid)),
+    },
   }
 }
 

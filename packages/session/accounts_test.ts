@@ -206,7 +206,7 @@ test('a provider that spends another plan asks nothing once a window of that pla
   equal(
     (await sign({ provider: codex })).spent,
     "codex's plan has used 100% of a window that resets " +
-      '2026-11-18T00:00:00Z; past its limit every request spends paid credits.',
+      '2026-11-18T00:00:00.000Z; past its limit every request spends paid credits.',
   )
   // Once the window resets, it asks again.
   let reset = read(100)

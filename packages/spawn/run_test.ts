@@ -18,7 +18,16 @@ import { planWaits, sessionDerived, sessions, unwait } from '@yaks/session'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../sqlite/testing.ts'
 import { claude, codex } from './adapters.ts'
-import { asked, detached, down, finish, follow, resume, start } from './run.ts'
+import {
+  asked,
+  detached,
+  down,
+  finish,
+  follow,
+  type Opts,
+  resume,
+  start,
+} from './run.ts'
 import { FILTERED, LIMIT, UNREACHABLE } from './standin.ts'
 import {
   asking,
@@ -316,7 +325,7 @@ let accounts = async (g: Graph) => {
   return { own, teams }
 }
 
-let started = async (g: Graph, session: string) => {
+let started = async (g: Graph, session: string, o: Opts = {}) => {
   let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
   let launched = launching()
   try {
@@ -328,6 +337,7 @@ let started = async (g: Graph, session: string) => {
       clock: clock(ACCOUNT_TIME),
       launch: launched.launch,
       signal: AbortSignal.abort(),
+      ...o,
     })
     return launched.envs[0]
   } finally {
@@ -435,6 +445,32 @@ test('a run that ran before its request recorded an account carries its thread i
   } finally {
     Deno.removeSync(dir, { recursive: true })
   }
+})
+
+test("a run signs in with its account's own token, never one the server inherited", async () => {
+  let env = { HOME: '/u', CLAUDE_CODE_OAUTH_TOKEN: 'inherited' }
+  let reveal = (connection: string) => Promise.resolve(`token of ${connection}`)
+  let tokened = tracked(false).g
+  let { teams } = await accounts(tokened)
+  let connection = mint()
+  await tokened.apply([{
+    entity: { eid: teams },
+    account: { token: connection },
+  }], { trusted: true })
+  await tokened.apply(asking('S1', 'E1', 'fix it'))
+  let own = await started(tokened, 'S1', { env, reveal })
+  assertEquals(
+    [own.CLAUDE_CONFIG_DIR, own.CLAUDE_CODE_OAUTH_TOKEN],
+    ['/u/.claude-teams', `token of ${connection}`],
+  )
+  let bare = tracked(false).g
+  await accounts(bare)
+  await bare.apply(asking('S1', 'E1', 'fix it'))
+  let login = await started(bare, 'S1', { env, reveal })
+  assertEquals(
+    [login.CLAUDE_CONFIG_DIR, login.CLAUDE_CODE_OAUTH_TOKEN],
+    ['/u/.claude-teams', undefined],
+  )
 })
 
 test('a first run passes over an account whose five hours are spent', async () => {

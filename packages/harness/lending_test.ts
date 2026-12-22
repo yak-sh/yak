@@ -48,6 +48,35 @@ test('a lent step signs in with an offered account, not the withdrawn login', ()
   equal(cases, ['/u/.claude-teams', 'limit'])
 })
 
+let tokens = await (async () => {
+  let h = await harness()
+  try {
+    let claude = identityEid('provider', ['claude'])
+    let connection = secretEid('seat')
+    await h.g.apply([
+      { entity: { eid: claude }, provider: { name: 'claude' } },
+      { entity: { eid: connection }, secret: { name: 'seat' } },
+      {
+        entity: { eid: accountEid('/u/seat') },
+        account: { home: '/u/seat', provider: claude, token: connection },
+      },
+      {
+        entity: { eid: accountEid('/u/.claude') },
+        account: { home: '/u/.claude', provider: claude },
+      },
+    ], { trusted: true })
+    await h.vault.seal(connection, { handle: 'h', value: 'kept' })
+    let { accountToken } = lending(h, signin, fetch, env)
+    return [await accountToken!('/u/seat'), await accountToken!('/u/.claude')]
+  } finally {
+    await h.close()
+  }
+})()
+
+test("an account's token is lent from the vault, and none for an account without one", () => {
+  equal(tokens, ['kept', undefined])
+})
+
 let secret = 'TEST_PROVIDER_KEY'
 let providerHost = await compose({
   db: ':memory:',
