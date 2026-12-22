@@ -87,6 +87,11 @@ export type Remote = {
 // Where each server takes an embedding request, and where it puts the answer.
 let PATH = { ollama: '/api/embed', openai: '/v1/embeddings' }
 
+// What each server is asked beside the model and the input. Ollama unloads a
+// model idle for five minutes, and loading a 61 MB one back took 0.4 to 1 s,
+// more than a prompt's recall waits in all, so it is asked to keep it.
+let ASKED = { ollama: { keep_alive: -1 }, openai: {} }
+
 /**
  * How much of a text is sent by default. A model embeds a bounded context, and
  * a server asked for more refuses the request rather than truncating it — which
@@ -387,7 +392,7 @@ export let remote = (said: Remote): Batched => {
     let res = await go(`${root}${PATH[said.api]}`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ model: said.model, input }),
+      body: JSON.stringify({ model: said.model, input, ...ASKED[said.api] }),
       signal: AbortSignal.timeout(said.timeout ?? 30_000),
     })
     let raw = await res.text()

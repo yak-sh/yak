@@ -34,7 +34,13 @@ test('ollama: /api/embed, and the vector out of `embeddings`', async () => {
   assertEquals(e.model, 'qwen3')
   assertEquals([...await e.embed('hello')], [3, 4])
   assertEquals(seen[0].url, 'https://box/api/embed')
-  assertEquals(seen[0].init?.body, '{"model":"qwen3","input":["hello"]}')
+  // Ollama unloads an idle model unless told otherwise, and loading it back
+  // costs the next search more than it has.
+  assertEquals(JSON.parse(seen[0].init!.body!), {
+    model: 'qwen3',
+    input: ['hello'],
+    keep_alive: -1,
+  })
   assert(!seen[0].init?.headers?.authorization)
 })
 
