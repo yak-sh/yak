@@ -289,6 +289,7 @@ import {
 import {
   customOf,
   forwardsOnly,
+  lookup as lookupDns,
   provision,
   reachable,
   records as domainRecords,
@@ -296,6 +297,7 @@ import {
   registryOf,
 } from './domains.ts'
 import { find as findDomains } from '@yaks/domains'
+import { connecting, zonesOf } from './domain-zone.ts'
 import { APEX_WAYS, domainTools } from '@yaks/domains/attach'
 import type { Custom } from '@yaks/cloudflare/hostnames'
 import { reading } from '@yaks/domains/setup'
@@ -4964,6 +4966,9 @@ let domainRows = domainTools<Ctx, Space, App, Custom, Hostname>({
         read: (mail) => readMail(env, mail),
       },
       offers: (query) => findDomains(registryOf(env), query),
+      zones: zonesOf(env),
+      resolve: (name, type) => lookupDns(env, name, type),
+      connecting: connecting(env),
       caught,
       renewal: DOMAIN_RENEWAL,
     }

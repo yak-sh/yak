@@ -945,19 +945,19 @@ The complete list of reserved names:
     handoff_spent heard heard_turn hearing held history_pruned holds home
     hook hostname identified image inference install installed integration
     integration_install interrupted invite invite_link invite_used inviting
-    invoice_attempt issue_plan_invoice key keyword_replies knock last_deploy
-    lease lent limits_told lines located made mail mail_answered mail_copy
-    mail_dismissed mail_domain mail_post mail_task mcp_list mcp_server
-    member member_letter member_letter_proof member_letter_prove
-    member_letter_send member_letter_sent memory mentions metadata
-    metadata_extract meter miss model model_estimate model_reservation
-    model_result need newcomer newcomer_builds notice notice_confirmed
-    notice_letter notice_posted notice_subscription notified notify_deaths
-    notify_trash oauth_grant occupancy occurrence offer openai opened
-    openrouter operator operator_alerts operator_funds operator_reach order
-    output output_of outreach_batch outreach_letter outreach_read
-    outreach_trial outreach_write outreach_written overage own_number
-    page_purge parent pass passkey pending pending_upload
+    invoice_attempt issue_plan_invoice keep_domain_zones key keyword_replies
+    knock last_deploy lease lent limits_told lines located made mail
+    mail_answered mail_copy mail_dismissed mail_domain mail_post mail_task
+    mcp_list mcp_server member member_letter member_letter_proof
+    member_letter_prove member_letter_send member_letter_sent memory
+    mentions metadata metadata_extract meter miss model model_estimate
+    model_reservation model_result need newcomer newcomer_builds notice
+    notice_confirmed notice_letter notice_posted notice_subscription
+    notified notify_deaths notify_trash oauth_grant occupancy occurrence
+    offer openai opened openrouter operator operator_alerts operator_funds
+    operator_reach order output output_of outreach_batch outreach_letter
+    outreach_read outreach_trial outreach_write outreach_written overage
+    own_number page_purge parent pass passkey pending pending_upload
     pending_upload_failed person person_name persona phone phone_line
     phone_login phone_release phone_slow photo_copy photo_indexed
     photo_scanned photo_signature plan plan_invoice plan_payment

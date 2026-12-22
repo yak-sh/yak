@@ -1375,6 +1375,33 @@ command:
     result from the app. Its description in commands says what it does;
     restoring data cannot undo an external effect such as an email or
     payment. Documentation: https://yaks.app/docs/tools.
+domain_connect:
+  title: Connect a domain the person owns
+  step:
+    doing: 'Getting %{hostname} ready…'
+    done: 'Got %{hostname} ready'
+    icon: edit
+  description: >-
+    The way to put a space, or one app of it, on a domain the person already
+    owns. It gets the whole domain ready to have its nameservers switched to
+    ours and changes nothing the domain does today: it finds the registrar,
+    makes the domain's DNS zone here and copies its live mail, site and
+    verification records into it. The answer says the registrar, the two
+    nameservers to set there, whether DNSSEC must be turned off first, whether
+    the domain has email (which is kept as it is), and any live record that
+    could not be copied. Then walk the person through the one thing they do:
+    at their registrar, replace the domain's nameservers with the two given,
+    after turning DNSSEC off there if the answer says so. Say where that is on
+    their registrar's screens in your own words. They add no records. Check
+    with domain_status, and set a wake to look again if they stop partway.
+    Once the switch is seen, yaks.app writes the site and mail records itself:
+    www.<domain> serves the place and the bare domain sends visitors to it.
+    Calling it again is safe and answers where things stand. A setup left
+    waiting 25 days is put away and the owners are told; connecting again
+    remakes it. Use domain_attach only when the person wants to keep managing
+    their own DNS, or for one name below a domain. Only space owners can
+    connect a domain, and the space needs the Plus plan or an exemption.
+    Documentation: https://yaks.app/docs/domains.
 domain_attach:
   title: Attach a custom domain
   step:
@@ -1408,8 +1435,13 @@ domain_status:
     Check where a hostname points, which of its DNS records have been found, and
     whether it is live. Also see whether mail provisioning is
     pending, which mail records are available, and which mail records the
-    provider has verified. Omit hostname to check every custom domain in the
-    space. Documentation is at https://yaks.app/docs/domains.
+    provider has verified. For a domain connected with domain_connect it says
+    where the nameserver switch stands in one sentence, the nameservers to set
+    and the ones seen now, whether https://<domain>/ and https://www.<domain>/
+    answer, and whether each mail record the domain had still answers as
+    before; once the switch is seen, this call also finishes the setup. Omit
+    hostname to check every custom domain in the space. Documentation is at
+    https://yaks.app/docs/domains.
 domain_detach:
   title: Detach a custom domain
   step:
@@ -1420,7 +1452,9 @@ domain_detach:
     Move a domain attachment to the trash. Its hostname, certificate and mail
     domain stay held, and it stops serving the app or space. The app's data,
     files and yaks.app address remain. domain_attach with the same hostname
-    restores it without reclaiming its certificate. With purge: true, asks
+    restores it without reclaiming its certificate. A domain connected with
+    domain_connect keeps its DNS zone here, so its mail and other records go
+    on answering, until it is purged. With purge: true, asks
     an owner by email to permanently release an attachment already in the
     trash. Only an owner’s confirmation page releases its shared name and
     removes the mail domain. Do not remove DNS records for a recoverable

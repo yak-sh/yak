@@ -1,6 +1,9 @@
 // A domain a person already owns, attached to their space or one app of it:
-// the four connector tools that do it (domain_attach, domain_status,
-// domain_detach, domain_search) and what they say. Which place a domain
+// the connector tools that do it (domain_connect, domain_attach,
+// domain_status, domain_detach, domain_search) and what they say.
+// domain_connect prepares a domain for its nameservers to be switched to the
+// host's (`./zone`), after which the host writes every record itself;
+// domain_attach leaves the DNS with the person, who adds each record. Which place a domain
 // serves is a `hostname` row the host keeps; the custom hostname that serves
 // it, its mail and its registry are reached through `Opened`, which the host
 // fills for one call (yaks.app fills it in workers/yak tools.ts), so nothing
@@ -10,7 +13,19 @@
 // the rest of it.
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
-import { type Offer, offerLine } from './mod.ts'
+import { mint } from '@yaks/graph/mint'
+import { line } from '@yaks/query'
+import type { Resolve } from './doh.ts'
+import { type Offer, offerLine, type Rec } from './mod.ts'
+import {
+  type Checked,
+  checked,
+  type Connected,
+  connected,
+  said,
+  type SettlePorts,
+  type Zones,
+} from './zone.ts'
 
 /** A hostname's shape, and nothing about who owns it: labels of letters,
  * digits and dashes, at least two of them, 253 bytes at most. */
@@ -231,6 +246,15 @@ export type Opened<
     read: (mail: MailDomain) => Promise<Mail>
   }
   offers: (query: string) => Promise<Offer[]>
+  /** the DNS provider's zones on the host's account */
+  zones: Zones
+  /** what DNS answers for a name and type */
+  resolve: Resolve
+  /** the rest of what connecting a domain by its nameservers reaches: the
+   * graph that keeps `domain_zone`, the origin a site record points at, the
+   * hostnames at a domain, attaching one as a bought one is, and whether a
+   * site answers */
+  connecting: Omit<SettlePorts, 'zones' | 'resolve'>
   /** a failure caught and answered past, for the tracker */
   caught: (error: unknown, about: Record<string, string>) => void
   /** what a domain bought with a plan's renewal says */
@@ -388,6 +412,91 @@ let mailAt = (host: string, mail: string) =>
 // A mail record's line in domain_status, marked as a step's reading marks it.
 let arrival = (r: Line) => `${r.arrived ? '✓' : '…'}${recordLine(r).slice(1)}`
 
+// A record of a zone as a line, a `Rec` holding its value as `content`.
+let recLine = (r: Rec) => recordLine({ ...r, value: r.content })
+
+/** What domain_connect answers for a prepared domain, as lines the Operator
+ * reads out: where it will open, the registrar, DNSSEC first where it is on,
+ * the nameservers to set, its email, and what could not be copied. */
+export let connectedText = (
+  domain: string,
+  where: string,
+  c: Connected & { dnssec?: boolean },
+): string => {
+  let at = c.registrar ? ` at ${c.registrar}` : ''
+  if (c.stands == 'held') {
+    return `${domain} cannot be connected yet: ${
+      said('held', { domain })
+    }. It is on another Cloudflare account with a zone hold. Whoever manages ` +
+      `that account releases the hold, then domain_connect again.`
+  }
+  let switched = c.stands == 'finishing' || c.stands == 'live'
+  return [
+    `${domain} is ready. It will open ${where}: www.${domain} serves it and ` +
+    `${domain} sends its visitors there. Nothing changes for its visitors ` +
+    'or its mail until the nameservers change.',
+    c.registrar
+      ? `Registrar: ${c.registrar}.`
+      : `Registrar: not known. Ask where ${domain} was bought.`,
+    ...c.stands == 'dnssec'
+      ? [
+        `First, DNSSEC is on for ${domain} and must be turned off${at} ` +
+        'before the nameservers change: left on, the domain stops ' +
+        `answering. domain_status(hostname: '${domain}') says once it is ` +
+        'seen off, which can take an hour.',
+      ]
+      : [],
+    switched
+      ? `The nameservers have already changed. domain_status(hostname: ` +
+        `'${domain}') finishes the setup and says when it is live.`
+      : `${
+        c.stands == 'dnssec' ? 'Then the' : 'The'
+      } one thing to do${at}: replace every nameserver ${domain} has with ` +
+        `these two.\n\n${c.nameservers.map((n) => `  ${n}`).join('\n')}`,
+    c.email
+      ? `${domain} has email. Its mail records were copied, so its email ` +
+        `keeps working as it is. Mail the site sends goes at mail.${domain}.`
+      : `${domain} has no email today. Mail the site sends goes at ${domain}.`,
+    c.lacking.length
+      ? 'These live records could not be copied. Each stops answering once ' +
+        'the nameservers change unless it is added by hand:\n\n' +
+        c.lacking.map(recLine).join('\n')
+      : 'Every live mail and verification record was copied.',
+    ...switched ? [] : [
+      `domain_status(hostname: '${domain}') says where the switch stands. ` +
+      'A registrar usually takes minutes and can take a day.',
+    ],
+  ].join('\n\n')
+}
+
+/** What domain_status answers for a connected domain. */
+export let checkedText = (
+  domain: string,
+  where: string,
+  c: Checked,
+): string =>
+  [
+    `${domain} → ${where}. ${c.said}.`,
+    c.nameservers.length
+      ? `Nameservers to set: ${c.nameservers.join(', ')}. Seen now: ${
+        c.seen.join(', ') || 'none'
+      }.`
+      : `It has no zone here. domain_connect(hostname: '${domain}') makes it.`,
+    ...c.site.map((s) =>
+      s.answers
+        ? `✓ https://${s.name}/ answers`
+        : `… https://${s.name}/ does not answer`
+    ),
+    ...c.mail.gone.length
+      ? [
+        `✗ ${c.mail.gone.length} mail records no longer answer as before:`,
+        ...c.mail.gone.map(recLine),
+      ]
+      : c.mail.kept
+      ? [`✓ all ${c.mail.kept} mail records answer as before`]
+      : [],
+  ].join('\n')
+
 /** The connector's domain tools over `host`. */
 export let domainTools = <
   C,
@@ -398,6 +507,96 @@ export let domainTools = <
 >(host: Host<C, S, A, K, R>): DomainTool<C, S>[] => {
   let { space: SPACE, app: APP, open } = host
   return [
+    {
+      name: 'domain_connect',
+      role: 'owner' as const,
+      destructive: false,
+      idempotent: true,
+      openWorld: true,
+      input: {
+        type: 'object' as const,
+        properties: { space: SPACE, app: APP, hostname: HOSTNAME },
+        required: ['hostname'],
+      },
+      run: async (ctx: C, args: Args) => {
+        let typed = hostname(args.hostname)
+        let domain = bareOf(typed) ?? typed
+        let www = `www.${domain}`
+        let p = await open(ctx, args, 'owner', args.app != null)
+        let { space, app } = p
+        let ours = p.ours(domain)
+        if (ours) {
+          throw refuse(
+            'arguments',
+            `${domain} is on ${ours}, which is ours — a custom domain is one ` +
+              `the person owns somewhere else. ${space.slug} already answers ` +
+              `at https://${p.spaceHost}/`,
+          )
+        }
+        if (!apex(domain)) {
+          throw refuse(
+            'arguments',
+            `${typed} is a name below a domain. domain_connect takes the ` +
+              'whole domain, herbusiness.com; domain_attach puts one name ' +
+              'below a domain here and leaves the rest of its DNS alone',
+          )
+        }
+        let rows = await p.hosts()
+        let gated = p.gated(others(rows, www))
+        if (gated) return { text: gated, space }
+        let aim = (app ?? space).eid
+        let held = [www, domain].map((name) => rows.find((h) => h.name == name))
+        for (let [i, name] of [www, domain].entries()) {
+          let row = held[i]
+          if (row?.serves && row.serves != aim && !row.trashed) {
+            throw refuse(
+              'conflict',
+              `${name} already serves another address in this space — move it from Domains`,
+            )
+          }
+          if (!row && await p.taken(name)) {
+            throw refuse(
+              'conflict',
+              `${name} is attached to another space on this platform. If it ` +
+                "is the person's domain, whoever attached it has to " +
+                'release it through domain_detach with purge: true and an owner’s confirmation page first',
+            )
+          }
+        }
+        p.reachable()
+        let eid = held[1]?.eid ?? mint()
+        let c = await connected(
+          { ...p.connecting, zones: p.zones, resolve: p.resolve },
+          { name: domain, space: space.eid, eid },
+          Date.now(),
+        ).catch((e) => {
+          failing(p, 'domain_connect')(e)
+          throw refuse(
+            'unavailable',
+            `${domain} could not be prepared right now. Try again in a few ` +
+              'minutes.',
+          )
+        })
+        if (c.stands != 'held') {
+          // The hostnames the domain will have, written now so the place it
+          // opens is kept: www serving, and the bare name sending to it.
+          let at = new Date().toISOString()
+          let mail = held[1]?.mail ?? await p.mail.place(domain)
+          let row = (name: string, to: string | null, had?: R): Bundle => ({
+            entity: { eid: had?.eid ?? (name == domain ? eid : mint()) },
+            hostname: {
+              serves: aim,
+              to,
+              ...had ? {} : { name, stage: 'pending', verification: {}, at },
+            },
+            ...had?.trashed ? { trashed: null } : {},
+            ...name == domain && !had?.mail ? { mail_domain: mail } : {},
+          })
+          await p.apply([row(www, null, held[0]), row(domain, www, held[1])])
+        }
+        return { text: connectedText(domain, place(space, app), c), space }
+      },
+    },
     {
       name: 'domain_attach',
       destructive: false,
@@ -700,7 +899,38 @@ export let domainTools = <
             m.records.map(arrival).join('\n') + `\n${dmarc(mail.name)}`
         }
         let lines = []
+        // The domains of this space whose DNS is ours are read as one, the
+        // bare name and its www together.
+        let zoned = new Set(
+          (await p.connecting.graph.read(
+            line`.domain_zone.space=${space.eid}`,
+          )).map((b) => (b.domain_zone as { name: string }).name),
+        )
         for (let row of rows) {
+          let domain = bareOf(row.name) ?? row.name
+          if (!row.trashed && zoned.has(domain)) {
+            if (row.name != domain && rows.some((h) => h.name == domain)) {
+              continue
+            }
+            let app = apps.find((a) => a.eid == row.serves) ?? null
+            let c = await checked(
+              { ...p.connecting, zones: p.zones, resolve: p.resolve },
+              { name: domain, space: space.eid },
+            ).catch(failing(p, 'domain_status'))
+            let switched = c?.stands == 'finishing' || c?.stands == 'live'
+            lines.push(
+              [
+                c
+                  ? checkedText(domain, place(space, app), c)
+                  : `${domain} → ${place(space, app)}. Its status is ` +
+                    'unavailable right now. Try again in a few minutes.',
+                ...switched && row.name == domain
+                  ? [await mailStatus(domain, row.mail, app)]
+                  : [],
+              ].join('\n'),
+            )
+            continue
+          }
           if (row.trashed) {
             lines.push(
               `${row.name} — in the trash. Its hostname and mail domain stay held. ` +
@@ -787,6 +1017,17 @@ export let domainTools = <
             throw refuse('arguments', 'Move the domain to the trash first.')
           }
           return { text: await p.purge(row), space }
+        }
+        // A connected domain is no longer one whose DNS the space asked us
+        // to answer. Its zone stays, so restoring it loses no record.
+        let [zone] = await p.connecting.graph.read(
+          line`.domain_zone.name=${name}`,
+        )
+        if (zone) {
+          await p.connecting.graph.apply([{
+            entity: { eid: zone.entity.eid },
+            domain_zone: null,
+          }])
         }
         return { text: await p.trash(row), space }
       },

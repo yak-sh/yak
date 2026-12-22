@@ -3,7 +3,8 @@
 // the directory's own, a bought name is attached the way domain_attach
 // attaches one (a hostname row and its custom hostname, mail beside it), and
 // the records that takes are written into the name's own zone, which is
-// ours, so the person adds none. Ownership needs no TXT lookup: we hold the
+// ours, so the person adds none. A domain connected by its nameservers
+// (@yaks/domains/zone, ../domain-zone.ts) is kept by an hourly sweep here. Ownership needs no TXT lookup: we hold the
 // name, and the row is marked verified as it is attached.
 //
 // A registration still running, or a call Cloudflare or Stripe failed, runs
@@ -14,14 +15,7 @@
 import type { Bundle } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import { line } from '@yaks/query'
-import {
-  fulfil,
-  type Placed,
-  type Ports,
-  type Rec,
-  renew,
-  Waiting,
-} from '@yaks/domains'
+import { fulfil, type Placed, type Ports, renew, Waiting } from '@yaks/domains'
 import {
   choiceOf,
   nextRenewal,
@@ -32,71 +26,16 @@ import { inStore } from './directory-effects.ts'
 import type { Directory } from '../directory.ts'
 import type { Options } from './store.ts'
 import type { Env } from '../env.ts'
-import type { MailDomain } from '@yaks/platform/directory-types'
-import {
-  customOf,
-  provision,
-  records,
-  registrationOf,
-  registryOf,
-} from '../domains.ts'
-import { placed, setUp } from '../domain-mail.ts'
+import { registrationOf, registryOf } from '../domains.ts'
+import { attachOwned, zonePorts } from '../domain-zone.ts'
+import { kept } from '@yaks/domains/zone'
+import { owe } from '../mail.ts'
+import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
 import { written } from '@yaks/cloudflare/zones'
 import { caught, defect } from '@yaks/workerd/defects'
 import { plans } from '../payments.ts'
 
 type Graph = Ports['graph']
-
-// A bought name attached to its place, and every record that takes.
-let attach =
-  (env: Env, graph: Graph) =>
-  async (name: string, serves: string | undefined, space: string) => {
-    let at = new Date().toISOString()
-    let [held] = await graph.read(line`.hostname.name=${name}`)
-    let row = held?.hostname as { serves?: string; space?: string } | undefined
-    if (row && (row.space ? row.space != space : row.serves != serves)) {
-      throw new Error(`${name} is already held by another space`)
-    }
-    let eid = held?.entity.eid ?? crypto.randomUUID()
-    let mail = held?.mail_domain as MailDomain | undefined ??
-      await placed(env, name)
-    if (!held) {
-      await graph.apply([{
-        entity: { eid },
-        hostname: {
-          name,
-          space,
-          ...serves ? { serves } : {},
-          stage: 'pending',
-          verification: {},
-          at,
-        },
-        mail_domain: mail,
-      }])
-    }
-    let custom = await customOf(env, name) ?? await provision(env, name)
-    let verification = custom.ownership_verification ?? {}
-    await graph.apply([{
-      entity: { eid },
-      hostname: { verification, at },
-      verified: { at },
-    }])
-    let m = await setUp(env, mail)
-    return [
-      ...records(name, env, verification).map((r): Rec => ({
-        type: r.type,
-        name: r.name,
-        content: r.value,
-        ...r.type == 'CNAME' ? { proxied: false } : {},
-      })),
-      ...m.records.map((r): Rec => ({
-        type: r.type,
-        name: r.name,
-        content: r.value,
-        ...r.priority == null ? {} : { priority: r.priority },
-      })),
-    ]
-  }
 
 let paying =
   (env: Env, dir: Directory): Ports['paying'] => async (order, eid) => {
@@ -122,7 +61,7 @@ export let ports = (env: Env, graph: Graph, dir: Directory): Ports => ({
   registry: registryOf(env),
   graph,
   paying: paying(env, dir),
-  attach: attach(env, graph),
+  attach: attachOwned(env, graph),
   write: (zone, recs) =>
     written({
       zone,
@@ -225,6 +164,36 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     },
     renew_domains: async (event, _tx, _write, attempt) =>
       await change(event.entity.eid, attempt),
+    // Each connected domain, hourly: its site put on its zone once the
+    // nameservers have changed, and a zone left pending 25 days put away,
+    // its space's owners told by their Operator.
+    keep_domain_zones: async () => {
+      let rows = await graph.read(line`.domain_zone`)
+      if (!rows.length) return
+      let tell = async (
+        space: string,
+        note: { subject: string; body: string },
+      ) => {
+        for (let person of await dir.owners({ eid: space })) {
+          let to = await dir.emailAt(person)
+          if (!to || isFleetAddress(to) || isTestAddress(to)) continue
+          await owe(env, { eid: space }, { to, person, ...note })
+        }
+      }
+      let zp = { ...zonePorts(env, graph), tell }
+      let now = env.CLOCK?.now() ?? Date.now()
+      for (let row of rows) {
+        let zone = row.domain_zone as { name: string; space: unknown }
+        let space = typeof zone.space == 'string'
+          ? zone.space
+          : (zone.space as { eid: string }).eid
+        try {
+          await kept(zp, { eid: row.entity.eid, name: zone.name, space }, now)
+        } catch (error) {
+          caught(error, { request: 'keep domain zones', domain: zone.name })
+        }
+      }
+    },
     domain_renewals_due: async () => {
       let due = new Set(
         (await graph.read(nextRenewal)).map((row) =>

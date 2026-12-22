@@ -2,6 +2,9 @@ import { equal, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import type { Answer, Resolve } from './doh.ts'
+import type { Rec } from './mod.ts'
+import type { Standing, Zones } from './zone.ts'
 import {
   apex,
   type Attached,
@@ -36,9 +39,70 @@ test('a hostname is read as forgivingly as a person pastes it', () => {
   }
 })
 
+// A DNS provider's account and DNS in memory: the zones it holds with their
+// records, what DNS answers, the `domain_zone` rows, the URLs that answer,
+// and what was done.
+type Zoned = Standing & { records: Rec[] }
+let NUMBER: Record<string, number> = { NS: 2, MX: 15, TXT: 16, DS: 43 }
+let cloud = (answers: Answer[] = []) => {
+  let held = new Map<string, Zoned>()
+  let by = (id: string) => [...held.values()].find((z) => z.id == id)!
+  let world = {
+    held,
+    answers,
+    rows: [] as Bundle[],
+    up: new Set<string>(),
+    did: [] as string[],
+    resolve: ((name, type) =>
+      Promise.resolve({
+        Status: 0,
+        Answer: world.answers.filter((a) =>
+          a.name == name && a.type == NUMBER[type]
+        ),
+      })) as Resolve,
+    zones: {
+      standing: (name) => Promise.resolve(held.get(name)),
+      make: (name) => {
+        let made: Zoned = {
+          id: `zone-${name}`,
+          active: false,
+          nameservers: ['ada.ns.cloudflare.com', 'bob.ns.cloudflare.com'],
+          registrar: 'Namecheap',
+          made: '2026-12-01T00:00:00Z',
+          records: [],
+        }
+        held.set(name, made)
+        return Promise.resolve(made)
+      },
+      counts: () => Promise.resolve({ active: 1, pending: 0 }),
+      pending: () => Promise.resolve([]),
+      remove: (id) => {
+        for (let [name, z] of held) if (z.id == id) held.delete(name)
+        return Promise.resolve()
+      },
+      scan: () => Promise.resolve(),
+      list: (id) => Promise.resolve([...by(id).records]),
+      write: (id, records) => {
+        by(id).records.push(...records)
+        return Promise.resolve()
+      },
+      unwrite: (id, records) => {
+        let z = by(id)
+        z.records = z.records.filter((r) => !records.includes(r))
+        return Promise.resolve()
+      },
+    } as Zones,
+  }
+  return world
+}
+
 // One space with one app, its domains in `rows`, over a provider that
 // provisions every name and reads each as live.
-let opened = (rows: Attached[], wrote: Bundle[][] = []) => {
+let opened = (
+  rows: Attached[],
+  wrote: Bundle[][] = [],
+  world = cloud(),
+) => {
   let space = { eid: 'space', slug: 'ada' }
   let app = { eid: 'app', slug: 'menu' }
   let p: Opened<Named, Named, { id: string }> = {
@@ -52,7 +116,9 @@ let opened = (rows: Attached[], wrote: Bundle[][] = []) => {
       for (
         let { entity, hostname } of b as (Bundle & { hostname?: Attached })[]
       ) {
-        if (hostname?.name) rows.push({ ...hostname, eid: entity.eid })
+        let had = rows.find((r) => r.eid == entity.eid)
+        if (had) Object.assign(had, hostname)
+        else if (hostname?.name) rows.push({ ...hostname, eid: entity.eid })
       }
       return Promise.resolve()
     },
@@ -81,6 +147,41 @@ let opened = (rows: Attached[], wrote: Bundle[][] = []) => {
       read: () => Promise.resolve({ records: [] }),
     },
     offers: () => Promise.resolve([]),
+    zones: world.zones,
+    resolve: world.resolve,
+    connecting: {
+      graph: {
+        read: (q) => {
+          let [, prop, value] = /^\.domain_zone\.(\w+)="?(.*?)"?$/.exec(
+            String(q),
+          )!
+          return Promise.resolve(
+            world.rows.filter((b) =>
+              (b.domain_zone as Record<string, string> | null)?.[prop] == value
+            ),
+          )
+        },
+        apply: (bundles) => {
+          for (let b of bundles) {
+            world.rows = world.rows.filter((r) => r.entity.eid != b.entity.eid)
+            if (b.domain_zone) world.rows.push(b)
+          }
+          return Promise.resolve()
+        },
+      },
+      origin: 'origin.saas.yaks.app',
+      hosts: (domain) =>
+        Promise.resolve(
+          rows.filter((r) => [domain, `www.${domain}`].includes(r.name)),
+        ),
+      attach: (name) => {
+        world.did.push(`attach ${name}`)
+        return Promise.resolve([
+          { type: 'CNAME', name, content: 'origin.saas.yaks.app' },
+        ])
+      },
+      answers: (url) => Promise.resolve(world.up.has(url)),
+    },
     caught: () => {},
     renewal: '',
   }
@@ -273,4 +374,124 @@ test('a plan with room for two domains refuses a third, and only a third', async
       { hostname: 'one.com', to: 'www.one.com' },
     ]
   ) assert((await domain_attach(args)).text.includes('is attached to'))
+})
+
+// ada.com as it is before connecting: at Namecheap's nameservers, with mail.
+let ada: Answer[] = [
+  { name: 'ada.com', type: 2, data: 'dns1.registrar-servers.com.' },
+  { name: 'ada.com', type: 15, data: '10 mx.fastmail.com.' },
+  { name: 'ada.com', type: 16, data: '"v=spf1 include:fastmail.com ~all"' },
+]
+
+let w = cloud(ada)
+let adaRows: Attached[] = []
+let adaWrote: Bundle[][] = []
+let site = opened(adaRows, adaWrote, w)
+let connect = await tools(site.p).domain_connect({ hostname: 'www.Ada.com' })
+let waiting = await tools(site.p).domain_status({ hostname: 'ada.com' })
+
+test('connecting says the registrar, the nameservers, and that email is kept', () => {
+  let { text } = connect
+  assert(text.includes('Registrar: Namecheap.'), text)
+  assert(
+    text.includes('  ada.ns.cloudflare.com\n  bob.ns.cloudflare.com'),
+    text,
+  )
+  assert(text.includes('ada.com has email'), text)
+  assert(text.includes('goes at mail.ada.com'), text)
+  assert(text.includes('Every live mail and verification record was copied'))
+  assert(!text.includes('DNSSEC'), text)
+})
+
+test('connecting copies the mail records, and keeps www serving with the bare name sent to it', () => {
+  equal(
+    w.held.get('ada.com')!.records.map((r) => `${r.type} ${r.name}`),
+    ['MX ada.com', 'TXT ada.com'],
+  )
+  equal(
+    adaRows.map((r) => [r.name, r.serves, r.to ?? null]),
+    [['www.ada.com', 'space', null], ['ada.com', 'space', 'www.ada.com']],
+  )
+  equal(w.rows.map((b) => b.domain_zone), [{ name: 'ada.com', space: 'space' }])
+  equal(w.rows[0].entity.eid, adaRows[1].eid)
+})
+
+test('before the switch, status says it waits at the registrar and attaches nothing', () => {
+  let { text } = waiting
+  assert(
+    text.includes('Waiting for the nameservers to change at Namecheap'),
+    text,
+  )
+  assert(text.includes('Seen now: dns1.registrar-servers.com'), text)
+  assert(text.includes('… https://ada.com/ does not answer'), text)
+  assert(text.includes('✓ all 2 mail records answer as before'), text)
+  equal(w.did, [])
+})
+
+test('DNSSEC on is said first, and a second connect makes nothing twice', async () => {
+  let world = cloud([...ada, { name: 'ada.com', type: 43, data: '1 13 2 ab' }])
+  let rows: Attached[] = []
+  let { p } = opened(rows, [], world)
+  let first = await tools(p).domain_connect({ hostname: 'ada.com' })
+  assert(first.text.includes('First, DNSSEC is on for ada.com'), first.text)
+  assert(first.text.includes('Then the one thing to do at Namecheap'))
+  await tools(p).domain_connect({ hostname: 'ada.com' })
+  equal(rows.length, 2)
+  equal(world.rows.length, 1)
+  equal(world.held.get('ada.com')!.records.length, 2)
+})
+
+test('once the zone is active, status attaches both names and writes their records', async () => {
+  let world = cloud(ada)
+  let rows: Attached[] = []
+  let { p } = opened(rows, [], world)
+  await tools(p).domain_connect({ hostname: 'ada.com' })
+  let zone = world.held.get('ada.com')!
+  zone.active = true
+  zone.records.push({ type: 'A', name: 'ada.com', content: '203.0.113.7' })
+  world.answers = [
+    { name: 'ada.com', type: 2, data: 'ada.ns.cloudflare.com.' },
+    ...ada.slice(1),
+  ]
+  let finishing = await tools(p).domain_status({ hostname: 'ada.com' })
+  assert(finishing.text.includes('We are finishing up'), finishing.text)
+  equal(world.did, ['attach www.ada.com', 'attach ada.com'])
+  equal(
+    zone.records.map((r) => `${r.type} ${r.name}`).sort(),
+    ['CNAME ada.com', 'CNAME www.ada.com', 'MX ada.com', 'TXT ada.com'],
+  )
+  world.up = new Set(['https://ada.com/', 'https://www.ada.com/'])
+  let live = await tools(p).domain_status({ hostname: 'ada.com' })
+  assert(live.text.includes('ada.com → ada. Live.'), live.text)
+  assert(live.text.includes('✓ https://www.ada.com/ answers'), live.text)
+  equal(world.did.length, 2)
+  // A mail record that stopped answering is named.
+  world.answers = world.answers.filter((a) => a.type != 15)
+  let lost = await tools(p).domain_status({ hostname: 'ada.com' })
+  assert(lost.text.includes('✗ 1 mail records no longer answer'), lost.text)
+  assert(lost.text.includes('MX  ada.com  →  mx.fastmail.com'), lost.text)
+})
+
+test('a name below a domain, and one of ours, are refused', async () => {
+  let { p } = opened([], [], cloud(ada))
+  await assertRejects(
+    () => tools(p).domain_connect({ hostname: 'shop.ada.com' }),
+    CallError,
+    'takes the whole domain',
+  )
+  await assertRejects(
+    () => tools(p).domain_connect({ hostname: 'ada.yaks.app' }),
+    CallError,
+    'which is ours',
+  )
+})
+
+test('detaching a connected domain takes domain_zone off and leaves its zone', async () => {
+  let world = cloud(ada)
+  let rows: Attached[] = []
+  let { p } = opened(rows, [], world)
+  await tools(p).domain_connect({ hostname: 'ada.com' })
+  await tools(p).domain_detach({ hostname: 'ada.com' })
+  equal(world.rows, [])
+  equal(world.held.has('ada.com'), true)
 })

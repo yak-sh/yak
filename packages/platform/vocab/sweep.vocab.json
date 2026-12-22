@@ -81,6 +81,7 @@
           "type": "string",
           "enum": [
             "domains",
+            "domain_zones",
             "git",
             "kills",
             "meter",

@@ -738,6 +738,7 @@ let OWN_WORDS = new Set([
   'store_restore',
   'store_retry',
   'store_effect_retry',
+  'domain_connect',
   'domain_attach',
   'domain_status',
   'domain_detach',

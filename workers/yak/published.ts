@@ -79,6 +79,7 @@ export let LISTING = {
     'app_list',
     'commands',
     'command',
+    'domain_connect',
     'domain_attach',
     'domain_status',
     'domain_detach',

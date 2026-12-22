@@ -22,12 +22,15 @@ import type { Rec } from './mod.ts'
 
 /** A zone as its provider holds it: whether the provider has seen the
  * domain's nameservers change to its own (`active`), the `nameservers` it gave
- * for the domain, and the registrar the domain is held at, where it knows. */
+ * for the domain, the registrar the domain is held at, where it knows, and
+ * when the zone was `made`. */
 export type Standing = {
   id: string
   active: boolean
   nameservers: string[]
   registrar?: string
+  /** when the zone was made */
+  made?: string
 }
 
 /** What making a zone answers for a domain another account holds and will not
@@ -58,8 +61,8 @@ export type Zones = {
   list: (id: string) => Promise<Rec[]>
   /** write records into a zone, leaving the ones already there */
   write: (id: string, records: Rec[]) => Promise<void>
-  /** whether the zone signs its answers */
-  dnssec: (id: string) => Promise<boolean>
+  /** remove records from a zone, leaving the others */
+  unwrite: (id: string, records: Rec[]) => Promise<void>
 }
 
 // The DNS type number an answer of each type carries.
@@ -174,8 +177,8 @@ export let lacking = (live: Rec[], zone: Rec[], domain: string): Rec[] => {
   return live.filter((r) => !site(r) && !has.has(same(r)))
 }
 
-// The provider deletes a pending zone at 28 days; ours go at 25.
-let STALE = 25 * 86_400_000
+/** The provider deletes a pending zone at 28 days; ours go at this many ms. */
+export let STALE: number = 25 * 86_400_000
 // Past this many zones, an account with more pending zones than active ones
 // may add no more.
 let FULL = 50
@@ -346,4 +349,174 @@ export let connected = async (
     lacking: missing,
     removed,
   }
+}
+
+/** A hostname of a connected domain, and the place it serves. */
+export type Served = { name: string; serves?: string | null }
+
+/** What looking after a connected domain reaches beyond preparing it. */
+export type SettlePorts = ZonePorts & {
+  /** the name a site record points at, `origin.saas.<platform>` */
+  origin: string
+  /** the live hostnames the host keeps at a domain and its `www` */
+  hosts: (domain: string) => Promise<Served[]>
+  /** attach a hostname to the place it serves, as a bought one is, and answer
+   * the records its DNS needs */
+  attach: (
+    name: string,
+    serves: string | undefined,
+    space: string,
+  ) => Promise<Rec[]>
+  /** whether a site answers at a URL */
+  answers: (url: string) => Promise<boolean>
+}
+
+let SITE = ['A', 'AAAA', 'CNAME']
+
+/** Put a connected domain's site on its zone, once the zone is active: each
+ * hostname the domain has is attached, the addresses its name answered before
+ * are taken out of the zone, and its own records written. `records` is what
+ * the zone holds. A hostname whose site record already points at the origin is
+ * left alone, so run again it does nothing. Answers whether every hostname is
+ * in place. */
+export let settled = async (
+  p: SettlePorts,
+  { name, space }: { name: string; space: string },
+  zone: Standing,
+  records: Rec[],
+): Promise<boolean> => {
+  let hosts = (await p.hosts(plain(name))).filter((h) => h.serves)
+  let ours = (r: Rec, host: string) =>
+    r.type == 'CNAME' && plain(r.name) == host &&
+    plain(r.content) == plain(p.origin)
+  for (let h of hosts) {
+    if (records.some((r) => ours(r, h.name))) continue
+    let needed = await p.attach(h.name, h.serves ?? undefined, space)
+    await p.zones.unwrite(
+      zone.id,
+      records.filter((r) =>
+        SITE.includes(r.type) && plain(r.name) == h.name && !ours(r, h.name)
+      ),
+    )
+    await p.zones.write(zone.id, needed)
+  }
+  return hosts.length > 0
+}
+
+// How many of a zone's mail records a look asks DNS about.
+let ASKED = 30
+
+/** A connected domain as a look found it: where it stands and that in a
+ * sentence, the nameservers to set and the ones DNS answers now, its registrar
+ * where known, whether its site answers at each name, and how many of the
+ * zone's mail records DNS still answers, with the ones it does not (`gone`). */
+export type Checked = {
+  stands: Stands
+  said: string
+  nameservers: string[]
+  seen: string[]
+  registrar?: string
+  site: { name: string; answers: boolean }[]
+  mail: { kept: number; gone: Rec[] }
+}
+
+/** Look at a connected domain: read its zone, the nameservers DNS answers and
+ * its live records, put its site on the zone once the zone is active
+ * ({@link settled}), and ask whether the site answers over HTTPS at the bare
+ * name and `www` and whether each MX and TXT record the zone holds still
+ * answers. A domain with no zone stands at `prepare`. */
+export let checked = async (
+  p: SettlePorts,
+  { name, space }: { name: string; space: string },
+): Promise<Checked> => {
+  let domain = plain(name)
+  let [zone, survey, ns] = await Promise.all([
+    p.zones.standing(domain),
+    surveyed(p.resolve, domain),
+    p.resolve(domain, 'NS'),
+  ])
+  let seen = read(ns, domain, 'NS').map((r) => r.content)
+  if (!zone) {
+    return {
+      stands: 'prepare',
+      said: said('prepare', { domain }),
+      nameservers: [],
+      seen,
+      site: [],
+      mail: { kept: 0, gone: [] },
+    }
+  }
+  let records = await p.zones.list(zone.id)
+  let placed = zone.active &&
+    await settled(p, { name: domain, space }, zone, records)
+  let site = await Promise.all(
+    [domain, `www.${domain}`].map(async (name) => ({
+      name,
+      answers: await p.answers(`https://${name}/`),
+    })),
+  )
+  let mail = records
+    .filter((r) => r.type == 'MX' || r.type == 'TXT')
+    .slice(0, ASKED)
+  let asked = [...new Set(mail.map((r) => `${r.type} ${plain(r.name)}`))]
+  let live = (await Promise.all(asked.map(async (key) => {
+    let [type, at] = key.split(' ') as [Type, string]
+    return read(await p.resolve(at, type), at, type)
+  }))).flat()
+  let has = new Set(live.map(same))
+  let gone = mail.filter((r) => !has.has(same(r)))
+  let now = stands({
+    zone,
+    live: seen,
+    lacking: lacking(survey.records, records, domain),
+    dnssec: survey.dnssec,
+    host: placed && site.every((s) => s.answers),
+  })
+  return {
+    stands: now,
+    said: said(now, { domain, registrar: zone.registrar }),
+    nameservers: zone.nameservers,
+    seen,
+    ...zone.registrar ? { registrar: zone.registrar } : {},
+    site,
+    mail: { kept: mail.length - gone.length, gone },
+  }
+}
+
+/** What a space's owners are told when a domain's setup is put away. */
+export type Note = { subject: string; body: string }
+
+/** The note for a domain whose nameservers never changed. */
+export let putAway = (domain: string): Note => ({
+  subject: `${domain} was not connected`,
+  body: `We got ${domain} ready to move to us 25 days ago, and its ` +
+    'nameservers have not been changed since, so we have put that setup ' +
+    `away. Nothing about ${domain} has changed: it works as it did.\n\n` +
+    `To connect it, reply to this email or ask your Operator to connect ` +
+    `${domain} again.`,
+})
+
+/** Keep one connected domain with nobody looking, at `now` (ms): put its site
+ * on its zone once the zone is active; and where the zone has waited 25 days
+ * for its nameservers, or the provider no longer has it, remove it, take
+ * `domain_zone` off the row and `tell` the space's owners. Answers what it
+ * did. */
+export let kept = async (
+  p: SettlePorts & { tell: (space: string, note: Note) => Promise<void> },
+  { eid, name, space }: { eid: string; name: string; space: string },
+  now: number,
+): Promise<'settled' | 'waiting' | 'removed'> => {
+  let domain = plain(name)
+  let zone = await p.zones.standing(domain)
+  if (zone?.active) {
+    await settled(p, { name: domain, space }, zone, await p.zones.list(zone.id))
+    return 'settled'
+  }
+  if (zone && now - Date.parse(zone.made ?? '') <= STALE) return 'waiting'
+  // A zone that does not say when it was made is not known to be stale.
+  if (zone && !zone.made) return 'waiting'
+  if (zone) await p.zones.remove(zone.id)
+  await p.graph.apply([{ entity: { eid }, domain_zone: null }])
+  await p.tell(space, putAway(domain))
+  return 'removed'
 }

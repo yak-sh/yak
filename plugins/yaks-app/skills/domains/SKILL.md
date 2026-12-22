@@ -33,9 +33,11 @@ before, with nothing to re-attach and no DNS to change
 This page is written for you, the assistant. The person you are helping owns a
 domain and probably bought it years ago from GoDaddy, Namecheap or Squarespace.
 They do not know what a CNAME is, and they should not need to. You already know
-what those registrars' control panels look like. Attach the domain with
-`domain_attach`, then guide them through their registrar's DNS settings in plain
-language, or make the changes yourself if you have access to them.
+what those registrars' control panels look like. Connect the domain with
+`domain_connect` (see "Connecting a domain" below): the person changes one
+setting, the domain's nameservers, and yaks.app writes every record. Use
+`domain_attach` and the records below it only when they want to keep managing
+their own DNS, or for one name below a domain.
 
 Back to the map: <https://yaks.app/docs.md>
 
@@ -86,6 +88,36 @@ renewal to the receiving space. The domain arrives unattached, and its renewal
 then follows the receiving space's plan.
 
 A paid order that cannot be registered is refunded in full.
+
+## Connecting a domain
+
+`domain_connect(app?, hostname)` gets a whole domain ready to have its
+nameservers switched to ours. It changes nothing the domain does today. It makes
+the domain's DNS zone on yaks.app and copies the domain's live mail, site and
+verification records into it, then answers:
+
+- the registrar the domain is at;
+- the two nameservers to set there;
+- whether DNSSEC is on, which must be turned off at the registrar first, or the
+  domain stops answering when its nameservers change;
+- whether the domain has email, which is copied and keeps working as it is;
+- any live record it could not copy, to add by hand.
+
+The person then does one thing: at their registrar, they replace the domain's
+nameservers with the two given. Tell them where that is on their registrar's
+screens. They add no records.
+
+`domain_status(hostname)` says where the switch stands in one sentence, the
+nameservers seen now, whether `https://<domain>/` and `https://www.<domain>/`
+answer, and whether each mail record still answers as before. Once the switch is
+seen, yaks.app attaches `www.<domain>` to the place, sends the bare domain to
+it, and writes the site and mail records itself. That also happens hourly with
+nobody looking. Mail the site sends goes at `mail.<domain>` when the domain
+already has email, and at the domain when it has none.
+
+A registrar usually switches within minutes and can take a day. Set a wake to
+look again if the person stops partway. A setup left waiting 25 days is put away
+and the space's owners are told; `domain_connect` again remakes it.
 
 ## Tools: `domain_attach`, `domain_status`, `domain_detach`
 

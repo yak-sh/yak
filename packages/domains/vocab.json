@@ -272,6 +272,17 @@
       "target": ".domain_registered",
       "description": "Reconcile a new registration or a paid domain renewal"
     },
+    "keep_domain_zones": {
+      "effect": true,
+      "created": [
+        "fired"
+      ],
+      "changed": [
+        "fired"
+      ],
+      "target": ".sweep.kind=domain_zones",
+      "description": "Put each connected domain's site on its zone once its nameservers have changed, and remove a zone left pending 25 days, telling the space's owners"
+    },
     "domain_renewals_due": {
       "effect": true,
       "created": [

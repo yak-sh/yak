@@ -5,6 +5,7 @@ import type { Answer, Resolve } from './doh.ts'
 import type { Rec } from './mod.ts'
 import {
   connected,
+  kept,
   lacking,
   room,
   said,
@@ -224,7 +225,14 @@ let world = (
         zones.get(id)!.records.push(...records)
         return Promise.resolve()
       },
-      dnssec: () => Promise.resolve(false),
+      unwrite: (id, records) => {
+        did.push(
+          `unwrite ${records.map((r) => `${r.type} ${r.name}`).join(' ')}`,
+        )
+        let z = zones.get(id)!
+        z.records = z.records.filter((r) => !records.includes(r))
+        return Promise.resolve()
+      },
     },
     graph: {
       read: (q) => {
@@ -301,4 +309,65 @@ test('a domain another space connected is refused', async () => {
     .catch((e) => e)
   equal(refused instanceof CallError, true)
   equal(w.did, after)
+})
+
+// A connected domain kept with nobody looking: its zone as the provider has
+// it, one hostname at the bare name, and what was told.
+let keeping = (zone?: Standing) => {
+  let { p, rows, did } = world(dns(...ada))
+  let told: string[] = []
+  rows.push({ entity: { eid: 'row' }, domain_zone: { name: 'ada.com' } })
+  return {
+    did,
+    told,
+    rows,
+    p: {
+      ...p,
+      zones: {
+        ...p.zones,
+        standing: () => Promise.resolve(zone),
+        list: () => Promise.resolve([]),
+        unwrite: (_id: string, records: Rec[]) =>
+          Promise.resolve(
+            void did.push(`unwrite ${records.map((r) => r.name).join(' ')}`),
+          ),
+        write: (_id: string, records: Rec[]) =>
+          Promise.resolve(
+            void did.push(`write ${records.map((r) => r.name).join(' ')}`),
+          ),
+      },
+      origin: 'origin.saas.yaks.app',
+      hosts: () => Promise.resolve([{ name: 'ada.com', serves: 'app' }]),
+      attach: (name: string) =>
+        Promise.resolve([
+          { type: 'CNAME', name, content: 'origin.saas.yaks.app' },
+        ]),
+      answers: () => Promise.resolve(false),
+      tell: (space: string, note: { subject: string }) =>
+        Promise.resolve(void told.push(`${space}: ${note.subject}`)),
+    },
+  }
+}
+let about = { eid: 'row', name: 'ada.com', space: 'space-a' }
+let made = (days: number) => new Date(now - days * DAY).toISOString()
+
+test('a zone pending 25 days is removed, and the owners told', async () => {
+  let k = keeping({ ...zone, made: made(26) })
+  equal(await kept(k.p, about, now), 'removed')
+  equal(k.did, ['remove z'])
+  equal(k.told, ['space-a: ada.com was not connected'])
+  equal(k.rows.at(-1), { entity: { eid: 'row' }, domain_zone: null })
+})
+
+test('a zone still inside its 25 days is left waiting', async () => {
+  let k = keeping({ ...zone, made: made(24) })
+  equal(await kept(k.p, about, now), 'waiting')
+  equal([k.did, k.told], [[], []])
+})
+
+test('an active zone has its site written with nobody looking', async () => {
+  let k = keeping({ ...zone, active: true, made: made(40) })
+  equal(await kept(k.p, about, now), 'settled')
+  equal(k.did, ['unwrite ', 'write ada.com'])
+  equal(k.told, [])
 })

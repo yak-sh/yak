@@ -159,7 +159,7 @@ export let ownership = async (env: Env, record: Partial<Rec> | null) => {
 
 // What DNS answers for one name and type: `doh` in @yaks/domains asks the server
 // `env.DNS_API` names. `fetch` is read at the call, so a stub of it is heard.
-let lookup = (env: Env, name: string, type: Type): Promise<Reply> =>
+export let lookup = (env: Env, name: string, type: Type): Promise<Reply> =>
   doh(globalThis.fetch, env.DNS_API)(name, type)
 
 /**

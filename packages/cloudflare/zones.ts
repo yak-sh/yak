@@ -20,6 +20,8 @@
 // developers.cloudflare.com/api/resources/dns/subresources/records
 // developers.cloudflare.com/dns/zone-setups/reference/dns-quick-scan
 import { sleep } from '@yaks/fp'
+import type { Rec } from '@yaks/domains'
+import type { Held, Standing as Stood, Zones } from '@yaks/domains/zone'
 import { replied, resent } from './api.ts'
 
 /** A token and where it is sent: Cloudflare's API, unless `api` names a
@@ -312,5 +314,63 @@ export let unwritten = async (z: Zone, recs: ZoneRecord[]): Promise<void> => {
         method: 'DELETE',
       })
     }
+  }
+}
+
+// Guessed, not read: what Cloudflare says when another account holds a zone
+// for the name and will not release it (a zone hold).
+let HOLD = /\bhold\b/i
+
+/** The account's zones as @yaks/domains asks for them (`Zones`): a domain's
+ * zone read and made, the account's zones counted and its pending ones
+ * listed, a zone removed, scanned and listed, and records written into one
+ * and removed. `wait` is how a scan waits for its finds. */
+export let provider = (
+  a: Account,
+  wait?: (ms: number) => Promise<void>,
+): Zones => {
+  let stood = async (name: string): Promise<Stood | undefined> => {
+    let z = await standing(a, name)
+    return z
+      ? {
+        id: z.id,
+        active: z.status == 'active',
+        nameservers: z.name_servers,
+        ...z.original_registrar ? { registrar: z.original_registrar } : {},
+        made: z.created_on,
+      }
+      : undefined
+  }
+  return {
+    standing: stood,
+    make: async (name): Promise<Stood | Held> => {
+      try {
+        await zone(a, name)
+      } catch (e) {
+        if (HOLD.test((e as Error).message)) return { held: true }
+        throw e
+      }
+      let made = await stood(name)
+      if (!made) throw new Error(`cloudflare: no zone for ${name} once made`)
+      return made
+    },
+    counts: () => counts(a),
+    pending: async () =>
+      (await pending(a)).map(({ id, name, created_on }) => ({
+        id,
+        name,
+        made: created_on,
+      })),
+    remove: async (id) => void await removed(a, id),
+    scan: async (id) => void await scanned(a, id, wait),
+    list: async (id) =>
+      (await listed(a, id)).map(({ type, name, content, priority }): Rec => ({
+        type,
+        name,
+        content,
+        ...priority == null ? {} : { priority },
+      })),
+    write: (id, records) => written({ ...a, zone: id }, records),
+    unwrite: (id, records) => unwritten({ ...a, zone: id }, records),
   }
 }

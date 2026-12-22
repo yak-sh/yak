@@ -1,0 +1,161 @@
+// A domain connected by its nameservers (@yaks/domains/zone), wired to this
+// platform: its zones are Cloudflare's on the platform's account
+// (@yaks/cloudflare/zones, CF_REGISTRAR_TOKEN), its graph the directory, and
+// a name whose DNS is ours is attached the way a bought one is, since the
+// platform writes every record either one needs.
+import type { Bundle } from '@yaks/graph'
+import { line } from '@yaks/query'
+import { pause } from '@yaks/fp'
+import { CallError } from '@yaks/tools/errors'
+import { provider } from '@yaks/cloudflare/zones'
+import type { Rec } from '@yaks/domains'
+import type { SettlePorts, Zones } from '@yaks/domains/zone'
+import { apex as hostApex } from '@yaks/platform/host'
+import type { MailDomain } from '@yaks/platform/directory-types'
+import type { Env } from './env.ts'
+import { stamp } from './directory.ts'
+import { meta } from './speaks.ts'
+import { customOf, lookup, provision, records } from './domains.ts'
+import { placed, setUp } from './domain-mail.ts'
+
+type Graph = SettlePorts['graph']
+
+export let NEEDS_ZONES =
+  'Connecting a domain by its nameservers is not set up on this platform: ' +
+  'CF_REGISTRAR_TOKEN is not set. domain_attach still serves a domain whose ' +
+  'owner adds its records.'
+
+/** The platform's zones, or ones whose every call refuses, saying which
+ * credential is missing. */
+export let zonesOf = (env: Env): Zones => {
+  if (env.CF_ACCOUNT && env.CF_REGISTRAR_TOKEN) {
+    return provider({
+      account: env.CF_ACCOUNT,
+      token: env.CF_REGISTRAR_TOKEN,
+      api: env.HOSTNAMES_API,
+    }, (ms) => pause(ms, env.CLOCK))
+  }
+  let refuse = () => Promise.reject(new CallError('unavailable', NEEDS_ZONES))
+  return {
+    standing: refuse,
+    make: refuse,
+    counts: refuse,
+    pending: refuse,
+    remove: refuse,
+    scan: refuse,
+    list: refuse,
+    write: refuse,
+    unwrite: refuse,
+  }
+}
+
+/** The directory, read and written as the platform. */
+export let graphOf = (env: Env): Graph => ({
+  read: (q) => meta(env).query(q as never),
+  apply: (entities) => stamp(env, { entities }),
+})
+
+let idOf = (v: unknown): string | undefined =>
+  typeof v == 'string' ? v : (v as { eid?: string } | null)?.eid ?? undefined
+
+/** A name whose DNS is ours attached to its place, and every record that
+ * takes: a `hostname` row and its custom hostname, marked verified since we
+ * hold its DNS, and its mail. A `www` name takes no mail. */
+export let attachOwned =
+  (env: Env, graph: Graph) =>
+  async (name: string, serves: string | undefined, space: string) => {
+    let at = new Date().toISOString()
+    let [held] = await graph.read(line`.hostname.name=${name}`)
+    let row = held?.hostname as
+      | { serves?: unknown; space?: unknown }
+      | undefined
+    if (
+      row &&
+      (row.space ? idOf(row.space) != space : idOf(row.serves) != serves)
+    ) {
+      throw new Error(`${name} is already held by another space`)
+    }
+    let eid = held?.entity.eid ?? crypto.randomUUID()
+    let had = held?.mail_domain as MailDomain | undefined
+    let mail = had ??
+      (name.startsWith('www.') ? undefined : await placed(env, name))
+    if (!held) {
+      await graph.apply([{
+        entity: { eid },
+        hostname: {
+          name,
+          space,
+          ...serves ? { serves } : {},
+          stage: 'pending',
+          verification: {},
+          at,
+        },
+        ...mail ? { mail_domain: mail } : {},
+      }])
+    }
+    let custom = await customOf(env, name) ?? await provision(env, name)
+    let verification = custom.ownership_verification ?? {}
+    await graph.apply([{
+      entity: { eid },
+      hostname: { verification, at },
+      verified: { at },
+      ...held && mail && !had ? { mail_domain: mail } : {},
+    }])
+    let m = mail ? await setUp(env, mail) : { records: [] }
+    return [
+      ...records(name, env, verification).map((r): Rec => ({
+        type: r.type,
+        name: r.name,
+        content: r.value,
+        ...r.type == 'CNAME' ? { proxied: false } : {},
+      })),
+      ...m.records.map((r): Rec => ({
+        type: r.type,
+        name: r.name,
+        content: r.value,
+        ...r.priority == null ? {} : { priority: r.priority },
+      })),
+    ]
+  }
+
+/** What looking after a connected domain reaches here, beside its zones and
+ * DNS: the graph, the origin a site record points at, the hostnames at a
+ * domain, attaching one, and whether a site answers. */
+export let connecting = (
+  env: Env,
+  graph: Graph = graphOf(env),
+): Omit<SettlePorts, 'zones' | 'resolve'> => ({
+  graph,
+  origin: `origin.saas.${hostApex(env)}`,
+  hosts: async (domain) =>
+    (await Promise.all(
+      [domain, `www.${domain}`].map((n) =>
+        graph.read(line`.hostname.name=${n}&?trashed`)
+      ),
+    )).flat()
+      .filter((b: Bundle) => b.hostname && !b.trashed)
+      .map((b) => {
+        let h = b.hostname as { name: string; serves?: unknown }
+        return { name: h.name, serves: idOf(h.serves) ?? null }
+      }),
+  attach: attachOwned(env, graph),
+  answers: async (url) => {
+    try {
+      let r = await (env.SITE_FETCH ?? fetch)(url, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(5000),
+      })
+      await r.body?.cancel()
+      return r.status < 500
+    } catch {
+      return false
+    }
+  },
+})
+
+/** Everything a connected domain is prepared, looked at and kept through. */
+export let zonePorts = (env: Env, graph?: Graph): SettlePorts => ({
+  ...connecting(env, graph),
+  zones: zonesOf(env),
+  resolve: (name, type) => lookup(env, name, type),
+})

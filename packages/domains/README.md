@@ -208,9 +208,9 @@ equal(relative('ada.com', 'ada.com'), '@')
 
 ## A domain the person already owns (`./attach`)
 
-- `domainTools(host)`: the connector's `domain_attach`, `domain_status`,
-  `domain_detach` and `domain_search`, each a row with its name, input and
-  `run`; the host gives each its title and description.
+- `domainTools(host)`: the connector's `domain_connect`, `domain_attach`,
+  `domain_status`, `domain_detach` and `domain_search`, each a row with its
+  name, input and `run`; the host gives each its title and description.
   `host.open(ctx, args,
   standing, app)` answers an `Opened` for one call: the
   space (and app) the caller named at the standing the tool needs, its
@@ -376,6 +376,24 @@ fills.
   `lacking` is what the zone could not be given, and `removed` the domains whose
   stale zones went. A second run makes and writes nothing. A domain another
   space connected is refused.
+
+- `settled(ports, {name, space}, zone, records)`: once the zone is active,
+  attach each hostname the domain has, take the addresses it answered before out
+  of the zone and write its own records. A hostname whose CNAME already points
+  at `ports.origin` is left alone.
+- `checked(ports, {name, space})`: a look at a connected domain, which
+  `domain_status` reads out: `stands` and `said`, the nameservers to set and the
+  ones `seen`, whether `https://<domain>/` and `https://www.<domain>/` answer,
+  and the zone's MX and TXT records DNS no longer answers (`mail.gone`). It runs
+  `settled` when the zone is active.
+- `kept(ports, {eid, name, space}, now)`: the same with nobody looking, run
+  hourly by the host over `.domain_zone` rows. An active zone is settled; one
+  pending past 25 days (`STALE`) is removed, `domain_zone` taken off its row,
+  and the space's owners told (`putAway`).
+- `domain_connect` (`./attach`) runs `connected`, then writes the two hostname
+  rows `planned` gives: `www.<domain>` serving and the bare name sending to it.
+  `domain_detach` of a connected domain takes `domain_zone` off and leaves the
+  zone until the hostname is purged.
 
 ```ts
 import { lacking, room, said, stands } from '@yaks/domains/zone'

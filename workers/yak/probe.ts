@@ -1212,9 +1212,9 @@ export let cloudflare = (
   let dns = new Map<string, string[]>()
   // The records written in the platform's own zone (zone.ts), by their id.
   let zone = new Map<string, Record<string, unknown> & { id: string }>()
-  let records = async (req: Request, url: URL, id?: string) => {
+  let records = async (req: Request, url: URL, at: string, id?: string) => {
     if (req.method == 'POST') {
-      let made = { ...await req.json(), id: crypto.randomUUID() }
+      let made = { ...await req.json(), id: crypto.randomUUID(), zone: at }
       zone.set(made.id, made)
       return ok(made)
     }
@@ -1223,8 +1223,11 @@ export let cloudflare = (
       return ok({ id })
     }
     let { type, name } = Object.fromEntries(url.searchParams)
+    // Asked for by type and name, or every record of the one zone.
     return ok(
-      [...zone.values()].filter((r) => r.type == type && r.name == name),
+      [...zone.values()].filter((r) =>
+        type ? r.type == type && r.name == name : r.zone == at
+      ),
     )
   }
   let ok = (result: unknown) => Response.json({ success: true, result })
@@ -1232,7 +1235,9 @@ export let cloudflare = (
   // a name beginning `taken` is someone else's, every other one costs $10.44
   // a year and registers at once; and each zone made is kept by its name.
   let names = new Map<string, { auto_renew: boolean }>()
-  let zones = new Map<string, string>()
+  // A zone is pending until a test says its nameservers changed
+  // (`/probe/zone-status`).
+  let zones = new Map<string, Record<string, unknown> & { id: string }>()
   let priced = (name: string) =>
     name.startsWith('taken')
       ? { name, registrable: false, reason: 'domain_unavailable' }
@@ -1268,15 +1273,35 @@ export let cloudflare = (
   let registrar = async (req: Request, url: URL) => {
     let path = url.pathname
     if (path == '/zones' && req.method == 'GET') {
-      let name = url.searchParams.get('name') ?? ''
-      let id = zones.get(name)
-      return ok(id ? [{ id, name }] : [])
+      let { name, status } = Object.fromEntries(url.searchParams)
+      let rows = [...zones.values()].filter((z) =>
+        (!name || z.name == name) && (!status || z.status == status)
+      )
+      return Response.json({
+        success: true,
+        result: rows,
+        result_info: { total_count: rows.length, total_pages: 1 },
+      })
     }
     if (path == '/zones' && req.method == 'POST') {
       let { name } = await req.json()
-      let id = zones.get(name) ?? crypto.randomUUID()
-      zones.set(name, id)
-      return ok({ id, name })
+      let made = zones.get(name) ?? {
+        id: crypto.randomUUID(),
+        name,
+        status: 'pending',
+        name_servers: ['ada.ns.cloudflare.com', 'bob.ns.cloudflare.com'],
+        original_registrar: 'namecheap, inc.',
+        created_on: new Date().toISOString(),
+      }
+      zones.set(name, made)
+      return ok(made)
+    }
+    let [, zid, scan] = /^\/zones\/([^/]+)(\/dns_records\/scan\/.*)?$/
+      .exec(path) ?? []
+    if (zid && scan) return ok(req.method == 'GET' ? [] : null)
+    if (zid && req.method == 'DELETE') {
+      for (let [name, z] of zones) if (z.id == zid) zones.delete(name)
+      return ok({ id: zid })
     }
     let at = /^\/accounts\/[^/]+\/registrar\/(.*)$/.exec(path)?.[1]
     if (at == null) return null
@@ -1370,9 +1395,17 @@ export let cloudflare = (
   }
   let service = endpoint(async (req) => {
     let url = new URL(req.url)
-    let written = /^\/zones\/[^/]+\/dns_records(?:\/([^/]+))?$/
+    let written = /^\/zones\/([^/]+)\/dns_records(?:\/([^/]+))?$/
       .exec(url.pathname)
-    if (written) return await records(req, url, written[1])
+    if (written && written[2] != 'scan') {
+      return await records(req, url, written[1], written[2])
+    }
+    if (url.pathname == '/probe/zone-status') {
+      let { name, ...over } = await req.json()
+      let held = zones.get(name)
+      if (held) Object.assign(held, over)
+      return ok(held ?? null)
+    }
     let sold = await registrar(req, url)
     if (sold) return sold
     if (url.pathname == '/probe/zone') return ok([...zone.values()])
@@ -1583,6 +1616,21 @@ export let dnsNs = async (
     body: JSON.stringify({ name, values }),
   })
   await response.body?.cancel()
+}
+
+/** The zone the kernel's Cloudflare stand-in holds for the domain `name`,
+ * changed by `over` (`{ status: 'active' }` once its nameservers changed), or
+ * null where it holds none. */
+export let zoneState = async (
+  k: Pick<Kernel, 'cloudflare'>,
+  name: string,
+  over: Record<string, unknown> = {},
+): Promise<{ id: string; status: string; created_on: string } | null> => {
+  let response = await fetch(`${k.cloudflare}/probe/zone-status`, {
+    method: 'POST',
+    body: JSON.stringify({ name, ...over }),
+  })
+  return (await response.json()).result
 }
 
 /** The CNAME the kernel's DNS stand-in answers for `name`. */
