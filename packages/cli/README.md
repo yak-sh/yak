@@ -588,11 +588,13 @@ the roles it serves.
 
 File hosts answer committed reads in read workers, including preflight, address
 resolution, revision checks and journal polling. A first read starts its worker
-and waits asynchronously. Writes and their transaction reads stay on the owning
-connection; lock acquisition waits between attempts on timers. The schema duty
-runs file upkeep, including planner statistics and index maintenance, on a
-separate thread and connection. Shutdown drains its current window before ending
-that thread.
+and waits asynchronously. A worker reads what its plugins `preload` as it starts
+and brings it current every minute after (./refresh.ts), so a worker long idle
+answers its next search as fast as a busy one. Writes and their transaction
+reads stay on the owning connection; lock acquisition waits between attempts on
+timers. The schema duty runs file upkeep, including planner statistics and index
+maintenance, on a separate thread and connection. Shutdown drains its current
+window before ending that thread.
 
 ```ts ignore
 await host.duties() // Run until the host shuts down.

@@ -9,10 +9,14 @@ import { compose, facet, type Served } from './host.ts'
 import type { Heard, Said } from './read_thread.ts'
 import { thread } from './stall.ts'
 import { readActivity, readOperations } from './read_activity.ts'
+import { refreshing } from './refresh.ts'
 import { statements } from '@yaks/sql'
 
 let host: Promise<Served> | undefined
 let activity: ReturnType<typeof readActivity> | undefined
+let unrefresh = () => {}
+// Whether a read is being answered, whose operation `activity` then names.
+let reading = false
 let tell = (heard: Heard) => {
   self.postMessage(heard)
   if ('id' in heard) activity?.done(heard.id)
@@ -48,9 +52,22 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
         // hold in memory is read now, before its first read waits on the
         // disk. One that fails is reported, and reads go to the disk as before.
         activity?.say('preloading what reads hold in memory')
-        await host.preload?.().catch((error) =>
+        let failed = (error: unknown) =>
           host.report?.(error, { tags: { step: 'preload' } })
-        )
+        await host.preload?.().catch(failed)
+        // And kept current, so a lane no search has asked in a while does
+        // not read it all again for the next one (./refresh.ts).
+        let load = host.preload
+        if (load) {
+          unrefresh = refreshing(async () => {
+            if (!reading) activity?.say('refreshing what reads hold in memory')
+            try {
+              await load()
+            } finally {
+              if (!reading) activity?.say('idle; waiting for a read')
+            }
+          }, { failed })
+        }
         activity?.say('idle; waiting for a read')
         return host
       } finally {
@@ -61,6 +78,7 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
     return
   }
   if ('close' in data) {
+    unrefresh()
     void host?.then((h) => h.close(), () => {}).finally(() => {
       tell({ closed: true })
       self.close()
@@ -69,6 +87,7 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
   }
   void (async () => {
     let stop: (() => void) | undefined
+    reading = true
     try {
       if (!host) throw new Error('the reader was not started')
       activity?.say('waiting for the read-only graph to finish composing')
@@ -158,6 +177,7 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
       tell({ id: data.id, error: errorOf(error) })
     } finally {
       stop?.()
+      reading = false
       activity?.say('idle; the read reply was posted')
     }
   })()

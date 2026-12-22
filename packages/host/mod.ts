@@ -254,7 +254,8 @@ export interface Host {
   search?: Search
   /** Read into memory what the plugins' reads would otherwise read from disk
    * each time ({@link GraphFacet.preload}). A process that answers many reads
-   * (a read worker) runs it before its first; a command that reads once never
+   * (a read worker) runs it before its first and again every minute, so it
+   * brings what is already held current; a command that reads once never
    * does. Absent where no plugin preloads. */
   preload?: () => Promise<void>
   /** words ranked by meaning over this graph's vectors, where it keeps them:

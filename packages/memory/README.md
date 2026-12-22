@@ -276,7 +276,7 @@ equal(words[0].words, 'keep files immutable')
 Each search is among a filter line that is the same at every prompt, so a
 read-only store holds the ids it admits; what was written after the cutoff is
 ranked too and left out once read. The graph facet's `preload` reads those ids
-as a read worker starts, before its first prompt.
+as a read worker starts, before its first prompt, and follows them after.
 
 The caller supplies the person's id, the prompt words and its cutoff instant.
 Full-text search supplies lexical candidates when meaning search has no
