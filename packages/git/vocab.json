@@ -304,7 +304,7 @@
       "noun": "cites",
       "verb": "check",
       "title": "Check citations",
-      "description": "Report citations that moved or were never checked. A `cites` edge points to a `file`, to some lines of one (an entity wearing `lines{file, start, end}`), to a symbol, or to any other graph entity. For a file of a repository, its lines or a symbol in it, Git answers in this checkout, which must be of that repository, which commits after `revision.commit` touched the cited place. For anything else, its current content hash is compared with `cites.hash`, recorded when verified; this needs no journal or checkout. A citation nobody checked is unverified, and one without enough evidence is unknown. Scope with `of` (only citations one entity makes) or `path` (only citations of one file of this checkout's repository: the file, lines of it, or a symbol in it). Returns a report in content.body with warning or failure findings. It writes nothing and enforces nothing.",
+      "description": "Report citations that moved or were never checked. A `cites` edge points to a `file`, to some lines of one (an entity wearing `lines{file, start, end}`), to a symbol, or to any other graph entity. For a file of a repository, its lines or a symbol in it, Git answers in this checkout, which must be of that repository, which commits after `revision.commit` touched the cited place. For anything else, its current content hash is compared with `cites.hash`, recorded when verified; this needs no journal or checkout. A citation nobody checked is unverified, and one without enough evidence is unknown. Each finding starts with its citation's id, which `cites verify` takes. Scope with `of` (only citations one entity makes) or `path` (only citations of one file of this checkout's repository: the file, lines of it, or a symbol in it). Returns a report in content.body with warning or failure findings. It writes nothing and enforces nothing.",
       "input": {
         "cwd": {
           "type": "string",
@@ -331,27 +331,26 @@
       "destructive": false,
       "noun": "cites",
       "verb": "verify",
-      "title": "Verify a citation",
-      "description": "Record that a citation was checked and holds. For a file of a repository, lines of one or a symbol, write the `verified` mark and move its `revision` to this checkout's commit; the checkout must be of that repository. For another entity, write the mark and its current content hash in `cites.hash`, without needing a checkout. Takes the citation edge itself, or an entity, meaning every citation it makes. Returns the citations as written.",
+      "title": "Verify citations",
+      "description": "Record that you read a citation against what it points at and it holds. For a file of a repository, lines of one or a symbol, write the `verified` mark and move its `revision` to this checkout's commit; the checkout must be of that repository. For another entity, write the mark and its current content hash in `cites.hash`, without needing a checkout. Takes citation edges only, each by its id, never a record meaning every citation it makes: name each one you read. A landing and `cites check` print the ids. Returns the citations as written.",
       "input": {
         "cwd": {
           "type": "string",
           "pattern": "^/",
           "description": "absolute working directory of the checkout Git answers in; the CLI supplies its own, and an MCP caller names its checkout"
         },
-        "cite": {
-          "type": "string",
+        "cites": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
           "ref": "entity",
-          "description": "the citation to mark; pass its id"
-        },
-        "of": {
-          "type": "string",
-          "ref": "entity",
-          "description": "a record, meaning every citation it makes"
+          "description": "the citations you read, each by its id"
         }
       },
+      "required": ["cites"],
       "positional": [
-        "cite"
+        "cites..."
       ]
     },
     "land": {

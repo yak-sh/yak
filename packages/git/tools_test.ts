@@ -17,7 +17,7 @@ import { content, kernel, kernelDoc } from '@yaks/kernel'
 import { keyDoc, keyKeywords, keys } from '@yaks/key'
 import { machineDoc } from '@yaks/machine/vocab'
 import { loadVocab } from '@yaks/vocab'
-import { idKeywords } from '@yaks/id'
+import { idKeywords, short } from '@yaks/id'
 import { provenanceDoc } from '@yaks/provenance'
 import { gitDoc } from './comp.ts'
 import { landing, runs } from './tools.ts'
@@ -105,6 +105,8 @@ test('a citation nobody has checked is a warning naming the place it points', as
   let said = body(answer)
   assert(said.includes('src/db.ts:open'), said)
   assert(said.includes('never checked'), said)
+  // the id `verify` takes
+  assert(said.includes('citedoc1sy: '), said)
   assertEquals((answer[0].finding as Bundle)?.level, 'warn')
 })
 
@@ -178,26 +180,45 @@ test('a check with nothing to report still answers, and reports no fault', async
 })
 
 test('verify refuses an id that cites nothing, before it asks git anything', async () => {
-  let bundles = [doc('doc-1', 1)]
+  let bundles = [
+    doc('doc-1', 1),
+    doc('design-1', 9),
+    cite('doc-1', 'design-1'),
+  ]
+  // A record is not a way to name every citation it makes.
   await assertRejects(
     () =>
       Promise.resolve(
-        tools.cites_verify!(...asked({ cite: 'doc-1' }, bundles, '.')),
+        tools.cites_verify!(...asked({ cites: ['doc-1'] }, bundles, '.')),
       ),
     Error,
-    'not a citation',
+    'not a citation: doc-1',
   )
   await assertRejects(
     () => Promise.resolve(tools.cites_verify!(...asked({}, bundles, '.'))),
     Error,
-    'verify needs a citation',
+    'citations you read',
   )
+})
+
+test('verify marks the citations named, and no other the record makes', async () => {
+  let bundles = [
+    doc('doc-1', 1),
+    doc('design-1', 9),
+    doc('design-2', 10),
+    cite('doc-1', 'design-1'),
+    cite('doc-1', 'design-2'),
+  ]
+  let written = await tools.cites_verify!(
+    ...asked({ cites: ['cite-doc-1-design-2'] }, bundles),
+  )
+  assertEquals(written.map((b) => b.entity.eid), ['cite-doc-1-design-2'])
 })
 
 test('a graph citation verifies without a checkout', async () => {
   let bundles = [doc('doc-1', 1), doc('design-1', 9), cite('doc-1', 'design-1')]
   let [written] = await tools.cites_verify!(
-    ...asked({ cite: 'cite-doc-1-design-1' }, bundles),
+    ...asked({ cites: ['cite-doc-1-design-1'] }, bundles),
   )
   assertEquals(written.cites, {
     hash: content(vocab)(doc('design-1', 9)),
@@ -219,7 +240,8 @@ await held.apply([
   doc('design-1', 9),
   cite('doc-1', 'design-1'),
 ])
-await held.apply(await tools.cites_verify!(ofDoc, held))
+let [read] = asked({ cites: ['cite-doc-1-design-1'] }, [])
+await held.apply(await tools.cites_verify!(read, held))
 
 test('a citation verified in a graph reads as checked there', async () => {
   let said = body(await tools.cites_check!(ofDoc, held))
@@ -234,7 +256,9 @@ test('verify refuses a symbol whose file is missing', async () => {
   await assertRejects(
     () =>
       Promise.resolve(
-        tools.cites_verify!(...asked({ cite: 'cite-doc-1-sym-1' }, bundles)),
+        tools.cites_verify!(
+          ...asked({ cites: ['cite-doc-1-sym-1'] }, bundles),
+        ),
       ),
     Error,
     'has no file to check',
@@ -471,6 +495,8 @@ test('a landing reads only makers citing changed files in its repository', async
     let said = await landed(sha)
     assertEquals(askedMakers, [[[page], ['file']]])
     assert(said.includes('a.md ('), said)
+    let id = short(edgeEid(page, 'cites', code)).slice(1)
+    assert(said.includes(`- ${id}: a.md (`), said)
     assert(said.includes(`cites src/db.ts — moved by ${sha.slice(0, 7)}`), said)
     assert(
       said.includes(`cites src/db.ts:1-1 — moved by ${sha.slice(0, 7)}`),

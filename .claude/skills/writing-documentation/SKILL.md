@@ -189,12 +189,14 @@ it says why, and doesn't retell what the code already makes plain.
 - **Cite what you checked.** Whenever you write or audit a claim about what
   the product does, cite the code you read for it: a `cites` edge from the
   document to the file, its lines or the symbol (graph_apply `links`, relation
-  `cites`), then `yak cites verify --of=<document>` once the document is
-  landed, from the landed commit. A file of this repository is a row
-  `file{path, root}`: write the bundle and the graph answers its id, the root
-  being that of any file row of the repository. When a later landing changes
-  that code, `yak land` names the document in its answer, and whoever landed
-  updates it (packages/git/README.md, Citations).
+  `cites`). Once the document is landed, from the landed commit, run
+  `yak cites verify <citation>…` naming the citations whose code you read, and
+  no others: the mark says you read that one (`yak cites check <document>`
+  prints their ids). A file of this repository is a row `file{path, root}`:
+  write the bundle and the graph answers its id, the root being that of any
+  file row of the repository. When a later landing changes that code,
+  `yak land` names each citation it moved, and whoever landed reads it and
+  updates the document (packages/git/README.md, Citations).
 - **A README faces outward.** jsr publishes it to people outside this repo, so
   task ids, fleet data and the owner's name belong elsewhere. Judgment for
   agents working here goes in a skill that points at the README. A guide page

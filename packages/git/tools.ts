@@ -19,15 +19,16 @@
 // in a report, never a refused write. It enforces nothing, on purpose: a
 // document whose code moved is work somebody has to do, not a transaction to
 // reject. `cites verify` is the only thing that writes the `verified` mark,
-// which is what keeps the mark meaning "somebody looked" rather than
-// "somebody edited this".
+// and it takes citations by their own ids, never every one a record makes,
+// which is what keeps the mark meaning "somebody read this one" rather than
+// "somebody edited this" or "somebody read another".
 //
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import type { Runs } from '@yaks/graph/tools'
 import { and, eq, fields, list, or, present, want } from '@yaks/query'
-import { human, idsIn, parse, prefixOf } from '@yaks/id'
+import { human, idsIn, parse, prefixOf, short } from '@yaks/id'
 import { verify as entityVerify } from '@yaks/kernel'
 import { once } from '@yaks/fp'
 import type { Finding, Level } from '@yaks/tools'
@@ -105,6 +106,10 @@ let checkoutOf = async (
   let workspace = (await localFilesystem(graph)).entity.eid
   return { cwd: found.path, repository: repositoryEid(found.common, workspace) }
 }
+
+// The id `cites verify` takes for a citation: its handle without the `#`, which
+// a shell reads as the start of a comment.
+let handle = (cite: Bundle): string => short(cite.entity.eid).slice(1)
 
 // Where a citation points, in one phrase: the file and the place in it, or the
 // entity it names.
@@ -205,9 +210,9 @@ let movedBy = async (
     )
     if (!by.length) continue
     said.push(
-      `- ${maker(from, id)} cites ${where(to, file, id)} — moved by ${
-        by.join(', ')
-      }`,
+      `- ${handle(cite)}: ${maker(from, id)} cites ${
+        where(to, file, id)
+      } — moved by ${by.join(', ')}`,
     )
   }
   return said
@@ -277,8 +282,9 @@ export let landing =
       : []
     let stale = moved.length
       ? [
-        'These documents cite code this landing changed. Update each, land ' +
-        'it, then mark it checked with `yak cites verify --of=<id>`:',
+        'This landing changed code these citations point at. Read each ' +
+        'against its document, fix and land what is now wrong, then run ' +
+        '`yak cites verify <citation>…` naming only the citations you read:',
         ...moved,
       ]
       : []
@@ -334,7 +340,9 @@ export let runs = (host?: { report?: LandOps['report'] }): Runs => ({
         if (path) continue
         found.push({
           level: 'fail',
-          text: `${id(from)} cites ${str(edge?.to)} — cited entity is gone`,
+          text: `${handle(cite)}: ${id(from)} cites ${
+            str(edge?.to)
+          } — cited entity is gone`,
         })
         continue
       }
@@ -346,31 +354,25 @@ export let runs = (host?: { report?: LandOps['report'] }): Runs => ({
       let [level, why] = verdict(got)
       found.push({
         level,
-        text: `${id(from)} cites ${where(to, file, id)} — ${why}`,
+        text: `${handle(cite)}: ${id(from)} cites ${
+          where(to, file, id)
+        } — ${why}`,
       })
     }
     return checked(call.entity.eid, 'every citation still holds', found)
   },
 
   cites_verify: async (call, graph): Promise<Bundle[]> => {
-    let args = argsOf(call)
-    let cite = str(args.cite)
-    let of = str(args.of)
-    if (!cite && !of) {
-      throw new Refused(
-        'verify needs a citation, or an entity whose citations to verify',
-      )
+    let asked = [...new Set((argsOf(call).cites ?? []) as string[])]
+    if (!asked.length) {
+      throw new Refused('verify needs the ids of the citations you read')
     }
-    let asked = cite || of
-    let found = cite
-      ? (await graph.get([asked])).filter((b) => b[CITES])
-      : (await citations(graph))
-        .filter((b) => str(comp(b, 'edge')?.from) == asked)
-    if (!found.length) {
+    let found = (await graph.get(asked)).filter((b) => b[CITES])
+    let other = asked.filter((eid) => !found.some((b) => b.entity.eid == eid))
+    if (other.length) {
       throw new Refused(
-        cite
-          ? `${cite} is not a citation`
-          : `${of} makes no citations to verify`,
+        `not a citation: ${other.join(', ')}. Name each citation you read; ` +
+          "`cites check <record>` lists a record's with their ids",
       )
     }
     let at = await reach(graph, found)

@@ -217,8 +217,7 @@ the command runs in (an MCP caller names its checkout as `cwd`):
 yak cites check                  # every citation that moved or was never checked
 yak cites check D-295          # …only the ones that record makes
 yak cites check --path=src/db.ts # …only citations of one file, its lines or symbols
-yak cites verify <citation>      # checked and it holds: mark it, at this commit
-yak cites verify --of=D-295    # …every citation that record makes
+yak cites verify <citation>…     # read and it holds: mark each, at this commit
 ```
 
 `--path` names a file of the repository the command runs in, so the same path in
@@ -233,19 +232,21 @@ transaction to reject.
 
 A landing says which citations it moved. Once its commits are pushed, the `land`
 tool asks the same question of every citation of a file those commits changed,
-and its answer ends with each one a landed commit moved: the document that
-cites, the place, and the commits. The agent that changed the code reads it
-there and updates the document. Nothing is written for it, so `check` stays the
-one account of what is stale, and a failure reading the citations goes to the
-host's `report` without touching the landing.
+and its answer ends with each one a landed commit moved: the citation's id, the
+document that cites, the place, and the commits. The agent that changed the code
+reads it there and updates the document. Nothing is written for it, so `check`
+stays the one account of what is stale, and a failure reading the citations goes
+to the host's `report` without touching the landing.
 
-`verify` writes `verified{}` and, for a file of a repository, a place in one or
-a symbol, `revision{commit}` for the commit the checkout is on; it refuses a
-file of another repository than the checkout's. For another entity it records
-`cites.hash` from the cited content. The mark is written empty because `at`,
-`by` and `via` are the graph's to stamp. Verify a citation from the commit that
-landed: a revision on a branch a landing rebased reads the rebased copies of its
-own commits as later changes.
+`verify` takes citations by their own ids, the ones a landing and `check` print,
+and never a record meaning every citation it makes: a mark says somebody read
+that citation. It writes `verified{}` and, for a file of a repository, a place
+in one or a symbol, `revision{commit}` for the commit the checkout is on; it
+refuses a file of another repository than the checkout's. For another entity it
+records `cites.hash` from the cited content. The mark is written empty because
+`at`, `by` and `via` are the graph's to stamp. Verify a citation from the commit
+that landed: a revision on a branch a landing rebased reads the rebased copies
+of its own commits as later changes.
 
 Load the components beside the packages whose mechanisms and words they use:
 
