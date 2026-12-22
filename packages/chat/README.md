@@ -485,10 +485,10 @@ equal(reading({ reads: ['rooms/{room}'] }, 'rooms/42'), { room: '42' })
 | `@yaks/chat/voice`   | `voiceRooms`                                                       |
 | `@yaks/chat/events`  | `receive`                                                          |
 
-The root also holds the text helpers (`since`, `chain`, `linked`, `mentioned`,
-`reading`, `setting`, `showing`, `confined`, `within`) and the queue of direct
-messages waiting for a destination (`carryDirect`, `admitDirect`,
-`expireDirect`).
+The root also holds the text helpers (`since`, `chain`, `linked`, `mentionable`,
+`mentioned`, `reading`, `setting`, `showing`, `confined`, `within`) and the
+queue of direct messages waiting for a destination (`carryDirect`,
+`admitDirect`, `expireDirect`).
 
 ## Limits
 

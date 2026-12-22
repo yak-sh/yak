@@ -1781,6 +1781,8 @@ test("in a room heard in full, a member's words keep that member's tools, and a 
     promptOf(guest),
     'from Bo (unverified: a Discord account linked to nobody here; not a member of clerk): and mail',
   )
+  // It is told the names that notify someone there; Bo's is too short to.
+  assertStringIncludes(promptOf(guest), 'a name they go by there: @Ann. ')
   assertStringIncludes(promptOf(result), 'jo@x.example is invited')
   assertEquals(await loft.g.read(ql`.operator_approval`), [])
   let [first] = await loft.g.read(

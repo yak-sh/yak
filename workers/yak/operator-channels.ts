@@ -102,6 +102,7 @@ import {
   named,
   replying,
   type Speakers,
+  toMention,
 } from './operator-rooms.ts'
 import {
   framing,
@@ -678,7 +679,7 @@ export let hear = async (
       ])
       let text = BY[channel]
         ? fromWhom(who, BY[channel](request, id, about))
-        : await chatFraming(g, request, item, who)
+        : await chatFraming(env, g, request, item, who)
       return reached('intake_framing', text)
     }
     let [framing, open] = await Promise.all([
@@ -800,8 +801,10 @@ let joined = (...leads: (Lead | undefined)[]): Lead | undefined => {
 
 // How words heard on a chat platform are said before them: the platform,
 // the room and message they were said in, which chat_send answers them by,
-// and who wrote them ({@link speaker}, @yaks/chat `framing`).
+// who wrote them ({@link speaker}, @yaks/chat `framing`), and whom the
+// answer may mention (operator-rooms.ts `toMention`).
 let chatFraming = async (
+  env: Env,
   g: Store['g'],
   request: Request,
   item: Bundle,
@@ -814,9 +817,7 @@ let chatFraming = async (
   let [held] = room ? await g.get([room], ['chat_room']) : []
   let c = part<Comp | undefined>(held ?? undefined, 'chat_room')
   // Only a direct message is said where nobody else hears the answer.
-  let mentions = platform.mentions
-    ? 'To notify someone in your reply, write @Name. '
-    : ''
+  let mentions = await toMention(env, g, room)
   return cue({ group: m.addressed != 'direct', to: !!m.addressed }) + mentions +
     framing(platform, {
       name: who || (request.address ?? 'someone'),

@@ -713,6 +713,36 @@ export type Mentioner = (account: string) => string
 /** Someone a message may name: what they are called, and their account. */
 export type Named = { name: string; account: string }
 
+// The names a message may mention `people` by, keyed as they are matched: at
+// least three characters, a name two accounts share the first one's.
+let takes = (people: Named[]) => {
+  let names = new Map<string, Named>()
+  for (let { name: said, account } of people) {
+    let name = said.trim(), key = name.toLowerCase()
+    if (name.length >= 3 && !names.has(key)) names.set(key, { name, account })
+  }
+  return names
+}
+
+/**
+ * The `@Name`s {@link mentioned} takes for `people`, one account's together,
+ * for whoever writes the message to choose among; empty where it takes none.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let people = [
+ *   { name: 'matt_t', account: '7' },
+ *   { name: 'Ann', account: '8' },
+ *   { name: 'Matthew', account: '7' },
+ * ]
+ * assertEquals(mentionable(people), '@matt_t or @Matthew; @Ann')
+ * ```
+ */
+export let mentionable = (people: Named[]): string =>
+  [...Map.groupBy(takes(people).values(), (p) => p.account).values()]
+    .map((one) => one.map((p) => `@${p.name}`).join(' or '))
+    .join('; ')
+
 /**
  * A reply with its first `@Name` for each of `people` written as a mention
  * of their account (`form`). Names match whole words, any case, longest
@@ -732,13 +762,7 @@ export let mentioned = (
   people: Named[],
   form: Mentioner,
 ): string => {
-  let names = new Map<string, string>()
-  for (let p of people) {
-    let name = p.name.trim()
-    if (name.length >= 3 && !names.has(name.toLowerCase())) {
-      names.set(name.toLowerCase(), p.account)
-    }
-  }
+  let names = takes(people)
   if (!names.size || !text.includes('@')) return text
   let escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   let words = [...names.keys()].sort((a, b) => b.length - a.length)
@@ -753,7 +777,7 @@ export let mentioned = (
   return text.replace(find, (whole, ...match) => {
     let { name } = match.at(-1) as { name?: string }
     if (!name) return whole
-    let account = names.get(name.toLowerCase())
+    let account = names.get(name.toLowerCase())?.account
     if (!account || done.has(account)) return whole
     done.add(account)
     return form(account)

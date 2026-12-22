@@ -17,6 +17,7 @@ import {
   type Control,
   kept,
   linked,
+  mentionable,
   mentioned,
   messageEid,
   type Named,
@@ -792,7 +793,7 @@ export let peopleIn = async (
   let platform = PLATFORMS.get(String(comp(held ?? undefined, 'chat_room').via))
   if (!platform?.mentions) return []
   let heard = await g.read(
-    line`.chat_message.room=${room}&.order=-chat_message.at&.limit=${SAID}&*`,
+    line`.chat_message.room=${room}&.order=-chat_message.at&.limit=${SAID}&.fields=chat_message.author`,
   )
   let authors = [
     ...new Set(heard.flatMap((b) => {
@@ -805,17 +806,34 @@ export let peopleIn = async (
     return a.id ? [{ account: String(a.id), name: String(a.name ?? '') }] : []
   })
   let people = await linkedAll(env, platform, accounts.map((a) => a.account))
-  let dir = directoryOf(env.STORE)
-  let names = await Promise.all(
-    accounts.map(async (a) => {
-      let person = people.get(a.account)
-      return person ? (await dir.known(person))?.name : undefined
-    }),
-  )
-  return accounts.flatMap((a, i) => [
-    ...a.name ? [a] : [],
-    ...names[i] ? [{ account: a.account, name: String(names[i]) }] : [],
-  ])
+  let known = await directoryOf(env.STORE).persons([...people.values()])
+  return accounts.flatMap((a) => {
+    let name = known.get(people.get(a.account) ?? '')?.name
+    return [
+      ...a.name ? [a] : [],
+      ...name ? [{ account: a.account, name }] : [],
+    ]
+  })
+}
+
+/** What the Operator is told of notifying someone in room `room`: the names
+ * that do ({@link peopleIn}, @yaks/chat `mentionable`), since a person may go
+ * by another than the one they are called. Empty where no name would, and
+ * where they could not be read, the failure reported: the words still go. */
+export let toMention = async (
+  env: Env,
+  g: Store['g'],
+  room: string,
+): Promise<string> => {
+  try {
+    let names = mentionable(await peopleIn(env, g, room))
+    return names
+      ? `To notify someone there, write @Name, by a name they go by there: ${names}. `
+      : ''
+  } catch (error) {
+    caught(error, { request: 'chat names', room })
+    return ''
+  }
 }
 
 /** The Operator's `chat_send`: a message in a chat room it was addressed in
@@ -848,7 +866,8 @@ export let chatSend = (env: Env, store: Store, space = false): Tool => ({
       },
       text: {
         type: 'string',
-        description: 'What to say there. To notify someone, write @Name.',
+        description:
+          'What to say there. To notify someone, write @Name, by a name they go by there.',
       },
       to: {
         type: 'string',

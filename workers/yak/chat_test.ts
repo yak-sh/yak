@@ -47,7 +47,7 @@ import { chatCard } from '@yaks/platform/operator-settings-view'
 import { chatRows } from './connections.ts'
 import { personRows } from './side.ts'
 import { CHAT_LINKS, chatLinksOf } from '@yaks/platform/account-rows'
-import { chatRows as replyIn, peopleIn } from './operator-rooms.ts'
+import { chatRows as replyIn, peopleIn, toMention } from './operator-rooms.ts'
 import { operatorMemory } from './operator-testing.ts'
 import { builderOf, SPACE as SPACE_HEADER } from './build-door.ts'
 
@@ -774,6 +774,11 @@ test('a room reply resolves explicit mentions by Discord or linked name', async 
     body:
       '<@700>, it is live on yaks.app. Ember says thanks. <@800>, @Bob, hi.',
   })
+  // The Operator is told those names, one account's together.
+  assertStringIncludes(
+    await toMention(p.env, store.g, room),
+    '@mattp or @Matthew',
+  )
 })
 
 // What the Operator reads back of a room (chat.ts `recent`): by the bot that
