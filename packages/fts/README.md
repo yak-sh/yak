@@ -80,7 +80,10 @@ different entries still find the session. A common word (`what`, `the`) beside a
 distinctive one neither filters nor ranks: nearly every whole says it, and
 finding that out reads most of an index. Ranked, the wholes their own text finds
 come first, then those holding a part with any of the words, best part first.
-The entries themselves are a second read: `telnyx|voice .entry.session=S-12`.
+The entries themselves are a second read: `(telnyx|voice) .entry.session=S-12`.
+A caller that means only the whole's own text, as a search of titles does,
+selects it by another component it carries: asking for `.session` reads what was
+said.
 
 ## Substring indexes
 

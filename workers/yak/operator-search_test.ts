@@ -59,3 +59,9 @@ test('a person’s search of the Operator’s store finds their words and what n
     'Pruning the roses',
   ])
 })
+
+test('a person finds their own conversation by what was said in it', async () => {
+  let found = await seenBy(store, { person, member: true })
+    .read('.session (canary|secret)')
+  equal(found.map((b) => b.entity.eid), [root])
+})

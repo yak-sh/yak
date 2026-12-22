@@ -57,7 +57,7 @@ it. `search` / `yak search` answers one hit per session, its best matching
 entries under it (`hit.parts`, each labelled input, output or result; a tool
 result ranks at half). In a query, naming the whole reads its parts:
 `.session telnyx voice .limit=5`, `.near=T-1 .session .order=similar`. The
-matched entries are the second call: `telnyx|voice .entry.session=S-12` (`|`,
+matched entries are the second call: `(telnyx|voice) .entry.session=S-12` (`|`,
 since the words may sit in different entries), or `.near=T-1
 .entry.session=S-12`.
 A query that does not name `.session` finds only each row's own text.

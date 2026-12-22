@@ -29,7 +29,12 @@ type Terms = ReturnType<typeof matching>
 let work = parse(
   '(.task|.goal|.decision|.memory|.comment)&.fields=task,goal,decision,memory,comment,filed.assignee,doc.title,doc.body,created.by,prompt,notice,entry',
 )
-let conversations = parse('.session&.doc.title&.fields=doc.title')
+// Not `.session`, which would match words said in one too, hidden prompts
+// among them: what was said is searched as `messages`. These are the two
+// ways a conversation has an owner.
+let conversations = parse(
+  '(.operator_session|.spawned)&.doc.title&.fields=doc.title',
+)
 let messages = parse(
   line`.entry&.content&${sub(MESSAGES)}&${
     sub(MESSAGE_FIELDS)
