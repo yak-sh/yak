@@ -101,15 +101,17 @@ strings and console argument arrays are not sent. A failed sink uses the
 fallback, or console, without reporting itself recursively.
 
 `coalesce(sink)` is a sink wrapper with a 60-second window per app and fault,
-using the same `faultKey` and explicit `error.fault` as grouping. The first
-sample reaches the sink immediately with its stack and context. Repeats keep
-only the latest sample and accumulate hits; the timer sends that sample once
-with the repeat count and forgets the window. The next occurrence goes at once.
-One minute bounds a continuous flood to two deliveries per fault per minute
-while keeping first-failure notification immediate. Options accept a `window` in
-milliseconds and a `clock` with `now()` and `after(ms, run)` returning a cancel
-function. `flush()` ends current windows; `close()` also cancels timers and
-waits for deliveries. A forced process exit can lose unflushed repeats.
+using the same `faultKey` and explicit `error.fault` as grouping. A fault's
+warnings and errors have separate windows, since only an error opens a bug, so a
+warning never holds back the error after it. The first sample reaches the sink
+immediately with its stack and context. Repeats keep only the latest sample and
+accumulate hits; the timer sends that sample once with the repeat count and
+forgets the window. The next occurrence goes at once. One minute bounds a
+continuous flood to two deliveries per window per minute while keeping
+first-failure notification immediate. Options accept a `window` in milliseconds
+and a `clock` with `now()` and `after(ms, run)` returning a cancel function.
+`flush()` ends current windows; `close()` also cancels timers and waits for
+deliveries. A forced process exit can lose unflushed repeats.
 
 ```ts
 import { equal } from '@yaks/testing'
