@@ -10,6 +10,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { annotated, core } from '@yaks/mcp'
+import { stepOf } from '@yaks/tools/title'
 import { read } from '@yaks/yaml'
 import { WORDS } from './content.ts'
 import { UNDO } from './guide.ts'
@@ -169,5 +170,22 @@ test('annotated derives the four hints from the tool', () => {
       idempotentHint: true,
       openWorldHint: true,
     },
+  )
+})
+
+// A check run reads as what it did: a dry run says it checked, and only the
+// real merge says it merged. tools.yml keeps the check run's words under `by`
+// for `check`, and stepOf picks them by the argument's value (T-8792).
+test('a store_merge check run reads as checked, never as merged', () => {
+  let merge = TOOLS.find((t) => t.name == 'store_merge')!
+  let args = { from: 'give', into: 'website' }
+  let dry = stepOf(merge, { ...args, check: true }).done
+  let real = stepOf(merge, args).done
+  let unchecked = stepOf(merge, { ...args, check: false }).done
+  assert(dry.startsWith('Checked') && dry.includes('give'), dry)
+  assert(real.startsWith('Merged') && real.includes('give'), real)
+  assert(
+    unchecked.startsWith('Merged') && unchecked.includes('give'),
+    unchecked,
   )
 })

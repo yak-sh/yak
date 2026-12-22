@@ -1056,6 +1056,11 @@ store_merge:
     doing: 'Merging %{from} into %{into}…'
     done: 'Merged %{from} into %{into}'
     icon: edit
+    by:
+      check:
+        'true':
+          doing: 'Checking merging %{from} into %{into}…'
+          done: 'Checked merging %{from} into %{into}'
   description: >-
     Fold one app's rows and uploads into another app of the same space. from
     is the app they come from, by slug or by its eid from app_list's trash;
