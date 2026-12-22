@@ -519,6 +519,34 @@ test('a subscription refused by the server is reported, not applied', async () =
   c.wire.close()
 })
 
+// A refusal crossing an unsubscribe on the wire, as each line a page closed
+// meets on a socket refused for running older code, answers nobody.
+test('a refusal for a subscription already closed is let go; one naming none is reported', () => {
+  let p = pair()
+  let said: unknown[] = []
+  let w = wire({
+    url: 'http://late.test',
+    connect: () => p.client,
+    fetch: () => Promise.resolve(new Response()),
+    timer: () => {},
+    land: () => {},
+    report: (e) => said.push(e),
+  })
+  w.subscribe('.recipe', 'q')
+  p.server.emit('open')
+  p.client.emit('open')
+  w.unsubscribe('q')
+  let refuse = (id: string) =>
+    p.server.send(
+      JSON.stringify({ id, refused: { error: 'Outdated', message: 'old' } }),
+    )
+  refuse('q')
+  assertEquals(said, [])
+  refuse('')
+  assertEquals(said.map((e) => (e as Error).name), ['Outdated'])
+  w.close()
+})
+
 // A wire over sockets driven by hand, so its server can stay away, or take a
 // connection and never answer its query, and its machine can lose its
 // network, or keep one that reaches nothing (`cut`). Its server tells the

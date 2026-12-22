@@ -658,7 +658,11 @@ export let wire = (opts: WireOpts): Wire => {
         resume()
         return opts.land(frame)
       }
-      // A malformed or relay request may have no subscription id at all.
+      // One closed while its refusal was on the way, as a page's one-shot
+      // read or a socket refused for an outdated page is: nobody asked it
+      // any more, so nobody hears it. Only a refusal naming no subscription
+      // (a malformed or relay request) is the client's own failure.
+      if (frame.id) return
       let error = new Error(frame.refused.message)
       error.name = frame.refused.error
       opts.report(error)
