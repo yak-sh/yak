@@ -1199,6 +1199,18 @@ for (let hosted of [false, true]) {
     assertEquals((refused.refusal as Comp).code, 'limit')
     assert(String(said(refused)).includes('Connect your own key'))
     assertEquals([bought, theirs], [[], []])
+    await v.settled()
+    let [counted, ...more] = await appMeta(v.env).query(
+      '.tool_refusal.tool=model&*',
+    )
+    assertEquals(more, [])
+    assertEquals(
+      (counted.tool_refusal as Comp).space,
+      (await v.dir.space('ada'))!.eid,
+    )
+    assert(
+      String((counted.content as Comp).body).includes('astra is not a model'),
+    )
 
     let c = ctxOf(v.env, { person: ADA, role: 'owner' })
     let space = (await v.dir.space('ada'))!

@@ -10,7 +10,12 @@ import { derivedEid } from '@yaks/graph/identity'
 import { ModelError } from '@yaks/model'
 import { left, monthOf } from '@yaks/platform/meter'
 import { BudgetError } from '@yaks/platform/operator-wait'
-import { beyondPlan, tooManyCalls, unaffordable } from '@yaks/platform/standing'
+import {
+  beyondPlan,
+  planName,
+  tooManyCalls,
+  unaffordable,
+} from '@yaks/platform/standing'
 import {
   directoryOf,
   META_STORE,
@@ -21,6 +26,7 @@ import {
 import type { Space } from '@yaks/platform/directory-types'
 import type { Namespace } from '@yaks/durable-object/door'
 import { meta } from './speaks.ts'
+import { unpaid } from './refusals.ts'
 import { reached, valuesOnly } from '@yaks/workerd/hops'
 
 type Env = { STORE: Namespace }
@@ -299,8 +305,16 @@ export let reserved = async <T extends { dollars: number }>(
         reading = await spaceNow(env, space.eid)
         continue
       }
+      if (!plan) throw new BudgetError(no)
+      // Refused before any hold, so this row is the only record of it.
+      unpaid(env, {
+        call,
+        space: space.eid,
+        model: listed!.model,
+        plan: planName(reading.tier),
+      })
       // Funds don't change which models a plan pays for.
-      throw plan ? new PlanError('limit', no) : new BudgetError(no)
+      throw new PlanError('limit', plan)
     }
     try {
       let reservation = {

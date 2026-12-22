@@ -623,12 +623,20 @@ export let operatorSocketProviders: Config = supplied(
  * asks that machine for instead. */
 export let agents: {
   operator: { provider: string; model: string }[]
+  free: { provider: string; model: string }[]
   machine: Lends
 } = {
   operator: [
     { provider: 'openai', model: 'gpt-6.2-sol' },
     { provider: 'anthropic', model: 'claude-opus-5-6' },
     { provider: 'workers-ai', model: '@cf/zai-org/glm-5.3' },
+  ],
+  // What an app's chat asks in a space whose plan pays for cheaper models only
+  // (@yaks/platform/standing `beyondPlan`), in the order asked.
+  free: [
+    { provider: 'openai', model: 'gpt-6-luna' },
+    { provider: 'anthropic', model: 'claude-haiku-5-5' },
+    { provider: 'workers-ai', model: '@cf/zai-org/glm-5.3-flash' },
   ],
   // What an Operator asks its person's own machine for, where they chose it
   // (operator-machine.ts): a model for each provider a machine lends, by the

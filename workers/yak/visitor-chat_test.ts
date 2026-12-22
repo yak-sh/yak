@@ -2,12 +2,14 @@
 // requests a save and the store runs the command with the visitor's standing.
 import { mint } from '@yaks/graph'
 import { jsonFrames } from '@yaks/model/sse'
+import type { D1Like } from '@yaks/d1'
 import { choosing } from '@yaks/platform/operator-model'
 import { COOKIE, seal } from '@yaks/platform/token'
 import { equal, ok, test } from '@yaks/testing'
 import type { Chat } from '@yaks/ux/conversation'
+import { d1 } from '../../packages/d1/testing.ts'
 import * as apps from './apps.ts'
-import { vale } from './models-probe.ts'
+import { ADA, vale } from './models-probe.ts'
 import { as as signedIn, visit } from './serving-probe.ts'
 
 let component = (floor?: string) => ({
@@ -142,4 +144,69 @@ test('embedded Operator chat saves and shares only as the visitor and charges th
   equal(v.asked.length, 4)
   await set('off')
   equal((await chat(signed, ask)).status, 403)
+})
+
+test('a free space’s app chat asks a model its plan pays for', async () => {
+  let asked: string[] = []
+  let v = await vale(() => ({}), {
+    access: 'open',
+    env: {
+      VAULT: d1() as unknown as D1Like,
+      VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(9))),
+      OPENAI_API_KEY: 'images-key',
+      OPENAI_MODELS_KEY: 'models-key',
+      MODEL_FETCH: async (input, init) => {
+        let req = new Request(input, init)
+        if (req.method == 'GET') {
+          return req.url.endsWith('/v1/models')
+            ? Response.json({ data: [{ id: 'gpt-6-luna' }] })
+            : new Response('1,050,000 context window')
+        }
+        let { model } = await req.json()
+        // A token count goes out before the reply it sizes.
+        if (req.url.endsWith('/v1/responses')) asked.push(model)
+        return new Response(
+          [{
+            type: 'response.output_item.done',
+            item: {
+              type: 'message',
+              content: [{ type: 'output_text', text: 'aye' }],
+            },
+          }, {
+            type: 'response.completed',
+            response: {
+              id: 'r-1',
+              model,
+              status: 'completed',
+              usage: {
+                input_tokens: 100,
+                output_tokens: 10,
+                input_tokens_details: { cache_write_tokens: 0 },
+              },
+            },
+          }].map((event) => 'data: ' + JSON.stringify(event) + '\n\n')
+            .join(''),
+          { headers: { 'content-type': 'text/event-stream' } },
+        )
+      },
+    },
+  })
+  await v.dir.stamp({
+    entities: [{ entity: { eid: v.app.eid }, app: { chat: 'signed-in' } }],
+  })
+  let cookie = await signedIn(ADA)
+  let chat = (input?: object) =>
+    apps.fetch(
+      visit('/vale/api/operator/chat', {
+        headers: { cookie, 'content-type': 'application/json' },
+        ...input ? { method: 'POST', body: JSON.stringify(input) } : {},
+      }),
+      v.env,
+    )
+  equal((await chat({ say: 'Hello' })).status, 202)
+  await v.settled()
+  let said = await (await chat()).json() as Chat
+  equal(said.error, undefined)
+  equal(said.lines.map((l) => l.text), ['Hello', 'aye'])
+  equal(asked, ['gpt-6-luna'])
 })

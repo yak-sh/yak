@@ -110,7 +110,8 @@ provider, a member's turn goes on that key through the app's egress: its
 reservation is marked `own`, which keeps the receipt and neither checks nor
 spends the space's budget. Every other turn is on the platform's key and budget,
 and on the free plan asks only the cheaper models (@yaks/platform/plans
-`FREE_OUTPUT`).
+`FREE_OUTPUT`). Each turn refused for that is a `tool_refusal{tool: 'model'}`
+row in the platform store.
 
 The kernel deploys once; `yak-sandbox` names a stable sandbox toolchain image by
 registry reference. The live Worker's assets carry the CLI workspace, compressed

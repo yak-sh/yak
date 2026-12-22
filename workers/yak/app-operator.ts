@@ -345,16 +345,32 @@ export let chat: Answer = async (asked) => {
     stream: (session, thread, agent) =>
       visitorStream(door, session, thread, agent, req.signal),
     model: async () => {
-      let [{ BASE, namedBy }, { heldBases }, { agents, serving }, { ready }] =
-        await Promise.all([
-          import('@yaks/platform/operator-model'),
-          import('./operator-persona.ts'),
-          import('./config.ts'),
-          import('./providers.ts'),
-        ])
+      let [
+        { BASE, namedBy },
+        { heldBases },
+        { agents, serving },
+        { ready },
+        { beyondPlan },
+        { paid },
+        { listPrice },
+      ] = await Promise.all([
+        import('@yaks/platform/operator-model'),
+        import('./operator-persona.ts'),
+        import('./config.ts'),
+        import('./providers.ts'),
+        import('@yaks/platform/standing'),
+        import('@yaks/platform/plans'),
+        import('@yaks/model'),
+      ])
       let base = await namedBy(heldBases(env), BASE)
-      return [...base ? [base] : [], ...agents.operator].find(({ provider }) =>
-        ready(env, provider, serving)
+      // The chat asks on yaks.app's key, so it asks a model the space's plan
+      // pays for rather than be refused one.
+      return [
+        ...base ? [base] : [],
+        ...paid(space.tier) ? agents.operator : agents.free,
+      ].find(({ provider, model }) =>
+        ready(env, provider, serving) &&
+        !beyondPlan(space, model, listPrice(model)?.output ?? 0)
       )
     },
   })

@@ -16,7 +16,7 @@ import type { Inference } from '@yaks/model'
 import { type Env as ExecutorEnv, run, submit } from '../model/worker.ts'
 import { plugins } from '../model/config.ts'
 import { hosting, RELEASE } from './inference.ts'
-let ADA = 'a0000000-0000-4000-8000-0000000000ad'
+export let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let MONTH = 0.2
 
 export type Asked = {

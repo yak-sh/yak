@@ -155,26 +155,58 @@ export let occurrence = (
   },
 })
 
-/** What hears a boundary's refusals: each one but an app's own error written to the platform
- * store behind the answer, never holding it up or failing it. `where` is
- * asked of each call as it is heard, since a call admits its space as it
- * runs. */
+type Kernel = Pick<Env, 'STORE' | 'META' | 'CLOCK' | 'CF_VERSION_METADATA'>
+
+let stamped = (env: Kernel) =>
+  new Date(env.CLOCK?.now() ?? Date.now()).toISOString()
+
+// Written behind the answer, never holding it up or failing it.
+let keep = (env: Kernel, tool: string, row: () => Row | Promise<Row>) =>
+  background(
+    (async () => {
+      await meta(env).apply([await row()], KERNEL)
+    })().catch((e) => caught(e, { request: 'tool refusal', tool })),
+  )
+
+/** What hears a boundary's refusals: each one but an app's own error written to
+ * the platform store. `where` is asked of each call as it is heard, since a call
+ * admits its space as it runs. */
 export let hearing = (
-  env: Pick<Env, 'STORE' | 'META' | 'CLOCK' | 'CF_VERSION_METADATA'>,
+  env: Kernel,
   where: (call: Bundle) => Where | Promise<Where> = () => ({}),
 ): Refused =>
 (refusal, call, tool) => {
   if (refusal.code == 'app') return
-  let now = new Date(env.CLOCK?.now() ?? Date.now()).toISOString()
-  background(
-    (async () => {
-      let row = occurrence(refusal, call, tool, {
-        release: env.CF_VERSION_METADATA?.id,
-        ...await where(call),
-      }, now)
-      await meta(env).apply([row], KERNEL)
-    })().catch((e) => caught(e, { request: 'tool refusal', tool: tool ?? '' })),
+  let now = stamped(env)
+  keep(env, tool ?? '', async () =>
+    occurrence(refusal, call, tool, {
+      release: env.CF_VERSION_METADATA?.id,
+      ...await where(call),
+    }, now))
+}
+
+/** A model call refused because the space's plan doesn't pay for the model
+ * (model-spend.ts), kept as the tool `model`'s refusal:
+ * `.tool_refusal.tool=model`. Its cause names the model, which is the
+ * catalogue's word and no value a caller sent. */
+export let unpaid = (
+  env: Kernel,
+  { call, space, model, plan }: {
+    call: string
+    space: string
+    model: string
+    plan: string
+  },
+) => {
+  let said = `${model} is not a model ${plan} pays for`
+  let row = occurrence(
+    { code: 'limit', said },
+    { entity: { eid: call } },
+    'model',
+    { space, release: env.CF_VERSION_METADATA?.id },
+    stamped(env),
   )
+  keep(env, 'model', () => ({ ...row, content: { body: said } }))
 }
 
 type Row = Bundle & {

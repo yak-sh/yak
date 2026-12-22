@@ -1836,7 +1836,7 @@
     },
     "tool_refusal": {
       "$id": "urn:uuid:e5e68c2c-1a2a-4442-b3f6-028f5f44a8ca",
-      "description": "one time a yaks.app tool refused a call, worn with the call's `refusal{code}` and its cause as `content{body}`: the words of the refusal with the values in them taken out. It keeps no arguments. Never a bug: refusals reach Shep in an hourly `refusal_report`, and one counted in a delivered report is deleted 30 days after it was refused",
+      "description": "one time a yaks.app tool refused a call, or a space's plan refused a model (tool `model`), worn with the call's `refusal{code}` and its cause as `content{body}`: the words of the refusal with the values in them taken out. It keeps no arguments. Never a bug: refusals reach Shep in an hourly `refusal_report`, and one counted in a delivered report is deleted 30 days after it was refused",
       "with": {
         "refusal": true,
         "content": true

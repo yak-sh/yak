@@ -51,8 +51,9 @@ Chat offers creation tools for new rows only. It skips identity-derived kinds
 and honors `tools: false`. Visitors get no access to the Operator’s private
 conversations, space management or app worker commands. Chat uses the space’s
 [model budget and visitor limits](./models.md#who-may-call-a-model) even if the
-app keeps direct model access closed. A turn with tools can use several model
-calls.
+app keeps direct model access closed. On the Free plan it answers on a
+[model that plan pays for](./models.md#which-text-models-the-free-plan-pays-for),
+such as `gpt-6-luna`. A turn with tools can use several model calls.
 
 ## Kit component
 
