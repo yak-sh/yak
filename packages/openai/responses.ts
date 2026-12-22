@@ -25,6 +25,7 @@ import {
   type ToolCall,
   UNANCHORED,
   type Usage,
+  withheld,
 } from '@yaks/model'
 import type { Credential } from './credential.ts'
 import { openaiDoc, responseAnchor } from './vocab.ts'
@@ -274,7 +275,9 @@ export let body = (
 ): ResponseRequest => {
   let tools = [
     ...req.tools.map((t) => ({ type: 'function', strict: false, ...t })),
-    ...images ? [{ ...images.tool, type: 'image_generation' }] : [],
+    ...images && !withheld(req.withholds, ['image'])
+      ? [{ ...images.tool, type: 'image_generation' }]
+      : [],
     ...web && req.web !== false ? [searching(req.sites)] : [],
   ].sort(toolOrder)
   let inline = req.cachePrefix?.tools && req.instructions &&

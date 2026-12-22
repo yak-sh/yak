@@ -23,6 +23,7 @@ import {
   modelResults,
   offers,
   type Price,
+  type Withholds,
 } from '@yaks/model'
 import { records } from '@yaks/secrets'
 
@@ -468,6 +469,10 @@ let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
     // to wait for: an unresolved selection must reach the runner's refusal.
     answers: () => Promise.resolve(true),
     tools: [],
+    withholds: async (session) => {
+      let [row] = await at.graph.get([session], ['withholds'])
+      return row?.withholds as Withholds | undefined
+    },
     contextItems: modelInputs(at),
     toolSnapshot: async (_, session) => {
       let [row] = await at.graph.get([session], ['session_access'])

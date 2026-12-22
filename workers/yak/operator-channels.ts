@@ -1,3 +1,4 @@
+import type { Withholds } from '@yaks/model'
 import { intakeProgress } from '@yaks/platform/operator-replies'
 import { answerTextEid } from './text-whole.ts'
 import type { ReplyReference } from '@yaks/platform/entry-actions'
@@ -378,6 +379,8 @@ export let receive = async (
     // Words that may be someone else's, as a wake's set in a steered turn
     // (operator-schedules.ts): they steer the turn they start.
     heard?: boolean
+    // The outputs whoever asked for the work withholds, kept on the request.
+    withholds?: Withholds
   } = {},
 ) => {
   let id = options.id ?? crypto.randomUUID()
@@ -413,6 +416,7 @@ export let receive = async (
           }
           : {},
         ...options.heard ? { heard: {} } : {},
+        ...options.withholds ? { withholds: options.withholds } : {},
         ...options.first
           ? { $was: { operator_request: { channel: null } } }
           : {},
@@ -1143,6 +1147,7 @@ export type Ask = {
   space: string
   person: string
   administrative?: boolean
+  withholds?: Withholds
 }
 
 /**
@@ -1170,6 +1175,7 @@ export let fire = async (
     {
       id: derivedEid(`operator-fired|${row.entity.eid}|${occurrence}`),
       heard: !!row.heard,
+      withholds: row.withholds as Withholds | undefined,
     },
   )
 }
@@ -2237,7 +2243,11 @@ export let handleChannels = (
         let starting = Date.now()
         let { value: given, stages } = await timed(() =>
           operator.ask(
-            { person: request.person, administrative: access.administrative },
+            {
+              person: request.person,
+              administrative: access.administrative,
+              withholds: row.withholds as Withholds | undefined,
+            },
             space,
             {
               say: body,

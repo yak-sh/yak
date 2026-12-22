@@ -8,6 +8,7 @@ import type { Actor, Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import type { Host } from '@yaks/host'
 import { sha256 } from '@yaks/graph/sha256'
+import { withheld, type Withholds } from '@yaks/model'
 import { signed } from '@yaks/graph/provenance'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
@@ -18,7 +19,7 @@ import type { Vocab } from '@yaks/vocab'
 import { held } from '@yaks/key'
 import { clock, type Options, reconcile } from './build.ts'
 import { BUILD_OF, buildOf } from './key.ts'
-import { type Desk, modelTool } from './model.ts'
+import { type Desk, modelTool, modelToolEid } from './model.ts'
 import { agentTool, stepRuns } from './agent.ts'
 import { type Supply, supply } from './supply.ts'
 import { choose } from './choice.ts'
@@ -47,6 +48,19 @@ export type Ask = {
   as?: string
 }
 
+// What the model a builder asks is known to make: as its row says, else as
+// the host says of the name.
+let makes = async (
+  graph: Graph,
+  model: unknown,
+  outputs: Record<string, readonly string[]> = {},
+): Promise<readonly string[] | undefined> => {
+  let [row] = model ? await graph.get([str(model)], ['model']) : []
+  let said = row?.model as Comp | undefined
+  return said?.modalities as string[] | undefined ??
+    outputs[str(said?.name ?? model)]
+}
+
 /** Reconcile one builder now, writing as `actor`, and answer the builds it
  * planned. A builder that is missing or archived, or a name in `only` that no
  * binding holds, is refused. */
@@ -55,7 +69,9 @@ export let build = async (
   vocab: Vocab,
   ask: Ask,
   actor: Actor | null,
-  options: Omit<Options, 'vocab'> = {},
+  options: Omit<Options, 'vocab'> & {
+    modelOutputs?: Record<string, readonly string[]>
+  } = {},
 ): Promise<string[]> => {
   let at = await graph.address([ask.builder, ...ask.only ?? []])
   let eid = (id: string) => at.get(id) ?? id
@@ -77,6 +93,13 @@ export let build = async (
     ...ask.provider ? { provider: ask.provider } : {},
     ...ask.model ? { model: ask.model } : {},
   }
+  let why = options.withholds &&
+    (definition.builder as Comp).to == modelToolEid() &&
+    withheld(
+      options.withholds,
+      await makes(graph, using.model, options.modelOutputs),
+    )
+  if (why) throw new CallError('withheld', why)
   let sending = {
     ...sent,
     ...ask.input == null ? {} : {
@@ -149,6 +172,8 @@ export let runs = (
   options: Omit<Options, 'vocab'> & {
     desk?: Desk
     modelSelectors?: readonly string[]
+    /** what the models a host names make, before a row says */
+    modelOutputs?: Record<string, readonly string[]>
   } = {},
 ): Runs => ({
   builder_model: modelTool(options.desk).run,
@@ -166,7 +191,7 @@ export let runs = (
       host.vocab,
       argsOf(call) as Supply,
       who(call),
-      options,
+      { ...options, withholds: call.withholds as Withholds | undefined },
     )
     return [said(call, output)]
   },
@@ -188,7 +213,11 @@ export let runs = (
       let { model } = await resolveReferences(modelReference, ask, graph)
       ask = { ...ask, model: String(model) }
     }
-    let builds = await build(graph, host.vocab, ask, who(call), options)
+    let withholds = call.withholds as Withholds | undefined
+    let builds = await build(graph, host.vocab, ask, who(call), {
+      ...options,
+      withholds,
+    })
     return [said(
       call,
       builds.length

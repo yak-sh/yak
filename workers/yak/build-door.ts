@@ -13,6 +13,7 @@ import {
 } from '@yaks/platform/door'
 import { apart } from '@yaks/workerd/hops'
 import { background, caught } from '@yaks/workerd/defects'
+import type { Withholds } from '@yaks/model'
 import type { Space } from '@yaks/platform/directory-types'
 import { type Settings, worn } from './operator-settings.ts'
 import type { Env } from './env.ts'
@@ -39,20 +40,31 @@ export type Held = {
    * outside agent through the connector or the CLI, M-31958): what it says is
    * recorded as its own, never as theirs */
   actor?: string
+  /** the outputs that agent may have no model make (session.ts `Who`) */
+  withholds?: Withholds
   // What the space's Operator is called, and where a conversation opens by
   // its id, for a page watching it.
   called?: string
   opens?: string
 }
 
+/** The header the kernel says what the asking agent withholds in. */
+export let WITHHOLDS = 'x-yak-withholds'
+
 /** The agent the kernel says asks for `person` (`operatorDoor`), as a
  * {@link Held} carries it: none where the person asks with their own hand. */
 export let askedBy = (
   headers: Headers,
   person: string,
-): Pick<Held, 'actor'> => {
+): Pick<Held, 'actor' | 'withholds'> => {
   let actor = headers.get('x-yak-actor')
-  return actor && actor != person ? { actor } : {}
+  let withholds = headers.get(WITHHOLDS)
+  return {
+    ...actor && actor != person ? { actor } : {},
+    ...withholds
+      ? { withholds: JSON.parse(decodeURIComponent(withholds)) }
+      : {},
+  }
 }
 
 /** Whether a socket's attachment is one its Operator store's @yaks/api door
@@ -106,6 +118,9 @@ export let seated = (space: Space, who: Who): Record<string, string> => ({
   // A header holds Latin-1 alone, and a title or a name may not.
   [SEAT]: encodeURIComponent(JSON.stringify(space)),
   ...who.contentApp ? { [CONTENT_APP]: who.contentApp } : {},
+  ...who.withholds
+    ? { [WITHHOLDS]: encodeURIComponent(JSON.stringify(who.withholds)) }
+    : {},
   ...vouched(who),
 })
 

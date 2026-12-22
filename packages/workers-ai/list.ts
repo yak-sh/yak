@@ -1,6 +1,7 @@
 // Workers AI's binding listing and published model page, never a code catalogue.
 import { type Listed, ModelError, type Price } from '@yaks/model'
 import { type Clock, type Scope, sharing, system } from '@yaks/fp'
+import { music } from './audio.ts'
 import { pageReads } from './reads.ts'
 
 export type Listing = {
@@ -138,6 +139,11 @@ let readInfo = async (
   let context = body.match(/Context Window[^\n]*?([\d,]+) tokens/i)
   let price = pagePrice(body, name)
   let speechPerThousand = speechPrice(body)
+  let makes = music(name) || /^Text[- ]to[- ]Speech\s*•/im.test(body)
+    ? 'audio'
+    : /^Text[- ]to[- ]Image\s*•/im.test(body)
+    ? 'image'
+    : undefined
   let imageClassificationPerRequest = name == resnet
     ? imageClassificationPrice(body)
     : undefined
@@ -147,6 +153,7 @@ let readInfo = async (
       name,
       ...context ? { context: Number(context[1].replaceAll(',', '')) } : {},
       ...price ? { price } : {},
+      ...makes ? { modalities: [makes] } : {},
       ...speechPerThousand != null ? { speechPerThousand } : {},
       ...imageClassificationPerRequest != null
         ? { imageClassificationPerRequest }

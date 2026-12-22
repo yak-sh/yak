@@ -203,6 +203,7 @@ export let asCaller = (ctx: Ctx, role: Who['role']): Who => ({
   role,
   ...(ctx.who?.actor ? { actor: ctx.who.actor } : {}),
   ...(ctx.who?.agent ? { agent: ctx.who.agent } : {}),
+  ...(ctx.who?.withholds ? { withholds: ctx.who.withholds } : {}),
   ...(ctx.who?.instrument ? { via: ctx.who.instrument } : {}),
 })
 

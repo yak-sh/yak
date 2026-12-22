@@ -723,6 +723,34 @@
         "machine"
       ]
     },
+    "withholds": {
+      "$id": "urn:uuid:e1655584-b172-4089-88c3-71a4e7106956",
+      "component": true,
+      "type": "object",
+      "journal": false,
+      "description": "on a call or a session: the outputs whoever asked for it may start no model for, kept by the work it starts",
+      "properties": {
+        "outputs": {
+          "$id": "urn:uuid:7cfc6b76-15fb-442f-a4fa-2bb6e8e73569",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "text",
+              "image",
+              "audio",
+              "video"
+            ]
+          },
+          "description": "the kinds of output withheld"
+        },
+        "why": {
+          "$id": "urn:uuid:083f834e-dd23-4869-b139-6689731e774e",
+          "type": "string",
+          "description": "what a refusal says: why, and where the person can do it instead"
+        }
+      }
+    },
     "inference": {
       "$id": "urn:uuid:bd15c54c-a2af-4d6f-b1f3-e7c4c7e43dda",
       "component": true,

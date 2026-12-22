@@ -1607,6 +1607,11 @@ that space's apps, files and rows. A renewed space scope applies to each tool
 call. Model requests charge the space's shared dollar budget as they answer;
 there is no round limit.
 
+An agent's client may withhold kinds of model output (@yaks/platform/agents
+`withholdsOf`): Claude's connector starts no image, video or audio model. The
+limit is kept on the conversation as `operator_session.withholds`, and on the
+helpers, wakes, notes and handoffs it leaves behind.
+
 The result includes `task`, `session`, `text`, `status`, `model` and `cost` in
 USD. After 25 seconds of work, a call returns its progress while the task keeps
 running. A settled call returns its answer; otherwise use `operator_read` for

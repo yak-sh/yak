@@ -9,13 +9,14 @@ import { guard } from '@yaks/graph/guard'
 import { resolve } from '@yaks/graph/identity'
 import { after, each, isPromise } from '@yaks/fp'
 import { and, eq, list } from '@yaks/query'
+import type { Withholds } from '@yaks/model'
 import { Unknown, type Vocab } from '@yaks/vocab'
 import { step, steps } from './steps.ts'
 import { type Options, reconcile } from './build.ts'
 
 /** What an input write's reconciliation answers in place, and who hears an
  * in-place answer that threw (./code.ts). */
-export type Here = Pick<Options, 'tools' | 'report'>
+export type Here = Pick<Options, 'tools' | 'report' | 'withholds'>
 
 // How many steps one write's in-place answers may chain. A loop of steps
 // that keep changing each other's inputs stops here, and is reported.
@@ -111,9 +112,21 @@ let apply = (
       )
     )
     if (!builders.length) return []
+    // What a build's answer or a supplied output sets off keeps what whoever
+    // asked for that build withholds.
+    let calls = [
+      ...new Set(
+        bundles.flatMap((b) => (b.built as Comp | undefined)?.call ?? []),
+      ),
+    ].map(String)
+    let withholds = [
+      ...bundles,
+      ...calls.length ? yield* step(tx.get(calls)) : [],
+    ].find((b) => b.call && b.withholds)?.withholds as Withholds | undefined
+    let ask = withholds ? { ...here, withholds } : here
     let writes: Bundle[] = []
     for (let builder of builders) {
-      writes.push(...(yield* step(reconciled(tx, builder, vocab, here))).writes)
+      writes.push(...(yield* step(reconciled(tx, builder, vocab, ask))).writes)
     }
     if (!writes.length) return []
     let made = resolve(writes, vocab, {}, () => crypto.randomUUID())

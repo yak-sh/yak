@@ -98,6 +98,8 @@ import {
   type Price,
   type Request as Step,
   windows,
+  withheld as withheldFrom,
+  type Withholds,
 } from '@yaks/model'
 import { forwarding } from '@yaks/model/step'
 import { overloaded } from '@yaks/durable-object/resets'
@@ -1711,6 +1713,7 @@ type Working = {
   record_app?: string
   content_app?: string
   proposal_review?: string
+  withholds?: Withholds
   conversation?: boolean
   // The number the links its privileged acts wait on are texted to
   // (operator-channels.ts `confirmOf`).
@@ -3490,7 +3493,12 @@ export let operating = (
     // The tools this turn holds, once they are listed: a subscription to a
     // reading tool finds it there by name.
     let listed: Tool[] = []
-    let kept = (tools: Tool[]) => (listed = tools)
+    // What the newest words' sender withholds leaves with its reason.
+    let kept = (tools: Tool[]) => (listed = holding(
+      tools,
+      (t) => !!t.withheld || !withheldFrom(work?.withholds, t.makes),
+      () => work!.withholds!.why,
+    ))
     let hold = (name: string) =>
       listed.find((t) => t.name == name && !t.withheld)
     // How the words this turn answers came, which with what it read since
@@ -4149,6 +4157,8 @@ export let operating = (
           },
         }
       }
+      // A helper an outside agent starts keeps what that agent withholds.
+      if (args.withholds) o = { ...o, withholds: args.withholds as Withholds }
       if (!args.topic) return { operator_session: o }
       let ctx = await (await working(env, store, parent, options.directory))
         .ctx
@@ -4188,6 +4198,7 @@ export let operating = (
               work.held.record_app,
               work.held.content_app,
               work.held.proposal_review,
+              work.held.withholds,
             ])
           },
         ),
@@ -4346,6 +4357,7 @@ export let operating = (
   fx.handle(stepwise(running(g, {
     ...runner,
     selectUsing,
+    withholds: async (session) => (await workFor(session)).held.withholds,
     resolveModel: async (using, row, prior) => {
       let selected = await family(using, row, prior)
       if (!selected) return runner.resolveModel!(using, row)
@@ -4462,6 +4474,7 @@ export let operating = (
         confirm: came.confirm ?? null,
         ...o.signup ? { signup: o.signup } : {},
         administrative: held.administrative ?? null,
+        withholds: (came == was ? was.withholds : held.withholds) ?? null,
         ...conversation ? { conversation } : {},
         ...o.recordApp ? { record_app: o.recordApp } : {},
         ...o.contentApp ? { content_app: o.contentApp } : {},
@@ -5190,6 +5203,11 @@ export let operating = (
         if (asked.model && selected.model != asked.model) {
           throw await unknown(asked.model, selected.provider)
         }
+        let why = asked.model && held.withholds && withheldFrom(
+          held.withholds,
+          (await listed(selected.model, selected.provider))?.modalities,
+        )
+        if (why) throw refuse('withheld', why)
         let files = await attached(
           store,
           held,
@@ -5242,7 +5260,8 @@ export let operating = (
         let parent = await rootAt(store, space.eid, held.person)
         if (!await conversed(store, parent)) {
           await started(parent, held.person, space)
-          await g.apply([await carrying(parent, held, space, {}, true)], {
+          let theirs = { ...held, withholds: undefined }
+          await g.apply([await carrying(parent, theirs, space, {}, true)], {
             trusted: true,
           })
         }
@@ -5465,7 +5484,7 @@ export type Asking = {
   // `Request.effort`); its provider's default where absent.
   effort?: string
 }
-type Asker = Pick<Held, 'person' | 'administrative' | 'actor'>
+type Asker = Pick<Held, 'person' | 'administrative' | 'actor' | 'withholds'>
 export type Operator = {
   store: Store
   /** Prepare the held context of a person's existing conversation. */

@@ -107,12 +107,14 @@ let receiver = operating(
 handleChannels(operator, env)
 handleChannels(receiver, env)
 let from = (await dir.at(home))!
-let ask = (say: string) => operator.ask({ person }, from, { say })
+let withholds = { outputs: ['image' as const], why: 'Draw it on yaks.app.' }
+let ask = (say: string, held = {}) =>
+  operator.ask({ person, ...held }, from, { say })
 
 await ask('Hand off to another person.')
 await drain(source)
 let callsBefore = sent.length
-await ask('Hand off to my other space.')
+await ask('Hand off to my other space.', { withholds })
 await drain(source)
 let titleBefore = (await dir.at(away))!.title
 let [waiting] = await source.g.get([sent[0].id])
@@ -123,7 +125,9 @@ await ask('Follow up on the handoff.')
 await drain(source)
 await drain(target)
 await drain(source)
-let requests = await target.g.read(line`.operator_request.channel=${HANDOFF}`)
+let requests = await target.g.read(
+  line`.operator_request.channel=${HANDOFF} ?withholds`,
+)
 let sourceRoot = await rootAt(source, home, person)
 let targetRoot = await rootAt(target, away, person)
 let messages = async (store: typeof source, session: string) =>
@@ -145,6 +149,12 @@ test('a handoff uses the person’s own seat and reports back after the receivin
   assertEquals(sent.length, 2)
   assertEquals(sent[0].person, person)
   assertEquals(waiting.completed, undefined)
+  // What the asker withholds goes with the work, and only that work.
+  assertEquals(sent.map((s) => s.withholds), [withholds, undefined])
+  assertEquals(
+    requests.filter((row) => row.withholds).map((row) => row.withholds),
+    [withholds],
+  )
   assertMatch(JSON.stringify(listed.items), /replied/)
   assertEquals(
     new Set(

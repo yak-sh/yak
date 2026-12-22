@@ -27,6 +27,7 @@ import { directoryOf } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Env } from './env.ts'
 import { ownerOf } from '@yaks/platform/operator-access'
+import { withholdsIn } from '@yaks/platform/operator-root'
 import { receive, THREAD } from './operator-channels.ts'
 import { handOff } from './operator-handoff.ts'
 import { threadsOf } from './operator-threads.ts'
@@ -54,6 +55,7 @@ let toOwn = async (
   if (await noteToRoot(store.g, context.session, session, id, say)) {
     return { session, status: 'sent' }
   }
+  let { withholds } = await withholdsIn(store.g, context.session)
   await take(
     store.g,
     {
@@ -69,7 +71,11 @@ let toOwn = async (
           `From your session ${context.session}, working for the same person. Take it up as part of your work here; your answer goes back to it only if you send one with session_send.\n\n`,
       },
     },
-    [{ entity: { eid: session }, completed: null }],
+    [{
+      entity: { eid: session },
+      completed: null,
+      ...withholds ? { operator_session: { withholds } } : {},
+    }],
     { trusted: true },
   )
   return { session, status: 'sent' }
@@ -108,7 +114,10 @@ let toThread = async (
       ...role ? { role } : {},
     },
     say,
-    { id: derivedEid(`session-send|${context.call.entity.eid}`) },
+    {
+      id: derivedEid(`session-send|${context.call.entity.eid}`),
+      ...await withholdsIn(store.g, context.session),
+    },
   )
   return { session: to.session, status: 'queued' }
 }

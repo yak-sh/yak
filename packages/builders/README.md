@@ -377,3 +377,11 @@ binding on the completed call. Other slots are left alone. Reconciliation asks
 nothing until the binding's own inputs change. The package's
 `supply(graph, vocab, ask, actor)` function serves hosted stores too; yaks.app
 exposes it through the editor-only `builder_supply` tool.
+
+## Output a caller withholds
+
+A `builder_build` or `builder_supply` call carrying `withholds{outputs, why}`
+(@yaks/model) starts no model that makes one of those outputs. A build whose
+model is known to make one is refused with `why`. Otherwise the mark goes on the
+build's call and its model session, where the provider's listing decides, and on
+the calls of the immediate builders its outputs set off.

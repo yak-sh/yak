@@ -26,6 +26,7 @@ import {
   offering,
   offers,
   prefixCacheMark,
+  withheld,
 } from '@yaks/model'
 import type { Served } from './react.ts'
 
@@ -119,11 +120,14 @@ export let providerResolver = (
       return { model: refuse, name: String((model.model as Comp).name) }
     }
     let serve = found.serve!
-    let describe = async () => {
+    // Asked under `withholds`, what the model makes must be known too.
+    let describe = async (withholds?: unknown) => {
       let [current] = await g.get([model.entity.eid])
       // Listing all names is useful only for a newly requested model. A missing
       // price is not evidence that a catalog is missing: OpenAI never lists one.
-      if (!current?.pending && (current?.price || !serve.info)) return undefined
+      let known = current?.price &&
+        (!withholds || (current.model as Comp | undefined)?.modalities)
+      if (!current?.pending && (known || !serve.info)) return undefined
       return (await describeOnce(serve, serve.info ? found.name : undefined))
         .find((m) => m.name == found.name)
     }
@@ -141,6 +145,9 @@ export let providerResolver = (
       provider?: Comp,
     ) => {
       let modalities = modalitiesOf(listing?.modalities)
+      let why = withheld(req.withholds, req.modalities) ??
+        withheld(req.withholds, modalities)
+      if (why) throw new ModelError('withheld', why, false)
       // A stall timeout the row names, else the provider's default.
       let stall = provider?.stall_timeout
       return {
@@ -175,7 +182,7 @@ export let providerResolver = (
       }
     }
     let wrapped: Model = Object.assign(async (req: Parameters<Model>[0]) => {
-      let listing = req.listing ?? await describe()
+      let listing = req.listing ?? await describe(req.withholds)
       // Retention is read at dispatch, not at startup or completion. The
       // answer's explicit expiry wins; a row naming no retention leaves the
       // expiry to the provider's own mark, which knows its documented lifetime
@@ -211,7 +218,7 @@ export let providerResolver = (
           executor: {
             ...executor,
             submit: async (call, req) => {
-              listing = req.listing ?? await describe()
+              listing = req.listing ?? await describe(req.withholds)
               // Metadata is free preparation; pricing must survive a Store restart
               // so settlement can weigh a provider that does not report dollars.
               if (listing) {

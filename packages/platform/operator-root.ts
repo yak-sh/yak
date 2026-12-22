@@ -1,6 +1,7 @@
 // Where a person's talk with a space's Operator is: what a chat page reads
 // first, apart from the channels that take in what they send
 // (operator-channels.ts).
+import type { Withholds } from '@yaks/model'
 import { line } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Graph } from '@yaks/graph'
@@ -21,6 +22,20 @@ export let rootOf = (space: string, person: string) =>
  * answer, that it waits, or that it failed. */
 export let outcomeOf = (request: string) =>
   derivedEid('operator-outcome|' + request)
+
+/** What work `session` leaves behind (a wake, a note, a handoff) keeps: the
+ * outputs whoever asked for it withholds (@yaks/model `Withholds`), as the
+ * component its row carries, or nothing. */
+export let withholdsIn = async (
+  g: Pick<Graph, 'get'>,
+  session?: string,
+): Promise<{ withholds?: Withholds }> => {
+  let [row] = session ? await g.get([session], ['operator_session']) : []
+  let withholds = (row?.operator_session as
+    | { withholds?: Withholds }
+    | undefined)?.withholds
+  return withholds ? { withholds } : {}
+}
 
 /** Whose a tool call is: the person the session it was made in works
  * for. */

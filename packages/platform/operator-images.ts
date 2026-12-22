@@ -35,6 +35,7 @@ export let imageNew = (
         'A sunburst model is for detailed work, a flare model for fast iteration.',
     }),
     title: 'Make an image',
+    makes: ['image'],
     step: { doing: 'Making an image…', done: 'Made an image', icon: 'image' },
     run: async (args, ctx) => {
       let choice = choices.find((c) =>

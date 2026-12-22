@@ -22,7 +22,8 @@ import { answered } from '@yaks/platform/meta'
 import { owns } from '@yaks/platform/operator-access'
 import type { Request } from './operator-channels.ts'
 import { receive } from './operator-channels.ts'
-import { rootAt, spaceOf } from '@yaks/platform/operator-root'
+import { rootAt, spaceOf, withholdsIn } from '@yaks/platform/operator-root'
+import type { Withholds } from '@yaks/model'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { refuse, rejected } from '@yaks/tools/arguments'
 
@@ -124,6 +125,7 @@ export let handOff = async (
         ...previous ? { previous } : {},
       },
       doc: { title: to.slug, body: o.say },
+      ...await withholdsIn(store.g, context.session),
       $actor: { by: from.eid, via: context.session },
     },
     ...[...new Set([context.session, root])].map((session) =>
@@ -182,6 +184,7 @@ export let sendHandoff = async (
       session: sent.session,
       text: String((row.doc as { body?: string })?.body ?? ''),
       ...sent.previous ? { task: sent.task } : {},
+      ...row.withholds ? { withholds: row.withholds as Withholds } : {},
     })
   } catch (error) {
     if (!(error instanceof CallError)) throw error
@@ -231,7 +234,7 @@ export let acceptHandoff = async (
       ...message.task ? { task: message.task } : {},
     },
     message.text,
-    { id: message.id },
+    { id: message.id, withholds: message.withholds },
   )
 }
 

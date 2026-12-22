@@ -35,6 +35,12 @@ export const families = {
 
 export type ModelFamily = keyof typeof families
 
+/** What each family's releases answer with, by its name. */
+export const modelOutputs: Record<string, readonly string[]> = Object
+  .fromEntries(
+    Object.entries(families).map(([name, [, , output]]) => [name, [output]]),
+  )
+
 /** Model names that follow a hosted model family across releases. */
 export const modelFamilies: readonly ModelFamily[] = Object.freeze(
   Object.keys(families) as ModelFamily[],

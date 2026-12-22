@@ -299,6 +299,32 @@ export let modalitiesOf = (value: unknown): Modality[] | undefined =>
     ? value.filter((v): v is Modality => MODALITIES.includes(v))
     : undefined
 
+/** The outputs a caller may start no model for, and why, in words for whoever
+ * asked: a client whose own rules forbid generated media carries one, and the
+ * work it starts keeps it (`withholds`). */
+export type Withholds = { outputs: Modality[]; why: string }
+
+/** Why a model making `outputs` may not be asked under `withholds`, or
+ * nothing where it may.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { withheld } from '@yaks/model'
+ *
+ * let withholds = { outputs: ['image' as const], why: 'Draw it elsewhere.' }
+ * assertEquals(withheld(withholds, ['text', 'image']), 'Draw it elsewhere.')
+ * assertEquals(withheld(withholds, ['text']), undefined)
+ * assertEquals(withheld(undefined, ['image']), undefined)
+ * ```
+ */
+export let withheld = (
+  withholds: Withholds | undefined,
+  outputs: readonly string[] | undefined,
+): string | undefined =>
+  withholds?.outputs.some((o) => outputs?.includes(o))
+    ? withholds.why
+    : undefined
+
 /** A tool as it is declared to the model. */
 export type Tool = {
   name: string
@@ -347,6 +373,9 @@ export type Request = {
   input?: Record<string, unknown>
   /** Output modalities requested of a model that can generate media. */
   modalities?: Modality[]
+  /** The outputs whoever asked may not have made: a model known to make one
+   * is refused before it is asked. */
+  withholds?: Withholds
   effort?: string
   /** Processing tier the caller requests when the provider offers it. */
   serviceTier?: 'fast'

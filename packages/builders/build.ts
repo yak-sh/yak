@@ -8,6 +8,7 @@ import { namedTool } from '@yaks/graph/call'
 import { match, reads } from '@yaks/graph/declared'
 import { token } from '@yaks/graph/sha256'
 import { held, keyed } from '@yaks/key'
+import type { Withholds } from '@yaks/model'
 import type { Vocab } from '@yaks/vocab'
 import { next } from '@yaks/wake'
 import {
@@ -44,6 +45,8 @@ export type Options = {
   limit?: number
   rebuild?: boolean
   outdated?: boolean
+  /** the outputs whoever asked may start no model for, kept on each call */
+  withholds?: Withholds
   /** the code tools this process answers in place (./code.ts): a build whose
    * tool is one of these lands its outputs in the reconciliation that plans
    * it, and any other writes a call for a runner */
@@ -69,6 +72,7 @@ export type Plan = {
   using: Comp
   sending?: Comp
   wiring?: Wiring
+  withholds?: Withholds
 }
 
 export let clock = (): string => new Date().toISOString()
@@ -267,6 +271,7 @@ export let start = (
           ...p.wiring ? { wiring: p.wiring } : {},
         },
       },
+      ...p.withholds ? { withholds: p.withholds } : {},
     },
     keyed(BUILD_OF, p.build, buildOf(p.builder, p.match, p.variant)),
   ]
@@ -376,6 +381,7 @@ export let reconcile = (
         using: { ...comp(builder, 'using'), ...o.using },
         sending: { ...comp(builder, 'sending'), ...o.sending },
         wiring: definition.wiring as Wiring | undefined,
+        withholds: o.withholds,
       }
       plans.push(p)
       let before = comp(have.get(build), BUILD)

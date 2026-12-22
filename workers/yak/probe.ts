@@ -1801,6 +1801,7 @@ export let bearerFor = async (
   k: Pick<Kernel, 'at' | 'host'>,
   cookie: string,
   resource = '',
+  callback?: string,
 ) => {
   let form = (
     path: string,
@@ -1816,7 +1817,10 @@ export let bearerFor = async (
       },
       body: new URLSearchParams(fields).toString(),
     })
-  let { q, client_id, back, verifier } = await authorizing(k, { resource })
+  let { q, client_id, back, verifier } = await authorizing(k, {
+    resource,
+    back: callback,
+  })
   let allow = await allowed(k, q, cookie)
   if (allow.status != 302) throw new Error(`allow: ${await allow.text()}`)
   await allow.body?.cancel()

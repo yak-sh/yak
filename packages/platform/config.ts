@@ -4,7 +4,7 @@
 // host's other store configs to build on.
 import type { Config, Plug } from '@yaks/host/config'
 import type { FacetName } from '@yaks/host'
-import { modelFamilies } from './app-model-families.ts'
+import { modelFamilies, modelOutputs } from './app-model-families.ts'
 
 /** The rows each read as the entity they name does (@yaks/member
  * `through`): a document's pages, and a heard recording's turns. */
@@ -201,6 +201,7 @@ export let appConfig: Config = {
         'inference',
         'model_result',
         'stream_item',
+        'withholds',
       ],
     },
     { use: '@yaks/blob', words: ['artifact', 'representation'] },
@@ -211,7 +212,7 @@ export let appConfig: Config = {
     {
       use: '@yaks/builders',
       facets: toolFacets,
-      with: { modelSelectors: modelFamilies },
+      with: { modelSelectors: modelFamilies, modelOutputs },
       words: [
         'builder',
         'staged',

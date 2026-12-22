@@ -28,6 +28,7 @@ import { ADDRESS, hostOf } from '@yaks/platform/routes'
 import { agentEid, agentRow, instrumentEid } from '@yaks/platform/instrument'
 import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
+import type { Withholds } from '@yaks/model'
 import type { Claims } from '@yaks/platform/token'
 import * as browsers from './browser-sessions.ts'
 import {
@@ -59,6 +60,8 @@ export type Who = {
   /** The agent this person's credential is held by (a connector client, the
    * CLI), by its name; absent for the person at their own browser. */
   agent?: string
+  /** The outputs that agent's calls may start no model for. */
+  withholds?: Withholds
   role: Role | null
   friend?: boolean
   roles?: string[]
@@ -119,6 +122,9 @@ export type Caller = {
   actor?: string
   /** The agent holding this credential, by its name ({@link Who} `agent`). */
   agent?: string
+  /** The outputs that agent's calls may start no model for
+   * (@yaks/platform/agents `withholdsOf`). */
+  withholds?: Withholds
   /** A verified instrument, independent of the authentication method below. */
   instrument?: string
   /** Stable identity of the OAuth connection, independent of token rotation. */

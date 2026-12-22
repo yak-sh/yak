@@ -105,6 +105,7 @@ export let voiceTools = (
     {
       name: 'speech_new',
       title: 'Voice a line',
+      makes: ['audio'],
       step: { doing: 'Voicing a line…', done: 'Voiced a line', icon: 'chat' },
       description:
         "Speak a line in an ElevenLabs voice (voice_list gives their ids) as an MP3, kept in the space's files and shown to the person beside this. Use it for voice auditions, narration and characters' lines: one call a line. With the person's own ElevenLabs account it is charged there; else to the space's budget. library_add with the attachment id it gives puts the audio in an app.",
@@ -159,6 +160,7 @@ export let voiceTools = (
     {
       name: 'voice_design',
       title: 'Design a voice',
+      makes: ['audio'],
       step: {
         doing: 'Designing voices…',
         done: 'Designed voices',

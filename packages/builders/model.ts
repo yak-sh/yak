@@ -191,6 +191,7 @@ export let modelTool = (desk: Desk = {}): Tool => ({
           source: call.entity.eid,
           ...(desk.actor ? { actor: desk.actor } : {}),
         },
+        ...call.withholds ? { withholds: call.withholds } : {},
       },
       ...seen.map((artifact, at) => ({
         entity: {

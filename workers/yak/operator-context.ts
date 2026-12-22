@@ -36,7 +36,7 @@ export let localReach = (reach: ReturnType<typeof reachOf>) =>
 // role and the spaces beyond, once the space and the reach are read.
 export let openOperatorContext = (
   env: Env,
-  held: Pick<Held, 'person' | 'administrative'>,
+  held: Pick<Held, 'person' | 'administrative' | 'withholds'>,
   eid: string,
   space: Space | Promise<Space>,
   open: () => Directory,
@@ -66,6 +66,7 @@ export let openOperatorContext = (
     via: 'session',
     actor: eid,
     agent: 'operator',
+    ...held.withholds ? { withholds: held.withholds } : {},
     ...instrument ? { instrument } : {},
   }
   // The space it works in narrows its directory, not the person's own MCP

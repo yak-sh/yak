@@ -12,6 +12,7 @@ import { toolCheck } from '@yaks/vocab/tools'
 import { resultSummary } from '@yaks/context/result'
 
 import {
+  bearerFor,
   connector,
   kernel,
   meta,
@@ -93,6 +94,31 @@ test('the connector accepts a model family override on an app’s first build', 
   assertEquals(builds.length, 1)
   let { variant } = builds[0].build as { variant: string }
   assertMatch(variant, /^shadow:/)
+  // Claude's connector is known by its grant's callback, and starts no image
+  // model; the same build with a text model goes ahead.
+  let claude = connector(
+    k,
+    undefined,
+    await bearerFor(
+      k,
+      owner.cookie,
+      '',
+      'https://claude.ai/api/mcp/auth_callback',
+    ),
+  )
+  for (let name of ['store_builder_build', 'builder_build']) {
+    let refused = await assertRejects(() =>
+      claude.tool(name, { ...at, builder, model: 'gpt-image' })
+    )
+    assertStringIncludes(String(refused), 'yaks.app')
+    assertStringIncludes(String(refused), 'Images, video and audio')
+  }
+  await claude.tool('store_builder_build', { ...at, builder, model: 'luna' })
+  await agent.tool('store_builder_build', {
+    ...at,
+    builder,
+    model: 'gpt-image',
+  })
 })
 
 test('a platform vocabulary repair preserves the live app and its owner’s draft', async () => {

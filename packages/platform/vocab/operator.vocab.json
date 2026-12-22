@@ -621,6 +621,11 @@
           "death": "keep",
           "description": "The pending app proposal this Operator session was authorized to review."
         },
+        "withholds": {
+          "$id": "urn:uuid:aa5e9ae2-995f-4095-a3a4-6d86d375c520",
+          "type": "object",
+          "description": "The outputs its newest words' sender may start no model for, and why (@yaks/model `Withholds`), inherited by helpers."
+        },
         "files": {
           "$id": "urn:uuid:314a3742-56af-4a9c-ae47-c011e661aaa5",
           "type": "array",

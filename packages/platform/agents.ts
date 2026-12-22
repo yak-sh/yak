@@ -18,6 +18,7 @@
  * @module
  */
 import type { Bundle } from '@yaks/graph'
+import type { Withholds } from '@yaks/model'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
 import agentsJson from './vocab/agents.vocab.json' with { type: 'json' }
@@ -38,11 +39,23 @@ export let GRANTS = '.agentGrant'
 /** A grant as the directory lists it: no secret of it, only which it is. */
 export type Grant = { id: string; client: string; created: number }
 
-let NAMES: Record<Brand, string> = {
-  chatgpt: 'ChatGPT',
-  claude: 'Claude',
-  'claude-code': 'Claude Code',
-  cursor: 'Cursor',
+// Each known agent: its name, and the outputs its calls may start no model
+// for. Claude's directory takes no connector that generates images, video or
+// audio (https://claude.com/docs/connectors/building/review-criteria).
+let BRANDS: Record<Brand, { name: string; withholds?: Withholds }> = {
+  chatgpt: { name: 'ChatGPT' },
+  claude: {
+    name: 'Claude',
+    withholds: {
+      outputs: ['image', 'video', 'audio'],
+      why:
+        'Images, video and audio cannot be generated through this connector. ' +
+        'The person can do it on yaks.app, in their app or by asking their ' +
+        'Operator there.',
+    },
+  },
+  'claude-code': { name: 'Claude Code' },
+  cursor: { name: 'Cursor' },
 }
 
 let branded = (name = ''): Brand | undefined => {
@@ -102,8 +115,23 @@ export let agentCalled = (
 ): { brand?: Brand; name?: string } => {
   let host = hosted(redirect)
   let brand = host.brand ?? (host.local ? branded(name) : undefined)
-  if (brand) return { brand, name: NAMES[brand] }
+  if (brand) return { brand, name: BRANDS[brand].name }
   return name?.trim() ? { name: name.trim() } : {}
+}
+
+/** The outputs a call from the agent called `name` ({@link agentCalled}) may
+ * start no model for, where its client withholds any.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(withholdsOf('Claude')?.outputs, ['image', 'video', 'audio'])
+ * assertEquals(withholdsOf('Claude Code'), undefined)
+ * assertEquals(withholdsOf('Zed'), undefined)
+ * ```
+ */
+export let withholdsOf = (name: string): Withholds | undefined => {
+  let { brand } = agentCalled(undefined, name)
+  return brand && BRANDS[brand].withholds
 }
 
 /** Where an agent with a web app is opened, to ask it for an app there. */

@@ -296,6 +296,7 @@ export let callStored = async (
       space: options.space,
       id,
       source: options.source ?? id,
+      withholds: who.withholds,
     }),
   }, { ...KERNEL, ...vouched(who), ...options.title })
 }

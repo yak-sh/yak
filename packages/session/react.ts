@@ -78,6 +78,7 @@ import {
   message,
   metering,
   modalitiesOf,
+  type Modality,
   MODEL,
   type Model,
   ModelError,
@@ -98,6 +99,7 @@ import {
   type ToolCall,
   UNANCHORED,
   USAGE,
+  type Withholds,
 } from '@yaks/model'
 import {
   ASK,
@@ -286,6 +288,9 @@ export type Tool = Declared & {
   /** Its schema is sent only once a `tool_load` call names it; until then
    * that tool lists it by name and title (./deferred.ts). */
   deferred?: boolean
+  /** The media a call has a model make, which a turn whose asker withholds
+   * that output does not hold (@yaks/model `Withholds`). */
+  makes?: Modality[]
   /** Omit this tool from new model requests in a forked transcript. */
   excludeFromForks?: boolean
   /** The runner holds it, but this turn does not, for this reason: it is
@@ -432,6 +437,9 @@ export type Deps = {
       prior?: Bundle
     },
   ) => Promise<Comp | undefined>
+  /** The outputs `session` may start no model for (@yaks/model
+   * `Withholds`), where whoever asked for its work withholds any. */
+  withholds?: (session: Eid) => Promise<Withholds | undefined>
   /** Choose the provider that serves the model, and what it calls the model. */
   resolveModel?: (
     using: Comp | undefined,
@@ -2504,6 +2512,7 @@ export let react = async (
   const inputs = await deps.inputText?.(entries)
   let questions = asking && comp(asking, QUESTIONS)!.asked as Questions
   let modalities = modalitiesOf(served?.modalities)
+  let withholds = await deps.withholds?.(session)
   // Resolve media once, before admission, and project beside its source entry.
   let media: Map<Eid, Item[]> | undefined
   let dynamic: Item[]
@@ -2667,6 +2676,7 @@ export let react = async (
       ? { input: sending.input as Record<string, unknown> }
       : {},
     ...modalities ? { modalities } : {},
+    ...withholds ? { withholds } : {},
     ...questions ? { questions } : {},
     ...sending?.tokens ? { tokens: Number(sending.tokens) } : {},
     effort: effort == null ? undefined : String(effort),

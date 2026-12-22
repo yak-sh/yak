@@ -8299,13 +8299,21 @@ export class Store extends Durable {
     if (path == '/call' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
       try {
-        let { name, args, id = crypto.randomUUID(), source, space } = JSON
+        let {
+          name,
+          args,
+          id = crypto.randomUUID(),
+          source,
+          space,
+          withholds,
+        } = JSON
           .parse(await elapsed('call_body_wait', () => readBody(request))) as {
             name: string
             args: Comp
             id?: string
             source?: string
             space?: string
+            withholds?: Comp
           }
         let kind = storeKind(this.#get('name') ?? '')
         if (kind == 'directory' && !space) {
@@ -8342,6 +8350,9 @@ export class Store extends Durable {
         let call = signed([{
           entity: { eid: id },
           call: { to: toolEid(name), args, id, source },
+          ...withholds && this.#graph.vocab.comp('withholds')
+            ? { withholds }
+            : {},
         }], {
           ...(vouch.person ? { by: vouch.actor ?? vouch.person } : {}),
           ...(vouch.via ? { via: vouch.via } : {}),

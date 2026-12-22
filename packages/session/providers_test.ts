@@ -5,7 +5,7 @@ import { assertEquals } from '@std/assert'
 import { edgeDoc, edgeEid, edgeKeywords } from '@yaks/edge'
 import { type Comp, graph, identityEid } from '@yaks/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
-import { type Model, modelDoc, ModelError } from '@yaks/model'
+import { type Model, modelDoc, ModelError, type Withholds } from '@yaks/model'
 import { ram } from '@yaks/ram'
 import { clock, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
@@ -120,6 +120,56 @@ test('a served model with no price takes the price its listing gives', async () 
   )
   await served.model({ model: served.name, items: [], tools: [] })
   assertEquals((await g.get([model]))[0].price, price)
+})
+
+test('a model making what the request withholds is refused before it is asked', async () => {
+  let vocab = loadVocab(
+    [kernelDoc, edgeDoc, modelDoc],
+    [kernelKeywords, edgeKeywords],
+  )
+  let g = graph({ storage: ram(vocab), vocab })
+  let provider = identityEid('provider', ['fake'])
+  let price = { input: 1, output: 1 }
+  await g.apply([
+    { entity: { eid: provider }, provider: { name: 'fake' } },
+    ...['words', 'paint'].flatMap((name) => {
+      let model = identityEid('model', [name])
+      return [{ entity: { eid: model }, model: { name }, price }, {
+        entity: { eid: edgeEid(provider, 'serves', model) },
+        edge: { from: provider, to: model },
+        serves: { name },
+      }]
+    }),
+  ])
+  let asked: string[] = []
+  let fake: Model = (req) => {
+    asked.push(req.model)
+    return Promise.resolve({ id: 'r', model: req.model, items: [] })
+  }
+  // The rows are priced and silent on what they make: the listing says.
+  fake.info = (name) =>
+    Promise.resolve({
+      name,
+      price,
+      modalities: [name == 'paint' ? 'image' : 'text'],
+    })
+  let resolve = providerResolver(g, { fake })
+  let ask = async (name: string, withholds?: Withholds) => {
+    let model = identityEid('model', [name])
+    let served = await resolve({ provider, model }, (await g.get([model]))[0])
+    return await served.model({ model: name, items: [], tools: [], withholds })
+      .then(() => 'asked', (e: ModelError) => `${e.code}: ${e.message}`)
+  }
+  let withholds: Withholds = { outputs: ['image'], why: 'Draw it elsewhere.' }
+  assertEquals(
+    [
+      await ask('paint', withholds),
+      await ask('words', withholds),
+      await ask('paint'),
+    ],
+    ['withheld: Draw it elsewhere.', 'asked', 'asked'],
+  )
+  assertEquals(asked, ['words', 'paint'])
 })
 
 test('resolved provider snapshots dispatch retention on every reply and keeps explicit expiry', async () => {

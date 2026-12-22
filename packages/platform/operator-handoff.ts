@@ -1,5 +1,6 @@
 import { possessive } from '@yaks/text'
 import type { Bundle, Graph } from '@yaks/graph'
+import type { Withholds } from '@yaks/model'
 import { derivedEid } from '@yaks/graph/identity'
 import { inputOf, take } from '@yaks/session/intake'
 
@@ -14,6 +15,8 @@ export type Handoff = {
   task?: string
   request?: string
   failed?: boolean
+  /** the outputs whoever asked for the work withholds */
+  withholds?: Withholds
 }
 
 export type SentHandoff = {

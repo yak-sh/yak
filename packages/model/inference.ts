@@ -41,6 +41,7 @@ export type FrozenModelRequest =
     | 'listing'
     | 'input'
     | 'modalities'
+    | 'withholds'
     | 'effort'
     | 'instructions'
     | 'tools'
@@ -102,6 +103,7 @@ export let frozenRequest = (
     listing,
     input,
     modalities,
+    withholds,
     effort,
     instructions,
     tools,
@@ -121,6 +123,7 @@ export let frozenRequest = (
     listing,
     input,
     modalities,
+    withholds,
     effort,
     instructions,
     tools,

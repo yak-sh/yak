@@ -1,6 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { type Bundle, type Comp } from '@yaks/graph'
+import { type Bundle, type Comp, identityEid } from '@yaks/graph'
+import type { Withholds } from '@yaks/model'
 import { toolEid } from '@yaks/tools'
 import { buildFor, current, outputFor } from './build.ts'
 import { answering } from './effects.ts'
@@ -137,4 +138,41 @@ test('builder_supply tool resolves identifiers and answers with the output id', 
   let id = (out[0].content as Comp).body
   assertEquals((await g.get([String(id)]))[0].built != null, true)
   assertEquals((out[0].output as Comp).source, 'supply-call')
+})
+
+test('a build asked for under withholds starts no such model, nor does what a supply sets off', async () => {
+  let { g, vocab } = await shop()
+  let paint = identityEid('model', ['paint'])
+  let withholds: Withholds = { outputs: ['image'], why: 'Draw it elsewhere.' }
+  await g.apply([
+    { entity: { eid: paint }, model: { name: 'paint', modalities: ['image'] } },
+    ...seed(),
+    { entity: { eid: ids.builder }, using: { model: ids.model } },
+    {
+      entity: { eid: 'after' },
+      builder: {
+        query: '$made .built.artifact=$file',
+        to: tool,
+        immediate: true,
+      },
+      using: { model: paint },
+      content: { body: 'Redraw $made' },
+    },
+  ])
+  let calls = () => g.read('.call&*')
+  await assertRejects(
+    () =>
+      build(g, vocab, { builder: ids.builder, model: paint }, null, {
+        withholds,
+      }),
+    'Draw it elsewhere.',
+  )
+  assertEquals((await calls()).length, 0)
+  await build(g, vocab, { builder: ids.builder }, null, { withholds })
+  assertEquals((await calls()).map((c) => c.withholds), [withholds])
+  await supply(g, vocab, ask(), null, { withholds })
+  let after = (await calls()).filter((c) =>
+    (comp(c, 'call').args as Comp).template == 'Redraw $made'
+  )
+  assertEquals(after.map((c) => c.withholds), [withholds])
 })

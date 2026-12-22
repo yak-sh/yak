@@ -973,7 +973,7 @@ The complete list of reserved names:
     tool tool_refusal topic trashed tree_entry trend tunnel tunnel_trashed
     typed unchecked unsubscribed untrashed updated upstream usage uses using
     verified visit visitor_build visitor_calls visitor_share volume wait
-    waitlisted wake wake_run wants watch web whereabouts withdrawn
+    waitlisted wake wake_run wants watch web whereabouts withdrawn withholds
     work_review_send work_spend worked workflow workflow_case workspace
     worktree write written yaks_account
 

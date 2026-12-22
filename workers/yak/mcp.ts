@@ -93,7 +93,7 @@ import { instructions, pageFor } from './guide.ts'
 import { asking, type Caller, challenge, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
 import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
-import { agentCalled } from '@yaks/platform/agents'
+import { agentCalled, withholdsOf } from '@yaks/platform/agents'
 import {
   type Activity,
   activity,
@@ -1184,11 +1184,14 @@ let answered = async (
     : req.headers.get('mcp-session-id') ?? ''
   let instrument = auth &&
     await instrumentOf(session, auth.person, env.SESSION_SECRET)
+  let agent = auth && auth.via != 'session' ? agentOf(auth, session) : undefined
+  let withholds = agent && withholdsOf(agent)
   let who = auth
     ? {
       ...auth,
       ...instrument ? { instrument } : {},
-      ...auth.via != 'session' ? { agent: agentOf(auth, session) } : {},
+      ...agent ? { agent } : {},
+      ...withholds ? { withholds } : {},
     }
     : undefined
   let observation = who &&

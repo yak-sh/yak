@@ -73,7 +73,7 @@ export let spawnHelper = async (
     Operator,
     'store' | 'choose' | 'design' | 'machine' | 'children'
   >,
-  held: Pick<Held, 'person' | 'administrative'>,
+  held: Pick<Held, 'person' | 'administrative' | 'withholds'>,
   space: Space,
   args: Args,
 ) => {
@@ -135,6 +135,7 @@ export let spawnHelper = async (
       ...selected ? { model: selected.model } : {},
       ...title ? { title } : {},
       ...report ? { report } : {},
+      ...held.withholds ? { withholds: held.withholds } : {},
     },
     routed ? { ...children, using: () => routed } : children,
     source,

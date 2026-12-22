@@ -191,9 +191,25 @@ for (let name of ['elevenlabs/music-v2', 'minimax/music-2.6']) {
       }/index.md`,
       `https://developers.cloudflare.com/ai/models/${name}/index.md`,
     ])
-    assertEquals(info, { name })
+    assertEquals(info, { name, modalities: ['audio'] })
   })
 }
+
+test('a model page says when its model makes speech or images', async () => {
+  let makes = async (task: string) =>
+    (await modelInfo(
+      '@cf/vendor/' + task.replaceAll(' ', '-'),
+      () => Promise.resolve(new Response(`${task} • Vendor`)),
+    )).modalities
+  assertEquals(
+    [
+      await makes('Text to Speech'),
+      await makes('Text to Image'),
+      await makes('Text Generation'),
+    ],
+    [['audio'], ['image'], undefined],
+  )
+})
 
 test('native model pages stay first and failed metadata never confirms a model', async () => {
   let urls: string[] = []

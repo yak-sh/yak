@@ -39,7 +39,8 @@ import { type Runner, toolEid } from '@yaks/tools'
 import { defect } from '@yaks/workerd/defects'
 import { type Ask, fire, receive } from './operator-channels.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
-import { whoseOf } from '@yaks/platform/operator-root'
+import { whoseOf, withholdsIn } from '@yaks/platform/operator-root'
+import type { Withholds } from '@yaks/model'
 import { titledWatch, watchTitle } from '@yaks/platform/operator-watches'
 import { refuse } from '@yaks/tools/arguments'
 
@@ -191,6 +192,7 @@ export let wakeTools = (store: Store, steers: Steers): Tool[] => [
         },
         ...tool ? { call: { to: toolEid(tool), args: args.args ?? {} } } : {},
         ...steers(context) ? { heard: {} } : {},
+        ...await withholdsIn(store.g, context?.session),
       }
       await store.g.apply([
         ...tool
@@ -376,6 +378,7 @@ export let subscriptionTools = (
         ...titledWatch(args.title),
         wake,
         watch: { ...watch, seen },
+        ...await withholdsIn(store.g, context?.session),
       }
       await store.g.apply([row], { trusted: true })
       return JSON.stringify(shownWatch(row))
@@ -508,7 +511,7 @@ let failed = async (
       about: wake,
     },
     `Scheduled work ${row.entity.eid} failed. Find the cause and recover it.\n\n${text}`,
-    { id, heard: !!set?.heard },
+    { id, heard: !!set?.heard, withholds: ask.withholds },
   )
 }
 
@@ -585,7 +588,11 @@ export let fired = async (
 ) => {
   let wake = wakeOf(row)
   if (!wake?.for) return
-  let ask: Ask = { space, person: wake.for }
+  let ask: Ask = {
+    space,
+    person: wake.for,
+    ...row.withholds ? { withholds: row.withholds as Withholds } : {},
+  }
   if (!row.call && !wake.brief) {
     let watch = watchOf(row)
     if (
