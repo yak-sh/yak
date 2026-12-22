@@ -182,7 +182,7 @@ test('feedback reaches the platform, in the words it was said in', async () => {
     assertStringIncludes(sent.body, `thread ${thread}`)
     assertStringIncludes(
       sent.body,
-      `admin_support(thread: '${thread}', text: '<reply>')`,
+      `yak admin support ${thread} '<reply>'`,
     )
 
     // The row, in the meta store: the words, who said them, and where they

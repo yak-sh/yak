@@ -180,9 +180,9 @@ let supportOf = (said: Said) => ({
 })
 
 // The letter a message owes, its eid following the message's, ending with
-// the thread and how Shep answers in it. Both are code, so the letter
-// keeps the thread's whole eid (@yaks/mail md.ts): the box that reads it holds
-// no platform row a shorter id could name.
+// the thread and how any agent working it answers there. Both are code, so
+// the letter keeps the thread's whole eid (@yaks/mail md.ts): the box that
+// reads it holds no platform row a shorter id could name.
 let letterRows = (
   thread: string,
   about: string,
@@ -193,7 +193,7 @@ let letterRows = (
     ...letter.lines,
     `thread \`${thread}\``,
     'Answer in this thread first. Give a direct answer if you have one, or say in one line what you will check before you start investigating. Then post progress as it matters. When fixed, explain the change and link the fix with --fix and --complete.',
-    `answer: \`admin_support(thread: '${thread}', text: '<reply>')\``,
+    `answer: \`yak admin support ${thread} '<reply>'\` from a shell (once fixed, add \`--fix <task or commit> --complete\`), or \`admin_support(thread: '${thread}', text: '<reply>')\` where you hold that tool`,
   ]
   return toPlatform(FEEDBACK, derived('letter', about), {
     subject: letter.subject,
