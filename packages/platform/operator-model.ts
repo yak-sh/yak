@@ -348,6 +348,18 @@ export type Choosing = {
 }
 
 /**
+ * Whether an Operator chat turn can run on a listed model: it writes text, and
+ * its name is not a speech, realtime, transcription or media model. A listing
+ * that names its modalities is believed; one that names none (OpenAI's lists
+ * names only) is judged by its name.
+ */
+let SPECIAL =
+  /audio|realtime|transcribe|tts|search-api|embedding|moderation|whisper|image|video|veo|dall-e/
+export let chatModel = (model: Pick<Listed, 'name' | 'modalities'>): boolean =>
+  (!model.modalities || model.modalities.includes('text')) &&
+  !SPECIAL.test(model.name)
+
+/**
  * The model an Operator's input is answered with (`chosen`), and the refusal
  * naming what a provider lists when it lists no such model (`unknown`).
  *
@@ -375,13 +387,15 @@ export let chooser = (
   }
   let unknown = async (model: string, from: string) => {
     let all = await catalogue(from, () => models[from].list?.())
-    let names = [...new Set(all?.map((model) => model.name) ?? [])]
+    let names = [
+      ...new Set(all?.filter(chatModel).map((model) => model.name) ?? []),
+    ]
     let choices = all == null
       ? ''
       : names.length
       ? ' Available models: ' + names.slice(0, 20).join(', ') +
         (names.length > 20 ? ` (and ${names.length - 20} more).` : '.')
-      : ' Its catalogue lists no models.'
+      : ' Its catalogue lists no chat models.'
     return new CallError(
       'arguments',
       `${from} does not list model ${model}.` + choices,
