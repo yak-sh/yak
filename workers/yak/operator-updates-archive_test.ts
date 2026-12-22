@@ -1,6 +1,10 @@
 import { type Bundle, graph, mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { notification, updatesOf } from '@yaks/platform/operator-updates'
+import {
+  movesUpdates,
+  notification,
+  updatesOf,
+} from '@yaks/platform/operator-updates'
 import { SHOWN } from '@yaks/platform/update-rows'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
@@ -132,4 +136,64 @@ test('an old run report stays out of Updates, its request looked for once', asyn
   equal(asked, 1)
   equal((await words()).includes('Internal report'), false)
   equal(asked, 1)
+})
+
+test('a commit moves Updates only where it touches what they are drawn from', async () => {
+  let g = graph({ vocab, storage: db })
+  let task = mint(), other = mint(), shown = mint(), chat = mint()
+  await db.tx((tx) =>
+    tx.patch([
+      { entity: { eid: task }, task: {}, doc: { title: 'Told of' } },
+      { entity: { eid: other }, task: {}, doc: { title: 'Told to nobody' } },
+      { entity: { eid: shown }, doc: { title: 'A choice' } },
+      { entity: { eid: chat }, session: {} },
+      {
+        ...notice('It is done', 1300),
+        notification: { to: person, about: task },
+      },
+      {
+        entity: { eid: mint() },
+        edge: { from: ask.entity.eid, to: shown },
+        shows: { choice: 'Yes' },
+      },
+    ])
+  )
+  let moves = (...bundles: Bundle[]) => movesUpdates({ g }, bundles)
+  let at = (eid: string, comps: Record<string, unknown>) => ({
+    entity: { eid },
+    ...comps,
+  })
+  // A turn's own writes: its lines, a helper, a topic, a request.
+  equal(
+    await moves(
+      at(mint(), { entry: { session: chat, seq: 1 }, content: { body: 'Hi' } }),
+      at(mint(), {
+        session: {},
+        spawned: { parent: chat },
+        doc: { title: 'x' },
+      }),
+      at(mint(), { topic: {}, doc: { title: 'Notebooks' } }),
+      at(mint(), { edge: { from: chat, to: other }, contains: {} }),
+      at(mint(), { operator_request: { space, person } }),
+      at(other, { completed: {} }),
+    ),
+    false,
+  )
+  for (
+    let b of [
+      notice('News', 1301),
+      mark(visible[0], 1302),
+      at(ask.entity.eid, { decided: { by: person, choice: 'Yes' } }),
+      at(ask.entity.eid, { filed: { assignee: other } }),
+      at(task, { doc: { title: 'Renamed' } }),
+      at(shown, { doc: { title: 'Another choice' } }),
+      at(mint(), {
+        comment: { target: ask.entity.eid },
+        doc: { body: 'Why?' },
+      }),
+      at(chat, { stop: {} }),
+      at(mint(), { $delete: true }),
+      at(mint(), { tombstone: {} }),
+    ]
+  ) equal([Object.keys(b), await moves(b)], [Object.keys(b), true])
 })

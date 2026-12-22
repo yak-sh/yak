@@ -733,6 +733,81 @@ export let alertUpdatesOf = async (
   }
 }
 
+// What a commit writes that is an Update, someone's attention to one, or
+// what settles an approval.
+let TELLS = [
+  ...WITHIN,
+  'subscription',
+  'opened',
+  'archived',
+  'snoozed',
+  'resurfaced',
+  'operator_approval',
+  'approval_ask',
+  'verified',
+  'declined',
+  'shows',
+  'stop',
+  'failed',
+]
+// What an Update is drawn from, on its own row or on what it tells of or
+// shows: written on nearly every entity, so the entity says whether it counts.
+let DRAWN = [
+  'doc',
+  'filed',
+  'decided',
+  'completed',
+  'cancelled',
+  'blocked',
+  'broken',
+  'resolved',
+  'regressed',
+  'exit',
+  'task',
+  'memory',
+  'output',
+  'occurrence',
+  'artifact',
+]
+// What is said on a thread, by the component naming it as its `target`.
+let SAID = ['comment', 'mail', 'knock', 'commit']
+
+/** Whether a commit may move anyone's Updates: it writes one or a mark on
+ * one, says something on one, or changes what one tells of or shows. A
+ * conversation's own lines, helpers, topics and settings move none. */
+export let movesUpdates = async (
+  { g }: Pick<Store, 'g'>,
+  bundles: Bundle[],
+): Promise<boolean> => {
+  // A row deleted by another's deletion comes bare, its tombstone alone,
+  // saying nothing of what it was.
+  let bare = (b: Bundle) =>
+    ('$delete' in b || 'tombstone' in b) &&
+    Object.keys(b).every((k) =>
+      k == 'entity' || k == 'tombstone' || k[0] == '$'
+    )
+  if (
+    bundles.some((b) => TELLS.some((name) => name in b) || bare(b))
+  ) return true
+  let drawn = uniqueIds(
+    bundles.filter((b) => DRAWN.some((name) => name in b))
+      .map((b) => b.entity.eid),
+  )
+  let said = bundles.flatMap((b) => SAID.map((name) => comp(b, name)?.target))
+  let roots = uniqueIds([...drawn, ...said])
+  if (!roots.length) return false
+  let held = await g.get(roots, WITHIN)
+  if (held.some((b) => b && WITHIN.some((name) => b[name]))) return true
+  if (!drawn.length) return false
+  let used = await Promise.all([
+    g.read(
+      line`.notification.about=${drawn}&.limit=1&.fields=entity.eid`,
+    ),
+    g.read(line`.edge.to=${drawn}&.shows&.limit=1&.fields=entity.eid`),
+  ])
+  return used.some((rows) => rows.length > 0)
+}
+
 /** How many of a person's Updates in a space wait on them, as `updatesOf`
  * counts them, without drawing any: the Operator switcher's badge. */
 export let waitingOf = async (

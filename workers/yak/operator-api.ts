@@ -51,7 +51,11 @@ import { spaceOf } from '@yaks/platform/operator-root'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { paged } from './build-door.ts'
 import { PROTOCOL, protocolled } from './protocol.ts'
-import { updatesOf, waitingOf } from '@yaks/platform/operator-updates'
+import {
+  movesUpdates,
+  updatesOf,
+  waitingOf,
+} from '@yaks/platform/operator-updates'
 
 /** How long a socket's held seat stands unread: older, it is read again on
  * the socket's next frame or delivery, so a person whose seat was taken away
@@ -95,32 +99,6 @@ export type Seating = {
   settings?: (space: string) => Promise<ReadSettings | undefined>
 }
 
-let inputs = [
-  '$delete',
-  'notification',
-  'decision',
-  'filed',
-  'subscription',
-  'opened',
-  'archived',
-  'decided',
-  'completed',
-  'cancelled',
-  'blocked',
-  'failed',
-  'resolved',
-  'regressed',
-  'broken',
-  'task',
-  'requires',
-  'edge',
-  'notified',
-  'doc',
-  'occurrence',
-  'operator_request',
-  'operator_approval',
-]
-
 /** Whether the person's live read answers `line`: their Updates count, or
  * their Updates cards in the space. */
 let personal = (asked: string) =>
@@ -136,7 +114,7 @@ export let operatorApi = (
   let subs = subscriptions(store.g)
   let renewals = arm && socketRenewals(arm, { now: clock.now, keep: hold })
   let waiting = computed(store.g, {
-    affects: (bundles) => bundles.some((b) => inputs.some((key) => key in b)),
+    affects: (bundles) => movesUpdates(store, bundles),
     hold,
     clock,
     read: async (line, read) => {
