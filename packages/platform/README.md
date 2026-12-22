@@ -1,94 +1,364 @@
 # @yaks/platform
 
-Defines graph components for a hosting platform's applications, deployments,
-customer spaces, billing usage, sign-ins, and error reports. It also compares
-releases and holds the names and rules the platform and its clients share,
-without storage or runtime calls, and serves one app's release on this machine
-(`yak release serve`); it is not a deployment server or billing implementation.
+What a hosting platform keeps about the apps it serves: spaces, apps, deploys,
+hostnames, plans and meters. The package declares those as graph components, and
+holds the code yaks.app serves them with: rules the platform and its clients
+share, plugins for an app's store, and the site's pages. `yak release serve`
+serves one app's release on this machine.
 
-`space` is what a customer owns; `app` is what lives in it; `deploy` is one
-release of that app, and `published` is the name it was released under;
-`hostname` is a domain pointed at a space or an app, and `mail_domain` on it (or
-on a space, for its subdomain) where its mail is and which provider carries it;
-`installed` records the source app and version of a copy, `install` that a space
-took one, credited to the space that shared it, and `upstream` where something
-someone outside the platform wrote came from and under which licence; `plan` is
-what is being paid for, a mirror of one Stripe subscription, and `meter` is the
-usage it is billed on; `signin` is a sign-in in progress, and `report` is an
-error a deployed app reported. `operator{name}` on a space is what its Operator
-is called, a copy of its persona's title for what reads the space without the
-Operator's store; its other properties are retired, read only by a store moving
-its persona from before they were the persona's.
+## Terms
 
-yaks.app's directory (`workers/yak`) loads these declarations from this package,
-and the store words and serving plugins below beside them.
+[Entity, component, bundle, plugin and tool](../graph/README.md#data-model),
+[vocabulary](../vocab/README.md#vocabulary),
+[facet and role](../host/README.md), [command](../tools/README.md) and
+[Store](../store/README.md) (an app's graph) keep the meanings those packages
+give them. A **word** is a name a vocabulary declares in its `$defs`, such as
+`app`.
 
-An entity is a record identified by `entity.eid`; each of the names above is a
-component, a named object on that record. `deploy.files` and `deploy.worker` are
-strings supplied by the application. The vocabulary does not upload files,
-configure DNS, send sign-in emails, charge customers, or enforce access policy.
-Each of those operations belongs in the package that owns it, effects included:
-this package for yaks.app's own, @yaks/stripe, @yaks/domains, @yaks/mail and the
-others for theirs. Code still in `workers/yak` is moving out (D-456), and a new
-operation is written in a package, never there (M-17).
+- A **space** is one customer's area of the platform, at its own slug.
+- An **app** is one application in a space: its slug, the version served and who
+  may open it.
+- A **draft** is a set of edits to an app's files that no release has taken.
+- A **release** is an app's files, vocabulary and Worker put live together. It
+  is kept as a `deploy` with a version number, and the **live version** is the
+  one `app.version` names.
+- The **directory** is the store that keeps spaces, apps and what else the
+  platform knows about all of them (`PLATFORM_STORE`, `yak/platform`).
+- The **kernel** is yaks.app's Worker, `workers/yak`, which serves every space
+  and app. It is not [@yaks/kernel](../kernel/README.md), which holds shared
+  components.
+- A space's **Operator** is the agent that answers that space's people.
+  `operator{name}` on the space is a copy of that name, for what reads the space
+  without the Operator's store.
+- A **plan** is what a space pays for, and its **meter** is what the space used
+  in one month.
 
-## The page beside an Operator
+## Declaring spaces, apps and deploys
 
-A message from the chat or an app panel carries up to 240 characters of
-[screen headings](../ux/README.md#screen-descriptions). The Operator can call
-`screen_read` for the current structure and displayed data or pass `ref` to read
-one section. `screen_screenshot` asks that page to draw the viewport using the
-[feedback camera](../feedback/README.md). `screen_highlight` takes the same
-`ref` and an optional `note`. It scrolls to the target and returns a link such
-as `/checks/operator#highlight=watching`. A link carrying a private ticket stays
-on the page.
-
-The chat opens its Operator store socket on the first send or call. The app
-panel uses its existing socket and forwards calls to its parent. The socket
-answers for one screen and one signed-in person. If that screen closes, the call
-fails without switching to another tab.
-
-## Connected agent conversations
-
-An authenticated MCP client with a durable conversation reference can put its
-opaque identifier in `tools/call` metadata at
-`params._meta["app.yaks/conversation"]`. Use 1–160 ASCII letters, digits,
-underscores or hyphens. Send the same reference for each call in that
-conversation. yaks.app scopes it to the person and the connection and keeps only
-the derived grouping key. A client without a reference can keep its connector
-session by returning the `Mcp-Session-Id` header from initialization. Clients
-can send a machine name in `params._meta["app.yaks/machine"]` to label their
-calls in the account's private feed. Use up to 48 ASCII letters, digits, periods
-or hyphens, beginning with a letter or digit.
-
-## Exports and example
-
-The root import exports `platformDoc` and `reloadLevel`. `@yaks/platform/vocab`
-also exports `docs: [platformDoc]` for plugin loaders. Load these declarations
-into a graph and use its storage adapter to save the records:
+The root import exports `platformDoc`, `reloadLevel` and `status`.
+`@yaks/platform/vocab` exports `platformDoc` and `docs: [platformDoc]` for
+plugin loaders. Load the declarations into a graph and use its storage adapter
+to keep the rows:
 
 ```ts
 import { platformDoc } from '@yaks/platform'
 import { loadVocab } from '@yaks/vocab'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
+import { equal } from '@yaks/testing'
 
-const vocab = loadVocab([platformDoc])
-const g = graph({ vocab, storage: ram(vocab) })
+let vocab = loadVocab([platformDoc])
+let g = graph({ vocab, storage: ram(vocab) })
 await g.apply([
   { entity: { eid: 'team' }, space: { slug: 'team' } },
   {
     entity: { eid: 'notes' },
     app: { space: 'team', slug: 'notes', version: 1, access: 'private' },
   },
+  {
+    entity: { eid: 'first' },
+    deploy: { app: 'notes', version: 1, files: '{}', worker: '' },
+  },
 ])
-console.log(await g.read('.app.space=team'))
+
+let [notes] = await g.read('.app.space=team')
+equal(notes.app, {
+  space: 'team',
+  slug: 'notes',
+  version: 1,
+  access: 'private',
+})
 ```
 
-This example uses in-memory storage. Application slugs are unique within a
-space; deployment versions are unique within an app. `plan` and `signin`
-properties are stamped, so trusted application code supplies them rather than
-ordinary client writes.
+Each component in the root vocabulary records one thing:
+
+| component                 | records                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| `space`, `app`            | what a customer owns, and each application in it                                       |
+| `deploy`, `switched`      | one release of an app, and one move of its live version                                |
+| `published`               | the name and version something was shared under                                        |
+| `installed`, `install`    | the source and version of a copy, and that a space took one                            |
+| `upstream`                | where something written outside the platform came from, and its licence                |
+| `hostname`, `mail_domain` | a domain pointed at a space or an app, and where its mail is and which provider has it |
+| `plan`, `meter`           | a mirror of one Stripe subscription, and a month's usage                               |
+| `signin`, `report`        | a sign-in in progress, and where somebody stood when they reported a problem           |
+
+Application slugs are unique within a space, and deploy versions are unique
+within an app. `plan` and `signin` properties are stamped, so trusted
+application code supplies them and ordinary client writes do not. `deploy.files`
+and `deploy.worker` are strings the application supplies: the vocabulary uploads
+no files, configures no DNS, sends no sign-in email, charges nobody and enforces
+no access rule. Code that does those is a separate export here or another
+package: @yaks/domains for DNS, @yaks/mail for email, @yaks/stripe for payments.
+
+## Live versions
+
+`app{version, source, script, declaration}` selects a kept deploy's serving
+bytes. `deploy{app, version, files, worker, script, source, reload}` is the
+immutable release record. Rollback moves the live pointer, creates no deploy,
+and leaves existing deploy rows unchanged. A subsequent deploy allocates above
+the highest kept version, not above the live pointer.
+
+`switched{app, from, to, source, at, by, via}` records every pointer move, with
+references to the kept deploys and server-stamped provenance. `from` is absent
+on the first deploy; `via` is null when no session can be identified. Its source
+keeps the serving bytes of a legacy source-less deploy reachable without
+rewriting that deploy. Reload comparison works in either direction.
+
+`versions` compares one kept version with another:
+
+```ts
+import { nextVersion, whatChanged } from '@yaks/platform/versions'
+import { equal } from '@yaks/testing'
+
+let was = { 'index.html': 'a', 'worker.js': 'b' }
+let now = { 'index.html': 'c', 'worker.js': 'b', 'notes.js': 'd' }
+equal(whatChanged(was, now), 'added notes.js, changed index.html')
+equal(whatChanged(null, was), '2 files')
+equal(nextVersion([{ version: 3 }, { version: 2 }]), 4)
+```
+
+## Reload levels
+
+`reloadLevel(was, next, crossed)` compares two releases (`files` and `vocab`)
+and intervening deploy marks. Identical files produce no notice, even for a
+rollback. Otherwise a dropped or retyped definition/property, or any crossed
+`reload: 'required'` mark, requires reload; all other changes are optional.
+`deploy.reload` can raise the reload level, never lower it. `source` keeps the
+source release of an installed copy. Neither this rule nor a required notice
+reloads pages automatically.
+
+`status(kept, was, now)` is what an open page built with version `was` is told
+while `now` serves (yaks.app's `/api/release`): the version now, and the reload
+it owes, read from the versions a host keeps (`Kept`). It reads no version where
+the two are one, no manifest where their files are the same, and is null where
+either is not kept.
+
+```ts
+import { reloadLevel } from '@yaks/platform'
+import { equal } from '@yaks/testing'
+
+let text = { properties: { text: { type: 'string' } } } as const
+let was = { files: 'a', vocab: { $defs: { note: text } } }
+
+equal(reloadLevel(was, was), undefined)
+equal(reloadLevel(was, { ...was, files: 'b' }), 'optional')
+equal(reloadLevel(was, { files: 'b', vocab: {} }), 'required')
+```
+
+## Shared rules
+
+The kernel and `yak admin` (@yaks/admin) both import these, so neither restates
+the other's names. Each is pure. Each name below is `@yaks/platform/<name>`.
+
+### Addresses and requests
+
+- `names`: `PLATFORM`, the platform's own host; `SLUG`, a space's or an app's
+  slug; `PLATFORM_STORE`, the store the directory lives in; `LINK` and `INVITE`,
+  the sign-in link's and an invitation's paths
+- `cookie`: `COOKIE`, the cookie a platform session rides in, and
+  `cookieValue(header, name?)`, one cookie out of a `Cookie` header
+- `bots`: which accounts and visitors are nobody's: `BOT`, the domain of the
+  platform's own bot accounts, `ADMIN` and `DEMO`, its two addresses that are
+  not throwaways, `isTestAddress` and `isVerifiedBot`
+- `host`: `Host`, a deployment's addresses read from its bindings; `apex`,
+  `spaceHost` and `url`, its hostnames and pages; `hosted`, the platform's text
+  said at them
+- `routes`: where a request goes: `route(host, path)`, its space, app and path;
+  `hostOf`, `foreign`, `platform`; `previews`, a path under an app's preview
+  links (`PREVIEW`, or a stored link's `/<app>/~<code>/`); `admitted`, space
+  isolation by `Origin`, and `cors`; the dashboard's and sign-in's addresses, a
+  published app's page (`pageAt`) and a publisher's (`publisherAt`), and
+  `MANIFEST`, the name a web manifest answers at
+
+```ts
+import { cookieValue } from '@yaks/platform/cookie'
+import { spaceHost, url } from '@yaks/platform/host'
+import { route } from '@yaks/platform/routes'
+import { equal } from '@yaks/testing'
+
+equal(route('team.yaks.app', '/notes/a.html'), {
+  space: 'team',
+  app: 'notes',
+  path: '/a.html',
+})
+equal(spaceHost({}, 'team'), 'team.yaks.app')
+equal(url({ APEX: 'example.com' }, '/docs'), 'https://example.com/docs')
+equal(cookieValue('a=1; b=2', 'b'), '2')
+```
+
+### Serving an app's files
+
+`@yaks/platform/asset-url` resolves a release's static references under its
+mount. `assetUrl` and `assetMaps` produce versioned addresses for assets and
+imports, `apiOut` redirects module requests back to the app's API, and `unfound`
+follows page and module references using a supplied file reader.
+
+- `files`: which of an app's files answers a request:
+  `resolve(path, load, notFound)` (a folder's index.html, `/about` as
+  about.html, Cloudflare's `assets.not_found_handling`, `nearest`), `rootOf` and
+  `servedAt` for the folder `assets.directory` serves, `inside` and `seedy`, the
+  app's inside no address answers, `decoded`, a request path read safely, and
+  `serving`, what serving honors of a wrangler config
+- `page-wire`: the `/api/*` wire an app's pages speak and its translation to the
+  store's: `lineOf`, the line a page's `query` route was asked; `lined`, a
+  page's filter line in the store's grammar; `batched`, a page's batch either
+  way it was sent; `receipt`, the batch as applied in the wire it was sent in;
+  `minted`, a batch's aliases; `resend`, a write's resend identity
+- `woven`: what a host weaves into an app's page as it serves it: `based`, its
+  `<base href>` at its own folder (`baseOf`); `pinned`, the home-screen tags it
+  did not write, in its colours, and `manifesting`, the manifest they link;
+  `inline` and `tagged`, the platform's scripts inline, and `admitted`, a page's
+  own policy given their hashes; `badgeOf` and `badged`, what the badge on a
+  free space's page opens
+- `refused`: what an app's routes answer when they refuse: `SAYS`, the sentence
+  each code says to a stranger, `MEMBER` to someone signed in, `WAITING` to
+  someone whose invitation waits, and `json`, a refusal as a route answers it
+- `kept`: what a shared cache may keep of a hosted app, under which address and
+  for how long: an app's bytes at Files (`fileAt`, `blobAt`, `keptAt`,
+  `servableAt`, `packageAt`, `immutable`, `browserImmutable`), the gateway's
+  answer as it leaves (`sealed`) and a deploy's public pages (`publicPage`); an
+  app's pages at Site (`keepable`, `keep`, `kept`, `passed`, `pageAt`,
+  `visitor`, `personal`, `shareable`, `fixed`, `opens`, `SHORT`, `KEPT`,
+  `UNKEPT`, the headers between them and their purge tags `appTag`, `spaceTag`,
+  `hostTag`, `cardTag`, `SITE_TAG`); the apex's listings (`listingAt`,
+  `stranger`, `FRESH`)
+
+```ts
+import { resolve } from '@yaks/platform/files'
+import { lined } from '@yaks/platform/page-wire'
+import { equal } from '@yaks/testing'
+
+let held = new Set(['/docs/index.html'])
+let load = (path: string) =>
+  Promise.resolve(held.has(path) ? { body: null, headers: {} } : null)
+equal(await resolve('/docs', load), { to: 'docs/' })
+
+// a page's query string as the store's query line
+equal(lined('.doc.title~=two%20words'), '.doc.title~="two words"')
+```
+
+### Versions, previews and installs
+
+- `versions`: an app's kept versions: `Version`, a `deploy` row, and `Switch`, a
+  `switched` one; `Files`, a version's paths to the shas of their bytes, pinned
+  at `addressed(sha)` (`SHA`, `pins`), and `own`, those among an app's keys that
+  somebody wrote (`BUILT`); `releaseId` and `assetPath`, the release a source or
+  an asset's address names; `nextVersion`, the number a deploy takes; `changed`,
+  `whatChanged` and `same`, one version against another; `deployedOver` and
+  `backTo`, what a rollback puts back; `noted`, `recent`, `releases`, `crossed`
+  and `indented`, the messages an agent reads (`KEEP`, `RECENT`)
+- `preview`: a draft's private preview link at `/<app>/~<code>/`, or
+  `/<app>/_preview/<ticket>/` for one made before: `codeOf`, `linkMount`,
+  `mountOf` and `aimed`, its address, and `within`, a page under it; `Ticket`,
+  `admits`, `until`, `reading` and `viewer`, whom its ticket still opens it for,
+  until when and as whom; `shows` and `linkFor`, the draft and link it shows;
+  `door` (`DOORS`), where a request inside it goes; `PRIVATE`, the headers it
+  wears; `stateOf`, `scriptOf` and `RECORD`, where a state of the draft is kept
+  and runs; `starting`, `resets`, `seeding` and `outside`, what building a state
+  carries over, sets up again or refuses; `SETTLE`, how long a write's build
+  waits for the next write; `undone` and `entered`, the states a draft passed
+  through and the page entries a file is in
+- `visits`: a stranger at a private published app: its `Sample` (`sampling`,
+  `opens`, `seedOf`, and `resampled`, what a republish does with it);
+  `visiting`, which store and level a stranger is served (`Visit`, `Visiting`),
+  `revisited` for its worker coming back, `visitorRole` for a socket, `births`
+  and `unborn` for the write that gives them a store of their own, and `barOf`,
+  the bar that keeps it; the directory's `visit` edges through a host's `Ledger`
+  (`visitOf`, `holding` with the cookies that spare it, `settled`, `claim`,
+  `crowded`, `visits`, `lapsed`, `adopt`, `unadopt`, `used`)
+- `purchases`: a space's purchase of a priced app,
+  `purchase{of, space, buyer, checkout, subscription, until}`: which spaces
+  still have to buy it (`owing`), the checkout on the maker's account
+  (`buyCopy`), and the row a paid one leaves (`boughtCopy`), kept to its
+  subscription's paid term (`renew`)
+- `installs`: a published app installed as a copy: whether anyone may have its
+  release files (`offered`), what it takes (`taken`, `copying`), where it lands
+  (`landing`), its pin (`pinned`) and whether an update reloads it (`reloads`);
+  the sandbox a copy can be put in (`sandboxed`, `sandboxing`), its wall
+  (`SANDBOX`, `walled`), its page token's places (`tokenOf`, `bearerOf`) and its
+  page's storage (`stored`)
+- `upstream`: `Upstream`, where something shared came from when someone outside
+  the platform wrote it; `hostable(licence)`, whether its licence allows a
+  hosted copy; `linked`, a listing that is only a link to its source
+
+```ts
+import { hostable } from '@yaks/platform/upstream'
+import { equal } from '@yaks/testing'
+
+equal(hostable('MIT'), true)
+equal(hostable('All rights reserved'), false)
+```
+
+### Plans and spending
+
+- `plans`: what each plan gives a space: `Tier`, `paid` and `tierOf`; its
+  ceilings and allowances (`FREE`, `PLUS`, `PRO`, `ceilings`, `allowance`); its
+  model and voice `BUDGET` and `STARTER`; and what it costs (`PRICE`, `YEARLY`)
+- `meter`: a space's month as its plan and meter read it (`Metered`,
+  `meteredOf`, `Meter`, `spent`): its budget, credit and visitors' share
+  (`budget`, `limitOf`, `credited`, `visiting`, `left`), and the patches a spend
+  makes (`added`, `trended`)
+- `standing`: where a space stands against its plan, said aloud: the plan by
+  name and what it allows (`planName`, `planned`), what the Pro plan gives
+  beyond the Plus plan (`beyond`), its gauges (`gauges`, `level`, `gauged`,
+  `standingOf`) and every refusal there (`atCeiling`, `unaffordable`,
+  `refusedSpend`, `atStored`, `tooManySpaces`)
+- `budget`: `SpaceBudget`, a space's monthly model and voice budget, and
+  `budgetLines`, the lines a person reads it in
+- `numbers`: what a space pays over a phone provider's charges (`MARKUP`): for a
+  number (`numberPrice`) and for each minute and text (`usage`), what a number's
+  line approves it for (`uses`), and whether it is a public line (`many`)
+
+```ts
+import { allowance, ceilings, paid, tierOf } from '@yaks/platform/plans'
+import { equal } from '@yaks/testing'
+
+equal(paid(tierOf('team', 'plus')), true)
+equal(ceilings(null)?.apps, 5)
+equal(ceilings('plus')?.apps, null)
+equal(allowance('emails', 'plus') > allowance('emails', null), true)
+```
+
+### Letters, counts and administration
+
+- `letters`: what a space's Operator writes a person by email, in its own voice:
+  `envelope`, its name and the space's own address; `signed` and `signedFor`,
+  its sign-off; `invitation`, `confirmation`, `contactCode` and `alerted`, the
+  letters' words
+- `funnel`: `Funnel`, yaks.app's own funnel as its admin route answers it,
+  `funnelLines`, the lines a person reads it in, and `doorSays`, the way in
+  apart from a home page opened earlier
+- `firsts`: `firstApps`, when each outside person made their first app, from the
+  directory's rows and the Operator sessions `asking` names, `cameFrom`, where
+  each came from, and `weekly` and `firstsLines`, that count by week with its
+  sources
+- `graves`: `graves`, a page of the directory's tombstones laid in a window,
+  each with what still tells of it: its death's transaction and last journaled
+  components (`heldBefore`) and its retained trash copy; `Grave`, `Graves` and
+  `Reads`, what its admin route answers and reads
+- `mover`: what the store mover answers: `Swept`, a store a sweep asks; `Mark`,
+  a rule's name; `Stamp`, `Standing` and `Rehearsal`, where a rule stands in a
+  store and what a rehearsal found
+- `launcher`: the `yak` a sandbox runs: `LAUNCHER` and its `LAUNCHER_PATH`;
+  `INSTALL`, the one command that installs it as a container starts; `WARM`,
+  what fetches the CLI ahead of the first command
+
+## Sessions and sealed values
+
+`token` signs a person's session and seals other values for one named use each.
+`vault` keeps a connection's credential (below).
+
+```ts
+import { sign, verify } from '@yaks/platform/token'
+import { equal } from '@yaks/testing'
+
+let exp = 2_000_000_000
+let session = await sign({ person: 'p1', space: null, exp }, 'secret')
+equal((await verify(session, 'secret'))?.person, 'p1')
+equal(await verify(session, 'another'), null)
+equal(await verify(session, 'secret', (exp + 1) * 1000), null)
+```
 
 ## Sign-up referrals
 
@@ -100,91 +370,85 @@ receives credit. Badges also retain the app and reward its space, including
 shared spaces. `./referral-reward` gives the month of the Plus plan when the new
 member builds their first original app.
 
-## An app's tests
+```ts
+import { referredBy, shareLink } from '@yaks/platform/referral-link'
+import { equal } from '@yaks/testing'
 
-`@yaks/platform/app-tests` runs an app's `*_test.ts` and `*_test.js` files over
-doors its host supplies: `runSuite(suite, doors)` compiles every file once
-through one generated entry (`testEntry`), runs each in its own Worker on its
-own branch of the app's store, all at once, and counts the SQL statements each
-test had the store do. `ratcheted(best, each)` holds each test's count to its
-best with @yaks/benchmark's `past`. `onFail` reads an app's `tests` setting:
-`report`, `gate` or `rollback`. app_test and every app_deploy run the same suite
-(workers/yak app-test.ts).
+let link = shareLink('https://yaks.app/docs', 'abcde')
+equal(link, 'https://yaks.app/docs?ref=abcde')
+equal(referredBy(new URL(link)), { ref: 'abcde' })
+```
 
-## Fencing directory writes
+## App tests
 
-A directory write commits once the serving copy has fenced its copied answers,
-unless nothing it writes is read by an authorization. Each word says which where
-it is declared, with the `fence` component keyword (`@yaks/platform/fence`):
-`"none"` raises no fence, `"own"` marks a row only the directory's own work
-reads (its stamps raise none either), and `"hold"` is what a hold on a space's
-budget commits. A word without it fences. `fences(vocab)` reads a write's class
-from a vocabulary loaded with `fenceKeywords`.
+`@yaks/platform/app-tests` runs an app's `*_test.ts` and `*_test.js` files
+through functions its host supplies: `runSuite(suite, doors)` compiles every
+file once through one generated entry (`testEntry`), runs each in its own Worker
+on its own branch of the app's store, all at once, and counts the SQL statements
+each test ran in the store. `ratcheted(best, each)` holds each test's count to
+its best with @yaks/benchmark's `past`. `onFail` reads an app's `tests` setting:
+`report`, `gate` or `rollback`. yaks.app's `app_test` and `app_deploy` tools run
+the same suite.
 
-While the directory is paused under a fence, the copy answers from before it
-only when the write can withdraw nobody's access. `"keep"` marks such a word: a
-cost, a letter, a title. Under the fence of any other write the copy drops its
-earlier answers, so a seat, grant, session or app visibility whose withdrawal
-committed but was never confirmed admits nobody.
+```ts
+import { ratcheted } from '@yaks/platform/app-tests'
+import { equal } from '@yaks/testing'
 
-A committed write whose fence stood longer than an answer waits for it (4 s) is
-kept in the directory once the copy confirms it, as
-`serving_fence{revision, words, raised, committed, confirmed}`. To ask whether a
-withdrawal overlapped an unconfirmed fence, read
-`.serving_fence.confirmed>=<time>&.serving_fence.raised<=<time>`. An app's
-visibility changes are dated by the directory's journal:
-`._change.target=<app>&._change.component=app`.
+let { slower, best } = ratcheted({ adds: 4 }, { adds: 30, reads: 2 })
+equal(slower.map((s) => s.test), ['adds'])
+equal(best.reads, 2)
+```
 
-## Blockers: what a space must set up
+## Setup blockers
 
-A blocker is one step a person must take before something in a space works,
-asked for by whoever needs it and shown to the space's owners as a small card of
-steps (`@yaks/platform/blockers`, `blockers-view`, `blockers-browser`). Nothing
-keeps the list: it is computed from the requests, a needed or broken connection
-an app uses and each `need{space, app, of}` in the directory, and from each
-domain serving the space that is not live yet.
+A **blocker** is one thing a person must do before something in a space works,
+asked for by whoever needs it and shown to the space's owners in a card
+(`@yaks/platform/blockers`, `blockers-view`, `blockers-browser`). Nothing keeps
+the list: it is computed from the requests, a needed or broken connection an app
+uses and each `need{space, app, of}` in the directory, and from each domain
+serving the space that is not live yet.
 
-A step is one thing. The test is: can this be completed in isolation?
+The test for where one blocker ends is: can this be completed in isolation?
 
-- If it can, it is a step of its own, a `need` (or a needed connection). Setting
-  up Stripe, turning on ACH Direct Debit, granting another space donation access
-  and applying for nonprofit pricing are four steps, never one step with a
-  numbered list.
-- A step that can only be done after another names it in `need.requires`. It
-  shows as waiting, saying what it waits on, until that step is done.
-- `why{does, who, skipped}` (@yaks/connections) says what the step is for, who
-  should do it and what happens if they skip it. Write all three on every need;
-  a `marked` step has no reason of its own to fall back on.
+- If it can, it is a blocker of its own, a `need` (or a needed connection).
+  Setting up Stripe, turning on ACH Direct Debit, granting another space
+  donation access and applying for nonprofit pricing are four blockers, never
+  one blocker with a numbered list.
+- A blocker that can only be done after another names it in `need.requires`. It
+  shows as waiting, saying what it waits on, until that blocker is done.
+- `why{does, who, skipped}` (@yaks/connections) says what the blocker is for,
+  who should do it and what happens if they skip it. Write all three on every
+  need; a `marked` blocker has no reason of its own to fall back on.
 - `directions{body}` carries only what has no completion of its own: open a
   page, sign in, which value goes in which box. It never points at a control
-  ("choose Set up payments below"): the step's own button, inside its pane, does
-  its action and says what it does with a verb.
+  ("choose Set up payments below"): the blocker's own button, inside its pane,
+  does its action and says what it does with a verb.
 
-A step's done state is computed from where the truth lives, never a stored flag:
-`payments` from the seller's account status (`seller.ready`), `bank_debit` from
-its bank debit capability (`seller.bankDebit`), `donation_loan` from the
+A blocker's done state is computed from where the truth lives, never a stored
+flag: `payments` from the seller's account status (`seller.ready`), `bank_debit`
+from its bank debit capability (`seller.bankDebit`), `donation_loan` from the
 `donation_loan` row granting `borrower`, `domain` from the custom hostname as it
 stands live: done once its ownership is verified and its certificate active.
 Where nothing can tell, as with a provider's application reviewed by email, the
 need is `of: 'marked'` with a `title` and the page it is done on as its `link`,
-which the step opens beside its Mark done, and the person marks it done from its
-pane; that `done{at, by}` mark is the record.
+which the blocker opens beside its Mark done, and the person marks it done from
+its pane; that `done{at, by}` mark is the record.
 
-Each step has an address of its own, the space's Dashboard with the Setup pane
-open on it: `https://yaks.app/<space slug>?blocker=<eid>` (`blockersPath`), the
-eid of its need, connection or hostname. The step's name is that link, so a long
-press copies or shares it; send it to point a person at the step.
+Each blocker has an address of its own, the space's Dashboard with the Setup
+pane open on it: `https://yaks.app/<space slug>?blocker=<eid>` (`blockersPath`),
+the eid of its need, connection or hostname. The blocker's name is that link, so
+a long press copies or shares it; send it to point a person at the blocker.
 
-A `payments` step begun and not done opens to what the provider is still waiting
-for (`seller.due`, in plain words, one item each), before the asker's
+A `payments` blocker begun and not done opens to what the provider is still
+waiting for (`seller.due`, in plain words, one item each), before the asker's
 directions, so the person knows what to have at hand. The provider's word on the
 account arrives as a webhook, which rewrites the seller row, and the card on an
-open page redraws from it: the step turns done seconds after the provider says
-the account can take payments.
+open page redraws from it: the blocker turns done seconds after the provider
+says the account can take payments.
 
-Filing one, write each step as its own `need` row in the directory, with
-`requires` on every step that must wait, and directions only where a step leaves
-yaks.app:
+Filing one, write each blocker as its own `need` row in the directory, with
+`requires` on every blocker that must wait, and directions only where a blocker
+leaves yaks.app:
 
 ```json
 [
@@ -212,85 +476,118 @@ yaks.app:
     },
     "why": {
       "does": "Lowers the fee Stripe takes from each donation.",
-      "who": "Someone who can sign in to the church's Stripe account.",
+      "who": "Someone who can sign in to the Stripe account.",
       "skipped": "Donations still arrive, at Stripe's standard fee."
     },
     "directions": {
-      "body": "Sign in to the church's Stripe account first."
+      "body": "Sign in to the Stripe account first."
     }
   }
 ]
 ```
 
-A `domain` step is filed by nobody: every `hostname` serving the space or one of
-its apps is a step until its stage is `active`. A name bought here, or under
-one, is none, since the platform holds its DNS, nor is a name on the platform's
-own zone, nor a bare domain unless its DNS provider is known to take a record at
-it, since a CNAME would cost the person the records the name already has. The
-step is written for the DNS provider the domain's nameservers name
+A `domain` blocker is filed by nobody: every `hostname` serving the space or one
+of its apps is a blocker until its stage is `active`. A name bought here, or
+under one, is none, since the platform holds its DNS, nor is a name on the
+platform's own zone, nor a bare domain unless its DNS provider is known to take
+a record at it, since a CNAME would cost the person the records the name already
+has. The blocker is written for the DNS provider the domain's nameservers name
 (@yaks/domains/dns-hosts): where to click there, a button to the provider's DNS
 page, and the records as that provider names them, each name and value with a
 Copy button; for a provider it does not know, the same in words any provider's
 panel fits, and the button opens the space's Domains page. While it is not live
-it opens to what it still waits on, in plain words. Reading the step asks
+it opens to what it still waits on, in plain words. Reading the blocker asks
 Cloudflare, so it turns done on its own.
 
-A `www` hostname whose bare name is not served here adds a `forward` step: send
-the bare name to www where its DNS is managed, in words for that provider
-(@yaks/domains/setup `forwardingOf`). It waits on the www domain's own step
+A `www` hostname whose bare name is not served here adds a `forward` blocker:
+send the bare name to www where its DNS is managed, in words for that provider
+(@yaks/domains/setup `forwardingOf`). It waits on the www domain's own blocker
 while www is not live, so visitors are never sent to a page that does not load,
 and is done once the bare name redirects there. `blockersRead` takes that
 reading as `forwards`.
 
-Done steps stay in the card, checked, so a person sees how far they are; the
-next step that can be done opens by itself, and the card goes once every step is
-done.
+Done blockers stay in the card, checked, so a person sees how far they are; the
+next blocker that can be done opens by itself, and the card goes once every
+blocker is done.
 
-## What the platform and its clients share
+`blockersOf` computes the list from what a host has read, and `blockersPath`
+gives each its address:
 
-The kernel (`workers/yak`) and `yak admin` (@yaks/admin) both import these, so
-neither restates the other's names. Each is pure.
+```ts
+import { blockersOf, blockersPath } from '@yaks/platform/blockers'
+import { equal } from '@yaks/testing'
 
-`@yaks/platform/asset-url` resolves a release's static references under its
-mount. `assetUrl` and `assetMaps` produce versioned addresses for assets and
-imports, `apiOut` redirects module requests back to the app's API, and `unfound`
-follows page and module references using a supplied file reader.
+let asked = blockersOf({
+  space: { slug: 'grove' },
+  seller: null,
+  apps: [{ eid: 'give', title: 'Give' }],
+  connections: [],
+  uses: [],
+  needs: [
+    { eid: 'pay', of: 'payments', app: 'give' },
+    { eid: 'ach', of: 'bank_debit', app: 'give', requires: 'pay' },
+  ],
+  lent: [],
+  spaces: new Map(),
+  integrations: new Map(),
+  provider: { title: 'Stripe', bankDebit: 'ACH Direct Debit' },
+})
+equal(asked.map((b) => [b.title, b.state]), [
+  ['Set up Stripe', 'unstarted'],
+  ['Turn on ACH Direct Debit', 'waiting'],
+])
+equal(blockersPath('grove', 'pay'), '/grove?blocker=pay')
+```
 
-| export                     | holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/platform/names`     | `PLATFORM`, the platform's own host; `SLUG`, a space's or an app's slug; `PLATFORM_STORE`, the store the directory lives in; `LINK` and `INVITE`, the sign-in link's and an invitation's paths                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@yaks/platform/cookie`    | `COOKIE`, the cookie a platform session rides in, and `cookieValue(header, name?)`, one cookie out of a `Cookie` header                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@yaks/platform/bots`      | which accounts and visitors are nobody's: `BOT`, the fleet's bot domain, `ADMIN` and `DEMO`, its two addresses that are not throwaways, `isTestAddress` and `isVerifiedBot`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@yaks/platform/budget`    | `SpaceBudget`, a space's monthly model and voice budget, and `budgetLines`, the lines a person reads it in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@yaks/platform/funnel`    | `Funnel`, yaks.app's own funnel as its admin door answers it, `funnelLines`, the lines a person reads it in, and `doorSays`, the way in apart from a home page opened earlier                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@yaks/platform/firsts`    | `firstApps`, when each outside person made their first app, from the directory's rows and the Operator sessions `asking` names, `cameFrom`, where each came from, and `weekly` and `firstsLines`, the customer goal's number by week with its sources                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@yaks/platform/graves`    | `graves`, a page of the directory's tombstones laid in a window, each with what still tells of it: its death's transaction and last journaled components (`heldBefore`) and its retained trash copy; `Grave`, `Graves` and `Reads`, what its admin door answers and reads                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@yaks/platform/mover`     | what the store mover answers: `Swept`, a store a sweep asks; `Mark`, a rule's name; `Stamp`, `Standing` and `Rehearsal`, where a rule stands in a store and what a rehearsal found                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `@yaks/platform/host`      | `Host`, a deployment's addresses read from its bindings; `apex`, `spaceHost` and `url`, its hostnames and pages; `hosted`, the platform's text said at them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@yaks/platform/launcher`  | the `yak` a sandbox runs: `LAUNCHER` and its `LAUNCHER_PATH`; `INSTALL`, the one command that installs it as a container starts; `WARM`, what fetches the CLI ahead of the first command                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@yaks/platform/letters`   | what a space's Operator writes a person by email, in its own voice: `envelope`, its name and the space's own address; `signed` and `signedFor`, its sign-off; `invitation`, `confirmation`, `contactCode` and `alerted`, the letters' words                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@yaks/platform/routes`    | where a request goes: `route(host, path)`, its space, app and path; `hostOf`, `foreign`, `platform`; `previews`, a path under an app's preview links (`PREVIEW`, or a stored link's `/<app>/~<code>/`); `admitted`, space isolation by `Origin`, and `cors`; the dashboard's and sign-in's addresses, a published app's page (`pageAt`) and a publisher's (`publisherAt`), and `MANIFEST`, the name a web manifest answers at                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@yaks/platform/upstream`  | `Upstream`, where something shared came from when someone outside the platform wrote it; `hostable(licence)`, whether its licence allows a hosted copy; `linked`, a listing that is only a link to its source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@yaks/platform/plans`     | what each plan gives a space: `Tier`, `paid` and `tierOf`; its ceilings and allowances (`FREE`, `PLUS`, `PRO`, `ceilings`, `allowance`); its model and voice `BUDGET` and `STARTER`; and what it costs (`PRICE`, `YEARLY`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@yaks/platform/meter`     | a space's month as its plan and meter read it (`Metered`, `meteredOf`, `Meter`, `spent`): its budget, credit and visitors' share (`budget`, `limitOf`, `credited`, `visiting`, `left`), and the patches a spend makes (`added`, `trended`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@yaks/platform/numbers`   | what a space pays over a phone provider's charges (`MARKUP`): for a number (`numberPrice`) and for each minute and text (`usage`), what a number's line approves it for (`uses`), and whether it is a public line (`many`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@yaks/platform/standing`  | where a space stands against its plan, said aloud: the plan by name and what it allows (`planName`, `planned`), what the Pro plan gives beyond the Plus plan (`beyond`), its gauges (`gauges`, `level`, `gauged`, `standingOf`) and every refusal there (`atCeiling`, `unaffordable`, `refusedSpend`, `atStored`, `tooManySpaces`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `@yaks/platform/files`     | which of an app's files answers a request: `resolve(path, load, notFound)` (a folder's index.html, `/about` as about.html, Cloudflare's `assets.not_found_handling`, `nearest`), `rootOf` and `servedAt` for the folder `assets.directory` serves, `inside` and `seedy`, the app's inside no address answers, `decoded`, a request path read safely, and `serving`, what serving honors of a wrangler config                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@yaks/platform/page-wire` | the `/api/*` wire an app's pages speak and its translation to the store's: `lineOf`, the line a page's `query` door was asked; `lined`, a page's filter line in the store's grammar; `batched`, a page's batch either way it was sent; `receipt`, the batch as applied in the wire it was sent in; `minted`, a batch's aliases; `resend`, a write's resend identity                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `@yaks/platform/versions`  | an app's kept versions: `Version`, a `deploy` row, and `Switch`, a `switched` one; `Files`, a version's paths to the shas of their bytes, pinned at `addressed(sha)` (`SHA`, `pins`), and `own`, those among an app's keys that somebody wrote (`BUILT`); `releaseId` and `assetPath`, the release a source or an asset's address names; `nextVersion`, the number a deploy takes; `changed`, `whatChanged` and `same`, one version against another; `deployedOver` and `backTo`, what a rollback puts back; `noted`, `recent`, `releases`, `crossed` and `indented`, the messages an agent reads (`KEEP`, `RECENT`)                                                                                                                                                                                              |
-| `@yaks/platform/woven`     | what a host weaves into an app's page as it serves it: `based`, its `<base href>` at its own folder (`baseOf`); `pinned`, the home-screen tags it did not write, in its colours, and `manifesting`, the manifest they link; `inline` and `tagged`, the platform's scripts inline, and `admitted`, a page's own policy given their hashes; `badgeOf` and `badged`, what the badge on a free space's page opens                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@yaks/platform/refused`   | what an app's door says when it refuses: `SAYS`, the sentence each code says to a stranger, `MEMBER` to someone signed in, `WAITING` to someone whose invitation waits, and `json`, a refusal as its door answers it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@yaks/platform/preview`   | a draft's private preview link at `/<app>/~<code>/`, or `/<app>/_preview/<ticket>/` for one made before: `codeOf`, `linkMount`, `mountOf` and `aimed`, its address, and `within`, a page under it; `Ticket`, `admits`, `until`, `reading` and `viewer`, whom its ticket still opens it for, until when and as whom; `shows` and `linkFor`, the draft and link it shows; `door` (`DOORS`), where a request inside it goes; `PRIVATE`, the headers it wears; `stateOf`, `scriptOf` and `RECORD`, where a state of the draft is kept and runs; `starting`, `resets`, `seeding` and `outside`, what building a state carries over, sets up again or refuses; `SETTLE`, how long a write's build waits for the next write; `undone` and `entered`, the states a draft passed through and the page entries a file is in |
-| `@yaks/platform/visits`    | a stranger at a private published app: its `Sample` (`sampling`, `opens`, `seedOf`, and `resampled`, what a republish does with it); `visiting`, which store and level a stranger is served (`Visit`, `Visiting`), `revisited` for its worker coming back, `visitorRole` for a socket, `births` and `unborn` for the write that gives them a store of their own, and `barOf`, the bar that keeps it; the directory's `visit` edges through a host's `Ledger` (`visitOf`, `holding` with the cookies that spare it, `settled`, `claim`, `crowded`, `visits`, `lapsed`, `adopt`, `unadopt`, `used`)                                                                                                                                                                                                                 |
-| `@yaks/platform/purchases` | a space's purchase of a priced app, `purchase{of, space, buyer, checkout, subscription, until}`: which spaces still have to buy it (`owing`), the checkout on the maker's account (`buyCopy`), and the row a paid one leaves (`boughtCopy`), kept to its subscription's paid term (`renew`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@yaks/platform/installs`  | a published app installed as a copy: whether anyone may have its release files (`offered`), what it takes (`taken`, `copying`), where it lands (`landing`), its pin (`pinned`) and whether an update reloads it (`reloads`); the sandbox a copy can be put in (`sandboxed`, `sandboxing`), its wall (`SANDBOX`, `walled`), its page token's places (`tokenOf`, `bearerOf`) and its page's storage (`stored`)                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@yaks/platform/kept`      | what a shared cache may keep of a hosted app, under which address and for how long: an app's bytes at Files (`fileAt`, `blobAt`, `keptAt`, `servableAt`, `packageAt`, `immutable`, `browserImmutable`), the gateway's answer as it leaves (`sealed`) and a deploy's public pages (`publicPage`); an app's pages at Site (`keepable`, `keep`, `kept`, `passed`, `pageAt`, `visitor`, `personal`, `shareable`, `fixed`, `opens`, `SHORT`, `KEPT`, `UNKEPT`, the headers between them and their purge tags `appTag`, `spaceTag`, `hostTag`, `cardTag`, `SITE_TAG`); the apex's listings (`listingAt`, `stranger`, `FRESH`)                                                                                                                                                                                           |
+## Directory write fences
 
-## An app store's plugins
+The directory has a serving copy that answers reads from copied answers. A
+**fence** is raised on that copy before a directory write commits, so it stops
+answering from before the write, unless nothing the write holds is read by an
+authorization. Each word says which where it is declared, with the `fence`
+component keyword (`@yaks/platform/fence`): `"none"` raises no fence, `"own"`
+marks a row only the directory's own work reads (its stamps raise none either),
+and `"hold"` is what a hold on a space's budget commits. A word without it
+fences. `fences(vocab)` reads a write's class from a vocabulary loaded with
+`fenceKeywords`.
 
-What yaks.app's stores compose beyond the package words, so any host can serve
-an app's graph the same way. Each export is pure: a vocabulary, a graph plugin,
-or a handler over a graph and the host functions it is given.
+While the directory is paused under a fence, the copy answers from before it
+only when the write can withdraw nobody's access. `"keep"` marks such a word: a
+cost, a letter, a title. Under the fence of any other write the copy drops its
+earlier answers, so a seat, grant, session or app visibility whose withdrawal
+committed but was never confirmed admits nobody.
+
+A committed write whose fence stood longer than an answer waits for it (4 s) is
+kept in the directory once the copy confirms it, as
+`serving_fence{revision, words, raised, committed, confirmed}`. To ask whether a
+withdrawal overlapped an unconfirmed fence, read
+`.serving_fence.confirmed>=<time>&.serving_fence.raised<=<time>`. An app's
+visibility changes are dated by the directory's journal:
+`._change.target=<app>&._change.component=app`.
+
+```ts
+import { fenceKeywords, fences } from '@yaks/platform/fence'
+import { loadVocab } from '@yaks/vocab'
+import { equal } from '@yaks/testing'
+
+let text = { type: 'string' } as const
+let vocab = loadVocab([{
+  $defs: {
+    tally: { component: true, fence: 'none', properties: { text } },
+    seat: { component: true, properties: { text } },
+  },
+}], [fenceKeywords])
+
+let { unfenced } = fences(vocab)
+equal(unfenced([{ entity: { eid: 'a' }, tally: { text: 'x' } }]), true)
+equal(unfenced([{ entity: { eid: 'b' }, seat: { text: 'x' } }]), false)
+```
+
+## App store plugins
+
+yaks.app composes these, beside other packages' words, into its stores, so any
+host can serve an app's graph the same way. Each export is pure: a vocabulary, a
+graph plugin, or a handler over a graph and the host functions it is given.
 
 Every word is declared in JSON: each document a facet or a page loads is a
 `<name>.vocab.json` in ./vocab/ (`kernel`, `apps`, `directory`, `operator`,
@@ -300,83 +597,255 @@ its callers use. Three documents only point at another package's words:
 `classificationDoc` (app-vocab.ts) and the providers in models-vocab.ts are
 @yaks/archetype's and @yaks/model's words kept off the wire.
 
-| export                                                                                                                                                                                              | holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/platform/app-vocab`, `directory-vocab`, `trash-vocab`, `meter-vocab`, `models-vocab`, `attribution-vocab`, `refusals-vocab`                                                                  | the `docs` of the `yak/app`, `yak/directory`, `yak/trash`, `yak/meter`, `yak/models`, `yak/attribution` and `yak/refusals` plugins' vocab facets; `pages-vocab`, the `yak/pages` plugin's owed edge purge (`page_purge`, `purge_pages`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@yaks/platform/app-words`                                                                                                                                                                          | an app store's refusal of a word its app does not declare, in the app's own words, and where the platform keeps a word callers guess (`.timing`, `._tx`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `@yaks/platform/config`                                                                                                                                                                             | `appConfig`, what an app's store composes, and `appVersionsConfig` with `versions`, the journal a store that keeps versions adds; `THROUGH` and the parts every platform store's config shares (`spine`, `provenance`, `machine`, `behind`, …)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@yaks/platform/facets`                                                                                                                                                                             | `facets`, where each `yak/*` plugin a store config names keeps its facets in this package, the one table every host resolves those names through; `beside(own)`, that table with a host's own facets added; and `resolved(load)`, a host's loader resolving them through it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@yaks/platform/manifest`                                                                                                                                                                           | `manifest(source, file)`, an app's `vocab.json` (or `vocab.yml`, `VOCABS`) read as one document by the rules every host loads it by, refused in a sentence where it is wrong (`EXAMPLE`, `KINDS`, `joinErrors`, `kindErrors`); `OPENS`, the words that open a spend to an app's visitors; `owns(doc)` and `owned(vocab, file)`, its permission and owner names refused where they do not resolve in the words its store composes, which a deploy and `yak release serve` both ask before a store opens; and `appDocs(doc)`, what an app's store speaks beside its plugins' words                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@yaks/platform/notices-vocab`                                                                                                                                                                      | `noticesDoc`, an app's notice subscriptions and letters, and `noticeEffects`, the effects an app that keeps them runs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `@yaks/platform/offer`                                                                                                                                                                              | whether a published app is on offer: `offerBlock`, the one rule the offer listing and the gallery verbs' refusals read; and `offerRefusal`, the words a refusal gives for an app that is not on offer: the state it is off the offer by, and the calls that clear it, each with whose call it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@yaks/platform/schema`                                                                                                                                                                             | the scalar and ownership property shapes a retired declaration is written with (workers/yak seller-move.ts)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@yaks/platform/lent`, `admit-graph`, `describe-graph`, `embed-graph`, `weigh-graph`, `log-graph`, `lexicon-graph`, `rouse-graph`                                                                   | `Lent`, what a host lends an app store's own graph facets (its name, `weigh`, `rouse`, `embed`, `tell`, the write log, the app's `manifest`, the `graph` its own effects write through, and in the store that keeps the platform's schedules the `job` a rule's row asks for); `maintenance(run)`, a handler that is the store's upkeep and not anyone's use; `bare(name, manifest)`, what a host that keeps no ledger beside the store lends; `lends(store)`, the options that give the store's own plugins their store; and the `yak/admit`, `yak/describe`, `yak/embed`, `yak/weigh`, `yak/log`, `yak/lexicon` and `yak/rouse` graph facets                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@yaks/platform/lower-graph`                                                                                                                                                                        | the `yak/lower` graph facet: named references lowered to the eid the vocabulary stores                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@yaks/platform/lenses`, `lenses-graph`                                                                                                                                                             | an app's lenses as pure functions of its declarations (`lensDocAt`, `ownSpeaks`, `latestSpeaks`, `retainedLenses`, `contractedLenses`) and the hosted session lens (`sessionLens`, `sessionBridge`); and the `yak/lenses` graph facet, which reads every row through them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@yaks/platform/trash-graph`, `kills-graph`, `plan-trial-graph`, `wrap-graph`, `remake-graph`                                                                                                       | the `yak/trash` graph facet (a fresh trash mark stamped) and the directory's sweeps: each fired wake row asks the host for the job its kind names (`Lent.job`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@yaks/platform/hashed`                                                                                                                                                                             | a release's scripts as modules of their own (D-499), whichever host makes it: `hashedModules(modules, files, read, previous)`, each script compiled alone and each package version once, and what its pages' import map names (`Hashed`), with each module worker its scripts start linked (`Hashed.linking`, @yaks/esbuild/link), `serverModules`, a server source's modules for a Worker's upload, `hashedAssets`, the same as a page's map reads it, and `ownAddresses`, what each script's address with no `?v=` loads; `packFor(modules, roots, assets)` packs a page's modules, its own and the package modules its map names, after its release is live (@yaks/esbuild/pack), kept under `packKey` and read with `keptPack` (`@yaks/platform/packs`, with `pagePacks`, a host's memory of them), which the page loads in place of its modules once kept (./asset-url.ts `withPack`); `Modules` is how a host compiles and keeps them (yaks.app's compiler Worker and bucket, workers/yak/esbuild.ts `compiling`; this machine's sucrase, native esbuild and a folder, `@yaks/platform/released` `modulesOf`) |
-| `@yaks/platform/files-routes`                                                                                                                                                                       | the `yak/files` routes facet: the release's files at its own addresses by `@yaks/platform/files`' rules, read through the `file` its host lends (`Lent.file`), its pages dressed by `@yaks/platform/woven` with their base and the tracker's page reporter, whose `./api/report` it answers, and, where the host lends `modules` (`Lent.modules`), with the import map and preloads of the release's modules, each script at its own path with `?v=` and each package module at `/__m/`; a host that lends no `file` gets no route                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `@yaks/platform/publishing-graph`                                                                                                                                                                   | the `yak/publishing` graph facet: the paths an app published files at, kept on its row as `publishing{paths}` in the transaction that writes its `public_file` rows (`pathsOf`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@yaks/platform/operator-vocab`, `operator-owner`, `operator-graph`                                                                                                                                 | the Operator store's own words (`operatorDoc`), with the `owner{person}` a person's reads are screened by; whose each entity is by the components that name its person (`OWNED`, `ON`, `MADE`, `owners`, `owner`, `reckon`, and `OWNERS`, where a store says every owner is written); and the `yak/operator` graph facet, the rule (`owning`) that keeps each owner in the commit that changes what it is read from                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `@yaks/platform/operator-root`, `operator-access`, `oracle-move`                                                                                                                                    | where a person's conversation with a space's Operator is (`rootOf`, `rootAt`) and the space a store is for (`spaceOf`, `spacedAt`); whose an Operator's session, request or wake is and what a person may read and write of it (`ownerOf`, `owns`, `seenBy`, `mayWrite`, `conversant` for @yaks/harness's conversation tools); and the passes that quarantine legacy oracle projections and restore their projects (`oracleBackfill`, `projectRepair`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@yaks/platform/operator-model`                                                                                                                                                                     | the model an Operator answers with, as data: `namedBy` reads the `using{provider, model}` a persona names (the directory's `BASE`, or a space's own), `listingOf` what a model's own row says of it as a provider lists a model (its `price`, window and longest reply), and `choosing` the rows that make a model, whole with its price, the one `BASE` names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@yaks/platform/operator-store`, `operator-view`, `operator-files`, `attachment-key`, `operator-metadata`, `operator-spending`, `operator-remove`, `channel-move`, `phone-move`, `operator-updates` | the Operator's store as a graph whatever keeps its rows (`operatorGraph`, bound to what a host lends it, `OperatorStore`); the frames its page is sent as a conversation moves (`frame`, `helperFrame`, `talk`); the files a conversation was sent and where a space keeps them (`drawnFiles`, `attachmentKey`); a turn's checkpoints and spend for an administrator (`metadata`, `spent`); removing what a person asks (`remove`); and the passes that move each line's channel and a text's source to one shape (`channeled`, `phoneTexts`); a person's Updates read and answered in the store (`updatesOf`, `updating`, `notification`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@yaks/platform/outreach`, `outreach-trial`                                                                                                                                                         | what every space's Operator would email its people between visits, tried with sending off: `stageOf`, `prefix`, `brief`, `asked`, `letters` (pure), and `write` and `collect`, which send a trial's batch on the Operator's own model and keep its letters with what each Operator was told                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@yaks/platform/platform-news`                                                                                                                                                                      | what yaks.app changed that bears on one space's apps, told to that space: `newsBrief` for its Operator on the `platform` channel, `newsBlock` for the next write of its connected agent, and `newsDoor`, the platform admin's `POST /api/platform-news` (`yak admin news`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@yaks/platform/member-letters`, `letters-vocab`                                                                                                                                                    | yaks.app's own occasional letter to its members, from hello@yaks.app: a `member_letter{}` row's `doc{title, body}` sent as a proof to one address (`member_letter_proof{to, at}`) or to every member who has not unsubscribed (`member_letter_sent{at}`), each copy the reader's own (`{name}`, their invite card at `{invite}`), drawn in yaks.app's look (`drawn`) with a one-click unsubscribe (`unsubscribeDoor` at `/unsubscribe`, marking `unsubscribed{at}`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `@yaks/platform/client-routes`                                                                                                                                                                      | the `yak/client` routes facet: the store client at `./api/client.js`, bundled where it is served, and its `query`, `apply` and `vocab.json` doors in the page's wire (`page-wire`), each asked again of the store's own; yaks.app serves the client from its built assets and answers the doors itself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@yaks/platform/client`                                                                                                                                                                             | the app binding of `@yaks/client` (`watch`, `readOnce`, `apply`), with app services and compatibility exports                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@yaks/platform/qr`                                                                                                                                                                                 | `qr(text, label)`: a QR code as inline SVG, which the client re-exports for app pages                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `@yaks/platform/friends-at`                                                                                                                                                                         | the signed-in person's yaks.app friends at an app and inviting one (`friendsAt`, `friendsOver`, `ranked`), which the client offers app pages as `friends`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@yaks/platform/escape`                                                                                                                                                                             | `esc(s)`: text escaped for HTML and quoted attributes, on server and browser                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@yaks/platform/meter-graph`                                                                                                                                                                        | the `yak/meter` graph facet: a spend added to its space's month in the write's own transaction, refused where it is held past what is left, and the hourly meter and each held number's month asked of the host (`Lent.job`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@yaks/platform/documents`, `document-graph`, `app-graph`                                                                                                                                           | which files a store reads as documents (`DOCUMENTS`, `supported`, `isPdf`, `plain`); `documentPages`, which keeps a document's pages with it; and the `yak/app` graph facet that adds it where a store's words have pages                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@yaks/platform/app-authority`                                                                                                                                                                      | `Vouch` and `vouchOf`, who the kernel vouches a request for; `authenticating`; `FLOORS` and `floorsOf`, the level each write needs; `appGuard`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `@yaks/platform/app-writes`                                                                                                                                                                         | `lowering` and `vouching`, the graph plugins a write passes through; `grantEid` and `staleGrant`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@yaks/platform/app-read`                                                                                                                                                                           | `appRead`, an app's query door: listings, aggregates and ranked answers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@yaks/platform/app-subs`                                                                                                                                                                           | `kinded` and `naming`, a page's subscriptions in the same rows as its query door                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@yaks/platform/app-storage`                                                                                                                                                                        | `weighing`, a committed write's measured size, and `eraseStore`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@yaks/platform/listing`                                                                                                                                                                            | what a listing carries: `STAMPS`, `KERNEL`, `PLATFORM`, `asking`, `listed`, `named`, `listing`; `Id` and `idOf`, a reference as a read hands it back and the eid it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@yaks/platform/app-commands`                                                                                                                                                                       | an app's commands as its release declares them: `commandsOf`, its manifest's own (`appTools`, the old grammar a kept release still writes translated, and `readTools` for a store's kept ones) with the two each kind is worth (`withKinds`, `kindsOf`, `generated`), and `index`, each kind in a line                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@yaks/platform/app-command`                                                                                                                                                                        | running one for a caller through the acts its host lends (`Acts`): `commandReply`, its floor checked and its answer said; `listed`, the commands a caller can discover; `workerReply`, the app worker's answer as a command's                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@yaks/platform/instrument`                                                                                                                                                                         | `instrumentEid` and `instrumentActor`, a credential's one graph identity; `agentEid` and `agentRow`, an agent writing for a person                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `@yaks/platform/running`                                                                                                                                                                            | which deploy an isolate runs and whether a caller's is newer: `stamp`, `learn`, `behind`, `skewed`, `settled`, `refuses`, `WORKER_VERSION`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@yaks/platform/query-line`                                                                                                                                                                         | `confirmedRefusal`, a store's refusal of a query line checked against the caller's own vocabulary while a deploy is half out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `@yaks/platform/trash-wire`                                                                                                                                                                         | the retained-trash request and answer a Store's clients share: `trashSearch`, `Restored`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `@yaks/platform/vault`                                                                                                                                                                              | where yaks.app keeps a connection's credential: `vaultOf(env)`, the `VAULT` D1 database with every value sealed under `VAULT_KEY` (@yaks/d1 `d1Vault`), each wait timed, or a shut vault where either is missing; `vaulted(env)` says which                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@yaks/platform/token`                                                                                                                                                                              | the platform session token and the seals under it: `seal(use, value, secret)` and `opened`, a signed value for one named use; `sign` and `verify`, a session's `{person, space, exp}`; `cookie`, the header that sets one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@yaks/platform/door`                                                                                                                                                                               | the kernel's door onto one store: `storeOf(ns, name, app?, wait?, vocab?, clock?)` builds every request to an object, resent across a reset; `vocab` is what the store speaks, handed by its host (the directory's is composed from the Worker's config), which a refusal an older store gave mid-deploy is checked against                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@yaks/platform/meta`                                                                                                                                                                               | a store in the graph's own wire: `metaOf(door)` its `query`, `apply` and trash; `meta(env, vocab?)` the directory's, batched per invocation; `KERNEL`, `answered` and `written`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `@yaks/platform/directory-types`                                                                                                                                                                    | a space and an app as the directory reads them: `Space`, `App`, `AppInfo`, `Role`, `Reach`, `Plan`, `Seller`, `Offer`, `Pin`, `Gallery`, `Preview`, `Trashed`, `Sowed`, `MailDomain`, `Panes`, `Access`; a package that takes a space or an app from its host names it in these                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+- `app-vocab`, `directory-vocab`, `trash-vocab`, `meter-vocab`, `models-vocab`,
+  `attribution-vocab`, `refusals-vocab`: the `docs` of the `yak/app`,
+  `yak/directory`, `yak/trash`, `yak/meter`, `yak/models`, `yak/attribution` and
+  `yak/refusals` plugins' vocab facets; `pages-vocab`, the `yak/pages` plugin's
+  owed edge purge (`page_purge`, `purge_pages`)
+- `app-words`: an app store's refusal of a word its app does not declare, in the
+  app's own words, and where the platform keeps a word callers guess (`.timing`,
+  `._tx`)
+- `config`: `appConfig`, what an app's store composes, and `appVersionsConfig`
+  with `versions`, the journal a store that keeps versions adds; `THROUGH` and
+  the parts every platform store's config shares (`spine`, `provenance`,
+  `machine`, `behind`, …)
+- `facets`: `facets`, where each `yak/*` plugin a store config names keeps its
+  facets in this package, the one table every host resolves those names through;
+  `beside(own)`, that table with a host's own facets added; and
+  `resolved(load)`, a host's loader resolving them through it
+- `manifest`: `manifest(source, file)`, an app's `vocab.json` (or `vocab.yml`,
+  `VOCABS`) read as one document by the rules every host loads it by, refused in
+  a sentence where it is wrong (`EXAMPLE`, `KINDS`, `joinErrors`, `kindErrors`);
+  `OPENS`, the words that open a spend to an app's visitors; `owns(doc)` and
+  `owned(vocab, file)`, its permission and owner names refused where they do not
+  resolve in the words its store composes, which a deploy and
+  `yak release serve` both ask before a store opens; and `appDocs(doc)`, what an
+  app's store speaks beside its plugins' words
+- `notices-vocab`: `noticesDoc`, an app's notice subscriptions and letters, and
+  `noticeEffects`, the effects an app that keeps them runs
+- `offer`: whether a published app is on offer: `offerBlock`, the one rule the
+  offer listing and the gallery verbs' refusals read; and `offerRefusal`, the
+  words a refusal gives for an app that is not on offer: the state it is off the
+  offer by, and the calls that clear it, each with whose call it is
+- `schema`: the scalar and ownership property shapes a retired declaration is
+  written with (workers/yak seller-move.ts)
+- `lent`, `admit-graph`, `describe-graph`, `embed-graph`, `weigh-graph`,
+  `log-graph`, `lexicon-graph`, `rouse-graph`: `Lent`, what a host lends an app
+  store's own graph facets (its name, `weigh`, `rouse`, `embed`, `tell`, the
+  write log, the app's `manifest`, the `graph` its own effects write through,
+  and in the store that keeps the platform's schedules the `job` a rule's row
+  asks for); `maintenance(run)`, which marks a handler as the store's upkeep and
+  not anyone's use; `bare(name, manifest)`, what a host that keeps no ledger
+  beside the store lends; `lends(store)`, the options that give the store's own
+  plugins their store; and the `yak/admit`, `yak/describe`, `yak/embed`,
+  `yak/weigh`, `yak/log`, `yak/lexicon` and `yak/rouse` graph facets
+- `lower-graph`: the `yak/lower` graph facet: named references lowered to the
+  eid the vocabulary stores
+- `lenses`, `lenses-graph`: an app's lenses as pure functions of its
+  declarations (`lensDocAt`, `ownSpeaks`, `latestSpeaks`, `retainedLenses`,
+  `contractedLenses`) and the hosted session lens (`sessionLens`,
+  `sessionBridge`); and the `yak/lenses` graph facet, which reads every row
+  through them
+- `trash-graph`, `kills-graph`, `plan-trial-graph`, `wrap-graph`,
+  `remake-graph`: the `yak/trash` graph facet (a fresh trash mark stamped) and
+  the directory's sweeps: each fired wake row asks the host for the job its kind
+  names (`Lent.job`)
+- `hashed`: a release's scripts as modules of their own, whichever host makes
+  it: `hashedModules(modules, files, read, previous)`, each script compiled
+  alone and each package version once, and what its pages' import map names
+  (`Hashed`), with each module worker its scripts start linked
+  (`Hashed.linking`, @yaks/esbuild/link), `serverModules`, a server source's
+  modules for a Worker's upload, `hashedAssets`, the same as a page's map reads
+  it, and `ownAddresses`, what each script's address with no `?v=` loads;
+  `packFor(modules, roots, assets)` packs a page's modules, its own and the
+  package modules its map names, after its release is live (@yaks/esbuild/pack),
+  kept under `packKey` and read with `keptPack` (`./packs`, with `pagePacks`, a
+  host's memory of them), which the page loads in place of its modules once kept
+  (./asset-url `withPack`); `Modules` is how a host compiles and keeps them
+  (yaks.app's compiler Worker and bucket, workers/yak/esbuild.ts `compiling`;
+  this machine's sucrase, native esbuild and a folder, `./released` `modulesOf`)
+- `files-routes`: the `yak/files` routes facet: the release's files at its own
+  addresses by `./files`' rules, read through the `file` its host lends
+  (`Lent.file`), its pages dressed by `./woven` with their base and the
+  tracker's page reporter, whose `./api/report` it answers, and, where the host
+  lends `modules` (`Lent.modules`), with the import map and preloads of the
+  release's modules, each script at its own path with `?v=` and each package
+  module at `/__m/`; a host that lends no `file` gets no route
+- `publishing-graph`: the `yak/publishing` graph facet: the paths an app
+  published files at, kept on its row as `publishing{paths}` in the transaction
+  that writes its `public_file` rows (`pathsOf`)
+- `operator-vocab`, `operator-owner`, `operator-graph`: the Operator store's own
+  words (`operatorDoc`), with the `owner{person}` a person's reads are screened
+  by; whose each entity is by the components that name its person (`OWNED`,
+  `ON`, `MADE`, `owners`, `owner`, `reckon`, and `OWNERS`, where a store says
+  every owner is written); and the `yak/operator` graph facet, the rule
+  (`owning`) that keeps each owner in the commit that changes what it is read
+  from
+- `operator-root`, `operator-access`, `oracle-move`: where a person's
+  conversation with a space's Operator is (`rootOf`, `rootAt`) and the space a
+  store is for (`spaceOf`, `spacedAt`); whose an Operator's session, request or
+  wake is and what a person may read and write of it (`ownerOf`, `owns`,
+  `seenBy`, `mayWrite`, `conversant` for @yaks/harness's conversation tools);
+  and the passes that quarantine legacy oracle projections and restore their
+  projects (`oracleBackfill`, `projectRepair`)
+- `operator-model`: the model an Operator answers with, as data: `namedBy` reads
+  the `using{provider, model}` a persona names (the directory's `BASE`, or a
+  space's own), `listingOf` what a model's own row says of it as a provider
+  lists a model (its `price`, window and longest reply), and `choosing` the rows
+  that make a model, whole with its price, the one `BASE` names
+- `operator-store`, `operator-view`, `operator-files`, `attachment-key`,
+  `operator-metadata`, `operator-spending`, `operator-remove`, `channel-move`,
+  `phone-move`, `operator-updates`: the Operator's store as a graph whatever
+  keeps its rows (`operatorGraph`, bound to what a host lends it,
+  `OperatorStore`); the frames its page is sent as a conversation moves
+  (`frame`, `helperFrame`, `talk`); the files a conversation was sent and where
+  a space keeps them (`drawnFiles`, `attachmentKey`); a turn's checkpoints and
+  spend for an administrator (`metadata`, `spent`); removing what a person asks
+  (`remove`); and the passes that move each line's channel and a text's source
+  to one shape (`channeled`, `phoneTexts`); a person's Updates read and answered
+  in the store (`updatesOf`, `updating`, `notification`)
+- `outreach`, `outreach-trial`: what every space's Operator would email its
+  people between visits, tried with sending off: `stageOf`, `prefix`, `brief`,
+  `asked`, `letters` (pure), and `write` and `collect`, which send a trial's
+  batch on the Operator's own model and keep its letters with what each Operator
+  was told
+- `platform-news`: what yaks.app changed that bears on one space's apps, told to
+  that space: `newsBrief` for its Operator on the `platform` channel,
+  `newsBlock` for the next write of its connected agent, and `newsDoor`, the
+  platform admin's `POST /api/platform-news` (`yak admin news`)
+- `member-letters`, `letters-vocab`: yaks.app's own occasional letter to its
+  members, from hello@yaks.app: a `member_letter{}` row's `doc{title, body}`
+  sent as a proof to one address (`member_letter_proof{to, at}`) or to every
+  member who has not unsubscribed (`member_letter_sent{at}`), each copy the
+  reader's own (`{name}`, their invite card at `{invite}`), drawn in yaks.app's
+  look (`drawn`) with a one-click unsubscribe (`unsubscribeDoor` at
+  `/unsubscribe`, marking `unsubscribed{at}`)
+- `client-routes`: the `yak/client` routes facet: the store client at
+  `./api/client.js`, bundled where it is served, and its `query`, `apply` and
+  `vocab.json` routes in the page's wire (`page-wire`), each asked again of the
+  store's own; yaks.app serves the client from its built assets and answers
+  those routes itself
+- `client`: the app binding of `@yaks/client` (`watch`, `readOnce`, `apply`),
+  with app services and compatibility exports
+- `qr`: `qr(text, label)`: a QR code as inline SVG, which the client re-exports
+  for app pages
+- `friends-at`: the signed-in person's yaks.app friends at an app and inviting
+  one (`friendsAt`, `friendsOver`, `ranked`), which the client offers app pages
+  as `friends`
+- `escape`: `esc(s)`: text escaped for HTML and quoted attributes, on server and
+  browser
+- `meter-graph`: the `yak/meter` graph facet: a spend added to its space's month
+  in the write's own transaction, refused where it is held past what is left,
+  and the hourly meter and each held number's month asked of the host
+  (`Lent.job`)
+- `documents`, `document-graph`, `app-graph`: which files a store reads as
+  documents (`DOCUMENTS`, `supported`, `isPdf`, `plain`); `documentPages`, which
+  keeps a document's pages with it; and the `yak/app` graph facet that adds it
+  where a store's words have pages
+- `app-authority`: `Vouch` and `vouchOf`, who the kernel vouches a request for;
+  `authenticating`; `FLOORS` and `floorsOf`, the level each write needs;
+  `appGuard`
+- `app-writes`: `lowering` and `vouching`, the graph plugins a write passes
+  through; `grantEid` and `staleGrant`
+- `app-read`: `appRead`, an app's query route: listings, aggregates and ranked
+  answers
+- `app-subs`: `kinded` and `naming`, a page's subscriptions in the same rows as
+  its query route
+- `app-storage`: `weighing`, a committed write's measured size, and `eraseStore`
+- `listing`: what a listing carries: `STAMPS`, `KERNEL`, `PLATFORM`, `asking`,
+  `listed`, `named`, `listing`; `Id` and `idOf`, a reference as a read hands it
+  back and the eid it holds
+- `app-commands`: an app's commands as its release declares them: `commandsOf`,
+  its manifest's own (`appTools`, the old grammar a kept release still writes
+  translated, and `readTools` for a store's kept ones) with the two each kind is
+  worth (`withKinds`, `kindsOf`, `generated`), and `index`, each kind in a line
+- `app-command`: running one for a caller through the acts its host lends
+  (`Acts`): `commandReply`, its floor checked and its answer said; `listed`, the
+  commands a caller can discover; `workerReply`, the app worker's answer as a
+  command's
+- `instrument`: `instrumentEid` and `instrumentActor`, a credential's one graph
+  identity; `agentEid` and `agentRow`, an agent writing for a person
+- `running`: which deploy an isolate runs and whether a caller's is newer:
+  `stamp`, `learn`, `behind`, `skewed`, `settled`, `refuses`, `WORKER_VERSION`
+- `query-line`: `confirmedRefusal`, a store's refusal of a query line checked
+  against the caller's own vocabulary while a deploy is half out
+- `trash-wire`: the retained-trash request and answer a Store's clients share:
+  `trashSearch`, `Restored`
+- `vault`: where yaks.app keeps a connection's credential: `vaultOf(env)`, the
+  `VAULT` D1 database with every value sealed under `VAULT_KEY` (@yaks/d1
+  `d1Vault`), each wait timed, or a shut vault where either is missing;
+  `vaulted(env)` says which
+- `token`: the platform session token and the seals under it:
+  `seal(use, value, secret)` and `opened`, a signed value for one named use;
+  `sign` and `verify`, a session's `{person, space, exp}`; `cookie`, the header
+  that sets one
+- `door`: the kernel's requests to one store:
+  `storeOf(ns, name, app?, wait?, vocab?, clock?)` builds every request to an
+  object, resent across a reset; `vocab` is what the store speaks, handed by its
+  host (the directory's is composed from the Worker's config), which a refusal
+  an older store gave mid-deploy is checked against
+- `meta`: a store in the graph's own wire: `metaOf(door)` its `query`, `apply`
+  and trash; `meta(env, vocab?)` the directory's, batched per invocation;
+  `KERNEL`, `answered` and `written`
+- `directory-types`: a space and an app as the directory reads them: `Space`,
+  `App`, `AppInfo`, `Role`, `Reach`, `Plan`, `Seller`, `Offer`, `Pin`,
+  `Gallery`, `Preview`, `Trashed`, `Sowed`, `MailDomain`, `Panes`, `Access`; a
+  package that takes a space or an app from its host names it in these
 
-## Serving a release on this machine
+An app's manifest is checked before a store opens on it:
+
+```ts
+import { commandsOf } from '@yaks/platform/app-commands'
+import { manifest } from '@yaks/platform/manifest'
+import { equal, throws } from '@yaks/testing'
+
+let source = {
+  $defs: { recipe: { properties: { serves: { type: 'number' } } } },
+}
+let doc = manifest(source)
+equal(Object.keys(doc.$defs ?? {}), ['recipe'])
+throws(() => manifest('[]'), 'vocab.json is an object')
+
+// each component is a kind, and a kind is worth two commands
+equal(Object.keys(commandsOf(source, doc, 'recipes', [])), [
+  'add_recipe',
+  'find_recipe',
+])
+```
+
+## Local release server
+
+```sh
+yak release serve path/to/app --port 8000
+```
 
 `yak release serve <dir>` (the `./cli` facet) opens a release directory as the
-store yaks.app keeps for its app and serves it through @yaks/api: the
-directory's `vocab.json` (or `vocab.yml`) is the graph's own words, read by
-`manifest`, over `appConfig`'s plugins with the `yak/*` ones resolved through
-`facets` and lent the store by `bare`. The commands its manifest declares, and
-the two each of its kinds is worth (`app-commands` `commandsOf`), are the
-store's own tools, called through its runner like any host's. Its commands run
-through @yaks/tools and its effects through @yaks/effects, and its own files
-answer at their addresses through the `yak/files` routes facet, read from the
-directory as it stands, by the rules yaks.app serves them by
-(`@yaks/platform/files`): its inside (vocab.json, worker.js, seeds) and `.yak/`
-answer nothing. Each page is given its base and the tracker's page reporter
-(`@yaks/platform/woven`), told it is release 0, as yaks.app gives an app's pages
-theirs, and what the reporter posts to `./api/report` reaches the host's
-telemetry. Its pages import `@yaks/client` from `./api/client.js`, which the
-`yak/client` routes facet bundles as the host warms. The same facet answers the
-client's `query`, `apply` and `vocab.json` in the page's wire
-(`@yaks/platform/page-wire`), asking each of the store's own door, and the
-store's doors answer beside it under `/api` as well as at the root (@yaks/api
-`under`), so `ws` and `who` are the store's own and a page's `query`, `apply`
-and `subscribe` reach this store. The forms its pages link answer at
-`./api/form/<name>` through @yaks/forms/routes, as on yaks.app, though nobody
-here is known as one of the app's own people and a form's file question takes no
-upload (no `./api/blob`). The store is kept in `.yak/store.db` in the directory
-unless `--db` names another file or `:memory:`; `--port` and `--hostname` say
-where it listens.
+store yaks.app keeps for its app and serves it through @yaks/api. A **release
+directory** holds an app's files and its **manifest**, the directory's
+`vocab.json` (or `vocab.yml`), which declares the graph's own words. The words
+are read by `manifest`, over `appConfig`'s plugins with the `yak/*` ones
+resolved through `facets` and lent the store by `bare`. The commands its
+manifest declares, and the two each of its kinds is worth (`app-commands`
+`commandsOf`), are the store's own [tools](../graph/README.md#data-model),
+called through its runner like any host's. Its commands run through @yaks/tools
+and its effects through @yaks/effects, and its own files answer at their
+addresses through the `yak/files` routes facet, read from the directory as it
+stands, by the rules yaks.app serves them by (`@yaks/platform/files`): its
+inside (vocab.json, worker.js, seeds) and `.yak/` answer nothing. Each page is
+given its base and the tracker's page reporter (`@yaks/platform/woven`), told it
+is release 0, as yaks.app gives an app's pages theirs, and what the reporter
+posts to `./api/report` reaches the host's telemetry. Its pages import
+`@yaks/client` from `./api/client.js`, which the `yak/client` routes facet
+bundles as the host warms. The same facet answers the client's `query`, `apply`
+and `vocab.json` in the page's wire (`@yaks/platform/page-wire`), asking each of
+the store's own route, and the store's own routes answer beside it under `/api`
+as well as at the root (@yaks/api `under`), so `ws` and `who` are the store's
+own and a page's `query`, `apply` and `subscribe` reach this store. The forms
+its pages link answer at `./api/form/<name>` through @yaks/forms/routes, as on
+yaks.app, though nobody here is known as one of the app's own people and a
+form's file question takes no upload (no `./api/blob`). The store is kept in
+`.yak/store.db` in the directory unless `--db` names another file or `:memory:`;
+`--port` and `--hostname` say where it listens.
 
 `@yaks/platform/released` is the same in code: `release(dir)`, the directory's
 app name and manifest; `releaseConfig`, what its store composes; `reader(dir)`,
@@ -390,12 +859,12 @@ template calls the app's own worker (`worker`) answers that the worker is
 unavailable, since nothing here runs `worker.js`, and a command's `floor` is not
 asked: this machine's store has no members.
 
-Its scripts are modules of their own, as yaks.app releases them in a space
-trying them (`@yaks/platform/hashed`): `modulesOf(dir, kept, catalog)` compiles
-each script alone with sucrase and each package its lock pins with native
-esbuild (@yaks/esbuild/compile `compilePackage`), keeps them in the folder
-`kept` (`folder`; `.yak/modules` in the directory unless `--modules` names one
-that releases share), and reads the directory's scripts again on each page
+Its scripts are modules of their own, as yaks.app releases them
+(`@yaks/platform/hashed`): `modulesOf(dir, kept, catalog)` compiles each script
+alone with sucrase and each package its lock pins with native esbuild
+(@yaks/esbuild/compile `compilePackage`), keeps them in the folder `kept`
+(`folder`; `.yak/modules` in the directory unless `--modules` names one that
+releases share), and reads the directory's scripts again on each page
 (`sourcesIn`), compiling only what changed. Each page gets the same import map
 and preloads a page on yaks.app gets, its module scripts load at their own paths
 with `?v=` naming the compiled module, and package modules answer at `/__m/`,
@@ -407,36 +876,170 @@ own modules are packed (`packFor`) the first time the page is asked for, which
 it waits for, and it loads the pack from then on; on yaks.app the page loads its
 modules until the pack made behind it is kept.
 
-## Compatibility
+```ts
+import { release } from '@yaks/platform/released'
+import { equal } from '@yaks/testing'
 
-Deno and Node — a JSON document, with no runtime calls.
+let dir = new URL('./fixtures/recipes', import.meta.url).pathname
+let { name, vocab } = await release(dir)
+equal(name, 'recipes')
+equal('recipe' in (vocab.$defs ?? {}), true)
+```
 
-## Release levels
+## Operator screen tools
 
-`reloadLevel(was, next, crossed)` compares two releases (`files` and `vocab`)
-and intervening deploy marks. Identical files produce no notice, even for a
-rollback. Otherwise a dropped or retyped definition/property, or any crossed
-`reload: 'required'` mark, requires reload; all other changes are optional.
-`deploy.reload` can raise the reload level, never lower it. `source` keeps the
-source release of an installed copy. Neither this rule nor a required notice
-reloads pages automatically.
+A message from the Operator's chat or its panel beside an app carries up to 240
+characters of [screen headings](../ux/README.md#screen-descriptions). The
+Operator can call `screen_read` for the current structure and displayed data or
+pass `ref` to read one section. `screen_screenshot` asks that page to draw the
+viewport using the [feedback camera](../feedback/README.md). `screen_highlight`
+takes the same `ref` and an optional `note`. It scrolls to the target and
+returns a link such as `/checks/operator#highlight=watching`. A link carrying a
+private ticket stays on the page.
 
-`status(kept, was, now)` is what an open page built with version `was` is told
-while `now` serves (yaks.app's `/api/release`): the version now, and the reload
-it owes, read from the versions a host keeps (`Kept`). It reads no version where
-the two are one, no manifest where their files are the same, and is null where
-either is not kept.
+The chat opens its socket to the Operator's store on the first send or call. The
+app panel uses its existing socket and forwards calls to its parent. The socket
+answers for one screen and one signed-in person. If that screen closes, the call
+fails without switching to another tab.
 
-## Live versions
+## MCP conversation metadata
 
-`app{version, source, script, declaration}` selects a kept deploy's serving
-bytes. `deploy{app, version, files, worker, script, source, reload}` is the
-immutable release record. Rollback moves the live pointer, creates no deploy,
-and leaves existing deploy rows unchanged. A subsequent deploy allocates above
-the highest kept version, not above the live pointer.
+An authenticated MCP client with a durable conversation reference can put its
+opaque identifier in `tools/call` metadata at
+`params._meta["app.yaks/conversation"]`. Use 1–160 ASCII letters, digits,
+underscores or hyphens. Send the same reference for each call in that
+conversation. yaks.app scopes it to the person and the connection and keeps only
+the derived grouping key. A client without a reference can keep its connector
+session by returning the `Mcp-Session-Id` header from initialization. Clients
+can send a machine name in `params._meta["app.yaks/machine"]` to label their
+calls in the account's private feed. Use up to 48 ASCII letters, digits, periods
+or hyphens, beginning with a letter or digit.
 
-`switched{app, from, to, source, at, by, via}` records every pointer move, with
-references to the kept deploys and server-stamped provenance. `from` is absent
-on the first deploy; `via` is null when no session can be identified. Its source
-keeps the serving bytes of a legacy source-less deploy reachable without
-rewriting that deploy. Reload comparison works in either direction.
+`listings` holds the MCP addresses: `/mcp`, which any MCP client connects to,
+and one for each directory listing whose rules limit what its calls may do.
+`connectorPath(path)` says whether the connector answers there, and
+`withholdsOf(path)` which outputs calls to it may start no model for:
+
+```ts
+import { connectorPath, withholdsOf } from '@yaks/platform/listings'
+import { equal } from '@yaks/testing'
+
+equal(connectorPath('/mcp/claude'), true)
+equal(connectorPath('/mcp/other'), false)
+equal(withholdsOf('/mcp'), undefined)
+equal(withholdsOf('/mcp/claude')?.outputs, ['image', 'video', 'audio'])
+```
+
+## Site pages and serving
+
+These exports draw and serve yaks.app's own pages, or do the work of one part of
+its Worker. Each name is `@yaks/platform/<name>`. A page is split by what runs
+where: a module for the rows it is drawn from (such as `people-rows`), a `-view`
+module that draws them and a `-browser` module that runs it in the browser.
+
+- Space pages: `dashboard`, `dashboard-view`, `dashboard-browser`, `space-apps`,
+  `space-apps-view`, `space-apps-browser`, `people-rows`, `people-view`,
+  `people-browser`, `visit-counts`, `visits-view`, `visits-browser`,
+  `connections-page`, `connections-view`, `connections-browser`,
+  `connect-parts`, `integration-icons`, `operator-settings`,
+  `operator-settings-view`, `operator-settings-browser`, `operator-matches`,
+  `operator-matches-view`, `operator-matches-browser`, `space-pages`,
+  `space-pages-view`, `space-pages-browser`, `domain-pages`, `domain-settings`,
+  `domain-transfer`, `space-logo`, `space-pick`, `space-switch`, `app-made`,
+  `version-view`.
+- Selling, billing and giving: `payment-rows`, `payment-view`,
+  `payment-browser`, `embedded-payment`, `plan-details`, `plan-invoice`,
+  `plan-given`, `plan-payment`, `trial`, `comp`, `fee`, `sales`,
+  `sale-recovery`, `donation-loans`, `fundraising`, `fundraising-orders`,
+  `giving`, `giving-view`, `giving-pages`, `giving-browser`.
+- Account pages: `account-rows`, `account-browser`, `person-lines`,
+  `profile-view`, `profile-browser`, `shared-view`, `shared-browser`,
+  `friends-view`, `friends-browser`, `agents`, `agent-guide`, `agents-view`,
+  `agents-browser`, `invite-view`, `invite-binding`, `invite-browser`,
+  `settings-drafts`, `settings-drafts-browser`, `credential-drafts`,
+  `credential-draft-move`, `passkeys`, `passkey-browser`, `consent`.
+- Administration: `admin-nav`, `admin-visits`, `admin-visits-view`.
+- Updates and tasks: `updates-view`, `updates-day`, `update-rows`,
+  `update-waiting`, `updates-browser`, `updates-list-browser`, `tasks-view`,
+  `task-rows`, `talk-views`, `talk-views-browser`, `work-standing`.
+- Sidebar and the panes beside an app: `side-rows`, `side-parts`,
+  `side-browser`, `sidecar-view`, `app-sidecar`, `app-sidecar-view`,
+  `app-canvas`, `app-canvas-view`, `app-canvas-browser`, `app-window-view`,
+  `edit-mode`, `feedback-corner`, `presence`, `friends-corner`,
+  `friends-dock-view`, `friends-dock-browser`, `friends-pane`,
+  `friends-pane-view`, `friends-pane-browser`.
+- Operator chat: `operator-talk`, `operator-talk-browser`, `operator-chat`,
+  `operator-corner`, `operator-conversation`, `operator-conversation-browser`,
+  `operator-conversation-picture`, `operator-opening-browser`, `operator-box`,
+  `operator-box-browser`, `operator-box-lift`, `operator-draw`,
+  `operator-render`, `operator-rows`, `operator-aside`, `operator-early-draft`,
+  `operator-drafts`, `operator-drafts-browser`, `operator-panel`,
+  `operator-panel-view`, `operator-panel-browser`, `operator-voice`,
+  `operator-voice-view`, `operator-voice-feedback`, `operator-timing`,
+  `operator-timing-view`, `operator-timing-browser`, `operator-activity`,
+  `operator-activity-view`, `operator-reply-view`, `operator-approval-card`,
+  `operator-contact-card`, `operator-copy-browser`, `entry-actions`,
+  `entry-actions-browser`.
+- Operator tools and turns: `operator-api-page`, `operator-door`,
+  `operator-browser`, `operator-lend-browser`, `operator-page-image`,
+  `operator-go`, `operator-go-tool`, `operator-go-step`, `operator-go-browser`,
+  `operator-images`, `operator-picture`, `operator-record`, `operator-recall`,
+  `operator-selection`, `operator-reach`, `operator-own`, `operator-docs`,
+  `operator-notes`, `operator-words`, `operator-source`, `operator-start`,
+  `operator-brief`, `operator-handoff`, `operator-memory`, `operator-replies`,
+  `operator-safety`, `operator-sent`, `operator-settle`, `operator-wait`,
+  `operator-watches`, `operator-tasks`, `operator-task-text`,
+  `operator-update-title`, `operator-file-marks`, `operator-machine`,
+  `operator-decisions`, `operator-alerts`, `operator-push`,
+  `operator-schedule-move`, `build-queue`.
+- Conversations from elsewhere: `connected-activity`, `connected-activity-wire`,
+  `connected-activity-view`, `connected-activity-browser`, `connected-work`,
+  `wire-news`, `person-said`, `visitor-chat`, `visitor-stream`.
+- Site search: `jump`, `jump-browser`, `jump-docs`, `jump-listings`,
+  `jump-pages`, `jump-updates`, `directory-jump`, `operator-jump`.
+- Public site and page frame: `home/sky`, `home/assets`, `home/demos`,
+  `home-router`, `hosted-page`, `link-preview`, `public-site`,
+  `public-site-choice`, `site-assets`, `site-header`, `site-nav`,
+  `site-validation`, `home`, `still`, `hold`, `ui`, `skins`, `skin-assets`,
+  `icons`, `mascot`, `monogram`, `app-icon`, `install-icons`, `opening`,
+  `splash`, `dates`, `dates-browser`, `page-parts`, `page-copy`, `page-script`,
+  `page-graph`, `page-links`, `partials`, `open-script`, `early-report`.
+- Releases, drafts and routing: `app-file`, `file-redirects`, `file-root`,
+  `release-asset`, `release-file`, `release-index`, `release-reads`,
+  `asset-bytes`, `asset-response`, `fingerprint`, `preview-html`,
+  `preview-audit`, `preview-fit`, `draft-choice`, `draft-frame`, `framed-draft`,
+  `ladder`, `serving-copy`, `regional-serving-copy`, `regional-route`,
+  `regional-route-storage`, `route-memory`, `reseed`, `store-merge`, `parts`,
+  `object-hosts`, `directory-route`.
+- Files and media: `blob-routes`, `blob-images`, `blob-posters`,
+  `poster-backfill`, `stream-posters`, `face-input`, `uploads`, `upload-erase`,
+  `connector-upload`, `file-operation`, `drawing`, `reference-files`,
+  `reference-probe`, `document-ocr`, `git-history`.
+- Apps and agents: `app-mcp`, `app-agent`, `agent-page`, `agent-token`,
+  `agent-consent`, `app-guide`, `guide-door`, `app-patch`, `app-worker`,
+  `app-outbound`, `app-models`, `app-roles`, `app-role-tools`, `app-proposal`,
+  `app-decision`, `app-recovery`, `app-referral`, `app-transfer`, `app-tile`,
+  `app-link`, `app-friends`, `app-starter`, `app-style-guide`, `passes`,
+  `toolkit`, `platform-credentials`, `provider-credits`.
+- Managed browser: `managed-browser`, `managed-browser-wire`,
+  `managed-browser-pilot`, `managed-browser-sites`, `browser-visit`,
+  `browser-viewer`, `browser-mockup`, `browser-wire`.
+- Requests and visitors: `arrival`, `signed-in`, `place`, `local-time`,
+  `located`, `visitor-location`, `report-audience`, `interaction`,
+  `interaction-browser`, `interaction-report`, `install-browser`,
+  `socket-bearer`, `query-refusal`, `refusal-loop`, `write-owner`, `eid-keeper`.
+- Directory reads and upkeep: `directory-index`, `directory-index-move`,
+  `directory-derived`, `directory-eid-filter`, `directory-pages`, `store-wake`,
+  `store-listing`, `newcomer-builds`, `sweep-vocab`, `outreach-vocab`,
+  `authorship-graph`, `toolkit-graph`.
+- Email, feeds and support: `facebook`, `mail-request`, `mail-senders`,
+  `gmail-mailbox`, `gmail-outbox`, `owner-news`, `support-contract`,
+  `support-contract-service`, `support-contract-view`.
+
+## Limits
+
+This package is yaks.app's platform code, not a deployment server or a billing
+system for another host. `@yaks/platform/vocab` is a JSON document with no
+runtime calls. The routes and graph facets act through what a host lends them,
+and the kernel's own exports (`door`, `meta`, `vault`) need Cloudflare's
+bindings. `released` and `cli` read a directory on this machine.

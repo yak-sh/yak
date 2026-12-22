@@ -7,7 +7,7 @@
  * `support` a feedback thread and its messages came from.
  *
  * Declarations and pure release comparisons. An app store's own words and
- * serving plugins are at their own exports (README.md, "An app store's
+ * serving plugins are at their own exports (README.md, "App store
  * plugins"); the Worker that serves them is `workers/yak`.
  */
 
