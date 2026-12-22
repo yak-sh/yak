@@ -10,7 +10,7 @@ guide:
     ownership TXT DNS records, the mail records and where mail goes when the
     domain already takes mail, and where to add them at GoDaddy,
     Namecheap, Squarespace and the other registrars, apex domains and the three
-    ways to serve one, what each provisioning status means, the HTTPS
+    ways to handle one, what each provisioning status means, the HTTPS
     certificate, and why a domain stays pending.
 ---
 

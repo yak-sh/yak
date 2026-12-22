@@ -1,6 +1,6 @@
 ---
 name: domains
-description: 'Custom Domains (yaks.app). Serving a space or one of its apps at a domain the person already owns, and mail at it: domain_attach, domain_status and domain_detach, the CNAME and ownership TXT DNS records, the mail records and where mail goes when the domain already takes mail, and where to add them at GoDaddy, Namecheap, Squarespace and the other registrars, apex domains and the three ways to serve one, what each provisioning status means, the HTTPS certificate, and why a domain stays pending.'
+description: 'Custom Domains (yaks.app). Serving a space or one of its apps at a domain the person already owns, and mail at it: domain_attach, domain_status and domain_detach, the CNAME and ownership TXT DNS records, the mail records and where mail goes when the domain already takes mail, and where to add them at GoDaddy, Namecheap, Squarespace and the other registrars, apex domains and the three ways to handle one, what each provisioning status means, the HTTPS certificate, and why a domain stays pending.'
 ---
 
 # Custom Domains
