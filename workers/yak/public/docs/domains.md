@@ -186,13 +186,14 @@ A domain that is not serving yet is also a step for the space's owners in
 **Finish setting up**, the card on their space's pages: adding its records,
 written for the provider the domain's nameservers belong to (where to click, a
 button to its DNS page, and each record's name and value to copy). Where a name
-already points somewhere else, its record says to change that one. It says what
-is still pending and checks itself off once the domain is live, so a person who
-attaches a domain for someone else can leave the DNS change to them. A domain
-bought on yaks.app has no step, since its records are written for the buyer, and
-neither does a name under one, whose DNS yaks.app holds. Nor does a bare domain
-(`example.com`), unless its DNS provider is one yaks.app knows to take a record
-there: attach `www.example.com` for the step, and forward the bare name to it.
+already has a CNAME to somewhere else, that record says to change it, and names
+the value it has now. It says what is still pending and checks itself off once
+the domain is live, so a person who attaches a domain for someone else can leave
+the DNS change to them. A domain bought on yaks.app has no step, since its
+records are written for the buyer, and neither does a name under one, whose DNS
+yaks.app holds. Nor does a bare domain (`example.com`), unless its DNS provider
+is one yaks.app knows to take a record there: attach `www.example.com` for the
+step, and forward the bare name to it.
 
 A `www` name whose bare name is not served here (not attached, or attached where
 its DNS provider takes no record) adds a second step, **Send example.com to
