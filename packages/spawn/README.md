@@ -1,20 +1,140 @@
 # @yaks/spawn
 
-`@yaks/spawn` starts an agent on a task. Where the agent runs is separate from
-how it was started: every spawn runs in the native harness (@yaks/harness), with
-its pruning, session context and graph transcript, on whichever Claude or Codex
-subscription has room. Only a spawn that names an outside agent's command line
-runs that CLI as a detached process, its JSON-lines output imported into an
-`@yaks/session` transcript.
+`@yaks/spawn` starts an agent on a task. It runs an agent CLI as a detached
+child process and reads its JSON-lines stdout back into the graph as a session
+transcript. `session_spawn` runs the agent in the native harness
+([@yaks/harness](../harness/README.md)) instead, unless the provider named is an
+outside agent's command line.
 
 ```sh
 deno add jsr:@yaks/spawn
 ```
 
-The package defines no process or transcript components. Sessions and entries
-come from `@yaks/session`; `process` and `exit` come from `@yaks/process`;
-`provider`, `model`, and `using` come from `@yaks/model`. Its vocabulary
-document declares the `session spawn`, `session wait`, and `session peek` tools.
+The package declares tools and effects and no components. Sessions and entries
+come from [@yaks/session](../session/README.md#storage-model), `process` and
+`exit` from [@yaks/process](../process/README.md#stored-components), and
+`provider`, `model` and `using` from
+[@yaks/model](../model/README.md#providers-and-models-in-a-graph).
+
+## Terms
+
+A [bundle](../graph/README.md#data-model), a
+[session and its entries](../session/README.md#storage-model), a
+[claim](../session/README.md#claims), a
+[provider and a model](../model/README.md#providers-and-models-in-a-graph), a
+[tool call](../tools/README.md#calls-and-answers), an
+[effect](../effects/README.md#declare-an-effect-and-handle-it) and a
+[host](../process/README.md#launching-and-adopting-processes) are defined by
+their packages. This one adds:
+
+- A **request** is an input entry carrying `using{provider, model, effort}`.
+  Writing one asks for a run.
+- A **run** is the work that answers a request: the agent working until it ends.
+- A **native run** is a run in the native harness. Its session carries
+  `native{}`.
+- A **CLI run** is a run of an agent's command line as a child process. Its
+  provider has `provider{transport: "process"}`; the CLI it speaks is
+  `provider.api`, else `provider.name`. `session_spawn` starts a CLI run for a
+  provider that names `api`.
+- An **adapter** is one CLI's command line and the @yaks/session reader that
+  says what each line of its output means.
+- An **account** is
+  [a directory a CLI keeps one sign-in in](../session/README.md#transcripts-from-outside),
+  an `account{home, provider}` row.
+
+## A complete example
+
+`session_spawn` writes a session, its request, and the task's claim. Effects
+start the run once that write commits; this example registers none, so no agent
+starts.
+
+```ts
+import { graph, identityEid, mint } from '@yaks/graph'
+import { loadTools } from '@yaks/graph/tools'
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
+import { fileDoc } from '@yaks/file/vocab'
+import { idDoc, idKeywords } from '@yaks/id'
+import { ids } from '@yaks/id/graph'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { machineDoc } from '@yaks/machine/vocab'
+import { modelDoc } from '@yaks/model'
+import { nameKeywords } from '@yaks/names'
+import { personaDoc } from '@yaks/persona'
+import { processDoc, processes } from '@yaks/process'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import { entryStatus, sessionDoc, sessions } from '@yaks/session'
+import { over } from '@yaks/spawn/over'
+import { runs } from '@yaks/spawn/tools'
+import { spawnDoc } from '@yaks/spawn/vocab'
+import { taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+import { line } from '@yaks/query'
+import { answerOf, runner, toolEid } from '@yaks/tools'
+import { toolsDoc } from '@yaks/tools/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  idDoc,
+  docDoc,
+  taskDoc,
+  edgeDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  personaDoc,
+  processDoc,
+  provenanceDoc,
+  fileDoc,
+  machineDoc,
+  spawnDoc,
+], [kernelKeywords, idKeywords, nameKeywords, edgeKeywords])
+let g = graph({
+  storage: ram(vocab, { number: true }),
+  vocab,
+  plugins: [ids(vocab), sessions(), processes()],
+})
+
+// A task, and a provider with one `strong` model.
+let task = mint()
+let provider = identityEid('provider', ['example'])
+let model = identityEid('model', ['example-1'])
+await g.apply([
+  { entity: { eid: task }, task: {}, doc: { title: 'Fix the parser' } },
+  { entity: { eid: provider }, provider: { name: 'example' } },
+  { entity: { eid: model }, model: { name: 'example-1', grade: 'strong' } },
+  { ...link(provider, 'serves', model), serves: { name: 'example-1' } },
+])
+
+let tools = runner(g, { tools: loadTools(spawnDoc, runs()) })
+await tools.ensure()
+let call = async (name: string, args: Record<string, unknown>) => {
+  let id = mint()
+  let rows = await tools.call({
+    entity: { eid: id },
+    call: { to: toolEid(name), args },
+  })
+  return String((answerOf(rows, id)[0].content as { body: string }).body)
+}
+
+equal(await call('session_spawn', { task, provider }), 'S-1 spawned')
+
+let [claimed] = await g.get([task])
+let session = String((claimed.claim as { session: string }).session)
+let [row] = await g.get([session])
+equal(row.native, {})
+let [request] = await g.read(line`.entry.session=${session} .using *`)
+equal(request.using, { provider, model })
+
+let peek = await call('session_peek', { session })
+equal(peek.split('\n')[0], 'S-1 — pending')
+equal(await call('session_stop', { session }), 'S-1 asked to stop')
+equal(await call('session_wait', { session }), 'S-1 — stopped')
+;[row] = await g.get([session])
+equal(await over(g, row, await entryStatus(g, session)), true)
+```
 
 ## Starting an agent
 
@@ -26,55 +146,103 @@ yak task update T-123 --body @revised-brief.md
 yak session spawn T-123 --tier strong --effort high
 ```
 
-Without a provider or model override, spawn picks the newest model of the tier
-on a verified Claude or Codex subscription: the one furthest under its weekly
-pace; only realtime work (`using{realtime}`) starts on one over pace, and
-`force` (`yak session spawn T-… --force`) marks a spawn realtime, for a person
-waiting on it. Nothing automatic starts over pace: heal's fixers, landers,
-helpers and wakes wait for an account under it. Pace decides where work starts:
-a request already running may tip a few points over pace on its account to
-finish, and its meter line tells it so, never on the operator's account (the one
-a person's live session runs on). A fork or a resume of a session is new work,
-routed by pace like a new start. The session is native (`native{}`): the harness
-reaches Claude's subscription through `claude -p` per step (@yaks/claude) and
-Codex's through the ChatGPT backend signed in with the account's `auth.json`
-(@yaks/openai, provider `codex`). A provider is how a model is reached, one row
-among many. Naming `claude`, `codex` or any provider the harness serves runs
-natively on it. Naming an outside agent's command line runs that CLI in place of
-the harness: a process provider that names the CLI it speaks
-(`provider{transport: process, api}`), such as `claude-code`, `codex-cli`,
-`grok`, `gemini` or `antigravity`
-(`yak session spawn T-1 --provider codex-cli`).
+`session_spawn` puts the task body into the request, so a provider with no graph
+tools has it too. It adds any `instruction`, and the memories named in `from`,
+which the request cites.
 
-A native run claims the task, so the harness cuts it its own worktree (@yaks/cli
-`resolveHome`) and opens it wearing the persona of the task's project. It is no
-harness child of whoever started it: when its turn ends, the session runner
-publishes its report as a comment on the task and a knock to its starter
-(@yaks/session `finished`), as a CLI run's exit does, so a Claude Code locus
-that started it hears it through `yak session listen` like any other run. Use
-`--work design` for design, planning, strategy, UI, and prose. It selects
-Claude, with Opus available when Fable's weekly cap is full. A request with a
-named provider or model remains an explicit selection. Spawn takes the claim
-atomically and includes the task body in the request. With `worktrees`
-configured, each run has its own branch off main, in a checkout made from a
-spare cut ahead of time (@yaks/git/host `keepSpare`), so a run starts about a
-second after it is asked rather than after a whole checkout and install; each
-launch cuts the next spare. Its final report becomes a comment on the task and a
-knock to the spawning session (or, once that is over, the nearest session up its
-line that can hear), delivered whole through the session bus that
-`yak session listen` reads: one knock for the run's work on the task. A
-provider's subagents run in its process and stop when it ends. A claude run
-waits on its background agents after its last turn, with no time limit, so they
-finish and report; a run stopped or crashed still takes them down, so the report
-names each subagent whose transcript never settled, whatever the run's last
-words said. Dirty or unlanded work is kept; landed checkouts and their branches
-are removed after the run ends. A run directory whose Git metadata was lost
-moves to private filesystem trash, keeping its original path and bytes
-recoverable. Bare run directories move to trash when replaced or ended.
+A task takes one run at a time. A spawn on a task that a run is parked on
+([below](#carrying-on)), or whose run a wake has asked for or started, starts
+nothing: that run gets the instruction, and the answer says so.
 
-Write a session and its first input in one transaction. A **bundle** is one
-entity's components as a JSON object, and a **batch** is a list of bundles
-applied in one transaction.
+### Choosing the provider and model
+
+- Naming `claude`, `codex` or any provider the harness serves starts a native
+  run on it.
+- Naming an outside agent's command line, such as `claude-code`, `codex-cli`,
+  `grok`, `gemini` or `antigravity`, starts a CLI run
+  (`yak session spawn T-1 --provider codex-cli`).
+- With no provider and no model, spawn picks the newest model of the tier on a
+  verified Claude or Codex subscription, the one furthest under its weekly pace.
+
+A **tier** is a model's grade (`model.grade`: `small`, `mid`, `strong`,
+`frontier`), named with `--tier` (`--grade` is another spelling). With none, the
+kind of work (`--work`) says it: `design` (design, planning, strategy, UI and
+prose a person reads) asks `frontier`, and `code`, the default, asks `strong`.
+`design` selects Claude, with Opus available when Fable's weekly cap is full.
+
+The run gets the newest model of that grade its provider serves, the one whose
+`serves` edge is newest (@yaks/model/route `newest`), so a new model takes its
+grade by its row. A provider that grades none of its models runs its own
+`using{model}`. `--model` names one model and overrides the tier.
+
+[Pace](../model/README.md#routing-a-default) decides where a run starts. Only
+realtime work (`using{realtime}`) starts on an account over pace, and `--force`
+marks a spawn realtime, for a person waiting on it. A request already running
+may tip a few points over pace on its account to finish, never on the operator's
+account, the one a person's live session runs on. A fork or a resume of a
+session is routed by pace like a new start.
+
+### Accounts
+
+A second account for a CLI is one more `account` row with its own `home`
+(`~/.claude`, `~/.claude-teams-bob`). A request names one in `using{account}`
+(`yak session spawn T-1 --provider claude --account .claude-teams-bob`). One
+that names none is given an offered account (`account{offered}`) for its CLI.
+
+The picker (@yaks/session/accounts) combines weekly pace, five-hour usage, and
+the number of running or queued sessions assigned to each account
+(`rate_limit{account, window, used, resets}`, @yaks/model `freest`). A fresh or
+unread window counts as unused. It skips spent accounts and reports when none
+has room, and the launcher checks the selected account again before starting. An
+account a person's live session runs on is left to them while another account
+has room. Native runs take their accounts from the same picker.
+
+The choice is recorded on the request, so every later run of the session carries
+on its thread in the same account while it has room. A session resumed once that
+account's plan is spent goes on in another with room, its thread moved there
+(@yaks/session `moveThread`). A run its plan's limit ends moves the same way,
+and a request telling it to carry on starts its next run there, in the same
+checkout.
+
+A CLI run is started with its account's variable (`CLAUDE_CONFIG_DIR`,
+`CODEX_HOME`, `GROK_HOME`), and without it for the CLI's default directory. A
+Claude account whose row names a long-lived token (`account{token}`, a
+connection in the host's vault) signs in with it as `CLAUDE_CODE_OAUTH_TOKEN`;
+without one the run uses the login the directory keeps. A token the server
+inherited never reaches a run. A provider that offers no account runs on the
+server's own environment, except Claude and Grok, which start nothing without an
+offered account.
+
+A request naming a withdrawn account (`account{offered: false}`) is given
+another, its thread moved there, so withdrawing an account reserves it for a
+person. An account with `account{expires}` is given to no run from then on.
+
+### The checkout and the report
+
+A spawn claims the task in the same write. With `worktrees` configured, each CLI
+run has its own branch off main, in a checkout made from a spare cut ahead of
+time (@yaks/git/host `keepSpare`); each launch cuts the next spare. A native run
+also gets a worktree of its own, and wears the persona of the task's project
+([@yaks/persona](../persona/README.md#rendering-a-persona)).
+
+When a run ends, its report becomes a comment on the task and a knock to the
+session that spawned it, or, once that is over, the nearest session up its line
+that can hear. It arrives whole through the session bus that
+`yak session listen` reads. A native run is no harness child of its starter: the
+session runner publishes its report the same way (@yaks/session `finished`).
+
+A CLI's subagents run inside its process and stop when it ends. A Claude run
+waits on its background agents after its last turn, with no time limit. A run
+stopped or crashed still takes them down, so the report names each subagent
+whose transcript never settled.
+
+A checkout with uncommitted or unlanded work is kept. A landed checkout and its
+branch are removed after the run ends. A run directory whose Git metadata was
+lost, or a bare run's directory, moves to private filesystem trash.
+
+### Queued starts
+
+A request is one batch of bundles: a session and its first input.
 
 ```jsonc
 [
@@ -88,181 +256,259 @@ applied in one transaction.
 ]
 ```
 
-The effect pool starts runs one at a time, by the priority of the task each
+The effect pool starts CLI runs one at a time, by the priority of the task each
 session claims (`filed.priority`, lower first), then in request order; a start
-with no prioritized task goes after. The head start holds its place while it
-checks machine room (@yaks/machine/room, `Opts.admit`) and while its process
-launches. The check includes the memory limits and pressure of the application's
-systemd slice and its parents. A start reserves memory while its process grows.
-If another start needs more room, it waits 15 seconds before checking again, and
-a start whose task is more urgent goes before it. `session_list` shows the room
-reading for the queued sessions on its page.
+with no prioritized task goes after. A start holds its place while it checks
+machine room (@yaks/machine/room, `Opts.admit`) and while its process launches.
+The check includes the memory limits and pressure of the application's systemd
+slice and its parents. A start with no room waits 15 seconds (`WAIT`) before
+checking again, and a start whose task is more urgent goes before it.
 
-The `@yaks/spawn/effects` handlers run after the batch commits. They read the
-CLI the provider speaks (`provider.api`, else its `name`), select the matching
-`claude`, `codex`, `grok`, `gemini` or `antigravity` adapter, validate the
-requested effort against the model, and start the command: the adapter's own
-program, or the one the row names in `provider.command`. The selected model is
-recorded on the request before launch and passed explicitly to the CLI,
-including on resumed runs. Claude's transcript also records the release that
-answered; Codex's JSON output never says which model answered. Grok (xAI's Grok
-Build, `grok -p --output-format streaming-messages-json`) prints Claude Code's
-stream-json format, read by @yaks/session `grokStream` (a shell call's result as
-the text the model saw), and signs in with its own account (`GROK_HOME`), a Grok
-subscription (`grok login --device-auth`) or an API key. Gemini CLI
-(`gemini --output-format stream-json`) and Antigravity CLI
-(`agy --print --output-format stream-json`) sign in with a Google account each
-keeps cached in `~/.gemini`, or a Gemini API key; neither has a flag for
-instructions of its own, so the persona heads the prompt. Each prints its reply
-in fragments, which the importer joins into one entry (@yaks/session
-`Said.part`). Providers handled over HTTP have no command adapter and remain the
-responsibility of the in-process `@yaks/session` daemon.
+## CLI runs
 
-Work can name a **tier** (`model.grade`: `small`, `mid`, `strong`, `frontier`)
-with `yak session spawn T-1 --tier frontier`. Without one, the kind of work
-(`--work`) says it: `design` (design, planning, strategy, UI and prose a person
-reads) asks `frontier`, and `code`, the default, asks `strong`. The run gets the
-newest model of that grade its provider serves, the one whose `serves` edge is
-newest (@yaks/model/route `newest`), so a new model takes its grade by its row.
-A provider that grades none of its models runs its own `using{model}`. Omit the
-provider and the spawn is routed across the providers that take the work
-(`provider.work`; one naming none takes every kind) and serve a model of the
-grade, to the account with the most room. `--model` names one model and
-overrides the tier. Older callers can still pass `--grade`.
+The `@yaks/spawn/effects` handlers run after the request commits. They read the
+CLI the provider speaks, select its adapter, validate the requested effort
+against the model, and start the command: the adapter's own program, or the one
+the row names in `provider.command`. The selected model is recorded on the
+request before launch and passed to the CLI, including on resumed runs.
 
-A CLI signs in with an **account**, an `account{home, provider}` row naming its
-config directory (`~/.claude`, `~/.claude-teams-bob`); a second account is one
-more row. A request names one in `using{account}`
-(`yak session spawn T-1
---provider claude --account .claude-teams-bob`). One
-that names none is given an offered account for its CLI. Omit the provider to
-choose across local CLI accounts, including the box's existing Codex login. The
-picker combines weekly pace, five-hour usage, and the number of running or
-queued sessions assigned to each account
-(`rate_limit{account, window,
-used, resets}`, @yaks/model `freest`). The picker
-reads both Claude windows from the cache that `claude-budget` uses and weighs
-the newest readings. A fresh or unread window counts as unused. The picker skips
-spent accounts and reports when none has room. The launcher checks that the
-selected account still has room before starting. An account a person's live
-session runs on (`session{operator}` not `ended`, whose transcript file sits in
-its directory) is left to them while another account has room, over its pace or
-not. The picker is @yaks/session/accounts, and native sessions take their
-accounts from it too. The choice is recorded on the request, so every later run
-of the session carries on its thread in the same account while it has room; a
-session resumed once that account's plan is spent goes on in another with room,
-its thread moved there. A run its plan's limit ends moves instead, where another
-offered account has room: its thread moves to that account's transcripts
-(@yaks/session `moveThread`), the request names the new account, and a request
-telling it to carry on starts its next run there, on the same thread and in the
-same checkout. The run is started with that account's variable
-(`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`), and without it for the CLI's
-default directory, which Claude Code reads its `~/.claude.json` beside. A Claude
-account whose row names a long-lived token (`account{token}`, a connection in
-the host's vault) signs in with it as `CLAUDE_CODE_OAUTH_TOKEN`; without one the
-run uses the login the directory keeps. A token the server inherited never
-reaches a run, since it would bill its own account whichever one was chosen. A
-provider that offers no account runs on the server's own environment, except
-Claude and Grok, which start nothing without an offered account and say so as a
-spent plan does. A request naming an account since withdrawn
-(`account{offered: false}`) is given another, its thread moved there. The
-operator's own `~/.claude` is withdrawn so: reserving an account for a person is
-that one write. An account whose plan ends, such as a subscription taken for a
-trial, carries `account{expires}`: from then on no run is given it, so its
-provider starts nothing more.
+This example starts a CLI run and carries it on. `launch` is where a run touches
+the machine; this one starts no process, and writes what the CLI would print.
 
-The process is stored on the session entity. It runs through `@yaks/process` in
-a detached systemd user scope, so it can outlive the process that opened the
-graph. That graph-opening process is the **host**. The host that stays up holds
-the `@yaks/spawn/service` duty under the `@yaks/spawn` lease, renewed for as
-long as it runs, and resumes monitoring active runs, so no two hosts import the
-same logs. It also takes up a run that is over but whose transcript never ended
-(its log was left unread partway), and reads it to its end. A one-shot command
-adopts no run: its tails would outlive the lease it gives back when it closes.
-Start effects await recording the child process; log following runs in the
-background, with failures sent to the configured `report` callback, which a host
-points at its tracker.
+```ts
+import { graph, identityEid } from '@yaks/graph'
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
+import { fileDoc } from '@yaks/file/vocab'
+import { kernelDoc } from '@yaks/kernel/vocab'
+import { machineDoc } from '@yaks/machine/vocab'
+import { accountEid, modelDoc } from '@yaks/model'
+import { personaDoc } from '@yaks/persona'
+import { type launch, processDoc, processes } from '@yaks/process'
+import { ram } from '@yaks/ram'
+import { entryStatus, sessionDoc, sessions } from '@yaks/session'
+import { start } from '@yaks/spawn'
+import { spawnDoc } from '@yaks/spawn/vocab'
+import { taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
 
-A run's `process{watcher}` is the process that took the session for it and reads
-it. The duty looks again every 30 seconds (`takeUp()`): a run whose watcher is
-over, or leaving (alive, but no longer working the effects, so its tails have
-stopped), becomes the duty's to read; a start whose watcher ended before it
-launched (a restart that lands between the take and the launch) is started
-again, given what the session was told, and reported. A session whose provider
-never began a thread starts its next run as a first run, given everything it was
-told.
+let vocab = loadVocab([
+  kernelDoc,
+  docDoc,
+  taskDoc,
+  edgeDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  personaDoc,
+  processDoc,
+  fileDoc,
+  machineDoc,
+  spawnDoc,
+], [edgeKeywords])
+let g = graph({
+  storage: ram(vocab),
+  vocab,
+  plugins: [sessions(), processes()],
+})
+
+let claude = identityEid('provider', ['claude'])
+let provider = identityEid('provider', ['claude-code'])
+let model = identityEid('model', ['opus'])
+await g.apply([
+  {
+    entity: { eid: provider },
+    provider: { name: 'claude-code', transport: 'process', api: 'claude' },
+  },
+  { entity: { eid: model }, model: { name: 'opus' } },
+  { ...link(provider, 'serves', model), serves: { name: 'opus' } },
+  // Claude runs sign in with an offered account.
+  {
+    entity: { eid: accountEid('/srv/.claude') },
+    account: { home: '/srv/.claude', provider: claude, offered: true },
+  },
+])
+
+let ask = (eid: string, body: string) => ({
+  entity: { eid },
+  entry: { session: 'S1' },
+  content: { body },
+  using: { provider, model },
+})
+
+let commands: string[][] = []
+let playing: typeof launch = async (store, spec, o = {}) => {
+  let eid = String(o.eid)
+  commands.push([spec.command, ...spec.args ?? []])
+  let lines = [
+    { type: 'system', subtype: 'init', session_id: 'thread-1' },
+    {
+      type: 'assistant',
+      message: { content: [{ type: 'text', text: 'done' }] },
+    },
+  ]
+  await Deno.writeTextFile(
+    `${o.dir}/${eid}.out`,
+    lines.map((line) => JSON.stringify(line) + '\n').join(''),
+    { append: true },
+  )
+  await store.apply([{
+    entity: { eid },
+    process: { pid: 1, command: spec.command },
+    exit: { code: 0 },
+  }])
+  return { eid, pid: 1, done: Promise.resolve(0), elapsed: () => 0 }
+}
+
+let dir = await Deno.makeTempDir()
+let run = async () => {
+  let readers: Promise<unknown>[] = []
+  await start(g, 'S1', {
+    cwd: dir,
+    dir,
+    poll: 5,
+    launch: playing,
+    detach: (work) => readers.push(work), // the log's reader
+  })
+  await Promise.all(readers)
+}
+
+await g.apply([{ entity: { eid: 'S1' }, session: {} }, ask('E1', 'Fix it.')])
+await run()
+equal(commands[0].slice(0, 2), ['claude', '-p'])
+equal(await entryStatus(g, 'S1'), 'stopped')
+let said = await g.read('.entry.session=S1 .output *')
+equal((said[0].content as { body: string }).body, 'done')
+
+// A request written after a run ended carries on the CLI's thread.
+await g.apply([ask('E2', 'Add a test.')])
+await run()
+equal(commands[1].slice(2, 4), ['--resume', 'thread-1'])
+
+await Deno.remove(dir, { recursive: true })
+```
+
+<a id="what-an-adapter-is"></a>
+
+### Adapters
+
+An adapter's `argv` builds the command line from what the run was asked for (a
+`Job`). Providers and the models they serve are graph rows, so adding a model
+needs no package release.
+
+```ts
+import { adapters } from '@yaks/spawn'
+import { equal } from '@yaks/testing'
+
+let argv = adapters.claude.argv({
+  session: 'b0b1',
+  instruction: 'Fix the parser.',
+  model: 'opus',
+  effort: 'high',
+})
+equal(argv.slice(0, 4), ['claude', '-p', '--session-id', 'b0b1'])
+equal(argv.slice(-2), ['--', 'Fix the parser.'])
+```
+
+- Grok (`grok -p --output-format streaming-messages-json`) prints Claude Code's
+  stream-json format, read by @yaks/session `grokStream`, and signs in with its
+  own account (`GROK_HOME`).
+- Gemini CLI (`gemini --output-format stream-json`) and Antigravity CLI
+  (`agy --print --output-format stream-json`) sign in with a Google account each
+  keeps cached in `~/.gemini`, or a Gemini API key. Neither has a flag for
+  instructions of its own, so the persona heads the prompt.
+- The importer joins a reply printed in fragments into one entry (@yaks/session
+  `Said.part`).
+
+Each adapter names the instruction file its CLI reads at the root of its
+checkout (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`). Before launching, `start`
+reads that file and asks `@yaks/persona`'s
+[`owed`](../persona/README.md#what-an-agent-is-owed) what the run is still owed
+of the persona its repository carries. What the file does not already say goes
+to the CLI through its own flag (Claude's `--append-system-prompt`, Codex's
+`developer_instructions`, Grok's `--rules`), and is snapshotted into the
+transcript as a `prompt` entry (@yaks/context). Codex is also told to read
+`AGENTS.md` whole, since by default it reads only the first 32 KiB.
 
 <a id="how-the-child-process-is-started"></a>
 
-The package does not reap child processes.
+### The child process and restarts
+
+The process is stored on the session entity. It runs through @yaks/process in a
+detached systemd user scope, so it can outlive the host that started it.
+
+The host that stays up holds the `@yaks/spawn/service`
+[duty](../effects/README.md#duties-and-leases) under the `@yaks/spawn` lease,
+and follows the logs of active runs, so no two hosts import the same log. A
+one-shot command adopts no run. Start effects await recording the child process;
+log following runs in the background, with failures sent to the `report`
+callback.
+
+A run's `process{watcher}` is the process that reads it. The duty looks again
+every 30 seconds (`takeUp()`): it reads a run whose watcher is over or has
+stopped working, starts again a start whose watcher ended before launching, and
+reads to its end a run that is over but whose transcript never ended. A session
+whose CLI never began a thread starts its next run as a first run, given
+everything it was told.
 
 ## Logs and transcript storage
 
 <a id="the-log-file-and-the-transcript"></a>
 
-Standard output is stored in the process directory as `<session-eid>.out`, and
-`@yaks/session`'s importer reads it into the transcript: each recognized line
+A CLI run's stdout is stored in the process directory as `<session-eid>.out`,
+and @yaks/session's importer reads it into the transcript: each recognized line
 becomes entries with `lines{file, start}` (@yaks/file), tool calls and their
-results included. The file's `transcript.consumed` (@yaks/session) is the
-durable read position, so monitoring resumes after a restart where it stopped. A
-pass that fails (a store locked past its busy timeout) is reported, and the next
-takes the log up where the transcript stands. Unrecognized and invalid JSON
-lines remain in the file and are not entries.
+results included. The file's `transcript.consumed` is the durable read position,
+so monitoring resumes after a restart where it stopped. A pass that fails is
+reported, and the next takes the log up where the transcript stands.
+Unrecognized and invalid JSON lines stay in the file and are not entries.
 
-After process exit and final log import, the follower appends its own `stop`
-entry as a final import receipt, even if the provider already printed a stop. A
-nonzero exit is recorded with that entry, its text naming the cause: the exit
-code or the signal it names, the machine restarting under it, a wrapper killed
-before it wrote a code, or one that never reported a pid, then the last line the
-provider wrote on stderr. A run nobody asked to stop that ends any way but
-cleanly is reported. One whose provider could not reach its API (`server_error`:
-a 5xx, or no DNS yet at boot) gets one retry. When the machine restarts under a
-run (`exit{reason: 'reboot'}`), the final import receipt carries
-`interrupted{code: 'restart'}` and the same write queues its continuation.
-Another reboot interrupts and resumes that attempt in the same way.
+After process exit and the final import, the follower appends its own `stop`
+entry as a final import receipt, even if the CLI already printed a stop. A
+nonzero exit is recorded with it, its text naming the cause (the exit code or
+signal, a reboot, a wrapper that died first) and the last line on stderr. A run
+nobody asked to stop that ends other than cleanly is reported to the tracker. A
+run whose CLI could not reach its API (`server_error`: a 5xx, or no DNS yet at
+boot) gets one retry. When the machine restarts under a run
+(`exit{reason: 'reboot'}`), the receipt carries `interrupted{code: 'restart'}`
+and the same write queues its continuation.
+
+A CLI's tool calls arrive held by the session (`execution{state, by}`): they
+already ran in the agent process, and the host's tool runner leaves them alone.
+
+The plan limits a run's stream reports are kept as readings of the provider row
+that ran.
 
 <a id="carrying-on"></a>
 
-A request written after a run ended (an input carrying `using`) starts the next
-run on the provider's own thread (`claude --resume`, `codex exec resume`, named
-by the `session.id` the provider gave), given everything said to the session
-since its last run. A request written while a run is going starts the next run
-when that one ends. A run that ends cleanly while the task it holds waits on a
-dependency is **parked**: it keeps its claim, its checkout and its log, and the
-dependency finishing asks for its next run through `@yaks/session`'s
-`session_wake`; a dependency that finished while it ran is told as it ends. A
-run parked on a dependency assigned to a person (a sign-in, a decision) knocks
-whoever started it at once, naming the ask, as its ending would, so the person
-hears of it in the conversation instead of finding it on their board later.
-`session_spawn` on a task such a run is parked on, or whose run a wake has asked
-for or started (even with its claim let go since), starts nothing: that run gets
-the instruction on its own provider, and the answer says so. A peek or wait at a
-parked run says it is parked and on what. Every other run's files are taken back
-when it ends, and its checkout once its work is landed. Writing `stop` on the
-session entity requests termination: SIGTERM to the process group, then SIGKILL
-after the configured grace period. A `stop` on an entry only ends the
-transcript.
+## Carrying a session on
 
-<a id="stopping-a-run"></a>
+A request written after a run ended starts the next run on the CLI's own thread
+(`claude --resume`, `codex exec resume`, named by the `session.id` the CLI
+gave), given everything said to the session since its last run. A request
+written while a run is going starts the next run when that one ends.
 
-A provider's tool calls arrive held by the session (`execution{state, by}`):
-they already ran in the agent process, and the host's tool runner leaves a call
-somebody else holds alone.
+A run that ends cleanly while its task waits on a dependency is **parked**: it
+keeps its claim, its checkout and its log, and the dependency finishing asks for
+its next run through @yaks/session's `session_wake`. A dependency that finished
+while it ran is told as it ends. A run parked on a dependency assigned to a
+person (a sign-in, a decision) knocks its starter at once, naming what is asked.
+Every other run's files are taken back when it ends.
 
-<a id="what-an-adapter-is"></a>
+## Stopping a run
 
-An adapter contains a CLI's command line and the `@yaks/session` reader that
-says what each output line means. Providers and the models they serve remain
-graph entities, so adding a model does not require a package release. The plan
-limits a run's stream reports are kept as readings of the provider row that ran,
-whichever CLI it speaks, and a limit on one model as the reading of the model
-the stream says answers it.
+`session_stop` writes `stop` on a CLI run's session entity: the process group
+receives SIGTERM, then SIGKILL after the configured grace period. For a native
+run it writes a `stop` entry in the transcript. A `stop` on an entry only ends
+the transcript.
 
 <a id="the-stand-in"></a>
 
 ## The stand-in provider
 
-`standin.ts` is a program that takes claude's command line, prints a recorded
+`standin.ts` is a program that takes Claude's command line, prints a recorded
 stream and exits as the recording ended. A provider row makes it a provider:
 
 ```jsonc
@@ -292,26 +538,11 @@ yak session spawn T-123 --provider standin --model limit --wait
 ```
 
 A run of it takes every step a live run does (the launch, the log, the reader,
-the ending) and spends nothing, so a change to how a run ends is seen live
-without waiting for a plan to run out. `recorded` marks the row as playing
-recordings: its ending is written on the session as any run's is, and no failure
-is reported to the tracker, since the run ended as it was chosen to; and the
-plan readings in its stream are kept of no plan, since a recording read none.
-The package's tests ask for the same rows, over a launch that plays the program
-in place, unmarked where a test checks what a claude run's ending tells.
+the ending) and spends nothing. `recorded` marks the row as playing recordings:
+its ending is written on the session as any run's is, no failure is reported to
+the tracker, and the plan readings in its stream are not kept.
 
-An adapter also names the instruction file its provider reads at the root of its
-checkout (`CLAUDE.md`, `AGENTS.md`). Before launching, `start` reads that file
-in the run's checkout and asks `@yaks/persona`'s `owed` what the run is still
-owed of the persona its repository carries. A persona the file does not already
-say goes to the provider through its own flag (claude's
-`--append-system-prompt`, codex's `developer_instructions`), and is snapshotted
-into the transcript as a `prompt` entry (`@yaks/context`). Codex is also told to
-read `AGENTS.md` whole, since by default it reads only the first 32 KiB.
-
-## CLI and tool use
-
-<a id="the-session-tools"></a>
+## The session tools
 
 ```sh
 yak session spawn T-37667 --provider claude --model opus --effort high --wait
@@ -321,17 +552,16 @@ yak session wait S-4211 --timeout 45m
 yak session peek S-4211 -n 20
 ```
 
-The MCP names are `session_spawn`, `session_stop`, `session_wait`, and
-`session_peek`. `spawn` creates the session, first entry, and claim on the task.
-It calls `graph.apply()` itself because the post-commit effect must start the
-process before `--wait` can monitor it. `wait` polls the graph. A requested
-managed run ends after both process exit and final log import, even if its
-provider already printed a `stop`; a session without a process ends when its
-transcript reaches `stopped` or `failed`. It reports the brief and exit code,
-and reaching its timeout leaves the run active. `stop` writes a stop entry for a
-native transcript, or a stop request on a managed session entity; the process
-receives SIGTERM, then SIGKILL if it stays up. `peek` renders recent entries
-from the graph.
+The MCP names are `session_spawn`, `session_stop`, `session_wait` and
+`session_peek`, shown in [a complete example](#a-complete-example).
+
+- `session_spawn` calls `graph.apply()` itself, because the post-commit effect
+  must start the run before `--wait` can watch it.
+- `session_wait` polls the graph. A CLI run has ended after both process exit
+  and the final log import; a session with no process ends when its transcript
+  settles, stops or fails (`over()`). It answers where the run stands, its exit
+  code and its report. Reaching the timeout leaves the run active.
+- `session_peek` renders recent entries from the graph.
 
 ## Configuration
 
@@ -358,39 +588,29 @@ from the graph.
 `cwd` is the source checkout. With `worktrees` set, each CLI run gets
 `/srv/runs/<session-eid>` on branch `session-<session-eid>`, cut from the source
 repository's local `main`. Uncommitted source changes stay in the source
-checkout.
+checkout. Effects also accept the process-file `dir`, the polling interval
+`poll` and the kill `grace`. Tools accept `poll`, a default `timeout` such as
+`45m`, and the number of `lines` shown by `session_peek`.
 
-`mcp` names the MCP servers each run is connected to, by name to URL. The launch
-configures each one through the provider's own flags (claude's `--mcp-config`,
-codex's `-c mcp_servers={…}`), replacing a server of that name in the person's
-own config, and with an `x-via` header naming the run's session. The door
+`mcp` names the MCP servers each CLI run is connected to, by name to URL. The
+launch configures each one through the CLI's own flags (Claude's `--mcp-config`,
+Codex's `-c mcp_servers={…}`), replacing a server of that name in the person's
+own config, and with an `x-via` header naming the run's session. The server
 resolves that header (@yaks/session `authenticate`), so what the agent writes is
-stamped `by` its actor and `via` its session from its first call, with nothing
-asked of the agent. Grok, Gemini CLI and Antigravity CLI have no flag for a
-run's servers: each connects the ones its configuration names (Claude Code's
-`~/.claude.json` for grok, `~/.gemini/settings.json` for gemini,
-`~/.gemini/config/mcp_config.json` for agy, where the box's `tasks` server is
-`yak mcp`, told the session by `TASKS_SESSION`), and refuses a run asked to
-connect a remote server or go without one.
+stamped `by` its actor and `via` its session from its first call. Grok, Gemini
+CLI and Antigravity CLI have no flag for a run's servers: each connects the ones
+its own configuration names, and refuses a run asked to connect a remote server
+or go without one.
 
-`without` names the MCP servers of a provider's own configuration its runs go
-without, by the provider's name and then the names that provider lists them
-under (`claude mcp list`, `codex mcp list`). A provider's CLI connects every
-server its configuration and its account name, and each one's tools cost every
-run context whether it calls them or not. Claude is given the names as settings
-for the run (`--settings` with `deniedMcpServers`) and never connects them, so
-neither their tools nor their instructions reach the model. Codex is given each
-as `enabled = false` in the same `-c mcp_servers={…}` table, which must name a
-server its config has. Codex splits a `-c` key at its dots and never reads it as
-TOML, so a server is always named as a key of that one inline table: a quoted
-name in the key path would configure a separate server, quotes and all. The
-person's own sessions and configuration are untouched.
+`without` names the MCP servers of a CLI's own configuration its runs go
+without, by the provider's name and then the names that CLI lists them under
+(`claude mcp list`, `codex mcp list`), since each server's tools cost every run
+context. Claude is given the names as `deniedMcpServers` in `--settings`. Codex
+is given each as `enabled = false` in the same `-c mcp_servers={…}` table, which
+must name a server its config has. The person's own configuration is untouched.
 
-Effects also accept process-file `dir`, polling interval `poll`, and kill
-`grace`. Tools accept `poll`, a human-readable default `timeout` such as `45m`,
-and the number of `lines` shown by `peek`.
-
-Custom adapters are functions and cannot be represented in JSON configuration:
+Adapters are functions and cannot be written in JSON. A server with its own
+provider passes them from a module (`ts ignore`: `mine` is yours to write):
 
 ```ts ignore
 import { adapters } from '@yaks/spawn'
@@ -403,24 +623,100 @@ export const service = adopting({ adapters: { ...adapters, mine } })
 
 ## Asked by another host
 
-`@yaks/spawn/routes` answers `POST /session/spawn` on a host that serves `web`:
-another host's brief (`{brief, title?, model?}`) filed as a task (`task_new`)
-and an agent started on it (`session_spawn`), both called as whoever the host
-says is asking, and answered at once with `{task, session, names}`. The provider
-is the config's `provider`, by name (default `claude`). A request the host names
-nobody for is refused. Through a tunnel the caller is the persona its config
-names, through the session standing for the caller's conversation
-(@yaks/tunnel/routes), so the run's report knocks that session, about the task,
-and the tunnel tells the conversation (@yaks/tunnel/effects).
+`@yaks/spawn/routes` answers `POST /session/spawn` on a host that serves `web`.
+It files another host's brief (`{brief, title?, model?}`) as a task (`task_new`)
+and starts an agent on it (`session_spawn`), both called as whoever the host
+says is asking, and answers `{task, session, names, machine, model?}`. The
+provider is the config's `provider`, by name (default `claude`). A request the
+host names nobody for is refused.
+
+```ts
+import { graph, identityEid, mint } from '@yaks/graph'
+import { loadTools } from '@yaks/graph/tools'
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords, link } from '@yaks/edge'
+import { fileDoc } from '@yaks/file/vocab'
+import { idDoc, idKeywords } from '@yaks/id'
+import { ids } from '@yaks/id/graph'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { machineDoc } from '@yaks/machine/vocab'
+import { modelDoc } from '@yaks/model'
+import { nameKeywords } from '@yaks/names'
+import { personaDoc } from '@yaks/persona'
+import { processDoc, processes } from '@yaks/process'
+import { provenanceDoc } from '@yaks/provenance'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions } from '@yaks/session'
+import { PATH, routes } from '@yaks/spawn/routes'
+import { runs } from '@yaks/spawn/tools'
+import { spawnDoc } from '@yaks/spawn/vocab'
+import { taskDoc } from '@yaks/task'
+import { runs as taskRuns } from '@yaks/task/tools'
+import { equal } from '@yaks/testing'
+import { runner } from '@yaks/tools'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+
+let vocab = loadVocab([
+  kernelDoc,
+  idDoc,
+  docDoc,
+  taskDoc,
+  edgeDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  personaDoc,
+  processDoc,
+  provenanceDoc,
+  fileDoc,
+  machineDoc,
+  spawnDoc,
+], [kernelKeywords, idKeywords, nameKeywords, edgeKeywords])
+let g = graph({
+  storage: ram(vocab, { number: true }),
+  vocab,
+  plugins: [ids(vocab), sessions(), processes()],
+})
+let person = mint()
+let provider = identityEid('provider', ['example'])
+let model = identityEid('model', ['example-1'])
+await g.apply([
+  { entity: { eid: person }, doc: { title: 'Ada' } },
+  { entity: { eid: provider }, provider: { name: 'example' } },
+  {
+    entity: { eid: model },
+    model: { name: 'example-1', label: 'Example 1', grade: 'strong' },
+  },
+  { ...link(provider, 'serves', model), serves: { name: 'example-1' } },
+], { trusted: true })
+
+let tools = runner(g, {
+  tools: [...loadTools(taskDoc, taskRuns()), ...loadTools(spawnDoc, runs())],
+})
+let served = routes(
+  { graph: g, who: () => ({ by: person }), runner: tools, machine: 'mbp' },
+  { provider },
+)
+let answer = await served.find((r) => r.path == PATH)!.handle(
+  new Request(`http://localhost${PATH}`, {
+    method: 'POST',
+    body: JSON.stringify({ brief: 'Fix the parser.' }),
+  }),
+)
+let spawned = await answer.json()
+equal(answer.status, 200)
+equal(spawned.names, { task: 'T-1', session: 'S-1' })
+equal([spawned.machine, spawned.model], ['mbp', 'Example 1'])
+```
 
 `POST /session/stop` with `{session}` stops a run the caller asked for: one
 whose session was started through the same session the request comes through
-(`spawned.parent`, the standing session through a tunnel). It calls
-`session_stop` as the caller and answers `{session}`; any other session is
-missing (404).
+(`spawned.parent`). It calls `session_stop` as the caller and answers
+`{session}`; any other session is missing (404).
 
 The routes say nothing of who may ask; a machine opens them the way it opens any
-path:
+path, such as through @yaks/tunnel:
 
 ```jsonc
 {
@@ -436,65 +732,176 @@ path:
 }
 ```
 
+Through a tunnel the caller is the persona its config names, through the session
+standing for the caller's conversation (@yaks/tunnel/routes), so the run's
+report knocks that session and the tunnel tells the conversation.
+
 ## A developer's own machine
 
-A space on yaks.app runs sessions on a developer's own machine, with their own
-CLI and its own sign-in (`yak start`, @yaks/cli). The space keeps the machine
-(`machine{}` with its name as `doc{title}`) and a provider for each CLI it
-lends:
-`provider{name: "claude on mbp", transport: "process", api: "claude",
-machine}`.
-A session asked of one is what `session_spawn` writes for any provider. A
-request that names no model leaves it to the CLI's own default.
+A space on yaks.app runs sessions on a developer's own
+[machine](../machine/README.md), with their own CLI and its own sign-in
+(`yak start`, [@yaks/cli](../cli/README.md)). The space keeps the machine
+(`machine{}` with its name as `doc{title}`) and a provider for each CLI it lends
+(`provider{name: "claude on mbp", transport: "process", api: "claude",
+machine}`).
+A session is asked of one as of any provider; a request that names no model
+leaves it to the CLI's own default.
 
-These tools are called as the machine's owner. The runner (`@yaks/spawn/runner`)
-dials out to the space to take sessions and hand them back.
+The tools are called as the machine's owner:
 
 - `machine_register {machine, clis}` registers the machine and its providers.
   The machine's eid is derived from its owner and its name, so a caller names
   only machines of their own.
-- `machine_remove {machine}` removes the named registration and its CLI
-  providers, keeping past session transcripts.
+- `machine_remove {machine}` removes the registration and its CLI providers,
+  keeping past session transcripts.
 - `session_take {machine}` answers the oldest session asked of the machine that
   has not run, or whose run ended and was asked to carry on, as a JSON code
-  block, which a store keeps literal for its reader, eids and all: the session,
-  the CLI, the instruction, and the model, effort and thread where set. It marks
-  the session taken (`process{command}`).
+  block (session, CLI, instruction, and model, effort and thread where set), and
+  marks it taken (`process{command}`).
 - `session_log {machine, session, lines, from, pid, exit}` reads the CLI's
-  output lines into the transcript as the importer reads a log (@yaks/session
-  `imported`), without a file. With `exit`, it ends the run as a host that runs
-  the CLI itself does: the exit, an ending entry after the request it answered,
-  and the report on the task (./completion.ts).
+  output lines into the transcript. With `exit`, it ends the run: the exit, an
+  ending entry, and the report on the task.
 
-The runner runs each session in a worktree of its own, cut from the checkout it
-was given, with the space's MCP server attached. The server's token goes in the
-run's environment (`Job.keys`): claude's `--mcp-config` names it as `${VAR}` in
-the authorization header, and codex as `bearer_token_env_var`. `run()` takes the
+`register()`, `take()` and `log()` in `@yaks/spawn/machines` are what the tools
+call. The module reads no disk and starts no process, so a Worker imports it.
+
+```ts
+import { graph, identityEid, mint } from '@yaks/graph'
+import { docDoc } from '@yaks/doc'
+import { edgeDoc, edgeKeywords } from '@yaks/edge'
+import { fileDoc } from '@yaks/file/vocab'
+import { kernelDoc } from '@yaks/kernel/vocab'
+import { machineDoc } from '@yaks/machine/vocab'
+import { modelDoc } from '@yaks/model'
+import { processDoc } from '@yaks/process'
+import { ram } from '@yaks/ram'
+import { sessionDoc, sessions } from '@yaks/session'
+import { lent, log, machineOf, register, take } from '@yaks/spawn/machines'
+import { spawnDoc } from '@yaks/spawn/vocab'
+import { taskDoc } from '@yaks/task'
+import { equal } from '@yaks/testing'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab } from '@yaks/vocab'
+import { line } from '@yaks/query'
+
+let vocab = loadVocab([
+  kernelDoc,
+  docDoc,
+  taskDoc,
+  edgeDoc,
+  sessionDoc,
+  toolsDoc,
+  modelDoc,
+  processDoc,
+  fileDoc,
+  machineDoc,
+  spawnDoc,
+], [edgeKeywords])
+let g = graph({ storage: ram(vocab), vocab, plugins: [sessions()] })
+
+let person = mint(), task = mint(), session = mint()
+let owner = { by: person }
+await g.apply([
+  { entity: { eid: person }, doc: { title: 'Ada' } },
+  { entity: { eid: task }, task: {}, doc: { title: 'Fix the parser' } },
+], { trusted: true })
+await g.apply(register(person, 'mbp', ['claude']), { trusted: true })
+
+// The rows `session_spawn` writes for a session on the machine's provider.
+await g.apply([
+  { entity: { eid: session }, session: {} },
+  {
+    entity: { eid: mint() },
+    entry: { session },
+    content: { body: 'Fix the parser.' },
+    using: { provider: identityEid('provider', [lent('claude', 'mbp')]) },
+  },
+  { entity: { eid: task }, claim: { session } },
+], { trusted: true })
+
+let machine = machineOf(person, 'mbp')
+let job = await take(g, machine, owner)
+equal([job?.cli, job?.instruction], ['claude', 'Fix the parser.'])
+equal(await take(g, machine, owner), undefined) // taken once
+
+// What the CLI printed, and its exit code.
+await log(g, machine, session, {
+  lines: [
+    JSON.stringify({ type: 'system', subtype: 'init', session_id: 'thread-1' }),
+    JSON.stringify({
+      type: 'assistant',
+      message: { content: [{ type: 'text', text: 'Fixed the parser.' }] },
+    }),
+  ],
+  exit: 0,
+}, owner)
+
+let [report] = await g.read(line`.comment.target=${task} *`)
+let { body } = report.doc as { body: string }
+equal(body.includes('Fixed the parser.'), true)
+let [after] = await g.get([task])
+equal(after.claim, undefined)
+```
+
+The **runner** (`@yaks/spawn/runner`) is the loop on the developer's machine. It
+dials out to the space to take sessions and hand them back. `run()` takes the
 space's tools, the child process and the checkout as functions; `launching` and
-`checkouts` are the defaults that touch the machine. `@yaks/spawn/machines`
-reads no disk and starts no process, so yaks.app imports it, and
-`@yaks/spawn/tools` loads the disk only where a box reads one.
+`checkouts` are the defaults that touch the machine. Each session runs in a
+worktree of its own, cut from the checkout the runner was given, with the
+space's MCP server attached. The server's token goes in the run's environment
+(`Job.keys`), never on the command line. `runOne()` runs one session:
+
+```ts
+import { runOne } from '@yaks/spawn/runner'
+import { equal } from '@yaks/testing'
+
+let told: Record<string, unknown>[] = []
+let ran: string[] = []
+await runOne({
+  machine: 'mbp',
+  call: (tool, args) => {
+    told.push({ tool, ...args })
+    return Promise.resolve('')
+  },
+  checkout: (session) => Promise.resolve(`/srv/runs/${session}`),
+  launch: (argv, { cwd }) => {
+    ran = [argv[0], cwd]
+    return Promise.resolve({
+      pid: 42,
+      lines: (async function* () {
+        yield '{"type":"system","subtype":"init","session_id":"thread-1"}'
+      })(),
+      done: Promise.resolve(0),
+    })
+  },
+}, { session: 'S1', name: 'S-1', cli: 'claude', instruction: 'Fix it.' })
+
+equal(ran, ['claude', '/srv/runs/S1'])
+equal(told.map((t) => [t.tool, t.pid, t.exit]), [
+  ['session_log', 42, undefined],
+  ['session_log', undefined, 0],
+])
+```
 
 ## Exports
 
-The main module exports the built-in `claude`, `codex` and `grok` adapters, the
-`adapters` table, adapter types, and the lower-level `asked()`, `accountFor()`,
-`follow()`, `start()`, `resume()`, `takeUp()`, and `down()` functions.
-Additional entry points are:
+| entry point            | what it exports                                                                                                                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/spawn`          | the `claude`, `codex`, `grok`, `gemini` and `antigravity` adapters, the `adapters` table, their types, and `asked()`, `accountFor()`, `start()`, `follow()`, `resume()`, `takeUp()`, `down()` |
+| `@yaks/spawn/vocab`    | `spawnDoc`, `docs`, `description`                                                                                                                                                             |
+| `@yaks/spawn/effects`  | `effects`, `spawning()`                                                                                                                                                                       |
+| `@yaks/spawn/service`  | `service`, `adopting()`: the duty that follows runs after a restart                                                                                                                           |
+| `@yaks/spawn/tools`    | `runs()`, `every()` (durations), `briefOf()`                                                                                                                                                  |
+| `@yaks/spawn/routes`   | `routes()`, `PATH` (`/session/spawn`), `STOP` (`/session/stop`)                                                                                                                               |
+| `@yaks/spawn/over`     | `over()`: whether a session's run is over, read from the graph alone, so a Worker can import it                                                                                               |
+| `@yaks/spawn/machines` | the tools a developer's machine calls, and `register()`, `take()`, `log()`                                                                                                                    |
+| `@yaks/spawn/runner`   | `run()`, `runOne()`, `launching`, `checkouts`                                                                                                                                                 |
 
-- `@yaks/spawn/vocab`: `spawnDoc` and `docs`;
-- `@yaks/spawn/effects`: `effects`, `spawning()`, and effect configuration;
-- `@yaks/spawn/service`: `service` and `adopting()`, the duty that resumes runs
-  after a restart;
-- `@yaks/spawn/tools`: `runs()`, duration parsing, and brief formatting;
-- `@yaks/spawn/routes`: `routes()`, `PATH` (`/session/spawn`) and `STOP`
-  (`/session/stop`);
-- `@yaks/spawn/over`: `over()`, whether a session's run is over, read from the
-  graph alone, so a Worker can import it;
-- `@yaks/spawn/machines`: the tools a developer's machine calls, and
-  `register()`, `take()` and `log()` behind them;
-- `@yaks/spawn/runner`: `run()`, the loop on that machine, with `launching` and
-  `checkouts`.
+## Limits
 
-The launcher requires Linux, `setsid`, and a systemd user manager. The runner on
-a developer's machine needs neither.
+- The launcher requires Linux, `setsid` and a systemd user manager. The runner
+  on a developer's machine needs neither.
+- The package does not reap child processes.
+- A provider reached over HTTP has no adapter: its sessions are run by the
+  in-process [@yaks/session](../session/README.md#running-a-transcript) daemon.
+- A Codex run cannot be `bare` (offered no tools).
