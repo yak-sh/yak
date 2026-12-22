@@ -88,7 +88,7 @@ let CACHE = `${BUILT}.compile.json`
 let MODULE = `${BUILT}.worker.js`
 // Every compile sees the toolkit of the kernel accepting that deploy. Package
 // changes update this kernel's catalog without changing the compiler Worker.
-// It is 2.4 MB of package source, needed only when an app compiles, so it is
+// It is 7.7 MB of package source, needed only when an app compiles, so it is
 // one of this version's static assets (bin/compiler-packages.ts) read then:
 // in the script, it was 40% of what every isolate loaded and parsed, each
 // waking Store's included (T-123910, T-37974).
@@ -99,14 +99,20 @@ let MODULE = `${BUILT}.worker.js`
 // deploy rolling out, and is kept by nobody: the compiler is `Unsent` for
 // now, as when a deploy replaces it mid-answer (`asked`), so a job's alarm
 // tries again (wake.ts `reporting`) and a deploy is answered, not reported.
-let catalogs = new Map<string, { text: string; catalog: Catalog }>()
+//
+// Only the parsed catalog is kept, and one of them: a remake compiles in the
+// directory's own isolate, whose 128 MB it shares with every read and write
+// there. Its text beside it was at least 7.7 MB more, and the catalog before
+// stood until the next was read (bug 27e2aa3e). A compile that sends the
+// catalog writes it out again, in about 100 ms.
+let catalogs = new Map<string, Catalog>()
 // The two kernels of a deploy answer the assets side by side for a few
 // seconds: a compile read toolkit.json from the kernel before and
 // packages.json from the one after, 400 ms apart (bug 4116e0b6). Both are
 // read again, a few times, before the compile is `Unsent`.
 let AGREE = { tries: 4, wait: 5_000 }
 class Disagree extends Unsent {}
-let serving = async (env: Env) => {
+let serving = async (env: Env): Promise<Catalog> => {
   for (let tries = 1;; tries++) {
     try {
       return await agreed(env)
@@ -119,7 +125,9 @@ let serving = async (env: Env) => {
 }
 let agreed = async (env: Env) => {
   let kit = await current(env)
-  return sharing(catalogs, await maker(env), async () => {
+  let made = await maker(env)
+  for (let old of catalogs.keys()) if (old != made) catalogs.delete(old)
+  return sharing(catalogs, made, async () => {
     let r = await env.ASSETS.fetch(
       new Request(url(env, '/_compiler/packages.json')),
     )
@@ -128,8 +136,7 @@ let agreed = async (env: Env) => {
       let error = new Error(`compiler catalog ${r.status}`)
       throw r.status >= 500 ? unsent('', error) : error
     }
-    let text = await r.text()
-    let catalog = JSON.parse(text) as Catalog
+    let catalog = await r.json() as Catalog
     let other = Object.entries(toolkits(catalog)).some(([name, { version }]) =>
       !!kit[name] && kit[name].version != version
     )
@@ -140,10 +147,9 @@ let agreed = async (env: Env) => {
         60_000,
       )
     }
-    return { text, catalog }
+    return catalog
   }, 1)
 }
-let CATALOG = async (env: Env) => (await serving(env)).text
 
 type Cache = {
   compiler: string
@@ -323,9 +329,12 @@ let asked = async (
   try {
     r = await job(
       env,
-      `{"ask":${JSON.stringify(ask)},"catalog":${await CATALOG(
-        env,
-      )},"shared":true,"origin":${JSON.stringify(url(env))}}`,
+      JSON.stringify({
+        ask,
+        catalog: await serving(env),
+        shared: true,
+        origin: url(env),
+      }),
     )
   } catch (e) {
     throw e instanceof Unsent ? e : unsent('', e)
@@ -473,7 +482,7 @@ export let compiling = (env: Env, time: Timer = untimed): Modules => ({
       () => packedIn(env, name, version, toolkit, subpath),
       `${subpath ?? name}@${version}`,
     ),
-  catalog: () => catalogOf(env),
+  catalog: () => serving(env),
   bundle: async (pack) => {
     let r = await job(env, JSON.stringify({ pack }))
     // A container older or newer than this kernel, while a deploy rolls
@@ -606,7 +615,7 @@ let releasePackages = async (
   imported: Set<string>,
 ) => {
   if (!env.ESBUILD) return
-  let catalog = Object.keys(record).length ? await catalogOf(env) : {}
+  let catalog = Object.keys(record).length ? await serving(env) : {}
   await packagesNamed(env, [
     ...Object.entries(pins(lock)),
     ...Object.entries(record).flatMap(([name, version]) =>
@@ -623,7 +632,7 @@ let releasePackages = async (
  * in the container and putting each of its modules on its way to live. */
 export let toolkitCompiled = async (env: Env) => {
   if (!env.ESBUILD) return
-  let catalog = await catalogOf(env)
+  let catalog = await serving(env)
   await packagesNamed(
     env,
     Object.entries(catalog).map(([name, kit]) => [name, kit.version, kit]),
@@ -654,9 +663,6 @@ let packagesNamed = async (
     caught(e, { request: 'esbuild package subpaths' })
   )
 }
-
-let catalogOf = async (env: Env): Promise<Catalog> =>
-  (await serving(env)).catalog
 
 /** Whether `space`'s apps release their scripts as modules of their own
  * (`HASHED_MODULES_SPACES`, slugs, or `*` for every space). */
