@@ -3,7 +3,11 @@
 // vault and nowhere else, a seal's state reaches the page, an app calls out
 // with it only as its link allows, and a webhook lands in the app's store only
 // when its signature holds.
-import { pageOf, pageRow } from '@yaks/platform/connections-page'
+import {
+  connectionsWords,
+  pageOf,
+  pageRow,
+} from '@yaks/platform/connections-page'
 import { integrationLogo } from '@yaks/platform/routes'
 import { type Line, line } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -25,7 +29,10 @@ import {
   USES,
 } from '@yaks/connections'
 import { edgeEid, link } from '@yaks/edge'
-import type { Bundle } from '@yaks/graph'
+import { type Bundle, graph } from '@yaks/graph'
+import { loadVocab } from '@yaks/vocab'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import {
@@ -1714,7 +1721,15 @@ test('the catalog offers what its broker lists, a search finds it, and Connect m
       [gmail.asked?.name, gmail.asked?.available],
       ['gmail', undefined],
     )
-    assertEquals(gmail.standIns?.['google-mail'], 'gmail')
+    // The page graph in the browser holds this row, and keeps only what its
+    // words declare.
+    let words = loadVocab([connectionsWords])
+    let tab = graph({ vocab: words, storage: storage(open(':memory:'), words) })
+    await tab.apply([pageRow(s.space.eid, '', gmail)])
+    assertEquals(
+      pageOf(await tab.read('.connectionsPage&*'))?.standIns?.['google-mail'],
+      'gmail',
+    )
     let unavailable = await connectionsOf(s.p.env, s.space, s.person, {
       add: 'account-host',
     })

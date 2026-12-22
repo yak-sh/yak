@@ -46,6 +46,10 @@
           "$id": "urn:uuid:ba334f54-5fcf-4e54-b5f9-18e250f76d67",
           "type": "object"
         },
+        "standIns": {
+          "$id": "urn:uuid:6ec13b44-0f7d-4d2f-8d8f-5830691fa6db",
+          "type": "object"
+        },
         "open": {
           "$id": "urn:uuid:8aa2644f-abee-4897-96e0-d7eae74e8201",
           "type": "string"
