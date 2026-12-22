@@ -49,9 +49,28 @@
         font-size: 1.15rem;
       }
       main {
-        max-width: 40rem;
-        margin: 0 auto;
         padding: 1.5rem 1rem 3rem;
+      }
+      /* wide, the form stands beside the book */
+      @media (min-width: 60rem) {
+        main {
+          display: grid;
+          grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+          align-items: start;
+          gap: 0 2rem;
+        }
+        .thanks {
+          grid-column: 1 / -1;
+        }
+        main > #list {
+          margin-top: 0;
+        }
+        #msgs {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+          align-items: start;
+          column-gap: 1rem;
+        }
       }
       form,
       .card {

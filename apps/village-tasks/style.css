@@ -12,9 +12,19 @@
     margin: 0;
   }
   main {
-    width: min(100% - 2rem, 42rem);
-    margin: 0 auto;
-    padding: 2rem 0 5rem;
+    padding: 2rem 1rem 5rem;
+  }
+  .Tasks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    align-items: start;
+    gap: var(--gap);
+  }
+  .Tasks > * {
+    margin: 0;
+  }
+  .Tasks > .Status {
+    grid-column: 1 / -1;
   }
   header {
     padding: 1.5rem 0 2rem;

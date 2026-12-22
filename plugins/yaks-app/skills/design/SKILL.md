@@ -61,9 +61,13 @@ nothing: leave them out.
 
 ## Layout
 
-- Build for the phone first, then let the layout widen at 1280 pixels: a second
-  column, a wider list, the same content. Check both with
-  `app_preview(app, width: 390)` and `app_preview(app, width: 1280)`.
+- An app fills the screen. The work spans the window: places in a sidebar
+  (`Shell`), a list beside what's picked (`Panes`), a canvas with its panels and
+  toolbar (`AppShell`), cards or rows in as many columns as fit. A narrow column
+  at `--measure` is for content meant to be read, such as an article or a doc.
+- Build for the phone first, where panes stack into one column, then use the
+  whole width at 1280 pixels. Check both with `app_preview(app, width: 390)` and
+  `app_preview(app, width: 1280)`.
 
 ## Pictures
 
@@ -139,6 +143,7 @@ bar down one side of a callout, or a dot beside a line saying something is live.
 These are the choices a model makes when nobody chose, and a visitor recognizes
 them. Use one only when the person asked for it or the subject calls for it:
 
+- a blog shape: an app in a narrow centred column with wide empty margins;
 - a cream background with a serif heading and a terracotta or orange accent;
 - a near-black background with one bright green or red accent;
 - a purple-to-blue gradient behind the hero or the buttons;

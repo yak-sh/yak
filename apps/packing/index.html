@@ -9,16 +9,22 @@
   <style>
   @layer yak-app {
     body {
-      margin: 0 auto;
-      max-width: 36rem;
+      margin: 0;
       padding: 1rem;
     }
     form {
       display: flex;
       gap: .5rem;
+      max-width: 36rem;
     }
     form .Field {
       flex: 1;
+    }
+    .Packing_Items {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+      column-gap: var(--gap);
+      align-content: start;
     }
     .Check {
       display: flex;

@@ -6,9 +6,17 @@
     font: var(--size) / 1.5 var(--font);
   }
   main {
-    max-width: 34rem;
-    margin: 0 auto;
     padding: 1.5rem 1rem 3rem;
+  }
+  .Signbook {
+    display: grid;
+    align-items: start;
+    gap: var(--gap);
+  }
+  @media (min-width: 50rem) {
+    .Signbook {
+      grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    }
   }
   h1 {
     font-size: var(--h1);

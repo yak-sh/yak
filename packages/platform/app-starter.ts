@@ -46,7 +46,9 @@ app.start(({ path }: { path: string }) => {
         <Button as="a" href="./style-guide">Style guide</Button>
       </AppShell.Bar>
       <AppShell.Main>
-        {path === '' && <section>{/* Draw the app's first view here. */}</section>}
+        {/* The app's first view. It fills the window: places in a sidebar
+            (Shell), a list beside what's picked (Panes), actions in the bar. */}
+        {path === '' && <section></section>}
       </AppShell.Main>
     </AppShell>,
   ))

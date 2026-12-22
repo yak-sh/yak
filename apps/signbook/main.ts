@@ -10,7 +10,7 @@
 import './kit.js'
 import { h, render } from 'preact'
 import { useState } from 'preact/hooks'
-import { Button, Card, Empty, Form, Notice, Rows, Stack } from '@yaks/ui'
+import { Button, Card, Empty, Form, Notice, Rows } from '@yaks/ui'
 import { relative } from '@yaks/ui/relative'
 import {
   Answer,
@@ -151,6 +151,6 @@ let Book = () =>
   })
 
 render(
-  h(Stack, {}, h(Card, {}, h(Sign, {})), h(Book, {})),
+  h('div', { class: 'Signbook' }, h(Card, {}, h(Sign, {})), h(Book, {})),
   document.getElementById('app')!,
 )

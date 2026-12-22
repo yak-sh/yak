@@ -85,7 +85,7 @@ export let Packing = ({ store }: { store: Store }) => {
       items.length
         ? h(
           'div',
-          {},
+          { class: 'Packing_Items' },
           items.map((item) =>
             h(
               Check,

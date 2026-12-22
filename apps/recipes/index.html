@@ -38,9 +38,11 @@
       padding: 28px 16px 60px;
       color: var(--ink);
     }
-    .wrap {
-      max-width: 640px;
-      margin: 0 auto;
+    /* The box fills the window; one card being read or written keeps a
+       reading width. */
+    #main > .Card_Frame {
+      max-width: 44rem;
+      margin-inline: auto;
     }
     .RecipeHead {
       --heading: #F4EEDD;
@@ -103,7 +105,8 @@
     }
 
     .searchbox {
-      width: 100%;
+      width: min(100%, 24rem);
+      display: block;
       font-family: var(--mono);
       font-size: 14px;
       background: var(--card);
@@ -118,8 +121,8 @@
     }
 
     .cardlist {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
       gap: 10px;
     }
     .cardbtn {

@@ -97,6 +97,7 @@ lists named parts. For example, use
 
 | Building                 | Use                                                                                                                                                                          |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A screen's layout        | `Shell` for places in a sidebar beside the page, `Panes` for a list beside what's picked, `AppShell` for a canvas with panels. Each fills the window.                        |
 | Anchored popover         | `Float` positions a panel at a trigger. `Popover` supplies the summary trigger and panel's appearance.                                                                       |
 | Action menu              | `Menu` and `Menu.Item`. For server-rendered menus, `menus()` binds a `data-menu-trigger` to the menu.                                                                        |
 | Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values. |
@@ -251,8 +252,9 @@ the task history. The stored evidence always points at the source’s eid.
 
 A form that keeps what a visitor types until the book has it, and the notes left
 so far, newest first. It runs at <https://yourname.yaks.app/signbook/>. Its
-`vocab.json` declares `signature` with `name` and `message`, and its `copy.json`
-holds the words the module names.
+`style.css` puts the form beside the book on a wide window. Its `vocab.json`
+declares `signature` with `name` and `message`, and its `copy.json` holds the
+words the module names.
 
 ```ts ignore
 import { createElement as h, useState } from 'react'
@@ -421,7 +423,7 @@ let Book = () =>
   })
 
 createRoot(document.getElementById('app')!).render(
-  h('div', {}, h(Card, {}, h(Sign, {})), h(Book, {})),
+  h('div', { className: 'Signbook' }, h(Card, {}, h(Sign, {})), h(Book, {})),
 )
 ```
 
