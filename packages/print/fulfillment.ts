@@ -1,5 +1,6 @@
 // One bounded fulfillment step. Every decision uses graph facts; the shell
 // supplies atomic writes, provider calls, fresh file URLs and refunds.
+import { type Bundle } from '@yaks/graph'
 import { InputError } from './refusal.ts'
 import { type Files, type Print, type Printer, type Receipt } from './lulu.ts'
 
@@ -48,6 +49,8 @@ export type Repository = {
     id: string,
     receipt: NonNullable<Order['print_receipt']>,
     previous?: Order['print_receipt'],
+    /** Rows written with it, or not at all. */
+    also?: Bundle[],
   ) => Promise<boolean>
   // Exactly one worker may add a submission intent to an order. A losing
   // worker reconciles the intent and never submits another job.
@@ -69,6 +72,8 @@ export type Fulfillment = {
   authorize: (order: Order) => Promise<boolean>
   review: (order: Order) => Promise<Review>
   printer: Printer
+  /** The rows that tell the seller this order's books shipped. */
+  shipped: (order: Order, receipt: Receipt) => Promise<Bundle[]>
   assets: (document: Manifest) => Promise<Files>
   refund: (order: Order, reference: string) => Promise<{ id: string } | null>
   report: (
@@ -138,7 +143,12 @@ let received = async (
     JSON.stringify(previous.tracking) === JSON.stringify(value.tracking)
   ) return order
   let print_receipt = { ...value, observed: ports.now() }
-  return await ports.orders.receipt(id, print_receipt, previous)
+  // The seller hears of a shipment in the write that records it: the order's
+  // steps end there, so a letter written afterwards could be lost for good.
+  let news = value.status === 'SHIPPED' && previous?.status !== 'SHIPPED'
+    ? await ports.shipped(order, value)
+    : []
+  return await ports.orders.receipt(id, print_receipt, previous, news)
     ? { ...order, print_receipt }
     : ports.orders.read(id)
 }

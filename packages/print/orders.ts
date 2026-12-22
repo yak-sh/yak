@@ -39,7 +39,7 @@ export let repository = (store: Store): Repository => ({
   patch: async (id: string, patch: Patch) => {
     await store.apply([{ entity: { eid: id }, ...patch }])
   },
-  receipt: (id, receipt, previous) =>
+  receipt: (id, receipt, previous, also = []) =>
     store.guarded([{
       entity: { eid: id },
       print_receipt: receipt,
@@ -49,7 +49,7 @@ export let repository = (store: Store): Repository => ({
           changed: token(previous?.changed),
         },
       },
-    }]),
+    }, ...also]),
   // Only a compare-and-set loser is expected. A closed graph or malformed
   // write remains a failure and reaches the platform reporter.
   claim: (id, intent, previous) =>

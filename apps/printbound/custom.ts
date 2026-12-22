@@ -12,6 +12,7 @@ import {
   completeCommission,
   createCommission,
 } from '@yaks/print/shared-checkout'
+import { letter } from '@yaks/print/letter'
 import { type Binding, identifier, type Store, store } from '@yaks/store'
 import { custom } from './offer.ts'
 import { illustration } from './characters.ts'
@@ -226,19 +227,9 @@ let mail = async (
   >(
     '.print_service&.limit=1',
   )
-  let send = settings && !settings.print_service.sandbox &&
+  let send = !!settings && !settings.print_service.sandbox &&
     !settings.print_service.preview
-  let address = derivedEid(JSON.stringify(['book address', id, to]))
-  let letter = derivedEid(JSON.stringify(['book letter', id, title]))
-  return [
-    { entity: { eid: address }, email: { address: to } },
-    {
-      entity: { eid: letter },
-      doc: { title, body },
-      mail: { from: inbox, target: id },
-      ...send && { deliver: { to: address } },
-    },
-  ]
+  return letter({ about: id, from: inbox, to, title, body, send })
 }
 
 let notify = (db: Store, id: string, title: string) =>

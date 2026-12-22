@@ -5,7 +5,9 @@
 import { derivedEid } from '@yaks/graph/identity'
 import { type Quote, type QuoteReceipt } from '@yaks/host/payments'
 import { type Order, type Review } from './fulfillment.ts'
+import { letter } from './letter.ts'
 import {
+  type Arrival,
   type Cost,
   lulu,
   type Printer,
@@ -517,6 +519,31 @@ export let runtime = async (
     printer,
     now,
     preview,
+    shipped: async (order, receipt) => {
+      let [row] = await graph.query<{ print_quote?: { arrival?: Arrival } }>(
+        `.entity.eid=${order.print_order.quote}&?print_quote`,
+      )
+      let arrival = receipt.arrival ?? row?.print_quote?.arrival
+      let { title, quantity, address } = order.print_order.print
+      return letter({
+        about: order.entity.eid,
+        from: settings.contact!,
+        to: settings.contact!,
+        title: `Shipped: “${title}” to ${address.name}`,
+        body: [
+          `${quantity} ${quantity === 1 ? 'copy' : 'copies'} of “${title}” ` +
+          `shipped to ${address.name} in ${address.city}.`,
+          ...receipt.tracking.length
+            ? receipt.tracking.map((url) => `Tracking: ${url}`)
+            : ['The printer gave no tracking link.'],
+          arrival
+            ? `Estimated arrival: ${arrival.earliest} to ${arrival.latest}.`
+            : 'No estimated arrival.',
+          `Order ${order.entity.eid}.`,
+        ].join('\n\n'),
+        send: !preview && !settings.sandbox,
+      })
+    },
     pricing,
     registrations: registered(settings.sales_tax_from),
     contact: settings.contact,

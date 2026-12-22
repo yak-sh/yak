@@ -15,6 +15,7 @@
     "./document": "./document.ts",
     "./render": "./render.ts",
     "./fulfillment": "./fulfillment.ts",
+    "./letter": "./letter.ts",
     "./pricing": "./pricing.ts",
     "./refusal": "./refusal.ts",
     "./composition": "./composition.ts",
@@ -59,6 +60,9 @@
       "browser"
     ],
     "./fulfillment": [
+      "browser"
+    ],
+    "./letter": [
       "browser"
     ],
     "./pricing": [

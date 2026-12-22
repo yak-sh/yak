@@ -72,6 +72,12 @@ An external refund or dispute blocks a new print submission. Already accepted
 print jobs remain observable, cancellable and refundable as merchant
 obligations.
 
+The write that first records a job as `SHIPPED` also writes one letter to
+`print_service.contact`, from that same address, with the recipient, the
+tracking links and the estimated arrival (the job's, else the quote's). That is
+how the seller's operator hears of every shipment; a sandbox or preview seller
+keeps the letter without sending it.
+
 Provider status is preserved verbatim: `CREATED` and `UNPAID` do not mean that a
 book entered production. Cancellation is confirmed by the provider before
 requesting a refund. Rejected files remain in the receipt while their buyer is

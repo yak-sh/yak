@@ -202,6 +202,11 @@
             "type": "string"
           }
         },
+        "arrival": {
+          "$id": "urn:uuid:1f31f445-6f2b-4d66-a4e6-cf01f1383927",
+          "type": "object",
+          "description": "The provider's estimate of when this job arrives: its earliest and latest dates."
+        },
         "observed": {
           "$id": "urn:uuid:419280ab-a0ce-454c-adf4-b9210273e38c",
           "type": "string"

@@ -54,6 +54,7 @@ let setup = () => {
       currency: 'usd',
     },
   }
+  let told: string[] = []
   let jobs: Receipt[] = [], submissions = 0, refunds = 0, reports = 0, urls = 0
   let ports: Fulfillment = {
     authorize: () => Promise.resolve(true),
@@ -64,12 +65,13 @@ let setup = () => {
         Object.assign(order, patch)
         return Promise.resolve()
       },
-      receipt: (_, receipt, previous) => {
+      receipt: (_, receipt, previous, also = []) => {
         if (
           order.print_receipt?.status !== previous?.status ||
           order.print_receipt?.changed !== previous?.changed
         ) return Promise.resolve(false)
         order.print_receipt = receipt
+        told.push(...also.map((row) => (row.doc as { title: string }).title))
         return Promise.resolve(true)
       },
       claim: (_, intent, previous) => {
@@ -125,12 +127,18 @@ let setup = () => {
       reports++
       return Promise.resolve()
     },
+    shipped: (_, receipt) =>
+      Promise.resolve([{
+        entity: { eid: 'news' },
+        doc: { title: receipt.tracking.join(), body: '' },
+      }]),
     now: () => '2026-11-10T00:00:00Z',
   }
   return {
     order,
     ports,
     jobs,
+    told,
     counts: () => ({ submissions, refunds, reports, urls }),
   }
 }
@@ -383,4 +391,20 @@ test('an order is looked at again by what it waits for: a book in production hou
   await fulfill(f.ports, 'order')
   f.jobs[0].status = 'IN_PRODUCTION'
   equal(cadence(await fulfill(f.ports, 'order')), '1h')
+})
+
+test('the seller is told once, with the tracking link, when an order ships', async () => {
+  let f = setup()
+  await fulfill(f.ports, 'order')
+  f.jobs[0] = { ...f.jobs[0], status: 'IN_PRODUCTION' }
+  await fulfill(f.ports, 'order')
+  equal(f.told, [])
+  f.jobs[0] = {
+    ...f.jobs[0],
+    status: 'SHIPPED',
+    tracking: ['https://track.example/1'],
+  }
+  await fulfill(f.ports, 'order')
+  await fulfill(f.ports, 'order')
+  equal(f.told, ['https://track.example/1'])
 })

@@ -275,6 +275,9 @@ test('a private PrintBound storefront prepares a full book and fulfills only its
     (await post<{ status: string }>('studio/progress', { id })).status,
     'shipped',
   )
+  // The seller hears of the shipment from their own inbox (2026-12-22).
+  let letters = await read<{ doc?: { title: string } }>('.mail&?doc')
+  assert(letters.some((l) => l.doc?.title.startsWith('Shipped: ')))
   assertEquals(
     (await ask(`receipt?order=${receipt.id}`, customer)).status,
     200,

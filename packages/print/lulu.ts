@@ -35,6 +35,8 @@ export type Receipt = {
   changed: string
   message: string
   tracking: string[]
+  /** The printer's estimate for this job, where it gives one. */
+  arrival?: Arrival
 }
 export type Cost = {
   currency: string
@@ -72,6 +74,7 @@ type Wire = {
   id?: string | number
   external_id?: string
   status?: { name?: string; changed?: string; message?: string }
+  estimated_shipping_dates?: { arrival_min?: string; arrival_max?: string }
   line_items?: { tracking_urls?: string[] }[]
   items?: { tracking_urls?: string[] }[]
   count?: number
@@ -123,7 +126,10 @@ let receipt = (body: Wire): Receipt => {
   if (body.id == null || !body.status?.name || !body.external_id) {
     throw new ProviderError('Lulu returned an incomplete print receipt')
   }
+  let { arrival_min: earliest, arrival_max: latest } =
+    body.estimated_shipping_dates ?? {}
   return {
+    ...earliest && latest && { arrival: { earliest, latest } },
     id: String(body.id),
     reference: body.external_id,
     status: body.status.name,
