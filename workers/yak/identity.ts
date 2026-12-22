@@ -1012,7 +1012,7 @@ let send = async (
       let { phoneOf } = await import('./phones.ts')
       await (await phoneOf(env)).send({
         to: address,
-        text: codeText(ask.code),
+        text: codeText(ask.code, await appNamed(env, o.q, o.back)),
       })
       return null
     }

@@ -4,7 +4,14 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { fieldsOf, KEY, keyed, seeds } from '@yaks/connections'
 import { type DeskPage, lost, spaceBinned, spaceIndex } from './pages.ts'
-import { askCode, askConnect, askEmail } from './signin-pages.ts'
+import {
+  askAllow,
+  askCode,
+  askConnect,
+  askEmail,
+  askLink,
+} from './signin-pages.ts'
+import { codeText } from './signin.ts'
 import { desk } from './desk-pages.ts'
 import type {
   Borrowed,
@@ -1288,4 +1295,39 @@ test('a catalog service without a connectable host still opens its details', asy
   assert(modal.querySelector('a[href="https://cal.test/docs"]'))
   assertEquals(modal.querySelector('button[disabled]')?.textContent, 'Connect')
   assertEquals(modal.querySelector('.Modal_Body:not([hidden]) form'), null)
+})
+
+// An app's sign-in names the app in its words and its footer, and no page for
+// one app links to yaks.app's home as if it were where the person is.
+let linked = async (response: Response) => {
+  let { document } = parseHTML(await response.text())
+  return [...document.querySelector('main')!.querySelectorAll('a')]
+    .map((a) => a.textContent)
+}
+
+test('pages: an app sign-in names the app, and no page for one app links to yaks.app', async () => {
+  assertEquals(
+    codeText('123456'),
+    'yaks.app: your sign-in code is 123456. It expires in 10 minutes. Reply STOP to opt out, HELP for help.',
+  )
+  assertEquals(
+    codeText('123456', 'Recipe box'),
+    'yaks.app: your Recipe box sign-in code is 123456. It expires in 10 minutes. Reply STOP to opt out, HELP for help.',
+  )
+  let card = await reads(askEmail({ shop: 'Recipe box' }, env))
+  assertEquals(card.says[0], 'Sign in to Recipe box')
+  assertEquals(card.says.at(-1), 'Recipe box, on yaks.app')
+  let pages = [
+    askEmail({ shop: 'Recipe box' }, env),
+    askLink('t', null, env, 'ada@example.test', { shop: 'Recipe box' }),
+    askAllow('ada@example.test', 'client_id=x', 'Ada', 'c', env, 'Recipe box'),
+  ]
+  for (let page of pages) {
+    assertEquals(
+      (await linked(page)).includes('yaks.app'),
+      false,
+    )
+  }
+  let home = await reads(askEmail({}, env))
+  assertEquals(home.says[0], 'Build, host and share web apps')
 })

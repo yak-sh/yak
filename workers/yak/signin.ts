@@ -119,11 +119,15 @@ export let texted = (address: string) => /^\+1\d{10}$/.test(address)
 export let CODE_NOTE =
   "We'll text a sign-in code to this number. Msg & data rates may apply. Reply STOP to opt out, HELP for help."
 
-/** The text a code goes out in, word for word the sample the toll-free
- * verification was filed with (T-138775). iOS offers a texted code on the
- * card's `one-time-code` box by itself. */
-export let codeText = (code: string) =>
-  `yaks.app: your sign-in code is ${code}. It expires in 10 minutes. Reply STOP to opt out, HELP for help.`
+/** The text a code goes out in. With no app named it is the sample the
+ * toll-free verification was filed with (T-138775). For an app's sign-in the
+ * app's name follows the brand, `yaks.app: your <App> sign-in code is …`, and
+ * the brand still leads with STOP and HELP after it. iOS offers a texted code
+ * on the card's `one-time-code` box by itself. */
+export let codeText = (code: string, shop?: string) =>
+  `yaks.app: your ${
+    shop ? `${shop} ` : ''
+  }sign-in code is ${code}. It expires in 10 minutes. Reply STOP to opt out, HELP for help.`
 
 // What the Operator says to someone it has not met and to someone who already
 // has a space (identity.ts `met`): the one letter's only difference.

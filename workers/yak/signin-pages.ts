@@ -347,6 +347,8 @@ export let askEmail = (at: {
         h('a', { href: url(env, '/') }, 'start building on the home page'),
         '.',
       )
+      : at.shop
+      ? h('p', { className: 'Note' }, `${at.shop}, on yaks.app`)
       : home(env),
   )
 }
@@ -918,7 +920,7 @@ export let askLink = (
       held('t', t),
       send('Sign in'),
     ),
-    home(env),
+    shop ? h('p', { className: 'Note' }, `${shop}, on yaks.app`) : home(env),
   )
 
 // A custom domain asking to sign in: consent names its host and its space.
@@ -945,7 +947,7 @@ export let askHandoff = (
       held('consent', consent),
       send(`Continue to ${host}`),
     ),
-    home(env),
+    h('p', { className: 'Note' }, `${host}, on yaks.app`),
   )
 
 // An app asking, for a browser that is already signed in: one click is the
@@ -978,5 +980,5 @@ export let askAllow = (
       held('consent', consent),
       send('Allow'),
     ),
-    home(env),
+    shop ? h('p', { className: 'Note' }, `${shop}, on yaks.app`) : home(env),
   )
