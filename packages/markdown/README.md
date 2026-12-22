@@ -46,10 +46,11 @@ host in a browser and none on a server, where every address leaves.
 
 Includes headings, emphasis, strike, inline/fenced code, links, lists/task
 lists, quotes, rules, tables, and explicit/soft line breaks. HTML is literal
-text; unsafe URL schemes are omitted; images become alt-text links rather than
-remote loads. The harness applies Markdown to message prose through
-query-matched transcript renderers. Tool calls/results stay literal (results
-stay dim).
+text; unsafe URL schemes are omitted. A picture kept in the page's own blob
+store (a `/blob/<sha>` path on its origin) is shown; any other image becomes an
+alt-text link rather than a remote load. The harness applies Markdown to message
+prose through query-matched transcript renderers. Tool calls/results stay
+literal (results stay dim).
 
 The terminal lays out tables with aligned columns, wrapping, and subtle borders.
 Narrow tables switch to stacked header/value records. Markdown column alignment

@@ -44,6 +44,7 @@
     "./resize": "./resize.ts",
     "./image-fallback": "./image-fallback.ts",
     "./upload": "./upload-browser.ts",
+    "./attaching": "./attaching.ts",
     "./token-picker": "./TokenPicker.ts",
     "./face-tagger": "./face/FaceTagger.ts"
   },
@@ -160,6 +161,9 @@
       "browser"
     ],
     "./upload": [
+      "browser"
+    ],
+    "./attaching": [
       "browser"
     ],
     "./token-picker": [

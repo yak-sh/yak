@@ -156,7 +156,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: var(--composer-line);
+  inline-size: var(--composer-line, var(--control-height));
   min-inline-size: 0;
   padding: 0;
   color: var(--muted);

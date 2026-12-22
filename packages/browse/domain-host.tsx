@@ -17,6 +17,7 @@ import {
   row,
 } from './live.ts'
 import { scopedStorage } from './hosting.ts'
+import { uploader } from './upload.ts'
 import { parseQuery, resolveRefs } from './query.ts'
 import { type Ent, idOf, nick, vocab } from './types.ts'
 import { commands, orderIn, suggest } from './commands.ts'
@@ -84,6 +85,7 @@ export let useDrafts = () => {
 }
 
 configureComments({
+  upload: uploader(),
   get: (eid) => domainBundle(ent(eid)),
   id: (b) => idOf(entity(b)),
   useRows: (query) => useQuery(query).map(domainBundle),

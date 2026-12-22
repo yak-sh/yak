@@ -263,6 +263,12 @@ page's graph. Effects (@yaks/effects) run after the commit, can't undo it and
 aren't exactly-once, so a retried one carries its own idempotency and its own
 write never owes the effect again. Writing them is `effects-and-rules`.
 
+## Files
+
+A `/blob/<sha>/…` link in a comment or a body is a file a person attached: an
+`artifact` row at the sha and an `attachment` row with its name. On this box,
+read it with `curl -sL http://127.0.0.1:5173<link> -o <file>`.
+
 ## Looking at it
 
 `graph_show` with ids `["<id>"]`, `graph_query` with q `<q>`, `graph_schema`

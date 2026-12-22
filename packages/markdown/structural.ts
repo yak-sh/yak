@@ -493,6 +493,9 @@ export let safeHref = (href: string): string | undefined => {
   return href
 }
 
+// A path on this origin to a blob by its address (@yaks/blob's routes).
+let KEPT = /^\.?(\/[\w-]+)*\/blob\/[0-9a-f]{64}(\/[\w-]+)?$/
+
 let parts: Record<string, string> = {
   p: 'Paragraph',
   h1: 'Heading',
@@ -513,6 +516,7 @@ let parts: Record<string, string> = {
   ul: 'Unordered',
   li: 'Item',
   a: 'Link',
+  img: 'Image',
   table: 'Table',
   thead: 'Head',
   tbody: 'Rows',
@@ -544,8 +548,8 @@ export type Run = { text: string; classes: string[] }
 
 /** The parsed tree's blocks through any @yaks/render host (including
  * Preact), for a caller that holds them in an element of its own, such as a
- * page's `Body`. HTML tokens remain text. Images are descriptive links, never
- * remote fetches.
+ * page's `Body`. HTML tokens remain text. A picture from the page's own blob store
+ * is shown; any other image is a descriptive link, never a remote fetch.
  */
 export let blocks = <Node>(
   tokens: Token[],
@@ -682,6 +686,17 @@ export let blocks = <Node>(
       case 'image': {
         let v = t as Tokens.Image
         if (flat) return [v.text]
+        // Bytes the page's own store keeps are shown; anything else would be
+        // a fetch from wherever the writer chose.
+        if (KEPT.test(v.href)) {
+          return [
+            element(
+              'a',
+              { href: v.href, title: v.title || undefined },
+              element('img', { src: v.href, alt: v.text, loading: 'lazy' }),
+            ),
+          ]
+        }
         return [
           element(
             'a',

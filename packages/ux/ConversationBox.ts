@@ -1,15 +1,9 @@
-import {
-  createElement as h,
-  type JSX,
-  type ReactNode,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { createElement as h, type JSX, type ReactNode } from 'react'
 import type { Bundle } from '@yaks/graph'
 import { Composer, ErrorNotice } from '@yaks/ui/parts'
 import { type Drafts, useDraft, useDrafts } from './host.ts'
 import { sends } from './composer.ts'
+import { useTaking } from './attaching.ts'
 
 /** What a box's owner gives it. Any other prop goes on its form, which
  * posts as it is where no script runs. */
@@ -59,54 +53,6 @@ export let stopped = (session = ''): Bundle => ({
   entity: { eid: session },
   Stop: {},
 })
-
-// Whether an event carries files a person holds over the box.
-let carries = (ev: DragEvent) => !!ev.dataTransfer?.types.includes('Files')
-
-// What the box hears of files, given `onFiles`: a paste of them (pasted
-// words stay words) and a drop, anywhere on it, lit while they are held
-// over it. A drop it takes is its own, so a page's listener for one let go
-// beside it (`defaultPrevented`) leaves it be.
-let useTaking = (onFiles?: (files: File[]) => void) => {
-  let [over, setOver] = useState(false)
-  let box = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    let node = box.current
-    if (!node || !onFiles) return
-    let paste = (ev: ClipboardEvent) => {
-      let files = [...ev.clipboardData?.files ?? []]
-      if (!files.length) return
-      ev.preventDefault()
-      onFiles(files)
-    }
-    node.addEventListener('paste', paste)
-    return () => node.removeEventListener('paste', paste)
-  }, [onFiles])
-  if (!onFiles) return {}
-  let hover = (ev: DragEvent) => {
-    if (!carries(ev)) return
-    ev.preventDefault()
-    ev.dataTransfer!.dropEffect = 'copy'
-    setOver(true)
-  }
-  return {
-    over,
-    elRef: box,
-    onDragEnter: hover,
-    onDragOver: hover,
-    onDragLeave: (ev: DragEvent) => {
-      let to = ev.relatedTarget as Node | null
-      if (!(ev.currentTarget as Element).contains(to)) setOver(false)
-    },
-    onDrop: (ev: DragEvent) => {
-      if (!carries(ev)) return
-      ev.preventDefault()
-      setOver(false)
-      let files = [...ev.dataTransfer!.files]
-      if (files.length) onFiles(files)
-    },
-  }
-}
 
 /** The composer submits the form from either Enter or Send. */
 export let Box = (

@@ -33,6 +33,7 @@ export let open = async (url: string, opts: {
   ;(globalThis as { YAK_WEB?: Hosting }).YAK_WEB = {
     origin: app ? at.origin : box.origin,
     page: '',
+    terminal: true,
     api: at.pathname.replace(/\/$/, ''),
     apply: app ? `${at.pathname}/apply` : '/web/apply',
     owner: app

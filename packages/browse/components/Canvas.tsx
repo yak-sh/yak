@@ -521,7 +521,8 @@ export let Canvas = ({ eid }: { eid: string }) => {
   // links or text) runs the same pipeline as pasting.
   let drop = async (e: DragEvent & { currentTarget: HTMLDivElement }) => {
     let dt = e.dataTransfer
-    if (!dt) return
+    // A box that takes files has the drop for its own.
+    if (!dt || e.defaultPrevented) return
     e.preventDefault()
     let sx = e.clientX
     let sy = e.clientY

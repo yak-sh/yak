@@ -23,6 +23,9 @@ export type CommentHost = {
   timestamp: (at?: string) => string
   command: (line: string) => boolean
   hints: (line: string) => { name: string; args: string; about: string }[]
+  /** keeps a file a box was given, answering its address; a box takes none
+   * where the interface has no store for them */
+  upload?: (file: File) => Promise<string>
 }
 let current: CommentHost | undefined
 /** Bind the domain to an interface before mounting its views. */

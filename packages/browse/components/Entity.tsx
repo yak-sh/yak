@@ -26,6 +26,7 @@ import {
   CardFull,
   CommentDependencies,
   Dependencies,
+  FullBody,
   FullTitle,
   Mail,
   Meta,
@@ -207,7 +208,7 @@ define([
   // Full is where a document is written. A kind that says its body its own
   // way registers its own `Full.Body` (a persona's, its documents).
   { view: 'Full.Title', match: parse('.doc'), Render: FullTitle },
-  { view: 'Full.Body', match: parse('.doc'), Render: Body },
+  { view: 'Full.Body', match: parse('.doc'), Render: FullBody },
   { view: 'Board', match: parse('.doc .board'), Render: Board },
   // The two-pane view: list left, opened entity right. A view of anything
   // with a list face (a board/project, or a canvas), never a default face —

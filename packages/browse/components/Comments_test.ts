@@ -5,7 +5,7 @@ import '../domain-host.tsx'
 // Human-facing instruments use graph ids; browser clients keep their short
 // handles.
 import { test } from '@yaks/testing'
-import { tick } from '../testing.ts'
+import { tick, until } from '../testing.ts'
 import { assertEquals } from '@std/assert'
 import { cache, ent, useRoute } from '../live.ts'
 import { act } from '@yaks/react/testing'
@@ -13,6 +13,7 @@ import { drafts } from '@yaks/draft/input'
 import { createElement as h } from 'react'
 import { derivedEid } from '@yaks/graph'
 import { mount } from './mount.ts'
+import { FullBody } from './views/Show.tsx'
 import { front } from './fields.tsx'
 import {
   Branches,
@@ -303,6 +304,91 @@ test('shared comment send line keeps drafts, sends by submit or Enter once and l
   } finally {
     useRoute(restore)
     seen.free()
+    cache.value = {}
+  }
+})
+
+test('a file pasted on a composer is kept and linked in its draft', async () => {
+  let eid = 'eeeeeeee-4444-4444-8444-eeeeeeeeeeee'
+  let url = `/blob/${'a'.repeat(64)}/rep`
+  cache.value = {
+    [eid]: { entity: { eid, num: 20 }, doc: { eid, title: 'T' } },
+  }
+  let route = useRoute(() => {})
+  let prior = globalThis.fetch
+  globalThis.fetch = () =>
+    Promise.resolve(Response.json({
+      eid: 'a'.repeat(64),
+      attachment: 'use',
+      url,
+      mime: 'image/png',
+      bytes: 3,
+    }))
+  let seen = mount(h(Composer, { eid }))
+  try {
+    let form = seen.root.querySelector('form')!
+    let paste = Object.assign(
+      new (form.ownerDocument.defaultView!.Event)('paste', { bubbles: true }),
+      {
+        clipboardData: {
+          files: [new File(['png'], 'cat.png', { type: 'image/png' })],
+        },
+      },
+    )
+    await act(() => {
+      seen.root.querySelector('textarea')!.dispatchEvent(paste)
+    })
+    await until(() => !!drafts.text(commentPlace(eid)))
+    assertEquals(drafts.text(commentPlace(eid)), `![cat.png](${url})\n`)
+  } finally {
+    seen.free()
+    globalThis.fetch = prior
+    useRoute(route)
+    cache.value = {}
+  }
+})
+
+test('a file pasted on a task body is kept and linked at its end', async () => {
+  let eid = 'ffffffff-5555-4555-8555-ffffffffffff'
+  let url = `/blob/${'b'.repeat(64)}/rep`
+  cache.value = {
+    [eid]: {
+      entity: { eid, num: 21 },
+      doc: { eid, title: 'Sign it', body: 'The form.' },
+    },
+  }
+  let route = useRoute(() => {})
+  let prior = globalThis.fetch
+  globalThis.fetch = () =>
+    Promise.resolve(Response.json({
+      eid: 'b'.repeat(64),
+      attachment: 'use',
+      url,
+      mime: 'application/pdf',
+      bytes: 3,
+    }))
+  let seen = mount(h(FullBody, { e: ent(eid) }))
+  try {
+    let paste = Object.assign(
+      new (seen.root.ownerDocument.defaultView!.Event)('paste', {
+        bubbles: true,
+      }),
+      {
+        clipboardData: {
+          files: [new File(['pdf'], 'form.pdf', { type: 'application/pdf' })],
+        },
+      },
+    )
+    await act(() => {
+      seen.root.querySelector('.Show_Body')!.dispatchEvent(paste)
+    })
+    await until(() => ent(eid).doc?.body != 'The form.')
+    assertEquals(ent(eid).doc?.body, `The form.\n[form.pdf](${url})\n`)
+    assertEquals(ent(eid).doc?.title, 'Sign it')
+  } finally {
+    seen.free()
+    globalThis.fetch = prior
+    useRoute(route)
     cache.value = {}
   }
 })

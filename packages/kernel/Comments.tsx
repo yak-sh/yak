@@ -9,9 +9,11 @@ import {
   Combobox,
   comboboxAttrs,
   Composer as Box,
+  ErrorNotice,
   Notes,
   Time,
 } from '@yaks/ui'
+import { attached, useAttaching, useTaking } from '@yaks/ux/attaching'
 import { sends } from '@yaks/ux/composer'
 import { editKeys } from '@yaks/ux/edit-keys'
 import { drafts, useDraft } from '@yaks/draft/input'
@@ -100,11 +102,16 @@ export let Composer = ({
   let host = commentHost(), box = useRef<HTMLTextAreaElement>(null)
   let model = host.useModel(eid)
   let [line, setLine] = useState(''), [pick, setPick] = useState(0)
-  let { sync, spend } = useDraft(
-    commentPlace(eid, entry, replyTo),
-    box,
-    setLine,
+  let place = commentPlace(eid, entry, replyTo)
+  let { sync, spend } = useDraft(place, box, setLine)
+  // A link goes into the draft, so one that lands after the box is gone is
+  // still there when it is back.
+  let files = useAttaching(
+    host.upload,
+    place,
+    (link) => drafts.type(place, attached(drafts.text(place), link)),
   )
+  let taking = useTaking(files.take)
   let typing = !line.includes('\n') && (line == ':' || host.command(line))
   let hints = typing ? host.hints(line.slice(1)) : []
   let put = (v: string) => {
@@ -116,7 +123,7 @@ export let Composer = ({
   }
   let post = () => {
     let body = box.current?.value ?? ''
-    if (!body.trim()) return
+    if (!body.trim() || files.sending) return
     spend(
       make?.(body) ??
         composerBundles(eid, body, entry, crypto.randomUUID(), using, replyTo),
@@ -168,13 +175,31 @@ export let Composer = ({
         onChoose={(value) => put(`:${value} `)}
         onDismiss={() => dismiss(true)}
       />
+      {files.error && (
+        <ErrorNotice onDismiss={files.dismiss}>{files.error}</ErrorNotice>
+      )}
       <Box
         as='form'
+        {...taking}
         onSubmit={(e: Event) => {
           e.preventDefault()
           post()
         }}
       >
+        {files.take && (
+          <Box.Attach data-tip='Add files: choose, paste, or drop'>
+            <Box.Name>Add files</Box.Name>
+            <Box.File
+              type='file'
+              multiple
+              onChange={(e: Event) => {
+                let input = e.currentTarget as HTMLInputElement
+                files.take!([...input.files ?? []])
+                input.value = ''
+              }}
+            />
+          </Box.Attach>
+        )}
         <Box.Field
           lines
           elRef={box}
@@ -191,7 +216,12 @@ export let Composer = ({
             (replyTo ? 'reply…' : prompt(host.get(eid), entry, model))}
           onKeyDown={key}
         />
-        <Box.Send type='submit' disabled={!line.trim()}>{submit}</Box.Send>
+        <Box.Send type='submit' disabled={!line.trim() || !!files.sending}>
+          {submit}
+        </Box.Send>
+        <Box.Status role='status'>
+          {files.sending ? 'Uploading…' : ''}
+        </Box.Status>
       </Box>
     </>
   )

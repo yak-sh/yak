@@ -52,6 +52,7 @@ never into the one screen that needs it first.
 | keys walking the page, and Escape closing the front layer             | `walk` and `keymap` (`@yaks/ux/keys`)                                       |
 | Escape closing a layer no kit part draws (a server's, a frame's)      | `layer` (`@yaks/ux/keys`); a kit part's own `onCancel`                      |
 | files dropped, picked or pasted, uploaded with resume                 | `bindUploads` (`@yaks/ux/upload`)                                           |
+| files a box takes, each kept by the host and linked in its words      | `useAttaching`, `useTaking` (`@yaks/ux/attaching`)                          |
 | a form's button showing the send it is waiting on                     | `@yaks/ux/sending`                                                          |
 | a picture, or a `data-lightbox` link, opened over the page and zoomed | `LightboxShell` (`@yaks/ux/lightbox`) and `lightboxes` (`-browser`)         |
 | a sidebar shared across pages, including its selected link and folds  | `@yaks/ux/sidebar-browser` and `@yaks/ux/sidebar`                           |
@@ -1065,6 +1066,7 @@ syntax and query completion belong to [@yaks/query](../query/README.md).
 
 | file                  | owns                                                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------ |
+| `attaching.ts`        | files dropped or pasted on a box, and the Markdown that links a kept one                   |
 | `kit.ts`              | external kit metadata, boundary validation and vocabulary documents                        |
 | `ui.ts`               | the base kit and its browser-safe `./ui` facet and specimens                               |
 | `vocab.json`          | the `Edit`, `Disclosure`, `Conversation`, `Order`, `Submit`, `Completion`, `Refused` words |

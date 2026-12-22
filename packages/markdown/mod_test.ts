@@ -489,3 +489,12 @@ test('a soft line break is a space between its two words', () => {
   assert(words('- the letter \n  filed').includes('the letter filed'))
   assert(!words('a\nb').includes('\\n'))
 })
+
+test('only a picture the page keeps itself is shown', () => {
+  let kept = `/blob/${'a'.repeat(64)}`
+  let drawn = JSON.stringify(
+    render(parse(`![mine](${kept}) ![theirs](https://cdn.test/a.png)`), tree),
+  )
+  assertEquals(drawn.match(/"tag":"img"/g)?.length, 1)
+  assertEquals(drawn.includes(`"src":"${kept}"`), true)
+})

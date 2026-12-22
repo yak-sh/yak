@@ -10,6 +10,7 @@ export type Hosting = {
   apply: string
   owner: string
   storage?: string
+  terminal?: boolean
 }
 let declared = () => (globalThis as { YAK_WEB?: Hosting }).YAK_WEB
 export let box: Hosting = {

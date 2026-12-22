@@ -243,6 +243,11 @@ let inline = (n: TNode, st: Style, c: Ctx): Seg[] => {
   if (el.localName == 'br') return [{ text: '\n', style: st, owner: el }]
   let s = inherit(st, o)
   if (o.glyph) return [{ text: o.glyph, style: s, owner: el }]
+  // A picture with no pixels to paint (`Image`) is its words.
+  if (el.localName == 'img') {
+    let alt = el.attr('alt')
+    return alt ? [{ text: safe(alt), style: s, owner: el }] : []
+  }
   let typed = el.attr('data-caret') != null && el.isContentEditable
   if (el.localName == 'input' || el.localName == 'textarea' || typed) {
     return field(el, s, c)

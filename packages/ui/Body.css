@@ -11,6 +11,12 @@
   color: var(--muted);
   font-size: var(--small);
 }
+/* A picture stays inside the measure. */
+.Body_Image {
+  max-width: 100%;
+  height: auto;
+  max-height: 30rem;
+}
 /* A text a press types into: the pointer says so, a text cursor over a
    faint wash. */
 .Body-typed {

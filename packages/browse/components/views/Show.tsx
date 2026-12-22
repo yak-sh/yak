@@ -23,7 +23,7 @@ import {
 } from '../../live.ts'
 import { actionsAt } from '../nav.tsx'
 import { useBoardsOver, useQueryEids } from '../useQuery.ts'
-import { block, Loading } from '@yaks/ui'
+import { block, Composer, Drop, ErrorNotice, Loading } from '@yaks/ui'
 import { Stamp } from '../Stamp.tsx'
 import { Comments } from '@yaks/kernel/Comments'
 import { Dot } from '../Dot.tsx'
@@ -31,6 +31,8 @@ import { Prio } from '../Prio.tsx'
 import { Markdown } from '../Markdown.tsx'
 import { TitleEdit } from '../title.tsx'
 import { Edit, useEdit } from '@yaks/ux'
+import { attached, useAttaching, useTaking } from '@yaks/ux/attaching'
+import { uploader } from '../../upload.ts'
 import { bundle } from '../registry.ts'
 import { Relate } from './Relate.tsx'
 import { up } from './Dependency.tsx'
@@ -311,6 +313,52 @@ export let Body = ({ e, mod }: { e: Ent; mod?: string }) => {
         repo={repo}
       />
     )
+}
+
+// A body on its own page takes files, dropped, pasted or picked: each is kept
+// (../../upload.ts) and linked at the end of the body, into the draft while
+// one is being typed.
+export let FullBody = ({ e, mod }: { e: Ent; mod?: string }) => {
+  let edit = useEdit(e.eid, 'doc', 'body', { value: e.doc?.body })
+  let files = useAttaching(
+    e.doc && !pending(e) ? uploader() : undefined,
+    e.eid,
+    (link) => {
+      let body = String(ent(e.eid).doc?.body ?? '')
+      if (edit.now()?.open || edit.text) {
+        edit.type(attached(edit.text || body, link))
+      } else {
+        mutate({
+          eid: e.eid,
+          name: 'doc',
+          comp: { body: attached(body, link) },
+        })
+      }
+    },
+  )
+  let { over, ...taking } = useTaking(files.take)
+  if (!files.take) return <Body e={e} mod={mod} />
+  return (
+    <Drop {...taking} mod={['gather', over ? 'over' : '']}>
+      <Body e={e} mod={mod} />
+      {files.error && (
+        <ErrorNotice onDismiss={files.dismiss}>{files.error}</ErrorNotice>
+      )}
+      <Composer.Attach data-tip='Add files: choose, paste, or drop'>
+        <Composer.Name>Add files</Composer.Name>
+        <Composer.File
+          type='file'
+          multiple
+          onChange={(ev: Event) => {
+            let input = ev.currentTarget as HTMLInputElement
+            files.take!([...input.files ?? []])
+            input.value = ''
+          }}
+        />
+      </Composer.Attach>
+      <Drop.Said role='status'>{files.sending ? 'Uploading…' : ''}</Drop.Said>
+    </Drop>
+  )
 }
 
 // Acceptance criteria are a second document-shaped facet, not part of the
