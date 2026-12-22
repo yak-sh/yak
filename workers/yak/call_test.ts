@@ -5,7 +5,7 @@ import { toolEid } from '@yaks/tools'
 import { parseTools } from '@yaks/tools/declared'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Dispatch } from '@yaks/platform/door'
-import { appStore, storeName } from './directory.ts'
+import { appStore, META, storeName } from './directory.ts'
 import * as apps from './apps.ts'
 import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
 
@@ -340,4 +340,45 @@ test('the app apply door refuses unknown options and preserves rehearsals', asyn
   assertEquals(checked.status, 200, await checked.text())
   let rows = await store('/query?q=.doc.title="A rehearsal"', {}, ADA_OWNS)
   assertEquals(await rows.json(), [])
+})
+
+let adminScene = await commandFixture()
+
+test("the platform admin's schedule runs in a space where it has no seat", async () => {
+  await using p = adminScene.p
+  let { dir, space, app, store, dispatched } = adminScene
+  let root = crypto.randomUUID()
+  await dir.apply({
+    entities: [
+      { entity: { eid: root }, person: {} },
+      {
+        entity: { eid: '$seat' },
+        member: {
+          space: (await dir.space(META.space))!.eid,
+          person: root,
+          role: 'owner',
+        },
+      },
+    ],
+  }, { 'x-yak-person': root, 'x-yak-role': 'owner', 'x-yak-kernel': '1' })
+  let at = Date.now() + 60_000
+  let schedule = crypto.randomUUID()
+  let asked = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify([{
+      entity: { eid: schedule },
+      call: { to: toolEid('owner_word'), args: {} },
+      wake: { at: new Date(at).toISOString(), every: '1d' },
+    }]),
+  }, { 'x-yak-person': root, 'x-yak-role': 'owner' })
+  assertEquals(asked.status, 200, await asked.text())
+  await p.object(storeName(space, app)).tick(at)
+  await p.settled()
+  let read = async (q: string): Promise<Bundle[]> =>
+    await (await store(`/query?q=${encodeURIComponent(q)}`, {}, ADA_OWNS))
+      .json()
+  let [fired] = await read(`.call.source=${schedule}&!wake&?call`)
+  let [answer] = await read(`.result.call=${fired.entity.eid}&?content`)
+  assertStringIncludes(String((answer.content as Comp).body), 'welcome')
+  assertEquals(dispatched.at(-1)?.headers.get('x-yak-role'), 'owner')
 })
