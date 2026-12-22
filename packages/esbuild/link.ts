@@ -11,7 +11,7 @@
 // needs no linking: it is itself.
 import { type ImportSpecifier, parse } from 'es-module-lexer/js'
 import type { Keep } from './file.ts'
-import { attributesEnd, startsIn } from './graph.ts'
+import { attributesEnd, found, startsIn } from './graph.ts'
 import { moved } from './module-url.ts'
 
 // A module's imports as the lexer reads them; null when it does not parse.
@@ -305,8 +305,9 @@ let against = (from: string, spec: string) => {
 
 /**
  * How a graph of an app's scripts and package modules resolves: from an app
- * script (`./<path>`), a relative specifier names the app's file at that
- * path exactly, as a runtime links it, when `files` holds it; from a package
+ * script (`./<path>`), a relative specifier names the app's file `files`
+ * holds as a compile finds it (./graph.ts `found`): the path itself, then
+ * with an extension (`./lib/n` loads lib/n.ts), then its index file; from a package
  * module, a relative specifier is the address it makes. A bare one is what
  * `imports` names for it, from either.
  *
@@ -317,6 +318,7 @@ let against = (from: string, spec: string) => {
  * })
  * assertEquals(resolve('./a/b.ts', '../c.ts'), './c.ts')
  * assertEquals(resolve('./a/b.ts', './nope.ts'), undefined)
+ * assertEquals(resolve('./c.ts', './a/b'), './a/b.ts')
  * assertEquals(resolve('./a/b.ts', 'p'), 'https://y/__m/p.js')
  * assertEquals(resolve('https://y/__m/p.js', './q.js'), 'https://y/__m/q.js')
  * assertEquals(resolve('/__m/p.js', './q.js'), '/__m/q.js')
@@ -338,7 +340,8 @@ export let resolver = (
   let path = decodeURIComponent(
     new URL(spec, `https://app.invalid/${from.slice(2)}`).pathname.slice(1),
   )
-  return files.has(path) ? `./${path}` : undefined
+  let at = found(path, (p) => files.has(p))
+  return at == null ? undefined : `./${at}`
 }
 
 /** `to` as a relative specifier from `from`, both paths from one root.

@@ -305,3 +305,22 @@ test('a server source the compiler must build, or need not, is said so', async (
     undefined,
   )
 })
+
+test('a server source imports its own script by none of its extension', async () => {
+  assertEquals(
+    await server({
+      'worker.ts': "import { rsi } from './indicators'\nexport default rsi",
+      'indicators.ts': 'export let rsi: number = 1',
+    }),
+    {
+      modules: [
+        {
+          name: 'worker.ts',
+          code: "import { rsi } from './indicators.ts'\nexport default rsi",
+        },
+        { name: 'indicators.ts', code: 'export let rsi: number = 1' },
+      ],
+      carry: [],
+    },
+  )
+})
