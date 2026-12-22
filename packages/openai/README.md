@@ -5,8 +5,8 @@
 Responses API using `fetch`, with API-key or Codex sign-in authentication. It
 also serves OpenAI's image and batch APIs. It opens no database and keeps no
 conversation: an application calls it directly, or uses
-[@yaks/session](../session/README.md#storage-model) to keep requests, replies,
-usage and response ids in a graph.
+[@yaks/session](../session/README.md#sessions-and-transcripts) to keep requests,
+replies, usage and response ids in a graph.
 
 ```sh
 deno add jsr:@yaks/openai

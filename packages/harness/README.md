@@ -12,7 +12,7 @@ its host supplies the storage, blob stores and credential storage.
 Other packages define these terms:
 [entity, bundle and batch](../graph/README.md#data-model),
 [tool](../graph/README.md#tools), [call](../tools/README.md#calls-and-answers),
-[session, transcript and entry](../session/README.md#storage-model),
+[session, transcript and entry](../session/README.md#sessions-and-transcripts),
 [claim](../session/README.md#claims), [task](../task/README.md),
 [model and provider](../model/README.md#model-interface),
 [host](../host/README.md), [machine and workspace](../machine/README.md),
@@ -402,7 +402,7 @@ policy limits.
 ### Machine tools
 
 ./machine.ts declares the machine tools once: `shell`, `wait`, `stop`, `read`
-and `write`, over a [Machine](../machine/README.md#machines) the host lends
+and `write`, over a [Machine](../machine/README.md#terms) the host lends
 (`@yaks/machine`, runtime neutral). The
 [process provider](../process/README.md#workspace-execution) lends
 directory-separated sandboxes or explicitly attached local machines; the

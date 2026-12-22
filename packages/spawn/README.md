@@ -11,15 +11,16 @@ deno add jsr:@yaks/spawn
 ```
 
 The package declares tools and effects and no components. Sessions and entries
-come from [@yaks/session](../session/README.md#storage-model), `process` and
-`exit` from [@yaks/process](../process/README.md#stored-components), and
-`provider`, `model` and `using` from
+come from [@yaks/session](../session/README.md#sessions-and-transcripts),
+`process` and `exit` from
+[@yaks/process](../process/README.md#stored-components), and `provider`, `model`
+and `using` from
 [@yaks/model](../model/README.md#providers-and-models-in-a-graph).
 
 ## Terms
 
 A [bundle](../graph/README.md#data-model), a
-[session and its entries](../session/README.md#storage-model), a
+[session and its entries](../session/README.md#sessions-and-transcripts), a
 [claim](../session/README.md#claims), a
 [provider and a model](../model/README.md#providers-and-models-in-a-graph), a
 [tool call](../tools/README.md#calls-and-answers), an
