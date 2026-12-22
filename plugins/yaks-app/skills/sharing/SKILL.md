@@ -303,6 +303,16 @@ The accept link is sent only to the invited address, so the tool's answer never
 includes it. If the email cannot be sent, the invitation still stands, and
 calling `member_add` again sends it.
 
+Invitation emails never count against the space's monthly email ceiling, so a
+space can invite as many people as it likes; one person may send 50 invitations
+an hour. Changing the role of somebody who has already accepted sends no email
+and counts against nothing.
+
+Before removing or demoting the last owner, promote an existing member or invite
+another owner and wait for them to accept. Removing someone from a space leaves
+their yaks.app sign-in working. `member_remove(email, app)` removes access to
+that one app and leaves the rest.
+
 ### Invite links
 
 For someone whose email you don't know, call `member_add` with only their
@@ -317,16 +327,6 @@ share it only with the person it is for. The link works once and does not
 expire. Until it is used, `app_list` and the People page list it as a pending
 invitation under that name or number, with its link. `member_remove(invite)`
 withdraws it, by the `invite` id `app_list` gives.
-
-Invitation emails never count against the space's monthly email ceiling, so a
-space can invite as many people as it likes; one person may send 50 invitations
-an hour. Changing the role of somebody who has already accepted sends no email
-and counts against nothing.
-
-Before removing or demoting the last owner, promote an existing member or invite
-another owner and wait for them to accept. Removing someone from a space leaves
-their yaks.app sign-in working. `member_remove(email, app)` removes access to
-that one app and leaves the rest.
 
 ## Content editors and ministry roles
 
