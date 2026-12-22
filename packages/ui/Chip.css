@@ -1,15 +1,18 @@
-/* A name as a token: mono, small, in its hue, on a faint wash of it. The hue
-   rides --hue, so a variant only re-points it at one of the theme's six. */
+/* A label: small, in the UI font, on a faint wash of its hue, with the same
+   room on each side. The hue rides --hue, so a variant only re-points it at
+   one of the theme's six. A name told apart by its hue, a ghost and words to
+   copy are tokens: mono, and tight in the line they sit in. */
 .Chip {
   --hue: var(--muted);
-  font-family: var(--mono);
+  font-family: var(--font);
   font-size: var(--small);
+  line-height: 1.4;
   white-space: nowrap;
   color: var(--hue);
   --chip-fill: color-mix(in srgb, var(--hue) 12%, transparent);
   background: var(--chip-fill);
   border-radius: calc(var(--radius) - 2px);
-  padding: 0 4px;
+  padding: .25em .7em;
   text-decoration: none;
 }
 .Chip:is(a, [data-href]),
@@ -49,6 +52,10 @@
 .Chip-5 {
   --hue: var(--hue-5);
 }
+:is(.Chip-0, .Chip-1, .Chip-2, .Chip-3, .Chip-4, .Chip-5, .Chip-ghost, .Chip-code) {
+  font-family: var(--mono);
+  padding: 0 4px;
+}
 /* only a possibility: absent, or not added yet */
 .Chip-ghost {
   --hue: var(--dim);
@@ -61,6 +68,7 @@
   --hue: var(--muted);
   font-family: inherit;
   --chip-fill: transparent;
+  padding: 0 4px;
 }
 /* a label in the accent, on a place the accent tints */
 .Chip-accent {

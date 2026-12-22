@@ -35,6 +35,7 @@ export type Offer = Marked & {
 // A kind of service as a person reads it: "crm" as CRM, "dev-tools" as Dev
 // tools.
 let WORDS: Record<string, string> = {
+  'e-commerce': 'E-commerce',
   crm: 'CRM',
   hr: 'HR',
   ats: 'Hiring',
@@ -45,6 +46,7 @@ let WORDS: Record<string, string> = {
 
 /// kind('dev-tools') -> 'Dev tools'
 /// kind('crm') -> 'CRM'
+/// kind('e-commerce') -> 'E-commerce'
 export let kind = (category: string): string =>
   WORDS[category] ??
     category.charAt(0).toUpperCase() + category.slice(1).replaceAll('-', ' ')

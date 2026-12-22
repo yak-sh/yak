@@ -24,7 +24,7 @@ export let sheet = (_c: Colors): Sheet => ({
   Chips: { spaced: true },
 })
 
-/** A row of words, and one of links. */
+/** A row of words, one of links, and one of categories to browse. */
 export let specimens = (): Specimen[] => [
   [
     'Chips',
@@ -34,6 +34,22 @@ export let specimens = (): Specimen[] => [
       ['a recipe box', 'a garden diary', 'a chore chart'].map((said) =>
         h(Chip, { key: said }, said)
       ),
+    ),
+  ],
+  [
+    'Chips of categories',
+    h(
+      Chips,
+      {},
+      [
+        'Productivity',
+        'Dev tools',
+        'CRM',
+        'E-commerce',
+        'HR',
+        'Knowledge base',
+        'Communication',
+      ].map((at) => h(Chip, { key: at, href: '#Chips' }, at)),
     ),
   ],
   [

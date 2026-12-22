@@ -121,7 +121,11 @@ export let specimens = (): Specimen[] => [
         h(
           Modal.Body,
           null,
-          h(Modal.Head, { title: 'Weather API', close: shut }),
+          h(Modal.Head, {
+            title: 'Weather API',
+            mark: h(Card.Mark, { 'aria-hidden': true }, '☀'),
+            close: shut,
+          }),
           h(
             Modal.Main,
             null,
@@ -149,7 +153,11 @@ export let specimens = (): Specimen[] => [
       h(
         Modal.Body,
         null,
-        h(Modal.Head, { title: 'Weather API', close: { href: '#' } }),
+        h(Modal.Head, {
+          title: 'Weather API',
+          mark: h(Card.Mark, { 'aria-hidden': true }, '☀'),
+          close: { href: '#' },
+        }),
         h(
           Modal.Main,
           null,

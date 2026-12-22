@@ -261,6 +261,20 @@ export let specimens = (): Specimen[] => [
     }, 'Your changes were saved.'),
   ],
   [
+    'Card-button, a mark above its name and blurb',
+    h(
+      'div',
+      { style: { maxWidth: '18rem' } },
+      h(Card, {
+        mod: 'button',
+        href: '#',
+        title: 'Weather API',
+        mark: h(Mark, { 'aria-hidden': true }, '☀'),
+        empty: true,
+      }, h(Sub, null, 'Forecasts for any place on Earth.')),
+    ),
+  ],
+  [
     'Card-button with an account',
     h(Card, {
       mod: 'button',

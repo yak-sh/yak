@@ -183,9 +183,9 @@ h1.Card_Title {
   padding-inline: var(--row-inset);
 }
 
-/* A whole card can be pressed. Cards without a header center their contents. */
+/* A whole card can be pressed, one of many to pick from: a large mark, its
+   name under it and what it is under that, all centred. */
 .Card-button {
-  --card-pad: var(--half-gap);
   justify-items: center;
   text-align: center;
   color: var(--text);
@@ -197,10 +197,6 @@ h1.Card_Title {
     box-shadow: var(--shadow);
   }
 }
-.Card-button:has(> .Card_Head) {
-  justify-items: stretch;
-  text-align: start;
-}
 .Card-button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
@@ -208,10 +204,40 @@ h1.Card_Title {
 .Card-button .Card_Sub {
   line-height: 1.35;
 }
-.Card-button > .Card_Mark {
+.Card-button > .Card_Head,
+.Card-button > .Card_Head:last-child {
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.Card-button .Card_Mark {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  font-size: 2rem;
   width: 3rem;
   height: 3rem;
   object-fit: contain;
+}
+.Card-button .Card_Heading {
+  flex: none;
+  align-self: stretch;
+}
+/* How it stands goes under the name, with no dot to join them. */
+.Card-button .Card_Name {
+  flex-direction: column;
+  align-items: center;
+}
+.Card-button .Card_Name > :is(.Card_Title, .Card_Status) {
+  margin-inline: 0;
+}
+.Card-button .Card_Sep {
+  display: none;
+}
+.Card-button .Card_Heading > .Card_Sub {
+  justify-content: center;
 }
 
 .Card-danger .Card_Title {

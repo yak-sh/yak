@@ -1,7 +1,9 @@
 /**
- * A name set as a token (`task`, `doc.title`), in one of six hues, `Chip-0`
- * to `Chip-5`, so names that recur on a page are told apart at a glance.
- * Which name wears which hue is the caller's. `Chip-ghost` is a name that is
+ * A short label on a faint wash, in the UI font: a category to browse, a tag.
+ * In one of six hues, `Chip-0` to `Chip-5`, it is a name set as a token
+ * (`task`, `doc.title`), in the mono face, so names that recur on a page are
+ * told apart at a glance. Which name wears which hue is the caller's.
+ * `Chip-ghost` is a name that is
  * there only as a possibility: absent, or not yet added. `Chip-quiet` is a
  * label that steps back (an address in a window bar), `Chip-code` words a
  * person copies (a URL), `Chip-accent` a label in the accent, on a place the
@@ -19,7 +21,7 @@ import { block, type Part } from './el.ts'
 import { Pills } from './Pills.ts'
 import type { Colors, Specimen } from './theme.ts'
 
-/** A name, as a token, and what it is a kind of. */
+/** A label, and what it is a kind of. */
 export let Chip: Part & Record<'Tag', Part> = block('span', 'Chip', {
   Tag: 'span',
 })
@@ -29,7 +31,7 @@ export let hues = 6
 
 /** What it is, in a line. */
 export let description =
-  'A name set as a token, in one of six hues that tell names apart.'
+  'A short label, or a name as a token in one of six hues.'
 
 /** A hue is a colour; a ghost is dim; a tag and a quiet chip are muted; an
  * accent one is the accent. */
