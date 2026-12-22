@@ -151,6 +151,19 @@ test('a summary stays in the system prompt, so the next request extends this one
   equal(next.messages.slice(0, 1), first.messages)
 })
 
+test('Sonnet 5.6 keeps high effort where a request names none', async () => {
+  let { sent, fetch } = api(() => sse(reply()))
+  let model = messages({ key: () => 'k-1', fetch })
+  await model(ask({ model: 'claude-sonnet-5-6' }))
+  await model(ask({ model: 'claude-sonnet-5-6', effort: 'low' }))
+  await model(ask({ model: 'claude-opus-5-6' }))
+  equal(sent.map((s) => s.body.output_config), [
+    { effort: 'high' },
+    { effort: 'low' },
+    undefined,
+  ])
+})
+
 test('a request streams text, returns calls, and counts cache reads as input', async () => {
   let { sent, fetch } = api(() => sse(reply()))
   let deltas: TextDelta[] = []

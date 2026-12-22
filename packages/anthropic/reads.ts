@@ -1,5 +1,6 @@
-// What Claude reads as it is, beside text, importable without the model
-// (./mod.ts): a host that loads the model lazily still knows what to hand it.
+// What Claude reads as it is, beside text, and the effort it is asked for,
+// importable without the model (./mod.ts): a host that loads the model lazily,
+// or runs Claude another way (@yaks/claude), still knows both.
 
 // https://platform.claude.com/docs/en/build-with-claude/vision
 // https://platform.claude.com/docs/en/build-with-claude/pdf-support
@@ -17,3 +18,8 @@ export let READS: Record<string, number> = {
   'application/pdf': 96 * 1024 * 1024,
   'text/plain': 128 * 1024 * 1024,
 }
+
+/** The effort a request naming none asks of `model`: Sonnet 5.6's own default
+ * is `medium`, so it is asked for the `high` Sonnet 5.5 ran at. */
+export let standing = (model: string): 'high' | undefined =>
+  /^claude-sonnet-5-6(?:-|$)/.test(model) ? 'high' : undefined

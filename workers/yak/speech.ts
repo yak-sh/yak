@@ -154,8 +154,8 @@ export let BUTLERS = ['aura-2-draco-en', 'aura-2-pandora-en']
  * platform's speech hears and speaks around. */
 export let CALL_MODELS = [
   'claude-haiku-5-5',
-  'claude-sonnet-5-5',
-  'claude-opus-5-5',
+  'claude-sonnet-5-6',
+  'claude-opus-5-6',
 ]
 
 /** How a call may be answered: the model, and what choosing it means for

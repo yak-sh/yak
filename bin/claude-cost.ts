@@ -95,8 +95,12 @@ let lines = async function* (path: string): AsyncGenerator<Json> {
   }
 }
 let rates = (model: string, context: number) => {
-  if (model === 'claude-opus-5-5') return [4, 20, 5, 8, .2]
-  if (model === 'claude-sonnet-5-5') return [2, 10, 2.5, 4, .1]
+  if (['claude-opus-5-5', 'claude-opus-5-6'].includes(model)) {
+    return [4, 20, 5, 8, .2]
+  }
+  if (['claude-sonnet-5-5', 'claude-sonnet-5-6'].includes(model)) {
+    return [2, 10, 2.5, 4, .1]
+  }
   if (model === 'claude-haiku-5-5') {
     return context > 100000 ? [.5, 2.5, .625, 1, .05] : [.1, .5, .125, .2, .01]
   }

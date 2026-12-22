@@ -2,7 +2,7 @@
 
 Anthropic's Messages API as an `@yaks/model` model, spoken over `fetch` with no
 SDK, so a Worker that bundles it uploads only the few kilobytes it runs. Model
-names are Anthropic's own: `claude-sonnet-5-5`, `claude-opus-5-5`,
+names are Anthropic's own: `claude-sonnet-5-6`, `claude-opus-5-6`,
 `claude-haiku-5-5`.
 
 ```ts ignore
@@ -10,7 +10,7 @@ import { messages } from '@yaks/anthropic'
 
 let model = messages({ key: () => myPrivateKey })
 let reply = await model({
-  model: 'claude-sonnet-5-5',
+  model: 'claude-sonnet-5-6',
   items: [{ kind: 'user', text: 'Hello' }],
   tools: [],
 })
@@ -38,7 +38,9 @@ A request becomes one streamed `POST /v1/messages`:
   more; the reply's `cacheExpiresAt` is the request's start plus that lifetime.
 - `Request.tokens` is `max_tokens` (64,000 without it); `Request.effort`, when
   it is one of `low`, `medium`, `high`, `xhigh`, `max`, is
-  `output_config.effort`. Thinking is left to the model's default.
+  `output_config.effort`. A `claude-sonnet-5-6` request naming none asks for
+  `high`, since that model's own default is `medium`. Thinking is left to the
+  model's default.
 
 - `web: true` (the provider's default, unless its options or `HARNESS_WEB=0`
   turn it off) offers the API's own web search and page fetch after the tools:
@@ -106,7 +108,7 @@ import { batches } from '@yaks/anthropic/batches'
 let api = batches({ key: () => myPrivateKey })
 let id = await api.submit([{
   id: 'a',
-  model: 'claude-opus-5-5',
+  model: 'claude-opus-5-6',
   system: shared,
   text: 'Write to Ada.',
   max: 16_000,

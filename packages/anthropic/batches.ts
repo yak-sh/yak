@@ -4,6 +4,7 @@
 // so a prefix every request shares is written once and read by the rest.
 import type { Answered, Asked, Batches } from '@yaks/model/batch'
 import type { Usage } from '@yaks/model'
+import { standing } from './reads.ts'
 import { send, type Wire } from './wire.ts'
 
 /** One request of a batch as the API takes it: a Messages request's body,
@@ -36,6 +37,9 @@ export let entryOf = (a: Asked): Entry => ({
   params: {
     model: a.model,
     max_tokens: a.max,
+    ...standing(a.model)
+      ? { output_config: { effort: standing(a.model) } }
+      : {},
     system: [{
       type: 'text',
       text: a.system,

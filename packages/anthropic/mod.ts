@@ -9,7 +9,7 @@
  *
  * let model = messages({ key: () => 'the key, from the vault' })
  * // let reply = await model({
- * //   model: 'claude-sonnet-5-5',
+ * //   model: 'claude-sonnet-5-6',
  * //   items: [{ kind: 'user', text: 'Hello' }],
  * //   tools: [],
  * // })
@@ -42,7 +42,7 @@ import { stallMs, watched } from '@yaks/model/stall'
 import { type Scope, sharing } from '@yaks/fp'
 import { anthropicDoc } from './vocab.ts'
 import { mark } from './mark.ts'
-import { READS } from './reads.ts'
+import { READS, standing } from './reads.ts'
 import { HOSTED, web } from './web.ts'
 import {
   type ApiUsage,
@@ -416,13 +416,13 @@ export let messages = (options: Options): Model => {
     let key = await options.key()
     let effort = req.effort && EFFORTS.includes(req.effort)
       ? req.effort
-      : undefined
+      : standing(req.model)
     let cached = caching(req)
     let offered = tools(req.tools)
     let shared = new Set(req.cachePrefix?.tools)
     // Models that accept the inline-tools beta on the direct Claude API.
     let inline = req.cachePrefix?.tools && !req.sites &&
-      /^claude-(?:opus-(?:4-8|5)|sonnet-5-5|haiku-5-5|fable-5|mythos-5)(?:-|$)/
+      /^claude-(?:opus-(?:4-8|5)|sonnet-5-[56]|haiku-5-5|fable-5|mythos-5)(?:-|$)/
         .test(req.model)
     let scoped = inline ? offered.filter((t) => !shared.has(t.name)) : []
     let visible: (ToolParam | HostedParam)[] = [

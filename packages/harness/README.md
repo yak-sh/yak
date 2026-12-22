@@ -1263,7 +1263,7 @@ with the reply of a native session here, on the step's wire.
       "persona": "N-15",
       "project": "P-1",
       "provider": "claude",
-      "model": "claude-opus-5-5"
+      "model": "claude-opus-5-6"
     }
   }
 }
@@ -1465,8 +1465,8 @@ conversation input.
 ([@yaks/anthropic](../anthropic)), on a key the person pastes with
 `yak auth anthropic`; the key is a connection like OpenRouter's, in the vault.
 Name a model as data, a provider and model row with a `serves` edge as below
-(`claude-sonnet-5-5`, `claude-opus-5-5`), or
-`spawn({prompt, model: 'claude-opus-5-5'})` from a session already on Anthropic.
+(`claude-sonnet-5-6`, `claude-opus-5-6`), or
+`spawn({prompt, model: 'claude-opus-5-6'})` from a session already on Anthropic.
 Without a connection a request is refused with "Anthropic is not connected".
 
 ## OpenRouter

@@ -1,6 +1,6 @@
 import { trash } from '@yaks/process/trash'
 import { toBase64 } from '@yaks/fp'
-import { READS } from '@yaks/anthropic/reads'
+import { READS, standing } from '@yaks/anthropic/reads'
 import * as io from '@yaks/file/io'
 import {
   type ChildProcess,
@@ -500,7 +500,7 @@ let start = async (opts: Options, req: Request) => {
   let child = (opts.spawn ?? spawn)(opts.command ?? 'claude', {
     args: [
       ...opts.args ?? [],
-      ...argv(req.model, req.effort, webbed(opts, req)),
+      ...argv(req.model, req.effort ?? standing(req.model), webbed(opts, req)),
     ],
     cwd,
     stdin: 'piped',

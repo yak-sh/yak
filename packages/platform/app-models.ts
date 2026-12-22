@@ -59,8 +59,8 @@ export let initialTextModels = (): Bundle[] =>
     ['gpt-6.2-sol', 'openai', 1_050_000],
     ['gpt-6.1-terra', 'openai', 1_050_000],
     ['gpt-6-luna', 'openai', 1_050_000],
-    ['claude-opus-5-5', 'anthropic', 1_000_000],
-    ['claude-sonnet-5-5', 'anthropic', 1_000_000],
+    ['claude-opus-5-6', 'anthropic', 1_000_000],
+    ['claude-sonnet-5-6', 'anthropic', 1_000_000],
     ['claude-haiku-5-5', 'anthropic', 1_000_000],
     ['claude-fable-5-2', 'anthropic', 1_000_000],
   ].map(([release, vendor, context]) => {

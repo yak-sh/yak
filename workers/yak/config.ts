@@ -620,7 +620,7 @@ export let agents: {
 } = {
   operator: [
     { provider: 'openai', model: 'gpt-6.2-sol' },
-    { provider: 'anthropic', model: 'claude-opus-5-5' },
+    { provider: 'anthropic', model: 'claude-opus-5-6' },
     { provider: 'workers-ai', model: '@cf/zai-org/glm-5.3' },
   ],
   // What an Operator asks its person's own machine for, where they chose it
