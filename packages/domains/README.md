@@ -105,13 +105,13 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
   as `CLOUDFLARE`.
 - `nearestZone(names, replies)`: the nearest name above a domain that has
   nameservers, its zone and those nameservers.
-- `takesMail(reply)`: whether an MX reply names a mail server.
+- `hasMx(reply)`: whether an MX reply names a mail server.
 - `plain(name)`: a name as DNS compares it, lowercase and without its dot.
 
 The one network call is the `fetch` handed to `doh`, so a test hands it a fake.
 
 ```ts
-import { doh, takesMail } from '@yaks/domains/doh'
+import { doh, hasMx } from '@yaks/domains/doh'
 import { equal } from '@yaks/testing'
 
 let answer = {
@@ -119,7 +119,7 @@ let answer = {
   Answer: [{ name: 'ada.com', type: 15, data: '10 mx.ada.com.' }],
 }
 let resolve = doh(() => Promise.resolve(Response.json(answer)))
-equal(takesMail(await resolve('ada.com', 'MX')), true)
+equal(hasMx(await resolve('ada.com', 'MX')), true)
 ```
 
 ## What a person sets up (`./setup`)
@@ -141,11 +141,15 @@ equal(takesMail(await resolve('ada.com', 'MX')), true)
   record is a CNAME from the name to `<target>.saas.<platform>`. Where the
   domain name takes a record, that record is at `@`; where the provider only
   forwards, the forwarding steps come as `forward`. A provider not in the table
-  gets the generic steps. `connect` is passed in; nothing here looks one up.
+  gets the generic steps. `connect` is passed in; nothing here looks one up. A
+  bare name is found where its apex answers the addresses www answers. `live`
+  needs each site hostname's stage `active` as well as its record found; until
+  both, `waiting` says which. The records carry relative names, so `setupOf`
+  asks DNS for none; `lined` asks for the full names it is given.
 - `fix`: exactly three sentences, each from what DNS answered: the name was
   typed in full, so the record landed at `www.<domain>.<domain>`; another record
   still holds the name; at Cloudflare the record is proxied, so DNS answers with
-  an address. Nothing else produces a fix.
+  an address (A or AAAA). Nothing else produces a fix.
 
 ```ts
 import { mailChoices, planned } from '@yaks/domains/setup'

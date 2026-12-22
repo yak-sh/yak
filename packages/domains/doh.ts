@@ -23,7 +23,7 @@ export type Reply = { Status: number; Answer?: Answer[] }
 export type Resolve = (name: string, type: Type) => Promise<Reply>
 
 /** Whether a reply to an MX lookup names a mail server. */
-export let takesMail = (reply: Reply): boolean =>
+export let hasMx = (reply: Reply): boolean =>
   (reply.Answer ?? []).some((a) => a.type == 15)
 
 /** The nearest of `names` (each a name and the ones above it, nearest first)

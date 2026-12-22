@@ -74,9 +74,9 @@ import {
 } from '@yaks/domains/setup'
 import {
   doh,
+  hasMx,
   nearestZone,
   type Reply,
-  takesMail,
   type Type,
 } from '@yaks/domains/doh'
 import type { Pointing } from '@yaks/platform/blockers'
@@ -179,7 +179,7 @@ export let mailHost = async (env: Env, host: string) => {
   if (reply.Status != 0 && reply.Status != 3) {
     throw new Error(`MX lookup for ${host} answered DNS status ${reply.Status}`)
   }
-  return takesMail(reply) ? `mail.${host}` : host
+  return hasMx(reply) ? `mail.${host}` : host
 }
 
 /** Where `host`'s DNS is managed: the zone holding it and that zone's
