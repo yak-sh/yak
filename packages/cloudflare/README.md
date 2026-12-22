@@ -1,145 +1,535 @@
 # @yaks/cloudflare
 
-Cloudflare's account API as code outside a binding reaches it: yaks.app's kernel
-Worker, the deploy doors of every Worker in this repository, and the box's admin
-(@yaks/admin). Each brings its own token, paths and queries; this package owns
-only how a call is sent, how an answer is read, which Wrangler runs and what a
-deployment says serves. No graph, server or wrangler.toml lives here.
+Cloudflare's account API, its registrar, analytics, Workers Builds deploy hooks
+and the pinned Wrangler, shared by yaks.app's kernel Worker, the deploy doors of
+every Worker in this repository, and the box's admin
+([@yaks/admin](../admin/README.md)). Each caller brings its own token, paths and
+queries; this package owns how a call is sent, how an answer is read, which
+Wrangler runs and what a deployment says serves. No graph, server or
+wrangler.toml lives here.
 
 Unpublished: it pins the `wrangler` npm package, and its callers are this
 repository's.
 
-## Exports
+The terms this README uses:
 
-- `./api`: `accountUrl({CF_ACCOUNT, WORKERS_API?}, path)` names a path under the
-  account; `resent(url, init, {idempotent?, timeout?, patient?}, wait?)` is
-  `fetch` that sends an idempotent call again when Cloudflare fails it on its
-  own side (a 5xx, a 429 whose Retry-After a resend rides out, or a dropped
-  connection, which a send unanswered within `timeout` counts as), with up to
-  14.5 seconds of waiting for a 5xx or dropped connection and up to three
-  resends for a 429. A `patient` caller (a deploy door) waits out the five
-  minutes Cloudflare blocks a token that went over the rate limit: a 429 is sent
-  again after its Retry-After, or after 30 s, 1, 2 and 3 minutes.
-  `failure(status, message)` throws `Unavailable` for Cloudflare's own failure
-  and an `Error` for a refusal; `passing(status)` tells the two apart. An
-  `Unavailable` is an outage, not a broken call.
-- `./app-account`: `appAccount` sends script and managed-resource requests
-  locally or through a private service binding. `relayAppAccount` supplies the
-  credential for its dispatch namespace and the D1, R2 and Vectorize endpoints.
-  The relay's callers receive the API response, with reflected credentials
-  removed from failures.
-- `./registrar`: Cloudflare Registrar on the account, as @yaks/domains asks for
-  a registry (`registry({CF_ACCOUNT, WORKERS_API?, token})`): `search`, `check`
-  (price and whether a name can be registered now, in cents), `register` (sent
-  once, charged to the account's default payment method), `registration` (its
-  workflow, null where never asked), `renewing` (the domain's `auto_renew`,
-  which is how renewal happens) and `zone` (from `./zones`).
-  `answered(response)` in `./api` reads the `{success, errors, result}` envelope
-  every call answers, and `replied(response)` keeps a paged list's `result_info`
-  beside it.
-- `./zones`: zones and their records, on any account. With
-  `{account, token, api?, fetch?}`: `zone(a, name)` is the id of the account's
-  zone for a name, made `full` where there is none; `standing(a, name)` reads it
-  as
-  `{id, status, name_servers, original_name_servers, original_registrar,
-  created_on}`,
-  or null; `counts(a)` is `{pending, active}`; `pending(a)` lists the pending
-  zones, oldest first. By a zone's id, with any token allowed on it:
-  `removed(a, id)` deletes it, answering whether there was one; `scanned(a, id)`
-  asks for Cloudflare's quick scan, waits while it finds more and adds what it
-  found to the zone (`accepted(a, id)` adds what a scan has found so far);
-  `listed(a, id)` is every record; `dnssec(a, id)` is `{status, ds?}`. With
-  `{zone, token, api?, fetch?}`: `written(z, records)` writes each record not
-  already there and `unwritten(z, records)` removes each that is, a record named
-  by its type, name and content and never by a stored id. The scan looks only at
-  common names (the apex, `www`, `mail` and the like), so its caller compares
-  the zone with live DNS afterwards. Cloudflare's limits, read 2026-12-22: 25
-  zones added per 10 minutes; past 50 zones, an account with more pending zones
-  than active ones is blocked from adding more; a pending zone on the Free plan
-  is deleted after 28 days; 200 records in a Free zone; 1,200 API requests per 5
-  minutes.
-- `./hostnames`: Cloudflare for SaaS custom hostnames on one zone
-  (`{zone, token, api?}`), the way a person's own domain is served: `custom`
-  looks one up by its name (never a stored id), `provision` asks for one with an
-  HTTP-validated certificate, and `release` gives one back, answering whether
-  there was one. `revive(zone, host, found)` sets up again one Cloudflare
-  dropped, and answers any other as it was found. `steps(custom, owned, live)`
-  reads how far it has come (ownership, DNS, validation, certificate), each step
-  `done`, `waiting` or `error`, and `stageOf` sums them as `active`, `pending`
-  or `error`. One that is `live` stays done while its certificate is replaced.
-  The words a person reads about a step are the host's. `stuck(custom)` is what
-  Cloudflare says of a hostname it cannot bring up, for the host's tracker.
-- `./scripts`: `putSecret({CF_ACCOUNT, token}, script, name, value)` puts a
-  secret on a Worker script, which deploys its current version again with it.
-  Cloudflare never answers a secret's value back.
-- `./r2`: `bucket({CF_ACCOUNT, WORKERS_API?}, name, headers, {patient?})` is one
-  R2 bucket for code with no binding to it: `keys(prefix)` lists every key under
-  a prefix, a thousand to a call, `get(key)` reads one object's bytes (undefined
-  where there is none), and `put(key, body)` writes one object.
-- `./source-maps`: a Worker version's source maps after Cloudflare stops
-  answering them (it answers only the newest upload's).
-  `keepMaps(bucket,
-  script, sha, dir, root)` keeps a bundle's maps under its
-  Worker and commit, sources named from `root` and their text left out (Git has
-  it at the commit); `keptMaps(account, bucket, headers)` reads a version's back
-  by its id, through the commit its message leads with, or says why there are
-  none.
-- `./durable-transfer` builds the migration for the Worker receiving an existing
-  namespace. It reads ownership by namespace ID, so returning the namespace or
-  resuming a partial transfer uses the same operation. It also rewrites bindings
-  to name the script that owns the class.
-- `./staged-worker` uploads prepared JavaScript modules to the Workers API and
-  reads the account's Durable Object namespace inventory.
-- `./analytics`: `ask(env, query, variables)` posts a GraphQL query with the
-  analytics token (`CF_ANALYTICS_TOKEN`, aimed at `ANALYTICS_API` when a probe
-  sets it), and `said(answer)` reads its data or throws its errors, as
-  `Unavailable` when every one is Cloudflare's internal failure. `api(env)` is
-  where analytics reads go, the Analytics Engine SQL API's base as well.
-- `./observability`: `telemetry(query, fetch?)` reads Workers Logs' events that
-  `filter(key, value, operation?)`s pick in a window, with a token holding
-  Workers Observability read. It answers the events and how many matched in all,
-  which the answer's series counts, so a caller can tell a cut answer.
-  `./alarm-logs` reads the alarm marks with it, and @yaks/admin's `logs` a
-  request's trace.
-- `./deployed`: what serves a Worker. `reads(root, headers)` reads a config's
-  deployments and versions through the account API, with the headers
-  `credentials(WRANGLER, root)` gets from Wrangler's own login;
-  `script(toml,
-  env)` is the script and account a config names in an
-  environment. `serving(deployments)` says what serves now and the commit its
-  message names (`shaIn`); `sole(deployments)` is the newest deployment when one
-  version has all the traffic; `commits(reads, config, env)` is every commit
-  live now.
-- `./hook`: `hooked(status, body)` reads Workers Builds' answer to a deploy hook
-  POST: whether it started a build, which, and in words. `PENDING` is what it
-  says when a build of the branch already waits, which started nothing.
-- `./builds`: a Workers Build's log, read by its UUID with a user-owned token
-  (Workers CI read; the Builds API refuses every account-owned one).
-  `buildLog({CF_ACCOUNT, token}, uuid, {fetch?, caught?})` reads every page and
-  answers the lines, or why they are unread; `failure(lines)` names the failing
-  step and its error, `commitOf(lines)` the commit checked out, `deployed(step)`
-  what that step left deployed, and `scrub(line)` replaces what is shaped like a
-  credential. `logsOf` is the three together. yaks.app's failed-build consumer
-  and the box's `yak admin builds` both read through it.
-- `./wrangler`: `WRANGLER` is the argv prefix that runs the pinned Wrangler,
-  `WRANGLER_VERSION` its version. `command(args)` is the subcommand past any
-  `--env`; `failure(args, result)` is what a failed run throws, one
-  `cloudflare api failed` fault whichever endpoint met Cloudflare's outage;
-  `retried(args, execute, {attempts?})` runs a step again with backoff while
-  that outage lasts. `versionMessage(commit, began)` and `beganIn(message)`
-  write and read the `began:` line a deploy door leaves on a version;
-  `noted(message, ...lines)` adds lines, cutting the subject so that every line
-  fits the 1,000 characters (`MESSAGE`) Cloudflare keeps of a message.
+- An **account** is `{ CF_ACCOUNT, WORKERS_API? }`: the Cloudflare account a
+  call is made on, and an address to use in place of
+  `https://api.cloudflare.com/client/v4` (`Account`).
+- A **deploy door** is a script that deploys a Worker.
+- A **zone** is a domain name Cloudflare holds DNS for.
+- A **custom hostname** is another person's domain name served by one of our
+  zones.
+- A **deployment** is Cloudflare's record of which versions of a Worker take
+  what share of its traffic.
+
+## Sending a call
+
+`./api`: `accountUrl({CF_ACCOUNT, WORKERS_API?}, path)` names a path under the
+account; `resent(url, init, {idempotent?, timeout?, patient?}, wait?)` is
+`fetch` that sends an idempotent call again when Cloudflare fails it on its own
+side (a 5xx, a 429 whose Retry-After a resend rides out, or a dropped
+connection, which a send unanswered within `timeout` counts as), with up to 14.5
+seconds of waiting for a 5xx or dropped connection and up to three resends for
+a 429. A `patient` caller (a deploy door) waits out the five minutes Cloudflare
+blocks a token that went over the rate limit: a 429 is sent again after its
+Retry-After, or after 30 s, 1, 2 and 3 minutes. `failure(status, message)`
+throws `Unavailable` for Cloudflare's own failure and an `Error` for a refusal;
+`passing(status)` tells the two apart. An `Unavailable` is an outage, not a
+broken call.
 
 ```ts
-import { accountUrl, failure, Unavailable } from '@yaks/cloudflare/api'
-import { hooked, PENDING } from '@yaks/cloudflare/hook'
+import {
+  accountUrl,
+  answered,
+  failure,
+  passing,
+  resent,
+  Unavailable,
+} from '@yaks/cloudflare/api'
+import { equal, match, throws } from '@yaks/testing'
 
 let url = accountUrl({ CF_ACCOUNT: 'a' }, '/workers/scripts')
-console.assert(url.endsWith('/accounts/a/workers/scripts'))
-console.assert(failure(503, 'down') instanceof Unavailable)
-console.assert(
-  hooked(200, { success: true, result: { already_exists: true } }).said ==
-    PENDING,
+equal(url, 'https://api.cloudflare.com/client/v4/accounts/a/workers/scripts')
+
+// Cloudflare fails once on its own side; the read is sent again.
+let sent = 0
+let go = async () =>
+  ++sent == 1
+    ? new Response('', { status: 503 })
+    : Response.json({ success: true, result: ['api'] })
+let response = await resent(url, {}, { fetch: go }, async () => {})
+equal(await answered(response), ['api'])
+equal(sent, 2)
+
+equal([passing(503), passing(403)], [true, false])
+match(failure(503, 'down'), Unavailable)
+await throws(
+  () =>
+    answered(Response.json(
+      { success: false, errors: [{ message: 'no such script' }] },
+      { status: 404 },
+    )),
+  'cloudflare: no such script',
 )
 ```
+
+## App account
+
+`./app-account`: `appAccount` sends script and managed-resource requests locally
+or through a private service binding. `relayAppAccount` supplies the credential
+for its dispatch namespace and the D1, R2 and Vectorize endpoints. The relay's
+callers receive the API response, with reflected credentials removed from
+failures.
+
+```ts
+import { appAccount, relayAppAccount } from '@yaks/cloudflare/app-account'
+import { equal } from '@yaks/testing'
+
+let account = { CF_ACCOUNT: 'a' }
+let seen: string[] = []
+let cloudflare = async (input: RequestInfo | URL) => {
+  let request = input as Request
+  seen.push(`${request.url} ${request.headers.get('authorization')}`)
+  return Response.json({ success: true, result: [] })
+}
+
+// The caller holds no token; the service it is bound to does.
+let relay = {
+  appAccount: (request: Request) =>
+    relayAppAccount(account, 'secret', 'apps', request, cloudflare),
+}
+let response = await appAccount(account, undefined, relay, '/d1/database', {})
+equal(response.status, 200)
+equal(seen, [
+  'https://api.cloudflare.com/client/v4/accounts/a/d1/database Bearer secret',
+])
+
+let refused = await appAccount(
+  account,
+  undefined,
+  relay,
+  '/workers/scripts',
+  {},
+)
+equal(refused.status, 403)
+```
+
+## Domains
+
+`./registrar`: Cloudflare Registrar on the account, as @yaks/domains asks for a
+registry (`registry({CF_ACCOUNT, WORKERS_API?, token})`): `search`, `check`
+(price and whether a name can be registered now, in cents), `register` (sent
+once, charged to the account's default payment method), `registration` (its
+workflow, null where never asked), `renewing` (the domain's `auto_renew`, which
+is how renewal happens) and `zone` (from `./zones`). `answered(response)` in
+`./api` reads the `{success, errors, result}` envelope every call answers, and
+`replied(response)` keeps a paged list's `result_info` beside it.
+
+`./zones`: zones and their records, on any account. With
+`{account, token, api?, fetch?}`: `zone(a, name)` is the id of the account's
+zone for a name, made `full` where there is none; `standing(a, name)` reads it
+as
+`{id, status, name_servers, original_name_servers, original_registrar,
+created_on}`,
+or null; `counts(a)` is `{pending, active}`; `pending(a)` lists the pending
+zones, oldest first. By a zone's id, with any token allowed on it:
+`removed(a, id)` deletes it, answering whether there was one; `scanned(a, id)`
+asks for Cloudflare's quick scan, waits while it finds more and adds what it
+found to the zone (`accepted(a, id)` adds what a scan has found so far);
+`listed(a, id)` is every record; `dnssec(a, id)` is `{status, ds?}`. With
+`{zone, token, api?, fetch?}`: `written(z, records)` writes each record not
+already there and `unwritten(z, records)` removes each that is, a record named
+by its type, name and content and never by a stored id. The scan looks only at
+common names (the apex, `www`, `mail` and the like), so its caller compares the
+zone with live DNS afterwards. Cloudflare's limits: 25 zones added per 10
+minutes; past 50 zones, an account with more pending zones than active ones is
+blocked from adding more; a pending zone on the Free plan is deleted after 28
+days; 200 records in a Free zone; 1,200 API requests per 5 minutes.
+
+`./hostnames`: Cloudflare for SaaS custom hostnames on one zone
+(`{zone, token, api?}`), the way a person's own domain is served: `custom` looks
+one up by its name (never a stored id), `provision` asks for one with an
+HTTP-validated certificate, and `release` gives one back, answering whether
+there was one. `revive(zone, host, found)` sets up again one Cloudflare dropped,
+and answers any other as it was found. `steps(custom, owned, live)` reads how
+far it has come (ownership, DNS, validation, certificate), each step `done`,
+`waiting` or `error`, and `stageOf` sums them as `active`, `pending` or `error`.
+One that is `live` stays done while its certificate is replaced. The words a
+person reads about a step are the host's. `stuck(custom)` is what Cloudflare
+says of a hostname it cannot bring up, for the host's tracker.
+
+`renewalQuote(registrar, name)` in `./registrar` is the standard yearly renewal
+price of the name's extension, in cents, read from a check of two names nobody
+holds.
+
+```ts
+import { cents, check } from '@yaks/cloudflare/registrar'
+import { custom, release, stageOf, steps } from '@yaks/cloudflare/hostnames'
+import { equal } from '@yaks/testing'
+
+equal(cents('10.11'), 1011)
+
+let was = globalThis.fetch
+globalThis.fetch = async (input) =>
+  Response.json({
+    success: true,
+    result: String(input).includes('custom_hostnames') ? [] : {
+      domains: [{
+        name: 'ada.dev',
+        registrable: true,
+        pricing: {
+          currency: 'USD',
+          registration_cost: '10.11',
+          renewal_cost: '12',
+        },
+      }],
+    },
+  })
+try {
+  let registrar = { CF_ACCOUNT: 'a', token: 't' }
+  equal(await check(registrar, ['ada.dev']), [{
+    name: 'ada.dev',
+    registrable: true,
+    cents: 1011,
+    renews: 1200,
+    currency: 'USD',
+  }])
+
+  let zone = { zone: 'z', token: 't' }
+  equal(await custom(zone, 'ada.example.com'), null)
+  equal(await release(zone, 'ada.example.com'), false)
+} finally {
+  globalThis.fetch = was
+}
+
+let live = {
+  id: 'h',
+  hostname: 'ada.example.com',
+  status: 'active',
+  ssl: { status: 'active' },
+}
+equal(stageOf(steps(live, true)), 'active')
+equal(stageOf(steps(null)), 'pending')
+```
+
+```ts
+import { standing, zone } from '@yaks/cloudflare/zones'
+import { equal, match } from '@yaks/testing'
+
+let account = {
+  account: 'a',
+  token: 't',
+  fetch: async () =>
+    Response.json({
+      success: true,
+      result: [{ id: 'z1', name: 'ada.dev', status: 'active' }],
+    }),
+}
+equal(await zone(account, 'ada.dev'), 'z1')
+match(await standing(account, 'ada.dev'), { status: 'active' })
+```
+
+## Secrets, R2 and Workers
+
+`./scripts`: `putSecret({CF_ACCOUNT, token}, script, name, value)` puts a secret
+on a Worker script, which deploys its current version again with it. Cloudflare
+never answers a secret's value back.
+
+`./r2`: `bucket({CF_ACCOUNT, WORKERS_API?}, name, headers, {patient?})` is one
+R2 bucket for code with no binding to it: `keys(prefix)` lists every key under a
+prefix, a thousand to a call, `get(key)` reads one object's bytes (undefined
+where there is none), and `put(key, body)` writes one object.
+
+`./staged-worker` uploads prepared JavaScript modules to the Workers API and
+reads the account's Durable Object namespace inventory.
+
+`./durable-transfer` builds the migration for the Worker receiving an existing
+namespace. It reads ownership by namespace ID, so returning the namespace or
+resuming a partial transfer uses the same operation. It also rewrites bindings
+to name the script that owns the class.
+
+```ts
+import { putSecret } from '@yaks/cloudflare/scripts'
+import { bucket } from '@yaks/cloudflare/r2'
+import { workers } from '@yaks/cloudflare/staged-worker'
+import { rebind, transfer } from '@yaks/cloudflare/durable-transfer'
+import { equal } from '@yaks/testing'
+
+let was = globalThis.fetch
+let sent: string[] = []
+globalThis.fetch = async (input, init) => {
+  let { pathname } = new URL(String(input))
+  sent.push(`${init?.method ?? 'GET'} ${pathname.split('/a/')[1]}`)
+  return Response.json({
+    success: true,
+    result: pathname.endsWith('/objects')
+      ? [{ key: 'maps/1' }]
+      : { subdomain: 'ada' },
+  })
+}
+try {
+  let account = { CF_ACCOUNT: 'a', token: 't' }
+  await putSecret(account, 'api', 'KEY', 'value')
+  let files = bucket(account, 'releases', { authorization: 'Bearer t' })
+  equal(await files.keys('maps/'), new Set(['maps/1']))
+  equal(await workers('a', {}).subdomain(), 'ada')
+  equal(sent, [
+    'PUT workers/scripts/api/secrets',
+    'GET r2/buckets/releases/objects',
+    'GET workers/subdomain',
+  ])
+} finally {
+  globalThis.fetch = was
+}
+
+equal(
+  transfer([{ id: 'n1', class: 'Store', script: 'old' }], ['n1'], 'new', {
+    next: 'v2',
+  }),
+  {
+    new_tag: 'v2',
+    steps: [{
+      transferred_classes: [{ from: 'Store', from_script: 'old', to: 'Store' }],
+    }],
+  },
+)
+let binding = {
+  type: 'durable_object_namespace' as const,
+  name: 'STORE',
+  class_name: 'Store',
+}
+equal(rebind([{ ...binding, script_name: 'old' }], { Store: 'new' }, 'new'), [
+  binding,
+])
+```
+
+## Analytics and Workers Logs
+
+`./analytics`: `ask(env, query, variables)` posts a GraphQL query with the
+analytics token (`CF_ANALYTICS_TOKEN`, aimed at `ANALYTICS_API` when a probe
+sets it), and `said(answer)` reads its data or throws its errors, as
+`Unavailable` when every one is Cloudflare's internal failure. `api(env)` is
+where analytics reads go, the Analytics Engine SQL API's base as well.
+
+`./observability`: `telemetry(query, fetch?)` reads Workers Logs' events that
+`filter(key, value, operation?)`s pick in a window, with a token holding Workers
+Observability read. It answers the events and how many matched in all, which the
+answer's series counts, so a caller can tell a cut answer. `./alarm-logs` reads
+the alarm marks with it, and @yaks/admin's `logs` a request's trace.
+
+```ts
+import { said } from '@yaks/cloudflare/analytics'
+import { filter, telemetry } from '@yaks/cloudflare/observability'
+import { alarmKills, MARK, marked } from '@yaks/cloudflare/alarm-logs'
+import { equal, throws } from '@yaks/testing'
+
+equal(said({ data: { requests: 3 } }), { requests: 3 })
+await throws(
+  () => said({ errors: [{ message: 'unknown field' }] }),
+  'analytics:',
+)
+
+let marks: string[] = []
+await marked('sweep', () => 1, (mark) => marks.push(mark.phase))
+equal(marks, ['start', 'end'])
+
+let logs = (events: unknown[]) =>
+  Response.json({ success: true, result: { events: { events } } })
+let read = await telemetry({
+  CF_ACCOUNT: 'a',
+  token: 't',
+  id: 'errors',
+  since: 0,
+  until: 1000,
+  limit: 10,
+  filters: [filter('$metadata.service', 'api')],
+}, async () => logs([{ timestamp: 1 }]))
+equal(read.count, 1)
+
+// An alarm Cloudflare stopped, and the job it had started and not ended.
+let pages = [
+  [{
+    timestamp: 120_005,
+    $metadata: { requestId: 'r1', traceId: 't1' },
+    $workers: { durableObjectId: 'o1', outcome: 'exceededCpu' },
+  }],
+  [{
+    timestamp: 120_001,
+    $metadata: { requestId: 'r1' },
+    source: { message: MARK, job: 'sweep', mark: 'm1', phase: 'start' },
+  }],
+]
+let kills = await alarmKills({
+  account: 'a',
+  token: 't',
+  script: 'api',
+  since: '2026-01-01T00:00:00Z',
+  until: '2026-01-01T01:00:00Z',
+}, async () => logs(pages.shift()!))
+equal(kills, [{
+  object: 'o1',
+  minute: 120_000,
+  version: undefined,
+  status: 'exceededCpu',
+  jobs: ['sweep'],
+  trace: 't1',
+}])
+```
+
+## Deployments and builds
+
+`./deployed`: what serves a Worker. `reads(root, headers)` reads a config's
+deployments and versions through the account API, with the headers
+`credentials(WRANGLER, root)` gets from Wrangler's own login;
+`script(toml,
+env)` is the script and account a config names in an environment.
+`serving(deployments)` says what serves now and the commit its message names
+(`shaIn`); `sole(deployments)` is the newest deployment when one version has all
+the traffic; `commits(reads, config, env)` is every commit live now.
+
+`./hook`: `hooked(status, body)` reads Workers Builds' answer to a deploy hook
+POST: whether it started a build, which, and in words. `PENDING` is what it says
+when a build of the branch already waits, which started nothing.
+
+`./builds`: a Workers Build's log, read by its UUID with a user-owned token
+(Workers CI read; the Builds API refuses every account-owned one).
+`buildLog({CF_ACCOUNT, token}, uuid, {fetch?, caught?})` reads every page and
+answers the lines, or why they are unread; `failure(lines)` names the failing
+step and its error, `commitOf(lines)` the commit checked out, `deployed(step)`
+what that step left deployed, and `scrub(line)` replaces what is shaped like a
+credential. `logsOf` is the three together. yaks.app's failed-build consumer and
+the box's `yak admin builds` both read through it.
+
+```ts
+import { environment, script, serving } from '@yaks/cloudflare/deployed'
+import { hooked, PENDING } from '@yaks/cloudflare/hook'
+import { commitOf, failure, scrub } from '@yaks/cloudflare/builds'
+import { equal } from '@yaks/testing'
+
+equal(environment(['--env=staging']), 'staging')
+equal(script('name = "api"\naccount_id = "a"\n', 'staging'), {
+  account: 'a',
+  name: 'api-staging',
+})
+
+let sha = 'a'.repeat(40)
+equal(
+  serving([{
+    created_on: '2026-01-01T00:00:00Z',
+    versions: [{ version_id: 'v1', percentage: 100 }],
+    annotations: { 'workers/message': `${sha} fix the sign-in page` },
+  }]),
+  {
+    version: 'v1',
+    versions: ['v1'],
+    sha,
+    at: '2026-01-01T00:00:00Z',
+    rollback: false,
+  },
+)
+
+equal(hooked(200, { success: true, result: { already_exists: true } }), {
+  started: false,
+  said: PENDING,
+})
+
+let lines = [
+  `Build commit: ${sha}`,
+  '--- deno task check',
+  'error: TS2322: Type mismatch',
+]
+equal(failure(lines), {
+  step: 'deno task check',
+  reason: 'TS2322: Type mismatch',
+})
+equal(commitOf(lines), sha)
+equal(scrub('API_TOKEN=abc123'), 'API_TOKEN=[redacted]')
+```
+
+## Wrangler
+
+`./wrangler`: `WRANGLER` is the argv prefix that runs the pinned Wrangler,
+`WRANGLER_VERSION` its version. `command(args)` is the subcommand past any
+`--env`; `failure(args, result)` is what a failed run throws, one
+`cloudflare api failed` fault whichever endpoint met Cloudflare's outage;
+`retried(args, execute, {attempts?})` runs a step again with backoff while that
+outage lasts. `versionMessage(commit, began)` and `beganIn(message)` write and
+read the `began:` line a deploy door leaves on a version;
+`noted(message, ...lines)` adds lines, cutting the subject so that every line
+fits the 1,000 characters (`MESSAGE`) Cloudflare keeps of a message.
+
+```ts
+import {
+  beganIn,
+  command,
+  retried,
+  versionMessage,
+  withoutPins,
+} from '@yaks/cloudflare/wrangler'
+import { equal } from '@yaks/testing'
+
+equal(command(['--env', 'staging', 'deploy']), 'deploy')
+equal(withoutPins(['wrangler']), [
+  'env',
+  '-u',
+  'WRANGLER_CI_OVERRIDE_NAME',
+  '-u',
+  'WRANGLER_CI_MATCH_TAG',
+  'wrangler',
+])
+
+let runs = [
+  { code: 1, output: '[ERROR] fetch failed' },
+  { code: 0, output: 'deployed' },
+]
+let result = await retried(['deploy'], async () => runs.shift()!, {
+  wait: async () => {},
+})
+equal(result.output, 'deployed')
+
+let message = versionMessage('abc123', new Date(0))
+equal(message, 'abc123\nbegan:1970-01-01T00:00:00.000Z')
+equal(beganIn(message), 0)
+```
+
+## Source maps
+
+`./source-maps`: a Worker version's source maps after Cloudflare stops answering
+them (it answers only the newest upload's).
+`keepMaps(bucket,
+script, sha, dir, root)` keeps a bundle's maps under its
+Worker and commit, sources named from `root` and their text left out (Git has it
+at the commit); `keptMaps(account, bucket, headers)` reads a version's back by
+its id, through the commit its message leads with, or says why there are none.
+
+```ts
+import { keepMaps, mapsKey, unpacked } from '@yaks/cloudflare/source-maps'
+import { equal } from '@yaks/testing'
+
+let dir = await Deno.makeTempDir()
+try {
+  await Deno.writeTextFile(
+    `${dir}/worker.js.map`,
+    JSON.stringify({ version: 3, sources: ['worker.ts'], mappings: 'AAAA' }),
+  )
+  let kept = new Map<string, Blob>()
+  let blobs = {
+    put: async (key: string, body: BodyInit) =>
+      void kept.set(key, body as Blob),
+  }
+  equal(await keepMaps(blobs, 'api', 'abc123', dir, dir), 1)
+  let bytes = await kept.get(mapsKey('api', 'abc123'))!.bytes()
+  equal((await unpacked(bytes))['worker.js'].sources, ['worker.ts'])
+} finally {
+  await Deno.remove(dir, { recursive: true })
+}
+```
+
+## Limits
+
+This package holds no token, keeps no state and decides nothing about what a
+caller shows a person. Which names to buy, which records a zone holds and what a
+deploy does belong to its callers: [@yaks/domains](../domains/README.md) asks
+`./registrar` for a registry, and [@yaks/admin](../admin/README.md) runs the
+box's commands.
