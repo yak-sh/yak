@@ -1,8 +1,19 @@
 # @yaks/claude
 
-A native harness `Model` backed by the owner's signed-in `claude -p`. This is
-not the outside-agent adapter in `@yaks/spawn`: the harness owns execution,
-permissions, machine routing, calls, results and the transcript.
+Claude Code print mode as a one-turn model: each request to it is answered by a
+signed-in `claude -p`. It is not the outside-agent adapter in
+[@yaks/spawn](../spawn/README.md): [@yaks/harness](../harness/README.md) owns
+execution, permissions, machine routing, calls, results and the transcript.
+
+## Terms
+
+A **model**, a **provider**, a request and a reply are
+[@yaks/model's](../model/README.md). The **CLI** is the `claude` executable. A
+**step** is one request and the reply it gets, answered by one CLI process. A
+**frame** is one line of the CLI's stream-json output, and a **turn** (`Turn`)
+is what the frames of one step come to.
+
+## Use
 
 Compose `@yaks/claude` alongside `@yaks/harness` to declare its reply metadata,
 then choose the provider and a Claude Code model alias or full name:
@@ -25,7 +36,35 @@ provider selection remain graph rows (`@yaks/model`); `list()` advertises
 release, context window or API price is invented here. A full model name can
 also be requested and confirmed by the normal provider resolver.
 
-## One turn, one owner of tools
+`claude(options?)` is the model itself, for a host that asks it directly:
+
+```ts ignore
+// Needs the `claude` executable and a subscription sign-in.
+import { claude } from '@yaks/claude'
+
+await using model = claude()
+let reply = await model({
+  model: 'haiku',
+  items: [{ kind: 'user', text: 'Say hi' }],
+  tools: [],
+})
+```
+
+`@yaks/claude/provider` is the facet a config names, and `listing()` the names
+it advertises:
+
+```ts
+import { listing } from '@yaks/claude'
+import { providers } from '@yaks/claude/provider'
+import { claudeDoc } from '@yaks/claude/vocab'
+import { equal } from '@yaks/testing'
+
+equal(listing().map((m) => m.name), ['haiku', 'sonnet', 'opus'])
+equal(Object.keys(providers({ env: () => undefined } as never)), ['claude'])
+equal(Object.keys(claudeDoc.$defs!), ['claude'])
+```
+
+## One step, one owner of tools
 
 Each step is answered by its own CLI process in an empty temporary directory,
 which reads stream-json input and writes stream-json output. The step's explicit
@@ -46,12 +85,77 @@ successful result. `--include-partial-messages` makes the CLI send text as it is
 written, and each piece reaches the request's `onText` as it arrives; the
 completed frame tells only what no piece carried. There are no retries within
 this adapter; durable submission/acknowledgement uses the same model callbacks
-as the HTTP providers. A message the CLI ends with `error: "rate_limit"` or
-`"server_error"` (a 429 or a 5xx) is `busy` and passes, as an API's is: the
-session asks again after a backoff, and where the stream said a plan window is
-spent, defers until it resets, an hour at most. A login the CLI no longer holds
+as the HTTP providers.
+
+`input(request)` is the user message a step sends, `argv(model, effort?, web?)`
+the CLI's arguments, `opening(request, web?)` the control request that carries
+the system prompt, `items(message)` what one assistant frame says, and
+`read(request, frames)` the turn the frames come to:
+
+```ts
+import { argv, input, items, opening, read } from '@yaks/claude'
+import { equal } from '@yaks/testing'
+
+let request = {
+  model: 'haiku',
+  instructions: 'Answer briefly.',
+  items: [{ kind: 'user' as const, text: 'hello' }],
+  tools: [],
+}
+equal(argv('haiku').slice(0, 3), ['-p', '--model', 'haiku'])
+equal(JSON.parse(input(request)).type, 'user')
+equal(JSON.parse(opening(request)).request.subtype, 'initialize')
+
+let call = {
+  type: 'tool_use',
+  id: 'c1',
+  name: 'mcp__harness__graph_query',
+  input: { q: '.task' },
+}
+equal(items({ id: 'm0', content: [call] }), [
+  { kind: 'call', id: 'c1', name: 'graph_query', args: '{"q":".task"}' },
+])
+
+let said = { id: 'm1', content: [{ type: 'text', text: 'Hi' }] }
+let turn = await read(request, [
+  { type: 'system', subtype: 'init', session_id: 's-1' },
+  { type: 'stream_event', event: { type: 'message_start', message: said } },
+  { type: 'assistant', message: said },
+  {
+    type: 'stream_event',
+    event: { type: 'message_delta', usage: { output_tokens: 2 } },
+  },
+  { type: 'result', subtype: 'success' },
+])
+equal([turn.session, turn.terminal], ['s-1', true])
+equal(turn.reply?.items, [{ kind: 'assistant', text: 'Hi', id: 'm1' }])
+equal(turn.reply?.usage?.output_tokens, 2)
+```
+
+A message the CLI ends with `error: "rate_limit"` or `"server_error"` (a 429 or
+a 5xx) is `busy` and passes, as an API's is: the session asks again after a
+backoff, and where the stream said a plan window is spent, defers until it
+resets, an hour at most. A login the CLI no longer holds
 (`"authentication_failed"`) is `no_credential`. Any other error is the CLI's no
 (`claude`).
+
+## Plan limits
+
+`metered(info)`, from `@yaks/claude/limits`, is the readings in a
+`rate_limit_event`: each plan window's percentage used and when it resets.
+
+```ts
+import { metered } from '@yaks/claude/limits'
+import { equal } from '@yaks/testing'
+
+let week = { utilization: 0.25, resetsAt: 1794913200 }
+equal(metered({ unifiedWindows: { seven_day: week } }), [{
+  provider: 'claude',
+  window: 10080,
+  used: 25,
+  resets: '2026-11-17T11:00:00.000Z',
+}])
+```
 
 ## The web
 
@@ -91,11 +195,6 @@ progress ends the child process and reports a retryable `stalled` model error.
 The default is five minutes, and `provider{stall_timeout}` sets the provider's
 own limit in seconds.
 
-Through `/model/step` on this box, one-word `haiku` steps 3 s apart reached
-first text in 612–2015 ms (median 876) this way, and 858–2949 ms (median 1145)
-with a process started per step. workers/yak/README.md has the rest of an
-Operator step's time.
-
 ## When the cache goes cold
 
 The CLI chooses how long the prompt cache keeps a prefix, and a reply names no
@@ -103,14 +202,29 @@ expiry. `mark(reply, cache)` writes
 `claude{response_id, session_id, cache_expires_at}`: the expiry is the request's
 start plus the lifetime its provider row records, `provider{cache_retention}` in
 seconds ([@yaks/model](../model/README.md), "Cached-prefix expiry"). Where the
-row records none the expiry is null, which every reader takes as cold.
+row records none the expiry is null, which every reader takes as cold. A host
+reads `mark` from the provider:
 
-Measured on 2026-11-11 with Claude Code 2.1.322 signed in to a subscription, on
-`fable` and `haiku`: a 35,000-token prefix nobody else had sent was written
-once, then sent again with one more block after its own gap. After 4, 6 and 55
-minutes all of it was read from the cache; after 65 minutes none was, and it was
-written again. Every write was reported as `ephemeral_1h_input_tokens`. So the
-`claude` provider row on this box records `cache_retention: 3600`.
+```ts
+import { providers } from '@yaks/claude/provider'
+import { equal } from '@yaks/testing'
+
+let { claude } = providers({ env: () => undefined } as never)
+let reply = { id: 'm1', model: 'haiku', items: [], claudeSession: 's-1' }
+let requestedAt = Date.parse('2026-01-01T10:00:00Z')
+equal(claude.mark?.(reply, { requestedAt, retention: 3600 }), {
+  claude: {
+    response_id: 'm1',
+    session_id: 's-1',
+    cache_expires_at: '2026-01-01T11:00:00.000Z',
+  },
+})
+```
+
+Claude Code 2.1.322 signed in to a subscription keeps a prefix for an hour, on
+`fable` and `haiku`: a prefix sent again within 55 minutes is read from the
+cache, and after 65 it is written again. A `claude` provider row for such a
+sign-in records `cache_retention: 3600`.
 
 ## What is not graph-native
 
@@ -135,10 +249,10 @@ this subscription-backed path: its help explicitly disables OAuth. Images, typed
 questions and model-native inputs fail explicitly before spending.
 
 A `native` marker on harness transcripts distinguishes them from managed outside
-sessions. Spawned runs, heal's fixers, helpers and landers are native, so this
-provider answers them on the Claude subscription; the spawn adapter remains for
-an outside Claude Code agent, its built-in tools and saved threads, run only
-when a spawn names it (`claude-code`).
+sessions. A native session asking the `claude` provider is answered on the
+Claude subscription; the spawn adapter remains for an outside Claude Code agent,
+its built-in tools and saved threads, run only when a spawn names it
+(`claude-code`).
 
 Tested against Claude Code 2.1.322. Tests hand `read` the CLI's frames in
 process, never a paid Claude invocation. A live probe should use `--model haiku`
