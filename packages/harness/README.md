@@ -1,11 +1,153 @@
 # @yaks/harness
 
-An agent runner over a graph, with provider-backed machine tools and a terminal
-interface. It is a `yak` plugin: its verbs are tools the `yak` command runs, and
-its terminal app is how `yak --tui` draws a session. The runner composes
-`@yaks/session` for model execution over graph-backed task and transcript
-storage. A host lends the graph, models, files and workspace bindings; the
-runner does not assume that a session's commands run beside the graph.
+Runs an agent on this machine over a yak graph: the machine the session runner
+is lent, the machine and graph tools, and the terminal app. It is a plugin for
+`yak` ([@yaks/cli](../cli/README.md)): `yak session new` and `yak session send`
+run sessions, and `yak session tui` opens the terminal app. The harness opens no
+graph of its own. The `yak` config says which packages a graph is made of, and
+its host supplies the storage, blob stores and credential storage.
+
+## Terms
+
+Other packages define these terms:
+[entity, bundle and batch](../graph/README.md#data-model),
+[tool](../graph/README.md#tools), [call](../tools/README.md#calls-and-answers),
+[session, transcript and entry](../session/README.md#storage-model),
+[claim](../session/README.md#claims), [task](../task/README.md),
+[model and provider](../model/README.md#model-interface),
+[host](../host/README.md), [machine and workspace](../machine/README.md),
+[process](../process/README.md#stored-components),
+[effect](../effects/README.md#declare-an-effect-and-handle-it) and
+[persona](../persona/README.md).
+
+This README adds:
+
+- The **runner** is [@yaks/session](../session/README.md#running-a-transcript)'s
+  loop, which asks the model and runs the calls it makes.
+- To **lend** is to give the runner or a plugin a capability, as an option or
+  through the host: a model, tools, a workspace binding.
+- The **agent** (`Agent`) is what `agent()` and `local()` return: the runner
+  working a graph, with methods that start, send to and read sessions.
+- A **`Harness`** is a graph a `yak` config composed, as `hosted()` hands it to
+  `local()`: its graph, effects, vocabulary, vault and artifacts. "The harness"
+  is this package.
+- A **native session** is a session the runner runs, marked `native{}`, as
+  opposed to an outside CLI's session.
+- An **ask** is the entry that records one model request.
+- A session is **settled** when its current turn has finished with no calls left
+  to run, and it can take new input.
+- A **child** is a session another session started with `spawn` or `fork`; a
+  **fork** is a child that begins with its parent's transcript.
+
+## Use
+
+List `@yaks/harness` among a `yak` config's plugins, beside the packages whose
+vocabulary it uses: `@yaks/session`, `@yaks/tools`, `@yaks/context`,
+`@yaks/model` and the providers it may ask, `@yaks/blob`, `@yaks/machine`,
+`@yaks/process`, `@yaks/secrets`, `@yaks/key`, `@yaks/alias`,
+`@yaks/connections`, `@yaks/mcp-client`, `@yaks/git`, `@yaks/effects`, and the
+work (`@yaks/doc`, `@yaks/edge`, `@yaks/task`, `@yaks/project`). `PLUGINS` in
+`testing.ts` is such a list, in a config's order. Then:
+
+```sh
+yak session new 'reply with the word pong'
+yak session new 'inspect the task graph' --persona <persona>
+yak session new 'what is an entity?' --topic <topic>
+yak session tui
+yak session send <session> 'and again'
+yak session send <session> 'continue here' --provider openai --model gpt-6.2-sol
+yak session list
+yak session peek <session>
+yak task list
+yak model list
+yak auth openai
+```
+
+`session new` and `session send` write the input, wait while the transcript runs
+wherever the graph's effects are worked, and answer with the entry it settled
+on, so a command line prints the reply. `session send` can select another
+provider and model on the same session. `yak session new '…' --tui` opens the
+terminal app selected on that session. `yak session tui` opens it without
+creating a session; `yak session` still lists its subcommands. The transcript
+scrolls and word-wraps beside the Sessions and Context usage panels. Enter
+starts a session (or sends to the selected one); Shift+Enter inserts a newline.
+In NORMAL mode, `b` opens a 20-row session browser, `>` and `<` change pages,
+and Ctrl+N / Ctrl+P or Alt+Down / Alt+Up select roots on the visible page.
+Ctrl+O selects a new session, PgUp / PgDn scroll, and Ctrl+C quits. Shift+Enter
+needs a terminal supporting kitty keyboard sequences (Alt+Enter also inserts a
+newline). On a new session, NORMAL `P` chooses a persona from the graph for that
+session. `--persona` accepts a persona id or registered name; the session keeps
+that choice, and each of its asks is told the persona as it reads then.
+
+`--topic` opens the session on a topic ([@yaks/topic](../topic)): it keeps the
+topic as `session.topic`, wears the oracle persona (`ORACLE`) unless `--persona`
+names another, and each of its asks is told the topic tree compiled from it
+(what `yak topic read` prints) after the persona's text. A question the topic
+already answers is answered with no tool call.
+
+`local()` runs the harness over a graph a config composed:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { hosted, local } from '@yaks/harness/local'
+import type { Model } from '@yaks/model'
+
+// A local model for this example; replace it with a provider adapter.
+let model: Model = async (request) => ({
+  id: crypto.randomUUID(),
+  model: request.model,
+  items: [{ kind: 'assistant', text: 'pong' }],
+})
+// A config naming a graph in memory, made of the packages listed above.
+let words = ['kernel', 'id', 'secrets', 'edge', 'blob', 'doc', 'effects']
+let work = ['task', 'project', 'session', 'tools', 'model', 'openai']
+let more = [
+  'openrouter',
+  'machine',
+  'process',
+  'context',
+  'connections',
+  'mcp-client',
+]
+let plugins = [...words, ...work, ...more, 'git', 'harness']
+  .map((p) => `@yaks/${p}`)
+let host = await compose({ db: ':memory:', plugins }, ['graph'])
+let a = await local({
+  name: 'example-model',
+  h: hosted(host, () => host.close()),
+  model,
+  tools: [],
+})
+try {
+  let s = await a.start('reply with the word pong')
+  await a.idle(s)
+  for (let e of await a.transcript(s)) console.log(a.line(e))
+} finally {
+  await a.close()
+}
+```
+
+Pass the graph as `h`; closing the agent runs its `close`. Do not spread it into
+the options: `local({ ...hosted(host) })` is rejected by both the type contract
+and a runtime check.
+
+## Exports
+
+| Import                        | Main exports                                                                                                                           |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yaks/harness`               | `agent`, `lend`, `begin`, `seed`, `sessionTitle`, `titleOf`, `defaultUsing`, `usingFor`, `HARNESS`, `selectedUsing`; web platform only |
+| `@yaks/harness/local`         | `local`, `here`, `hosted`, `harnessTools`, `graphTools`                                                                                |
+| `@yaks/harness/default`       | `defaultUsing`, `usingFor`, `routing`, `pin`, `movedOn`, `HARNESS`, alone, for packages that request sessions                          |
+| `@yaks/harness/worn`          | `openedAs`, `personaOf`, `offeredTo`, `dropsFor`: what a transcript's persona gives it                                                 |
+| `@yaks/harness/skills`        | `skillItems`, `skillRead`                                                                                                              |
+| `@yaks/harness/machine`       | `machineTools`, `workspaceTools`, `machineDeclared`, `rooted`, from [@yaks/machine](../machine/README.md)                              |
+| `@yaks/harness/conversations` | `conversations`, `conversationOwner`, `conversationLines`: conversations over MCP                                                      |
+| `@yaks/harness/vocab`         | `docs`, the harness's own vocabulary                                                                                                   |
+| `@yaks/harness/tools`         | `runs(host)`, the functions behind the tools `vocab.json` declares                                                                     |
+| `@yaks/harness/effects`       | `effects`: handles `session_run`                                                                                                       |
+| `@yaks/harness/routes`        | `routes(host, options)`: model steps and whole turns answered for another host                                                         |
+| `@yaks/harness/cli`           | `commands`, `yak session tui`                                                                                                          |
+| `@yaks/harness/tui`           | `views`, a lone session or entry drawn as the terminal app, and `open`                                                                 |
 
 - `agent()` lends a graph the session runner (@yaks/session `running`), works
   the runs its commits owe, and exposes session methods. Whatever touches a
@@ -19,23 +161,123 @@ runner does not assume that a session's commands run beside the graph.
   harness: the same runner and configured workspace bindings, wherever that
   host's effects are worked.
 - `hosted()` is a graph a `yak` config composed (@yaks/cli `compose`), as the
-  runner and its tools use it. The harness opens no graph of its own: which
-  packages a graph is made of, and so what a write means, is the config's.
+  runner and its tools use it. Which packages that graph is made of, and so what
+  a write means, is the config's.
 - `harnessTools()` combines machine, delegation and graph tools.
 - `@yaks/harness/vocab` and `/tools` are its facets as a plugin (@yaks/cli
-  `compose`): its own words and the functions behind its tools. `/tui` is its
-  terminal view.
+  `compose`): its own vocabulary and the functions behind its tools. `/tui` is
+  its terminal view.
 
-The graph stores sessions, transcript entries, tasks, machine records and
-configuration. Its host chooses the graph's storage, text and binary blob
-backends, and credential storage. Frontend selection and navigation state are
-local, with draft recovery files described below. A **bundle** is one entity's
-components as a JSON object. A **batch** is a list of bundles applied in one
-transaction. The **host** composes the graph and lends capabilities to plugins.
-An **ask** is a recorded model request; a **settled** session has finished its
-current turn without more calls to execute and can accept new input.
+`agent()` needs only a graph, its effects, its vocabulary and the process
+working it. This example and the ones below use `harness()` from
+[`testing.ts`](./testing.ts), which composes a graph in memory:
 
-## Asynchronous native tools
+```ts
+import { agent } from '@yaks/harness'
+import type { Model } from '@yaks/model'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let model: Model = (request) =>
+  Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: [{ kind: 'assistant', text: 'pong' }],
+  })
+let { g, fx, vocab, me, close } = await harness()
+let a = agent({ h: { g, fx, vocab, me }, model, release: close })
+try {
+  let s = await a.start('reply with the word pong')
+  await a.idle(s)
+  let replies = (await a.transcript(s)).filter((e) => e.output)
+  equal(replies.map((e) => e.content), [{ body: 'pong' }])
+} finally {
+  await a.close()
+}
+```
+
+## Tools
+
+What a session is offered is its work's to say: a persona that contains
+registered tools, itself or through a persona it includes (@yaks/persona
+`offer`), offers exactly those tools to every session wearing it, chosen or
+common, however it was started, and to its children. The names are any the host
+can run: the runner's own (`shell`, `read`, `fork`) and the host's others
+(`task_new`, `decision_new`, `search`, `spend_show`, `session_new`). The runner
+reads them from the persona for each ask, with its text (`wear`, below), and the
+ask records them as its `sending.tools`: a tool the persona gains or loses
+reaches a session on its next ask, however long it has run. Each turn is offered
+those and nothing else, and no skill catalogue unless `skill_read` is among
+them. A persona containing no tool leaves the runner's own set, and an input
+that selected its own (`sending.tools`, as a trial's or a builder's does) keeps
+them whatever the persona contains. A tool is the `tool{name}` entity its host
+registers (`.tool.name=topic_find`), and a persona offers it by a `contains`
+edge to that entity.
+
+`harnessTools(graph)` is the machine, delegation, artifact, text and graph
+tools, and `local()` adds the skill loader to them:
+
+```ts
+import { harnessTools } from '@yaks/harness/local'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let h = await harness()
+let names = harnessTools(h.g).map((tool) => tool.name)
+for (let name of ['shell', 'spawn', 'artifact_import', 'graph_query']) {
+  equal(names.includes(name), true)
+}
+await h.close()
+```
+
+A host's own tool is one more entry in `tools`. A result longer than
+`outputLimit` reaches the model as a summary
+([Large tool results](#large-tool-results)):
+
+```ts
+import { agent } from '@yaks/harness'
+import type { Model, Request } from '@yaks/model'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let requests: Request[] = []
+let model: Model = (request) => {
+  requests.push(request)
+  return Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: requests.length == 1
+      ? [{ kind: 'call', id: 'c1', name: 'greet', args: '{"name":"Ada"}' }]
+      : [{ kind: 'assistant', text: 'done' }],
+  })
+}
+let { g, fx, vocab, me, close } = await harness()
+let greet = {
+  name: 'greet',
+  description: 'Greet a person.',
+  parameters: { type: 'object', properties: { name: { type: 'string' } } },
+  run: (args: Record<string, unknown>) => `hello ${args.name} `.repeat(200),
+}
+let a = agent({
+  h: { g, fx, vocab, me },
+  model,
+  tools: [greet],
+  outputLimit: 512,
+  release: close,
+})
+try {
+  let s = await a.start('greet Ada')
+  await a.idle(s)
+  let result = (await a.transcript(s)).find((e) => e.result)!
+  equal((result.content as { body: string }).body, 'hello Ada '.repeat(200))
+  let sent = requests[1].items.find((item) => item.kind == 'result')!
+  equal(sent.kind == 'result' && sent.output.length < 2000, true)
+} finally {
+  await a.close()
+}
+```
+
+### Asynchronous tool calls
 
 Native tool calls run as independent `session_tool` effects, not under the
 transcript's lease. The completed model response writes each `call` with a
@@ -70,13 +312,10 @@ prefix instead of inserting a final result into its middle. OpenAI receives two
 `function_call_output` items with the same call ID (progress, then final). Other
 provider routes conservatively receive the final as a labeled user notification
 after the first tool output. This preserves both outcomes without assuming every
-Responses-compatible endpoint accepts duplicate tool outputs. The configured
-Codex route was live-tested with `gpt-6.1-sol`: full-context progress/final
-works; `previous_response_id` and `store: true` are refused there. This says
-nothing about public OpenAI API continuation support. Prefix stability preserves
-cache eligibility, not a guarantee of a cache hit.
+Responses-compatible endpoint accepts duplicate tool outputs. Prefix stability
+preserves cache eligibility, not a guarantee of a cache hit.
 
-## Native steps
+### Pending results
 
 Synthetic tool progress acknowledges the provider protocol and owes one model
 turn so the model can keep working while the call runs. Once that progress is
@@ -85,29 +324,216 @@ final results also owe model requests immediately, including while another tool
 is still running. Submitted progress stays in the transcript and provider
 continuation prefix unchanged.
 
-When a native session settles with an open claim, the harness gives it one
-recovery input per claim. The session can finish the task, record what remains
-and release its claim, or record what the task is waiting on. If the claim is
-still open when the session settles again, the harness records its latest reply
-on the task, releases the claim, and reports the fallback to the tracker.
-Blocked work, dependencies, pending child or tool results, answered comment
-sessions, and work owned by Heal keep their existing paths.
+### Large tool results
 
-The `harness-steps` benchmark measures native step CPU time with an instantly
-answered scripted model over an isolated graph. It compares that work with the
-committed `steps.baseline.json` reference and the slack its noise measured. Live
-dispatch wall time also includes other sessions' event-loop work and storage
-waits, even after subtracting time waiting for a CPU. It cannot be compared with
-this isolated CPU reference, so live timings do not file bugs. Deterministic
-read-cost tests in `@yaks/session` check that long transcripts do not amplify a
-step's reads.
+The harness supplies `result_query` for jq inspection and `graph_value_read` and
+`graph_value_search` from `@yaks/blob`, including with custom tool sets. Tool
+results over 16,384 UTF-8 bytes are replaced in model requests by a summary with
+an id, size, shape and preview. The full result remains in the transcript and
+blob-backed storage. This applies equally to shell output, graph tools and
+third-party MCP tools. Programs and connector clients receive complete answers.
+User messages and instruction snapshots are unchanged. Set `outputLimit` on
+`agent()` or `local()` to change the threshold. `result_query` also reads a
+result line by its own id, the way a session reads again a result it dropped
+(@yaks/session `drop`); `expand` reads back what one of its summaries stands in
+for (@yaks/session `summarize`).
 
-```sh
-deno task bench harness-steps
-deno task bench:check harness-steps
+Read accepts `entity`, `component`, `property`, `start`, `count`, and optional
+`revision`. Search accepts the same address with a literal `query` and bounded
+`limit`. These tools inspect any authorized text property, including `doc.body`,
+not only tool results. They don't open files or grant access through a raw hash.
+See [`@yaks/blob`](../blob/README.md#bounded-text-inspection-for-tools) for
+range units and [`@yaks/context`](../context/README.md#large-tool-results) for
+policy limits.
+
+### Machine tools
+
+./machine.ts declares the machine tools once: `shell`, `wait`, `stop`, `read`
+and `write`, over a [Machine](../machine/README.md#machines) the host lends
+(`@yaks/machine`, runtime neutral). The
+[process provider](../process/README.md#workspace-execution) lends
+directory-separated sandboxes or explicitly attached local machines; the
+yaks.app Worker lends its sandbox container.
+
+`shell` runs `bash -c`, starting each command in the session's home command
+directory. To work in a subdirectory within a command, use `cd sub && …` in its
+`command`; the next shell call starts in the home command directory again. If
+the command outlives the call's timeout, it keeps running and the answer names
+its process id; `wait` looks for its exit and answers recent output, and `stop`
+sends SIGTERM and then SIGKILL if necessary. On a local machine, a command runs
+with the host environment, including `PATH` and `HOME`, and is a process entity
+written before the program starts; `wait` and `stop` read its persisted exit, so
+they also work for processes that `watch()` adopted after a restart. `read` and
+`write` take a path from the session's directory unless it is rooted.
+
+### File import, attachment and viewing
+
+The default tools include:
+
+- `artifact_import({path})`: exports a file (up to 20 MiB) from the calling
+  session's machine into artifact storage. Relative paths use its command
+  directory; the provider supplies binary bytes within its export root. Later
+  changes to the source file do not change the stored snapshot. Importing does
+  not attach the file or expose its contents to the model.
+- `artifact_attach({artifact})`: attaches an existing artifact to the current
+  tool-call entry for the user. Images can use the configured terminal renderer;
+  other formats retain a reference label. This does not enable model vision.
+- `image_view({artifact})`: explicitly supplies a registered PNG, JPEG, or WebP
+  to the model following the inspection result. This requires a vision-capable
+  provider/model. There is no automatic retry with the image removed.
+
+The tools use the same artifact backend as generated images. Image bytes are
+verified against the registered hash and size. The graph stores the reference,
+audience, and inspected revision, not base64. The OpenAI adapter adds an
+`input_image` user message after the tool results. Only the outgoing provider
+request contains a data URL. The original tool call/result pair remains intact.
+
+A replay, including inherited fork history, includes explicitly viewed images
+again; continuation requests include only inspection results in their new
+window. User-only attachments never become model image inputs. Changing an
+artifact reference after inspection fails the revision check instead of sending
+new bytes under the previously approved revision. Requests are limited to 20 MiB
+of inspected images. These tools currently inspect signatures rather than fully
+decoding images; animated GIF, SVG, remote URL import, and video are
+unsupported. Unknown imported files receive `application/octet-stream`.
+
+### Generated images
+
+`@yaks/openai`'s `openai` provider offers image generation on every Responses
+request, for any model name and a custom endpoint too; its `codex` subscription
+provider offers none. The server decides support; there is no model allowlist or
+startup capability probe.
+
+Set `HARNESS_IMAGES=0`, or give the `@yaks/openai` plugin `images: false`, to
+disable it. `HARNESS_IMAGES=1` asks for the default. The plugin option takes
+precedence over the environment.
+
+An unsupported tool can cause the entire request to be rejected. The adapter
+preserves the provider error instead of silently retrying without the tool.
+Current provider errors do not reliably distinguish unsupported image tools from
+other invalid requests, so there is no negative capability cache or speculative
+fallback. Disable images explicitly if your endpoint rejects them.
+
+Generated media are `@yaks/blob` artifacts: each is an entity named by its
+bytes' SHA-256, and the bytes are kept in the graph's byte store
+(`h.artifacts`), shared with the graph's `/blob` route. By default this is the
+`images` directory beside the database (`~/.yak/images`), or memory for an
+in-memory graph. The `@yaks/blob` plugin's `store` option chooses another
+backend for both. Keep a file store with database backups.
+
+OpenRouter audio and image models use the same store. Set their model entity's
+`modalities` to the outputs they produce; the local provider passes that to
+OpenRouter and registers the returned artifact in the graph.
+
+The `images` option also configures the tool and the largest image kept:
+
+```json
+{
+  "use": "@yaks/openai",
+  "with": {
+    "images": { "tool": { "output_format": "png" }, "maxBytes": 33554432 }
+  }
+}
 ```
 
-## Skills
+Images are persisted before their graph references, with content-derived
+artifact IDs and attachment entries associated with the original ask and
+session. The transcript shows an artifact label rather than base64. Generated
+images are replayed as textual artifact references unless explicitly inspected
+with `image_view`. See
+[inline generated images](#inline-generated-images-experimental) and
+[`image_view`](#file-import-attachment-and-viewing). Automatic blob cleanup and
+an image-editing tool are not implemented.
+
+For example, with `OPENAI_API_KEY` configured:
+
+```sh
+yak session new --model gpt-4.1 'Generate an image of a small garden'
+```
+
+This is a paid provider operation. Enabling images generates none: the model
+decides whether to invoke the tool.
+
+### Web search
+
+`@yaks/openai` offers OpenAI's hosted web search by default, so a supported
+model can search, open pages and find text within them. Disable it with
+`HARNESS_WEB=0` or the plugin option `web: false`, which takes precedence. Final
+response citations appear as source links. This is provider-hosted browsing, not
+a filesystem or network fetch function; provider compatibility errors remain
+visible.
+
+## Instructions and personas
+
+`instructions` is what every system prompt carries, `instruct` appends more to
+one transcript, and each input reaches the model under its
+[sender and time](#sender-and-time-of-an-input):
+
+```ts
+import { agent } from '@yaks/harness'
+import type { Model, Request } from '@yaks/model'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let last: Request | undefined
+let model: Model = (request) => {
+  last = request
+  return Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: [{ kind: 'assistant', text: 'ok' }],
+  })
+}
+let { g, fx, vocab, me, close } = await harness()
+let a = agent({
+  h: { g, fx, vocab, me },
+  model,
+  instructions: 'Be brief.',
+  release: close,
+})
+try {
+  let s = await a.start('hello')
+  await a.idle(s)
+  equal(last!.instructions?.includes('Be brief.'), true)
+  let input = last!.items.find((item) => item.kind == 'user')!
+  equal(
+    input.kind == 'user' &&
+      /^From an unknown sender:\n\[Sent .*\]\nhello$/.test(input.text),
+    true,
+  )
+  await a.instruct(s, 'Answer in French.')
+  await a.idle(s)
+  equal(JSON.stringify(last!.items).includes('Answer in French.'), true)
+} finally {
+  await a.close()
+}
+```
+
+A persona that contains a registered tool offers it:
+
+```ts
+import { link } from '@yaks/edge'
+import { offeredTo } from '@yaks/harness/worn'
+import { equal } from '@yaks/testing'
+import { toolEid } from '@yaks/tools/result'
+import { harness } from './testing.ts'
+
+let h = await harness()
+let persona = crypto.randomUUID(), session = crypto.randomUUID()
+await h.g.apply([
+  { entity: { eid: persona }, persona: {}, doc: { title: 'Librarian' } },
+  {
+    entity: { eid: toolEid('search') },
+    tool: { name: 'search', description: 'Search the graph.' },
+  },
+  link(persona, 'contains', toolEid('search')),
+  { entity: { eid: session }, session: { persona } },
+])
+equal(await offeredTo(h.g, session), ['search'])
+await h.close()
+```
+
+### Skills
 
 A native session receives skill titles and descriptions before each model ask,
 only when its exact tool offer includes `skill_read`. A session working in a
@@ -121,91 +547,324 @@ accepts `{skill: '<title>'}` and returns the exact instructions plus the
 supporting-file base path through the attributed graph runner. It does not
 execute scripts or start a fork from metadata.
 
+```ts
+import { skillItems } from '@yaks/harness/skills'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let h = await harness()
+let session = crypto.randomUUID()
+await h.g.apply([
+  { entity: { eid: session }, session: {} },
+  {
+    entity: { eid: crypto.randomUUID() },
+    skill: {},
+    doc: { title: 'checking', body: 'Check observable behavior' },
+    content: { body: 'Run it and read the result.' },
+  },
+])
+let offered = (name: string) => skillItems(h.g, { session, tools: [{ name }] })
+equal(JSON.stringify(await offered('skill_read')).includes('checking'), true)
+equal(await offered('shell'), [])
+await h.close()
+```
+
 Catalogue and instructions come from graph skills through @yaks/persona. Reading
 skills never provisions a machine or scans a checkout. Graph edits appear on the
-next request; repository files are synchronized separately by the persona skill
-mirror (`{skills: true}`). Supporting-file paths are repository-relative.
-User-only skills are not model-discovered or loaded.
+next request; repository files are synchronized separately by
+[@yaks/persona](../persona/README.md#repository-skills)'s skill mirror
+(`{skills: true}`). Supporting-file paths are repository-relative. User-only
+skills are not model-discovered or loaded.
 
 Explicit tool registries and transcript allowlists remain exact: they do not
 gain a loader implicitly. Source-bound images remain beside their transcript
 entries; dynamic catalogue items are separate and count toward compaction
 budgets.
 
-## Exports
+### Instruction files and prompt history
 
-| Import                  | Main exports                                                                                                                                  |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@yaks/harness`         | `agent`, `seed`, `sessionTitle`, `titleOf`, and their types; web platform only                                                                |
-| `@yaks/harness/default` | `defaultUsing(graph)`, `usingFor(graph, work)`, `routing(graph)`, `pin(graph, name)` and `HARNESS`, alone, for packages that request sessions |
-| `@yaks/harness/local`   | `local`, `hosted`, `harnessTools`, `graphTools`, and their types                                                                              |
-| `@yaks/harness/tui`     | `views`: a lone session or entry, drawn as the terminal app                                                                                   |
-| `@yaks/harness/vocab`   | `docs`, the harness's own words                                                                                                               |
-| `@yaks/harness/tools`   | `runs(host)`, the functions behind the tools `vocab.json` declares                                                                            |
-| `@yaks/harness/cli`     | `commands`, the session terminal control                                                                                                      |
-| `@yaks/harness/routes`  | `routes(host, options)`: `POST /model/step`, answered from this machine's providers                                                           |
+`prompt{scope,source,revision}` on an entry explicitly marks its `content.body`
+as instructions for model requests. Ordinary file reads and tool results never
+gain instruction status. `agent.instruct(session, text, source)` appends local
+instructions; it is an explicit wake-producing operation, not a passive notice.
+OpenAI receives ordered developer messages, including instructions added during
+the conversation.
 
-## Use
+Root sessions record the persona they wear through `@yaks/persona`, along with
+any prompt snapshots their caller supplies: the instruction files of the machine
+their home names. The persona's text and the topic's tree are never among those
+snapshots, since every ask is told both afresh (`wear`, below), and a file that
+is exactly the worn persona's projection is left out with them (@yaks/persona
+`unsaid`). A session another plugin writes as data, wearing a persona and
+holding no instructions (browse's chat on a persona writes
+`session{operator, persona}`, `native{}` and its first entry; on a topic,
+`session{operator, persona, topic}`), opens with nothing admitted, on no machine
+unless its home names a workspace, whose instruction files the runner then
+admits before its first turn (./effects.ts). Starting one does not read the CLI
+host's instruction files. Reading a machine file through a tool does not make it
+instructions: the caller must explicitly admit it through the prompt channel.
+Existing `opts.instructions` and `sending.instructions` remain the base
+instruction channel; delegated `instructions` append local guidance rather than
+replacing that base.
 
-List `@yaks/harness` among a `yak` config's plugins, beside the packages whose
-words it runs over: `@yaks/session`, `@yaks/tools`, `@yaks/context`,
-`@yaks/model` and the providers it may ask, `@yaks/blob`, `@yaks/machine`,
-`@yaks/process`, `@yaks/secrets`, `@yaks/key`, `@yaks/alias`,
-`@yaks/connections`, `@yaks/mcp-client`, `@yaks/git`, `@yaks/effects`, and the
-work (`@yaks/doc`, `@yaks/edge`, `@yaks/task`, `@yaks/project`). `PLUGINS` in
-`testing.ts` is such a list, in a config's order. Then:
+A host whose transcripts run for weeks lends `wear` instead of opening them with
+a snapshot, as `local()` does (./local.ts `here`) and the yaks.app Operator
+does: every ask's system prompt is the persona the transcript wears
+(`session.persona`, or that of the session that started it, so a child wears its
+parent's), said by @yaks/persona `voice`, and then whatever `opts.instructions`
+adds. One that is the common persona of the session's project or checkout is
+said with each common persona above it, as @yaks/persona `wearing` resolves it.
+`wear.topic` says the tree of the topic the transcript is opened on
+(`session.topic`, @yaks/topic `compile`) after the persona; `local()` sets it,
+and the Operator compiles its own. `wear.tools` offers each ask exactly the
+tools that persona contains (./worn.ts `offeredTo`); `local()` sets it, and the
+Operator is lent its tools by its Worker. A transcript that wears nothing keeps
+the instructions its first line chose (a builder's contract). All of it is read
+again for an ask once the prefix the transcript's last ask cached has expired at
+the provider, so an edit to the persona, or to the base it is worn on
+(`persona.base`), reaches the transcript on its first turn after a pause, never
+rewriting a prefix still in the cache (@yaks/session `cachedInstructions`).
+`opts.opens` is what every system prompt the agent composes opens with, ahead of
+the persona; `local()` opens each with the kinds index of its vocabulary
+(@yaks/vocab `kindsIndex`), as an MCP connection's instructions carry it.
+Instructions a transcript inherited are sent as they were.
+`sending.instructions` records the text each ask was sent. `wear.bases` is where
+those bases are kept when this graph does not keep them; the yaks.app Operator
+wears each space's persona on the platform's, which the directory keeps.
 
-```sh
-yak session new 'reply with the word pong'
-yak session new 'inspect the task graph' --persona N-15
-yak session new 'what is an entity?' --topic Q-9
-yak session tui
-yak session send <session> 'and again'
-yak session send <session> 'continue here' --provider openai --model gpt-6.2-sol
-yak session list
-yak session peek <session>
-yak task list
-yak model list
-yak auth openai
+Fresh children copy shared prompt snapshots from their parent, and are told the
+persona and topic of the session that started them. Forks copy no files: their
+exact inherited prefix is followed by a local fork-execution note, optional
+child guidance, and the assignment. Fresh children intentionally inherit the
+parent's file snapshots even when assigned a different home; loading instruction
+files from the new directory requires an explicit action. A renamed/deleted
+source doesn't alter history. There are no UI controls for choosing instruction
+files or prompt supersession. Prompt entries have a query-matched transcript
+renderer that shows one clipped line with sequence, scope, and source name.
+Instruction text remains stored and is sent to the provider unchanged; compact
+display does not remove it from context. Fork notes are guidance, not a
+prohibition on useful delegation. Provider cache hits are not guaranteed.
+
+The CLI and terminal frontend do not add a built-in agent description or style
+instruction. Callers can supply explicit `instructions` and recorded prompt
+snapshots through `@yaks/context`. Existing sessions retain their recorded
+request history; no filesystem reload rewrites it.
+
+### Prompt history limits
+
+`prompt.revision` is the file content SHA-256, not an identity for a full model
+request. Ordered snapshots, the fork boundary and recorded base instructions
+preserve instruction history. There is no aggregate request-prefix identity,
+cache-retention registry, automatic prompt refresh or supersession. Provider
+cached-token counts do not guarantee that a particular prefix remains cached.
+
+### Sender and time of an input
+
+The runner sends each timed input as `From <sender>:`, then
+`[Sent <UTC time>; previous reply ended <UTC time>]`, then its unchanged prose,
+one to a line, so a session knows who it is talking to. The sender comes from
+the input's `created{by, via}`: the session it came through when that is another
+session (`S-12 wearing <persona title> (N-8)`), else its writer, by title and id
+(`Ada (U-1)`). A transcript's own inputs come through itself, so they are named
+by their writer. A writer the graph does not hold is `actor <eid>`, and an input
+with no writer is from `an unknown sender`. An input given before the reply to
+the one ahead of it says `before the message ahead of it was answered`. The
+second time is the completion of the model reply to an earlier input, not its
+streaming start: a sent time before that end means the person may not have read
+the reply yet. The runner follows `output.source` → `ask.through`, so an input
+sent during a reply has the same comparison whether its entry precedes or
+follows the streamed output entry. Each input carries its own comparison,
+including in a fork or a bounded/anchored request.
+
+Times come from the input's `created.at` and the completed ask's `updated.at`;
+no clock is guessed for imported history. The first input says `none` for its
+previous reply, a reply without a known completion says `unknown`, and an input
+without a sent time keeps its original prose. Passive notices are not stamped as
+a person's messages. Stored content and UI transcript text stay unchanged.
+
+## Child sessions
+
+The default tool table includes `fork`, `spawn`, `wait`, and `stop`:
+
+- `fork({prompt, instructions?, model?, effort?})` continues the caller's
+  transcript prefix **before the current tool turn**, then adds the prompt.
+  Unanswered calls are not inherited. It returns a concurrent child session id.
+  A fork is offered `spawn` for fresh children.
+- `spawn({prompt, instructions?, model?, effort?})` returns a fresh child
+  session id. It inherits the serving configuration, not the transcript. `model`
+  accepts a model name or an existing model entity id; the inherited provider
+  stays while it serves that model, and otherwise the provider that serves it
+  answers. A name no model has yet becomes a model the inherited provider serves
+  under that name.
+- `spawn({task, instructions?, model?, effort?})` instead accepts a task eid or
+  `T-<number>`. The child's first input records its title and body when
+  submitted; its claim commits with the child, so the task is wip as soon as it
+  is created. Choose exactly one of `prompt` and `task`. Independent subtasks
+  can run in parallel; tree ordering is through `requires`/`contains`, not
+  priority.
+- `wait({children: [id, ...], timeout?: milliseconds})` waits on direct children
+  and returns their statuses and output. The default timeout is 60 seconds;
+  timing out leaves the children running.
+- `wait({tasks: [id, ...], timeout?: milliseconds})` returns each task's
+  `{task, status, done}`. Shared @yaks/task `done()` requires a settled task
+  (completed or cancelled) with no unfinished tasks directly referenced by
+  `requires` or `contains` edges. Timeout returns the current state without
+  cancelling work.
+- `wait({process, timeout?})` still waits on a shell process. The tool table
+  exposes one merged `wait`: choose exactly one of process, children, or tasks.
+- `stop({session})` stops a session, by its `S-` number or eid, and every child
+  under it: the step in flight is withdrawn and no other starts until new input
+  arrives. A command it left running is a process of its own, stopped with
+  `stop({process})`. The receipt of a child its parent stopped starts no turn.
+
+A host that sets `forkLatest: true` in `sessionTools` offers
+`fork({title?, ask?})`. It inherits the prefix through the request that called
+the tool and starts with a single harness instruction. yaks.app's Operator uses
+this form when delegating the work the person just asked for.
+
+A child carries `spawned{parent, call}`; a fork additionally has `fork{from}`.
+`a.children(session)` reads that structure. When a child settles, the run that
+ended it writes a completion receipt into the parent: a result if the
+originating call is still open, otherwise an input carrying the parent's
+`using`, which asks for another parent turn. Failed/stopped children also report
+their terminal outcome. A stopped parent is not revived. When its claimed task
+is done, a child with no active work delivers `task T-<number> <status>` plus
+its final message, with the idempotent receipt id
+`delivery:<child>:task:<task>:<status>`. A child settling before the task is
+done still reports its outcome, using a receipt id derived from its final entry.
+`resume()` reconciles missed receipts without repeating ones already received.
+Fork/spawn calls themselves are idempotent by call id.
+
+`taskEntry` starts a child on a new task, and `children` reads the tree:
+
+```ts
+import { agent } from '@yaks/harness'
+import type { Model } from '@yaks/model'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let model: Model = (request) =>
+  Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: [{ kind: 'assistant', text: 'ok' }],
+  })
+let { g, fx, vocab, me, close } = await harness()
+let a = agent({
+  h: { g, fx, vocab, me },
+  model,
+  release: close,
+  // The child leaves its task open, which is reported.
+  report: () => {},
+})
+try {
+  let parent = await a.start('plan the release')
+  await a.idle(parent)
+  let { task, child } = await a.taskEntry(parent, 'Write the changelog')
+  await a.idle(child)
+  await a.idle(parent)
+  equal((await a.children(parent)).map((b) => b.entity.eid), [child])
+  let [row] = await g.get([task], ['doc'])
+  equal((row.doc as { title: string }).title, 'Write the changelog')
+} finally {
+  await a.close()
+}
 ```
 
-`session new` and `session send` write the input, wait while the transcript runs
-wherever the graph's effects are worked, and answer with the entry it settled
-on, so a command line prints the reply. `session send` can select another
-provider and model on the same session. `yak session new '…' --tui` opens the
-terminal app selected on that session. `yak session tui` opens it without
-creating a session; `yak session` still lists its subcommands. The transcript
-scrolls and word-wraps beside the Sessions and Context usage panels. Enter
-starts a session (or sends to the selected one); Shift+Enter inserts a newline.
-In NORMAL mode, `b` opens a 20-row session browser, `>` and `<` change pages,
-and Ctrl+N / Ctrl+P or Alt+Down / Alt+Up select roots on the visible page.
-Ctrl+O selects a new session, PgUp / PgDn scroll, and Ctrl+C quits. Shift+Enter
-needs a terminal supporting kitty keyboard sequences (Alt+Enter also inserts a
-newline). On a new session, NORMAL `P` chooses a persona from the graph for that
-session. `--persona` accepts a persona id or registered name; the session keeps
-that choice, and each of its asks is told the persona as it reads then.
+`local({maxChildren: 32, maxSessions: 64})` sets the defaults explicitly. Child
+submissions return an ID and a persisted `dispatch.state=queued` record;
+`session.status=queued` distinguishes waiting children from active or settled
+ones. At most `maxChildren` children are `active` at once across all parents (32
+by default); the bound is kept in the graph, so it holds across every process
+running the graph's effects. FIFO submission order is durable; a nested wait
+queues again for a place before returning. Root sessions do not consume child
+places; `maxSessions` remains a limit checked when starting a root session. A
+waiting delegated parent gives up its place (`dispatch.state:
+waiting`), so
+capacity one supports nested delegation. Child preparation records its machine
+home; provisioning waits for its first machine call. Preparation failures and
+queued cancellation terminate with a completion message. A worker coming up
+sweeps up what a restart left owed; spawn replay preserves ID and fork boundary.
+`await a.close()` stops admission, lets the step in flight finish, leaves the
+pool and closes the harness database; it does not empty the persisted queue or
+complete assigned tasks. Independent supervised processes are untouched. A
+transcript is run under a lease named for it, renewed while it runs: one process
+runs it at a time. A holder known to be over (its pid gone, or its `exit`
+written, as a backend Worker ended where it stood writes its own) is passed at
+once; one nobody can tell is over holds it up until the take runs out (`hold`).
+The lease is not a security boundary against arbitrary graph writes. Provider
+limits still constrain model throughput.
 
-`--topic` opens the session on a topic ([@yaks/topic](../topic)): it keeps the
-topic as `session.topic`, wears the oracle persona (`ORACLE`) unless `--persona`
-names another, and each of its asks is told the topic tree compiled from it
-(what `yak topic read` prints) after the persona's text. A question the topic
-already answers is answered with no tool call.
+The local harness loads [automatic context management](../session/README.md). A
+cold request leaves out tool responses and child reports the session has already
+answered, and a long settled turn can prepare a checkpoint in the background.
+The default table includes `drop`, `summarize`, and `expand`.
 
-What a session is offered is its work's to say: a persona that contains
-registered tools, itself or through a persona it includes (@yaks/persona
-`offer`), offers exactly those tools to every session wearing it, chosen or
-common, from whatever door opened it, and to the helpers and forks it starts.
-The names are any the host can run: the runner's own (`shell`, `read`, `fork`)
-and the host's others (`task_new`, `decision_new`, `search`, `spend_show`,
-`session_new`). The runner reads them from the persona for each ask, with its
-text (`wear`, below), and the ask records them as its `sending.tools`: a tool
-the persona gains or loses reaches a session on its next ask, however long it
-has run. Each turn is offered those and nothing else, and no skill catalogue
-unless `skill_read` is among them. A persona containing no tool leaves the
-runner's own set, and a line that selected its own (`sending.tools` on an input,
-as a trial's or a builder's does) keeps them whatever the persona contains. A
-tool is the `tool{name}` row its host registers (`.tool.name=topic_find`), and a
-persona offers it by a `contains` edge to that row.
+`tools` replaces the default table when supplied. `sessionTools(graph, limits)`
+from `@yaks/session` is the standalone delegation table (its scheduling queries
+use the registered `session.status` derived property).
+
+### Unfinished claims
+
+When a native session settles with an open claim, the harness gives it one
+recovery input per claim. The session can finish the task, record what remains
+and release its claim, or record what the task is waiting on. If the claim is
+still open when the session settles again, the harness records its latest reply
+on the task, releases the claim, and reports the fallback to the tracker.
+Blocked work, dependencies, pending child or tool results, answered comment
+sessions, and work owned by Heal are left to those paths.
+
+## Session workspaces
+
+A session carries `home{workspace, cwd}`, a default target for file-and-command
+tools, not the session's location or permissions. `machine{address}` records an
+actual computer; directories and sandboxes are separate workspace records.
+
+A graph-only opening needs no workspace and does not borrow the server's current
+directory or filesystem. The local `yak session new` command defaults to the
+checkout where it was started, retaining a nested command directory separately
+from the checkout root. With no workspace selected, the first file or command
+call records an intention through the configured default sandbox binding; no
+adapter means a refusal. `--workspace <workspace-id>` names a file-and-command
+target; `--cwd` selects its command directory. `--work <task-or-project>` admits
+that work's common graph persona and files the session under its project;
+`--persona` chooses a persona explicitly. The session records the persona it
+wears as `session.persona`: the one chosen, else its work's, else the one its
+checkout carries, else the persona of the session that started it (a Claude Code
+subagent's run of `yak session new` wears its parent's). One wearing none
+records that session's actor as `session.actor`, so what it writes names an
+actor (@yaks/session `actorOf`). A missing instruction projection without graph
+context refuses opening. See [Session workspaces](#session-workspaces).
+
+The local `yak session new` command selects the checkout containing its launch
+directory by default. Its `workspace.root` is the checkout root and `home.cwd`
+is the launch directory. An explicit `--workspace` wins over that default.
+Remote graph-only openings do not select the server directory.
+
+A selected workspace admits its instruction files at opening. With no checkout
+or explicit workspace selected, the first file or command call of a session
+holding a task gets a worktree of its own, cut as a spawned run's is from the
+checkout @yaks/spawn's config names (`cwd`, under `worktrees`); a session
+started on a comment works in one. Any other session's first such call requests
+a sandbox intention using the host's configured default adapter. Provisioning is
+the sandbox effect's work, not a local directory provider. Missing configuration
+refuses rather than borrowing the host's disk. A pending sandbox has no files to
+admit.
+
+Prompt children and forks share the parent's workspace unless given `workspace`
+or a separate `sandbox: {provider?, from?, image?}` request. Task children
+request a separate sandbox by default. An explicit `workspace` selects existing
+files; `from` is provenance for initial sandbox creation, not a backup of later
+edits.
+
+Changing `home.workspace` neither moves files nor stops commands. Each process
+keeps its original launch workspace for recovery. Stopping a session or
+finishing a task does not dispose its workspace. Sandbox disposal is explicit.
+
+See [workspace tools](../machine/README.md#workspace-tools-and-session-defaults)
+and [sandbox lifecycle](../sandbox/README.md).
+
+## Models and providers
 
 The harness names no provider. A provider is a plugin that exports `./provider`
 (@yaks/model `ProviderFacet`): `@yaks/openai`, `@yaks/openrouter`,
@@ -213,18 +872,227 @@ The harness names no provider. A provider is a plugin that exports `./provider`
 ones its config lists (./providers.ts). Listed, `@yaks/claude` serves
 `--provider claude --model haiku|sonnet|opus`: a signed-in `claude -p` supplies
 one model turn while this harness alone executes tools and records
-calls/results. See `packages/claude/README.md` for the CLI/graph boundary. New
-native transcripts carry `native`; outside managed Claude sessions remain on
-`@yaks/spawn`. HTTP fixer requests (for example `openai`) are marked `native`
-before their first turn. The host cuts their own worktree from the configured
+calls/results. See `packages/claude/README.md` for the CLI/graph boundary. A
+[native session](#terms) is run here; an outside CLI session is
+[@yaks/spawn](../spawn/README.md)'s. A fixer request the runner takes is marked
+`native{}` before its first turn. Unless that fixer is
+[exposed](#exposed-sessions), the host cuts it a worktree from the configured
 spawn `cwd` under `worktrees`, attaches it through its workspace binding, and
-admits its instruction files and repository persona. Existing managed fixers
-keep their original runner; changing heal config does not migrate or stop them.
+admits its instruction files and repository persona. A fixer already running as
+an outside CLI keeps that runner when heal's config changes.
 
-### Sessions outside words start
+### Tiers and the default model
+
+A **tier** (`model.grade`: `small`, `mid`, `strong` or `frontier`) names a
+strength of model, for a request that names no model.
+
+A native session can request a tier with `--tier small|mid|strong|frontier`. Use
+`--kind design` for design, planning, strategy, UI, or prose for a person.
+Design defaults to frontier, and code defaults to strong. With neither a tier
+nor a kind, the request uses the project's configuration or the
+`using{grade, work}` on `package{name: "@yaks/harness"}`.
+
+The runner picks a model in that tier from the Claude and Codex subscriptions
+using their recent plan readings. Automatic requests require verified room under
+weekly pace and disabled overage. The request records its tier and each ask
+records the selected model and account. If no subscription qualifies, a turn the
+runner takes waits, unasked, and looks again each minute until one does; a turn
+taken outside the runner reports `subscription_capacity`. Design uses Claude,
+with Opus available when the Fable allowance is spent and the account still
+qualifies.
+
+An explicit `--model` can be paired with `--provider`. A model named alone is
+asked wherever it is served. Graph profiles that configure a named model or
+`routes` offerings can still use those settings, and those sessions retain their
+configured failover. Grok Build and Google Antigravity can be configured as
+named providers on a local effects host. See
+[@yaks/model-cli](../model-cli/README.md).
+
+A request by tier compacts with the selected subscription. The `agent()` option
+`compact: false` leaves a session's context to its own `drop` and `summarize`.
+
+`yak model pin <model>` pins the default to one of the models it routes,
+whatever the plans read, and `yak model pin --clear` resumes routing; alone,
+`yak model pin` says what the default is now and which models it routes
+(`model_pin` through MCP). A pin is the mark `routes{pinned}` on that model's
+`routes` edge, which the router reads with the rest, and a pinned session's
+first input says so (`using.why`: "<model> is pinned"). Only a routed model can
+be pinned. Offerings that weigh alike keep the order of their edges (`edge.ord`,
+then the earliest routed). A pin moves everything that asks the default,
+@yaks/heal's fixers among them. A session that names its model, or has already
+started, keeps its own.
+
+```ts
+import { link } from '@yaks/edge'
+import { identityEid } from '@yaks/graph'
+import { seed } from '@yaks/harness'
+import { defaultUsing, HARNESS, pin } from '@yaks/harness/default'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let h = await harness()
+let provider = identityEid('provider', ['claude'])
+let model = identityEid('model', ['opus'])
+let offering = link(provider, 'serves', model).entity.eid
+await h.g.apply([
+  ...seed({ provider: 'claude', model: 'opus' }),
+  link(HARNESS, 'routes', offering),
+], { trusted: true })
+await pin(h.g, 'opus')
+equal(await defaultUsing(h.g), { provider, model, why: 'opus is pinned' })
+await h.close()
+```
+
+### Scheduled subscription routing
+
+A scheduled workflow asks for a tier on its native input with
+`using{grade, work, effort}`. The harness chooses the newest model in that tier
+from the subscription with the most room under its weekly pace. `provider{work}`
+limits which plans take each kind of work. Frontier design uses Fable and can
+use strong Claude when its Fable cap is exhausted.
+
+The harness checks every ask against recent readings for the selected account
+and requires known paid overage to be disabled. A turn with no eligible
+subscription waits for one before model submission, as the same step, so a
+helper or lander started while every plan is spent starts once one has room;
+outside the runner it ends with `refusal{code: "subscription_capacity"}`. A
+provider quota refusal ends the turn. These turns use neither the interactive
+default nor a separate compaction model.
+
+A session started on a person's comment (@yaks/session
+[A comment starts a session](../session/README.md#a-comment-starts-a-session))
+asks what the task's project says its work runs on (`usingFor`): the offering
+the project routes, else the `using{provider, model}` on the project, and the
+default where the project says neither. A project whose `using` names the
+`claude` provider has such a session answered by the signed-in `claude -p`
+(@yaks/claude), on its owner's subscription.
+
+### Provider sign-in
+
+Each provider signs in its own way (OpenAI: `$OPENAI_API_KEY` or the OpenAI
+connection), over the sign-ins this machine lends it. `yak auth` belongs to
+[@yaks/connections](../connections). It lists integrations; pass a name or title
+to sign in. It prints an authorization link and reads the complete return URL
+with terminal echo disabled. The return URL is never a command argument or
+transcript entry. `yak model list --provider <name>` lists the names a
+configured provider offers, the default model's provider when none is named.
+
+### Anthropic
+
+`anthropic` is Claude through the Messages API
+([@yaks/anthropic](../anthropic)), on a key the person pastes with
+`yak auth anthropic`; the key is a connection like OpenRouter's, in the vault.
+Name a model as data, provider and model entities with a `serves` edge as below
+(`claude-sonnet-5-6`, `claude-opus-5-6`), or
+`spawn({prompt, model: 'claude-opus-5-6'})` from a session already on Anthropic.
+Without a connection a request is refused with "Anthropic is not connected".
+
+### OpenRouter
+
+OpenAI remains the default. OpenRouter is a separate provider, selected through
+ordinary graph model configuration, with its own credentials. Add configuration
+(the `$` names create entities in this write):
+
+```json
+[
+  { "entity": { "eid": "$router" }, "provider": { "name": "openrouter" } },
+  { "entity": { "eid": "$model" }, "model": { "name": "claude-sonnet-4" } },
+  {
+    "entity": { "eid": "$offer" },
+    "edge": { "from": "$router", "to": "$model" },
+    "serves": { "name": "anthropic/claude-sonnet-4" }
+  }
+]
+```
+
+A provider and a model are each their name: the ids are derived from it, so
+writing this twice writes it once. The `serves` edge is the provider's offering
+of the model, and its `name` is what OpenRouter calls the model — what every
+request it serves asks for.
+
+Choose a model identifier available to your OpenRouter account. Then press
+**Esc, A**, select **OpenRouter**, open the authorization URL, and paste the
+full return URL into the private authorization input. No callback listener runs:
+a browser connection-error page is expected; copy its address bar. The API key
+is kept as a connection the provider owns ([@yaks/connections](../connections)):
+its secret is in the vault, never in the graph, transcript, or draft. This is a
+separate account from MCP servers and OpenAI; existing credentials are never
+borrowed. No model request is sent merely by configuring or authorizing the
+provider.
+
+To select that model for a session, append an entry containing `using` with the
+returned provider/model EIDs. This selects the next request intentionally:
+
+```json
+{
+  "entity": { "eid": "$message" },
+  "entry": { "session": "<session UUID>" },
+  "using": { "provider": "<provider UUID>", "model": "<model UUID>" },
+  "content": { "body": "Continue using the selected OpenRouter model." }
+}
+```
+
+An existing model entity ID (EID) can also be passed to `fork` or `spawn`. The
+parent's provider stays while it serves that model; otherwise the one provider
+this harness can reach that serves it answers, and a model two reachable
+providers serve needs the provider named in `using`. The command
+`yak session new 'message' --provider openrouter --model vendor/model` creates a
+new session under that provider; authorize beforehand in the TUI or with
+`yak auth openrouter`. Embedding applications can use
+`local({provider: 'openrouter', name: 'vendor/model'})`; configuration is
+recorded in the graph. Tests can inject `providers: {openrouter: fakeModel}`.
+
+OpenRouter Responses is stateless: full applicable context is sent on every
+request, including forks. Provider/model switches don't reuse another model's
+stored response ID for continuation. Native OpenAI image generation and web
+search are omitted; regular function tools and explicit image inputs remain
+model-dependent.
+
+The model selector below lists configured models; it does not fetch the
+OpenRouter catalog or expose OpenRouter provider-routing options. The graph's
+`provider` and `model` entities are the configuration source. Credential files
+are private plaintext, not encrypted.
+
+### Streaming
+
+Responses stream by default. Set `HARNESS_STREAM=0` or pass `streaming: false`
+to disable streaming. See [STREAMING.md](STREAMING.md) for lifecycle and
+limitations.
+
+### Model metadata discovery and transient failures
+
+A native turn does not refresh the model catalog merely because its model has no
+price. OpenAI's catalog has no pricing, so that condition would otherwise list
+`/models` before every request. Unconfirmed models may need discovery; the
+runner shares that in-flight request across resumed sessions and retains
+metadata (including an empty result) for five minutes. Providers with a
+per-model metadata API can use that instead of a full catalog listing.
+
+The OpenAI listing retries transient HTTP errors and dropped connections at the
+provider fetch boundary, honoring `Retry-After` before another attempt. If
+metadata discovery still fails transiently, the ask continues without that
+optional enrichment and discovery cools down for at least a minute. The harness
+reports the exhausted failure through its reporter with phase `model-metadata`
+(the native host wires this to the tracker). Successful recovery within the
+provider's retry budget is not a terminal session failure.
+
+### Provider HTTP connections
+
+The native host lends its HTTP providers a shared connection pool. A transport
+failure before response headers retires that pool and retries a replayable
+request once on a fresh pool. Requests already streaming from the retired pool
+can finish; the pool closes when their bodies finish or are cancelled. HTTP
+refusals, caller cancellation and streaming uploads are not replayed. A response
+body failure retires the pool for the next request without replaying output.
+This is transport resilience, not a remedy for an overloaded event loop.
+
+<a id="sessions-outside-words-start"></a>
+
+## Exposed sessions
 
 Anyone can write the words a fixer starts from (a tracker bug's title, stack and
-breadcrumbs) and the letters a project's helper takes. Such a session is
+breadcrumbs) and the letters a project's
+[helper](../session/README.md#an-operators-helper) takes. Such a session is
 **exposed** ([`isolated.ts`](./isolated.ts) `exposed`): it carries `fixer{bug}`
 or `helping{project}`, or descends from one through `spawned{parent}`. Each of
 its steps, background calls and results is answered with its own registry, in
@@ -322,145 +1190,36 @@ host. A layer no sandbox was made from for a day is removed. Without `dir`,
 sandbox that cannot be built is reported, and exposed sessions keep those tools;
 no other session is affected.
 
-A graph-only model opening needs no workspace and does not borrow the server's
-current directory or filesystem. The local `yak session new` command defaults to
-the checkout where it was started, retaining a nested command directory
-separately from the checkout root. With no workspace selected, the first file or
-command call records an intention through the configured default sandbox
-binding; no adapter means a refusal. `--workspace <workspace-id>` names a
-file-and-command target; `--cwd` selects its command directory.
-`--work <task-or-project>` admits that work's common graph persona and files the
-session under its project; `--persona` chooses a persona explicitly. The session
-records the persona it wears as `session.persona`: the one chosen, else its
-work's, else the one its checkout carries, else the persona of the session that
-started it (a Claude Code subagent's run of `yak session new` wears its
-parent's). One wearing none records that session's actor as `session.actor`, so
-what it writes names an actor (@yaks/session `actorOf`). A missing instruction
-projection without graph context refuses opening. See
-[Session workspaces](#session-workspaces).
+## Graph storage
 
-Frontend drafts are local to the terminal's machine. `HARNESS_DRAFT_DIR`
-relocates them; [Draft recovery](#draft-recovery) describes their lifetime.
-Process-provider state belongs to its configured host: `TASKS_HOME` moves the
-process supervisor's files unless `PROCESS_DIR` is set. Probes use their own
-provider directory and process state, while leaving `HOME` unchanged so Deno
-reuses its module cache.
+- **Persistent state.** A transcript is `entry` entities, what it ran is
+  `process` entities, the work is `task` entities — @yaks/session, @yaks/process
+  and @yaks/task, over the storage the config names. Storage initialization and
+  migrations use SQL; normal agent operations use the graph API. Session state
+  is persisted; running sessions can be queried with `.session.status=running`.
+- **Two statuses are computed, never stored.** `@yaks/harness/vocab` registers
+  the computed session status through `@yaks/session/vocab`. A task's status is
+  the one @yaks/task declares, with `wip` added by @yaks/session:
+  completed/cancelled win, then a claim means wip, otherwise open. `blocked`
+  stays a component of its own, never a status. Queries filter in the database,
+  and the sidebar reads that same status.
+- **Work need not be filed.** `doc` + bare `task{}` is a task without project
+  metadata; optional `filed{project, priority, domain, assignee}` adds project
+  and assignment metadata. `a.tasks()` reads a page of open/wip work, newest
+  first, without requiring filing or a project. The session sidebar does not
+  query that graph-wide list.
+- **Tools use the session's graph.** `harnessTools()` combines machine,
+  delegation, artifact, text-inspection, and generic graph tools (`graph_apply`,
+  `graph_query`, `graph_show`, `graph_schema`). Their JSON Schemas are sent to
+  the model as declared.
+- **Restart recovery.** @yaks/session's service releases execution leases whose
+  holders are absent from the graph; a worker joining the effects pool sweeps up
+  the runs a restart left owed, and `resume()` delivers what ended children left
+  undelivered and answers the transcripts still live.
 
-A native session can request a tier with `--tier small|mid|strong|frontier`. Use
-`--kind design` for design, planning, strategy, UI, or prose for a person.
-Design defaults to frontier, and code defaults to strong. With neither a tier
-nor a kind, the request uses the project's configuration or the
-`using{grade, work}` on `package{name: "@yaks/harness"}`.
+## Terminal app
 
-The runner picks a model in that tier from the Claude and Codex subscriptions
-using their recent plan readings. Automatic requests require verified room under
-weekly pace and disabled overage. The request records its tier and each ask
-records the selected model and account. If no subscription qualifies, a turn the
-runner takes waits, unasked, and looks again each minute until one does; a turn
-taken outside the runner reports `subscription_capacity`. Design uses Claude,
-with Opus available when the Fable allowance is spent and the account still
-qualifies.
-
-An explicit `--model` can be paired with `--provider`. A model named alone is
-asked wherever it is served. Graph profiles that configure a named model or
-`routes` offerings can still use those settings, and those sessions retain their
-configured failover. Grok Build and Google Antigravity can be configured as
-named providers on a local effects host. See
-[@yaks/model-cli](../model-cli/README.md).
-
-Hosts can lend `lend` their own default model for compaction. Tier requests
-compact with the selected subscription. `compact: false` keeps the session's
-context with its own `drop` and `summarize` operations.
-
-`yak model pin <model>` pins the default to one of the models it routes,
-whatever the plans read, and `yak model pin --clear` resumes routing; alone,
-`yak model pin` says what the default is now and which models it routes
-(`model_pin` through MCP). A pin is the mark `routes{pinned}` on that model's
-`routes` edge, which the router reads with the rest, and a pinned session's
-first input says so (`using.why`: "gpt-6-astra is pinned"). Only a routed model
-can be pinned, so GPT-6 Astra is routed beside Sol, on the same ChatGPT plan;
-offerings that weigh alike keep the order of their edges (`edge.ord`, then the
-earliest routed), so Sol still answers for that plan unless Astra is pinned. A
-pin moves everything that asks the default, @yaks/heal's fixers among them. A
-session that names its model, or has already started, keeps its own.
-
-### Scheduled subscription routing
-
-A scheduled workflow asks for a tier on its native input with
-`using{grade, work, effort}`. The harness chooses the newest model in that tier
-from the subscription with the most room under its weekly pace. `provider{work}`
-limits which plans take each kind of work. Frontier design uses Fable and can
-use strong Claude when its Fable cap is exhausted.
-
-The harness checks every ask against recent readings for the selected account
-and requires known paid overage to be disabled. A turn with no eligible
-subscription waits for one before model submission, as the same step, so a
-helper or lander started while every plan is spent starts once one has room;
-outside the runner it ends with `refusal{code: "subscription_capacity"}`. A
-provider quota refusal ends the turn. These turns use neither the interactive
-default nor a separate compaction model.
-
-A session started on a person's comment (@yaks/session
-[A comment starts a session](../session/README.md#a-comment-starts-a-session))
-asks what the task's project says its work runs on (`usingFor`): the offering
-the project routes, else the `using{provider, model}` on the project, and the
-default where the project says neither. A project whose `using` names the
-`claude` provider has such a session answered by the signed-in `claude -p`
-(@yaks/claude), on its owner's subscription.
-
-Each provider signs in its own way (OpenAI: `$OPENAI_API_KEY` or the OpenAI
-connection), over the sign-ins this machine lends it. `yak auth` belongs to
-[@yaks/connections](../connections). It lists integrations; pass a name or title
-to sign in. It prints an authorization link and reads the complete return URL
-with terminal echo disabled. The return URL is never a command argument or
-transcript entry. `yak model list --provider <name>` lists the names a
-configured provider offers, the default model's provider when none is named.
-
-```ts
-import { compose } from '@yaks/cli/host'
-import { hosted, local } from '@yaks/harness/local'
-import type { Model } from '@yaks/model'
-
-// A local model for this example; replace it with a provider adapter.
-let model: Model = async (request) => ({
-  id: crypto.randomUUID(),
-  model: request.model,
-  items: [{ kind: 'assistant', text: 'pong' }],
-})
-// A config naming a graph in memory, made of the packages listed above.
-let words = ['kernel', 'id', 'secrets', 'edge', 'blob', 'doc', 'effects']
-let work = ['task', 'project', 'session', 'tools', 'model', 'openai']
-let more = [
-  'openrouter',
-  'machine',
-  'process',
-  'context',
-  'connections',
-  'mcp-client',
-]
-let plugins = [...words, ...work, ...more, 'git', 'harness']
-  .map((p) => `@yaks/${p}`)
-let host = await compose({ db: ':memory:', plugins }, ['graph'])
-let a = await local({
-  name: 'example-model',
-  h: hosted(host, () => host.close()),
-  model,
-  tools: [],
-})
-try {
-  let s = await a.start('reply with the word pong')
-  await a.idle(s)
-  for (let e of await a.transcript(s)) console.log(a.line(e))
-} finally {
-  await a.close()
-}
-```
-
-Pass the graph as `h`; closing the agent runs its `close`. Do not spread it into
-the options: `local({ ...hosted(host) })` is rejected by both the type contract
-and a runtime check.
-
-Settled subagents are hidden by default regardless of their assigned tasks. The
+Settled children are hidden by default regardless of their assigned tasks. The
 sidebar shows the selected session and its direct children; `b` opens a paged
 session browser. **Ctrl+S** toggles **Show settled**; NORMAL mode also provides
 `s`. Root sessions on the visible page, the selected child, and its visible
@@ -468,7 +1227,7 @@ ancestors stay reachable. Explicit archival remains separate. This filter
 changes display/navigation only; completion messages and child transcripts
 remain available. Failed and stopped children remain visible.
 
-## Keyboard modes
+### Keyboard modes
 
 **Ctrl+U cuts the entire draft in INSERT or VISUAL mode:** it saves the exact
 source (including newlines) in the frontend's private `visual.yank`, requests an
@@ -518,6 +1277,8 @@ Ctrl+C always quits; Ctrl+End follows the transcript end. Plain `?`, `hjkl`, and
 frontend's private graph, while the TUI key-routing and text-surface APIs are
 graph-independent.
 
+### Task mode
+
 In INSERT mode, Tab toggles the visible composer mode between **message** (the
 default) and **task**, without changing the draft. Task mode requires a selected
 session; Enter calls `a.taskEntry(session, text)` to create a `doc` and a bare
@@ -534,168 +1295,7 @@ Typing only touches the editor. Post-commit graph effects refresh the content,
 including model replies arriving while stdin is idle; there is no polling loop
 for transcript refresh. The sidebar is `Opts.panels` in `app.ts`: each
 contribution in `panels.ts` is `{title, read, Render}`, with `read` returning
-bundles from graph-backed interfaces. To embed the app, mount `App` with
-`{agent: a, subscribe: changes(a), panels}`; use
-`run(() => h(App, opts), {backend})` to choose a terminal backend.
-
-## What it is made of
-
-- **Persistent state.** A transcript is `entry` entities, what it ran is
-  `process` entities, the work is `task` entities — @yaks/session, @yaks/process
-  and @yaks/task over @yaks/sqlite. Storage initialization and migrations use
-  SQL; normal agent operations use the graph API. Session state is persisted;
-  running sessions can be queried with `.session.status=running`.
-- **Two statuses are computed, never stored.** `@yaks/harness/vocab` registers
-  the computed session status through `@yaks/session/vocab`. A task's status is
-  the ladder @yaks/task declares, with @yaks/session's rung added:
-  completed/cancelled win, then a claim means wip, otherwise open. `blocked`
-  stays a component of its own, never a status. Queries filter in the database,
-  and the sidebar reads that same status.
-- **Work need not be filed.** `doc` + bare `task{}` is a task without project
-  metadata; optional `filed{project, priority, domain, assignee}` adds project
-  and assignment metadata. `a.tasks()` reads a page of open/wip work, newest
-  first, without requiring filing or a project. The session sidebar does not
-  query that graph-wide list.
-- **Tools use the session's graph.** `harnessTools()` combines machine,
-  delegation, artifact, text-inspection, and generic graph tools (`graph_apply`,
-  `graph_query`, `graph_show`, `graph_schema`). Their JSON Schemas are sent to
-  the model as declared.
-- **Restart recovery.** @yaks/session's service releases execution leases whose
-  holders are absent from the graph; a worker joining the effects pool sweeps up
-  the runs a restart left owed, and `resume()` delivers what ended children left
-  undelivered and answers the transcripts still live.
-
-## The machine
-
-./machine.ts declares the machine tools once: `shell`, `wait`, `stop`, `read`
-and `write`, over a [Machine](../machine/README.md#machine) the host lends
-(`@yaks/machine`, runtime neutral). The
-[process provider](../process/README.md#machines) lends directory-separated
-sandboxes or explicitly attached local machines; the yaks.app Worker lends its
-sandbox container (workers/yak/sandbox.ts).
-
-`shell` runs `bash -c`, starting each command in the session's home command
-directory. To work in a subdirectory within a command, use `cd sub && …` in its
-`command`; the next shell call starts in the home command directory again. If
-the command outlives the call's timeout, it keeps running and the answer names
-its process id; `wait` looks for its exit and answers recent output, and `stop`
-sends SIGTERM and then SIGKILL if necessary. On a box, a command runs with the
-host environment, including `PATH` and `HOME`, and is a process entity written
-before the child starts; `wait` and `stop` read its persisted exit, so they also
-work for processes that `watch()` adopted after a restart. `read` and `write`
-take a path from the session's directory unless it is rooted.
-
-## Not here
-
-The standalone harness does not run a sync service or HTTP server. It does not
-keep a separate persisted log of pending effects; `resume()` restarts work from
-the session records. The terminal renderer and its widgets come from @yaks/tui.
-
-## Compatibility
-
-The executable and main module require Deno with filesystem, environment, and
-subprocess permissions. SQLite comes from `jsr:@db/sqlite`. Vocabulary exports
-can also be loaded by a browser.
-
-## Forks and subagents
-
-The default tool table includes `fork`, `spawn`, `wait`, and `stop`:
-
-- `fork({prompt, instructions?, model?, effort?})` continues the caller's
-  transcript prefix **before the current tool turn**, then adds the prompt.
-  Unanswered calls are not inherited. It returns a concurrent child session id.
-  A fork is offered `spawn` for fresh helpers.
-- `spawn({prompt, instructions?, model?, effort?})` returns a fresh child
-  session id. It inherits the serving configuration, not the transcript. `model`
-  accepts a model name or an existing model entity id; the inherited provider
-  stays while it serves that model, and otherwise the provider that serves it
-  answers. A name no model has yet becomes a model the inherited provider serves
-  under that name.
-- `spawn({task, instructions?, model?, effort?})` instead accepts a task eid or
-  `T-<number>`. The child's first input records its title and body when
-  submitted; its claim commits with the child, so the task is wip as soon as it
-  is created. Choose exactly one of `prompt` and `task`. Independent subtasks
-  can run in parallel; tree ordering is through `requires`/`contains`, not
-  priority.
-- `wait({children: [id, ...], timeout?: milliseconds})` waits on direct children
-  and returns their statuses and output. The default timeout is 60 seconds;
-  timing out leaves the children running.
-- `wait({tasks: [id, ...], timeout?: milliseconds})` returns each task's
-  `{task, status, done}`. Shared @yaks/task `done()` requires a settled task
-  (completed or cancelled) with no unfinished tasks directly referenced by
-  `requires` or `contains` edges. Timeout returns the current state without
-  cancelling work.
-- `wait({process, timeout?})` still waits on a shell process. The tool table
-  exposes one merged `wait`: choose exactly one of process, children, or tasks.
-- `stop({session})` stops a session, by its `S-` number or eid, and every helper
-  under it: the step in flight is withdrawn and no other starts until new input
-  arrives. A command it left running is a process of its own, stopped with
-  `stop({process})`. The receipt of a child its parent stopped starts no turn.
-
-A host that sets `forkLatest: true` in `sessionTools` offers `fork({title?})`.
-It inherits the prefix through the request that called the tool and starts with
-a single harness instruction. The hosted Operator uses this form when delegating
-the work the person just asked for.
-
-A child carries `spawned{parent, call}`; a fork additionally has `fork{from}`.
-`a.children(session)` reads that structure. When a child settles, the run that
-ended it writes a completion receipt into the parent: a result if the
-originating call is still open, otherwise an input carrying the parent's
-`using`, which asks for another parent turn. Failed/stopped children also report
-their terminal outcome. A stopped parent is not revived. When its claimed task
-is done, a child with no active work delivers `task T-<number> <status>` plus
-its final message, with the idempotent receipt id
-`delivery:<child>:task:<task>:<status>`. A child settling before the task is
-done still reports its outcome, using a receipt id derived from its final entry.
-`resume()` reconciles missed receipts without repeating ones already received.
-Fork/spawn calls themselves are idempotent by call id.
-
-`local({maxChildren: 32, maxSessions: 64})` sets the defaults explicitly. Child
-submissions return an ID and a persisted `dispatch.state=queued` record;
-`session.status=queued` distinguishes waiting children from active or settled
-ones. At most `maxChildren` children are `active` at once across all parents (32
-by default); the bound is kept in the graph, so it holds across every process
-running the graph's effects. FIFO submission order is durable; a nested wait
-queues again for a place before returning. Root sessions do not consume child
-places; `maxSessions` remains a limit checked when starting a root session. A
-waiting delegated parent gives up its place (`dispatch.state:
-waiting`), so
-capacity one supports nested delegation. Child preparation records its machine
-home; provisioning waits for its first machine call. Preparation failures and
-queued cancellation terminate with a completion message. A worker coming up
-sweeps up what a restart left owed; spawn replay preserves ID and fork boundary.
-`await a.close()` stops admission, lets the step in flight finish, leaves the
-pool and closes the harness database; it does not empty the persisted queue or
-complete assigned tasks. Independent supervised processes are untouched. A
-transcript is run under a lease named for it, renewed while it runs: one process
-runs it at a time. A holder known to be over (its pid gone, or its `exit`
-written, as a backend Worker ended where it stood writes its own) is passed at
-once; one nobody can tell is over holds it up until the take runs out (`hold`).
-The lease is not a security boundary against arbitrary graph writes. Provider
-limits still constrain model throughput.
-
-The local harness loads [automatic context management](../session/README.md). A
-cold request leaves out tool responses and child reports the session has already
-answered, and a long settled turn can prepare a checkpoint in the background.
-The default table includes `drop`, `summarize`, and `expand`.
-
-`tools` replaces the default table when supplied. `sessionTools(graph, limits)`
-from `@yaks/session` is the standalone delegation table (its scheduling queries
-use the registered `session.status` derived property).
-
-## Performance probe
-
-```sh
-deno run -A packages/harness/perf.ts
-```
-
-This reports warmed median/p95 fresh-entry apply time and the subsequent
-`react()` step's model-dispatch overhead with a fixed 1,000-entry SQLite
-transcript. It uses a fake model and measures no network time. The SQLite/runner
-integration suite lives under `packages/`, outside the repository's fast test
-tier.
-
-### Auto-task lifecycle context
+bundles from graph-backed interfaces.
 
 Task-mode submission writes a passive `notice` entry into the parent transcript
 in the same batch as the task and child. It records the original request and
@@ -704,149 +1304,6 @@ status; the next model request includes it. Completion still wakes the parent,
 with the original context, factual child/task status, and child result. Receipt
 identity remains durable and idempotent across resume/reconciliation. Ordinary
 model delegation keeps its existing receipt behavior.
-
-### Sidebar status indicators
-
-Session and task indicators use query-matched `@yaks/render` registrations, in
-the theme's tones: `●` positive = completed task / settled session; `●` active =
-active work; `◐` active = task still claimed by a settled worker; `○` info =
-open; `●` negative = failed session / unfinished task whose worker failed.
-Stopped sessions and cancelled tasks use a muted open circle. A stopped or
-unknown/missing task worker uses a muted half-circle rather than claiming the
-work is active or complete. Completed tasks outrank their worker's state. The
-task panel joins already-read session state only for rendering; nothing is
-persisted twice. Completed tasks still follow the existing open-task filtering.
-
-<a id="subagent-git-homes"></a>
-
-### Session workspaces
-
-A session carries `home{workspace, cwd}`, a default target for file-and-command
-tools, not the session's location or permissions. `machine{address}` records an
-actual computer; directories and sandboxes are separate workspace records.
-
-The local `yak session new` command selects the checkout containing its launch
-directory by default. Its `workspace.root` is the checkout root and `home.cwd`
-is the launch directory. An explicit `--workspace` wins over that default.
-Remote graph-only openings do not select the server directory.
-
-A selected workspace admits its instruction files at opening. With no checkout
-or explicit workspace selected, the first file or command call of a session
-holding a task gets a worktree of its own, cut as a spawned run's is from the
-checkout @yaks/spawn's config names (`cwd`, under `worktrees`); a session
-started on a comment works in one. Any other session's first such call requests
-a sandbox intention using the host's configured default adapter. Provisioning is
-the sandbox effect's work, not a local directory provider. Missing configuration
-refuses rather than borrowing the host's disk. A pending sandbox has no files to
-admit.
-
-Prompt children and forks share the parent's workspace unless given `workspace`
-or a separate `sandbox: {provider?, from?, image?}` request. Task children
-request a separate sandbox by default. An explicit `workspace` selects existing
-files; `from` is provenance for initial sandbox creation, not a backup of later
-edits.
-
-Changing `home.workspace` neither moves files nor stops commands. Each process
-keeps its original launch workspace for recovery. Stopping a session or
-finishing a task does not dispose its workspace. Sandbox disposal is explicit.
-
-See [workspace tools](../machine/README.md#workspace-tools-and-session-defaults)
-and [sandbox lifecycle](../sandbox/README.md).
-
-### Who sent an input, and when
-
-The native runner renders each timed input as
-`[From <sender>; sent <UTC time>; previous reply ended <UTC time>]` followed by
-its unchanged prose, so a session knows who it is talking to. The sender comes
-from the input's `created{by, via}`: the session it came through when that is
-another session (`S-12 wearing Oracle of topics (N-8)`), else its writer, a
-person or a persona by title and id (`Jeff (U-1)`). A transcript's own inputs
-come through itself, so they are named by their writer. An input whose writer is
-none of those starts `[Sent …`. The second time is the completion of the model
-reply to an earlier input, not its streaming start: a sent time before that end
-means the person may not have read the reply yet. The runner follows
-`output.source` → `ask.through`, so an input sent during a reply has the same
-comparison whether its entry precedes or follows the streamed output entry. Each
-input carries its own comparison, including in a fork or a bounded/anchored
-request.
-
-Times come from the input's `created.at` and the completed ask's `updated.at`;
-no clock is guessed for imported history. The first input says `none` for its
-previous reply, a reply without a known completion says `unknown`, and an input
-without a sent time keeps its original prose. Passive notices are not stamped as
-a person's messages. Stored content and UI transcript text stay unchanged.
-
-### Instruction files and prompt history
-
-`prompt{scope,source,revision}` on an entry explicitly marks its `content.body`
-as instructions for model requests. Ordinary file reads and tool results never
-gain instruction status. `agent.instruct(session, text, source)` appends local
-instructions; it is an explicit wake-producing operation, not a passive notice.
-OpenAI receives ordered developer messages, including instructions added during
-the conversation.
-
-Root sessions record the persona they wear through `@yaks/persona`, along with
-any prompt snapshots their caller supplies: the instruction files of the machine
-their home names. The persona's text and the topic's tree are never among those
-snapshots, since every ask is told both afresh (`wear`, below), and a file that
-is exactly the worn persona's projection is left out with them (@yaks/persona
-`unsaid`). A session any other door writes as data, wearing a persona and
-holding no instructions (browse's chat on a persona writes
-`session{operator, persona}`, `native{}` and its first entry; on a topic,
-`session{operator, persona, topic}`), opens with nothing admitted, on no machine
-unless its home names a workspace, whose instruction files the runner then
-admits before its first turn (./effects.ts). Starting one does not read the CLI
-host's instruction files. Reading a machine file through a tool does not make it
-instructions: the caller must explicitly admit it through the prompt channel.
-Existing `opts.instructions` and `sending.instructions` remain the base
-instruction channel; delegated `instructions` append local guidance rather than
-replacing that base.
-
-A host whose transcripts run for weeks lends `wear` instead of opening them with
-a snapshot, as the box does (./local.ts `here`) and the yaks.app Operator does:
-every ask's system prompt is the persona the transcript wears
-(`session.persona`, or that of the session that started it, so a fork or a
-helper wears its parent's), said by @yaks/persona `voice`, and then whatever
-`opts.instructions` adds. One that is the common persona of the session's
-project or checkout is said with each common persona above it, as @yaks/persona
-`wearing` resolves it. `wear.topic` says the tree of the topic the transcript is
-opened on (`session.topic`, @yaks/topic `compile`) after the persona; the box
-sets it, and the Operator compiles its own. `wear.tools` offers each ask exactly
-the tools that persona contains (./worn.ts `offeredTo`); the box sets it, and
-the Operator is lent its tools by its Worker. A transcript that wears nothing
-keeps the instructions its first line chose (a builder's contract). All of it is
-read again for an ask once the prefix the transcript's last ask cached has
-expired at the provider, so an edit to the persona, or to the base it is worn on
-(`persona.base`), reaches the transcript on its first turn after a pause, never
-rewriting a prefix still in the cache (@yaks/session `cachedInstructions`).
-`opts.opens` is what every system prompt the agent composes opens with, ahead of
-the persona; the box opens each with the kinds index of its vocabulary
-(@yaks/vocab `kindsIndex`), as an MCP connection's instructions end with it.
-Instructions a transcript inherited are sent as they were.
-`sending.instructions` records the text each ask was sent. `wear.bases` is where
-those bases are kept when this graph does not keep them; the yaks.app Operator
-wears each space's persona on the platform's, which the directory keeps.
-
-Fresh children copy shared prompt snapshots from their parent, and are told the
-persona and topic of the session that started them. Forks copy no files: their
-exact inherited prefix is followed by a local fork-execution note, optional
-child guidance, and the assignment. Fresh children intentionally inherit the
-parent's file snapshots even when assigned a different home; loading instruction
-files from the new directory requires an explicit action. A renamed/deleted
-source doesn't alter history. There are no UI controls for choosing instruction
-files or prompt supersession. Prompt entries have a query-matched transcript
-renderer that shows one clipped line with sequence, scope, and source name.
-Instruction text remains stored and is sent to the provider unchanged; compact
-display does not remove it from context. Fork notes are guidance, not a
-prohibition on useful delegation. Provider cache hits are not guaranteed.
-
-#### Prompt history and cache limits
-
-`prompt.revision` is the file content SHA-256, not an identity for a full model
-request. Ordered snapshots, the fork boundary and recorded base instructions
-preserve instruction history. There is no aggregate request-prefix identity,
-cache-retention registry, automatic prompt refresh or supersession. Provider
-cached-token counts do not guarantee that a particular prefix remains cached.
 
 Task completion receipts use `completed.by`, the author of the completion. Graph
 tools sign writes with their calling session; `@yaks/kernel` fills a missing
@@ -893,50 +1350,54 @@ data is refreshed, rather than on each keystroke. The asynchronous frontend data
 adapter and its performance limits are documented in
 [Frontend implementation](FRONTEND.md).
 
-### Provider HTTP connections
+Mouse clicks select session rows, **New session**, and browser controls.
+Clicking a row focuses the sidebar without changing the current mode or
+submitting the draft. In INSERT mode, typing continues in the composer. The
+whole painted row, including its trailing background, is clickable. Mouse
+reporting must reach the application through the terminal/multiplexer.
 
-The native host lends its HTTP providers a shared connection pool. A transport
-failure before response headers retires that pool and retries a replayable
-request once on a fresh pool. Requests already streaming from the retired pool
-can finish; the pool closes when their bodies finish or are cancelled. HTTP
-refusals, caller cancellation and streaming uploads are not replayed. A response
-body failure retires the pool for the next request without replaying output.
-This is transport resilience, not a remedy for an overloaded event loop.
+### Sidebar status indicators
 
-### Defect diagnostics
+Session and task indicators use query-matched `@yaks/render` registrations, in
+the theme's tones: `●` positive = completed task / settled session; `●` active =
+active work; `◐` active = task still claimed by a settled worker; `○` info =
+open; `●` negative = failed session / unfinished task whose worker failed.
+Stopped sessions and cancelled tasks use a muted open circle. A stopped or
+unknown/missing task worker uses a muted half-circle rather than claiming the
+work is active or complete. Completed tasks outrank their worker's state. The
+task panel joins already-read session state only for rendering; nothing is
+persisted twice. Completed tasks still follow the existing open-task filtering.
 
-Unexpected failures at the executable boundary (including global errors and
-unhandled rejections), runner steps, effects and frontend
-projections/submissions reach the host's reporter. The tracker keeps their
-stack, recursive cause chain, timestamp, process ID, phase and session when
-known. Exhausted provider transport failures and provider stalls reach the
-reporter even when their messages contain network or timeout wording; internal
-retry attempts do not create reports. Reports include process CPU user/system
-milliseconds and CPU percentage over the stated sample interval. These are
-process-wide counters, not a main-thread profile or a socket queue measurement.
-Expected tool refusals use `refusal{code}`. A transcript's
-`exception{type, value}` keeps what happened in the conversation and does not
-create another defect report.
+### Transcript cursor and source detail
 
-There is no second journal. With no reporter, a record is written to stderr as
-one JSON line. A failed delivery includes the original failure without
-recursively reporting itself. Deliveries drain for at most 250ms at executable
-shutdown.
+In NORMAL, `hjkl` moves a block cursor over the rendered transcript. The entry
+containing the cursor retains a subtle background. `v` extends an in-place text
+selection, `y` copies it, and Escape cancels it; Markdown stays rendered
+throughout. `i` returns to the composer and hides the transcript
+cursor/highlight. Use `Ctrl+w h` / `Ctrl+w l` to focus transcript/sidebar; Tab
+remains an alias. Sidebar `j/k` still selects its rows. Half/full-page and
+`gg/G` navigation remain.
 
-Global handlers observe rather than suppress fatal runtime defaults, restoring
-the terminal on the fatal path. Embedded users of `local()` get runner
-diagnostics; the global hooks belong only to the executable lifetime. Known
-API-key values, Bearer credentials and recognizable OpenAI keys are redacted;
-arbitrary secrets embedded in third-party exception messages cannot be
-exhaustively identified. No environment dumps or transcript snapshots are
-captured. Treat logs as private. This cannot capture SIGKILL, power loss, or
-errors before the executable loads, and OOM may prevent capture. Existing
-model/tool exception entries remain governed by session execution; the reporter
-does not reinterpret ordinary tool results. Transcript entries use `eid` and
-session-local `entry.seq`, not human `entity.num`. Opening a database clears
-historical entry numbers without renumbering tasks or other entities. The SQLite
-allocator retains its pre-migration high-water mark, so old task/other human
-identifiers cannot be reassigned. This storage upgrade is idempotent.
+Enter explicitly opens the current entry's source, including compact prompts and
+clipped tool output, in a bounded detail panel. `j/k` scroll the chunk, `[` /
+`]` fetch adjacent chunks, and Escape returns to the transcript. Source reads
+are authorized through the session's fork ancestry and revision-checked, with at
+most 4,096 Unicode code points per read. This does not restore transcript
+search. A source change while paging requires closing and reopening the detail.
+
+Rendered copies omit box/table borders and generated padding and join ordinary
+soft wraps. They are bounded to retained measured entries and 65,536 UTF-16
+units; a larger or evicted range reports an error instead of silently copying
+less. Viewport reflow retains the entry identity and clamps row/column, rather
+than promising stable character identity through arbitrary live Markdown
+changes. The composer keeps its existing explicit source-text selection
+behavior.
+
+Transcript selection is controlled by the frontend graph. The generic TUI
+`VirtualList` accepts `selected` and `onSelect`; navigation reveals the selected
+item without measuring the full history. Key routing and help share a binding
+registry in `keyboard.ts`. Ctrl+U cuts the draft in INSERT/VISUAL, but moves
+half a page in NORMAL. Tab remains a compatibility focus shortcut.
 
 Transcript positions are retained per session, including detached item anchors,
 while asynchronous session reads are pending. **Ctrl+End** jumps to the
@@ -946,179 +1407,56 @@ tree hide Context usage. Wheel over a panel to scroll its contents; tree
 keyboard selection is automatically revealed. Long tree labels are clipped to
 one row.
 
-### Inspecting large tool results
+### Transcript previews
 
-The harness supplies `result_query` for jq inspection and `graph_value_read` and
-`graph_value_search` from `@yaks/blob`, including with custom tool sets. Tool
-results over 16,384 UTF-8 bytes are replaced in model requests by a summary with
-an id, size, shape and preview. The full result remains in the transcript and
-blob-backed storage. This applies equally to shell output, graph tools and
-third-party MCP tools. Programs and connector clients receive complete answers.
-User messages and instruction snapshots are unchanged. Set `outputLimit` on
-`agent()` or `local()` to change the threshold. `result_query` also reads a
-result line by its own id, the way a session reads again a result it dropped
-(@yaks/session `drop`); `expand` reads back what one of its summaries stands in
-for (@yaks/session `summarize`).
+Shell calls show the command from their arguments. Tool results remain literal
+and dim, with previews limited to five displayed rows (and 2,000 source code
+points). Truncated previews are labeled; stored text and provider context are
+unchanged. Explicit source selection and graph-value inspection still use the
+full text. User input is rendered as normal-brightness Markdown inside its
+dim-bordered box.
 
-Read accepts `entity`, `component`, `property`, `start`, `count`, and optional
-`revision`. Search accepts the same address with a literal `query` and bounded
-`limit`. These tools inspect any authorized text property, including `doc.body`,
-not only tool results. They don't open files or grant access through a raw hash.
-See [`@yaks/blob`](../blob/README.md#bounded-text-inspection-for-tools) for
-range units and [`@yaks/context`](../context/README.md#large-tool-results) for
-policy limits.
+### Transcript loading
 
-## Worker runtime
+The UI loads a 64-entry window around the bottom or saved entry position, then
+loads overlapping ranges on navigation. Context usage reads only the newest
+reported usage fields. Full model history is unchanged. See
+[WINDOWS.md](WINDOWS.md) for the subscription design, benchmark, and entry-size
+limits.
 
-The TUI runs the backend in a Web Worker and communicates using `postMessage` by
-default. See [the worker runtime](WORKER.md) for ownership, measurements,
-shutdown behavior, and unresolved subscription/backpressure issues.
+### Choosing a model
 
-## Generated images
+Press **Esc, m** to open the model selector. It lists every offering in the
+graph — each `serves` edge, shown as model and provider. Use **j/k** or arrows
+and **Enter**, or click a row. **Esc** cancels without changing the draft. The
+choice records both the model and the provider that serves it.
 
-Native image generation is enabled by default on Responses requests, including
-Codex OAuth, unknown models, and custom endpoints. The server decides support;
-there is no model allowlist or startup capability probe.
+A session another harness ran until now (a Claude Code, Codex, Grok or
+Antigravity transcript read into the graph) is taken over in place: the choice
+line also carries a note telling the model where the conversation ran, that the
+tool calls in it were that harness's, and which files it worked on
+(@yaks/session `handoffOf`), and the next message asks the chosen model with the
+whole conversation. From a shell,
+`yak session send S-<n> '<text>' --provider <p>
+--model <m>` does the same, even
+while that harness's process is still open: a send naming a model this graph
+asks is never a knock.
 
-Set `HARNESS_IMAGES=0` or pass `images: false` to disable it. `HARNESS_IMAGES=1`
-explicitly enables the default behavior. Programmatic image settings override
-the environment. Worker mode uses the same configuration.
+With **New session** selected, the choice applies when that draft is submitted;
+it does not change the harness default or another session. For an existing
+session, the choice appends a passive `notice` + `using` configuration entry. It
+does not send an invented chat message or start a model request. The
+`Model (next)` label shows the choice for future requests; any request already
+running keeps its original model. Historical request configuration remains
+unchanged. Forks inherit the effective configuration.
 
-An unsupported tool can cause the entire request to be rejected. The adapter
-preserves the provider error instead of silently retrying without the tool.
-Current provider errors do not reliably distinguish unsupported image tools from
-other invalid requests, so there is no negative capability cache or speculative
-fallback. Disable images explicitly if your endpoint rejects them.
+The selector reads the configured catalog when opened; it does not fetch a
+provider's model catalog or prices. Authorize the provider with **A** first.
+Selection itself neither performs authentication nor contacts the model; an
+unauthorized request reports the provider error rather than falling back to a
+different provider. This is a local selection UI, not automatic model routing.
 
-Generated media are `@yaks/blob` artifacts: each is an entity named by its
-bytes' SHA-256, and the bytes are kept in the graph's byte store
-(`h.artifacts`), shared with the graph's `/blob` door. By default this is the
-`images` directory beside the database (`~/.yak/images`), or memory for an
-in-memory graph. The `@yaks/blob` plugin's `store` option chooses another
-backend for both. Keep a file store with database backups.
-
-OpenRouter audio and image models use the same store. Set their model row's
-`modalities` to the outputs they produce; the local provider passes that to
-OpenRouter and registers the returned artifact in the graph.
-
-Configure it in code with:
-
-```ts ignore
-local({
-  h,
-  name: 'gpt-4.1',
-  images: { tool: { output_format: 'png' }, maxBytes: 33554432 },
-})
-```
-
-`remote` accepts the same cloneable `images` options; storage callbacks are
-constructed inside the worker. Custom model implementations own their own
-artifact storage configuration.
-
-Images are persisted before their graph references, with content-derived
-artifact IDs and attachment entries associated with the original ask and
-session. The transcript shows an artifact label rather than base64. Generated
-images are replayed as textual artifact references unless explicitly inspected
-with `image_view`. Optional Kitty graphics display and explicit image inputs are
-described below. Automatic blob cleanup and an image-editing tool are not
-implemented.
-
-For example, with `OPENAI_API_KEY` configured:
-
-```sh
-yak session new --model gpt-4.1 'Generate an image of a small garden'
-```
-
-This is a paid provider operation, not a test command. No live generation is
-performed merely by enabling the option; the model decides whether to invoke it.
-
-### Inline generated images (experimental)
-
-Set `HARNESS_GRAPHICS=kitty` to display fully visible PNG attachments using the
-Kitty graphics protocol. This is separate from image-generation enablement. The
-default remains a text artifact label. Both inline and worker modes resolve
-registered artifact entities through the configured external image store;
-neither accepts arbitrary file paths. Reads check the artifact's size and
-SHA-256 hash. Back up the image directory with the graph database.
-
-Attachments reserve eight terminal rows. Their bytes load only when the complete
-rectangle is on screen; partially visible attachments show a label. PNG files
-above 4 MiB, other image formats, unavailable files, and load failures also
-retain the label. Scrolling, resizing, and session changes remove old
-placements. VISUAL mode continues to select the artifact's textual label, not
-image pixels.
-
-In tmux, enable `allow-passthrough`; the harness wraps graphics commands when
-`TMUX` is set. SSH requires no server-side display. This renderer does not
-negotiate terminal support: only enable it on terminals supporting Kitty
-graphics. Visual placement in iTerm2 still needs user verification.
-
-The worker's image read uses a bounded `Uint8Array` postMessage result; it is
-structured-cloned, not transferred. This copies up to 4 MiB per cache miss. No
-base64 enters the replicated graph or transcript. The renderer keeps eight
-images and does not re-upload bytes on each keystroke. Partial clipping,
-JPEG/WebP display, progress/error indicators, and terminal capability discovery
-are future work.
-
-Transcript appends now allocate integer positions transactionally. On first
-startup after this upgrade, the harness repairs legacy fractional positions in
-one transaction, preserving entry identities and fork boundaries. This is an
-O(history) one-time operation; subsequent startups use a migration marker. Do
-not run an older harness writer concurrently during the upgrade. Normal appends
-query the latest local entry, not the entire transcript.
-
-## Importing, attaching, and inspecting files
-
-The default tools include:
-
-- `artifact_import({path})`: exports a file (up to 20 MiB) from the calling
-  session's machine into artifact storage. Relative paths use its command
-  directory; the provider supplies binary bytes within its export root. Later
-  changes to the source file do not change the stored snapshot. Importing does
-  not attach the file or expose its contents to the model.
-- `artifact_attach({artifact})`: attaches an existing artifact to the current
-  tool-call entry for the user. Images can use the configured terminal renderer;
-  other formats retain a reference label. This does not enable model vision.
-- `image_view({artifact})`: explicitly supplies a registered PNG, JPEG, or WebP
-  to the model following the inspection result. This requires a vision-capable
-  provider/model. There is no automatic retry with the image removed.
-
-The tools use the same artifact backend as generated images. Image bytes are
-verified against the registered hash and size. The graph stores the reference,
-audience, and inspected revision, not base64. The OpenAI adapter adds an
-`input_image` user message after the tool results. Only the outgoing provider
-request contains a data URL. The original tool call/result pair remains intact.
-
-A replay, including inherited fork history, includes explicitly viewed images
-again; continuation requests include only inspection results in their new
-window. User-only attachments never become model image inputs. Changing an
-artifact reference after inspection fails the revision check instead of sending
-new bytes under the previously approved revision. Requests are limited to 20 MiB
-of inspected images. These tools currently inspect signatures rather than fully
-decoding images; animated GIF, SVG, remote URL import, and video are
-unsupported. Unknown imported files receive `application/octet-stream`.
-
-Responses stream by default. Set `HARNESS_STREAM=0` or pass `streaming: false`
-to disable streaming. See [STREAMING.md](STREAMING.md) for lifecycle and
-limitations.
-
-### Provider web access
-
-Native OpenAI web search is enabled by default, including OAuth configurations.
-Supported models can search, open pages, and find text within pages. Disable it
-with `HARNESS_WEB=0`, or pass `web: false` to `local()` or `remote()`. Explicit
-programmatic configuration takes precedence over the environment. The worker
-receives the same configuration. Final response citations appear as source
-links. This is provider-hosted browsing, not an unrestricted filesystem/network
-fetch function; provider compatibility errors remain visible.
-
-Transcript selection is controlled by the frontend graph. The generic TUI
-`VirtualList` accepts `selected` and `onSelect`; navigation reveals the selected
-item without measuring the full history. Key routing and help share a binding
-registry in `keyboard.ts`. Ctrl+U cuts the draft in INSERT/VISUAL, but moves
-half a page in NORMAL. Tab remains a compatibility focus shortcut.
-
-## Runtime inspection
+### Runtime inspection
 
 In NORMAL mode, press `r` to open a runtime panel for the selected session and
 its direct children. `j`/`k` select a row; `r` or Escape closes it. The panel
@@ -1145,6 +1483,33 @@ external operation was undone. Process termination remains the separate,
 explicit process tool; this panel intentionally does not offer a kill-all
 action.
 
+```ts
+import { agent } from '@yaks/harness'
+import type { Model } from '@yaks/model'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let model: Model = (request) =>
+  Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: [{ kind: 'assistant', text: 'ok' }],
+  })
+let { g, fx, vocab, me, close } = await harness()
+let a = agent({ h: { g, fx, vocab, me }, model, release: close })
+try {
+  let s = await a.start('hello')
+  await a.idle(s)
+  equal((await a.runtime(s)).map((b) => b.entity.eid), [s])
+  equal(
+    await a.control(s, 'interrupt'),
+    'No cancellable model request is running.',
+  )
+} finally {
+  await a.close()
+}
+```
+
 ### Draft recovery
 
 Draft text, cursor, and message/task mode are restored per session, including
@@ -1164,75 +1529,299 @@ active drafts and recovery copies never pass through the backend worker. Set
 relocate storage. See [frontend state](FRONTEND.md#local-draft-recovery) for
 isolation, retention, and crash-recovery limits.
 
-The CLI and terminal frontend do not add a built-in agent description or style
-instruction. Callers can supply explicit `instructions` and recorded prompt
-snapshots through `@yaks/context`. Existing sessions retain their recorded
-request history; no filesystem reload rewrites it.
+`HARNESS_DRAFT_DIR` relocates the draft files. Process state belongs to the host
+that runs the processes: `TASKS_HOME` moves the process supervisor's files
+unless `PROCESS_DIR` is set.
 
-## Transcript loading
+### Inline generated images (experimental)
 
-The UI loads a 64-entry window around the bottom or saved entry position, then
-loads overlapping ranges on navigation. Context usage reads only the newest
-reported usage fields. Full model history is unchanged. See
-[WINDOWS.md](WINDOWS.md) for the subscription design, benchmark, and entry-size
-limits.
+Set `HARNESS_GRAPHICS=kitty` to display fully visible PNG attachments using the
+Kitty graphics protocol. This is separate from image-generation enablement. The
+default remains a text artifact label. Both inline and worker modes resolve
+registered artifact entities through the configured external image store;
+neither accepts arbitrary file paths. Reads check the artifact's size and
+SHA-256 hash. Back up the image directory with the graph database.
 
-### Cooperative migration announcements
+Attachments reserve eight terminal rows. Their bytes load only when the complete
+rectangle is on screen; partially visible attachments show a label. PNG files
+above 4 MiB, other image formats, unavailable files, and load failures also
+retain the label. Scrolling, resizing, and session changes remove old
+placements. VISUAL mode continues to select the artifact's textual label, not
+image pixels.
 
-The harness checks the SQLite migration control table before installing its
-application schema. A pending/failed announcement refuses startup. While
-running, it polls that table once per second. A new announcement or completed
-generation stops new execution, drains active work, and closes the database;
-subsequent commands report that a restart is required. It does not automatically
-restart the worker. `migrationPollMs` can configure the interval in
-`agent`/`remote` options; `local()` polls on its `clock` option (an @yaks/fp
-`Clock`, the runtime's by default).
+In tmux, enable `allow-passthrough`; the harness wraps graphics commands when
+`TMUX` is set. SSH requires no server-side display. This renderer does not
+negotiate terminal support: only enable it on terminals supporting Kitty
+graphics.
 
-The harness observes `h.migrations` when storage offers a migration monitor.
-Migration tooling uses `migrations(driver)` on a dedicated adapter connection.
-The migrator must allow at least the longest participating polling interval. See
-[@yaks/sqlite migration announcements](../sqlite/README.md#preannounced-migrations)
-for failure recovery and timing limitations. In particular, the grace period is
-not a guarantee that all active callbacks finished.
+The worker's image read uses a bounded `Uint8Array` postMessage result; it is
+structured-cloned, not transferred. This copies up to 4 MiB per cache miss. No
+base64 enters the replicated graph or transcript. The renderer keeps eight
+images and does not re-upload bytes on each keystroke. Partial clipping,
+JPEG/WebP display, progress/error indicators, and terminal capability discovery
+are not implemented.
 
-This version protects only **explicitly announced migrations**. Existing schema
-installation when a graph is composed and legacy startup conversions have not
-been converted to asynchronous preannounced migrations. Do not assume opening a
-new harness version is coordinated with older running connections. Stop those
-connections before such upgrades. Already-completed migrations are not a version
-compatibility check when an older binary first opens the file.
+### Worker runtime
 
-## The harness as a plugin module
+The TUI runs the backend in a Web Worker and communicates using `postMessage` by
+default. See [the worker runtime](WORKER.md) for ownership, measurements,
+shutdown behavior, and unresolved subscription/backpressure issues.
+
+## Remote MCP tools
+
+Optional MCP server configuration is shared by sessions and connects through
+`@yaks/mcp-client`. No servers are enabled implicitly.
+
+MCP server definitions live in the harness graph, shared by all sessions. Add a
+server with `graph_apply` (or ask an agent to add it):
+
+```json
+[
+  {
+    "entity": { "eid": "$server" },
+    "mcp_server": { "name": "yaks.app", "url": "https://yaks.app/mcp" }
+  }
+]
+```
+
+```ts
+import { local } from '@yaks/harness/local'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let a = await local({ h: await harness(), tools: [] })
+try {
+  let server = crypto.randomUUID()
+  await a.h.g.apply([{
+    entity: { eid: server },
+    mcp_server: { name: 'docs', url: 'https://example.test/mcp' },
+  }])
+  equal((await a.authorizeMCP('list')).servers, [`docs [${server}]`])
+} finally {
+  await a.close()
+}
+```
+
+Press **Esc**, **A** to authorize the server, or run
+`yak connection authorize <server>` on the command line. Server entities persist
+across restarts; configuration changes take effect on the next model request,
+without restarting. The panel identifies each server by display name and EID and
+reports invalid definitions. Query `.mcp_server` to list them. Set
+`mcp_server.enabled` to `false` to disable a server, patch its URL or options to
+edit it, or remove its `mcp_server` component to remove it. The `$server` alias
+in the write above asks the graph to generate a UUID; use the returned EID for
+later edits. The server name supplies a readable tool namespace: `yaks.app`
+exposes `app_list` as `yaks_app__app_list`. Renaming changes future exposed
+names, not the server entity or its OAuth credentials. Distinct configuration
+revisions have derived UUID tool entities, so changing an endpoint cannot
+retarget already-issued calls even when their exposed names are identical. Names
+that normalize to the same namespace are rejected. Remote names are passed
+unchanged to `tools/call`; names that cannot fit the provider's 64-character
+alphanumeric/underscore/hyphen format are reported rather than hashed.
+
+Optional fields are `allow` (a JSON-encoded array of exact remote tool names),
+and `redirect_url`, `client_id`, `client_metadata_url`, `scope` for OAuth
+settings. Omitting `allow` exposes all discovered tools; `"[]"` exposes none.
+The graph's current vocabulary stores this list as JSON text. Token values,
+callback codes, and verifiers never belong in these fields. A sign-in is a
+connection the server entity owns; changing the endpoint signs in anew, and
+renaming a server does not invalidate its sign-in.
+
+A server is signed in to only through its connection (below), independent of
+model-provider credentials. No other agent's configuration is discovered
+automatically.
+
+Disabled/removed/reconfigured servers disappear from subsequent model requests.
+Handlers already offered to a request keep their original connection so their
+results can still be delivered. Retired connections close when the harness
+drains and shuts down; repeated edits can therefore retain transports until
+shutdown. Invalid or unavailable optional servers do not block other servers or
+ordinary chat; open the authorization panel to inspect their errors. Treat
+descriptions/results as data, not instruction files.
+
+The backend worker owns these connections; sessions share configuration, not new
+connection definitions. Discovery occurs at execution boundaries, never while
+typing. List-change notifications affect later tool snapshots, not requests
+already dispatched. Remote tools use deterministic namespaced names;
+descriptions and metadata identify their source. The existing session executor
+writes normal call/result entries—there is no second MCP executor.
+
+Text and structured output use ordinary transcript storage and large-output
+references. Image/audio/embedded binary resource blocks are stored through
+external blob storage and attached as artifact references; they are not
+automatically sent back as model vision inputs. Binary blocks are limited to 20
+MiB each. Transport failures and `isError` tool replies are expected tool
+errors, not silent success. The client never automatically retries a remote
+mutation. Re-sign in and restart after an authentication/connection failure.
+
+This integration is tools-only Streamable HTTP. It does not implement stdio or
+resources/prompts selection. Browser OAuth and reconnect after sign-in are
+described below; failed tool mutations are not automatically retried.
+
+In-flight tool handlers are retained locally when a later discovery snapshot
+changes; a server withdrawing a tool does not silently substitute a different
+handler for an already-issued call. This is not durable remote capability
+versioning: after restart, removed tools cannot be reconstructed from their old
+schema alone. The server remains responsible for validating current invocation
+arguments and permissions. The retained handler map is process-lifetime state.
+
+### Sign in to an MCP server
+
+Add an `mcp_server` entity as above, then press **Esc**, **A** in the TUI or run
+`yak auth` to list it and sign in on the command line. In the TUI, choose a
+server with j/k and Enter. On the command line, pass its listed title or graph
+alias to `yak auth`. `yak connection authorize` uses the same path. Open the
+displayed authorization link in your browser. After approval, copy the complete
+return URL from the address bar and paste it into the authorization panel or
+command prompt. The return URL is masked and never sent to the model or a
+transcript. A refused paste can be retried while the attempt is open. Esc
+cancels in the TUI; Ctrl+C cancels the command prompt.
+
+The default callback is `http://localhost:8765/oauth/callback`. No listener is
+started, so a browser connection error at that address is expected; copy the
+address bar anyway. If a server requires pre-registration, add the `client_id`
+and `redirect_url` fields to its `mcp_server` component, with `scope` or
+`client_metadata_url` when required. The callback must match the registered
+redirect. Browser and provider policies can restrict this copy-address-bar
+workflow.
+
+A sign-in is a connection ([@yaks/connections](../connections)) the server
+entity owns, through an integration discovered from the server
+(`@yaks/mcp-client/oauth`) that also keeps the client registered there. The
+graph holds the connection's handle, and the vault beside the database
+(`~/.yak/secrets`, private files) holds the tokens. Pending logins do not
+survive restart. Successful OAuth connects the shared server and makes its tools
+available on the next model request. Unauthorized optional servers are omitted
+until signed in; other discovery failures remain errors. Tokens refresh through
+the connection, not a model tool.
+
+A program embedding the harness can call `authorizeMCP` on the agent `local()`
+returns, passing an action — `'list'`, `'begin'`, `'complete'` or `'cancel'` —
+and optionally a server name and a return URL. These calls are controls for the
+embedding program, not agent instructions. Never paste a return URL into the
+ordinary conversation input.
+
+## Plugin facets
 
 A `yak` config lists `@yaks/harness` as one plugin among the packages it runs
 over, and `@yaks/cli`'s `compose` takes four facets from it: `/vocab`, whose
-`docs` are the harness's own words (`home` and its tools), `/tools`, the
+`docs` are the harness's own vocabulary (`home` and its tools), `/tools`, the
 functions behind them, `/effects`, the runner lent this machine, and `/routes`,
-where it answers another host's model steps. Every other word a harness graph
-speaks is its own package's plugin. The terminal app's worker composes the graph
-its command's config names, for the graph role, and lends it the runner itself.
-Importing the facets does not run a session, open a database, or start a server.
+where it answers another host's model steps. Every other component a harness
+graph holds is declared by its own package's plugin. The terminal app's worker
+composes the graph its command's config names, for the graph role, and lends it
+the runner itself. Importing the facets does not run a session, open a database,
+or start a server.
 
 `session_new` and `session_send` are offered through MCP and the command line.
 Pass `wait: false` to either tool to return the session immediately; the runner
 continues independently. For example, `session_new` with
 `{ "prompt": "Reply with ok", "wait": false }` returns the new session id. What
 `session_send` says to a session holding one task (or to the `task` it names) is
-also a comment on that task: for a running outside session the one row is both
-the knock and the comment, and for a run it starts again the comment is marked
-said. The task keeps every ask in order, and a run that later starts, resumes or
-compacts on it reads them all with its brief (@yaks/session `asks.ts`).
-`model_list` is offered on a command line only (`surfaces`), because it reads
-that machine's model credentials; `model_pin` is offered on both. `session_list`
-is offered everywhere. With no arguments it answers the 20 newest live sessions
-(no `session.ended` mark), each with its status, and, when more match, a last
-row saying how to read on; `query` and `limit` ask for others (`.session` is
-every status). A row carries `session`, `created`, `spawned`, `doc` and `exit`;
+also a comment on that task: for a running outside session that one comment is
+also the knock, and for a run it starts again the comment is marked said. The
+task keeps every ask in order, and a run that later starts, resumes or compacts
+on it reads them all with its brief (@yaks/session `asks.ts`). `model_list` is
+offered on a command line only (`surfaces`), because it reads that machine's
+model credentials; `model_pin` is offered on both. `session_list` is offered
+everywhere. With no arguments it answers the 20 newest live sessions (no
+`session.ended` mark), each with its status, and, when more match, a last result
+saying how to read on; `query` and `limit` ask for others (`.session` is every
+status). Each result carries `session`, `created`, `spawned`, `doc` and `exit`;
 a session's command line and context sizes are kilobytes each, read with
 `graph_show` or a query naming `*`. Both word orders (`session list`,
 `list
 session`) derive from the same noun and verb, without alias declarations.
 See [the command-line entry point and the export shape](../cli/README.md).
+`session_home` changes a session's default workspace
+([Session workspaces](#session-workspaces)), and `model_bakeoff` reports the
+trial of small models on low-risk coding tasks: per model, the tasks it ran, how
+many landed, and their tokens and dollars.
+
+### Human conversations over MCP
+
+`conversation_projects` returns the owner and active projects. The MCP-only
+`conversation_start({project,prompt})` and
+`conversation_send({project,session,text})` acknowledge persisted input without
+waiting for the model. The ordinary native runner serves the transcript. Start
+snapshots the project's lineage persona, goals, recent work and up to 24 recent
+human inputs linked to the project, separately from the exact first input. No
+caller-supplied actor, machine or model is accepted.
+
+```ts
+import { agent } from '@yaks/harness'
+import { conversations } from '@yaks/harness/conversations'
+import type { Model } from '@yaks/model'
+import { equal } from '@yaks/testing'
+import { harness } from './testing.ts'
+
+let model: Model = (request) =>
+  Promise.resolve({
+    id: crypto.randomUUID(),
+    model: request.model,
+    items: [{ kind: 'assistant', text: 'Hello, Ada.' }],
+  })
+let { g, fx, vocab, me, close } = await harness()
+let a = agent({ h: { g, fx, vocab, me }, model, release: close })
+try {
+  let person = crypto.randomUUID(), project = crypto.randomUUID()
+  await g.apply([
+    { entity: { eid: person }, person: {} },
+    { entity: { eid: project }, project: {}, doc: { title: 'Garden' } },
+  ])
+  let tools = conversations()
+  let ask = async (name: string, args: Record<string, unknown>) => {
+    let [answer] = await tools[name]({
+      entity: { eid: crypto.randomUUID() },
+      call: { args },
+      created: { by: person },
+    }, g)
+    return JSON.parse((answer.content as { body: string }).body)
+  }
+  let { session } = await ask('conversation_start', {
+    project,
+    prompt: 'Say hello',
+  })
+  await a.idle(session)
+  let { messages } = await ask('conversation_read', { project, session })
+  equal(messages.map((m: { role: string }) => m.role), ['user', 'assistant'])
+} finally {
+  await a.close()
+}
+```
+
+`conversation_read({project,session,limit?,before?})` returns a chronological
+page of visible user/assistant messages, status, and `nextBefore` for older
+entries. Poll the current tail to receive same-id text revisions; preserve older
+loaded pages. With `lines` it returns every line instead, tool calls and results
+included (snapshots only with `context`), paged back from `beforeLine` with
+`earlier{count, before}`, through every conversation a fork goes on from. Its
+`session` may be a conversation, a child under one, a task, or any line of one:
+the owner reads a session when they talk in it or in one above it, and a task,
+read whole with its comments and conversations, when they may read one of those.
+`conversation_recent({project,limit?})` reopens owned project sessions, newest
+first: operator sessions holding the owner's words that work for the project by
+filing, by `session.actor` or by the persona they wear.
+`conversation_inbox({limit?})` uses the shared inbox reader for that owner.
+
+Another host answers the same tools over its own store by giving
+`conversations(host)` what it makes of a conversation (`Conversing`,
+`@yaks/harness/conversations`): who a call speaks for (`owner`), the project it
+talks in (`project`), what the owner may read (`reads`), the words as it takes
+them with the entities it writes beside them (`given`), and how a conversation
+begins (`start`). yaks.app gives a space's Operator: the signed-in person, in
+the space, reading what is theirs (anything, for the platform's admin), with the
+model it chooses and the files that are theirs, and a fork of their own
+conversation under a private task.
+
+These tools require an authenticated human principal. An owner-only machine that
+already trusts its network perimeter may resolve only its **exact host process**
+fallback identity through the server's configured `person`. That setting is not
+OAuth subject mapping: public deployments still need the existing owner-only
+Access policy, and tailnet access remains trusted.
+Agent/anonymous/foreign-process calls cannot use this fallback. A multi-user or
+unprotected deployment must supply real request authentication, not rely on
+`person`.
 
 ### Answering another host's model steps
 
@@ -1252,6 +1841,47 @@ subscription, and a model only an unlisted provider serves is refused
 (`provider`). The providers load at the first step. The route does not say who
 may ask: the machine opens the path to the other host as it opens any other, for
 example in [@yaks/tunnel](../tunnel/README.md)'s `routes`.
+
+The other host sends a step with
+[@yaks/model/step](../model/README.md#a-provider-served-by-a-machine)'s
+`forwarding`:
+
+```ts
+import { compose } from '@yaks/cli/host'
+import { link } from '@yaks/edge'
+import { identityEid } from '@yaks/graph'
+import { routes } from '@yaks/harness/routes'
+import type { Model } from '@yaks/model'
+import { forwarding } from '@yaks/model/step'
+import { equal } from '@yaks/testing'
+import { at } from './testing.ts'
+
+let model: Model = (request) =>
+  Promise.resolve({
+    id: 'r1',
+    model: request.model,
+    items: [{ kind: 'assistant', text: `echo as ${request.model}` }],
+  })
+let host = await compose(at(), ['graph'])
+let provider = identityEid('provider', ['echo'])
+let small = identityEid('model', ['small'])
+await host.graph.apply([
+  { entity: { eid: provider }, provider: { name: 'echo' } },
+  { entity: { eid: small }, model: { name: 'small' } },
+  { ...link(provider, 'serves', small), serves: { name: 'echo-1' } },
+], { trusted: true })
+let [step] = routes(host, {
+  serve: ['echo'],
+  providers: { echo: model },
+  env: () => undefined,
+})
+let through = forwarding({
+  fetch: async (url, init) => await step.handle(new Request(url, init)),
+})
+let reply = await through({ model: 'small', items: [], tools: [] })
+equal(reply.items, [{ kind: 'assistant', text: 'echo as echo-1' }])
+await host.close()
+```
 
 ### Answering another host's whole turns
 
@@ -1308,330 +1938,95 @@ the address or number the sender contacted, signed with the session's title.
 Mail to an optional `voicemail` address leaves a notice linking to the
 transcript.
 
-Mouse clicks select session rows, **New session**, and browser controls.
-Clicking a row focuses the sidebar without changing the current mode or
-submitting the draft. In INSERT mode, typing continues in the composer. The
-whole painted row, including its trailing background, is clickable. Mouse
-reporting must reach the application through the terminal/multiplexer.
+## Defect diagnostics
 
-### Transcript previews
+Unexpected failures at the executable boundary (including global errors and
+unhandled rejections), runner steps, effects and frontend
+projections/submissions reach the host's reporter. The tracker keeps their
+stack, recursive cause chain, timestamp, process ID, phase and session when
+known. Exhausted provider transport failures and provider stalls reach the
+reporter even when their messages contain network or timeout wording; internal
+retry attempts do not create reports. Reports include process CPU user/system
+milliseconds and CPU percentage over the stated sample interval. These are
+process-wide counters, not a main-thread profile or a socket queue measurement.
+Expected tool refusals use `refusal{code}`. A transcript's
+`exception{type, value}` keeps what happened in the conversation and does not
+create another defect report.
 
-Shell calls show the command from their arguments. Tool results remain literal
-and dim, with previews limited to five displayed rows (and 2,000 source code
-points). Truncated previews are labeled; stored text and provider context are
-unchanged. Explicit source selection and graph-value inspection still use the
-full text. User input is rendered as normal-brightness Markdown inside its
-dim-bordered box.
+With no reporter, a record is written to stderr as one JSON line. A failed
+delivery includes the original failure without recursively reporting itself.
+Deliveries drain for at most 250ms at executable shutdown.
 
-## Remote MCP tools
+Global handlers observe rather than suppress fatal runtime defaults, restoring
+the terminal on the fatal path. Embedded users of `local()` get runner
+diagnostics; the global hooks belong only to the executable lifetime. Known
+API-key values, Bearer credentials and recognizable OpenAI keys are redacted;
+arbitrary secrets embedded in third-party exception messages cannot be
+exhaustively identified. No environment dumps or transcript snapshots are
+captured. Treat logs as private. This cannot capture SIGKILL, power loss, or
+errors before the executable loads, and OOM may prevent capture. Existing
+model/tool exception entries remain governed by session execution; the reporter
+does not reinterpret ordinary tool results.
 
-Optional MCP server configuration is shared by sessions and connects through
-`@yaks/mcp-client`. No servers are enabled implicitly.
+## Migration announcements
 
-MCP server definitions live in the harness graph, shared by all sessions. Add a
-server with `graph_apply` (or ask an agent to add it):
+The harness checks the SQLite migration control table before installing its
+application schema. A pending/failed announcement refuses startup. While
+running, it polls that table once per second. A new announcement or completed
+generation stops new execution, drains active work, and closes the database;
+subsequent commands report that a restart is required. It does not automatically
+restart the worker. `migrationPollMs` configures the interval in `local()` and
+`remote()` options; `local()` polls on its `clock` option (an @yaks/fp `Clock`,
+the runtime's by default).
 
-```json
-[
-  {
-    "entity": { "eid": "$server" },
-    "mcp_server": { "name": "yaks.app", "url": "https://yaks.app/mcp" }
-  }
-]
+The harness observes `h.migrations` when storage offers a migration monitor.
+Migration tooling uses `migrations(driver)` on a dedicated adapter connection.
+The migrator must allow at least the longest participating polling interval. See
+[@yaks/sqlite migration announcements](../sqlite/README.md#preannounced-migrations)
+for failure recovery and timing limitations. In particular, the grace period is
+not a guarantee that all active callbacks finished.
+
+This protects only **explicitly announced migrations**: schema installation when
+a graph is composed is not announced. Stop other connections before opening the
+graph with a different harness version. A completed migration is not a version
+check for an older program that opens the file later.
+
+## Benchmarks
+
+The `harness-steps` benchmark measures native step CPU time with an instantly
+answered scripted model over an isolated graph. It compares that work with the
+committed `steps.baseline.json` reference and the slack its noise measured. Live
+dispatch wall time also includes other sessions' event-loop work and storage
+waits, even after subtracting time waiting for a CPU. It cannot be compared with
+this isolated CPU reference, so live timings do not file bugs. Deterministic
+read-cost tests in `@yaks/session` check that long transcripts do not amplify a
+step's reads.
+
+```sh
+deno task bench harness-steps
+deno task bench:check harness-steps
 ```
 
-Press **Esc**, **A** to authorize the server, or run
-`yak connection authorize <server>` on the command line. Server rows persist
-across restarts; configuration changes take effect on the next model request,
-without restarting. The panel identifies each server by display name and EID and
-reports invalid definitions. Query `.mcp_server` to list them. Set
-`mcp_server.enabled` to `false` to disable a server, patch its URL or options to
-edit it, or remove its `mcp_server` component to remove it. The `$server` alias
-in the write above asks the graph to generate a UUID; use the returned EID for
-later edits. The server name supplies a readable tool namespace: `yaks.app`
-exposes `app_list` as `yaks_app__app_list`. Renaming changes future exposed
-names, not the server entity or its OAuth credentials. Distinct configuration
-revisions have derived UUID tool entities, so changing an endpoint cannot
-retarget already-issued calls even when their exposed names are identical. Names
-that normalize to the same namespace are rejected. Remote names are passed
-unchanged to `tools/call`; names that cannot fit the provider's 64-character
-alphanumeric/underscore/hyphen format are reported rather than hashed.
-
-Optional fields are `allow` (a JSON-encoded array of exact remote tool names),
-and `redirect_url`, `client_id`, `client_metadata_url`, `scope` for OAuth
-settings. Omitting `allow` exposes all discovered tools; `"[]"` exposes none.
-The graph's current vocabulary stores this list as JSON text. Token values,
-callback codes, and verifiers never belong in these fields. A sign-in is a
-connection the server entity owns; changing the endpoint signs in anew, and
-renaming a server does not invalidate its sign-in.
-
-A server is signed in to only through its connection (below), independent of
-model-provider credentials. No other agent's configuration is discovered
-automatically.
-
-Disabled/removed/reconfigured servers disappear from subsequent model requests.
-Handlers already offered to a request keep their original connection so their
-results can still be delivered. Retired connections close when the harness
-drains and shuts down; repeated edits can therefore retain transports until
-shutdown. Invalid or unavailable optional servers do not block other servers or
-ordinary chat; open the authorization panel to inspect their errors. Treat
-descriptions/results as data, not instruction files.
-
-The backend worker owns these connections; sessions share configuration, not new
-connection definitions. Discovery occurs at execution boundaries, never while
-typing. List-change notifications affect later tool snapshots, not requests
-already dispatched. Remote tools use deterministic namespaced names;
-descriptions and metadata identify their source. The existing session executor
-writes normal call/result entries—there is no second MCP executor.
-
-Text and structured output use ordinary transcript storage and large-output
-references. Image/audio/embedded binary resource blocks are stored through
-external blob storage and attached as artifact references; they are not
-automatically sent back as model vision inputs. Binary blocks are limited to 20
-MiB each. Transport failures and `isError` tool replies are expected tool
-errors, not silent success. The client never automatically retries a remote
-mutation. Re-sign in and restart after an authentication/connection failure.
-
-This integration is tools-only Streamable HTTP. It does not implement stdio or
-resources/prompts selection. Browser OAuth and reconnect after sign-in are
-described below; failed tool mutations are not automatically retried. The local
-mock publish flow is tested; no public mockup is published during tests.
-
-In-flight tool handlers are retained locally when a later discovery snapshot
-changes; a server withdrawing a tool does not silently substitute a different
-handler for an already-issued call. This is not durable remote capability
-versioning: after restart, removed tools cannot be reconstructed from their old
-schema alone. The server remains responsible for validating current invocation
-arguments and permissions. The retained handler map is process-lifetime state.
-
-### Transcript cursor and source detail
-
-In NORMAL, `hjkl` moves a block cursor over the rendered transcript. The entry
-containing the cursor retains a subtle background. `v` extends an in-place text
-selection, `y` copies it, and Escape cancels it; Markdown stays rendered
-throughout. `i` returns to the composer and hides the transcript
-cursor/highlight. Use `Ctrl+w h` / `Ctrl+w l` to focus transcript/sidebar; Tab
-remains an alias. Sidebar `j/k` still selects its rows. Half/full-page and
-`gg/G` navigation remain.
-
-Enter explicitly opens the current entry's source, including compact prompts and
-clipped tool output, in a bounded detail panel. `j/k` scroll the chunk, `[` /
-`]` fetch adjacent chunks, and Escape returns to the transcript. Source reads
-are authorized through the session's fork ancestry and revision-checked, with at
-most 4,096 Unicode code points per read. This does not restore transcript
-search. A source change while paging requires closing and reopening the detail.
-
-Rendered copies omit box/table borders and generated padding and join ordinary
-soft wraps. They are bounded to retained measured entries and 65,536 UTF-16
-units; a larger or evicted range reports an error instead of silently copying
-less. Viewport reflow retains the entry identity and clamps row/column, rather
-than promising stable character identity through arbitrary live Markdown
-changes. The composer keeps its existing explicit source-text selection
-behavior.
-
-### Sign in to an MCP server
-
-Add an `mcp_server` entity as above, then press **Esc**, **A** in the TUI or run
-`yak auth` to list it and sign in on the command line. In the TUI, choose a
-server with j/k and Enter. On the command line, pass its listed title or graph
-alias to `yak auth`. `yak connection authorize` uses the same path. Open the
-displayed authorization link in your browser. After approval, copy the complete
-return URL from the address bar and paste it into the authorization panel or
-command prompt. The return URL is masked and never sent to the model or a
-transcript. A refused paste can be retried while the attempt is open. Esc
-cancels in the TUI; Ctrl+C cancels the command prompt.
-
-The default callback is `http://localhost:8765/oauth/callback`. No listener is
-started, so a browser connection error at that address is expected; copy the
-address bar anyway. If a server requires pre-registration, add the `client_id`
-and `redirect_url` fields to its `mcp_server` component, with `scope` or
-`client_metadata_url` when required. The callback must match the registered
-redirect. Browser and provider policies can restrict this copy-address-bar
-workflow.
-
-A sign-in is a connection ([@yaks/connections](../connections)) the server
-entity owns, through an integration discovered from the server
-(`@yaks/mcp-client/oauth`) that also keeps the client registered there. The
-graph holds the connection's handle, and the vault beside the database
-(`~/.yak/secrets`, private files) holds the tokens. Pending logins do not
-survive restart. Successful OAuth connects the shared server and makes its tools
-available on the next model request. Unauthorized optional servers are omitted
-until signed in; other discovery failures remain errors. Tokens refresh through
-the connection, not a model tool.
-
-A program embedding the harness can call `authorizeMCP` on the agent, passing an
-action — `'list'`, `'begin'`, `'complete'` or `'cancel'` — and optionally a
-server name and a return URL. These calls are controls for the embedding
-program, not agent instructions. Never paste a return URL into the ordinary
-conversation input.
-
-## Anthropic
-
-`anthropic` is Claude through the Messages API
-([@yaks/anthropic](../anthropic)), on a key the person pastes with
-`yak auth anthropic`; the key is a connection like OpenRouter's, in the vault.
-Name a model as data, a provider and model row with a `serves` edge as below
-(`claude-sonnet-5-6`, `claude-opus-5-6`), or
-`spawn({prompt, model: 'claude-opus-5-6'})` from a session already on Anthropic.
-Without a connection a request is refused with "Anthropic is not connected".
-
-## OpenRouter
-
-OpenAI remains the default. OpenRouter is a separate provider, selected through
-ordinary graph model configuration, with its own credentials. Add configuration
-(the `$` names create entities in this write):
-
-```json
-[
-  { "entity": { "eid": "$router" }, "provider": { "name": "openrouter" } },
-  { "entity": { "eid": "$model" }, "model": { "name": "claude-sonnet-4" } },
-  {
-    "entity": { "eid": "$offer" },
-    "edge": { "from": "$router", "to": "$model" },
-    "serves": { "name": "anthropic/claude-sonnet-4" }
-  }
-]
+```sh
+deno run -A packages/harness/perf.ts
 ```
 
-A provider and a model are each their name: the ids are derived from it, so
-writing this twice writes it once. The `serves` edge is the provider's offering
-of the model, and its `name` is what OpenRouter calls the model — what every
-request it serves asks for.
+This reports warmed median/p95 fresh-entry apply time and the subsequent
+`react()` step's model-dispatch overhead with a fixed 1,000-entry SQLite
+transcript. It uses a fake model and measures no network time.
 
-Choose a model identifier available to your OpenRouter account. Then press
-**Esc, A**, select **OpenRouter**, open the authorization URL, and paste the
-full return URL into the private authorization input. No callback listener runs:
-a browser connection-error page is expected; copy its address bar. The API key
-is kept as a connection the provider owns ([@yaks/connections](../connections)):
-its secret is in the vault, never in the graph, transcript, or draft. This is a
-separate account from MCP servers and OpenAI; existing credentials are never
-borrowed. No model request is sent merely by configuring or authorizing the
-provider.
+## Compatibility
 
-To select that model for a session, append an entry containing `using` with the
-returned provider/model EIDs. This selects the next request intentionally:
+`@yaks/harness` and `@yaks/harness/vocab` load in a browser (`runs` in
+package.json). `local()` and the terminal app require Deno, with filesystem,
+environment and subprocess permissions.
 
-```json
-{
-  "entity": { "eid": "$message" },
-  "entry": { "session": "<session UUID>" },
-  "using": { "provider": "<provider UUID>", "model": "<model UUID>" },
-  "content": { "body": "Continue using the selected OpenRouter model." }
-}
-```
+## Limits
 
-An existing model entity ID (EID) can also be passed to `fork` or `spawn`. The
-parent's provider stays while it serves that model; otherwise the one provider
-this harness can reach that serves it answers, and a model two reachable
-providers serve needs the provider named in `using`. The command
-`yak session new 'message' --provider openrouter --model vendor/model` creates a
-new session under that provider; authorize beforehand in the TUI or with
-`yak auth openrouter`. Embedding applications can use
-`local({provider: 'openrouter', name: 'vendor/model'})`; configuration is
-recorded in the graph. Tests can inject `providers: {openrouter: fakeModel}`.
-
-OpenRouter Responses is stateless: full applicable context is sent on every
-request, including forks. Provider/model switches don't reuse another model's
-stored response ID for continuation. Native OpenAI image generation and web
-search are omitted; regular function tools and explicit image inputs remain
-model-dependent.
-
-The model selector below lists configured models; it does not fetch the
-OpenRouter catalog or expose OpenRouter provider-routing options. The shared
-graph `provider`/`model` records are the configuration source. Credential files
-are private plaintext, not encrypted; PKCE completion has been tested against
-mocks, not a live account.
-
-### Choosing a model in the TUI
-
-Press **Esc, m** to open the model selector. It lists every offering in the
-graph — each `serves` edge, shown as model and provider. Use **j/k** or arrows
-and **Enter**, or click a row. **Esc** cancels without changing the draft. The
-choice records both the model and the provider that serves it.
-
-A session another harness ran until now (a Claude Code, Codex, Grok or
-Antigravity transcript read into the graph) is taken over in place: the choice
-line also carries a note telling the model where the conversation ran, that the
-tool calls in it were that harness's, and which files it worked on
-(@yaks/session `handoffOf`), and the next message asks the chosen model with the
-whole conversation. From a shell,
-`yak session send S-<n> '<text>' --provider <p>
---model <m>` does the same, even
-while that harness's process is still open: a send naming a model this graph
-asks is never a knock.
-
-With **New session** selected, the choice applies when that draft is submitted;
-it does not change the harness default or another session. For an existing
-session, the choice appends a passive `notice` + `using` configuration entry. It
-does not send an invented chat message or start a model request. The
-`Model (next)` label shows the choice for future requests; any request already
-running keeps its original model. Historical request configuration remains
-unchanged. Forks inherit the effective configuration.
-
-The selector reads the configured catalog when opened; it does not fetch a
-provider's model catalog or prices. Authorize the provider with **A** first.
-Selection itself neither performs authentication nor contacts the model; an
-unauthorized request reports the provider error rather than falling back to a
-different provider. This is a local selection UI, not automatic model routing.
-
-## Human conversations over MCP
-
-`conversation_projects` returns the owner and active projects. The MCP-only
-`conversation_start({project,prompt})` and
-`conversation_send({project,session,text})` acknowledge persisted input without
-waiting for the model. The ordinary native runner serves the transcript. Start
-snapshots the project's lineage persona, goals, recent work and up to 24 recent
-human inputs across project-linked doors, separately from the exact first input.
-No caller-supplied actor, machine or model is accepted.
-
-`conversation_read({project,session,limit?,before?})` returns a chronological
-page of visible user/assistant messages, status, and `nextBefore` for older
-entries. Poll the current tail to receive same-id text revisions; preserve older
-loaded pages. With `lines` it returns every line instead, tool calls and results
-included (snapshots only with `context`), paged back from `beforeLine` with
-`earlier{count, before}`, through every conversation a fork goes on from. Its
-`session` may be a conversation, a helper or fork under one, a task, or any line
-of one: the owner reads a session when they talk in it or in one above it, and a
-task, read whole with its comments and conversations, when they may read one of
-those. `conversation_recent({project,limit?})` reopens owned project sessions,
-newest first: operator sessions holding the owner's words that work for the
-project by filing, by `session.actor` or by the persona they wear.
-`conversation_inbox({limit?})` uses the shared inbox reader for that owner.
-
-Another host answers the same tools over its own store by giving
-`conversations(host)` what it makes of a conversation (`Conversing`,
-`@yaks/harness/conversations`): who a call speaks for (`owner`), the project it
-talks in (`project`), what the owner may read (`reads`), the words as it takes
-them with the rows it writes beside them (`given`), and how a conversation
-begins (`start`). yaks.app gives a space's Operator: the person its door vouched
-for, in the space, reading what is theirs (anything, for the platform's admin),
-with the model it chooses and the files that are theirs, and a fork of their own
-conversation under a private task.
-
-These tools require an authenticated human principal. An owner-only box that
-already trusts its network perimeter may resolve only its **exact host process**
-fallback identity through the server's configured `person`. That setting is not
-OAuth subject mapping: public deployments still need the existing owner-only
-Access policy, and tailnet access remains trusted.
-Agent/anonymous/foreign-process calls cannot use this fallback. A multi-user or
-unprotected deployment must supply real request authentication, not rely on
-`person`.
-
-### Model metadata discovery and transient failures
-
-A native turn does not refresh the model catalog merely because its model has no
-price. OpenAI's catalog has no pricing, so that condition would otherwise list
-`/models` before every request. Unconfirmed models may need discovery; the
-runner shares that in-flight request across resumed sessions and retains
-metadata (including an empty result) for five minutes. Providers with a
-per-model metadata API can use that instead of a full catalog listing.
-
-The OpenAI listing retries transient HTTP errors and dropped connections at the
-provider fetch boundary, honoring `Retry-After` before another attempt. If
-metadata discovery still fails transiently, the ask continues without that
-optional enrichment and discovery cools down for at least a minute. The harness
-reports the exhausted failure through its reporter with phase `model-metadata`
-(the native host wires this to the tracker). Successful recovery within the
-provider's retry budget is not a terminal session failure. Previously a listing
-429 became a terminal `ModelError`, which the session treated as a provider
-refusal and did **not** send to the defect reporter.
+- The harness runs no server of its own: `@yaks/harness/routes` adds routes to
+  the server its host runs.
+- It runs no sync service ([@yaks/sync](../sync/README.md)).
+- It keeps no log of pending effects of its own: `resume()` restarts work from
+  the sessions, and runs are
+  [@yaks/effects](../effects/README.md#the-pool-optional)'.
+- The terminal renderer and its widgets are [@yaks/tui](../tui/README.md)'s.
