@@ -7,7 +7,7 @@
  *
  * let copy = parse('{\n  "hero": {\n    "title": "Build, host and share web apps"\n  }\n}\n')
  * read(copy, 'hero.title') // 'Build, host and share web apps'
- * fill('Your first space is %{price}.', { price: 'free' }) // ['Your first space is ', 'free', '.']
+ * fill('Your first space is %{price}.', { price: 'free' }) // ['Your first space is free.']
  * set('{}', { 'hero.kicker': 'yaks.app' }) // '{\n  "hero.kicker": "yaks.app"\n}\n'
  * ```
  *
