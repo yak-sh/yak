@@ -313,6 +313,36 @@ test('a megabyte of text has its eid found', () => {
   assertEquals(held(source), [eid])
 })
 
+test('ids far apart in one paragraph are swapped, and code near one is kept', () => {
+  // Only the text around an id is read for inline markup, so what lies between
+  // must come back as it stood. A 26 MB tool result with one eid in it held a
+  // reader for minutes while all of it was read.
+  let far = 'node_modules/@yaks/graph: *loop* `a` [b](c)\n'.repeat(5000)
+  assertEquals(
+    stored(`T-12 ${far}\`T-12\` T-12 ${far}[plan](T-12)`, eids),
+    `${TASK} ${far}\`T-12\` ${TASK} ${far}[plan](${TASK})`,
+  )
+})
+
+test('a link by reference to an id keeps the text around it', () => {
+  // Its own text holds no id, and the swap was written over what stood beside.
+  assertEquals(
+    stored('T-12 and [r] here\n\n[r]: T-12', eids),
+    `${TASK} and [r] here\n\n[r]: T-12`,
+  )
+})
+
+test('a long unbroken run has the eid beside it found', () => {
+  // An email's name may hold every character of the run, and marked looked for
+  // its `@` again at each `_`: a run this long took over a minute.
+  let eid = '0e513227-de00-4000-8000-000000000001'
+  assertEquals(held(`${'a_'.repeat(131072)} ${eid}`), [eid])
+  assertEquals(
+    mentions(parse('some_one.else@x.test')),
+    [{ kind: 'link', href: 'mailto:some_one.else@x.test' }],
+  )
+})
+
 test('a long text with no id in it is read as marked reads it', () => {
   let plain = new Marked({ gfm: true })
   for (

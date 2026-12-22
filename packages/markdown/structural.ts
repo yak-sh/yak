@@ -39,6 +39,8 @@ let NAMED = new RegExp(
 let HEX = /^[0-9a-f]{7,64}$/i
 let EID = new RegExp(`^${UUID}$`, 'i')
 let EIDS = new RegExp(UUID, 'i')
+let IDS = new RegExp(ID, 'i')
+let TOPICS = /\[\[/
 
 /** Whether a link's target is an entity id rather than an address. */
 export let named = (href: string): boolean =>
@@ -94,11 +96,20 @@ let SETEXT = new RegExp(
 // the span cuts its view short is asked about the whole text again.
 let SPAN = 4096
 let BEHIND = 256
+// What a closer needs just before it: a character that is neither a space nor
+// its own. Marked scans the span a character at a time for one, at every
+// opener, so a span with none is passed over here first.
+let CLOSER: Record<string, RegExp> = {
+  '*': /[^ \t\n\r\f*]\*/,
+  _: /[^ \t\n\r\f_]_/,
+  '~': /[^ \t\n\r\f~]~/,
+}
 let spanned = <T extends { raw: string }>(
   close: (src: string, masked: string, before?: string) => T | undefined,
 ) =>
   function (this: Tokenizer, src: string, masked: string, before?: string) {
     let at = masked.length - src.length
+    if (!CLOSER[src[0]]?.test(masked.slice(at, at + SPAN))) return undefined
     let found = close.call(
       this,
       src.slice(0, SPAN),
@@ -109,6 +120,13 @@ let spanned = <T extends { raw: string }>(
       ? close.call(this, src, masked, before)
       : found
   }
+
+// How a bare address starts: a scheme, `www.`, or an email's name and its `@`.
+// Marked reads the whole run of characters an email's name may hold to look
+// for the `@`, again at every `_` in the run, so an unbroken run of a quarter
+// megabyte took from 15 seconds to over a minute. A name longer than this, four
+// times what email allows, is no address.
+let ADDRESS = /^(?:https?:\/\/|ftp:\/\/|www\.|mailto:|xmpp:|[\w.+-]{1,256}@)/i
 
 // A topic named in prose, `[[Locust Grove]]`: its name between doubled
 // brackets, on one line, with no bracket or bar inside. A store that composes
@@ -125,6 +143,8 @@ let lexer = new Marked({
   tokenizer: {
     emStrong: spanned(Tokenizer.prototype.emStrong),
     del: spanned(Tokenizer.prototype.del),
+    // `false` leaves the address to marked's own rule.
+    url: (src) => ADDRESS.test(src) ? false : undefined,
     lheading(src) {
       let m = SETEXT.exec(src)
       if (!m) return undefined
@@ -210,6 +230,46 @@ export let mentions = (tokens: Token[]): Mention[] => {
   return out
 }
 
+// The document's tokens, with inline markup read only where `holds` matches.
+// Finding blocks takes 30 ms a megabyte and reading inline markup 6 seconds, so
+// a 26 MB tool result, one paragraph holding one eid, took minutes. A block
+// with no match is one plain text. A block longer than WHOLE is read within
+// SPAN of each match and is plain between, so there a code span or a link
+// reaching farther than that from an id is not seen around it.
+let WHOLE = 64 * 1024
+let around = (source: string, holds: RegExp): Token[] => {
+  let lex = new lexer.Lexer({ ...lexer.defaults, breaks: false })
+  let every = new RegExp(holds.source, `${holds.flags.replace('g', '')}g`)
+  lex.blockTokens(source.replace(/\r\n|\r/g, '\n'), lex.tokens)
+  // Reading one block's inline markup queues no more.
+  for (let { src, tokens } of lex.inlineQueue) {
+    let spans: [number, number][] = []
+    if (src.length <= WHOLE) {
+      if (holds.test(src)) spans.push([0, src.length])
+    } else {
+      for (let m of src.matchAll(every)) {
+        let from = Math.max(0, m.index - SPAN)
+        let to = Math.min(src.length, m.index + m[0].length + SPAN)
+        let last = spans.at(-1)
+        if (last && from <= last[1]) last[1] = to
+        else spans.push([from, to])
+      }
+    }
+    let at = 0
+    let plain = (to: number) => {
+      let raw = src.slice(at, to)
+      if (raw) tokens.push({ type: 'text', raw, text: raw })
+    }
+    for (let [from, to] of spans) {
+      plain(from)
+      tokens.push(...lex.inlineTokens(src.slice(from, to)))
+      at = to
+    }
+    plain(src.length)
+  }
+  return lex.tokens
+}
+
 // Prose rewritten id by id, still as text: each id written bare or as a link's
 // target is given to `f`, and replaced by what it answers. Code keeps its ids
 // literal, and a link keeps its own words. Marked keeps no offsets, but a
@@ -218,9 +278,11 @@ export let mentions = (tokens: Token[]): Mention[] => {
 // where the same letters stand inside another word earlier on
 // (`/tmp/T-12-proof … T-12`). A token whose raw the lexer reshaped (a list
 // item's indented lines) is not found, and its children are looked for in
-// what is left of its parent.
+// what is left of its parent. `holds` finds what the caller may swap, so only
+// the text around it is read for inline markup ({@link around}).
 let rewritten = (
   source: string,
+  holds: RegExp,
   f: (id: string) => string | undefined,
   topic?: (name: string) => string | undefined,
 ): string => {
@@ -250,8 +312,10 @@ let rewritten = (
         if (word != null && word != t.raw) edits.push([i, end, word])
       } else if (t.type == 'link' && named((t as Tokens.Link).href)) {
         let { href } = t as Tokens.Link
-        let j = i + t.raw.lastIndexOf(href)
-        let word = f(href)
+        // A link by reference (`[plan][p]`) holds no target of its own to swap.
+        let k = t.raw.lastIndexOf(href)
+        let j = k < 0 ? end : i + k
+        let word = k < 0 ? undefined : f(href)
         if (word != null && word != href) edits.push([j, j + href.length, word])
         walk(kids(t), i + 1, j)
       } else if (t.type != 'code' && t.type != 'codespan') {
@@ -261,7 +325,7 @@ let rewritten = (
     }
     return at
   }
-  walk(parse(source, { breaks: false }), 0, source.length)
+  walk(around(source, holds), 0, source.length)
   let out: string[] = []
   let at = 0
   for (let [from, to, word] of edits.sort((a, b) => a[0] - b[0])) {
@@ -279,7 +343,7 @@ let rewritten = (
  * of text rather than nodes. */
 export let drawn = (source: string, ids?: Ids): string =>
   EIDS.test(source)
-    ? rewritten(source, (id) => EID.test(id) ? shown(id, ids) : undefined)
+    ? rewritten(source, EIDS, (id) => EID.test(id) ? shown(id, ids) : undefined)
     : source
 
 /** The eids prose holds, written bare or as a link's target, in reading
@@ -289,7 +353,7 @@ export let drawn = (source: string, ids?: Ids): string =>
 export let eids = (source: string): string[] => {
   if (!EIDS.test(source)) return []
   let out = new Set<string>()
-  rewritten(source, (id) => {
+  rewritten(source, EIDS, (id) => {
     if (EID.test(id)) out.add(id.toLowerCase())
     return undefined
   })
@@ -304,7 +368,7 @@ export let eids = (source: string): string[] => {
 export let topicNames = (source: string): string[] => {
   if (!source.includes('[[')) return []
   let out = new Set<string>()
-  rewritten(source, () => undefined, (name) => {
+  rewritten(source, TOPICS, () => undefined, (name) => {
     out.add(name)
     return undefined
   })
@@ -321,7 +385,7 @@ export let linked = (
   at: (name: string) => string | undefined,
 ): string =>
   source.includes('[[')
-    ? rewritten(source, () => undefined, (name) => {
+    ? rewritten(source, TOPICS, () => undefined, (name) => {
       let eid = at(name)
       return eid == null ? undefined : `[${name}](${eid})`
     })
@@ -340,7 +404,7 @@ let TYPES = new RegExp(`(?:${WRITTEN}|#[0-9a-fA-F]{10})`)
 export let typed = (source: string): string[] => {
   if (!TYPES.test(source)) return []
   let out = new Set<string>()
-  rewritten(source, (id) => {
+  rewritten(source, TYPES, (id) => {
     if (TYPED.test(id)) out.add(id)
     return undefined
   })
@@ -367,6 +431,7 @@ export let stored = (
   let n = 0
   return rewritten(
     source,
+    IDS,
     (id) => kept?.has(n++) || !TYPED.test(id) ? undefined : eids(id),
   )
 }
@@ -375,7 +440,7 @@ export let stored = (
 // `rewritten` hands its function, one per place the id stands.
 let said = (source: string): string[] => {
   let out: string[] = []
-  rewritten(source, (id) => {
+  rewritten(source, IDS, (id) => {
     out.push(id)
     return undefined
   })

@@ -61,7 +61,7 @@ type Call =
   | { op: 'bindings'; args: Parameters<NonNullable<Tx['bindings']>> }
   | { op: 'statement'; stmt: Stmt }
   | { op: 'tool'; name: string; call: Bundle }
-  | { op: 'readable'; answer: Bundle[] }
+  | { op: 'readable'; answer: Bundle[]; opts?: { signal?: AbortSignal } }
   | { op: 'read' | 'rows'; query: Taken; opts?: ReadOpts }
   | { op: 'get'; eids: Eid[]; comps?: string[]; opts?: ReadOpts }
   | {
@@ -141,6 +141,7 @@ export let readThread = (
   {
     grace = 10_000,
     slow = 10_000,
+    draw = 5_000,
     timer = later,
     now = Date.now,
     measure = spent,
@@ -150,6 +151,8 @@ export let readThread = (
   }: {
     grace?: number
     slow?: number
+    /** ms an answer waits to have its prose drawn before it is given undrawn */
+    draw?: number
     /** schedule `fn` after `ms` and return its cancellation */
     timer?: (fn: () => void, ms: number) => () => void
     /** ms since the epoch: the clock the worker stamps its operations by */
@@ -472,8 +475,26 @@ export let readThread = (
     },
     tool: (name, call) =>
       ask({ op: 'tool', name, call }).then((value) => value as Bundle[]),
-    readable: (answer) =>
-      ask({ op: 'readable', answer }).then((value) => value as Bundle[]),
+    // Drawing only makes an answer easier to read, so one that takes too long
+    // is given as stored, its eids whole, and the read is dropped like one its
+    // caller left: a text slow to parse never holds a lane, or a stopping
+    // server, for good.
+    readable: async (answer) => {
+      let late = new AbortController()
+      let off = timer(() => late.abort(), draw)
+      try {
+        return await ask({
+          op: 'readable',
+          answer,
+          opts: { signal: late.signal },
+        }) as Bundle[]
+      } catch (error) {
+        if (late.signal.aborted) return answer
+        throw error
+      } finally {
+        off()
+      }
+    },
     read: (query, opts) =>
       ask({ op: 'read', query: query as Taken, opts }).then((value) =>
         value as Bundle[]

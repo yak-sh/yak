@@ -240,6 +240,40 @@ test('a cancelled read past its grace gives up its worker', async () => {
   }
 })
 
+// Drawing an answer's prose only makes it easier to read: past its time the
+// answer is given as stored, and the lane it held is let go like any read
+// whose caller left.
+test('an answer slow to draw is given undrawn and gives up its worker', async () => {
+  let { workers, restore } = fakes()
+  let timers: { fn: () => void; ms: number }[] = []
+  let reader = readThread('unused.json', {
+    draw: 7,
+    grace: 11,
+    timer: (fn, ms) => {
+      timers.push({ fn, ms })
+      return () => {}
+    },
+  })
+  let pass = (ms: number) =>
+    timers.filter((t) => t.ms == ms).forEach((t) => t.fn())
+  let answer = [{ entity: { eid: 'stored' } }]
+  try {
+    let drawn = reader.readable(answer)
+    assertEquals(workers[0].jobs.at(-1)?.op, 'readable')
+    pass(7)
+    assertEquals(await drawn, answer)
+    assertEquals(workers[0].ended, false)
+    pass(11)
+    assertEquals(workers[0].ended, true)
+    let quick = reader.readable(answer)
+    workers[1].answer()
+    assertEquals(await quick, [])
+  } finally {
+    await reader.close()
+    restore()
+  }
+})
+
 // One read, `.memory.scope="secret"`, on a reader whose timers fire when its
 // clock passes them, asked for `who` when given. Each step is `<ms>` (the
 // clock moves there and the checks due run), `<ms> <cpu> <wait> [<MB>]` (the
