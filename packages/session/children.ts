@@ -8,7 +8,7 @@ import { workedOn } from './lease.ts'
 // durable queue order and fork prefix commit with the child. Replays find
 // that same child; preparation is deferred until the runner admits it
 // (./run.ts).
-import { aside, dispatchStatus, tail } from './admission.ts'
+import { aside, dispatchStatus, holders, tail } from './admission.ts'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
@@ -113,6 +113,33 @@ export let children = (
       ? line`.spawned.parent=${session}&*`
       : line`.spawned.parent=${session}&.created.at>=${since}&*`,
   ))
+
+/** The helpers `session` started that are still working, newest first, at
+ * most `most`, with their titles. A helper working holds a place in the pool,
+ * and one with none (a chat, a run on another machine) reports passively and
+ * is `completed` once it has: both are few, so only their status is computed,
+ * never that of every helper the session ever started. `pool` is the store the
+ * places are read in, where `g` is one reader's sight of it: the helpers
+ * answered are always read through `g`. */
+export let helping = async (
+  g: Pick<Graph, 'read' | 'vocab'>,
+  session: Eid,
+  most: number,
+  pool: Pick<Graph, 'read' | 'vocab'> = g,
+): Promise<Bundle[]> => {
+  let [held, open] = await Promise.all([
+    holders(pool),
+    pool.vocab.comp('completed')
+      ? pool.read(line`.spawned.notice=true&!completed&.fields=entity.eid`)
+      : [],
+  ])
+  let ids = [...new Set([...held, ...open].map((b) => b.entity.eid))]
+  return ids.length
+    ? await g.read(
+      line`.entity.eid=${ids}&.spawned.parent=${session}&.session.status=pending,running,queued&.fields=doc.title&.order=-created.at&.limit=${most}`,
+    )
+    : []
+}
 
 // How many sessions the cap counts: their number, never their rows.
 let running = async (g: Graph): Promise<number> =>

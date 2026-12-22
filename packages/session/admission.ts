@@ -25,7 +25,7 @@ export let dispatchStatus = (b: Bundle | undefined): unknown => {
 // What admission reads of a transcript: its place and the marks naming it,
 // never the rest it wears (a session's computed status reads every entry).
 // A narrow consumer's vocabulary may lack the marks.
-let marks = (g: Graph) =>
+let marks = (g: Pick<Graph, 'vocab'>) =>
   ['admitted', 'waiting'].filter((name) => g.vocab.comp(name))
 
 let place = async (g: Graph, eid: Eid) =>
@@ -34,7 +34,9 @@ let place = async (g: Graph, eid: Eid) =>
 // The children holding a place. A legacy row keeps its dispatch once settled,
 // and those outnumber the rest many times over: the index on `dispatch.state`
 // seeks past them, which a `!= 'settled'` would scan to the last.
-let holders = async (g: Graph): Promise<Bundle[]> =>
+export let holders = async (
+  g: Pick<Graph, 'read' | 'vocab'>,
+): Promise<Bundle[]> =>
   await g.read(and(
     present('dispatch'),
     or(

@@ -328,6 +328,7 @@ await briefStore.g.apply([
     entity: { eid: pending },
     session: {},
     spawned: { parent: conversation },
+    dispatch: { state: 'active' },
     doc: { title: 'Pending helper' },
   },
   {
@@ -344,6 +345,7 @@ await briefStore.g.apply([
   {
     ...session(bea, hidden),
     spawned: { parent: conversation },
+    dispatch: { state: 'active' },
     doc: { title: 'Hidden helper' },
   },
   {

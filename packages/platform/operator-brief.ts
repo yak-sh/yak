@@ -1,5 +1,6 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
+import { helping } from '@yaks/session'
 import { readyTasks } from './operator-tasks.ts'
 
 let words = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim()
@@ -20,7 +21,7 @@ let section = (title: string, rows: Bundle[], fallback: string) => {
 export let standingBrief = async (
   g: Pick<Graph, 'read' | 'vocab'>,
   who: { person: string; session: string },
-  store: Pick<Graph, 'read'> = g,
+  store: Pick<Graph, 'read' | 'vocab'> = g,
 ) => {
   let { person, session } = who
   let [goals, threads, decisions, helpers, actions, tasks] = await Promise.all([
@@ -33,9 +34,7 @@ export let standingBrief = async (
     g.read(
       line`.decision&.filed.assignee=${person}&!decided&!cancelled&.fields=doc.title,doc.body&.order=-created.at&.limit=3`,
     ),
-    g.read(
-      line`.spawned.parent=${session}&.session.status=pending,running,queued&.fields=doc.title&.order=-created.at&.limit=3`,
-    ),
+    helping(g, session, 3, store),
     g.read(
       line`.entry.session=${session}&.output&!notice&.content&.fields=content.body&.order=-entry.seq&.limit=3`,
     ),
