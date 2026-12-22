@@ -65,7 +65,15 @@ export let drain = async (
   }
 }
 
-// Reserve five seconds of the worker's shutdown budget to write the handoff.
+/** How long a supervised worker's session steps may go on once it starts
+ * leaving (ms). Its replacement is already up and taking new work, so the wait
+ * holds nothing back. A step cut off is asked again from its start, and at
+ * high effort one often thinks for minutes. The unit's `TimeoutStopSec` is
+ * longer than this and {@link bound}'s minute together. */
+export let GRACE = 300_000
+
+// The worker's whole shutdown budget is the steps' grace and 50 seconds for
+// the rest to finish. Reserve its last five to write the handoff.
 // Systemd's stop hook reports a forced exit with the diagnostic below.
 export let bound = (
   fx: Pick<Effects, 'handoff' | 'running'>,
@@ -73,7 +81,9 @@ export let bound = (
   exit: () => void,
   say: (line: string, error?: unknown) => void,
   clock: Clock = system,
+  grace = GRACE,
 ): () => void => {
+  let last = grace + 50_000, giving = last - 5_000
   let deadline = () => {}, handoff = () => {}
   let closed = false
   let force = () => {
@@ -84,7 +94,7 @@ export let bound = (
   }
   let give = async (due: number) => {
     let active = fx.running()
-    say('yak work shutdown did not drain within 55s')
+    say(`yak work shutdown did not drain within ${took(giving)}`)
     if (active.length) {
       say(
         waiting(active, (eid) => eid, clock.now()) +
@@ -100,9 +110,9 @@ export let bound = (
     }
   }
   let limit = () => {
-    let due = clock.now() + 60_000
-    deadline = clock.after(60_000, force)
-    handoff = clock.after(55_000, () => void give(due))
+    let due = clock.now() + last
+    deadline = clock.after(last, force)
+    handoff = clock.after(giving, () => void give(due))
   }
   stopping.addEventListener('abort', limit, { once: true })
   if (stopping.aborted) limit()

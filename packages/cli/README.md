@@ -728,12 +728,14 @@ it always does once its effects have finished. Nothing here puts a deadline on
 that for interactive commands. A second interrupt ends their duty thread where
 it stands, closes with the interrupt's code (143, 130, 129) and exits.
 
-`yak work` gives in-flight session steps ten seconds to finish after shutdown
-starts. A step still waiting hands its admitted request back with its recorded
-output. After 55 seconds the worker fences any remaining effect claims and hands
-them back for recovery at the 60-second deadline. It exits with a failure if the
-drain reaches that point, even if the handoff write is blocked. The replacement
-can recover the durable claims when their leases expire.
+`yak work` gives in-flight session steps five minutes to finish after shutdown
+starts, while its replacement takes new work: a step cut off is asked again from
+its start, and one at high effort can think for minutes. A step still waiting
+then hands its admitted request back with its recorded output. 45 seconds later
+the worker fences any remaining effect claims and hands them back for recovery
+at its deadline, five seconds after that. It exits with a failure if the drain
+reaches that point, even if the handoff write is blocked. The replacement can
+recover the durable claims when their leases expire.
 
 ## Shared command grammar
 

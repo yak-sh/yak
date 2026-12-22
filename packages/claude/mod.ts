@@ -286,7 +286,10 @@ export type Turn = {
  * `message_delta` carries; an `assistant` frame holds the count it started
  * with. A message that used the CLI's web tools ({@link WEB}) is followed by
  * the one the model writes with what they read, and the reply holds both, its
- * usage their sum; any other second message is a protocol error.
+ * usage their sum. So is a message cut at its output limit (`max_tokens`),
+ * which the CLI has the model go on from whatever `--max-turns` says, and one
+ * that came to nothing but thinking, which the CLI may ask for again when its
+ * stream breaks. Any other second message is a protocol error.
  * A message that requests a call is read through its `message_delta`,
  * which the CLI writes before it dispatches the call, and reading stops there.
  * Otherwise it stops at the turn's `result`. The plan limits the stream
@@ -309,20 +312,23 @@ export let read = async (
   let usage: Frame = {}
   let before: Usage | undefined
   let count = () => plus(before, counted(usage))
-  // Whether the message read last handed the CLI a web tool to run.
-  let reading = false
-  // A message after the first goes on from the web reads the last one asked.
+  // Whether another message may follow the one read last: it handed the CLI a
+  // web tool to run, or was cut at its output limit.
+  let more = false
+  // How many of the reply's items came before the message read last.
+  let start = 0
   let next = (message: string) => {
     if (message == id) return
     if (turn.reply) {
-      if (!reading) {
+      if (!more && turn.reply.items.length > start) {
         throw new ModelError('claude_protocol', 'More than one model turn')
       }
       before = turn.reply.usage
       usage = {}
       place = new Map()
       base = turn.reply.items.filter((i) => i.kind == 'assistant').length
-      reading = false
+      start = turn.reply.items.length
+      more = false
     }
     id = message
   }
@@ -353,6 +359,7 @@ export let read = async (
       }
       if (e.type == 'message_delta') {
         usage = { ...usage, ...e.usage }
+        if (e.delta?.stop_reason == 'max_tokens') more = true
         if (turn.reply) turn.reply.usage = count()
         if (turn.reply?.items.some((i) => i.kind == 'call')) break
       }
@@ -372,7 +379,7 @@ export let read = async (
       next(String(message.id))
       let prior = turn.reply?.items ?? []
       let output = items(message)
-      if (message.content.some(hosted)) reading = true
+      if (message.content.some(hosted)) more = true
       // The frame's count is the message's start: never below a later one.
       usage = { ...message.usage, ...usage }
       turn.reply = {

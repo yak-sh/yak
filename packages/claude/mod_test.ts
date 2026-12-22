@@ -617,6 +617,66 @@ test('a step reading the web is one reply: the CLI runs its web tools, and the r
   )
 })
 
+test('a message cut at its output limit goes on in the next, as one reply', async () => {
+  let message = (id: string, stop: string, ...content: Frame[]) => [
+    event({
+      type: 'message_start',
+      message: { id, usage: { input_tokens: 10, output_tokens: 1 } },
+    }),
+    ...content.map((c) => ({
+      type: 'assistant',
+      message: { id, content: [c] },
+    })),
+    event({
+      type: 'message_delta',
+      delta: { stop_reason: stop },
+      usage: { output_tokens: 5 },
+    }),
+  ]
+  let { reply } = await read(req, [
+    ...message('m1', 'max_tokens', { type: 'thinking', thinking: '' }),
+    { type: 'user', message: { content: [{ type: 'text', text: 'Resume' }] } },
+    ...message('m2', 'max_tokens', { type: 'text', text: 'one, ' }),
+    ...message(
+      'm3',
+      'tool_use',
+      { type: 'text', text: 'two' },
+      {
+        type: 'tool_use',
+        id: 'c',
+        name: 'mcp__harness__graph_query',
+        input: {},
+      },
+    ),
+  ])
+  assertEquals(
+    reply!.items.map((i) => i.kind == 'assistant' ? i.text : i.kind),
+    ['one, ', 'two', 'call'],
+  )
+  assertEquals(
+    [reply!.usage?.input_tokens, reply!.usage?.output_tokens],
+    [30, 15],
+  )
+})
+
+test('a message whose stream broke after its thinking is asked again', async () => {
+  let { reply } = await read(req, [
+    event({ type: 'message_start', message: { id: 'm1' } }),
+    {
+      type: 'assistant',
+      message: { id: 'm1', content: [{ type: 'thinking', thinking: '' }] },
+    },
+    event({ type: 'message_stop' }),
+    event({ type: 'message_start', message: { id: 'm2' } }),
+    {
+      type: 'assistant',
+      message: { id: 'm2', content: [{ type: 'text', text: 'done' }] },
+    },
+    { type: 'result', subtype: 'success' },
+  ])
+  assertEquals(reply!.items.map((i) => 'text' in i && i.text), ['done'])
+})
+
 test('the CLI offers its web tools only to a step that reads the web', () => {
   let after = (args: string[], flag: string) =>
     args.flatMap((a, i) => a == flag ? [args[i + 1]] : [])

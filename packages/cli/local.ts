@@ -71,7 +71,7 @@ import { during, peek } from '@yaks/trace'
 import { dutyRoles, rolesOf, workerRoles } from './roles.ts'
 import { declarations } from './declarations.ts'
 import { lifetime } from './lifetime.ts'
-import { bound } from './drain.ts'
+import { bound, GRACE } from './drain.ts'
 import { remoteKnocks } from './knocks.ts'
 export { rolesOf } from './roles.ts'
 
@@ -295,7 +295,7 @@ export let work = async (
   let roles = workerRoles(config, duties, only, process)
   let key = JSON.stringify([path, roles])
   let reader = lend(path, config)
-  let opening = compose(config, roles, facet, { reader }).catch(
+  let opening = compose(config, roles, facet, { reader, grace: GRACE }).catch(
     async (error) => {
       await reader?.close()
       throw error

@@ -248,6 +248,7 @@ export let effects = (
           return true
         },
         stopping: host.stopping,
+        grace: host.grace,
       }
     }),
     scoped,

@@ -1,7 +1,7 @@
 // A shutdown reports its in-memory blockers without waiting on graph reads.
 import { assert, assertEquals } from '@std/assert'
 import { clock, until } from '@yaks/testing'
-import { bound, drain } from './drain.ts'
+import { bound, drain, GRACE } from './drain.ts'
 
 Deno.test('a worker hands claims back and exits within its shutdown budget', async () => {
   let time = clock(), stop = new AbortController()
@@ -20,11 +20,11 @@ Deno.test('a worker hands claims back and exits within its shutdown budget', asy
     time,
   )
   stop.abort()
-  await time.advance(54_999)
+  await time.advance(GRACE + 44_999)
   assertEquals([due, exits], [[], []])
   await time.advance(1)
   await time.advance(5_000)
-  assertEquals([due, exits], [[60_000], [55_000]])
+  assertEquals([due, exits], [[GRACE + 50_000], [GRACE + 45_000]])
   close()
 })
 
@@ -44,10 +44,10 @@ Deno.test('a blocked handoff write cannot hold the worker open', async () => {
   )
   try {
     stop.abort()
-    await time.advance(59_999)
+    await time.advance(GRACE + 49_999)
     assertEquals(exits, [])
     await time.advance(1)
-    assertEquals(exits, [60_000])
+    assertEquals(exits, [GRACE + 50_000])
   } finally {
     close()
     pending.resolve()

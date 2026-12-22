@@ -325,6 +325,8 @@ export type ComposeOpts = {
     /** where the reader tells of a read that runs on, and who asked it */
     overrun?: (tell: Overrun) => void
   }
+  /** what the host carries as {@link Host.grace} */
+  grace?: number
   /** what the host carries as {@link Host.warm} */
   warm?: () => Promise<void>
   /** a reader beside a host records no process of its own */
@@ -827,6 +829,7 @@ let composed = async (
         early,
         me: selfEid(),
         stopping: stopping.signal,
+        grace: opts.grace,
         report: (error, context = {}) =>
           report(error, {
             ...context,

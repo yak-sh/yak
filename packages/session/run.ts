@@ -105,6 +105,9 @@ export type Runner = Deps & ChildLimits & {
   /** whether a holder of a transcript's lease is known to have ended without
    * letting go, so its run is had now (@yaks/effects `HoldOpts.gone`) */
   gone?: (holder: Eid) => boolean | Promise<boolean>
+  /** how long the step in flight may go on once `stopping` aborts (ms, ten
+   * seconds where absent) before it is handed to the next worker */
+  grace?: number
   /** how often a running step looks for a withdrawal of its request (ms) */
   look?: number
 }
@@ -377,7 +380,7 @@ let step = async (
     )
   let tick = setInterval(look, r.look ?? 1000)
   looking(g).set(session, look)
-  let drained = draining(r.stopping, stop, r.clock)
+  let drained = draining(r.stopping, stop, r.clock, r.grace)
   try {
     return await react(g, session, { ...r, owner: r.holder, signal }, read)
   } finally {

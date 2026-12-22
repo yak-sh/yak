@@ -1198,7 +1198,7 @@ test('a quiet provider yields its admitted step to the replacement worker', asyn
     req.onText?.({ index: 0, id: 'partial', text: 'partial reply' })
     sent.resolve(signal)
     return pending.promise
-  }, { clock: time, stopping: stop.signal, streaming: true })
+  }, { clock: time, stopping: stop.signal, streaming: true, grace: 60_000 })
   let { model, asked } = fake()
   let b = proc(s, 'w2', model, { streaming: true })
   await a.g.apply(ask('s1'))
@@ -1206,7 +1206,7 @@ test('a quiet provider yields its admitted step to the replacement worker', asyn
   let signal = await sent.promise
   try {
     stop.abort()
-    await time.advance(9_999)
+    await time.advance(59_999)
     assertEquals(signal.aborted, false)
     await time.advance(1)
     assert(signal.aborted)
