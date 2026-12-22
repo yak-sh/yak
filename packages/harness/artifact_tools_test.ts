@@ -105,6 +105,13 @@ test('file import snapshots bytes; attach is user-only; explicit view projects b
     await assertRejects(() => invoke('image_view', { artifact: 'missing' }))
     await Deno.writeTextFile(dir + '/blobs/' + imported.address, 'corrupt')
     await assertRejects(() => imageContext(h.g, [result], rows, blobs))
+    // An image deleted after it was viewed is told in words: the transcript
+    // still names it, and every later step reads that transcript.
+    await h.g.apply([{ entity: { eid: imported.artifact }, $delete: true }])
+    let [gone] = (await imageContext(h.g, [result], rows, blobs)).get(
+      result.entity.eid,
+    )!
+    assert(gone.kind == 'user' && gone.text.includes(imported.artifact))
   } finally {
     h.close()
     await Deno.remove(dir, { recursive: true })

@@ -19,11 +19,18 @@ export let imageType = (b: Uint8Array): string | undefined => {
   return type && VISION.includes(type) && sizeOf(b) ? type : undefined
 }
 
+// The artifact this reader may see, absent once its entity is deleted.
+let artifactOf = async (g: Graph, eid: string) => {
+  let [row] = await g.read(line`.entity.eid=${eid}`)
+  return row?.artifact as Comp | undefined
+}
+
 /** A registered artifact's bytes. Graph authorization is applied before
  * resolving an external address. */
-export let registered = async (g: Graph, eid: string, blobs?: Blobs) => {
-  let [row] = await g.read(line`.entity.eid=${eid}`)
-  let a = row?.artifact as Comp | undefined
+export let registered = async (g: Graph, eid: string, blobs?: Blobs) =>
+  bytesOf(await artifactOf(g, eid), blobs)
+
+let bytesOf = async (a: Comp | undefined, blobs?: Blobs) => {
   if (
     !a || typeof a.address != 'string' || !/^[a-f0-9]{64}$/.test(a.address) ||
     typeof a.size != 'number' || a.size < 0 || a.size > MAX
@@ -151,7 +158,8 @@ export let artifactTools = (
 /** Add pixels only for successful inspection results in the request window.
  * A model that reads no image of its type (`current`, @yaks/model `reads`) is
  * told the image is not shown instead, so a text-only model's next step is
- * never refused for it. */
+ * never refused for it. So is one whose image was deleted after it was
+ * viewed: the transcript still names it, and the session goes on. */
 export let imageContext = async (
   g: Graph,
   window: Bundle[],
@@ -173,7 +181,19 @@ export let imageContext = async (
     let attachment = call?.attachment as Comp | undefined
     if (attachment?.audience != 'model') continue
     let eid = String(attachment.artifact)
-    let { bytes, mediaType, revision } = await registered(g, eid, blobs)
+    let label = 'Image requested by tool call ' +
+      String((call?.call as Comp)?.id) + ': ' + eid
+    let artifact = await artifactOf(g, eid)
+    if (!artifact) {
+      items.set(entry.entity.eid, [{
+        kind: 'user',
+        from: 'the system',
+        text:
+          `${label}, which is not shown here: it is no longer in the graph.`,
+      }])
+      continue
+    }
+    let { bytes, mediaType, revision } = await bytesOf(artifact, blobs)
     if (attachment.revision != revision) {
       throw new ToolError('image', 'Image reference changed since admission')
     }
@@ -187,8 +207,6 @@ export let imageContext = async (
     if (imageType(bytes) != mediaType) {
       throw new ToolError('image', 'Unsupported or invalid image type')
     }
-    let label = 'Image requested by tool call ' +
-      String((call?.call as Comp)?.id) + ': ' + eid
     let read = await reads()
     if (read && bytes.length > (read[mediaType] ?? -1)) {
       total -= bytes.length
