@@ -216,8 +216,9 @@ let kept = async (env: Env, person: string): Promise<Record<string, Line>> => {
  *
  * The door already walked the reach before it asks for this, so it rides in
  * (mcp.ts `door`). A caller without one — the builder — reads it here.
- * A space's partial listing uses the same cached lines and keeps the
- * persisted roster intact.
+ * A listing of one space (an Operator's app map) keeps the lines it read
+ * beside those of the caller's other apps: unkept, every fresh isolate read
+ * them app by app again, 1 to 2 s of a turn's context (bug 52444713).
  */
 export let listed = async (
   ctx: Ctx,
@@ -270,9 +271,17 @@ export let listed = async (
   for (let [i, name] of names.entries()) {
     if (name) now[name] = keep(heldLines, name, lines[i])
   }
+  // A listing of one space knows nothing of the caller's other apps, so their
+  // lines stay; only the older lines of the apps it lists go.
+  if (scope) {
+    let ours = new Set(all.map(({ app }) => app.eid))
+    for (let [name, line] of Object.entries(roster)) {
+      if (!ours.has(name.split(' ')[0])) now[name] ??= line
+    }
+  }
   let was = Object.keys(roster)
   if (
-    !scope && missed && ctx.person &&
+    missed && ctx.person &&
     (was.length != Object.keys(now).length || was.some((n) => !now[n]) ||
       names.some((n, i) => n && read.has(i)))
   ) {
