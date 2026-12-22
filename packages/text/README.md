@@ -132,9 +132,9 @@ equal(possessive('James'), 'James’')
 ## Runtime
 
 Deno, Node, browsers and workers. Runtime dependencies are `@yaks/render` and
-its portable matcher and vocabulary dependencies. Preact, LinkeDOM and the
+its portable matcher and vocabulary dependencies. React, LinkeDOM and the
 Markdown parser are used only in tests.
 
 `deno task test packages/text` runs an example for every element kind, covers
 the control ranges and formatting edges, and compares one fixture renderer
-mounted through Preact with the same renderer emitted as Markdown.
+mounted through React with the same renderer emitted as Markdown.
