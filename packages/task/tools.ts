@@ -105,6 +105,9 @@ let conditions = (args: Args): Record<string, Comp | null> => ({
   ...(Object.hasOwn(args, 'blocked')
     ? { blocked: args.blocked == null ? null : { on: String(args.blocked) } }
     : {}),
+  ...(Object.hasOwn(args, 'low_risk')
+    ? { low_risk: args.low_risk ? {} : null }
+    : {}),
   ...reasoned(args),
 })
 

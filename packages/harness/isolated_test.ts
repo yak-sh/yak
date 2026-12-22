@@ -11,6 +11,8 @@ import type { Runner, Tool } from '@yaks/session'
 import { line } from '@yaks/query'
 import * as io from '@yaks/file/io'
 import { command } from '@yaks/process/command'
+import { identityEid } from '@yaks/graph/identity'
+import { HARNESS } from './default.ts'
 import { exposed, isolate, layerKey, setupLayer, snapshot } from './isolated.ts'
 import { at } from './testing.ts'
 
@@ -263,6 +265,43 @@ test('an exposed session holds its sandbox, submit_patch and the named reads, no
     )
     equal([...new Set(o.requested.map((x) => x.from))], ['HEAD'])
     equal(await o.scope('mine', o.runner), o.runner)
+  } finally {
+    await o.host.close()
+  }
+})
+
+test('a trial run is sandboxed and its lander never asks its model', async () => {
+  let o = await office()
+  try {
+    await o.g.apply([
+      {
+        entity: { eid: HARNESS },
+        using: { provider: 'openai', model: 'big' },
+      },
+      { entity: { eid: 'task' }, task: {}, claim: { session: 'trial' } },
+      {
+        entity: { eid: 'trial' },
+        session: {},
+        bakeoff: { task: 'task' },
+      },
+      {
+        entity: { eid: 'asked' },
+        entry: { session: 'trial' },
+        content: { body: 'Fix it' },
+        using: { provider: 'openai', model: 'small', only: true },
+      },
+    ], { trusted: true })
+    equal(await exposed(o.g, 'trial'), true)
+    let r = await o.scope('trial', o.runner)
+    await r.tools.find((t) => t.name == 'submit_patch')!.run(
+      { summary: 'Fixed.' },
+      { session: 'trial', call: { entity: { eid: 'c3' } }, entries: [] },
+    )
+    let [lander] = await o.g.read('.lands.from=trial')
+    let [first] = await o.g.read(
+      line`.entry.session=${lander.entity.eid} ?using`,
+    )
+    equal((first.using as Comp).model, identityEid('model', ['big']))
   } finally {
     await o.host.close()
   }

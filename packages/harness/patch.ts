@@ -6,6 +6,7 @@ import { human } from '@yaks/id'
 import { settle, type Workspace } from '@yaks/machine'
 import { line } from '@yaks/query'
 import { handoffClaim, type Tool, workedOn } from '@yaks/session'
+import { defaultUsing } from './default.ts'
 import type { sandboxed } from './isolated.ts'
 import { outside } from './runs.ts'
 
@@ -258,6 +259,11 @@ export let submitPatch = (
       line`.entry.session=${session}&.using&.order=-entry.seq&.limit=1&?using`,
     )
     let persona = comp(owner, 'session')?.persona
+    // The lander holds the box's tools, so a model on trial never picks the
+    // model that gets them.
+    let landerUsing = (asked?.using as Comp | undefined)?.only
+      ? await defaultUsing(g)
+      : asked?.using
 
     for (;;) {
       let [sent] = await g.get(
@@ -310,7 +316,7 @@ export let submitPatch = (
           entity,
           entry: { session: target },
           content: { body },
-          ...!queued && asked?.using ? { using: asked.using } : {},
+          ...!queued && landerUsing ? { using: landerUsing } : {},
           ...!queued || holder?.lands ? { sending: { tools: landing } } : {},
         }
       try {

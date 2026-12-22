@@ -2268,6 +2268,10 @@ export let react = async (
   }
   // The account the step signs in with, kept on its ask for the steps after.
   if (!subscription) signed = await deps.account?.(using, step)
+  if (using?.only && signed?.spent && deps.attempt?.defer) {
+    await deps.attempt.defer(ROOM_WAIT, signed.spent)
+    return nothing
+  }
   if (signed) using = signed.using
   let resolved: Served
   try {
@@ -2444,7 +2448,7 @@ export let react = async (
   let sentMeter: string
   let summarizer = subscription
     ? undefined
-    : deps.compactWithCurrent?.(using)
+    : using?.only || deps.compactWithCurrent?.(using)
     ? resolved
     : deps.compactModel
   // Where this turn's context reaches its limit (./compact.ts
@@ -3176,7 +3180,8 @@ export let react = async (
     // turn after, until a person chooses another.
     let from = resolved.provider ?? using?.provider
     let moved =
-      !subscription && e instanceof ModelError && !overflow && !partial &&
+      !subscription && !using?.only && e instanceof ModelError && !overflow &&
+        !partial &&
         !modalities?.includes('audio') && spent(e) && deps.onward
         ? await deps.onward(
           from ? { ...using, provider: from } : using,
@@ -3184,6 +3189,18 @@ export let react = async (
           movedFrom(entries, session),
         )
         : undefined
+    // A model asked alone waits for its plan to have room again.
+    if (using?.only && e instanceof ModelError && !e.retry && spent(e)) {
+      e = Object.assign(
+        new ModelError(
+          e.code,
+          e.message,
+          { after: ROOM_WAIT, defer: true },
+          e.response,
+        ),
+        { limits: e.limits },
+      )
+    }
     // Asked again at once, on the plan it moved to.
     if (moved) {
       let was = e as ModelError

@@ -473,9 +473,18 @@ export let follow = (
         // beside it; once it ends, a fixer may take the work over. The task
         // its work was on is not the bug's: a regression is work of its own.
         let held = session ? { claim: { session } } : {}
+        let clear = !!g.vocab.comp('low_risk') && !waited(bug) &&
+          !bug.regressed && !!comp(bug, 'bug')?.culprit &&
+          !!comp(bug, 'bug')?.spot
+        let during = comp(bug, 'during')
+        let cause = during?.kind == 'ci' && g.vocab.comp('blamed')
+          ? str(during.session)
+          : ''
         task = {
           entity: { eid },
           task: {},
+          ...clear ? { low_risk: {} } : {},
+          ...cause ? { blamed: { session: cause } } : {},
           doc: {
             title: workTitle(evidence),
             body: [

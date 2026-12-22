@@ -932,6 +932,22 @@
         }
       }
     },
+    "bakeoff": {
+      "$id": "urn:uuid:256813c9-948a-4455-bc10-12003226f76a",
+      "component": true,
+      "type": "object",
+      "description": "on a session, a run of a low-risk task by one of the small models on trial (@yaks/session `cheaply`): the model it asks is the `using` of its first entry",
+      "properties": {
+        "task": {
+          "$id": "urn:uuid:f1a972d4-bc56-40ed-a1ce-d8d4f25f1e02",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true,
+          "description": "the task it ran"
+        }
+      }
+    },
     "spawned": {
       "$id": "urn:uuid:891fbbf5-3815-4389-bcf7-3304126ed537",
       "component": true,
@@ -1206,6 +1222,11 @@
           "ref": "account",
           "death": "keep",
           "description": "on a request a spawn runs, the account its provider's CLI signs in with (@yaks/model `account`): the one named, else an offered account ranked by weekly pace, five-hour use and assigned runs. The session keeps it for later runs"
+        },
+        "only": {
+          "$id": "urn:uuid:16d84d3a-36db-4aef-89bc-28dc2c224e67",
+          "type": "boolean",
+          "description": "ask this model and no other: a step waits while its plan has no room, and a spent plan never moves the conversation on"
         },
         "why": {
           "$id": "urn:uuid:7cbb8fe7-f931-4ec9-8233-6b87a7889862",

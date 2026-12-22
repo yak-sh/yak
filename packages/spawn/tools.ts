@@ -31,6 +31,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
 import { accountHome, type Runner } from '@yaks/model'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
+import { cheaply } from '@yaks/session/low-risk'
 import {
   actorOf,
   carrying,
@@ -464,6 +465,10 @@ export let runs = (
       let account = args.account == null
         ? undefined
         : await named(graph, str(args.account), cli)
+      let trial = routed && !args.tier && !args.grade && !args.work &&
+          !args.effort && args.force !== true
+        ? await cheaply(graph, task, Date.now())
+        : undefined
       let session = uuid()
       let parent = str(comp(call, ENTRY)?.session) || str(who(call)?.via)
       let owner = parent ? await one(graph, parent) : undefined
@@ -488,7 +493,11 @@ export let runs = (
       await assigning(graph, async () => {
         let now = system.now()
         let why: unknown
-        if (routed) {
+        if (trial) {
+          provider = str(trial.using.provider)
+          model = str(trial.using.model)
+          effort = str(trial.using.effort)
+        } else if (routed) {
           let { env } = await box()
           let { using, spent } = await subscriptionUsing(
             graph,
@@ -558,6 +567,7 @@ export let runs = (
               // `finished`), never as a harness child, whose report would be
               // written into a starter that may be an outside agent.
               ...outside ? {} : { native: {} },
+              ...trial ? { bakeoff: { task } } : {},
               ...outside && owner?.session
                 ? {
                   spawned: {
@@ -573,7 +583,7 @@ export let runs = (
               [CONTENT]: { body: instruction },
               using: {
                 provider,
-                ...routed ? { grade, work, why } : {},
+                ...trial ? { only: true } : routed ? { grade, work, why } : {},
                 ...(model ? { model } : {}),
                 ...(effort ? { effort } : {}),
                 ...(account ? { account } : {}),
@@ -581,6 +591,7 @@ export let runs = (
               },
             },
             { entity: { eid: task }, claim: { session } },
+            ...trial ? [trial.mark] : [],
             ...linking(brief, 'cites', from),
           ], who(call)),
         )

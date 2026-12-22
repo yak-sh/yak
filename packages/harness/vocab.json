@@ -241,6 +241,15 @@
         "model"
       ]
     },
+    "model_bakeoff": {
+      "tool": true,
+      "noun": "model",
+      "verb": "bakeoff",
+      "readOnly": true,
+      "title": "Compare the small models on trial",
+      "description": "Report the low-risk coding trial: per model, the tasks it ran, how many landed, whether the change held, and its tokens and dollars, beside the low-risk tasks done outside the trial.",
+      "input": {}
+    },
     "conversation_projects": {
       "tool": true,
       "surfaces": [

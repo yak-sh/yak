@@ -39,6 +39,7 @@ import {
   stringify,
   sub,
 } from '@yaks/query'
+import { bakeoff, told } from '@yaks/session/bakeoff'
 import {
   ask,
   askedOf,
@@ -536,6 +537,9 @@ export let runs = (host?: Host): Runs => ({
       ].join('\n'),
     )]
   },
+  model_bakeoff: async (call, graph) => [
+    text(call, told(await bakeoff(graph, Date.now()))),
+  ],
   model_pin: async (call, graph) => {
     let args = argsOf(call)
     let model = word(args, 'model')

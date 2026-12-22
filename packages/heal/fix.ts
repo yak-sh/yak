@@ -20,6 +20,7 @@ import {
 } from '@yaks/query'
 import { lastUsing, requested } from '@yaks/session'
 import { accountFull } from '@yaks/session/accounts'
+import { cheaply } from '@yaks/session/low-risk'
 
 /** What config can set. A fixer asks the native harness's default model
  * (@yaks/harness/default), like every session that names none. */
@@ -404,9 +405,14 @@ export let fixing = (g: Graph, options: Options = {}) => {
     // A tier request uses the current subscription policy even for old fixers.
     let prior = comp(woke, 'using')
     let own = prior && backgroundUsing(prior)
-    let { using, full } = await pass.offering()
+    let trial = continuing ? undefined : await cheaply(g, task.entity.eid, now)
+    let { using, full } = trial
+      ? { using: trial.using, full: await accountFull(g, trial.using, now) }
+      : own?.only
+      ? { using: own, full: false }
+      : await pass.offering()
     if (
-      !using.grade && own && !own.grade &&
+      !trial && !using.grade && own && !own.grade &&
       !await accountFull(g, own, now)
     ) {
       using = own
@@ -414,7 +420,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
     }
     if (full) {
       return {
-        asked: [],
+        // The trial's model stays with the task while it waits.
+        asked: trial ? [trial.mark] : [],
         said: 'Its fixer starts when the provider has plan capacity.',
       }
     }
@@ -425,6 +432,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
         ...continuing ? {} : { session: { operator: false } },
         ...!continuing ? { native: {} } : {},
         ...receipt,
+        ...trial ? { bakeoff: { task: task.entity.eid } } : {},
       },
       {
         entity: { eid: uuid() },
@@ -447,7 +455,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
         },
         using: {
           ...using,
-          ...(options.effort ? { effort: options.effort } : {}),
+          ...(options.effort && !using.only ? { effort: options.effort } : {}),
         },
       },
       {

@@ -28,6 +28,9 @@
     "./told": "./told.ts",
     "./turn": "./turn.ts",
     "./accounts": "./accounts.ts",
+    "./routing": "./routing.ts",
+    "./low-risk": "./low-risk.ts",
+    "./bakeoff": "./bakeoff.ts",
     "./operating": "./operating.ts",
     "./subscription": "./subscription.ts"
   },

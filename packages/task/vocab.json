@@ -42,6 +42,28 @@
         }
       }
     },
+    "low_risk": {
+      "$id": "urn:uuid:1d897953-a661-4992-b335-9e4df6c36fc3",
+      "component": true,
+      "type": "object",
+      "description": "coding work small and clear enough for a small model: a UI tweak, a copy change, a bug with a clear cause, a test fix. Set when the task is filed. A runner that trials small models keeps the model it first gave the task here, so every run of it asks the same one",
+      "properties": {
+        "model": {
+          "$id": "urn:uuid:cdf7ad7d-1c49-47a8-b636-8529d2c9d320",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the model its runs ask"
+        },
+        "provider": {
+          "$id": "urn:uuid:51ae3182-8f76-4350-89f1-55a78198377b",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the provider asked for it"
+        }
+      }
+    },
     "started": {
       "$id": "urn:uuid:88f4a8e8-a09c-45e7-bc6a-5292bc87c8f0",
       "component": true,
@@ -165,6 +187,10 @@
           ],
           "description": "Completion conditions; null clears."
         },
+        "low_risk": {
+          "type": "boolean",
+          "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
+        },
         "blocked": {
           "type": [
             "string",
@@ -220,6 +246,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "low_risk": {
+                "type": "boolean",
+                "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
               },
               "blocked": {
                 "type": [
@@ -279,6 +309,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "low_risk": {
+                "type": "boolean",
+                "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
               },
               "blocked": {
                 "type": [
@@ -437,6 +471,10 @@
           ],
           "description": "Completion conditions; null clears."
         },
+        "low_risk": {
+          "type": "boolean",
+          "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
+        },
         "blocked": {
           "type": [
             "string",
@@ -556,6 +594,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "low_risk": {
+                "type": "boolean",
+                "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
               },
               "blocked": {
                 "type": [
@@ -790,6 +832,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "low_risk": {
+                "type": "boolean",
+                "description": "Small, clear coding work (a UI tweak, copy, a bug with a known cause, a test fix) a small model can do; false removes the mark."
               },
               "blocked": {
                 "type": [

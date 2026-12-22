@@ -173,6 +173,25 @@ test('no model request is made while a pending input waits on plan capacity', as
   assertEquals(asked.length, 1)
 })
 
+test('a model asked alone is never moved off when its plan is spent', async () => {
+  let g = world()
+  await g.apply([{ entity: { eid: 'e1' }, using: { only: true } }])
+  let moved = 0
+  let model: Model = () => Promise.reject(new ModelError('limit', 'spent'))
+  await react(g, ids.s, {
+    model,
+    tools: [],
+    mint,
+    onward: () => {
+      moved++
+      return Promise.resolve({ provider: ids.p, model: ids.m })
+    },
+  })
+  assertEquals(moved, 0)
+  let asked = (await transcript(g, ids.s)).filter((b) => b.ask)
+  assertEquals(asked.map((b) => (b.using as Comp).model), [ids.m])
+})
+
 test('complete tools dispatch together during a streamed reply and finish only once', async () => {
   let g = world()
   let ended = Promise.withResolvers<void>()

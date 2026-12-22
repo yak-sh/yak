@@ -259,6 +259,12 @@
       "reversed": "routed by",
       "description": "an edge relation, from a row whose `using` is a default to an offering (a `serves` edge): the default is chosen among the offerings it routes, the pinned one, else the one whose plan has the most usage left, and its own `using` answers only where none is pinned and no plan has a reading",
       "properties": {
+        "from": {
+          "$id": "urn:uuid:1b7c4a18-4aff-4a1a-9a41-5c4af9148f55",
+          "type": "string",
+          "format": "date-time",
+          "description": "the offering is not taken before this moment"
+        },
         "pinned": {
           "$id": "urn:uuid:81c26234-ee32-46f3-81a7-95824002977f",
           "type": "string",

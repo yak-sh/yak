@@ -6,68 +6,23 @@
 // A tier is resolved by the native runner. Existing graph profiles may
 // instead name an offering or route a list of offerings.
 
-import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { type Built, line } from '@yaks/query'
+import type { Comp, Eid, Graph } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { identityEid } from '@yaks/graph/identity'
-import { onward, type Reading, type Route, route } from '@yaks/model/route'
+import { onward, type Reading, route } from '@yaks/model/route'
+import { offerings, type Reads, type Routing } from '@yaks/session/routing'
+
+export type { Routing }
 import { CallError } from '@yaks/tools/errors'
 
 /** The native harness's own entity, @yaks/code's row for this package: its
  * eid is derived from the package's name, so every graph names it alike. */
 export let HARNESS: string = identityEid('package', ['@yaks/harness'])
 
-let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
-
-/** An offering a row routes, and the `routes` edge that routes it. */
-export type Routing = Route & { edge: Eid }
-
-type Reads = Pick<Graph, 'get'> & {
-  read: (q: Built) => Bundle[] | Promise<Bundle[]>
-}
-
-/** The offerings a row (otherwise {@link HARNESS}) routes: the `serves` edges
- * its `routes` edges point at, each with the provider whose plan meters it, in
- * the edges' order (`edge.ord`, then the earliest routed), so offerings that
- * weigh alike keep one order. */
-export let routing = async (
-  g: Reads,
-  of: Eid = HARNESS,
-): Promise<Routing[]> => {
-  let at = (b: Bundle) => String(comp(b, 'created').at ?? '')
-  let links = (await g.read(line`.routes .edge.from=${of} *`)).sort((a, b) =>
-    Number(comp(a, 'edge').ord ?? 0) - Number(comp(b, 'edge').ord ?? 0) ||
-    at(a).localeCompare(at(b))
-  )
-  if (!links.length) return []
-  let offers = new Map(
-    (await g.get(links.map((b) => String(comp(b, 'edge').to))))
-      .filter((b) => b?.serves).map((b) => [b.entity.eid, b]),
-  )
-  let providers = await g.get(
-    [...new Set([...offers.values()].map((b) => String(comp(b, 'edge').from)))],
-    ['provider'],
-  )
-  let plans = new Map(
-    providers.filter(Boolean).map((b) => [
-      b.entity.eid,
-      String(comp(b, 'provider').plan ?? b.entity.eid),
-    ]),
-  )
-  return links.flatMap((link) => {
-    let offer = offers.get(String(comp(link, 'edge').to))
-    if (!offer) return []
-    let provider = String(comp(offer, 'edge').from)
-    let pinned = comp(link, 'routes').pinned
-    return [{
-      edge: link.entity.eid,
-      provider,
-      model: String(comp(offer, 'edge').to),
-      name: String(comp(offer, 'serves').name),
-      plan: plans.get(provider) ?? provider,
-      ...pinned ? { pinned: String(pinned) } : {},
-    }]
-  })
-}
+/** The offerings a row (otherwise {@link HARNESS}) routes (@yaks/session
+ * `offerings`). */
+export let routing = (g: Reads, of: Eid = HARNESS): Promise<Routing[]> =>
+  offerings(g, of)
 
 let configuredUsing = async (
   g: Reads,

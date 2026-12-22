@@ -36,6 +36,21 @@
         }
       }
     },
+    "blamed": {
+      "$id": "urn:uuid:bc0a8f94-f948-454a-a229-ad5a813589da",
+      "component": true,
+      "type": "object",
+      "description": "on a bug's task, the session whose landed commit CI blamed for the failure",
+      "properties": {
+        "session": {
+          "$id": "urn:uuid:d7891b6b-11ca-4a6a-a074-8ce005a8f737",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        }
+      }
+    },
     "nofix": {
       "$id": "urn:uuid:c8eeeb41-d6ce-46b8-9cca-1a8b634ce72f",
       "component": true,

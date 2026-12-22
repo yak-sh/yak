@@ -186,7 +186,7 @@ export let effects = (
         if (!await exposed(g, session)) await binding.cwd(session)
         ;[owner] = await g.get([session])
       } else if ((await entries(session, line`.ask`)).length) return
-      else if (held) {
+      else if (held && !await exposed(g, session)) {
         await binding.cwd(session)
         ;[owner] = await g.get([session])
       }
