@@ -382,3 +382,22 @@ test('a task cites the words it comes from, as do its steps and a decision', asy
     ['t cites m1'],
   )
 })
+
+// One long sentence with no break in it: a title that must be kept whole.
+let whole =
+  'Keep every word of a task title, even one that runs on well past one hundred and twenty characters, because a cut title hides what the task is'
+
+test('task_new keeps a title whole however long it runs', async () => {
+  let [made] = await tools.task_new!(...asked({ title: whole })) as Bundle[]
+  assertEquals(comp(made, 'doc'), { title: whole, body: whole })
+})
+
+test('a long title with its own body keeps both whole', async () => {
+  let [made] = await tools.task_new!(
+    ...asked({ title: whole, body: 'Use the latest plan.' }),
+  ) as Bundle[]
+  assertEquals(comp(made, 'doc'), {
+    title: whole,
+    body: 'Use the latest plan.',
+  })
+})
