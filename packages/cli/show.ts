@@ -144,16 +144,20 @@ export let optionLines = (t: Grammar): string[] => table(optionRows(t))
  * One tool's help page, each argument and option written as it is typed: the
  * usage line, what the tool is for, a row per positional argument (`<name>`,
  * or `[name]` when optional), a row per option (`--name <type>`) saying
- * whether it is required, and what the schema says of each.
+ * whether it is required, and what the schema says of each. `where` is the
+ * lines under the usage line: where the command runs, and how to reach one of
+ * the same name somewhere else.
  */
 export let toolHelp = (
   t: Grammar & { description?: string },
   program = 'yak',
+  where: readonly string[] = [],
 ): string => {
   let { props, words } = parts(t)
   let options = optionRows(t)
   return [
     `Usage: ${program} ${lineOf(t)}`.trimEnd(),
+    ...where,
     ...(t.description ? ['', wrap(t.description, 76, '  ')] : []),
     ...(words.length
       ? [

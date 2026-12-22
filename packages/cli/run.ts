@@ -126,6 +126,10 @@ export type Command = Omit<Tool, 'run' | 'recover'> & {
    * line's graph does not have (a box's process plan) is still run when
    * typed and still has its own page, but is not offered. */
   offered?: (c: Ctx) => boolean
+  /** Where it runs, stamped by whoever gathered it: the config file naming
+   * the graph it is a command of, or the host whose tool it is. Absent for a
+   * command that runs in the terminal itself. */
+  place?: string
   run: (
     args: Record<string, unknown>,
     c: Ctx,
@@ -273,7 +277,69 @@ type Listed = Grammar & {
   globals?: Command['globals']
 }
 
-let helpFor = (t: Command, opts: Opts): string => toolHelp(t, opts.name)
+// A path as a person reads it: under their home, written from `~`.
+let tilde = (path: string, env: Env): string => {
+  let home = env('HOME')
+  return home && path.startsWith(home + '/')
+    ? '~' + path.slice(home.length)
+    : path
+}
+
+// The name every door gives a command, whichever way it was declared.
+let keyOf = (t: Grammar): string => {
+  let pair = pairOf(t)
+  return pair ? `${pair.noun}_${pair.verb}` : commandOf(t)
+}
+
+// One command's help page, saying where it runs ({@link Command.place}) and,
+// where the other place has a command of the same name, the line that
+// reaches that one. The host's list is the one already on disk
+// (`elsewhere`), so a help page never makes a request.
+let helpFor = async (
+  t: Command,
+  opts: Opts,
+  c: Ctx,
+  env: Env,
+): Promise<string> => {
+  let program = opts.name ?? 'yak'
+  let twin = (list: readonly Command[] = []) =>
+    list.find((o) => keyOf(o) == keyOf(t))
+  let where: string[]
+  if (!t.place) where = ['Runs in this terminal']
+  else if (t.place == c.host) {
+    let path = c.config ?? configPath(undefined, env)
+    let box = { ...c, config: path }
+    let who = await opts.account?.(box).catch(() => undefined)
+    let theirs = path && opts.more
+      ? twin(
+        (await (async () => await opts.more!(box))().catch(() => []))
+          .filter((o) => o.place && o.place != c.host),
+      )
+      : undefined
+    // A line that names no place goes to the box's graph, unless the
+    // environment sends it to a host.
+    let flag = env('YAKS_HOST') ? `--config ${tilde(path!, env)} ` : ''
+    where = [
+      `Runs on ${c.host}${who ? ` as ${who}` : ''}`,
+      ...(theirs
+        ? [`This box has one too: ${program} ${flag}${commandOf(theirs)}`]
+        : []),
+    ]
+  } else {
+    let theirs = twin(await opts.elsewhere?.(c).catch(() => undefined))
+    where = [
+      `Runs on this box (${tilde(t.place, env)})`,
+      ...(theirs
+        ? [
+          `${c.host} has one too: ${program} --host ${c.host} ${
+            commandOf(theirs)
+          }`,
+        ]
+        : []),
+    ]
+  }
+  return toolHelp(t, opts.name, where)
+}
 
 /** One place commands run, and the commands it has there. A place with no
  * heading is the only one a program has. */
@@ -796,10 +862,7 @@ export let cli = async (
         let here = near.filter((t) => t.offered?.(c) ?? true)
         let far = await opts.elsewhere?.(c)
         let who = far && await opts.account?.(c).catch(() => undefined)
-        let home = env('HOME')
-        let path = config && home && config.startsWith(home + '/')
-          ? '~' + config.slice(home.length)
-          : config
+        let path = config && tilde(config, env)
         let places: Place[] = opts.elsewhere
           ? [
             { heading: path ? `This box (${path})` : 'This box', tools: here },
@@ -868,9 +931,12 @@ export let cli = async (
       // it would have understood reads as an app's stray, and its words as
       // that app's arguments.
       if (why) throw new Error(lost(why))
-      let stray = config
-        ? undefined
-        : await opts.stray?.(rest[0], rest.slice(1), c)
+      // An app's command is the host's.
+      let strayed = async (ctx: Ctx): Promise<Found | undefined> => {
+        let stray = await opts.stray?.(rest[0], rest.slice(1), ctx)
+        return stray && { ...stray, verb: { ...stray.verb, place: ctx.host } }
+      }
+      let stray = config ? undefined : await strayed(c)
       if (stray) found = stray
       else if (onward && opts.more) {
         let more = opts.more
@@ -900,7 +966,7 @@ export let cli = async (
           })
           : undefined
         if (!found && !page) {
-          let stray = await opts.stray?.(rest[0], rest.slice(1), far)
+          let stray = await strayed(far)
           if (stray) found = stray
         }
         if (found) at = far
@@ -920,7 +986,7 @@ export let cli = async (
       throw new Usage(noCommand(rest[0], known, opts.name))
     }
     if (help) {
-      out(helpFor(found.verb, opts))
+      out(await helpFor(found.verb, opts, at, env))
       return 0
     }
     // The command is known, so the flags it declares for itself are read
@@ -1022,7 +1088,7 @@ export let helpTool = (opts: Opts = {}): Command => ({
     }
     let found = commandFor(await c.all(), words)
     if (found) {
-      c.out(helpFor(found.verb, opts))
+      c.out(await helpFor(found.verb, opts, c, opts.env ?? own))
       return 0
     }
     // `yak help graph` is the same question `yak graph` asks: the verbs that

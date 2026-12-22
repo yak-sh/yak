@@ -124,11 +124,14 @@ let table = async (
   let commands = c.config
     ? await (await import('./subcommands.ts')).commands(c)
     : await listed(c, o)
-  return commands.map((command) =>
-    command.name == 'graph_apply'
+  // Each says where it runs: the graph this config names, or the host.
+  let place = c.config ?? c.host
+  return commands.map((command) => ({
+    ...(command.name == 'graph_apply'
       ? restorable(command, async (args, c) => (await local()).restore(args, c))
-      : command
-  )
+      : command),
+    place,
+  }))
 }
 
 /** What `yak` itself is, besides the tools it lists. */

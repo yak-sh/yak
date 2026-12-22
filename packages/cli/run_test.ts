@@ -988,3 +988,63 @@ test('a command an app lacks names the commands it has', async () => {
     'yak: recipes has no command called bake. Its commands: add_recipe.',
   ])
 })
+
+let placed = (place: string | undefined, flat = false): Command => ({
+  ...(flat ? { name: 'task_list' } : { noun: 'task', verb: 'list' }),
+  description: 'List tasks',
+  place,
+  run: () => 0,
+})
+let home = (name: string) =>
+  name == 'YAK_CONFIG'
+    ? '/home/a/yak.json'
+    : name == 'HOME'
+    ? '/home/a'
+    : undefined
+
+test('a help page says the box it runs on, and how to reach the host’s', async () => {
+  let opts: Opts = {
+    env: home,
+    more: () => [placed('/home/a/yak.json')],
+    elsewhere: () => Promise.resolve([placed('yaks.test', true)]),
+  }
+  assertEquals(await ran([], ['task', 'list', '--help'], opts), 0)
+  assertEquals(printed.join('\n').split('\n').slice(0, 3), [
+    'Usage: yak task list',
+    'Runs on this box (~/yak.json)',
+    'yaks.test has one too: yak --host yaks.test task_list',
+  ])
+  // The help command prints the same page.
+  await ran([helpTool(opts)], ['help', 'task', 'list'], opts)
+  assertEquals(
+    printed.join('\n').split('\n')[1],
+    'Runs on this box (~/yak.json)',
+  )
+  // A host with no such command is not named.
+  await ran([], ['task', 'list', '--help'], {
+    ...opts,
+    elsewhere: () => Promise.resolve([]),
+  })
+  let page = printed.join('\n').split('\n')
+  assertEquals(page[1], 'Runs on this box (~/yak.json)')
+  assertEquals(page[2], '')
+})
+
+test('a help page says the host and account it runs as, and the box’s twin', async () => {
+  let opts: Opts = {
+    env: home,
+    more: (c) => [placed(c.config ?? c.host, !c.config)],
+    account: () => Promise.resolve('a@b.test'),
+  }
+  await ran([], ['--host', 'yaks.test', 'task_list', '--help'], opts)
+  assertEquals(printed.join('\n').split('\n').slice(0, 3), [
+    'Usage: yak task_list',
+    'Runs on yaks.test as a@b.test',
+    'This box has one too: yak task list',
+  ])
+})
+
+test('a terminal-only command’s help says it runs in this terminal', async () => {
+  await ran(one, ['one', '--help'])
+  assertEquals(printed.join('\n').split('\n')[1], 'Runs in this terminal')
+})
