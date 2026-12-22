@@ -21,7 +21,7 @@
           "$id": "urn:uuid:500a621e-da7c-4c98-9ecd-d25d0dec9aba",
           "type": "string",
           "format": "date-time",
-          "description": "when it committed"
+          "description": "the moment of the write, the one its stamps carry"
         },
         "by": {
           "$id": "urn:uuid:788db1bb-7436-4fff-8e54-0d35ea114d3f",

@@ -1169,13 +1169,11 @@ export let journal = (
   n: Log,
   vocab: Vocab,
   opts: {
-    now?: () => string
     name?: string
     record?: Recording
     components?: string[]
   } = {},
 ): Plugin => {
-  let clock = opts.now ?? (() => new Date().toISOString())
   let named = opts.components && new Set(opts.components)
   let kept = (comp: string) =>
     (!named || named.has(comp)) && vocab.comp(comp)?.journal !== false
@@ -1256,7 +1254,12 @@ export let journal = (
         }
         return bundles
       },
-      journal: (bundles: Bundle[], tx: Tx) => {
+      journal: (
+        bundles: Bundle[],
+        tx: Tx,
+        _err: unknown,
+        context?: HookContext,
+      ) => {
         let writer = writers(bundles)
         let by = new Map<string, { actor: Actor; applied: Patch[] }>()
         let put = (actor: Actor, patch: Patch) => {
@@ -1276,7 +1279,9 @@ export let journal = (
             if (kept(comp)) put(actor, { target, comp, value: value ?? null })
           }
         }
-        let at = clock()
+        // The write's own moment, the one its stamps carry. A clock read here
+        // would date it later, by however long it waited to be written.
+        let at = context?.now?.() ?? new Date().toISOString()
         // Where the store keeps versions, the transaction its versions name
         // is the first writer's: the batch's own (@yaks/graph `writers`).
         let first = true

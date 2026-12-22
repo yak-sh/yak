@@ -582,6 +582,8 @@ type Run = {
   resources: Record<string, Resource>
   /** the apply's moment, in ms: what its rules read relative times against */
   now: number
+  /** the same moment written out, as its stamps carry it */
+  moment: () => string
   timed: Timing
   admit: (
     bundles: Bundle[],
@@ -938,6 +940,7 @@ export let graph = (opts: Options): Graph => {
           () =>
             h(bundles, tx, undefined, {
               graph: g,
+              now: run.moment,
               transaction: run.transaction,
               parent: run.parent(),
               admission: run.admission,
@@ -948,6 +951,7 @@ export let graph = (opts: Options): Graph => {
         )
         : h(bundles, tx, undefined, {
           graph: g,
+          now: run.moment,
           transaction: run.transaction,
           admission: run.admission,
           trusted: run.trusted,
@@ -1100,6 +1104,7 @@ export let graph = (opts: Options): Graph => {
       parent: () => current,
       resources,
       now: began,
+      moment,
       timed,
       admit: (b, tx, pending) =>
         referring(keep(admit(b, vocab, true)), tx, pending),
@@ -1230,6 +1235,7 @@ export let graph = (opts: Options): Graph => {
                     () =>
                       hook(out, outside, undefined, {
                         graph: g,
+                        now: run.moment,
                         transaction: run.transaction,
                         parent: current,
                       }),
@@ -1237,6 +1243,7 @@ export let graph = (opts: Options): Graph => {
                   )
                   : hook(out, outside, undefined, {
                     graph: g,
+                    now: run.moment,
                     transaction: run.transaction,
                   }))
           }),
@@ -1262,6 +1269,7 @@ export let graph = (opts: Options): Graph => {
               () =>
                 hook(b, outside, err, {
                   graph: g,
+                  now: run.moment,
                   transaction: run.transaction,
                   parent: current,
                   admission,
@@ -1270,6 +1278,7 @@ export let graph = (opts: Options): Graph => {
             )
             : hook(b, outside, err, {
               graph: g,
+              now: run.moment,
               admission,
               transaction: run.transaction,
             })

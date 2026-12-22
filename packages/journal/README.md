@@ -36,6 +36,12 @@ unless it was imported into the journal.
 | `journal_field`  | Ordered property values after each change                        |
 | `journal_word`   | The label of each name a row records, from the vocabulary        |
 
+A transaction's timestamp is the write's own moment, the one `created`,
+`updated` and marks are stamped with (@yaks/graph, `now`), so the two agree. It
+is not the order of commits: that is `seq`. A bundle a trusted write dates with
+its own `$at` has stamps at that moment, while its transaction keeps the
+batch's.
+
 An empty component still has a change row. Component removal records null values
 for the fields known to the journal, keeping their history continuous across
 removal and recreation. Previous values are reconstructed from the entity's own

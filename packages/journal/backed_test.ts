@@ -25,7 +25,7 @@ import { mem } from '../sqlite/testing.ts'
 import { storage } from '../sqlite/mod.ts'
 import { backed, ddl, journal, log } from './mod.ts'
 import { journalDoc } from './vocab.ts'
-import { actors, NOW, sync, wiki } from './testing.ts'
+import { actors, NOW, stopped, sync, wiki } from './testing.ts'
 
 let vocab = loadVocab([...wiki.docs, metaDoc, journalDoc], [
   edgeKeywords,
@@ -49,10 +49,9 @@ let build = (
   let g = graph({
     storage: store,
     vocab,
+    clock: stopped,
     plugins: [
-      journal(log({ rows: (s) => db.query(s), vocab }), vocab, {
-        now: () => NOW,
-      }),
+      journal(log({ rows: (s) => db.query(s), vocab }), vocab),
       blobs(vocab, sqliteBlobs(statements(db))),
     ],
   })

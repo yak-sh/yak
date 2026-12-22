@@ -38,7 +38,7 @@ export type Delta = {
 export type Batch = {
   /** its place in the total order — the cursor a feed pages by */
   seq: number
-  /** when it committed, ISO-8601 */
+  /** the moment of the write, the one its stamps carry, ISO-8601 */
   at: string
   /** the identity it was written for, from the transaction's `$actor` */
   by: Eid | null
@@ -68,7 +68,7 @@ export type Patch = {
 export type Entry = {
   /** its place in the total order — the cursor a feed pages by */
   seq: number
-  /** when it committed, ISO-8601 */
+  /** the moment of the write, the one its stamps carry, ISO-8601 */
   at: string
   /** the identity it resolved to, or null when nobody was named */
   by: Eid | null

@@ -114,6 +114,16 @@ test('a batch row carries the actor, the instrument and the moment', () => {
   assertEquals(['bob', 'cli', 'p1'].map(f.j.refs), [0, 0, 0])
 })
 
+let dated = fixture()
+test('a transaction is dated at the moment its stamps carry', () => {
+  let now = '2026-02-03T04:05:06.007Z'
+  let [made] = sync(
+    dated.g.apply([{ entity: { eid: 'p1' }, page: { title: 'One' } }], { now }),
+  )
+  assertEquals((made.created as { at: string }).at, now)
+  assertEquals(dated.j.history('p1')[0].at, now)
+})
+
 test('the provenance stamps are not recorded twice', () => {
   let f = fixture()
   f.apply([{ entity: { eid: 'p1' }, page: { title: 'One' }, $actor: ada }])

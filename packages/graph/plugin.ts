@@ -115,6 +115,9 @@ export type HookContext = {
    * shared with its effect or rollback hooks. Absent before it opens. */
   transaction?: object
   graph: object
+  /** The apply's moment, ISO-8601: the one its stamps and `#Now` carry, so
+   * what a hook records of the write is dated as the write is. */
+  now?: () => string
   /** An internal server capability, never accepted from incoming bundles. */
   trusted?: boolean
   /** The batch removes expired values (`ApplyOpts.expiring`): a plugin

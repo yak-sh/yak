@@ -21,7 +21,7 @@ import {
   sqliteBlobs,
 } from '@yaks/blob'
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
-import { isPromise } from '@yaks/fp'
+import { type Clock, isPromise, system } from '@yaks/fp'
 import { type Graph, graph, type Options } from '@yaks/graph'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { preparedDriver, snapshot } from '../sqlite/testing.ts'
@@ -115,6 +115,9 @@ export let derived = blobRead(wiki)
 /** The timestamp every fixture transaction is stamped with. */
 export let NOW = '2026-01-01T00:00:00.000Z'
 
+/** The clock a fixture's graph reads, stopped at `NOW`. */
+export let stopped: Clock = { ...system, now: () => Date.parse(NOW) }
+
 // The actors and instruments the tests write as. A `journal_tx` row names them
 // by their id in the entity table, so they have to be entities before anything
 // can be attributed to them — inserted straight into that table, so seeding
@@ -178,8 +181,9 @@ export let wikiLog = (components?: string[]): {
       graph({
         storage: store,
         vocab: wiki,
+        clock: stopped,
         plugins: [
-          journal(j, wiki, { now: () => NOW, components }),
+          journal(j, wiki, { components }),
           edges(wiki),
           texts,
           feeder(f),
