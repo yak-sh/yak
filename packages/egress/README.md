@@ -2,8 +2,8 @@
 
 Calls going out with a credential the caller never holds: each sentinel swapped
 for its connection's key, for an allowed caller and a host its integration
-names. A [sentinel](../secrets/README.md) is the stand-in string an app is given
-for a credential, and [integration and connection](../connections/README.md) are
+names. A [sentinel](../secrets) is the stand-in string an app is given for a
+credential, and [integration and connection](../connections/README.md) are
 @yaks/connections' terms.
 
 An app is handed a sentinel for each connection it uses, and puts it wherever
