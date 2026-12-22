@@ -34,6 +34,14 @@ let personal = async (g: G, task: Bundle): Promise<boolean> => {
   )
 }
 
+// Whether one write both recorded the decision and answered it, which stamps
+// one moment and one writer on both. The moment alone is not enough: an answer
+// can land in the same millisecond as its question.
+let recorded = (task: Bundle): boolean =>
+  ['at', 'by', 'via'].every((p) =>
+    comp(task, 'created')[p] == comp(task, 'decided')[p]
+  )
+
 /** The session or project asked to carry out a person's answer to `task`;
  * none where no person answered it, or `muting` holds everyone it could be. */
 export let carrier = async (
@@ -42,7 +50,7 @@ export let carrier = async (
   muting: Set<Eid>,
 ): Promise<Eid | undefined> => {
   let made = comp(task, 'created')
-  if (!task.decision || made.at == comp(task, 'decided').at) return
+  if (!task.decision || recorded(task)) return
   if (!await personal(g, task)) return
   let asker = str(made.via)
   let [session] = asker ? await g.get([asker], [SESSION]) : []

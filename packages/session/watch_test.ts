@@ -20,7 +20,7 @@ import { toolsDoc } from '@yaks/tools/vocab'
 import { personaDoc } from '@yaks/persona/vocab'
 import { projectDoc } from '@yaks/project/vocab'
 import { processDoc } from '@yaks/process/vocab'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { sessionDoc } from './comp.ts'
 import { statusComputed } from './state.ts'
 import { running } from './run.ts'
@@ -66,6 +66,8 @@ let agent = (id: string, more = {}) => ({
 let office = async (filer = 'worker', more: Bundle[] = []) => {
   let fx = effects(vocab)
   let g = graph({
+    // Still, so a question and its answer share a moment, as fast writes can.
+    clock: clock(),
     storage: ram(vocab, { computed: statusComputed, number: true }),
     vocab,
     plugins: [ids(vocab), naming(), fx],
@@ -291,6 +293,18 @@ test("a person's answer asks the session that asked, once, to file and start its
   equal(asked([line]), [true])
   equal(line.includes(`requires ${o.id}`), true)
   equal(await o.heard('operator'), [])
+})
+
+test('a decision recorded already answered asks nobody to carry it out', async () => {
+  let o = await office()
+  await o.write([{
+    ...ask,
+    entity: { eid: 'recorded' },
+    task: {},
+    decided: { choice: 'Yes' },
+  }])
+  equal(asked(await o.heard('worker')).includes(true), false)
+  equal(asked(await o.heard('operator')).includes(true), false)
 })
 
 test("an agent's answer is news, and asks nobody to carry it out", async () => {
