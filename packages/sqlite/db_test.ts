@@ -4,6 +4,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { as, col, insert, isNull, lit, scan, select, val } from '@yaks/sql'
+import { open as checkpointing } from './checkpoint_worker.ts'
 import { open } from './db.ts'
 
 let value = (v: number) => select({ cols: [as(val(v), 'value')] })
@@ -66,6 +67,40 @@ test('a WAL that starts over is cut back, so its frames are appended, never writ
     sql.query(insert('t', { x: 1 }))
     assert(wal() < full / 10, `the WAL kept ${wal()} of ${full} bytes`)
   } finally {
+    sql.close()
+    Deno.removeSync(dir, { recursive: true })
+  }
+})
+
+test('a checkpoint starts the emptied WAL over itself, leaving the next commit no sync', () => {
+  let dir = Deno.makeTempDirSync()
+  let sql = open(`${dir}/graph.db`)
+  let wal = () => Deno.statSync(`${dir}/graph.db-wal`).size
+  let checked = checkpointing(`${dir}/graph.db`)
+  try {
+    sql.query({ t: 'create table', name: 't', cols: [{ name: 'x' }] })
+    sql.query({ t: 'pragma', name: 'user_version', value: 7 })
+    for (let i = 0; i < 50; i++) sql.query(insert('t', { x: 'x'.repeat(3000) }))
+    let full = wal()
+
+    // A writer holding the lock is left alone, not waited for.
+    sql.query({ t: 'begin', mode: 'immediate' })
+    sql.query(insert('t', { x: 1 }))
+    checked.checkpoint()
+    sql.query({ t: 'commit' })
+    assert(wal() >= full, 'the open writer appended')
+
+    checked.checkpoint()
+    let started = wal()
+    assert(started < full / 10, `the WAL kept ${started} of ${full} bytes`)
+    sql.query(insert('t', { x: 2 }))
+    assert(wal() > started, 'the next commit appends')
+    assertEquals(sql.query({ t: 'pragma', name: 'user_version' }), [{
+      user_version: 7,
+    }])
+    assertEquals(scan(sql, 't').length, 52)
+  } finally {
+    checked.close()
     sql.close()
     Deno.removeSync(dir, { recursive: true })
   }

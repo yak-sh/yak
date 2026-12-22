@@ -66,6 +66,30 @@ test('timed sleep samples record only the clock, when the ABI is known', async (
   }
 })
 
+test('a blocked thread names the call it is in, without its arguments', async () => {
+  let place = '12/task/13'
+  let observe = async (arch: string, syscall?: string) =>
+    (await kernelWait(place, (path) => {
+      let files: Record<string, string> = {
+        [`/proc/${place}/stat`]: '13 (a command) D 12 0 0',
+        [`/proc/${place}/wchan`]: 'cv_wait_common\n',
+        [`/proc/${place}/schedstat`]: '150000000 25000000 3\n',
+        ...syscall ? { [`/proc/${place}/syscall`]: syscall } : {},
+      }
+      return files[path] == undefined
+        ? Promise.reject(new Error('permission denied'))
+        : Promise.resolve(files[path])
+    }, arch)).state
+  equal(await observe('x64', '74 0xd 0x0 0x1234\n'), 'D/cv_wait_common (fsync)')
+  equal(
+    await observe('x64', '18 0xd 0x5678 0x1000\n'),
+    'D/cv_wait_common (pwrite64)',
+  )
+  equal(await observe('arm64', '82 0xd'), 'D/cv_wait_common (fsync)')
+  equal(await observe('x64', '9999 0xd'), 'D/cv_wait_common')
+  equal(await observe('x64'), 'D/cv_wait_common')
+})
+
 test('the shared wait history retains the newest observations within its bound', () => {
   let writer = waitLog(), reader = waitLog(writer.buffer)
   for (let at = 0; at < 1100; at++) writer.add(sample(at))

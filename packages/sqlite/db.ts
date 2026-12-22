@@ -141,7 +141,8 @@ let logged = (
   // process's queue at the disk, where it held a server's main thread 11 s
   // (bug bace8585, T-675). A limit of 0 cuts the WAL back to the commit that
   // starts it over, so every later frame is appended past its end and no
-  // commit reads. The checkpoint's mark is the hook's below.
+  // commit reads. The checkpoint's mark is the hook's below. Starting over also
+  // syncs the new header, so ./checkpoint_worker.ts makes that commit itself.
   set('journal_size_limit', 0)
   // The last connection to close leaves the WAL for the next to append to.
   // A checkpoint on close syncs both files, and the next process's first

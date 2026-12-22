@@ -580,23 +580,26 @@ from the disk wherever memory pressure dropped it, on the committing thread. No
 commit checkpoints: once a commit leaves the WAL at 64 MiB, a hook asks the
 process's checkpoint thread (./checkpoint.ts), which runs a `PASSIVE` checkpoint
 on a connection of its own, so the sync it waits for holds neither the
-committing thread nor any other writer. The thread holds no process open; one
-that exits mid-checkpoint leaves the WAL for the next commit past the mark to
-ask again. The busy timeout sleeps the thread that asked, so a graph's write
-asks the store's `tx` with `wait: false`: a lock another connection holds
-refuses at once, `retryable: true`, and @yaks/graph waits for that writer
-between tries, the same minute, with the thread free. Closing a connection
-cancels its queued checkpoints immediately and waits only for a checkpoint
-already running to close its own handle. Close starts no checkpoint, so the next
-command appends to the log it left. A copy of the file takes its `-wal` beside
-it, or is a `.backup` inside one read transaction (`bin/copy-db`): a bare
-`.backup` starts over whenever another connection commits, and on a busy file
-never ends. A new file starts in incremental auto-vacuum mode, so the pages a
-delete frees can be given back (`reclaim`, under Owed work). A file made before
-keeps its mode until a `VACUUM`. The driver uses `DENO_SQLITE_PATH` when set,
-then the checkout pin in `YAK_SQLITE_PATH`, then the platform's system library.
-This module uses Deno environment/FFI APIs. The root adapter can instead receive
-another runtime's synchronous SQLite driver.
+committing thread nor any other writer. When that moved the whole WAL, the
+thread also makes the commit that starts it over, a rewrite of `user_version`
+with its own value: that commit syncs the new header and cuts the log back, a
+wait that otherwise falls to whichever server commits next. The thread holds no
+process open; one that exits mid-checkpoint leaves the WAL for the next commit
+past the mark to ask again. The busy timeout sleeps the thread that asked, so a
+graph's write asks the store's `tx` with `wait: false`: a lock another
+connection holds refuses at once, `retryable: true`, and @yaks/graph waits for
+that writer between tries, the same minute, with the thread free. Closing a
+connection cancels its queued checkpoints immediately and waits only for a
+checkpoint already running to close its own handle. Close starts no checkpoint,
+so the next command appends to the log it left. A copy of the file takes its
+`-wal` beside it, or is a `.backup` inside one read transaction (`bin/copy-db`):
+a bare `.backup` starts over whenever another connection commits, and on a busy
+file never ends. A new file starts in incremental auto-vacuum mode, so the pages
+a delete frees can be given back (`reclaim`, under Owed work). A file made
+before keeps its mode until a `VACUUM`. The driver uses `DENO_SQLITE_PATH` when
+set, then the checkout pin in `YAK_SQLITE_PATH`, then the platform's system
+library. This module uses Deno environment/FFI APIs. The root adapter can
+instead receive another runtime's synchronous SQLite driver.
 
 A file driver also has `watch`: every 5 ms it reads the file's `data_version`,
 which moves when another connection commits, and calls back when it moved. A

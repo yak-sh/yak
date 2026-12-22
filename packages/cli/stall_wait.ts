@@ -77,6 +77,36 @@ let sleepClock = (call: string, arch: string): string | undefined => {
   if (clock == '0x1') return 'CLOCK_MONOTONIC'
 }
 
+// One wait channel can stand for unrelated waits: ZFS parks a thread in
+// cv_wait_common both for its own sync and for the write throttle that another
+// process's writes bring on. The call the thread is in tells them apart.
+let CALLS: Record<string, Record<string, string>> = {
+  x64: {
+    0: 'read',
+    1: 'write',
+    17: 'pread64',
+    18: 'pwrite64',
+    74: 'fsync',
+    75: 'fdatasync',
+    77: 'ftruncate',
+    87: 'unlink',
+    263: 'unlinkat',
+  },
+  arm64: {
+    35: 'unlinkat',
+    46: 'ftruncate',
+    63: 'read',
+    64: 'write',
+    67: 'pread64',
+    68: 'pwrite64',
+    82: 'fsync',
+    83: 'fdatasync',
+  },
+}
+
+let blockedCall = (call: string, arch: string): string | undefined =>
+  CALLS[arch]?.[call.trim().split(/\s+/, 1)[0]]
+
 /** One kernel observation. stat's command may contain spaces or parentheses;
  * its final closing parenthesis ends it. Linux reports scheduler times in ns. */
 export let kernelWait = async (
@@ -96,16 +126,18 @@ export let kernelWait = async (
       throw new Error('malformed /proc thread sample')
     }
     let channel = wchan.trim() || 'unknown'
-    let clock: string | undefined
-    if (state == 'S' && channel == 'hrtimer_nanosleep') {
+    let detail: string | undefined
+    let sleeping = state == 'S' && channel == 'hrtimer_nanosleep'
+    if (sleeping || state == 'D') {
       // These reads are not atomic: a thread can move between them. Keep
-      // the original wait channel when no supported clock is visible.
+      // the original wait channel when no supported clock or call is visible.
       try {
-        clock = sleepClock(await read(`/proc/${place}/syscall`), arch)
+        let call = await read(`/proc/${place}/syscall`)
+        detail = sleeping ? sleepClock(call, arch) : blockedCall(call, arch)
       } catch { /* the wait channel is still evidence */ }
     }
     return {
-      state: `${state}/${channel}${clock ? ` (${clock})` : ''}`,
+      state: `${state}/${channel}${detail ? ` (${detail})` : ''}`,
       cpu: cpu / 1e6,
       wait: wait / 1e6,
     }
