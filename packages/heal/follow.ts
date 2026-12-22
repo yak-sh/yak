@@ -23,11 +23,6 @@ let APP = 'If its occurrences are tagged `source: app`, it broke in a ' +
 // Reporter text stays in the tracker, not in task titles or session inputs.
 let workTitle = (bug: string) => `Fix tracker bug ${short(bug)}`
 
-let rollout = (bug: string, url: string) =>
-  url == 'yaks.app'
-    ? `If the fix needs new code in a Durable Object, put \`Fixes-Platform-Bug: ${bug}\` in the commit trailers. Workers Builds uses it to update the objects during promotion. Repeat the trailer for any confirmed matching bug whose affected objects need the fix.`
-    : ''
-
 /** One tracker bug always names the same work item. */
 export let taskEid = (bug: string): string => identityEid('heal_task', [bug])
 
@@ -229,7 +224,6 @@ export let follow = (
       'IDs and ask it to verify and resolve those filings with its fix. Leave ' +
       'them open until then and end your turn. If the cause was already fixed and verified, ' +
       'archive the stale filing with the canonical bug or live fix in its reason.',
-      rollout(bug.entity.eid, url),
       'Once the fix is live, your last step is to resolve the bug with its ' +
       'explanation, which completes this task. Resolve confirmed matches with ' +
       'the same fix, in the trackers that own them.',
@@ -494,10 +488,9 @@ export let follow = (
           ...cause ? { blamed: { session: cause } } : {},
           doc: {
             title: workTitle(evidence),
-            body: [
-              `Fix ${where}. ${read}${/^https?:/.test(url) ? '' : ` ${APP}`}`,
-              rollout(evidence, url),
-            ].filter(Boolean).join('\n\n'),
+            body: `Fix ${where}. ${read}${
+              /^https?:/.test(url) ? '' : ` ${APP}`
+            }`,
           },
           filed: { ...(project ? { project } : {}), priority: 1 },
           ...held,

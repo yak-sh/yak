@@ -44,7 +44,6 @@ import {
   warmDashboard,
 } from './wrangler.ts'
 import type { Reads, Version } from '@yaks/cloudflare/deployed'
-import { pendingFixes } from '@yaks/admin/deploy-fixes'
 import { DASHBOARD_WARM_VERSION } from '@yaks/platform/routes'
 
 let apiFailure =
@@ -1213,11 +1212,10 @@ for (
 let kernelDeploy = (
   commit: string,
   serving?: string,
-  { executor, flags = [], graph, fixes }: {
+  { executor, flags = [], graph }: {
     executor?: string
     flags?: readonly string[]
     graph?: string
-    fixes?: Parameters<typeof kernelStep>[4]
   } = {},
 ) => {
   let argv = ['deploy', ...flags, '--message', commit]
@@ -1238,7 +1236,6 @@ let kernelDeploy = (
     { args, output: join(built, 'out'), executor, graph },
     read,
     built,
-    fixes,
   )
 }
 let uploaded = await kernelDeploy('a')
@@ -1300,43 +1297,17 @@ test('a changed graph read interface updates objects immediately at promotion', 
   assert(!ordinary.includes(UPDATE_MODE))
 })
 
-test('a platform fix in the pending range updates objects at promotion even when its own build was skipped', async () => {
-  let serving = 'a'.repeat(40)
-  let fixes = (base?: string) =>
-    pendingFixes((command, flag, range) =>
-      Promise.resolve({
-        code: 0,
-        out: command == 'log' && flag == '--format=%B' &&
-            range == `${serving}..HEAD`
-          ? 'Fix it\n\nFixes-Platform-Bug: T-4355\n\nCo-Authored-By: A <a@b>\n'
-          : '',
-      }), base)
-  let args = await kernelDeploy('newer commit', `${serving} older`, { fixes })
-  let steps = staged(args)
-  assert(!steps.upload.includes(UPDATE_MODE))
-  assertEquals(steps.promote('v2').slice(-2), [UPDATE_MODE, 'immediate'])
-})
-
-test('a platform fix also updates objects when promotion reuses the serving upload', async () => {
-  let args = await kernelDeploy('fix', made, {
-    fixes: () => Promise.resolve(['T-4355']),
-  })
-  assertEquals(args.slice(0, 3), ['versions', 'deploy', 'v1@100%'])
-  assertEquals(args.slice(-2), [UPDATE_MODE, 'immediate'])
-})
-
 // The Store host's deploy of `graph` while `serving` (a message) is live: a
 // summary cut to 50 characters, its version's annotation whole.
 let hostDeploy = (
   serving: string | undefined,
   graph: string,
-  fixes?: (base?: string) => Promise<string[]>,
   digest = 'd'.repeat(64),
 ) =>
   hostStep(
     'store.toml',
     { digest, commit: 'c'.repeat(40), graph },
-    (served) => urgency(served, graph, fixes),
+    (served) => urgency(served, graph),
     {
       deployments: () =>
         Promise.resolve(
@@ -1353,12 +1324,8 @@ let hostDeploy = (
 let runtime = 'e'.repeat(64)
 let hostServing = siblingMessage('f'.repeat(64), 'a'.repeat(40), runtime)
 
-test('a Store host deploy defers object updates unless its runtime changed or a fix is marked', async () => {
-  let ordinary = await hostDeploy(
-    hostServing,
-    runtime,
-    () => Promise.resolve([]),
-  )
+test('a Store host deploy defers object updates unless its runtime changed', async () => {
+  let ordinary = await hostDeploy(hostServing, runtime)
   assertEquals(ordinary, [
     'deploy',
     '-c',
@@ -1368,19 +1335,12 @@ test('a Store host deploy defers object updates unless its runtime changed or a 
   ])
   let changed = await hostDeploy(hostServing, 'b'.repeat(64))
   assertEquals(changed?.slice(-2), [UPDATE_MODE, 'immediate'])
-  let since: (string | undefined)[] = []
-  let fixed = await hostDeploy(hostServing, runtime, (base) => {
-    since.push(base)
-    return Promise.resolve(['9e9b3e3e'])
-  })
-  assertEquals(fixed?.slice(-2), [UPDATE_MODE, 'immediate'])
-  assertEquals(since, ['a'.repeat(40)])
 })
 
 test('a Store host whose inputs serve already deploys nothing', async () => {
   let digest = 'f'.repeat(64)
   assertEquals(
-    await hostDeploy(hostServing, 'b'.repeat(64), undefined, digest),
+    await hostDeploy(hostServing, 'b'.repeat(64), digest),
     null,
   )
 })

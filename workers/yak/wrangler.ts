@@ -38,7 +38,6 @@ import {
   WRANGLER_VERSION,
 } from '@yaks/cloudflare/wrangler'
 import { WATCHED } from '@yaks/admin/watched'
-import { pendingFixes } from '@yaks/admin/deploy-fixes'
 import { workers } from '@yaks/cloudflare/staged-worker'
 import { bucket } from '@yaks/cloudflare/r2'
 import { keepMaps } from '@yaks/cloudflare/source-maps'
@@ -53,7 +52,6 @@ import {
   objectScript,
 } from '@yaks/platform/object-hosts'
 import {
-  commitIn,
   commits,
   credentials,
   environment as namedEnvironment,
@@ -712,25 +710,16 @@ let servingOf = (
 }
 
 /** Why a Worker's objects take a deploy's code at once rather than by
- * wrangler.toml's deferred deadline, or null: platform fixes marked in Git
- * since the serving commit, or, for the Worker that owns the Store namespace
- * (given `graph`), a Store runtime (its `graph:` digest) unlike the serving
- * one. An immediate update restarts every live object and cuts the calls in
- * flight, so an ordinary deploy defers. Every Worker that owns objects asks:
- * the kernel's step, whose Outlast and Repl objects run code_mode, and each
- * object host's. */
+ * wrangler.toml's deferred deadline, or null: for the Worker that owns the
+ * Store namespace (given `graph`), a Store runtime (its `graph:` digest)
+ * unlike the serving one. An immediate update restarts every live object and
+ * cuts the calls in flight, so an ordinary deploy defers, a bug fix too. The
+ * failing-production probe ({@link updateMode}) is the other reason. */
 export let urgency = async (
   served: Served,
   graph?: string,
-  fixes?: (serving?: string) => Promise<string[]>,
-): Promise<string | null> => {
-  let fixed = fixes ? await fixes(await served(commitIn)) : []
-  if (fixed.length) return `platform fixes ${fixed.join(', ')}`
-  if (graph && await served(graphOf) != graph) {
-    return 'the Store runtime changed'
-  }
-  return null
-}
+): Promise<string | null> =>
+  graph && await served(graphOf) != graph ? 'the Store runtime changed' : null
 
 /** The update-mode arguments for a reason to update at once. */
 let immediately = (why: string | null) => {
@@ -760,7 +749,6 @@ export let kernelStep = async (
   },
   read: Reads = cloudflare,
   root = dir,
-  fixes?: (serving?: string) => Promise<string[]>,
 ): Promise<string[]> => {
   let said = argv.indexOf('--message')
   if (!output || said < 0 || argv.includes('--dry-run')) return args
@@ -796,7 +784,7 @@ export let kernelStep = async (
   let requested = kept(args, UPDATE_MODE)
   let override = requested.length
     ? []
-    : immediately(await urgency(served, graph, fixes))
+    : immediately(await urgency(served, graph))
   if (
     await sameServing(digest, deployments, annotation)
   ) {
@@ -1653,9 +1641,9 @@ export let aheadOf = async (
 // kept failing for 17 minutes after the fix 5ab8a7a98 went live, until the same
 // version was deployed again with immediate updates (T-2903, T-2954). So the
 // deploy probes production beside its preparation, and when production does
-// not answer, the version goes live with immediate updates. Fixes named in
-// Git also take immediate updates even when the public probe answers. The
-// Builder resumes checkpointed Operator work after an immediate update.
+// not answer, the version goes live with immediate updates. A bug fix alone
+// does not: the update cuts every live object's calls in flight. The Builder
+// resumes checkpointed Operator work after an immediate update.
 
 /** The door each environment's deploy probes: the recipe box of the demo space
  * (M-37804), whose API asks the Directory for the space and its Store for the
@@ -2012,17 +2000,13 @@ if (import.meta.main) {
   })
   let serving = early(readied.then(() => servingObjects(argv)))
   let owners = early(serving.then((serving) => serving.owners))
-  // The probe's answer and the fixes Git marks go to every Worker that owns
-  // objects: the kernel, and each object host.
+  // The probe's answer goes to every Worker that owns objects: the kernel, and
+  // each object host.
   let mode = early(
     guarded ? owners.then(() => updateMode(argv)) : Promise.resolve([]),
   )
-  let fixesSince = (serving?: string) =>
-    pendingFixes((...args) => git(dir, ...args), serving)
   let urgent = async (served: Served, graph?: string) =>
-    (await mode).length
-      ? 'production is failing'
-      : await urgency(served, graph, fixesSince)
+    (await mode).length ? 'production is failing' : await urgency(served, graph)
   let inspected = inspect()
   let uploads = new Map(
     siblings(argv).map((args) => {
@@ -2153,9 +2137,6 @@ if (import.meta.main) {
             kernelStep(
               argv,
               built,
-              cloudflare,
-              dir,
-              fixesSince,
             ).then(async (args) => {
               if (
                 built.output && command(args) == 'deploy' &&

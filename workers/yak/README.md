@@ -147,16 +147,17 @@ The staging hosts have the `-staging` suffix. The Store host defers updates for
 5 seconds, so the calls in flight finish without every live Store restarting at
 once; a longer deferral left calls sent on the new version queued unanswered for
 one to two minutes on a store active at the deploy (packages/platform
-object-hosts.ts). It updates immediately only for the reasons the kernel's
-deploy used (wrangler.ts `urgency`): a Store runtime or vocabulary change (the
-`graph:` line of its version's message), a platform fix marked with
-`Fixes-Platform-Bug: <bug eid>` since its serving commit, or a failing recipe
-box API. The Builder host defers updates until an object hibernates, with up to
-30 minutes for active Operator turns, and takes a marked platform fix or a
-failing recipe box API immediately, as the Operator's code_mode runs in it. A
-restarted Builder resumes checkpointed work. The kernel's own objects take
-updates at once for the same two reasons, as a connector's code_mode runs in its
-Outlast objects and a REPL's cells in its Repl objects.
+object-hosts.ts). It updates immediately only for a Store runtime or vocabulary
+change (the `graph:` line of its version's message; wrangler.ts `urgency`) or a
+failing recipe box API (`updateMode`). The Builder host defers updates until an
+object hibernates, with up to 30 minutes for active Operator turns, and takes
+only a failing recipe box API immediately. A restarted Builder resumes
+checkpointed work. The kernel's own objects, which run a connector's code_mode
+(Outlast) and a REPL's cells (Repl), do the same. A bug fix defers like any
+other change. To hurry one because the live objects are broken and the probe
+doesn't see it, deploy the live version again:
+`wrangler versions deploy
+<version>@100% -c <config> --durable-objects-code-update-mode immediate`.
 
 Workers Builds resolves each namespace's owner from the kernel's binding ID.
 Each host bundles beside the kernel and uploads only when its bundle or
@@ -172,9 +173,8 @@ kernel bindings for assets and dispatch. Dispatch still uses the environment's
 outbound Worker for app calls.
 
 While the kernel owns Store, its deploy applies immediate updates for Store
-runtime or vocabulary changes, platform fixes marked with
-`Fixes-Platform-Bug: <bug eid>`, or a failing recipe box API. An immediate
-kernel update can interrupt an active Builder in that configuration.
+runtime or vocabulary changes, or a failing recipe box API. An immediate kernel
+update can interrupt an active Builder in that configuration.
 
 ### Store and Builder deployment rehearsal
 

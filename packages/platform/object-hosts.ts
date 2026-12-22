@@ -1,11 +1,11 @@
 /** Object hosts keep the class names and bindings used by the kernel, Site
  * and query Workers. The update policy travels with the owning Worker. Each
  * host defers, since an immediate update restarts every live object at once
- * and cuts the calls in flight, and takes a deploy immediately when it carries
- * a platform fix or production is failing (workers/yak wrangler.ts
- * `urgency`). A host whose objects run the Store's runtime (`runtime`) also
- * takes a changed one immediately; a Builder resumes its checkpointed
- * Operator work after a restart.
+ * and cuts the calls in flight, and takes a deploy immediately when production
+ * is failing (workers/yak wrangler.ts `updateMode`). A host whose objects run
+ * the Store's runtime (`runtime`) also takes a changed one immediately
+ * (`urgency`); a Builder resumes its checkpointed Operator work after a
+ * restart.
  *
  * A Store defers only a few seconds: while an object waits out its deferral,
  * calls sent on the new version queue unanswered until the old instance is

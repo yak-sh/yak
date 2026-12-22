@@ -334,9 +334,9 @@ minutes before taking up a deploy (wrangler.toml
 `[durable_objects.code_update_strategy]`, deferred, `max_delay = 1800`), so an
 Operator is not reset under its reply (T-2212). An object failing every request
 counts as busy, so a deploy while production fails its probe goes live with
-immediate updates (wrangler.ts `updateMode`). A commit trailer
-`Fixes-Platform-Bug: <bug eid>` also makes the promotion carrying it update
-objects immediately, including a promotion that carries several commits. Verify
+immediate updates (wrangler.ts `updateMode`), as does a changed Store runtime
+(`urgency`). A bug fix defers like any other change, since an immediate update
+cuts every live object's calls in flight. Verify
 directory adoption through `store_inspect(space=yak, app=platform)` and its
 `running.version.id`. A version already live is hurried by deploying it again
 with `--durable-objects-code-update-mode immediate` (workers/yak/README.md). A
