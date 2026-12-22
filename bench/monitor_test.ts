@@ -73,7 +73,7 @@ let monitor = async (
 test('a slowdown the side-by-side comparison found is reported with the commits since the code it beat', async () => {
   equal(await monitor({ s: ['regressed'] }), {
     reports: [
-      'regressed s: s got slower: task/warm (CPU) 1,500 ms, 1,000 ms for the code before it',
+      'regressed s: s got slower: task/warm (CPU) 1,500 ms, 1,000 ms for the code before it (50% more in the median round)',
     ],
     verdicts: { s: 'regressed' },
     asked: ['c1'],
@@ -130,7 +130,7 @@ test('a check that could tell nothing reports nothing', async () => {
   )
 })
 
-test('a comparison names the benches it found slower and the time it judged', () => {
+test('a comparison names the benches it found slower and by how much', () => {
   let comparison = (name: string, figure: 'cpu', now: number) => ({
     name,
     unit: 'ms',
@@ -140,6 +140,7 @@ test('a comparison names the benches it found slower and the time it judged', ()
     after: [],
     reference: 100,
     now,
+    ratio: now / 100,
   })
   let evidence: Judgement = {
     verdict: 'slower',
@@ -152,10 +153,10 @@ test('a comparison names the benches it found slower and the time it judged', ()
     revision: 'c3',
     current: run('measured', .1),
   }
-  let out = judged(run('regressed', .05), evidence)
+  let out = judged(evidence)
   equal(
-    [out.commit, out.busy, out.regressions.map((r) => [r.name, r.current])],
-    ['c3', .1, [['a (CPU)', 130], ['c (CPU)', 150]]],
+    out.regressions.map((r) => [r.name, r.current, r.change?.toFixed(1)]),
+    [['a (CPU)', 130, '0.3'], ['c (CPU)', 150, '0.5']],
   )
 })
 
@@ -191,7 +192,6 @@ test('mixed baseline regressions report each benchmark’s revision and its comm
 })
 
 test('only complete paired evidence reports a screened slowdown', async () => {
-  let screen = run('regressed')
   let evidence: Judgement = {
     verdict: 'slower',
     complete: true,
@@ -205,7 +205,9 @@ test('only complete paired evidence reports a screened slowdown', async () => {
       after: [1, 1, 1, 1, 1, 1],
       reference: 1,
       now: 3,
+      ratio: 3,
     }],
+    current: run('measured'),
   }
   let reports: string[] = []
   for (
@@ -222,7 +224,7 @@ test('only complete paired evidence reports a screened slowdown', async () => {
   ) {
     await watch([label], {
       loaded: () => Promise.resolve(false),
-      check: () => Promise.resolve(assessed(screen, changed, 'paired.json')),
+      check: () => Promise.resolve(assessed(changed, 'paired.json')),
       report: (_error, suite) => {
         reports.push(suite)
         return Promise.resolve()
@@ -232,17 +234,15 @@ test('only complete paired evidence reports a screened slowdown', async () => {
   }
   equal(reports, ['complete'])
   equal(
-    assessed(screen, { ...evidence, verdict: 'same', complete: false }, '')
-      .verdict,
+    assessed({ ...evidence, verdict: 'same', complete: false }, '').verdict,
     'inconclusive',
   )
   equal(
-    assessed(screen, { ...evidence, verdict: 'same' }, '').verdict,
+    assessed({ ...evidence, verdict: 'same' }, '').verdict,
     'passed',
   )
   equal(
-    assessed(screen, { ...evidence, verdict: 'failed', complete: false }, '')
-      .verdict,
+    assessed({ ...evidence, verdict: 'failed', complete: false }, '').verdict,
     'failed',
   )
 })

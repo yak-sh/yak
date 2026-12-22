@@ -1,13 +1,18 @@
 /** Whether the code got slower: a suite measured at the revision its baseline
  * was banked at and at the current one, side by side at the same moment. Each
  * round brackets a sitting of the current code between two of the older
- * code's, so a busy box slows both alike. A bench is slower only when every
- * round's current figure is past both of its neighbours (or every current
- * figure is past every reference one), and its median is past the
- * reference's by more than the slack its baseline banked, and at least
- * `SLOWER`. The figure is CPU
- * time from every sample (@yaks/benchmark `stopwatch`). Wall time remains
- * diagnostic and is never a fallback for a missing CPU reading.
+ * code's, so a busy box slows both alike, and each round gives one ratio: the
+ * current figure over the two beside it. The noise a bench is judged against
+ * is what those ratios show here and now, never the slack a baseline banked:
+ * at a loaded box's noise that slack is so wide only a doubling clears it. A
+ * bench is slower when its median ratio is past `SLOWER` and the rounds lean
+ * that way further than chance would (`lean`). The figure is CPU time from
+ * every sample (@yaks/benchmark `stopwatch`). Wall time remains diagnostic and
+ * is never a fallback for a missing CPU reading.
+ *
+ * Enough rounds to tell are costly, so a suite is judged in `STAGES`: a short
+ * look at every bench, then longer ones at only the benches still past
+ * `SLOWER`. Only the last can call a bench slower.
  *
  * Both revisions run this checkout's driver (bench/*.ts and @yaks/benchmark)
  * over their own product code. A module the driver imports that an older
@@ -26,7 +31,6 @@ import {
   type CollectedSuite,
   host,
   insufficient,
-  limit,
   median,
   type Run,
   run,
@@ -78,6 +82,31 @@ export let registered = (suite: string): {
  * about the least change in a wait a person notices. Less is real, but nearly
  * every change that adds a feature costs that much somewhere. */
 export let SLOWER = .1
+/** How far past chance the rounds must lean, in standard deviations of the
+ * signed-rank statistic: identical code leans this far about once in ten
+ * thousand benches. No bench reaches it under 18 rounds. */
+export let LEAN = 3.72
+/** The rounds of each stage. */
+export let STAGES = [3, 10, 30]
+
+/** How far a bench's rounds lean above no change, in standard deviations:
+ * Wilcoxon's signed-rank statistic of their log ratios. A few wild rounds
+ * carry no more than their rank.
+ *
+ * ```ts
+ * import { lean } from './paired.ts'
+ * import { equal, ok } from '@yaks/testing'
+ *
+ * equal(lean([.9, 1.1]) < 1, true)
+ * ok(lean(Array(30).fill(1.2)) > 4)
+ * ```
+ */
+export let lean = (ratios: readonly number[]): number => {
+  let n = ratios.length
+  let ranked = ratios.map(Math.log).sort((a, b) => Math.abs(a) - Math.abs(b))
+  let sum = ranked.reduce((sum, x, i) => x > 0 ? sum + i + 1 : sum, 0)
+  return (sum - n * (n + 1) / 4) / Math.sqrt(n * (n + 1) * (2 * n + 1) / 24)
+}
 
 export type Pair = { before: Run; current: Run; after: Run }
 export type Comparison = {
@@ -92,6 +121,9 @@ export type Comparison = {
   /** The medians of the reference's rounds and the current code's. */
   reference: number
   now: number
+  /** The median of each round's current figure over the two reference figures
+   * beside it, turned so that more than one is worse. */
+  ratio: number
 }
 export type Evidence = {
   verdict: 'slower' | 'same' | 'inconclusive' | 'failed'
@@ -206,32 +238,30 @@ export let collectGroups = async (
   return result()
 }
 
-/** Judge one bracketed comparison against the slack `base` banked.
+/** Judge one bracketed comparison.
  *
  * ```ts
  * import type { Run } from '@yaks/benchmark'
  * import { compare } from './paired.ts'
  * import { equal } from '@yaks/testing'
  *
- * let at = (...rounds: number[]) => ({
+ * let at = (times: number) => ({
  *   suite: 's', metric: 'm', workload: 1, runtime: 'r', cpu: 'c', busy: 0,
  *   benches: [{
  *     name: 'b', unit: 'ms', better: 'lower',
- *     rounds: rounds.map((median, index) => ({ index, median, cpu: median, spans: null })),
+ *     rounds: Array.from({ length: 30 }, (_, index) => {
+ *       let median = times * (100 + index % 7)
+ *       return { index, median, cpu: median, spans: null }
+ *     }),
  *   }],
  * }) as unknown as Run
- * let reference = at(100, 104, 98, 102, 101, 99)
- * let verdict = (...rounds: number[]) =>
- *   compare({ before: reference, current: at(...rounds), after: reference })
- *     .verdict
- * equal(verdict(101, 103, 99, 100, 102, 98), 'same')
- * equal(verdict(130, 131, 129, 133, 130, 128), 'slower')
+ * let verdict = (times: number) =>
+ *   compare({ before: at(1), current: at(times), after: at(1) }).verdict
+ * equal(verdict(1.05), 'same')
+ * equal(verdict(1.3), 'slower')
  * ```
  */
-export let compare = (
-  { before, current, after }: Pair,
-  base?: Baseline,
-): Evidence => {
+export let compare = ({ before, current, after }: Pair): Evidence => {
   for (let run of [before, after]) {
     for (
       let field of ['suite', 'metric', 'workload', 'runtime', 'cpu'] as const
@@ -245,67 +275,72 @@ export let compare = (
       throw Error('Paired workloads differ')
     }
   }
-  let comparisons: Comparison[] = current.benches.map((b, i) => {
+  let judged = current.benches.map((b, i) => {
     let runs = [before, current, after].map((r) => r.benches[i].rounds)
     let [x, y, z] = runs.map((rounds) => rounds.map((r) => r.cpu ?? NaN))
-    let reference = [...x, ...z]
+    let measured = y.length > 0 && x.length == y.length &&
+      z.length == y.length && [...x, ...y, ...z].every((n) => n > 0)
+    let worse = (now: number, then: number) =>
+      b.better == 'lower' ? now / then : then / now
+    let ratios = measured
+      ? y.map((n, round) => worse(n, Math.sqrt(x[round] * z[round])))
+      : []
+    // Worse than the pair's middle is not enough where the two reference
+    // sittings drifted apart: it must be worse than each of them.
+    let beside = measured &&
+      [x, z].every((ref) =>
+        median(y.map((n, round) => worse(n, ref[round]))) > 1
+      )
     return {
-      name: b.name,
-      unit: b.unit,
-      figure: 'cpu' as const,
-      ...before.commit ? { referenceCommit: before.commit } : {},
-      before: x,
-      current: y,
-      after: z,
-      reference: reference.length && reference.every(Number.isFinite)
-        ? median(reference)
-        : NaN,
-      now: y.length && y.every(Number.isFinite) ? median(y) : NaN,
+      comparison: {
+        name: b.name,
+        unit: b.unit,
+        figure: 'cpu' as const,
+        ...before.commit ? { referenceCommit: before.commit } : {},
+        before: x,
+        current: y,
+        after: z,
+        reference: measured ? median([...x, ...z]) : NaN,
+        now: measured ? median(y) : NaN,
+        ratio: measured ? median(ratios) : NaN,
+      },
+      measured,
+      slower: beside && median(ratios) > 1 + SLOWER && lean(ratios) > LEAN,
     }
   })
+  let comparisons = judged.map((b) => b.comparison)
   if ([before, current, after].some(insufficient)) {
     return { verdict: 'inconclusive', slower: [], comparisons }
   }
-  let overlap = (a: number[], b: number[]) =>
-    Math.max(...a) >= Math.min(...b) && Math.max(...b) >= Math.min(...a)
-  let valid = (xs: number[]) =>
-    xs.length >= 3 && xs.every((x) => Number.isFinite(x) && x >= 0)
-  // A bench whose reference rounds before and after moved apart cannot be
-  // judged: the box changed more than the code did.
-  let steady = (b: Comparison) =>
-    [b.before, b.current, b.after].every(valid) && overlap(b.before, b.after)
-  let slower = comparisons.filter((b, i) => {
-    if (!steady(b)) return false
-    let lower = current.benches[i].better == 'lower'
-    let worse = (x: number, y: number) => lower ? x > y : x < y
-    let enough = b.current.length >=
-      Math.max(6, Math.ceil(Math.log2(20 * comparisons.length)))
-    let paired = b.current.every((n, round) =>
-      worse(n, b.before[round]) && worse(n, b.after[round])
-    )
-    let reference = [...b.before, ...b.after]
-    let apart = lower
-      ? Math.min(...b.current) > Math.max(...reference)
-      : Math.max(...b.current) < Math.min(...reference)
-    let banked = base?.benches.find((c) => c.name == b.name)
-    let most = limit(base ?? { tolerance: 0 } as Baseline, {
-      name: b.name,
-      unit: b.unit,
-      better: current.benches[i].better,
-      median: b.reference,
-      tolerance: Math.max(SLOWER, banked?.tolerance ?? base?.tolerance ?? 0),
-    })
-    return enough && (paired || apart) && worse(b.now, most)
-  }).map((b) => b.name)
+  let slower = judged.filter((b) => b.slower).map((b) => b.comparison.name)
   return {
     verdict: slower.length
       ? 'slower'
-      : comparisons.every(steady)
+      : judged.every((b) => b.measured)
       ? 'same'
       : 'inconclusive',
     slower,
     comparisons,
   }
+}
+
+/** Judge in `STAGES`, each measuring only the benches the one before found
+ * past `SLOWER`, against the same current revision. */
+export let staged = async (
+  measure: (
+    rounds: number,
+    names?: string[],
+    current?: string,
+  ) => Promise<Judgement>,
+): Promise<Judgement> => {
+  let evidence = await measure(STAGES[0])
+  for (let rounds of STAGES.slice(1)) {
+    let names = evidence.comparisons.filter((b) => b.ratio > 1 + SLOWER)
+      .map((b) => b.name)
+    if (!names.length || evidence.error || evidence.verdict == 'failed') break
+    evidence = await measure(rounds, names, evidence.revision)
+  }
+  return evidence
 }
 
 /** The bracket keeps code selection and cleanup independent of the host clock. */
@@ -393,8 +428,7 @@ export let collect = async (
     ? Object.fromEntries(names.map((name) => [name, revisions.reference!]))
     : revisions.references
   let source = references(base, names, fallback, overrides)
-  let rounds = revisions.rounds ??
-    Math.max(6, Math.ceil(Math.log2(20 * names.length)))
+  let rounds = revisions.rounds ?? STAGES[1]
   let git = async (...args: string[]) =>
     text.decode(await command(root, 'git', args)).trim()
   let revision = await git('rev-parse', revisions.current ?? 'HEAD')
@@ -716,12 +750,10 @@ let collectAt = async (
       }
     }
     // Each tree runs once unmeasured, so no round times one tree's cold
-    // compile caches against the other's warm ones.
-    for (let at of [0, 1, 2]) await measure(at, 0)
-    let rounds = revisions.rounds ?? Math.max(
-      6,
-      Math.ceil(Math.log2(20 * collectors[1].benches.length)),
-    )
+    // compile caches against the other's warm ones. The current code goes
+    // first: its broken bench is a failure whether or not the older code runs.
+    for (let at of [1, 0, 2]) await measure(at, 0)
+    let rounds = revisions.rounds ?? STAGES[1]
     if (!Number.isInteger(rounds) || rounds < 3) {
       throw Error('A paired comparison needs at least three rounds')
     }
@@ -758,7 +790,7 @@ let collectAt = async (
       current: await aggregate(1),
       after: await aggregate(2),
     }
-    return { ...pair, ...compare(pair, base), reference, revision }
+    return { ...pair, ...compare(pair), reference, revision }
   } catch (error) {
     if (!(error instanceof Unjudged)) throw error
     return {
@@ -786,10 +818,15 @@ if (import.meta.main) {
   }
   let evidence: Judgement
   try {
-    evidence = await collect(suite, new URL('..', import.meta.url).pathname, {
-      reference: flag('reference'),
-      current: flag('current'),
-    })
+    let root = new URL('..', import.meta.url).pathname
+    evidence = await staged((rounds, names, current) =>
+      collect(suite, root, {
+        reference: flag('reference'),
+        current: current ?? flag('current'),
+        rounds,
+        names,
+      })
+    )
   } catch (error) {
     // The current code's bench failed, or the judge itself did.
     evidence = {

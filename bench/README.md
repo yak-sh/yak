@@ -45,13 +45,12 @@ retained median. Mixed baselines are compared in groups by reference. See
 ## The monitor
 
 Nothing gates on a bench; bench/monitor.ts watches them instead, and a "got
-slower" bug it files means the code got slower. It screens each suite with one
-run against its committed baseline. A screen past its limit is never evidence by
-itself: the monitor then measures the code the baseline was banked at beside the
-code now, at the same moment ([side by side](#side-by-side-on-a-shared-box)),
-and reports only the benches that comparison finds slower, with the commits
-between the two. A busy box slows both alike, so it files nothing. Every
-controlled suite is judged this way and none opts in.
+slower" bug it files means the code got slower. For each suite it measures the
+code the baseline was banked at beside the code now, at the same moment
+([side by side](#side-by-side-on-a-shared-box)), and reports the benches that
+comparison finds slower, with the commits between the two. The baseline's
+figures and slack play no part: they are another day's, on a box loaded
+differently. Every controlled suite is judged this way and none opts in.
 
 Each check runs on the clone's run machine (`git config yak.machine`,
 [away.ts](away.ts)) at the commit the checkout is on, so the box's own work does
@@ -71,13 +70,13 @@ Cron runs it from the main checkout through bin/bench-monitor: every suite at
 serially under the measuring machine's benchmark lock, so fixtures never measure
 one another. The hourly lane holds a persistent queue in
 `~/.cache/yak/bench/hourly-queue.json`, with one lane lock around loading,
-checking and saving it. Each tick stops admitting work after 25 minutes; an
-admitted screen keeps its ten-minute limit, and a comparison its half hour. A
-busy benchmark lock leaves the owed suite at the head of the queue and ends the
-tick; one its machine was too loaded for moves behind the others. A suite
-checked in the last hour is not owed again. It never starts parallel collectors,
-extends measurement limits or interrupts another lock holder. The monitor banks
-nothing: a baseline moves only by `bench:ratchet`.
+checking and saving it. Each tick stops admitting work after 25 minutes, and an
+admitted comparison has an hour. A busy benchmark lock leaves the owed suite at
+the head of the queue and ends the tick; one its machine was too loaded for
+moves behind the others. A suite checked in the last hour is not owed again. It
+never starts parallel collectors, extends measurement limits or interrupts
+another lock holder. The monitor banks nothing: a baseline moves only by
+`bench:ratchet`.
 
 ## Page behavior
 
@@ -430,19 +429,21 @@ sources, so a resumed collection cannot mix fixture versions. It holds the
 box-wide lock across one unmeasured run of each, so no round times one tree's
 cold compile caches against the other's warm ones. Separate collectors keep the
 before, current and after sequences equally warm through rounds of reference,
-current, reference (at least six, more with more benches, for the within-round
-sign comparison); each probe owns its seeded graph and no live database is
-copied. A bench is slower when every round's current figure is past both
-references beside it (or every current figure past every reference one) and its
-median is past the reference's by more than the slack its baseline banked. The
-figure is CPU time in every suite (@yaks/benchmark `stopwatch`); missing CPU
-never falls back to wall time. Collectors include CPU from long-lived processes
-through external counters or server reports. Other work on the box during the
-bracket is recorded; reference rounds that drift apart make the whole comparison
-inconclusive. So does older code that cannot run today's driver; a failure of
-the current code's bench is a failure. The comparison banks nothing. The monitor
-reports a slowdown only after every reference group completes under the same
-collection contract.
+current, reference; each probe owns its seeded graph and no live database is
+copied. Each round gives a bench one ratio, the current figure over the two
+beside it, so the noise it is judged against is what the box shows during the
+comparison. A bench is slower when its median ratio is past 10%, it is worse
+than each of the two reference sittings, and the rounds lean that way further
+than chance would (Wilcoxon's signed-rank statistic, `LEAN`). The comparison
+runs in `STAGES`: three rounds of every bench, then ten and thirty of only those
+still past 10%, and only thirty rounds are enough to call one slower. The figure
+is CPU time in every suite (@yaks/benchmark `stopwatch`); missing CPU never
+falls back to wall time. Collectors include CPU from long-lived processes
+through external counters or server reports. A bench with no CPU readings makes
+the comparison inconclusive. So does older code that cannot run today's driver;
+a failure of the current code's bench is a failure. The comparison banks
+nothing. The monitor reports a slowdown only after every reference group
+completes under the same collection contract.
 
 To inspect one directly while holding the shared measurement lock:
 

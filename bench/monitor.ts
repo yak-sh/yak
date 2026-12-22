@@ -2,13 +2,11 @@
  * code got slower, so @yaks/heal sends it to an agent like any other bug. It is
  * monitoring, not a gate: nothing waits on it and nothing is refused.
  *
- * A "got slower" bug means the code got slower. Each suite is screened with
- * one run against its committed baseline, and a screen past its limit is
- * never evidence by itself: the monitor then measures the code the baseline
- * was banked at beside the code now, at the same moment (bench/paired.ts),
- * and reports only the benches that comparison finds slower. Every suite is
- * judged that way, except those that measure the live box (`LIVE`), which
- * have no older code to run beside them and so never report a slowdown.
+ * A "got slower" bug means the code got slower. Each suite's check measures
+ * the code its baseline was banked at beside the code now, at the same moment
+ * (bench/paired.ts), and reports the benches that comparison finds slower.
+ * The baseline's figures and slack play no part: they are another day's, on a
+ * box loaded differently.
  *
  * Checks run on the clone's run machine (bench/away.ts), so the box's own work
  * does not stop them; one that has to run on the box waits for it to be calm.
@@ -70,15 +68,6 @@ export let HOURLY = [
   'operation-boundaries',
 ]
 
-/** Suites that measure the live box (its server, its workers, its deploys),
- * so no older code can run beside them: they report only failures. */
-export let LIVE: string[] = []
-
-/** Deploy checks need fresh observations before comparison. */
-export let MEASURE: Record<string, string[]> = {
-  'app-deploy': ['bench/run.ts', 'app-deploy', 'time'],
-}
-
 /** One suite's check: a run, judged; a failure; or a check that could tell
  * nothing: the benchmark lock was busy (`deferred`), its machine was loaded
  * (`loaded`), or the comparison could not be made (`inconclusive`). */
@@ -131,19 +120,17 @@ export let regressed = (
       figure(r.baseline, r.unit)
     } for the code before it${
       r.reference ? ` at ${r.reference.slice(0, 9)}` : ''
+    }${
+      r.change == null
+        ? ''
+        : ` (${Math.round(r.change * 100)}% more in the median round)`
     }`
   return [
     `${suite} got slower: ${describe(run.regressions[0])}`,
     ...run.regressions.slice(1).map((r) => `also ${describe(r)}`),
     `measured side by side at ${
       run.commit?.slice(0, 9)
-    } and ${reference} on ${run.at}, ${
-      run.busy == null
-        ? 'how busy the box was is unknown'
-        : `other work used at most ${
-          Math.round(run.busy * 100)
-        }% of the box's CPUs`
-    }`,
+    } and ${reference} on ${run.at}, over ${run.rounds} rounds`,
     references.length > 1
       ? 'commits since each benchmark reference:'
       : `commits since ${reference}:`,
@@ -208,11 +195,9 @@ export let watch = async (
   return out
 }
 
-/** The regressions a comparison found, as the screen's run reports them. */
-export let judged = (run: Run, evidence: Judgement): Run => ({
-  ...run,
-  commit: evidence.revision ?? run.commit,
-  busy: Math.max(run.busy ?? 0, evidence.current?.busy ?? 0),
+/** The regressions a comparison found, as a judged run of the current code. */
+export let judged = (evidence: Judgement): Run => ({
+  ...evidence.current!,
   verdict: 'regressed',
   regressions: evidence.comparisons.filter((b) =>
     evidence.slower.includes(b.name)
@@ -224,16 +209,12 @@ export let judged = (run: Run, evidence: Judgement): Run => ({
       evidence.reference,
     limit: b.reference,
     current: b.now,
-    change: b.reference == 0 ? null : Math.abs(b.now / b.reference - 1),
+    change: b.ratio - 1,
   })),
 })
 
-/** Only a completed comparison can turn a screen into a reported slowdown. */
-export let assessed = (
-  run: Run,
-  evidence: Judgement,
-  path: string,
-): Outcome => {
+/** Only a completed comparison can report a slowdown. */
+export let assessed = (evidence: Judgement, path: string): Outcome => {
   if (evidence.verdict == 'failed') {
     return { verdict: 'failed', error: `${evidence.error}\nevidence: ${path}` }
   }
@@ -241,12 +222,15 @@ export let assessed = (
     return { verdict: 'inconclusive' }
   }
   if (evidence.verdict == 'same') {
-    return { verdict: 'passed', run: { ...run, verdict: 'passed' } }
+    return {
+      verdict: 'passed',
+      run: { ...evidence.current!, verdict: 'passed' },
+    }
   }
   if (evidence.verdict != 'slower') return { verdict: 'inconclusive' }
   return {
     verdict: 'regressed',
-    run: judged(run, evidence),
+    run: judged(evidence),
     reference: evidence.reference,
     references: evidence.references,
     evidence: [`evidence: ${path}`],
@@ -265,20 +249,16 @@ let git = async (...args: string[]) => {
 }
 let home = Deno.env.get('HOME') ?? '/tmp'
 let CACHE = `${home}/.cache/yak/bench`
-/** Where the monitor's app-deploy rows go, beside its state, so a scheduled run
- * leaves the checkout clean. The suite's baseline stays in the repo. */
-export let RECORDS = `${CACHE}/app-deploys.jsonl`
-let env = { APP_DEPLOY_RECORD: RECORDS }
 /** A half-hour tick admits work for 25 minutes; what it could not reach is
  * owed to the next. */
 export let WINDOW = 25 * 60_000
 
 /** Command prefix at the process seam: a busy box-wide lock exits 75 at once,
  * leaving the check owed, and a measurement over its cap is killed. A
- * user-facing suite's screen has ten minutes; a comparison runs it a dozen
- * times or more, so it has half an hour. The flock parent keeps the
- * descriptor; detached collectors cannot inherit it. */
-export let measurement = (suite: string, paired = false): string[] => [
+ * comparison runs its suite dozens of times, so a user-facing one has an hour.
+ * The flock parent keeps the descriptor; detached collectors cannot inherit
+ * it. */
+export let measurement = (suite: string): string[] => [
   'flock',
   '--close',
   '--nonblock',
@@ -286,17 +266,16 @@ export let measurement = (suite: string, paired = false): string[] => [
   '/tmp/yaks-throughput-bench.lock',
   'timeout',
   '--kill-after=10',
-  HOURLY.includes(suite) ? paired ? '1800' : '600' : '10800',
+  HOURLY.includes(suite) ? '3600' : '10800',
 ]
 
 /** One step of a check under the benchmark lock and its time cap: what it
  * printed to stderr, or why it said nothing. */
 let measured = async (suite: string, args: string[]) => {
-  let prefix = measurement(suite, args[0] == 'bench/paired.ts')
+  let prefix = measurement(suite)
   let child = await new Deno.Command(prefix[0], {
     args: [...prefix.slice(1), Deno.execPath(), 'run', '-A', ...args],
     cwd: root,
-    env,
     stdout: 'inherit',
     stderr: 'piped',
   }).output()
@@ -314,63 +293,21 @@ let measured = async (suite: string, args: string[]) => {
   }
 }
 
-/** Screen a suite with `deno task bench:check <suite> --runs=1`, and judge a
- * screen past its limit by measuring the code beside the code before it. */
+/** Judge a suite by measuring the code beside the code before it. */
 let check = async (suite: string): Promise<Outcome> => {
-  if (MEASURE[suite]) {
-    let timed = await new Deno.Command(Deno.execPath(), {
-      args: ['run', '-A', ...MEASURE[suite]],
-      cwd: root,
-      env,
-      stdout: 'inherit',
-      stderr: 'piped',
-    }).output()
-    if (!timed.success) {
-      await Deno.stderr.write(timed.stderr)
-      return {
-        verdict: 'failed',
-        error: diagnostic(new TextDecoder().decode(timed.stderr), timed.code),
-      }
-    }
-  }
-  let results = `${CACHE}/${suite}.${Deno.pid}.results.json`
-  await Deno.remove(results).catch(() => {})
-  let screen = await measured(suite, [
-    'bench/run.ts',
-    'check',
-    suite,
-    `--output=${results}`,
-    '--lock-held',
-    '--runs=1',
-  ])
-  if (screen.unjudged) return { verdict: screen.unjudged }
-  let run: Run
-  try {
-    run = JSON.parse(await Deno.readTextFile(results))
-  } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error
-    return { verdict: 'failed', error: diagnostic(screen.said, screen.code) }
-  } finally {
-    await Deno.remove(results).catch(() => {})
-  }
-  if (LIVE.includes(suite)) {
-    let after = await busy(1000)
-    if (after != null) run.busy = Math.max(run.busy ?? 0, after)
-  }
-  if (run.verdict == 'loaded' || loaded(run)) return { verdict: 'loaded' }
-  if (run.verdict == 'inconclusive') return { verdict: 'inconclusive' }
-  if (run.verdict == 'passed' || run.verdict == 'measured') {
-    return { verdict: run.verdict, run }
-  }
-  if (run.verdict != 'regressed') {
-    return { verdict: 'failed', error: diagnostic(screen.said, screen.code) }
-  }
-  if (LIVE.includes(suite)) return { verdict: 'inconclusive' }
   let path = `${CACHE}/${suite}.${Deno.pid}.paired.json`
+  await Deno.mkdir(CACHE, { recursive: true })
+  await Deno.remove(path).catch(() => {})
   let paired = await measured(suite, ['bench/paired.ts', suite, path])
   if (paired.unjudged) return { verdict: paired.unjudged }
-  let evidence: Judgement = JSON.parse(await Deno.readTextFile(path))
-  let outcome = assessed(run, evidence, path)
+  let evidence: Judgement
+  try {
+    evidence = JSON.parse(await Deno.readTextFile(path))
+  } catch (error) {
+    if (!(error instanceof Deno.errors.NotFound)) throw error
+    return { verdict: 'failed', error: diagnostic(paired.said, paired.code) }
+  }
+  let outcome = assessed(evidence, path)
   if (outcome.verdict == 'passed' || outcome.verdict == 'inconclusive') {
     await Deno.remove(path)
   }
@@ -386,7 +323,6 @@ let print = async (bytes: Uint8Array) => {
 
 /** A suite's check on the run machine, naming it beside what stayed there. */
 let remote = async (suite: string): Promise<Outcome | undefined> => {
-  if (MEASURE[suite] || LIVE.includes(suite)) return
   let { elsewhere, git: bytes, machine } = await import('../bin/elsewhere.ts')
   let { CHECKED } = await import('../bin/check-work.ts')
   let address = await machine()

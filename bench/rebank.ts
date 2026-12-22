@@ -2,7 +2,7 @@
  * today's code. The reference's readings are banked; a slower current reading
  * remains visible in the retained comparison instead of becoming the baseline. */
 import { type Baseline, baseline, insufficient } from '@yaks/benchmark'
-import { collect, type Judgement, registered } from './paired.ts'
+import { collect, type Judgement, registered, STAGES } from './paired.ts'
 
 let bankGroup = (evidence: Judgement): Baseline => {
   if (
@@ -141,8 +141,7 @@ export let rebank = async (
   let next = bank(evidence)
   await write(`${root}/${path}`, next)
   let limited = (evidence.groups ?? [evidence]).some((group) =>
-    (group.current?.rounds ?? 0) <
-      Math.max(6, Math.ceil(Math.log2(20 * group.comparisons.length)))
+    (group.current?.rounds ?? 0) < STAGES.at(-1)!
   )
   return {
     suite,
@@ -174,7 +173,7 @@ export let rebank = async (
       : evidence.verdict,
     confidence: limited ? 'limited rounds' : 'default monitor round count',
     reason: evidence.verdict == 'inconclusive'
-      ? 'Reference CPU ranges did not overlap in the measured rounds'
+      ? 'Some benches gave no CPU readings to compare'
       : undefined,
     slower: evidence.slower,
     error: evidence.error,

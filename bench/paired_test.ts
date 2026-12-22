@@ -1,5 +1,5 @@
 import { equal, test, throws } from '@yaks/testing'
-import type { Baseline, Run } from '@yaks/benchmark'
+import type { Run } from '@yaks/benchmark'
 import {
   bracket,
   collectGroups,
@@ -7,6 +7,8 @@ import {
   compare,
   type Judgement,
   linkDependencies,
+  staged,
+  STAGES,
 } from './paired.ts'
 
 // One sitting's round medians (wall), and their CPU times where given.
@@ -47,12 +49,6 @@ let run = (
     })),
   }],
 })
-let banked = (tolerance: number) =>
-  ({
-    tolerance,
-    benches: [{ name: 'work', unit: 'ms', better: 'lower', median: 1 }],
-  }) as Baseline
-
 test('a paired slowdown with insufficient CPU sampling stays inconclusive', () => {
   let reference = run([10, 11, 10])
   let current = run([100, 110, 100])
@@ -67,34 +63,34 @@ test('a paired slowdown with insufficient CPU sampling stays inconclusive', () =
   equal(result.slower, [])
   equal(result.comparisons[0].current, [100, 110, 100])
 })
-let verdict = (
-  before: Run,
-  current: Run,
-  after = before,
-  base?: Baseline,
-) => compare({ before, current, after }, base).verdict
+let verdict = (before: Run, current: Run, after = before) =>
+  compare({ before, current, after }).verdict
 
-let shared = [100, 130, 110, 125, 105, 120]
+// Thirty rounds around 100, and the same code measured again: each round a
+// few tenths off the reference, as a shared box leaves it.
+let wobble = [.8, 1.25, .95, 1.05, .9, 1.15, 1, .85, 1.1, 1.3]
+let steady = Array.from({ length: 30 }, (_, i) => 100 + i % 7 * 5)
+let noisy = steady.map((n, i) => n * wobble[i % wobble.length])
+
 for (let pressure of [1, 4, 12]) {
   let at = (xs: number[]) => run(xs.map((x) => x * pressure))
   test(`a box ${pressure} times as busy slows both alike: the same code is the same, added work is slower`, () => {
-    equal(verdict(at(shared), at(shared)), 'same')
-    equal(verdict(at(shared), at(shared.map((n) => n * 2))), 'slower')
+    equal(verdict(at(steady), at(noisy)), 'same')
+    equal(verdict(at(steady), at(noisy.map((n) => n * 1.5))), 'slower')
   })
 }
 
-test('a slowdown counts only past a tenth and the slack its baseline banked', () => {
-  let times = (k: number) => run(shared.map((n) => n * k))
-  equal(verdict(run(shared), times(1.05)), 'same')
-  equal(verdict(run(shared), times(1.15)), 'slower')
-  equal(verdict(run(shared), times(1.15), run(shared), banked(.2)), 'same')
-  equal(verdict(run(shared), times(1.25), run(shared), banked(.2)), 'slower')
+test('a slowdown counts only past a tenth, and needs enough rounds to tell', () => {
+  let times = (k: number, rounds = steady) => run(rounds.map((n) => n * k))
+  equal(verdict(times(1), times(1.05)), 'same')
+  equal(verdict(times(1), times(1.15)), 'slower')
+  let few = steady.slice(0, 12)
+  equal(verdict(times(1, few), times(2, few)), 'same')
 })
 
 test('CPU time is judged in every round, so a wall-clock wobble is not a slowdown', () => {
-  let cpu = [50, 51, 50, 52, 49, 50]
-  let reference = run(shared, { cpu })
-  let stretched = run(shared.map((n) => n * 1.5), { cpu })
+  let reference = run(steady, { cpu: steady })
+  let stretched = run(steady.map((n) => n * 1.5), { cpu: steady })
   equal(verdict(reference, stretched), 'same')
   equal(
     compare({ before: reference, current: stretched, after: reference })
@@ -102,46 +98,36 @@ test('CPU time is judged in every round, so a wall-clock wobble is not a slowdow
     'cpu',
   )
   equal(
-    verdict(reference, run(shared, { cpu: cpu.map((n) => n * 1.3) })),
+    verdict(reference, run(steady, { cpu: steady.map((n) => n * 1.3) })),
     'slower',
   )
-  equal(verdict(run(shared), stretched), 'same')
 })
 
-test('a moving reference is inconclusive rather than a code regression', () => {
-  equal(
-    verdict(
-      run([1, 2, 3, 2, 1, 3]),
-      run([10, 11, 12, 11, 10, 12]),
-      run([10, 11, 12, 11, 10, 12]),
-    ),
-    'inconclusive',
-  )
+test('worse than one reference sitting only is not slower', () => {
+  let slow = run(steady.map((n) => n * 2))
+  equal(verdict(run(steady), run(steady.map((n) => n * 1.4)), slow), 'same')
 })
 
-test('a bench whose reference drifted is not judged, and hides nothing beside it', () => {
+test('faster code is the same, and higher-is-better keeps its direction', () => {
+  let fast = steady.map((n) => n / 2)
+  let higher = (xs: number[]) => run(xs, { better: 'higher' })
+  equal(verdict(run(steady), run(fast)), 'same')
+  equal(verdict(higher(steady), higher(fast)), 'slower')
+})
+
+test('a bench with no readings leaves the rest judged', () => {
   let both = (x: Run, y: number[]): Run => ({
     ...x,
     benches: [...x.benches, { ...run(y).benches[0], name: 'other' }],
   })
-  let before = both(run(shared), [1, 2, 3, 2, 1, 3])
-  let after = both(run(shared), [10, 11, 12, 11, 10, 12])
-  let doubled = both(run(shared.map((n) => n * 2)), [5, 6, 5, 6, 5, 6])
+  let before = both(run(steady), steady)
+  let double = run(steady.map((n) => n * 2))
   equal(
     [
-      verdict(before, doubled, after),
-      verdict(before, both(run(shared), [5, 6, 5, 6, 5, 6]), after),
+      verdict(before, both(double, [])),
+      verdict(before, both(run(steady), [])),
     ],
     ['slower', 'inconclusive'],
-  )
-})
-
-test('faster code is the same, and higher-is-better keeps its direction', () => {
-  let tens = [10, 11, 12, 11, 10, 12], ones = [1, 2, 3, 2, 1, 3]
-  equal(verdict(run(tens), run(ones)), 'same')
-  equal(
-    verdict(run(tens, { better: 'higher' }), run(ones, { better: 'higher' })),
-    'slower',
   )
 })
 
@@ -156,13 +142,40 @@ test('missing observations are inconclusive, and incomparable runs refuse', () =
   )
 })
 
-test('a busy box during the bracket is recorded, and still judged', () => {
-  let busy = (r: Run) => ({ ...r, busy: .8 })
-  equal(verdict(busy(run(shared)), busy(run(shared))), 'same')
-  equal(
-    verdict(busy(run(shared)), busy(run(shared.map((n) => n * 2)))),
-    'slower',
-  )
+test('later stages measure only the benches still slower, at the same commit', async () => {
+  let asked: unknown[] = []
+  let found = (ratios: Record<string, number>): Judgement => ({
+    verdict: 'same',
+    slower: [],
+    revision: 'c2',
+    comparisons: Object.entries(ratios).map(([name, ratio]) => ({
+      name,
+      unit: 'ms',
+      figure: 'cpu',
+      before: [],
+      current: [],
+      after: [],
+      reference: 1,
+      now: ratio,
+      ratio,
+    })),
+  })
+  let answers = [found({ a: 1.3, b: 1, c: 1.2 }), found({ a: 1.3, c: 1 })]
+  await staged((rounds, names, current) => {
+    asked.push([rounds, names, current])
+    return Promise.resolve(answers.shift() ?? found({ a: 1 }))
+  })
+  equal(asked, [
+    [STAGES[0], undefined, undefined],
+    [STAGES[1], ['a', 'c'], 'c2'],
+    [STAGES[2], ['a'], 'c2'],
+  ])
+  asked = []
+  await staged((rounds, names, current) => {
+    asked.push([rounds, names, current])
+    return Promise.resolve(found({ a: 1 }))
+  })
+  equal(asked.length, 1)
 })
 
 test('bracket orders reference/current/reference and closes on a failed adapter', async () => {
@@ -184,9 +197,9 @@ test('bracket orders reference/current/reference and closes on a failed adapter'
 })
 
 test('missing CPU readings are inconclusive without a wall-clock fallback', () => {
-  let missing = run(shared)
+  let missing = run(steady)
   for (let round of missing.benches[0].rounds) delete round.cpu
-  equal(verdict(run(shared), missing), 'inconclusive')
+  equal(verdict(run(steady), missing), 'inconclusive')
 })
 
 let collection = (name: string): Collection => ({
@@ -311,14 +324,6 @@ test('a resumed group remeasures insufficient CPU observations', async () => {
   }, { resume: saved })
   equal(called, 1)
   equal(resumed.verdict, 'same')
-})
-
-test('separated rounds need the same sample count as paired rounds', () => {
-  for (let count of [3, 4, 5, 6]) {
-    let reference = run(Array(count).fill(1))
-    let current = run(Array(count).fill(3))
-    equal(verdict(reference, current), count < 6 ? 'same' : 'slower')
-  }
 })
 
 // pnpm keeps a package's own dependencies beside it, so a copy of an older
