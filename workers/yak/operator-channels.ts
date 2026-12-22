@@ -1839,6 +1839,19 @@ export let UNASKED = new Set([
   'tasks',
 ])
 
+/** The channels whose turn's answer alerts nobody: what it tells its person
+ * it sends with notification_send, so it holds that tool from its first ask
+ * (operator.ts `roster`), as a scheduled helper does. */
+export let UNTOLD = new Set([
+  'machine',
+  'tasks',
+  'wake',
+  'subscription',
+  'escalated',
+  'error',
+  THREAD,
+])
+
 /** The channels whose words carry no authority of anyone in the space,
  * because someone outside it can choose them: the rows a subscription saw
  * change (what visitors wrote) and a break (whose message a visitor's request

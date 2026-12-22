@@ -99,6 +99,34 @@ test('an Operator ask carries code_mode whole, so a script needs no tool_load fi
   ok(names(first).includes('code_mode'))
 })
 
+test('a turn whose answer alerts nobody holds notification_send from its first ask', async () => {
+  let untold = operatorMemory()
+  let sent: Ask[] = []
+  let operator = operating(
+    untold,
+    env,
+    operatorModel((req) => {
+      sent.push(req)
+      return Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: [{ kind: 'assistant', text: 'Noted.' }],
+      })
+    }),
+  )
+  handleChannels(operator, env, { chat: () => Promise.resolve({}) })
+  let holds = async (channel: string) => {
+    let from = sent.length
+    await receive(untold, { space, person, channel }, 'T-7 was assigned.')
+    await drain(untold)
+    return names(sent[from]).includes('notification_send')
+  }
+
+  // Chat first: a conversation keeps sending what it was once sent.
+  ok(!await holds('chat'))
+  ok(await holds('machine'))
+})
+
 test('the Operator is sent tools it loads with the next ask, and lists the rest', () => {
   let [first, next] = asked
   for (let name of ['number_find', 'app_files']) {

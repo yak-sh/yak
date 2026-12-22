@@ -237,6 +237,7 @@ import {
   TAKING,
   UNASKED,
   UNPROVEN,
+  UNTOLD,
 } from './operator-channels.ts'
 import { type Image, imagesIn } from '@yaks/tools/value'
 import { unbase64 } from './bytes.ts'
@@ -3346,7 +3347,7 @@ export let operating = (
       workFor(session),
       taskOf(store, session),
       g.read(
-        q`.entity.eid=${session}&.fields=spawned.parent,spawned.request,fork.from,fork.request,session.topic`,
+        q`.entity.eid=${session}&.fields=spawned.parent,spawned.request,fork.from,fork.request,session.topic,occurrence`,
       ),
     ])
     let { space: at, here, ctx: context, apps, files, held: work } = working
@@ -3542,7 +3543,12 @@ export let operating = (
         ? [nameSet(() => kernelDir(env), ctx.person, space.eid)]
         : [],
       contactAdd(env, ctx, space, store),
-      notificationSend(ctx, space, store, recovery?.app),
+      // Where the answer alerts nobody, sent whole: left to tool_load, a
+      // model says it has no way to tell them (T-8018).
+      {
+        ...notificationSend(ctx, space, store, recovery?.app),
+        ...UNTOLD.has(channel) || row?.occurrence ? { deferred: false } : {},
+      },
       mailSend(env, ctx, space, store),
       phoneSend(env, ctx, space, store),
       phoneNumbers(env, ctx, space, store),
