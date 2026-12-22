@@ -105,10 +105,15 @@ export let QueryList = (
     let preds = parseQuery(query)
     bound = windowOf(preds).limit ?? Infinity
     if (!orderOf(preds)) {
-      // Tasks read in the order to take them up.
+      // Open tasks read in the order to take them up. Ranking every task
+      // ever filed costs the server a second, so a list of all of them stays
+      // newest first.
       if (
         vocab.prop('filed', 'rank') &&
-        preds.some((p) => p.comp == 'task' && p.op != '!')
+        preds.some((p) =>
+          p.comp == 'task' && p.prop == 'status' && p.op == '' &&
+          !/done|cancelled/.test(p.value)
+        )
       ) line += '&.order=queue'
       else if (vocab.prop('entity', 'num')) line += '&.order=-entity.num'
       else if (vocab.prop('created', 'at')) line += '&.order=-created.at'

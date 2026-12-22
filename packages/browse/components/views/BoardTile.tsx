@@ -28,7 +28,7 @@ import { Meta } from './Show.tsx'
 let Stat = el('span', 'BoardStat')
 
 export let BoardMeta = (
-  { e, id, children }: { e: Ent; id?: boolean; children?: ReactNode },
+  { e, chip, children }: { e: Ent; chip?: boolean; children?: ReactNode },
 ) => {
   useBoardTally(e)
   // No tally yet — the sub hasn't answered, or the query doesn't parse — paints
@@ -46,7 +46,7 @@ export let BoardMeta = (
       ))}
     </>
   )
-  return <Meta e={e} id={id} before={stats}>{children}</Meta>
+  return <Meta e={e} chip={chip} before={stats}>{children}</Meta>
 }
 
 export let BoardTile = ({ e, slots, onOpen }: TileProps) => (
@@ -59,7 +59,7 @@ export let BoardTile = ({ e, slots, onOpen }: TileProps) => (
       {slot(slots, 'before')}
       <TileFrame.Title {...tileTitle(slots, e.doc?.title ?? '')} />
     </TileFrame.Head>
-    <Entity eid={e.eid} view='Meta' id>
+    <Entity eid={e.eid} view='Meta' chip>
       {slot(slots, 'after')}
     </Entity>
     {slot(slots, 'body')}

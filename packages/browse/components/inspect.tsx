@@ -337,9 +337,9 @@ export let Waiting = (
     children: (n: number) => ReactNode
   },
 ) => {
-  let n = useDerived(() => offer.waiting?.(bundle(ent(eid)), inspectIo), [
-    offer,
-    eid,
-  ])
+  // `waiting` is a hook (it asks through `io`), so it is called here in the
+  // render and never inside a computed.
+  let e = useDerived(() => bundle(ent(eid)), [eid])
+  let n = offer.waiting?.(e, inspectIo)
   return n ? <>{children(n)}</> : null
 }

@@ -92,12 +92,12 @@ test('a list grows by appending, and keeps its rows while it loads', async () =>
   }
 })
 
-test('a list of tasks asks for them in the order to take them up', async () => {
+test('a list of open tasks asks for them in the order to take them up', async () => {
   let prior = config.host
   config.host = 'browser.test'
   cache.value = {}
   let wire = host()
-  let mounted = mount(<QueryList eid='tasks' query='.task' />)
+  let mounted = mount(<QueryList eid='tasks' query='.task.status=open' />)
   try {
     await until(() =>
       wire.asked().some((a) => a.subscribe.includes('.order=queue'))

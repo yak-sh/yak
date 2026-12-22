@@ -130,7 +130,7 @@ let quietDoc: Ent = {
 let quietMeta = resolve(quietDoc, 'Meta').Render
 
 preparedTest('document meta paints no tally when it has no comments', () => {
-  let { root, free } = mount(h(quietMeta, { e: quietDoc, id: true }))
+  let { root, free } = mount(h(quietMeta, { e: quietDoc, chip: true }))
   assertEquals(root.querySelector('.Show_Comments'), null)
   free()
 })
@@ -163,7 +163,7 @@ test('the meta row renders its tally without reaching live', () => {
     },
   }
   let e = ent('task')
-  let { root, free } = mount(h(resolve(e, 'Meta').Render, { e, id: true }))
+  let { root, free } = mount(h(resolve(e, 'Meta').Render, { e, chip: true }))
   try {
     assertEquals(root.querySelector('.Show_Comments')?.textContent, '1')
   } finally {
@@ -328,7 +328,7 @@ test('task meta carries both full facts and compact edge tallies', () => {
     { parent: 'task', type: 'reads', child: 'done' },
   ]
   let e = ent('task')
-  let { root, free } = mount(h(resolve(e, 'Meta').Render, { e, id: true }))
+  let { root, free } = mount(h(resolve(e, 'Meta').Render, { e, chip: true }))
   try {
     assertEquals(
       root.querySelector('.Show_Meta')?.textContent.includes('Task Graph'),

@@ -599,6 +599,11 @@ html {
   min-width: 0;
   overflow: hidden;
 }
+.Row > .Show_Meta > .Show_Blocked {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .Row > .TaskWaiters {
   grid-column: 2;
   min-width: 0;

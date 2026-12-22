@@ -146,9 +146,9 @@ the view it was saved with, else its List, and remembers a results view (List,
 Table, Grid or Split) and the table's columns chosen on it later (boards.ts).
 Its columns view (Board) is a tab to choose, never what opens.
 
-A list whose query selects tasks, and names no order of its own, is in the order
-to take them up (`.order=queue`, @yaks/project). A task's row says its title,
-the day it is due by, what blocks it and the open tasks that wait for it
+A list whose query selects open tasks, and names no order of its own, is in the
+order to take them up (`.order=queue`, @yaks/project). A task's row says its
+title, the day it is due by, what blocks it and the open tasks that wait for it
 (`requires`), and none of its filing: no priority, project, assignee or id. A
 project opens on its open tasks.
 

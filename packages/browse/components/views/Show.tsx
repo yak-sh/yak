@@ -663,9 +663,10 @@ let ClaimLine = ({ session }: { session: string }) => {
 // frame the titlebar carries title, pip, and id, so an empty line renders
 // nothing; the document face and dense tile pass `id` to keep its chip here.
 export let Meta = (
-  { e, id, row, before, children }: {
+  { e, chip, row, before, children }: {
     e: Ent
-    id?: boolean
+    /** draw the id chip. Not `id`: every view is handed an `id` formatter */
+    chip?: boolean
     /** a list's row: what a task needs, never its filing, hands or ids */
     row?: boolean
     before?: ReactNode
@@ -681,7 +682,7 @@ export let Meta = (
   // is marked on its own face (never hidden), pointing to the current one.
   let replacedBy = parents(e.eid).filter((d) => d.type == 'supersedes')
   if (
-    !id && !before && !children && !e.task && !e.proposed && !talk &&
+    !chip && !before && !children && !e.task && !e.proposed && !talk &&
     !e.claim &&
     !e.created?.at &&
     !hasEdges && !replacedBy.length && !e.snoozed && !e.resurfaced
@@ -714,7 +715,13 @@ export let Meta = (
           </Deps>
         )
       )}
-      {e.blocked && (
+      <Deadline e={e} />
+      {e.blocked && row && (
+        <Blocked data-tip={e.blocked.on ?? 'blocked on an external reason'}>
+          blocked{e.blocked.on ? ` — ${e.blocked.on}` : ''}
+        </Blocked>
+      )}
+      {e.blocked && !row && (
         <Blocked data-tip='blocked on an external reason'>
           <Icon name='circle-alert' />{' '}
           <Edit
@@ -727,7 +734,6 @@ export let Meta = (
           />
         </Blocked>
       )}
-      <Deadline e={e} />
       {e.snoozed && (
         <Deps>
           snoozed until {pretty(String(e.snoozed.until))}
@@ -755,7 +761,7 @@ export let Meta = (
       {!row && task && plate(task)}
       {!row && e.claim && <ClaimLine session={e.claim.session} />}
       {!row && <Stamp e={e} by={(comp) => <By e={e} comp={comp} />} />}
-      {id && <Id e={e} />}
+      {chip && <Id e={e} />}
       {children}
     </MetaEl>
   )
@@ -807,7 +813,7 @@ export let Show = (
           <Entity eid={e.eid} view='Full.Title' />
         </Title>
       </Heading>
-      <Entity eid={e.eid} view='Meta' id />
+      <Entity eid={e.eid} view='Meta' chip />
       <Snoozing e={e} />
       <Entity eid={e.eid} view='Mail' />
       <Decision e={e} />

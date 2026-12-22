@@ -4,9 +4,15 @@ import { test } from '@yaks/testing'
 import '../../testing.ts'
 import type { ReactElement } from 'react'
 import { assertEquals } from '@std/assert'
-import { type Ent } from '../../types.ts'
+import { type Ent, uuid } from '../../types.ts'
+import { applyLocal, ent } from '../../live.ts'
 import { TileSlot } from '../Tile.tsx'
 import { Blocking, TaskTile } from './TaskTile.tsx'
+
+// Enter through the registry, as the app does (Board_test.tsx).
+await import('../Entity.tsx')
+let { ListEntry } = await import('./List.tsx')
+let { mount } = await import('../mount.ts')
 
 type Part = ReactElement<{ children?: unknown; name?: string }>
 let children = (v: Part) =>
@@ -45,7 +51,7 @@ test('task tile draws a row’s facts through the registry, then what it blocks'
   assertEquals(props.eid, 'task')
   assertEquals(props.view, 'Meta')
   assertEquals(props.row, true)
-  assertEquals(props.id, undefined)
+  assertEquals(props.chip, undefined)
   let tail = props.children as Part
   assertEquals(tail.type === TileSlot, true)
   assertEquals(tail.props.children, after)
@@ -58,4 +64,23 @@ test('task tile draws a row’s facts through the registry, then what it blocks'
   assertEquals(parts[5].props.children, body)
   tile.props.onClick({ metaKey: true } as MouseEvent)
   assertEquals(opened, 1)
+})
+
+test('a task row says its title and due day, never its filing or id', () => {
+  let eid = uuid()
+  applyLocal([
+    { eid, name: 'entity', comp: { eid, num: 41 } },
+    { eid, name: 'doc', comp: { title: 'Renew the domain' } },
+    { eid, name: 'task', comp: {} },
+    { eid, name: 'filed', comp: { priority: 2 } },
+    { eid, name: 'deadline', comp: { on: '2000-03-05' } },
+  ])
+  let { root, free } = mount(<ListEntry e={ent(eid)} />)
+  try {
+    assertEquals(root.querySelector('.Id'), null)
+    assertEquals(root.querySelector('.Show_Due-late') != null, true)
+    assertEquals(root.textContent?.includes('P2'), false)
+  } finally {
+    free()
+  }
 })
