@@ -8,6 +8,39 @@
 
 import type { Media, Voice } from './mod.ts'
 
+let WORDS = /[^\p{L}\p{N}\s']/gu
+let LEAD =
+  'hey|hi|ok|okay|yo|please|pls|(?:can|could|will|would) you|come|go|and|now'
+let ASK = 'join|(?:hop|jump|get) (?:in|on|into)'
+let TAIL =
+  'me|us|in|on|up|here|the|our|my|this|voice|vc|call|chat|channel|room|with|to|please|pls|now|again'
+let ASKED = new RegExp(`^(?:(?:${LEAD}) )*(?:${ASK})(?: (?:${TAIL}))*$`, 'i')
+
+/** Whether `text` says nothing but to join a voice room, the bot's `names`
+ * aside: what a host takes its bot in on at once, before a model has read it,
+ * where whoever said it to the bot is in one.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { asksIn } from '@yaks/chat/voice'
+ * equal(asksIn('Hey Ember, can you join voice?', ['Ember']), true)
+ * equal(asksIn('join us', ['Ember']), true)
+ * equal(asksIn('hop in the call please', ['Ember']), true)
+ * equal(asksIn("don't join voice", ['Ember']), false)
+ * equal(asksIn('join the two tables', ['Ember']), false)
+ * equal(asksIn('Ember', ['Ember']), false)
+ * ```
+ */
+export let asksIn = (text: string, names: string[]): boolean => {
+  let plain = (s: string) =>
+    s.replace(WORDS, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
+  let said = names.map(plain).filter(Boolean).reduce(
+    (t, name) => t.replaceAll(` ${name} `, ' '),
+    ` ${plain(text)} `,
+  )
+  return ASKED.test(said.trim())
+}
+
 /** What a relay is handed to join a room: the bot's session there, where its
  * audio goes, and the address the room's audio streams to. */
 export type Joined = {

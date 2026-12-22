@@ -307,6 +307,10 @@ room (`voices`, each a `Voice{server, account, room, session, me?, bot?}`) and
 where the bot's own audio goes once it joined one (`media`,
 `Media{server, endpoint, token}`).
 
+`asksIn(text, names)` (`@yaks/chat/voice`) says whether words ask for nothing
+but to join a voice room, so a host can take its bot in before a model reads
+them.
+
 `voiceRooms()` (`@yaks/chat/voice`) keeps those for one bot, as pure steps:
 `ask(server, room, stream)` and `leave(server)` from the host, `voices(all)` and
 `media(m)` from the socket, each answering what the host does next, an `Act`:

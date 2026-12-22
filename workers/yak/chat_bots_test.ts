@@ -608,3 +608,113 @@ test('the bot joins the voice room someone is in, the relay is handed its sessio
     await s.call(() => s.held.object.stop())
   }
 })
+
+// Asked in so many words to join, the bot is in before the turn that answers
+// the message calls voice_join, which hears how that one join went.
+test('a message asking only to join voice joins at once, and the turn that answers it joins no second time', async () => {
+  let s = await setup()
+  Object.assign(s.p.env, {
+    VOICE_RELAY: 'https://relay.test',
+    VOICE_RELAY_KEY: 'relay-key',
+    SESSION_SECRET: 'a probe secret',
+  })
+  let relayed: string[] = []
+  let was = globalThis.fetch
+  globalThis.fetch = (input, init) => {
+    let { host, pathname } = new URL(new Request(input, init).url)
+    if (host == 'relay.test') relayed.push(pathname)
+    return Promise.resolve(Response.json({ name: 'Mill' }))
+  }
+  let o = s.held.object
+  let joins = () => s.wires[0].sent.filter((f) => f.op == 4).length
+  let says = (id: string, user: string, content: string) =>
+    s.frame({
+      op: 0,
+      t: 'MESSAGE_CREATE',
+      s: 3,
+      d: {
+        id,
+        channel_id: '777',
+        guild_id: 'mill',
+        author: { id: user, username: user },
+        content: `<@${ME}> ${content}`,
+        timestamp: '2026-11-20T05:40:00.000Z',
+        mentions: [{ id: ME }],
+      },
+    })
+  try {
+    await s.call(() => o.alarm())
+    await s.frame({ op: 10, d: { heartbeat_interval: 3_600_000 } })
+    await s.frame({
+      op: 0,
+      t: 'READY',
+      s: 1,
+      d: {
+        session_id: 'session',
+        resume_gateway_url: 'wss://resume.test',
+        user: { id: ME, username: 'Kit' },
+      },
+    })
+    await s.frame({
+      op: 0,
+      t: 'GUILD_CREATE',
+      s: 2,
+      d: {
+        id: 'mill',
+        voice_states: [{ channel_id: 'loft', user_id: 'ann', session_id: 'a' }],
+      },
+    })
+    // Bo is in no voice room, and Ann's second message asks something else.
+    await says('1', 'bo', 'join voice')
+    await says('2', 'ann', 'should I join the guild?')
+    assertEquals(joins(), 0)
+
+    let sent = Promise.withResolvers<void>()
+    s.wires[0].onSend = (f) => {
+      if (f.op == 4) sent.resolve()
+    }
+    let asking = says('3', 'ann', 'join us')
+    assertEquals(
+      await Promise.race([
+        sent.promise.then(() => 'sent'),
+        asking.then(() => 'answered'),
+      ]),
+      'sent',
+    )
+    // The turn's own voice_join, for the same message, while it is joining.
+    let turn = s.call(() =>
+      o.voice({
+        server: 'mill',
+        room: 'loft',
+        stream: 'wss://yaks.app/discord/stream?call=later',
+        message: '3',
+      })
+    )
+    await s.frame({
+      op: 0,
+      t: 'VOICE_STATE_UPDATE',
+      s: 4,
+      d: {
+        guild_id: 'mill',
+        channel_id: 'loft',
+        user_id: ME,
+        session_id: 'mine',
+      },
+    })
+    await s.frame({
+      op: 0,
+      t: 'VOICE_SERVER_UPDATE',
+      s: 5,
+      d: { guild_id: 'mill', token: 'vt', endpoint: 'c.discord.media' },
+    })
+    await asking
+    assertEquals(await turn, 'joined')
+    assertEquals([joins(), relayed], [1, ['/join']])
+    // Every message still reached the Operator.
+    assertEquals(s.asked.length, 3)
+    assertEquals(s.told, [])
+  } finally {
+    globalThis.fetch = was
+    await s.call(() => o.stop())
+  }
+})

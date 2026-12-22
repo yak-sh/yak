@@ -5,6 +5,9 @@
 // streams to. From there the call is a call (operator-calls.ts): the same
 // talking model and the same conversation, its words whoever spoke last's,
 // read with what their account proves and their role here, as a room's are.
+// A message that asks for nothing else has the bot in at once
+// (`joinedEarly`), as the turn that answers it takes seconds to call the
+// tool, which then hears how that join went.
 // The bot leaves once nobody but bots is left in the room (@yaks/chat/voice),
 // when the call's time is up, or when asked to.
 //
@@ -27,6 +30,8 @@ import type { Space } from '@yaks/platform/directory-types'
 import { seal } from '@yaks/platform/token'
 import { callOf, notesOf, type Ticket } from './operator-calls.ts'
 import type { Operator } from './operator.ts'
+import { spaceNow } from './model-spend.ts'
+import { refusedSpend } from '@yaks/platform/standing'
 import { roomAt, roomsOf } from './operator-rooms.ts'
 import type { OperatorStore } from '@yaks/platform/operator-store'
 import { refuse } from '@yaks/tools/arguments'
@@ -74,6 +79,40 @@ export let roomCall = async (
   return `wss://${apex(env)}/${room.via}/stream?call=${
     encodeURIComponent(sealed)
   }`
+}
+
+// Its bot into the voice room `at`, asked by `message` of account `asker`.
+let enter = async (
+  env: Env,
+  space: Space,
+  at: NonNullable<Ticket['room']>,
+  asker: string,
+  message: string,
+) =>
+  await voice(env, at.connection, {
+    server: at.server,
+    room: at.room,
+    stream: await roomCall(env, space, at, asker),
+    message,
+  })
+
+/** The voice room `asker` is in joined as their `message` is heard, before
+ * the turn that answers it: nothing where they are in none, voice is not set
+ * up, or the space's budget is spent, which the turn says. */
+export let joinedEarly = async (
+  env: Env,
+  space: Space,
+  at: { via: string; connection: string; server: string },
+  asker: string,
+  message: string,
+) => {
+  if (!env.VOICE_RELAY || !PLATFORMS.get(at.via)?.voice) return
+  let [room, paying] = await Promise.all([
+    voicedIn(env, at.connection, at.server, asker),
+    spaceNow(env, space.eid),
+  ])
+  if (!room || refusedSpend(paying, 'models', env)) return
+  await enter(env, space, { ...at, room }, asker, message)
 }
 
 /** The Operator's `voice_join`, on a turn in a chat room of a platform whose
@@ -133,11 +172,7 @@ export let voiceJoin = (env: Env, store: Store, space: Space): Tool => ({
       server: at.server,
       room,
     }
-    let said = await voice(env, at.connection, {
-      server: at.server,
-      room,
-      stream: await roomCall(env, space, where, asker),
-    })
+    let said = await enter(env, space, where, asker, at.message)
     if (said != 'joined') throw refuse('missing', said)
     return `Joined voice room ${room}. You are speaking there now: what you say aloud there is your voice's.`
   },

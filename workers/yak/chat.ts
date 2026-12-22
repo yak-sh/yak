@@ -61,7 +61,7 @@ import {
   upgraded,
   WATCH,
 } from '@yaks/chat/listen'
-import { type Act, voiceRooms } from '@yaks/chat/voice'
+import { type Act, asksIn, voiceRooms } from '@yaks/chat/voice'
 import { receive } from '@yaks/chat/events'
 import { discord } from '@yaks/discord'
 import { slack } from '@yaks/slack'
@@ -121,8 +121,14 @@ export type Chats = {
 
 /** What the Operator asks of its bot's voice: to join `room` of `server`,
  * streaming the room's audio to `stream`, or, with `room` null, to leave the
- * one it is in there. */
-export type VoiceAsk = { server: string; room: string | null; stream?: string }
+ * one it is in there. Joins asked by the same `message` are one join, and
+ * each hears how it went. */
+export type VoiceAsk = {
+  server: string
+  room: string | null
+  stream?: string
+  message?: string
+}
 
 /** The object listening as `bot`. */
 export let listening = (chats: Chats, bot: Bot) =>
@@ -1283,7 +1289,9 @@ let toApps = async (
  * (operator-channels.ts `hear`), so an edit that adds a mention is answered
  * and any other is not; in a room heard in full, where it took the message
  * unaddressed, one that adds a mention is answered unless it was already
- * (operator-channels.ts `chatHeard`).
+ * (operator-channels.ts `chatHeard`). One that asks for nothing but to join
+ * voice takes the bot in at once, beside the turn that answers it
+ * (chat-voice.ts `joinedEarly`).
  */
 export let arrived = async (
   env: Env,
@@ -1329,6 +1337,13 @@ export let arrived = async (
   said = calledBy(said, space)
   if (said.edited && !said.addressed) return
   if (!room && !said.addressed) return
+  let joining = said.addressed && said.server && !said.edited &&
+    asksIn(said.text, [space.operator ?? '', 'operator']) &&
+    joinAsked(env, space, {
+      via: platform.name,
+      connection,
+      server: said.server,
+    }, said)
   let mine = await author()
   let writer = mine ?? await guestOf(env, platform.name, said.author.id)
   let person = room
@@ -1341,6 +1356,27 @@ export let arrived = async (
     ...room ? { writer } : {},
     ...mine ? { linked: true } : {},
   })
+  await joining
+}
+
+// The join a message plainly asks for. The turn answers the message whatever
+// comes of it, so a failure is reported and the turn tries again.
+let joinAsked = async (
+  env: Env,
+  space: Space,
+  at: { via: string; connection: string; server: string },
+  said: Said,
+) => {
+  try {
+    let { joinedEarly } = await import('./chat-voice.ts')
+    await joinedEarly(env, space, at, said.author.id, said.id)
+  } catch (error) {
+    ;(await need()).caught(error, {
+      request: `${at.via} voice`,
+      server: at.server,
+      space: space.slug,
+    })
+  }
 }
 
 /** `said` as said to `space`'s Operator where its words name it, as a group
@@ -1529,6 +1565,11 @@ export class Listening {
   // and the joins waiting on the relay, by server.
   #rooms = voiceRooms()
   #joining = new Map<string, (said: string) => void>()
+  // The join a message asked for, by server, until it fails or is left.
+  #joins = new Map<
+    string,
+    { message: string; room: string; said: Promise<string> }
+  >()
   constructor(state: State, env: Env, open = upgraded, clock = system) {
     this.#state = state
     this.#env = env
@@ -1666,6 +1707,7 @@ export class Listening {
           }),
         )
       } else {
+        this.#joins.delete(act.left)
         await relayed(this.#env, 'leave', { server: act.left })
         this.#joining.get(act.left)?.('left')
         this.#joining.delete(act.left)
@@ -1686,18 +1728,41 @@ export class Listening {
       await this.#act(this.#rooms.leave(ask.server))
       return 'left'
     }
-    let { room } = ask
-    if (!ask.stream) return 'A join needs the stream its audio goes to.'
+    let { server, room, stream, message } = ask
+    if (!stream) return 'A join needs the stream its audio goes to.'
+    let had = this.#joins.get(server)
+    if (message && had?.message == message && had.room == room) {
+      return await had.said
+    }
+    let said = this.#join(platform, server, room, stream)
+    if (!message) return await said
+    let join = { message, room, said }
+    this.#joins.set(server, join)
+    let kept = false
+    try {
+      kept = await said == 'joined'
+      return await said
+    } finally {
+      // One that failed is tried again when asked again.
+      if (!kept && this.#joins.get(server) == join) this.#joins.delete(server)
+    }
+  }
+  async #join(
+    platform: Platform,
+    server: string,
+    room: string,
+    stream: string,
+  ): Promise<string> {
     let joined = new Promise<string>((resolve) => {
-      this.#joining.get(ask.server)?.('asked again')
-      this.#joining.set(ask.server, resolve)
+      this.#joining.get(server)?.('asked again')
+      this.#joining.set(server, resolve)
       setTimeout(() => {
-        if (this.#joining.get(ask.server) != resolve) return
-        this.#joining.delete(ask.server)
+        if (this.#joining.get(server) != resolve) return
+        this.#joining.delete(server)
         resolve(`${platform.title} did not let the bot into the room in time.`)
       }, JOINING)
     })
-    await this.#act(this.#rooms.ask(ask.server, room, ask.stream))
+    await this.#act(this.#rooms.ask(server, room, stream))
     return await joined
   }
   /** The voice room of `server` that `account` is in, as its socket last
