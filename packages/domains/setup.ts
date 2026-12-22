@@ -6,8 +6,21 @@
  * @module
  */
 
-import { dnsHostOf, forwardOf, type Rec } from './dns-hosts.ts'
-import { plain, type Resolve } from './doh.ts'
+import { apex } from './attach.ts'
+import {
+  type DnsHost,
+  dnsHostOf,
+  forwardOf,
+  type Rec,
+  relative,
+} from './dns-hosts.ts'
+import {
+  type Answer,
+  nearestZone,
+  plain,
+  type Resolve,
+  takesMail,
+} from './doh.ts'
 
 /** What a record a person adds is for, in one plain sentence. A TXT record
  * lets `platform` confirm that the person controls `name`; any other record
@@ -112,5 +125,220 @@ export let forwardingOf = async (
     done,
     directions: forwardOf(bare, host),
     ...host ? { dns: { title: host.title, page: host.page(bare) } } : {},
+  }
+}
+
+/** What DNS says about a typed name: the domain it is in, the zone that holds
+ * its DNS (the nearest name above it with nameservers), that zone's provider
+ * when it is known, and whether the domain takes mail. */
+export type LookedUp = {
+  domain: string
+  zone: string
+  host?: DnsHost
+  email: boolean
+}
+
+/** The registered domain a name is in: the nearest name above it that is an
+ * apex, as the worker's `registered` finds it. */
+let domainOf = (name: string): string => {
+  let l = name.split('.')
+  while (l.length > 2 && !apex(l.join('.'))) l.shift()
+  return l.join('.')
+}
+
+/** What DNS says about `typed`, asked through `resolve`: its nameservers, from
+ * the nearest zone up, and whether its domain has mail servers. */
+export let lookedUp = async (
+  resolve: Resolve,
+  typed: string,
+): Promise<LookedUp> => {
+  let name = plain(typed)
+  let domain = domainOf(name)
+  let labels = name.split('.')
+  let names = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.'))
+  let replies = await Promise.all(names.map((n) => resolve(n, 'NS')))
+  let where = nearestZone(names, replies)
+  let host = where && dnsHostOf(where.ns)
+  let mx = await resolve(domain, 'MX')
+  return {
+    domain,
+    zone: where?.zone ?? domain,
+    ...host ? { host } : {},
+    email: takesMail(mx),
+  }
+}
+
+/** A hostname to attach. A bare domain gets `www` and, to send the domain name
+ * there, the bare name pointing at it (`to`); a name below a domain gets only
+ * itself. */
+export type Planned = { name: string; to?: string }
+
+/** The hostnames a typed name attaches: a domain's bare name gets `www` and the
+ * bare name pointing at it; any name below the domain gets only itself. `found`
+ * is what `lookedUp` says about the typed name. */
+export let planned = (typed: string, found: LookedUp): Planned[] => {
+  let name = plain(typed)
+  return name == found.domain && apex(name)
+    ? [{ name: `www.${name}` }, { name, to: `www.${name}` }]
+    : [{ name }]
+}
+
+/** Where a person may put email for a domain: at the domain, or at mail.<domain>,
+ * or none. */
+export type MailChoice =
+  | { at: string; recommended?: boolean; note?: string }
+  | {
+    none: true
+  }
+
+/** The mail choices for a looked-up domain. A domain that already takes mail
+ * keeps it where it is, and a new mail name goes beside it; the bare domain is
+ * offered only when no mail is there yet. */
+export let mailChoices = (found: LookedUp): MailChoice[] => {
+  let d = found.domain
+  return found.email
+    ? [
+      {
+        at: `mail.${d}`,
+        recommended: true,
+        note: `Email already at ${d} keeps working.`,
+      },
+      { none: true },
+    ]
+    : [{ at: d, recommended: true }, { at: `mail.${d}` }, { none: true }]
+}
+
+/** The token a hostname's site record points at: the 32 hex digits of its row's
+ * eid, dashes removed. */
+export let target = (eid: string): string => eid.replaceAll('-', '')
+
+/** A record a person adds: what it is for, its type, name and value, and whether
+ * DNS has it (`found`), with a `fix` for a mistake to put right first. The
+ * shape the Setup kit takes (@yaks/ui). */
+export type Entry = {
+  purpose?: string
+  type: string
+  name: string
+  value: string
+  priority?: number
+  found?: boolean
+  fix?: string
+}
+
+/** A hostname to point at the site, with the token its record names (`target`),
+ * or a bare name pointing at another hostname (`to`). */
+export type Hosting = { name: string; target: string } | {
+  name: string
+  to: string
+}
+
+/** A Domain Connect link the caller found and passed in. */
+export type Connect = { url: string }
+
+/** What a person does to set a domain up: the provider's name and page, the
+ * records to add with their standing, the forwarding steps where the domain
+ * name takes no record, and whether the site is live. */
+export type Setup = {
+  provider?: { title: string; page: string }
+  connect?: Connect
+  records: Entry[]
+  forward?: string
+  waiting?: string
+  live: boolean
+}
+
+export type SetupInput = {
+  platform: string
+  zone: string
+  host?: DnsHost
+  hosts: Hosting[]
+  answers: Record<string, Answer[]>
+  connect?: Connect
+}
+
+// The three things a site record's DNS answers can say, when they say why the
+// record is not found. Nothing else makes a fix.
+let CLOUDFLARE_PROXY =
+  'At Cloudflare the record is proxied, so DNS answers with addresses, not the name: set Proxy status to DNS only (the grey cloud).'
+
+/** Why a site record is not found, from the answers DNS gave: the name was typed
+ * in full, the record is proxied at Cloudflare, or another record holds the
+ * name. Undefined when DNS says nothing that explains it. */
+let fixOf = (
+  name: string,
+  zone: string,
+  host: DnsHost | undefined,
+  answers: Record<string, Answer[]>,
+): string | undefined => {
+  let at = (n: string): Answer[] => answers[plain(n)] ?? []
+  let here = at(name)
+  let typed = at(`${name}.${zone}`)
+  if (typed.length) {
+    return `The name was typed in full, so the record landed at ${name}.${zone}: type only ${
+      relative(name, zone)
+    } in the Name box.`
+  }
+  if (
+    host?.name == 'cloudflare' && here.length && here.every((a) => a.type == 1)
+  ) {
+    return CLOUDFLARE_PROXY
+  }
+  if (here.length) {
+    return `Another record still holds ${name}, an old A or CNAME record: remove it, then add this one.`
+  }
+  return undefined
+}
+
+/** The setup for a domain: the provider's name and page, each record to add
+ * with what it is for and whether DNS has it, the forwarding steps where the
+ * domain name takes no record, and whether the site is live. `answers` holds
+ * the DNS answers for each name asked, keyed by the name. `connect` is the
+ * Domain Connect link the caller found; nothing here looks one up. */
+export let setupOf = (
+  { platform, zone, host, hosts, answers, connect }: SetupInput,
+): Setup => {
+  let at = (name: string): Answer[] => answers[plain(name)] ?? []
+  let reached = (name: string, token: string): boolean =>
+    at(name).some((a) =>
+      a.type == 5 && plain(a.data) == plain(`${token}.saas.${platform}`)
+    )
+  let records = hosts.flatMap((h): Entry[] => {
+    if ('target' in h) {
+      let found = reached(h.name, h.target)
+      let fix = found ? undefined : fixOf(h.name, zone, host, answers)
+      return [{
+        purpose: purposeOf(platform, h.name, 'CNAME'),
+        type: 'CNAME',
+        name: relative(h.name, zone),
+        value: `${h.target}.saas.${platform}`,
+        found,
+        ...fix ? { fix } : {},
+      }]
+    }
+    // The domain name takes a record where its provider has one; where it only
+    // forwards, the steps below say how.
+    if (!host || !('type' in host.bare)) return []
+    return [{
+      purpose: purposeOf(platform, h.name, host.bare.type),
+      type: host.bare.type,
+      name: relative(h.name, zone),
+      value: h.to,
+      found: at(h.name).some((a) =>
+        a.type == 5 && plain(a.data) == plain(h.to)
+      ),
+    }]
+  })
+  let live = hosts.every((h) => !('target' in h) || reached(h.name, h.target))
+  let forward = hosts.some((h) => 'to' in h) &&
+      !(host && 'type' in host.bare)
+    ? forwardOf(zone, host)
+    : undefined
+  return {
+    ...host ? { provider: { title: host.title, page: host.page(zone) } } : {},
+    ...connect ? { connect } : {},
+    records,
+    ...forward ? { forward } : {},
+    ...live ? {} : { waiting: 'Waiting for DNS to show the records above.' },
+    live,
   }
 }

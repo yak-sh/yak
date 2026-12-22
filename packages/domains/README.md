@@ -95,7 +95,73 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
 - `bareOf(host)`: the domain name a `www` host stands for. A `www` host takes no
   mail, so attaching one sets none up.
 
+## Looking DNS up (`./doh`)
+
+- `doh(fetch, api?)`: a `Resolve`, `(name, type) => Promise<Reply>`, that asks a
+  DNS over HTTPS server through `fetch` and reads its JSON answer. It throws
+  when the server answers anything but 2xx. The server defaults to Cloudflare's,
+  as `CLOUDFLARE`.
+- `nearestZone(names, replies)`: the nearest name above a domain that has
+  nameservers, its zone and those nameservers.
+- `takesMail(reply)`: whether an MX reply names a mail server.
+- `plain(name)`: a name as DNS compares it, lowercase and without its dot.
+
+The one network call is the `fetch` handed to `doh`, so a test hands it a fake.
+
+```ts
+import { doh, takesMail } from '@yaks/domains/doh'
+import { equal } from '@yaks/testing'
+
+let answer = {
+  Status: 0,
+  Answer: [{ name: 'ada.com', type: 15, data: '10 mx.ada.com.' }],
+}
+let resolve = doh(() => Promise.resolve(Response.json(answer)))
+equal(takesMail(await resolve('ada.com', 'MX')), true)
+```
+
 ## What a person sets up (`./setup`)
+
+- `lookedUp(resolve, typed)`: what DNS says about a typed name: its `domain`,
+  the `zone` that holds its DNS, the provider `host` when it is known, and
+  whether the domain takes mail (`email`).
+- `planned(typed, found)`: the hostnames to attach. A domain's bare name gives
+  `www.<domain>` and the bare name pointing at it; a name below a domain gives
+  only itself.
+- `mailChoices(found)`: where mail can go. A domain that takes mail keeps it at
+  `mail.<domain>`. One that takes none is offered the bare domain first, then
+  `mail.<domain>`, then none.
+- `target(eid)`: the token a hostname's site record points at: the 32 hex digits
+  of its row's eid, dashes removed.
+- `setupOf({ platform, zone, host, hosts, answers, connect? })`: the setup for a
+  domain. Each record carries its `purpose`, type, name and value, whether DNS
+  has it (`found`), and a `fix` where DNS says why it is not there. The site
+  record is a CNAME from the name to `<target>.saas.<platform>`. Where the
+  domain name takes a record, that record is at `@`; where the provider only
+  forwards, the forwarding steps come as `forward`. A provider not in the table
+  gets the generic steps. `connect` is passed in; nothing here looks one up.
+- `fix`: exactly three sentences, each from what DNS answered: the name was
+  typed in full, so the record landed at `www.<domain>.<domain>`; another record
+  still holds the name; at Cloudflare the record is proxied, so DNS answers with
+  an address. Nothing else produces a fix.
+
+```ts
+import { mailChoices, planned } from '@yaks/domains/setup'
+import { equal } from '@yaks/testing'
+
+equal(
+  planned('ada.com', { domain: 'ada.com', zone: 'ada.com', email: false }),
+  [
+    { name: 'www.ada.com' },
+    { name: 'ada.com', to: 'www.ada.com' },
+  ],
+)
+equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
+  { at: 'ada.com', recommended: true },
+  { at: 'mail.ada.com' },
+  { none: true },
+])
+```
 
 - `purposeOf(platform, name, type)`: one plain sentence saying what a record a
   person adds is for. A TXT record lets `platform` confirm that the person
@@ -108,6 +174,8 @@ equal(dnsHostOf(['ada.ns.cloudflare.com'])?.bare, { type: 'CNAME' })
 - `forwardingOf(bare, live, zoneOf, get?)`: that redirect as a step: its
   directions for the provider the nameservers name, its DNS page, and whether it
   is done, asked only once `live` says www serves.
+- `purposeOf` is the sentence each record carries; `lined` (above) replaces it
+  with a change line where the name already holds another value.
 
 ## Domain Connect (`./connect`)
 

@@ -1,6 +1,18 @@
 import { equal, test } from '@yaks/testing'
-import type { Answer, Resolve } from './doh.ts'
-import { forwarded, forwardingOf, lined, purposeOf } from './setup.ts'
+import { mint } from '@yaks/graph/mint'
+import type { Answer, Reply, Resolve } from './doh.ts'
+import { dnsHostOf } from './dns-hosts.ts'
+import {
+  forwarded,
+  forwardingOf,
+  lined,
+  lookedUp,
+  mailChoices,
+  planned,
+  purposeOf,
+  setupOf,
+  target,
+} from './setup.ts'
 
 test('each record says what it is for, in one plain sentence', () => {
   equal(
@@ -110,4 +122,222 @@ test('the forward is written for its DNS provider, and asked only once www is li
   equal(waiting.directions.includes('cPanel'), true)
   await forwardingOf('ada.com', true, namecheap, get)
   equal(asked, 1)
+})
+
+// The fakes are the live DNS answers read by curl on 2026-12-22, from
+// Cloudflare's address. No network and no process: each lookup is a table.
+let answer = (name: string, type: number, data: string): Answer => ({
+  name,
+  type,
+  data,
+})
+
+let fake = (table: Record<string, Reply>): Resolve => (name, type) =>
+  Promise.resolve(table[`${name} ${type}`] ?? { Status: 0 })
+
+let LOVEDFIRST = fake({
+  'lovedfirst.org NS': {
+    Status: 0,
+    Answer: [
+      answer('lovedfirst.org', 2, 'dns1.namecheaphosting.com.'),
+      answer('lovedfirst.org', 2, 'dns2.namecheaphosting.com.'),
+    ],
+  },
+  'lovedfirst.org MX': {
+    Status: 0,
+    Answer: [
+      answer('lovedfirst.org', 15, '5 mx1-hosting.jellyfish.systems.'),
+      answer('lovedfirst.org', 15, '10 mx2-hosting.jellyfish.systems.'),
+      answer('lovedfirst.org', 15, '20 mx3-hosting.jellyfish.systems.'),
+    ],
+  },
+})
+
+// What DNS answers for the names a setup asks: www holds a CNAME to the bare
+// name, which is what made the bare name's CNAME route through it.
+let LOVEDFIRST_ANSWERS: Record<string, Answer[]> = {
+  'www.lovedfirst.org': [
+    answer('www.lovedfirst.org', 5, 'lovedfirst.org.'),
+    answer('lovedfirst.org.', 1, '68.65.122.103'),
+  ],
+  'www.lovedfirst.org.lovedfirst.org': [],
+}
+
+let CLOUDFLARE_NS = fake({
+  'ada.com NS': {
+    Status: 0,
+    Answer: [answer('ada.com', 2, 'ada.ns.cloudflare.com.')],
+  },
+})
+
+let TOKEN = target(mint())
+
+test('a typed domain is looked up in its zone: its provider, and whether it takes mail', async () => {
+  let found = await lookedUp(LOVEDFIRST, 'lovedfirst.org')
+  equal(found.domain, 'lovedfirst.org')
+  equal(found.zone, 'lovedfirst.org')
+  equal(found.host?.name, 'namecheap-hosting')
+  equal(found.email, true)
+})
+
+test('a name below a domain is looked up in the domain it is in', async () => {
+  let found = await lookedUp(LOVEDFIRST, 'www.lovedfirst.org')
+  equal([found.domain, found.zone, found.email], [
+    'lovedfirst.org',
+    'lovedfirst.org',
+    true,
+  ])
+})
+
+test('a domain with no MX and Cloudflare nameservers has no mail and a Cloudflare provider', async () => {
+  let found = await lookedUp(CLOUDFLARE_NS, 'ada.com')
+  equal(found.host?.name, 'cloudflare')
+  equal(found.email, false)
+})
+
+test('a bare domain attaches www, and the bare name to it; a name below attaches only itself', () => {
+  equal(
+    planned('lovedfirst.org', {
+      domain: 'lovedfirst.org',
+      zone: 'lovedfirst.org',
+      email: true,
+    }),
+    [
+      { name: 'www.lovedfirst.org' },
+      { name: 'lovedfirst.org', to: 'www.lovedfirst.org' },
+    ],
+  )
+  equal(
+    planned('shop.ada.com', {
+      domain: 'ada.com',
+      zone: 'ada.com',
+      email: false,
+    }),
+    [{ name: 'shop.ada.com' }],
+  )
+})
+
+test('a domain that takes mail keeps it at mail.<domain>; one with none is offered the bare domain first', async () => {
+  let found = await lookedUp(LOVEDFIRST, 'lovedfirst.org')
+  equal(mailChoices(found), [
+    {
+      at: 'mail.lovedfirst.org',
+      recommended: true,
+      note: 'Email already at lovedfirst.org keeps working.',
+    },
+    { none: true },
+  ])
+  let none = await lookedUp(CLOUDFLARE_NS, 'ada.com')
+  equal(mailChoices(none), [
+    { at: 'ada.com', recommended: true },
+    { at: 'mail.ada.com' },
+    { none: true },
+  ])
+})
+
+test('the site token is the 32 hex digits of the hostname row eid', () => {
+  let eid = mint()
+  equal(target(eid), eid.replaceAll('-', ''))
+  equal(/^[0-9a-f]{32}$/.test(target(eid)), true)
+})
+
+test('lovedfirst.org as it stands: the www record shows another record holds the name, and the bare name forwards by cPanel', async () => {
+  let found = await lookedUp(LOVEDFIRST, 'lovedfirst.org')
+  let setup = setupOf({
+    platform: 'yaks.app',
+    zone: found.zone,
+    host: found.host,
+    hosts: [
+      { name: 'www.lovedfirst.org', target: TOKEN },
+      { name: 'lovedfirst.org', to: 'www.lovedfirst.org' },
+    ],
+    answers: LOVEDFIRST_ANSWERS,
+  })
+  equal(setup.records, [{
+    purpose: 'Makes www.lovedfirst.org show your yaks.app site.',
+    type: 'CNAME',
+    name: 'www',
+    value: `${TOKEN}.saas.yaks.app`,
+    found: false,
+    fix:
+      'Another record still holds www.lovedfirst.org, an old A or CNAME record: remove it, then add this one.',
+  }])
+  equal(setup.provider?.title, 'Namecheap')
+  equal(setup.forward?.includes('Redirects'), true)
+  equal(setup.live, false)
+})
+
+test('a Cloudflare bare name is a CNAME record at @ to www, and is found once DNS has it', () => {
+  let hosts = [
+    { name: 'www.ada.com', target: TOKEN },
+    { name: 'ada.com', to: 'www.ada.com' },
+  ]
+  let host = dnsHostOf(['ada.ns.cloudflare.com'])
+  let waiting = setupOf({
+    platform: 'yaks.app',
+    zone: 'ada.com',
+    host,
+    hosts,
+    answers: {},
+  })
+  equal(waiting.records[1], {
+    purpose: 'Makes ada.com show your yaks.app site.',
+    type: 'CNAME',
+    name: '@',
+    value: 'www.ada.com',
+    found: false,
+  })
+  // Nothing in DNS explains the site record, so it carries no fix.
+  equal(waiting.records[0].fix, undefined)
+  let found = setupOf({
+    platform: 'yaks.app',
+    zone: 'ada.com',
+    host,
+    hosts,
+    answers: { 'ada.com': [answer('ada.com', 5, 'www.ada.com.')] },
+  })
+  equal(found.records[1].found, true)
+})
+
+test('a provider not in the table gets the generic forwarding steps for the domain name', () => {
+  let setup = setupOf({
+    platform: 'yaks.app',
+    zone: 'ada.com',
+    hosts: [{ name: 'ada.com', to: 'www.ada.com' }],
+    answers: {},
+  })
+  equal(setup.records, [])
+  equal(setup.forward?.includes('https://www.ada.com'), true)
+})
+
+test('a name typed in full shows the record landed at www.<d>.<d>', () => {
+  let setup = setupOf({
+    platform: 'yaks.app',
+    zone: 'ada.com',
+    host: dnsHostOf(['dns1.namecheaphosting.com']),
+    hosts: [{ name: 'www.ada.com', target: TOKEN }],
+    answers: {
+      'www.ada.com.ada.com': [
+        answer('www.ada.com.ada.com', 5, 'x.saas.yaks.app.'),
+      ],
+    },
+  })
+  equal(
+    setup.records[0].fix,
+    'The name was typed in full, so the record landed at www.ada.com.ada.com: type only www in the Name box.',
+  )
+})
+
+test('a record proxied at Cloudflare shows addresses, not the name, and says so', () => {
+  let setup = setupOf({
+    platform: 'yaks.app',
+    zone: 'ada.com',
+    host: dnsHostOf(['ada.ns.cloudflare.com']),
+    hosts: [{ name: 'www.ada.com', target: TOKEN }],
+    answers: { 'www.ada.com': [answer('www.ada.com', 1, '104.21.0.1')] },
+  })
+  equal(
+    setup.records[0].fix,
+    'At Cloudflare the record is proxied, so DNS answers with addresses, not the name: set Proxy status to DNS only (the grey cloud).',
+  )
 })
