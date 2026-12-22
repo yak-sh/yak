@@ -74,24 +74,38 @@ export let keeper = (io: Keeping): Keeper => {
     return run
   }
   let current = false
-  let make = async () => {
+  // The bytes are made and kept in the bucket outside the turn, and only
+  // telling the directory takes it: a put can take seconds, and every
+  // answer's `moved` waits for the turn (bug 9e9b3e3e, a read held 10 s
+  // behind a 13 s put).
+  type Ready = { at: number; next: Published | null }
+  let prepare = async (): Promise<Ready> => {
     let at = io.added(), k = io.kept()
     let same = k && k.at == at && k.form == FORM ? k : null
-    if (same?.told && same.packed) return true
-    let next: Published
+    if (same?.told && same.packed) return { at, next: null }
     if (same && (same.packed || same.inline != null)) {
       let { filter, inline } = same
-      next = { filter, inline }
-    } else {
-      let bytes = eidFilter(io.eids())
-      let filter = sha256(bytes)
-      next = {
-        filter,
-        inline: bytes.length <= INLINE ? toBase64(bytes) : '',
-      }
-      // Keep the bucket copy for readers on the older version.
-      if (k?.filter != filter) await io.put(filterKey(filter), bytes)
+      return { at, next: { filter, inline } }
     }
+    let bytes = eidFilter(io.eids())
+    let filter = sha256(bytes)
+    let next = {
+      filter,
+      inline: bytes.length <= INLINE ? toBase64(bytes) : '',
+    }
+    // Keep the bucket copy for readers on the older version.
+    if (k?.filter != filter) await io.put(filterKey(filter), bytes)
+    return { at, next }
+  }
+  // Within the turn: tell what was prepared, unless the spine moved since.
+  let publish = async ({ at, next }: Ready) => {
+    let k = io.kept()
+    if (k?.told && k.packed && k.form == FORM && k.at == io.added()) {
+      return current = true
+    }
+    // Another make prepared later and kept its record first: an older one
+    // never replaces it, or the store forgets a filter the directory names.
+    if (!next || (k && k.at > at)) return current = false
     // An eid gained while the bytes were kept leaves the filter short:
     // it is told only once nothing has moved since it was made.
     let told = io.added() == at
@@ -104,7 +118,11 @@ export let keeper = (io: Keeping): Keeper => {
       madeAt: io.now(),
       ...packed ? { packed: true } : {},
     })
-    return packed
+    return current = packed
+  }
+  let make = async () => {
+    let ready = await prepare()
+    return turn(() => publish(ready))
   }
   let owed = () =>
     turn(async () => {
@@ -135,20 +153,31 @@ export let keeper = (io: Keeping): Keeper => {
       if (await told(0) == null) io.behind(() => told(3))
       if (!current && (remake || withdrew)) await owed()
     },
-    work: () =>
-      turn(async () => {
-        let due = io.pending()
-        if (!due || due.at > io.now()) return due?.at ?? null
+    work: async () => {
+      let due = io.pending()
+      if (!due || due.at > io.now()) return due?.at ?? null
+      let failed = (error: unknown) => {
+        if (due.failures < 2) return retry(due.failures + 1)
+        io.report(error, 'eid filter')
+        io.plan(null)
+        return null
+      }
+      let ready: Ready
+      try {
+        ready = await prepare()
+      } catch (error) {
+        return turn(() => Promise.resolve(failed(error)))
+      }
+      return turn(async () => {
         try {
-          current = await make()
-          if (!current) return retry(0)
+          if (!await publish(ready)) return retry(0)
         } catch (error) {
-          if (due.failures < 2) return retry(due.failures + 1)
-          io.report(error, 'eid filter')
+          return failed(error)
         }
         io.plan(null)
         return null
-      }),
+      })
+    },
     moved: () =>
       turn(async () => {
         let k = io.kept()
@@ -158,7 +187,7 @@ export let keeper = (io: Keeping): Keeper => {
         io.keep({ ...k, told: false })
         return current = false
       }),
-    made: () => turn(async () => current = await make()),
+    made: make,
     /** The directory told no filter, whatever this store believed it told:
      * for a store whose rows are about to be put back as they were. */
     forgot: () =>

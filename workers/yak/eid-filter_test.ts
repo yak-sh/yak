@@ -23,6 +23,8 @@ let store = (kept: Kept | null = null) => {
   let bytes = new Map<string, Uint8Array>()
   // What runs while the bytes are kept, as a write landing then would.
   let during = () => {}, packs = true
+  // A put still under way until it is let go (`hold`).
+  let gate: Promise<void> | null = null
   let now = 0
   let due: ReturnType<Parameters<typeof keeper>[0]['pending']> = null
   let alarm: number | null = null
@@ -35,7 +37,7 @@ let store = (kept: Kept | null = null) => {
       put: (key, b) =>
         refusals-- > 0
           ? Promise.reject(new Error('put: internal error (10001)'))
-          : (bytes.set(key, b), during(), Promise.resolve()),
+          : (bytes.set(key, b), during(), gate ?? Promise.resolve()),
       tell: (f) => (told.push(f), Promise.resolve(packs)),
       now: () => now,
       pending: () => due,
@@ -59,8 +61,40 @@ let store = (kept: Kept | null = null) => {
     holds: (eid: string) => !!named() && mayHold(named()!, eid),
     reported,
     refuse: (n: number) => void (refusals = n),
+    hold: () => {
+      let open = () => {}
+      gate = new Promise((r) => open = r)
+      return () => (gate = null, open())
+    },
   }
 }
+
+// Making the bytes and keeping them in the bucket can take seconds, and every
+// answer waits for `moved`: a slow put holds no answer (bug 9e9b3e3e).
+test('a slow put of the filter holds no answer', async () => {
+  let s = store()
+  await s.k.after(true)
+  let open = s.hold()
+  let working = s.k.work()
+  let held = new Promise((r) => setTimeout(() => r('held'), 0))
+  assertEquals(await Promise.race([s.k.moved(), held]), false)
+  open()
+  assertEquals(await working, null)
+  assertEquals([s.holds('a'), await s.k.moved()], [true, true])
+})
+
+// Two makes prepare at once now that the put runs outside the turn: the one
+// made from fewer eids, told last, leaves the newer record as it was.
+test('an older make told last keeps the newer record', async () => {
+  let s = store()
+  let open = s.hold()
+  let older = s.k.made()
+  s.gain('b')
+  open()
+  assertEquals(await s.k.made(), true)
+  assertEquals(await older, false)
+  assertEquals([s.holds('b'), await s.k.moved()], [true, true])
+})
 
 // A bucket that refuses the filter's bytes is asked again a while later, and
 // only a refusal that outlasts that is told.
