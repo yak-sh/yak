@@ -885,6 +885,11 @@ let localLine = async () => {
   let tool = (name: string, args: Record<string, unknown> = {}) =>
     agent.tool(name, { space: slug, ...args })
   let space = (await k.dir.space(slug))!
+  // The hourly upkeep asks the carrier about every line, so an hour that turns
+  // while a test counts the carrier's calls would add its own.
+  await stamp(env, {
+    entities: [{ entity: { eid: 'yak-meter' }, wake: { at: null } }],
+  })
   await tool('number_buy', { number: LOCAL })
   let [line] = await k.dir.lines(space)
   let release = () => tool('number_release', { number: LOCAL })
