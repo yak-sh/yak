@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 // @ts-types="./lucide.d.ts"
 import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 import { IconButton } from './IconButton.ts'
+import { openOverlay } from './overlays.ts'
 import { place, tips } from './parts.ts'
 
 // Overlay placement is viewport geometry. The tiny element double keeps that
@@ -377,7 +378,7 @@ let pressable = () => {
       }),
     )
   let shown = () => document.querySelector('[role=tooltip]')
-  return { button, time, fire, shown }
+  return { document, Event, button, time, fire, shown }
 }
 
 test('a held thing shows its tip and that press is no tap', async () => {
@@ -395,6 +396,32 @@ test('a held thing shows its tip and that press is no tap', async () => {
   fire('pointerdown', 'touch')
   fire('pointerup', 'touch')
   assertEquals(fire('click', 'touch'), true)
+})
+
+test('the tip of a thing pressed to act leaves Escape to the page', async () => {
+  let { document: doc, Event, time, fire, shown } = pressable()
+  let layer = doc.body.appendChild(doc.createElement('div'))
+  let closed = 0
+  openOverlay(layer, () => void closed++, { opener: null })
+  fire('pointerover', 'mouse')
+  await time.advance(300)
+  // A browser's open popover, which says so as it opens.
+  let tip = shown() as HTMLElement
+  let matches = tip.matches.bind(tip)
+  tip.matches =
+    ((q: string) => q == ':popover-open' || matches(q)) as typeof tip.matches
+  tip.hidePopover = () => {}
+  tip.dispatchEvent(
+    Object.assign(new Event('beforetoggle', { bubbles: true }), {
+      newState: 'open',
+    }),
+  )
+  doc.dispatchEvent(
+    Object.assign(new Event('keydown', { cancelable: true }), {
+      key: 'Escape',
+    }),
+  )
+  assertEquals(closed, 1)
 })
 
 test('a mouse press puts the tip of a thing pressed to act away', async () => {

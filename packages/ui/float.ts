@@ -259,9 +259,13 @@ export let tips = (
       // the top layer.
       let layer = host.closest('dialog[open], [popover]') ?? main
       layer.appendChild(tip)
-      // A thing pressed to act leaves Escape to the page.
-      let close = acts(host) ? undefined : openOverlay(tip, hide, {
+      // A thing pressed to act leaves Escape to the page. Its tip is still
+      // listed, hidden from Escape, so its popover is not listed afresh as it
+      // opens (overlays.ts).
+      let quiet = acts(host)
+      let close = openOverlay(tip, hide, {
         opener: null,
+        shown: () => !quiet,
       })
       tip.showPopover?.()
       paint(host)
@@ -269,7 +273,7 @@ export let tips = (
       // Scroll events inside a shadow tree stay in that tree.
       if (root != doc) root.addEventListener('scroll', follow, true)
       drop = () => {
-        close?.()
+        close()
         unfollow()
         if (root != doc) root.removeEventListener('scroll', follow, true)
       }
