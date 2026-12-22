@@ -1,5 +1,6 @@
 import { token } from '@yaks/graph/sha256'
 import { APP_ROLES, appCodes } from '@yaks/platform/app-authority'
+import { offerRefusal } from '@yaks/platform/offer'
 import { builtIn } from '@yaks/member'
 import { appRoleTools } from '@yaks/platform/app-role-tools'
 import { an, memberTools } from '@yaks/member/seats'
@@ -9754,7 +9755,7 @@ let OURS: Row[] = [
       let at = (await ctx.dir.offers()).find(({ space, app }) =>
         `${space.slug}/${app.slug}` == name
       )
-      if (!at) throw refuse('missing', `${name} is not on offer`)
+      if (!at) throw refuse('missing', await offerRefusal(ctx.dir, name))
       if (!at.app.gallery?.askedAt && !at.app.gallery?.reviewedAt) {
         throw refuse('conflict', `${name} has no gallery submission`)
       }
@@ -9839,6 +9840,8 @@ let OURS: Row[] = [
             ? `no space is called ${name}`
             : what == 'integration'
             ? `${name} is not in the integration directory`
+            : what == 'app'
+            ? await offerRefusal(ctx.dir, name)
             : `${name} is not on offer`,
         )
       }
@@ -9924,7 +9927,7 @@ let OURS: Row[] = [
       let at = (await ctx.dir.offers()).find(({ space, app }) =>
         `${space.slug}/${app.slug}` == name
       )
-      if (!at) throw refuse('missing', `${name} is not on offer`)
+      if (!at) throw refuse('missing', await offerRefusal(ctx.dir, name))
       if (onGallery(at.app) != 'asked') {
         throw refuse('conflict', `${name} is not waiting for gallery review`)
       }

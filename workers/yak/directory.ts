@@ -33,6 +33,7 @@ import type {
 import { MODES } from '@yaks/member'
 import { ownerFriend } from '@yaks/platform/friends'
 import { appCodes, appStanding } from '@yaks/platform/app-authority'
+import { offerBlock } from '@yaks/platform/offer'
 import {
   byId,
   directoryEach,
@@ -1819,10 +1820,10 @@ let appOf = (r: ReadRow): App => ({
 /** A published app with the space it stands in. */
 export type OnOffer = { space: Space; app: App }
 
-// The offers among published apps and their spaces, newest first. A trashed
-// app, or any app in a trashed space, offers nothing: the trash writes nothing
-// on the row (erase.ts), so the offer is screened here and a restore puts it
-// back as it was.
+// The offers among published apps and their spaces, newest first, by the rule
+// `offerBlock` states (@yaks/platform/offer): a trashed app, or any app in a
+// trashed space, offers nothing. The trash writes nothing on the row (erase.ts),
+// so the offer is screened here and a restore puts it back as it was.
 let offering = (rows: ReadRow[]): OnOffer[] => {
   let spaces = new Map(
     rows.filter((row) => row.space).map((
@@ -1830,11 +1831,11 @@ let offering = (rows: ReadRow[]): OnOffer[] => {
     ) => [row.entity.eid, spaceOf(row)]),
   )
   return rows.filter((row) => row.app).map(appOf)
-    .filter((app) => app.published && !app.trashed && app.access != 'friends')
+    .filter((app) => app.published)
     .sort((a, b) => b.published!.at.localeCompare(a.published!.at))
     .flatMap((app) => {
       let space = spaces.get(app.space)
-      return space && !space.trashed ? [{ space, app }] : []
+      return space && offerBlock(space, app) == null ? [{ space, app }] : []
     })
 }
 

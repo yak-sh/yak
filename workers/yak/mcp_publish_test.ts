@@ -1314,3 +1314,119 @@ test(
     }
   },
 )
+
+// A gallery verb says why its app is not on offer, and the call that clears it
+// with whose call that is. Taking the first call the words name clears the
+// state they name, and then the review is refused for its own reason (T-8592).
+test(
+  'a gallery verb names why its app is not on offer and the call that clears it',
+  async () => {
+    let k = await kernel()
+    try {
+      let jeff = await k.account()
+      let agent = connector(k, jeff.cookie)
+      let reviewer = connector(k, k.owner.cookie)
+      let mine = jeff.email.split('@')[0]
+      let slug = unique('draft')
+      let name = `${mine}/${slug}`
+      let said: string[] = []
+      // The refusal a code review of the app gets.
+      let refusal = async (app: string): Promise<string> => {
+        try {
+          await reviewer.tool('gallery_code_review', {
+            app,
+            verdict: 'approve',
+            findings: 'Keeps its recipes in its own store.',
+          })
+        } catch (error) {
+          said.push((error as Error).message)
+          return (error as Error).message
+        }
+        throw new Error(`${app} was reviewed while not on offer`)
+      }
+      // The tools a refusal names, in the order it names them.
+      let named = (text: string) =>
+        [...text.matchAll(/([a-z_]+) [{]/g)].map(([, tool]) => tool)
+      // Makes the first call a refusal names, with the arguments its words show.
+      let takes = (text: string) => {
+        let [, tool, json] = /([a-z_]+) ([{][^}]*[}])/.exec(text)!
+        return agent.tool(tool, JSON.parse(json))
+      }
+      // Once the state the words named is cleared, the review is refused for its
+      // own reason: the app is on offer and not waiting for review.
+      let cleared = async () =>
+        assert(
+          (await refusal(name)).includes('is not waiting for gallery review'),
+        )
+      await agent.tool('app_new', {
+        blank: true,
+        access: 'public',
+        space: mine,
+        slug,
+        title: slug,
+      })
+      await k.settled()
+      // Never deployed: an owner or editor deploys it, then its owner publishes it.
+      let fresh = await refusal(name)
+      assertEquals(named(fresh), ['app_deploy', 'app_publish'])
+      await agent.tool('app_files', {
+        space: mine,
+        app: slug,
+        op: 'write',
+        path: 'index.html',
+        content: `<h1>${slug}</h1>`,
+      })
+      await takes(fresh)
+      await k.settled()
+      // Deployed, not published: publishing is the one call left.
+      let built = await refusal(name)
+      assertEquals(named(built), ['app_publish'])
+      await takes(built)
+      await k.settled()
+      await cleared()
+      // Friends access is never on offer; its owner sets it to public.
+      await agent.tool('app_set', { space: mine, app: slug, access: 'friends' })
+      await k.settled()
+      let friends = await refusal(name)
+      assertEquals(named(friends), ['app_set'])
+      await takes(friends)
+      await k.settled()
+      await cleared()
+      // In the trash: restoring it is the one call left.
+      await agent.tool('app_delete', { space: mine, app: slug })
+      await k.settled()
+      let bin = await refusal(name)
+      assertEquals(named(bin), ['app_restore'])
+      await takes(bin)
+      await k.settled()
+      await cleared()
+      // No app answers to one name, and no space answers to another.
+      assertEquals(named(await refusal(`${mine}/nothing`)), ['app_list'])
+      assertEquals(named(await refusal('nowhere/nothing')), ['app_published'])
+      // Every call the refusals name is a listed tool that takes the arguments
+      // its words show.
+      let listed = (await agent.call('tools/list')).tools as {
+        name: string
+        inputSchema: { properties: Record<string, unknown> }
+      }[]
+      // The refusal of a trashed space names space_restore, which no step
+      // in this test reaches, so its shape is checked here with the others.
+      assert(
+        listed.find((t) => t.name == 'space_restore')?.inputSchema.properties
+          .space,
+        'space_restore takes space',
+      )
+      for (let text of said) {
+        for (let [, tool, json] of text.matchAll(/([a-z_]+) ([{][^}]*[}])/g)) {
+          let found = listed.find((t) => t.name == tool)
+          assert(found, `${tool} is a listed tool`)
+          for (let arg of Object.keys(JSON.parse(json))) {
+            assert(arg in found.inputSchema.properties, `${tool} takes ${arg}`)
+          }
+        }
+      }
+    } finally {
+      await k.stop()
+    }
+  },
+)
