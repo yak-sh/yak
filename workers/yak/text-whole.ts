@@ -80,18 +80,23 @@ export let wholeDoor = async (
     })
   )
   if (!answer.ok) throw new Error(`whole text: ${await answer.text()}`)
-  // Every answer names `whole`, null for no text. One without it comes from a
-  // Builder on the code from before the deploy that added it, still running
-  // until it updates (README, Store and Builder releases): a fault to report,
-  // not a text that is not there.
-  let got = await answer.json() as { whole?: Whole | null }
-  if (!('whole' in got)) {
-    throw new Error('whole text: the Builder answered no whole')
+  // An answer names `whole`, null for no text. A Builder on the code from
+  // before `whole`, still running until it updates (README, Store and Builder
+  // releases), answers `words` alone, with no time the text was sent, so its
+  // link does not expire. An answer naming neither is a fault to report, not a
+  // text that is not there.
+  let got = await answer.json() as {
+    whole?: Whole | null
+    words?: string | null
   }
-  let { whole } = got
-  if (!whole) return nothingHere(env)
+  if (!('whole' in got) && !('words' in got)) {
+    throw new Error('whole text: the Builder answered neither whole nor words')
+  }
+  let words = 'whole' in got ? got.whole?.words : got.words
+  if (words == null) return nothingHere(env)
+  let sent = got.whole?.sent
   let from = space.title || space.slug
-  if (wholeExpired(whole.sent, clock.now())) {
+  if (sent && wholeExpired(sent, clock.now())) {
     return page(
       env,
       {
@@ -112,6 +117,6 @@ export let wholeDoor = async (
       layout: 'Data',
       headers: READ,
     },
-    markdown(whole.words),
+    markdown(words),
   )
 }

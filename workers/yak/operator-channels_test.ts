@@ -682,11 +682,17 @@ let throughBuilder = (body: unknown) => {
   )
 }
 
-test('a Builder answer with no whole is a fault, not a text that is not there', async () => {
+test('a Builder answering words alone, on older code, opens the link', async () => {
+  let res = await throughBuilder({ words: 'That is all.' })
+  assertEquals(res.status, 200)
+  assertStringIncludes(await res.text(), 'That is all.')
+})
+
+test('a Builder answering neither whole nor words is a fault', async () => {
   await assertRejects(
-    () => throughBuilder({ words: 'That is all.' }),
+    () => throughBuilder({}),
     Error,
-    'answered no whole',
+    'neither whole nor words',
   )
 })
 

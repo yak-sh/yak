@@ -171,10 +171,12 @@ A Builder keeps the code it started with until it updates, up to 30 minutes for
 a busy one, so for that long the kernel and a Builder can run different code. A
 change to what a Builder answers goes in steps: the answer gains the field in
 one deploy, and a reader reads that field in a later deploy, once the Builders
-have updated. A reader that finds its field missing throws a fault (`wholeDoor`,
-in text-whole.ts), so the mismatch is reported rather than answered as a missing
-text. A field is removed only once no deploy you would roll back to reads it: a
-rolled-back kernel reads a Builder still running the newer code.
+have updated. A reader that finds its field missing reads what the older code
+answers, and throws a fault only when that is missing too (`wholeDoor`, in
+text-whole.ts, reads `words` where there is no `whole`). The expected difference
+between the two is served, and any other answer is reported rather than read as
+a missing text. A field is removed only once no deploy you would roll back to
+reads it: a rolled-back kernel reads a Builder still running the newer code.
 
 Workers Builds resolves each namespace's owner from the kernel's binding ID.
 Each host bundles beside the kernel and uploads only when its bundle or
