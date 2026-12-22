@@ -1201,6 +1201,11 @@ them fails, so each carries `-` (`ExecStopPost=-/usr/bin/rm -f …`). The config
 must name the spool consumed by tracker intake. Reload the user manager after
 installing the drop-ins; use `yak restart` for a ready-first handover.
 
+The same drop-in sets `CollectMode=inactive-or-failed`. Each handover starts a
+new instance, so without it every failed one stays in
+`systemctl --user --failed` until someone resets it. The tracker's bug and the
+journal keep the failure.
+
 `bin/limits` runs the servers in `yak.slice`, gives them the CPU before anything
 else on the box, keeps them an 8 GB floor of memory for the yak.db pages they
 read, and caps the memory and disk for everything else, so neither sessions'
