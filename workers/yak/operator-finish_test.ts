@@ -11,6 +11,7 @@ import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { chatted, operatorMemory } from './operator-testing.ts'
 import { operating } from './operator.ts'
+import { operatorRequest } from './operator-host.ts'
 import { within } from '@yaks/workerd/defects'
 
 type Event = Record<string, unknown>
@@ -153,7 +154,24 @@ let ask = async (say: string) => {
     {},
     () => chatted(operator, { person: owner }, space, { say }),
   )
-  return { ...out, reports: JSON.stringify(reports.slice(from)) }
+  // The conversation as its page reads it again.
+  let drawn = async () => {
+    let res = await operatorRequest(
+      operator,
+      {
+        person: owner,
+        space: id,
+        role: 'owner',
+        administrative: true,
+      } as never,
+      '/operator/conversation',
+      { open: out.session, everyone: true },
+      () => undefined,
+    )
+    let body = await res!.json()
+    return String(body.html ?? JSON.stringify(body))
+  }
+  return { ...out, drawn, reports: JSON.stringify(reports.slice(from)) }
 }
 
 test('on Claude every tool the Operator is offered is one the API takes, so a conversation finishes', async () => {
@@ -209,11 +227,18 @@ test("yaks.app's credit running out moves the step to the next model, and once e
   assertStringIncludes(out.reports, 'Operator could not finish: credit')
 })
 
-test('a run that ends without an answer reaches the tracker', async () => {
+test('a run that ends without an answer reaches the tracker, and its conversation keeps the ending', async () => {
   answer = () => reply('end_turn')
   let out = await ask('Say nothing')
-  assertEquals(out.text, 'This ended without an answer.' + TOLD)
+  assertEquals(
+    out.text,
+    "Your request is saved. I couldn't finish the reply on yaks.app." + TOLD,
+  )
   assertStringIncludes(out.reports, 'Operator could not finish: ended without')
+  assertStringIncludes(
+    await out.drawn(),
+    'The Operator stopped before completing the reply.',
+  )
 })
 
 test('a step that throws reaches the tracker, and the conversation goes on to its answer', async () => {

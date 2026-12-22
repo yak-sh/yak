@@ -628,6 +628,7 @@ export let kinds: Registry<Kind> = define<Kind>([
   kind('.refusal&!result', refused),
   kind('.output&.notice', (_, beside) => interrupted(beside)),
   kind('.output&.exception', (_, beside) => failed(beside)),
+  kind('.output&.notice&.failed', (_, beside) => failed(beside)),
   // Words that are only blank space (a model's break between its tool calls)
   // draw nothing: no empty line with a menu between real ones.
   // Prose written beside a call is the turn under way, a step on the way to

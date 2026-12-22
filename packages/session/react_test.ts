@@ -38,6 +38,7 @@ import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { docDoc } from '@yaks/doc/vocab'
 import { kindOf, seqOf, statusOf, textOf } from './state.ts'
 import { appendEntry } from './append.ts'
+import { replyOf } from './answer.ts'
 import { sessionTools } from './children.ts'
 import { sessions } from './plugin.ts'
 import {
@@ -306,6 +307,28 @@ test('an input is asked, a tool call is run, the transcript settles', async () =
     output: 'From the echo tool (call c1):\n' +
       took('echo: hi', Number((entries[3].result as Comp).ms)),
   }])
+})
+
+test('a reply with nothing in it is kept as the ending of the turn', async () => {
+  let g = world()
+  let empty: Reply = { id: 'r1', model: 'fake-1', items: [] }
+  let { model } = scripted([empty])
+  assertEquals(await rest(g, ids.s, { model, tools: [], mint }), 'settled')
+  let entries = await transcript(g, ids.s)
+  assertEquals(entries.map(kindOf), ['input', 'ask', 'output'])
+  assertEquals(replyOf(entries).fault, 'ended without an answer')
+})
+
+test('words said while an empty reply was on its way are still answered', async () => {
+  let g = world()
+  let { model } = scripted([says('r2', 'done')])
+  let late: Model = async (req) => {
+    late = model
+    await appendEntry(g, ids.s, 'and then?')
+    return { id: 'r1', model: req.model, items: [] }
+  }
+  let deps = { model: (req: Request) => late(req), tools: [], mint }
+  assertEquals(await rest(g, ids.s, deps), 'settled')
 })
 
 test('a background turn uses the brief and its own inputs, then direct chat can read the transcript', async () => {

@@ -1604,6 +1604,21 @@ export let react = async (
         },
       }))
     }
+    // A reply with no words and no calls ends the turn with nothing said
+    // (./answer.ts `replyOf`). That ending is a line too, so a view of the
+    // transcript has something to draw where the reply would stand. It is a
+    // notice, so it is no reply, and the transcript rests as it did.
+    if (
+      !reply.cut && !reply.artifacts?.length &&
+      !Object.keys(reply.answers ?? {}).length &&
+      !reply.items.some((i) => i.kind == 'call' || i.kind == 'assistant')
+    ) {
+      added.push(line({
+        notice: {},
+        failed: { reason: 'ended without an answer' },
+        [OUTPUT]: { source: ask.entity.eid },
+      }, 'ended without an answer'))
+    }
     // The reply and its minted entry ids stay in this closure. A commit followed
     // by a failed transcript read retries the guarded finish, not the provider.
     let finalize = async () => {
