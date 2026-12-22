@@ -286,6 +286,27 @@
   }
 }
 
+/* On a narrow page the yak's line is said beside the box (yak.js), where it
+   is in view with the keyboard open; the bubble beside him would be cut off
+   below the first screen (T-8674). */
+.Home_AskSays {
+  display: none;
+  margin: 0 0 .5rem;
+  font-size: var(--small);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+@media (max-width: 59.99rem) {
+  .Home_YakSays {
+    display: none;
+  }
+
+  .Home_AskSays[data-on] {
+    display: block;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .Home_YakSays[data-on] {
     animation: Home_YakPop .35s cubic-bezier(.3, 1.6, .5, 1) both;

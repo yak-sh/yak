@@ -89,6 +89,7 @@ let Ask = (
       action={action}
     >
       <Form.Field>
+        {main && <p className='Home_AskSays' />}
         <Form.Line>
           <Field
             className='Home_Field'

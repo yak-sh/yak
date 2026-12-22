@@ -41,6 +41,9 @@ export let run = (root) => {
     type: li.querySelector('[data-type]')?.textContent ?? '',
   }))
 
+  // On a narrow page the bubble is hidden and its line is said beside the
+  // box instead, where the person is already looking (T-8674)
+  let note = box.closest('form')?.querySelector('.Home_AskSays')
   let bubble = document.createElement('span')
   bubble.className = 'Home_YakSays'
   bubble.setAttribute('aria-hidden', 'true')
@@ -78,7 +81,11 @@ export let run = (root) => {
       URL.revokeObjectURL(figure.src), figure.removeAttribute('src')
     }
   }
-  let hush = () => (clearTimeout(said), delete bubble.dataset.on)
+  let hush = () => {
+    clearTimeout(said)
+    delete bubble.dataset.on
+    if (note) delete note.dataset.on
+  }
   let pose = async (step) => {
     rest()
     if (calm.matches) return
@@ -94,6 +101,10 @@ export let run = (root) => {
     // read again, so the bubble pops in each time
     void bubble.offsetWidth
     bubble.dataset.on = ''
+    if (note) {
+      note.textContent = line
+      note.dataset.on = ''
+    }
     said = setTimeout(hush, Math.max(3600, ms + 800))
   }
   let button = (field) => field.closest('form').querySelector('.Home_Build')

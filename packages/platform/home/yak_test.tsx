@@ -70,6 +70,7 @@ let page = ({ calm = true, words = '' } = {}) => {
     fetched,
     focused: () => focused,
     pose: () => slot.querySelector('.Home_YakPose') as HTMLImageElement,
+    note: () => document.querySelector('.Home_AskSays') as HTMLElement,
     [Symbol.dispose]: () => backs.reverse().forEach((back) => back()),
   }
 }
@@ -104,6 +105,9 @@ test('Build my app with nothing to build starts the sentence in the box and says
   assertEquals(send('invalid'), true)
   assertEquals(p.box.value, 'home.yak.typing-type')
   assertEquals(p.says(), 'home.yak.flag')
+  // on a phone the same line is said beside the box, where it stays in view
+  assertEquals(p.note().textContent, 'home.yak.flag')
+  assertEquals(p.note().dataset.on, '')
   assertEquals(p.go.dataset.nudge, '')
   // the start of the sentence alone is nothing to build either
   assertEquals(send('submit'), true)
