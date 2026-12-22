@@ -31,7 +31,7 @@ import { CallError } from '@yaks/tools/errors'
 import { shelf } from './apps.ts'
 import { offerDomain } from './app-transfer.ts'
 import { caught } from '@yaks/workerd/defects'
-import { type Directory, walkTo } from './directory.ts'
+import { type Directory, type Host, walkTo } from './directory.ts'
 import type { Space } from '@yaks/platform/directory-types'
 import { chooseDomain } from './domain-renewal.ts'
 import {
@@ -119,13 +119,22 @@ let pageRows = async (
       await ownedDomains(env, dir, space, all),
     )
   }
-  let lines = await dir.lines(walkTo(space.slug, space.eid))
+  let [lines, hosts] = await Promise.all([
+    dir.lines(walkTo(space.slug, space.eid)),
+    dir.hosts(space),
+  ])
   let binned: Binned[] = [
     ...here.filter((a) => a.trashed).map((a) => ({
       item: a.eid,
       kind: 'app' as const,
       name: a.title || a.slug,
     })),
+    ...hosts.filter((h) => h.trashed)
+      .sort((a, b) => a.name.localeCompare(b.name)).map((h) => ({
+        item: h.eid,
+        kind: 'domain' as const,
+        name: h.name,
+      })),
     ...lines.filter((l) => l.trashed).map((l) => ({
       item: l.eid,
       kind: 'number' as const,
@@ -305,6 +314,51 @@ let settle = async (
   }
 }
 
+// A domain out of the trash, serving or redirecting where it did: attached
+// again as the person's assistant would (domain_attach). One whose app is gone
+// for good comes back unattached.
+let restoredDomain = async (
+  env: Env,
+  dir: Directory,
+  space: Space,
+  host: Host,
+  who: Who,
+  person: string,
+) => {
+  let [apps, hosts] = await Promise.all([dir.apps(space), dir.hosts(space)])
+  let app = apps.find((a) => a.eid == host.serves)
+  let first = app?.trashed
+    ? app.title || app.slug
+    : hosts.find((h) => h.name == host.to && h.trashed)?.name
+  if (first) {
+    throw new CallError(
+      'arguments',
+      `Restore ${first} first. ${host.name} opens it.`,
+    )
+  }
+  if (!app && host.serves != space.eid) {
+    await dir.apply({
+      entities: [{
+        entity: { eid: host.eid },
+        hostname: { serves: null, to: null },
+        trashed: null,
+      }],
+    }, vouched(who))
+    return `${host.name} is restored. Choose what it opens in Domains.`
+  }
+  let out = await pageTool(env, dir, person)('domain_attach', {
+    space: space.slug,
+    hostname: host.name,
+    ...app ? { app: app.slug } : {},
+    ...host.to ? { to: host.to } : {},
+  }) as { text: string }
+  // A space whose plan has no domains is answered in words, restoring nothing.
+  if ((await dir.hosts(space)).find((h) => h.eid == host.eid)?.trashed) {
+    throw new CallError('not_included', sentence(out.text))
+  }
+  return `${host.name} is restored. Domains lists it.`
+}
+
 /** Do `bundles`, writes of the space `eid`'s pages, as `person` signed in as
  * `who`, answering the rows they moved and each act with what it came to. */
 export let spaceApply = async (
@@ -352,10 +406,13 @@ export let spaceApply = async (
     } else if (b.restoreBinned) {
       let { item } = b.restoreBinned as { item: string }
       let app = (await dir.apps(space)).find((a) => a.eid == item && a.trashed)
-      let line = app
+      let host = app
+        ? undefined
+        : (await dir.hosts(space)).find((h) => h.eid == item && h.trashed)
+      let line = app || host
         ? undefined
         : (await dir.lines(space)).find((l) => l.eid == item && l.trashed)
-      if (!app && !line) {
+      if (!app && !host && !line) {
         throw new CallError(
           'missing',
           'The requested item is no longer in the trash.',
@@ -366,6 +423,8 @@ export let spaceApply = async (
         let restored = await untrash(env, dir, space, app, as).catch(refused)
         said = `Restored at /${restored.slug}/.` +
           restoredAddress(app.slug, restored.slug)
+      } else if (host) {
+        said = await restoredDomain(env, dir, space, host, as, person)
       } else await restoredNumber(env, dir, line!, as)
       moved.add('trash')
       done(b, 'restoreBinned', said)

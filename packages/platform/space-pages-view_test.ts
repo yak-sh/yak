@@ -135,12 +135,13 @@ test('what a press on a domain came to is said where it was pressed', () => {
   equal(said, [['No space oak.', true], ['Saved.', false]])
 })
 
-test('the trash lists apps and numbers with Restore, a number with its price and its way out', () => {
+test('the trash lists apps, domains and numbers with Restore, a number with its price, and the way out of each it holds', () => {
   let at = page(
     spaceView('trash'),
     held({
       binned: [
         { item: 'a1', kind: 'app', name: 'Notes' },
+        { item: 'd1', kind: 'domain', name: 'ada.test' },
         { item: 'n1', kind: 'number', name: '269-555-0142', monthly: '$1.15' },
       ],
     }),
@@ -149,12 +150,17 @@ test('the trash lists apps and numbers with Restore, a number with its price and
     [...at.querySelectorAll('[data-restore]')].map((b) =>
       b.getAttribute('data-restore')
     ),
-    ['a1', 'n1'],
+    ['a1', 'd1', 'n1'],
   )
   equal(at.textContent!.includes('$1.15 per month'), true)
   equal(
-    at.querySelector('a[href*="numbererase"]')?.getAttribute('href'),
-    'https://yaks.app/space/ada/confirm/numbererase/n1',
+    [...at.querySelectorAll('a[href*="/confirm/"]')].map((a) =>
+      a.getAttribute('href')
+    ),
+    [
+      'https://yaks.app/space/ada/confirm/domainerase/d1',
+      'https://yaks.app/space/ada/confirm/numbererase/n1',
+    ],
   )
   equal(
     page(spaceView('trash')).textContent!.includes('Trash is empty'),

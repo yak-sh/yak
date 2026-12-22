@@ -1346,6 +1346,7 @@ let desk = async (
     provider,
     panes,
     lines,
+    hosts,
     held,
     renewals,
     support,
@@ -1401,6 +1402,7 @@ let desk = async (
     // How the person keeps the panes (directory.ts `Panes`).
     dir.panes(owner),
     dir.lines(walkTo(space.slug, space.eid)),
+    dir.hosts(space),
     // The rows a page drawn from the page graph's reads is drawn from
     // (@yaks/platform/space-pages-view), carried for its first paint.
     view == 'settings' || view == 'domains' || view == 'trash'
@@ -1451,6 +1453,7 @@ let desk = async (
     sift: { q: q.get('q') ?? '', sort: q.get('sort') ?? '' },
     bots: q.has('bots'),
     binned: here.filter((a) => a.trashed).length +
+      hosts.filter((h) => h.trashed).length +
       lines.filter((l) => l.trashed).length,
     shops: provider.shops.on(),
     paying: paid(space.tier),

@@ -92,7 +92,8 @@ A paid order that cannot be registered is refunded in full.
   domain already attached to the same place, this one sends every visitor there
   instead of serving the place itself. Attaching an attached domain again sets
   `to`, finishes its mail if that could not be set up before, and restores an
-  attachment from the trash. Only an owner may attach a domain.
+  attachment from the trash, as Restore on the space's **Trash** page does. Only
+  an owner may attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, which of its
   two web records have been found (see "Provisioning status" below), and which
   of its mail records have arrived. Omit `hostname` to list every domain in the

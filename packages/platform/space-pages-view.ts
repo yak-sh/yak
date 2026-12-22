@@ -379,8 +379,8 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
   ]
 }
 
-// One app or number in the trash: what it is, Restore, and for a number the
-// page that returns it to the phone company for good.
+// One app, domain or number in the trash: what it is, Restore, and for a
+// domain or a number the page that gives it up for good.
 let binnedRow = (view: SpaceView, s: SpaceSettings, b: Binned) =>
   h(
     Rows.Item,
@@ -401,14 +401,12 @@ let binnedRow = (view: SpaceView, s: SpaceSettings, b: Binned) =>
       Rows.Actions,
       null,
       h(Button, { type: 'button', 'data-restore': b.item }, 'Restore'),
-      b.kind == 'number'
-        ? h(Button, {
-          as: 'a',
-          href:
-            `https://${view.apex}/space/${s.slug}/confirm/numbererase/${b.item}`,
-          quiet: true,
-        }, 'Return forever…')
-        : null,
+      b.kind == 'app' ? null : h(Button, {
+        as: 'a',
+        href:
+          `https://${view.apex}/space/${s.slug}/confirm/${b.kind}erase/${b.item}`,
+        quiet: true,
+      }, b.kind == 'domain' ? 'Release forever…' : 'Return forever…'),
     ),
   )
 
@@ -423,7 +421,7 @@ let trashPage = (view: SpaceView, rows: SpaceRows) => {
         h(
           'p',
           null,
-          'The trash keeps deleted apps and released phone numbers until you restore the items or confirm permanent erasure.',
+          'The trash keeps deleted apps, removed domains and released phone numbers until you restore the items or confirm permanent erasure.',
         ),
       ),
     ]
@@ -433,7 +431,7 @@ let trashPage = (view: SpaceView, rows: SpaceRows) => {
     {
       title: 'Trash',
       subtitle:
-        'Apps and phone numbers stay recoverable until restored or you confirm permanent erasure. Numbers stop taking calls and texts, and still cost their monthly price until returned to the phone company. Restoring a number brings back its assignment.',
+        'Apps, domains and phone numbers stay recoverable until restored or you confirm permanent erasure. Numbers stop taking calls and texts, and still cost their monthly price until returned to the phone company. Restoring a number brings back its assignment.',
     },
     note,
     h(

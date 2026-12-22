@@ -10,8 +10,8 @@
  *   space holds or ordered, as its Domains page lists it
  *   (./domain-pages.ts `Domain`), with the DNS records left to add until it
  *   serves.
- * - `binned{space, rank, item, kind, name, monthly}`: each app and phone
- *   number in its trash.
+ * - `binned{space, rank, item, kind, name, monthly}`: each app, domain and
+ *   phone number in its trash.
  *
  * The directory answers each as a read of the person, for a space they own
  * (graph.ts `/person/ws`). The apps a page names are the side's
@@ -71,10 +71,10 @@ export type SettingsWrite =
 /** Set or clear this app as its space's front page. */
 export type AppFrontPage = { space: string; app: string; home: boolean }
 
-/** An app or a phone number in a space's trash. */
+/** An app, a domain or a phone number in a space's trash. */
 export type Binned = {
   item: string
-  kind: 'app' | 'number'
+  kind: 'app' | 'domain' | 'number'
   name: string
   /** What a number still costs a month. */
   monthly?: string

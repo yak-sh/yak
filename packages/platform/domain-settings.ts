@@ -44,7 +44,9 @@ export let renewal = (
 }
 
 /** Join each hostname to its order by name, keeping pending orders visible,
- * and a refused one until its refund lands. */
+ * and a refused one until its refund lands. A hostname in the trash is listed
+ * on the Trash page instead, unless the space bought its name, which it goes
+ * on renewing here. */
 export let listings = <H extends Hostname, O extends Order>(
   hosts: H[],
   orders: O[],
@@ -60,7 +62,10 @@ export let listings = <H extends Hostname, O extends Order>(
       held.set(attempt.order.name, attempt)
     }
   }
-  let byName = new Map(hosts.map((host) => [host.name, host]))
+  let byName = new Map(
+    hosts.filter((h) => !h.trashed || held.has(h.name))
+      .map((host) => [host.name, host]),
+  )
   return [...new Set([...byName.keys(), ...held.keys()])].sort().map((
     name,
   ) => ({
@@ -97,7 +102,7 @@ export let domainDetails = (
     destination,
     canTransfer: !!host && !host.trashed,
     status: host?.trashed
-      ? 'In the trash'
+      ? 'Removed. Restore the domain from Trash.'
       : destination && host?.to
       ? `Redirects to ${host.to}`
       : undefined,

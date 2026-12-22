@@ -525,6 +525,55 @@ test('a tab attaches a domain its person already owns, lists the records to add,
   )
 })
 
+test('a removed domain leaves the domains for the trash, and Restore brings it back redirecting', async () => {
+  let slug = unique('elms')
+  let elm = await seed(k, [{ slug, apps: [] }])
+  let space = elm.eids[slug]
+  await onPlus(k, space)
+  let bare = `${unique('elmgrove')}.com`
+  let www = `www.${bare}`
+  let agent = connector(k, elm.cookie)
+  await agent.tool('domain_attach', { space: slug, hostname: www })
+  await agent.tool('domain_attach', { space: slug, hostname: bare, to: www })
+  let named = async () =>
+    domainsOf(await rowsOf(elm, spaceDomains(space))).map((d) => d.name)
+  let trash = async () => binnedOf(await rowsOf(elm, spaceTrash(space)))
+  let restore = (item: string) =>
+    wrote(elm, [{
+      entity: { eid: crypto.randomUUID() },
+      restoreBinned: { space, item },
+    }])
+  for (let hostname of [bare, www]) {
+    await agent.tool('domain_detach', { space: slug, hostname })
+  }
+  equal(await named(), [])
+  let binned = await trash()
+  equal(binned.map((b) => [b.kind, b.name]), [['domain', bare], [
+    'domain',
+    www,
+  ]])
+  // The side counts them beside Trash.
+  let side = await (await k.at('yaks.app', `/manage/${slug}/trash`, {
+    headers: { cookie: elm.cookie },
+  })).text()
+  let { document } = parseHTML(side)
+  let link = [...document.querySelectorAll(`a[href$="/manage/${slug}/trash"]`)]
+  equal(link.some((a) => /Trash\s*2/.test(a.textContent ?? '')), true)
+  let item = (name: string) => binned.find((b) => b.name == name)!.item
+  // What it redirects to comes back first.
+  equal(
+    (await restore(item(bare))).body.message,
+    `Restore ${www} first. ${bare} opens it.`,
+  )
+  for (let name of [www, bare]) {
+    let back = await restore(item(name))
+    equal(back.status, 200, JSON.stringify(back.body))
+  }
+  equal(await trash(), [])
+  let [listed] = domainsOf(await rowsOf(elm, spaceDomains(space)))
+  equal([listed.name, listed.status], [bare, `Redirects to ${www}`])
+})
+
 test('a tab reads the domains suggested for its space, and a stranger nothing', async () => {
   let space = ada.eids.adas
   let suggested = suggestionsOf(await rowsOf(ada, domainSuggestions(space)))
