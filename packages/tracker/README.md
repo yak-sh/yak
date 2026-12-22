@@ -1,19 +1,97 @@
 # @yaks/tracker
 
-An **error** is a sample of a mistake, representing `error.hits` occurrences
-(one when omitted); a **bug** groups errors with the same fault: the broken
-entity's kind, the message without its volatile parts and the top frame of the
-stack. A failure Cloudflare names by its `reference` is the platform's, so its
-fault has no frame: one storage reset caught by several calls is one bug. Intake
-keeps a reporter's UUID so a queue or spool resend is the same sample. Grouping
-runs downstream and atomically links it and adds its hits to `bug.hits`. All
-references may name entities in other stores.
+Error tracking as graph data: it captures what a program catches, keeps each
+failure through an outage, groups the failures with one cause into a bug, and
+holds a bug open until someone explains its fix.
 
-Capture keeps no request query, headers, body or console arguments, and no
-credential an address carries: a page token or link code in a `~` segment, a
-ticket after `_preview/`, a URL's user and password, or a query parameter named
-for a secret (`./report` `redacted`). It withholds them from every component of
-every row it captures, so no bug title, occurrence, letter or digest quotes one.
+## Terms
+
+An **occurrence** is an entity with `error{}`: one sample of a mistake, standing
+for `error.hits` hits (one when omitted). A **fault** is the key that says which
+occurrences are the same mistake: the broken entity's kind, the message without
+its volatile parts and the top frame of the stack. A **bug** groups the
+occurrences with one fault. A failure Cloudflare names by its `reference` is the
+platform's, so its fault has no frame: one storage reset caught by several calls
+is one bug.
+
+A **sink** is where a reporter sends an occurrence. A **spool** is the sink that
+writes it to a durable file first, and a **record** is one reporter's batch of
+bundles kept there. **Intake** admits records into the tracker's graph.
+**Grouping** then joins each occurrence to its bug and adds its hits to
+`bug.hits`. A bug **regresses** when an occurrence reopens it after it was
+resolved.
+
+[Entity, eid, bundle, plugin, hook and actor](../graph/README.md#data-model) are
+[@yaks/graph](../graph)'s terms, a [mark](../vocab/README.md#vocabulary) is
+[@yaks/vocab](../vocab)'s, and [effect](../effects/README.md) is
+[@yaks/effects](../effects)'s.
+
+## From a report to a resolved bug
+
+This example reports a failure into a spool held in memory, admits it, groups
+it, resolves the bug and lets a later occurrence regress it:
+
+```ts
+import { loadVocab } from '@yaks/vocab'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { kernelDoc, kernelKeywords } from '@yaks/kernel'
+import { provenanceDoc } from '@yaks/provenance'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { apiDoc } from '@yaks/api/vocab'
+import { docDoc } from '@yaks/doc'
+import { mailDoc } from '@yaks/mail/vocab'
+import { group, trackerDoc } from '@yaks/tracker'
+import { plugins } from '@yaks/tracker/graph'
+import { intake } from '@yaks/tracker/intake'
+import { report, spool } from '@yaks/tracker/report'
+import { computed } from '@yaks/tracker/vocab'
+import { equal, throws } from '@yaks/testing'
+
+let vocab = loadVocab([
+  kernelDoc,
+  provenanceDoc,
+  toolsDoc,
+  apiDoc,
+  docDoc,
+  mailDoc,
+  trackerDoc,
+], [kernelKeywords])
+let g = graph({ vocab, storage: ram(vocab, { computed }), plugins: plugins() })
+
+let app = crypto.randomUUID()
+let lines: string[] = []
+let sink = spool((line) => void lines.push(line))
+let fail = async (message: string, at?: string) => {
+  lines.length = 0
+  await report(new TypeError(message), {
+    sink,
+    at,
+    during: { app, kind: 'call' },
+  })
+  let [occurrence] = JSON.parse(lines[0])
+  await intake(g, async function* () {
+    yield { rows: JSON.parse(lines[0]), ack: () => {} }
+  })
+  return await group(g, occurrence.entity.eid)
+}
+let bugs = (status: string) => g.read(`.bug.status=${status} *`)
+
+let bug = await fail('missing row 42')
+equal(await fail('missing row 99'), bug) // the same fault
+equal((await bugs('open')).map((b) => (b.bug as { hits: number }).hits), [2])
+
+let resolve = (resolved: Record<string, string>) =>
+  g.apply([{ entity: { eid: bug! }, resolved }])
+await throws(() => resolve({}), 'explanation')
+await resolve({ cause: 'a row was read before its write', recur: 'no' })
+equal((await bugs('resolved')).length, 1)
+
+await fail('missing row 7', '2099-01-01T00:00:00.000Z')
+equal((await bugs('open')).length, 1)
+```
+
+## Exports
 
 | Export         | Owns                                                                                                |
 | -------------- | --------------------------------------------------------------------------------------------------- |
@@ -36,14 +114,15 @@ every row it captures, so no bug title, occurrence, letter or digest quotes one.
 | `./met`        | What one person met: the occurrences that reached them, with the trail before each                  |
 | `./everywhere` | One read of every tracker on yaks.app: the platform's and each space's it lists                     |
 | `./graph`      | The precondition refusing an unexplained resolution                                                 |
+| `./intake`     | `ingest`, `intake` and the bounded trace admission                                                  |
+| `./transport`  | Which failed fetches are a dropped connection                                                       |
+| `./script`     | The source of `./page`, for a server to weave into a page                                           |
+| `./file`       | A spool in a directory                                                                              |
+| `./routes`     | Read-through access to the tracker Worker                                                           |
+| `./ticket`     | The signed ticket that access carries                                                               |
+| `./merge`      | Consolidating groups that hold one fault                                                            |
+| `./brief`      | How a long message, file or commit reads in one line                                                |
 | `./resolution` | A resolution's explanation: its check and how it reads                                              |
-
-```ts
-import { normalize } from '@yaks/tracker'
-
-normalize('T-42 failed at /srv/app.ts:10:3 after 300 tries')
-// '# failed at # after # tries'
-```
 
 ## Resolving a bug
 
@@ -58,6 +137,18 @@ When the fix's deploy time is known, pass it as `--live <timestamp>` so the
 tracker can distinguish samples that include time before the fix. The `./graph`
 facet refuses a bug's resolution without `cause` and `recur`, or with a commit
 named by anything but a full sha, at every door. The tool asks for `broke` too:
+
+`explanation` keeps what a call says of these, and `unexplained` names what a
+resolution lacks:
+
+```ts
+import { explanation, unexplained } from '@yaks/tracker/resolution'
+import { equal } from '@yaks/testing'
+
+equal(explanation({ bug: 'b', cause: 'a race' }), { cause: 'a race' })
+equal(unexplained({ cause: 'a race', recur: 'no: the lock holds' }), [])
+equal(unexplained({ cause: ' ', fix: 'abc1234' }), ['cause', 'recur', 'fix'])
+```
 
 ```sh
 yak bug resolve <bug> --broke '…' --cause '…' --since <sha> --fix <sha> --recur '…'
@@ -80,10 +171,9 @@ yak bug reopen <bug>
 ```
 
 The bug's page, `yak bug show` and `yak admin errors` read the same explanation
-(`explained` in `./resolution`). Bugs resolved before explanations were kept
-have none, and say so.
+(`explained` in `./resolution`). A resolved bug with no explanation says so.
 
-## Host interface
+## Reporting
 
 Load `trackerDoc` with @yaks/kernel, @yaks/provenance, @yaks/tools, @yaks/api,
 @yaks/doc and @yaks/mail. RAM takes `computed`; SQL storage takes `derived`.
@@ -136,6 +226,65 @@ segment per record and removes it only on acknowledgement. An incomplete tail
 stays on disk while complete records continue. Segments use independent names,
 so concurrent processes never share an append offset.
 
+`@yaks/tracker/instrument` puts a class inside a reporting boundary:
+`instrument(Class, enter)` runs its construction and every method through
+`enter`.
+
+```ts
+import { instrument } from '@yaks/tracker/instrument'
+import { equal } from '@yaks/testing'
+
+class Shelf {
+  find(title: string) {
+    return title
+  }
+}
+let entered: string[] = []
+let Watched = instrument(Shelf, (_args, name, run) => {
+  entered.push(name)
+  return run()
+})
+new Watched().find('Emma')
+equal(entered, ['Shelf constructor', 'Shelf find'])
+```
+
+`@yaks/tracker/file` is a spool in a directory: `files(dir)` gives the `append`
+for a spool sink and the `source` intake reads.
+
+```ts
+import { files } from '@yaks/tracker/file'
+import { report, spool } from '@yaks/tracker/report'
+import { equal } from '@yaks/testing'
+
+let { append, source } = files(await Deno.makeTempDir())
+await report('missing row 42', { sink: spool(append) })
+let read = async () => {
+  let records = 0
+  for await (let record of source()) {
+    records++
+    await record.ack()
+  }
+  return records
+}
+equal(await read(), 1)
+equal(await read(), 0) // an acknowledged record is not offered again
+```
+
+Capture keeps no request query, headers, body or console arguments, and no
+credential an address carries: a page token or link code in a `~` segment, a
+ticket after `_preview/`, a URL's user and password, or a query parameter named
+for a secret (`./report` `redacted`). It withholds them from every component of
+every row it captures, so no bug title, occurrence, letter or digest quotes one.
+
+`redacted(text)` and `withheld(row)` are that rule on their own:
+
+```ts
+import { redacted } from '@yaks/tracker/report'
+import { equal } from '@yaks/testing'
+
+equal(redacted('https://a.test/x/~s.t/y'), 'https://a.test/x/~token/y')
+```
+
 `effects({graph}, options)` accepts an `enrich` function for frame resolution,
 and the digest's mail `to`, `from`, tracker web `url`, global tracker `store`
 eid and `chart` address. Local CLI composition turns the configured
@@ -146,37 +295,27 @@ No effect writes a letter about one bug. Agents hear of each new bug at once
 from the open-bug watch (@yaks/heal), which files its task and knocks; a person
 reads the daily digest (below), which the platform tracker sends to its `to`.
 
-### The daily digest
+## Grouping
 
-The owner reads one letter a morning about bugs, not one per bug. Its wake
-(`wake()` in `./digest`, `digest{}` beside a recurring `wake` at 07:00
-America/Detroit) fires `bug_digest`, which writes that day's letter to `to` from
-the bug rows: the bugs that opened (first seen or regressed) and were fixed in
-the day before, each fix's time to fix and their median, every open bug with how
-long it has been open and the task a fixer took it for (`taken.task`, "nobody"
-without one), and whom each reached, a person's in bold. Each table lists
-fifteen, those that reached a person first, then the most hit (the slowest fix
-among fixes), and counts the rest; a headline is cut to one short line. A day
-owns one letter (its eid derives from the store, recipient and day), so a
-retried firing writes nothing more. Each new scheduled digest withdraws older
-pending scheduled deliveries. When the sender returns, only the newest scheduled
-digest can still go out.
-
-Above the tables is a chart of the last fourteen days: bugs opened (red) and
-fixed (green) each day, the warnings caught that day (grey), and the median time
-to fix of the day's fixes (amber). It is a PNG, since a mail client draws no SVG
-and fetches what it shows: the letter's image points at the `chart` option's
-`/chart.png` with the days in its query string (`query()` in `./chart`), and
-`serve()` draws it from that alone, so the door that serves it reads nothing and
-needs no ticket.
+`faultKey` makes a fault from a kind, a message and a stack, and `normalize`
+removes a message's volatile parts:
 
 ```ts
+import { faultKey, normalize } from '@yaks/tracker'
 import { equal } from '@yaks/testing'
-import { days, query } from '@yaks/tracker/chart'
 
-let week = [{ day: '2026-11-19', opened: 3, fixed: 1, warned: 5, fix: 240_000 }]
-equal(days(new URLSearchParams(query(week))), week)
+equal(
+  normalize('T-42 failed at /srv/app.ts:10:3 after 300 tries'),
+  '# failed at # after # tries',
+)
+equal(faultKey('call', 'missing row 42'), faultKey('call', 'missing row 99'))
 ```
+
+`group(graph, eid, enrich?)` groups one occurrence and returns its bug's eid,
+`grouped` builds those writes from rows you hold, and `trim` applies retention.
+An occurrence keeps a reporter's UUID, so a record sent again is the same
+sample. Grouping links it and adds its hits in one write. Its references may
+name entities in other stores.
 
 Retention keeps the newest hundred plus the first occurrence of each commit (or
 version without a commit) in the active graph. Every admitted occurrence is
@@ -223,7 +362,203 @@ raised it, the work it was doing and its kind, so the bug goes to them
 (`bench/ci.ts`); any other names a session that only saw the failure. An opening
 that names none clears it.
 
-## Browsing
+## The daily digest
+
+The digest is one letter a morning about bugs, not one per bug. Its wake
+(`wake()` in `./digest`, `digest{}` beside a recurring `wake` at 07:00
+America/Detroit) fires `bug_digest`, which writes that day's letter to `to` from
+the bug rows: the bugs that opened (first seen or regressed) and were fixed in
+the day before, each fix's time to fix and their median, every open bug with how
+long it has been open and the task a fixer took it for (`taken.task`, "nobody"
+without one), and whom each reached, a person's in bold. Each table lists
+fifteen, those that reached a person first, then the most hit (the slowest fix
+among fixes), and counts the rest; a headline is cut to one short line. A day
+owns one letter (its eid derives from the store, recipient and day), so a
+retried firing writes nothing more. Each new scheduled digest withdraws older
+pending scheduled deliveries. When the sender returns, only the newest scheduled
+digest can still go out.
+
+Above the tables is a chart of the last fourteen days: bugs opened (red) and
+fixed (green) each day, the warnings caught that day (grey), and the median time
+to fix of the day's fixes (amber). It is a PNG, since a mail client draws no SVG
+and fetches what it shows: the letter's image points at the `chart` option's
+`/chart.png` with the days in its query string (`query()` in `./chart`), and
+`serve()` draws it from that alone, so the door that serves it reads nothing and
+needs no ticket.
+
+```ts
+import { equal } from '@yaks/testing'
+import { days, query } from '@yaks/tracker/chart'
+
+let week = [{ day: '2026-11-19', opened: 3, fixed: 1, warned: 5, fix: 240_000 }]
+equal(days(new URLSearchParams(query(week))), week)
+```
+
+`@yaks/tracker/fixtime` measures the time to fix a bug, from when it was first
+seen or last regressed to when it was resolved:
+
+```ts
+import { fixtime, span } from '@yaks/tracker/fixtime'
+import { equal } from '@yaks/testing'
+
+let fixed = {
+  entity: { eid: 'b1' },
+  bug: { first: '2026-01-01T10:00:00Z' },
+  resolved: { at: '2026-01-01T12:30:00Z' },
+}
+equal(span(fixtime(fixed)!), '2h30m')
+```
+
+`errors` from `@yaks/tracker/errors` reports the unresolved bugs of every
+tracker it is handed, newest first, with how long the resolved ones took to fix.
+
+## What one person met
+
+An occurrence whose tags name its person (`user_id`) and `space` keeps them as
+`reached{person, space}`. `metBy(person, since?, limit?)` from
+`@yaks/tracker/met` is the query for what reached one person, and
+`metLines(rows, theirs?)` writes those occurrences with the breadcrumbs before
+each. With `theirs`, the lines say only what the person did and saw, not the
+failure's own words.
+
+```ts
+import { metLines } from '@yaks/tracker/met'
+import { equal } from '@yaks/testing'
+
+let rows = [{
+  entity: { eid: 'e1' },
+  error: {
+    at: '2026-01-01T10:00:00Z',
+    message: 'save failed',
+    tags: { page: '/shop' },
+  },
+  breadcrumbs: {
+    items: [{
+      at: '2026-01-01T09:59:58Z',
+      category: 'press',
+      message: 'Save',
+    }],
+  },
+}]
+equal(metLines(rows), [
+  '2026-01-01 10:00:00 /shop: save failed',
+  '  2026-01-01 09:59:58 press: Save',
+])
+```
+
+## Page capture
+
+The browser capture script (`./page`) is woven inline into each page an app
+serves (workers/yak/page-script.ts) and into the box's web page (@yaks/web). It
+reads its door off its tag's `data-yak-at` and the page's release off
+`data-yak-version`, and posts each uncaught error, unhandled rejection, failed
+fetch and `console.error` to `<at>api/report`, tagged with the `mechanism` that
+caught it and the breadcrumbs before it. The breadcrumbs are the page's trail:
+its navigations, its fetches and console errors, each press of a button, link or
+other control (its words and the nearest id around it, never a field's value or
+anything typed), and each change to the words of an alert or status line
+(`role=alert`, `alertdialog`, `status`, `output`). The trail stays in the page
+and leaves only with a report, or as the context the person's Operator reads
+with what they ask (`yaks.report-context`). A server that files a failure where
+it caught it and answers the page in words can name that occurrence in
+`x-yak-filed` (@yaks/workerd/defects `caughtAs`): the page sends its trail for
+it, the report door hands it to `Filing.trail` instead of filing anew
+(`report.ts` `trail`), and intake adds those breadcrumbs to the occurrence,
+whichever arrives first. An error logged to the console goes with its stack and
+its `cause` chain, as a server's reporter keeps them. A fetch of the page's own
+origin that never had an answer (the server away, the person leaving) is no
+break, and a caller leaving its rejection uncaught, handing it to `reportError`
+or logging it, as itself or as another error's cause, does not make it one.
+While the page's client waits out a dropped connection it raises
+`yak-reconnecting` (`detail` true, then false), and the page shows
+"Reconnecting…" meanwhile. `broken(body, refusal)` in `./report` reads either
+door's body, the reporter's, the browser's Reporting API's, or a native shell's
+(the reporter's, naming itself as `type` and adding `tags` its door may keep),
+into breaks, leaving out an answer `refusal` calls a no somebody meant (default:
+a 4xx) and a fetch of the page's own origin that had no answer. `door(filing)`
+is the report door both serve: it answers 429 while `flooding` (`flood(rate)`
+counts a key's passes a minute), and files each admitted break with the release
+its page named, else the one `serving` says. The yaks.app report doors classify
+the sender with `@yaks/platform/report-audience` before intake. They count
+automated reports, including marked checks, by class in Workers Logs
+(`Automated page reports`) without creating app or platform bugs. The platform
+admits other captured failures into the tracker; the box hands them to the
+host's reporter, which spools them like any other.
+
+[@yaks/tools](../tools/README.md) declares `exception{type, value}` for what was
+thrown in an answer or transcript entry. Tracker extends it with `stack`,
+`frames` and `mechanism` on an error occurrence. Catch boundaries report the
+original failure separately; recording a failed call's history never creates
+another occurrence.
+
+Bundle content hashes are omitted from fault keys and the bug's fallback spot,
+including nested esbuild bundle names. Captured stacks keep their original
+bytes. `./merge` consolidates older hash-split groups, preserving historical
+counts and occurrences. Duplicate identities carry `merged{into}`; bug reads and
+marks follow them to the survivor, so issued links keep working.
+
+Groups made solely from imported historical occurrences inherit a lifecycle mark
+only when every occurrence carries it, keeping the latest historical stamp.
+Importing an unmarked occurrence clears an inherited mark. Existing reporter
+groups and later actions on a group retain their own lifecycle; historical
+imports count without causing a release regression.
+
+```ts
+import { door } from '@yaks/tracker/report'
+import { equal } from '@yaks/testing'
+
+let filed: (number | null)[] = []
+let report = door({ file: (b) => filed.push(b.version), serving: () => 7 })
+let post = (body: unknown) =>
+  report(
+    new Request('https://box.test/api/report', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  )
+let answer = await post([{ message: 'a', version: 3 }, { message: 'b' }])
+equal(answer.status, 204)
+await post({ message: '403 /apply', status: 403 }) // a refusal is no break
+equal(filed, [3, 7])
+```
+
+## Frames and code
+
+`stackFrames(stack)` parses Deno/V8 and Firefox/Safari stacks in top-first
+order, including causes. It bounds stacks and frames and removes URL query
+strings. `error_group` commits parsed text and counts the occurrence without
+contacting the code catalog. `error_frames` enriches it separately, so catalog
+downtime cannot stall intake or grouping. A temporarily unavailable catalog
+keeps the same effect pending and checks again after five seconds without
+spending attempts or reporting an outage as another bug. A terminal catalog
+error remains failed across restarts until explicitly retried. Editing an
+occurrence's stack or commit owes fresh frame resolution without recounting it.
+
+```ts
+import { stackFrames } from '@yaks/tracker'
+import { equal } from '@yaks/testing'
+
+equal(stackFrames('Error: x\n    at save (file:///app/shop.ts:10:3)'), [
+  { file: 'file:///app/shop.ts', line: 10, column: 3, function: 'save' },
+])
+```
+
+The box resolver accepts paths only under its repository's Git checkout roots,
+or HTTP module URLs at explicitly configured origins. It checks regular files in
+`error.commit`, never mutable checkout bytes. It asks the fleet's `/query` door
+for the derived file and exported-symbol eids. A module resolves only when its
+catalog blob matches that commit; a symbol resolves only by its exact export
+name in that module. No catalog record means no link. A known repository frame
+is in-app even while its catalog is missing or outdated; dependencies are not.
+Non-exported functions and anonymous arrows can resolve a module only.
+
+`bug.culprit` is the first in-app frame with a resolved symbol. Until one
+resolves, `bug.spot` keeps the top in-app frame, or the first text frame when
+none is known. Later enrichment fills the culprit and removes its text fallback.
+Frames in bundled scripts, such as `/web/app.js`, worker bundles and hosted app
+files, stay text: no source map is guessed for them.
+
+## Bug views
 
 The tracker writes the first error's exception type and value, or its
 `error.message` when nothing was thrown, to `doc.title`. A bug's **headline** is
@@ -257,6 +592,36 @@ equal(openBugs, '.bug.status=open * .order=-bug.hits')
 equal(occurrences('bug'), '.error.bug=bug * .order=-error.at')
 ```
 
+`@yaks/tracker/views` contributes bug and occurrence readings through the host's
+shared renderer and inspector contracts. Open bugs are ranked by historical
+hits, not retained sample size. A bug's row gives its headline, hits, where it
+was thrown, and when it was last and first seen.
+
+A bug page shows when it happened, as a histogram of the retained occurrences
+from the first to now; where it ran, as the few values most occurrences share
+for each commit, tag and context reference, the rest on a press, and the commit
+it was first seen in; the newest occurrence's stack with the app's own frames
+marked; and the retained occurrences, newest first, each by its moment, commit
+and tags. An occurrence's page shows where it was thrown, its context, its stack
+and the breadcrumbs before it.
+
+An occurrence links traces with the same recorded request identity. Without that
+identity, it asks for traces of the same store/process, scoped by app and space,
+within five minutes of the occurrence; that context is labeled as nearby rather
+than causal. Traces are drawn by the host registry: their trees, metrics,
+flamegraphs and comparisons belong to
+[`@yaks/timing/views`](../timing/README.md#trace-views), not this package.
+
+For a box browser, configure this package and `@yaks/timing` beside the browser
+application and use this home query:
+
+```text
+.bug.status=open * .order=-bug.hits
+```
+
+The trace list is at `/?.trace`. Missing affected context or missing traces are
+stated; they are not inferred from a stack's text.
+
 ## The box role
 
 Copy `box.json` to `~/.yak/tracker.json` and `yak-tracker@.service` to the user
@@ -288,94 +653,6 @@ over. Install `packages/cli/yak-unit-handoff.conf` as `handoff.conf` in
 plugin options name the box checkout and fleet HTTP catalog; adjust `code.cwd`,
 `code.url` and served `code.origins` for another machine. No source records are
 copied into the tracker. Loading the mail vocabulary alone sends nothing.
-
-## Frames and code
-
-`stackFrames(stack)` parses Deno/V8 and Firefox/Safari stacks in top-first
-order, including causes. It bounds stacks and frames and removes URL query
-strings. `error_group` commits parsed text and counts the occurrence without
-contacting the code catalog. `error_frames` enriches it separately, so catalog
-downtime cannot stall intake or grouping. A temporarily unavailable catalog
-keeps the same effect pending and checks again after five seconds without
-spending attempts or reporting an outage as another bug. A terminal catalog
-error remains failed across restarts until explicitly retried. Editing an
-occurrence's stack or commit owes fresh frame resolution without recounting it.
-
-The box resolver accepts paths only under its repository's Git checkout roots,
-or HTTP module URLs at explicitly configured origins. It checks regular files in
-`error.commit`, never mutable checkout bytes. It asks the fleet's `/query` door
-for the derived file and exported-symbol eids. A module resolves only when its
-catalog blob matches that commit; a symbol resolves only by its exact export
-name in that module. No catalog record means no link. A known repository frame
-is in-app even while its catalog is missing or outdated; dependencies are not.
-Non-exported functions and anonymous arrows can resolve a module only.
-
-`bug.culprit` is the first in-app frame with a resolved symbol. Until one
-resolves, `bug.spot` keeps the top in-app frame, or the first text frame when
-none is known. Later enrichment fills the culprit and removes its text fallback.
-The canvas now serves `/web/app.js` as a bundle, so those frames, worker bundles
-and hosted app files remain text: v1 supplies no source-map guesses.
-
-## Transition boundaries
-
-The browser capture script (`./page`) is woven inline into each page an app
-serves (workers/yak/page-script.ts) and into the box's web page (@yaks/web). It
-reads its door off its tag's `data-yak-at` and the page's release off
-`data-yak-version`, and posts each uncaught error, unhandled rejection, failed
-fetch and `console.error` to `<at>api/report`, tagged with the `mechanism` that
-caught it and the breadcrumbs before it. The breadcrumbs are the page's trail:
-its navigations, its fetches and console errors, each press of a button, link or
-other control (its words and the nearest id around it, never a field's value or
-anything typed), and each change to the words of an alert or status line
-(`role=alert`, `alertdialog`, `status`, `output`). The trail stays in the page
-and leaves only with a report, or as the context the person's Operator reads
-with what they ask (`yaks.report-context`). An occurrence whose tags name its
-person (`user_id`) and `space` keeps them as `reached{person, space}`, and
-`./met` reads what one person met by it, so support starts from what they
-pressed and what they were shown instead of asking them. A server that files a
-failure where it caught it and answers the page in words can name that
-occurrence in `x-yak-filed` (@yaks/workerd/defects `caughtAs`): the page sends
-its trail for it, the report door hands it to `Filing.trail` instead of filing
-anew (`report.ts` `trail`), and intake adds those breadcrumbs to the occurrence,
-whichever arrives first. An error logged to the console goes with its stack and
-its `cause` chain, as a server's reporter keeps them. A fetch of the page's own
-origin that never had an answer (the server away, the person leaving) is no
-break, and a caller leaving its rejection uncaught, handing it to `reportError`
-or logging it, as itself or as another error's cause, does not make it one.
-While the page's client waits out a dropped connection it raises
-`yak-reconnecting` (`detail` true, then false), and the page shows
-"Reconnecting…" meanwhile. `broken(body, refusal)` in `./report` reads either
-door's body, the reporter's, the browser's Reporting API's, or a native shell's
-(the reporter's, naming itself as `type` and adding `tags` its door may keep),
-into breaks, leaving out an answer `refusal` calls a no somebody meant (default:
-a 4xx) and a fetch of the page's own origin that had no answer, which the
-reporter woven into a tab opened before T-124729 still sends. `door(filing)` is
-the report door both serve: it answers 429 while `flooding` (`flood(rate)`
-counts a key's passes a minute), and files each admitted break with the release
-its page named, else the one `serving` says. The yaks.app report doors classify
-the sender with `@yaks/platform/report-audience` before intake. They count
-automated reports, including marked checks, by class in Workers Logs
-(`Automated page reports`) without creating app or platform bugs. The platform
-admits other captured failures into the tracker; the box hands them to the
-host's reporter, which spools them like any other.
-
-[@yaks/tools](../tools/README.md) declares `exception{type, value}` for what was
-thrown in an answer or transcript entry. Tracker extends it with `stack`,
-`frames` and `mechanism` on an error occurrence. Catch boundaries report the
-original failure separately; recording a failed call's history never creates
-another occurrence.
-
-Bundle content hashes are omitted from fault keys and the bug's fallback spot,
-including nested esbuild bundle names. Captured stacks keep their original
-bytes. `./merge` consolidates older hash-split groups, preserving historical
-counts and occurrences. Duplicate identities carry `merged{into}`; bug reads and
-marks follow them to the survivor, so issued links keep working.
-
-Groups made solely from imported historical occurrences inherit a lifecycle mark
-only when every occurrence carries it, keeping the latest historical stamp.
-Importing an unmarked occurrence clears an inherited mark. Existing reporter
-groups and later actions on a group retain their own lifecycle; historical
-imports count without causing a release regression.
 
 ## Box delivery
 
@@ -500,38 +777,6 @@ successful delivery's expiry. The
 platform-wide authority and durable metadata; no package creates a Worker or
 decides which space owns a capture.
 
-## Bug views
-
-`@yaks/tracker/views` contributes bug and occurrence readings through the host's
-shared renderer and inspector contracts. Open bugs are ranked by historical
-hits, not retained sample size. A bug's row gives its headline, hits, where it
-was thrown, and when it was last and first seen.
-
-A bug page shows when it happened, as a histogram of the retained occurrences
-from the first to now; where it ran, as the few values most occurrences share
-for each commit, tag and context reference, the rest on a press, and the commit
-it was first seen in; the newest occurrence's stack with the app's own frames
-marked; and the retained occurrences, newest first, each by its moment, commit
-and tags. An occurrence's page shows where it was thrown, its context, its stack
-and the breadcrumbs before it.
-
-An occurrence links traces with the same recorded request identity. Without that
-identity, it asks for traces of the same store/process, scoped by app and space,
-within five minutes of the occurrence; that context is labeled as nearby rather
-than causal. Traces are drawn by the host registry: their trees, metrics,
-flamegraphs and comparisons belong to
-[`@yaks/timing/views`](../timing/README.md#trace-views), not this package.
-
-For a box browser, configure this package and `@yaks/timing` beside the browser
-application and use this home query:
-
-```text
-.bug.status=open * .order=-bug.hits
-```
-
-The trace list is at `/?.trace`. Missing affected context or missing traces are
-stated; they are not inferred from a stack's text.
-
 ## Reading remote bugs and traces on the box
 
 The `./routes` facet owns read-through access to the independent
@@ -559,6 +804,22 @@ Preserve the plugin's other options. The CLI resolves the secret from its vault
 each time it is read; never put its value in a config. The secret must match the
 Worker's `TRACKER_SECRET`. `./ticket` signs the ticket shared by the box and
 Worker authorization.
+
+`sign(access, secret)` from `@yaks/tracker/ticket` makes that ticket, and
+`opened(ticket, secret)` reads it back, or `null` under another secret. The
+reader checks `exp`.
+
+```ts
+import { opened, sign } from '@yaks/tracker/ticket'
+import { equal } from '@yaks/testing'
+
+let ticket = await sign(
+  { scope: 'platform', person: 'ada', exp: 2_000_000_000 },
+  'shared',
+)
+equal((await opened(ticket, 'shared'))?.scope, 'platform')
+equal(await opened(ticket, 'other'), null)
+```
 
 With `@yaks/timing` composed, open `/?.trace`, choose `yaks.app`, and read
 `platform` or supply a space's global eid in **Tracker scope**. The independent
@@ -650,7 +911,7 @@ Turns that were not slow have no occurrence to name them. Read them with
 `--session <session eid>` or `--phase context` (or both) in place of a turn: the
 newest parts of every matching turn come first.
 
-### File spool recovery
+## File spool recovery
 
 A **record** is the immutable bundle array in a complete newline-terminated
 JSONL segment. An incomplete segment remains untouched and does not block later
@@ -679,3 +940,10 @@ For a bounded recovery check, copy at most the selected complete segments into
 an isolated spool and use a scratch graph and transport. Do not rename, delete,
 or manually replay the live backlog to infer unattended health. Prove the live
 path with a fresh reporter occurrence and read back its remote bug receipt.
+
+## Limits
+
+This package opens no database and creates no Worker: the host supplies the
+graph, the spool and the tracker Worker. It resolves no bug on its own and
+writes no letter about one bug. Traces are [@yaks/timing](../timing)'s, and
+fixing bugs as they open is [@yaks/heal](../heal)'s.
