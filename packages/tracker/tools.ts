@@ -45,6 +45,30 @@ type Store = Pick<Graph, 'vocab' | 'get' | 'read' | 'address'> & {
   mark?: (bundles: Partial<Bundle>[]) => Promise<void>
 }
 
+/** A page of Operator turn parts: one turn's in order, anything wider the
+ * newest first. It asks for the time it sorts by, so a page past the cursor
+ * starts at the cursor's time in the index: asked for no component, each page
+ * read every entity the tracker holds (bug 7511b322). */
+export let turnParts = (
+  { turn, session, phase, cursor }: {
+    turn?: string
+    session?: string
+    phase?: string
+    cursor?: string
+  },
+  n: number,
+): Query =>
+  and(
+    present('turn_part.at'),
+    ...turn ? [eq('turn_part.turn', turn)] : [],
+    ...session ? [eq('turn_part.session', session)] : [],
+    ...phase ? [eq('turn_part.phase', phase)] : [],
+    fields('turn_part'),
+    order(turn ? 'turn_part.at' : '-turn_part.at'),
+    ...cursor ? [past(cursor)] : [],
+    limit(n),
+  )
+
 /** The box tracker's graph at `url`, read through its `/query` and marked
  * through its `/apply`, in this graph's vocabulary, as the run `via` names in
  * `x-via`, which that graph's door signs its marks with (@yaks/api `asking`).
@@ -364,16 +388,7 @@ export let runs = (
       if (!Number.isSafeInteger(n) || n < 1 || n > 100) {
         throw new CallError('limit', 'limit must be 1..100')
       }
-      // One turn reads in order; anything wider reads the newest first.
-      let q = stringify(and(
-        ...turn ? [eq('turn_part.turn', turn)] : [],
-        ...session ? [eq('turn_part.session', session)] : [],
-        ...phase ? [eq('turn_part.phase', phase)] : [],
-        fields('turn_part'),
-        order(turn ? 'turn_part.at' : '-turn_part.at'),
-        ...cursor ? [past(cursor)] : [],
-        limit(n + 1),
-      ))
+      let q = stringify(turnParts({ turn, session, phase, cursor }, n + 1))
       let found: Bundle[]
       try {
         let res = await request(
