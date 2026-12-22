@@ -332,7 +332,8 @@ app_files:
     to select an older version. Omit path, sha and at to undo the last write.
     A restore is itself a write;
     discard: closes an open draft and requires its draft id when several
-    drafts are open.
+    drafts are open;
+    describe: requires message, the open draft's title and explanation.
     Pass draft with an open draft id to pick a specific draft. Without one,
     the tool uses this conversation's only current draft or the app's only
     current draft. After the first release, read and history prefer this

@@ -513,6 +513,7 @@ test('the tool teaches every op it answers', () => {
     'history',
     'restore',
     'discard',
+    'describe',
   ])
   for (let arg of ['find', 'replace', 'url', 'sha', 'at', 'draft']) {
     assertEquals(typeof input.properties[arg], 'object', `${arg} is described`)
