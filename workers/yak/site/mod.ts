@@ -7,8 +7,8 @@
 // pre-commit hook stages them with the change that drew them, and
 // the box's deploy catch-up releases them once main's head is live
 // (packages/admin service.ts `RELEASED`). The deploy's build (../assets.ts)
-// writes every page into public/ too, with the style guide, which is no page
-// of the app's: the Worker's own file answers a page until the app does,
+// writes every page into public/ too: the Worker's own file answers a page
+// until the app does,
 // whenever it can't, and while the app's is another drawing (site.ts
 // `sitePage`, drawing.ts). Those are made, not kept, as `_ui.css` is:
 // public/*.html is gitignored.
@@ -53,11 +53,6 @@ export let PAGES: Record<string, FunctionComponent> = {
   'style-guide.html': StyleGuide,
 }
 
-// The page only the Worker serves: the kit's showcase, at /style-guide, which
-// is no page of the home app's.
-let OWN = ['style-guide.html']
-let APP = Object.keys(PAGES).filter((name) => !OWN.includes(name))
-
 /** Where the home app's files are kept. */
 export let HOME = new URL('../../../apps/home/', import.meta.url)
 
@@ -80,4 +75,6 @@ let based = (html: string) =>
 /** The home app's pages, each by its file's name. Its copy.json is the
  * source of their words, and never drawn here. */
 export let drawn = () =>
-  Object.fromEntries(APP.map((name) => [name, based(page(name))]))
+  Object.fromEntries(
+    Object.keys(PAGES).map((name) => [name, based(page(name))]),
+  )

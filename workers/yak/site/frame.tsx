@@ -11,6 +11,7 @@
 // `sheeted`). The mark in both is the seated yak,
 // idling (mascot.ts `Idle`, idle.js); the home page's hero is its own.
 import type { ReactNode } from 'react'
+import { type CopyJSON, copyJSON } from '@yaks/platform/page-copy'
 import { SiteHeader } from '@yaks/platform/site-header'
 import { Address } from '@yaks/ui'
 import { url } from '@yaks/platform/host'
@@ -20,7 +21,7 @@ import {
 } from '@yaks/platform/woven'
 import { Idle } from '@yaks/platform/mascot'
 import { fields } from '../link-preview.ts'
-import { attr, said, text } from './copy.ts'
+import { attr, COPY, said, text } from './copy.ts'
 
 let SITE = url({})
 
@@ -202,11 +203,10 @@ export let Page = (
 )
 
 /** Structured data, as a script an engine reads. */
-export let Data = ({ of }: { of: unknown }) => (
+export let Data = ({ of }: { of: CopyJSON }) => (
   <script
     type='application/ld+json'
-    dangerouslySetInnerHTML={{
-      __html: JSON.stringify(of, null, 2).replaceAll('</', '<\\/'),
-    }}
+    data-yak-copy-json={JSON.stringify(of)}
+    dangerouslySetInnerHTML={{ __html: copyJSON(COPY, of) }}
   />
 )

@@ -1032,7 +1032,7 @@ test('llms.txt links every page and every guide page', () => {
 // deno-lint-ignore no-explicit-any
 let ld = (html: string): any[] =>
   [...html.matchAll(
-    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,
+    /<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
   )]
     .map((m) => JSON.parse(m[1]))
 

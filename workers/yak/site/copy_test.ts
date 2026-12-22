@@ -2,8 +2,8 @@
 // filled from a release of it (page-copy.ts): the two agree, so a snippet
 // changed on the page is what a visitor reads.
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
-import { parse, set } from '@yaks/copy'
+import { assertEquals, assertStringIncludes } from '@std/assert'
+import { parse, read, set } from '@yaks/copy'
 import { parseHTML } from 'linkedom'
 import '../binding-probe.ts'
 import { type Copy, filled } from '../page-copy.ts'
@@ -55,5 +55,49 @@ test('one edit to the Pro credit reaches both home pages and pricing', async () 
     let { document } = parseHTML(await served(name, copy))
     let card = document.querySelector('.Plan-pro')!
     assertEquals(card.querySelector('.Plan_List li')?.textContent, credit, name)
+  }
+})
+
+let dataOf = (html: string) =>
+  JSON.parse(
+    parseHTML(html).document.querySelector(
+      'script[type="application/ld+json"]',
+    )!.textContent!,
+  )
+
+test('the FAQ fills its questions, answers and slots from the release', async () => {
+  let copy = parse(set(committed, {
+    'help.ask.title': 'What can I ask?',
+    'help.ask.lead': 'Try asking: %{said}',
+    'help.ask.says.app': 'A "list" for me & my friends',
+  }))
+  let before = dataOf(page('help.html'))
+  let after = dataOf(await served('help.html', copy))
+  let at = before.mainEntity.findIndex((q: { name: string }) =>
+    q.name == read(COPY, 'help.ask.title')
+  )
+  assertEquals(after.mainEntity[at].name, 'What can I ask?')
+  assertEquals(
+    after.mainEntity[at].acceptedAnswer.text,
+    'Try asking: “A "list" for me & my friends”',
+  )
+  before.mainEntity[at] = after.mainEntity[at]
+  assertEquals(after, before)
+})
+
+test('released copy changes an offer description without changing its price or schema', async () => {
+  let credit = 'A building credit with "quotes", & a <tag>.'
+  let copy = parse(set(committed, { 'home.cost.pro.credit': credit }))
+  for (let name of ['index.html', 'build.html']) {
+    let original = dataOf(page(name))
+    let updated = dataOf(await served(name, copy))
+    let at = updated['@graph'].findIndex((item: { '@type': string }) =>
+      item['@type'] == 'SoftwareApplication'
+    )
+    let before = original['@graph'][at].offers.at(-1)
+    let after = updated['@graph'][at].offers.at(-1)
+    assertStringIncludes(after.description, credit)
+    before.description = after.description
+    assertEquals(updated, original, name)
   }
 })

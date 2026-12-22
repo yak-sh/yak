@@ -13,7 +13,7 @@ import {
 } from '@yaks/platform/home'
 import { START } from '../newcomer.ts'
 import { Data, Page, SiteYak, Yours } from './frame.tsx'
-import { attr, COPY, said, type Slots, text, voiced } from './copy.ts'
+import { attr, COPY, field, type Slots, text, voiced } from './copy.ts'
 import { Sky, Walk } from '@yaks/platform/home/sky'
 import { buildingCredit, planFacts } from '@yaks/platform/plan-details'
 import {
@@ -36,15 +36,18 @@ let offer = (plan: Tier) => ({
   'priceCurrency': CURRENCY,
   'url': 'https://yaks.app/pricing',
   'availability': 'https://schema.org/InStock',
-  'description': `${
-    said(`home.data.${plan}.offer`, {
-      ...planFacts(plan),
-      support: PLAN_SUPPORT[plan] ?? '',
-      ...(plan == 'free' ? {} : { year: planPrice(plan, 'year') }),
-    })
-  } ${said(`home.cost.${plan}.credit`, { credit: buildingCredit(plan) })} ${
-    planFacts(plan).ai
-  }.`,
+  'description': {
+    $join: [
+      field(`home.data.${plan}.offer`, {
+        ...planFacts(plan),
+        support: PLAN_SUPPORT[plan] ?? '',
+        ...(plan == 'free' ? {} : { year: planPrice(plan, 'year') }),
+      }),
+      ' ',
+      field(`home.cost.${plan}.credit`, { credit: buildingCredit(plan) }),
+      ` ${planFacts(plan).ai}.`,
+    ],
+  },
   ...(plan == 'free' ? {} : {
     'priceSpecification': {
       '@type': 'UnitPriceSpecification',
@@ -67,8 +70,8 @@ export let data = () => ({
       '@id': 'https://yaks.app/#website',
       'url': 'https://yaks.app/',
       'name': 'yaks.app',
-      'alternateName': said('home.data.alternate'),
-      'description': said('home.data.site'),
+      'alternateName': field('home.data.alternate'),
+      'description': field('home.data.site'),
       'inLanguage': 'en-US',
       'publisher': {
         '@id': 'https://yaks.app/#organization',
@@ -77,7 +80,7 @@ export let data = () => ({
     {
       '@type': 'Organization',
       '@id': 'https://yaks.app/#organization',
-      'name': said('home.data.organization'),
+      'name': field('home.data.organization'),
       'url': 'https://yaks.app/',
       'logo': 'https://yaks.app/icon-512.png',
       'email': 'hello@yaks.app',
@@ -89,10 +92,10 @@ export let data = () => ({
       'url': 'https://yaks.app/',
       'applicationCategory': 'DeveloperApplication',
       'operatingSystem': 'Web browser',
-      'description': said('home.data.app'),
+      'description': field('home.data.app'),
       'featureList': keys(COPY)
         .filter((key) => key.startsWith('home.data.features.'))
-        .map((key) => said(key)),
+        .map((key) => field(key)),
       'publisher': {
         '@id': 'https://yaks.app/#organization',
       },

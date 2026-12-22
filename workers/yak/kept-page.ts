@@ -265,6 +265,7 @@ export let STATICS = [
   '/privacy',
   '/cookies',
   '/acceptable-use',
+  '/style-guide',
   '/manifest.webmanifest',
 ]
 let GUIDE = /^\/docs(?:\/[\w-]+)?$/

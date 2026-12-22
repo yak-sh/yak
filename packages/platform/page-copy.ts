@@ -16,6 +16,8 @@
 // list's snippets: its children are the items, the first n of them each
 // showing its snippet as text and the rest removed, and an item the markup
 // lacks is drawn after the last as its first item is, its tag and attributes.
+import { decodeHTMLAttribute } from 'entities'
+import { type CopyJSON, copyJSON } from './copy-json.ts'
 import {
   chooseLanguage,
   COPY,
@@ -37,8 +39,8 @@ import {
   slots,
 } from '@yaks/copy'
 
-export { COPY }
-export type { Copy }
+export { COPY, copyJSON }
+export type { Copy, CopyJSON }
 
 // The runtime's streaming HTML rewriter, the slice this file asks for, so
 // `deno check` reads the Worker without @cloudflare/workers-types (env.ts).
@@ -284,6 +286,20 @@ export let filled = (
   let frames: Frame[] = []
   let lists: List[] = []
   return new HTMLRewriter()
+    .on('script[type="application/ld+json"][data-yak-copy-json]', {
+      element: (el) => {
+        let json: string
+        try {
+          let template = JSON.parse(
+            decodeHTMLAttribute(el.getAttribute('data-yak-copy-json')!),
+          ) as CopyJSON
+          json = copyJSON(copy, template)
+        } catch {
+          return // A malformed template leaves the script as authored.
+        }
+        el.setInnerContent(json, { html: true })
+      },
+    })
     .on('*', {
       element: (el) => {
         let outer = frames.at(-1)
@@ -332,6 +348,19 @@ export let filled = (
         let words = source && ['script', 'style'].includes(el.tagName)
           ? source
           : copy
+        if (el.tagName == 'iframe') {
+          let key = el.getAttribute('data-yak-copy-frame')
+          let doc = el.getAttribute('srcdoc')
+          let value = key == null ? undefined : read(words, key)
+          if (doc != null && value != null) {
+            // Only the marked text in an authored document can change.
+            let next = decodeHTMLAttribute(doc).replace(
+              /<!--copy-->[\s\S]*?<!--\/copy-->/,
+              () => `<!--copy-->${escaped(said(value))}<!--/copy-->`,
+            )
+            el.setAttribute('srcdoc', escapeAttr(next))
+          }
+        }
         for (let [name, key] of Object.entries(m.attrs)) {
           let from = source && !textAttribute(el, name) ? source : words
           let value = read(from, key)

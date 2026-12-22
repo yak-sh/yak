@@ -4,6 +4,7 @@
 // filled again from the copy as released (page-copy.ts), so a word changed on
 // the page needs no commit and no deploy.
 import { type Copy, fill, items, names, parse, read } from '@yaks/copy'
+import type { CopyJSON } from '@yaks/platform/page-copy'
 import { cloneElement, type ReactElement } from 'react'
 import file from '../../../apps/home/copy.json' with { type: 'json' }
 
@@ -21,6 +22,13 @@ let snippet = (key: string) => {
  * data, each slot the words given for it. */
 export let said = (key: string, slots: Record<string, string> = {}): string =>
   fill(snippet(key), slots).join('')
+
+/** A JSON-LD text field that reads its copy again when served. */
+export let field = (key: string, slots: Record<string, CopyJSON> = {}) => ({
+  $copy: key,
+  fallback: snippet(key),
+  slots,
+})
 
 /** The element filling each slot of a snippet, by the slot's name. */
 export type Slots = Record<string, ReactElement>

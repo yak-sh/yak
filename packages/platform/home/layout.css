@@ -277,6 +277,23 @@
     background: var(--preview);
   }
 
+  .Window_FrameCopy {
+    display: none;
+  }
+
+  [data-yak-editing] .Window_Frame[data-yak-copy-frame] {
+    display: none;
+  }
+
+  [data-yak-editing] .Window_FrameCopy {
+    display: grid;
+    place-items: center;
+    min-height: 26rem;
+    padding: 2rem;
+    background: var(--preview);
+    text-align: center;
+  }
+
   /* A page of plain prose — help, and the legal pages: the same column and
      voice, nothing boxed. Each paragraph, heading and list names its prose
      part; a list drawn as another component keeps that component. They are read

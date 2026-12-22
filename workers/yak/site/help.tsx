@@ -5,7 +5,8 @@
 import type { ReactNode } from 'react'
 import { Chip, Chips } from '@yaks/ui'
 import { Data, Page, Yours } from './frame.tsx'
-import { said, type Slots, text } from './copy.ts'
+import type { CopyJSON } from '@yaks/platform/page-copy'
+import { field, type Slots, text } from './copy.ts'
 
 // Where support mail goes: an address, not words.
 let MAIL = 'hello@yaks.app'
@@ -53,13 +54,13 @@ let option = (name: string) => (
 // The answer to each section's question, as a browser reads the page: its
 // lead, each slot the words shown in it, a quote in its marks, and the
 // options the lead of `who` opens.
-let lead = (id: string, slots: Record<string, string> = {}) =>
-  said(`help.${id}.lead`, slots)
-let quoted = (key: string) => `“${said(key)}”`
+let lead = (id: string, slots: Record<string, CopyJSON> = {}) =>
+  field(`help.${id}.lead`, slots)
+let quoted = (key: string) => ({ $join: ['“', field(key), '”'] })
 
-let ANSWERS: Record<string, string[]> = {
+let ANSWERS: Record<string, CopyJSON[]> = {
   make: [lead('make')],
-  start: [lead('start', { 'sign-in': said('help.start.sign-in') })],
+  start: [lead('start', { 'sign-in': field('help.start.sign-in') })],
   ask: [lead('ask', { said: quoted('help.ask.says.app') })],
   where: [
     lead('where', {
@@ -70,8 +71,8 @@ let ANSWERS: Record<string, string[]> = {
   who: [
     lead('who'),
     ...OPTIONS.map((name) =>
-      said(`help.who.${name}.detail`, {
-        option: said(`help.who.${name}.option`),
+      field(`help.who.${name}.detail`, {
+        option: field(`help.who.${name}.option`),
       })
     ),
   ],
@@ -81,8 +82,8 @@ let ANSWERS: Record<string, string[]> = {
   people: [lead('people', { email: MAIL })],
   under: [
     lead('under', {
-      docs: said('help.under.docs'),
-      technical: said('help.under.technical'),
+      docs: field('help.under.docs'),
+      technical: field('help.under.technical'),
     }),
   ],
 }
@@ -94,8 +95,11 @@ let data = {
   'url': 'https://yaks.app/help',
   'mainEntity': Object.entries(ANSWERS).map(([id, answer]) => ({
     '@type': 'Question',
-    'name': said(`help.${id}.title`),
-    'acceptedAnswer': { '@type': 'Answer', 'text': answer.join(' ') },
+    'name': field(`help.${id}.title`),
+    'acceptedAnswer': {
+      '@type': 'Answer',
+      'text': { $join: answer.flatMap((part, i) => i ? [' ', part] : [part]) },
+    },
   })),
 }
 

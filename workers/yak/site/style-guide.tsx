@@ -5,6 +5,7 @@ import { worn } from '../sheet-assets.ts'
 import { UI_GUIDE } from '../kept-page.ts'
 import { attr, said, type Slots, text } from './copy.ts'
 import { Page, Yours } from './frame.tsx'
+import { esc } from '../html.ts'
 
 // What a person copies or types, in the line.
 let Code = (
@@ -20,15 +21,33 @@ let PARTS = Object.values(worn.kits).flatMap((parts) => Object.keys(parts))
 // The props of an element showing this page's snippet at `key`.
 let say = (key: string, slots?: Slots) => text(`style-guide.${key}`, slots)
 
-// What an app's preview shows, inside its window.
+let PREVIEW_KEY = 'style-guide.components.window.preview'
+
+// The sentence is also editable in the parent document. Visitors see it in
+// the frame, whose document is filled on the server before any script runs.
 let PREVIEW =
-  `<!doctype html><html lang='en'><meta name='color-scheme' content='dark'><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#33493c;color:#f1e6d8;font:600 1rem/1.5 system-ui,sans-serif}p{padding:2rem;text-align:center}</style><body><p>${
-    said('style-guide.components.window.preview')
-  }</p></body></html>`
+  `<!doctype html><html lang='en'><meta name='color-scheme' content='dark'><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#33493c;color:#f1e6d8;font:600 1rem/1.5 system-ui,sans-serif}p{padding:2rem;text-align:center}</style><body><p><!--copy-->${
+    esc(said(PREVIEW_KEY))
+  }<!--/copy--></p></body></html>`
 
 // The theme picker, and each token's value as the page is painted.
 let PICK = `
     let root = document.documentElement
+    let frame = document.querySelector('.Window_Frame[data-yak-copy-frame]')
+    let sentence = document.querySelector('.Window_FrameCopy')
+    if (frame && sentence) {
+      let show = () => {
+        let copy = frame.contentDocument?.querySelector('p')
+        if (copy && copy.textContent !== sentence.textContent) {
+          copy.textContent = sentence.textContent
+        }
+      }
+      frame.addEventListener('load', show)
+      new MutationObserver(show).observe(sentence, {
+        childList: true, characterData: true, subtree: true,
+      })
+    }
+
     let theme = document.querySelector('#theme')
     let system = matchMedia('(prefers-color-scheme: dark)')
 
@@ -478,8 +497,11 @@ export let StyleGuide = () => (
             <iframe
               className='Window_Frame'
               {...attr('title', 'style-guide.components.window.title')}
+              data-yak-copy-frame={PREVIEW_KEY}
+              sandbox='allow-same-origin'
               srcDoc={PREVIEW}
             />
+            <p className='Window_FrameCopy' {...text(PREVIEW_KEY)} />
           </div>
         </div>
       </Card>
