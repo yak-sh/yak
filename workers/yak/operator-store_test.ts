@@ -1,5 +1,6 @@
 // The Operator's store: its drain works a slice an alarm and keeps its
 // vocabulary's cache expiry without aging out records, and a wake fits its file once a schema.
+import { among, col, eq, select, table, val } from '@yaks/sql'
 import { whole } from '@yaks/query'
 import { identityEid } from '@yaks/graph'
 import { assertEquals } from '@std/assert'
@@ -7,7 +8,7 @@ import { test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import { drain, FITTED, operatorStore } from './operator-store.ts'
 import { type OperatorStore } from '@yaks/platform/operator-store'
-import { durable } from '../../packages/durable-object/testing.ts'
+import { asked, durable } from '../../packages/durable-object/testing.ts'
 import { driver } from '@yaks/durable-object/sql'
 import { meta } from '@yaks/sqlite'
 import { operatorMemory } from './operator-testing.ts'
@@ -123,16 +124,27 @@ test('a file fitted with no index over its entries makes and fills one on its ne
   let file = durable()
   let { g } = await operatorStore(file)
   await g.apply(said('the wyrmling hatched'), { trusted: true })
-  for (
-    let [type, name] of file.sql.exec(
-      `select type, name from sqlite_schema where name like 'entry\\_%' escape '\\' and type in ('trigger', 'view', 'table') and name not in ('entry')`,
-    ).toArray().map((r) => [r.type, r.name])
-  ) {
-    if (!String(name).startsWith('entry_fts_')) {
-      file.sql.exec(`drop ${type} if exists "${name}"`)
+  let held = asked(
+    file,
+    select({
+      cols: [col('type'), col('name')],
+      from: table('sqlite_schema'),
+      where: among(col('type'), [val('trigger'), val('view'), val('table')]),
+    }),
+  )
+  for (let { type, name } of held) {
+    let n = String(name)
+    if (n.startsWith('entry_') && !n.startsWith('entry_fts_')) {
+      let kind = type as 'trigger' | 'view' | 'table'
+      asked(file, { t: 'drop', kind, name: n, ifExists: true })
     }
   }
-  file.sql.exec(`update server_meta set v = 'before' where k = '${FITTED}'`)
+  asked(file, {
+    t: 'update',
+    table: 'server_meta',
+    set: { v: val('before') },
+    where: eq(col('k'), val(FITTED)),
+  })
   assertEquals(await found((await operatorStore(file)).g, 'wyrmling'), [
     'the wyrmling hatched',
   ])

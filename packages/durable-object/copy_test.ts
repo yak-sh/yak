@@ -1,5 +1,16 @@
 import { equal, test } from '@yaks/testing'
-import { col, eq, op, select, table, val } from '@yaks/sql'
+import {
+  col,
+  type CreateTable,
+  eq,
+  gt,
+  lit,
+  op,
+  render,
+  select,
+  table,
+  val,
+} from '@yaks/sql'
 import {
   align,
   arrived,
@@ -23,12 +34,13 @@ import { assertThrows } from '@std/assert'
 
 let native = open(':memory:')
 let managed = driver(durable())
-let note = {
+let noted: CreateTable = {
+  t: 'create table',
   name: 'note',
-  sql: 'create table note (body check(body > 0))',
-  cols: ['body'],
+  cols: [{ name: 'body', check: gt(col('body'), lit(0)) }],
 }
-for (let d of [native, managed]) d.query({ t: 'catalogued', sql: note.sql })
+let note = { name: 'note', sql: render(noted).sql, cols: ['body'] }
+for (let d of [native, managed]) d.query(noted)
 
 for (let [name, d] of [['native', native], ['durable', managed]] as const) {
   test(`a copied page rolls back every row on failure with ${name} storage`, () => {
@@ -41,24 +53,61 @@ for (let [name, d] of [['native', native], ['durable', managed]] as const) {
   })
 }
 
-let ddl = (d: ReturnType<typeof driver>, sql: string) =>
-  d.query({ t: 'catalogued', sql })
-
 let source = () => {
   let d = driver(durable())
-  ddl(d, 'create table parent (id integer primary key autoincrement, v)')
-  ddl(d, 'create table child (of integer references parent(id), blob)')
-  ddl(d, 'create table text_src (entity integer primary key, title text)')
-  ddl(d, 'create view text_view as select entity, title from text_src')
-  ddl(
-    d,
-    "create virtual table text_fts using fts5(title, content='text_view', content_rowid='entity')",
-  )
-  ddl(d, 'create index child_of on child(of)')
-  ddl(
-    d,
-    'create trigger parent_counted after insert on parent begin insert into child values (new.id, null); end',
-  )
+  d.query({
+    t: 'create table',
+    name: 'parent',
+    cols: [
+      { name: 'id', type: 'integer', pk: true, autoincrement: true },
+      { name: 'v' },
+    ],
+  })
+  d.query({
+    t: 'create table',
+    name: 'child',
+    cols: [
+      { name: 'of', type: 'integer', ref: { table: 'parent', cols: ['id'] } },
+      { name: 'blob' },
+    ],
+  })
+  d.query({
+    t: 'create table',
+    name: 'text_src',
+    cols: [
+      { name: 'entity', type: 'integer', pk: true },
+      { name: 'title', type: 'text' },
+    ],
+  })
+  d.query({
+    t: 'create view',
+    name: 'text_view',
+    q: select({ cols: [col('entity'), col('title')], from: table('text_src') }),
+  })
+  d.query({
+    t: 'create virtual table',
+    name: 'text_fts',
+    using: 'fts5',
+    args: ['title', ['content', 'text_view'], ['content_rowid', 'entity']],
+  })
+  d.query({
+    t: 'create index',
+    name: 'child_of',
+    on: 'child',
+    cols: [col('of')],
+  })
+  d.query({
+    t: 'create trigger',
+    name: 'parent_counted',
+    timing: 'after',
+    event: 'insert',
+    on: 'parent',
+    body: [{
+      t: 'insert',
+      into: 'child',
+      rows: [[col('id', 'new'), lit(null)]],
+    }],
+  })
   // A counter past the rows that remain.
   d.query({
     t: 'insert',
@@ -175,9 +224,22 @@ test('a second look sends only what changed, deletions included', () => {
 test('a prepared copy catches up when tables and indexes change while the source serves', () => {
   let from = source()
   let { to } = copyOf(from)
-  ddl(from, 'alter table child add column label text')
-  ddl(from, 'create table late (v text)')
-  ddl(from, 'create index late_v on late(v)')
+  from.query({
+    t: 'alter table',
+    table: 'child',
+    add: { name: 'label', type: 'text' },
+  })
+  from.query({
+    t: 'create table',
+    name: 'late',
+    cols: [{ name: 'v', type: 'text' }],
+  })
+  from.query({
+    t: 'create index',
+    name: 'late_v',
+    on: 'late',
+    cols: [col('v')],
+  })
   from.query({ t: 'insert', into: 'late', cols: ['v'], rows: [[val('new')]] })
   let p = plan(from)
   let ranges = chunks(from, p)
@@ -207,7 +269,7 @@ test('a page draws from its store only the rows that fit its bytes', () => {
     return cursor
   }
   let d = driver(storage)
-  ddl(d, 'create table big (body)')
+  d.query({ t: 'create table', name: 'big', cols: [{ name: 'body' }] })
   d.query({
     t: 'insert',
     into: 'big',

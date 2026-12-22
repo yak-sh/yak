@@ -3,6 +3,8 @@
 // two spaces that may not be deleted at all — then what the act takes with it
 // outside the graph over SQLite and Builder fixtures (T-34371). The whole act,
 // through the kernel, is erase_kernel_test.ts's.
+import { asked } from '../../packages/durable-object/testing.ts'
+import { col, select, table } from '@yaks/sql'
 import { cleanup, test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parse } from 'smol-toml'
@@ -546,10 +548,9 @@ test('a deleted space takes its conversation and its workbench', async () => {
   // What the Operator's store holds, as entities.
   let kept = () =>
     stores.flatMap((st) =>
-      [...st.sql.exec('select name from sqlite_master')].some((r) =>
-          r.name == 'entity'
-        )
-        ? [...st.sql.exec('select eid from entity')]
+      asked(st, select({ cols: [col('name')], from: table('sqlite_master') }))
+          .some((r) => r.name == 'entity')
+        ? asked(st, select({ cols: [col('eid')], from: table('entity') }))
         : []
     ).length
   assert(kept(), 'the Operator kept nothing')

@@ -12,6 +12,7 @@
 // upgrade — `WebSocketPair` and a 101 `Response` are the runtime's, not the
 // web's — so a socket is driven the way the runtime drives a hibernated one,
 // through `webSocketMessage`.
+import { asked as ran } from '../../packages/durable-object/testing.ts'
 import { whole } from '@yaks/query'
 import { clock, equal, ok, test, until } from '@yaks/testing'
 import {
@@ -43,7 +44,7 @@ import { socketDirectory } from './socket-fixture.ts'
 import { appConfig } from '@yaks/platform/config'
 import { load } from './load.ts'
 import { named as spoken, type Names } from '@yaks/platform/listing'
-import { col, isNull, lit, select, table, tally } from '@yaks/sql'
+import { as, col, fn, isNull, lit, select, table, tally } from '@yaks/sql'
 import { ddl as journalDdl } from '@yaks/journal'
 import {
   db,
@@ -1756,7 +1757,7 @@ test('a woken object rewrites nothing it already holds', async () => {
   let { ctx, store } = await recipe()
   await get(store, '/query?q=.model', owner)
   let changes = () =>
-    ctx.storage.sql.exec('select total_changes() as n').toArray()[0].n
+    ran(ctx.storage, select({ cols: [as(fn('total_changes'), 'n')] }))[0].n
   let before = changes()
   let woken = new Store(ctx)
   await get(woken, '/query?q=.model', owner)

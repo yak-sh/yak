@@ -1,8 +1,20 @@
 import { equal, ok, test } from '@yaks/testing'
-import { insert } from '@yaks/sql'
+import {
+  as,
+  col,
+  count,
+  eq,
+  insert,
+  isNull,
+  op,
+  or,
+  select,
+  table,
+  val,
+} from '@yaks/sql'
 import { labelStored } from '@yaks/vocab'
 import { bounded, storage } from '@yaks/durable-object'
-import { durable } from '../../packages/durable-object/testing.ts'
+import { asked, durable } from '../../packages/durable-object/testing.ts'
 import { options, platform, vocab } from './core.ts'
 import { type State, Tracker } from './object.ts'
 
@@ -30,8 +42,12 @@ for (let from = 1; from <= 1024; from += 256) {
     ),
   )
 }
-file.sql.exec('drop index entity_archetype')
-file.sql.exec("delete from server_meta where k='schema'")
+asked(file, { t: 'drop', kind: 'index', name: 'entity_archetype' })
+asked(file, {
+  t: 'delete',
+  from: 'server_meta',
+  where: eq(col('k'), val('schema')),
+})
 let now = Date.parse('2026-11-12T00:00:00Z')
 let state: State = {
   id: { name: platform },
@@ -44,8 +60,14 @@ let object = make()
 await object.boot()
 let missing = () =>
   Number(
-    file.sql.exec('select count(*) as n from entity where archetype is null')
-      .toArray()[0].n,
+    asked(
+      file,
+      select({
+        cols: [as(count(), 'n')],
+        from: table('entity'),
+        where: isNull(col('archetype')),
+      }),
+    )[0].n,
   )
 let before = missing(), first = await file.getAlarm()
 
@@ -77,15 +99,28 @@ test('tracker alarms wait for a write window, resume after eviction and finish t
   }
   equal(missing(), 0)
   equal(
-    file.sql.exec(
-      "select name from sqlite_schema where name='entity_archetype'",
-    ).toArray().length,
+    asked(
+      file,
+      select({
+        cols: [col('name')],
+        from: table('sqlite_schema'),
+        where: eq(col('name'), val('entity_archetype')),
+      }),
+    ).length,
     1,
   )
   equal(
-    file.sql.exec(
-      "select v from server_meta where k='archetype:pending' or k like 'owed:index:%'",
-    ).toArray(),
+    asked(
+      file,
+      select({
+        cols: [col('v')],
+        from: table('server_meta'),
+        where: or(
+          eq(col('k'), val('archetype:pending')),
+          op('like', col('k'), val('owed:index:%')),
+        ),
+      }),
+    ),
     [],
   )
   equal((await object.tracker!.graph.read('.doc.title=legacy-1024'))[0].doc, {

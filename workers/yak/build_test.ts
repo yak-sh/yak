@@ -2,6 +2,8 @@
 // A space's Operator's object (build.ts), on the stand-in: its doors, its
 // wake and its wipe, and the old builder door that forwards a line into the
 // person's conversation.
+import { asked } from '../../packages/durable-object/testing.ts'
+import { col, select, table } from '@yaks/sql'
 import {
   assert,
   assertEquals,
@@ -134,6 +136,8 @@ let seeded = async (
 // A page drawn before the New app screen asked the Operator posts its line
 // to the space's old builder door (M-37853): it is said in Ada's
 // conversation as a request for a new app, and she is sent there.
+let tabled = select({ cols: [col('name')], from: table('sqlite_master') })
+
 test('a line posted to the old builder door goes to the Operator as a new app', async () => {
   let o = await seeded()
   o.bound()
@@ -363,7 +367,7 @@ test('an alarm delivered after a space is erased does not open the Builder store
   assertEquals(await armed({ ctx }), false)
   assertEquals(ctx.pending.size, 0)
   assertEquals(
-    [...storage.sql.exec('select name from sqlite_master')]
+    asked(storage, tabled)
       .some((row) => row.name == 'entity'),
     false,
   )
@@ -442,7 +446,7 @@ test('a wiped Builder drops its alarm and restarts, and the next incarnation fin
     [await armed(o), o.ctx.pitr.aborts, failed],
     [false, 1, [true]],
   )
-  let tables = [...o.ctx.storage.sql.exec('select name from sqlite_master')]
+  let tables = asked(o.ctx.storage, tabled)
     .map((r) => String(r.name)).filter((n) => !/^(_cf_|sqlite_)/.test(n))
   assertEquals(tables, [])
 })

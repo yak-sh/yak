@@ -1,8 +1,26 @@
 import { equal, test } from '@yaks/testing'
-import { insert } from '@yaks/sql'
+import {
+  and,
+  as,
+  col,
+  count,
+  eq,
+  fn,
+  insert,
+  isNull,
+  join,
+  lit,
+  op,
+  or,
+  render,
+  select,
+  type Stmt,
+  table,
+  val,
+} from '@yaks/sql'
 import { bounded } from './ceiling.ts'
 import { storage } from './store.ts'
-import { durable, shop } from './testing.ts'
+import { asked, durable, shop } from './testing.ts'
 import { driver, type DurableStorage } from './sql.ts'
 import { meta } from '@yaks/sqlite'
 
@@ -10,12 +28,31 @@ import { meta } from '@yaks/sqlite'
 // the store's connection sees, where a raw statement goes behind it.
 let marks = (file: DurableStorage) => meta(driver(file))
 
+let counting = (name: string) =>
+  select({ cols: [as(count(), 'n')], from: table(name) })
+let schema = (name: string) =>
+  select({
+    cols: [col('name')],
+    from: table('sqlite_schema'),
+    where: eq(col('name'), val(name)),
+  })
+let strays = select({
+  cols: [as(count(), 'n')],
+  from: table('entity'),
+  where: isNull(col('archetype')),
+})
+let due = select({
+  cols: [col('v')],
+  from: table('server_meta'),
+  where: eq(col('k'), val('archetype:pending')),
+})
+
 // Workerd counts index writes too, and bills a count(*) every row it counts.
 // Stock SQLite's changes() and rows returned say neither, so this boundary
 // supplies them while keeping the queries in process.
 let metered = () => {
   let file = durable(), exec = file.sql.exec
-  let rows = (q: string) => exec(q).toArray()
+  let rows = (s: Stmt) => exec(render(s).sql).toArray()
   let written = 0, read = 0
   file.sql.exec = (q, ...bindings) => {
     let counted = /^select count\(\*\) as "n" from "(\w+)"$/i.exec(q)
@@ -23,20 +60,26 @@ let metered = () => {
     let cost = 0
     let index = /^create (?:unique )?index .* on "?([\w]+)"?/i.exec(q)
     if (index) {
-      cost = Number(rows(`select count(*) as n from "${index[1]}"`)[0].n)
+      cost = Number(rows(counting(index[1]))[0].n)
     } else if (/^(insert|update|delete)\b/i.test(q)) {
       let target =
         /^(?:insert (?:or \w+ )?into|update|delete from) "?([\w]+)"?/i
           .exec(q)?.[1]
       let indexes = target
-        ? rows(
-          `select name from sqlite_schema where type='index' and tbl_name='${target}'`,
-        ).length
+        ? rows(select({
+          cols: [col('name')],
+          from: table('sqlite_schema'),
+          where: and(
+            eq(col('type'), lit('index')),
+            eq(col('tbl_name'), lit(target)),
+          ),
+        })).length
         : 0
-      cost = Number(rows('select changes() as n')[0].n) * (1 + indexes)
+      cost = Number(rows(select({ cols: [as(fn('changes'), 'n')] }))[0].n) *
+        (1 + indexes)
     }
     let rowsRead = counted
-      ? Number(rows(`select count(*) as n from "${counted[1]}"`)[0].n)
+      ? Number(rows(counting(counted[1]))[0].n)
       : cursor.toArray().length
     written += cost
     read += rowsRead
@@ -77,7 +120,7 @@ for (let from = 1; from <= 12_000; from += 500) {
     ),
   )
 }
-f.file.sql.exec('drop index entity_archetype_num')
+asked(f.file, { t: 'drop', kind: 'index', name: 'entity_archetype_num' })
 marks(f.file).del('schema')
 let before = f.written()
 let opened = storage(f.file, shop, { deferred: true })
@@ -114,14 +157,11 @@ test('classification and indexes resume after reopening and leave ordinary write
   equal(windows > 0, true)
   equal(failures, [])
   equal(
-    f.file.sql.exec('select count(*) as n from entity where archetype is null')
-      .toArray()[0].n,
+    asked(f.file, strays)[0].n,
     0,
   )
   equal(
-    f.file.sql.exec(
-      "select name from sqlite_schema where name='entity_archetype_num'",
-    ).toArray().length,
+    asked(f.file, schema('entity_archetype_num')).length,
     1,
   )
   equal(store.read('.doc.title=new')[0].doc, { title: 'new' })
@@ -133,18 +173,30 @@ legacy.install()
 await legacy.tx((tx) =>
   tx.patch([{ entity: { eid: 'former' }, product: { price: 1 } }])
 )
-let descriptor = retired.sql.exec(
-  "select e.eid, e.id from entity e join entity owner on owner.archetype=e.id where owner.eid='former'",
-).toArray()[0]
+let descriptor = asked(
+  retired,
+  select({
+    cols: [col('eid', 'e'), col('id', 'e')],
+    from: table('entity', 'e'),
+    joins: [
+      join(
+        table('entity', 'owner'),
+        eq(col('archetype', 'owner'), col('id', 'e')),
+      ),
+    ],
+    where: eq(col('eid', 'owner'), val('former')),
+  }),
+)[0]
 let canonical = String(descriptor.eid)
 // Legacy descriptors used the SHA of the joined table names as their eid.
 let { sha256 } = await import('@yaks/graph/sha256')
-retired.sql.exec(
-  'update entity set eid=? where id=?',
-  sha256('product'),
-  Number(descriptor.id),
-)
-retired.sql.exec('drop table product')
+asked(retired, {
+  t: 'update',
+  table: 'entity',
+  set: { eid: val(sha256('product')) },
+  where: eq(col('id'), val(Number(descriptor.id))),
+})
+asked(retired, { t: 'drop', kind: 'table', name: 'product' })
 marks(retired).del('schema')
 let recovering = storage(retired, shop, { deferred: true })
 recovering.install()
@@ -156,20 +208,29 @@ test('deferred classification preserves legacy descriptor identities and retires
     n++
   ) { /* finish each unit */ }
   equal(
-    retired.sql.exec('select eid from entity where id=?', Number(descriptor.id))
-      .toArray()[0].eid,
+    asked(
+      retired,
+      select({
+        cols: [col('eid')],
+        from: table('entity'),
+        where: eq(col('id'), val(Number(descriptor.id))),
+      }),
+    )[0].eid,
     canonical,
   )
   equal(
-    retired.sql.exec(
-      'select entity from retired where entity=?',
-      Number(descriptor.id),
-    ).toArray().length,
+    asked(
+      retired,
+      select({
+        cols: [col('entity')],
+        from: table('retired'),
+        where: eq(col('entity'), val(Number(descriptor.id))),
+      }),
+    ).length,
     1,
   )
   equal(
-    retired.sql.exec('select count(*) as n from entity where archetype is null')
-      .toArray()[0].n,
+    asked(retired, strays)[0].n,
     0,
   )
   equal(recovering.read('.entity.eid=former')[0].product, undefined)
@@ -185,15 +246,21 @@ reopenedOrdinary.install()
 
 test('a host without a maintenance lifecycle completes its ordinary installation', () => {
   equal(
-    ordinary.sql.exec(
-      'select count(*) as n from entity where archetype is null',
-    ).toArray()[0].n,
+    asked(ordinary, strays)[0].n,
     0,
   )
   equal(
-    ordinary.sql.exec(
-      "select v from server_meta where k='archetype:pending' or k like 'owed:index:%'",
-    ).toArray(),
+    asked(
+      ordinary,
+      select({
+        cols: [col('v')],
+        from: table('server_meta'),
+        where: or(
+          eq(col('k'), val('archetype:pending')),
+          op('like', col('k'), val('owed:index:%')),
+        ),
+      }),
+    ),
     [],
   )
   equal(reopenedOrdinary.upkeep(), null)
@@ -208,7 +275,7 @@ await maker.tx((tx) =>
     { entity: { eid: 'made' }, product: { price: 2, maker: 'maker' } },
   ])
 )
-referred.sql.exec('drop index product_maker')
+asked(referred, { t: 'drop', kind: 'index', name: 'product_maker' })
 marks(referred).del('schema')
 let owing = storage(referred, shop, { deferred: true })
 owing.install()
@@ -232,7 +299,7 @@ await grown.tx((tx) =>
     doc: { title: `big-${i}` },
   })))
 )
-big.file.sql.exec('drop index entity_archetype_num')
+asked(big.file, { t: 'drop', kind: 'index', name: 'entity_archetype_num' })
 marks(big.file).del('schema')
 bounded(big.file, {
   now: () => bigNow,
@@ -252,9 +319,7 @@ test('an index no window can hold is taken, told nothing, and looking at it read
   equal(spine.upkeep(false), null)
   equal(big.read() - before < 100, true)
   equal(
-    big.file.sql.exec(
-      "select name from sqlite_schema where name='entity_archetype_num'",
-    ).toArray().length,
+    asked(big.file, schema('entity_archetype_num')).length,
     1,
   )
   equal(spine.read('.doc.title=big-499')[0].doc, { title: 'big-499' })
@@ -282,13 +347,9 @@ let reinstalled = async (stray?: number, cursor?: string) => {
   if (cursor) {
     marks(f.file).set('archetype:pending', cursor)
   }
-  let pending = f.file.sql.exec(
-    "select v from server_meta where k='archetype:pending'",
-  ).toArray().length
+  let pending = asked(f.file, due).length
   for (let n = 0; n < 20 && store.upkeep() != null; n++) { /* finish */ }
-  let unpointed = f.file.sql.exec(
-    'select count(*) as n from entity where archetype is null',
-  ).toArray()[0].n
+  let unpointed = asked(f.file, strays)[0].n
   return { store, pending, unpointed, read: f.read() - before }
 }
 let unread = await reinstalled(), strayed = await reinstalled(90_000)

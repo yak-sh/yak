@@ -1,5 +1,6 @@
 // A walk whose cursor's identity was erased resumes where it stood: the graph
 // refuses a page past an identity it no longer holds.
+import { col, eq, select, sub, table, val } from '@yaks/sql'
 import { equal, test } from '@yaks/testing'
 import '../../packages/sqlite/sqlitepath.ts'
 import { Database } from '../../packages/sqlite/legacy.ts'
@@ -17,6 +18,10 @@ let vocab = loadVocab([{
     tombstone: { component: true },
   },
 }])
+
+let named = (eid: string) => eq(col('eid'), val(eid))
+let idOf = (eid: string) =>
+  select({ cols: [col('id')], from: table('entity'), where: named(eid) })
 
 // Seven rows the rule visits and leaves as they are, three a batch.
 let walk = async () => {
@@ -49,12 +54,14 @@ let walk = async () => {
   let erase = async (...eids: string[]) => {
     await g.apply(eids.map((eid) => ({ entity: { eid }, $delete: true })))
     for (let eid of eids) {
-      for (let table of ['tombstone', '_yaks_trash']) {
-        db.exec(
-          `delete from "${table}" where "entity" = (select "id" from "entity" where "eid" = '${eid}')`,
-        )
+      for (let held of ['tombstone', '_yaks_trash']) {
+        driver(db).query({
+          t: 'delete',
+          from: held,
+          where: eq(col('entity'), sub(idOf(eid))),
+        })
       }
-      db.exec(`delete from "entity" where "eid" = '${eid}'`)
+      driver(db).query({ t: 'delete', from: 'entity', where: named(eid) })
     }
   }
   return { seen, next, erase, stamp: () => stamp }

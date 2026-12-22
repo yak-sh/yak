@@ -51,6 +51,15 @@ let KV = '_cf_KV'
 
 export { shop }
 
+/** A statement run on an object's storage the way its own code runs one. */
+export let asked = (
+  storage: DurableStorage,
+  s: Stmt,
+): Record<string, unknown>[] => {
+  let { sql, params } = render(s)
+  return storage.sql.exec(sql, ...params as SqlValue[]).toArray()
+}
+
 // The statements workerd's authorizer refuses: the runtime owns transactions,
 // and attaching or vacuuming another database is not on offer.
 let REFUSED =

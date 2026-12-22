@@ -1,6 +1,6 @@
 // Owner migration shares the object's write windows with schema installation.
 import { equal, test } from '@yaks/testing'
-import { col, select, table } from '@yaks/sql'
+import { as, col, fn, render, select, table } from '@yaks/sql'
 import { driver } from '@yaks/durable-object/sql'
 import { bounded } from '@yaks/durable-object/ceiling'
 import { reclassify } from '@yaks/sqlite'
@@ -37,7 +37,8 @@ test('owner backfill pauses before spending the serving window and resumes its p
     store.marks!.del(OWNERS)
   })
   let exec = file.sql.exec
-  let changes = () => Number(exec('select total_changes() as n').toArray()[0].n)
+  let total = render(select({ cols: [as(fn('total_changes'), 'n')] })).sql
+  let changes = () => Number(exec(total).toArray()[0].n)
   // Workerd bills indexes too. Give each changed row two index writes here.
   file.sql.exec = (q, ...bindings) => {
     let before = changes(), cursor = exec(q, ...bindings)
