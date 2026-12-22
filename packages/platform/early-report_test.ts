@@ -51,3 +51,31 @@ test('a fetch begun after the reporter took over is its own wrapper’s', async 
   await p.fetch('/ada/operator')
   equal(judged, [])
 })
+
+test('the sizes a page’s observers are told of are kept, and each still hears its own', () => {
+  let tell: (entries: unknown[]) => void = () => {}
+  class Sizes {
+    constructor(run: (entries: unknown[], observer: unknown) => void) {
+      tell = (entries) => run.call(this, entries, this)
+    }
+  }
+  let win: Record<string | symbol, unknown> = { ResizeObserver: Sizes }
+  new Function(
+    'globalThis',
+    'addEventListener',
+    'removeEventListener',
+    EARLY_REPORT,
+  )(win, () => {}, () => {})
+  let heard: unknown[] = []
+  let run = (entries: unknown[], observer: unknown) =>
+    heard.push([entries, observer])
+  let Observer = win.ResizeObserver as new (on: typeof run) => Sizes
+  let observer = new Observer(run)
+  for (let n = 0; n < 40; n++) tell([n])
+  let told = win[Symbol.for('yaks.resizes')] as {
+    run: unknown
+    entries: unknown[]
+  }[]
+  equal([heard.length, heard[0], told.length], [40, [[0], observer], 30])
+  equal([told[29].run == run, told[29].entries], [true, [39]])
+})

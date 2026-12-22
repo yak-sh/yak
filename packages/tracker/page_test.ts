@@ -230,6 +230,41 @@ test('a failure the browser raises with no error is filed by its message', async
   equal(await p.said(), [message])
 })
 
+test('a ResizeObserver loop is filed with the window and the sizes told around it', async () => {
+  let p = page({})
+  let message = 'ResizeObserver loop completed with undelivered notifications.'
+  let { document } = parseHTML(
+    '<form id="ask" class="Talk_Box Form"></form><section class="Pane"></section>',
+  )
+  let tell = (at: string, height: number, run: () => void) => ({
+    at: p.time.now(),
+    run,
+    entries: [{
+      target: document.querySelector(at),
+      contentRect: { width: 300, height },
+    }],
+  })
+  let told = [tell('form', 76, () => {})]
+  Object.assign(p.win, {
+    innerWidth: 390,
+    innerHeight: 844,
+    [Symbol.for('yaks.resizes')]: told,
+  })
+  await p.time.advance(2000)
+  told.push(tell('form', 140, function lift() {}))
+  p.heard.get('error')!({ target: p.win, error: null, message, filename: at })
+  await p.time.advance(16)
+  told.push(tell('section', 416, function hold() {}))
+  await p.time.advance(1000)
+  let [body] = await p.bodies()
+  equal([body.message, body.cause], [
+    message,
+    'Window 390x844\nSizes told, in ms from the notice:\n' +
+    '0 form#ask.Talk_Box.Form 300x140 to function lift() {}\n' +
+    '16 section.Pane 300x416 to function hold() {}',
+  ])
+})
+
 test('an error logged to the console is filed with what it was wrapped around', async () => {
   let p = page({})
   let error = new Error('Dropped: wss://box.test/ws closed (1006)', {

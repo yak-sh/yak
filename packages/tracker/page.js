@@ -408,6 +408,31 @@
     return named == null ? false : named == '1' || named
   }
 
+  // A ResizeObserver loop names neither the code that resized a box nor the
+  // box. The sizes the page's observers were told of around it do (the early
+  // buffer keeps them, @yaks/platform/early-report): the callback told just
+  // before the notice ran while sizes were delivered, and the box it left out
+  // is told in a frame after. Elements are named by tag, id and class alone.
+  let LOOP = /^ResizeObserver loop/
+  let AROUND = 500
+  let boxed = ({ target: el, contentRect: r }) =>
+    `${String(el.tagName).toLowerCase()}${el.id ? '#' + el.id : ''}${
+      (el.getAttribute?.('class') || '').trim().split(/\s+/).filter(Boolean)
+        .slice(0, 4).map((c) => '.' + c).join('')
+    } ${Math.round(r.width)}x${Math.round(r.height)}`
+  let resized = (told, noticed) =>
+    [
+      `Window ${globalThis.innerWidth}x${globalThis.innerHeight}`,
+      'Sizes told, in ms from the notice:',
+      ...told.filter(({ at }) => Math.abs(at - noticed) <= AROUND).map((
+        { at, run, entries },
+      ) =>
+        `${Math.round(at - noticed)} ${
+          entries.slice(0, 6).map(boxed).join(', ')
+        } to ${String(run).replace(/\s+/g, ' ').slice(0, 120)}`
+      ),
+    ].join('\n').slice(0, 4000)
+
   // A miss is answered with its handling, settled once it is said or let go.
   let error = (e) => {
     let el = missed(e)
@@ -461,6 +486,15 @@
       line: e.lineno,
       mechanism: 'onerror',
       ...onFile(e.error),
+    }
+    let told = globalThis[Symbol.for('yaks.resizes')]
+    if (e.error == null && told && LOOP.test(e.message)) {
+      let noticed = performance.now()
+      setTimeout(
+        () => broke({ ...body, cause: resized(told, noticed) }),
+        AROUND,
+      )
+      return
     }
     return news(e.error, () => broke(body))
   }
