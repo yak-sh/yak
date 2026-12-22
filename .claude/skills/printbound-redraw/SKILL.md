@@ -42,7 +42,11 @@ deno run -A bin/printbound-make.ts write "$book" "$id"
 
 If the customer already chose a sheet, `sheet` reuses it and its swatch.
 Otherwise make an unrelated `swatch.png` as in the guide and `sheet` will
-draw `card.png`. In both cases it draws the places and objects in `world.png`.
+draw each face once in `portraits.png`, then `card.png` from those portraits.
+Compare every face on the card with its portrait, the small full-body figures
+most of all. To redraw a card that drifted, move it aside and rerun `sheet`,
+which keeps the portraits. In both cases it draws the places and objects in
+`world.png`.
 Check the references before drawing pages. Keep each under 14 MiB.
 
 ```sh

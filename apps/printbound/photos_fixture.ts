@@ -3,7 +3,7 @@ import type { ReferenceProbe } from '@yaks/platform/reference-probe'
 import { digest, uploading } from '@yaks/blob/browser'
 import { released } from './storefront_fixture.ts'
 import { example } from './samples.ts'
-import seed from './seed.json' with { type: 'json' }
+import { SHEET } from './characters.ts'
 
 export let png = Uint8Array.from(
   atob(
@@ -73,8 +73,8 @@ export let drawingFixture = (
   let draw = async (
     turn: string,
     bytes: Uint8Array<ArrayBuffer> | null = png,
+    builder = SHEET,
   ) => {
-    let builder = seed.find((row) => row.builder)!.entity.eid
     let build = crypto.randomUUID()
     let artifact = bytes ? await digest(new Blob([bytes])) : ''
     if (bytes) images.set('/blob/' + artifact, bytes)

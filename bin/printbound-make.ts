@@ -11,7 +11,9 @@ import { providers } from '@yaks/openai/provider'
 import {
   anchoredPhotos,
   correction,
-  photoSheet,
+  likeness,
+  portraits,
+  posed,
   review,
   scenery,
   sceneryPhotos,
@@ -155,7 +157,17 @@ let paint = (
     tools: [],
   })
 
-export let sheet = (
+// The cast as every drawing of it is told: from photos where there are any.
+let castOf = (book: Series, photos: Picture[]) => [
+  'Show only the cast listed below.',
+  ...photos.length
+    ? ['The remaining images are the original photos. ' + likeness]
+    : [],
+  JSON.stringify(book.cast),
+]
+
+/** Each character's face, drawn once for the sheet to copy. */
+export let faces = (
   book: Series,
   swatch: Picture,
   photos: Picture[],
@@ -165,11 +177,24 @@ export let sheet = (
   paint(
     render,
     [swatch, ...photos],
-    [
-      'Draw a wordless character sheet showing only the cast listed below, in several poses. Image 1 is an unrelated sample of the painting technique. Omit all its subjects, props, scenery and lettering. The remaining images show the subjects to draw. Keep the margins clear of characters.',
-      ...photos.length ? [photoSheet] : [],
-      JSON.stringify(book.cast),
-    ].join('\n\n'),
+    [portraits, ...castOf(book, photos)].join('\n\n'),
+    pageSize,
+    look,
+  )
+
+/** The character sheet, every figure drawn from its portrait in `drawn`. */
+export let sheet = (
+  book: Series,
+  swatch: Picture,
+  drawn: Picture,
+  photos: Picture[],
+  render: BookModel,
+  look = FULL,
+) =>
+  paint(
+    render,
+    [swatch, drawn, ...photos],
+    [posed, ...castOf(book, photos)].join('\n\n'),
     pageSize,
     look,
   )
@@ -368,7 +393,7 @@ export let editorImage = async (
   return bounded(response.body, 45)
 }
 
-let app = async (as: string) => {
+export let app = async (as: string) => {
   let { compose } = await import('@yaks/cli/host')
   let { configPath, read } = await import('@yaks/cli/config')
   let { account } = await import('../packages/admin/account.ts')
@@ -627,7 +652,12 @@ export let artwork = async (
   let card = await place(drawn)
   let swatch = selected?.[0] ?? picture(await read(style), 'Style swatch')
   if (!selected && job == 'sheet' && !await exists(card)) {
-    await sheet(book, swatch, photos, render(card), look)
+    let file = await place(resolve(folder, 'portraits.png'))
+    if (!await exists(file)) {
+      await faces(book, swatch, photos, render(file), look)
+    }
+    let drawn = picture(await read(file), 'Portraits')
+    await sheet(book, swatch, drawn, photos, render(card), look)
   }
   let character = selected?.[1] ?? picture(await read(card), 'Character card')
   let path = await place(resolve(folder, 'world.png'))

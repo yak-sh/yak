@@ -28,11 +28,13 @@ reconciliation; PrintBound owns its pages, studio, storefront and prices.
 At `make-your-book` a guest develops the story with Astra. The `author` route
 restores the conversation for that browser or account. Checkout saves a copy of
 the conversation and the original photo references for the editor. Sending a
-photo also requests a character sheet. The builder in `seed.json` draws it from
+photo also requests a character sheet. Two builders in `seed.json` draw it from
 the original photos, the conversation and the painting sample in
-`img/page-dance.webp`. Redrawing creates a new sheet from those same originals.
-The editor retrieves the last sheet shown and its swatch through the paid brief.
-A photo order can be revised by returning to the conversation and continuing to
+`img/page-dance.webp`. The first draws one portrait of each character. The
+second draws the sheet with those portraits as a reference, so each face stays
+the same from pose to pose. Redrawing starts again from the same originals. The
+editor retrieves the last sheet shown and its swatch through the paid brief. A
+photo order can be revised by returning to the conversation and continuing to
 shipping again until the payment page opens. Then its story and originals are
 fixed. The price and print format come from `offer.ts`. The shared checkout
 quotes shipping and any sales tax before the customer pays. Settlement adds the

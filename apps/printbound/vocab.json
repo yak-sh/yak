@@ -12,6 +12,10 @@
       "properties": {
         "swatch": { "type": "string" },
         "photos": { "type": "array", "items": { "type": "string" } },
+        "portraits": {
+          "type": "string",
+          "description": "What draws each character's face once, for the sheet to copy."
+        },
         "prompt": { "type": "string" }
       }
     },

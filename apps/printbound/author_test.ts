@@ -9,6 +9,7 @@ import { referenceProbe } from '@yaks/platform/reference-probe'
 import { equal, match, ok, test } from '@yaks/testing'
 import { sequencing } from '../../packages/session/append.ts'
 import type { Author } from './author.ts'
+import { PORTRAITS, SHEET } from './characters.ts'
 import { memory } from './storefront_fixture.ts'
 import manifest from './vocab.json' with { type: 'json' }
 import worker from './worker.ts'
@@ -304,21 +305,28 @@ test('Astra shows each sheet only in its conversation and checkout uses the revi
     action: 'revise',
   })
   equal(revised.drawing, true)
-  let builder = seed.find((row) => row.builder)!
-  let jobs = await g.storage.tx((tx) =>
-    selected(tx, builder as Bundle, g.vocab)
-  )
-  equal(jobs.length, 2)
-  let binding =
-    ok(jobs.find((job) => job.binding.entities[0] === revised.lines.at(-1)!.id))
-      .binding
-  let prompt = render(builder.content!.body, binding)
-  ok(prompt.includes('Pip, my cat'))
+  let turn = revised.lines.at(-1)!.id
+  let asked = async (id: string) => {
+    let builder = seed.find((row) => row.entity.eid === id)!
+    let jobs = await g.storage.tx((tx) =>
+      selected(tx, builder as Bundle, g.vocab)
+    )
+    let job = jobs.find((job) => job.binding.entities[0] === turn)
+    return job && render(builder.content!.body, job.binding)
+  }
+  let style = await digest(new Blob([png]))
+  let images = (prompt: string) => prompt.match(/[a-f0-9]{64}/g)
+  let portraits = ok(await asked(PORTRAITS))
+  ok(portraits.includes('Pip, my cat'))
+  ok(portraits.includes('Change the scarf to blue.'))
+  equal(images(portraits), [style, attachment])
+  // The sheet waits for its portraits, then copies them.
+  equal(await asked(SHEET), undefined)
+  let faces = await draw(turn, new Uint8Array([...png, 2]), PORTRAITS)
+  equal((await ask(book)).drawing, true)
+  let prompt = ok(await asked(SHEET))
   ok(prompt.includes('Change the scarf to blue.'))
-  equal(prompt.match(/[a-f0-9]{64}/g), [
-    await digest(new Blob([png])),
-    attachment,
-  ])
+  equal(images(prompt), [style, faces, attachment])
   let revision = new Uint8Array([...png, 1])
   await answer(revised, 'Here is the blue scarf.', revision)
   let saved = await ask(book)
@@ -333,7 +341,7 @@ test('Astra shows each sheet only in its conversation and checkout uses the revi
 })
 
 test('a failed illustration can be retried from the original without resending photos', async () => {
-  let { ask, answer, add } = await visit()
+  let { ask, answer, add, draw } = await visit()
   let first = await ask({ references: (await add()).references })
   await answer(first, 'Would you like to try again?', null)
   let { book } = first
@@ -348,6 +356,11 @@ test('a failed illustration can be retried from the original without resending p
     422,
   )
   let retry = await ask({ book, action: 'revise' })
+  equal(retry.drawing, true)
+  await draw(retry.lines.at(-1)!.id, null, PORTRAITS)
+  await answer(retry, 'One more try?', png, true)
+  equal((await ask(book)).sheetFailed, true)
+  retry = await ask({ book, action: 'revise' })
   equal(retry.drawing, true)
   await answer(retry, 'Here it is!')
   let saved = await ask(book)

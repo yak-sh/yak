@@ -14,6 +14,7 @@ import {
   editorCommand,
   editorImage,
   editorSpark,
+  faces,
   files,
   FULL,
   local,
@@ -357,27 +358,32 @@ test('a photo conversation with expired originals still uses the private writer'
 
 test('the sheets, scenes and whole wrap draw from the same originals', async () => {
   let style = sample('Style'), card = sample('Card'), places = sample('World')
+  let portraits = sample('Portraits')
   let photos = [sample('cat'), sample('den')]
   let saved: string[] = []
   let paint = (id: string): Calls<Reference> => ({ model, items, input }) => {
-    let expected = id == 'sheet'
+    let cast = id == 'faces' || id == 'sheet'
+    let expected = id == 'faces'
       ? [style, ...photos]
+      : id == 'sheet'
+      ? [style, portraits, ...photos]
       : id == 'world'
       ? [style, card, ...photos]
       : [style, card, places, ...photos]
     equal(items.slice(0, -1), expected)
     let prompt = items.at(-1)
-    if (id == 'sheet') {
+    if (cast) {
       ok(prompt?.kind === 'user' && prompt.text.includes(script.cast.Nell))
     }
-    if (id != 'sheet') {
+    if (!cast) {
       ok(prompt?.kind === 'user' && prompt.text.includes(script.world))
     }
     equal(input?.quality, 'max')
     saved.push(id)
     return Promise.resolve({ id, model, items: [] })
   }
-  await sheet(book, style, photos, paint('sheet'))
+  await faces(book, style, photos, paint('faces'))
+  await sheet(book, style, portraits, photos, paint('sheet'))
   await world(book, [style, card, ...photos], paint('world'))
   await draw(
     book,
@@ -386,6 +392,7 @@ test('the sheets, scenes and whole wrap draw from the same originals', async () 
     verdict(),
   )
   equal(saved, [
+    'faces',
     'sheet',
     'world',
     ...script.pages.map((_, i) => String(i + 1)),

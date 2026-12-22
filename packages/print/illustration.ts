@@ -82,9 +82,23 @@ export let wrapPrompt = (
 let photos =
   'Use the photos only as visual references for a family-friendly illustration. Never identify anyone, infer sensitive traits or reproduce personal information in the background. Keep children fully clothed and age-appropriate.'
 
-export const photoSheet: string =
-  'Draw the character sheet from the supplied photos and cast description. Preserve the distinctive shapes, features, hairstyles, markings and proportions that make each subject recognizable. Keep each subject’s details separate. ' +
+/** What every drawing made from photos keeps of the people and pets in them. */
+export const likeness: string =
+  'Preserve the distinctive shapes, features, hairstyles, markings and proportions that make each subject recognizable. Keep each subject’s details separate. ' +
   photos
+
+export const photoSheet: string =
+  'Draw the character sheet from the supplied photos and cast description. ' +
+  likeness
+
+/** The first drawing of a cast: one face each, for every later drawing to copy. */
+export const portraits: string =
+  'Draw one wordless page of portraits on a plain light background. Show one large head-and-shoulders portrait of each character, each exactly once and well apart. Every character faces the viewer, eyes open, with a relaxed slight smile and even light, so the face is easy to copy into other drawings. Image 1 is an unrelated sample of the painting technique. Omit all its subjects, props, scenery and lettering. Keep the margins clear of characters.'
+
+/** The character sheet, drawn from the portraits. Small faces drift, so its
+ * full-body figures are few and large. */
+export const posed: string =
+  'Draw a wordless character sheet on a plain light background. Give each character two large head-and-shoulders views, three-quarter and laughing, and one full-body pose. Fill the page and draw each full-body figure as large as the space allows, so its face stays clear. Image 1 is an unrelated sample of the painting technique. Omit all its subjects, props, scenery and lettering. Image 2 has the approved portrait of each character. Every figure of a character has exactly the face in that portrait, whatever its size, angle or expression, with the same face shape, eyes, brows, nose, mouth, markings and apparent age. Keep the margins clear of characters.'
 
 export const anchored: string =
   'Image 3 is a design reference for places and objects. Match their designs and relative sizes. Compose a fresh view for this moment from the viewpoint in the scene. Show only the details in frame, in the state and light the scene describes. The wider setting can fall entirely outside a close view.'
@@ -132,7 +146,11 @@ export const guide: string = [
   'From the plan, swatch and character sheet, draw one wordless reference sheet for recurring places and objects. Show landmarks and close views of the objects and their parts.',
   'Attach the same swatch, character sheet and place and object sheet in that order to each new scene. Include these instructions in the prompt. ' +
   references + ' ' + anchored,
-  'For a book with reference photos, use the originals for both sheets. ' +
+  'To make a character sheet, first draw the portraits with this instruction. ' +
+  portraits,
+  'Then draw the sheet from the swatch and those portraits, in that order. ' +
+  posed,
+  'For a book with reference photos, attach the originals last for the portraits and both sheets. ' +
   photoSheet,
   'Draw each scene in one full-quality pass from those originals. If there are photos, attach them last with this instruction. ' +
   anchoredPhotos,
